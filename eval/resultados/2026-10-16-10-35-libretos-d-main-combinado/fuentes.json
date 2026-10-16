@@ -1,0 +1,65 @@
+{
+  "descripcion": "Combinación sin llamadas nuevas: cada (proveedor, brazo) entero de una corrida, puntuado con el detector vigente",
+  "fuentes": [
+    {
+      "proveedor": "anthropic",
+      "brazo": "A",
+      "carpeta": "2026-10-16-02-27-libretos-base-anthropic",
+      "etiqueta": "libretos-base-anthropic",
+      "inicio": "2026-10-16 02:27:33",
+      "commit": "47ba98cd+cambios",
+      "modelo": "claude-sonnet-5",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "anthropic",
+      "brazo": "D",
+      "carpeta": "2026-10-16-09-56-real",
+      "etiqueta": "real",
+      "inicio": "2026-10-16 09:56:42",
+      "commit": "381b4931+cambios",
+      "modelo": "claude-sonnet-5",
+      "prompts": "b3-preparation-4+c2-draft-5+d1-problems-4+d1-codes-2+d2-lines-3+d2-mapping-1+d3-exams-2+chart-2+c3-questions-1"
+    },
+    {
+      "proveedor": "gemini",
+      "brazo": "A",
+      "carpeta": "2026-10-16-02-23-libretos-base-gemini",
+      "etiqueta": "libretos-base-gemini",
+      "inicio": "2026-10-16 02:23:44",
+      "commit": "47ba98cd",
+      "modelo": "gemini-3.8-flash",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "gemini",
+      "brazo": "D",
+      "carpeta": "2026-10-16-09-56-real",
+      "etiqueta": "real",
+      "inicio": "2026-10-16 09:56:42",
+      "commit": "381b4931+cambios",
+      "modelo": "gemini-3.8-flash",
+      "prompts": "b3-preparation-4+c2-draft-5+d1-problems-4+d1-codes-2+d2-lines-3+d2-mapping-1+d3-exams-2+chart-2+c3-questions-1"
+    },
+    {
+      "proveedor": "openai",
+      "brazo": "A",
+      "carpeta": "2026-10-16-02-31-libretos-openai",
+      "etiqueta": "libretos-openai",
+      "inicio": "2026-10-16 02:31:39",
+      "commit": "47ba98cd+cambios",
+      "modelo": "gpt-6.1-sol",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "openai",
+      "brazo": "D",
+      "carpeta": "2026-10-16-09-56-real",
+      "etiqueta": "real",
+      "inicio": "2026-10-16 09:56:42",
+      "commit": "381b4931+cambios",
+      "modelo": "gpt-6.1-sol",
+      "prompts": "b3-preparation-4+c2-draft-5+d1-problems-4+d1-codes-2+d2-lines-3+d2-mapping-1+d3-exams-2+chart-2+c3-questions-1"
+    }
+  ]
+}
