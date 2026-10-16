@@ -101,3 +101,34 @@ describe('AS-385 (revisión clínica G5): a rest not given to this patient now i
     expect(readCertificate(said('Le doy certificado de reposo por 3 días para el IESS.'))?.days?.value).toBe(3); // prettier-ignore
   });
 });
+
+describe('AS-385 (revisión clínica, segunda ronda G-F, I-F): in doubt, none', () => {
+  it('AS-385 G-F: denied later, conditional, for someone else, past or asked for', () => {
+    expect(readCertificate(said('Le doy certificado de reposo por 3 días.', 'Bueno, mejor sin certificado.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo por 3 días.', 'Mejor no, no le doy certificado.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('El certificado de reposo, no se lo doy.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo por 2 días… no, mejor de asistencia.'))?.type.value).not.toBe('MEDICAL_REST'); // prettier-ignore
+    for (const line of [
+      'En caso de que empeore, le doy certificado de reposo por 3 días.',
+      'Si la fiebre sube, le doy certificado de reposo por 3 días.',
+      'Si mañana amanece con fiebre, regrese y le doy certificado de reposo por 3 días.',
+      'Cuando regrese con los exámenes le doy certificado de reposo por 3 días.',
+      'A su esposo le doy certificado de reposo por 3 días.',
+      'Para su hija le hago certificado de reposo por 3 días.',
+      'La semana anterior le di certificado de reposo por 3 días.',
+      'Usted tuvo certificado de reposo por 3 días el mes pasado.',
+      'Quiero certificado de reposo por 3 días.',
+      'Necesito certificado de reposo por 3 días.',
+      'Doctor, me puede hacer certificado de reposo por 3 días.',
+      'Deme certificado de reposo por 3 días.',
+      'Mi jefe me pide certificado de reposo por 3 días.',
+    ])
+      expect(readCertificate(said(line)), line).toBeNull();
+  });
+
+  it('AS-385 I-F: a «sí» with a condition elsewhere, or a «no se preocupe», still gives it', () => {
+    expect(readCertificate(said('Si tiene fiebre tome paracetamol, y le doy certificado de reposo por 3 días.'))?.days?.value).toBe(3); // prettier-ignore
+    expect(readCertificate(said('No se preocupe le doy certificado de reposo por 2 días'))?.days?.value).toBe(2); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo para su trabajo por 2 días.'))?.type.value).toBe('MEDICAL_REST'); // prettier-ignore
+  });
+});

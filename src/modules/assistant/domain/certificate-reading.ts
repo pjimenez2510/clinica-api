@@ -75,18 +75,31 @@ export function readCertificate(
   let found: SaidCertificate | null = null;
   for (const sentence of sentencesOf(lines)) {
     if (/[¿?]/u.test(sentence.text)) continue;
-    // AS-385 (revisión clínica G5). In the order they are said, not of `TYPES`.
-    const said = TYPES.flatMap(({ type, said }) =>
-      [...sentence.text.matchAll(said)].map((match) => ({ type, match })),
-    ) // prettier-ignore
-      .sort((a, b) => a.match.index - b.match.index);
+    // AS-385 (G-F). «… no, mejor de asistencia», «Mejor no…»: the one before is taken back.
+    if (/^\W*(?:no\s*,?\s*mejor|mejor\s+no)\b/iu.test(sentence.text)) found = null; // prettier-ignore
+    // AS-385 (revisión clínica G5). In the order they are said, not of `TYPES`;
+    // and a «certificado» with no type, denied («mejor sin certificado», «no le
+    // doy certificado»), takes back the one before (G-F).
+    const typed = TYPES.flatMap(({ type, said }) => [...sentence.text.matchAll(said)].map((match) => ({ type, match }))); // prettier-ignore
+    const bare = [...sentence.text.matchAll(/certificado/giu)]
+      .filter(
+        (match) => !typed.some((each) => each.match.index === match.index),
+      )
+      .map((match) => ({ type: null, match }));
+    const said = [...typed, ...bare].sort((a, b) => a.match.index - b.match.index); // prettier-ignore
     for (const { type, match } of said) {
       const before = sentence.text.slice(0, match.index);
       const after = sentence.text.slice(match.index + match[0].length);
-      if (denied(before) || DENIED_AFTER.test(after)) {
+      if (
+        denied(before) ||
+        DENIED_AFTER.test(after) ||
+        /\bsin\s+(?:el\s+|un\s+)?$/iu.test(before)
+      ) {
+        // prettier-ignore
         found = null;
         continue;
       }
+      if (type === null) continue;
       // Not one given to this patient now: asked for, someone else's, past, or conditional.
       if (notGiven(before, match[0], after)) continue;
       found = {
@@ -101,27 +114,45 @@ export function readCertificate(
   return found;
 }
 
-/** AS-385 (G5). «Certificado por 3 días no (le puedo dar)»: denied right after it. */
+/**
+ * AS-385 (G5, G-F). Denied right after it: «Certificado por 3 días no (le
+ * puedo dar)», «El certificado de reposo, no se lo doy», «… por 2 días… no,
+ * mejor…». Not «…, no hace falta más»: that «no» is of something else.
+ */
 const DENIED_AFTER =
-  /^\s*(?:(?:de|por)\s+(?:reposo\s+)?(?:por\s+)?\S+\s+d[ií]as?\s+(?:de\s+reposo\s+)?)?no\b/iu;
-/** AS-385 (G5). The patient asking for one, in its own clause. */
-const ASKED = /\b(?:me|nos)\s+(?:da|das|puede\s+dar|podr[ií]a\s+dar|hace|regala|firma)\b/iu; // prettier-ignore
-/** AS-385 (G5). One given before, elsewhere or for someone else. */
+  /^\s*(?:(?:de|por)\s+(?:reposo\s+)?(?:por\s+)?\S+\s+d[ií]as?(?:\s+de\s+reposo)?)?[\s\W]*no\s*(?:,|\.|$|le\b|se\b|lo\b|mejor\b|puedo\b)/iu;
+/** AS-385 (G5, G-F). The patient asking for one, in its own clause. */
+const ASKED =
+  /\b(?:me|nos)\s+(?:da|das|puede\s+(?:dar|hacer)|podr[ií]a\s+(?:dar|hacer)|hace|regala|firma|pide|piden)\b|\b(?:quiero|quisiera|necesito|deme|dame|denme)\b/iu; // prettier-ignore
+/** AS-385 (G5, G-F). One given before, elsewhere, or for someone else. */
 const SOMEONE_ELSES =
-  /\b(?:me|le|les|nos|te)\s+dieron\b|\bya\s+(?:tiene|tengo|le\s+dieron)\b|\bvenci[oó]\b|\bla\s+vez\s+pasada\b|\botro\s+centro\b|\bse\s+lo\s+da\b|\blo\s+da\s+el\b|\bpara\s+que\s+cuide\b/iu; // prettier-ignore
-/** AS-385 (G5). «Si no mejora, le doy…»: only if something happens. */
-const CONDITIONAL =
-  /\bsi\s+(?:no|sigue|contin[uú]a|empeora|mejora|persiste|tiene|hay|vuelve)\b/iu;
+  /\b(?:me|le|les|nos|te)\s+dieron\b|\ble\s+di\b|\btuv[eo]\b|\bya\s+(?:tiene|tengo|le\s+dieron)\b|\bvenci[oó]\b|\bla\s+vez\s+pasada\b|\bmes\s+pasado\b|\bsemana\s+(?:anterior|pasada)\b|\botro\s+centro\b|\bse\s+lo\s+da\b|\blo\s+da\s+el\b|\bpara\s+que\s+cuide\b|\b(?:a|para)\s+(?:su|tu)\s+(?:esposo|esposa|marido|hij[oa]|mam[aá]|pap[aá]|madre|padre|niñ[oa]|beb[eé]|familiar|herman[oa]|abuel[oa])\b/iu; // prettier-ignore
+/** AS-385 (G5, G-F). «Si…», «cuando…», «en caso de que…» before it, in its stretch. */
+const IF = /\b(?:si|cuando|en\s+caso\s+de\s+que)\b/giu;
+
+/**
+ * AS-385 (G-F, I-F). Only if something happens: the last «si», «cuando» or
+ * «en caso de que» before it, with no «, y» between («Si tiene fiebre tome
+ * paracetamol, y le doy…» gives it). Carmen's «si le hago» is a «sí».
+ */
+function conditional(before: string): boolean {
+  const ifs = [...before.matchAll(IF)].filter((match) => !/^si\s+le\s+(?:hago|doy|voy)\b/iu.test(before.slice(match.index))); // prettier-ignore
+  const last = ifs.at(-1);
+  return last !== undefined && !/,\s*y\b/iu.test(before.slice(last.index));
+}
 
 /** Its own clause: from the last boundary before it to the next comma after it. */
 function notGiven(before: string, said: string, after: string): boolean {
   const clause = before.split(CLAUSE).at(-1) ?? before;
   const own = `${clause}${said}${after.split(/[,;:]/u)[0] ?? ''}`;
-  return ASKED.test(clause) || SOMEONE_ELSES.test(own) || CONDITIONAL.test(before); // prettier-ignore
+  return ASKED.test(clause) || SOMEONE_ELSES.test(own) || conditional(before); // prettier-ignore
 }
 
+/** AS-385 (I-F). A «no» that is not of the certificate: «no se preocupe», «no va a poder trabajar». */
+const NOT_OF_IT = /\bno\s+se\s+preocupe\b|\bno\s+(?:va|voy)\s+a\s+poder\b|\bno\s+puede\s+trabajar\b/giu; // prettier-ignore
+
 function denied(before: string): boolean {
-  const clause = before.split(CLAUSE).at(-1) ?? before;
+  const clause = before.replace(NOT_OF_IT, ' ').split(CLAUSE).at(-1) ?? before;
   const words = clause.split(/[^\p{L}]+/u).filter(Boolean);
   return words.slice(-DENIED_WITHIN_WORDS).some((word) => DENIAL.test(word));
 }
