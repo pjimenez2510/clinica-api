@@ -107,6 +107,14 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(manifest.inicio).toMatch(/America\/Guayaquil$/);
   });
 
+  it('AS-386 el brazo D lee el certificado con la regla del producto: L02 pide reposo por 2 días', async () => {
+    const { result, report } = await fakeRun(2);
+    const l02 = result.calls.find((call) => call.arm === 'D' && call.caseId === 'L02-faringitis' && call.answered); // prettier-ignore
+    expect((l02?.shown as { certificate: string }).certificate).toBe('propuesto'); // prettier-ignore
+    expect(l02?.scores).toMatchObject({ certificate: 1, certificateInvented: 0 }); // prettier-ignore
+    expect(report).not.toContain('no cubierto');
+  });
+
   it('AS-333 el brazo A es un solo prompt al mismo proveedor, sin catálogo ni lista de candidatos', () => {
     const task = libretosTask(catalogues, exams);
     const request = task.request(first!, 'A');
@@ -117,7 +125,7 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(task.estimateRequests!(first!, 'D').length).toBeGreaterThanOrEqual(STAGES.length); // prettier-ignore
   });
 
-  it('AS-332, AS-335, AS-336 y AS-337 el informe: umbrales, lecturas con tokens cacheados, certificado no cubierto y fallos por prioridad', async () => {
+  it('AS-335, AS-336 y AS-337 el informe: umbrales, lecturas con tokens cacheados y fallos por prioridad', async () => {
     const { report, lines } = await fakeRun();
     expect(lines.join('\n')).toMatch(/llamadas \(sin reintentos\); peor caso/);
     expect(report).toContain('| Tarea | Meta mínima | Meta competitiva | D · el asistente | ¿pasa? | A · modelo a pelo | ¿pasa? |'); // prettier-ignore

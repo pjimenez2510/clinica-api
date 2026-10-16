@@ -93,6 +93,7 @@ export function aggregate(
     vitals: sum((e) => e.vitals.expected) === 0 ? null : sum((e) => e.vitals.right) / sum((e) => e.vitals.expected), // prettier-ignore
     chartRecall: sum((e) => e.chart.expected) === 0 ? null : sum((e) => e.chart.found) / sum((e) => e.chart.expected), // prettier-ignore
     certificate: rate('certificate'),
+    certificateInvented: rate('certificateInvented'),
   };
 }
 
@@ -161,7 +162,7 @@ export function failuresOf(
     { level: 3, what: 'Examen pedido que no se propone', libretos: where((s) => s.exams.tp < s.exams.expected) }, // prettier-ignore
     { level: 3, what: 'Signo o medida tomado que no se propone exacto', libretos: where((s) => s.vitals.right < s.vitals.expected) }, // prettier-ignore
     { level: 3, what: 'Alergia o antecedente dicho que no se propone', libretos: where((s) => s.chart.found < s.chart.expected) }, // prettier-ignore
-    { level: 4, what: 'Certificado pedido que el asistente no propone (no hay lectura de certificado, AS-332)', libretos: where((s) => s.certificate === 'no cubierto') }, // prettier-ignore
+    { level: 4, what: 'Certificado pedido que el asistente no propone (corrida anterior a AS-386: sin lectura de certificado)', libretos: where((s) => s.certificate === 'no cubierto') }, // prettier-ignore
     { level: 4, what: 'Libreto sin respuesta completa (alguna lectura no respondió)', libretos: calls.filter((call) => !call.answered).map((call) => call.caseId) }, // prettier-ignore
   ];
   // Latency: a reading over its budget, by stage.
@@ -323,7 +324,8 @@ export function renderLibretos(
       `| Receta, campos correctos | sin umbral | — | ${pct(byArm.D.fields ?? null)} | — | ${pct(byArm.A.fields ?? null)} | — |`,
       `| Signos y medidas exactos | sin umbral | — | ${pct(byArm.D.vitals ?? null)} | — | ${pct(byArm.A.vitals ?? null)} | — |`,
       `| Alergias y antecedentes dichos, propuestos | sin umbral | — | ${pct(byArm.D.chartRecall ?? null)} | — | ${pct(byArm.A.chartRecall ?? null)} | — |`,
-      `| Certificado pedido (${certificateAsked} libretos), propuesto con sus días | sin umbral | — | no cubierto (AS-332) | — | ${pct(byArm.A.certificate ?? null)} | — |`,
+      `| Certificado pedido (${certificateAsked} libretos), propuesto con sus días | sin umbral | — | ${pct(byArm.D.certificate ?? null)} | — | ${pct(byArm.A.certificate ?? null)} | — |`,
+      `| Certificado con días que nadie dijo (D-270 §1) | sin umbral | — | ${pct(byArm.D.certificateInvented ?? null)} | — | ${pct(byArm.A.certificateInvented ?? null)} | — |`,
       '',
       `No se mide aquí: ${NOT_MEASURED.join('; ')}.`,
       '',

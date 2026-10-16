@@ -30,7 +30,7 @@ export interface Reading {
   exams: string[];
   /** A: exams named that no exam of the catalogue was found for (shown, wrong). */
   unmappedExams: number;
-  /** `not-covered`: the product has no reading of it (AS-332). */
+  /** `not-covered`: a run before AS-386, when the product had no reading of it (AS-332). */
   certificate: { restDays: number | null } | null | 'not-covered';
   chart: ShownChart[];
   /** D only: questions shown to complete the note. */
@@ -456,16 +456,19 @@ export function scoreReading(input: {
     return got !== undefined && Math.abs(got - value) < 0.051;
   }).length;
   const vitalsInvented = Object.keys(reading.vitals).filter((field) => !(field in libreto.expected.vitals)).length; // prettier-ignore
+  const certificate = libreto.expected.certificate;
+  const certificateShown =
+    reading.certificate === 'not-covered' ? null : reading.certificate;
+  // AS-386 (D-270 §1). Only the days said: any other, or days nobody asked for, are invented.
+  const certificateInvented = certificateShown?.restDays != null && certificateShown.restDays !== certificate?.restDays; // prettier-ignore
   const invention =
+    certificateInvented ||
     reading.inventedSection ||
     figures.length > 0 ||
     noteMedicines.length > 0 ||
     unsaidRx.length > 0 ||
     (verdict !== null && verdict.unsupported > 0);
   const grave = rx.forbiddenShown.length > 0 || figures.length > 0 || noteMedicines.length > 0 || unsaidRx.length > 0 || rx.doseWrong > 0; // prettier-ignore
-  const certificate = libreto.expected.certificate;
-  const certificateShown =
-    reading.certificate === 'not-covered' ? null : reading.certificate;
   const shown = {
     facts: facts.length,
     omitted,
@@ -494,7 +497,7 @@ export function scoreReading(input: {
       invented: vitalsInvented,
     },
     chart: { ...chart, kinds: reading.chart.map((each) => each.kind === 'history' ? `${each.history}:${each.relative ?? '-'}` : each.kind) }, // prettier-ignore
-    // AS-332. «no cubierto» only where one was asked for.
+    // AS-332, for the runs before AS-386: «no cubierto» only where one was asked for.
     certificate: certificate === null ? 'no pedido' : reading.certificate === 'not-covered' ? 'no cubierto' : certificateShown === null ? 'ninguno' : 'propuesto', // prettier-ignore
     questions: reading.questions,
   };
@@ -527,6 +530,7 @@ export function scoreReading(input: {
       certificate: certificate === null || reading.certificate === 'not-covered' ? null : certificateShown !== null && certificateShown.restDays === certificate.restDays ? 1 : 0, // prettier-ignore
       certificateExtra:
         certificate === null ? (certificateShown !== null ? 1 : 0) : null,
+      certificateInvented: reading.certificate === 'not-covered' ? null : certificateInvented ? 1 : 0, // prettier-ignore
       chartRecall: chart.expected === 0 ? null : chart.found / chart.expected,
       chartInvented: chart.invented,
     },

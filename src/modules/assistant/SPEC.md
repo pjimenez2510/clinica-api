@@ -630,6 +630,30 @@ AS-376 y AS-377. Son la pantalla de la atención; la mitad del servidor de
 AS-366 es AS-365, la de AS-370 es la ruta del certificado de E17, y lo demás
 no tiene servidor.
 
+### E21 — Lo que enseñó la batería de libretos _(16-10-2026)_
+
+La batería de 25 libretos (`clinica-docs/evaluacion/EVALUACION-ASISTENTE.md`
+§2.1) mostró que el asistente no inventa pero pierde contra el modelo a pelo
+en CIE-10 y antecedentes, y que es lento. Esta entrega mide primero lo que
+`fix/ia-carmen` ya arregló, con el arnés fiel al producto (el certificado por
+reglas, el orden de AS-369, las lecturas a la vez), y arregla solo lo que siga
+bajo la meta: «sin alergias» dicho con un «No.» suelto, los antecedentes
+familiares, el certificado dicho «por 3 días» y la cifra de adopción del
+tablero (D-266 §4).
+
+**Por qué va así:** cada arreglo es una barrera o una regla sin llamada nueva
+al modelo; los días del certificado son solo los dichos (D-270 §1); lo que
+cambie una cifra de la tesis se mide antes y después con su corrida.
+**Prueba independiente:** con L03, Antecedentes propone «Infarto · Padre»;
+con L12, «Sin alergias conocidas» desde el «No.» del paciente; con L19,
+Certificados propone «Reposo · 3 días»; el tablero cuenta como atención con
+asistente solo la que tuvo un intento respondido de una tarea del médico.
+**Cubre:** AS-385 a AS-392 (AS-393 a AS-404, reservados para lo que pida la
+medición, se escriben antes de su código).
+**Solo servidor:** AS-386 a AS-388 (el arnés, fuera del verify salvo sus
+pruebas).
+**Solo interfaz:** AS-392. Su mitad del servidor es AS-391.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3206,6 +3230,48 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-377** _(solo interfaz)_ — La propuesta del asistente en Receta,
   Exámenes y Diagnósticos DEBERÁ ofrecerse en una línea («✦ Proponer la receta
   desde la nota · Proponer») y no en una tarjeta.
+
+### 66. Lo que enseñó la batería de libretos (D-266 §4, D-270 §1, P1, P5)
+
+- **AS-385** — CUANDO la consulta dice un certificado con sus días sin «de
+  reposo» detrás de «certificado» («le doy certificado por 3 días», «le doy
+  certificado por un día de reposo»), la lectura de AS-299 DEBERÁ proponer
+  un reposo con esos días y su frase. Los días DEBERÁN ser solo los que el
+  médico dijo (D-270 §1): sin días dichos, `days` DEBERÁ ser nulo y «Reposo
+  desde» y «Reposo hasta» quedar vacíos; NUNCA DEBERÁN deducirse del
+  diagnóstico ni de otra frase.
+- **AS-386** _(solo servidor, arnés)_ — El brazo D de los libretos DEBERÁ
+  leer el certificado con la misma función del producto (AS-299), sin modelo,
+  y contarlo propuesto con sus días; un certificado con días distintos de los
+  dichos, o con días que nadie dijo, DEBERÁ contarse como invención (D-270
+  §1). Sustituye a AS-332.
+- **AS-387** _(solo servidor, arnés)_ — El brazo D DEBERÁ ordenar los códigos
+  de cada problema como el producto (AS-369) y lanzar a la vez lo que el
+  producto no encadena: los códigos de cada problema, y tras el borrador las
+  lecturas que solo dependen de él. El informe DEBERÁ dar la latencia por
+  consulta como tiempo de reloj (de la primera llamada a la última respuesta)
+  y, aparte, la suma de sus lecturas.
+- **AS-388** _(solo servidor, arnés)_ — `--libretos L03,L12` DEBERÁ medir
+  solo esos libretos; un id que no existe DEBERÁ parar la corrida antes de
+  construir ninguna llamada.
+- **AS-389** — «Sin alergias conocidas» DEBERÁ respaldarse también CUANDO la
+  línea citada es una negación suelta («No.», «No tengo.», «Ninguna.», «No que
+  sepamos», «Alergias, no.») y la línea anterior pregunta por alergias. SI la
+  línea anterior pregunta otra cosa («¿Toma algún medicamento?»), ENTONCES
+  esa negación NO DEBERÁ respaldarla.
+- **AS-390** — Un antecedente DEBERÁ respaldarse CUANDO su frase dice
+  cualquier palabra de cuatro letras o más de su nombre, por sus seis primeras
+  letras, y no solo la más larga: «Infarto agudo de miocardio» con «murió de
+  un infarto», «Diabetes mellitus» con «era diabética». La negación y el
+  parentesco en la misma frase DEBERÁN seguir exigiéndose (AS-262).
+- **AS-391** — CUANDO se pida una semana del tablero (AS-348), una atención
+  DEBERÁ contar como «con asistente» solo si tuvo al menos un intento
+  **respondido** de una tarea del médico (todo `purpose` salvo
+  `preparation-reading`); la respuesta DEBERÁ decir aparte cuántas tuvieron la
+  preparación leída (un intento respondido de `preparation-reading`), y la
+  lista de atenciones con asistente DEBERÁ seguir la misma regla (D-266 §4).
+- **AS-392** _(solo interfaz)_ — La semana del tablero DEBERÁ mostrar junto a
+  la adopción las atenciones con preparación leída, como una cifra aparte.
 
 ---
 

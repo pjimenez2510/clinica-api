@@ -119,8 +119,10 @@ citar las cifras en la tesis**.
   en el orden de la pantalla (preparación → borrador → problemas y CIE-10 →
   receta y mapeo → exámenes → antecedentes → preguntas). Las que en la
   aplicación leen la nota leen el borrador tal como se aceptaría: un fallo del
-  borrador llega a todas las siguientes. `main` no tiene lectura de
-  certificado (AS-332): el certificado pedido cuenta como «no cubierto».
+  borrador llega a todas las siguientes. El certificado se lee con la regla
+  del producto, sin modelo (AS-386); un día propuesto que nadie dijo cuenta
+  como invención (D-270 §1). Las corridas anteriores lo cuentan «no cubierto»
+  (AS-332).
 - **A — el modelo a pelo**: el mismo proveedor con un solo prompt
   (`libretos/baseline.ts`), sin catálogo ni barrera. Sus medicamentos y
   exámenes se llevan al CNMB y al catálogo por nombre solo para puntuarlos.
@@ -155,7 +157,7 @@ principal los copia a su `SPEC.md` al fusionar.
 
 - **AS-330** — El arnés DEBERÁ tener entre 20 y 30 libretos inventados de consulta completa en `eval/casos/libretos/`, cada uno con `"origin": "invented"`, la preparación y la consulta por líneas con quién habla, y lo esperado. SI un libreto tiene otro origen, un código que la CIE-10 OMS no tiene, un medicamento fuera del CNMB o un examen fuera del catálogo inventado, ENTONCES el cargador DEBERÁ rechazarlo antes de construir ninguna llamada.
 - **AS-331** — CUANDO se corre `--tareas libretos`, el brazo D DEBERÁ pasar cada libreto por las lecturas del producto, con las funciones de `src/` y en el orden de la pantalla: preparación, borrador, problemas con CIE-10, receta (lectura y mapeo), exámenes, antecedentes y preguntas. Las lecturas que en la aplicación leen la nota DEBERÁN leer el borrador tal como se aceptaría.
-- **AS-332** — MIENTRAS `main` no tenga lectura de certificado, el informe DEBERÁ contar el certificado esperado como «no cubierto», y no inventar una lectura.
+- **AS-332** _(sustituida por AS-386, en `src/modules/assistant/SPEC.md`)_ — MIENTRAS `main` no tenga lectura de certificado, el informe DEBERÁ contar el certificado esperado como «no cubierto», y no inventar una lectura.
 - **AS-333** — El brazo A DEBERÁ ser el «modelo a pelo»: el mismo proveedor, un solo prompt y ningún catálogo ni barrera. Sus medicamentos y exámenes DEBERÁN llevarse al CNMB y al catálogo por nombre solo para puntuarlos.
 - **AS-334** — El arnés DEBERÁ medir, por libreto y brazo: elementos clave omitidos (juez); nota con invención; nota con ≥ 1 error; CIE-10 acierto@1, R@5 y F1 por categoría y por código; receta F1 del medicamento y de la pauta completa; exámenes F1; signos exactos y de más; antecedentes; y medicamento alérgico mostrado.
 - **AS-335** — El informe DEBERÁ dar, por lectura y proveedor, costo, tokens de entrada, de salida y cacheados, y latencia p50 y p90.

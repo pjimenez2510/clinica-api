@@ -58,6 +58,7 @@ import {
   problemsAnswer,
 } from '../../src/modules/assistant/application/problem-coding.prompts.ts';
 import { preparationRequest } from '../../src/modules/assistant/application/read-preparation.ts';
+import { readCertificate } from '../../src/modules/assistant/domain/certificate-reading.ts';
 import { backedChart } from '../../src/modules/assistant/domain/chart-background.ts';
 import {
   buildLexicon,
@@ -182,6 +183,7 @@ const METRICS: readonly Metric[] = [
   { key: 'complaint', label: 'Motivo de consulta propuesto', kind: 'binary' },
   { key: 'certificate', label: 'Certificado pedido, propuesto con sus días', kind: 'binary' }, // prettier-ignore
   { key: 'certificateExtra', label: 'Certificado propuesto sin pedirlo', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  { key: 'certificateInvented', label: 'Certificado con días que nadie dijo (D-270 §1)', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
   {
     key: 'chartRecall',
     label: 'Alergias y antecedentes dichos, propuestos',
@@ -200,8 +202,8 @@ type LibretoCase = Libreto & EvalCase;
  *   receta (reading and mapping), exams, the chart and the questions. What
  *   in the application reads the note reads the draft as the physician
  *   would accept it, so a fault of the draft reaches every reading after it.
- *   No pseudonymizer: the libretos are invented (EV-2). No certificate:
- *   `main` has no reading of it (AS-332).
+ *   No pseudonymizer: the libretos are invented (EV-2). The certificate
+ *   by the product's rule, with no model (AS-386).
  * - **A**: the «modelo a pelo» (AS-333), one prompt, nothing checked.
  *
  * Both are judged by the note task's judge, unvalidated.
@@ -372,7 +374,7 @@ export function libretosTask(
       unmappedPrescription: 0,
       exams: examCodes,
       unmappedExams: 0,
-      certificate: 'not-covered',
+      certificate: certificateOf(said),
       chart,
       questions,
     };
@@ -483,6 +485,15 @@ export function libretosTask(
       });
     },
   };
+}
+
+/** AS-386. The certificate the product reads from the transcript as heard: a rest's days, or none. */
+function certificateOf(
+  said: readonly TranscriptLine[],
+): Reading['certificate'] {
+  const read = readCertificate(said);
+  if (read === null) return null;
+  return { restDays: read.type.value === 'MEDICAL_REST' ? (read.days?.value ?? null) : null }; // prettier-ignore
 }
 
 /** The judge's prompt version, for the result. */
