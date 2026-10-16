@@ -146,10 +146,15 @@ function normalised(date: string): string {
  * was said — as the phrase writes them. A date rewritten in another form
  * («15 de marzo» as «15/03») is marked too: the safe side.
  */
-export function datesNotSaid(phrase: string, said: string): string[] {
+export function datesNotSaid(
+  phrase: string,
+  said: string,
+  /** AS-368. Where a scale «N de M» counts: the phrase's own line(s). */
+  scalesSaidIn: string = said,
+): string[] {
   const heard = new Set([...said.matchAll(ANY_DATE)].map((match) => normalised(match[0]))); // prettier-ignore
   // AS-290. «un 3 de 10» is a scale, written 3/10: said, not a date.
-  for (const [, part, whole] of said.matchAll(/\b(\d{1,2})\s+(?:de|sobre)\s+(\d{1,2})\b/gi)) {
+  for (const [, part, whole] of scalesSaidIn.matchAll(/\b(\d{1,2})\s+(?:de|sobre)\s+(\d{1,2})\b/gi)) {
     heard.add(normalised(`${part}/${whole}`));
   } // prettier-ignore
   return [...phrase.matchAll(ANY_DATE)]

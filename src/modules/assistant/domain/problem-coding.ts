@@ -238,6 +238,21 @@ export interface DiagnosisProposal {
   demo: boolean;
 }
 
+/**
+ * AS-369. The codes whose whole catalogue title is in what the physician said
+ * («Cistitis aguda» in «…, una cistitis aguda») go first, each group in its
+ * order. A rule, never a call: the model already chose the candidates.
+ */
+export function namedFirst<C extends OfferedCode>(
+  candidates: readonly C[],
+  said: string,
+): C[] {
+  const words = (text: string) => ` ${foldText(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `; // prettier-ignore
+  const phrase = words(said);
+  const named = (candidate: C) => phrase.includes(words(candidate.display));
+  return [...candidates.filter(named), ...candidates.filter((each) => !named(each))]; // prettier-ignore
+}
+
 /** AS-267. Chapter XVIII of the ICD-10: symptoms, signs and abnormal findings. */
 const SYMPTOM = /^R\d/i;
 

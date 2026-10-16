@@ -313,8 +313,9 @@ una, la revisión siguiente ya no la trae.
 **Cubre:** AS-118 a AS-133.
 **Solo servidor:** AS-124 (lo que no llega al log), AS-126 (el arnés, fuera del
 verify) y AS-127 (el guion). La pantalla los ve como AS-123 y AS-129.
-**Solo interfaz:** AS-118, AS-129 a AS-133. Son el bloque en la pestaña Nota,
-pedir al detener y revisar de nuevo al escribir; su mitad del servidor es
+**Solo interfaz:** AS-118, AS-128 a AS-133. Son el bloque en la pestaña Nota
+(«Sugerir preguntas» y «Podría preguntar», AS-128, probado en
+`NoteToComplete.spec.ts`), pedir al detener y revisar de nuevo al escribir; su mitad del servidor es
 AS-119, AS-122 y AS-123, que ya se prueban con esos números.
 
 ### E10 — Revisión al firmar _(E1, 12-10-2026)_
@@ -605,6 +606,29 @@ AS-318.
 **Pendiente:** AS-322 (las lecturas usan la etiqueta) toca la lectura de la
 preparación, el borrador y las preguntas, que lleva `fix/ia-carmen`; se
 construye tras fusionarla.
+
+### E20 — La atención con menos ruido, y lo que dejó abierto Carmen _(D-267 §5, 16-10-2026)_
+
+El autor aprobó una maqueta de la atención con menos ruido (D-267 §5): la
+cabecera del paciente compacta, «Faltan N» en lugar del bloque «Para firmar»,
+un solo control de voz con una píldora de grabación fija y sutil, un botón
+principal por pantalla, la receta en filas numeradas y la propuesta del
+asistente en una línea. Con ella se cierran tres cosas que la prueba de Carmen
+dejó abiertas: el perímetro abdominal dicho dos veces (74 y luego 64) salía
+como uno solo, un «3 de 10» admitía cualquier «3/10» de la nota, y «cistitis
+aguda» dicha por su nombre salía tras N39.0.
+
+**Por qué va así:** lo dudoso se muestra con sus frases y se elige con un
+toque, nunca solo (P1, P5); el orden del CIE-10 es una regla sin llamada nueva.
+**Prueba independiente:** con la transcripción de Carmen, la preparación
+propone el perímetro abdominal en ámbar con «74 centímetros» y «64
+centímetros»; Diagnósticos pone N30.0 primero; la atención se recorre a 390,
+820 y 1440 px con la cabecera compacta y la píldora fija.
+**Cubre:** AS-365 a AS-377.
+**Solo interfaz:** AS-366, AS-370, AS-371, AS-372, AS-373, AS-374, AS-375,
+AS-376 y AS-377. Son la pantalla de la atención; la mitad del servidor de
+AS-366 es AS-365, la de AS-370 es la ruta del certificado de E17, y lo demás
+no tiene servidor.
 
 ## Criterios de éxito
 
@@ -3128,6 +3152,60 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   desarrollo, la proporción de líneas bien atribuidas al mostrarse y al
   final, rotulada como exploratoria; la medición con voces de la clínica
   queda en D-265 §1.
+
+### 65. La atención con menos ruido, y lo que dejó abierto Carmen (D-267 §5, D-265 §2, P1, P5)
+
+- **AS-365** — SI la conversación de la preparación dice para un mismo signo
+  dos valores distintos en frases distintas que no dijo el paciente («perímetro
+  abdominal, 74 centímetros» y luego «64 centímetros»), los lea el modelo o
+  sólo las reglas de AS-251 sobre la transcripción, ENTONCES el sistema
+  DEBERÁ proponerlo aparte como **repetido** (`repeated`: el campo y cada
+  valor con su frase y su inicio, en orden), y NO DEBERÁ ponerlo entre los
+  valores propuestos ni entre los dudosos. Nunca se elige uno solo.
+- **AS-366** _(solo interfaz)_ — Un valor repetido DEBERÁ verse en ámbar con
+  cada valor y su frase, y NO DEBERÁ llenar su casilla hasta que quien prepara
+  toque el que vale.
+- **AS-367** — Las reglas de lectura de los signos DEBERÁN tomar por
+  «perímetro» la palabra que el reconocedor escribió terminada en «-ímetro»
+  antes de «abdominal», «cefálico» o «craneal» («benímetro abdominal»), salvo
+  las unidades («centímetro», «milímetro»), y por nada más: «diámetro
+  abdominal» es otra medida.
+- **AS-368** — Un «N de M» dicho DEBERÁ valer sólo para la «N/M» de la frase
+  del borrador que cita esa línea o la que la precede (AS-290): otra «3/10» de
+  la nota, en una frase que cita otra línea, sigue marcada «Nadie lo dijo».
+- **AS-369** — Entre los códigos propuestos para un problema, los cuyo título
+  del catálogo está entero en la frase del problema («cistitis aguda» en «una
+  infección de vías urinarias baja, una cistitis aguda») DEBERÁN ir primero,
+  en su orden; los demás, detrás y en el suyo. Sin llamada nueva al modelo.
+- **AS-370** _(solo interfaz)_ — MIENTRAS la pestaña Certificado está abierta
+  y la escucha añade líneas, la pantalla DEBERÁ volver a pedir el certificado
+  dicho (AS-299).
+- **AS-371** _(solo interfaz)_ — La cabecera del paciente DEBERÁ decir en el
+  teléfono, en tres líneas, la sede y la hora; el nombre con su menú ⋯; y la
+  edad, el sexo y la cédula. Debajo, los avisos en píldoras, con las alergias
+  **una sola vez**. «Ficha completa», «Historial» y «Descargar resumen» DEBERÁN
+  ir en el menú ⋯ en el teléfono y como botones terciarios en el escritorio.
+- **AS-372** _(solo interfaz)_ — «Faltan N» DEBERÁ abrir la lista de lo que
+  falta para firmar, cada punto con un enlace a su pestaña, y reemplazar la
+  lista «Para firmar» del final de la atención.
+- **AS-373** _(solo interfaz)_ — La atención DEBERÁ tener **un solo control de
+  voz**, en la cabecera y con contorno: «Escuchar», o «Dictar» cuando no se
+  ofrece «Escuchar» (D-264). SI el paciente no autorizó grabar, ENTONCES el
+  motivo DEBERÁ ir en una ayuda emergente del control, no en un párrafo.
+- **AS-374** _(solo interfaz)_ — MIENTRAS se graba, DEBERÁ verse una píldora
+  fija con un punto rojo que late, el tiempo, pausa y «Detener», arriba en el
+  escritorio y abajo en el teléfono, también al desplazarse por la pestaña.
+- **AS-375** _(solo interfaz)_ — Cada pestaña de la atención DEBERÁ tener como
+  mucho un botón principal en color: «Firmar» o la acción final de la pestaña.
+  «Guardar borrador» es secundario; «Marcar como principal» y editar,
+  terciarios; quitar, un icono rojo.
+- **AS-376** _(solo interfaz)_ — La receta DEBERÁ ser una sola tarjeta con
+  cada medicamento en una fila numerada separada por una línea, los campos
+  cortos en una fila y «+ Indicaciones» que se abre al tocarlo; sin tarjetas
+  dentro de tarjetas.
+- **AS-377** _(solo interfaz)_ — La propuesta del asistente en Receta,
+  Exámenes y Diagnósticos DEBERÁ ofrecerse en una línea («✦ Proponer la receta
+  desde la nota · Proponer») y no en una tarjeta.
 
 ---
 

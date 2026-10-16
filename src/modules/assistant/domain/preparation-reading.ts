@@ -94,6 +94,12 @@ export interface Doubtful {
   named: DictatedVitalField;
 }
 
+/** AS-365. A reading said with two values or more: each with its phrase, in order. */
+export interface Repeated {
+  field: DictatedVitalField;
+  said: { value: number; startMs: number; quote: string }[];
+}
+
 export interface PreparationProposal {
   values: Partial<Record<DictatedVitalField, Provenanced<number>>>;
   heightPosition: Provenanced<HeightPosition> | null;
@@ -101,6 +107,11 @@ export interface PreparationProposal {
   unclear: DictatedVitalField[];
   /** AS-295. Proposed apart: its phrase names another sign. */
   doubtful: Doubtful[];
+  /**
+   * AS-365. Proposed apart: said with two values; nobody chose one. Optional
+   * only so the harness's fixed proposals (`eval/`) need not name it.
+   */
+  repeated?: Repeated[];
   /**
    * AS-249, AS-282. The reason proposed (`text`): its wording if the barrier
    * believes it, else the patient's whole sentence, which is always its source
@@ -246,13 +257,19 @@ export function readPreparationAnswer(input: {
     ]);
   }
 
+  // AS-365. Two values the model gave for one field in two lines are shown,
+  // not dropped; two in one line («pulso 80, no, 84») stay unclear (AS-248).
+  const twice = [...found].filter(([field, proposed]) => !unclear.has(field) && new Set(proposed.map((each) => each.value)).size === proposed.length && proposed.length > 1 && new Set(proposed.map((each) => each.startMs)).size === proposed.length); // prettier-ignore
+  for (const [field] of twice) found.delete(field);
   const values = settled(found, unclear);
+  const repeated = repeatedIn(values, lines, speakers, twice);
   const heightPosition = positionOf(answer, values, markers, restore);
   // AS-295. One doubt per field, and none where a value is believed or unclear.
   const doubtful = doubts.filter(
     (doubt, at) =>
       values[doubt.field] === undefined &&
       !unclear.has(doubt.field) &&
+      !repeated.some((each) => each.field === doubt.field) &&
       doubts.findIndex((each) => each.field === doubt.field) === at,
   );
 
@@ -261,6 +278,7 @@ export function readPreparationAnswer(input: {
     heightPosition,
     unclear: [...unclear],
     doubtful,
+    repeated,
     complaint: complaintOf(answer, markers, speakers, lines, restore),
     speakers,
   };
@@ -295,6 +313,23 @@ export function readPreparationByRules(
     }
     values[field] = { value, startMs: saying[0]!.startMs, quote: saying[0]!.text }; // prettier-ignore
   }
+  const repeated = repeatedIn(
+    values,
+    lines,
+    lines.map(() => 'other'),
+    [],
+  );
+  // AS-365 (revisión). What the whole reading left unclear may be a reading
+  // said twice: each line alone, two values or more in two lines or more.
+  for (const field of [...unclear]) {
+    const said = lines.flatMap((line) => {
+      const value = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      return value === undefined ? [] : [{ value, startMs: line.startMs, quote: line.text }]; // prettier-ignore
+    });
+    if (new Set(said.map((each) => each.value)).size < 2) continue;
+    unclear.delete(field);
+    repeated.push({ field, said });
+  }
   return {
     values,
     heightPosition: read.heightPosition
@@ -302,9 +337,78 @@ export function readPreparationByRules(
       : null,
     unclear: [...unclear],
     doubtful: [],
+    repeated,
     complaint: null,
     speakers: lines.map(() => null),
   };
+}
+
+/**
+ * AS-365. The readings said with another value too: the ones the model gave
+ * twice (`twice`) and, for each believed value, another number a line that the
+ * patient did not say gives to the same field by the rules of AS-247. A field
+ * found so leaves `values` (mutated): nobody chose which one holds.
+ */
+function repeatedIn(
+  values: PreparationProposal['values'],
+  lines: readonly TranscriptLine[],
+  speakers: readonly (Speaker | null)[],
+  twice: readonly [DictatedVitalField, Provenanced<number>[]][],
+): Repeated[] {
+  const repeated: Repeated[] = twice.map(([field, proposed]) => ({
+    field,
+    said: proposed
+      .filter(
+        (
+          each,
+        ): each is Provenanced<number> & { startMs: number; quote: string } =>
+          each.startMs !== null && each.quote !== null,
+      ) // prettier-ignore
+      .map(({ value, startMs, quote }) => ({ value, startMs, quote }))
+      .sort((a, b) => a.startMs - b.startMs),
+  }));
+  for (const [field, believed] of Object.entries(values) as [
+    DictatedVitalField,
+    Provenanced<number>,
+  ][]) {
+    // prettier-ignore
+    // The rules of AS-251 on each line alone: «110 sobre 70» gives the
+    // systolic 110 and never 70, which owning by the topic would (revisión
+    // en pantalla).
+    const others = lines.flatMap((line, at) => {
+      if (speakers[at] === 'patient' || line.startMs === believed.startMs) return []; // prettier-ignore
+      const alone = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      // Revisión G1: a line that says only the number («64 centímetros»)
+      // after one that names the sign («El perímetro abdominal…») is a reading
+      // too, owned as `ownedBy` owns it — but never for a pressure, whose topic
+      // owns both of its numbers.
+      const values = alone !== undefined ? [alone] : [...new Set(saidIn(line.text, field))]
+        .filter((said) => singleOwner(field, said, line, lines[at - 1]))
+        .map((said) => measured(field, said, 'none'))
+        .filter((value): value is number => value !== null); // prettier-ignore
+      return values
+        .filter((value) => value !== believed.value)
+        .map((value) => ({ value, startMs: line.startMs, quote: line.text }));
+    });
+    if (others.length === 0 || believed.startMs === null || believed.quote === null) continue; // prettier-ignore
+    delete values[field];
+    repeated.push({
+      field,
+      said: [...others, { value: believed.value, startMs: believed.startMs, quote: believed.quote }].sort((a, b) => a.startMs - b.startMs), // prettier-ignore
+    });
+  }
+  return repeated;
+}
+
+/** Revisión G1. `ownedBy`, for a sign whose topic owns that sign alone. */
+function singleOwner(
+  field: DictatedVitalField,
+  said: number,
+  line: TranscriptLine,
+  before: TranscriptLine | undefined,
+): boolean {
+  const owner = ownersOf(`${before?.text ?? ''} ${line.text}`, said).at(-1);
+  return owner?.fields.length === 1 && ownedBy(field, said, line.text, line, before); // prettier-ignore
 }
 
 /** AS-247. The phrase is in its line, as whole words, compared folded. */

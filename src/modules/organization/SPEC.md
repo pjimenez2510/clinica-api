@@ -312,25 +312,30 @@ paso falta y lleva a su pantalla.
 
 ### El menú agrupado y la puesta en marcha (REQ-118, REQ-042; D-205 §5)
 
-- **OR-037** — El menú lateral DEBERÁ mostrar sus entradas en grupos con
-  rótulo, todos desplegados y sin entradas que se pliegan, en este orden y con
-  estas entradas:
+- **OR-037** — El menú lateral DEBERÁ mostrar «Operación» siempre abierta y
+  «Reportes» y «Administración» plegables; Administración DEBERÁ agrupar sus
+  entradas en las subsecciones plegables Clínica · Personas · Agenda ·
+  Atención · Facturación · Privacidad. CUANDO la ruta abierta pertenezca a un
+  grupo o subsección plegados, el menú DEBERÁ abrirlos; el menú DEBERÁ recordar
+  en el navegador lo que se abrió (D-267 §3). Las entradas, en este orden:
 
   | Grupo | Entradas, en orden |
   |---|---|
   | Operación | Panel · Agenda · Pacientes · Tablero del día · Órdenes y resultados · Facturación · Sala de espera |
-  | Consulta y reportes | Catálogo CIE-10 · Inasistencia · Llegadas tardías · Bitácora y MSP |
-  | Administración · Clínica | Puesta en marcha · Establecimiento · Sedes y consultorios · Feriados y parámetros |
-  | Administración · Personas | Cuentas · Roles y permisos · Profesionales |
-  | Administración · Agenda | Especialidades y duraciones · Horarios |
-  | Administración · Atención | Plantilla de nota · Exámenes · Identidad de los documentos |
-  | Administración · Facturación | Prestaciones y precios · Caja: medios de pago e IVA · Firma electrónica |
-  | Administración · Privacidad | Aviso de privacidad · Solicitudes sobre datos |
+  | Reportes | Catálogo CIE-10 · Inasistencia · Llegadas tardías · Calidad del asistente · Bitácora y MSP |
+  | Administración › Clínica | Puesta en marcha · Establecimiento · Sedes y consultorios · Feriados y parámetros |
+  | Administración › Personas | Cuentas · Roles y permisos · Profesionales |
+  | Administración › Agenda | Especialidades · Horarios |
+  | Administración › Atención | Plantilla de nota · Identidad de los documentos |
+  | Administración › Facturación | Servicios · Pagadores · Caja: medios de pago e IVA · Firma electrónica |
+  | Administración › Privacidad | Aviso de privacidad · Solicitudes sobre datos |
 
   Cada entrada conserva su permiso; «Órdenes y resultados», su cuenta de
   críticos (ORD-165).
   > El orden de Administración es el de puesta en marcha. «Funciones» (D-207
-  > §7) no existe todavía y no se reserva sitio.
+  > §7) no existe todavía y no se reserva sitio. Reescrito el 16-10-2026 tras
+  > `feat/ux-papel-y-orden` (pendiente 7 de su plan); la tabla es la de
+  > `clinica-web/app/shared/navigation/sidebar-menu.ts`.
 - **OR-038** — MIENTRAS la sesión no tenga el permiso de ninguna entrada de un
   grupo, el menú NO DEBERÁ mostrar ese grupo ni su rótulo.
   > Cerrado por defecto (REQ-118, ESTÁNDAR-UI §12.4): un rótulo sin entradas
