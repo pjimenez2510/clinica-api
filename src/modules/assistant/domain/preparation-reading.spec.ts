@@ -582,3 +582,85 @@ describe('AS-295 a value whose phrase names another sign is proposed apart, as d
     expect(read.unclear).toEqual(['respiratoryRate']);
   });
 });
+
+describe('AS-365 a reading said twice with two values is proposed apart, as repeated', () => {
+  const tail = [
+    'Temperatura 37.2, saturación de oxígeno 98%.',
+    'Suba hacia la balanza, pesa 58 kilos, la talla 162 centímetros de pie.',
+    'Y la cintura, benímetro abdominal, 74 centímetros.',
+    'Listo, esperen a la sala, ya le llaman la doctora.',
+    'El perímetro abdominal...',
+    '64 centímetros y frecuencia respiratoria 16.',
+  ];
+  const lines = [...CARMEN.map((line) => line.text), ...tail].map(
+    (text, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text }),
+  );
+  const speakers = lines.map((_, at) => ({
+    line: `L${at + 1}`,
+    speaker: [3, 4, 5, 7].includes(at) ? ('patient' as const) : ('nursing' as const), // prettier-ignore
+  }));
+  const read = (values: AnsweredPreparation['values'], at = lines) =>
+    readPreparationAnswer({
+      answer: {
+        lines: speakers,
+        values,
+        heightPosition: null,
+        complaint: null,
+      },
+      lines: at,
+      markers: conversationOf(at).markers,
+      restore: (text) => text,
+    });
+  const said64 = { field: 'abdominalCircumferenceCm', line: 'L20', quote: '64 centímetros', said: 64, unit: 'cm' } as const; // prettier-ignore
+
+  it('AS-365 Carmen: the model proposes 64 and the transcript also says 74 → neither is proposed, both shown with their phrase', () => {
+    const got = read([said64]);
+
+    expect(got.values.abdominalCircumferenceCm).toBeUndefined();
+    expect(got.doubtful).toEqual([]);
+    expect(got.unclear).not.toContain('abdominalCircumferenceCm');
+    expect(got.repeated).toEqual([
+      {
+        field: 'abdominalCircumferenceCm',
+        said: [
+          { value: 74, startMs: 80_000, quote: 'Y la cintura, benímetro abdominal, 74 centímetros.' }, // prettier-ignore
+          { value: 64, startMs: 95_000, quote: '64 centímetros' },
+        ],
+      },
+    ]);
+  });
+
+  it('AS-365 the model proposing both values gives them as repeated, not as unclear', () => {
+    const got = read([
+      { field: 'abdominalCircumferenceCm', line: 'L17', quote: '74 centímetros', said: 74, unit: 'cm' }, // prettier-ignore
+      said64,
+    ]);
+
+    expect(got.unclear).not.toContain('abdominalCircumferenceCm');
+    expect(got.repeated?.map((each) => each.said.map((one) => one.value))).toEqual([[74, 64]]); // prettier-ignore
+  });
+
+  it('AS-365 control: the same value said twice is proposed, and nothing is repeated', () => {
+    const same = lines.map(
+      (line, at) =>
+      at === 16 ? { ...line, text: 'Y la cintura, benímetro abdominal, 64 centímetros.' } : line, // prettier-ignore
+    );
+    const got = read([said64], same);
+
+    expect(got.values.abdominalCircumferenceCm?.value).toBe(64);
+    expect(got.repeated).toEqual([]);
+  });
+
+  it('AS-365 what the patient says is not a second reading', () => {
+    const patient = lines.map(
+      (line, at) =>
+      at === 7 ? { ...line, text: 'En la casa me midieron el perímetro abdominal, 80 centímetros.' } // prettier-ignore
+        : at === 16 ? { ...line, text: 'Y la cintura.' } : line, // prettier-ignore
+    );
+    const got = read([said64], patient);
+
+    expect(got.values.abdominalCircumferenceCm?.value).toBe(64);
+
+    expect(got.repeated).toEqual([]);
+  });
+});

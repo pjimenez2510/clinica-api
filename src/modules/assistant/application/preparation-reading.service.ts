@@ -70,8 +70,9 @@ export interface PreparationRequester {
 /** AS-245. What the screen receives: the proposal, the lines it was read from, and by whom. */
 export interface PreparationReading extends Omit<
   PreparationProposal,
-  'speakers'
+  'speakers' | 'repeated'
 > {
+  repeated: NonNullable<PreparationProposal['repeated']>;
   reader: 'assistant' | 'rules';
   demo: boolean;
   lines: (TranscriptLine & { speaker: Speaker | null })[];
@@ -139,6 +140,7 @@ export class PreparationReadingService {
     const { speakers, ...rest } = read;
     return {
       ...rest,
+      repeated: rest.repeated ?? [],
       reader: proposal ? 'assistant' : 'rules',
       demo: proposal !== null && this.demo,
       lines: sentences.map((line, at) => ({ ...line, speaker: speakers[at] ?? null })), // prettier-ignore

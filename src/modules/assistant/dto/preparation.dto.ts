@@ -49,6 +49,19 @@ export const preparationReadingSchema = z.object({
       named: field,
     }),
   ),
+  /** AS-365. Said with two values or more: each with its phrase; nobody chose one. */
+  repeated: z.array(
+    z.object({
+      field,
+      said: z.array(
+        z.object({
+          value: z.number(),
+          startMs: z.number().int(),
+          quote: z.string(),
+        }),
+      ),
+    }),
+  ),
   /** AS-249, AS-282. The reason proposed, and the patient's sentence it comes from. */
   complaint: z
     .object({ text: z.string(), quote: z.string(), startMs: z.number().int() })
