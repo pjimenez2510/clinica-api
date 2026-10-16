@@ -56,6 +56,7 @@ export interface Attempt extends Omit<CallKey, 'provider'> {
   inputTokens?: number | null;
   outputTokens?: number | null;
   cacheReadTokens?: number | null;
+  cacheWriteTokens?: number | null;
 }
 
 export interface CallResult {
@@ -147,6 +148,7 @@ export class TaggingStore implements AiRunStore {
       inputTokens: run.inputTokens,
       outputTokens: run.outputTokens,
       cacheReadTokens: run.cacheReadTokens,
+      cacheWriteTokens: run.cacheWriteTokens,
     });
   }
 

@@ -184,7 +184,7 @@ export function failuresOf(
 
 /** AS-335. Per stage: calls, errors, latency, cost and tokens, cached ones apart. */
 function stageTable(attempts: readonly Attempt[], provider: string): string[] {
-  const rows = ['| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Tasa de caché | Salida |', '|---|---|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
+  const rows = ['| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
   const purposes = [...STAGES, 'eval-libretos-base', 'eval-juez'];
   for (const purpose of purposes) {
     const own = attempts.filter((a) => a.purpose === purpose && a.measured === provider); // prettier-ignore
@@ -197,7 +197,7 @@ function stageTable(attempts: readonly Attempt[], provider: string): string[] {
     const input = total((a) => a.inputTokens);
     const cached = total((a) => a.cacheReadTokens);
     const errors = own.length - ok.length;
-    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${input + cached === 0 ? '—' : pct(cached / (input + cached))} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
+    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${own.some((a) => a.cacheWriteTokens !== undefined) ? total((a) => a.cacheWriteTokens) : 'no registrado'} | ${input + cached === 0 ? '—' : pct(cached / (input + cached))} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
   }
   return rows;
 }
