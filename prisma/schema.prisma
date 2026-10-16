@@ -187,22 +187,22 @@ model User {
   /// Money. Two lists over `charge_item` and not one, because raising a charge
   /// and authorising a discount above the role's ceiling are two acts by two
   /// people — the second pair of eyes only counts if it is a different pair.
-  chargeItemsCreated  ChargeItem[]               @relation("ChargeItemAuthor")
-  chargeItemsChanged  ChargeItem[]               @relation("ChargeItemChanger")
-  pricesChanged       Price[]                    @relation("PriceChanger")
-  tariffsPublished    TariffPublication[]        @relation("TariffPublisher")
-  discountsAuthorised ChargeItem[]               @relation("ChargeItemDiscountAuthoriser")
-  discountsApplied    ChargeItem[]               @relation("ChargeItemDiscountApplier")
-  invoicesIssued      Invoice[]                  @relation("InvoiceIssuer")
-  voucherMailings     ElectronicVoucherMailing[]
-  creditNotesIssued   CreditNote[]               @relation("CreditNoteIssuer")
-  accountsChanged     PatientAccount[]           @relation("PatientAccountChanger")
-  invoicesChanged     Invoice[]                  @relation("InvoiceChanger")
-  creditNotesChanged  CreditNote[]               @relation("CreditNoteChanger")
+  chargeItemsCreated             ChargeItem[]               @relation("ChargeItemAuthor")
+  chargeItemsChanged             ChargeItem[]               @relation("ChargeItemChanger")
+  pricesChanged                  Price[]                    @relation("PriceChanger")
+  tariffsPublished               TariffPublication[]        @relation("TariffPublisher")
+  discountsAuthorised            ChargeItem[]               @relation("ChargeItemDiscountAuthoriser")
+  discountsApplied               ChargeItem[]               @relation("ChargeItemDiscountApplier")
+  invoicesIssued                 Invoice[]                  @relation("InvoiceIssuer")
+  voucherMailings                ElectronicVoucherMailing[]
+  creditNotesIssued              CreditNote[]               @relation("CreditNoteIssuer")
+  accountsChanged                PatientAccount[]           @relation("PatientAccountChanger")
+  invoicesChanged                Invoice[]                  @relation("InvoiceChanger")
+  creditNotesChanged             CreditNote[]               @relation("CreditNoteChanger")
   /// BI-306. The «próximo número» of an emission point someone fixed.
-  emissionPointNumberingsChanged EmissionPointNumbering[] @relation("EmissionPointNumberingChanger")
+  emissionPointNumberingsChanged EmissionPointNumbering[]   @relation("EmissionPointNumberingChanger")
   /// SRI-109. The vouchers returned with the 45 someone renumbered.
-  voucherRenumberings VoucherRenumbering[] @relation("VoucherRenumberer")
+  voucherRenumberings            VoucherRenumbering[]       @relation("VoucherRenumberer")
 
   /// REQ-090. Who loaded each issuer certificate (SRI-082).
   signingCertificatesUploaded SigningCertificate[] @relation("SigningCertificateUploader")
@@ -251,11 +251,13 @@ model User {
   paymentsReversed Payment[]     @relation("PaymentReverser")
   cashSessions     CashSession[] @relation("CashSessionOwner")
 
-  aiSuggestionsDecided AiSuggestion[]      @relation("AiSuggestionDecidedBy")
-  listeningsStarted    ListeningSession[]
-  noteDraftsRequested  NoteDraft[]
-  noteQuestionChecks   NoteQuestionCheck[] @relation("NoteQuestionCheckRequestedBy")
-  voiceprint           ProfessionalVoiceprint?
+  aiSuggestionsDecided         AiSuggestion[]          @relation("AiSuggestionDecidedBy")
+  listeningsStarted            ListeningSession[]
+  noteDraftsRequested          NoteDraft[]
+  noteQuestionChecks           NoteQuestionCheck[]     @relation("NoteQuestionCheckRequestedBy")
+  voiceprint                   ProfessionalVoiceprint?
+  patientInstructionsEdited    PatientInstructions[]   @relation("PatientInstructionsEditedBy")
+  patientInstructionsDelivered PatientInstructions[]   @relation("PatientInstructionsDeliveredBy")
 
   @@index([email])
   @@map("app_user")
@@ -1356,8 +1358,8 @@ model EmissionPoint {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  invoices    Invoice[]
-  creditNotes CreditNote[]
+  invoices     Invoice[]
+  creditNotes  CreditNote[]
   /// BI-306. Its «próximo número», per voucher type.
   numberings   EmissionPointNumbering[]
   renumberings VoucherRenumbering[]
@@ -2858,6 +2860,7 @@ model Encounter {
   transcriptSegments  TranscriptSegment[]
   noteDrafts          NoteDraft[]
   noteQuestionChecks  NoteQuestionCheck[]
+  patientInstructions PatientInstructions?
 
   /// `encounter_still_open_by_practitioner` is NOT here and cannot be: it is
   /// PARTIAL (`WHERE status IN ('OPEN','ON_HOLD')`), which is what keeps it
@@ -5775,9 +5778,9 @@ model ElectronicVoucher {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  attempts ElectronicVoucherAttempt[]
-  openings SigningCertificateOpening[]
-  mailings ElectronicVoucherMailing[]
+  attempts     ElectronicVoucherAttempt[]
+  openings     SigningCertificateOpening[]
+  mailings     ElectronicVoucherMailing[]
   /// SRI-109. The renumbering that replaced it, when the SRI answered 45.
   renumberings VoucherRenumbering[]
 
@@ -5802,9 +5805,9 @@ model EmissionPointNumbering {
   /// `01` invoice, `04` credit note: the SRI numbers them apart.
   documentType    String        @map("document_type") @db.Char(2)
 
-  nextSequential     Int?    @map("next_sequential")
-  previousSystemLast Int?    @map("previous_system_last")
-  reason             String  @db.VarChar(300)
+  nextSequential     Int?   @map("next_sequential")
+  previousSystemLast Int?   @map("previous_system_last")
+  reason             String @db.VarChar(300)
 
   changedById String   @map("changed_by") @db.Uuid
   changedBy   User     @relation("EmissionPointNumberingChanger", fields: [changedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "emission_point_numbering_changed_by_fk")
@@ -6450,19 +6453,19 @@ model ListeningSession {
 /// C1. What the recogniser confirmed, once per start (AS-052), purged 45 days
 /// after the note is signed (AS-057).
 model TranscriptSegment {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  encounterId String    @map("encounter_id") @db.Uuid
-  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId   String    @map("encounter_id") @db.Uuid
+  encounter     Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
   /// AS-241. Whose listening heard it; the consultation's readers never see the preparation's.
-  scope       String    @default("CONSULTATION") @db.VarChar(16)
-  startMs     Int       @map("start_ms")
-  endMs       Int       @map("end_ms")
-  text        String
+  scope         String    @default("CONSULTATION") @db.VarChar(16)
+  startMs       Int       @map("start_ms")
+  endMs         Int       @map("end_ms")
+  text          String
   /// AS-315. `PROFESSIONAL` or `PATIENT`, by the voiceprint; null without one.
-  speaker       String? @db.VarChar(16)
+  speaker       String?   @db.VarChar(16)
   /// AS-316, AS-317. `MODEL`, or `PROFESSIONAL` once corrected by hand.
-  speakerSource String? @map("speaker_source") @db.VarChar(16)
-  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+  speakerSource String?   @map("speaker_source") @db.VarChar(16)
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([encounterId, scope, startMs], map: "transcript_segment_once")
   @@index([createdAt])
@@ -6472,6 +6475,31 @@ model TranscriptSegment {
 /// E17 (AS-310 to AS-313, D-265 §1, LOPDP art. 26). The professional's
 /// voiceprint: only the vector, with their consent. Biometric data, so no
 /// `record_version` trigger: deleting it leaves nothing behind (AS-312).
+/// AS-405 to AS-410 (E22, D-270 §6). The sheet the patient takes home: one per
+/// attention. The medicines are the issued receta's, read when shown and frozen
+/// in `delivered` when handed over. `record_version` keeps every earlier
+/// version and a trigger refuses deleting it: both live in SQL only.
+model PatientInstructions {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId   String    @unique @map("encounter_id") @db.Uuid
+  encounter     Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  condition     String    @default("")
+  avoid         String    @default("")
+  warningSigns  String    @default("") @map("warning_signs")
+  returnWhen    String    @default("") @map("return_when")
+  revision      Int       @default(1)
+  editedById    String    @map("edited_by_id") @db.Uuid
+  editedBy      User      @relation("PatientInstructionsEditedBy", fields: [editedById], references: [id], onDelete: Restrict)
+  editedAt      DateTime  @map("edited_at") @db.Timestamptz(6)
+  /// AS-410. The four sections, the medicines and the readability as delivered.
+  delivered     Json?
+  deliveredById String?   @map("delivered_by_id") @db.Uuid
+  deliveredBy   User?     @relation("PatientInstructionsDeliveredBy", fields: [deliveredById], references: [id], onDelete: Restrict)
+  deliveredAt   DateTime? @map("delivered_at") @db.Timestamptz(6)
+
+  @@map("patient_instructions")
+}
+
 model ProfessionalVoiceprint {
   userId      String   @id @map("user_id") @db.Uuid
   user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
