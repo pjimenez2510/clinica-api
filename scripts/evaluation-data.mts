@@ -5,8 +5,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 
-import { DEV_PASSWORD } from '../prisma/seed.mts';
 import { PASSWORD_HASHING } from '../src/modules/auth/domain/password-hashing.ts';
+
+import { passwordsFor, type Passwords } from './evaluation/passwords.mts';
 
 /**
  * `pnpm db:evaluacion --si-borrar` — WIPES the database in DATABASE_URL and
@@ -18,8 +19,8 @@ import { PASSWORD_HASHING } from '../src/modules/auth/domain/password-hashing.ts
  * application services (`evaluation/seed-history.mts`), so it needs `dist/`
  * (`pnpm build`).
  *
- * Passwords: EVALUACION_CLAVE for every account, or `--clave-desarrollo` for
- * the development one (local only).
+ * Passwords (`evaluation/passwords.mts`): in production a random one per
+ * account, printed once; locally `--clave-desarrollo` or EVALUACION_CLAVE.
  */
 const { values } = parseArgs({
   options: {
@@ -42,11 +43,16 @@ if (!values['si-borrar'] && process.env.EVALUACION_SI_BORRAR !== database) {
       `(o EVALUACION_SI_BORRAR=${database}).`,
   );
 }
-const password = values['clave-desarrollo']
-  ? DEV_PASSWORD
-  : process.env.EVALUACION_CLAVE;
-if (!password || password.length < 12) {
-  fail('Falta EVALUACION_CLAVE (12 caracteres o más) o --clave-desarrollo.');
+// Decided before anything is wiped: a refused option leaves the base intact.
+const production = process.env.NODE_ENV === 'production';
+try {
+  passwordsFor([], {
+    production,
+    development: values['clave-desarrollo'],
+    shared: process.env.EVALUACION_CLAVE,
+  });
+} catch (error) {
+  fail((error as Error).message);
 }
 
 const started = Date.now();
@@ -101,6 +107,7 @@ for (const [label, file] of seeds) {
   step(label, ['node', '--experimental-strip-types', `prisma/${file}`]);
 }
 
+let passwords: Passwords | undefined;
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
@@ -117,18 +124,24 @@ try {
     },
   });
 
-  log(
-    values['clave-desarrollo']
-      ? 'Claves: la de desarrollo'
-      : 'Claves: EVALUACION_CLAVE',
+  const users = await prisma.user.findMany({ select: { id: true, email: true }, orderBy: { email: 'asc' } }); // prettier-ignore
+  passwords = passwordsFor(
+    users.map((u) => u.email),
+    { production, development: values['clave-desarrollo'], shared: process.env.EVALUACION_CLAVE }, // prettier-ignore
   );
-  const passwordHash = await argon2.hash(password!, {
-    type: argon2.argon2id,
-    memoryCost: PASSWORD_HASHING.memoryCost,
-    timeCost: PASSWORD_HASHING.timeCost,
-    parallelism: PASSWORD_HASHING.parallelism,
-  });
-  await prisma.user.updateMany({ data: { passwordHash } });
+  log(`Claves: ${{ random: 'aleatorias, una por cuenta', shared: 'EVALUACION_CLAVE', development: 'la de desarrollo' }[passwords.kind]}`); // prettier-ignore
+  for (const user of users) {
+    const passwordHash = await argon2.hash(passwords.byEmail.get(user.email)!, {
+      type: argon2.argon2id,
+      memoryCost: PASSWORD_HASHING.memoryCost,
+      timeCost: PASSWORD_HASHING.timeCost,
+      parallelism: PASSWORD_HASHING.parallelism,
+    });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+  }
 } finally {
   await prisma.$disconnect();
 }
@@ -139,6 +152,13 @@ step('Pacientes, historia y agenda (por los casos de uso)', [
   'scripts/evaluation/seed-history.mts',
 ]);
 
+if (passwords?.kind === 'random') {
+  // Printed ONCE: they are stored nowhere else. Copy them now.
+  console.log(
+    '\nClaves iniciales (se muestran una sola vez; guárdelas ahora):',
+  );
+  for (const [email, value] of passwords.byEmail) console.log(`  ${email.padEnd(24)} ${value}`); // prettier-ignore
+}
 console.log(`\nListo en ${Math.round((Date.now() - started) / 1000)} s.`);
 
 function step(label: string, command: string[]): void {

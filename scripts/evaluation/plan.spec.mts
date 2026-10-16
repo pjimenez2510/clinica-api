@@ -33,6 +33,12 @@ describe('evaluation plan', () => {
     for (const p of patients)
       expect(() => Cedula.create(p.cedula)).not.toThrow();
     expect(new Set(patients.map((p) => p.cedula)).size).toBe(40);
+    // Every chart states its allergies: some recorded, the rest «no refiere».
+    expect(
+      patients.filter((p) => p.allergies !== null).length,
+    ).toBeGreaterThanOrEqual(3);
+    for (const p of patients)
+      expect(p.allergies === null || p.allergies.length > 0).toBe(true);
   });
 
   it.each(NOWS)('DATA-EVAL-3 past visits: open day and hour, after birth, before now, one at a time (%s)', (now) => {

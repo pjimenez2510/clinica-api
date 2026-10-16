@@ -62,7 +62,7 @@ export interface PlannedPatient {
   cedula: string;
   phone: string;
   profile: Profile;
-  /** `null`: «no refiere alergias» recorded explicitly. */
+  /** `null`: «no refiere alergias», recorded explicitly as the doctor would. */
   allergies: PlannedAllergy[] | null;
   history: {
     kind: 'PERSONAL' | 'FAMILY';
@@ -159,11 +159,10 @@ export function planPatients(now: Date): PlannedPatient[] {
     const names = sex === 'FEMALE' ? GIVEN_F : GIVEN_M;
     const days = Math.round(age * 365.25) + ((index * 53) % 300);
     const allergies =
-      index % 9 === 4 ? null
-      : profile === 'AGUDO' && index % 4 === 1 ? [PENICILLIN]
+      profile === 'AGUDO' && index % 4 === 1 ? [PENICILLIN]
       : profile === 'HTA' && index === 1 ? [SULFA]
       : profile === 'HTA_DM2' && index === 11 ? [NSAID]
-      : []; // prettier-ignore
+      : null; // prettier-ignore
     return {
       index,
       givenName: names[(index * 7) % names.length]!,
