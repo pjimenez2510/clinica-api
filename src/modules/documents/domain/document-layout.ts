@@ -2094,9 +2094,9 @@ export function composePatientInstructionsLayout(
           {
             kind: 'table',
             columns: [
-              { header: 'Medicamento', width: 3 },
-              { header: 'Cuánto y cada cuánto', width: 4 },
-              { header: 'Cuántos días', width: 2 },
+              { header: 'Medicamento', width: 0.34 },
+              { header: 'Cuánto y cada cuánto', width: 0.46 },
+              { header: 'Cuántos días', width: 0.2 },
             ],
             rows: sheet.medications.map((m) => [
               [m.drug, m.total].filter(Boolean).join('\n'),
