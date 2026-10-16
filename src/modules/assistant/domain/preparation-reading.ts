@@ -361,13 +361,13 @@ function repeatedIn(
     Provenanced<number>,
   ][]) {
     // prettier-ignore
+    // The rules of AS-251 on each line alone: «110 sobre 70» gives the
+    // systolic 110 and never 70, which owning by the topic would (revisión
+    // en pantalla).
     const others = lines.flatMap((line, at) => {
       if (speakers[at] === 'patient' || line.startMs === believed.startMs) return []; // prettier-ignore
-      return [...new Set(saidIn(line.text, field))]
-        .filter((said) => ownedBy(field, said, line.text, line, lines[at - 1]))
-        .map((said) => measured(field, said, 'none'))
-        .filter((value): value is number => value !== null && value !== believed.value) // prettier-ignore
-        .map((value) => ({ value, startMs: line.startMs, quote: line.text }));
+      const value = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      return value === undefined || value === believed.value ? [] : [{ value, startMs: line.startMs, quote: line.text }]; // prettier-ignore
     });
     if (others.length === 0 || believed.startMs === null || believed.quote === null) continue; // prettier-ignore
     delete values[field];

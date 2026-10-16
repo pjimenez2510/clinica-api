@@ -651,6 +651,18 @@ describe('AS-365 a reading said twice with two values is proposed apart, as repe
     expect(got.repeated).toEqual([]);
   });
 
+  it('AS-365 a pressure said again the same («110 sobre 70», twice) is not repeated, nor its two numbers swapped', () => {
+    const got = read([
+      { field: 'systolicBp', line: 'L10', quote: '110 sobre 70', said: 110, unit: 'none' }, // prettier-ignore
+      { field: 'diastolicBp', line: 'L10', quote: '110 sobre 70', said: 70, unit: 'none' }, // prettier-ignore
+      said64,
+    ]);
+
+    expect(got.values.systolicBp?.value).toBe(110);
+    expect(got.values.diastolicBp?.value).toBe(70);
+    expect(got.repeated?.map((each) => each.field)).toEqual(['abdominalCircumferenceCm']); // prettier-ignore
+  });
+
   it('AS-365 what the patient says is not a second reading', () => {
     const patient = lines.map(
       (line, at) =>
