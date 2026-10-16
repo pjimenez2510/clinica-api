@@ -466,8 +466,16 @@ export interface PresentationChoice {
 }
 
 const BARE_FIGURE = /^\d+(?:[.,]\d+)?$/;
+/** AS-396. A strength the cuadro declares in mg per mL: «160 mg/5 mL» is 160 in 5. */
+function perVolumeOf(
+  concentration: string,
+): { amount: number; volume: number } | null {
+  const match = /^(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*(\d+(?:[.,]\d+)?)\s*mL$/i.exec(concentration.trim()); // prettier-ignore
+  if (!match) return null;
+  return { amount: Number(match[1]!.replace(',', '.')), volume: Number(match[2]!.replace(',', '.')) }; // prettier-ignore
+}
 /** AS-396. Two figures said per volume with no unit: «160 en 5». */
-const BARE_PER_VOLUME = /^(\d+(?:[.,]\d+)?)\s*(?:en|\/)\s*(\d+(?:[.,]\d+)?)$/;
+const BARE_PER_VOLUME = /^(\d+(?:[.,]\d+)?)\s+en\s+(\d+(?:[.,]\d+)?)$/;
 
 /** Whether a presentation has a bare figure as its strength, in its unit or inside its range. */
 function hasFigure(presentation: Presentation, figure: number): boolean {
@@ -491,12 +499,15 @@ export function choosePresentation(
   said: { form: DosageForm | null; strength: string | null },
 ): PresentationChoice {
   const strength = writtenStrength(said.strength);
-  // AS-396. «160 en 5»: two figures, the one presentation that has them per mL.
+  // AS-396. «160 en 5»: two figures, the one presentation that has them in mg per mL.
   const perVolume = strength === null ? null : BARE_PER_VOLUME.exec(strength);
   if (perVolume) {
-    const [, amount, volume] = perVolume.map((figure) => figure?.replace(',', '.')); // prettier-ignore
-    const same = presentations.filter((presentation) => { const declared = /^(\d+(?:[.,]\d+)?)\s*(?:mg|mcg|g)\s*\/\s*(\d+(?:[.,]\d+)?)\s*mL$/i.exec(presentation.concentration.trim()); return declared !== null && Number(declared[1]!.replace(',', '.')) === Number(amount) && Number(declared[2]!.replace(',', '.')) === Number(volume) && presentationFor(presentation, { form: said.form, strength: null }) !== null; }); // prettier-ignore
-    if (same.length !== 1) return { chosen: null, strength: null, strengthDeduced: false, gap: same.length === 0 ? 'none' : 'several' }; // prettier-ignore
+    const same = presentations.filter((presentation) => {
+      const declared = perVolumeOf(presentation.concentration);
+      return declared !== null && declared.amount === Number(perVolume[1]!.replace(',', '.')) && declared.volume === Number(perVolume[2]!.replace(',', '.')) && presentationFor(presentation, { form: said.form, strength: null }) !== null; // prettier-ignore
+    });
+    // With none or several, it is read as unsaid, as a bare figure is.
+    if (same.length !== 1) return choosePresentation(presentations, modelChoice, { form: said.form, strength: null }); // prettier-ignore
     const only = same[0]!;
     return { chosen: presentationFor(only, { form: said.form, strength: only.concentration }), strength: only.concentration, strengthDeduced: true, gap: null }; // prettier-ignore
   }
