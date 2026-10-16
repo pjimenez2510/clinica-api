@@ -1,0 +1,197 @@
+# Pila de producción (chore/despliegue-vps). Guía: clinica-docs/DESPLIEGUE.md.
+#
+#   cd clinica-api/deploy && docker compose -f docker-compose.prod.yml up -d --build
+#
+# Lee `deploy/.env` (copia de `.env.production.example`), NUNCA el `.env` de
+# desarrollo de clinica-api. Sólo Caddy publica puertos; la base, Redis, la API
+# y clinica-ai viven en la red interna.
+
+name: ${COMPOSE_PROJECT_NAME:-clinica}
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: clinica
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+      POSTGRES_DB: clinica
+      LANG: es_EC.utf8
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
+      TZ: UTC
+    volumes:
+      # PostgreSQL 18: el montaje va en /var/lib/postgresql, no en .../data.
+      - postgres_data:/var/lib/postgresql
+    networks: [interna]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U clinica -d clinica']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    <<: *restart
+    image: redis:8-alpine
+    # Caché y límites de peticiones. `noeviction`: expulsar borraría en silencio.
+    command: >-
+      redis-server --maxmemory 256mb --maxmemory-policy noeviction
+      --appendonly yes --requirepass ${REDIS_PASSWORD:?falta REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks: [interna]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  # La API y clinica-ai comparten la red de este contenedor, como un pod: la
+  # API llama al seudonimizador por 127.0.0.1 (AS-032: el texto sin
+  # seudonimizar no sale de la máquina) y clinica-ai no escucha en la red.
+  # Ancla aparte para que reiniciar uno no deje sin red al otro.
+  pod:
+    <<: *restart
+    image: registry.k8s.io/pause:3.10
+    networks:
+      interna:
+        aliases: [api]
+
+  migrate:
+    image: clinica-api:${VERSION:-local}
+    build:
+      context: ${API_DIR:-..}
+    # Las migraciones se aplican solas antes de que arranque la API, una vez.
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment:
+      DATABASE_URL: postgresql://clinica:${POSTGRES_PASSWORD}@postgres:5432/clinica?schema=public
+    networks: [interna]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *restart
+    image: clinica-api:${VERSION:-local}
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      # Un proxy delante: Caddy.
+      TRUST_PROXY_HOPS: '1'
+      RATE_LIMIT_SCALE: '1'
+      TZ: UTC
+      DATABASE_URL: postgresql://clinica:${POSTGRES_PASSWORD}@postgres:5432/clinica?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      WEB_BASE_URL: ${PUBLIC_URL:?falta PUBLIC_URL}
+      CORS_ORIGINS: ${PUBLIC_URL}
+      SRI_CERTIFICATE_MASTER_KEY_FILE: /run/secrets/sri_master_key
+      ASSISTANT_AI_SERVICE_URL: http://127.0.0.1:8100
+      ASSISTANT_AI_SERVICE_ALLOW_REMOTE: 'false'
+      ASSISTANT_AI_SERVICE_SECRET: ${CLINICA_AI_SHARED_SECRET:?falta CLINICA_AI_SHARED_SECRET}
+      ASSISTANT_FAKE_PROVIDER: 'false'
+    secrets: [sri_master_key]
+    network_mode: service:pod
+    depends_on:
+      pod: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
+
+  clinica-ai:
+    <<: *restart
+    image: clinica-ai:${VERSION:-local}
+    build:
+      context: ${AI_DIR:-../../clinica-ai}
+    environment:
+      CLINICA_AI_HOST: 127.0.0.1
+      CLINICA_AI_PORT: '8100'
+      CLINICA_AI_ALLOW_REMOTE: 'false'
+      CLINICA_AI_SHARED_SECRET: ${CLINICA_AI_SHARED_SECRET}
+      CLINICA_AI_DATE_SHIFT_SECRET: ${CLINICA_AI_DATE_SHIFT_SECRET:?falta CLINICA_AI_DATE_SHIFT_SECRET}
+      CLINICA_AI_SPEECH_CONCURRENCY: ${CLINICA_AI_SPEECH_CONCURRENCY:-1}
+    volumes:
+      # El modelo de voz (≈ 1,6 GB): se descarga una vez (DESPLIEGUE.md §6).
+      - ${MODELS_DIR:-ai_models}:/home/app/.cache/whisper-cpp
+    network_mode: service:pod
+    depends_on:
+      pod: { condition: service_started }
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8100/health']
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+  web:
+    <<: *restart
+    image: clinica-web:${VERSION:-local}
+    build:
+      context: ${WEB_DIR:-../../clinica-web}
+    environment:
+      # Mismo origen: Caddy manda /api a la API y lo demás aquí.
+      NUXT_PUBLIC_API_BASE_URL: ${PUBLIC_URL}
+    networks: [interna]
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  caddy:
+    <<: *restart
+    image: caddy:2-alpine
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    environment:
+      DOMAIN: ${DOMAIN:?falta DOMAIN}
+      CADDY_TLS: ${CADDY_TLS:?falta CADDY_TLS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [interna]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  backup:
+    <<: *restart
+    image: postgres:18-alpine
+    entrypoint: ['/bin/sh', '/backup.sh']
+    environment:
+      PGHOST: postgres
+      PGUSER: clinica
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: clinica
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?falta BACKUP_AGE_RECIPIENT}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_EVERY_SECONDS: ${BACKUP_EVERY_SECONDS:-86400}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    networks: [interna]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+secrets:
+  sri_master_key:
+    file: ${SRI_MASTER_KEY_FILE:-./secrets/sri-master-key}
+
+networks:
+  interna:
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+  ai_models:
