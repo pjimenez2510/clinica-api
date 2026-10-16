@@ -58,7 +58,22 @@ export interface SheetWrite {
   at: Date;
 }
 
+/** AS-411. What the model may read: the signed Plan, diagnoses and the receta's advice. */
+export interface SheetSource {
+  plan: string;
+  diagnoses: string[];
+  warningSigns: string[];
+  advice: string[];
+}
+
 export interface PatientInstructionsStore {
+  /** AS-411. `null` while the 002 is not signed. */
+  source(encounterId: string): Promise<SheetSource | null>;
+  /**
+   * AS-414. Which of `words` (folded: lowercase, no accents) begin the name of
+   * a medicine of the CNMB.
+   */
+  medicinesAmong(words: readonly string[]): Promise<Set<string>>;
   /** `null` when the attention does not exist or is outside `sites` (EN-121). */
   facts(encounterId: string, sites: SheetSites): Promise<SheetFacts | null>;
   stored(encounterId: string): Promise<StoredSheet | null>;

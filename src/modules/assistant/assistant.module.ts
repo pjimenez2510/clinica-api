@@ -130,6 +130,8 @@ import {
 } from './application/patient-instructions.service';
 import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-instructions.store';
 import { PatientInstructionsController } from './patient-instructions.controller';
+import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
+import { PatientInstructionsProposalController } from './patient-instructions-proposal.controller';
 import { dictationTranscriberFor } from './infrastructure/clinica-ai.dictation-transcriber';
 import { ListeningAccess } from './application/listening-access';
 import {
@@ -214,6 +216,7 @@ const PURGE_EVERY_MS = 86_400_000;
     AssistantQualityController,
     // AS-405 to AS-410 (E22). Outside the switch: the sheet works without it.
     PatientInstructionsController,
+    PatientInstructionsProposalController,
   ],
   providers: [
     { provide: AI_RUN_STORE, useClass: PrismaAiRunStore },
@@ -365,6 +368,7 @@ const PURGE_EVERY_MS = 86_400_000;
     { provide: PATIENT_INSTRUCTIONS_STORE, useClass: PrismaPatientInstructionsStore }, // prettier-ignore
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
     PatientInstructionsService,
+    PatientInstructionsProposalService,
     VoiceprintService,
     { provide: LISTENING_VOICEPRINTS, useExisting: VoiceprintService },
   ],
@@ -401,6 +405,7 @@ export class AssistantModule
         AssistantPreparationController,
         AssistantVoiceprintController,
         AssistantTranscriptSpeakerController,
+        PatientInstructionsProposalController,
       );
     // AS-186. The recording as raw bytes, whatever its type, capped at the
     // socket: a larger one is the parser's 413 before it reaches clinica-ai

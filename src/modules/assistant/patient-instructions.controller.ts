@@ -85,7 +85,11 @@ export class PatientInstructionsController {
     @Req() req: Request,
   ): Promise<PatientInstructionsDto> {
     return toDto(
-      await this.sheets.deliver(encounterId, body.revision, this.requester(req)),
+      await this.sheets.deliver(
+        encounterId,
+        body.revision,
+        this.requester(req),
+      ),
     );
   }
 
@@ -105,6 +109,8 @@ function toDto(view: SheetView): PatientInstructionsDto {
   return { ...view, deliveredAt: view.deliveredAt?.toISOString() ?? null };
 }
 
-function sitesOf(scope: typeof ALL_SITES | string[]): SheetRequester['readSites'] {
+function sitesOf(
+  scope: typeof ALL_SITES | string[],
+): SheetRequester['readSites'] {
   return scope === ALL_SITES ? 'all' : scope;
 }

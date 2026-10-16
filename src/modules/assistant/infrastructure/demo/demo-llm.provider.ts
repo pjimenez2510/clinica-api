@@ -8,6 +8,7 @@ import type {
 import { CHART_PURPOSE } from '../../application/chart-background.prompts';
 import { DRAFT_PURPOSE } from '../../application/note-draft.prompts';
 import { QUESTIONS_PURPOSE } from '../../application/note-questions.prompts';
+import { PATIENT_INSTRUCTIONS_PURPOSE } from '../../application/patient-instructions.prompts';
 import { PREPARATION_PURPOSE } from '../../application/preparation-reading.prompts';
 import { EXAMS_PURPOSE } from '../../application/order-reading.prompts';
 import {
@@ -106,6 +107,7 @@ export class DemoLlmProvider implements LlmProvider {
     if (purpose === QUESTIONS_PURPOSE) return { questions: questionsOf(prompt) }; // prettier-ignore
     if (purpose === CHART_PURPOSE) return chartOf(prompt);
     if (purpose === PREPARATION_PURPOSE) return preparationOf(prompt);
+    if (purpose === PATIENT_INSTRUCTIONS_PURPOSE) return sheetOf(prompt);
     return {};
   }
 }
@@ -369,4 +371,33 @@ function chartOf(prompt: string) {
     }
   }
   return answer;
+}
+
+/**
+ * AS-411. The sheet in plain words, each sentence quoting its line of the
+ * source; and one sentence with a dose nobody wrote, which the barriers must
+ * drop (AS-413) so a walk through the screen sees «1 quitada».
+ */
+function sheetOf(prompt: string): unknown {
+  const linesUnder = (title: string): string[] => {
+    const lines = prompt.split('\n');
+    const at = lines.findIndex((line) => line === `## ${title}`);
+    if (at < 0) return [];
+    const rest = lines.slice(at + 1);
+    const end = rest.findIndex((line) => line.startsWith('## ') || line === '</fuente>'); // prettier-ignore
+    return (end < 0 ? rest : rest.slice(0, end)).filter((line) => line.trim() !== ''); // prettier-ignore
+  };
+  const plan = (linesUnder('Plan')[0] ?? '').split(/(?<=\.)\s+/u).filter(Boolean); // prettier-ignore
+  const said = (line: string) => ({ text: line.trim(), quote: line.trim() });
+  const diagnosis = linesUnder('Diagnósticos')[0];
+  const control = plan.find((sentence) => /control|volver|regres/iu.test(sentence)); // prettier-ignore
+  return {
+    condition: diagnosis ? [{ text: `Usted tiene ${diagnosis.toLowerCase()}.`, quote: diagnosis }] : [], // prettier-ignore
+    avoid: [
+      ...linesUnder('Recomendaciones de la receta').map(said),
+      ...(plan[0] ? [{ text: 'Tome 2 tabletas cada 6 horas.', quote: plan[0] }] : []), // prettier-ignore
+    ],
+    warningSigns: linesUnder('Signos de alarma de la receta').map(said),
+    returnWhen: control ? [said(control)] : [],
+  };
 }

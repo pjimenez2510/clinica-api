@@ -76,3 +76,16 @@ export const patientInstructionsSchema = z.object({
 export class PatientInstructionsDto extends createZodDto(
   patientInstructionsSchema,
 ) {}
+
+/** AS-411, AS-414. The four prose sections proposed, and how many sentences fell. */
+export const patientInstructionsProposalSchema = z.object({
+  condition: z.string(),
+  avoid: z.string(),
+  warningSigns: z.string(),
+  returnWhen: z.string(),
+  dropped: z.number().int(),
+});
+
+export class PatientInstructionsProposalDto extends createZodDto(
+  patientInstructionsProposalSchema,
+) {}

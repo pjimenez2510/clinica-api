@@ -59,6 +59,14 @@ class MemoryStore implements PatientInstructionsStore {
 
   constructor(private readonly found: SheetFacts | null) {}
 
+  source() {
+    return Promise.resolve(null);
+  }
+
+  medicinesAmong() {
+    return Promise.resolve(new Set<string>());
+  }
+
   facts(_encounterId: string, sites: SheetSites) {
     this.asked.push(sites);
     if (this.found === null) return Promise.resolve(null);

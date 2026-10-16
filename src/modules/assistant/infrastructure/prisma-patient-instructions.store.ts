@@ -7,6 +7,7 @@ import type {
   DeliveredSheet,
   PatientInstructionsStore,
   SheetFacts,
+  SheetSource,
   SheetSites,
   SheetWrite,
   StoredSheet,
@@ -108,6 +109,53 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
       ),
       warningSigns: encounter.prescriptions.map((p) => p.warningSigns),
     };
+  }
+
+  async source(encounterId: string): Promise<SheetSource | null> {
+    const note = await this.prisma.clinicalNote.findFirst({
+      where: { encounterId, formCode: '002', status: 'SIGNED' },
+      orderBy: { version: 'desc' },
+      select: { content: true },
+    });
+    if (!note) return null;
+    const [diagnoses, prescriptions] = await Promise.all([
+      this.prisma.encounterDiagnosis.findMany({
+        where: { encounterId },
+        orderBy: { rank: 'asc' },
+        select: { cie10Display: true },
+      }),
+      this.prisma.prescription.findMany({
+        where: { encounterId, status: { in: [...ISSUED] } },
+        orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
+        select: { warningSigns: true, nonPharmacologicalAdvice: true },
+      }),
+    ]);
+    const content = note.content as Record<string, unknown> | null;
+    const said = (value: string | null | undefined): value is string =>
+      typeof value === 'string' && value.trim() !== '';
+    return {
+      plan: typeof content?.planTratamiento === 'string' ? content.planTratamiento : '', // prettier-ignore
+      diagnoses: diagnoses.map((d) => d.cie10Display),
+      warningSigns: prescriptions.map((p) => p.warningSigns).filter(said),
+      advice: prescriptions.map((p) => p.nonPharmacologicalAdvice).filter(said),
+    };
+  }
+
+  /** AS-414. One read of the cuadro's first words, compared folded. */
+  async medicinesAmong(words: readonly string[]): Promise<Set<string>> {
+    if (words.length === 0) return new Set();
+    const rows = await this.prisma.$queryRaw<{ word: string }[]>`
+      SELECT DISTINCT lower(split_part(c."display", ' ', 1)) AS word
+        FROM "catalog_concept" c
+        JOIN "catalog_system" s ON s."id" = c."system_id"
+       WHERE s."code" = 'CNMB'`;
+    const fold = (text: string) =>
+      text
+        .normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '')
+        .toLowerCase();
+    const names = new Set(rows.map((row) => fold(row.word)));
+    return new Set(words.filter((word) => names.has(word)));
   }
 
   async stored(encounterId: string): Promise<StoredSheet | null> {

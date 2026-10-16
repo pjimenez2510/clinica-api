@@ -749,8 +749,8 @@ function signerOf(subject: DocumentSubject) {
     case 'MEDICAL_CERTIFICATE':
       return subject.data.issuedBy;
     case 'ENCOUNTER_SUMMARY':
-    // AS-410. The patient's sheet is a paper to read at home, not signed.
     case 'PATIENT_INSTRUCTIONS':
+      // AS-410. The patient's sheet is a paper to read at home, not signed.
       // DOC-115 (D-139.4). Nobody signs the summary: no seal travels with it.
       return null;
     case 'CLINICAL_FORM':
