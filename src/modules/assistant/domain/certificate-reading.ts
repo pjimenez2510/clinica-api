@@ -75,23 +75,49 @@ export function readCertificate(
   let found: SaidCertificate | null = null;
   for (const sentence of sentencesOf(lines)) {
     if (/[¿?]/u.test(sentence.text)) continue;
-    for (const { type, said } of TYPES) {
-      for (const match of sentence.text.matchAll(said)) {
-        if (denied(sentence.text.slice(0, match.index))) {
-          found = null;
-          continue;
-        }
-        found = {
-          type: { value: type, quote: match[0], startMs: sentence.startMs },
-          days:
-            type === 'MEDICAL_REST'
-              ? daysAfter(sentence, match.index + match[0].length)
-              : null,
-        };
+    // AS-385 (revisión clínica G5). In the order they are said, not of `TYPES`.
+    const said = TYPES.flatMap(({ type, said }) =>
+      [...sentence.text.matchAll(said)].map((match) => ({ type, match })),
+    ) // prettier-ignore
+      .sort((a, b) => a.match.index - b.match.index);
+    for (const { type, match } of said) {
+      const before = sentence.text.slice(0, match.index);
+      const after = sentence.text.slice(match.index + match[0].length);
+      if (denied(before) || DENIED_AFTER.test(after)) {
+        found = null;
+        continue;
       }
+      // Not one given to this patient now: asked for, someone else's, past, or conditional.
+      if (notGiven(before, match[0], after)) continue;
+      found = {
+        type: { value: type, quote: match[0], startMs: sentence.startMs },
+        days:
+          type === 'MEDICAL_REST'
+            ? daysAfter(sentence, match.index + match[0].length)
+            : null,
+      };
     }
   }
   return found;
+}
+
+/** AS-385 (G5). «Certificado por 3 días no (le puedo dar)»: denied right after it. */
+const DENIED_AFTER =
+  /^\s*(?:(?:de|por)\s+(?:reposo\s+)?(?:por\s+)?\S+\s+d[ií]as?\s+(?:de\s+reposo\s+)?)?no\b/iu;
+/** AS-385 (G5). The patient asking for one, in its own clause. */
+const ASKED = /\b(?:me|nos)\s+(?:da|das|puede\s+dar|podr[ií]a\s+dar|hace|regala|firma)\b/iu; // prettier-ignore
+/** AS-385 (G5). One given before, elsewhere or for someone else. */
+const SOMEONE_ELSES =
+  /\b(?:me|le|les|nos|te)\s+dieron\b|\bya\s+(?:tiene|tengo|le\s+dieron)\b|\bvenci[oó]\b|\bla\s+vez\s+pasada\b|\botro\s+centro\b|\bse\s+lo\s+da\b|\blo\s+da\s+el\b|\bpara\s+que\s+cuide\b/iu; // prettier-ignore
+/** AS-385 (G5). «Si no mejora, le doy…»: only if something happens. */
+const CONDITIONAL =
+  /\bsi\s+(?:no|sigue|contin[uú]a|empeora|mejora|persiste|tiene|hay|vuelve)\b/iu;
+
+/** Its own clause: from the last boundary before it to the next comma after it. */
+function notGiven(before: string, said: string, after: string): boolean {
+  const clause = before.split(CLAUSE).at(-1) ?? before;
+  const own = `${clause}${said}${after.split(/[,;:]/u)[0] ?? ''}`;
+  return ASKED.test(clause) || SOMEONE_ELSES.test(own) || CONDITIONAL.test(before); // prettier-ignore
 }
 
 function denied(before: string): boolean {
