@@ -451,6 +451,8 @@ async function everyVersionedRowOf(
     encounter_vaccination: encounterId,
     // EN-096. The supplements, the same way.
     encounter_supplement: encounterId,
+    // AS-408, AS-410. The patient's sheet, archived by its attention too.
+    patient_instructions: encounterId,
     encounter_diagnosis: diagnosis.id,
     encounter_procedure: procedure.id,
     critical_result_notice: notice.id,
