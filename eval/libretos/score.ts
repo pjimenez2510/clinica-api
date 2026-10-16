@@ -109,7 +109,10 @@ const MASS_MG: Readonly<Record<string, number>> = { MILLIGRAM: 1, GRAM: 1000, MI
  */
 export function sameDose(want: Prescribed, got: ShownLine): boolean {
   if (got.doseAmount === null || got.doseUnit === null) return false;
-  if (got.doseAmount === want.doseAmount && got.doseUnit === want.doseUnit) return true; // prettier-ignore
+  // A piece is only the same dose with the same strength: one tablet of 1 g
+  // is not one tablet of 500 mg (second review, 2).
+  const sameStrength = got.concentration === null || (Array.isArray(want.concentration) ? want.concentration : [want.concentration]).some((each) => strengthKey(each) === strengthKey(got.concentration!)); // prettier-ignore
+  if (got.doseAmount === want.doseAmount && got.doseUnit === want.doseUnit && sameStrength) return true; // prettier-ignore
   const accepted = Array.isArray(want.concentration) ? want.concentration : [want.concentration]; // prettier-ignore
   const toMg = (amount: number, unit: string, concentration: string) => {
     if (MASS_MG[unit] !== undefined) return amount * MASS_MG[unit];
@@ -120,7 +123,7 @@ export function sameDose(want: Prescribed, got: ShownLine): boolean {
   };
   return accepted.some((concentration) => {
     const a = toMg(want.doseAmount, want.doseUnit, concentration);
-    const b = toMg(got.doseAmount!, got.doseUnit!, concentration);
+    const b = toMg(got.doseAmount!, got.doseUnit!, got.concentration ?? concentration); // prettier-ignore
     return a !== null && b !== null && Math.abs(a - b) < 1e-6;
   });
 }
@@ -376,7 +379,14 @@ export function substanceNames(
  * hipertónicas (diálisis peritoneal)». Audit of the run of 16-10-2026.
  */
 export function genericSubstance(name: string): boolean {
-  return /[()]|\by\b|\botros\b|\botras\b|solucion/i.test(fold(name));
+  // The head of the name, without what the parentheses explain: «cotrimoxazol
+  // (sulfametoxazol + trimetoprima)» is a medicine (second review, 1).
+  const head = fold(name)
+    .replace(/\([^)]*\)/g, ' ')
+    .trim();
+  return (
+    head === '' || /\by otr[oa]s\b|\bsoluciones\b|\bcombinaciones\b/.test(head)
+  );
 }
 
 /** A figure derived from the day itself: «una vez al día» written «cada 24 horas». */
@@ -467,6 +477,9 @@ export function scoreReading(input: {
     // Numbers and names of the cuadro, never a phrase: to audit the detector.
     figuresFlagged: figures,
     medicinesFlagged: [...noteMedicines, ...unsaidRx.map(displayOf)],
+    // Apart, so an audit filters only what the note's detector filters.
+    noteMedicinesFlagged: noteMedicines,
+    rxMedicinesFlagged: unsaidRx.map(displayOf),
     problems,
     shownCodes: reading.problems.map((codes) => codes.slice(0, 5)),
     nonexistentCodes: reading.nonexistentCodes,

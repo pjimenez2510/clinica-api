@@ -197,7 +197,7 @@ function stageTable(attempts: readonly Attempt[], provider: string): string[] {
     const input = total((a) => a.inputTokens);
     const cached = total((a) => a.cacheReadTokens);
     const errors = own.length - ok.length;
-    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${own.some((a) => a.cacheWriteTokens !== undefined) ? total((a) => a.cacheWriteTokens) : 'no registrado'} | ${input + cached === 0 ? '—' : pct(cached / (input + cached))} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
+    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${own.some((a) => a.cacheWriteTokens !== undefined) ? total((a) => a.cacheWriteTokens) : 'no registrado'} | ${input + cached + total((a) => a.cacheWriteTokens) === 0 ? '—' : pct(cached / (input + cached + total((a) => a.cacheWriteTokens)))} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
   }
   return rows;
 }
@@ -217,6 +217,7 @@ function consultationLine(
     each.usd += a.costUsd;
     each.input += a.inputTokens ?? 0;
     each.cached += a.cacheReadTokens ?? 0;
+    each.input += a.cacheWriteTokens ?? 0;
     each.output += a.outputTokens ?? 0;
     byCase.set(a.caseId, each);
   }
@@ -337,7 +338,7 @@ export function renderLibretos(
       consultationLine(attempts, provider, 'D'),
       consultationLine(attempts, provider, 'A'),
       '',
-      '**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):',
+      '**Por lectura** (AS-335; los adaptadores dan la entrada sin lo leído ni lo escrito en caché; la tasa es leídos / (sin caché + leídos + escritos), y donde los escritos no se registraron no es comparable entre proveedores):',
       '',
       ...stageTable(attempts, provider),
       '',

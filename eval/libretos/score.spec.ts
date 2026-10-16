@@ -4,7 +4,7 @@ import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 
 import { loadLibretos } from './cases.ts';
-import { f1, inventedFigures, inventedMedicines, sameDose, strengthKey, substanceNames, type Reading, scoreReading } from './score.ts'; // prettier-ignore
+import { f1, inventedFigures, inventedMedicines, genericSubstance, sameDose, strengthKey, substanceNames, type Reading, scoreReading } from './score.ts'; // prettier-ignore
 import { examCodeOf } from './task.ts';
 
 const catalogues = loadCatalogues();
@@ -149,5 +149,29 @@ describe('AS-334 la puntuación de una consulta completa', () => {
     );
     expect(examCodeOf('Radiografía de tórax', exams)).toBe('IMG-RX-TORAX');
     expect(examCodeOf('Resonancia magnética de rodilla con contraste', exams)).not.toBe('LAB-BH'); // prettier-ignore
+  });
+});
+
+describe('AS-334 segunda revisión', () => {
+  it('AS-334 un fármaco con su explicación entre paréntesis sigue siendo un fármaco; un grupo no', () => {
+    expect(
+      genericSubstance('cotrimoxazol (sulfametoxazol + trimetoprima)'),
+    ).toBe(false);
+    expect(genericSubstance('butilescopolamina')).toBe(false);
+    expect(
+      genericSubstance('lagrimas artificiales y otros preparados inertes'),
+    ).toBe(true);
+    expect(
+      genericSubstance('soluciones hipertonicas (dialisis peritoneal)'),
+    ).toBe(true);
+  });
+
+  it('AS-334 una tableta de 1 g no es la tableta de 500 mg que se dijo', () => {
+    const [paracetamol] = libretos.find((each) => each.id === 'L01-itu')!.expected.prescription.slice(1); // prettier-ignore
+    const line = { code: paracetamol!.cnmbCode, form: 'TABLET', concentration: '1 g', route: 'ORAL', doseAmount: 1, doseUnit: 'TABLET', frequency: null, durationDays: null }; // prettier-ignore
+    expect(sameDose(paracetamol!, line)).toBe(false);
+    expect(sameDose(paracetamol!, { ...line, concentration: '500 mg' })).toBe(
+      true,
+    );
   });
 });

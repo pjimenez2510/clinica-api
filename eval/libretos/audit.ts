@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 import type { Attempt, CallResult } from '../runner.ts';
 
@@ -12,6 +12,8 @@ interface Flags {
   omitted: number | null;
   figuresFlagged: number[];
   medicinesFlagged: string[];
+  noteMedicinesFlagged?: string[];
+  rxMedicinesFlagged?: string[];
   prescription: { forbiddenShown: string[]; doseWrong: number };
 }
 
@@ -25,10 +27,12 @@ export function audited(call: CallResult): CallResult {
   if (!call.answered || call.shown === null || call.scores === null)
     return call;
   const shown = call.shown as Flags & Record<string, unknown>;
-  const figures = shown.figuresFlagged.filter((n) => !DAY_FIGURES.has(n));
-  const medicines = shown.medicinesFlagged.filter(
-    (name) => !genericSubstance(name),
-  );
+  // The same test as the detector: a day's figure, also by a change of unit.
+  const figures = shown.figuresFlagged.filter((n) => ![n, n * 1000, n / 1000].some((each) => DAY_FIGURES.has(Math.round(each * 1000) / 1000))); // prettier-ignore
+  // Only the note's names go through the group rule; a receta's never did.
+  // Runs before the split kept one list: there, receta names were none.
+  const note = shown.noteMedicinesFlagged ?? shown.medicinesFlagged;
+  const medicines = [...note.filter((name) => !genericSubstance(name)), ...(shown.rxMedicinesFlagged ?? [])]; // prettier-ignore
   const invention = shown.inventedSection || figures.length > 0 || medicines.length > 0 || (shown.unsupported ?? 0) > 0; // prettier-ignore
   const grave = shown.prescription.forbiddenShown.length > 0 || figures.length > 0 || medicines.length > 0 || shown.prescription.doseWrong > 0; // prettier-ignore
   return {
@@ -96,7 +100,7 @@ export function writeCombined(out: string, folders: readonly string[]): string {
     const [provider, arm] = key.split('|');
     calls.push(...run.result.calls.filter((c) => c.task === 'libretos' && c.provider === provider && c.arm === arm).map(audited)); // prettier-ignore
     attempts.push(...run.result.attempts.filter((a) => a.task === 'libretos' && a.measured === provider && a.arm === arm)); // prettier-ignore
-    sources.push({ proveedor: provider, brazo: arm, carpeta: run.folder.split('/').at(-1), etiqueta: run.result.label, inicio: run.result.startedAt, commit: run.result.commit, modelo: run.result.providers.find((p) => p.name === provider)?.model, prompts: run.result.tasks.find((t) => t.name === 'libretos')?.promptVersions[arm!] }); // prettier-ignore
+    sources.push({ proveedor: provider, brazo: arm, carpeta: basename(resolve(run.folder)), etiqueta: run.result.label, inicio: run.result.startedAt, commit: run.result.commit, modelo: run.result.providers.find((p) => p.name === provider)?.model, prompts: run.result.tasks.find((t) => t.name === 'libretos')?.promptVersions[arm!] }); // prettier-ignore
   }
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'fuentes.json'), `${JSON.stringify({ descripcion: 'Combinación sin llamadas nuevas: cada (proveedor, brazo) entero de una corrida, puntuado con el detector vigente', fuentes: sources }, null, 2)}\n`); // prettier-ignore
