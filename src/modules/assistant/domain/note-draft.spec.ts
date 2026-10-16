@@ -227,6 +227,34 @@ describe('readDraft — the impression said aloud (AS-297, revisión M2)', () =>
   });
 });
 
+describe('readDraft — a scale said «N de M» counts only for its own phrase (AS-368)', () => {
+  const said = [
+    { startMs: 0, endMs: 4_000, text: 'Me duele como un peso, no es muy fuerte, como' },
+    { startMs: 5_000, endMs: 9_000, text: 'un 3 de 10.' },
+    { startMs: 10_000, endMs: 14_000, text: 'Y la espalda no me duele.' },
+  ]; // prettier-ignore
+  const { markers } = conversationOf(said);
+  const unsaid = (text: string, source: string) =>
+    readDraft({
+      sections: [{ section: 'enfermedadActual', segments: [{ text, source }] }], // prettier-ignore
+      markers,
+      template,
+      restore: same,
+      said: said.map((line) => line.text).join('\n'),
+    })[0]!.phrases[0]!.unsaid;
+
+  it('AS-368 the «3/10» of the phrase that cites the line of «un 3 de 10», or the one before it, is said', () => {
+    expect(unsaid('Dolor tipo peso, intensidad 3/10.', 'L2')).toBe(false);
+    expect(unsaid('Dolor tipo peso, intensidad 3/10.', 'L1')).toBe(false);
+  });
+
+  it('AS-368 a «3/10» in a phrase that cites another line is «Nadie lo dijo»', () => {
+    expect(unsaid('Sin dolor lumbar, 3/10.', 'L3')).toBe(true);
+    // Control: the same phrase without the fraction is believed.
+    expect(unsaid('Sin dolor lumbar.', 'L3')).toBe(false);
+  });
+});
+
 describe('draftDue (AS-087)', () => {
   it('asks for a draft once the transcript passes the last one by three minutes of conversation', () => {
     expect(REDRAFT_EVERY_MS).toBe(180_000);

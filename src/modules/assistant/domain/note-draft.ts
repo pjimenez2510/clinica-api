@@ -149,7 +149,8 @@ export function readDraft(input: {
         const line = lineOf(segment.source, input.markers);
         const unsaid =
           !line ||
-          datesNotSaid(text, input.said).length > 0 ||
+          datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
+            0 || // prettier-ignore
           impressionNotSaid(text, line.text);
         return unsaid
           ? { text, fromMs: null, toMs: null, unsaid: true }
@@ -260,6 +261,19 @@ export function lineOf(
     .replace(/^\[|\]$/g, '')
     .toUpperCase();
   return markers.get(marker) ?? null;
+}
+
+/**
+ * AS-368. A cited line and the one after it: a sentence the recogniser cut in
+ * two («…como» / «un 3 de 10.») is still the phrase's own.
+ */
+function ownLines(
+  line: TranscriptLine,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): string {
+  const lines = [...markers.values()];
+  const at = lines.indexOf(line);
+  return [line.text, lines[at + 1]?.text ?? ''].join('\n');
 }
 
 /** Each line cited once, in order of the conversation. */
