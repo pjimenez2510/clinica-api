@@ -395,7 +395,7 @@ describe('la calidad del asistente por HTTP (E19)', () => {
   it('AS-391 (D-266 §4) with the assistant = an answered attempt of a physician task; the preparation read is counted apart', async () => {
     const attention = async () => (await createEncounter(prisma, { siteId, practitionerId: doctor.practitionerId, patientId: (await createPatient(prisma)).id, startedAt: IN_WEEK })).id; // prettier-ignore
     const attempt = (encounterId: string, purpose: string, outcome: string) =>
-      prisma.aiRun.create({ data: { requestId: randomUUID(), attempt: 1, provider: 'gemini', model: 'gemini-2.5-flash', tier: 'fast', purpose, promptVersion: 'as-391', outcome, httpStatus: outcome === 'ok' ? 200 : 504, worstCaseUsd: 0.01, costUsd: outcome === 'ok' ? 0.001 : null, priceValidFrom: IN_WEEK, latencyMs: 900, startedAt: IN_WEEK, encounterId } }); // prettier-ignore
+      prisma.aiRun.create({ data: { requestId: randomUUID(), attempt: 1, provider: 'gemini', model: 'gemini-2.5-flash', tier: 'fast', purpose, promptVersion: 'as-391', outcome, httpStatus: outcome === 'ok' ? 200 : 504, worstCaseUsd: 0.01, costUsd: outcome === 'ok' ? 0.001 : 0.002, priceValidFrom: IN_WEEK, latencyMs: 900, startedAt: IN_WEEK, encounterId } }); // prettier-ignore
     const prepared = await attention();
     await attempt(prepared, 'preparation-reading', 'ok');
     const failed = await attention();
@@ -410,10 +410,8 @@ describe('la calidad del asistente por HTTP (E19)', () => {
     expect(body.total).toMatchObject({ encounters: 5, assisted: 2, adoption: 0.4, prepared: 2 }); // prettier-ignore
     // Revisión clínica I1: the cost per attention with the assistant counts the physician's tasks only.
     const sceneCost = (await expectedOf([assisted])).cost;
-    expect(Number(body.total.costPerAssisted)).toBeCloseTo(
-      (sceneCost + 0.001) / 2,
-      8,
-    );
+    // A failed attempt costs too, but only in an attention with the assistant (segunda ronda).
+    expect(Number(body.total.costPerAssisted)).toBeCloseTo((sceneCost + 0.002 + 0.001) / 2, 8); // prettier-ignore
     expect(body.encounters.map((row) => row.encounterId).sort()).toEqual([assisted, answeredLater].sort()); // prettier-ignore
     const csv = (await get(`/weeks.csv?from=${weekStart}&to=${weekStart}`, siteAdmin).expect(200)).text.split('\r\n'); // prettier-ignore
     const header = csv[0]!.split(',');

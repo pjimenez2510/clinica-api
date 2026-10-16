@@ -337,7 +337,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
                coalesce(sum(r.cache_read_tokens), 0)::bigint AS cache_read_tokens,
                coalesce(sum(r.cache_write_tokens), 0)::bigint AS cache_write_tokens,
                coalesce(sum(r.cost_usd), 0)::numeric(14, 8) AS cost_usd,
-               coalesce(sum(r.cost_usd) FILTER (WHERE r.purpose <> ${PREPARATION_PURPOSE}), 0)::numeric(14, 8) AS assisted_cost_usd,
+               coalesce(sum(r.cost_usd) FILTER (WHERE r.purpose <> ${PREPARATION_PURPOSE} AND enc.assisted), 0)::numeric(14, 8) AS assisted_cost_usd,
                count(*) FILTER (WHERE r.cost_usd IS NULL)::int AS without_cost,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY r.latency_ms) AS median_latency
         FROM ai_run r
