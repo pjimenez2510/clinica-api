@@ -37,6 +37,7 @@ function figures(over: Partial<SiteWeekFigures> = {}): SiteWeekFigures {
     cacheReadTokens: 3_000,
     cacheWriteTokens: 0,
     costUsd: '0.01250000',
+    assistedCostUsd: '0.01250000',
     attemptsWithoutCost: 0,
     costPerAssisted: '0.01250000',
     cacheRate: 0.75,
@@ -91,8 +92,9 @@ describe('assistant quality (E19)', () => {
     const lines = csv.trimEnd().split('\r\n');
     expect(lines[0]).toBe(QUALITY_CSV_HEADER.join(','));
     expect(lines).toHaveLength(3);
-    // AS-391. The attentions with the preparation read, right after the adoption.
-    expect(lines[1]).toContain(',0.25,2,');
+    expect(lines[1]).toContain(',0.25,');
+    // AS-391 (revisión clínica I2). The attentions with the preparation read, last.
+    expect(lines[1]!.endsWith(',2')).toBe(true);
     expect(lines[1]).toContain(',0.0125,');
     // A name with a comma or a quote is quoted, its quotes doubled.
     expect(lines[2]).toContain('"Sur, ""norte"""');

@@ -73,6 +73,7 @@ function emptyWeek(week: ClinicalDate, siteId: string | null): SiteWeekFigures {
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
     costUsd: '0.00000000',
+    assistedCostUsd: '0.00000000',
     attemptsWithoutCost: 0,
     medianLatencyMs: null,
     proposals: 0,

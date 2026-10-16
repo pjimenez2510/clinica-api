@@ -134,6 +134,8 @@ export interface SiteWeekFigures extends ProposalCounts {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   costUsd: string;
+  /** AS-391 (revisión clínica I1). The cost of the physician's tasks: what «con asistente» counts. */
+  assistedCostUsd: string;
   attemptsWithoutCost: number;
   costPerAssisted: string | null;
   cacheRate: number | null;
@@ -148,7 +150,6 @@ export const QUALITY_CSV_HEADER = [
   'atenciones',
   'con_asistente',
   'adopcion',
-  'con_preparacion',
   'intentos',
   'respondidos',
   'tokens_entrada',
@@ -170,6 +171,8 @@ export const QUALITY_CSV_HEADER = [
   'aceptacion',
   'revisadas',
   'distancia_mediana',
+  // AS-391. Last: a sheet that reads the columns by place keeps reading them.
+  'con_preparacion',
 ] as const;
 
 /** RFC 4180: a cell with a comma, a quote or a line break goes quoted. */
@@ -194,7 +197,6 @@ export function qualityCsv(rows: readonly SiteWeekFigures[]): string {
       row.encounters,
       row.assisted,
       row.adoption,
-      row.prepared,
       row.attempts,
       row.answered,
       row.inputTokens,
@@ -216,6 +218,7 @@ export function qualityCsv(rows: readonly SiteWeekFigures[]): string {
       row.acceptance,
       row.reviewed,
       row.medianDistance,
+      row.prepared,
     ]
       .map(cell)
       .join(','),
@@ -246,7 +249,7 @@ export function withRates(sums: SiteWeekSums): SiteWeekFigures {
     costPerAssisted:
       sums.assisted === 0
         ? null
-        : (Number(sums.costUsd) / sums.assisted).toFixed(8),
+        : (Number(sums.assistedCostUsd) / sums.assisted).toFixed(8),
     cacheRate: cacheRate(sums),
     acceptance: acceptanceOf(sums),
   };

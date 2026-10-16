@@ -197,6 +197,7 @@ function proposal(row: ProposalRow): ProposalSums {
  * the physician; the preparation, read for nursing, is counted apart.
  */
 const ASSISTED = Prisma.sql`r.outcome = 'ok' AND r.purpose <> ${PREPARATION_PURPOSE}`;
+const ASSISTED_A = Prisma.sql`a.outcome = 'ok' AND a.purpose <> ${PREPARATION_PURPOSE}`;
 const PREPARED = Prisma.sql`r.outcome = 'ok' AND r.purpose = ${PREPARATION_PURPOSE}`;
 
 @Injectable()
@@ -309,6 +310,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
           encounters: number;
           assisted: number;
           prepared: number;
+          assisted_cost_usd: string;
         })[]
     >`
       WITH scoped AS (${scoped(scope, { window })}),
@@ -335,6 +337,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
                coalesce(sum(r.cache_read_tokens), 0)::bigint AS cache_read_tokens,
                coalesce(sum(r.cache_write_tokens), 0)::bigint AS cache_write_tokens,
                coalesce(sum(r.cost_usd), 0)::numeric(14, 8) AS cost_usd,
+               coalesce(sum(r.cost_usd) FILTER (WHERE r.purpose <> ${PREPARATION_PURPOSE}), 0)::numeric(14, 8) AS assisted_cost_usd,
                count(*) FILTER (WHERE r.cost_usd IS NULL)::int AS without_cost,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY r.latency_ms) AS median_latency
         FROM ai_run r
@@ -366,6 +369,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
              coalesce(r.cache_read_tokens, 0) AS cache_read_tokens,
              coalesce(r.cache_write_tokens, 0) AS cache_write_tokens,
              coalesce(r.cost_usd, 0)::numeric(14, 8)::text AS cost_usd,
+             coalesce(r.assisted_cost_usd, 0)::numeric(14, 8)::text AS assisted_cost_usd,
              coalesce(r.without_cost, 0) AS without_cost,
              r.median_latency,
              coalesce(s.proposals, 0) AS proposals,
@@ -397,6 +401,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
       cacheReadTokens: Number(row.cache_read_tokens),
       cacheWriteTokens: Number(row.cache_write_tokens),
       costUsd: row.cost_usd,
+      assistedCostUsd: row.assisted_cost_usd,
       attemptsWithoutCost: row.without_cost,
       medianLatencyMs: row.median_latency,
       proposals: row.proposals,
@@ -445,7 +450,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
         SELECT count(*)::int AS attempts,
                coalesce(sum(cost_usd), 0)::numeric(14, 8)::text AS cost_usd
         FROM ai_run WHERE encounter_id = x.id
-      ) r ON EXISTS (SELECT 1 FROM ai_run r WHERE r.encounter_id = x.id AND ${ASSISTED})
+      ) r ON EXISTS (SELECT 1 FROM ai_run a WHERE a.encounter_id = x.id AND ${ASSISTED_A})
       LEFT JOIN LATERAL (
         SELECT count(*) FILTER (WHERE ${SHOWN})::int AS proposals,
                count(*) FILTER (WHERE s.status = 'ACCEPTED')::int AS accepted,

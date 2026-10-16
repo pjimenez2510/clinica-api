@@ -105,6 +105,7 @@ const siteWeekSchema = z.object({
   cacheReadTokens: count,
   cacheWriteTokens: count,
   costUsd: usd,
+  assistedCostUsd: usd,
   attemptsWithoutCost: count,
   costPerAssisted: usd.nullable(),
   cacheRate: share,
