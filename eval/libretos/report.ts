@@ -203,8 +203,8 @@ function stageTable(attempts: readonly Attempt[], provider: string): string[] {
   return rows;
 }
 
-/** AS-335. The whole consultation: the sum of its readings, per libreto. */
-function consultationLine(
+/** AS-335, AS-387. The whole consultation per libreto: its clock, and the sum of its readings. */
+export function consultationLine(
   attempts: readonly Attempt[],
   provider: string,
   arm: 'A' | 'D',

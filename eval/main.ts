@@ -430,6 +430,8 @@ export async function runFromArgs(
     // AS-388. Only the libretos asked for; an unknown one stops before any call.
     const only = values.libretos?.split(',').map((id) => id.trim()).filter(Boolean); // prettier-ignore
     const missing = only?.filter((id) => !set.libretos.some((each) => each.id === id)) ?? []; // prettier-ignore
+    if (only?.length === 0)
+      throw new Error('--libretos: diga al menos un libreto (L03-hta,…)');
     if (missing.length > 0) throw new Error(`--libretos: no existe ${missing.join(', ')}`); // prettier-ignore
     const own = set.libretos.filter((each) => only === undefined || only.includes(each.id)).slice(0, limit); // prettier-ignore
     add(libretosTask(catalogues, exams.exams), own);

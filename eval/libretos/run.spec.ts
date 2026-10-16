@@ -11,12 +11,19 @@ import { strictJsonSchema } from '../../src/modules/assistant/infrastructure/jso
 import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 import { runFromArgs } from '../main.ts';
+import { FakeWorld } from '../fake-world.ts';
 import type { Attempt, CallResult } from '../runner.ts';
+import type { Ask } from '../task.ts';
 
 import { baselineAnswer } from './baseline.ts';
 import { loadLibretos } from './cases.ts';
 import type { libretosManifest } from './manifest.ts';
-import { failuresOf, THRESHOLDS, verdictOf } from './report.ts';
+import {
+  consultationLine,
+  failuresOf,
+  THRESHOLDS,
+  verdictOf,
+} from './report.ts';
 import { codesShown, libretosTask, STAGES } from './task.ts';
 
 const scratch = (name: string) => mkdtempSync(join(tmpdir(), `eval-${name}-`));
@@ -130,6 +137,55 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(codesShown(['N39.0', 'XX9'], 'infección de vías urinarias', catalogues.cie10)).toEqual(['N39.0']); // prettier-ignore
   });
 
+  /** AS-387. The chain of one libreto through a fake provider, counting the readings out at once. */
+  async function chainOf(id: string, failing?: string) {
+    const libreto = loadLibretos(catalogues, exams).libretos.find((each) => each.id === id)!; // prettier-ignore
+    const world = new FakeWorld(catalogues, 42, new Date());
+    const provider = world.judge();
+    world.beforeCall({ task: 'libretos', caseId: libreto.id, provider: 'anthropic', arm: 'D', role: 'follow-up' }, libreto); // prettier-ignore
+    const flight = { now: 0, most: 0 };
+    const ask: Ask = async (request) => {
+      flight.now += 1;
+      flight.most = Math.max(flight.most, flight.now);
+      try {
+        if (request.purpose === failing) return null;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return (await provider.generate(request)).value;
+      } catch {
+        return null;
+      } finally {
+        flight.now -= 1;
+      }
+    };
+    const task = libretosTask(catalogues, exams);
+    const preparation = await ask(task.request(libreto, 'D'));
+    const result = await task.evaluate(libreto, 'D', preparation, null, ask);
+    return { flight, result };
+  }
+
+  it('AS-387 tras el borrador, las lecturas que solo lo leen salen a la vez', async () => {
+    const { flight } = await chainOf('L22-multiproblema');
+    expect(flight.most).toBeGreaterThan(1);
+  });
+
+  it('AS-387 (revisión de código 5) si una lectura no responde, ninguna otra queda en vuelo al terminar el libreto', async () => {
+    const { flight, result } = await chainOf(
+      'L22-multiproblema',
+      'cie10-problems',
+    );
+    expect(result.unanswered).toBe(true);
+    expect(flight.now).toBe(0);
+  });
+
+  it('AS-387 el reloj de una consulta con lecturas solapadas es menor que su suma', () => {
+    const at = (purpose: string, startedAtMs: number, latencyMs: number): Attempt => ({ task: 'libretos', caseId: 'L01-itu', arm: 'D', role: 'follow-up', provider: 'gemini', measured: 'gemini', outcome: 'ok', httpStatus: 200, latencyMs, startedAtMs, costUsd: 0, model: 'm', purpose }); // prettier-ignore
+    const line = consultationLine([at('note-draft', 0, 4_000), at('cie10-problems', 4_000, 3_000), at('order-exams', 4_000, 3_000)], 'gemini', 'D'); // prettier-ignore
+    // Reloj p50 7.0 s; suma p50 10.0 s.
+    expect(line).toMatch(
+      /^\| D · el asistente \| 1 \| 7\.0 s \| 7\.0 s \| 7\.0 s \| 10\.0 s \| 10\.0 s \|/,
+    );
+  });
+
   it('AS-388 --libretos mide solo los pedidos; uno que no existe para la corrida antes de llamar', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const deps = { env: {}, now: () => new Date(), print: () => undefined, ledgerDir: scratch('ledger') }; // prettier-ignore
@@ -137,6 +193,7 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     const { calls } = JSON.parse(readFileSync(join(folder!, 'resultado.json'), 'utf8')) as { calls: CallResult[] }; // prettier-ignore
     expect([...new Set(calls.map((call) => call.caseId))].sort()).toEqual(['L03-hta', 'L12-certificado']); // prettier-ignore
     await expect(runFromArgs(['--falso', '--tareas', 'libretos', '--libretos', 'L99-nada', '--proveedores', 'gemini', '--salida', scratch('out')], deps)).rejects.toThrow(/L99-nada/); // prettier-ignore
+    await expect(runFromArgs(['--falso', '--tareas', 'libretos', '--libretos', '', '--proveedores', 'gemini', '--salida', scratch('out')], deps)).rejects.toThrow(/--libretos/); // prettier-ignore
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

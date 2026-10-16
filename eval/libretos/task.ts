@@ -153,6 +153,21 @@ export const STAGES = [
 /** Throws inside the chain when a reading got no answer: the libreto was not answered. */
 class Unanswered extends Error {}
 
+/**
+ * AS-387 (revisión de código 5). Like `Promise.all`, but it waits for every
+ * reading before failing: none is left out spending after its libreto, nor
+ * answering for the next one. A stop of the run goes before «no answer».
+ */
+async function settled<T extends readonly unknown[]>(work: {
+  [K in keyof T]: Promise<T[K]>;
+}): Promise<T> {
+  const results = await Promise.allSettled(work);
+  const failures = results.flatMap((each) => (each.status === 'rejected' ? [each.reason as unknown] : [])); // prettier-ignore
+  const first = failures.find((each) => !(each instanceof Unanswered)) ?? failures[0]; // prettier-ignore
+  if (failures.length > 0) throw first;
+  return results.map((each) => (each as PromiseFulfilledResult<unknown>).value) as unknown as T; // prettier-ignore
+}
+
 export type LibretoAnswer = unknown;
 
 const METRICS: readonly Metric[] = [
@@ -304,7 +319,7 @@ export function libretosTask(
       // Problems and their codes (AS-028, AS-035, AS-267, AS-369).
       const named = await need({ tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: caseText(cleared), answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }); // prettier-ignore
       const backed = backedProblems({ named: named.problems.map((each) => ({ ...each, codes: [] })), cleared, sections: note, restore: (text) => text }); // prettier-ignore
-      const coded = await Promise.all(backed.kept.map(async (problem) => {
+      const coded = await settled(backed.kept.map(async (problem) => {
         const answer = await need({ tier: 'quality', purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine(problem.problem)), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS }); // prettier-ignore
         return { problem, written: answer.codes.slice(0, PROPOSED) };
       })); // prettier-ignore
@@ -375,7 +390,7 @@ export function libretosTask(
       return backedQuestions({ answered: asked.questions, markers: input.markers, textSections: input.sections.map((section) => section.key), discarded: [], restore: (text) => text }).kept.length; // prettier-ignore
     };
 
-    const [{ writtenCodes, problems }, prescription, examCodes, chart, questions] = await Promise.all([coding(), prescribing(), ordering(), charting(), asking()]); // prettier-ignore
+    const [{ writtenCodes, problems }, prescription, examCodes, chart, questions] = await settled([coding(), prescribing(), ordering(), charting(), asking()] as const); // prettier-ignore
 
     return {
       note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore
