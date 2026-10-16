@@ -36,7 +36,7 @@ export function installMovableClock(): MovableClock {
       return RealDate.now() + offset;
     }
 
-    static [Symbol.hasInstance](value: unknown): boolean {
+    static override [Symbol.hasInstance](value: unknown): boolean {
       return value instanceof RealDate;
     }
   }

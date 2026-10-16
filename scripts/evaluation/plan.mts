@@ -1,10 +1,28 @@
-import {
-  addDays,
-  atWallClock,
-  clinicalDateOf,
-  isoWeekdayOf,
-  type ClinicalDate,
-} from '../../src/shared/domain/clinic-time.ts';
+/**
+ * America/Guayaquil without importing `clinic-time.ts` (Node's type stripping
+ * cannot load its classes): mainland Ecuador is UTC−5 all year, no DST. The
+ * spec checks these against `clinic-time.ts`.
+ */
+export type ClinicalDate = string;
+const OFFSET_MS = 5 * 3_600_000;
+const DAY_MS = 86_400_000;
+
+export function clinicalDateOf(instant: Date): ClinicalDate {
+  return new Date(instant.getTime() - OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export function addDays(date: ClinicalDate, days: number): ClinicalDate {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10); // prettier-ignore
+}
+
+/** 1 = Monday … 7 = Sunday. */
+export function isoWeekdayOf(date: ClinicalDate): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+}
+
+function atWallClock(date: ClinicalDate, hour: number, minute: number): Date {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + (hour * 60 + minute) * 60_000 + OFFSET_MS); // prettier-ignore
+}
 
 /**
  * The evaluation data, as data: who the patients are, what each visit was
@@ -203,7 +221,7 @@ export const SLOT_MINUTES = 20;
 
 function at(date: ClinicalDate, slot: string): Date {
   const [hour, minute] = slot.split(':').map(Number) as [number, number];
-  return atWallClock(date, { hour, minute, second: 0 });
+  return atWallClock(date, hour, minute);
 }
 
 /** Monday–Saturday, the days the seeded schedule opens. */
@@ -219,13 +237,21 @@ function isOpen(date: ClinicalDate): boolean {
 export function planVisits(
   patients: PlannedPatient[],
   now: Date,
+  /** The first day every catalogue used was in force (CNMB, CIE-10…). */
+  earliest?: ClinicalDate,
 ): PlannedVisit[] {
   const today = clinicalDateOf(now);
+  // Days from `earliest` to today, less a margin to find an open slot.
+  const room = earliest
+    ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${earliest}T00:00:00Z`)) / DAY_MS) - 4 // prettier-ignore
+    : Infinity;
   const taken = new Set<string>();
   const visits: PlannedVisit[] = [];
   for (const patient of patients) {
-    const firstAgo =
-      patient.profile === 'EMBARAZO' ? 150 : 185 + ((patient.index * 37) % 150);
+    const firstAgo = Math.min(
+      room,
+      patient.profile === 'EMBARAZO' ? 150 : 185 + ((patient.index * 37) % 150),
+    );
     const lastAgo = 7 + ((patient.index * 11) % 21);
     for (let ordinal = 1; ordinal <= patient.visits; ordinal += 1) {
       const span =

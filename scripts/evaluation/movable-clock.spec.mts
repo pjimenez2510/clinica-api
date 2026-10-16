@@ -15,10 +15,14 @@ describe('movable clock (evaluation seed)', () => {
     clock.moveTo(target);
 
     expect(Math.abs(Date.now() - target.getTime())).toBeLessThan(1_000);
-    expect(Math.abs(new Date().getTime() - target.getTime())).toBeLessThan(1_000);
+    expect(Math.abs(new Date().getTime() - target.getTime())).toBeLessThan(
+      1_000,
+    );
     // Explicit instants are untouched.
     expect(new Date(0).getTime()).toBe(0);
-    expect(new Date('2020-01-01T00:00:00Z').toISOString()).toBe('2020-01-01T00:00:00.000Z');
+    expect(new Date('2020-01-01T00:00:00Z').toISOString()).toBe(
+      '2020-01-01T00:00:00.000Z',
+    );
   });
 
   it('DATA-EVAL-1 keeps instanceof, constructor and Date() without new', () => {

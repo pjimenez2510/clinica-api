@@ -42,7 +42,9 @@ if (!values['si-borrar'] && process.env.EVALUACION_SI_BORRAR !== database) {
       `(o EVALUACION_SI_BORRAR=${database}).`,
   );
 }
-const password = values['clave-desarrollo'] ? DEV_PASSWORD : process.env.EVALUACION_CLAVE;
+const password = values['clave-desarrollo']
+  ? DEV_PASSWORD
+  : process.env.EVALUACION_CLAVE;
 if (!password || password.length < 12) {
   fail('Falta EVALUACION_CLAVE (12 caracteres o más) o --clave-desarrollo.');
 }
@@ -50,22 +52,39 @@ if (!password || password.length < 12) {
 const started = Date.now();
 // The seeds refuse a production NODE_ENV to protect a real clinic's data. Here
 // the operator has just said, by name, that this database is to be wiped.
-const childEnv = { ...process.env, NODE_ENV: 'development', SEED_AGENDA_SAMPLE: 'off' };
+const childEnv = {
+  ...process.env,
+  NODE_ENV: 'development',
+  SEED_AGENDA_SAMPLE: 'off',
+};
 
 // A database without tables only needs the migrations; one with data is reset.
 const probe = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
-const tables = await probe
-  .$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`
-  .then((rows) => rows[0]?.n ?? 0, () => 0);
+const tables = await probe.$queryRaw<
+  { n: number }[]
+>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`.then(
+  (rows) => rows[0]?.n ?? 0,
+  () => 0,
+);
 await probe.$disconnect();
 step(
   tables === 0 ? 'Base vacía: migraciones' : 'Base desde cero (borra y migra)',
-  ['pnpm', 'exec', 'prisma', 'migrate', tables === 0 ? 'deploy' : 'reset', ...(tables === 0 ? [] : ['--force'])],
+  [
+    'pnpm',
+    'exec',
+    'prisma',
+    'migrate',
+    tables === 0 ? 'deploy' : 'reset',
+    ...(tables === 0 ? [] : ['--force']),
+  ],
 );
 const seeds: [string, string][] = [
-  ['Usuarios, roles, países, RDACAA, tarifario y catálogos clínicos', 'seed.mts'],
+  [
+    'Usuarios, roles, países, RDACAA, tarifario y catálogos clínicos',
+    'seed.mts',
+  ],
   ['DPA (provincias, cantones, parroquias)', 'seed-dpa.mts'],
   ['CIE-10', 'seed-cie10.mts'],
   ['Sedes, consultorios, profesionales y horarios', 'seed-agenda.mts'],
@@ -98,7 +117,11 @@ try {
     },
   });
 
-  log(values['clave-desarrollo'] ? 'Claves: la de desarrollo' : 'Claves: EVALUACION_CLAVE');
+  log(
+    values['clave-desarrollo']
+      ? 'Claves: la de desarrollo'
+      : 'Claves: EVALUACION_CLAVE',
+  );
   const passwordHash = await argon2.hash(password!, {
     type: argon2.argon2id,
     memoryCost: PASSWORD_HASHING.memoryCost,
@@ -120,7 +143,10 @@ console.log(`\nListo en ${Math.round((Date.now() - started) / 1000)} s.`);
 
 function step(label: string, command: string[]): void {
   log(label);
-  const result = spawnSync(command[0]!, command.slice(1), { stdio: 'inherit', env: childEnv });
+  const result = spawnSync(command[0]!, command.slice(1), {
+    stdio: 'inherit',
+    env: childEnv,
+  });
   if (result.status !== 0) fail(`Falló: ${label}`);
 }
 
