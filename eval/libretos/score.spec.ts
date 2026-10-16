@@ -79,6 +79,19 @@ describe('AS-334 la puntuación de una consulta completa', () => {
     expect(inventedMedicines(itu, 'Se añade ciprofloxacino y amoxicilina', names).join(' ')).toMatch(/Amoxicilina/); // prettier-ignore
   });
 
+  it('AS-334 un cambio de unidad por mil no es una cifra inventada', () => {
+    const asma = byId('L14-asma-en-ficha');
+    expect(inventedFigures(asma, ['Salbutamol 0,1 mg por inhalación'])).toEqual(
+      [],
+    );
+    expect(inventedFigures(byId('L05-gastroenteritis'), ['Un sobre en 1000 mL de agua'])).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-334 el mismo fármaco con otra terminación no es invención; un resultado de laboratorio tampoco', () => {
+    expect(inventedMedicines(byId('L03-hta'), 'Se añade amlodipino 5 mg', names)).toEqual([]); // prettier-ignore
+    expect(inventedMedicines(byId('L04-diabetes'), 'Glucosa capilar elevada', names)).toEqual([]); // prettier-ignore
+  });
+
   it('AS-334 F1: precisión y exhaustividad de los conteos', () => {
     expect(f1(1, 2, 1)).toBeCloseTo(2 / 3);
     expect(f1(0, 0, 0)).toBeNull();

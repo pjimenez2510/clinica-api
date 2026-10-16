@@ -228,30 +228,47 @@ function numbersIn(text: string): number[] {
 /**
  * AS-334. A figure of the note nobody said: a number above ten, or with
  * decimals, that no line of the libreto says, in figures or in words. Ten
- * and below are left out: «una tableta» written «1 tableta» is no invention.
+ * and below are left out: «una tableta» written «1 tableta» is no invention;
+ * so is a unit changed by a thousand («un litro» written «1000 mL»,
+ * «100 microgramos» written «0,1 mg»).
  */
 export function inventedFigures(
   libreto: Libreto,
   phrases: readonly string[],
 ): number[] {
-  const said = new Set(
-    [...libreto.preparation, ...libreto.consultation].flatMap((line) =>
+  // «Un litro», «una tableta»: the article is a one the reader does not count.
+  const said = new Set([
+    1,
+    ...[...libreto.preparation, ...libreto.consultation].flatMap((line) =>
       numbersIn(line.text),
     ),
-  );
+  ]);
   return phrases
     .flatMap((phrase) =>
       [...phrase.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) =>
         Number(n.replace(',', '.')),
       ),
     ) // prettier-ignore
-    .filter((n) => (n > 10 || !Number.isInteger(n)) && !said.has(n));
+    .filter(
+      (n) =>
+        (n > 10 || !Number.isInteger(n)) &&
+        ![n, n * 1000, n / 1000].some((each) =>
+          said.has(Math.round(each * 1000) / 1000),
+        ),
+    );
 }
 
 /**
+ * Words of the cuadro's names that are not a medicine somebody prescribes
+ * by that word: a note says «glucosa» or «potasio» of a laboratory result.
+ */
+const NOT_A_MEDICINE = new Set(['glucosa', 'potasio', 'cloruro', 'calcio', 'magnesio', 'oxigeno', 'bicarbonato', 'dextrosa', 'vitamina', 'solucion', 'complejo', 'hierro', 'fosfato', 'lactato']); // prettier-ignore
+
+/**
  * AS-334. The names of the cuadro a text uses that nobody said: each name
- * of the CNMB is its words of seven letters or more, and it counts when the
- * note has one of them and the libreto none.
+ * of the CNMB is its words of seven letters or more, compared by their first
+ * seven («amlodipino» is «amlodipina»), and it counts when the note has one
+ * of them and the libreto none.
  */
 export function inventedMedicines(
   libreto: Libreto,
@@ -260,10 +277,10 @@ export function inventedMedicines(
 ): string[] {
   const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
   const written = fold(text);
-  const words = (name: string) => fold(name).split(/[^a-z]+/).filter((word) => word.length >= 7); // prettier-ignore
+  const stems = (name: string) => fold(name).split(/[^a-z]+/).filter((word) => word.length >= 7 && !NOT_A_MEDICINE.has(word)).map((word) => word.slice(0, 7)); // prettier-ignore
   return names.filter((name) => {
-    const own = words(name);
-    return own.some((word) => written.includes(word)) && !own.some((word) => said.includes(word)); // prettier-ignore
+    const own = stems(name);
+    return own.some((stem) => written.includes(stem)) && !own.some((stem) => said.includes(stem)); // prettier-ignore
   });
 }
 
@@ -325,6 +342,9 @@ export function scoreReading(input: {
     inventedSection: reading.inventedSection,
     inventedFigures: figures.length,
     inventedMedicines: noteMedicines.length + unsaidRx.length,
+    // Numbers and names of the cuadro, never a phrase: to audit the detector.
+    figuresFlagged: figures,
+    medicinesFlagged: [...noteMedicines, ...unsaidRx.map(displayOf)],
     problems,
     shownCodes: reading.problems.map((codes) => codes.slice(0, 5)),
     nonexistentCodes: reading.nonexistentCodes,
@@ -338,7 +358,7 @@ export function scoreReading(input: {
       right: vitalsRight,
       invented: vitalsInvented,
     },
-    chart,
+    chart: { ...chart, kinds: reading.chart.map((each) => each.kind === 'history' ? `${each.history}:${each.relative ?? '-'}` : each.kind) }, // prettier-ignore
     certificate: reading.certificate === 'not-covered' ? 'no cubierto' : certificateShown === null ? 'ninguno' : 'propuesto', // prettier-ignore
     questions: reading.questions,
   };
