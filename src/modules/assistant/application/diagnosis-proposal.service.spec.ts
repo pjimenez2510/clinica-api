@@ -82,9 +82,17 @@ const CATALOGUE = new Set([
   'R50.9',
   'R07.0',
   'N30.0',
+  'N39.0',
+  'N30.9',
   'R30.0',
   'R10.3',
 ]);
+
+/** AS-369. The titles a test reads; the rest are «Nombre de <code>». */
+const TITLES: Readonly<Record<string, string>> = {
+  'N30.0': 'Cistitis aguda',
+  'N39.0': 'Infección de vías urinarias, sitio no especificado',
+};
 
 const requester = (
   overrides: Partial<ProposalRequester> = {},
@@ -136,7 +144,7 @@ const catalogue: Cie10Lookup = {
           CATALOGUE.has(form),
         );
         return code
-          ? { conceptId: `c-${code}`, code, display: `Nombre de ${code}` }
+          ? { conceptId: `c-${code}`, code, display: TITLES[code] ?? `Nombre de ${code}` } // prettier-ignore
           : null;
       }),
     ),
@@ -681,5 +689,41 @@ describe('DiagnosisProposalService — the impression said aloud (AS-297)', () =
     });
     expect(sent.filter((each) => each.purpose === CODES_PURPOSE)).toHaveLength(2); // prettier-ignore
     expect(JSON.stringify(store.proposed)).not.toMatch(/R30\.0/);
+  });
+});
+
+describe('DiagnosisProposalService — the code named first (AS-369)', () => {
+  const said = (codes: string[]) => {
+    const reader = context({
+      consultationNote: () =>
+        Promise.resolve({
+          id: 'note-1',
+          sections: [
+            { key: 'planTratamiento', label: 'Plan', text: 'Impresión diagnóstica: infección de vías urinarias baja, una cistitis aguda. Nitrofurantoína 100 mg cada 12 horas por 5 días.' }, // prettier-ignore
+          ],
+        }),
+    });
+    const { client, sent } = model({
+      problems: [{ problem: 'INFECCIÓN DE VÍAS URINARIAS BAJA', quote: 'Impresión diagnóstica: infección de vías urinarias baja, una cistitis aguda' }], // prettier-ignore
+      codes: { 'INFECCIÓN DE VÍAS URINARIAS BAJA': codes },
+    });
+    return { ...build({ llm: client, reader }), sent };
+  };
+
+  it('AS-369 «cistitis aguda» said by its name: N30.0 is proposed before N39.0, with no call more', async () => {
+    const { service, sent } = said(['N39.0', 'N30.0']);
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.problems[0]!.candidates.map(({ code }) => code)).toEqual(['N30.0', 'N39.0']); // prettier-ignore
+    expect(sent.filter((each) => each.purpose === CODES_PURPOSE)).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-369 control: a title not said keeps the order the model wrote', async () => {
+    const { service } = said(['N39.0', 'N30.9']);
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.problems[0]!.candidates.map(({ code }) => code)).toEqual(['N39.0', 'N30.9']); // prettier-ignore
   });
 });

@@ -35,6 +35,7 @@ import {
   type DiagnosisProposal,
   type OfferedCode,
   PROPOSED,
+  namedFirst,
   withoutSymptoms,
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
@@ -293,8 +294,10 @@ export class DiagnosisProposalService {
     // AS-267. No symptom coded apart from the diagnosis that explains it.
     const proposals = withoutSymptoms(
       coded.map(({ problem, written }) => {
-        const candidates = dedupe(
-          written.map(() => resolved[next++]).filter(isEntry),
+        // AS-369. The code the physician named by its title goes first.
+        const candidates = namedFirst(
+          dedupe(written.map(() => resolved[next++]).filter(isEntry)),
+          `${problem.problem} ${problem.quote}`,
         );
         const proposal: DiagnosisProposal = {
           problem: problem.problem,

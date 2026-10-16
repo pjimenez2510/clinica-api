@@ -7,6 +7,7 @@ import {
   currentReading,
   foldText,
   type OfferedCode,
+  namedFirst,
   withoutSymptoms,
   type DiagnosisProposal,
 } from './problem-coding';
@@ -239,5 +240,22 @@ describe('no symptom coded apart from the diagnosis that explains it (AS-267)', 
 
     expect(shown.map((each) => [each.problem, each.codes])).toEqual([['GASTROENTERITIS AGUDA', ['A09.X']]]); // prettier-ignore
     expect(shown[0]!.symptoms).toEqual([{ problem: 'DOLOR ABDOMINAL', quote: 'frase de DOLOR ABDOMINAL' }]); // prettier-ignore
+  });
+});
+
+describe('AS-369 the code the physician named goes first', () => {
+  const n390 = { conceptId: 'c1', code: 'N39.0', display: 'Infección de vías urinarias, sitio no especificado' }; // prettier-ignore
+  const n300 = { conceptId: 'c2', code: 'N30.0', display: 'Cistitis aguda' };
+  const n309 = { conceptId: 'c3', code: 'N30.9', display: 'Cistitis, no especificada' }; // prettier-ignore
+
+  it('AS-369 «cistitis aguda» said by its name puts N30.0 before N39.0', () => {
+    const said = 'Impresión diagnóstica: infección de vías urinarias baja, una cistitis aguda.'; // prettier-ignore
+    expect(namedFirst([n390, n300, n309], said).map(({ code }) => code)).toEqual(['N30.0', 'N39.0', 'N30.9']); // prettier-ignore
+  });
+
+  it("AS-369 control: without the title in the phrase, the order is the model's", () => {
+    expect(namedFirst([n390, n300], 'Disuria y polaquiuria de tres días.')).toEqual([n390, n300]); // prettier-ignore
+    // Part of a title is not the title: «cistitis» alone does not name N30.0.
+    expect(namedFirst([n390, n300], 'Una cistitis, probablemente.')).toEqual([n390, n300]); // prettier-ignore
   });
 });
