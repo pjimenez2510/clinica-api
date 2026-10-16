@@ -372,8 +372,9 @@ export function presentationFor(
   if (!presentation) return null;
   const strength = said.strength === null ? null : cuadroStrength(said.strength); // prettier-ignore
   const admitted = presentation.forms ?? [presentation.form];
-  if (said.form !== null && !admitted.includes(said.form)) return null;
-  const form = (said.form ?? presentation.form) as DosageForm;
+  const saidForm = dispensedAs(said.form, admitted);
+  if (saidForm !== null && !admitted.includes(saidForm)) return null;
+  const form = (saidForm ?? presentation.form) as DosageForm;
   if (!Object.hasOwn(DOSAGE_FORMS, form)) return null;
   if (
     strength !== null &&
@@ -389,6 +390,22 @@ export function presentationFor(
     concentration: range ? strength : presentation.concentration,
     route: presentation.route ?? null,
   };
+}
+
+/**
+ * AS-395. A suspension said of a medicine the cuadro only has as a powder to
+ * make it is that powder: it is what the pharmacy hands out. No other form
+ * said becomes another.
+ */
+function dispensedAs(
+  form: DosageForm | null,
+  admitted: readonly string[],
+): DosageForm | null {
+  return form === 'ORAL_SUSPENSION' &&
+    !admitted.includes(form) &&
+    admitted.includes('POWDER_FOR_ORAL_SUSPENSION')
+    ? 'POWDER_FOR_ORAL_SUSPENSION'
+    : form;
 }
 
 /**
@@ -408,6 +425,10 @@ export function writtenStrength(written: string | null): string | null {
   ];
   let text = written.trim().replace(/(\d)\s*(?=[a-zµ])/gi, '$1 ');
   for (const [said, unit] of units) text = text.replace(said, unit);
+  // AS-396. «250 mg en 5 mL»: a strength per volume, as the cuadro writes it.
+  text = text.replace(/(\d+(?:[.,]\d+)?)\s*(mg|mcg|g)\s+en\s+(\d+(?:[.,]\d+)?)\s*mL\b/gi, '$1 $2/$3 mL'); // prettier-ignore
+  // AS-393. «60 mg con 400 mcg»: a combination, as the cuadro writes it.
+  text = text.replace(/(\d\s*(?:mg|mcg|g|mL))\s+(?:con|y|m[aá]s|\+)\s+(?=\d)/gi, '$1 + '); // prettier-ignore
   return cuadroStrength(text.replace(/\s+/g, ' ').trim());
 }
 
@@ -445,6 +466,16 @@ export interface PresentationChoice {
 }
 
 const BARE_FIGURE = /^\d+(?:[.,]\d+)?$/;
+/** AS-396. A strength the cuadro declares in mg per mL: «160 mg/5 mL» is 160 in 5. */
+function perVolumeOf(
+  concentration: string,
+): { amount: number; volume: number } | null {
+  const match = /^(\d+(?:[.,]\d+)?)\s*mg\s*\/\s*(\d+(?:[.,]\d+)?)\s*mL$/i.exec(concentration.trim()); // prettier-ignore
+  if (!match) return null;
+  return { amount: Number(match[1]!.replace(',', '.')), volume: Number(match[2]!.replace(',', '.')) }; // prettier-ignore
+}
+/** AS-396. Two figures said per volume with no unit: «160 en 5». */
+const BARE_PER_VOLUME = /^(\d+(?:[.,]\d+)?)\s+en\s+(\d+(?:[.,]\d+)?)$/;
 
 /** Whether a presentation has a bare figure as its strength, in its unit or inside its range. */
 function hasFigure(presentation: Presentation, figure: number): boolean {
@@ -468,6 +499,19 @@ export function choosePresentation(
   said: { form: DosageForm | null; strength: string | null },
 ): PresentationChoice {
   const strength = writtenStrength(said.strength);
+  // AS-396. «160 en 5»: two figures, the one presentation that has them in mg per mL.
+  const perVolume = strength === null ? null : BARE_PER_VOLUME.exec(strength);
+  if (perVolume) {
+    const same = presentations.filter((presentation) => {
+      const declared = perVolumeOf(presentation.concentration);
+      return declared !== null && declared.amount === Number(perVolume[1]!.replace(',', '.')) && declared.volume === Number(perVolume[2]!.replace(',', '.')) && presentationFor(presentation, { form: said.form, strength: null }) !== null; // prettier-ignore
+    });
+    // With none or several, none (revisión clínica G-E): two figures said are no
+    // strength to replace with another presentation's.
+    if (same.length !== 1) return { chosen: null, strength: null, strengthDeduced: false, gap: same.length === 0 ? 'none' : 'several' }; // prettier-ignore
+    const only = same[0]!;
+    return { chosen: presentationFor(only, { form: said.form, strength: only.concentration }), strength: only.concentration, strengthDeduced: true, gap: null }; // prettier-ignore
+  }
   const bare = strength !== null && BARE_FIGURE.test(strength);
   if (!bare) {
     const own = presentationFor(modelChoice, { form: said.form, strength });
@@ -477,13 +521,23 @@ export function choosePresentation(
   const agreeing = presentations.filter((presentation) => {
     if (bare) {
       const admitted = presentation.forms ?? [presentation.form];
-      if (said.form !== null && !admitted.includes(said.form)) return false;
+      const form = dispensedAs(said.form, admitted);
+      if (form !== null && !admitted.includes(form)) return false;
       return hasFigure(presentation, Number(strength.replace(',', '.')));
     }
     return (
       presentationFor(presentation, { form: said.form, strength }) !== null
     );
   });
+  // AS-394. «100 mcg» of the «0,1 mg/dosis» inhaler: the same amount in
+  // another unit is the cuadro's strength, and only when it is exactly it.
+  if (!bare && strength !== null && agreeing.length === 0) {
+    const same = presentations.filter((presentation) => sameMass(strength, presentation.concentration) && presentationFor(presentation, { form: said.form, strength: null }) !== null); // prettier-ignore
+    if (same.length === 1) {
+      const only = same[0]!;
+      return { chosen: presentationFor(only, { form: said.form, strength: only.concentration }), strength: only.concentration, strengthDeduced: false, gap: null }; // prettier-ignore
+    }
+  }
   // A bare figure no presentation has is no strength: read as unsaid (review).
   if (bare && agreeing.length === 0) {
     return choosePresentation(presentations, modelChoice, { form: said.form, strength: null }); // prettier-ignore
@@ -514,6 +568,20 @@ export function choosePresentation(
     strengthDeduced: false,
     gap: null,
   };
+}
+
+const MICROGRAMS: Readonly<Record<string, number>> = { mcg: 1, mg: 1_000, g: 1_000_000 }; // prettier-ignore
+
+/** AS-394. A single mass, per dose or per unit, in micrograms: «0,1 mg/dosis» is 100. */
+function massOf(strength: string): number | null {
+  const match = /^(\d+(?:[.,]\d+)?)\s*(mcg|mg|g)(?:\s*\/\s*(?:dosis|puff|inhalaci[oó]n))?$/i.exec(strength.trim()); // prettier-ignore
+  if (!match) return null;
+  return Number(match[1]!.replace(',', '.')) * MICROGRAMS[match[2]!.toLowerCase()]!; // prettier-ignore
+}
+
+function sameMass(said: string, declared: string): boolean {
+  const [a, b] = [massOf(said), massOf(declared)];
+  return a !== null && b !== null && Math.abs(a - b) < 1e-6;
 }
 
 /**

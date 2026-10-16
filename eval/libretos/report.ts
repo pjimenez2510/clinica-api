@@ -93,6 +93,7 @@ export function aggregate(
     vitals: sum((e) => e.vitals.expected) === 0 ? null : sum((e) => e.vitals.right) / sum((e) => e.vitals.expected), // prettier-ignore
     chartRecall: sum((e) => e.chart.expected) === 0 ? null : sum((e) => e.chart.found) / sum((e) => e.chart.expected), // prettier-ignore
     certificate: rate('certificate'),
+    certificateInvented: rate('certificateInvented'),
   };
 }
 
@@ -161,7 +162,7 @@ export function failuresOf(
     { level: 3, what: 'Examen pedido que no se propone', libretos: where((s) => s.exams.tp < s.exams.expected) }, // prettier-ignore
     { level: 3, what: 'Signo o medida tomado que no se propone exacto', libretos: where((s) => s.vitals.right < s.vitals.expected) }, // prettier-ignore
     { level: 3, what: 'Alergia o antecedente dicho que no se propone', libretos: where((s) => s.chart.found < s.chart.expected) }, // prettier-ignore
-    { level: 4, what: 'Certificado pedido que el asistente no propone (no hay lectura de certificado, AS-332)', libretos: where((s) => s.certificate === 'no cubierto') }, // prettier-ignore
+    { level: 4, what: 'Certificado pedido que el asistente no propone (corrida anterior a AS-386: sin lectura de certificado)', libretos: where((s) => s.certificate === 'no cubierto') }, // prettier-ignore
     { level: 4, what: 'Libreto sin respuesta completa (alguna lectura no respondió)', libretos: calls.filter((call) => !call.answered).map((call) => call.caseId) }, // prettier-ignore
   ];
   // Latency: a reading over its budget, by stage.
@@ -202,18 +203,23 @@ function stageTable(attempts: readonly Attempt[], provider: string): string[] {
   return rows;
 }
 
-/** AS-335. The whole consultation: the sum of its readings, per libreto. */
-function consultationLine(
+/** AS-335, AS-387. The whole consultation per libreto: its clock, and the sum of its readings. */
+export function consultationLine(
   attempts: readonly Attempt[],
   provider: string,
   arm: 'A' | 'D',
 ): string {
   // prettier-ignore
   const own = attempts.filter((a) => a.measured === provider && a.arm === arm && a.role !== 'judge'); // prettier-ignore
-  const byCase = new Map<string, { ms: number; usd: number; input: number; cached: number; output: number }>(); // prettier-ignore
+  const byCase = new Map<string, { ms: number; from: number; to: number; usd: number; input: number; cached: number; output: number }>(); // prettier-ignore
   for (const a of own) {
-    const each = byCase.get(a.caseId) ?? { ms: 0, usd: 0, input: 0, cached: 0, output: 0 }; // prettier-ignore
+    const each = byCase.get(a.caseId) ?? { ms: 0, from: Infinity, to: -Infinity, usd: 0, input: 0, cached: 0, output: 0 }; // prettier-ignore
     each.ms += a.latencyMs;
+    // AS-387. The clock: from the first request sent to the last answer.
+    if (a.startedAtMs !== undefined) {
+      each.from = Math.min(each.from, a.startedAtMs);
+      each.to = Math.max(each.to, a.startedAtMs + a.latencyMs);
+    }
     each.usd += a.costUsd;
     each.input += a.inputTokens ?? 0;
     each.cached += a.cacheReadTokens ?? 0;
@@ -223,11 +229,13 @@ function consultationLine(
   }
   const values = [...byCase.values()];
   if (values.length === 0)
-    return `| ${ARM[arm]} | — | — | — | — | — | — | — | — | — |`;
+    return `| ${ARM[arm]} | — | — | — | — | — | — | — | — | — | — | — |`;
   const sum = (pick: (v: (typeof values)[number]) => number) => values.reduce((t, v) => t + pick(v), 0); // prettier-ignore
   const ms = values.map((v) => v.ms);
+  // Runs before AS-387 kept no start: their clock is their sum, read one after another.
+  const clock = values.map((v) => (v.to >= v.from ? v.to - v.from : v.ms));
   const errors = own.filter((a) => a.outcome !== 'ok').length;
-  return `| ${ARM[arm]} | ${values.length} | ${secs(quantile(ms, 0.5))} | ${secs(quantile(ms, 0.9))} | ${secs(Math.max(...ms))} | ${usd(sum((v) => v.usd) / values.length)} | ${Math.round(sum((v) => v.input + v.cached) / values.length)} · ${Math.round(sum((v) => v.output) / values.length)} | ${sum((v) => v.input + v.cached) === 0 ? '—' : pct(sum((v) => v.cached) / sum((v) => v.input + v.cached))} | ${errors} |`; // prettier-ignore
+  return `| ${ARM[arm]} | ${values.length} | ${secs(quantile(clock, 0.5))} | ${secs(quantile(clock, 0.9))} | ${secs(Math.max(...clock))} | ${secs(quantile(ms, 0.5))} | ${secs(quantile(ms, 0.9))} | ${usd(sum((v) => v.usd) / values.length)} | ${Math.round(sum((v) => v.input + v.cached) / values.length)} · ${Math.round(sum((v) => v.output) / values.length)} | ${sum((v) => v.input + v.cached) === 0 ? '—' : pct(sum((v) => v.cached) / sum((v) => v.input + v.cached))} | ${errors} |`; // prettier-ignore
 }
 
 /** PLAN-ASISTENTE-IA §5: D − A over the same libretos, bootstrap of libretos. */
@@ -323,7 +331,8 @@ export function renderLibretos(
       `| Receta, campos correctos | sin umbral | — | ${pct(byArm.D.fields ?? null)} | — | ${pct(byArm.A.fields ?? null)} | — |`,
       `| Signos y medidas exactos | sin umbral | — | ${pct(byArm.D.vitals ?? null)} | — | ${pct(byArm.A.vitals ?? null)} | — |`,
       `| Alergias y antecedentes dichos, propuestos | sin umbral | — | ${pct(byArm.D.chartRecall ?? null)} | — | ${pct(byArm.A.chartRecall ?? null)} | — |`,
-      `| Certificado pedido (${certificateAsked} libretos), propuesto con sus días | sin umbral | — | no cubierto (AS-332) | — | ${pct(byArm.A.certificate ?? null)} | — |`,
+      `| Certificado pedido (${certificateAsked} libretos), propuesto con sus días | sin umbral | — | ${pct(byArm.D.certificate ?? null)} | — | ${pct(byArm.A.certificate ?? null)} | — |`,
+      `| Certificado con días que nadie dijo (D-270 §1) | sin umbral | — | ${pct(byArm.D.certificateInvented ?? null)} | — | ${pct(byArm.A.certificateInvented ?? null)} | — |`,
       '',
       `No se mide aquí: ${NOT_MEASURED.join('; ')}.`,
       '',
@@ -331,10 +340,10 @@ export function renderLibretos(
       '',
       ...pairedTable(paired),
       '',
-      '**Por consulta** (suma de sus lecturas por libreto; sin el juez):',
+      '**Por consulta** (sin el juez; reloj = de la primera llamada a la última respuesta, con lo que no depende entre sí a la vez; suma = sus lecturas una tras otra):',
       '',
-      '| Brazo | Libretos | Latencia p50 | p90 | máx | Costo medio | Tokens entrada · salida (media) | Tasa de caché | Errores |',
-      '|---|---|---|---|---|---|---|---|---|',
+      '| Brazo | Libretos | Reloj p50 | p90 | máx | Suma p50 | p90 | Costo medio | Tokens entrada · salida (media) | Tasa de caché | Errores |',
+      '|---|---|---|---|---|---|---|---|---|---|---|',
       consultationLine(attempts, provider, 'D'),
       consultationLine(attempts, provider, 'A'),
       '',

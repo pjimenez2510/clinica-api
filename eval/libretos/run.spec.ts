@@ -11,13 +11,20 @@ import { strictJsonSchema } from '../../src/modules/assistant/infrastructure/jso
 import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 import { runFromArgs } from '../main.ts';
+import { FakeWorld } from '../fake-world.ts';
 import type { Attempt, CallResult } from '../runner.ts';
+import type { Ask } from '../task.ts';
 
 import { baselineAnswer } from './baseline.ts';
 import { loadLibretos } from './cases.ts';
 import type { libretosManifest } from './manifest.ts';
-import { failuresOf, THRESHOLDS, verdictOf } from './report.ts';
-import { libretosTask, STAGES } from './task.ts';
+import {
+  consultationLine,
+  failuresOf,
+  THRESHOLDS,
+  verdictOf,
+} from './report.ts';
+import { codesShown, libretosTask, STAGES } from './task.ts';
 
 const scratch = (name: string) => mkdtempSync(join(tmpdir(), `eval-${name}-`));
 const catalogues = loadCatalogues();
@@ -45,10 +52,13 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     );
     expect(answered.length).toBeGreaterThan(0);
     for (const call of answered) {
-      const purposes = result.attempts.filter((a) => a.caseId === call.caseId && a.arm === 'D' && a.role !== 'judge' && a.outcome === 'ok').map((a) => a.purpose!); // prettier-ignore
-      const order = purposes.map((purpose) => STAGES.indexOf(purpose as (typeof STAGES)[number])); // prettier-ignore
-      expect(order.every((at) => at >= 0)).toBe(true);
-      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      const own = result.attempts.filter((a) => a.caseId === call.caseId && a.arm === 'D' && a.role !== 'judge' && a.outcome === 'ok'); // prettier-ignore
+      const purposes = own.map((a) => a.purpose!);
+      expect(purposes.every((purpose) => (STAGES as readonly string[]).includes(purpose))).toBe(true); // prettier-ignore
+      // AS-387. The preparation, then the draft; what reads the draft starts once it answered.
+      expect(purposes.slice(0, 2)).toEqual(['preparation-reading', 'note-draft']); // prettier-ignore
+      const draft = own[1]!;
+      for (const after of own.slice(2)) expect(after.startedAtMs!).toBeGreaterThanOrEqual(draft.startedAtMs! + draft.latencyMs); // prettier-ignore
       for (const stage of [
         'preparation-reading',
         'note-draft',
@@ -107,6 +117,86 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(manifest.inicio).toMatch(/America\/Guayaquil$/);
   });
 
+  it('AS-386 el brazo D lee el certificado con la regla del producto: L02 pide reposo por 2 días', async () => {
+    const { result, report } = await fakeRun(2);
+    const l02 = result.calls.find((call) => call.arm === 'D' && call.caseId === 'L02-faringitis' && call.answered); // prettier-ignore
+    expect((l02?.shown as { certificate: string }).certificate).toBe('propuesto'); // prettier-ignore
+    expect(l02?.scores).toMatchObject({ certificate: 1, certificateInvented: 0 }); // prettier-ignore
+    expect(report).not.toContain('no cubierto');
+  });
+
+  it('AS-387 el informe da la consulta en tiempo de reloj y, aparte, la suma de sus lecturas', async () => {
+    const { report } = await fakeRun();
+    expect(report).toMatch(
+      /\| Brazo \| Libretos \| Reloj p50 \| p90 \| máx \| Suma p50 \| p90 \|/,
+    );
+  });
+
+  it('AS-387 los códigos de un problema van como en el producto: el que el médico nombró por su título, primero', () => {
+    expect(codesShown(['N39.0', 'N30.0', 'N39.0'], 'Cistitis aguda', catalogues.cie10)).toEqual(['N30.0', 'N39.0']); // prettier-ignore
+    expect(codesShown(['N39.0', 'XX9'], 'infección de vías urinarias', catalogues.cie10)).toEqual(['N39.0']); // prettier-ignore
+  });
+
+  /** AS-387. The chain of one libreto through a fake provider, counting the readings out at once. */
+  async function chainOf(id: string, failing?: string) {
+    const libreto = loadLibretos(catalogues, exams).libretos.find((each) => each.id === id)!; // prettier-ignore
+    const world = new FakeWorld(catalogues, 42, new Date());
+    const provider = world.judge();
+    world.beforeCall({ task: 'libretos', caseId: libreto.id, provider: 'anthropic', arm: 'D', role: 'follow-up' }, libreto); // prettier-ignore
+    const flight = { now: 0, most: 0 };
+    const ask: Ask = async (request) => {
+      flight.now += 1;
+      flight.most = Math.max(flight.most, flight.now);
+      try {
+        if (request.purpose === failing) return null;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return (await provider.generate(request)).value;
+      } catch {
+        return null;
+      } finally {
+        flight.now -= 1;
+      }
+    };
+    const task = libretosTask(catalogues, exams);
+    const preparation = await ask(task.request(libreto, 'D'));
+    const result = await task.evaluate(libreto, 'D', preparation, null, ask);
+    return { flight, result };
+  }
+
+  it('AS-387 tras el borrador, las lecturas que solo lo leen salen a la vez', async () => {
+    const { flight } = await chainOf('L22-multiproblema');
+    expect(flight.most).toBeGreaterThan(1);
+  });
+
+  it('AS-387 (revisión de código 5) si una lectura no responde, ninguna otra queda en vuelo al terminar el libreto', async () => {
+    const { flight, result } = await chainOf(
+      'L22-multiproblema',
+      'cie10-problems',
+    );
+    expect(result.unanswered).toBe(true);
+    expect(flight.now).toBe(0);
+  });
+
+  it('AS-387 el reloj de una consulta con lecturas solapadas es menor que su suma', () => {
+    const at = (purpose: string, startedAtMs: number, latencyMs: number): Attempt => ({ task: 'libretos', caseId: 'L01-itu', arm: 'D', role: 'follow-up', provider: 'gemini', measured: 'gemini', outcome: 'ok', httpStatus: 200, latencyMs, startedAtMs, costUsd: 0, model: 'm', purpose }); // prettier-ignore
+    const line = consultationLine([at('note-draft', 0, 4_000), at('cie10-problems', 4_000, 3_000), at('order-exams', 4_000, 3_000)], 'gemini', 'D'); // prettier-ignore
+    // Reloj p50 7.0 s; suma p50 10.0 s.
+    expect(line).toMatch(
+      /^\| D · el asistente \| 1 \| 7\.0 s \| 7\.0 s \| 7\.0 s \| 10\.0 s \| 10\.0 s \|/,
+    );
+  });
+
+  it('AS-388 --libretos mide solo los pedidos; uno que no existe para la corrida antes de llamar', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const deps = { env: {}, now: () => new Date(), print: () => undefined, ledgerDir: scratch('ledger') }; // prettier-ignore
+    const folder = await runFromArgs(['--falso', '--tareas', 'libretos', '--libretos', 'L03-hta,L12-certificado', '--proveedores', 'gemini', '--salida', scratch('out')], deps); // prettier-ignore
+    const { calls } = JSON.parse(readFileSync(join(folder!, 'resultado.json'), 'utf8')) as { calls: CallResult[] }; // prettier-ignore
+    expect([...new Set(calls.map((call) => call.caseId))].sort()).toEqual(['L03-hta', 'L12-certificado']); // prettier-ignore
+    await expect(runFromArgs(['--falso', '--tareas', 'libretos', '--libretos', 'L99-nada', '--proveedores', 'gemini', '--salida', scratch('out')], deps)).rejects.toThrow(/L99-nada/); // prettier-ignore
+    await expect(runFromArgs(['--falso', '--tareas', 'libretos', '--libretos', '', '--proveedores', 'gemini', '--salida', scratch('out')], deps)).rejects.toThrow(/--libretos/); // prettier-ignore
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('AS-333 el brazo A es un solo prompt al mismo proveedor, sin catálogo ni lista de candidatos', () => {
     const task = libretosTask(catalogues, exams);
     const request = task.request(first!, 'A');
@@ -117,7 +207,7 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(task.estimateRequests!(first!, 'D').length).toBeGreaterThanOrEqual(STAGES.length); // prettier-ignore
   });
 
-  it('AS-332, AS-335, AS-336 y AS-337 el informe: umbrales, lecturas con tokens cacheados, certificado no cubierto y fallos por prioridad', async () => {
+  it('AS-335, AS-336 y AS-337 el informe: umbrales, lecturas con tokens cacheados y fallos por prioridad', async () => {
     const { report, lines } = await fakeRun();
     expect(lines.join('\n')).toMatch(/llamadas \(sin reintentos\); peor caso/);
     expect(report).toContain('| Tarea | Meta mínima | Meta competitiva | D · el asistente | ¿pasa? | A · modelo a pelo | ¿pasa? |'); // prettier-ignore
@@ -127,9 +217,6 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(report).toContain('| note-draft |');
     expect(report).toContain('**D − A sobre los mismos libretos**');
     expect(report).toContain('**Por libreto** (gemini)');
-    expect(report).toMatch(
-      /\| Brazo \| Libretos \| Latencia p50 \| p90 \| máx \|/,
-    );
     expect(report).toContain('**Fallos del asistente por prioridad**');
     expect(report).toContain(
       'un médico debe revisarlo antes de citar estas cifras',

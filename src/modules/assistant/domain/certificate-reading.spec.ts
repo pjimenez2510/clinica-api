@@ -62,3 +62,73 @@ describe('AS-299 what takes a certificate back (revisión M1)', () => {
     expect(readCertificate(said('Doctora, ¿me puede dar un certificado de reposo por tres días?', 'Sí, le hago un certificado de reposo por tres días.'))?.days?.value).toBe(3); // prettier-ignore
   });
 });
+
+describe('AS-385 the certificate said with its days and no «de reposo» after it (D-270 §1)', () => {
+  it('AS-385 «certificado por 3 días» and «certificado por un día de reposo» are a rest for the days said', () => {
+    const l19 = readCertificate(said('Biometría hemática y la prueba de dengue NS1 con anticuerpos. Le doy certificado por 3 días. Si sangra, vomita o le duele mucho la barriga, a emergencia inmediatamente.')); // prettier-ignore
+    expect(l19).toMatchObject({ type: { value: 'MEDICAL_REST', quote: 'certificado' }, days: { value: 3, quote: 'por 3 días' } }); // prettier-ignore
+    expect(readCertificate(said('Un coproparasitario. Le doy certificado por un día de reposo.'))).toMatchObject({ type: { value: 'MEDICAL_REST' }, days: { value: 1 } }); // prettier-ignore
+    expect(readCertificate(said('Le doy un certificado médico por dos días.'))?.days?.value).toBe(2); // prettier-ignore
+  });
+
+  it('AS-385 only the days said: a certificate asked for with no days leaves them empty, whatever the diagnosis', () => {
+    // Control: the same consultation with its days said proposes them.
+    expect(readCertificate(said('Es dengue sin signos de alarma.', 'Le doy certificado de reposo por 5 días.'))?.days?.value).toBe(5); // prettier-ignore
+    expect(readCertificate(said('Es dengue sin signos de alarma.', 'Le doy certificado de reposo.', 'Descanse en casa.'))).toMatchObject({ type: { value: 'MEDICAL_REST' }, days: null }); // prettier-ignore
+    // A «por N días» of another thing is no certificate: the pills, the return.
+    expect(readCertificate(said('Tome amoxicilina por 7 días y vuelva si no mejora en 3 días.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('Doctora, ¿me da certificado por 3 días?'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('No le doy certificado por 3 días.'))).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('AS-385 (revisión clínica G5): a rest not given to this patient now is none', () => {
+  it('AS-385 G5: denied after it, replaced by another type, conditional, asked for, someone else’s or past', () => {
+    expect(readCertificate(said('Certificado por 3 días no, solo le doy certificado de asistencia.'))?.type.value).toBe('ATTENDANCE'); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de asistencia, el certificado por 3 días se lo da el IESS.'))?.type.value).toBe('ATTENDANCE'); // prettier-ignore
+    for (const line of [
+      'Certificado por 3 días no le puedo dar.',
+      'A usted, la mamá, le doy un certificado por 3 días para que cuide al niño.',
+      'El certificado por dos días que le dieron en el otro centro ya venció.',
+      'Ya tiene certificado por 3 días del IESS.',
+      'Si no mejora, le doy certificado por 3 días.',
+      'Doctora me da certificado por 3 días',
+      'La vez pasada me dieron certificado por 3 días y no me curé.',
+    ])
+      expect(readCertificate(said(line)), line).toBeNull();
+    // Controls: Carmen, unpunctuated, and a rest for the IESS.
+    expect(readCertificate(said('doctora me puede dar un certificado hoy no voy a poder ir a trabajar si le hago un certificado de reposo por un día muchas gracias'))?.days?.value).toBe(1); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo por 3 días para el IESS.'))?.days?.value).toBe(3); // prettier-ignore
+  });
+});
+
+describe('AS-385 (revisión clínica, segunda ronda G-F, I-F): in doubt, none', () => {
+  it('AS-385 G-F: denied later, conditional, for someone else, past or asked for', () => {
+    expect(readCertificate(said('Le doy certificado de reposo por 3 días.', 'Bueno, mejor sin certificado.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo por 3 días.', 'Mejor no, no le doy certificado.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('El certificado de reposo, no se lo doy.'))).toBeNull(); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo por 2 días… no, mejor de asistencia.'))?.type.value).not.toBe('MEDICAL_REST'); // prettier-ignore
+    for (const line of [
+      'En caso de que empeore, le doy certificado de reposo por 3 días.',
+      'Si la fiebre sube, le doy certificado de reposo por 3 días.',
+      'Si mañana amanece con fiebre, regrese y le doy certificado de reposo por 3 días.',
+      'Cuando regrese con los exámenes le doy certificado de reposo por 3 días.',
+      'A su esposo le doy certificado de reposo por 3 días.',
+      'Para su hija le hago certificado de reposo por 3 días.',
+      'La semana anterior le di certificado de reposo por 3 días.',
+      'Usted tuvo certificado de reposo por 3 días el mes pasado.',
+      'Quiero certificado de reposo por 3 días.',
+      'Necesito certificado de reposo por 3 días.',
+      'Doctor, me puede hacer certificado de reposo por 3 días.',
+      'Deme certificado de reposo por 3 días.',
+      'Mi jefe me pide certificado de reposo por 3 días.',
+    ])
+      expect(readCertificate(said(line)), line).toBeNull();
+  });
+
+  it('AS-385 I-F: a «sí» with a condition elsewhere, or a «no se preocupe», still gives it', () => {
+    expect(readCertificate(said('Si tiene fiebre tome paracetamol, y le doy certificado de reposo por 3 días.'))?.days?.value).toBe(3); // prettier-ignore
+    expect(readCertificate(said('No se preocupe le doy certificado de reposo por 2 días'))?.days?.value).toBe(2); // prettier-ignore
+    expect(readCertificate(said('Le doy certificado de reposo para su trabajo por 2 días.'))?.type.value).toBe('MEDICAL_REST'); // prettier-ignore
+  });
+});

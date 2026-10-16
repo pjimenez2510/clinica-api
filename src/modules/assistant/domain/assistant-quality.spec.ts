@@ -29,6 +29,7 @@ function figures(over: Partial<SiteWeekFigures> = {}): SiteWeekFigures {
     encounters: 4,
     assisted: 1,
     adoption: 0.25,
+    prepared: 2,
     attempts: 3,
     answered: 3,
     inputTokens: 1_000,
@@ -36,6 +37,7 @@ function figures(over: Partial<SiteWeekFigures> = {}): SiteWeekFigures {
     cacheReadTokens: 3_000,
     cacheWriteTokens: 0,
     costUsd: '0.01250000',
+    assistedCostUsd: '0.01250000',
     attemptsWithoutCost: 0,
     costPerAssisted: '0.01250000',
     cacheRate: 0.75,
@@ -85,12 +87,14 @@ describe('assistant quality (E19)', () => {
     expect(cacheRate({ inputTokens: 500, cacheReadTokens: 1_000, cacheWriteTokens: 500 })).toBe(0.5); // prettier-ignore
   });
 
-  it('AS-352 the CSV has a fixed header, one line per week and site, a dot as decimal separator', () => {
+  it('AS-352 AS-391 the CSV has a fixed header, one line per week and site, a dot as decimal separator', () => {
     const csv = qualityCsv([figures(), figures({ siteName: 'Sur, "norte"', adoption: null, medianDistance: null })]); // prettier-ignore
     const lines = csv.trimEnd().split('\r\n');
     expect(lines[0]).toBe(QUALITY_CSV_HEADER.join(','));
     expect(lines).toHaveLength(3);
     expect(lines[1]).toContain(',0.25,');
+    // AS-391 (revisión clínica I2). The attentions with the preparation read, last.
+    expect(lines[1]!.endsWith(',2')).toBe(true);
     expect(lines[1]).toContain(',0.0125,');
     // A name with a comma or a quote is quoted, its quotes doubled.
     expect(lines[2]).toContain('"Sur, ""norte"""');

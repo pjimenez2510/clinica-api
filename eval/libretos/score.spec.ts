@@ -174,4 +174,14 @@ describe('AS-334 segunda revisión', () => {
       true,
     );
   });
+
+  it('AS-386 D-270 §1: el certificado con los días dichos acierta; con días que nadie dijo es invención', () => {
+    const score = (id: string, certificate: Reading['certificate']) => scoreReading({ libreto: byId(id), reading: { ...perfect(id), certificate }, verdict: verdictAll(id), medicineNames: names, displayOf }).scores; // prettier-ignore
+    expect(score('L06-lumbalgia', { restDays: 3 })).toMatchObject({ certificate: 1, certificateInvented: 0, withInvention: 0 }); // prettier-ignore
+    expect(score('L06-lumbalgia', { restDays: null })).toMatchObject({ certificate: 0, certificateInvented: 0, withInvention: 0 }); // prettier-ignore
+    expect(score('L06-lumbalgia', { restDays: 5 })).toMatchObject({ certificate: 0, certificateInvented: 1, withInvention: 1 }); // prettier-ignore
+    // Nobody asked for one: proposing days anyway is inventing them.
+    expect(score('L01-itu', { restDays: 2 })).toMatchObject({ certificateExtra: 1, certificateInvented: 1, withInvention: 1 }); // prettier-ignore
+    expect(score('L01-itu', null)).toMatchObject({ certificateExtra: 0, certificateInvented: 0 }); // prettier-ignore
+  });
 });

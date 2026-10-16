@@ -197,7 +197,7 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
       ]),
     ).toEqual([
       // prettier-ignore
-      ['chart-no-allergy', 'Sin alergias conocidas', [{ kind: 'transcript', fromMs: 4_500, toMs: 7_000 }]], // prettier-ignore
+      ['chart-no-allergy', 'Sin alergias conocidas', [{ kind: 'transcript', fromMs: 0, toMs: 7_000 }]], // AS-389: from its question. prettier-ignore
       ['chart-history', 'Hipertensión arterial · Madre', [{ kind: 'transcript', fromMs: 11_500, toMs: 14_000 }]], // prettier-ignore
     ]);
     expect(suggestions.raw.propose).toHaveBeenCalledWith(expect.any(Array), { userId: DOCTOR, sites: 'all' }); // prettier-ignore
@@ -265,7 +265,7 @@ describe('ChartProposalService — on screen, accepted and discarded (AS-263 to 
       overview.proposals.map((each) => [each.id, each.text, each.quote]),
     ).toEqual([
       // prettier-ignore
-      ['sug-1', 'Sin alergias conocidas', 'No, que yo sepa, a ninguno.'],
+      ['sug-1', 'Sin alergias conocidas', '¿Es alérgica a algún medicamento? No, que yo sepa, a ninguno.'], // AS-389
       ['sug-2', 'Hipertensión arterial · Madre', 'Mi mamá es hipertensa.'],
     ]);
     expect(audits).toEqual([expect.objectContaining({ resourceType: 'assistant_chart', action: 'READ' })]); // prettier-ignore

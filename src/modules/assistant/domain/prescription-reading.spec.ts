@@ -583,3 +583,56 @@ describe('a count is said with its unit (AS-272, code review)', () => {
     expect(choosePresentation(PARACETAMOL, PARACETAMOL[3], { form: null, strength: '1' }).chosen).toMatchObject({ concentration: '500 mg' }); // prettier-ignore
   });
 });
+
+/** The CNMB's own presentations of the libretos (cnmb-2026.xlsx). */
+const IRON_FOLIC = [{ form: 'TABLET', forms: ['TABLET', 'COATED_TABLET', 'CHEWABLE_TABLET', 'CAPSULE'], concentration: '60 mg + 400 mcg', route: 'O - Oral' }]; // prettier-ignore
+const SALBUTAMOL = [
+  { form: 'NEBULISER_SOLUTION', forms: ['NEBULISER_SOLUTION', 'INHALER'], concentration: '5 mg/mL', route: 'I/N - Inhalatoria/Nebulización' }, // prettier-ignore
+  { form: 'INHALER', forms: ['INHALER', 'NEBULISER_SOLUTION'], concentration: '0,1 mg/dosis', route: 'I -  Inhalatoria' }, // prettier-ignore
+];
+
+describe('what was said, matched to the cuadro (AS-393 to AS-395)', () => {
+  it('AS-393 L07: «60 miligramos con 400 microgramos» is the «60 mg + 400 mcg» tablet, with its route', () => {
+    const choice = choosePresentation(IRON_FOLIC, undefined, { form: 'TABLET', strength: '60 miligramos con 400 microgramos' }); // prettier-ignore
+    expect(choice.chosen).toMatchObject({ form: 'TABLET', concentration: '60 mg + 400 mcg', route: 'O - Oral' }); // prettier-ignore
+    expect(writtenStrength('500 mg y 125 mg')).toBe('500 mg + 125 mg');
+    // A combination of other figures is none of the cuadro's.
+    expect(choosePresentation(IRON_FOLIC, undefined, { form: 'TABLET', strength: '60 miligramos con 200 microgramos' }).chosen).toBeNull(); // prettier-ignore
+  });
+
+  it('AS-394 L14: «100 microgramos» of salbutamol is the inhaler of «0,1 mg/dosis»; 200 mcg is not', () => {
+    const choice = choosePresentation(SALBUTAMOL, undefined, { form: 'INHALER', strength: '100 microgramos' }); // prettier-ignore
+    expect(choice.chosen).toMatchObject({ form: 'INHALER', concentration: '0,1 mg/dosis' }); // prettier-ignore
+    expect(choice.strengthDeduced).toBe(false);
+    expect(choosePresentation(SALBUTAMOL, undefined, { form: 'INHALER', strength: '200 microgramos' }).chosen).toBeNull(); // prettier-ignore
+    // Control: the cuadro's own spelling still matches.
+    expect(choosePresentation(SALBUTAMOL, undefined, { form: 'INHALER', strength: '0,1 mg/dosis' }).chosen).toMatchObject({ concentration: '0,1 mg/dosis' }); // prettier-ignore
+  });
+
+  it('AS-395 L08: a «suspensión» of amoxicillin is its powder for oral suspension; a syrup is never a tablet', () => {
+    const choice = choosePresentation(AMOXICILLIN, undefined, { form: 'ORAL_SUSPENSION', strength: '250 mg/5 ml' }); // prettier-ignore
+    expect(choice.chosen).toMatchObject({ form: 'POWDER_FOR_ORAL_SUSPENSION', concentration: '250 mg/5 mL', route: 'O - Oral' }); // prettier-ignore
+    expect(choosePresentation(AMOXICILLIN, undefined, { form: 'SYRUP', strength: '500 mg' }).chosen).toBeNull(); // prettier-ignore
+    // Where the cuadro has the suspension itself, it stays the suspension.
+    expect(choosePresentation(PARACETAMOL, undefined, { form: 'ORAL_SUSPENSION', strength: '150 mg/5 mL' }).chosen).toMatchObject({ form: 'ORAL_SUSPENSION' }); // prettier-ignore
+  });
+
+  it('AS-396 L08: «250 miligramos en 5 mililitros» is «250 mg/5 mL»; «160 en 5» is the one syrup of 160 mg/5 mL, deduced', () => {
+    expect(writtenStrength('250 miligramos en 5 mililitros')).toBe(
+      '250 mg/5 mL',
+    );
+    expect(choosePresentation(AMOXICILLIN, undefined, { form: 'ORAL_SUSPENSION', strength: '250 miligramos en 5 mililitros' }).chosen).toMatchObject({ form: 'POWDER_FOR_ORAL_SUSPENSION', concentration: '250 mg/5 mL' }); // prettier-ignore
+    const syrups = [...PARACETAMOL, { form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '160 mg/5 mL', route: 'O - Oral' }]; // prettier-ignore
+    const deduced = choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '160 en 5' }); // prettier-ignore
+    expect(deduced).toMatchObject({ strength: '160 mg/5 mL', strengthDeduced: true }); // prettier-ignore
+    expect(deduced.chosen).toMatchObject({ form: 'SYRUP', concentration: '160 mg/5 mL', route: 'O - Oral' }); // prettier-ignore
+    // None of the cuadro's: nothing is guessed.
+    expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '200 en 5' }).chosen).toBeNull(); // prettier-ignore
+    // Revisión clínica G-E: two figures said that no presentation has leave none chosen — never another concentration.
+    const one = [{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '120 mg/5 mL', route: 'O - Oral' }]; // prettier-ignore
+    expect(choosePresentation(one, undefined, { form: 'SYRUP', strength: '160 en 5' })).toMatchObject({ chosen: null, strength: null, gap: 'none' }); // prettier-ignore
+    // A fraction is no strength per volume; nor a «mcg» the unit was not said of.
+    expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '160/5' }).strengthDeduced).toBe(false); // prettier-ignore
+    expect(choosePresentation([{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '160 mcg/5 mL', route: 'O - Oral' }], undefined, { form: 'SYRUP', strength: '160 en 5' }).strength).toBeNull(); // prettier-ignore
+  });
+});

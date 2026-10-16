@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -388,6 +390,34 @@ describe('la calidad del asistente por HTTP (E19)', () => {
         row.proposals,
       ]),
     ).toEqual([[assisted, expected.attempts, expected.proposals]]);
+  });
+
+  it('AS-391 (D-266 §4) with the assistant = an answered attempt of a physician task; the preparation read is counted apart', async () => {
+    const attention = async () => (await createEncounter(prisma, { siteId, practitionerId: doctor.practitionerId, patientId: (await createPatient(prisma)).id, startedAt: IN_WEEK })).id; // prettier-ignore
+    const attempt = (encounterId: string, purpose: string, outcome: string) =>
+      prisma.aiRun.create({ data: { requestId: randomUUID(), attempt: 1, provider: 'gemini', model: 'gemini-2.5-flash', tier: 'fast', purpose, promptVersion: 'as-391', outcome, httpStatus: outcome === 'ok' ? 200 : 504, worstCaseUsd: 0.01, costUsd: outcome === 'ok' ? 0.001 : 0.002, priceValidFrom: IN_WEEK, latencyMs: 900, startedAt: IN_WEEK, encounterId } }); // prettier-ignore
+    const prepared = await attention();
+    await attempt(prepared, 'preparation-reading', 'ok');
+    const failed = await attention();
+    await attempt(failed, 'note-draft', 'timeout');
+    // Control: the same attention with one answered physician task counts.
+    const answeredLater = await attention();
+    await attempt(answeredLater, 'note-draft', 'timeout');
+    await attempt(answeredLater, 'preparation-reading', 'ok');
+    await attempt(answeredLater, 'note-draft', 'ok');
+
+    const body = (await get(`/week?date=${weekStart}&siteId=${siteId}`, siteAdmin).expect(200)).body as { total: Record<string, unknown>; encounters: { encounterId: string }[] }; // prettier-ignore
+    expect(body.total).toMatchObject({ encounters: 5, assisted: 2, adoption: 0.4, prepared: 2 }); // prettier-ignore
+    // Revisión clínica I1: the cost per attention with the assistant counts the physician's tasks only.
+    const sceneCost = (await expectedOf([assisted])).cost;
+    // A failed attempt costs too, but only in an attention with the assistant (segunda ronda).
+    expect(Number(body.total.costPerAssisted)).toBeCloseTo((sceneCost + 0.002 + 0.001) / 2, 8); // prettier-ignore
+    expect(body.encounters.map((row) => row.encounterId).sort()).toEqual([assisted, answeredLater].sort()); // prettier-ignore
+    const csv = (await get(`/weeks.csv?from=${weekStart}&to=${weekStart}`, siteAdmin).expect(200)).text.split('\r\n'); // prettier-ignore
+    const header = csv[0]!.split(',');
+    expect(csv[1]!.split(',')[header.indexOf('con_preparacion')]).toBe('2');
+    // Revisión clínica I2: the new column goes last; the older ones keep their place.
+    expect(header.at(-1)).toBe('con_preparacion');
   });
 
   it('AS-350 AS-351 a site administrator sees only their sites; the clinic administrator sees both (control)', async () => {

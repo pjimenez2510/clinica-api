@@ -11,6 +11,7 @@ import type {
   QualityScope,
   QualityWindow,
 } from '../application/assistant-quality.reader';
+import { PREPARATION_PURPOSE } from '../application/preparation-reading.prompts';
 import type { SiteWeekSums, TaskFigures } from '../domain/assistant-quality';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
 
@@ -191,6 +192,14 @@ function proposal(row: ProposalRow): ProposalSums {
   };
 }
 
+/**
+ * AS-391 (D-266 §4). «With the assistant»: an answered attempt of a task of
+ * the physician; the preparation, read for nursing, is counted apart.
+ */
+const ASSISTED = Prisma.sql`r.outcome = 'ok' AND r.purpose <> ${PREPARATION_PURPOSE}`;
+const ASSISTED_A = Prisma.sql`a.outcome = 'ok' AND a.purpose <> ${PREPARATION_PURPOSE}`;
+const PREPARED = Prisma.sql`r.outcome = 'ok' AND r.purpose = ${PREPARATION_PURPOSE}`;
+
 @Injectable()
 export class PrismaAssistantQualityReader implements AssistantQualityReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -300,18 +309,22 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
           site_name: string | null;
           encounters: number;
           assisted: number;
+          prepared: number;
+          assisted_cost_usd: string;
         })[]
     >`
       WITH scoped AS (${scoped(scope, { window })}),
       enc AS (
         SELECT x.id, x.site_id, ${WEEK} AS week,
-               EXISTS (SELECT 1 FROM ai_run r WHERE r.encounter_id = x.id) AS assisted
+               EXISTS (SELECT 1 FROM ai_run r WHERE r.encounter_id = x.id AND ${ASSISTED}) AS assisted,
+               EXISTS (SELECT 1 FROM ai_run r WHERE r.encounter_id = x.id AND ${PREPARED}) AS prepared
         FROM scoped x
       ),
       e_agg AS (
         SELECT week, site_id, GROUPING(site_id) AS g,
                count(*)::int AS encounters,
-               count(*) FILTER (WHERE assisted)::int AS assisted
+               count(*) FILTER (WHERE assisted)::int AS assisted,
+               count(*) FILTER (WHERE prepared)::int AS prepared
         FROM enc
         GROUP BY GROUPING SETS ((week, site_id), (week))
       ),
@@ -324,6 +337,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
                coalesce(sum(r.cache_read_tokens), 0)::bigint AS cache_read_tokens,
                coalesce(sum(r.cache_write_tokens), 0)::bigint AS cache_write_tokens,
                coalesce(sum(r.cost_usd), 0)::numeric(14, 8) AS cost_usd,
+               coalesce(sum(r.cost_usd) FILTER (WHERE r.purpose <> ${PREPARATION_PURPOSE} AND enc.assisted), 0)::numeric(14, 8) AS assisted_cost_usd,
                count(*) FILTER (WHERE r.cost_usd IS NULL)::int AS without_cost,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY r.latency_ms) AS median_latency
         FROM ai_run r
@@ -347,7 +361,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
         GROUP BY GROUPING SETS ((enc.week, enc.site_id), (enc.week))
       )
       SELECT to_char(e.week, 'YYYY-MM-DD') AS week, e.site_id, site.name AS site_name,
-             e.encounters, e.assisted,
+             e.encounters, e.assisted, e.prepared,
              coalesce(r.attempts, 0) AS attempts,
              coalesce(r.answered, 0) AS answered,
              coalesce(r.input_tokens, 0) AS input_tokens,
@@ -355,6 +369,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
              coalesce(r.cache_read_tokens, 0) AS cache_read_tokens,
              coalesce(r.cache_write_tokens, 0) AS cache_write_tokens,
              coalesce(r.cost_usd, 0)::numeric(14, 8)::text AS cost_usd,
+             coalesce(r.assisted_cost_usd, 0)::numeric(14, 8)::text AS assisted_cost_usd,
              coalesce(r.without_cost, 0) AS without_cost,
              r.median_latency,
              coalesce(s.proposals, 0) AS proposals,
@@ -378,6 +393,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
       siteName: row.site_name,
       encounters: row.encounters,
       assisted: row.assisted,
+      prepared: row.prepared,
       attempts: row.attempts,
       answered: row.answered,
       inputTokens: Number(row.input_tokens),
@@ -385,6 +401,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
       cacheReadTokens: Number(row.cache_read_tokens),
       cacheWriteTokens: Number(row.cache_write_tokens),
       costUsd: row.cost_usd,
+      assistedCostUsd: row.assisted_cost_usd,
       attemptsWithoutCost: row.without_cost,
       medianLatencyMs: row.median_latency,
       proposals: row.proposals,
@@ -433,7 +450,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
         SELECT count(*)::int AS attempts,
                coalesce(sum(cost_usd), 0)::numeric(14, 8)::text AS cost_usd
         FROM ai_run WHERE encounter_id = x.id
-      ) r ON r.attempts > 0
+      ) r ON EXISTS (SELECT 1 FROM ai_run a WHERE a.encounter_id = x.id AND ${ASSISTED_A})
       LEFT JOIN LATERAL (
         SELECT count(*) FILTER (WHERE ${SHOWN})::int AS proposals,
                count(*) FILTER (WHERE s.status = 'ACCEPTED')::int AS accepted,

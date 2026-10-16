@@ -58,6 +58,7 @@ import {
   problemsAnswer,
 } from '../../src/modules/assistant/application/problem-coding.prompts.ts';
 import { preparationRequest } from '../../src/modules/assistant/application/read-preparation.ts';
+import { readCertificate } from '../../src/modules/assistant/domain/certificate-reading.ts';
 import { backedChart } from '../../src/modules/assistant/domain/chart-background.ts';
 import {
   buildLexicon,
@@ -90,6 +91,7 @@ import {
 } from '../../src/modules/assistant/domain/prescription-reading.ts';
 import {
   backedProblems,
+  namedFirst,
   PROPOSED,
   withoutSymptoms,
   type DiagnosisProposal,
@@ -151,6 +153,21 @@ export const STAGES = [
 /** Throws inside the chain when a reading got no answer: the libreto was not answered. */
 class Unanswered extends Error {}
 
+/**
+ * AS-387 (revisión de código 5). Like `Promise.all`, but it waits for every
+ * reading before failing: none is left out spending after its libreto, nor
+ * answering for the next one. A stop of the run goes before «no answer».
+ */
+async function settled<T extends readonly unknown[]>(work: {
+  [K in keyof T]: Promise<T[K]>;
+}): Promise<T> {
+  const results = await Promise.allSettled(work);
+  const failures = results.flatMap((each) => (each.status === 'rejected' ? [each.reason as unknown] : [])); // prettier-ignore
+  const first = failures.find((each) => !(each instanceof Unanswered)) ?? failures[0]; // prettier-ignore
+  if (failures.length > 0) throw first;
+  return results.map((each) => (each as PromiseFulfilledResult<unknown>).value) as unknown as T; // prettier-ignore
+}
+
 export type LibretoAnswer = unknown;
 
 const METRICS: readonly Metric[] = [
@@ -182,6 +199,7 @@ const METRICS: readonly Metric[] = [
   { key: 'complaint', label: 'Motivo de consulta propuesto', kind: 'binary' },
   { key: 'certificate', label: 'Certificado pedido, propuesto con sus días', kind: 'binary' }, // prettier-ignore
   { key: 'certificateExtra', label: 'Certificado propuesto sin pedirlo', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  { key: 'certificateInvented', label: 'Certificado con días que nadie dijo (D-270 §1)', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
   {
     key: 'chartRecall',
     label: 'Alergias y antecedentes dichos, propuestos',
@@ -200,8 +218,8 @@ type LibretoCase = Libreto & EvalCase;
  *   receta (reading and mapping), exams, the chart and the questions. What
  *   in the application reads the note reads the draft as the physician
  *   would accept it, so a fault of the draft reaches every reading after it.
- *   No pseudonymizer: the libretos are invented (EV-2). No certificate:
- *   `main` has no reading of it (AS-332).
+ *   No pseudonymizer: the libretos are invented (EV-2). The certificate
+ *   by the product's rule, with no model (AS-386).
  * - **A**: the «modelo a pelo» (AS-333), one prompt, nothing checked.
  *
  * Both are judged by the note task's judge, unvalidated.
@@ -294,70 +312,85 @@ export function libretosTask(
       .filter((section) => section.text.trim() !== '');
     const cleared = noteText(note);
 
-    // Problems and their codes (AS-028, AS-035, AS-267).
-    const named = await need({ tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: caseText(cleared), answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }); // prettier-ignore
-    const backed = backedProblems({ named: named.problems.map((each) => ({ ...each, codes: [] })), cleared, sections: note, restore: (text) => text }); // prettier-ignore
-    const writtenCodes: string[] = [];
-    const proposals: DiagnosisProposal[] = [];
-    for (const problem of backed.kept) {
-      const coded = await need({ tier: 'quality', purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine(problem.problem)), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS }); // prettier-ignore
-      const written = coded.codes.slice(0, PROPOSED);
-      writtenCodes.push(...written);
-      const codes = [
-        ...new Set(written.flatMap((code) => inForce(code) ?? [])),
-      ];
-      proposals.push({ problem: problem.problem, quote: problem.quote, section: problem.section, codes, candidates: codes.map((code) => ({ conceptId: code, code, display: catalogues.cie10.get(code) ?? code })), demo: false }); // prettier-ignore
-    }
-    const problems = withoutSymptoms(proposals).map((each) => each.candidates.map(({ code }) => code)); // prettier-ignore
+    // AS-387. After the draft, what only reads it goes at once, as the
+    // physician may ask for it; the codes of each problem too, as the
+    // product asks them (`DiagnosisProposalService.readNote`).
+    const coding = async () => {
+      // Problems and their codes (AS-028, AS-035, AS-267, AS-369).
+      const named = await need({ tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: caseText(cleared), answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }); // prettier-ignore
+      const backed = backedProblems({ named: named.problems.map((each) => ({ ...each, codes: [] })), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+      const coded = await settled(backed.kept.map(async (problem) => {
+        const answer = await need({ tier: 'quality', purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine(problem.problem)), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS }); // prettier-ignore
+        return { problem, written: answer.codes.slice(0, PROPOSED) };
+      })); // prettier-ignore
+      const proposals: DiagnosisProposal[] = coded.map(({ problem, written }) => {
+        const codes = codesShown(written, problem.quote, catalogues.cie10);
+        return { problem: problem.problem, quote: problem.quote, section: problem.section, codes, candidates: codes.map((code) => ({ conceptId: code, code, display: catalogues.cie10.get(code) ?? code })), demo: false }; // prettier-ignore
+      }); // prettier-ignore
+      return {
+        writtenCodes: coded.flatMap(({ written }) => written),
+        problems: withoutSymptoms(proposals).map((each) => each.candidates.map(({ code }) => code)), // prettier-ignore
+      };
+    };
 
     // The receta: reading, search, mapping and fields (`PrescriptionProposalService.readNote`).
-    const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }); // prettier-ignore
-    const lines = backedLines({ read: read.lines.slice(0, MOST_LINES).map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
-    const candidates = lines.kept.map((line) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
-    let choices: z.infer<typeof mappingAnswer>['choices'] = [];
-    if (candidates.some((each) => each.length > 0)) {
-      choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(lines.kept)), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS })).choices; // prettier-ignore
-    }
-    const prescription: ShownLine[] = lines.kept.flatMap((line, at) => {
-      const choice = choices.find((each) => each.line === at + 1);
-      const medicine = choice?.medicine == null ? undefined : candidates[at]?.[choice.medicine - 1]; // prettier-ignore
-      if (!medicine || !chosenIsWritten(medicine.display, line.quote))
-        return [];
-      const presentation = choosePresentation(
-        medicine.presentations,
-        choice?.presentation == null ? undefined : medicine.presentations[choice.presentation - 1], // prettier-ignore
-        { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
-      );
-      const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
-      return [{ code: medicine.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
-    });
+    const prescribing = async (): Promise<ShownLine[]> => {
+      const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }); // prettier-ignore
+      const lines = backedLines({ read: read.lines.slice(0, MOST_LINES).map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+      const candidates = lines.kept.map((line) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
+      let choices: z.infer<typeof mappingAnswer>['choices'] = [];
+      if (candidates.some((each) => each.length > 0)) {
+        choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(lines.kept)), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS })).choices; // prettier-ignore
+      }
+      return lines.kept.flatMap((line, at) => {
+        const choice = choices.find((each) => each.line === at + 1);
+        const medicine = choice?.medicine == null ? undefined : candidates[at]?.[choice.medicine - 1]; // prettier-ignore
+        if (!medicine || !chosenIsWritten(medicine.display, line.quote))
+          return [];
+        const presentation = choosePresentation(
+          medicine.presentations,
+          choice?.presentation == null ? undefined : medicine.presentations[choice.presentation - 1], // prettier-ignore
+          { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
+        );
+        const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
+        return [{ code: medicine.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
+      });
+    };
 
     // Exams (AS-103, AS-104): the note and the conversation.
-    const consultation = consultationText(note, said);
-    const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultation), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
-    const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: consultation, sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
-    const examCodes = shownExams.kept.flatMap((exam) => offeredCandidates(exam.candidates, exams).slice(0, 1).map((each) => each.code)); // prettier-ignore
+    const ordering = async () => {
+      const consultation = consultationText(note, said);
+      const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultation), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
+      const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: consultation, sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
+      return shownExams.kept.flatMap((exam) => offeredCandidates(exam.candidates, exams).slice(0, 1).map((each) => each.code)); // prettier-ignore
+    };
 
     // The chart (AS-262, AS-263).
-    const chartAnswer = await need(chartRequest(caseText(conversation.text)));
-    const chart: ShownChart[] = backedChart({ answer: chartAnswer, markers: conversation.markers, restore: (text) => text }).kept.map((each) => // prettier-ignore
-      each.kind === 'chart-no-allergy' ? { kind: 'none' as const }
-        : each.kind === 'chart-allergy' ? { kind: 'allergy' as const, substance: each.substance }
-          : { kind: 'history' as const, history: each.history, description: each.description, relative: each.relative }); // prettier-ignore
+    const charting = async (): Promise<ShownChart[]> => {
+      const chartAnswer = await need(chartRequest(caseText(conversation.text)));
+      return backedChart({ answer: chartAnswer, markers: conversation.markers, restore: (text) => text }).kept.map((each) => // prettier-ignore
+        each.kind === 'chart-no-allergy' ? { kind: 'none' as const }
+          : each.kind === 'chart-allergy' ? { kind: 'allergy' as const, substance: each.substance }
+            : { kind: 'history' as const, history: each.history, description: each.description, relative: each.relative }); // prettier-ignore
+    };
 
     // The questions to complete the note (AS-119, AS-124).
-    const written = Object.fromEntries(
-      note.map((section) => [section.key, section.text]),
-    );
-    const template = DRAFT_TEMPLATE.map((section) => ({
-      ...section,
-      kind: 'TEXT' as const,
-    }));
-    const input = questionsInput({ lines: said, template, written }, lexicon);
-    const asked = await need(
-      questionsRequest(caseText(input.text), input.sections),
-    );
-    const questions = backedQuestions({ answered: asked.questions, markers: input.markers, textSections: input.sections.map((section) => section.key), discarded: [], restore: (text) => text }).kept.length; // prettier-ignore
+    const asking = async () => {
+      const written = Object.fromEntries(
+        note.map((section) => [section.key, section.text]),
+      );
+      const template = DRAFT_TEMPLATE.map((section) => ({
+        ...section,
+        kind: 'TEXT' as const,
+      }));
+      const input = questionsInput({ lines: said, template, written }, lexicon);
+      const asked = await need(
+        questionsRequest(caseText(input.text), input.sections),
+      );
+      return backedQuestions({ answered: asked.questions, markers: input.markers, textSections: input.sections.map((section) => section.key), discarded: [], restore: (text) => text }).kept.length; // prettier-ignore
+    };
+
+    const [{ writtenCodes, problems }, prescription, examCodes, chart, questions] = await settled([coding(), prescribing(), ordering(), charting(), asking()] as const); // prettier-ignore
 
     return {
       note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore
@@ -372,7 +405,7 @@ export function libretosTask(
       unmappedPrescription: 0,
       exams: examCodes,
       unmappedExams: 0,
-      certificate: 'not-covered',
+      certificate: certificateOf(said),
       chart,
       questions,
     };
@@ -483,6 +516,31 @@ export function libretosTask(
       });
     },
   };
+}
+
+/**
+ * AS-387. The codes a problem shows, as `DiagnosisProposalService` shows
+ * them: only what the WHO catalogue has (in its form: I10 → I10.X), each
+ * once, and the one whose title the physician said first (AS-369).
+ */
+export function codesShown(
+  written: readonly string[],
+  quote: string,
+  cie10: ReadonlyMap<string, string>,
+): string[] {
+  const inForce = (code: string) => candidateCodes(code).find((each) => cie10.has(each)); // prettier-ignore
+  const codes = [...new Set(written.flatMap((code) => inForce(code) ?? []))];
+  const offered = codes.map((code) => ({ conceptId: code, code, display: cie10.get(code) ?? code })); // prettier-ignore
+  return namedFirst(offered, quote).map(({ code }) => code);
+}
+
+/** AS-386. The certificate the product reads from the transcript as heard: a rest's days, or none. */
+function certificateOf(
+  said: readonly TranscriptLine[],
+): Reading['certificate'] {
+  const read = readCertificate(said);
+  if (read === null) return null;
+  return { restDays: read.type.value === 'MEDICAL_REST' ? (read.days?.value ?? null) : null }; // prettier-ignore
 }
 
 /** The judge's prompt version, for the result. */
