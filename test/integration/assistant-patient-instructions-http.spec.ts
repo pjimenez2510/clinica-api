@@ -170,6 +170,8 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
       routeCode: 'ORAL',
       durationDays: 7,
       quantity: 21,
+      // No CNMB concept in this scene: off the cuadro, as the base demands.
+      offFormulary: true,
     });
     await createIssuedPrescription(prisma, {
       ...base,
@@ -237,13 +239,12 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     expect(sheet.readability).not.toBeNull();
   });
 
-  it('AS-405: reception reads it where it reads charts, and may not edit it', async () => {
+  it('AS-405: whoever does not read charts does not read the sheet (positive control: its doctor does)', async () => {
     const encounterId = await theScene();
     await sign(encounterId);
 
-    const response = await send('get', `/${encounterId}/patient-instructions`, reception.token).expect(200); // prettier-ignore
-
-    expect((response.body as SheetBody).editable).toBe(false);
+    await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
+    await send('get', `/${encounterId}/patient-instructions`, reception.token).expect(403); // prettier-ignore
   });
 
   it('AS-408: saves with the next revision, refuses a stale one and keeps the version before', async () => {
@@ -269,7 +270,7 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     await sign(encounterId);
     const body = { ...TEXT, revision: 0 };
 
-    await send('put', `/${encounterId}/patient-instructions`, doctor.token, { ...body, medications: [] }).expect(400); // prettier-ignore
+    await send('put', `/${encounterId}/patient-instructions`, doctor.token, { ...body, medications: [] }).expect(422); // prettier-ignore
     const other = await send('put', `/${encounterId}/patient-instructions`, colleague.token, body).expect(403); // prettier-ignore
     expect(other.body).toMatchObject({ code: 'ASSISTANT_NOT_ENCOUNTER_OWNER' });
     await send('put', `/${encounterId}/patient-instructions`, reception.token, body).expect(403); // prettier-ignore
