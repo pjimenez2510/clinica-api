@@ -184,7 +184,7 @@ export function failuresOf(
 
 /** AS-335. Per stage: calls, errors, latency, cost and tokens, cached ones apart. */
 function stageTable(attempts: readonly Attempt[], provider: string): string[] {
-  const rows = ['| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Tokens entrada | Cacheados | Tasa de caché | Salida |', '|---|---|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
+  const rows = ['| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Tasa de caché | Salida |', '|---|---|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
   const purposes = [...STAGES, 'eval-libretos-base', 'eval-juez'];
   for (const purpose of purposes) {
     const own = attempts.filter((a) => a.purpose === purpose && a.measured === provider); // prettier-ignore
@@ -197,7 +197,7 @@ function stageTable(attempts: readonly Attempt[], provider: string): string[] {
     const input = total((a) => a.inputTokens);
     const cached = total((a) => a.cacheReadTokens);
     const errors = own.length - ok.length;
-    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${input === 0 ? '—' : pct(cached / input)} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
+    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${input + cached === 0 ? '—' : pct(cached / (input + cached))} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
   }
   return rows;
 }
@@ -226,7 +226,7 @@ function consultationLine(
   const sum = (pick: (v: (typeof values)[number]) => number) => values.reduce((t, v) => t + pick(v), 0); // prettier-ignore
   const ms = values.map((v) => v.ms);
   const errors = own.filter((a) => a.outcome !== 'ok').length;
-  return `| ${ARM[arm]} | ${values.length} | ${secs(quantile(ms, 0.5))} | ${secs(quantile(ms, 0.9))} | ${secs(Math.max(...ms))} | ${usd(sum((v) => v.usd) / values.length)} | ${Math.round(sum((v) => v.input) / values.length)} · ${Math.round(sum((v) => v.output) / values.length)} | ${sum((v) => v.input) === 0 ? '—' : pct(sum((v) => v.cached) / sum((v) => v.input))} | ${errors} |`; // prettier-ignore
+  return `| ${ARM[arm]} | ${values.length} | ${secs(quantile(ms, 0.5))} | ${secs(quantile(ms, 0.9))} | ${secs(Math.max(...ms))} | ${usd(sum((v) => v.usd) / values.length)} | ${Math.round(sum((v) => v.input + v.cached) / values.length)} · ${Math.round(sum((v) => v.output) / values.length)} | ${sum((v) => v.input + v.cached) === 0 ? '—' : pct(sum((v) => v.cached) / sum((v) => v.input + v.cached))} | ${errors} |`; // prettier-ignore
 }
 
 /** PLAN-ASISTENTE-IA §5: D − A over the same libretos, bootstrap of libretos. */
@@ -337,7 +337,7 @@ export function renderLibretos(
       consultationLine(attempts, provider, 'D'),
       consultationLine(attempts, provider, 'A'),
       '',
-      '**Por lectura** (AS-335):',
+      '**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):',
       '',
       ...stageTable(attempts, provider),
       '',

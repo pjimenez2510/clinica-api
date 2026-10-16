@@ -123,7 +123,7 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(report).toContain('| Tarea | Meta mínima | Meta competitiva | D · el asistente | ¿pasa? | A · modelo a pelo | ¿pasa? |'); // prettier-ignore
     for (const threshold of THRESHOLDS)
       expect(report).toContain(`| ${threshold.label} |`);
-    expect(report).toMatch(/\| Lectura \| Intentos \| Errores \| p50 \| p90 \| máx \| Presupuesto p90 \| Costo \| Tokens entrada \| Cacheados \| Tasa de caché \| Salida \|/); // prettier-ignore
+    expect(report).toMatch(/\| Lectura \| Intentos \| Errores \| p50 \| p90 \| máx \| Presupuesto p90 \| Costo \| Entrada sin caché \| Leídos de caché \| Tasa de caché \| Salida \|/); // prettier-ignore
     expect(report).toContain('| note-draft |');
     expect(report).toContain('**D − A sobre los mismos libretos**');
     expect(report).toContain('**Por libreto** (gemini)');
