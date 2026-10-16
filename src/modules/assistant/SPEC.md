@@ -626,8 +626,9 @@ centímetros»; Diagnósticos pone N30.0 primero; la atención se recorre a 390,
 820 y 1440 px con la cabecera compacta y la píldora fija.
 **Cubre:** AS-365 a AS-377.
 **Solo interfaz:** AS-366, AS-370, AS-371, AS-372, AS-373, AS-374, AS-375,
-AS-376 y AS-377. Son la pantalla de la atención; su mitad del servidor es
-AS-365, AS-299 y AS-059, y lo demás no tiene servidor.
+AS-376 y AS-377. Son la pantalla de la atención; la mitad del servidor de
+AS-366 es AS-365, la de AS-370 es la ruta del certificado de E17, y lo demás
+no tiene servidor.
 
 ## Criterios de éxito
 

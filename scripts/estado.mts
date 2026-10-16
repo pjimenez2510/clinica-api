@@ -127,7 +127,9 @@ function expand(text: string, declared: Set<string>): string[] {
  */
 function readTestedIds(): Set<string> {
   const tested = new Set<string>();
-  for (const dir of ['src', 'test']
+  // `eval/`: the harness's own tests (`pnpm eval:test`) name the harness
+  // requirements, which run outside the verify by design (AS-042, AS-098…).
+  for (const dir of ['src', 'test', 'eval']
     .map((d) => join(REPO_ROOT, d))
     .filter(exists)) {
     for (const file of walkTypeScript(dir)) {
