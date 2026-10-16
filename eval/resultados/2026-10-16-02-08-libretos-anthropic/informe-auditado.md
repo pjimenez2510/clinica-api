@@ -40,24 +40,24 @@ No se mide aquí: PDQI-9 y edición: piden médicos que lean y editen las notas;
 
 | Brazo | Libretos | Latencia p50 | p90 | máx | Costo medio | Tokens entrada · salida (media) | Tasa de caché | Errores |
 |---|---|---|---|---|---|---|---|---|
-| D · el asistente | 25 | 25.2 s | 31.9 s | 34.8 s | 0.0441 USD | 16622 · 1454 | 9.8 % | 0 |
+| D · el asistente | 25 | 25.2 s | 31.9 s | 34.8 s | 0.0441 USD | 18246 · 1454 | 8.9 % | 0 |
 | A · modelo a pelo | 25 | 0.3 s | 0.3 s | 0.5 s | 0.0000 USD | 0 · 0 | — | 25 |
 
-**Por lectura** (AS-335):
+**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):
 
-| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Tokens entrada | Cacheados | Tasa de caché | Salida |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| preparation-reading | 25 | 0 | 2.5 s | 3.6 s | 6.1 s | 5.0 s ✓ | 0.0925 USD | 57962 | 0 | 0.0 % | 6899 |
-| note-draft | 25 | 0 | 5.8 s | 6.5 s | 7.2 s | 15.0 s ✓ | 0.1895 USD | 50 | 40608 | 81216.0 % | 13446 |
-| cie10-problems | 25 | 0 | 2.4 s | 3.1 s | 5.7 s | 5.0 s ✓ | 0.0908 USD | 32204 | 0 | 0.0 % | 2636 |
-| cie10-codes | 40 | 0 | 1.6 s | 2.2 s | 5.7 s | 5.0 s ✓ | 0.0496 USD | 20942 | 0 | 0.0 % | 770 |
-| prescription-lines | 25 | 0 | 3.8 s | 4.6 s | 5.5 s | 5.0 s ✓ | 0.2509 USD | 95904 | 0 | 0.0 % | 5905 |
-| prescription-mapping | 25 | 0 | 1.9 s | 2.9 s | 5.7 s | 5.0 s ✓ | 0.0664 USD | 27768 | 0 | 0.0 % | 1082 |
-| order-exams | 25 | 0 | 2.1 s | 3.7 s | 6.7 s | 5.0 s ✓ | 0.1792 USD | 79672 | 0 | 0.0 % | 1981 |
-| chart-background | 25 | 0 | 2.3 s | 3.6 s | 9.0 s | 5.0 s ✓ | 0.1304 USD | 57717 | 0 | 0.0 % | 1499 |
-| note-questions | 25 | 0 | 1.5 s | 2.2 s | 2.6 s | 5.0 s ✓ | 0.0540 USD | 43326 | 0 | 0.0 % | 2135 |
-| eval-libretos-base | 25 | 25 (refused) | — | — | — | 15.0 s ✗ | 0.0000 USD | 0 | 0 | — | 0 |
-| eval-juez | 25 | 0 | 3.2 s | 4.3 s | 6.6 s | — | 0.1660 USD | 48833 | 0 | 0.0 % | 6836 |
+| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| preparation-reading | 25 | 0 | 2.5 s | 3.6 s | 6.1 s | 5.0 s ✓ | 0.0925 USD | 57962 | 0 | no registrado | 0.0 % | 6899 |
+| note-draft | 25 | 0 | 5.8 s | 6.5 s | 7.2 s | 15.0 s ✓ | 0.1895 USD | 50 | 40608 | no registrado | 99.9 % | 13446 |
+| cie10-problems | 25 | 0 | 2.4 s | 3.1 s | 5.7 s | 5.0 s ✓ | 0.0908 USD | 32204 | 0 | no registrado | 0.0 % | 2636 |
+| cie10-codes | 40 | 0 | 1.6 s | 2.2 s | 5.7 s | 5.0 s ✓ | 0.0496 USD | 20942 | 0 | no registrado | 0.0 % | 770 |
+| prescription-lines | 25 | 0 | 3.8 s | 4.6 s | 5.5 s | 5.0 s ✓ | 0.2509 USD | 95904 | 0 | no registrado | 0.0 % | 5905 |
+| prescription-mapping | 25 | 0 | 1.9 s | 2.9 s | 5.7 s | 5.0 s ✓ | 0.0664 USD | 27768 | 0 | no registrado | 0.0 % | 1082 |
+| order-exams | 25 | 0 | 2.1 s | 3.7 s | 6.7 s | 5.0 s ✓ | 0.1792 USD | 79672 | 0 | no registrado | 0.0 % | 1981 |
+| chart-background | 25 | 0 | 2.3 s | 3.6 s | 9.0 s | 5.0 s ✓ | 0.1304 USD | 57717 | 0 | no registrado | 0.0 % | 1499 |
+| note-questions | 25 | 0 | 1.5 s | 2.2 s | 2.6 s | 5.0 s ✓ | 0.0540 USD | 43326 | 0 | no registrado | 0.0 % | 2135 |
+| eval-libretos-base | 25 | 25 (refused) | — | — | — | 15.0 s ✗ | 0.0000 USD | 0 | 0 | no registrado | — | 0 |
+| eval-juez | 25 | 0 | 3.2 s | 4.3 s | 6.6 s | — | 0.1660 USD | 48833 | 0 | no registrado | 0.0 % | 6836 |
 
 **Fallos del asistente por prioridad** (brazo D, anthropic; AS-337):
 
