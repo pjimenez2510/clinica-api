@@ -22,6 +22,7 @@ import type { Request } from 'express';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import { MeasuredTask } from '../../shared/telemetry/measured-task';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import {
@@ -121,6 +122,7 @@ export class ClinicalCodingController {
    * 201, because what it leaves behind is a row that did not exist.
    */
   @Post('diagnoses')
+  @MeasuredTask('diagnosis', { encounter: 'encounterId' })
   @RequirePermission('record:write', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Registrar un diagnóstico CIE-10 de la atención' })

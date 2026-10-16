@@ -280,6 +280,10 @@ describe('every route declares its protection', () => {
         route: 'LiveEventsController.stream',
         permission: LIVE_STREAM_PERMISSIONS,
       },
+      // TM-022 (D-266 §1–§2): the task times, read the same way as the board;
+      // the CSV is `audit:read` alone. The list of evaluations has no site.
+      { route: 'TelemetryController.evaluations', permission: quality },
+      { route: 'TelemetryController.taskTimes', permission: quality },
     ]);
   });
 

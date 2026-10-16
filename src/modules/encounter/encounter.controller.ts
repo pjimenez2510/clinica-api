@@ -23,6 +23,7 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { assertSiteInScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import { MeasuredTask } from '../../shared/telemetry/measured-task';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import {
@@ -387,6 +388,7 @@ export class EncounterController {
    * a second row.
    */
   @Put(':id/vitals')
+  @MeasuredTask('preparation', { encounter: 'id' })
   @RequirePermission('vitals:write', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Registrar los signos vitales de la atención' })
