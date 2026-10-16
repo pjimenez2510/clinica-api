@@ -228,5 +228,7 @@ describe('AS-367 «perímetro» as the recognizer wrote it', () => {
   it('takes nothing else for «perímetro»: «metro» alone or a unit before «abdominal»', () => {
     expect(readDictatedVitals('un metro abdominal 74').signs).toEqual({});
     expect(readDictatedVitals('centímetro abdominal 74').signs).toEqual({});
+    // Revisión M2: the sagittal abdominal diameter is a measure of its own.
+    expect(readDictatedVitals('diámetro abdominal 22 centímetros').signs).toEqual({}); // prettier-ignore
   });
 });

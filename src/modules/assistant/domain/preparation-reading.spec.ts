@@ -663,6 +663,15 @@ describe('AS-365 a reading said twice with two values is proposed apart, as repe
     expect(got.repeated?.map((each) => each.field)).toEqual(['abdominalCircumferenceCm']); // prettier-ignore
   });
 
+  it('AS-365 (revisión G1) the other way round: the model proposes 74 and the later «64 centímetros» still makes it repeated', () => {
+    const got = read([
+      { field: 'abdominalCircumferenceCm', line: 'L17', quote: '74 centímetros', said: 74, unit: 'cm' }, // prettier-ignore
+    ]);
+
+    expect(got.values.abdominalCircumferenceCm).toBeUndefined();
+    expect(got.repeated?.map((each) => each.said.map((one) => one.value))).toEqual([[74, 64]]); // prettier-ignore
+  });
+
   it('AS-365 what the patient says is not a second reading', () => {
     const patient = lines.map(
       (line, at) =>

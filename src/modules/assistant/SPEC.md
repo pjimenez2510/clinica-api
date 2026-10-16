@@ -3166,8 +3166,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   cada valor y su frase, y NO DEBERÁ llenar su casilla hasta que quien prepara
   toque el que vale.
 - **AS-367** — Las reglas de lectura de los signos DEBERÁN tomar por
-  «perímetro» la palabra que el reconocedor escribió terminada en «-metro»
-  antes de «abdominal» o «cefálico» («benímetro abdominal»), y por nada más.
+  «perímetro» la palabra que el reconocedor escribió terminada en «-ímetro»
+  antes de «abdominal», «cefálico» o «craneal» («benímetro abdominal»), salvo
+  las unidades («centímetro», «milímetro»), y por nada más: «diámetro
+  abdominal» es otra medida.
 - **AS-368** — Un «N de M» dicho DEBERÁ valer sólo para la «N/M» de la frase
   del borrador que cita esa línea o la que la precede (AS-290): otra «3/10» de
   la nota, en una frase que cita otra línea, sigue marcada «Nadie lo dijo».

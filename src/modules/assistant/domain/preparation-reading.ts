@@ -366,8 +366,18 @@ function repeatedIn(
     // en pantalla).
     const others = lines.flatMap((line, at) => {
       if (speakers[at] === 'patient' || line.startMs === believed.startMs) return []; // prettier-ignore
-      const value = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
-      return value === undefined || value === believed.value ? [] : [{ value, startMs: line.startMs, quote: line.text }]; // prettier-ignore
+      const alone = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      // Revisión G1: a line that says only the number («64 centímetros»)
+      // after one that names the sign («El perímetro abdominal…») is a reading
+      // too, owned as `ownedBy` owns it — but never for a pressure, whose topic
+      // owns both of its numbers.
+      const values = alone !== undefined ? [alone] : [...new Set(saidIn(line.text, field))]
+        .filter((said) => singleOwner(field, said, line, lines[at - 1]))
+        .map((said) => measured(field, said, 'none'))
+        .filter((value): value is number => value !== null); // prettier-ignore
+      return values
+        .filter((value) => value !== believed.value)
+        .map((value) => ({ value, startMs: line.startMs, quote: line.text }));
     });
     if (others.length === 0 || believed.startMs === null || believed.quote === null) continue; // prettier-ignore
     delete values[field];
@@ -377,6 +387,17 @@ function repeatedIn(
     });
   }
   return repeated;
+}
+
+/** Revisión G1. `ownedBy`, for a sign whose topic owns that sign alone. */
+function singleOwner(
+  field: DictatedVitalField,
+  said: number,
+  line: TranscriptLine,
+  before: TranscriptLine | undefined,
+): boolean {
+  const owner = ownersOf(`${before?.text ?? ''} ${line.text}`, said).at(-1);
+  return owner?.fields.length === 1 && ownedBy(field, said, line.text, line, before); // prettier-ignore
 }
 
 /** AS-247. The phrase is in its line, as whole words, compared folded. */

@@ -675,7 +675,9 @@ const METRE_WORDS = new Set(['metro', 'centimetro', 'milimetro', 'kilometro', 't
  * circumference named right after it; any other word is left as it is.
  */
 function misheardPerimeter(word: string | null, next: string | null): string | null {
-  if (word === null || !word.endsWith('metro') || METRE_WORDS.has(word)) return word; // prettier-ignore
+  // «-ímetro» only (benímetro, parímetro): «diámetro abdominal» is another
+  // measure (revisión M2).
+  if (word === null || !word.endsWith('imetro') || METRE_WORDS.has(word)) return word; // prettier-ignore
   const circumference = ['abdominal', 'cefalico', 'cefalica', 'craneal'];
   return next !== null && circumference.includes(next) ? 'perimetro' : word;
 } // prettier-ignore
