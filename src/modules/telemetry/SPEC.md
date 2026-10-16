@@ -54,7 +54,7 @@ su propio lector, sin importar de esos módulos.
 | **Brazo** | `ASSISTED` (con asistente) o `UNASSISTED` (sin él), sorteado por atención (§3). Sin sorteo, la medida no tiene brazo |
 | **Disponible** | El asistente estaba encendido para quien cerró la tarea, en la sede de la atención, en ese instante |
 | **Usado** | La atención tuvo, antes del cierre, algún intento del asistente de los propósitos de esa tarea |
-| **Seudónimo** | `P-` y seis caracteres hexadecimales del HMAC-SHA256 del usuario con la clave de la evaluación; la clave se borra al cerrarla |
+| **Seudónimo** | `P-` (persona) o `C-` (caso, la atención) y diez caracteres hexadecimales del HMAC-SHA256 de su identificador con la clave de la evaluación; la clave se borra al cerrarla |
 | **Totales** | Las cifras por sede, tarea y brazo que quedan de una evaluación cerrada |
 
 ---
@@ -242,12 +242,12 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
   evaluación cerrada, nada. Ninguna respuesta DEBERÁ llevar un usuario, una
   atención ni un paciente, y todas DEBERÁN ir con `Cache-Control: no-store`.
 - **TM-023** — CUANDO alguien con `audit:read` pida el CSV de la evaluación
-  abierta, el sistema DEBERÁ dar una fila por atención y tarea con: el
-  seudónimo de quien la cerró, la fecha clínica en `America/Guayaquil`, la sede,
+  abierta, el sistema DEBERÁ dar una fila por atención, tarea y persona con: el
+  seudónimo de la atención (el caso), el de quien la cerró, la fecha clínica en `America/Guayaquil`, la sede,
   la tarea, el rol, el brazo, disponible, usado, los segundos activos, los
   transcurridos y el número de cierres; sin el usuario, su nombre ni la
-  atención. El seudónimo de una persona DEBERÁ ser el mismo en toda la
-  evaluación y distinto en otra.
+  atención. El seudónimo de una persona o de una atención DEBERÁ ser el mismo
+  en toda la evaluación y distinto en otra.
 - **TM-024** — SI se pide el CSV de una evaluación cerrada, ENTONCES el sistema
   DEBERÁ rechazarlo con `TELEMETRY_EVALUATION_CLOSED`.
 - **TM-025** — La pantalla Reportes › Tiempo por tarea DEBERÁ mostrar, por

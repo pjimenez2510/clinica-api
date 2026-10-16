@@ -18,6 +18,7 @@ import type { Request } from 'express';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import { MeasuredTask } from '../../shared/telemetry/measured-task';
 import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
@@ -165,6 +166,7 @@ export class PrescriptionController {
    * resource but a fact about one — the same shape `…/notes/:noteId/sign` uses.
    */
   @Post(':prescriptionId/issue')
+  @MeasuredTask('prescription', { prescription: 'prescriptionId' })
   @RequirePermission('prescription:write', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Emitir la receta' })
