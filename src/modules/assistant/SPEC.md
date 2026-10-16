@@ -648,7 +648,7 @@ cambie una cifra de la tesis se mide antes y después con su corrida.
 con L12, «Sin alergias conocidas» desde el «No.» del paciente; con L19,
 Certificados propone «Reposo · 3 días»; el tablero cuenta como atención con
 asistente solo la que tuvo un intento respondido de una tarea del médico.
-**Cubre:** AS-385 a AS-392 (AS-393 a AS-404, reservados para lo que pida la
+**Cubre:** AS-385 a AS-396 (AS-397 a AS-404, reservados para lo que pida la
 medición, se escriben antes de su código).
 **Solo servidor:** AS-386 a AS-388 (el arnés, fuera del verify salvo sus
 pruebas).
@@ -3272,6 +3272,24 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   lista de atenciones con asistente DEBERÁ seguir la misma regla (D-266 §4).
 - **AS-392** _(solo interfaz)_ — La semana del tablero DEBERÁ mostrar junto a
   la adopción las atenciones con preparación leída, como una cifra aparte.
+- **AS-393** — Una concentración combinada dicha con «con», «y» o «más»
+  («60 miligramos con 400 microgramos») DEBERÁ casar con la presentación del
+  cuadro que la declara «60 mg + 400 mcg», y proponerse con ella y su vía.
+- **AS-394** — Una concentración dicha en otra unidad de masa que la del
+  cuadro («100 microgramos» de salbutamol) DEBERÁ casar con la presentación
+  que declara la misma cantidad («0,1 mg/dosis»), y proponerse con la
+  concentración del cuadro. SI la cantidad no es exactamente la misma,
+  ENTONCES NO DEBERÁ casar.
+- **AS-395** — Una «suspensión» dicha de un medicamento cuyo cuadro solo la
+  declara como «polvo para suspensión oral» DEBERÁ proponerse con esa
+  presentación (la que se dispensa), su concentración y su vía. Ninguna otra
+  forma dicha DEBERÁ cambiarse por otra del cuadro.
+- **AS-396** — Una concentración por volumen dicha con «en» («250 miligramos
+  en 5 mililitros») DEBERÁ casar como «250 mg/5 mL»; y dicha sin unidades
+  («paracetamol jarabe de 160 en 5») DEBERÁ casar con la ÚNICA presentación
+  del medicamento que declara esas dos cifras por mililitros («160 mg/5 mL»),
+  marcada como deducida (AS-269). Con ninguna o con varias, la concentración
+  DEBERÁ quedar vacía.
 
 ---
 
