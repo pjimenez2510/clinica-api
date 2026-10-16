@@ -1,0 +1,134 @@
+import { spawnSync } from 'node:child_process';
+import { parseArgs } from 'node:util';
+
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
+import argon2 from 'argon2';
+
+import { DEV_PASSWORD } from '../prisma/seed.mts';
+import { PASSWORD_HASHING } from '../src/modules/auth/domain/password-hashing.ts';
+
+/**
+ * `pnpm db:evaluacion --si-borrar` — WIPES the database in DATABASE_URL and
+ * loads everything a clinic needs to be evaluated with doctors: catalogues,
+ * sites, staff, the establishment with the author's RUC, ~40 patients with
+ * months of signed history, and today's and this week's agenda.
+ *
+ * Guide: clinica-docs/DATOS-EVALUACION.md. The history is seeded through the
+ * application services (`evaluation/seed-history.mts`), so it needs `dist/`
+ * (`pnpm build`).
+ *
+ * Passwords: EVALUACION_CLAVE for every account, or `--clave-desarrollo` for
+ * the development one (local only).
+ */
+const { values } = parseArgs({
+  options: {
+    'si-borrar': { type: 'boolean', default: false },
+    'clave-desarrollo': { type: 'boolean', default: false },
+  },
+  strict: true,
+});
+
+/** The SRI's RUC for the clinic's invoices (author, 16-10-2026). */
+export const EVALUATION_RUC = '2101031025001';
+const TO_COMPLETE = 'COMPLETAR';
+
+const database = /\/([^/?]+)(?:\?|$)/.exec(process.env.DATABASE_URL ?? '')?.[1];
+if (!database) fail('DATABASE_URL no nombra una base.');
+if (database === 'clinica_sri') fail('Nunca sobre clinica_sri.');
+if (!values['si-borrar'] && process.env.EVALUACION_SI_BORRAR !== database) {
+  fail(
+    `Esto BORRA la base «${database}». Repita con --si-borrar ` +
+      `(o EVALUACION_SI_BORRAR=${database}).`,
+  );
+}
+const password = values['clave-desarrollo'] ? DEV_PASSWORD : process.env.EVALUACION_CLAVE;
+if (!password || password.length < 12) {
+  fail('Falta EVALUACION_CLAVE (12 caracteres o más) o --clave-desarrollo.');
+}
+
+const started = Date.now();
+// The seeds refuse a production NODE_ENV to protect a real clinic's data. Here
+// the operator has just said, by name, that this database is to be wiped.
+const childEnv = { ...process.env, NODE_ENV: 'development', SEED_AGENDA_SAMPLE: 'off' };
+
+// A database without tables only needs the migrations; one with data is reset.
+const probe = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+const tables = await probe
+  .$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`
+  .then((rows) => rows[0]?.n ?? 0, () => 0);
+await probe.$disconnect();
+step(
+  tables === 0 ? 'Base vacía: migraciones' : 'Base desde cero (borra y migra)',
+  ['pnpm', 'exec', 'prisma', 'migrate', tables === 0 ? 'deploy' : 'reset', ...(tables === 0 ? [] : ['--force'])],
+);
+const seeds: [string, string][] = [
+  ['Usuarios, roles, países, RDACAA, tarifario y catálogos clínicos', 'seed.mts'],
+  ['DPA (provincias, cantones, parroquias)', 'seed-dpa.mts'],
+  ['CIE-10', 'seed-cie10.mts'],
+  ['Sedes, consultorios, profesionales y horarios', 'seed-agenda.mts'],
+  ['Establecimiento y puntos de emisión', 'seed-organization.mts'],
+  ['Personal (ACESS, especialidades, duraciones)', 'seed-staff.mts'],
+  ['Especialidades', 'seed-specialties.mts'],
+  ['Tarifario', 'seed-billing.mts'],
+  ['Configuración', 'seed-configuration.mts'],
+  ['Privacidad', 'seed-privacy.mts'],
+  ['Plantillas de documentos', 'seed-document-templates.mts'],
+  ['Identidad', 'seed-identity.mts'],
+];
+for (const [label, file] of seeds) {
+  step(label, ['node', '--experimental-strip-types', `prisma/${file}`]);
+}
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+try {
+  log('Establecimiento con el RUC de facturación');
+  // Fiscal data the author has not given yet are marked, not invented; the
+  // fiscal profile stays undeclared so the administrator states it on screen.
+  await prisma.establishment.updateMany({
+    data: {
+      ruc: EVALUATION_RUC,
+      legalName: `${TO_COMPLETE} razón social`,
+      headOfficeAddress: `${TO_COMPLETE} dirección matriz`,
+      fiscalProfileDeclaredAt: null,
+    },
+  });
+
+  log(values['clave-desarrollo'] ? 'Claves: la de desarrollo' : 'Claves: EVALUACION_CLAVE');
+  const passwordHash = await argon2.hash(password!, {
+    type: argon2.argon2id,
+    memoryCost: PASSWORD_HASHING.memoryCost,
+    timeCost: PASSWORD_HASHING.timeCost,
+    parallelism: PASSWORD_HASHING.parallelism,
+  });
+  await prisma.user.updateMany({ data: { passwordHash } });
+} finally {
+  await prisma.$disconnect();
+}
+
+step('Pacientes, historia y agenda (por los casos de uso)', [
+  'node',
+  '--experimental-strip-types',
+  'scripts/evaluation/seed-history.mts',
+]);
+
+console.log(`\nListo en ${Math.round((Date.now() - started) / 1000)} s.`);
+
+function step(label: string, command: string[]): void {
+  log(label);
+  const result = spawnSync(command[0]!, command.slice(1), { stdio: 'inherit', env: childEnv });
+  if (result.status !== 0) fail(`Falló: ${label}`);
+}
+
+function log(label: string): void {
+  console.log(`\n▶ ${label}  (${Math.round((Date.now() - started) / 1000)} s)`);
+}
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}

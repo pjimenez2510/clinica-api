@@ -279,7 +279,10 @@ async function main() {
     where: { siteId: stage.id, startsAt: { gte: dayStart, lt: dayEnd } },
   });
 
-  if (alreadySeeded > 0) {
+  if (process.env.SEED_AGENDA_SAMPLE === 'off') {
+    // `pnpm db:evaluacion` books its own day through the agenda service.
+    console.log('Agenda: sin las citas de muestra de hoy (SEED_AGENDA_SAMPLE=off).');
+  } else if (alreadySeeded > 0) {
     console.log(
       `Agenda: hoy ya tiene ${alreadySeeded} entradas en ${stage.name}; no se duplican.`,
     );
