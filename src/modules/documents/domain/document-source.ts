@@ -398,6 +398,8 @@ export interface PatientInstructionsPrintData {
   patient: PatientIdentity;
   physician: PractitionerIdentity;
   deliveredAt: Date | null;
+  /** AS-418. The issued recetas differ from those it was delivered from. */
+  outdated: boolean;
   sheet: {
     condition: string;
     medications: readonly PatientInstructionsMedication[];

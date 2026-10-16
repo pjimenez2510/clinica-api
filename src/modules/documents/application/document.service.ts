@@ -32,6 +32,7 @@ import {
   DocumentSubjectNotIssuableError,
   EncounterSummaryNotAvailableError,
   PatientInstructionsNotDeliveredError,
+  PatientInstructionsOutdatedError,
   DocumentTemplateNotPublishedError,
 } from '../domain/document.errors';
 import { assertSlotsAreValid } from '../domain/document-template';
@@ -377,6 +378,8 @@ export class DocumentService {
     if (subject.data.sheet === null || subject.data.deliveredAt === null) {
       throw new PatientInstructionsNotDeliveredError();
     }
+    // AS-418 (review G2). Never reprint medicines of a receta since changed.
+    if (subject.data.outdated) throw new PatientInstructionsOutdatedError();
 
     const content = await this.renderer.render(layout, images, {
       title: layout.frame.title,

@@ -17,7 +17,8 @@ import {
 } from '../domain/assistant.errors';
 import {
   backedSheet,
-  wordsOutside,
+  proposedWords,
+  recetaWords,
   type BackedSheet,
   type ProposedSheet,
 } from '../domain/patient-instructions-reading';
@@ -128,7 +129,16 @@ export class PatientInstructionsProposalService {
     for (const key of Object.keys(proposed) as (keyof ProposedSheet)[]) {
       proposed[key] = proposed[key].map((s) => ({ text: restore(s.text), quote: restore(s.quote) })); // prettier-ignore
     }
-    const medicines = await this.store.medicinesAmong(wordsOutside(proposed, text)); // prettier-ignore
+    // AS-414 (review G1). A sentence naming any medicine goes, in the
+    // source or not: the CNMB's, and the receta's own names.
+    const words = proposedWords(proposed);
+    const medicines = await this.store.medicinesAmong(words);
+    const facts = await this.store.facts(encounter.id, requester.readSites);
+    for (const word of recetaWords(
+      facts?.lines.map((l) => l.genericName) ?? [],
+    )) {
+      if (words.includes(word)) medicines.add(word);
+    }
     const backed = backedSheet(proposed, text, medicines, MOST_SENTENCES);
 
     this.logger.log({

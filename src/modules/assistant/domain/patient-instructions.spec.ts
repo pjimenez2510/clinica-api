@@ -29,7 +29,7 @@ describe('AS-406 each medicine as the issued receta says it, never reworded', ()
     expect(
       medicationOf(line({ instructions: 'TOMAR DESPUES DEL DESAYUNO' })),
     ).toEqual({
-      drug: 'Amoxicilina 500 mg',
+      drug: 'Amoxicilina 500 mg (cápsula)',
       dose: '1 cápsula',
       frequency: 'Cada 8 horas',
       route: 'Vía oral',
@@ -56,6 +56,7 @@ describe('AS-406 each medicine as the issued receta says it, never reworded', ()
         routeCode: null,
         instructions: '   ',
         concentration: null,
+        presentation: null,
       }),
     );
 
@@ -137,7 +138,7 @@ describe('AS-409 what the readability measures is the whole sheet', () => {
       ),
     ).toEqual([
       'Tiene una infección.',
-      'Amoxicilina 500 mg\n1 cápsula\nCada 8 horas\nVía oral\nDurante 7 días\n21 cápsulas',
+      'Amoxicilina 500 mg (cápsula)\n1 cápsula\nCada 8 horas\nVía oral\nDurante 7 días\n21 cápsulas',
       'No tome alcohol.',
       'Fiebre alta.',
       'En una semana.',

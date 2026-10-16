@@ -67,6 +67,8 @@ export interface SheetView {
   /** D-273 §2. Only the attention's own professional edits and delivers. */
   editable: boolean;
   deliveredAt: Date | null;
+  /** AS-418. Delivered from recetas that are no longer the issued ones. */
+  outdated: boolean;
 }
 
 /**
@@ -135,7 +137,7 @@ export class PatientInstructionsService {
       revision,
       text,
       delivered: delivering
-        ? { text, medications, readability: readabilityOf(sheetSentences(text, medications)) } // prettier-ignore
+        ? { text, medications, readability: readabilityOf(sheetSentences(text, medications)), prescriptionIds: found.prescriptionIds } // prettier-ignore
         : null,
       by: requester.userId,
       at: this.now(),
@@ -169,6 +171,10 @@ export class PatientInstructionsService {
         found.practitionerUserId === requester.userId &&
         inScope(requester.writeSites, found.siteId),
       deliveredAt: stored?.deliveredAt ?? null,
+      // AS-418 (review G2). The recetas changed since it was handed over.
+      outdated:
+        stored?.delivered != null &&
+        !sameIds(stored.delivered.prescriptionIds ?? [], found.prescriptionIds),
     };
   }
 
@@ -213,4 +219,8 @@ export class PatientInstructionsService {
 /** Whether a site scope reaches the attention's site. */
 function inScope(sites: SheetSites, siteId: string): boolean {
   return sites === 'all' || sites.includes(siteId);
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && [...a].sort().join() === [...b].sort().join();
 }

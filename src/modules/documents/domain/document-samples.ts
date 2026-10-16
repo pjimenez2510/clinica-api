@@ -342,6 +342,7 @@ export function sampleSubject(
           patient,
           physician: practitioner,
           deliveredAt: issuedAt,
+          outdated: false,
           sheet: {
             condition: SAMPLE_MARK,
             medications: [

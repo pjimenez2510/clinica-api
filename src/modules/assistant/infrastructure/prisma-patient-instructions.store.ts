@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import { namesAMedicine } from '../domain/patient-instructions-reading';
 import type {
   DeliveredSheet,
   PatientInstructionsStore,
@@ -63,6 +64,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
           where: { status: { in: [...ISSUED] } },
           orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
           select: {
+            id: true,
             warningSigns: true,
             items: {
               orderBy: { id: 'asc' },
@@ -107,6 +109,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
           quantity: item.quantity === null ? null : item.quantity.toNumber(),
         })),
       ),
+      prescriptionIds: encounter.prescriptions.map((p) => p.id),
       warningSigns: encounter.prescriptions.map((p) => p.warningSigns),
     };
   }
@@ -155,7 +158,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
         .replace(/\p{Diacritic}/gu, '')
         .toLowerCase();
     const names = new Set(rows.map((row) => fold(row.word)));
-    return new Set(words.filter((word) => names.has(word)));
+    return new Set(words.filter((word) => names.has(word) && namesAMedicine(word))); // prettier-ignore
   }
 
   async stored(encounterId: string): Promise<StoredSheet | null> {

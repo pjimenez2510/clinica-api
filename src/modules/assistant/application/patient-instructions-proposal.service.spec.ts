@@ -50,6 +50,7 @@ const FACTS: SheetFacts = {
       instructions: null,
     },
   ],
+  prescriptionIds: ['rx-1'],
   warningSigns: SOURCE.warningSigns,
 };
 
@@ -139,7 +140,7 @@ describe('AS-411 the proposal of the sheet', () => {
     const delivered = await sheets.deliver('enc-1', 1, requester);
 
     expect(delivered.sections.medications).toEqual([
-      expect.objectContaining({ drug: 'Amoxicilina 500 mg', dose: '1 cápsula', frequency: 'Cada 8 horas', days: 'Durante 7 días' }), // prettier-ignore
+      expect.objectContaining({ drug: 'Amoxicilina 500 mg (cápsula)', dose: '1 cápsula', frequency: 'Cada 8 horas', days: 'Durante 7 días' }), // prettier-ignore
     ]);
     expect(store.row?.delivered?.medications[0]).toMatchObject({ dose: '1 cápsula', frequency: 'Cada 8 horas' }); // prettier-ignore
   });

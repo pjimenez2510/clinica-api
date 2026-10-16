@@ -1645,6 +1645,10 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         practitioner: { select: PRACTITIONER_SELECT },
         patient: { select: { ...PATIENT_SELECT, mergedInto: { select: PATIENT_SELECT } } }, // prettier-ignore
         patientInstructions: { select: { delivered: true, deliveredAt: true } },
+        prescriptions: {
+          where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
+          select: { id: true },
+        },
       },
     });
     if (!row) return null;
@@ -1663,6 +1667,13 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         patient: toPatient(chartOfRecord(row.patient), row.ageYears, row.ageMonths), // prettier-ignore
         physician: toPractitioner(row.practitioner),
         deliveredAt: row.patientInstructions?.deliveredAt ?? null,
+        outdated:
+          isRecord(delivered) &&
+          [...(Array.isArray(delivered.prescriptionIds) ? delivered.prescriptionIds : [])].map(String).sort().join() !== // prettier-ignore
+            row.prescriptions
+              .map((p) => p.id)
+              .sort()
+              .join(),
         sheet:
           text === null
             ? null

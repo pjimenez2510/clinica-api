@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   backedSheet,
   figuresIn,
-  wordsOutside,
+  namesAMedicine,
+  proposedWords,
+  recetaWords,
   type ProposedSheet,
 } from './patient-instructions-reading';
 
@@ -74,9 +76,7 @@ describe('AS-414 no medicine the source does not name, and how many were dropped
         { text: 'Tome abundantes líquidos.', quote: 'Tomar abundantes líquidos' }, // prettier-ignore
       ],
     });
-    const outside = wordsOutside(proposed, SOURCE);
-
-    expect(outside).toContain('ibuprofeno');
+    expect(proposedWords(proposed)).toContain('ibuprofeno');
     const backed = backedSheet(proposed, SOURCE, new Set(['ibuprofeno']), 6);
 
     expect(backed.text.avoid).toBe('Tome abundantes líquidos.');
@@ -95,5 +95,29 @@ describe('AS-414 no medicine the source does not name, and how many were dropped
       text: { condition: '', avoid: '', warningSigns: '', returnWhen: '' },
       dropped: 1,
     });
+  });
+});
+
+describe('AS-414 (revisión G1) un medicamento que la fuente sí nombra tampoco pasa', () => {
+  it('AS-414 «Tome amoxicilina 500 mg cada 6 horas» citando el Plan que lo dice se quita igual: la dosis es la de la receta', () => {
+    const source = '## Plan\nAmoxicilina 500 mg cada 6 horas por siete días.';
+    const proposed = sheet({
+      avoid: [{ text: 'Tome amoxicilina 500 mg cada 6 horas.', quote: 'Amoxicilina 500 mg cada 6 horas' }], // prettier-ignore
+    });
+    const medicines = new Set(recetaWords(['Amoxicilina']).filter((w) => proposedWords(proposed).includes(w))); // prettier-ignore
+
+    expect(backedSheet(proposed, source, medicines, 6)).toMatchObject({ dropped: 1, text: { avoid: '' } }); // prettier-ignore
+  });
+
+  it('AS-413 (revisión M1) los números en letra que faltaban también cuentan', () => {
+    expect([...figuresIn('veinticuatro horas, quinientos, uno')]).toEqual([24, 500, 1]); // prettier-ignore
+  });
+});
+
+describe('AS-414 lo que el cuadro dice y no es un medicamento', () => {
+  it('AS-414 «agua» o «suero» no quitan una frase; «ibuprofeno» sí', () => {
+    expect(namesAMedicine('agua')).toBe(false);
+    expect(namesAMedicine('suero')).toBe(false);
+    expect(namesAMedicine('ibuprofeno')).toBe(true);
   });
 });

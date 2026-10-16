@@ -10,6 +10,7 @@ import {
   DocumentVerificationNotFoundError,
   EncounterSummaryNotAvailableError,
   PatientInstructionsNotDeliveredError,
+  PatientInstructionsOutdatedError,
 } from './document.errors';
 
 /**
@@ -56,5 +57,12 @@ describe('los errores nuevos de documents', () => {
     expect(error.code).toBe('PATIENT_INSTRUCTIONS_NOT_DELIVERED');
     expect(error).toBeInstanceOf(NotFoundError);
     expect(error.userTitle).toMatch(/entréguela/);
+  });
+
+  it('AS-418 PATIENT_INSTRUCTIONS_OUTDATED es un 409 que pide entregar la hoja de nuevo', () => {
+    const error = new PatientInstructionsOutdatedError();
+    expect(error.code).toBe('PATIENT_INSTRUCTIONS_OUTDATED');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.userTitle).toMatch(/de nuevo/);
   });
 });

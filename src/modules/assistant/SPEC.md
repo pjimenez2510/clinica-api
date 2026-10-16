@@ -647,8 +647,8 @@ legibilidad avisa y no bloquea, porque la decide el médico (D-270 §6).
 hoja, la ve con sus cinco secciones, los medicamentos de la receta y su
 legibilidad; pide la propuesta, la corrige, la guarda y descarga el PDF.
 Con el modelo diciendo otra dosis, la hoja dice la de la receta.
-**Cubre:** AS-405 a AS-417 (AS-418 y AS-419, reservados para lo que pida la
-revisión).
+**Cubre:** AS-405 a AS-418 (AS-418, de la revisión clínica; AS-419,
+reservado).
 **Solo interfaz:** AS-416 y AS-417. Son la pantalla de la hoja y su entrada
 desde la atención firmada; su mitad del servidor es AS-405 a AS-415.
 
@@ -3305,14 +3305,22 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-413** — SI una frase propuesta dice una cifra (en dígitos o en letra:
   «3», «tres», «38,5») que no está en su cita, ENTONCES la frase NO DEBERÁ
   proponerse.
-- **AS-414** — SI una frase propuesta nombra un medicamento del CNMB que no
-  está en la fuente de AS-411, ENTONCES la frase NO DEBERÁ proponerse. La
+- **AS-414** — SI una frase propuesta nombra un medicamento del CNMB o de la
+  receta, **esté o no en la fuente** de AS-411, ENTONCES la frase NO DEBERÁ
+  proponerse: una frase sobre un medicamento podría decir otra dosis que la
+  receta (revisión clínica G1). Las palabras del cuadro que no nombran un
+  fármaco («agua», «suero», «sales») no cuentan. La
   propuesta DEBERÁ decir cuántas frases se quitaron (`dropped`).
 - **AS-415** — SI el proveedor no responde, no hay proveedor, el
   seudonimizador falla o el techo de gasto no admite la llamada, ENTONCES
   AS-411 DEBERÁ responder el error del asistente con su motivo (AS-006,
   AS-007, AS-017, AS-033) y la hoja guardada NO DEBERÁ cambiar; se sigue
   escribiendo a mano.
+- **AS-418** — SI las recetas emitidas de la atención ya no son aquellas de
+  las que se compuso la versión entregada (una se anuló, se emitió otra),
+  ENTONCES la hoja DEBERÁ decirlo (`outdated`) y el PDF DEBERÁ responder
+  `PATIENT_INSTRUCTIONS_OUTDATED` (409) sin imprimir los medicamentos de
+  entonces, hasta que se entregue de nuevo (revisión clínica G2).
 - **AS-416** _(solo interfaz)_ — La hoja DEBERÁ verse como el papel que se
   lleva el paciente, con sus cinco secciones; las cuatro de texto se editan en
   el sitio y «Sus medicamentos» se lee como la receta, sin poder editarse, con
@@ -3373,6 +3381,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError`       | 409       | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405) |
 | `PATIENT_INSTRUCTIONS_STALE`         | `ConflictError`       | 409       | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
 | `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError`       | 404       | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |
+| `PATIENT_INSTRUCTIONS_OUTDATED`      | `ConflictError`       | 409       | Las recetas cambiaron después de entregar la hoja (AS-418). Vive en `documents` |
 
 ## Niveles de prueba
 

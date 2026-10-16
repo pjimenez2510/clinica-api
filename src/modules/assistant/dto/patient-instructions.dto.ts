@@ -71,6 +71,8 @@ export const patientInstructionsSchema = z.object({
   /** D-273 §2. Whether the caller may save and deliver it. */
   editable: z.boolean(),
   deliveredAt: z.string().datetime().nullable(),
+  /** AS-418. The recetas changed after delivering: deliver it again. */
+  outdated: z.boolean(),
 });
 
 export class PatientInstructionsDto extends createZodDto(

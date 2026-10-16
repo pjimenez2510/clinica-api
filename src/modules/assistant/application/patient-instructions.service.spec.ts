@@ -47,6 +47,7 @@ function facts(overrides: Partial<SheetFacts> = {}): SheetFacts {
         instructions: null,
       },
     ],
+    prescriptionIds: ['rx-1'],
     warningSigns: ['SI CONTINUA CON FIEBRE'],
     ...overrides,
   };
@@ -179,7 +180,7 @@ describe('AS-406 AS-407 the medicines of the receta and the first draft', () => 
 
     expect(sheet.sections.medications).toEqual([
       {
-        drug: 'Amoxicilina 500 mg',
+        drug: 'Amoxicilina 500 mg (cápsula)',
         dose: '1 cápsula',
         frequency: 'Cada 8 horas',
         route: 'Vía oral',
@@ -291,5 +292,16 @@ describe('AS-410 delivering the sheet', () => {
       service.deliver('enc-1', 0, requester()),
     ).rejects.toBeInstanceOf(PatientInstructionsStaleError);
     expect(store.row?.delivered).toBeNull();
+  });
+});
+
+describe('AS-418 the recetas changed after delivering', () => {
+  it('AS-418 says so when the issued recetas are no longer those it was delivered from (positive control: same ones, not outdated)', async () => {
+    const { service, store } = setUp();
+    await service.deliver('enc-1', 0, requester());
+
+    expect((await service.view('enc-1', requester())).outdated).toBe(false);
+    store.row = { ...store.row!, delivered: { ...store.row!.delivered!, prescriptionIds: ['rx-annulled'] } }; // prettier-ignore
+    expect((await service.view('enc-1', requester())).outdated).toBe(true);
   });
 });

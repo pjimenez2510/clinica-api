@@ -27,6 +27,8 @@ export interface SheetFacts {
   practitionerName: string;
   /** AS-406. Every line of the issued recetas, in their order. */
   lines: IssuedLine[];
+  /** AS-418. The issued recetas the medicines come from, by id. */
+  prescriptionIds: string[];
   /** AS-407. The warning signs written in each issued receta. */
   warningSigns: (string | null)[];
 }
@@ -36,6 +38,8 @@ export interface DeliveredSheet {
   text: SheetText;
   medications: SheetMedication[];
   readability: Readability | null;
+  /** AS-418. The issued recetas it was composed from. */
+  prescriptionIds: string[];
 }
 
 export interface StoredSheet {

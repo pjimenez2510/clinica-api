@@ -233,7 +233,7 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     expect(Object.keys(sheet.sections)).toEqual(['condition', 'medications', 'avoid', 'warningSigns', 'returnWhen']); // prettier-ignore
     // Positive control: the draft and the annulled are in the table.
     expect(await prisma.prescription.count({ where: { encounterId } })).toBe(3);
-    expect(sheet.sections.medications.map((m) => m.drug)).toEqual(['Amoxicilina 500 mg']); // prettier-ignore
+    expect(sheet.sections.medications.map((m) => m.drug)).toEqual(['Amoxicilina 500 mg (cápsula)']); // prettier-ignore
     expect(sheet.sections.warningSigns).toBe('Si continua con fiebre');
     expect(sheet).toMatchObject({ revision: 0, editable: true, deliveredAt: null }); // prettier-ignore
     expect(sheet.readability).not.toBeNull();
@@ -290,7 +290,7 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     const row = await prisma.patientInstructions.findUniqueOrThrow({ where: { encounterId } }); // prettier-ignore
     expect(row.delivered).toMatchObject({
       text: TEXT,
-      medications: [{ drug: 'Amoxicilina 500 mg', dose: '1 cápsula', frequency: 'Cada 8 horas' }], // prettier-ignore
+      medications: [{ drug: 'Amoxicilina 500 mg (cápsula)', dose: '1 cápsula', frequency: 'Cada 8 horas' }], // prettier-ignore
     });
     expect(row.deliveredById).not.toBeNull();
   });
@@ -325,5 +325,16 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
       await prisma.accessAudit.count({ where: { resourceType: 'patient_instructions', resourceId: encounterId, action: 'PRINT' } }), // prettier-ignore
     ).toBe(1);
     expect(await prisma.documentRender.count()).toBe(0);
+
+    // AS-418. The receta annulled after delivering: the PDF is refused and the sheet says so.
+    const issued = await prisma.prescription.findFirstOrThrow({ where: { encounterId, status: 'ACTIVE' } }); // prettier-ignore
+    await prisma.prescription.update({
+      where: { id: issued.id },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: doctorUser.userId, cancelReason: 'Pérdida' }, // prettier-ignore
+    });
+    const outdated = await pdfOf().expect(409);
+    expect(JSON.parse((outdated.body as Buffer).toString())).toMatchObject({ code: 'PATIENT_INSTRUCTIONS_OUTDATED' }); // prettier-ignore
+    const sheet = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
+    expect(sheet.body).toMatchObject({ outdated: true });
   });
 });

@@ -142,7 +142,12 @@ export function medicationOf(line: IssuedLine): SheetMedication {
       : null;
 
   return {
-    drug: [line.genericName, line.concentration]
+    // AS-406 (review M2): DCI, concentration and presentation.
+    drug: [
+      line.genericName,
+      line.concentration,
+      line.presentation?.trim() ? `(${line.presentation.trim().toLowerCase()})` : null, // prettier-ignore
+    ]
       .map((part) => part?.trim())
       .filter(Boolean)
       .join(' '),
