@@ -45,7 +45,7 @@ import {
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
- * REQ-188 — the measure of each task (TM-001, TM-003, TM-010 to TM-018),
+ * The measure of each task (TM-001, TM-003, TM-010 to TM-018),
  * through the real closing routes of `encounter`, `orders` and `certificates`
  * against PostgreSQL 18 and real sessions. Every refusal next to its positive
  * control: the same action, through the same route, with a valid header.
@@ -63,7 +63,7 @@ interface Account {
   practitionerId: string;
 }
 
-describe('the measure of each task over HTTP (REQ-188)', () => {
+describe('the measure of each task over HTTP', () => {
   const db = useDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;

@@ -72,8 +72,8 @@ médico abre seis atenciones: quedan tres en cada brazo, cada par con uno de
 cada; abrir otra vez la misma devuelve el mismo brazo; dos aperturas a la vez
 no rompen el par; sin evaluación, o sin asistente en la sede, no se sortea.
 **Cubre:** TM-004, TM-005, TM-006, TM-007, TM-008, TM-009.
-**Solo interfaz:** TM-009 (el marcador del brazo en la atención); su mitad del
-servidor es TM-006.
+**Solo interfaz:** TM-009. Es el marcador del brazo en la atención; su mitad del
+servidor la cubre la prueba del sorteo.
 
 ### T2 — Medir cada tarea sin pedir nada a nadie _(P1)_
 
@@ -88,8 +88,8 @@ columna de las tablas del módulo admite texto libre y la base rechaza una
 frase en ellas.
 **Cubre:** TM-001, TM-002, TM-003, TM-010 a TM-020.
 **Solo servidor:** TM-001, TM-002, TM-012, TM-014, TM-018.
-**Solo interfaz:** TM-019 y TM-020 (el cronómetro y la cabecera); su mitad
-del servidor es TM-010 a TM-017.
+**Solo interfaz:** TM-019 y TM-020. Son el cronómetro y la cabecera; su mitad
+del servidor son las medidas de las seis rutas.
 
 ### T3 — Tiempo por tarea en Reportes _(P1)_
 
@@ -99,7 +99,8 @@ y los conteos por tarea y brazo son los que da calcularlos en la prueba desde
 las filas; el médico solo cuenta lo suyo; el CSV lleva el seudónimo y ningún
 usuario ni atención.
 **Cubre:** TM-021 a TM-026.
-**Solo interfaz:** TM-025 y TM-026; su mitad del servidor es TM-021 a TM-024.
+**Solo interfaz:** TM-025 y TM-026. Son la pantalla; su mitad del servidor es el
+reporte y su CSV.
 
 ### T4 — Cerrar la evaluación: se borra el detalle, quedan los totales _(P1)_
 
@@ -107,7 +108,8 @@ usuario ni atención.
 deja totales iguales a lo que el reporte daba justo antes, cero medidas, cero
 sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 **Cubre:** TM-027 a TM-030.
-**Solo interfaz:** TM-030; su mitad del servidor es TM-027 a TM-029.
+**Solo interfaz:** TM-030. Es la confirmación en pantalla; su mitad del servidor
+es el cierre.
 
 ---
 

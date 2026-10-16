@@ -27,7 +27,7 @@ import {
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
- * REQ-188 — the task-time evaluation against a real PostgreSQL 18 and real
+ * The task-time evaluation against a real PostgreSQL 18 and real
  * sessions: opening it (TM-004, TM-005), the draw (TM-006 to TM-008), the
  * report and its CSV (TM-021 to TM-024) and closing it (TM-027, TM-028).
  *
@@ -82,7 +82,7 @@ interface Report {
   rows: Figures[];
 }
 
-describe('the task-time evaluation over HTTP (REQ-188)', () => {
+describe('the task-time evaluation over HTTP', () => {
   const db = useDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
