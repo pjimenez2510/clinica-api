@@ -260,3 +260,62 @@ describe('the sentence that says it (AS-261)', () => {
     expect(sentenceOf({ kind: 'chart-history', text: 'x', history: 'PERSONAL', description: 'Asma', relative: null, fromMs: 0, toMs: 1 }, plain)).toBe(plain); // prettier-ignore
   });
 });
+
+/** A conversation of the libretos, line by line: markers L1, L2… */
+function reading(texts: string[], answered: Partial<ChartAnswer>) {
+  const lines = texts.map((text, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text })); // prettier-ignore
+  return backedChart({ answer: answer(answered), markers: conversationOf(lines).markers, restore: same }); // prettier-ignore
+}
+
+describe('AS-389 «sin alergias» answered with a bare «No.» to the question about allergies', () => {
+  it('AS-389 the bare answers of the libretos back it when the line before asks about allergies', () => {
+    for (const [question, reply] of [
+      ['¿Alergias a medicamentos?', 'No.'], // L12, L18
+      ['¿Es alérgico a algún medicamento?', 'No, a ninguno.'], // L02
+      ['¿Es alérgica a algo?', 'No, ninguna, doctora.'],
+      ['¿Alergias?', 'No.'], // L19
+      ['¿Alergias?', 'No tengo.'], // L21
+      ['¿Alergias?', 'Ninguna.'], // L25
+      ['¿Alergias?', 'No que sepamos.'], // L23
+      [
+        '¿Toma algo? ¿Alergias?',
+        'Tomo paracetamol cuando me duele. Alergias, no.',
+      ], // L09
+      [
+        '¿Toma algún medicamento? ¿Alergias?',
+        'Terminé un antibiótico para una muela la semana pasada. Alergias no.',
+      ], // L17
+    ] as const) {
+      const { kept } = reading([question, reply], { noKnownAllergies: { source: 'L2' } }); // prettier-ignore
+      expect(kept.map((each) => each.kind), `${question} ${reply}`).toEqual(['chart-no-allergy']); // prettier-ignore
+    }
+  });
+
+  it('AS-389 a bare «No.» to another question backs nothing; nor one that also states an allergy', () => {
+    expect(reading(['¿Toma algún medicamento?', 'No.'], { noKnownAllergies: { source: 'L2' } })).toEqual({ kept: [], dropped: 1 }); // prettier-ignore
+    expect(reading(['¿Le duele al orinar?', 'Ninguna molestia.'], { noKnownAllergies: { source: 'L2' } }).kept).toEqual([]); // prettier-ignore
+    expect(reading(['¿Alergias?', 'No. Bueno, soy alérgica a la penicilina.'], { noKnownAllergies: { source: 'L2' } }).kept).toEqual([]); // prettier-ignore
+    // The question itself is no answer.
+    expect(reading(['¿Alergias?', 'No.'], { noKnownAllergies: { source: 'L1' } }).kept).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-390 a history entry backed by any word of its name', () => {
+  const family = (description: string, relative: string) => ({ history: [{ kind: 'FAMILY' as const, description, relative, source: 'L2' }] }); // prettier-ignore
+
+  it('AS-390 the libretos: an infarct, two diabetics, an asthmatic and a rhinitis of the family', () => {
+    expect(reading(['¿Alguien en su familia con problemas del corazón?', 'Mi papá murió de un infarto a los 60 años.'], family('Infarto agudo de miocardio', 'Padre')).kept).toMatchObject([{ text: 'Infarto agudo de miocardio · Padre' }]); // prettier-ignore
+    const l04 = reading(['¿Su familia tiene diabetes?', 'Mi mamá era diabética, y mi hermana también.'], { history: [{ kind: 'FAMILY', description: 'Diabetes mellitus', relative: 'Madre', source: 'L2' }, { kind: 'FAMILY', description: 'Diabetes mellitus', relative: 'Hermana', source: 'L2' }] }); // prettier-ignore
+    expect(l04.kept.map((each) => each.text)).toEqual(['Diabetes mellitus · Madre', 'Diabetes mellitus · Hermana']); // prettier-ignore
+    expect(reading(['¿Alguien más en su familia con asma?', 'Mi mamá también es asmática.'], family('Asma bronquial', 'Madre')).kept).toHaveLength(1); // prettier-ignore
+    expect(reading(['¿Alguien en su familia con alergias?', 'Mi papá tiene rinitis también.'], family('Rinitis alérgica', 'Padre')).kept).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-390 the denial and the relative in the same sentence are still required', () => {
+    expect(reading(['¿Diabetes en la familia?', 'Nadie en mi familia es diabético.'], family('Diabetes mellitus', 'Madre')).kept).toEqual([]); // prettier-ignore
+    expect(reading(['¿Y su papá?', 'Mi papá no es diabético.'], family('Diabetes mellitus', 'Padre')).kept).toEqual([]); // prettier-ignore
+    expect(reading(['¿Su familia?', 'Mi mamá está bien. Yo tuve un infarto.'], family('Infarto agudo de miocardio', 'Madre')).kept).toEqual([]); // prettier-ignore
+    // A short word of the name («de», «tipo») says nothing.
+    expect(reading(['¿Su familia?', 'Mi papá es de la costa.'], family('Cáncer de próstata', 'Padre')).kept).toEqual([]); // prettier-ignore
+  });
+});

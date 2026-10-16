@@ -132,22 +132,43 @@ function statements(line: string): string[] {
 
 /** AS-262. An allergy denied in the sentence: «no soy alérgico», «niega alergias». */
 const DENIED_ALLERGY = /\b(?:no|nunca|ni)\s+(?:\p{L}+\s+){0,2}alergi|\bniega/u;
-/** AS-262. «Sin alergias» as the patient says it. */
+/** AS-262. «Sin alergias» as the patient says it, naming the allergies. */
 const NO_ALLERGY =
-  /\b(?:ningun[ao]?|que yo sepa|no tengo alergi|no soy alergic|sin alergi|niega alergi)/;
+  /\b(?:no tengo alergi|no soy alergic|sin alergi|niega alergi|alergias?,?\s+no\b|alergias?\s+ningun)/;
+/**
+ * AS-389. A bare answer that says none: «No.», «No tengo.», «Ninguna.», «No
+ * que sepamos». It says «sin alergias» only answering a question about them.
+ */
+const NONE_ANSWER =
+  /^(?:no|nada|ningun[ao]?|no tengo|no tiene|no que sepa(?:mos)?|que yo sepa,? no)(?:,?\s+(?:que yo sepa|a ningun[ao]?|ningun[ao]?|a nada|nada|doctora?|senora?|senor))*\W*$/;
+/** AS-389. The question the bare answer answers: a «¿…?» about allergies. */
+const ASKS_ALLERGY = /¿[^?]*alergi[^?]*\?/;
 /** AS-262. An allergy stated: «soy alérgica a…», «alergia a…». */
 const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
 
-/** AS-262. The first letters of a disease's name: «hipertens» says «Hipertensión». */
-function stemOf(description: string): string {
-  const head = headWord(description);
-  return head.length > 7 ? head.slice(0, 7) : head;
+/**
+ * AS-390. Words of a name that say nothing of the disease by themselves:
+ * «Infarto agudo», «Rinitis alérgica», «Hipertensión arterial».
+ */
+const QUALIFIER =
+  /^(?:agud|cronic|leve|grave|sever|tipo|arteri|alergic|bronqui|esencial|primari|secundari|mellitus$)/;
+
+/**
+ * AS-262, AS-390. The first six letters of each word of four letters or more
+ * of a disease's name, but its qualifiers: «infart» and «miocar» say
+ * «Infarto agudo de miocardio»; «diabet» says «diabética».
+ */
+function stemsOf(description: string): string[] {
+  return foldText(description)
+    .split(/[^\p{L}]+/u)
+    .filter((word) => word.length >= 4 && !QUALIFIER.test(word))
+    .map((word) => word.slice(0, 6));
 }
 
 /** AS-262. A disease said and not denied right before it («no es hipertensa»). */
 function saysDisease(sentence: string, stem: string): boolean {
   if (stem === '' || !says(sentence, stem)) return false;
-  return !new RegExp(`\\b(?:no|nunca|niega|nadie|ningun\\p{L}*)\\s+(?:\\p{L}+\\s+)?${stem}`, 'u').test(sentence); // prettier-ignore
+  return !new RegExp(`\\b(?:no|nunca|niega|nadie|ningun\\p{L}*)\\s+(?:\\p{L}+\\s+){0,2}${stem}`, 'u').test(sentence); // prettier-ignore
 }
 
 /**
@@ -213,8 +234,10 @@ export function backedChart(input: {
     // P5 (clinical review G1): the line says there is none, and states no
     // allergy; a reading that says both is contradicting itself.
     const sentences = line ? statements(line.text) : [];
+    const before = line ? lineBefore(none.source, input.markers) : null;
+    const answersTheQuestion = before !== null && ASKS_ALLERGY.test(foldText(before.text)); // prettier-ignore
     const backed =
-      sentences.some((sentence) => NO_ALLERGY.test(sentence)) &&
+      sentences.some((sentence) => NO_ALLERGY.test(sentence) || (answersTheQuestion && NONE_ANSWER.test(sentence))) && // prettier-ignore
       !sentences.some(
         (sentence) => STATED_ALLERGY.test(sentence) && !DENIED_ALLERGY.test(sentence), // prettier-ignore
       );
@@ -241,7 +264,7 @@ export function backedChart(input: {
       (each.kind === 'PERSONAL' || relative !== null) &&
       statements(line.text).some(
         (sentence) =>
-          saysDisease(sentence, stemOf(description)) &&
+          stemsOf(description).some((stem) => saysDisease(sentence, stem)) &&
           (relative === null || SAID_AS[relative].test(sentence)),
       );
     if (!backed) {
@@ -419,12 +442,21 @@ export function currentChartReading<
 /** AS-261. What, in a sentence, says the proposal: the words it is checked by. */
 function saysIt(proposal: ChartProposal, folded: string): boolean {
   if (proposal.kind === 'chart-no-allergy') {
-    return /\b(?:ningun[ao]?|que yo sepa|no tengo alergi|no soy alergic)/.test(folded); // prettier-ignore
+    return NO_ALLERGY.test(folded) || NONE_ANSWER.test(folded) || /\b(?:ningun[ao]?|que yo sepa)/.test(folded); // prettier-ignore
   }
   if (proposal.kind === 'chart-allergy') return says(folded, headWord(proposal.substance)); // prettier-ignore
   if (proposal.relative !== null)
     return SAID_AS[proposal.relative].test(folded);
-  return says(folded, headWord(proposal.description));
+  return stemsOf(proposal.description).some((stem) => says(folded, stem));
+}
+
+/** AS-389. The line right before the one cited: the question a bare answer answers. */
+function lineBefore(
+  source: string | null,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): TranscriptLine | null {
+  const at = /(\d+)/.exec(source ?? '')?.[1];
+  return at === undefined ? null : lineOf(`L${Number(at) - 1}`, markers);
 }
 
 /**
