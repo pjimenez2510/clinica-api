@@ -192,6 +192,26 @@ export class DocumentsController {
   }
 
   /**
+   * AS-410 (E22). The patient's sheet of an attention, as it was delivered:
+   * composed now from that version and never archived.
+   */
+  @Get('patient-instructions/:encounterId')
+  @RequirePermission('record:read', 'query')
+  @ApiOperation({ summary: 'Descargar la hoja para el paciente entregada (se genera al momento)' }) // prettier-ignore
+  @ApiProduces('application/pdf')
+  async patientInstructions(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const rendered = await this.documents.patientInstructions(
+      encounterId,
+      this.requester(req, 'record:read'),
+    );
+    sendPdf(res, rendered);
+  }
+
+  /**
    * DOC-092. The metadata. DELIBERATELY NOT AUDITED.
    *
    * What comes back is a class, a size, a hash, an instant and an author —

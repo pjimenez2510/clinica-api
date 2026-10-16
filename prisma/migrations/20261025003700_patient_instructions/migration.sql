@@ -70,3 +70,8 @@ $$;
 CREATE TRIGGER "trg_patient_instructions_is_kept"
   BEFORE DELETE ON "patient_instructions"
   FOR EACH ROW EXECUTE FUNCTION patient_instructions_is_kept();
+
+-- AS-410. The sheet's PDF is a document kind composed on demand, never filed:
+-- like the summary and the 053, no `document_render` row can be of it (it has
+-- no subject column, and `document_render_one_subject` refuses one without).
+ALTER TYPE "document_kind" ADD VALUE 'PATIENT_INSTRUCTIONS';

@@ -5483,6 +5483,9 @@ enum DocumentKind {
   CLINICAL_FORM
 
   @@map("document_kind")
+  /// AS-410 (E22). The patient's sheet, composed on demand from the version
+  /// `patient_instructions` delivered and never archived, on the summary's template.
+  PATIENT_INSTRUCTIONS
 }
 
 /// DOC-077. The RIMPE regime legend the RIDE carries, per the SRI's Ficha

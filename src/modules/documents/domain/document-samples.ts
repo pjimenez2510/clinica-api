@@ -331,5 +331,27 @@ export function sampleSubject(
           ],
         },
       };
+    case 'PATIENT_INSTRUCTIONS':
+      // AS-410. Borrows the summary's template, like the 053.
+      return {
+        kind,
+        data: {
+          subjectId: 'sample',
+          siteId: 'sample',
+          encounterStartedAt: issuedAt,
+          patient,
+          physician: practitioner,
+          deliveredAt: issuedAt,
+          sheet: {
+            condition: SAMPLE_MARK,
+            medications: [
+              { drug: 'Amoxicilina 500 mg', dose: '1 cápsula', frequency: 'Cada 8 horas', route: 'Vía oral', days: 'Durante 7 días', total: '21 cápsulas', instructions: null }, // prettier-ignore
+            ],
+            avoid: SAMPLE_MARK,
+            warningSigns: SAMPLE_MARK,
+            returnWhen: SAMPLE_MARK,
+          },
+        },
+      };
   }
 }

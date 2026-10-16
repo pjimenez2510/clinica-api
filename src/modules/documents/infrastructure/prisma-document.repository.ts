@@ -93,7 +93,8 @@ function subjectIdOf(row: RenderRow): string {
       return row.creditNoteId ?? '';
     case 'ENCOUNTER_SUMMARY':
     case 'CLINICAL_FORM':
-      // DOC-111, EN-243. Unreachable: `document_render_kind_matches_subject`
+    case 'PATIENT_INSTRUCTIONS':
+      // DOC-111, EN-243, AS-410. Unreachable: `document_render_kind_matches_subject`
       // admits no row of these kinds.
       return '';
   }
@@ -145,7 +146,8 @@ function subjectColumn(
       return { creditNoteId: subjectId };
     case 'ENCOUNTER_SUMMARY':
     case 'CLINICAL_FORM':
-      // DOC-111, EN-243. Never archived, and the base refuses it besides.
+    case 'PATIENT_INSTRUCTIONS':
+      // DOC-111, EN-243, AS-410. Never archived, and the base refuses it besides.
       throw new Error('An encounter summary or a clinical form is never archived'); // prettier-ignore
   }
 }

@@ -40,6 +40,7 @@ export function supersedeReasonOf(
     case 'CREDIT_NOTE_RIDE':
     case 'ENCOUNTER_SUMMARY':
     case 'CLINICAL_FORM':
+    case 'PATIENT_INSTRUCTIONS':
       return NEW_VERSION_REASON;
   }
 }
@@ -58,6 +59,7 @@ function correctionOf(subject: DocumentSubject): string | null {
     case 'INVOICE_RIDE':
     case 'CREDIT_NOTE_RIDE':
     case 'ENCOUNTER_SUMMARY':
+    case 'PATIENT_INSTRUCTIONS':
     case 'CLINICAL_FORM':
       return null;
   }

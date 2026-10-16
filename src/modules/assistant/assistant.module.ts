@@ -123,6 +123,13 @@ import {
   MissingVoiceprintEnroller,
 } from './infrastructure/clinica-ai.voiceprint-enroller';
 import { PrismaVoiceprintStore } from './infrastructure/prisma-voiceprint.store';
+import { PATIENT_INSTRUCTIONS_STORE } from './application/patient-instructions.port';
+import {
+  PATIENT_INSTRUCTIONS_CLOCK,
+  PatientInstructionsService,
+} from './application/patient-instructions.service';
+import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-instructions.store';
+import { PatientInstructionsController } from './patient-instructions.controller';
 import { dictationTranscriberFor } from './infrastructure/clinica-ai.dictation-transcriber';
 import { ListeningAccess } from './application/listening-access';
 import {
@@ -205,6 +212,8 @@ const PURGE_EVERY_MS = 86_400_000;
     AssistantTranscriptSpeakerController,
     // AS-345 (E19). Outside the switch too: it reads what was registered.
     AssistantQualityController,
+    // AS-405 to AS-410 (E22). Outside the switch: the sheet works without it.
+    PatientInstructionsController,
   ],
   providers: [
     { provide: AI_RUN_STORE, useClass: PrismaAiRunStore },
@@ -353,6 +362,9 @@ const PURGE_EVERY_MS = 86_400_000;
     },
     { provide: VOICEPRINT_STORE, useClass: PrismaVoiceprintStore },
     { provide: VOICEPRINT_CLOCK, useValue: () => new Date() },
+    { provide: PATIENT_INSTRUCTIONS_STORE, useClass: PrismaPatientInstructionsStore }, // prettier-ignore
+    { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
+    PatientInstructionsService,
     VoiceprintService,
     { provide: LISTENING_VOICEPRINTS, useExisting: VoiceprintService },
   ],

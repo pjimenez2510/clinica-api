@@ -31,6 +31,7 @@ import {
   DocumentSubjectNotFoundError,
   DocumentSubjectNotIssuableError,
   EncounterSummaryNotAvailableError,
+  PatientInstructionsNotDeliveredError,
   DocumentTemplateNotPublishedError,
 } from '../domain/document.errors';
 import { assertSlotsAreValid } from '../domain/document-template';
@@ -354,6 +355,46 @@ export class DocumentService {
       mimeType: 'application/pdf',
       sha256: sha256Of(content),
       fileName: `formulario-${subject.data.formCode}-${clinicalDateOf(subject.data.signedAt)}.pdf`,
+    };
+  }
+
+  /**
+   * AS-410 (E22). The patient's sheet as delivered: composed now from the
+   * version `patient_instructions` froze, never archived. The access is
+   * recorded FIRST and nothing is served if it cannot be.
+   */
+  async patientInstructions(
+    encounterId: string,
+    requester: Requester,
+  ): Promise<RenderedDocument> {
+    const { subject, images, layout } = await this.prepare(
+      { kind: 'PATIENT_INSTRUCTIONS', subjectId: encounterId },
+      requester.sites,
+    );
+    if (subject.kind !== 'PATIENT_INSTRUCTIONS') {
+      throw new DocumentSubjectNotFoundError();
+    }
+    if (subject.data.sheet === null || subject.data.deliveredAt === null) {
+      throw new PatientInstructionsNotDeliveredError();
+    }
+
+    const content = await this.renderer.render(layout, images, {
+      title: layout.frame.title,
+      author: layout.frame.establishmentName,
+      // The instant it was handed over: two downloads are the same paper.
+      createdAt: subject.data.deliveredAt,
+    });
+
+    await this.documents.recordDisclosure({
+      ...disclosureOf(requester, encounterId, 'PRINT'),
+      resourceType: 'patient_instructions',
+    });
+
+    return {
+      content,
+      mimeType: 'application/pdf',
+      sha256: sha256Of(content),
+      fileName: `indicaciones-${clinicalDateOf(subject.data.deliveredAt)}.pdf`,
     };
   }
 
@@ -708,6 +749,8 @@ function signerOf(subject: DocumentSubject) {
     case 'MEDICAL_CERTIFICATE':
       return subject.data.issuedBy;
     case 'ENCOUNTER_SUMMARY':
+    // AS-410. The patient's sheet is a paper to read at home, not signed.
+    case 'PATIENT_INSTRUCTIONS':
       // DOC-115 (D-139.4). Nobody signs the summary: no seal travels with it.
       return null;
     case 'CLINICAL_FORM':

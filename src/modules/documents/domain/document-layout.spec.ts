@@ -1964,7 +1964,10 @@ describe('DOC-107 el pintado no cambia lo que dice el documento', () => {
   const BEFORE: Record<
     Exclude<
       DocumentSubject['kind'],
-      'ENCOUNTER_SUMMARY' | 'CREDIT_NOTE_RIDE' | 'CLINICAL_FORM'
+      | 'ENCOUNTER_SUMMARY'
+      | 'CREDIT_NOTE_RIDE'
+      | 'CLINICAL_FORM'
+      | 'PATIENT_INSTRUCTIONS'
     >,
     string[]
   > = {

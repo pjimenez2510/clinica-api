@@ -3282,8 +3282,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (`POST …/patient-instructions/delivery`), el sistema DEBERÁ guardar **la
   hoja entera tal como se entrega** —las cuatro secciones, los medicamentos
   de AS-406 de ese instante y la legibilidad— con quién y cuándo, y
-  `GET /encounters/:id/patient-instructions/document` (en `documents`, con
-  `record:read`) DEBERÁ componer el PDF de **esa** versión con la cabecera de
+  `GET /documents/patient-instructions/:encounterId` (en `documents`,
+  con `record:read`) DEBERÁ componer el PDF de **esa** versión con la cabecera de
   la sede de los demás documentos, registrando el `PRINT` en la bitácora
   antes de servirlo. SI la hoja no se ha entregado, ENTONCES el documento
   DEBERÁ responder `PATIENT_INSTRUCTIONS_NOT_DELIVERED` (404). Volver a
