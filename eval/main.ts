@@ -79,6 +79,7 @@ Opciones:
   --estimar                    sólo dice cuántas llamadas y el peor caso de gasto, sin llamar
   --tope-proveedor <usd>       lo más que cada proveedor puede llevar gastado en el registro, contando el intento (D-241)
   --set-borrador <nota|reservado>  casos del borrador y de las preguntas: nota.json (por defecto) o nota-reservada.json, que no se usa para ajustar el prompt
+  --libretos L03-hta,L12-certificado  sólo esos libretos (AS-388); un id que no existe para la corrida antes de llamar
   --brazos A,D                 sólo esos brazos (por ejemplo, repetir la línea base A sin pagar otra vez la cadena D)
   --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano
 `;
@@ -214,6 +215,7 @@ export async function runFromArgs(
       'set-borrador': { type: 'string', default: 'nota' },
       revision: { type: 'string' },
       brazos: { type: 'string' },
+      libretos: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
     },
   });
@@ -425,7 +427,11 @@ export async function runFromArgs(
   if (wanted.includes('libretos')) {
     const exams = loadExamCatalogue(CASES_DIR);
     const set = loadLibretos(catalogues, exams.exams);
-    const own = set.libretos.slice(0, limit);
+    // AS-388. Only the libretos asked for; an unknown one stops before any call.
+    const only = values.libretos?.split(',').map((id) => id.trim()).filter(Boolean); // prettier-ignore
+    const missing = only?.filter((id) => !set.libretos.some((each) => each.id === id)) ?? []; // prettier-ignore
+    if (missing.length > 0) throw new Error(`--libretos: no existe ${missing.join(', ')}`); // prettier-ignore
+    const own = set.libretos.filter((each) => only === undefined || only.includes(each.id)).slice(0, limit); // prettier-ignore
     add(libretosTask(catalogues, exams.exams), own);
     casesMeta.push({ task: 'libretos', source: 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
     casesMeta.push({ task: 'libretos', source: 'catalogo-examenes.json', sha256: exams.sha256, n: exams.exams.length }); // prettier-ignore

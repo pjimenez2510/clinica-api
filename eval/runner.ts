@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { z } from 'zod';
 
 import type {
@@ -48,6 +50,8 @@ export interface Attempt extends Omit<CallKey, 'provider'> {
   outcome: AiRunRecord['outcome'];
   httpStatus: number | null;
   latencyMs: number;
+  /** AS-387. When it was sent: readings asked at once overlap. Absent in runs before it. */
+  startedAtMs?: number;
   /** What the ceiling counted: the cost, or the worst case when unknown. */
   costUsd: number;
   model: string;
@@ -108,7 +112,17 @@ export interface RunOutcome {
  */
 export class TaggingStore implements AiRunStore {
   readonly attempts: Attempt[] = [];
-  current: CallKey | null = null;
+  /** AS-387. Per call, so readings asked at once each keep their own key. */
+  private readonly calls = new AsyncLocalStorage<CallKey>();
+
+  /** The call a request belongs to, while it runs. */
+  within<T>(key: CallKey, work: () => Promise<T>): Promise<T> {
+    return this.calls.run(key, work);
+  }
+
+  get current(): CallKey | null {
+    return this.calls.getStore() ?? null;
+  }
 
   constructor(private readonly inner: AiRunStore) {}
 
@@ -134,14 +148,16 @@ export class TaggingStore implements AiRunStore {
   }
 
   private tag(run: AiRunRecord) {
-    if (this.current === null) return;
+    const current = this.current;
+    if (current === null) return;
     this.attempts.push({
-      ...this.current,
+      ...current,
       provider: run.provider,
-      measured: this.current.provider,
+      measured: current.provider,
       outcome: run.outcome,
       httpStatus: run.httpStatus,
       latencyMs: run.latencyMs,
+      startedAtMs: run.startedAt.getTime(),
       costUsd: run.costUsd ?? run.worstCaseUsd,
       model: run.model,
       purpose: run.purpose,
@@ -208,9 +224,8 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
     let failure: string | null = null;
     for (let attempt = 1; attempt <= options.tries; attempt += 1) {
       options.beforeCall?.(key, item);
-      tagging.current = key;
       try {
-        const answer = await provider.client.generate(request);
+        const answer = await tagging.within(key, () => provider.client.generate(request)); // prettier-ignore
         stopIfUnrecorded();
         return { value: answer.value, failure: null, requests: attempt };
       } catch (error) {
@@ -230,8 +245,6 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
         if (!error.isRetryable)
           return { value: null, failure, requests: attempt };
         if (attempt < options.tries) await sleep(options.backoffMs * attempt);
-      } finally {
-        tagging.current = null;
       }
     }
     return { value: null, failure, requests: options.tries };
