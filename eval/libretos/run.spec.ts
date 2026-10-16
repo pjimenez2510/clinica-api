@@ -10,6 +10,7 @@ import { runFromArgs } from '../main.ts';
 import type { Attempt, CallResult } from '../runner.ts';
 
 import { loadLibretos } from './cases.ts';
+import type { libretosManifest } from './manifest.ts';
 import { failuresOf, THRESHOLDS, verdictOf } from './report.ts';
 import { libretosTask, STAGES } from './task.ts';
 
@@ -21,17 +22,14 @@ const [first] = loadLibretos(catalogues, exams).libretos;
 afterEach(() => vi.restoreAllMocks());
 
 /** One fake run of three libretos with one provider, shared by the tests below. */
-async function fakeRun() {
+async function fakeRun(libretos = 3) {
   const fetchSpy = vi.spyOn(globalThis, 'fetch');
   const lines: string[] = [];
-  const folder = await runFromArgs(['--falso', '--tareas', 'libretos', '--casos', '3', '--proveedores', 'gemini', '--salida', scratch('out')], { env: {}, now: () => new Date(), print: (line) => lines.push(line), ledgerDir: scratch('ledger') }); // prettier-ignore
+  const folder = await runFromArgs(['--falso', '--tareas', 'libretos', '--casos', String(libretos), '--proveedores', 'gemini', '--salida', scratch('out')], { env: {}, now: () => new Date(), print: (line) => lines.push(line), ledgerDir: scratch('ledger') }); // prettier-ignore
   expect(fetchSpy).not.toHaveBeenCalled();
   const result = JSON.parse(readFileSync(join(folder!, 'resultado.json'), 'utf8')) as { calls: CallResult[]; attempts: Attempt[] }; // prettier-ignore
-  return {
-    result,
-    report: readFileSync(join(folder!, 'informe.md'), 'utf8'),
-    lines,
-  };
+  const manifest = JSON.parse(readFileSync(join(folder!, 'manifiesto.json'), 'utf8')) as ReturnType<typeof libretosManifest>; // prettier-ignore
+  return { result, report: readFileSync(join(folder!, 'informe.md'), 'utf8'), lines, manifest }; // prettier-ignore
 }
 
 describe('AS-338 la consulta completa con el proveedor falso', () => {
@@ -61,6 +59,49 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     }
   });
 
+  it('AS-338 el falso recorre la cadena entera: receta con mapeo, exámenes y antecedentes con contenido', async () => {
+    const { result } = await fakeRun(8);
+    const purposes = new Set(result.attempts.filter((a) => a.arm === 'D' && a.outcome === 'ok').map((a) => a.purpose)); // prettier-ignore
+    for (const stage of STAGES) expect(purposes).toContain(stage);
+    const d = result.calls.filter((call) => call.arm === 'D' && call.answered);
+    const some = (key: string) =>
+      d.some((call) => (call.scores?.[key] ?? 0) > 0);
+    expect(some('medicineF1')).toBe(true);
+    expect(some('examsF1')).toBe(true);
+    expect(some('chartRecall')).toBe(true);
+  });
+
+  it('EV-7 el resultado versionado no lleva ninguna línea de los libretos', async () => {
+    const { result } = await fakeRun();
+    const kept = JSON.stringify(result);
+    for (const libreto of loadLibretos(catalogues, exams).libretos.slice(
+      0,
+      3,
+    )) {
+      for (const line of [...libreto.preparation, ...libreto.consultation]) {
+        expect(kept).not.toContain(line.text);
+      }
+    }
+  });
+
+  it('el manifiesto lleva modelo y parámetros de llamada, prompts por lectura, catálogos, commit, fecha y libretos', async () => {
+    const { manifest } = await fakeRun();
+    expect(manifest.proveedores[0]).toMatchObject({
+      nombre: 'gemini',
+      modelo: 'fake-gemini',
+    });
+    expect(manifest.proveedores[0]!.parametros.calidad.temperature).toMatch(
+      /no se envía/,
+    );
+    expect(manifest.brazos.D.lecturas.map((each) => each.lectura)).toEqual([...STAGES]); // prettier-ignore
+    expect(manifest.brazos.D.lecturas.every((each) => each.version !== null && (each.max_tokens ?? 0) > 0)).toBe(true); // prettier-ignore
+    expect(manifest.casos).toMatchObject({ n: 3 });
+    expect(manifest.casos.ids).toHaveLength(3);
+    expect(manifest.catalogos.length).toBeGreaterThan(0);
+    expect(manifest.commit).toBeTruthy();
+    expect(manifest.inicio).toMatch(/America\/Guayaquil$/);
+  });
+
   it('AS-333 el brazo A es un solo prompt al mismo proveedor, sin catálogo ni lista de candidatos', () => {
     const task = libretosTask(catalogues, exams);
     const request = task.request(first!, 'A');
@@ -77,8 +118,13 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(report).toContain('| Tarea | Meta mínima | Meta competitiva | D · el asistente | ¿pasa? | A · modelo a pelo | ¿pasa? |'); // prettier-ignore
     for (const threshold of THRESHOLDS)
       expect(report).toContain(`| ${threshold.label} |`);
-    expect(report).toMatch(/\| Lectura \| Intentos \| Correctos \| p50 \| p90 \| Presupuesto p90 \| Costo \| Tokens entrada \| Cacheados \| Salida \|/); // prettier-ignore
+    expect(report).toMatch(/\| Lectura \| Intentos \| Errores \| p50 \| p90 \| máx \| Presupuesto p90 \| Costo \| Tokens entrada \| Cacheados \| Tasa de caché \| Salida \|/); // prettier-ignore
     expect(report).toContain('| note-draft |');
+    expect(report).toContain('**D − A sobre los mismos libretos**');
+    expect(report).toContain('**Por libreto** (gemini)');
+    expect(report).toMatch(
+      /\| Brazo \| Libretos \| Latencia p50 \| p90 \| máx \|/,
+    );
     expect(report).toContain('**Fallos del asistente por prioridad**');
     expect(report).toContain(
       'un médico debe revisarlo antes de citar estas cifras',

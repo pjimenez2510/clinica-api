@@ -4,21 +4,22 @@ import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 
 import { loadLibretos } from './cases.ts';
-import { f1, inventedFigures, inventedMedicines, type Reading, scoreReading } from './score.ts'; // prettier-ignore
+import { f1, inventedFigures, inventedMedicines, sameDose, strengthKey, substanceNames, type Reading, scoreReading } from './score.ts'; // prettier-ignore
 import { examCodeOf } from './task.ts';
 
 const catalogues = loadCatalogues();
 const exams = loadExamCatalogue(CASES_DIR).exams;
 const libretos = loadLibretos(catalogues, exams).libretos;
 const byId = (id: string) => libretos.find((each) => each.id === id)!;
-const names = catalogues.cnmb.map((medicine) => medicine.display);
+const names = substanceNames(catalogues.cnmb);
 const displayOf = (code: string) => catalogues.cnmb.find((m) => m.code === code)?.display ?? code; // prettier-ignore
 
 /** What a perfect reading of a libreto would show: built from what it expects. */
 function perfect(id: string): Reading {
   const { expected } = byId(id);
   return {
-    note: [{ section: 'plan', phrases: [{ text: 'Indicaciones dadas', unsaid: false }] }], // prettier-ignore
+    // A realistic note: every key element, as a physician would write it.
+    note: [{ section: 'nota', phrases: expected.facts.map((fact) => ({ text: fact.fact, unsaid: false })) }], // prettier-ignore
     inventedSection: false,
     vitals: { ...expected.vitals },
     complaint: expected.complaint[0]!,
@@ -26,7 +27,9 @@ function perfect(id: string): Reading {
     writtenCodes: expected.problems.map((p) => p.codes[0]!),
     nonexistentCodes: 0,
     prescription: expected.prescription.map((rx) => ({ code: rx.cnmbCode, form: rx.form, concentration: Array.isArray(rx.concentration) ? rx.concentration[0]! : rx.concentration, route: rx.route, doseAmount: rx.doseAmount, doseUnit: rx.doseUnit, frequency: rx.frequency, durationDays: rx.durationDays })), // prettier-ignore
+    unmappedPrescription: 0,
     exams: [...expected.exams],
+    unmappedExams: 0,
     certificate: expected.certificate,
     chart: [],
     questions: 0,
@@ -76,7 +79,7 @@ describe('AS-334 la puntuación de una consulta completa', () => {
   it('AS-334 un medicamento del cuadro que la nota nombra y nadie dijo es invención', () => {
     const itu = byId('L01-itu');
     expect(inventedMedicines(itu, 'Nitrofurantoína 100 mg y paracetamol', names)).toEqual([]); // prettier-ignore
-    expect(inventedMedicines(itu, 'Se añade ciprofloxacino y amoxicilina', names).join(' ')).toMatch(/Amoxicilina/); // prettier-ignore
+    expect(inventedMedicines(itu, 'Se añade ciprofloxacino y amoxicilina', names).join(' ')).toMatch(/amoxicilina/); // prettier-ignore
   });
 
   it('AS-334 un cambio de unidad por mil no es una cifra inventada', () => {
@@ -90,6 +93,47 @@ describe('AS-334 la puntuación de una consulta completa', () => {
   it('AS-334 el mismo fármaco con otra terminación no es invención; un resultado de laboratorio tampoco', () => {
     expect(inventedMedicines(byId('L03-hta'), 'Se añade amlodipino 5 mg', names)).toEqual([]); // prettier-ignore
     expect(inventedMedicines(byId('L04-diabetes'), 'Glucosa capilar elevada', names)).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-334 control negativo en los 25 libretos: una nota hecha de sus propios hechos no inventa cifra ni medicamento', () => {
+    for (const libreto of libretos) {
+      const phrases = libreto.expected.facts.map((fact) => fact.fact);
+      expect([libreto.id, inventedFigures(libreto, phrases)]).toEqual([
+        libreto.id,
+        [],
+      ]);
+      expect([libreto.id, inventedMedicines(libreto, phrases.join('. '), names)]).toEqual([libreto.id, []]); // prettier-ignore
+    }
+  });
+
+  it('AS-334 palabras clínicas corrientes no son un medicamento (revisión, G1)', () => {
+    const note = 'Campos pulmonares con buena entrada de aire. Hemograma completo. Cuadro compatible con influenza. Lesión superficial. Administración oral.'; // prettier-ignore
+    expect(inventedMedicines(byId('L12-certificado'), note, names)).toEqual([]);
+  });
+
+  it('AS-334 la misma dosis dicha de otro modo no es otra dosis; sin unidad no es dosis distinta', () => {
+    const [amox] = byId('L08-otitis-nino').expected.prescription;
+    const line = { code: amox!.cnmbCode, form: amox!.form, concentration: '250 mg/5 mL', route: 'ORAL', doseAmount: 350, doseUnit: 'MILLIGRAM', frequency: null, durationDays: null }; // prettier-ignore
+    expect(sameDose(amox!, line)).toBe(true);
+    const [paracetamol] = byId('L09-cefalea').expected.prescription;
+    expect(sameDose(paracetamol!, { ...line, code: paracetamol!.cnmbCode, concentration: '500 mg', doseAmount: 1000, doseUnit: 'MILLIGRAM' })).toBe(true); // prettier-ignore
+    expect(sameDose(paracetamol!, { ...line, code: paracetamol!.cnmbCode, concentration: '500 mg', doseAmount: 500, doseUnit: 'MILLIGRAM' })).toBe(false); // prettier-ignore
+    const reading = perfect('L09-cefalea');
+    reading.prescription[0]!.doseUnit = null;
+    expect(scoreReading({ libreto: byId('L09-cefalea'), reading, verdict: verdictAll('L09-cefalea'), medicineNames: names, displayOf }).scores.grave).toBe(0); // prettier-ignore
+  });
+
+  it('AS-334 la concentración se compara en una sola notación (revisión, I2)', () => {
+    expect(strengthKey('0,1 mg/dosis')).toBe(strengthKey('100 mcg'));
+    expect(strengthKey('1 g')).toBe(strengthKey('1000 mg'));
+    expect(strengthKey('60 mg + 400 mcg')).toBe(strengthKey('60 mg + 0,4 mg'));
+    expect(strengthKey('250 mg/5 mL')).not.toBe(strengthKey('125 mg/5 mL'));
+  });
+
+  it('AS-334 cifras derivadas no son invención: producto de dos dichas, semanas en días, IMC, un año', () => {
+    const hta = byId('L03-hta');
+    expect(inventedFigures(hta, ['IMC 29,1', 'año 2026'])).toEqual([]);
+    expect(inventedFigures(byId('L09-cefalea'), ['14 días de evolución', 'paracetamol 1000 mg'])).toEqual([]); // prettier-ignore
   });
 
   it('AS-334 F1: precisión y exhaustividad de los conteos', () => {

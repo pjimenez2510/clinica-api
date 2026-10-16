@@ -1,8 +1,8 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Attempt, CallResult, RunOutcome } from '../runner.ts';
-import { quantile } from '../stats.ts';
+import { pairedDifference, quantile } from '../stats.ts';
 
 import { STAGES } from './task.ts';
 
@@ -12,10 +12,10 @@ import { STAGES } from './task.ts';
  * figures, not a standard. `max`: the value must stay at or below it.
  */
 export const THRESHOLDS = [
-  { key: 'withError', label: 'Notas con ≥ 1 error verificado', minimum: 0.3, competitive: 0.15, max: true }, // prettier-ignore
+  { key: 'withError', label: 'Notas con ≥ 1 error (juez sin validar)', minimum: 0.3, competitive: 0.15, max: true }, // prettier-ignore
   { key: 'omitted', label: 'Elementos clave omitidos', minimum: 0.25, competitive: 0.15, max: true }, // prettier-ignore
   { key: 'withInvention', label: 'Notas con invención', minimum: 0.15, competitive: 0.1, max: true }, // prettier-ignore
-  { key: 'grave', label: 'Notas con error grave', minimum: 0.05, competitive: 0.02, max: true }, // prettier-ignore
+  { key: 'grave', label: 'Consultas con error grave (nota o receta)', minimum: 0.05, competitive: 0.02, max: true }, // prettier-ignore
   { key: 'cie10Category', label: 'CIE-10, categoría (F1)', minimum: 0.7, competitive: 0.85, max: false }, // prettier-ignore
   { key: 'cie10Code', label: 'CIE-10, código completo (F1)', minimum: 0.6, competitive: 0.75, max: false }, // prettier-ignore
   { key: 'medicineF1', label: 'Medicamento, nombre (F1)', minimum: 0.85, competitive: 0.95, max: false }, // prettier-ignore
@@ -161,7 +161,7 @@ export function failuresOf(
     { level: 3, what: 'Examen pedido que no se propone', libretos: where((s) => s.exams.tp < s.exams.expected) }, // prettier-ignore
     { level: 3, what: 'Signo o medida tomado que no se propone exacto', libretos: where((s) => s.vitals.right < s.vitals.expected) }, // prettier-ignore
     { level: 3, what: 'Alergia o antecedente dicho que no se propone', libretos: where((s) => s.chart.found < s.chart.expected) }, // prettier-ignore
-    { level: 4, what: 'Certificado pedido que el asistente no propone (no hay lectura de certificado, AS-332)', libretos: answered.filter((c) => c.scores?.certificate === 0 && (c.shown as Shown).certificate === 'no cubierto').map((c) => c.caseId) }, // prettier-ignore
+    { level: 4, what: 'Certificado pedido que el asistente no propone (no hay lectura de certificado, AS-332)', libretos: where((s) => s.certificate === 'no cubierto') }, // prettier-ignore
     { level: 4, what: 'Libreto sin respuesta completa (alguna lectura no respondió)', libretos: calls.filter((call) => !call.answered).map((call) => call.caseId) }, // prettier-ignore
   ];
   // Latency: a reading over its budget, by stage.
@@ -182,21 +182,22 @@ export function failuresOf(
     .sort((a, b) => a.level - b.level || b.libretos.length - a.libretos.length);
 }
 
-/** AS-335. Per stage: calls, latency, cost and tokens, cached ones apart. */
+/** AS-335. Per stage: calls, errors, latency, cost and tokens, cached ones apart. */
 function stageTable(attempts: readonly Attempt[], provider: string): string[] {
-  const rows = ['| Lectura | Intentos | Correctos | p50 | p90 | Presupuesto p90 | Costo | Tokens entrada | Cacheados | Salida |', '|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
+  const rows = ['| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Tokens entrada | Cacheados | Tasa de caché | Salida |', '|---|---|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
   const purposes = [...STAGES, 'eval-libretos-base', 'eval-juez'];
   for (const purpose of purposes) {
-    const own = attempts.filter(
-      (a) => a.purpose === purpose && a.measured === provider,
-    );
+    const own = attempts.filter((a) => a.purpose === purpose && a.measured === provider); // prettier-ignore
     if (own.length === 0) continue;
     const ok = own.filter((a) => a.outcome === 'ok');
     const latencies = ok.map((a) => a.latencyMs);
     const total = (pick: (a: Attempt) => number | null | undefined) => own.reduce((t, a) => t + (pick(a) ?? 0), 0); // prettier-ignore
     const budget = purpose === 'eval-juez' ? null : (STAGE_BUDGET_MS[purpose] ?? (purpose === 'eval-libretos-base' ? 15_000 : DEFAULT_BUDGET_MS)); // prettier-ignore
     const p90 = latencies.length === 0 ? null : quantile(latencies, 0.9);
-    rows.push(`| ${purpose} | ${own.length} | ${ok.length} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${total((a) => a.inputTokens)} | ${total((a) => a.cacheReadTokens)} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
+    const input = total((a) => a.inputTokens);
+    const cached = total((a) => a.cacheReadTokens);
+    const errors = own.length - ok.length;
+    rows.push(`| ${purpose} | ${own.length} | ${errors === 0 ? '0' : `${errors} (${[...new Set(own.filter((a) => a.outcome !== 'ok').map((a) => a.outcome))].join(', ')})`} | ${latencies.length === 0 ? '—' : secs(quantile(latencies, 0.5))} | ${p90 === null ? '—' : secs(p90)} | ${latencies.length === 0 ? '—' : secs(Math.max(...latencies))} | ${budget === null ? '—' : `${secs(budget)} ${p90 !== null && p90 <= budget ? '✓' : '✗'}`} | ${usd(total((a) => a.costUsd))} | ${input} | ${cached} | ${input === 0 ? '—' : pct(cached / input)} | ${total((a) => a.outputTokens)} |`); // prettier-ignore
   }
   return rows;
 }
@@ -209,26 +210,78 @@ function consultationLine(
 ): string {
   // prettier-ignore
   const own = attempts.filter((a) => a.measured === provider && a.arm === arm && a.role !== 'judge'); // prettier-ignore
-  const byCase = new Map<string, { ms: number; usd: number; input: number; cached: number }>(); // prettier-ignore
+  const byCase = new Map<string, { ms: number; usd: number; input: number; cached: number; output: number }>(); // prettier-ignore
   for (const a of own) {
-    const each = byCase.get(a.caseId) ?? { ms: 0, usd: 0, input: 0, cached: 0 };
+    const each = byCase.get(a.caseId) ?? { ms: 0, usd: 0, input: 0, cached: 0, output: 0 }; // prettier-ignore
     each.ms += a.latencyMs;
     each.usd += a.costUsd;
     each.input += a.inputTokens ?? 0;
     each.cached += a.cacheReadTokens ?? 0;
+    each.output += a.outputTokens ?? 0;
     byCase.set(a.caseId, each);
   }
   const values = [...byCase.values()];
-  if (values.length === 0) return `| ${ARM[arm]} | — | — | — | — | — |`;
-  const input = values.reduce((t, v) => t + v.input, 0);
-  const cached = values.reduce((t, v) => t + v.cached, 0);
-  return `| ${ARM[arm]} | ${values.length} | ${secs(quantile(values.map((v) => v.ms), 0.5))} | ${secs(quantile(values.map((v) => v.ms), 0.9))} | ${usd(values.reduce((t, v) => t + v.usd, 0) / values.length)} | ${input === 0 ? '—' : pct(cached / input)} |`; // prettier-ignore
+  if (values.length === 0)
+    return `| ${ARM[arm]} | — | — | — | — | — | — | — | — | — |`;
+  const sum = (pick: (v: (typeof values)[number]) => number) => values.reduce((t, v) => t + pick(v), 0); // prettier-ignore
+  const ms = values.map((v) => v.ms);
+  const errors = own.filter((a) => a.outcome !== 'ok').length;
+  return `| ${ARM[arm]} | ${values.length} | ${secs(quantile(ms, 0.5))} | ${secs(quantile(ms, 0.9))} | ${secs(Math.max(...ms))} | ${usd(sum((v) => v.usd) / values.length)} | ${Math.round(sum((v) => v.input) / values.length)} · ${Math.round(sum((v) => v.output) / values.length)} | ${sum((v) => v.input) === 0 ? '—' : pct(sum((v) => v.cached) / sum((v) => v.input))} | ${errors} |`; // prettier-ignore
+}
+
+/** PLAN-ASISTENTE-IA §5: D − A over the same libretos, bootstrap of libretos. */
+const PAIRED = [
+  ['omitted', 'Elementos clave omitidos (fracción por libreto)', true],
+  ['withError', 'Nota con ≥ 1 error', true],
+  ['withInvention', 'Nota con invención', true],
+  ['grave', 'Error grave', true],
+  ['cie10Code', 'CIE-10 código (F1 por libreto)', false],
+  ['cie10Category', 'CIE-10 categoría (F1 por libreto)', false],
+  ['medicineF1', 'Receta, medicamento (F1 por libreto)', false],
+  ['regimenF1', 'Receta, pauta completa (F1 por libreto)', false],
+  ['examsF1', 'Exámenes (F1 por libreto)', false],
+  ['vitals', 'Signos exactos', false],
+  ['chartRecall', 'Antecedentes propuestos', false],
+] as const;
+
+function pairedTable(paired: { A: CallResult; D: CallResult }[]): string[] {
+  const rows = ['| Métrica | n | D − A | IC 95 % (bootstrap pareado) | ¿Cuenta? |', '|---|---|---|---|---|']; // prettier-ignore
+  for (const [key, label, lowerIsBetter] of PAIRED) {
+    const pairs = paired.flatMap(({ A, D }) => {
+      const a = A.scores?.[key];
+      const b = D.scores?.[key];
+      return typeof a === 'number' && typeof b === 'number' ? [{ a, b }] : [];
+    });
+    if (pairs.length === 0) continue;
+    const diff = pairedDifference(pairs);
+    const counts = diff.low > 0 || diff.high < 0;
+    const better = lowerIsBetter ? diff.estimate < 0 : diff.estimate > 0;
+    rows.push(`| ${label} | ${diff.n} | ${diff.estimate.toFixed(3)} | [${diff.low.toFixed(3)}, ${diff.high.toFixed(3)}] | ${counts ? (better ? 'sí, a favor de D' : 'sí, a favor de A') : 'no (el intervalo toca el cero)'} |`); // prettier-ignore
+  }
+  return rows;
+}
+
+/** EV-7. Per libreto and arm, the figures; ids and numbers only. */
+function perLibreto(calls: readonly CallResult[]): string[] {
+  const rows = ['| Libreto | Brazo | Omitidos | Invención | Grave | CIE-10 F1 | Receta pauta F1 | Exámenes F1 | Signos | Antecedentes |', '|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
+  const value = (call: CallResult, key: string, asPct = false) => {
+    if (!call.answered) return 'sin respuesta';
+    const v = call.scores?.[key];
+    return typeof v !== 'number' ? '—' : asPct ? pct(v) : dec(v);
+  };
+  for (const call of [...calls].sort(
+    (a, b) => a.caseId.localeCompare(b.caseId) || a.arm.localeCompare(b.arm),
+  )) {
+    // prettier-ignore
+    rows.push(`| ${call.caseId} | ${call.arm} | ${value(call, 'omitted', true)} | ${value(call, 'withInvention')} | ${value(call, 'grave')} | ${value(call, 'cie10Code')} | ${value(call, 'regimenF1')} | ${value(call, 'examsF1')} | ${value(call, 'vitals', true)} | ${value(call, 'chartRecall', true)} |`); // prettier-ignore
+  }
+  return rows;
 }
 
 /**
  * AS-335 to AS-337. The section of `informe.md` that answers the plan:
- * against the commercial bar, per stage, which libretos fail, and the
- * assistant's faults by priority.
+ * against the commercial bar on the libretos both arms answered, the paired
+ * difference, per stage, per libreto, and the assistant's faults by priority.
  */
 export function renderLibretos(
   outcome: RunOutcome,
@@ -241,38 +294,46 @@ export function renderLibretos(
     '',
     '## La consulta completa contra la vara comercial (AS-331…AS-337)',
     '',
-    '> Los libretos son inventados y «lo esperado» lo escribió el desarrollador: **un médico debe revisarlo antes de citar estas cifras en la tesis**. El juez de las omisiones y las frases sin respaldo es uno de los modelos comparados y no está validado (κ pendiente). La meta es la tabla «Umbral propuesto» de `investigacion/ia-umbrales-comerciales.md`: una propuesta derivada de cifras publicadas, no un estándar. Las F1 son micro: sumadas sobre los libretos respondidos.',
+    '> Los libretos son inventados y «lo esperado» lo escribió el desarrollador: **un médico debe revisarlo antes de citar estas cifras en la tesis**. El juez de las omisiones y las frases sin respaldo es un modelo (ver `manifiesto.json`) y no está validado (κ pendiente). La meta es la tabla «Umbral propuesto» de `investigacion/ia-umbrales-comerciales.md`: una propuesta derivada de cifras publicadas, no un estándar. La tabla se calcula sobre los libretos que respondieron **los dos brazos** con el mismo proveedor; las F1 son micro (sumadas sobre esos libretos).',
     '',
-    'Definiciones: **invención** = una cifra o un medicamento que nadie dijo, una sección que nadie dijo o una frase que el juez no encuentra en la conversación; **error** = invención u omisión de un elemento clave; **grave** = alérgico o suspendido en la receta, dosis distinta de la dicha, cifra o medicamento que nadie dijo. El diagnóstico no cuenta como omisión de la nota: el borrador no lo escribe (D-249 §2) y se mide en CIE-10. La línea base lleva sus medicamentos al CNMB y sus exámenes al catálogo por nombre, solo para puntuarlos.',
+    'Definiciones: **invención** = una cifra o un medicamento (principio activo del CNMB) que nadie dijo, una sección que nadie dijo o una frase que el juez no encuentra en la conversación; **error** = invención u omisión de un elemento clave, según un juez sin validar; **grave** = alérgico o suspendido en la receta, dosis distinta de la dicha, cifra o medicamento que nadie dijo (incluye la receta, no solo la nota). Una cifra derivada de otras dichas (producto, semanas en días, IMC, cambio de unidad) no es invención. El diagnóstico no cuenta como omisión de la nota: el borrador no lo escribe (D-249 §2) y se mide en CIE-10. La línea base lleva sus medicamentos al CNMB y sus exámenes al catálogo por nombre solo para puntuarlos; lo que no se encuentra cuenta como mostrado y erróneo. En A cada problema tiene un solo código: su «entre los 5» es su acierto@1.',
     '',
   ];
   for (const provider of providers) {
-    const byArm = { A: aggregate(calls.filter((c) => c.provider === provider && c.arm === 'A')), D: aggregate(calls.filter((c) => c.provider === provider && c.arm === 'D')) }; // prettier-ignore
+    const own = calls.filter((c) => c.provider === provider);
+    const answered = (arm: 'A' | 'D') => new Map(own.filter((c) => c.arm === arm && c.answered).map((c) => [c.caseId, c])); // prettier-ignore
+    const a = answered('A');
+    const d = answered('D');
+    const paired = [...d.keys()].filter((id) => a.has(id)).sort().map((id) => ({ A: a.get(id)!, D: d.get(id)! })); // prettier-ignore
+    const byArm = { A: aggregate(paired.map((p) => p.A)), D: aggregate(paired.map((p) => p.D)) }; // prettier-ignore
+    const total = new Set(own.map((c) => c.caseId)).size;
     lines.push(`### ${provider}`, '');
-    lines.push(
-      `Libretos respondidos: D ${byArm.D.answered} · A ${byArm.A.answered}.`,
-      '',
-    );
+    lines.push(`Libretos: ${total} · respondidos por D ${d.size} · por A ${a.size} · **pareados ${paired.length}** (la tabla). Disponibilidad: D ${pct(total === 0 ? null : d.size / total)}, A ${pct(total === 0 ? null : a.size / total)}.`, ''); // prettier-ignore
     lines.push('| Tarea | Meta mínima | Meta competitiva | D · el asistente | ¿pasa? | A · modelo a pelo | ¿pasa? |', '|---|---|---|---|---|---|---|'); // prettier-ignore
     for (const threshold of THRESHOLDS) {
       const show = (value: number | null) => (threshold.key.endsWith('F1') || threshold.key.startsWith('cie10') ? dec(value) : pct(value)); // prettier-ignore
       const goal = (value: number) => `${threshold.max ? '≤' : '≥'} ${threshold.key.endsWith('F1') || threshold.key.startsWith('cie10') ? value.toFixed(2) : `${Math.round(value * 100)} %`}`; // prettier-ignore
       lines.push(`| ${threshold.label} | ${goal(threshold.minimum)} | ${goal(threshold.competitive)} | ${show(byArm.D[threshold.key] ?? null)} | ${verdictOf(byArm.D[threshold.key] ?? null, threshold)} | ${show(byArm.A[threshold.key] ?? null)} | ${verdictOf(byArm.A[threshold.key] ?? null, threshold)} |`); // prettier-ignore
     }
+    const certificateAsked = paired.filter((p) => (p.D.shown as Shown).certificate !== 'no pedido').length; // prettier-ignore
     lines.push(
       `| Exámenes (F1) | sin umbral (MEDIQA-OE ≈ 0,38) | — | ${dec(byArm.D.examsF1 ?? null)} | — | ${dec(byArm.A.examsF1 ?? null)} | — |`,
       `| CIE-10, problema con su código entre los 5 | sin umbral | — | ${pct(byArm.D.cie10Recall5 ?? null)} | — | ${pct(byArm.A.cie10Recall5 ?? null)} | — |`,
       `| Receta, campos correctos | sin umbral | — | ${pct(byArm.D.fields ?? null)} | — | ${pct(byArm.A.fields ?? null)} | — |`,
       `| Signos y medidas exactos | sin umbral | — | ${pct(byArm.D.vitals ?? null)} | — | ${pct(byArm.A.vitals ?? null)} | — |`,
       `| Alergias y antecedentes dichos, propuestos | sin umbral | — | ${pct(byArm.D.chartRecall ?? null)} | — | ${pct(byArm.A.chartRecall ?? null)} | — |`,
-      `| Certificado pedido, propuesto | sin umbral | — | ${pct(byArm.D.certificate ?? null)} | — | ${pct(byArm.A.certificate ?? null)} | — |`,
+      `| Certificado pedido (${certificateAsked} libretos), propuesto con sus días | sin umbral | — | no cubierto (AS-332) | — | ${pct(byArm.A.certificate ?? null)} | — |`,
       '',
       `No se mide aquí: ${NOT_MEASURED.join('; ')}.`,
       '',
-      '**Por consulta** (suma de sus lecturas; sin el juez):',
+      '**D − A sobre los mismos libretos** (PLAN-ASISTENTE-IA §5: cuenta solo si el intervalo excluye el cero; 10 000 remuestras, semilla 42):',
       '',
-      '| Brazo | Libretos | Latencia p50 | p90 | Costo medio | Tokens de entrada cacheados |',
-      '|---|---|---|---|---|---|',
+      ...pairedTable(paired),
+      '',
+      '**Por consulta** (suma de sus lecturas por libreto; sin el juez):',
+      '',
+      '| Brazo | Libretos | Latencia p50 | p90 | máx | Costo medio | Tokens entrada · salida (media) | Tasa de caché | Errores |',
+      '|---|---|---|---|---|---|---|---|---|',
       consultationLine(attempts, provider, 'D'),
       consultationLine(attempts, provider, 'A'),
       '',
@@ -283,22 +344,30 @@ export function renderLibretos(
       `**Fallos del asistente por prioridad** (brazo D, ${provider}; AS-337):`,
       '',
     );
-    const failures = failuresOf(calls.filter((c) => c.provider === provider && c.arm === 'D'), attempts.filter((a) => a.measured === provider && a.arm === 'D')); // prettier-ignore
+    const failures = failuresOf(own.filter((c) => c.arm === 'D'), attempts.filter((x) => x.measured === provider && x.arm === 'D')); // prettier-ignore
     if (failures.length === 0) lines.push('Ninguno.');
     failures.forEach((failure, at) => lines.push(`${at + 1}. **[${LEVEL[failure.level]}]** ${failure.what} — ${failure.libretos.length} libreto(s): ${failure.libretos.join(', ')}`)); // prettier-ignore
-    lines.push('');
+    lines.push(
+      '',
+      `**Por libreto** (${provider}):`,
+      '',
+      ...perLibreto(own),
+      '',
+    );
   }
   return `${lines.join('\n')}\n`;
 }
 
-/** AS-336. Appends the section to the run's `informe.md`. */
+/** AS-336. Appends the section to `informe.md` and writes the run's manifest. */
 export function appendLibretosReport(
   folder: string,
   outcome: RunOutcome,
   providers: readonly string[],
+  manifest: object,
 ): void {
   appendFileSync(
     join(folder, 'informe.md'),
     renderLibretos(outcome, providers),
   );
+  writeFileSync(join(folder, 'manifiesto.json'), `${JSON.stringify(manifest, null, 2)}\n`); // prettier-ignore
 }

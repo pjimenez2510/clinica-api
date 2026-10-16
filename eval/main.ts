@@ -50,6 +50,7 @@ import { questionsCases, questionsTask } from './tasks/questions.ts';
 import { EVAL_PROVIDER_CAP_USD, ProviderCapStore } from './ledger.ts';
 import { ordersFromNoteTask } from './tasks/orders-from-note.ts';
 import { loadLibretos } from './libretos/cases.ts';
+import { libretosManifest } from './libretos/manifest.ts';
 import { appendLibretosReport } from './libretos/report.ts';
 import { libretosTask } from './libretos/task.ts';
 import { prescriptionFromNoteTask } from './tasks/prescription-from-note.ts';
@@ -513,7 +514,8 @@ export async function runFromArgs(
         const own = task.estimateRequests?.(item, arm) ?? Array.from({ length: task.callsPerAnswer ?? 1 }, () => request); // prettier-ignore
         const asked = [
           ...providers.flatMap((p) => own.map((each) => ({ p, each }))),
-          ...judging.map((p) => ({ p, each: request })),
+          // The judge reads the whole conversation and the note: the largest request, as a bound.
+          ...judging.map((p) => ({ p, each: own.reduce((big, each) => (each.prompt.length + (each.maxTokens ?? 0) * 4 > big.prompt.length + (big.maxTokens ?? 0) * 4 ? each : big), request) })), // prettier-ignore
         ];
         for (const { p, each } of asked) {
           const price = priceAt(prices, p.model, clock());
@@ -599,11 +601,8 @@ export async function runFromArgs(
     casesById,
   );
   if (wanted.includes('libretos')) {
-    appendLibretosReport(
-      folder,
-      outcome,
-      providers.map(({ name }) => name),
-    );
+    const run = tasks.find(({ task }) => task.name === 'libretos')!;
+    appendLibretosReport(folder, outcome, providers.map(({ name }) => name), libretosManifest({ meta, task: run.task, cases: run.cases, providerCap })); // prettier-ignore
   }
   deps.print(`Resultado en ${folder}`);
   return folder;

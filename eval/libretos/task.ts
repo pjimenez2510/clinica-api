@@ -30,13 +30,16 @@ import { PREPARATION_PROMPT_VERSION } from '../../src/modules/assistant/applicat
 import {
   candidatesContext,
   LINES_INSTRUCTIONS,
+  LINES_MAX_TOKENS,
   LINES_PROMPT_VERSION,
   LINES_PURPOSE,
   linesAnswer,
   MAPPING_INSTRUCTIONS,
+  MAPPING_MAX_TOKENS,
   MAPPING_PROMPT_VERSION,
   MAPPING_PURPOSE,
   mappingAnswer,
+  MOST_LINES,
   vocabularyContext,
   writtenLines,
 } from '../../src/modules/assistant/application/prescription-reading.prompts.ts';
@@ -111,7 +114,7 @@ import {
   baselineRequest,
 } from './baseline.ts';
 import { type Libreto, SPEAKER_LABEL } from './cases.ts';
-import { type Reading, scoreReading, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
+import { type Reading, scoreReading, substanceNames, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
 
 /** One second per line on the listening's clock, as in `examenes-nota`. */
 const LINE_MS = 1_000;
@@ -210,7 +213,7 @@ export function libretosTask(
     targets: catalogues.cnmb.map((medicine) => medicine.display),
     protectedWords: [...catalogues.cie10.values()],
   });
-  const medicineNames = catalogues.cnmb.map((medicine) => medicine.display);
+  const medicineNames = substanceNames(catalogues.cnmb);
   const displays = new Map(catalogues.cnmb.map((medicine) => [medicine.code, medicine.display])); // prettier-ignore
   const displayOf = (code: string) => displays.get(code) ?? code;
   const inForce = (written: string) => candidateCodes(written).find((code) => catalogues.cie10.has(code)) ?? null; // prettier-ignore
@@ -307,14 +310,13 @@ export function libretosTask(
     const problems = withoutSymptoms(proposals).map((each) => each.candidates.map(({ code }) => code)); // prettier-ignore
 
     // The receta: reading, search, mapping and fields (`PrescriptionProposalService.readNote`).
-    const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: 2_000 }); // prettier-ignore
-    const lines = backedLines({ read: read.lines.map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+    const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }); // prettier-ignore
+    const lines = backedLines({ read: read.lines.slice(0, MOST_LINES).map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
     const candidates = lines.kept.map((line) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
     let choices: z.infer<typeof mappingAnswer>['choices'] = [];
     if (candidates.some((each) => each.length > 0)) {
-      choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(lines.kept)), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: 1_000 })).choices; // prettier-ignore
+      choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(lines.kept)), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS })).choices; // prettier-ignore
     }
-    const plan = note.map((section) => section.text).join('\n');
     const prescription: ShownLine[] = lines.kept.flatMap((line, at) => {
       const choice = choices.find((each) => each.line === at + 1);
       const medicine = choice?.medicine == null ? undefined : candidates[at]?.[choice.medicine - 1]; // prettier-ignore
@@ -325,13 +327,14 @@ export function libretosTask(
         choice?.presentation == null ? undefined : medicine.presentations[choice.presentation - 1], // prettier-ignore
         { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
       );
-      const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, plan, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
+      const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
       return [{ code: medicine.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
     });
 
     // Exams (AS-103, AS-104): the note and the conversation.
-    const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultationText(note, said)), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
-    const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: [cleared, ...said.map((each) => each.text)].join('\n'), sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
+    const consultation = consultationText(note, said);
+    const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultation), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
+    const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: consultation, sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
     const examCodes = shownExams.kept.flatMap((exam) => offeredCandidates(exam.candidates, exams).slice(0, 1).map((each) => each.code)); // prettier-ignore
 
     // The chart (AS-262, AS-263).
@@ -365,7 +368,9 @@ export function libretosTask(
       nonexistentCodes: writtenCodes.filter((code) => inForce(code) === null)
         .length,
       prescription,
+      unmappedPrescription: 0,
       exams: examCodes,
+      unmappedExams: 0,
       certificate: 'not-covered',
       chart,
       questions,
@@ -405,11 +410,10 @@ export function libretosTask(
       nonexistentCodes: writtenCodes.filter((each) => inForce(each) === null)
         .length,
       prescription,
-      exams: [
-        ...new Set(
-          answer.exams.flatMap((name) => examCodeOf(name, exams) ?? []),
-        ),
-      ],
+      // A line or an exam named that nothing could be found for is still shown, and wrong.
+      unmappedPrescription: answer.prescription.length - prescription.length,
+      exams: answer.exams.flatMap((name) => examCodeOf(name, exams) ?? []),
+      unmappedExams: answer.exams.filter((name) => examCodeOf(name, exams) === null).length, // prettier-ignore
       certificate: answer.certificate === null ? null : { restDays: answer.certificate.restDays }, // prettier-ignore
       chart,
       questions: null,
@@ -438,14 +442,15 @@ export function libretosTask(
       const note = caseText(
         noteText([{ label: 'Nota', text: conversation.text }]),
       );
-      const problems = Math.max(1, item.expected.problems.length + 1);
+      // The schema admits eight problems, each coded apart: the worst case asks all.
+      const problems = 8;
       return [
         preparationRequest(caseText(preparationOf(item).text)),
         draftRequest(caseText(conversation.text), DRAFT_TEMPLATE),
         { tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: note, answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }, // prettier-ignore
         ...Array.from({ length: problems }, () => ({ tier: 'quality' as const, purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine('problema de la consulta')), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS })), // prettier-ignore
-        { tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: linesAnswer, maxTokens: 2_000 }, // prettier-ignore
-        { tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: mappingAnswer, maxTokens: 1_000 }, // prettier-ignore
+        { tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }, // prettier-ignore
+        { tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS }, // prettier-ignore
         { tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultationText([{ label: 'Nota', text: conversation.text }], said)), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }, // prettier-ignore
         chartRequest(caseText(conversation.text)),
         questionsRequest(caseText(`${conversation.text}\n\n${conversation.text}`), DRAFT_TEMPLATE.map((section) => ({ ...section, kind: 'TEXT' as const }))), // prettier-ignore

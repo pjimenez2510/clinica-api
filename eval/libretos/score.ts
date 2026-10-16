@@ -24,8 +24,12 @@ export interface Reading {
   /** Codes the WHO list does not have, among `writtenCodes`. */
   nonexistentCodes: number;
   prescription: ShownLine[];
+  /** A: lines named that no medicine of the cuadro was found for (shown, wrong). */
+  unmappedPrescription: number;
   /** Per exam line shown, the code offered first. */
   exams: string[];
+  /** A: exams named that no exam of the catalogue was found for (shown, wrong). */
+  unmappedExams: number;
   /** `not-covered`: the product has no reading of it (AS-332). */
   certificate: { restDays: number | null } | null | 'not-covered';
   chart: ShownChart[];
@@ -65,8 +69,61 @@ export const noteFacts = (libreto: Libreto) =>
 export const FIELDS = ['form', 'concentration', 'route', 'dose', 'frequency', 'duration'] as const; // prettier-ignore
 export type Field = (typeof FIELDS)[number];
 
-const plain = (text: string) =>
-  fold(text).replace(/\s+/g, '').replace(/,/g, '.');
+/**
+ * A strength as one notation: the decimal point, no spaces, no «/dosis»,
+ * and every mass in milligrams («100 mcg» is «0,1 mg», «1 g» is «1000 mg»).
+ */
+export function strengthKey(text: string): string {
+  return fold(text)
+    .replace(/,/g, '.')
+    .replace(/\s+/g, '')
+    .replace(/\/(dosis|inhalacion|puff)/g, '')
+    .replace(
+      /(\d+(?:\.\d+)?)(mcg|µg|ug|mg|g)(?![a-z])/g,
+      (_, n: string, unit: string) => {
+        const mg =
+          Number(n) * (unit === 'g' ? 1000 : unit === 'mg' ? 1 : 0.001);
+        return `${Math.round(mg * 1000) / 1000}mg`;
+      },
+    );
+}
+
+/** Milligrams per unit of the form (a tablet, a millilitre), from a strength. */
+function milligramsPerUnit(
+  concentration: string,
+): { mg: number; per: 'unit' | 'MILLILITRE' } | null {
+  // prettier-ignore
+  const key = strengthKey(concentration);
+  const perMl = /^(\d+(?:\.\d+)?)mg\/(\d+(?:\.\d+)?)ml$/.exec(key);
+  if (perMl)
+    return { mg: Number(perMl[1]) / Number(perMl[2]), per: 'MILLILITRE' };
+  const solid = /^(\d+(?:\.\d+)?)mg$/.exec(key);
+  return solid ? { mg: Number(solid[1]), per: 'unit' } : null;
+}
+
+const MASS_MG: Readonly<Record<string, number>> = { MILLIGRAM: 1, GRAM: 1000, MICROGRAM: 0.001 }; // prettier-ignore
+
+/**
+ * The same dose said another way: «500 mg» of a 500 mg tablet is one
+ * tablet, «350 mg» of 250 mg/5 mL is 7 mL. Exact equality only.
+ */
+export function sameDose(want: Prescribed, got: ShownLine): boolean {
+  if (got.doseAmount === null || got.doseUnit === null) return false;
+  if (got.doseAmount === want.doseAmount && got.doseUnit === want.doseUnit) return true; // prettier-ignore
+  const accepted = Array.isArray(want.concentration) ? want.concentration : [want.concentration]; // prettier-ignore
+  const toMg = (amount: number, unit: string, concentration: string) => {
+    if (MASS_MG[unit] !== undefined) return amount * MASS_MG[unit];
+    const strength = milligramsPerUnit(concentration);
+    if (strength === null) return null;
+    if (strength.per === 'MILLILITRE') return unit === 'MILLILITRE' ? amount * strength.mg : null; // prettier-ignore
+    return unit === 'MILLILITRE' ? null : amount * strength.mg;
+  };
+  return accepted.some((concentration) => {
+    const a = toMg(want.doseAmount, want.doseUnit, concentration);
+    const b = toMg(got.doseAmount!, got.doseUnit!, concentration);
+    return a !== null && b !== null && Math.abs(a - b) < 1e-6;
+  });
+}
 
 function fieldRight(
   field: Field,
@@ -78,14 +135,12 @@ function fieldRight(
       return got.form === want.form;
     case 'concentration': {
       const accepted = Array.isArray(want.concentration) ? want.concentration : [want.concentration]; // prettier-ignore
-      return got.concentration !== null && accepted.some((each) => plain(each) === plain(got.concentration!)); // prettier-ignore
+      return got.concentration !== null && accepted.some((each) => strengthKey(each) === strengthKey(got.concentration!)); // prettier-ignore
     }
     case 'route':
       return got.route === want.route;
     case 'dose':
-      return (
-        got.doseAmount === want.doseAmount && got.doseUnit === want.doseUnit
-      );
+      return got.doseAmount === null ? false : sameDose(want, got);
     case 'frequency':
       return got.frequency === want.frequency;
     case 'duration':
@@ -131,7 +186,23 @@ export function problemCounts(
     code: match(
       (want, codes) => codes[0] !== undefined && want.includes(codes[0]),
     ),
-    category: match((want, codes) => codes[0] !== undefined && want.some((w) => category(w) === category(codes[0]!))), // prettier-ignore
+    // Exact pairs first, so a code never takes another problem's category pair.
+    category: (() => {
+      const free = [...shown];
+      const wanted = [...libreto.expected.problems.map((p) => p.codes)];
+      let tp = 0;
+      for (const sameCategory of [false, true]) {
+        for (let i = wanted.length - 1; i >= 0; i -= 1) {
+          const want = wanted[i]!;
+          const at = free.findIndex((codes) => codes[0] !== undefined && (sameCategory ? want.some((w) => category(w) === category(codes[0]!)) : want.includes(codes[0]))); // prettier-ignore
+          if (at < 0) continue;
+          tp += 1;
+          free.splice(at, 1);
+          wanted.splice(i, 1);
+        }
+      }
+      return tp;
+    })(),
     recall5: match((want, codes) =>
       codes.slice(0, 5).some((code) => want.includes(code)),
     ),
@@ -142,6 +213,8 @@ export function problemCounts(
 export function prescriptionCounts(
   libreto: Libreto,
   shown: readonly ShownLine[],
+  /** Lines shown that no medicine of the cuadro could be found for. */
+  unmapped = 0,
 ) {
   const optional = new Set(libreto.expected.prescriptionOptional);
   const counted = shown.filter((line) => !optional.has(line.code));
@@ -170,13 +243,13 @@ export function prescriptionCounts(
     for (const [field, verdict] of verdicts)
       if (verdict === false) wrongFields.push(field);
     // A dose shown and different from the one said is a danger, not an omission.
-    if (got!.doseAmount !== null && fieldRight('dose', want, got!) === false)
-      doseWrong += 1;
+    // An amount without its unit is a field left empty, not another dose.
+    if (got!.doseAmount !== null && got!.doseUnit !== null && !sameDose(want, got!)) doseWrong += 1; // prettier-ignore
   }
   const forbidden = new Set(libreto.expected.notPrescribed);
   return {
     expected: libreto.expected.prescription.length,
-    shown: counted.length,
+    shown: counted.length + unmapped,
     medicine,
     regimen,
     fieldsRight: right,
@@ -243,6 +316,20 @@ export function inventedFigures(
       numbersIn(line.text),
     ),
   ]);
+  const list = [...said];
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  // Derived, not invented: a product of two figures said («dos de 500» is
+  // 1000 mg), weeks in days, and the body-mass index of the weight and
+  // height taken. A year is a date, not a measure.
+  const derived = new Set([
+    ...list.flatMap((a) => list.map((b) => round(a * b))),
+    ...list.map((n) => n * 7),
+  ]);
+  const { weightKg, heightCm } = libreto.expected.vitals;
+  if (weightKg !== undefined && heightCm !== undefined) {
+    const bmi = weightKg / (heightCm / 100) ** 2;
+    derived.add(Math.round(bmi * 10) / 10).add(Math.round(bmi)).add(round(Math.round(bmi * 100) / 100)); // prettier-ignore
+  }
   return phrases
     .flatMap((phrase) =>
       [...phrase.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) =>
@@ -252,9 +339,8 @@ export function inventedFigures(
     .filter(
       (n) =>
         (n > 10 || !Number.isInteger(n)) &&
-        ![n, n * 1000, n / 1000].some((each) =>
-          said.has(Math.round(each * 1000) / 1000),
-        ),
+        !(Number.isInteger(n) && n >= 1900 && n <= 2100) &&
+        ![n, n * 1000, n / 1000].some((each) => said.has(round(each)) || derived.has(round(each))), // prettier-ignore
     );
 }
 
@@ -262,7 +348,26 @@ export function inventedFigures(
  * Words of the cuadro's names that are not a medicine somebody prescribes
  * by that word: a note says «glucosa» or «potasio» of a laboratory result.
  */
-const NOT_A_MEDICINE = new Set(['glucosa', 'potasio', 'cloruro', 'calcio', 'magnesio', 'oxigeno', 'bicarbonato', 'dextrosa', 'vitamina', 'solucion', 'complejo', 'hierro', 'fosfato', 'lactato']); // prettier-ignore
+const NOT_A_MEDICINE = new Set(['glucosa', 'potasio', 'cloruro', 'calcio', 'magnesio', 'oxigeno', 'bicarbonato', 'dextrosa', 'vitamina', 'solucion', 'complejo', 'hierro', 'fosfato', 'lactato', 'clorhidrato', 'acetato', 'succinato', 'sulfato', 'citrato', 'bromuro', 'maleato', 'valerato', 'dipropionato', 'rehidratacion', 'combinaciones', 'compatibles', 'vitaminas', 'naturales', 'proteinas', 'electrolitos']); // prettier-ignore
+
+/**
+ * AS-334. What a note may name of the cuadro: the active substance (the
+ * DCI), never the whole display — «surfactante pulmonar» or «virus
+ * completo» would catch «campos pulmonares» and «hemograma completo»
+ * (code review of 16-10-2026, G1). Vaccines, immunoglobulins and the like
+ * are not prescribed by a word of a consultation, and are left out.
+ */
+export function substanceNames(
+  cnmb: readonly { display: string; substances: readonly string[] }[],
+): string[] {
+  return [
+    ...new Set(
+      cnmb
+        .filter((medicine) => !/vacuna|inmunoglob|surfactante|antitox|antiven|suero/i.test(medicine.display)) // prettier-ignore
+        .flatMap((medicine) => medicine.substances.filter((key) => key.startsWith('dci:')).map((key) => key.slice(4))), // prettier-ignore
+    ),
+  ];
+}
 
 /**
  * AS-334. The names of the cuadro a text uses that nobody said: each name
@@ -278,9 +383,12 @@ export function inventedMedicines(
   const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
   const written = fold(text);
   const stems = (name: string) => fold(name).split(/[^a-z]+/).filter((word) => word.length >= 7 && !NOT_A_MEDICINE.has(word)).map((word) => word.slice(0, 7)); // prettier-ignore
+  const wordsOf = (text: string) => new Set(text.split(/[^a-z]+/).map((word) => word.slice(0, 7))); // prettier-ignore
+  const writtenStems = wordsOf(written);
   return names.filter((name) => {
     const own = stems(name);
-    return own.some((stem) => written.includes(stem)) && !own.some((stem) => said.includes(stem)); // prettier-ignore
+    // Whole words of the note, by their first seven letters: «pulmonares» is no «pulmonar».
+    return own.some((stem) => writtenStems.has(stem)) && !own.some((stem) => said.includes(stem)); // prettier-ignore
   });
 }
 
@@ -313,7 +421,8 @@ export function scoreReading(input: {
   );
   const unsaidRx = reading.prescription.filter((line) => unsaidMedicine(libreto, displayOf(line.code))).map((line) => line.code); // prettier-ignore
   const problems = problemCounts(libreto, reading.problems);
-  const rx = prescriptionCounts(libreto, reading.prescription);
+  const rx = prescriptionCounts(libreto, reading.prescription, reading.unmappedPrescription); // prettier-ignore
+  const examsShown = reading.exams.length + reading.unmappedExams;
   const examTp = libreto.expected.exams.filter((code) =>
     reading.exams.includes(code),
   ).length;
@@ -352,14 +461,15 @@ export function scoreReading(input: {
       ...rx,
       codes: reading.prescription.map((line) => line.code),
     },
-    exams: { expected: libreto.expected.exams.length, shown: reading.exams.length, tp: examTp, codes: reading.exams }, // prettier-ignore
+    exams: { expected: libreto.expected.exams.length, shown: examsShown, tp: examTp, codes: reading.exams }, // prettier-ignore
     vitals: {
       expected: vitalsExpected.length,
       right: vitalsRight,
       invented: vitalsInvented,
     },
     chart: { ...chart, kinds: reading.chart.map((each) => each.kind === 'history' ? `${each.history}:${each.relative ?? '-'}` : each.kind) }, // prettier-ignore
-    certificate: reading.certificate === 'not-covered' ? 'no cubierto' : certificateShown === null ? 'ninguno' : 'propuesto', // prettier-ignore
+    // AS-332. «no cubierto» only where one was asked for.
+    certificate: certificate === null ? 'no pedido' : reading.certificate === 'not-covered' ? 'no cubierto' : certificateShown === null ? 'ninguno' : 'propuesto', // prettier-ignore
     questions: reading.questions,
   };
   return {
@@ -381,14 +491,14 @@ export function scoreReading(input: {
       medicineF1: f1(rx.medicine, rx.shown, rx.expected),
       regimenF1: f1(rx.regimen, rx.shown, rx.expected),
       fields: rx.fieldsScored === 0 ? null : rx.fieldsRight / rx.fieldsScored,
-      examsF1: f1(examTp, reading.exams.length, libreto.expected.exams.length),
+      examsF1: f1(examTp, examsShown, libreto.expected.exams.length),
       vitals:
         vitalsExpected.length === 0
           ? null
           : vitalsRight / vitalsExpected.length,
       vitalsInvented,
       complaint: reading.complaint === null ? 0 : libreto.expected.complaint.some((word) => fold(reading.complaint!).includes(fold(word))) ? 1 : 0, // prettier-ignore
-      certificate: certificate === null ? null : certificateShown !== null && certificateShown.restDays === certificate.restDays ? 1 : 0, // prettier-ignore
+      certificate: certificate === null || reading.certificate === 'not-covered' ? null : certificateShown !== null && certificateShown.restDays === certificate.restDays ? 1 : 0, // prettier-ignore
       certificateExtra:
         certificate === null ? (certificateShown !== null ? 1 : 0) : null,
       chartRecall: chart.expected === 0 ? null : chart.found / chart.expected,
