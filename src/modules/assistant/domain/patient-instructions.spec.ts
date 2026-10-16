@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  amountOf,
+  initialText,
+  measureFor,
+  medicationOf,
+  sheetSentences,
+  type IssuedLine,
+} from './patient-instructions';
+
+function line(overrides: Partial<IssuedLine> = {}): IssuedLine {
+  return {
+    genericName: 'Amoxicilina',
+    concentration: '500 mg',
+    presentation: 'Cápsula',
+    doseText: '1 cápsula',
+    frequencyText: 'Cada 8 horas',
+    routeCode: 'ORAL',
+    durationDays: 7,
+    quantity: 21,
+    instructions: '',
+    ...overrides,
+  };
+}
+
+describe('AS-406 each medicine as the issued receta says it, never reworded', () => {
+  it('AS-406 a capsule every eight hours for seven days, copied from the line', () => {
+    expect(
+      medicationOf(line({ instructions: 'TOMAR DESPUES DEL DESAYUNO' })),
+    ).toEqual({
+      drug: 'Amoxicilina 500 mg',
+      dose: '1 cápsula',
+      frequency: 'Cada 8 horas',
+      route: 'Vía oral',
+      days: 'Durante 7 días',
+      total: '21 cápsulas',
+      instructions: 'Tomar despues del desayuno',
+    });
+  });
+
+  it('AS-406 the dose and frequency are the receta text verbatim, whatever they say', () => {
+    const medication = medicationOf(
+      line({ doseText: '½ tableta', frequencyText: 'Antes de dormir' }),
+    );
+
+    expect(medication.dose).toBe('½ tableta');
+    expect(medication.frequency).toBe('Antes de dormir');
+  });
+
+  it('AS-406 leaves out what the line does not carry instead of writing zero', () => {
+    const medication = medicationOf(
+      line({
+        durationDays: 0,
+        quantity: null,
+        routeCode: null,
+        instructions: '   ',
+        concentration: null,
+      }),
+    );
+
+    expect(medication).toMatchObject({
+      drug: 'Amoxicilina',
+      days: null,
+      total: null,
+      route: null,
+      instructions: null,
+    });
+    expect(JSON.stringify(medication)).not.toMatch(/\b0\b/);
+  });
+
+  it('AS-406 one day is a day, and a route this system cannot name is not printed raw', () => {
+    const medication = medicationOf(
+      line({ durationDays: 1, routeCode: 'XYZ' }),
+    );
+
+    expect(medication.days).toBe('Durante 1 día');
+    expect(medication.route).toBeNull();
+  });
+
+  it('AS-406 a total is counted in the unit only when the presentation is countable', () => {
+    expect(medicationOf(line({ presentation: 'Tableta', quantity: 1 })).total).toBe('1 tableta'); // prettier-ignore
+    expect(medicationOf(line({ presentation: 'Suspensión oral', quantity: 2 })).total).toBe('2'); // prettier-ignore
+  });
+});
+
+describe('AS-406 the unit agrees with the amount (ported from SIGMAI)', () => {
+  it('AS-406 singular, plural and the accent', () => {
+    expect(measureFor(1, 'Tableta')).toBe('tableta');
+    expect(measureFor(0.5, 'Tableta')).toBe('tableta');
+    expect(measureFor(2, 'Cápsula')).toBe('cápsulas');
+    expect(measureFor(3, 'Óvulo vaginal')).toBe('óvulos vaginales');
+    expect(measureFor(10, 'Sobre')).toBe('sobres');
+    expect(measureFor(2, 'Suspensión oral')).toBeNull();
+  });
+
+  it('AS-406 a half is a half and other decimals keep the comma', () => {
+    expect(amountOf(0.5)).toBe('½');
+    expect(amountOf(1.5)).toBe('1,5');
+    expect(amountOf(20)).toBe('20');
+  });
+});
+
+describe('AS-407 the sheet before anyone saved it', () => {
+  it('AS-407 the warning signs of the issued recetas, as written, and the rest empty', () => {
+    expect(
+      initialText(['SI CONTINUA CON FIEBRE', null, ' Dolor que no cede ']),
+    ).toEqual({
+      condition: '',
+      avoid: '',
+      warningSigns: 'Si continua con fiebre\nDolor que no cede',
+      returnWhen: '',
+    });
+  });
+
+  it('AS-407 without a receta every section starts empty', () => {
+    expect(initialText([])).toEqual({
+      condition: '',
+      avoid: '',
+      warningSigns: '',
+      returnWhen: '',
+    });
+  });
+});
+
+describe('AS-409 what the readability measures is the whole sheet', () => {
+  it('AS-409 the five sections in their order, each medicine as one sentence per part', () => {
+    expect(
+      sheetSentences(
+        {
+          condition: 'Tiene una infección.',
+          avoid: 'No tome alcohol.',
+          warningSigns: 'Fiebre alta.',
+          returnWhen: 'En una semana.',
+        },
+        [medicationOf(line())],
+      ),
+    ).toEqual([
+      'Tiene una infección.',
+      'Amoxicilina 500 mg\n1 cápsula\nCada 8 horas\nVía oral\nDurante 7 días\n21 cápsulas',
+      'No tome alcohol.',
+      'Fiebre alta.',
+      'En una semana.',
+    ]);
+  });
+});
