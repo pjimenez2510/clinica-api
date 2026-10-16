@@ -122,8 +122,11 @@ export interface SiteWeekFigures extends ProposalCounts {
   siteId: string | null;
   siteName: string | null;
   encounters: number;
+  /** AS-391 (D-266 §4). With an answered attempt of a task of the physician. */
   assisted: number;
   adoption: number | null;
+  /** AS-391. With the preparation read (an answered `preparation-reading`), apart. */
+  prepared: number;
   attempts: number;
   answered: number;
   inputTokens: number;
@@ -145,6 +148,7 @@ export const QUALITY_CSV_HEADER = [
   'atenciones',
   'con_asistente',
   'adopcion',
+  'con_preparacion',
   'intentos',
   'respondidos',
   'tokens_entrada',
@@ -190,6 +194,7 @@ export function qualityCsv(rows: readonly SiteWeekFigures[]): string {
       row.encounters,
       row.assisted,
       row.adoption,
+      row.prepared,
       row.attempts,
       row.answered,
       row.inputTokens,

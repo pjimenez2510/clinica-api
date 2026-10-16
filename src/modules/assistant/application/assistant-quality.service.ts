@@ -65,6 +65,7 @@ function emptyWeek(week: ClinicalDate, siteId: string | null): SiteWeekFigures {
     siteName: null,
     encounters: 0,
     assisted: 0,
+    prepared: 0,
     attempts: 0,
     answered: 0,
     inputTokens: 0,

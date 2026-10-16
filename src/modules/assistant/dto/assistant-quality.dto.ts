@@ -97,6 +97,7 @@ const siteWeekSchema = z.object({
   encounters: count,
   assisted: count,
   adoption: share,
+  prepared: count,
   attempts: count,
   answered: count,
   inputTokens: count,
