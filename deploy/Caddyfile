@@ -1,0 +1,29 @@
+# Un solo origen: /api (y el WebSocket de escucha) a la API, lo demás a la
+# interfaz. CADDY_TLS es un correo (Let's Encrypt) en el servidor e `internal`
+# en una prueba local.
+{
+	admin off
+}
+
+{$DOMAIN} {
+	tls {$CADDY_TLS}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		# La API pone su propia CSP; a la interfaz, que no tiene, al menos que
+		# nadie la meta en un marco.
+		?Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

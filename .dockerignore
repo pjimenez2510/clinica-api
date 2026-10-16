@@ -1,0 +1,13 @@
+# Lo que nunca entra en la imagen: secretos, datos locales y artefactos.
+.env
+.env.*
+!.env.example
+.dev-secrets
+node_modules
+dist
+coverage
+.git
+*.log
+test-results
+evidencias
+deploy/backups
