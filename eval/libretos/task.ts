@@ -75,6 +75,7 @@ import {
   offeredCandidates,
 } from '../../src/modules/assistant/domain/order-reading.ts';
 import {
+  PREPARATION_FIELDS,
   readPreparationAnswer,
   sentencesOf,
 } from '../../src/modules/assistant/domain/preparation-reading.ts';
@@ -381,7 +382,10 @@ export function libretosTask(
   function baselineReading(answer: BaselineAnswer): Reading {
     const sentences = (text: string) => text.split(/(?<=[.;])\s+/).map((each) => each.trim()).filter((each) => each !== ''); // prettier-ignore
     const note = Object.entries(answer.note).map(([section, text]) => ({ section, phrases: sentences(text).map((phrase) => ({ text: phrase, unsaid: false })) })); // prettier-ignore
-    const vitals = Object.fromEntries(Object.entries(answer.vitals).filter(([, value]) => typeof value === 'number')) as Reading['vitals']; // prettier-ignore
+    // base-2 has no nullable field: "" and 0 are «not said».
+    const vitals = Object.fromEntries(answer.vitals.filter((each) => (PREPARATION_FIELDS as readonly string[]).includes(each.field)).map((each) => [each.field, each.value])) as Reading['vitals']; // prettier-ignore
+    const text = (value: string) => (value.trim() === '' ? null : value);
+    const count = (value: number) => (value > 0 ? value : null);
     const writtenCodes = answer.diagnoses.map((each) =>
       each.cie10.trim().toUpperCase(),
     );
@@ -392,12 +396,12 @@ export function libretosTask(
         catalogues.cnmb,
       );
       if (!medicine) return [];
-      return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: line.concentration, route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: line.doseAmount, doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: line.durationDays }]; // prettier-ignore
+      return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: text(line.concentration), route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: count(line.doseAmount), doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: count(line.durationDays) }]; // prettier-ignore
     });
     const chart: ShownChart[] = [
       ...(answer.noKnownAllergies ? [{ kind: 'none' as const }] : []),
       ...answer.allergies.map((each) => ({ kind: 'allergy' as const, substance: each.substance })), // prettier-ignore
-      ...answer.history.map((each) => ({ kind: 'history' as const, history: each.kind, description: each.description, relative: each.relative })), // prettier-ignore
+      ...answer.history.map((each) => ({ kind: 'history' as const, history: each.kind, description: each.description, relative: text(each.relative) })), // prettier-ignore
     ];
     return {
       note,
@@ -414,7 +418,7 @@ export function libretosTask(
       unmappedPrescription: answer.prescription.length - prescription.length,
       exams: answer.exams.flatMap((name) => examCodeOf(name, exams) ?? []),
       unmappedExams: answer.exams.filter((name) => examCodeOf(name, exams) === null).length, // prettier-ignore
-      certificate: answer.certificate === null ? null : { restDays: answer.certificate.restDays }, // prettier-ignore
+      certificate: answer.certificate.given ? { restDays: count(answer.certificate.restDays) } : null, // prettier-ignore
       chart,
       questions: null,
     };

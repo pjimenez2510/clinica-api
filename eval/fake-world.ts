@@ -212,11 +212,19 @@ export class FakeWorld {
         const text = (section: string) => half(expected.facts.filter((f) => f.section === section).map((f) => f.fact)).join('. '); // prettier-ignore
         return {
           note: { motivo: text('motivo'), enfermedad_actual: text('enfermedad_actual'), antecedentes: text('antecedentes'), examen_fisico: text('examen_fisico'), plan: text('plan') }, // prettier-ignore
-          vitals: right ? expected.vitals : {},
+          vitals: right
+            ? Object.entries(expected.vitals).map(([field, value]) => ({
+                field,
+                value,
+              }))
+            : [],
           diagnoses: half(expected.problems).map((p) => ({ problem: 'PROBLEMA', cie10: right ? p.codes[0]! : 'A00.5' })), // prettier-ignore
-          prescription: half(expected.prescription).map((rx) => ({ medicine: display(rx.cnmbCode), form: rx.form, concentration: Array.isArray(rx.concentration) ? rx.concentration[0] : rx.concentration, doseAmount: rx.doseAmount, doseUnit: rx.doseUnit, route: rx.route, frequency: rx.frequency, durationDays: rx.durationDays })), // prettier-ignore
+          prescription: half(expected.prescription).map((rx) => ({ medicine: display(rx.cnmbCode), form: rx.form, concentration: Array.isArray(rx.concentration) ? rx.concentration[0] : rx.concentration, doseAmount: rx.doseAmount, doseUnit: rx.doseUnit, route: rx.route, frequency: rx.frequency ?? '', durationDays: rx.durationDays ?? 0 })), // prettier-ignore
           exams: [],
-          certificate: right ? expected.certificate : null,
+          certificate:
+            right && expected.certificate
+              ? { given: true, restDays: expected.certificate.restDays }
+              : { given: false, restDays: 0 },
           noKnownAllergies: false,
           allergies: [],
           history: [],

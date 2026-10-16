@@ -79,6 +79,7 @@ Opciones:
   --estimar                    sólo dice cuántas llamadas y el peor caso de gasto, sin llamar
   --tope-proveedor <usd>       lo más que cada proveedor puede llevar gastado en el registro, contando el intento (D-241)
   --set-borrador <nota|reservado>  casos del borrador y de las preguntas: nota.json (por defecto) o nota-reservada.json, que no se usa para ajustar el prompt
+  --brazos A,D                 sólo esos brazos (por ejemplo, repetir la línea base A sin pagar otra vez la cadena D)
   --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano
 `;
 
@@ -212,6 +213,7 @@ export async function runFromArgs(
       'tope-proveedor': { type: 'string' },
       'set-borrador': { type: 'string', default: 'nota' },
       revision: { type: 'string' },
+      brazos: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
     },
   });
@@ -427,6 +429,13 @@ export async function runFromArgs(
     add(libretosTask(catalogues, exams.exams), own);
     casesMeta.push({ task: 'libretos', source: 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
     casesMeta.push({ task: 'libretos', source: 'catalogo-examenes.json', sha256: exams.sha256, n: exams.exams.length }); // prettier-ignore
+  }
+
+  // Only the arms asked for: a task keeps its own order among them.
+  if (values.brazos !== undefined) {
+    const arms = values.brazos.split(',').map((arm) => arm.trim());
+    if (arms.some((arm) => arm !== 'A' && arm !== 'D')) throw new Error('--brazos: A, D o A,D'); // prettier-ignore
+    for (const run of tasks) run.task = { ...run.task, arms: run.task.arms.filter((arm) => arms.includes(arm)) }; // prettier-ignore
   }
 
   // EV-3. Providers: the fake world, or the real chain behind its switch.

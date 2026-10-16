@@ -68,6 +68,7 @@ export function libretosManifest(input: {
     })),
     sinClave: meta.withoutKey,
     juez: meta.judge === null ? null : { ...meta.judge, max_tokens: 2_000, parametros: callParameters(meta.judge.name, meta.judge.model) }, // prettier-ignore
+    brazosMedidos: [...task.arms],
     brazos: {
       D: { descripcion: 'las lecturas del producto en el orden de la pantalla', lecturas: stages.map((purpose, at) => ({ lectura: purpose, version: versions[at] ?? null, ...maxTokens('D')[purpose] })) }, // prettier-ignore
       A: { descripcion: 'el modelo a pelo: un solo prompt, sin catálogo ni barrera', version: task.promptVersions.A ?? null, lecturas: maxTokens('A') }, // prettier-ignore

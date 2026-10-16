@@ -3,12 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+import { anthropicSchema } from '../../src/modules/assistant/infrastructure/anthropic.provider.ts';
+import { strictJsonSchema } from '../../src/modules/assistant/infrastructure/json-schema.ts';
 
 import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 import { runFromArgs } from '../main.ts';
 import type { Attempt, CallResult } from '../runner.ts';
 
+import { baselineAnswer } from './baseline.ts';
 import { loadLibretos } from './cases.ts';
 import type { libretosManifest } from './manifest.ts';
 import { failuresOf, THRESHOLDS, verdictOf } from './report.ts';
@@ -147,5 +152,13 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
       level: 3,
       libretos: ['L01', 'L02', 'L03'],
     });
+  });
+});
+
+describe('AS-333 el esquema de la línea base lo aceptan los tres proveedores', () => {
+  it('AS-333 no pasa de 16 parámetros con unión: Anthropic rechaza (400) un esquema con más (corrida del 16-10-2026)', () => {
+    const schema = JSON.stringify(anthropicSchema(strictJsonSchema(z.toJSONSchema(baselineAnswer, { io: 'output' })).schema)); // prettier-ignore
+    const unions = (schema.match(/"anyOf"/g) ?? []).length + (schema.match(/"type":\[/g) ?? []).length; // prettier-ignore
+    expect(unions).toBeLessThanOrEqual(16);
   });
 });
