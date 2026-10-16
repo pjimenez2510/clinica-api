@@ -132,6 +132,24 @@ aparte— y la latencia p50/p90 por lectura y por consulta, y los fallos del
 asistente por prioridad: lo que puede dañar al paciente, invención, omisión y
 lo que falta.
 
+Cada corrida de libretos escribe además `manifiesto.json`:
+
+- proveedor y modelo exacto de cada nivel, y los parámetros de llamada (no se envían temperatura ni `top_p`; se envían `max_tokens` por lectura y el razonamiento de cada proveedor);
+- la versión del prompt de cada lectura;
+- los catálogos con su SHA-256;
+- el commit, la fecha en America/Guayaquil y la semilla;
+- los libretos medidos.
+
+Dos herramientas trabajan sobre lo guardado, sin llamar a ningún modelo y sin sobrescribir:
+
+```bash
+pnpm eval -- --tareas libretos --proveedores gemini --brazos A   # repetir solo un brazo
+pnpm eval:libretos-auditar eval/resultados/<carpeta>             # informe-auditado.md: vuelve a puntuar con el detector vigente
+pnpm eval:libretos-auditar eval/resultados/<nueva> --combinar <carpeta>…   # tabla de la tesis: cada (proveedor, brazo) entero de una corrida
+```
+
+La línea base va en `libretos-base-2`, sin campos nulables: uno de los proveedores rechaza (400) un esquema con más de 16 parámetros de unión. El documento maestro de la tesis, con el método, la tabla y el registro de corridas, es `clinica-docs/evaluacion/EVALUACION-ASISTENTE.md`.
+
 Criterios (EARS). Esta entrega no toca `src/modules/assistant/`; la sesión
 principal los copia a su `SPEC.md` al fusionar.
 
