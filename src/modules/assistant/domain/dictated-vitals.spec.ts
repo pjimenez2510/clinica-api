@@ -214,3 +214,19 @@ describe('AS-253 readDictatedVitals: the words the author dictated with (13-10-2
     ]);
   });
 });
+
+describe('AS-367 «perímetro» as the recognizer wrote it', () => {
+  it('reads «benímetro abdominal» as the abdominal circumference (Carmen, L17)', () => {
+    expect(
+      readDictatedVitals('Y la cintura, benímetro abdominal, 74 centímetros.').signs, // prettier-ignore
+    ).toEqual({ abdominalCircumferenceCm: 74 });
+    expect(readDictatedVitals('parímetro cefálico 34').signs).toEqual({
+      headCircumferenceCm: 34,
+    });
+  });
+
+  it('takes nothing else for «perímetro»: «metro» alone or a unit before «abdominal»', () => {
+    expect(readDictatedVitals('un metro abdominal 74').signs).toEqual({});
+    expect(readDictatedVitals('centímetro abdominal 74').signs).toEqual({});
+  });
+});

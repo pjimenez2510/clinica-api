@@ -667,12 +667,25 @@ function correctionAhead(tokens: Token[], from: number): boolean {
   return false;
 }
 
+/** Units and instruments that end in «-metro» and are never a misheard «perímetro». */
+const METRE_WORDS = new Set(['metro', 'centimetro', 'milimetro', 'kilometro', 'termometro']); // prettier-ignore
+
+/**
+ * AS-367. «benímetro abdominal»: the recognizer's «perímetro», told by the
+ * circumference named right after it; any other word is left as it is.
+ */
+function misheardPerimeter(word: string | null, next: string | null): string | null {
+  if (word === null || !word.endsWith('metro') || METRE_WORDS.has(word)) return word; // prettier-ignore
+  const circumference = ['abdominal', 'cefalico', 'cefalica', 'craneal'];
+  return next !== null && circumference.includes(next) ? 'perimetro' : word;
+} // prettier-ignore
+
 function topicAt(
   tokens: Token[],
   at: number,
 ): { topic: Topic; length: number } | null {
-  const word = wordAt(tokens, at);
   const next = wordAt(tokens, at + 1);
+  const word = misheardPerimeter(wordAt(tokens, at), next);
 
   switch (word) {
     case 'presion':
