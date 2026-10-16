@@ -319,6 +319,17 @@ export function readPreparationByRules(
     lines.map(() => 'other'),
     [],
   );
+  // AS-365 (revisión). What the whole reading left unclear may be a reading
+  // said twice: each line alone, two values or more in two lines or more.
+  for (const field of [...unclear]) {
+    const said = lines.flatMap((line) => {
+      const value = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      return value === undefined ? [] : [{ value, startMs: line.startMs, quote: line.text }]; // prettier-ignore
+    });
+    if (new Set(said.map((each) => each.value)).size < 2) continue;
+    unclear.delete(field);
+    repeated.push({ field, said });
+  }
   return {
     values,
     heightPosition: read.heightPosition

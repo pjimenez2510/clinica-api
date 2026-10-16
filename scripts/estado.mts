@@ -122,7 +122,7 @@ function expand(text: string, declared: Set<string>): string[] {
 }
 
 /**
- * Every requirement id named in a test title under `src` and `test` — the
+ * Every requirement id named in a test title under `src`, `test` and `eval` — the
  * same pattern `check-rtm.mts` reads, so both count coverage alike.
  */
 function readTestedIds(): Set<string> {

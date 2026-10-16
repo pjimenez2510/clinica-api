@@ -297,7 +297,8 @@ export class DiagnosisProposalService {
         // AS-369. The code the physician named by its title goes first.
         const candidates = namedFirst(
           dedupe(written.map(() => resolved[next++]).filter(isEntry)),
-          `${problem.problem} ${problem.quote}`,
+          // Revisión 6: what the physician said, never the model's label.
+          problem.quote,
         );
         const proposal: DiagnosisProposal = {
           problem: problem.problem,

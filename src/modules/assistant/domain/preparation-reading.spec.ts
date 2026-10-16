@@ -685,3 +685,28 @@ describe('AS-365 a reading said twice with two values is proposed apart, as repe
     expect(got.repeated).toEqual([]);
   });
 });
+
+describe('AS-365 (revisión) with the rules alone, too', () => {
+  it('AS-365 two values in two lines are repeated, not «no entendido»', () => {
+    const lines = [
+      'El perímetro abdominal 74 centímetros.',
+      'Listo.',
+      'El perímetro abdominal 64 centímetros.',
+    ].map((text, at) => ({
+      startMs: at * 5_000,
+      endMs: at * 5_000 + 4_000,
+      text,
+    }));
+
+    const got = readPreparationByRules(lines);
+
+    expect(got.unclear).not.toContain('abdominalCircumferenceCm');
+    expect(got.repeated?.map((each) => each.said.map((one) => one.value))).toEqual([[74, 64]]); // prettier-ignore
+  });
+
+  it('AS-365 control: one value said once is a value', () => {
+    const got = readPreparationByRules([{ startMs: 0, endMs: 4_000, text: 'El perímetro abdominal 74 centímetros.' }]); // prettier-ignore
+    expect(got.values.abdominalCircumferenceCm?.value).toBe(74);
+    expect(got.repeated).toEqual([]);
+  });
+});
