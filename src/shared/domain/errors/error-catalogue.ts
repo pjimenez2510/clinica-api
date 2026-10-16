@@ -136,6 +136,12 @@ export const DOMAIN_ERROR_CODES = [
   'ASSISTANT_VOICE_UNAVAILABLE',
   'ASSISTANT_VOICEPRINT_MISSING',
   'ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND',
+  // AS-405, AS-408, AS-410 (E22, D-270 §6): la hoja para el paciente antes de
+  // firmar la nota (409), guardada sobre una revisión vieja (409) y su PDF
+  // antes de entregarla (404, en `documents`).
+  'PATIENT_INSTRUCTIONS_NOT_AVAILABLE',
+  'PATIENT_INSTRUCTIONS_STALE',
+  'PATIENT_INSTRUCTIONS_NOT_DELIVERED',
   'INVALID_AGENDA_TRANSITION',
   'NO_SHOW_BEFORE_START',
   // Agenda, E8 (AG-116, AG-117, AG-122, AG-125, AG-127, AG-128). Los

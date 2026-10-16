@@ -1,0 +1,287 @@
+import { describe, expect, it } from 'vitest';
+
+import type {
+  AccessAuditEntry,
+  AccessAuditRecorder,
+} from '../../../shared/audit/access-audit.port';
+import { AssistantEncounterNotFoundError, AssistantNotEncounterOwnerError } from '../domain/assistant.errors'; // prettier-ignore
+import {
+  PatientInstructionsNotAvailableError,
+  PatientInstructionsStaleError,
+} from '../domain/patient-instructions.errors';
+
+import type {
+  PatientInstructionsStore,
+  SheetFacts,
+  SheetSites,
+  SheetWrite,
+  StoredSheet,
+} from './patient-instructions.port';
+import {
+  PatientInstructionsService,
+  type SheetRequester,
+} from './patient-instructions.service';
+
+const DOCTOR = 'user-doctor';
+const SITE = 'site-1';
+
+function facts(overrides: Partial<SheetFacts> = {}): SheetFacts {
+  return {
+    encounterId: 'enc-1',
+    siteId: SITE,
+    practitionerUserId: DOCTOR,
+    noteSigned: true,
+    clinicalDate: '2026-10-16', // fecha-fija: an opaque label the service copies, never compared with a clock
+    patientName: 'Rosa María Cedeño',
+    practitionerName: 'Ana Villacís',
+    lines: [
+      {
+        genericName: 'Amoxicilina',
+        concentration: '500 mg',
+        presentation: 'Cápsula',
+        doseText: '1 cápsula',
+        frequencyText: 'Cada 8 horas',
+        routeCode: 'ORAL',
+        durationDays: 7,
+        quantity: 21,
+        instructions: null,
+      },
+    ],
+    warningSigns: ['SI CONTINUA CON FIEBRE'],
+    ...overrides,
+  };
+}
+
+class MemoryStore implements PatientInstructionsStore {
+  row: StoredSheet | null = null;
+  writes: SheetWrite[] = [];
+  asked: SheetSites[] = [];
+
+  constructor(private readonly found: SheetFacts | null) {}
+
+  facts(_encounterId: string, sites: SheetSites) {
+    this.asked.push(sites);
+    if (this.found === null) return Promise.resolve(null);
+    const inScope = sites === 'all' || sites.includes(SITE);
+    return Promise.resolve(inScope ? this.found : null);
+  }
+
+  stored() {
+    return Promise.resolve(this.row);
+  }
+
+  save(write: SheetWrite) {
+    this.writes.push(write);
+    if ((this.row?.revision ?? 0) !== write.revision) return Promise.resolve(null); // prettier-ignore
+    this.row = {
+      text: write.text,
+      revision: write.revision + 1,
+      delivered: write.delivered ?? this.row?.delivered ?? null,
+      deliveredAt: write.delivered ? write.at : (this.row?.deliveredAt ?? null),
+    };
+    return Promise.resolve(this.row);
+  }
+}
+
+function setUp(found: SheetFacts | null = facts()) {
+  const store = new MemoryStore(found);
+  const trail: AccessAuditEntry[] = [];
+  const audit: AccessAuditRecorder = {
+    record: (entry) => {
+      trail.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const now = new Date();
+  const service = new PatientInstructionsService(store, audit, () => now);
+  return { service, store, trail, now };
+}
+
+const requester = (over: Partial<SheetRequester> = {}): SheetRequester => ({
+  userId: DOCTOR,
+  readSites: [SITE],
+  writeSites: [SITE],
+  ...over,
+});
+
+const TEXT = {
+  condition: 'Tiene una infección de la garganta.',
+  avoid: 'No tome alcohol.',
+  warningSigns: 'Fiebre que no baja.',
+  returnWhen: 'En siete días.',
+};
+
+describe('AS-405 the sheet of a signed attention', () => {
+  it('AS-405 the five sections in order, the header, and the read in the trail', async () => {
+    const { service, trail } = setUp();
+
+    const sheet = await service.view('enc-1', requester());
+
+    expect(sheet).toMatchObject({
+      patientName: 'Rosa María Cedeño',
+      practitionerName: 'Ana Villacís',
+      clinicalDate: '2026-10-16',
+      revision: 0,
+      editable: true,
+      deliveredAt: null,
+    });
+    expect(Object.keys(sheet.sections)).toEqual([
+      'condition',
+      'medications',
+      'avoid',
+      'warningSigns',
+      'returnWhen',
+    ]);
+    expect(trail).toEqual([
+      expect.objectContaining({ action: 'READ', resourceType: 'patient_instructions', resourceId: 'enc-1' }), // prettier-ignore
+    ]);
+  });
+
+  it('AS-405 refuses the sheet until the note is signed', async () => {
+    const { service } = setUp(facts({ noteSigned: false }));
+
+    await expect(service.view('enc-1', requester())).rejects.toBeInstanceOf(
+      PatientInstructionsNotAvailableError,
+    );
+  });
+
+  it('AS-405 an attention outside the sites of `record:read` is not found (positive control: inside, it is)', async () => {
+    const { service } = setUp();
+
+    await expect(service.view('enc-1', requester())).resolves.toBeDefined();
+    await expect(
+      service.view('enc-1', requester({ readSites: ['another-site'] })),
+    ).rejects.toBeInstanceOf(AssistantEncounterNotFoundError);
+  });
+
+  it('AS-405 another reader sees it but may not edit it, nor its professional without writing there', async () => {
+    const { service } = setUp();
+
+    expect((await service.view('enc-1', requester())).editable).toBe(true);
+    expect((await service.view('enc-1', requester({ userId: 'reception' }))).editable).toBe(false); // prettier-ignore
+    expect((await service.view('enc-1', requester({ writeSites: ['another-site'] }))).editable).toBe(false); // prettier-ignore
+  });
+});
+
+describe('AS-406 AS-407 the medicines of the receta and the first draft', () => {
+  it('AS-406 the medicines are the issued receta, part by part', async () => {
+    const { service } = setUp();
+
+    const sheet = await service.view('enc-1', requester());
+
+    expect(sheet.sections.medications).toEqual([
+      {
+        drug: 'Amoxicilina 500 mg',
+        dose: '1 cápsula',
+        frequency: 'Cada 8 horas',
+        route: 'Vía oral',
+        days: 'Durante 7 días',
+        total: '21 cápsulas',
+        instructions: null,
+      },
+    ]);
+  });
+
+  it('AS-407 never saved: the warning signs of the receta, the rest empty', async () => {
+    const { service } = setUp();
+
+    const sheet = await service.view('enc-1', requester());
+
+    expect(sheet.sections).toMatchObject({
+      condition: '',
+      avoid: '',
+      warningSigns: 'Si continua con fiebre',
+      returnWhen: '',
+    });
+  });
+});
+
+describe('AS-408 saving the sheet', () => {
+  it('AS-408 the professional saves the four sections and reads them back with the next revision', async () => {
+    const { service, store, now } = setUp();
+
+    const sheet = await service.save('enc-1', TEXT, 0, requester());
+
+    expect(sheet.revision).toBe(1);
+    expect(sheet.sections).toMatchObject(TEXT);
+    expect(store.writes[0]).toMatchObject({ by: DOCTOR, at: now, delivered: null }); // prettier-ignore
+  });
+
+  it('AS-408 a stale revision writes nothing and says so', async () => {
+    const { service, store } = setUp();
+    await service.save('enc-1', TEXT, 0, requester());
+
+    await expect(
+      service.save('enc-1', { ...TEXT, avoid: 'Otra cosa.' }, 0, requester()),
+    ).rejects.toBeInstanceOf(PatientInstructionsStaleError);
+    expect(store.row?.text.avoid).toBe('No tome alcohol.');
+  });
+
+  it('AS-408 only the professional of the attention saves it, and only where they write', async () => {
+    const { service, store } = setUp();
+
+    await expect(
+      service.save('enc-1', TEXT, 0, requester({ userId: 'other-doctor' })),
+    ).rejects.toBeInstanceOf(AssistantNotEncounterOwnerError);
+    await expect(
+      service.save('enc-1', TEXT, 0, requester({ writeSites: [] })),
+    ).rejects.toBeInstanceOf(AssistantEncounterNotFoundError);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('AS-408 not before the note is signed', async () => {
+    const { service, store } = setUp(facts({ noteSigned: false }));
+
+    await expect(
+      service.save('enc-1', TEXT, 0, requester()),
+    ).rejects.toBeInstanceOf(PatientInstructionsNotAvailableError);
+    expect(store.writes).toEqual([]);
+  });
+});
+
+describe('AS-409 the readability travels with the sheet', () => {
+  it('AS-409 measured over the five sections, the medicines included', async () => {
+    const { service } = setUp();
+
+    const sheet = await service.save('enc-1', TEXT, 0, requester());
+
+    expect(sheet.readability).toMatchObject({ aboveSixthGrade: expect.any(Boolean) }); // prettier-ignore
+    expect(sheet.readability?.words).toBeGreaterThan(15);
+  });
+});
+
+describe('AS-410 delivering the sheet', () => {
+  it('AS-410 keeps the whole sheet as handed over: sections, medicines and readability', async () => {
+    const { service, store, now } = setUp();
+    await service.save('enc-1', TEXT, 0, requester());
+
+    const sheet = await service.deliver('enc-1', 1, requester());
+
+    expect(sheet.deliveredAt).toEqual(now);
+    expect(store.row?.delivered).toMatchObject({
+      text: TEXT,
+      medications: [expect.objectContaining({ dose: '1 cápsula' })],
+      readability: expect.objectContaining({ words: expect.any(Number) }),
+    });
+  });
+
+  it('AS-410 a sheet never saved is delivered as it was first proposed', async () => {
+    const { service, store } = setUp();
+
+    await service.deliver('enc-1', 0, requester());
+
+    expect(store.row?.delivered?.text.warningSigns).toBe(
+      'Si continua con fiebre',
+    );
+  });
+
+  it('AS-410 a stale delivery hands nothing over', async () => {
+    const { service, store } = setUp();
+    await service.save('enc-1', TEXT, 0, requester());
+
+    await expect(
+      service.deliver('enc-1', 0, requester()),
+    ).rejects.toBeInstanceOf(PatientInstructionsStaleError);
+    expect(store.row?.delivered).toBeNull();
+  });
+});
