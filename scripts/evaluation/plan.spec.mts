@@ -9,7 +9,7 @@ import {
 import { Cedula } from '../../src/shared/domain/value-objects/cedula.vo.ts';
 
 import * as plan from './plan.mts';
-import { planAgenda, planPatients, planVisits } from './plan.mts';
+import { planAgenda, planPatients, planVisits, setHolidays } from './plan.mts';
 
 // The plan derives every instant from the `now` it is given; these are the
 // real clock and the real clock moved, never a written date.
@@ -61,6 +61,12 @@ describe('evaluation plan', () => {
     const bounded = planVisits(patients, now, earliest);
     expect(bounded.length).toBe(visits.length);
     for (const v of bounded) expect(plan.clinicalDateOf(v.at) >= earliest).toBe(true);
+    // Nobody is seen on a holiday.
+    const holidays = [...new Set(visits.map((v) => plan.clinicalDateOf(v.at)))].slice(0, 5);
+    setHolidays(holidays);
+    const open = planVisits(patients, now);
+    setHolidays([]);
+    for (const v of open) expect(holidays).not.toContain(plan.clinicalDateOf(v.at));
     // Every patient keeps 2–6 visits.
     for (const p of patients) {
       const n = visits.filter((v) => v.patient === p.index).length;

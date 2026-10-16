@@ -8,9 +8,14 @@ import argon2 from 'argon2';
 import { PASSWORD_HASHING } from '../src/modules/auth/domain/password-hashing.ts';
 
 import { passwordsFor, type Passwords } from './evaluation/passwords.mts';
+import {
+  EVALUATION_MARK,
+  refusalToWipe,
+  type DatabaseFacts,
+} from './evaluation/wipe-guard.mts';
 
 /**
- * `pnpm db:evaluacion --si-borrar` — WIPES the database in DATABASE_URL and
+ * `pnpm db:evaluacion --si-borrar=<base>` — WIPES the database in DATABASE_URL and
  * loads everything a clinic needs to be evaluated with doctors: catalogues,
  * sites, staff, the establishment with the author's RUC, ~40 patients with
  * months of signed history, and today's and this week's agenda.
@@ -22,13 +27,21 @@ import { passwordsFor, type Passwords } from './evaluation/passwords.mts';
  * Passwords (`evaluation/passwords.mts`): in production a random one per
  * account, printed once; locally `--clave-desarrollo` or EVALUACION_CLAVE.
  */
-const { values } = parseArgs({
-  options: {
-    'si-borrar': { type: 'boolean', default: false },
-    'clave-desarrollo': { type: 'boolean', default: false },
-  },
-  strict: true,
-});
+const { values } = (() => {
+  try {
+    return parseArgs({
+      options: {
+        'si-borrar': { type: 'string' },
+        'clave-desarrollo': { type: 'boolean', default: false },
+      },
+      strict: true,
+    });
+  } catch {
+    return fail(
+      'Uso: pnpm db:evaluacion --si-borrar=<nombre de la base> [--clave-desarrollo]',
+    );
+  }
+})();
 
 /** The SRI's RUC for the clinic's invoices (author, 16-10-2026). */
 export const EVALUATION_RUC = '2101031025001';
@@ -36,13 +49,6 @@ const TO_COMPLETE = 'COMPLETAR';
 
 const database = /\/([^/?]+)(?:\?|$)/.exec(process.env.DATABASE_URL ?? '')?.[1];
 if (!database) fail('DATABASE_URL no nombra una base.');
-if (database === 'clinica_sri') fail('Nunca sobre clinica_sri.');
-if (!values['si-borrar'] && process.env.EVALUACION_SI_BORRAR !== database) {
-  fail(
-    `Esto BORRA la base «${database}». Repita con --si-borrar ` +
-      `(o EVALUACION_SI_BORRAR=${database}).`,
-  );
-}
 // Decided before anything is wiped: a refused option leaves the base intact.
 const production = process.env.NODE_ENV === 'production';
 try {
@@ -57,24 +63,36 @@ try {
 
 const started = Date.now();
 // The seeds refuse a production NODE_ENV to protect a real clinic's data. Here
-// the operator has just said, by name, that this database is to be wiped.
+// the operator has just named this database to be wiped, and wipe-guard
+// checked it holds nothing real.
 const childEnv = {
   ...process.env,
   NODE_ENV: 'development',
   SEED_AGENDA_SAMPLE: 'off',
 };
 
-// A database without tables only needs the migrations; one with data is reset.
+// What the base holds, read before anything is touched (wipe-guard.mts).
 const probe = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
-const tables = await probe.$queryRaw<
-  { n: number }[]
->`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`.then(
-  (rows) => rows[0]?.n ?? 0,
-  () => 0,
-);
+const count = (sql: string) =>
+  probe.$queryRawUnsafe<{ n: number }[]>(sql).then((rows) => rows[0]?.n ?? 0, () => 0); // prettier-ignore
+const facts: DatabaseFacts = {
+  tables: await count(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`), // prettier-ignore
+  clinicalRows: (await count('SELECT count(*)::int AS n FROM patient')) + (await count('SELECT count(*)::int AS n FROM encounter')), // prettier-ignore
+  mark: await probe.$queryRaw<{ mark: string | null }[]>`SELECT shobj_description(oid, 'pg_database') AS mark FROM pg_database WHERE datname = current_database()`.then((rows) => rows[0]?.mark ?? null), // prettier-ignore
+  signingCertificates: await count(
+    'SELECT count(*)::int AS n FROM signing_certificate',
+  ),
+  authorisedVouchers: await count(`SELECT count(*)::int AS n FROM electronic_voucher WHERE status = 'AUTHORISED'`), // prettier-ignore
+};
 await probe.$disconnect();
+const refusal = refusalToWipe(
+  { database, confirmed: values['si-borrar'], sriEnvironment: process.env.SRI_ENVIRONMENT }, // prettier-ignore
+  facts,
+);
+if (refusal) fail(refusal);
+const tables = facts.tables;
 step(
   tables === 0 ? 'Base vacía: migraciones' : 'Base desde cero (borra y migra)',
   [
@@ -123,8 +141,23 @@ try {
       fiscalProfileDeclaredAt: null,
     },
   });
+} finally {
+  await prisma.$disconnect();
+}
 
-  const users = await prisma.user.findMany({ select: { id: true, email: true }, orderBy: { email: 'asc' } }); // prettier-ignore
+step('Pacientes, historia y agenda (por los casos de uso)', [
+  'node',
+  '--experimental-strip-types',
+  'scripts/evaluation/seed-history.mts',
+]);
+
+// The passwords last: if anything above failed, no account was left with a
+// password nobody saw. Then the mark that lets this command wipe it again.
+const accounts = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+try {
+  const users = await accounts.user.findMany({ select: { id: true, email: true }, orderBy: { email: 'asc' } }); // prettier-ignore
   passwords = passwordsFor(
     users.map((u) => u.email),
     { production, development: values['clave-desarrollo'], shared: process.env.EVALUACION_CLAVE }, // prettier-ignore
@@ -137,20 +170,15 @@ try {
       timeCost: PASSWORD_HASHING.timeCost,
       parallelism: PASSWORD_HASHING.parallelism,
     });
-    await prisma.user.update({
+    await accounts.user.update({
       where: { id: user.id },
       data: { passwordHash },
     });
   }
+  await accounts.$executeRawUnsafe(`COMMENT ON DATABASE "${database}" IS '${EVALUATION_MARK}'`); // prettier-ignore
 } finally {
-  await prisma.$disconnect();
+  await accounts.$disconnect();
 }
-
-step('Pacientes, historia y agenda (por los casos de uso)', [
-  'node',
-  '--experimental-strip-types',
-  'scripts/evaluation/seed-history.mts',
-]);
 
 if (passwords?.kind === 'random') {
   // Printed ONCE: they are stored nowhere else. Copy them now.

@@ -31,8 +31,10 @@ function atWallClock(date: ClinicalDate, hour: number, minute: number): Date {
  * in America/Guayaquil; nothing here is a hand-written date.
  *
  * INVENTED PEOPLE. Names are common Ecuadorian names combined at random; the
- * cédulas are computed with a valid check digit on a range no real one uses
- * in this order, and phones are 09 9xx xxx xxx placeholders.
+ * cédulas are computed with a valid check digit — which means one may belong
+ * to a real person: no range is reserved for tests. Never connect this base to
+ * a live identity provider (IDENTITY_PROVIDER_ALLOW_REMOTE stays false; D-275).
+ * Phones are 0990000xxx, the placeholder the development seed already uses.
  */
 
 export type Profile =
@@ -172,7 +174,7 @@ export function planPatients(now: Date): PlannedPatient[] {
       sex,
       birthDate: addDays(today, -days),
       cedula: cedulaFor(index + 40),
-      phone: `099${String(1_000_000 + index * 7_919).slice(-7)}`,
+      phone: `0990000${String(100 + index)}`,
       profile,
       allergies,
       history: HISTORY_OF[profile],
@@ -223,9 +225,15 @@ function at(date: ClinicalDate, slot: string): Date {
   return atWallClock(date, hour, minute);
 }
 
-/** Monday–Saturday, the days the seeded schedule opens. */
+/** Monday–Saturday, the days the seeded schedule opens, but not a holiday. */
+/** Days off: national holidays (the `holiday` table), set before planning. */
+let closed: ReadonlySet<ClinicalDate> = new Set();
+export function setHolidays(dates: Iterable<ClinicalDate>): void {
+  closed = new Set(dates);
+}
+
 function isOpen(date: ClinicalDate): boolean {
-  return isoWeekdayOf(date) !== 7;
+  return isoWeekdayOf(date) !== 7 && !closed.has(date);
 }
 
 /**
