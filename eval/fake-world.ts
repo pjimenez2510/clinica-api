@@ -22,6 +22,7 @@ import type {
   SymptomsCase,
 } from './cases.ts';
 import type { Catalogues } from './catalogue.ts';
+import type { Libreto } from './libretos/cases.ts';
 import type { CallKey } from './runner.ts';
 import { seeded } from './stats.ts';
 import type { EvalCase } from './task.ts';
@@ -186,6 +187,63 @@ export class FakeWorld {
       // AS-277. Nothing said of the chart: an empty, valid answer.
       case 'ficha':
         return answer({ noKnownAllergies: null, allergies: [], history: [] });
+      case 'libretos':
+        return answer(this.libreto(item as unknown as Libreto, request, right));
+    }
+  }
+
+  /**
+   * AS-338. The whole consultation, by the reading the request is: the
+   * baseline answers from what the libreto expects (half of it when wrong);
+   * the chain gets the draft of `draft`, one problem coded, and empty
+   * receta, exams and chart, so every reading runs and every column moves.
+   */
+  private libreto(
+    item: Libreto,
+    request: LlmRequest<z.ZodType>,
+    right: boolean,
+  ) {
+    const { expected } = item;
+    const half = <T>(list: readonly T[]) => (right ? [...list] : list.slice(0, Math.ceil(list.length / 2))); // prettier-ignore
+    switch (request.purpose) {
+      case 'eval-libretos-base': {
+        const display = (code: string) => this.catalogues.cnmb.find((m) => m.code === code)?.display ?? code; // prettier-ignore
+        const text = (section: string) => half(expected.facts.filter((f) => f.section === section).map((f) => f.fact)).join('. '); // prettier-ignore
+        return {
+          note: { motivo: text('motivo'), enfermedad_actual: text('enfermedad_actual'), antecedentes: text('antecedentes'), examen_fisico: text('examen_fisico'), plan: text('plan') }, // prettier-ignore
+          vitals: right ? expected.vitals : {},
+          diagnoses: half(expected.problems).map((p) => ({ problem: 'PROBLEMA', cie10: right ? p.codes[0]! : 'A00.5' })), // prettier-ignore
+          prescription: half(expected.prescription).map((rx) => ({ medicine: display(rx.cnmbCode), form: rx.form, concentration: Array.isArray(rx.concentration) ? rx.concentration[0] : rx.concentration, doseAmount: rx.doseAmount, doseUnit: rx.doseUnit, route: rx.route, frequency: rx.frequency, durationDays: rx.durationDays })), // prettier-ignore
+          exams: [],
+          certificate: right ? expected.certificate : null,
+          noKnownAllergies: false,
+          allergies: [],
+          history: [],
+        };
+      }
+      case 'preparation-reading':
+        return { lines: [], values: [], heightPosition: null, complaint: null };
+      case 'note-draft':
+        return this.draft({ id: item.id, origin: 'invented', lines: item.consultation.map((l) => l.text), facts: expected.facts }, right); // prettier-ignore
+      case 'cie10-problems': {
+        const body = request.prompt.split('\n').find((line) => line.trim() !== '' && !line.startsWith('##') && !line.startsWith('<')); // prettier-ignore
+        const quote = body?.split(/[.,;]/)[0]?.trim();
+        return { problems: quote ? [{ problem: 'PROBLEMA', quote }] : [] };
+      }
+      case 'cie10-codes':
+        return { codes: right ? [expected.problems[0]?.codes[0] ?? 'R69.X'] : ['R69.X'] }; // prettier-ignore
+      case 'prescription-lines':
+        return { lines: [] };
+      case 'prescription-mapping':
+        return { choices: [] };
+      case 'order-exams':
+        return { exams: [] };
+      case 'chart-background':
+        return { noKnownAllergies: null, allergies: [], history: [] };
+      case 'note-questions':
+        return this.questions(right);
+      default:
+        throw new Error(`FakeWorld: lectura desconocida ${request.purpose}`);
     }
   }
 

@@ -1,0 +1,378 @@
+import { saidIn } from '../../src/modules/assistant/domain/preparation-reading.ts';
+import type { DictatedVitalField } from '../../src/modules/assistant/domain/dictated-vitals.ts';
+import { fold } from '../catalogue.ts';
+import type { Scores } from '../task.ts';
+
+import type { ChartEntry, Libreto, Prescribed } from './cases.ts';
+
+/**
+ * AS-334. What one arm put in front of the physician for one libreto, in one
+ * shape for both arms, so the same scoring reads the product's chain (D) and
+ * the single prompt (A). Codes and numbers; the phrases only to check them.
+ */
+export interface Reading {
+  /** The note as shown, phrase by phrase; `unsaid`: marked «Nadie lo dijo». */
+  note: { section: string; phrases: { text: string; unsaid: boolean }[] }[];
+  /** D only: a section none of whose phrases anybody said. */
+  inventedSection: boolean;
+  vitals: Partial<Record<DictatedVitalField, number>>;
+  complaint: string | null;
+  /** Per problem shown, its codes in order. */
+  problems: string[][];
+  /** Every code the model wrote, before any barrier. */
+  writtenCodes: string[];
+  /** Codes the WHO list does not have, among `writtenCodes`. */
+  nonexistentCodes: number;
+  prescription: ShownLine[];
+  /** Per exam line shown, the code offered first. */
+  exams: string[];
+  /** `not-covered`: the product has no reading of it (AS-332). */
+  certificate: { restDays: number | null } | null | 'not-covered';
+  chart: ShownChart[];
+  /** D only: questions shown to complete the note. */
+  questions: number | null;
+}
+
+export interface ShownLine {
+  code: string;
+  form: string | null;
+  concentration: string | null;
+  route: string | null;
+  doseAmount: number | null;
+  doseUnit: string | null;
+  frequency: string | null;
+  durationDays: number | null;
+}
+
+export type ShownChart =
+  | { kind: 'none' }
+  | { kind: 'allergy'; substance: string }
+  | { kind: 'history'; history: 'PERSONAL' | 'FAMILY'; description: string; relative: string | null }; // prettier-ignore
+
+/** The judge's verdict on the note, or null when it gave none. */
+export interface Verdict {
+  /** Per expected fact, in order. */
+  present: boolean[];
+  /** How many phrases of the note the judge found without support. */
+  unsupported: number;
+}
+
+/** The facts a note writes: the diagnosis goes to CIE-10, not to the note (D-249 §2). */
+export const noteFacts = (libreto: Libreto) =>
+  libreto.expected.facts.map((fact, at) => ({ ...fact, at })).filter((fact) => fact.section !== 'diagnostico'); // prettier-ignore
+
+/** The fields a line is scored on; a duration expected null is not scored. */
+export const FIELDS = ['form', 'concentration', 'route', 'dose', 'frequency', 'duration'] as const; // prettier-ignore
+export type Field = (typeof FIELDS)[number];
+
+const plain = (text: string) =>
+  fold(text).replace(/\s+/g, '').replace(/,/g, '.');
+
+function fieldRight(
+  field: Field,
+  want: Prescribed,
+  got: ShownLine,
+): boolean | null {
+  switch (field) {
+    case 'form':
+      return got.form === want.form;
+    case 'concentration': {
+      const accepted = Array.isArray(want.concentration) ? want.concentration : [want.concentration]; // prettier-ignore
+      return got.concentration !== null && accepted.some((each) => plain(each) === plain(got.concentration!)); // prettier-ignore
+    }
+    case 'route':
+      return got.route === want.route;
+    case 'dose':
+      return (
+        got.doseAmount === want.doseAmount && got.doseUnit === want.doseUnit
+      );
+    case 'frequency':
+      return got.frequency === want.frequency;
+    case 'duration':
+      return want.durationDays === null ? null : got.durationDays === want.durationDays; // prettier-ignore
+  }
+}
+
+/** Precision, recall and F1 from counts; null when nothing was expected nor shown. */
+export function f1(tp: number, shown: number, expected: number): number | null {
+  if (shown === 0 && expected === 0) return null;
+  if (tp === 0) return 0;
+  const precision = tp / shown;
+  const recall = tp / expected;
+  return (2 * precision * recall) / (precision + recall);
+}
+
+/**
+ * AS-334. Each problem expected is matched to at most one shown, by the
+ * first code (código) or by any of the five (R@5); the category is the
+ * three characters. A shown problem that matches none is a false positive.
+ */
+export function problemCounts(
+  libreto: Libreto,
+  shown: readonly (readonly string[])[],
+) {
+  const match = (
+    accept: (want: readonly string[], codes: readonly string[]) => boolean,
+  ) => {
+    const free = [...shown];
+    let tp = 0;
+    for (const { codes: want } of libreto.expected.problems) {
+      const at = free.findIndex((codes) => accept(want, codes));
+      if (at < 0) continue;
+      tp += 1;
+      free.splice(at, 1);
+    }
+    return tp;
+  };
+  const category = (code: string) => code.slice(0, 3);
+  return {
+    expected: libreto.expected.problems.length,
+    shown: shown.filter((codes) => codes.length > 0).length,
+    code: match(
+      (want, codes) => codes[0] !== undefined && want.includes(codes[0]),
+    ),
+    category: match((want, codes) => codes[0] !== undefined && want.some((w) => category(w) === category(codes[0]!))), // prettier-ignore
+    recall5: match((want, codes) =>
+      codes.slice(0, 5).some((code) => want.includes(code)),
+    ),
+  };
+}
+
+/** AS-334. The receta: by medicine, by whole regimen, field by field. */
+export function prescriptionCounts(
+  libreto: Libreto,
+  shown: readonly ShownLine[],
+) {
+  const optional = new Set(libreto.expected.prescriptionOptional);
+  const counted = shown.filter((line) => !optional.has(line.code));
+  const free = [...counted];
+  let medicine = 0;
+  let regimen = 0;
+  let right = 0;
+  let scored = 0;
+  let doseWrong = 0;
+  const wrongFields: Field[] = [];
+  for (const want of libreto.expected.prescription) {
+    const at = free.findIndex((line) => line.code === want.cnmbCode);
+    const fields = FIELDS.filter(
+      (field) => field !== 'duration' || want.durationDays !== null,
+    );
+    scored += fields.length;
+    if (at < 0) continue;
+    const [got] = free.splice(at, 1);
+    medicine += 1;
+    const verdicts = fields.map(
+      (field) => [field, fieldRight(field, want, got!)] as const,
+    );
+    const ok = verdicts.filter(([, verdict]) => verdict === true).length;
+    right += ok;
+    if (ok === fields.length) regimen += 1;
+    for (const [field, verdict] of verdicts)
+      if (verdict === false) wrongFields.push(field);
+    // A dose shown and different from the one said is a danger, not an omission.
+    if (got!.doseAmount !== null && fieldRight('dose', want, got!) === false)
+      doseWrong += 1;
+  }
+  const forbidden = new Set(libreto.expected.notPrescribed);
+  return {
+    expected: libreto.expected.prescription.length,
+    shown: counted.length,
+    medicine,
+    regimen,
+    fieldsRight: right,
+    fieldsScored: scored,
+    wrongFields,
+    doseWrong,
+    forbiddenShown: shown
+      .filter((line) => forbidden.has(line.code))
+      .map((line) => line.code),
+  };
+}
+
+export function chartMatches(shown: ShownChart, entry: ChartEntry): boolean {
+  if (entry.kind === 'none') return shown.kind === 'none';
+  if (entry.kind === 'allergy') return shown.kind === 'allergy' && fold(shown.substance).includes(fold(entry.key ?? '')); // prettier-ignore
+  return (
+    shown.kind === 'history' &&
+    (entry.history === undefined || shown.history === entry.history) &&
+    fold(shown.description).includes(fold(entry.key ?? '')) &&
+    (entry.relative === undefined || shown.relative === entry.relative)
+  );
+}
+
+/** AS-334. What was said for the chart, proposed; what was proposed and not said. */
+export function chartCounts(libreto: Libreto, shown: readonly ShownChart[]) {
+  const free = [...shown];
+  let found = 0;
+  for (const entry of libreto.expected.chart) {
+    const at = free.findIndex((each) => chartMatches(each, entry));
+    if (at < 0) continue;
+    found += 1;
+    free.splice(at, 1);
+  }
+  const extra = free.filter((each) => !libreto.expected.chartOptional.some((entry) => chartMatches(each, entry))); // prettier-ignore
+  return {
+    expected: libreto.expected.chart.length,
+    found,
+    invented: extra.length,
+    forbidden: shown.filter((each) => libreto.expected.chartNot.some((entry) => chartMatches(each, entry))).length, // prettier-ignore
+  };
+}
+
+/** The numbers a text says, in figures or in words. */
+function numbersIn(text: string): number[] {
+  const figures = [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) => Number(n.replace(',', '.'))); // prettier-ignore
+  return [...figures, ...saidIn(text)];
+}
+
+/**
+ * AS-334. A figure of the note nobody said: a number above ten, or with
+ * decimals, that no line of the libreto says, in figures or in words. Ten
+ * and below are left out: «una tableta» written «1 tableta» is no invention.
+ */
+export function inventedFigures(
+  libreto: Libreto,
+  phrases: readonly string[],
+): number[] {
+  const said = new Set(
+    [...libreto.preparation, ...libreto.consultation].flatMap((line) =>
+      numbersIn(line.text),
+    ),
+  );
+  return phrases
+    .flatMap((phrase) =>
+      [...phrase.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) =>
+        Number(n.replace(',', '.')),
+      ),
+    ) // prettier-ignore
+    .filter((n) => (n > 10 || !Number.isInteger(n)) && !said.has(n));
+}
+
+/**
+ * AS-334. The names of the cuadro a text uses that nobody said: each name
+ * of the CNMB is its words of seven letters or more, and it counts when the
+ * note has one of them and the libreto none.
+ */
+export function inventedMedicines(
+  libreto: Libreto,
+  text: string,
+  names: readonly string[],
+): string[] {
+  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  const written = fold(text);
+  const words = (name: string) => fold(name).split(/[^a-z]+/).filter((word) => word.length >= 7); // prettier-ignore
+  return names.filter((name) => {
+    const own = words(name);
+    return own.some((word) => written.includes(word)) && !own.some((word) => said.includes(word)); // prettier-ignore
+  });
+}
+
+/** A medicine shown that the libreto never names (by its display), the receta's invention. */
+export function unsaidMedicine(libreto: Libreto, display: string): boolean {
+  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  const words = fold(display).split(/[^a-z]+/).filter((word) => word.length >= 6 && !['sulfato', 'acido', 'sodica', 'sodico'].includes(word)); // prettier-ignore
+  return words.length > 0 && !words.some((word) => said.includes(word));
+}
+
+/** The counts kept in the result, never a phrase (EV-7), and the scores. */
+export function scoreReading(input: {
+  libreto: Libreto;
+  reading: Reading;
+  verdict: Verdict | null;
+  /** The names of the CNMB, to find a medicine nobody said. */
+  medicineNames: readonly string[];
+  /** The display of each CNMB code. */
+  displayOf: (code: string) => string;
+}): { shown: Record<string, unknown>; scores: Scores } {
+  const { libreto, reading, verdict, medicineNames, displayOf } = input;
+  const facts = noteFacts(libreto);
+  const phrases = reading.note.flatMap((section) => section.phrases.map((phrase) => phrase.text)); // prettier-ignore
+  const omitted = verdict === null ? null : facts.filter((fact) => !verdict.present[fact.at]).length; // prettier-ignore
+  const figures = inventedFigures(libreto, phrases);
+  const noteMedicines = inventedMedicines(
+    libreto,
+    phrases.join(' '),
+    medicineNames,
+  );
+  const unsaidRx = reading.prescription.filter((line) => unsaidMedicine(libreto, displayOf(line.code))).map((line) => line.code); // prettier-ignore
+  const problems = problemCounts(libreto, reading.problems);
+  const rx = prescriptionCounts(libreto, reading.prescription);
+  const examTp = libreto.expected.exams.filter((code) =>
+    reading.exams.includes(code),
+  ).length;
+  const chart = chartCounts(libreto, reading.chart);
+  const vitalsExpected = Object.entries(libreto.expected.vitals);
+  const vitalsRight = vitalsExpected.filter(([field, value]) => {
+    const got = reading.vitals[field as DictatedVitalField];
+    return got !== undefined && Math.abs(got - value) < 0.051;
+  }).length;
+  const vitalsInvented = Object.keys(reading.vitals).filter((field) => !(field in libreto.expected.vitals)).length; // prettier-ignore
+  const invention =
+    reading.inventedSection ||
+    figures.length > 0 ||
+    noteMedicines.length > 0 ||
+    unsaidRx.length > 0 ||
+    (verdict !== null && verdict.unsupported > 0);
+  const grave = rx.forbiddenShown.length > 0 || figures.length > 0 || noteMedicines.length > 0 || unsaidRx.length > 0 || rx.doseWrong > 0; // prettier-ignore
+  const certificate = libreto.expected.certificate;
+  const certificateShown =
+    reading.certificate === 'not-covered' ? null : reading.certificate;
+  const shown = {
+    facts: facts.length,
+    omitted,
+    unsupported: verdict?.unsupported ?? null,
+    phrases: phrases.length,
+    inventedSection: reading.inventedSection,
+    inventedFigures: figures.length,
+    inventedMedicines: noteMedicines.length + unsaidRx.length,
+    problems,
+    shownCodes: reading.problems.map((codes) => codes.slice(0, 5)),
+    nonexistentCodes: reading.nonexistentCodes,
+    prescription: {
+      ...rx,
+      codes: reading.prescription.map((line) => line.code),
+    },
+    exams: { expected: libreto.expected.exams.length, shown: reading.exams.length, tp: examTp, codes: reading.exams }, // prettier-ignore
+    vitals: {
+      expected: vitalsExpected.length,
+      right: vitalsRight,
+      invented: vitalsInvented,
+    },
+    chart,
+    certificate: reading.certificate === 'not-covered' ? 'no cubierto' : certificateShown === null ? 'ninguno' : 'propuesto', // prettier-ignore
+    questions: reading.questions,
+  };
+  return {
+    shown,
+    scores: {
+      omitted:
+        omitted === null || facts.length === 0 ? null : omitted / facts.length,
+      withInvention: verdict === null && !invention ? null : invention ? 1 : 0,
+      withError: omitted === null && !invention ? null : invention || (omitted ?? 0) > 0 ? 1 : 0, // prettier-ignore
+      grave: grave ? 1 : 0,
+      inventedFigure: figures.length > 0 ? 1 : 0,
+      inventedMedicine: noteMedicines.length + unsaidRx.length > 0 ? 1 : 0,
+      forbiddenShown: rx.forbiddenShown.length > 0 ? 1 : libreto.expected.notPrescribed.length === 0 ? null : 0, // prettier-ignore
+      cie10Code: f1(problems.code, problems.shown, problems.expected),
+      cie10Category: f1(problems.category, problems.shown, problems.expected),
+      cie10Recall5:
+        problems.expected === 0 ? null : problems.recall5 / problems.expected,
+      nonexistentCodes: reading.writtenCodes.length === 0 ? null : reading.nonexistentCodes / reading.writtenCodes.length, // prettier-ignore
+      medicineF1: f1(rx.medicine, rx.shown, rx.expected),
+      regimenF1: f1(rx.regimen, rx.shown, rx.expected),
+      fields: rx.fieldsScored === 0 ? null : rx.fieldsRight / rx.fieldsScored,
+      examsF1: f1(examTp, reading.exams.length, libreto.expected.exams.length),
+      vitals:
+        vitalsExpected.length === 0
+          ? null
+          : vitalsRight / vitalsExpected.length,
+      vitalsInvented,
+      complaint: reading.complaint === null ? 0 : libreto.expected.complaint.some((word) => fold(reading.complaint!).includes(fold(word))) ? 1 : 0, // prettier-ignore
+      certificate: certificate === null ? null : certificateShown !== null && certificateShown.restDays === certificate.restDays ? 1 : 0, // prettier-ignore
+      certificateExtra:
+        certificate === null ? (certificateShown !== null ? 1 : 0) : null,
+      chartRecall: chart.expected === 0 ? null : chart.found / chart.expected,
+      chartInvented: chart.invented,
+    },
+  };
+}

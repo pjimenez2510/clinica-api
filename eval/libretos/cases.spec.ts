@@ -11,10 +11,20 @@ import { LIBRETOS_DIR, loadLibretos } from './cases.ts';
 
 const catalogues = loadCatalogues();
 const exams = loadExamCatalogue(CASES_DIR).exams;
-const valid = JSON.parse(readFileSync(join(LIBRETOS_DIR, 'L01-itu.json'), 'utf8')) as Record<string, any>; // prettier-ignore
+/** The fields a test changes; the rest is carried along. */
+type Raw = {
+  origin: string;
+  expected: {
+    problems: { codes: string[] }[];
+    prescription: { cnmbCode: string }[];
+    exams: string[];
+  };
+};
+
+const valid = JSON.parse(readFileSync(join(LIBRETOS_DIR, 'L01-itu.json'), 'utf8')) as Raw; // prettier-ignore
 
 /** A folder with one libreto: the valid one, changed by `change`. */
-function folderWith(change: (libreto: Record<string, any>) => void): string {
+function folderWith(change: (libreto: Raw) => void): string {
   const dir = mkdtempSync(join(tmpdir(), 'eval-libretos-'));
   const libreto = structuredClone(valid);
   change(libreto);
@@ -51,25 +61,23 @@ describe('AS-330 los libretos de consulta completa', () => {
   });
 
   it.each([
-    [
-      'otro origen',
-      (l: Record<string, any>) => (l.origin = 'clinic'),
-      /origen/,
-    ],
+    ['otro origen', (l: Raw) => (l.origin = 'clinic'), /origen/],
     [
       'un CIE-10 que la OMS no tiene',
-      (l: Record<string, any>) => (l.expected.problems[0].codes = ['N39.7']),
+      (l: Raw) => (l.expected.problems = [{ codes: ['N39.7'] }]),
       /CIE-10/,
     ],
     [
       'un medicamento fuera del CNMB',
-      (l: Record<string, any>) =>
-        (l.expected.prescription[0].cnmbCode = 'ZZ99'),
+      (l: Raw) =>
+        (l.expected.prescription = [
+          { ...l.expected.prescription[0]!, cnmbCode: 'ZZ99' },
+        ]),
       /CNMB/,
     ],
     [
       'un examen fuera del catálogo',
-      (l: Record<string, any>) => (l.expected.exams = ['LAB-INVENTADO']),
+      (l: Raw) => (l.expected.exams = ['LAB-INVENTADO']),
       /catálogo/,
     ],
   ])(

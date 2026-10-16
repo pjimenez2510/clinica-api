@@ -49,6 +49,9 @@ import { draftTask } from './tasks/draft.ts';
 import { questionsCases, questionsTask } from './tasks/questions.ts';
 import { EVAL_PROVIDER_CAP_USD, ProviderCapStore } from './ledger.ts';
 import { ordersFromNoteTask } from './tasks/orders-from-note.ts';
+import { loadLibretos } from './libretos/cases.ts';
+import { appendLibretosReport } from './libretos/report.ts';
+import { libretosTask } from './libretos/task.ts';
 import { prescriptionFromNoteTask } from './tasks/prescription-from-note.ts';
 import {
   chartTask,
@@ -62,7 +65,7 @@ export const USAGE = `Arnés de evaluación del asistente (PLAN-ASISTENTE-IA §5
   pnpm eval -- --codiesp <carpeta train_dev> corrida real con las claves del .env
 
 Opciones:
-  --tareas cie10,receta,nota   qué tareas (por defecto, las tres); cie10-problema mide D1 (AS-042), receta-nota mide D2 (AS-079), borrador mide C2 (AS-098), examenes-nota mide D3 (AS-114), preguntas mide C3 (AS-126), receta-campos, sintomas y ficha miden SC-102 a SC-104 (AS-277)
+  --tareas cie10,receta,nota   qué tareas (por defecto, las tres); libretos mide la consulta completa contra el modelo a pelo (AS-331…AS-337); cie10-problema mide D1 (AS-042), receta-nota mide D2 (AS-079), borrador mide C2 (AS-098), examenes-nota mide D3 (AS-114), preguntas mide C3 (AS-126), receta-campos, sintomas y ficha miden SC-102 a SC-104 (AS-277)
   --codiesp <carpeta>          CodiEsp train_dev (CC BY 4.0, Zenodo 3837305); sin ella, la CIE-10 usa sólo el set propio
   --muestra <n>                frases de CodiEsp (por defecto 200)
   --casos <n>                  como mucho n casos de cada set propio (por defecto, todos)
@@ -109,7 +112,8 @@ type TaskKey =
   | 'preguntas'
   | 'receta-campos'
   | 'sintomas'
-  | 'ficha';
+  | 'ficha'
+  | 'libretos';
 
 export interface Dependencies {
   env: Env;
@@ -236,6 +240,7 @@ export async function runFromArgs(
         'receta-campos',
         'sintomas',
         'ficha',
+        'libretos',
       ].includes(t),
   );
   if (unknown.length > 0)
@@ -413,6 +418,16 @@ export async function runFromArgs(
     });
   }
 
+  // AS-331 to AS-337. The whole consultation on the libretos, against the baseline.
+  if (wanted.includes('libretos')) {
+    const exams = loadExamCatalogue(CASES_DIR);
+    const set = loadLibretos(catalogues, exams.exams);
+    const own = set.libretos.slice(0, limit);
+    add(libretosTask(catalogues, exams.exams), own);
+    casesMeta.push({ task: 'libretos', source: 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
+    casesMeta.push({ task: 'libretos', source: 'catalogo-examenes.json', sha256: exams.sha256, n: exams.exams.length }); // prettier-ignore
+  }
+
   // EV-3. Providers: the fake world, or the real chain behind its switch.
   const world = values.falso
     ? new FakeWorld(catalogues, seed, startedAt)
@@ -468,7 +483,7 @@ export async function runFromArgs(
     ? world.judge()
     : built.measured.find((p) => p.name === values.juez);
   if (
-    (wanted.includes('nota') || wanted.includes('borrador')) &&
+    (wanted.includes('nota') || wanted.includes('borrador') || wanted.includes('libretos')) && // prettier-ignore
     !judgeProvider
   ) {
     throw new Error(
@@ -492,23 +507,23 @@ export async function runFromArgs(
       for (const arm of task.arms) {
         const request = task.request(item, arm);
         // The note is judged once per provider that wrote one.
-        const judging =
-          (task.name === 'note' || task.name === 'draft') && judge
-            ? providers.map(() => judge)
-            : [];
-        // A task that asks the same provider again counts each call.
-        const answering = providers.flatMap((p) =>
-          Array.from({ length: task.callsPerAnswer ?? 1 }, () => p),
-        );
-        for (const p of [...answering, ...judging]) {
+        const judged = task.name === 'note' || task.name === 'draft' || task.name === 'libretos'; // prettier-ignore
+        const judging = judged && judge ? providers.map(() => judge) : [];
+        // AS-331. A task that runs a chain says each request; else each call is `request`.
+        const own = task.estimateRequests?.(item, arm) ?? Array.from({ length: task.callsPerAnswer ?? 1 }, () => request); // prettier-ignore
+        const asked = [
+          ...providers.flatMap((p) => own.map((each) => ({ p, each }))),
+          ...judging.map((p) => ({ p, each: request })),
+        ];
+        for (const { p, each } of asked) {
           const price = priceAt(prices, p.model, clock());
           calls += 1;
           if (price) {
             worst += worstCaseOf(
               {
-                system: request.system,
-                prompt: request.prompt,
-                maxTokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
+                system: each.system,
+                prompt: each.prompt,
+                maxTokens: each.maxTokens ?? DEFAULT_MAX_TOKENS,
               },
               price,
             );
@@ -550,7 +565,10 @@ export async function runFromArgs(
     providers: providers.map(({ name, model }) => ({ name, model })),
     withoutKey: built.withoutKey,
     judge:
-      judge && (wanted.includes('nota') || wanted.includes('borrador'))
+      judge &&
+      (wanted.includes('nota') ||
+        wanted.includes('borrador') ||
+        wanted.includes('libretos'))
         ? {
             name: judge.name,
             model: judge.model,
@@ -580,6 +598,13 @@ export async function runFromArgs(
     tasks.map((t) => t.task),
     casesById,
   );
+  if (wanted.includes('libretos')) {
+    appendLibretosReport(
+      folder,
+      outcome,
+      providers.map(({ name }) => name),
+    );
+  }
   deps.print(`Resultado en ${folder}`);
   return folder;
 }

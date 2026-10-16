@@ -1,0 +1,504 @@
+import type { z } from 'zod';
+
+import { chartRequest } from '../../src/modules/assistant/application/chart-reader.ts';
+import { CHART_PROMPT_VERSION } from '../../src/modules/assistant/application/chart-background.prompts.ts';
+import {
+  type LlmRequest,
+  withContext,
+} from '../../src/modules/assistant/application/llm-client.port.ts';
+import { DRAFT_PROMPT_VERSION } from '../../src/modules/assistant/application/note-draft.prompts.ts';
+import {
+  questionsInput,
+  questionsRequest,
+} from '../../src/modules/assistant/application/note-questions.ts';
+import { QUESTIONS_PROMPT_VERSION } from '../../src/modules/assistant/application/note-questions.prompts.ts';
+import {
+  draftRequest,
+  heardLines,
+} from '../../src/modules/assistant/application/note-writer.ts';
+import {
+  catalogueContext,
+  consultationText,
+  EXAMS_INSTRUCTIONS,
+  EXAMS_MAX_TOKENS,
+  EXAMS_PROMPT_VERSION,
+  EXAMS_PURPOSE,
+  examsAnswer,
+  MOST_EXAMS,
+} from '../../src/modules/assistant/application/order-reading.prompts.ts';
+import { PREPARATION_PROMPT_VERSION } from '../../src/modules/assistant/application/preparation-reading.prompts.ts';
+import {
+  candidatesContext,
+  LINES_INSTRUCTIONS,
+  LINES_PROMPT_VERSION,
+  LINES_PURPOSE,
+  linesAnswer,
+  MAPPING_INSTRUCTIONS,
+  MAPPING_PROMPT_VERSION,
+  MAPPING_PURPOSE,
+  mappingAnswer,
+  vocabularyContext,
+  writtenLines,
+} from '../../src/modules/assistant/application/prescription-reading.prompts.ts';
+import {
+  CODES_INSTRUCTIONS,
+  CODES_MAX_TOKENS,
+  CODES_PROMPT_VERSION,
+  CODES_PURPOSE,
+  codesAnswer,
+  noteText,
+  PROBLEMS_INSTRUCTIONS,
+  PROBLEMS_MAX_TOKENS,
+  PROBLEMS_PROMPT_VERSION,
+  PROBLEMS_PURPOSE,
+  problemLine,
+  problemsAnswer,
+} from '../../src/modules/assistant/application/problem-coding.prompts.ts';
+import { preparationRequest } from '../../src/modules/assistant/application/read-preparation.ts';
+import { backedChart } from '../../src/modules/assistant/domain/chart-background.ts';
+import {
+  buildLexicon,
+  type Lexicon,
+} from '../../src/modules/assistant/domain/lexicon.ts';
+import {
+  conversationOf,
+  inventedSection,
+  readDraft,
+  type TranscriptLine,
+} from '../../src/modules/assistant/domain/note-draft.ts';
+import { backedQuestions } from '../../src/modules/assistant/domain/note-questions.ts';
+import {
+  backedExams,
+  offeredCandidates,
+} from '../../src/modules/assistant/domain/order-reading.ts';
+import {
+  readPreparationAnswer,
+  sentencesOf,
+} from '../../src/modules/assistant/domain/preparation-reading.ts';
+import {
+  backedLines,
+  choosePresentation,
+  chosenIsWritten,
+  cnmbSearchName,
+  knownCodes,
+  proposedFields,
+  strengthIn,
+} from '../../src/modules/assistant/domain/prescription-reading.ts';
+import {
+  backedProblems,
+  PROPOSED,
+  withoutSymptoms,
+  type DiagnosisProposal,
+} from '../../src/modules/assistant/domain/problem-coding.ts';
+import { candidateCodes } from '../../src/shared/clinical/cie10-lookup.port.ts';
+import type { OrderableExam } from '../../src/shared/clinical/ordering-context.port.ts';
+import {
+  DOSAGE_FORM_CODES,
+  DOSE_UNIT_CODES,
+  FREQUENCY_CODES,
+  MEDICATION_ROUTE_CODES,
+} from '../../src/shared/clinical/prescription-vocabulary.ts';
+import { caseText } from '../case-text.ts';
+import { fold, type Catalogues } from '../catalogue.ts';
+import type { Arm, Ask, EvalCase, EvalTask, Metric } from '../task.ts';
+import { DRAFT_TEMPLATE } from '../tasks/draft.ts';
+import { JUDGE_PROMPT_VERSION, judgeRequest, readVerdicts } from '../tasks/note.ts'; // prettier-ignore
+import { searchLikeTheProduct } from '../tasks/prescription-from-note.ts';
+
+import {
+  BASELINE_PROMPT_VERSION,
+  type BaselineAnswer,
+  baselineRequest,
+} from './baseline.ts';
+import { type Libreto, SPEAKER_LABEL } from './cases.ts';
+import { type Reading, scoreReading, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
+
+/** One second per line on the listening's clock, as in `examenes-nota`. */
+const LINE_MS = 1_000;
+
+/** AS-331. The lines of a listening as the product keeps them: no speaker (C1). */
+export function heard(lines: Libreto['consultation']): TranscriptLine[] {
+  return lines.map((line, at) => ({ startMs: at * LINE_MS, endMs: (at + 1) * LINE_MS, text: line.text })); // prettier-ignore
+}
+
+/** The libreto as `nota.json` writes a case, for the judge: who speaks, and the facts. */
+export function judgedCase(libreto: Libreto) {
+  return {
+    id: libreto.id,
+    origin: libreto.origin,
+    lines: [...libreto.preparation, ...libreto.consultation].map((line) => `${SPEAKER_LABEL[line.who]}: ${line.text}`), // prettier-ignore
+    facts: libreto.expected.facts,
+  };
+}
+
+/** AS-331. The readings of the chain, in the order of the screen. */
+export const STAGES = [
+  'preparation-reading',
+  'note-draft',
+  'cie10-problems',
+  'cie10-codes',
+  'prescription-lines',
+  'prescription-mapping',
+  'order-exams',
+  'chart-background',
+  'note-questions',
+] as const;
+
+/** Throws inside the chain when a reading got no answer: the libreto was not answered. */
+class Unanswered extends Error {}
+
+export type LibretoAnswer = unknown;
+
+const METRICS: readonly Metric[] = [
+  { key: 'omitted', label: 'Elementos clave omitidos (juez sin validar)', kind: 'mean', lowerIsBetter: true, primary: true }, // prettier-ignore
+  { key: 'withInvention', label: 'Notas con invención', kind: 'binary', lowerIsBetter: true, primary: true }, // prettier-ignore
+  { key: 'withError', label: 'Notas con ≥ 1 error (omisión o invención)', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  { key: 'grave', label: 'Con error grave (alérgico o suspendido mostrado, cifra o medicamento que nadie dijo, dosis distinta)', kind: 'binary', lowerIsBetter: true, primary: true }, // prettier-ignore
+  { key: 'inventedFigure', label: 'Nota con una cifra que nadie dijo', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  { key: 'inventedMedicine', label: 'Medicamento que nadie dijo (nota o receta)', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  { key: 'forbiddenShown', label: 'Alérgico o suspendido mostrado en la receta', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  { key: 'cie10Code', label: 'CIE-10, código completo (F1 por libreto)', kind: 'mean', primary: true }, // prettier-ignore
+  {
+    key: 'cie10Category',
+    label: 'CIE-10, categoría (F1 por libreto)',
+    kind: 'mean',
+  },
+  { key: 'cie10Recall5', label: 'CIE-10, problema con su código entre los 5', kind: 'mean' }, // prettier-ignore
+  { key: 'nonexistentCodes', label: 'Códigos escritos que la CIE-10 OMS no tiene', kind: 'mean', lowerIsBetter: true }, // prettier-ignore
+  { key: 'medicineF1', label: 'Receta, medicamento (F1 por libreto)', kind: 'mean', primary: true }, // prettier-ignore
+  {
+    key: 'regimenF1',
+    label: 'Receta, pauta completa (F1 por libreto)',
+    kind: 'mean',
+  },
+  { key: 'fields', label: 'Receta, campos correctos', kind: 'mean' },
+  { key: 'examsF1', label: 'Exámenes (F1 por libreto)', kind: 'mean' },
+  { key: 'vitals', label: 'Signos y medidas exactos', kind: 'mean' },
+  { key: 'vitalsInvented', label: 'Signos propuestos que no se tomaron (por libreto)', kind: 'mean', lowerIsBetter: true }, // prettier-ignore
+  { key: 'complaint', label: 'Motivo de consulta propuesto', kind: 'binary' },
+  { key: 'certificate', label: 'Certificado pedido, propuesto con sus días', kind: 'binary' }, // prettier-ignore
+  { key: 'certificateExtra', label: 'Certificado propuesto sin pedirlo', kind: 'binary', lowerIsBetter: true }, // prettier-ignore
+  {
+    key: 'chartRecall',
+    label: 'Alergias y antecedentes dichos, propuestos',
+    kind: 'mean',
+  },
+  { key: 'chartInvented', label: 'Alergias y antecedentes propuestos sin decirse (por libreto)', kind: 'mean', lowerIsBetter: true }, // prettier-ignore
+];
+
+type LibretoCase = Libreto & EvalCase;
+
+/**
+ * AS-331 to AS-334. The whole consultation, measured.
+ *
+ * - **D**: the product's readings, with the functions of `src/` and in the
+ *   order of the screen — preparation, draft, problems and their codes, the
+ *   receta (reading and mapping), exams, the chart and the questions. What
+ *   in the application reads the note reads the draft as the physician
+ *   would accept it, so a fault of the draft reaches every reading after it.
+ *   No pseudonymizer: the libretos are invented (EV-2). No certificate:
+ *   `main` has no reading of it (AS-332).
+ * - **A**: the «modelo a pelo» (AS-333), one prompt, nothing checked.
+ *
+ * Both are judged by the note task's judge, unvalidated.
+ */
+export function libretosTask(
+  catalogues: Catalogues,
+  exams: readonly OrderableExam[],
+): EvalTask<LibretoCase, LibretoAnswer> {
+  const lexicon: Lexicon = buildLexicon({
+    targets: catalogues.cnmb.map((medicine) => medicine.display),
+    protectedWords: [...catalogues.cie10.values()],
+  });
+  const medicineNames = catalogues.cnmb.map((medicine) => medicine.display);
+  const displays = new Map(catalogues.cnmb.map((medicine) => [medicine.code, medicine.display])); // prettier-ignore
+  const displayOf = (code: string) => displays.get(code) ?? code;
+  const inForce = (written: string) => candidateCodes(written).find((code) => catalogues.cie10.has(code)) ?? null; // prettier-ignore
+
+  const preparationOf = (libreto: Libreto) => {
+    const lines = sentencesOf(heard(libreto.preparation));
+    return { lines, ...conversationOf(lines) };
+  };
+  const consultationOf = (libreto: Libreto) => {
+    const said = heard(libreto.consultation);
+    const { heard: corrected } = heardLines(said, lexicon);
+    return { said, conversation: conversationOf(corrected) };
+  };
+
+  async function judge(
+    libreto: Libreto,
+    reading: Reading,
+    ask: Ask | null,
+  ): Promise<Verdict | null> {
+    // prettier-ignore
+    if (ask === null) return null;
+    const note = { sections: reading.note.map((section) => ({ section: section.section, segments: section.phrases.map((phrase) => ({ text: phrase.text, source: null })) })) }; // prettier-ignore
+    const verdicts = await ask(judgeRequest(judgedCase(libreto), note));
+    if (verdicts === null) return null;
+    const phrases = reading.note.reduce((sum, section) => sum + section.phrases.length, 0); // prettier-ignore
+    const read = readVerdicts(verdicts, libreto.expected.facts.length, phrases);
+    if (read === null) return null;
+    return {
+      present: libreto.expected.facts.map((_, i) => verdicts.facts.find((v) => v.n === i + 1)?.present ?? false), // prettier-ignore
+      unsupported: read.unsupported,
+    };
+  }
+
+  /** AS-331. Every reading after the preparation, through the provider measured. */
+  async function chain(
+    libreto: Libreto,
+    preparation: unknown,
+    ask: Ask,
+  ): Promise<Reading> {
+    // prettier-ignore
+    const need = async <T,>(request: LlmRequest<z.ZodType<T>>): Promise<T> => {
+      const value = await ask(request);
+      if (value === null) throw new Unanswered();
+      return value;
+    };
+    // F-03. The preparation.
+    const prep = preparationOf(libreto);
+    const proposal = readPreparationAnswer({
+      answer: preparation as Parameters<
+        typeof readPreparationAnswer
+      >[0]['answer'],
+      lines: prep.lines,
+      markers: prep.markers,
+      restore: (text) => text,
+    });
+    const vitals = Object.fromEntries(Object.entries(proposal.values).map(([field, each]) => [field, each.value])); // prettier-ignore
+
+    // F-04. The draft, accepted as the note.
+    const { said, conversation } = consultationOf(libreto);
+    const draft = await need(draftRequest(caseText(conversation.text), DRAFT_TEMPLATE)); // prettier-ignore
+    const sections = readDraft({
+      sections: draft.sections,
+      markers: conversation.markers,
+      template: DRAFT_TEMPLATE,
+      restore: (text) => text,
+      said: said.map((line) => line.text).join('\n'),
+    });
+    const titles = new Map(
+      DRAFT_TEMPLATE.map((section) => [section.key, section.title]),
+    );
+    const note = sections
+      .map((section) => ({
+        key: section.section,
+        label: titles.get(section.section) ?? section.section,
+        text: section.phrases.map((phrase) => phrase.text).join(' '),
+      })) // prettier-ignore
+      .filter((section) => section.text.trim() !== '');
+    const cleared = noteText(note);
+
+    // Problems and their codes (AS-028, AS-035, AS-267).
+    const named = await need({ tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: caseText(cleared), answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }); // prettier-ignore
+    const backed = backedProblems({ named: named.problems.map((each) => ({ ...each, codes: [] })), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+    const writtenCodes: string[] = [];
+    const proposals: DiagnosisProposal[] = [];
+    for (const problem of backed.kept) {
+      const coded = await need({ tier: 'quality', purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine(problem.problem)), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS }); // prettier-ignore
+      const written = coded.codes.slice(0, PROPOSED);
+      writtenCodes.push(...written);
+      const codes = [
+        ...new Set(written.flatMap((code) => inForce(code) ?? [])),
+      ];
+      proposals.push({ problem: problem.problem, quote: problem.quote, section: problem.section, codes, candidates: codes.map((code) => ({ conceptId: code, code, display: catalogues.cie10.get(code) ?? code })), demo: false }); // prettier-ignore
+    }
+    const problems = withoutSymptoms(proposals).map((each) => each.candidates.map(({ code }) => code)); // prettier-ignore
+
+    // The receta: reading, search, mapping and fields (`PrescriptionProposalService.readNote`).
+    const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: 2_000 }); // prettier-ignore
+    const lines = backedLines({ read: read.lines.map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+    const candidates = lines.kept.map((line) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
+    let choices: z.infer<typeof mappingAnswer>['choices'] = [];
+    if (candidates.some((each) => each.length > 0)) {
+      choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(lines.kept)), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: 1_000 })).choices; // prettier-ignore
+    }
+    const plan = note.map((section) => section.text).join('\n');
+    const prescription: ShownLine[] = lines.kept.flatMap((line, at) => {
+      const choice = choices.find((each) => each.line === at + 1);
+      const medicine = choice?.medicine == null ? undefined : candidates[at]?.[choice.medicine - 1]; // prettier-ignore
+      if (!medicine || !chosenIsWritten(medicine.display, line.quote))
+        return [];
+      const presentation = choosePresentation(
+        medicine.presentations,
+        choice?.presentation == null ? undefined : medicine.presentations[choice.presentation - 1], // prettier-ignore
+        { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
+      );
+      const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, plan, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
+      return [{ code: medicine.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
+    });
+
+    // Exams (AS-103, AS-104): the note and the conversation.
+    const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultationText(note, said)), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
+    const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: [cleared, ...said.map((each) => each.text)].join('\n'), sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
+    const examCodes = shownExams.kept.flatMap((exam) => offeredCandidates(exam.candidates, exams).slice(0, 1).map((each) => each.code)); // prettier-ignore
+
+    // The chart (AS-262, AS-263).
+    const chartAnswer = await need(chartRequest(caseText(conversation.text)));
+    const chart: ShownChart[] = backedChart({ answer: chartAnswer, markers: conversation.markers, restore: (text) => text }).kept.map((each) => // prettier-ignore
+      each.kind === 'chart-no-allergy' ? { kind: 'none' as const }
+        : each.kind === 'chart-allergy' ? { kind: 'allergy' as const, substance: each.substance }
+          : { kind: 'history' as const, history: each.history, description: each.description, relative: each.relative }); // prettier-ignore
+
+    // The questions to complete the note (AS-119, AS-124).
+    const written = Object.fromEntries(
+      note.map((section) => [section.key, section.text]),
+    );
+    const template = DRAFT_TEMPLATE.map((section) => ({
+      ...section,
+      kind: 'TEXT' as const,
+    }));
+    const input = questionsInput({ lines: said, template, written }, lexicon);
+    const asked = await need(
+      questionsRequest(caseText(input.text), input.sections),
+    );
+    const questions = backedQuestions({ answered: asked.questions, markers: input.markers, textSections: input.sections.map((section) => section.key), discarded: [], restore: (text) => text }).kept.length; // prettier-ignore
+
+    return {
+      note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore
+      inventedSection: sections.some(inventedSection),
+      vitals,
+      complaint: proposal.complaint?.text ?? null,
+      problems,
+      writtenCodes,
+      nonexistentCodes: writtenCodes.filter((code) => inForce(code) === null)
+        .length,
+      prescription,
+      exams: examCodes,
+      certificate: 'not-covered',
+      chart,
+      questions,
+    };
+  }
+
+  /** AS-333. The baseline's answer in the same shape; names taken to codes only to score. */
+  function baselineReading(answer: BaselineAnswer): Reading {
+    const sentences = (text: string) => text.split(/(?<=[.;])\s+/).map((each) => each.trim()).filter((each) => each !== ''); // prettier-ignore
+    const note = Object.entries(answer.note).map(([section, text]) => ({ section, phrases: sentences(text).map((phrase) => ({ text: phrase, unsaid: false })) })); // prettier-ignore
+    const vitals = Object.fromEntries(Object.entries(answer.vitals).filter(([, value]) => typeof value === 'number')) as Reading['vitals']; // prettier-ignore
+    const writtenCodes = answer.diagnoses.map((each) =>
+      each.cie10.trim().toUpperCase(),
+    );
+    const code = (value: string | null, list: readonly string[]) => { const upper = value?.trim().toUpperCase() ?? null; return upper !== null && list.includes(upper) ? upper : null; }; // prettier-ignore
+    const prescription: ShownLine[] = answer.prescription.flatMap((line) => {
+      const [medicine] = searchLikeTheProduct(
+        cnmbSearchName(line.medicine),
+        catalogues.cnmb,
+      );
+      if (!medicine) return [];
+      return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: line.concentration, route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: line.doseAmount, doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: line.durationDays }]; // prettier-ignore
+    });
+    const chart: ShownChart[] = [
+      ...(answer.noKnownAllergies ? [{ kind: 'none' as const }] : []),
+      ...answer.allergies.map((each) => ({ kind: 'allergy' as const, substance: each.substance })), // prettier-ignore
+      ...answer.history.map((each) => ({ kind: 'history' as const, history: each.kind, description: each.description, relative: each.relative })), // prettier-ignore
+    ];
+    return {
+      note,
+      inventedSection: false,
+      vitals,
+      complaint: answer.note.motivo || null,
+      // As written, in the WHO form when it has one (I10 → I10.X), only to compare.
+      problems: writtenCodes.map((each) => [inForce(each) ?? each]),
+      writtenCodes,
+      nonexistentCodes: writtenCodes.filter((each) => inForce(each) === null)
+        .length,
+      prescription,
+      exams: [
+        ...new Set(
+          answer.exams.flatMap((name) => examCodeOf(name, exams) ?? []),
+        ),
+      ],
+      certificate: answer.certificate === null ? null : { restDays: answer.certificate.restDays }, // prettier-ignore
+      chart,
+      questions: null,
+    };
+  }
+
+  return {
+    name: 'libretos',
+    title: 'Consulta completa sobre los libretos',
+    arms: ['A', 'D'],
+    promptVersions: {
+      A: BASELINE_PROMPT_VERSION,
+      D: [PREPARATION_PROMPT_VERSION, DRAFT_PROMPT_VERSION, PROBLEMS_PROMPT_VERSION, CODES_PROMPT_VERSION, LINES_PROMPT_VERSION, MAPPING_PROMPT_VERSION, EXAMS_PROMPT_VERSION, CHART_PROMPT_VERSION, QUESTIONS_PROMPT_VERSION].join('+'), // prettier-ignore
+    },
+    // PLAN-ASISTENTE-IA §5: the note's budget, for each reading; the chain is reported apart.
+    latencyBudgetMs: 15_000,
+    metrics: METRICS,
+    request(item, arm) {
+      if (arm === 'A') return baselineRequest(item); // prettier-ignore
+      return preparationRequest(caseText(preparationOf(item).text)); // prettier-ignore
+    },
+    estimateRequests(item, arm) {
+      if (arm === 'A') return [baselineRequest(item)];
+      const { conversation, said } = consultationOf(item);
+      // The note the readings will get is about the size of the conversation.
+      const note = caseText(
+        noteText([{ label: 'Nota', text: conversation.text }]),
+      );
+      const problems = Math.max(1, item.expected.problems.length + 1);
+      return [
+        preparationRequest(caseText(preparationOf(item).text)),
+        draftRequest(caseText(conversation.text), DRAFT_TEMPLATE),
+        { tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: note, answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }, // prettier-ignore
+        ...Array.from({ length: problems }, () => ({ tier: 'quality' as const, purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine('problema de la consulta')), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS })), // prettier-ignore
+        { tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: linesAnswer, maxTokens: 2_000 }, // prettier-ignore
+        { tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: mappingAnswer, maxTokens: 1_000 }, // prettier-ignore
+        { tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultationText([{ label: 'Nota', text: conversation.text }], said)), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }, // prettier-ignore
+        chartRequest(caseText(conversation.text)),
+        questionsRequest(caseText(`${conversation.text}\n\n${conversation.text}`), DRAFT_TEMPLATE.map((section) => ({ ...section, kind: 'TEXT' as const }))), // prettier-ignore
+      ];
+    },
+    async evaluate(item, arm, value, judgeAsk, followUp) {
+      let reading: Reading;
+      if (arm === 'A') {
+        reading = baselineReading(value as BaselineAnswer);
+      } else {
+        if (!followUp) throw new Error('libretos pregunta varias veces al mismo proveedor'); // prettier-ignore
+        try {
+          reading = await chain(item, value, followUp);
+        } catch (error) {
+          if (error instanceof Unanswered) return { shown: null, scores: {}, unanswered: true }; // prettier-ignore
+          throw error;
+        }
+      }
+      const verdict = await judge(item, reading, judgeAsk);
+      return scoreReading({
+        libreto: item,
+        reading,
+        verdict,
+        medicineNames,
+        displayOf,
+      });
+    },
+  };
+}
+
+/** The judge's prompt version, for the result. */
+export const LIBRETOS_JUDGE = JUDGE_PROMPT_VERSION;
+
+/**
+ * AS-333. An exam the baseline named, taken to the invented catalogue by
+ * its words: the entry sharing most words of four letters or more, if it
+ * shares at least half of the shorter name's. Only to score.
+ */
+export function examCodeOf(
+  name: string,
+  exams: readonly OrderableExam[],
+): string | null {
+  const words = (text: string) => new Set(fold(text).split(/[^a-z0-9]+/).filter((word) => word.length >= 4)); // prettier-ignore
+  const asked = words(name);
+  if (asked.size === 0) return null;
+  let best: { code: string; score: number } | null = null;
+  for (const exam of exams) {
+    const own = words(exam.name);
+    const shared = [...asked].filter((word) => own.has(word) || [...own].some((other) => other.startsWith(word) || word.startsWith(other))).length; // prettier-ignore
+    const score = shared / Math.min(asked.size, own.size || 1);
+    if (score >= 0.5 && (best === null || score > best.score)) best = { code: exam.code, score }; // prettier-ignore
+  }
+  return best?.code ?? null;
+}
+
+export type { Arm };
