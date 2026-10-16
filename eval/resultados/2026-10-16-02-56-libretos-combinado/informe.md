@@ -61,7 +61,7 @@ No se mide aquí: PDQI-9 y edición: piden médicos que lean y editen las notas;
 | D · el asistente | 25 | 25.2 s | 31.9 s | 34.8 s | 0.0441 USD | 18246 · 1454 | 8.9 % | 0 |
 | A · modelo a pelo | 25 | 6.5 s | 8.5 s | 11.1 s | 0.0133 USD | 3169 · 694 | 0.0 % | 0 |
 
-**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):
+**Por lectura** (AS-335; los adaptadores dan la entrada sin lo leído ni lo escrito en caché; la tasa es leídos / (sin caché + leídos + escritos), y donde los escritos no se registraron no es comparable entre proveedores):
 
 | Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -191,7 +191,7 @@ No se mide aquí: PDQI-9 y edición: piden médicos que lean y editen las notas;
 | D · el asistente | 25 | 23.6 s | 29.0 s | 35.7 s | 0.0126 USD | 8933 · 1564 | 0.0 % | 1 |
 | A · modelo a pelo | 25 | 5.6 s | 6.7 s | 16.9 s | 0.0032 USD | 1067 · 649 | 0.0 % | 0 |
 
-**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):
+**Por lectura** (AS-335; los adaptadores dan la entrada sin lo leído ni lo escrito en caché; la tasa es leídos / (sin caché + leídos + escritos), y donde los escritos no se registraron no es comparable entre proveedores):
 
 | Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -320,7 +320,7 @@ No se mide aquí: PDQI-9 y edición: piden médicos que lean y editen las notas;
 | D · el asistente | 25 | 37.1 s | 48.8 s | 112.9 s | 0.0255 USD | 10473 · 1175 | 13.5 % | 1 |
 | A · modelo a pelo | 25 | 9.5 s | 10.7 s | 13.8 s | 0.0067 USD | 1352 · 598 | 78.4 % | 0 |
 
-**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):
+**Por lectura** (AS-335; los adaptadores dan la entrada sin lo leído ni lo escrito en caché; la tasa es leídos / (sin caché + leídos + escritos), y donde los escritos no se registraron no es comparable entre proveedores):
 
 | Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

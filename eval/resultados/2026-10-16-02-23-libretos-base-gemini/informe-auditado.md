@@ -43,7 +43,7 @@ No se mide aquí: PDQI-9 y edición: piden médicos que lean y editen las notas;
 | D · el asistente | — | — | — | — | — | — | — | — | — |
 | A · modelo a pelo | 25 | 5.6 s | 6.7 s | 16.9 s | 0.0032 USD | 1067 · 649 | 0.0 % | 0 |
 
-**Por lectura** (AS-335; los adaptadores dan la entrada sin la parte leída de caché, y la tasa es leídos / (sin caché + leídos)):
+**Por lectura** (AS-335; los adaptadores dan la entrada sin lo leído ni lo escrito en caché; la tasa es leídos / (sin caché + leídos + escritos), y donde los escritos no se registraron no es comparable entre proveedores):
 
 | Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
