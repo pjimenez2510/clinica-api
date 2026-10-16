@@ -134,15 +134,29 @@ function statements(line: string): string[] {
 const DENIED_ALLERGY = /\b(?:no|nunca|ni)\s+(?:\p{L}+\s+){0,2}alergi|\bniega/u;
 /** AS-262. «Sin alergias» as the patient says it, naming the allergies. */
 const NO_ALLERGY =
-  /\b(?:no tengo alergi|no soy alergic|sin alergi|niega alergi|alergias?,?\s+no\b|alergias?\s+ningun)/;
+  /\b(?:no tengo alergi|no soy alergic|sin alergi|niega alergi|ningun\p{L}* alergi)/u;
+/** AS-389. «Alergias, no.», «Alergias no tiene.»: the whole sentence, nothing after. */
+const NO_ALLERGY_SENTENCE =
+  /^alergias?,?\s+(?:no|ningun[ao]?)(?:\s+(?:tengo|tiene|tenemos))?\W*$/;
 /**
  * AS-389. A bare answer that says none: «No.», «No tengo.», «Ninguna.», «No
  * que sepamos». It says «sin alergias» only answering a question about them.
  */
 const NONE_ANSWER =
-  /^(?:no|nada|ningun[ao]?|no tengo|no tiene|no que sepa(?:mos)?|que yo sepa,? no)(?:,?\s+(?:que yo sepa|a ningun[ao]?|ningun[ao]?|a nada|nada|doctora?|senora?|senor))*\W*$/;
-/** AS-389. The question the bare answer answers: a «¿…?» about allergies. */
-const ASKS_ALLERGY = /¿[^?]*alergi[^?]*\?/;
+  /^(?:no|nada|ningun[ao]?|no tengo|no tiene|no que sepa(?:mos)?|que yo sepa,? (?:no|ningun[ao]?))(?:,?\s+(?:que yo sepa|a ningun[ao]?|ningun[ao]?|a nada|nada|doctora?|senora?|senor))*\W*$/;
+/**
+ * AS-389 (revisión clínica G2). The question a bare «No.» answers, when it is
+ * the general one: «¿Alergias?», «¿Es alérgica a algún medicamento?». Not one
+ * about a substance («¿… a la penicilina?») nor about an allergy she has.
+ */
+const GENERAL_ALLERGY_QUESTION =
+  /^¿\s*(?:(?:es|eres|son|tiene|tienes|tienen|alguna|algun|y)\s+)*(?:alergic[oa]s?|alergias?)(?:\s+(?:a|de)\s+(?:algun\p{L}*\s+)?(?:algun\p{L}*|algo|medicamentos?|nada|comidas?|alimentos?))?\s*\?$/u;
+/**
+ * AS-389 (revisión clínica G1, G2). What, in or right after the answer, says
+ * there may be one: an allergy named, a reaction, «pero», «sí a», «no sé».
+ */
+const SAYS_SOME = /\bpero\b|\bsi a\b|\bno se\b|ronchas|hinch|picaz|\bme (?:da|dio|hace|hizo|sale|salio)\b/; // prettier-ignore
+const NAMES_ALLERGY = /alergi|alergic/;
 /** AS-262. An allergy stated: «soy alérgica a…», «alergia a…». */
 const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
 
@@ -152,23 +166,132 @@ const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
  */
 const QUALIFIER =
   /^(?:agud|cronic|leve|grave|sever|tipo|arteri|alergic|bronqui|esencial|primari|secundari|mellitus$)/;
-
+/** AS-390. Words that only say WHICH disease with the words after them («Cáncer de mama»). */
+const GENERIC_HEAD = /^(?:cancer|enfermedad|insuficiencia|accidente|sindrome|trastorno|tumor|problema|presion)/; // prettier-ignore
+const LINKS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'con', 'por', 'al', 'en']); // prettier-ignore
 /**
- * AS-262, AS-390. The first six letters of each word of four letters or more
- * of a disease's name, but its qualifiers: «infart» and «miocar» say
- * «Infarto agudo de miocardio»; «diabet» says «diabética».
+ * AS-390 (revisión clínica G3). Organs that name different diseases with the
+ * same head: an «infarto cerebral» is no «Infarto agudo de miocardio».
  */
-function stemsOf(description: string): string[] {
-  return foldText(description)
-    .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= 4 && !QUALIFIER.test(word))
-    .map((word) => word.slice(0, 6));
+const ORGANS: readonly RegExp[] = [
+  /^(?:miocard|corazon|cardi|coronar)/,
+  /^(?:cerebr|encefal)/,
+  /^pulmon/,
+  /^(?:renal|rinon|nefr)/,
+  /^(?:higad|hepat)/,
+  /^prostat/,
+  /^(?:intestin|colon|recto)/,
+  /^(?:estomag|gastr)/,
+  /^(?:utero|ovari|cervi)/,
+  /^tiroid/,
+];
+/** The relatives' words: a «mama» of a name is «Cáncer de mama» only after «de». */
+const RELATIVE_WORD = /^(?:mama|papa)$/;
+
+/** AS-390. Two words are one when they share six letters and most of the shorter. */
+function sameWord(a: string, b: string): boolean {
+  let common = 0;
+  while (common < a.length && common < b.length && a[common] === b[common]) common += 1; // prettier-ignore
+  const shorter = Math.min(a.length, b.length);
+  return shorter >= 4 && common >= Math.min(6, shorter) && common >= 0.6 * shorter; // prettier-ignore
 }
 
-/** AS-262. A disease said and not denied right before it («no es hipertensa»). */
-function saysDisease(sentence: string, stem: string): boolean {
-  if (stem === '' || !says(sentence, stem)) return false;
-  return !new RegExp(`\\b(?:no|nunca|niega|nadie|ningun\\p{L}*)\\s+(?:\\p{L}+\\s+){0,2}${stem}`, 'u').test(sentence); // prettier-ignore
+const wordsOf = (text: string) => foldText(text).split(/[^\p{L}]+/u).filter(Boolean); // prettier-ignore
+
+/** AS-390. Where in the sentence a word of the name is said, or -1. */
+function saidAt(sentence: string, word: string): number {
+  if (RELATIVE_WORD.test(word)) {
+    return sentence.search(new RegExp(`\\bde (?:la )?${word}\\b`, 'u'));
+  }
+  const words = sentence.split(/[^\p{L}]+/u);
+  let at = 0;
+  for (const each of words) {
+    const found = sentence.indexOf(each, at);
+    if (each !== '' && sameWord(word, each)) return found;
+    if (found >= 0) at = found + each.length;
+  }
+  return -1;
+}
+
+/** AS-390 (revisión clínica G4). A denial anywhere before it in its clause. */
+const DENIAL = /\b(?:no|nunca|ni|nadie|ningun\p{L}*|niega|tampoco|sin)\b/u;
+const CLAUSE_START = /.*(?:[,;:]|\bpero\b)/su;
+
+/**
+ * AS-262, AS-390. The disease said, and not denied: its first word that is
+ * not a qualifier; for a word that only says which with the words after it
+ * («Cáncer de…», «Enfermedad…»), those too; and no organ said that the name
+ * contradicts («infarto cerebral» for an infarct of the heart).
+ */
+function saysDisease(sentence: string, description: string): boolean {
+  const words = wordsOf(description).filter((word) => !LINKS.has(word) && !QUALIFIER.test(word)); // prettier-ignore
+  const [head, ...rest] = words;
+  if (head === undefined) return false;
+  const at = saidAt(sentence, head);
+  if (at < 0) return false;
+  if (GENERIC_HEAD.test(head) && rest.some((word) => saidAt(sentence, word) < 0)) return false; // prettier-ignore
+  const named = (word: string) => ORGANS.findIndex((organ) => organ.test(word));
+  const own = new Set(words.map(named).filter((index) => index >= 0));
+  if (own.size > 0 && wordsOf(sentence).some((word) => { const organ = named(word); return organ >= 0 && !own.has(organ); })) return false; // prettier-ignore
+  const before = sentence.slice(0, at).replace(CLAUSE_START, '');
+  return !DENIAL.test(before);
+}
+
+/** Every sentence of a line, folded, questions included («¿…?» opens one). */
+function sentencesIn(line: string): string[] {
+  return foldText(line)
+    .split(/(?<=[.!?])\s+|(?=¿)/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== '');
+}
+
+const isQuestion = (sentence: string) => sentence.includes('?') || sentence.startsWith('¿'); // prettier-ignore
+
+/**
+ * AS-262, AS-389 (P5, revisión clínica G1, G2). Where a line says «sin
+ * alergias», sentence by sentence (the recogniser joins up to 20 s of talk
+ * in one line): in the patient's own words («No tengo alergias», «Alergias,
+ * no.»), or as a bare answer («No.») to the general question about them
+ * right before it, in the line or at the end of the one before. The sentence
+ * itself, and what follows it up to the next question in this line and the
+ * two after, say nothing of an allergy or a reaction. `null`: none.
+ */
+function noAllergyBacking(
+  line: TranscriptLine,
+  previous: TranscriptLine | null,
+  after: readonly (TranscriptLine | null)[],
+): 'own' | 'answer-here' | 'answer-before' | null {
+  const own = sentencesIn(line.text);
+  const before = previous ? sentencesIn(previous.text) : [];
+  const later = after.flatMap((each) => (each ? sentencesIn(each.text) : []));
+  if (own.some((sentence) => !isQuestion(sentence) && STATED_ALLERGY.test(sentence) && !DENIED_ALLERGY.test(sentence))) return null; // prettier-ignore
+  for (let at = 0; at < own.length; at += 1) {
+    const sentence = own[at]!;
+    if (isQuestion(sentence) || SAYS_SOME.test(sentence)) continue;
+    const says =
+      NO_ALLERGY.test(sentence) || NO_ALLERGY_SENTENCE.test(sentence);
+    const asked = at > 0 ? own[at - 1]! : (before.at(-1) ?? null);
+    const answers = !says && NONE_ANSWER.test(sentence) && asked !== null && GENERAL_ALLERGY_QUESTION.test(asked.trim()); // prettier-ignore
+    if (!says && !answers) continue;
+    // What follows, up to the next question, contradicts it (revisión clínica G2).
+    const next = [...own.slice(at + 1), ...later];
+    const upTo = next.findIndex(isQuestion);
+    const followed = (upTo < 0 ? next : next.slice(0, upTo)).some((each) => SAYS_SOME.test(each) || NAMES_ALLERGY.test(each)); // prettier-ignore
+    if (followed) return null;
+    if (says) return 'own';
+    return at > 0 ? 'answer-here' : 'answer-before';
+  }
+  return null;
+}
+
+/** AS-389. The line `offset` lines from the one cited: the question before it, the ones after. */
+function lineAt(
+  source: string | null,
+  offset: number,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): TranscriptLine | null {
+  const at = /(\d+)/.exec(source ?? '')?.[1];
+  return at === undefined ? null : lineOf(`L${Number(at) + offset}`, markers);
 }
 
 /**
@@ -231,19 +354,12 @@ export function backedChart(input: {
   const none = input.answer.noKnownAllergies;
   if (none) {
     const line = lineOf(none.source, input.markers);
-    // P5 (clinical review G1): the line says there is none, and states no
-    // allergy; a reading that says both is contradicting itself.
-    const sentences = line ? statements(line.text) : [];
-    const before = line ? lineBefore(none.source, input.markers) : null;
-    const answersTheQuestion = before !== null && ASKS_ALLERGY.test(foldText(before.text)); // prettier-ignore
-    const backed =
-      sentences.some((sentence) => NO_ALLERGY.test(sentence) || (answersTheQuestion && NONE_ANSWER.test(sentence))) && // prettier-ignore
-      !sentences.some(
-        (sentence) => STATED_ALLERGY.test(sentence) && !DENIED_ALLERGY.test(sentence), // prettier-ignore
-      );
-    if (!line || !backed || allergies.length > 0) dropped += 1;
+    const question = line ? lineAt(none.source, -1, input.markers) : null;
+    const backing = line ? noAllergyBacking(line, question, [lineAt(none.source, 1, input.markers), lineAt(none.source, 2, input.markers)]) : null; // prettier-ignore
+    if (!line || backing === null || allergies.length > 0) dropped += 1;
     else {
-      keep({ kind: 'chart-no-allergy', text: NO_KNOWN_ALLERGIES, fromMs: line.startMs, toMs: line.endMs }); // prettier-ignore
+      // AS-389. A bare answer is read with its question: the quote shows both.
+      keep({ kind: 'chart-no-allergy', text: NO_KNOWN_ALLERGIES, fromMs: backing === 'answer-before' ? question!.startMs : line.startMs, toMs: line.endMs }); // prettier-ignore
     }
   }
   allergies.forEach(keep);
@@ -264,8 +380,11 @@ export function backedChart(input: {
       (each.kind === 'PERSONAL' || relative !== null) &&
       statements(line.text).some(
         (sentence) =>
-          stemsOf(description).some((stem) => saysDisease(sentence, stem)) &&
-          (relative === null || SAID_AS[relative].test(sentence)),
+          saysDisease(sentence, description) &&
+          (relative === null
+            ? // Revisión clínica G3: a relative's disease is not the patient's.
+              !Object.values(SAID_AS).some((said) => said.test(sentence))
+            : SAID_AS[relative].test(sentence)),
       );
     if (!backed) {
       dropped += 1;
@@ -442,21 +561,12 @@ export function currentChartReading<
 /** AS-261. What, in a sentence, says the proposal: the words it is checked by. */
 function saysIt(proposal: ChartProposal, folded: string): boolean {
   if (proposal.kind === 'chart-no-allergy') {
-    return NO_ALLERGY.test(folded) || NONE_ANSWER.test(folded) || /\b(?:ningun[ao]?|que yo sepa)/.test(folded); // prettier-ignore
+    return NO_ALLERGY.test(folded) || NO_ALLERGY_SENTENCE.test(folded) || NONE_ANSWER.test(folded) || /\b(?:ningun[ao]?|que yo sepa)/.test(folded); // prettier-ignore
   }
   if (proposal.kind === 'chart-allergy') return says(folded, headWord(proposal.substance)); // prettier-ignore
   if (proposal.relative !== null)
     return SAID_AS[proposal.relative].test(folded);
-  return stemsOf(proposal.description).some((stem) => says(folded, stem));
-}
-
-/** AS-389. The line right before the one cited: the question a bare answer answers. */
-function lineBefore(
-  source: string | null,
-  markers: ReadonlyMap<string, TranscriptLine>,
-): TranscriptLine | null {
-  const at = /(\d+)/.exec(source ?? '')?.[1];
-  return at === undefined ? null : lineOf(`L${Number(at) - 1}`, markers);
+  return saysDisease(folded, proposal.description);
 }
 
 /**
@@ -469,9 +579,12 @@ export function sentenceOf(proposal: ChartProposal, said: string): string {
     .split(/(?<=[.!?¿])\s+|(?=¿)/)
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence !== '');
-  const sentence = sentences.find((each) => saysIt(proposal, foldText(each)));
+  const at = sentences.findIndex((each) => saysIt(proposal, foldText(each)));
+  const sentence = at < 0 ? undefined : sentences[at];
+  // AS-389. A bare «No.» shows the question it answers.
+  const asked = at > 0 && proposal.kind === 'chart-no-allergy' && NONE_ANSWER.test(foldText(sentence!)) && sentences[at - 1]!.startsWith('¿') ? `${sentences[at - 1]} ` : ''; // prettier-ignore
   if (sentence !== undefined && sentence.split(/\s+/).length <= LONGEST_QUOTE) {
-    return sentence;
+    return `${asked}${sentence}`;
   }
   // Unpunctuated, or one long sentence: the words around what says it.
   const words = (sentence ?? said).split(/\s+/);

@@ -38,7 +38,8 @@ describe('what the conversation said of the chart (AS-260, AS-262)', () => {
 
     expect(dropped).toBe(0);
     expect(kept).toEqual([
-      { kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 4_500, toMs: 7_000 }, // prettier-ignore
+      // AS-389. A bare answer's stretch starts at the question it answers.
+      { kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 0, toMs: 7_000 }, // prettier-ignore
       { kind: 'chart-history', text: 'Hipertensión arterial · Madre', history: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre', fromMs: 11_500, toMs: 14_000 }, // prettier-ignore
     ]);
   });
@@ -86,7 +87,7 @@ describe('what the conversation said of the chart (AS-260, AS-262)', () => {
       { startMs: 2, endMs: 3, text: 'No.' },
       { startMs: 4, endMs: 5, text: 'Me duele la garganta desde ayer.' },
       { startMs: 6, endMs: 7, text: 'Mi mamá me trajo. Yo tengo asma desde niña.' }, // prettier-ignore
-      { startMs: 8, endMs: 9, text: 'No soy alérgico a nada, pero mi papá no es diabético.' }, // prettier-ignore
+      { startMs: 8, endMs: 9, text: 'No soy alérgico a nada. Mi papá no es diabético.' }, // prettier-ignore
     ];
     const { markers: talked } = conversationOf(talk);
     const { kept } = backedChart({
@@ -106,6 +107,9 @@ describe('what the conversation said of the chart (AS-260, AS-262)', () => {
 
     const denied = backedChart({ answer: answer({ noKnownAllergies: { source: 'L5' } }), markers: talked, restore: same }); // prettier-ignore
     expect(denied.kept.map((each) => each.text)).toEqual(['Sin alergias conocidas']); // prettier-ignore
+    // AS-389 (revisión clínica G1). With a «pero» in the line, the physician records it.
+    const butLine = conversationOf([{ startMs: 0, endMs: 1, text: 'No soy alérgico a nada, pero mi papá no es diabético.' }]).markers; // prettier-ignore
+    expect(backedChart({ answer: answer({ noKnownAllergies: { source: 'L1' } }), markers: butLine, restore: same }).kept).toEqual([]); // prettier-ignore
   });
 
   it('AS-262 «sin alergias» beside an allergy of the same reading is no proposal; with no line, neither', () => {
@@ -246,7 +250,7 @@ describe('the sentence that says it (AS-261)', () => {
     'algo para el dolor? Paracetamol de 500, cada 8 horas. ¿Es alérgica a algún medicamento? No, que yo sepa, a ninguno. ¿Alguna enfermedad que te';
 
   it('AS-261 a stretch of 20 s is cut to the sentence that says the proposal', () => {
-    expect(sentenceOf({ kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 0, toMs: 1 }, stretch)).toBe('No, que yo sepa, a ninguno.'); // prettier-ignore
+    expect(sentenceOf({ kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 0, toMs: 1 }, stretch)).toBe('¿Es alérgica a algún medicamento? No, que yo sepa, a ninguno.'); // prettier-ignore
     expect(sentenceOf({ kind: 'chart-history', text: 'x', history: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre', fromMs: 0, toMs: 1 }, 'usted o su familia. Yo no. Mi mamá es hipertensa. Vamos a revisarla.')).toBe('Mi mamá es hipertensa.'); // prettier-ignore
   });
 
@@ -317,5 +321,72 @@ describe('AS-390 a history entry backed by any word of its name', () => {
     expect(reading(['¿Su familia?', 'Mi mamá está bien. Yo tuve un infarto.'], family('Infarto agudo de miocardio', 'Madre')).kept).toEqual([]); // prettier-ignore
     // A short word of the name («de», «tipo») says nothing.
     expect(reading(['¿Su familia?', 'Mi papá es de la costa.'], family('Cáncer de próstata', 'Padre')).kept).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-389 AS-390 (revisión clínica G1 a G4): what must not pass', () => {
+  const none = (texts: string[], source = `L${texts.length}`) => reading(texts, { noKnownAllergies: { source } }).kept; // prettier-ignore
+
+  it('AS-389 G1: «alergia… no» that is no denial of every allergy backs nothing', () => {
+    for (const line of [
+      'Tengo una alergia, no sé a qué.',
+      'Alergias no a medicamentos, pero sí a los mariscos.',
+      'Alergias no, pero el ibuprofeno me hincha los labios.',
+      'Alergia no sé, nunca me hicieron pruebas.',
+      'La alergia no se me quita desde marzo.',
+    ]) expect(none([line], 'L1'), line).toEqual([]); // prettier-ignore
+    // Controls: the bare sentence alone, and «ninguna alergia» in its own words (as on main).
+    for (const line of ['No tengo ninguna alergia.', 'Ninguna alergia, doctora.', 'No, ninguna alergia.']) expect(none([line], 'L1'), line).toHaveLength(1); // prettier-ignore
+    expect(none(['¿Alergias?', 'Que yo sepa, ninguna.'])).toHaveLength(1);
+    expect(none(['Tomo paracetamol cuando me duele. Alergias, no.'], 'L1')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-389 G2: a «No.» to a question about one substance, to another question, or followed by an allergy backs nothing', () => {
+    expect(none(['¿Es alérgico a la penicilina?', 'No.'])).toEqual([]);
+    expect(none(['¿Es alérgica a algo? ¿Fuma?', 'No.'])).toEqual([]);
+    expect(none(['¿La alergia le empeora en la noche?', 'No.'])).toEqual([]);
+    expect(none(['¿Alergias?', 'No.', 'Bueno, la penicilina me dio ronchas.'], 'L2')).toEqual([]); // prettier-ignore
+    expect(none(['¿Alergias?', 'No. Bueno, la penicilina me dio ronchas.'])).toEqual([]); // prettier-ignore
+    expect(none(['¿Alergias? ¿Y fuma?', 'No.'])).toEqual([]);
+    expect(none(['¿Alguna otra alergia aparte de la penicilina?', 'No.'])).toEqual([]); // prettier-ignore
+    expect(none(['Tengo tos. ¿Alergias?', '¿Toma algún medicamento? No.'])).toEqual([]); // prettier-ignore
+    expect(none(['¿Será alergia, doctora?', 'No.'])).toEqual([]);
+    // The recogniser's real line (f04-asistente-ajustes): question and answer in one, among other talk.
+    expect(none(['algo para el dolor? Paracetamol de 500, cada 8 horas, pero se me pasa un rato y vuelve. ¿Tiene dolor de oído, le cuesta respirar o tiene manchas en la piel? No, nada de eso. ¿Es alérgica a algún medicamento? No, que yo sepa, a ninguno. ¿Alguna enfermedad que te'], 'L1')).toHaveLength(1); // prettier-ignore
+    expect(none(['¿Le duele? No, nada de eso. ¿Es alérgica a la penicilina? No.'], 'L1')).toEqual([]); // prettier-ignore
+    // Control: the general question answered alone.
+    expect(none(['¿Es alérgica a algún medicamento?', 'No.', 'Abra la boca.'], 'L2')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-389 the quote of a bare answer carries the question it answers', () => {
+    const said = '¿Alergias a medicamentos? No.';
+    const [proposal] = none(['¿Alergias a medicamentos?', 'No.']);
+    expect(sentenceOf(proposal!, said)).toBe('¿Alergias a medicamentos? No.');
+  });
+
+  const history = (line: string, description: string, kind: 'PERSONAL' | 'FAMILY', relative: string | null) => reading(['¿Antecedentes?', line], { history: [{ kind, description, relative, source: 'L2' }] }).kept; // prettier-ignore
+
+  it('AS-390 G3: another disease, another organ, or a relative’s disease as the patient’s, is no history', () => {
+    expect(history('Mi mamá tiene diabetes.', 'Cáncer de mama', 'FAMILY', 'Madre')).toEqual([]); // prettier-ignore
+    expect(history('Mi papá tuvo cáncer de pulmón.', 'Cáncer de próstata', 'FAMILY', 'Padre')).toEqual([]); // prettier-ignore
+    expect(history('Mi mamá tiene hipertiroidismo.', 'Hipertensión arterial', 'FAMILY', 'Madre')).toEqual([]); // prettier-ignore
+    expect(history('Mi papá tuvo un infarto cerebral.', 'Infarto agudo de miocardio', 'FAMILY', 'Padre')).toEqual([]); // prettier-ignore
+    expect(history('Mi papá murió en un accidente de tránsito.', 'Accidente cerebrovascular', 'FAMILY', 'Padre')).toEqual([]); // prettier-ignore
+    expect(history('Mi papá está enfermo de la próstata.', 'Enfermedad renal crónica', 'FAMILY', 'Padre')).toEqual([]); // prettier-ignore
+    expect(history('Mi papá murió de un infarto a los 60 años.', 'Infarto agudo de miocardio', 'PERSONAL', null)).toEqual([]); // prettier-ignore
+    expect(history('Yo no, pero mi mamá sí es diabética.', 'Diabetes mellitus', 'PERSONAL', null)).toEqual([]); // prettier-ignore
+    expect(history('Tengo presión alta.', 'Presión arterial baja', 'PERSONAL', null)).toEqual([]); // prettier-ignore
+    // Controls: what was said, with its organ when the name needs one.
+    expect(history('Mi mamá tuvo cáncer de mama.', 'Cáncer de mama', 'FAMILY', 'Madre')).toHaveLength(1); // prettier-ignore
+    expect(history('Mi papá tuvo un infarto al corazón.', 'Infarto agudo de miocardio', 'FAMILY', 'Padre')).toHaveLength(1); // prettier-ignore
+    expect(history('Soy hipertenso, tomo enalapril de 10.', 'Hipertensión arterial', 'PERSONAL', null)).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-390 G4: a disease denied anywhere before it in its clause is no history', () => {
+    expect(history('Mi mamá nunca ha tenido problemas de diabetes.', 'Diabetes mellitus', 'FAMILY', 'Madre')).toEqual([]); // prettier-ignore
+    expect(history('Ni mi mamá ni mi papá son diabéticos.', 'Diabetes mellitus', 'FAMILY', 'Madre')).toEqual([]); // prettier-ignore
+    expect(history('Mi mamá no tiene ni presión ni diabetes.', 'Diabetes mellitus', 'FAMILY', 'Madre')).toEqual([]); // prettier-ignore
+    // Control: a «no» of another clause does not deny it.
+    expect(history('No, pero mi mamá es diabética.', 'Diabetes mellitus', 'FAMILY', 'Madre')).toHaveLength(1); // prettier-ignore
   });
 });

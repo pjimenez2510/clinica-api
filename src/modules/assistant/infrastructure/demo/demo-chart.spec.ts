@@ -36,7 +36,7 @@ describe('the chart in the demonstration (AS-278)', () => {
 
     expect(dropped).toBe(0);
     expect(kept.map((each) => [each.text, each.fromMs])).toEqual([
-      ['Sin alergias conocidas', 3_500],
+      ['Sin alergias conocidas', 0], // AS-389: from its question
       ['Hipertensión arterial · Madre', 9_500],
     ]);
   });
