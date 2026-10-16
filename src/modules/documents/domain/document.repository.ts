@@ -115,6 +115,8 @@ export interface DisclosureRecord {
   resourceType?:
     | 'document'
     | 'encounter_summary'
+    // AS-410. The patient's sheet as delivered.
+    | 'patient_instructions'
     | 'clinical_note'
     // DOC-119. The chart whose data left, and the request that justified it.
     | 'patient'

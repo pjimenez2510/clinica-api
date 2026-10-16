@@ -1964,7 +1964,10 @@ describe('DOC-107 el pintado no cambia lo que dice el documento', () => {
   const BEFORE: Record<
     Exclude<
       DocumentSubject['kind'],
-      'ENCOUNTER_SUMMARY' | 'CREDIT_NOTE_RIDE' | 'CLINICAL_FORM'
+      | 'ENCOUNTER_SUMMARY'
+      | 'CREDIT_NOTE_RIDE'
+      | 'CLINICAL_FORM'
+      | 'PATIENT_INSTRUCTIONS'
     >,
     string[]
   > = {
@@ -2599,5 +2602,18 @@ describe('la copia certificada de la historia clínica (DOC-118, D-198 §1)', ()
     expect(textOfCopy(copy({ omitsOtherSites: true }))).toContain(
       'las de otras sedes',
     );
+  });
+});
+
+describe('AS-410 la hoja para el paciente en papel', () => {
+  it('AS-410 cada medicamento con su dosis y frecuencia de la receta, en columnas que caben en la página', () => {
+    const layout = composeLayout(sampleSubject('PATIENT_INSTRUCTIONS', new Date()), context, template); // prettier-ignore
+    const table = layout.blocks.find((block) => block.kind === 'table');
+
+    expect(table?.kind).toBe('table');
+    if (table?.kind !== 'table') return;
+    expect(table.columns.reduce((sum, column) => sum + column.width, 0)).toBeLessThanOrEqual(1); // prettier-ignore
+    expect(table.rows[0]?.join(' ')).toMatch(/1 cápsula[\s\S]*Cada 8 horas[\s\S]*Durante 7 días/); // prettier-ignore
+    expect(layout.frame.title).toBe('INDICACIONES PARA EL PACIENTE');
   });
 });

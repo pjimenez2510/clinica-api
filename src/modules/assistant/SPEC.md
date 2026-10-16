@@ -654,6 +654,28 @@ medición, se escriben antes de su código).
 pruebas).
 **Solo interfaz:** AS-392. Su mitad del servidor es AS-391.
 
+### E22 — La hoja para el paciente _(D-270 §6, D-265 §3, 16-10-2026)_
+
+Al terminar la consulta el paciente se lleva una hoja con lo que tiene que
+hacer, escrita para que la entienda: qué tiene, cada medicamento como dice la
+receta, qué evitar, los signos de alarma y cuándo volver. Se porta de SigmAI
+(`sigmai-api/src/modules/patient-instructions`), que la arma sin modelo desde
+la receta; aquí el modelo redacta, además, las secciones en prosa desde el
+Plan firmado, y la hoja se mide con Fernández-Huerta y SMOG en español.
+
+**Por qué va así:** los medicamentos son lo que más daño hace si se reescribe,
+así que nunca pasan por el modelo (P1); lo que el modelo redacta cita su
+fuente y pasa barreras de cifras y fármacos, como las demás lecturas (P5); la
+legibilidad avisa y no bloquea, porque la decide el médico (D-270 §6).
+**Prueba independiente:** `medico@` firma una atención con receta, abre la
+hoja, la ve con sus cinco secciones, los medicamentos de la receta y su
+legibilidad; pide la propuesta, la corrige, la guarda y descarga el PDF.
+Con el modelo diciendo otra dosis, la hoja dice la de la receta.
+**Cubre:** AS-405 a AS-418 (AS-418, de la revisión clínica; AS-419,
+reservado).
+**Solo interfaz:** AS-416 y AS-417. Son la pantalla de la hoja y su entrada
+desde la atención firmada; su mitad del servidor es AS-405 a AS-415.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3291,6 +3313,110 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   marcada como deducida (AS-269). Con ninguna o con varias, la concentración
   DEBERÁ quedar vacía.
 
+### 67. La hoja para el paciente (D-270 §6, D-265 §3, P1, P5)
+
+> La hoja **no** es del asistente aunque viva en este módulo: se lee, se edita
+> y se entrega con el asistente apagado, sin clave o con la sede sin él. Su
+> controlador no pasa por el interruptor (AS-161); sólo la propuesta (AS-411)
+> es una lectura del asistente. El PDF lo compone `documents`, bajo demanda,
+> desde la versión entregada (AS-410).
+
+- **AS-405** — `GET /encounters/:id/patient-instructions` DEBERÁ devolver la
+  hoja de la atención con sus **cinco secciones, en este orden**: «Lo que
+  tiene» (`condition`), «Sus medicamentos» (`medications`), «Qué evitar»
+  (`avoid`), «Signos de alarma» (`warningSigns`) y «Cuándo volver»
+  (`returnWhen`), con la cabecera del paciente, el profesional y el día de la
+  atención en `America/Guayaquil`; con `record:read` y el alcance de sus
+  sedes. SI la nota 002 de la atención no está firmada, ENTONCES DEBERÁ
+  responder `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` (409): la hoja sale del Plan
+  firmado.
+- **AS-406** — «Sus medicamentos» DEBERÁ tener una línea por cada medicamento
+  de las recetas **emitidas** de la atención (`ACTIVE` o `COMPLETED`; nunca
+  borradores, anuladas ni descartadas), en el orden de la receta, con el
+  medicamento (DCI, concentración y presentación), la dosis (`doseText`), la
+  frecuencia (`frequencyText`), los días (`durationDays`), la vía escrita
+  entera, la cantidad total y las indicaciones de la línea, **copiados de la
+  receta** sin otra transformación que poner en minúscula lo escrito todo en
+  mayúsculas. Un dato que la línea no tiene NO DEBERÁ escribirse («por 0
+  días», «0 tabletas»). Sin receta emitida, la sección DEBERÁ estar vacía.
+- **AS-407** — MIENTRAS la hoja no se ha guardado nunca, el sistema DEBERÁ
+  proponer «Signos de alarma» con los signos de alarma escritos en las recetas
+  emitidas (`warningSigns`, PR-038), tal cual, y dejar vacías «Lo que tiene»,
+  «Qué evitar» y «Cuándo volver», sin llamar a ningún modelo; esto DEBERÁ
+  valer con el asistente apagado, sin clave o con la sede sin asistente.
+- **AS-408** — CUANDO el profesional de la atención con `record:write` guarda
+  la hoja (`PUT`), el sistema DEBERÁ guardar las cuatro secciones de texto
+  (cada una hasta 2000 caracteres) con su revisión y devolverla como AS-405.
+  La petición NO DEBERÁ poder cambiar los medicamentos: no los admite. SI la
+  revisión enviada no es la guardada, ENTONCES DEBERÁ responder
+  `PATIENT_INSTRUCTIONS_STALE` (409) sin guardar nada; SI quien guarda no es
+  el profesional de la atención, ENTONCES `ASSISTANT_NOT_ENCOUNTER_OWNER`
+  (403). Cada versión anterior DEBERÁ quedar en `record_version`.
+- **AS-409** — La respuesta de AS-405 y AS-408 DEBERÁ llevar la
+  **legibilidad** del texto completo de la hoja (las cinco secciones), sin
+  modelo: el índice de **Fernández-Huerta** (206,84 − 60 × sílabas por
+  palabra − 1,02 × palabras por frase), el grado **SOL** de Contreras et al.
+  (1999), SMOG en español (−2,51 + 0,74 × (3,1291 + 1,0430 × √(polisílabas ×
+  30 ÷ frases)), polisílaba = tres sílabas o más), el número de palabras y
+  frases, y `aboveSixthGrade` verdadero CUANDO Fernández-Huerta es menor que
+  70 o SOL es mayor que 6. Las sílabas DEBERÁN contarse con las reglas del
+  español (diptongo, hiato con vocal fuerte o débil acentuada, «qu» y «gu»
+  ante e/i). La legibilidad NO DEBERÁ impedir guardar ni entregar.
+- **AS-410** — CUANDO el profesional entrega la hoja
+  (`POST …/patient-instructions/delivery`), el sistema DEBERÁ guardar **la
+  hoja entera tal como se entrega** —las cuatro secciones, los medicamentos
+  de AS-406 de ese instante y la legibilidad— con quién y cuándo, y
+  `GET /documents/patient-instructions/:encounterId` (en `documents`,
+  con `record:read`) DEBERÁ componer el PDF de **esa** versión con la cabecera de
+  la sede de los demás documentos, registrando el `PRINT` en la bitácora
+  antes de servirlo. SI la hoja no se ha entregado, ENTONCES el documento
+  DEBERÁ responder `PATIENT_INSTRUCTIONS_NOT_DELIVERED` (404). Volver a
+  entregar DEBERÁ guardar una versión nueva y dejar la anterior en
+  `record_version`.
+- **AS-411** — `POST /encounters/:id/assistant/patient-instructions` DEBERÁ
+  proponer, con `assistant:use`, sólo para el profesional de la atención y
+  también con la atención ya firmada, el texto de «Lo que tiene», «Qué
+  evitar», «Signos de alarma» y «Cuándo volver» en frases cortas para leer a
+  6.º grado, leyendo **sólo** el Plan de la nota firmada, los diagnósticos
+  registrados y los signos de alarma y recomendaciones de las recetas
+  emitidas, seudonimizados (AS-033), con el propósito `patient-instructions`
+  y su `ai_run`. Cada frase propuesta DEBERÁ citar (`quote`) el texto de esa
+  fuente del que sale. NO DEBERÁ proponer medicamentos: la propuesta no tiene
+  dónde. Nada se guarda: lo guarda el médico (AS-408).
+- **AS-412** — SI la cita de una frase propuesta no está, palabra por
+  palabra y sin mayúsculas ni tildes, en la fuente de AS-411, ENTONCES la
+  frase NO DEBERÁ proponerse.
+- **AS-413** — SI una frase propuesta dice una cifra (en dígitos o en letra:
+  «3», «tres», «38,5») que no está en su cita, ENTONCES la frase NO DEBERÁ
+  proponerse.
+- **AS-414** — SI una frase propuesta nombra un medicamento del CNMB o de la
+  receta, **esté o no en la fuente** de AS-411, ENTONCES la frase NO DEBERÁ
+  proponerse: una frase sobre un medicamento podría decir otra dosis que la
+  receta (revisión clínica G1). Las palabras del cuadro que no nombran un
+  fármaco («agua», «suero», «sales») no cuentan. La
+  propuesta DEBERÁ decir cuántas frases se quitaron (`dropped`).
+- **AS-415** — SI el proveedor no responde, no hay proveedor, el
+  seudonimizador falla o el techo de gasto no admite la llamada, ENTONCES
+  AS-411 DEBERÁ responder el error del asistente con su motivo (AS-006,
+  AS-007, AS-017, AS-033) y la hoja guardada NO DEBERÁ cambiar; se sigue
+  escribiendo a mano.
+- **AS-418** — SI las recetas emitidas de la atención ya no son aquellas de
+  las que se compuso la versión entregada (una se anuló, se emitió otra),
+  ENTONCES la hoja DEBERÁ decirlo (`outdated`) y el PDF DEBERÁ responder
+  `PATIENT_INSTRUCTIONS_OUTDATED` (409) sin imprimir los medicamentos de
+  entonces, hasta que se entregue de nuevo (revisión clínica G2).
+- **AS-416** _(solo interfaz)_ — La hoja DEBERÁ verse como el papel que se
+  lleva el paciente, con sus cinco secciones; las cuatro de texto se editan en
+  el sitio y «Sus medicamentos» se lee como la receta, sin poder editarse, con
+  un enlace a la receta. La legibilidad DEBERÁ verse como «Fernández-Huerta
+  N · SOL N.º grado», en ámbar con «Más difícil que 6.º grado» CUANDO
+  `aboveSixthGrade`. La propuesta del asistente DEBERÁ ofrecerse en una línea
+  («✦ Redactar con el asistente · Proponer», AS-377) y llenar las secciones
+  sin guardar; «Guardar» y «Entregar e imprimir» DEBERÁN estar en la hoja.
+- **AS-417** _(solo interfaz)_ — Una atención con la nota firmada DEBERÁ
+  ofrecer «Hoja para el paciente» entre sus acciones, que lleva a la hoja;
+  sin la nota firmada NO DEBERÁ ofrecerse.
+
 ---
 
 ## Códigos de error nuevos
@@ -3336,6 +3462,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | `ASSISTANT_VOICE_UNAVAILABLE`        | `ExternalServiceError` | 503       | El servicio de voz o su modelo no están (AS-311) |
 | `ASSISTANT_VOICEPRINT_MISSING`       | `ConflictError`        | 409       | Encender «Distinguir mi voz» sin voz registrada (AS-313) |
 | `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND` | `NotFoundError`       | 404       | La línea cuya etiqueta se corrige no existe en esa escucha (AS-317) |
+| `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError`       | 409       | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405) |
+| `PATIENT_INSTRUCTIONS_STALE`         | `ConflictError`       | 409       | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
+| `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError`       | 404       | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |
+| `PATIENT_INSTRUCTIONS_OUTDATED`      | `ConflictError`       | 409       | Las recetas cambiaron después de entregar la hoja (AS-418). Vive en `documents` |
 
 ## Niveles de prueba
 

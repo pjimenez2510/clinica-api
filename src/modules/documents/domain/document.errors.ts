@@ -96,6 +96,35 @@ export class EncounterSummaryNotAvailableError extends ConflictError {
 }
 
 /**
+ * AS-410. The patient's sheet of an attention that was never handed over: the
+ * PDF is the delivered version, and there is none yet. 404, as the sheet the
+ * caller asks to print does not exist as a delivered paper.
+ */
+export class PatientInstructionsNotDeliveredError extends NotFoundError {
+  readonly code = 'PATIENT_INSTRUCTIONS_NOT_DELIVERED';
+  override readonly userTitle =
+    'La hoja para el paciente todavía no se ha entregado: entréguela para imprimirla';
+
+  constructor() {
+    super('The patient instructions of the encounter were not delivered');
+  }
+}
+
+/**
+ * AS-418. The sheet was delivered from recetas that are no longer the issued
+ * ones (one annulled, another issued): its medicines are not printed again.
+ */
+export class PatientInstructionsOutdatedError extends ConflictError {
+  readonly code = 'PATIENT_INSTRUCTIONS_OUTDATED';
+  override readonly userTitle =
+    'La receta cambió después de entregar la hoja: entréguela de nuevo para imprimirla';
+
+  constructor() {
+    super('The issued prescriptions changed after the sheet was delivered');
+  }
+}
+
+/**
  * DOC-118. The request is not one for the copy of the clinical record, or its
  * standing answer does not grant it: nobody authorised the delivery (EN-033).
  * 409: the request exists; what is missing is the authorisation.

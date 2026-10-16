@@ -21,6 +21,9 @@ export const DOCUMENT_KINDS = [
   // EN-243. Form 053 or 007 of a referral or interconsultation, composed on
   // demand from its signed note and NEVER archived, like the summary.
   'CLINICAL_FORM',
+  // AS-410 (E22). The patient's sheet, composed on demand from the version
+  // delivered and NEVER archived here: `patient_instructions` keeps it.
+  'PATIENT_INSTRUCTIONS',
 ] as const;
 
 /** One of `DOCUMENT_KINDS`, as `document_render.kind` stores it. */
@@ -62,6 +65,7 @@ export const DOCUMENT_TITLE: Readonly<Record<DocumentKind, string>> = {
   CREDIT_NOTE_RIDE: 'NOTA DE CRÉDITO',
   // EN-243. The composer names the act: «REFERENCIA», «INTERCONSULTA»…
   CLINICAL_FORM: 'FORMULARIO CLÍNICO',
+  PATIENT_INSTRUCTIONS: 'INDICACIONES PARA EL PACIENTE',
 };
 
 /**
@@ -93,7 +97,9 @@ export function templateKindOf(kind: DocumentKind): TemplateKind {
   // EN-243. The 053 and the 007 are clinical papers composed on demand, like
   // the summary, and wear its template: one more template would be one more
   // place for the clinic to publish the same identity.
-  if (kind === 'CLINICAL_FORM') return 'ENCOUNTER_SUMMARY';
+  if (kind === 'CLINICAL_FORM' || kind === 'PATIENT_INSTRUCTIONS') {
+    return 'ENCOUNTER_SUMMARY';
+  }
   return kind;
 }
 

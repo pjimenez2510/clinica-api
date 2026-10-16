@@ -1,0 +1,148 @@
+import type { SheetText } from './patient-instructions';
+import { foldText } from './problem-coding';
+
+/**
+ * AS-411 to AS-414 (E22). What survives of the model's sheet: each sentence
+ * cites the source it comes from (AS-412), says no figure its quote does not
+ * (AS-413) and names no medicine of the CNMB the source does not (AS-414).
+ * A sentence that fails is dropped whole; the others stay.
+ */
+export interface ProposedSentence {
+  text: string;
+  quote: string;
+}
+
+export type ProposedSheet = Record<keyof SheetText, readonly ProposedSentence[]>; // prettier-ignore
+
+export interface BackedSheet {
+  text: SheetText;
+  /** AS-414. How many sentences the barriers took out. */
+  dropped: number;
+}
+
+const SECTIONS = ['condition', 'avoid', 'warningSigns', 'returnWhen'] as const;
+
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
+  dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9,
+  diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+  uno: 1, veintiun: 21, veintiuno: 21, veintidos: 22, veintitres: 23,
+  veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27,
+  veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50,
+  sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100,
+  doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500,
+  seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900,
+  mil: 1000, medio: 0.5, media: 0.5,
+}; // prettier-ignore
+
+/**
+ * The figures a text says, in digits («38,5», «3») or in words («tres»).
+ * «Un» and «una» are left out: they are articles far more than numbers.
+ */
+export function figuresIn(text: string): Set<number> {
+  const folded = foldText(text);
+  const figures = new Set<number>();
+  for (const digits of folded.match(/\d+(?:[.,]\d+)?/g) ?? []) {
+    figures.add(Number(digits.replace(',', '.')));
+  }
+  for (const word of folded.match(/\p{L}+/gu) ?? []) {
+    const value = NUMBER_WORDS[word];
+    if (value !== undefined) figures.add(value);
+  }
+  return figures;
+}
+
+const wordsOf = (text: string): string[] => foldText(text).match(/\p{L}+/gu) ?? []; // prettier-ignore
+
+/**
+ * AS-414. Every word of four letters or more the proposal says: the caller
+ * asks the CNMB and the receta which of them name a medicine. Whether the
+ * source names it does not matter (clinical review G1): a sentence about a
+ * medicine could say another dose than the receta, and the medicines of the
+ * sheet are the receta's alone.
+ */
+export function proposedWords(proposed: ProposedSheet): string[] {
+  const words = new Set<string>();
+  for (const section of SECTIONS) {
+    for (const sentence of proposed[section]) {
+      for (const word of wordsOf(sentence.text)) {
+        if (word.length >= 4) words.add(word);
+      }
+    }
+  }
+  return [...words];
+}
+
+/**
+ * AS-414. First words of the CNMB that say what a medicine is made of or how
+ * it is given, not which one it is: «Tome abundante agua» names no medicine.
+ */
+const NOT_A_MEDICINE = new Set([
+  'agua', 'sales', 'suero', 'soluciones', 'combinaciones', 'agentes',
+  'complejo', 'factor', 'formulas', 'emulsiones', 'electrolitos',
+  'carbohidratos', 'aminoacidos', 'oligoelementos', 'lagrimas', 'acido',
+  'hidrato', 'sulfato', 'carbonato', 'cloruro', 'bromuro', 'gluconato',
+  'bicarbonato', 'toxina', 'toxoide', 'vacuna', 'carbon', 'hierro',
+]); // prettier-ignore
+
+/** AS-414. Whether a folded CNMB first word names a medicine. */
+export function namesAMedicine(word: string): boolean {
+  return !NOT_A_MEDICINE.has(word);
+}
+
+/** AS-414. The first word of each medicine of the receta, folded. */
+export function recetaWords(genericNames: readonly string[]): string[] {
+  return genericNames.map((name) => wordsOf(name)[0] ?? '').filter(Boolean);
+}
+
+/** AS-412. The quote is in the source, word for word, without case or accents. */
+function quoted(quote: string, source: string): boolean {
+  const folded = foldText(quote);
+  if (folded.length < 2) return false;
+  return ` ${wordsOf(source).join(' ')} `.includes(
+    ` ${wordsOf(quote).join(' ')} `,
+  );
+}
+
+/** AS-413. Every figure of the sentence is in its quote. */
+function figuresBacked(sentence: ProposedSentence): boolean {
+  const backing = figuresIn(sentence.quote);
+  return [...figuresIn(sentence.text)].every((figure) => backing.has(figure));
+}
+
+/** AS-414. No word of the sentence is a medicine. */
+function namesNoMedicine(
+  sentence: ProposedSentence,
+  medicines: ReadonlySet<string>,
+): boolean {
+  return !wordsOf(sentence.text).some((word) => medicines.has(word));
+}
+
+/**
+ * AS-412 to AS-414. The sentences that pass the three barriers, each section
+ * one sentence per line. `medicines`: the words of `proposedWords` that name
+ * a medicine of the CNMB or of the receta.
+ */
+export function backedSheet(
+  proposed: ProposedSheet,
+  source: string,
+  medicines: ReadonlySet<string>,
+  mostPerSection: number,
+): BackedSheet {
+  let dropped = 0;
+  const text = {} as SheetText;
+  for (const section of SECTIONS) {
+    const kept: string[] = [];
+    for (const sentence of proposed[section]) {
+      const passes =
+        quoted(sentence.quote, source) &&
+        figuresBacked(sentence) &&
+        namesNoMedicine(sentence, medicines);
+      if (passes && kept.length < mostPerSection)
+        kept.push(sentence.text.trim());
+      else dropped += 1;
+    }
+    text[section] = kept.join('\n');
+  }
+  return { text, dropped };
+}

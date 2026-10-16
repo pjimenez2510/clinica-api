@@ -9,6 +9,8 @@ import {
   DocumentImageNotFoundError,
   DocumentVerificationNotFoundError,
   EncounterSummaryNotAvailableError,
+  PatientInstructionsNotDeliveredError,
+  PatientInstructionsOutdatedError,
 } from './document.errors';
 
 /**
@@ -48,5 +50,19 @@ describe('los errores nuevos de documents', () => {
     expect(error.userTitle).toBe(
       'La copia de la historia clínica se descarga cuando la solicitud de copia está atendida',
     );
+  });
+
+  it('AS-410 PATIENT_INSTRUCTIONS_NOT_DELIVERED es un 404 que pide entregar la hoja primero', () => {
+    const error = new PatientInstructionsNotDeliveredError();
+    expect(error.code).toBe('PATIENT_INSTRUCTIONS_NOT_DELIVERED');
+    expect(error).toBeInstanceOf(NotFoundError);
+    expect(error.userTitle).toMatch(/entréguela/);
+  });
+
+  it('AS-418 PATIENT_INSTRUCTIONS_OUTDATED es un 409 que pide entregar la hoja de nuevo', () => {
+    const error = new PatientInstructionsOutdatedError();
+    expect(error.code).toBe('PATIENT_INSTRUCTIONS_OUTDATED');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.userTitle).toMatch(/de nuevo/);
   });
 });

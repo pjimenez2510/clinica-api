@@ -60,6 +60,8 @@ const FOOTER_NOTES: Readonly<Record<DocumentKind, readonly string[]>> = {
   ENCOUNTER_SUMMARY: [],
   // EN-243. The form's number, as the HCU files it.
   CLINICAL_FORM: [],
+  // AS-410. A paper for the patient, not a legal document.
+  PATIENT_INSTRUCTIONS: [],
   INVOICE_RIDE: RIDE_NOTES,
   // SRI-089. A RIDE too: the same two lines.
   CREDIT_NOTE_RIDE: RIDE_NOTES,

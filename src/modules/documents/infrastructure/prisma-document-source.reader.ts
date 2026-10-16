@@ -536,6 +536,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         return this.findCreditNote(query.subjectId, query.sites);
       case 'CLINICAL_FORM':
         return this.findClinicalForm(query.subjectId, query.sites);
+      case 'PATIENT_INSTRUCTIONS':
+        return this.findPatientInstructions(query.subjectId, query.sites);
     }
   }
 
@@ -1616,6 +1618,80 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
             text: typeof content[key] === 'string' ? content[key].trim() : '',
           }))
           .filter((section) => section.text !== ''),
+      },
+    };
+  }
+
+  /**
+   * AS-410 (E22). The patient's sheet of an attention, as `patient_instructions`
+   * froze it when handed over; `sheet: null` while it was never delivered.
+   * Scoped by the attention's site: out of scope is `null`, like absent.
+   */
+  private async findPatientInstructions(
+    encounterId: string,
+    sites: SiteScopeFilter,
+  ): Promise<DocumentSubject | null> {
+    const row = await this.prisma.encounter.findFirst({
+      where: {
+        id: encounterId,
+        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+      },
+      select: {
+        id: true,
+        siteId: true,
+        startedAt: true,
+        ageYears: true,
+        ageMonths: true,
+        practitioner: { select: PRACTITIONER_SELECT },
+        patient: { select: { ...PATIENT_SELECT, mergedInto: { select: PATIENT_SELECT } } }, // prettier-ignore
+        patientInstructions: { select: { delivered: true, deliveredAt: true } },
+        prescriptions: {
+          where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
+          select: { id: true },
+        },
+      },
+    });
+    if (!row) return null;
+
+    const delivered = row.patientInstructions?.delivered;
+    const text = isRecord(delivered) && isRecord(delivered.text) ? delivered.text : null; // prettier-ignore
+    const medications: unknown[] = isRecord(delivered) && Array.isArray(delivered.medications) ? delivered.medications : []; // prettier-ignore
+    const said = (value: unknown): string => (typeof value === 'string' ? value : ''); // prettier-ignore
+    const maybe = (value: unknown): string | null => (typeof value === 'string' ? value : null); // prettier-ignore
+    return {
+      kind: 'PATIENT_INSTRUCTIONS',
+      data: {
+        subjectId: row.id,
+        siteId: row.siteId,
+        encounterStartedAt: row.startedAt,
+        patient: toPatient(chartOfRecord(row.patient), row.ageYears, row.ageMonths), // prettier-ignore
+        physician: toPractitioner(row.practitioner),
+        deliveredAt: row.patientInstructions?.deliveredAt ?? null,
+        outdated:
+          isRecord(delivered) &&
+          [...(Array.isArray(delivered.prescriptionIds) ? delivered.prescriptionIds : [])].map(String).sort().join() !== // prettier-ignore
+            row.prescriptions
+              .map((p) => p.id)
+              .sort()
+              .join(),
+        sheet:
+          text === null
+            ? null
+            : {
+                condition: said(text.condition),
+                avoid: said(text.avoid),
+                warningSigns: said(text.warningSigns),
+                returnWhen: said(text.returnWhen),
+                medications: medications.filter(isRecord).map((m) => ({
+                  drug: said(m.drug),
+                  dose: maybe(m.dose),
+                  frequency: maybe(m.frequency),
+                  route: maybe(m.route),
+                  days: maybe(m.days),
+                  total: maybe(m.total),
+                  instructions: maybe(m.instructions),
+                })),
+              },
       },
     };
   }

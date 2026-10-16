@@ -1,0 +1,226 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import {
+  ACCESS_AUDIT_RECORDER,
+  type AccessAuditRecorder,
+  type AuditAction,
+} from '../../../shared/audit/access-audit.port';
+import {
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../domain/assistant.errors';
+import {
+  initialText,
+  medicationOf,
+  sheetSentences,
+  type SheetMedication,
+  type SheetText,
+} from '../domain/patient-instructions';
+import {
+  readabilityOf,
+  type Readability,
+} from '../domain/patient-instructions-readability';
+import {
+  PatientInstructionsNotAvailableError,
+  PatientInstructionsStaleError,
+} from '../domain/patient-instructions.errors';
+
+import {
+  PATIENT_INSTRUCTIONS_RESOURCE_TYPE,
+  PATIENT_INSTRUCTIONS_STORE,
+  type PatientInstructionsStore,
+  type SheetFacts,
+  type SheetSites,
+  type StoredSheet,
+} from './patient-instructions.port';
+
+export const PATIENT_INSTRUCTIONS_CLOCK = Symbol('PATIENT_INSTRUCTIONS_CLOCK');
+export type PatientInstructionsClock = () => Date;
+
+/**
+ * Who asks, with the sites of `record:read` and of `record:write` as their
+ * grants resolve them. NOT intersected with the assistant's site switch: the
+ * sheet is read and written with the assistant off (E22).
+ */
+export interface SheetRequester {
+  userId: string;
+  readSites: SheetSites;
+  writeSites: SheetSites;
+  ip?: string;
+  userAgent?: string;
+}
+
+/** AS-405. The five sections, in the order the patient reads them. */
+export interface SheetSections extends SheetText {
+  medications: SheetMedication[];
+}
+
+export interface SheetView {
+  encounterId: string;
+  patientName: string;
+  practitionerName: string;
+  clinicalDate: string;
+  sections: SheetSections;
+  readability: Readability | null;
+  /** AS-408. 0 while nothing was saved. */
+  revision: number;
+  /** D-273 §2. Only the attention's own professional edits and delivers. */
+  editable: boolean;
+  deliveredAt: Date | null;
+  /** AS-418. Delivered from recetas that are no longer the issued ones. */
+  outdated: boolean;
+}
+
+/**
+ * E22 (AS-405 to AS-410). The sheet the patient takes home: shown from the
+ * signed note and the issued receta, saved by its professional, delivered
+ * whole. No model is asked here; the proposal is AS-411's.
+ */
+@Injectable()
+export class PatientInstructionsService {
+  constructor(
+    @Inject(PATIENT_INSTRUCTIONS_STORE) private readonly store: PatientInstructionsStore, // prettier-ignore
+    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    @Inject(PATIENT_INSTRUCTIONS_CLOCK) private readonly now: PatientInstructionsClock, // prettier-ignore
+  ) {}
+
+  /** AS-405, AS-406, AS-407, AS-409. */
+  async view(
+    encounterId: string,
+    requester: SheetRequester,
+  ): Promise<SheetView> {
+    const found = await this.signed(encounterId, requester.readSites);
+    await this.trail(encounterId, requester, 'READ');
+    return this.viewOf(found, await this.store.stored(encounterId), requester);
+  }
+
+  /** AS-408. The four sections; the medicines are never the caller's. */
+  async save(
+    encounterId: string,
+    text: SheetText,
+    revision: number,
+    requester: SheetRequester,
+  ): Promise<SheetView> {
+    const found = await this.ownSigned(encounterId, requester);
+    const stored = await this.write(found, revision, text, false, requester);
+    await this.trail(encounterId, requester, 'UPDATE');
+    return this.viewOf(found, stored, requester);
+  }
+
+  /**
+   * AS-410. The sheet as it stands —saved, or as first proposed— with the
+   * medicines of this instant and its readability, kept whole.
+   */
+  async deliver(
+    encounterId: string,
+    revision: number,
+    requester: SheetRequester,
+  ): Promise<SheetView> {
+    const found = await this.ownSigned(encounterId, requester);
+    const stored = await this.store.stored(encounterId);
+    const text = stored?.text ?? initialText(found.warningSigns);
+    const written = await this.write(found, revision, text, true, requester);
+    await this.trail(encounterId, requester, 'UPDATE');
+    return this.viewOf(found, written, requester);
+  }
+
+  private async write(
+    found: SheetFacts,
+    revision: number,
+    text: SheetText,
+    delivering: boolean,
+    requester: SheetRequester,
+  ): Promise<StoredSheet> {
+    const medications = found.lines.map(medicationOf);
+    const written = await this.store.save({
+      encounterId: found.encounterId,
+      revision,
+      text,
+      delivered: delivering
+        ? { text, medications, readability: readabilityOf(sheetSentences(text, medications)), prescriptionIds: found.prescriptionIds } // prettier-ignore
+        : null,
+      by: requester.userId,
+      at: this.now(),
+    });
+    if (written === null) throw new PatientInstructionsStaleError();
+    return written;
+  }
+
+  private viewOf(
+    found: SheetFacts,
+    stored: StoredSheet | null,
+    requester: SheetRequester,
+  ): SheetView {
+    const text = stored?.text ?? initialText(found.warningSigns);
+    const medications = found.lines.map(medicationOf);
+    return {
+      encounterId: found.encounterId,
+      patientName: found.patientName,
+      practitionerName: found.practitionerName,
+      clinicalDate: found.clinicalDate,
+      sections: {
+        condition: text.condition,
+        medications,
+        avoid: text.avoid,
+        warningSigns: text.warningSigns,
+        returnWhen: text.returnWhen,
+      },
+      readability: readabilityOf(sheetSentences(text, medications)),
+      revision: stored?.revision ?? 0,
+      editable:
+        found.practitionerUserId === requester.userId &&
+        inScope(requester.writeSites, found.siteId),
+      deliveredAt: stored?.deliveredAt ?? null,
+      // AS-418 (review G2). The recetas changed since it was handed over.
+      outdated:
+        stored?.delivered != null &&
+        !sameIds(stored.delivered.prescriptionIds ?? [], found.prescriptionIds),
+    };
+  }
+
+  /** EN-121. Absent and out of reach are one answer; unsigned is another. */
+  private async signed(
+    encounterId: string,
+    sites: SheetSites,
+  ): Promise<SheetFacts> {
+    const found = await this.store.facts(encounterId, sites);
+    if (!found) throw new AssistantEncounterNotFoundError();
+    if (!found.noteSigned) throw new PatientInstructionsNotAvailableError();
+    return found;
+  }
+
+  private async ownSigned(
+    encounterId: string,
+    requester: SheetRequester,
+  ): Promise<SheetFacts> {
+    const found = await this.signed(encounterId, requester.writeSites);
+    if (found.practitionerUserId !== requester.userId) {
+      throw new AssistantNotEncounterOwnerError();
+    }
+    return found;
+  }
+
+  private async trail(
+    encounterId: string,
+    requester: SheetRequester,
+    action: AuditAction,
+  ): Promise<void> {
+    await this.audit.record({
+      userId: requester.userId,
+      resourceType: PATIENT_INSTRUCTIONS_RESOURCE_TYPE,
+      resourceId: encounterId,
+      action,
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
+  }
+}
+
+/** Whether a site scope reaches the attention's site. */
+function inScope(sites: SheetSites, siteId: string): boolean {
+  return sites === 'all' || sites.includes(siteId);
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && [...a].sort().join() === [...b].sort().join();
+}

@@ -375,6 +375,40 @@ export interface ClinicalFormPrintData {
   sections: readonly { title: string; text: string }[];
 }
 
+/** AS-410. One medicine of the delivered sheet, as the receta said it. */
+export interface PatientInstructionsMedication {
+  drug: string;
+  dose: string | null;
+  frequency: string | null;
+  route: string | null;
+  days: string | null;
+  total: string | null;
+  instructions: string | null;
+}
+
+/**
+ * AS-410 (E22). The patient's sheet AS DELIVERED: what `patient_instructions`
+ * froze when it was handed over. `sheet` is null while it was never delivered.
+ */
+export interface PatientInstructionsPrintData {
+  /** The attention's id. */
+  subjectId: string;
+  siteId: string;
+  encounterStartedAt: Date;
+  patient: PatientIdentity;
+  physician: PractitionerIdentity;
+  deliveredAt: Date | null;
+  /** AS-418. The issued recetas differ from those it was delivered from. */
+  outdated: boolean;
+  sheet: {
+    condition: string;
+    medications: readonly PatientInstructionsMedication[];
+    avoid: string;
+    warningSigns: string;
+    returnWhen: string;
+  } | null;
+}
+
 /**
  * DOC-121 (D-203 §4). One report of an exam of the attention, as it stood when
  * the copy was authorised: its values and its conclusion; and whether it was
@@ -471,7 +505,8 @@ export type DocumentSubject =
   | { kind: 'INVOICE_RIDE'; data: InvoicePrintData }
   | { kind: 'ENCOUNTER_SUMMARY'; data: EncounterSummaryPrintData }
   | { kind: 'CREDIT_NOTE_RIDE'; data: CreditNotePrintData }
-  | { kind: 'CLINICAL_FORM'; data: ClinicalFormPrintData };
+  | { kind: 'CLINICAL_FORM'; data: ClinicalFormPrintData }
+  | { kind: 'PATIENT_INSTRUCTIONS'; data: PatientInstructionsPrintData };
 
 /** One subject, looked up within the caller's own site scope (DOC-012). */
 export interface SubjectQuery {

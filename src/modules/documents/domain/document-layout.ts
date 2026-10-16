@@ -22,6 +22,7 @@ import type { DocumentTemplate } from './document-template';
 import type {
   CertificatePrintData,
   ClinicalFormPrintData,
+  PatientInstructionsPrintData,
   CreditNotePrintData,
   DocumentContext,
   DocumentSubject,
@@ -2058,6 +2059,86 @@ export function composeClinicalFormLayout(
   };
 }
 
+/**
+ * AS-410 (E22). The patient's sheet as delivered: the five sections in the
+ * order the patient reads them, each medicine as the receta said it. Not
+ * signed, not confidential beyond any paper that names a patient.
+ */
+export function composePatientInstructionsLayout(
+  data: PatientInstructionsPrintData,
+  context: DocumentContext,
+  template: DocumentTemplate,
+): DocumentLayout {
+  const sheet = data.sheet ?? {
+    condition: '',
+    medications: [],
+    avoid: '',
+    warningSigns: '',
+    returnWhen: '',
+  };
+  const prose = (title: string, text: string): Block[] =>
+    text.trim() === ''
+      ? []
+      : [
+          { kind: 'heading', text: title },
+          ...text
+            .split('\n')
+            .filter((line) => line.trim() !== '')
+            .map((line): Block => ({ kind: 'paragraph', text: line.trim() })),
+        ];
+  const medicines: Block[] =
+    sheet.medications.length === 0
+      ? []
+      : [
+          { kind: 'heading', text: 'Sus medicamentos' },
+          {
+            kind: 'table',
+            columns: [
+              { header: 'Medicamento', width: 0.34 },
+              { header: 'Cuánto y cada cuánto', width: 0.46 },
+              { header: 'Cuántos días', width: 0.2 },
+            ],
+            rows: sheet.medications.map((m) => [
+              [m.drug, m.total].filter(Boolean).join('\n'),
+              [m.dose, m.frequency, m.route, m.instructions].filter(Boolean).join('\n'), // prettier-ignore
+              m.days ?? '',
+            ]),
+          },
+        ];
+
+  const blocks: Block[] = [
+    {
+      kind: 'strip',
+      entries: [
+        { label: 'Fecha', value: ecuadorianDateAndMinute(data.deliveredAt ?? data.encounterStartedAt) }, // prettier-ignore
+        { label: 'Sede', value: context.siteName },
+        { label: 'Historia clínica', value: data.patient.mrn },
+      ],
+    },
+    { kind: 'heading', text: 'Paciente' },
+    patientBlock(data.patient, [
+      { label: 'Le atendió', value: data.physician.fullName },
+    ]),
+    ...prose('Lo que tiene', sheet.condition),
+    ...medicines,
+    ...prose('Qué evitar', sheet.avoid),
+    ...prose('Signos de alarma: vuelva enseguida si tiene', sheet.warningSigns),
+    ...prose('Cuándo volver', sheet.returnWhen),
+  ];
+
+  return {
+    frame: composeFrame(context, template, {
+      kind: 'PATIENT_INSTRUCTIONS',
+      title: 'INDICACIONES PARA EL PACIENTE',
+      reference: null,
+      confidential: true,
+      verificationCode: null,
+    }),
+    blocks,
+    tearOff: null,
+  };
+}
+
 /** The one entry point: a subject and a template in, a layout out. */
 export function composeLayout(
   subject: DocumentSubject,
@@ -2079,5 +2160,7 @@ export function composeLayout(
       return composeCreditNoteLayout(subject.data, context, template);
     case 'CLINICAL_FORM':
       return composeClinicalFormLayout(subject.data, context, template);
+    case 'PATIENT_INSTRUCTIONS':
+      return composePatientInstructionsLayout(subject.data, context, template); // prettier-ignore
   }
 }

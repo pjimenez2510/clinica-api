@@ -133,6 +133,13 @@ export const VERSIONED_TABLES: Readonly<Record<string, VersionedTablePath>> = {
     redactedColumns: ['risk_group'],
     redactedInLists: { doses: ['riskGroup'] },
   },
+  // AS-408, AS-410. The sheet the patient took home: one per attention,
+  // archived by `encounter_id`, nothing about anybody else.
+  patient_instructions: {
+    resourceIdsOf: standingEncountersOf,
+    omittedBecause: null,
+    clinical: 'encounter',
+  },
   // EN-096. Whether supplements were prescribed: nothing about anybody else.
   encounter_supplement: {
     resourceIdsOf: standingEncountersOf,
