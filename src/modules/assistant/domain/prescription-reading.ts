@@ -506,8 +506,9 @@ export function choosePresentation(
       const declared = perVolumeOf(presentation.concentration);
       return declared !== null && declared.amount === Number(perVolume[1]!.replace(',', '.')) && declared.volume === Number(perVolume[2]!.replace(',', '.')) && presentationFor(presentation, { form: said.form, strength: null }) !== null; // prettier-ignore
     });
-    // With none or several, it is read as unsaid, as a bare figure is.
-    if (same.length !== 1) return choosePresentation(presentations, modelChoice, { form: said.form, strength: null }); // prettier-ignore
+    // With none or several, none (revisión clínica G-E): two figures said are no
+    // strength to replace with another presentation's.
+    if (same.length !== 1) return { chosen: null, strength: null, strengthDeduced: false, gap: same.length === 0 ? 'none' : 'several' }; // prettier-ignore
     const only = same[0]!;
     return { chosen: presentationFor(only, { form: said.form, strength: only.concentration }), strength: only.concentration, strengthDeduced: true, gap: null }; // prettier-ignore
   }

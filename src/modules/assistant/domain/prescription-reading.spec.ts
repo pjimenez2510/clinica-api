@@ -628,9 +628,9 @@ describe('what was said, matched to the cuadro (AS-393 to AS-395)', () => {
     expect(deduced.chosen).toMatchObject({ form: 'SYRUP', concentration: '160 mg/5 mL', route: 'O - Oral' }); // prettier-ignore
     // None of the cuadro's: nothing is guessed.
     expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '200 en 5' }).chosen).toBeNull(); // prettier-ignore
-    // Revisión de código: with none, it goes on as unsaid — the only syrup keeps its form and route.
+    // Revisión clínica G-E: two figures said that no presentation has leave none chosen — never another concentration.
     const one = [{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '120 mg/5 mL', route: 'O - Oral' }]; // prettier-ignore
-    expect(choosePresentation(one, undefined, { form: 'SYRUP', strength: '160 en 5' })).toMatchObject({ strength: null, chosen: { form: 'SYRUP', route: 'O - Oral' } }); // prettier-ignore
+    expect(choosePresentation(one, undefined, { form: 'SYRUP', strength: '160 en 5' })).toMatchObject({ chosen: null, strength: null, gap: 'none' }); // prettier-ignore
     // A fraction is no strength per volume; nor a «mcg» the unit was not said of.
     expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '160/5' }).strengthDeduced).toBe(false); // prettier-ignore
     expect(choosePresentation([{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '160 mcg/5 mL', route: 'O - Oral' }], undefined, { form: 'SYRUP', strength: '160 en 5' }).strength).toBeNull(); // prettier-ignore
