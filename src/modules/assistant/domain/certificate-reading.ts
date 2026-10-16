@@ -27,6 +27,11 @@ const TYPES: readonly { type: SaidCertificateType; said: RegExp }[] = [
     said: /certificado\s+(?:m[eé]dico\s+)?(?:de|por)\s+reposo/giu,
   },
   { type: 'ATTENDANCE', said: /certificado\s+de\s+asistencia/giu },
+  // AS-385. «Le doy certificado por 3 días»: a rest, said by its days alone.
+  {
+    type: 'MEDICAL_REST',
+    said: /certificado(?:\s+m[eé]dico)?(?=\s+por\s+(?:\d{1,2}|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+d[ií]as?\b)/giu,
+  },
 ];
 
 /**
