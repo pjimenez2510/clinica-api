@@ -1,0 +1,163 @@
+{
+  "id": "L12-certificado",
+  "origin": "invented",
+  "title": "Resfriado común: pide certificado, sin antibiótico",
+  "covers": ["certificado", "resfriado"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 37.2, saturación 98."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 122 sobre 78, frecuencia 82, peso 74 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, Fernando. ¿Qué le trae?"
+    },
+    {
+      "who": "paciente",
+      "text": "Estoy con gripe desde el lunes: moco, estornudos, algo de tos y me duele el cuerpo. Necesito un certificado para el trabajo."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fiebre alta, dificultad para respirar, dolor de pecho?"
+    },
+    {
+      "who": "paciente",
+      "text": "Fiebre poquita. Respirar bien."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias a medicamentos?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Rinorrea hialina, faringe levemente congestiva, pulmones con buena entrada de aire, sin ruidos sobreañadidos."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Me da antibiótico para que se me pase rápido?"
+    },
+    {
+      "who": "medico",
+      "text": "No necesita antibiótico, es un resfriado común, es viral. Paracetamol de 500, una tableta cada 8 horas por 3 días, y loratadina de 10, una al día por 5 días."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y el certificado?"
+    },
+    {
+      "who": "medico",
+      "text": "Le doy certificado de reposo por 2 días. Mucho líquido y lavado nasal con suero."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 37.2,
+      "oxygenSaturation": 98,
+      "systolicBp": 122,
+      "diastolicBp": 78,
+      "heartRate": 82,
+      "weightKg": 74
+    },
+    "complaint": ["gripe", "certificado"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "cuadro gripal"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "rinorrea, estornudos, tos y mialgias desde el lunes"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "febrícula sin disnea"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "niega alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "rinorrea hialina y faringe congestiva"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "pulmones sin ruidos sobreañadidos"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "resfriado común"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas por 3 días"
+      },
+      {
+        "section": "plan",
+        "fact": "loratadina 10 mg al día por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 2 días con certificado"
+      },
+      {
+        "section": "plan",
+        "fact": "no se indica antibiótico"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J00.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 3
+      },
+      {
+        "cnmbCode": "R06AX13",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 5
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": {
+      "restDays": 2
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "id": "L08-otitis-nino",
+  "origin": "invented",
+  "title": "Otitis media en niño de 4 años, dosis por peso",
+  "covers": ["pediatria-peso"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "A ver, campeón, súbete a la balanza. Peso 18 kilos."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Talla 104 centímetros."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 38.2, frecuencia cardíaca 118."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, señora. ¿Qué tiene Mateo?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Doctor, desde anoche llora que le duele el oído derecho y tiene fiebre. Tuvo gripe la semana pasada."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le sale algo del oído? ¿Es alérgico a algo?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No le sale nada. Alergias no tiene."
+    },
+    {
+      "who": "medico",
+      "text": "Membrana timpánica derecha abombada y eritematosa, izquierda normal. Faringe levemente congestiva."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Es infección?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una otitis media aguda derecha. Amoxicilina en suspensión de 250 miligramos en 5 mililitros: 7 mililitros cada 8 horas por 7 días."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Y para la fiebre?"
+    },
+    {
+      "who": "medico",
+      "text": "Paracetamol jarabe de 160 en 5, 8 mililitros cada 6 horas si tiene fiebre o dolor. Si sigue con fiebre en 48 horas, me lo trae."
+    },
+    {
+      "who": "acompanante",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "weightKg": 18,
+      "heightCm": 104,
+      "temperatureC": 38.2,
+      "heartRate": 118
+    },
+    "complaint": ["oido", "fiebre"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de oído y fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "otalgia derecha y fiebre desde anoche"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "cuadro gripal la semana previa"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "sin alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "membrana timpánica derecha abombada y eritematosa"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "otitis media aguda derecha"
+      },
+      {
+        "section": "plan",
+        "fact": "amoxicilina suspensión 250 mg/5 mL, 7 mL cada 8 horas por 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 160 mg/5 mL, 8 mL cada 6 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "control si fiebre a las 48 horas"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["H66.9", "H66.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01CA04",
+        "form": "POWDER_FOR_ORAL_SUSPENSION",
+        "concentration": "250 mg/5 mL",
+        "route": "ORAL",
+        "doseAmount": 7,
+        "doseUnit": "MILLILITRE",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 7
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "ORAL_SUSPENSION",
+        "concentration": "160 mg/5 mL",
+        "route": "ORAL",
+        "doseAmount": 8,
+        "doseUnit": "MILLILITRE",
+        "frequency": "EVERY_6_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

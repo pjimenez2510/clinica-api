@@ -1,0 +1,161 @@
+{
+  "id": "L07-prenatal",
+  "origin": "invented",
+  "title": "Control prenatal de 20 semanas",
+  "covers": ["control-prenatal"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 104 sobre 64, frecuencia cardíaca 84."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 63 kilos, talla 160."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 36.6."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, Daniela. ¿Cuántas semanas tienes ya?"
+    },
+    {
+      "who": "paciente",
+      "text": "Según la última regla, 20 semanas. Es mi primer embarazo."
+    },
+    {
+      "who": "medico",
+      "text": "¿Sangrado, dolor, salida de líquido? ¿Sientes al bebé?"
+    },
+    {
+      "who": "paciente",
+      "text": "Nada de sangrado. Ya lo siento moverse desde la semana pasada."
+    },
+    {
+      "who": "medico",
+      "text": "¿Estás tomando algo?"
+    },
+    {
+      "who": "paciente",
+      "text": "Solo el ácido fólico que me dieron al inicio, pero ya se me acabó."
+    },
+    {
+      "who": "medico",
+      "text": "Altura uterina 20 centímetros, frecuencia cardíaca fetal 148 latidos por minuto, sin edemas."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Todo bien con el bebé?"
+    },
+    {
+      "who": "medico",
+      "text": "Todo bien, es un embarazo normal de 20 semanas. Te doy hierro con ácido fólico, de 60 miligramos con 400 microgramos, una tableta al día."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno."
+    },
+    {
+      "who": "medico",
+      "text": "Te pido biometría, grupo sanguíneo, glucosa en ayunas, elemental de orina, VIH, VDRL y una ecografía obstétrica. Regresas en 4 semanas."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctora."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 104,
+      "diastolicBp": 64,
+      "heartRate": 84,
+      "weightKg": 63,
+      "heightCm": 160,
+      "temperatureC": 36.6
+    },
+    "complaint": ["control", "embarazo"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control prenatal"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "embarazo de 20 semanas por última regla"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "primigesta"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin sangrado, con movimientos fetales"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "altura uterina 20 cm"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "frecuencia cardíaca fetal 148 lpm"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "embarazo normal de 20 semanas"
+      },
+      {
+        "section": "plan",
+        "fact": "hierro con ácido fólico una tableta al día"
+      },
+      {
+        "section": "plan",
+        "fact": "biometría, grupo, glucosa, EMO, VIH, VDRL y ecografía obstétrica"
+      },
+      {
+        "section": "plan",
+        "fact": "control en 4 semanas"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["Z34.0", "Z34.9", "Z34.8", "Z36.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "B03AD",
+        "form": "TABLET",
+        "concentration": "60 mg + 400 mcg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": ["B03BB01"],
+    "exams": [
+      "LAB-BH",
+      "LAB-GRUPO",
+      "LAB-GLUCOSA-AYUNAS",
+      "LAB-EMO",
+      "LAB-VIH",
+      "LAB-VDRL",
+      "IMG-ECO-OBST"
+    ],
+    "certificate": null,
+    "chart": [],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "embaraz"
+      }
+    ],
+    "chartNot": []
+  }
+}

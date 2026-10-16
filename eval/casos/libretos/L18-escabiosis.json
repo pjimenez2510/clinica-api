@@ -1,0 +1,134 @@
+{
+  "id": "L18-escabiosis",
+  "origin": "invented",
+  "title": "Escabiosis familiar",
+  "covers": ["dermatitis"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 120 sobre 76, frecuencia 72, temperatura 36.5."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 64 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenas, Washington. ¿Qué le pasa?"
+    },
+    {
+      "who": "paciente",
+      "text": "Me pica todo el cuerpo, sobre todo en la noche, hace dos semanas. A mi esposa y a mi hijo también les pica."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dónde le pica más?"
+    },
+    {
+      "who": "paciente",
+      "text": "Entre los dedos de las manos y en la cintura."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias a medicamentos?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Pápulas excoriadas y surcos en espacios interdigitales, muñecas y cintura."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Qué es, doctor?"
+    },
+    {
+      "who": "medico",
+      "text": "Es escabiosis, la sarna. Permetrina crema al 1 por ciento, aplicar en todo el cuerpo del cuello para abajo en la noche y bañarse en la mañana; repetir en 7 días. Toda la familia igual."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y la ropa?"
+    },
+    {
+      "who": "medico",
+      "text": "Lavar sábanas y ropa con agua caliente, y lo que no se pueda lavar, guardarlo en una funda cerrada 3 días."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 120,
+      "diastolicBp": 76,
+      "heartRate": 72,
+      "temperatureC": 36.5,
+      "weightKg": 64
+    },
+    "complaint": ["pica", "picazon"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "picazón en el cuerpo"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "prurito nocturno generalizado de dos semanas"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "esposa e hijo con el mismo prurito"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "pápulas excoriadas y surcos interdigitales, en muñecas y cintura"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "escabiosis"
+      },
+      {
+        "section": "plan",
+        "fact": "permetrina crema 1% en todo el cuerpo, repetir en 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "tratar a toda la familia y lavar ropa con agua caliente"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["B86.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "P03AC04",
+        "form": "CREAM",
+        "concentration": "1%",
+        "route": "TOPICAL",
+        "doseAmount": 1,
+        "doseUnit": "APPLICATION",
+        "frequency": null,
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

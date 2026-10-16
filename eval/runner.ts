@@ -51,6 +51,12 @@ export interface Attempt extends Omit<CallKey, 'provider'> {
   /** What the ceiling counted: the cost, or the worst case when unknown. */
   costUsd: number;
   model: string;
+  /** AS-335. Which reading of the product the attempt was, and its tokens. */
+  purpose?: string;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  cacheReadTokens?: number | null;
+  cacheWriteTokens?: number | null;
 }
 
 export interface CallResult {
@@ -138,6 +144,11 @@ export class TaggingStore implements AiRunStore {
       latencyMs: run.latencyMs,
       costUsd: run.costUsd ?? run.worstCaseUsd,
       model: run.model,
+      purpose: run.purpose,
+      inputTokens: run.inputTokens,
+      outputTokens: run.outputTokens,
+      cacheReadTokens: run.cacheReadTokens,
+      cacheWriteTokens: run.cacheWriteTokens,
     });
   }
 

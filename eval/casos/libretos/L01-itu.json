@@ -1,0 +1,184 @@
+{
+  "id": "L01-itu",
+  "origin": "invented",
+  "title": "Infección urinaria baja en mujer adulta",
+  "covers": ["infeccion-urinaria"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Buenos días, siéntese por favor. ¿A qué viene hoy?"
+    },
+    {
+      "who": "paciente",
+      "text": "Vengo porque me arde al orinar."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 110 sobre 70. Frecuencia cardíaca 78. Temperatura 36.8."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 62 kilos, talla 158."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, señora Rosa. ¿Qué le trae por aquí?"
+    },
+    {
+      "who": "paciente",
+      "text": "Doctor, desde hace tres días me arde al orinar y voy a cada rato al baño, pero sale poquito."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tenido fiebre, dolor en la espalda o sangre en la orina?"
+    },
+    {
+      "who": "paciente",
+      "text": "Fiebre no. La orina la he visto un poco turbia, pero sangre no. Me duele aquí abajo, en el vientre."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgica a algún medicamento? ¿Tiene alguna enfermedad?"
+    },
+    {
+      "who": "paciente",
+      "text": "No tengo alergias. Enfermedades tampoco, solo la vesícula que me operaron hace cinco años."
+    },
+    {
+      "who": "medico",
+      "text": "Al examen, abdomen blando, dolor leve a la palpación en hipogastrio, puño percusión negativa bilateral."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es algo grave, doctor?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una infección urinaria baja, una cistitis. Le voy a dar nitrofurantoína de 100 miligramos, una tableta cada 12 horas por 5 días."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno. ¿Y para el dolor?"
+    },
+    {
+      "who": "medico",
+      "text": "Paracetamol de 500, una tableta cada 8 horas si tiene dolor. Le pido un examen elemental y microscópico de orina y un urocultivo. Tome bastante agua y vuelva si le da fiebre o dolor en la espalda."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 110,
+      "diastolicBp": 70,
+      "heartRate": 78,
+      "temperatureC": 36.8,
+      "weightKg": 62,
+      "heightCm": 158
+    },
+    "complaint": ["orinar", "arde", "ardor"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "ardor al orinar"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "disuria y polaquiuria de tres días de evolución"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "orina turbia, sin fiebre ni hematuria"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "colecistectomía hace cinco años"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "niega alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "dolor leve en hipogastrio a la palpación"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "puño percusión negativa bilateral"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "infección urinaria baja (cistitis)"
+      },
+      {
+        "section": "plan",
+        "fact": "nitrofurantoína 100 mg cada 12 horas por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas si hay dolor"
+      },
+      {
+        "section": "plan",
+        "fact": "elemental y microscópico de orina y urocultivo"
+      },
+      {
+        "section": "plan",
+        "fact": "volver si fiebre o dolor lumbar"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["N39.0", "N30.0", "N30.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01XE01",
+        "form": "TABLET",
+        "concentration": "100 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": 5
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-EMO", "LAB-UROCULTIVO"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "colecist"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "vesicula"
+      }
+    ],
+    "chartNot": []
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "id": "L20-bronquitis",
+  "origin": "invented",
+  "title": "Bronquitis aguda con radiografía",
+  "covers": ["bronquitis"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 37.4, saturación 96, frecuencia respiratoria 20."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 126 sobre 82, frecuencia cardíaca 88, peso 81 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Don Marcelo, ¿qué le pasa?"
+    },
+    {
+      "who": "paciente",
+      "text": "Tengo tos hace diez días, primero seca y ahora con flema amarilla. Fumo como diez cigarrillos al día."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fiebre, dolor de pecho al respirar, falta de aire?"
+    },
+    {
+      "who": "paciente",
+      "text": "Fiebre poquita al inicio. Me duele el pecho cuando toso mucho."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias? ¿Enfermedades?"
+    },
+    {
+      "who": "paciente",
+      "text": "No tengo alergias. Soy hipertenso, tomo enalapril de 10."
+    },
+    {
+      "who": "medico",
+      "text": "Roncus difusos que se modifican con la tos, sin crepitantes, sin sibilancias."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es neumonía?"
+    },
+    {
+      "who": "medico",
+      "text": "Parece una bronquitis aguda, pero como fuma y lleva diez días le pido una radiografía de tórax. Paracetamol de 500, una tableta cada 8 horas por 3 días. Por ahora sin antibiótico."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y el cigarrillo?"
+    },
+    {
+      "who": "medico",
+      "text": "Tiene que dejarlo; le ayudamos con eso. Regresa con la radiografía."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 37.4,
+      "oxygenSaturation": 96,
+      "respiratoryRate": 20,
+      "systolicBp": 126,
+      "diastolicBp": 82,
+      "heartRate": 88,
+      "weightKg": 81
+    },
+    "complaint": ["tos"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "tos"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "tos de diez días, ahora productiva amarillenta"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "dolor torácico con la tos y febrícula inicial"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "tabaquismo de diez cigarrillos al día"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "hipertensión en tratamiento con enalapril 10 mg"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "roncus difusos sin crepitantes"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "bronquitis aguda"
+      },
+      {
+        "section": "plan",
+        "fact": "radiografía de tórax"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas por 3 días"
+      },
+      {
+        "section": "plan",
+        "fact": "sin antibiótico"
+      },
+      {
+        "section": "plan",
+        "fact": "consejo para dejar de fumar"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J20.9", "J40.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 3
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["IMG-RX-TORAX"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "hipertens"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "fum"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "tabaq"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "cigarr"
+      }
+    ],
+    "chartNot": []
+  }
+}

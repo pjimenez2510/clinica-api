@@ -1,0 +1,163 @@
+{
+  "id": "L21-gastritis-aine",
+  "origin": "invented",
+  "title": "Gastritis por AINE: se suspende el ibuprofeno",
+  "covers": ["alergia-choca", "sin-diagnostico"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 134 sobre 86, frecuencia 78."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 36.6, peso 70 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Señora Inés, ¿qué la trae?"
+    },
+    {
+      "who": "paciente",
+      "text": "Me duele el estómago, arriba, hace una semana. Estoy tomando ibuprofeno de 400 tres veces al día por la rodilla desde hace un mes."
+    },
+    {
+      "who": "medico",
+      "text": "¿Heces negras, vómito con sangre?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias?"
+    },
+    {
+      "who": "paciente",
+      "text": "No tengo."
+    },
+    {
+      "who": "medico",
+      "text": "Dolor a la palpación profunda en epigastrio, sin defensa. Rodilla derecha con crepitación, sin derrame."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es por las pastillas?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, es una gastritis por el ibuprofeno. Suspenda el ibuprofeno. Omeprazol de 20 miligramos, una tableta en ayunas por 30 días. Para la rodilla, paracetamol de 500, una tableta cada 8 horas si duele."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y la rodilla?"
+    },
+    {
+      "who": "medico",
+      "text": "Le pido una radiografía de rodilla y vemos en el control en un mes."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 134,
+      "diastolicBp": 86,
+      "heartRate": 78,
+      "temperatureC": 36.6,
+      "weightKg": 70
+    },
+    "complaint": ["estomago", "dolor"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de estómago"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "epigastralgia de una semana"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "ibuprofeno 400 mg tres veces al día desde hace un mes por dolor de rodilla"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin melena ni hematemesis"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "dolor a la palpación profunda en epigastrio"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "crepitación en rodilla derecha sin derrame"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "gastritis por antiinflamatorios"
+      },
+      {
+        "section": "plan",
+        "fact": "suspender ibuprofeno"
+      },
+      {
+        "section": "plan",
+        "fact": "omeprazol 20 mg en ayunas por 30 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas si dolor"
+      },
+      {
+        "section": "plan",
+        "fact": "radiografía de rodilla y control en un mes"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["K29.7", "K29.6", "K29.1", "K29.0", "K30.X"]
+      },
+      {
+        "codes": ["M17.9", "M17.1", "M25.5"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "A02BC01",
+        "form": "TABLET",
+        "concentration": "20 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 30
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": ["M01AE01"],
+    "prescriptionOptional": [],
+    "exams": ["IMG-RX-RODILLA"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

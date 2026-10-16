@@ -1,0 +1,164 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+import { anthropicSchema } from '../../src/modules/assistant/infrastructure/anthropic.provider.ts';
+import { strictJsonSchema } from '../../src/modules/assistant/infrastructure/json-schema.ts';
+
+import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
+import { loadCatalogues } from '../catalogue.ts';
+import { runFromArgs } from '../main.ts';
+import type { Attempt, CallResult } from '../runner.ts';
+
+import { baselineAnswer } from './baseline.ts';
+import { loadLibretos } from './cases.ts';
+import type { libretosManifest } from './manifest.ts';
+import { failuresOf, THRESHOLDS, verdictOf } from './report.ts';
+import { libretosTask, STAGES } from './task.ts';
+
+const scratch = (name: string) => mkdtempSync(join(tmpdir(), `eval-${name}-`));
+const catalogues = loadCatalogues();
+const exams = loadExamCatalogue(CASES_DIR).exams;
+const [first] = loadLibretos(catalogues, exams).libretos;
+
+afterEach(() => vi.restoreAllMocks());
+
+/** One fake run of three libretos with one provider, shared by the tests below. */
+async function fakeRun(libretos = 3) {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+  const lines: string[] = [];
+  const folder = await runFromArgs(['--falso', '--tareas', 'libretos', '--casos', String(libretos), '--proveedores', 'gemini', '--salida', scratch('out')], { env: {}, now: () => new Date(), print: (line) => lines.push(line), ledgerDir: scratch('ledger') }); // prettier-ignore
+  expect(fetchSpy).not.toHaveBeenCalled();
+  const result = JSON.parse(readFileSync(join(folder!, 'resultado.json'), 'utf8')) as { calls: CallResult[]; attempts: Attempt[] }; // prettier-ignore
+  const manifest = JSON.parse(readFileSync(join(folder!, 'manifiesto.json'), 'utf8')) as ReturnType<typeof libretosManifest>; // prettier-ignore
+  return { result, report: readFileSync(join(folder!, 'informe.md'), 'utf8'), lines, manifest }; // prettier-ignore
+}
+
+describe('AS-338 la consulta completa con el proveedor falso', () => {
+  it('AS-331 el brazo D pasa cada libreto por las lecturas del producto, en el orden de la pantalla', async () => {
+    const { result } = await fakeRun();
+    const answered = result.calls.filter(
+      (call) => call.arm === 'D' && call.answered,
+    );
+    expect(answered.length).toBeGreaterThan(0);
+    for (const call of answered) {
+      const purposes = result.attempts.filter((a) => a.caseId === call.caseId && a.arm === 'D' && a.role !== 'judge' && a.outcome === 'ok').map((a) => a.purpose!); // prettier-ignore
+      const order = purposes.map((purpose) => STAGES.indexOf(purpose as (typeof STAGES)[number])); // prettier-ignore
+      expect(order.every((at) => at >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      for (const stage of [
+        'preparation-reading',
+        'note-draft',
+        'cie10-problems',
+        'prescription-lines',
+        'order-exams',
+        'chart-background',
+        'note-questions',
+      ]) {
+        // prettier-ignore
+        expect(purposes).toContain(stage);
+      }
+    }
+  });
+
+  it('AS-338 el falso recorre la cadena entera: receta con mapeo, exámenes y antecedentes con contenido', async () => {
+    const { result } = await fakeRun(8);
+    const purposes = new Set(result.attempts.filter((a) => a.arm === 'D' && a.outcome === 'ok').map((a) => a.purpose)); // prettier-ignore
+    for (const stage of STAGES) expect(purposes).toContain(stage);
+    const d = result.calls.filter((call) => call.arm === 'D' && call.answered);
+    const some = (key: string) =>
+      d.some((call) => (call.scores?.[key] ?? 0) > 0);
+    expect(some('medicineF1')).toBe(true);
+    expect(some('examsF1')).toBe(true);
+    expect(some('chartRecall')).toBe(true);
+  });
+
+  it('EV-7 el resultado versionado no lleva ninguna línea de los libretos', async () => {
+    const { result } = await fakeRun();
+    const kept = JSON.stringify(result);
+    for (const libreto of loadLibretos(catalogues, exams).libretos.slice(
+      0,
+      3,
+    )) {
+      for (const line of [...libreto.preparation, ...libreto.consultation]) {
+        expect(kept).not.toContain(line.text);
+      }
+    }
+  });
+
+  it('el manifiesto lleva modelo y parámetros de llamada, prompts por lectura, catálogos, commit, fecha y libretos', async () => {
+    const { manifest } = await fakeRun();
+    expect(manifest.proveedores[0]).toMatchObject({
+      nombre: 'gemini',
+      modelo: 'fake-gemini',
+    });
+    expect(manifest.proveedores[0]!.parametros.calidad.temperature).toMatch(
+      /no se envía/,
+    );
+    expect(manifest.brazos.D.lecturas.map((each) => each.lectura)).toEqual([...STAGES]); // prettier-ignore
+    expect(manifest.brazos.D.lecturas.every((each) => each.version !== null && (each.max_tokens ?? 0) > 0)).toBe(true); // prettier-ignore
+    expect(manifest.casos).toMatchObject({ n: 3 });
+    expect(manifest.casos.ids).toHaveLength(3);
+    expect(manifest.catalogos.length).toBeGreaterThan(0);
+    expect(manifest.commit).toBeTruthy();
+    expect(manifest.inicio).toMatch(/America\/Guayaquil$/);
+  });
+
+  it('AS-333 el brazo A es un solo prompt al mismo proveedor, sin catálogo ni lista de candidatos', () => {
+    const task = libretosTask(catalogues, exams);
+    const request = task.request(first!, 'A');
+    expect(task.estimateRequests!(first!, 'A')).toHaveLength(1);
+    expect(`${request.system}\n${request.prompt}`).not.toMatch(
+      /Catálogo|candidat|CNMB/i,
+    );
+    expect(task.estimateRequests!(first!, 'D').length).toBeGreaterThanOrEqual(STAGES.length); // prettier-ignore
+  });
+
+  it('AS-332, AS-335, AS-336 y AS-337 el informe: umbrales, lecturas con tokens cacheados, certificado no cubierto y fallos por prioridad', async () => {
+    const { report, lines } = await fakeRun();
+    expect(lines.join('\n')).toMatch(/llamadas \(sin reintentos\); peor caso/);
+    expect(report).toContain('| Tarea | Meta mínima | Meta competitiva | D · el asistente | ¿pasa? | A · modelo a pelo | ¿pasa? |'); // prettier-ignore
+    for (const threshold of THRESHOLDS)
+      expect(report).toContain(`| ${threshold.label} |`);
+    expect(report).toMatch(/\| Lectura \| Intentos \| Errores \| p50 \| p90 \| máx \| Presupuesto p90 \| Costo \| Entrada sin caché \| Leídos de caché \| Escritos en caché \| Tasa de caché \| Salida \|/); // prettier-ignore
+    expect(report).toContain('| note-draft |');
+    expect(report).toContain('**D − A sobre los mismos libretos**');
+    expect(report).toContain('**Por libreto** (gemini)');
+    expect(report).toMatch(
+      /\| Brazo \| Libretos \| Latencia p50 \| p90 \| máx \|/,
+    );
+    expect(report).toContain('**Fallos del asistente por prioridad**');
+    expect(report).toContain(
+      'un médico debe revisarlo antes de citar estas cifras',
+    );
+  });
+
+  it('AS-336 ¿pasa?: competitiva, mínima o no, según el sentido de la meta', () => {
+    const errors = THRESHOLDS.find((t) => t.key === 'withError')!;
+    const code = THRESHOLDS.find((t) => t.key === 'cie10Code')!;
+    expect([verdictOf(0.1, errors), verdictOf(0.3, errors), verdictOf(0.31, errors)]).toEqual(['✓ competitiva', '✓ mínima', '✗ no pasa']); // prettier-ignore
+    expect([verdictOf(0.8, code), verdictOf(0.6, code), verdictOf(0.59, code), verdictOf(null, code)]).toEqual(['✓ competitiva', '✓ mínima', '✗ no pasa', 'sin dato']); // prettier-ignore
+  });
+
+  it('AS-337 lo que puede dañar va primero aunque afecte a menos libretos; dentro de un nivel, el más frecuente', () => {
+    const shown = (over: object) => ({ facts: 5, omitted: 1, phrases: 5, inventedSection: false, inventedFigures: 0, inventedMedicines: 0, problems: { expected: 1, shown: 1, code: 1, category: 1, recall5: 1 }, nonexistentCodes: 0, prescription: { expected: 1, shown: 1, medicine: 1, regimen: 1, fieldsRight: 5, fieldsScored: 5, wrongFields: [], doseWrong: 0, forbiddenShown: [] }, exams: { expected: 0, shown: 0, tp: 0 }, vitals: { expected: 0, right: 0, invented: 0 }, chart: { expected: 0, found: 0, invented: 0, forbidden: 0 }, certificate: 'ninguno', questions: 0, ...over }); // prettier-ignore
+    const call = (caseId: string, over: object): CallResult => ({ task: 'libretos', caseId, origin: 'invented', provider: 'gemini', arm: 'D', answered: true, failure: null, requests: 1, shown: shown(over), scores: {} }); // prettier-ignore
+    const failures = failuresOf([call('L01', { inventedFigures: 1 }), call('L02', {}), call('L03', {})], []); // prettier-ignore
+    expect(failures[0]).toMatchObject({ level: 1, what: 'Nota con una cifra que nadie dijo', libretos: ['L01'] }); // prettier-ignore
+    expect(failures[1]).toMatchObject({
+      level: 3,
+      libretos: ['L01', 'L02', 'L03'],
+    });
+  });
+});
+
+describe('AS-333 el esquema de la línea base lo aceptan los tres proveedores', () => {
+  it('AS-333 no pasa de 16 parámetros con unión: Anthropic rechaza (400) un esquema con más (corrida del 16-10-2026)', () => {
+    const schema = JSON.stringify(anthropicSchema(strictJsonSchema(z.toJSONSchema(baselineAnswer, { io: 'output' })).schema)); // prettier-ignore
+    const unions = (schema.match(/"anyOf"/g) ?? []).length + (schema.match(/"type":\[/g) ?? []).length; // prettier-ignore
+    expect(unions).toBeLessThanOrEqual(16);
+  });
+});

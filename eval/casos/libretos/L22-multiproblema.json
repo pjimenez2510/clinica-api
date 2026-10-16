@@ -1,0 +1,207 @@
+{
+  "id": "L22-multiproblema",
+  "origin": "invented",
+  "title": "Hipertensión, diabetes y dislipidemia en una consulta",
+  "covers": ["hipertension", "diabetes", "continua-medicacion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 146 sobre 92, frecuencia 76."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 90 kilos, talla 168, perímetro abdominal 108."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Don Héctor, revisemos todo. ¿Cómo va con sus pastillas?"
+    },
+    {
+      "who": "paciente",
+      "text": "Tomo la metformina de 1000 cada 12 horas y el enalapril de 10 una vez en la mañana. El colesterol me salió alto la vez pasada."
+    },
+    {
+      "who": "medico",
+      "text": "¿Algún síntoma nuevo? ¿Dolor de pecho, falta de aire?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada. Solo me canso."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fuma, toma alcohol?"
+    },
+    {
+      "who": "paciente",
+      "text": "Fumar no. Tomo los fines de semana."
+    },
+    {
+      "who": "medico",
+      "text": "Corazón rítmico, pulmones limpios, pulsos pedios presentes, sin edemas."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Qué hacemos?"
+    },
+    {
+      "who": "medico",
+      "text": "Tiene hipertensión no controlada, diabetes tipo 2 y dislipidemia. Suba el enalapril a 10 miligramos cada 12 horas. Siga con la metformina de 1000 cada 12 horas. Añadimos ácido acetilsalicílico de 100 miligramos, una tableta al día."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno."
+    },
+    {
+      "who": "medico",
+      "text": "Le pido perfil lipídico, hemoglobina glicosilada y creatinina. Dieta, nada de alcohol y control en un mes."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 146,
+      "diastolicBp": 92,
+      "heartRate": 76,
+      "weightKg": 90,
+      "heightCm": 168,
+      "abdominalCircumferenceCm": 108
+    },
+    "complaint": ["control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de enfermedades crónicas"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "metformina 1000 mg cada 12 horas y enalapril 10 mg al día"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "colesterol alto en control previo"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "consumo de alcohol los fines de semana"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "cansancio, sin dolor torácico ni disnea"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "corazón rítmico, sin edemas"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "hipertensión no controlada"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "diabetes tipo 2"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "dislipidemia"
+      },
+      {
+        "section": "plan",
+        "fact": "enalapril 10 mg cada 12 horas"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar metformina 1000 mg cada 12 horas"
+      },
+      {
+        "section": "plan",
+        "fact": "ácido acetilsalicílico 100 mg al día"
+      },
+      {
+        "section": "plan",
+        "fact": "perfil lipídico, hemoglobina glicosilada y creatinina"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["I10.X"]
+      },
+      {
+        "codes": ["E11.9", "E11.6", "E11.8"]
+      },
+      {
+        "codes": ["E78.5", "E78.0", "E78.2"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "C09AA02",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": null
+      },
+      {
+        "cnmbCode": "A10BA02",
+        "form": "TABLET",
+        "concentration": ["1000 mg", "500 mg - 1000 mg"],
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": null
+      },
+      {
+        "cnmbCode": "B01AC06",
+        "form": "TABLET",
+        "concentration": "100 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-PERFIL-LIP", "LAB-HBA1C", "LAB-CREAT"],
+    "certificate": null,
+    "chart": [],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "hipertens"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "diabet"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "colesterol"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "alcohol"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "dislipid"
+      }
+    ],
+    "chartNot": []
+  }
+}

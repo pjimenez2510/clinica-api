@@ -1,0 +1,146 @@
+{
+  "id": "L13-hipotiroidismo",
+  "origin": "invented",
+  "title": "Hipotiroidismo: continúa la levotiroxina",
+  "covers": ["continua-medicacion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 112 sobre 74, frecuencia cardíaca 64."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 71 kilos, talla 162, temperatura 36.2."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Señora Lucía, ¿cómo ha seguido con la tiroides?"
+    },
+    {
+      "who": "paciente",
+      "text": "Bien, doctor. Tomo la levotiroxina de 50 microgramos en ayunas todos los días. Ya no tengo tanto cansancio."
+    },
+    {
+      "who": "medico",
+      "text": "¿Palpitaciones, nerviosismo, ha cambiado de peso?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, el peso igual."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma algo más?"
+    },
+    {
+      "who": "paciente",
+      "text": "Nada más."
+    },
+    {
+      "who": "medico",
+      "text": "Tiroides no palpable, piel normal, reflejos normales."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Tengo que seguir con la misma?"
+    },
+    {
+      "who": "medico",
+      "text": "Su hipotiroidismo está estable. Siga con la levotiroxina de 50 microgramos, una tableta al día en ayunas. Le pido una TSH de control."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Cuándo vuelvo?"
+    },
+    {
+      "who": "medico",
+      "text": "En tres meses con el resultado."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 112,
+      "diastolicBp": 74,
+      "heartRate": 64,
+      "weightKg": 71,
+      "heightCm": 162,
+      "temperatureC": 36.2
+    },
+    "complaint": ["tiroides", "control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de tiroides"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "mejoría del cansancio, sin palpitaciones ni cambio de peso"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "hipotiroidismo en tratamiento con levotiroxina 50 mcg"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "tiroides no palpable"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "hipotiroidismo estable"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar levotiroxina 50 mcg al día en ayunas"
+      },
+      {
+        "section": "plan",
+        "fact": "TSH de control"
+      },
+      {
+        "section": "plan",
+        "fact": "control en tres meses"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["E03.9", "E03.8", "E89.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "H03AA01",
+        "form": "TABLET",
+        "concentration": ["50 mcg", "25 mcg - 200 mcg"],
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-TSH"],
+    "certificate": null,
+    "chart": [],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "hipotiroid"
+      },
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "tiroid"
+      }
+    ],
+    "chartNot": []
+  }
+}

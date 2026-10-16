@@ -104,6 +104,65 @@ invención ni pasar el presupuesto de latencia (p90 ≤ 5 s para código y recet
 ≤ 15 s para la nota). La calidad se mide sobre los casos respondidos; la
 disponibilidad, aparte.
 
+## La consulta completa: los libretos (AS-330…AS-338)
+
+`pnpm eval -- --tareas libretos` mide el asistente entero sobre 25 libretos
+inventados de atención primaria (`casos/libretos/L*.json`): la preparación de
+enfermería y la consulta por líneas, con quién habla y errores típicos del
+reconocedor, y **lo esperado** (signos, motivo, elementos clave de la nota,
+problemas con sus CIE-10 aceptables, receta por campo, lo que no debe
+recetarse, exámenes, certificado, alergias y antecedentes nuevos). «Lo
+esperado» lo escribió el desarrollador: **un médico debe revisarlo antes de
+citar las cifras en la tesis**.
+
+- **D — el asistente**: las lecturas del producto con las funciones de `src/`,
+  en el orden de la pantalla (preparación → borrador → problemas y CIE-10 →
+  receta y mapeo → exámenes → antecedentes → preguntas). Las que en la
+  aplicación leen la nota leen el borrador tal como se aceptaría: un fallo del
+  borrador llega a todas las siguientes. `main` no tiene lectura de
+  certificado (AS-332): el certificado pedido cuenta como «no cubierto».
+- **A — el modelo a pelo**: el mismo proveedor con un solo prompt
+  (`libretos/baseline.ts`), sin catálogo ni barrera. Sus medicamentos y
+  exámenes se llevan al CNMB y al catálogo por nombre solo para puntuarlos.
+
+El informe añade a `informe.md` la tabla «nuestro valor · meta mínima · meta
+competitiva · ¿pasa?» de `clinica-docs/investigacion/ia-umbrales-comerciales.md`
+(F1 micro sobre los libretos respondidos), el costo, los tokens —cacheados
+aparte— y la latencia p50/p90 por lectura y por consulta, y los fallos del
+asistente por prioridad: lo que puede dañar al paciente, invención, omisión y
+lo que falta.
+
+Cada corrida de libretos escribe además `manifiesto.json`:
+
+- proveedor y modelo exacto de cada nivel, y los parámetros de llamada (no se envían temperatura ni `top_p`; se envían `max_tokens` por lectura y el razonamiento de cada proveedor);
+- la versión del prompt de cada lectura;
+- los catálogos con su SHA-256;
+- el commit, la fecha en America/Guayaquil y la semilla;
+- los libretos medidos.
+
+Dos herramientas trabajan sobre lo guardado, sin llamar a ningún modelo y sin sobrescribir:
+
+```bash
+pnpm eval -- --tareas libretos --proveedores gemini --brazos A   # repetir solo un brazo
+pnpm eval:libretos-auditar eval/resultados/<carpeta>             # informe-auditado.md: vuelve a puntuar con el detector vigente
+pnpm eval:libretos-auditar eval/resultados/<nueva> --combinar <carpeta>…   # tabla de la tesis: cada (proveedor, brazo) entero de una corrida
+```
+
+La línea base va en `libretos-base-2`, sin campos nulables: uno de los proveedores rechaza (400) un esquema con más de 16 parámetros de unión. El documento maestro de la tesis, con el método, la tabla y el registro de corridas, es `clinica-docs/evaluacion/EVALUACION-ASISTENTE.md`.
+
+Criterios (EARS). Esta entrega no toca `src/modules/assistant/`; la sesión
+principal los copia a su `SPEC.md` al fusionar.
+
+- **AS-330** — El arnés DEBERÁ tener entre 20 y 30 libretos inventados de consulta completa en `eval/casos/libretos/`, cada uno con `"origin": "invented"`, la preparación y la consulta por líneas con quién habla, y lo esperado. SI un libreto tiene otro origen, un código que la CIE-10 OMS no tiene, un medicamento fuera del CNMB o un examen fuera del catálogo inventado, ENTONCES el cargador DEBERÁ rechazarlo antes de construir ninguna llamada.
+- **AS-331** — CUANDO se corre `--tareas libretos`, el brazo D DEBERÁ pasar cada libreto por las lecturas del producto, con las funciones de `src/` y en el orden de la pantalla: preparación, borrador, problemas con CIE-10, receta (lectura y mapeo), exámenes, antecedentes y preguntas. Las lecturas que en la aplicación leen la nota DEBERÁN leer el borrador tal como se aceptaría.
+- **AS-332** — MIENTRAS `main` no tenga lectura de certificado, el informe DEBERÁ contar el certificado esperado como «no cubierto», y no inventar una lectura.
+- **AS-333** — El brazo A DEBERÁ ser el «modelo a pelo»: el mismo proveedor, un solo prompt y ningún catálogo ni barrera. Sus medicamentos y exámenes DEBERÁN llevarse al CNMB y al catálogo por nombre solo para puntuarlos.
+- **AS-334** — El arnés DEBERÁ medir, por libreto y brazo: elementos clave omitidos (juez); nota con invención; nota con ≥ 1 error; CIE-10 acierto@1, R@5 y F1 por categoría y por código; receta F1 del medicamento y de la pauta completa; exámenes F1; signos exactos y de más; antecedentes; y medicamento alérgico mostrado.
+- **AS-335** — El informe DEBERÁ dar, por lectura y proveedor, costo, tokens de entrada, de salida y cacheados, y latencia p50 y p90.
+- **AS-336** — El informe DEBERÁ tener la tabla «nuestro valor · meta mínima · meta competitiva · ¿pasa?» por tarea y brazo, con los libretos que fallan (id, nunca texto).
+- **AS-337** — El informe DEBERÁ listar los fallos del asistente por prioridad: primero lo que puede dañar al paciente, luego invención, omisión y lo que falta; dentro de cada nivel, por número de libretos.
+- **AS-338** — `pnpm eval:test` DEBERÁ cubrir la cadena, la línea base y el informe con el proveedor falso, sin red.
+
 ## Resultados
 
 Cada corrida escribe `resultados/<fecha>-<etiqueta>/` (EV-7):

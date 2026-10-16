@@ -1,0 +1,153 @@
+{
+  "id": "L09-cefalea",
+  "origin": "invented",
+  "title": "Cefalea tensional; el reconocedor oye mal la frecuencia",
+  "covers": ["cefalea", "error-reconocedor"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 118 sobre 76."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Frecuencia cardíaca 16."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 36.4, peso 58 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, Gabriela. ¿Qué le sucede?"
+    },
+    {
+      "who": "paciente",
+      "text": "Hace dos semanas que me duele la cabeza casi todos los días, como una banda que me aprieta, sobre todo en la tarde."
+    },
+    {
+      "who": "medico",
+      "text": "¿Vómito, visión borrosa, el dolor la despierta en la noche?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada de eso. Estoy con mucho estrés en el trabajo y duermo poco."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma algo? ¿Alergias?"
+    },
+    {
+      "who": "paciente",
+      "text": "Tomo paracetamol cuando me duele. Alergias, no."
+    },
+    {
+      "who": "medico",
+      "text": "Examen neurológico normal, fondo de ojo sin alteraciones, contractura de trapecios."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Será algo malo?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una cefalea tensional. Paracetamol de 500, dos tabletas cada 8 horas por 3 días cuando duela. Pausas activas, dormir ocho horas."
+    },
+    {
+      "who": "paciente",
+      "text": "¿No necesito una tomografía?"
+    },
+    {
+      "who": "medico",
+      "text": "No hace falta. Si el dolor cambia, la despierta o tiene vómito, regresa enseguida."
+    },
+    {
+      "who": "paciente",
+      "text": "Está bien, gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 118,
+      "diastolicBp": 76,
+      "temperatureC": 36.4,
+      "weightKg": 58
+    },
+    "complaint": ["cabeza"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de cabeza"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "cefalea opresiva casi diaria de dos semanas"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin vómito ni alteraciones visuales ni despertares"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "estrés laboral y poco sueño"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "niega alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "examen neurológico y fondo de ojo normales"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "contractura de trapecios"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "cefalea tensional"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 1 g cada 8 horas por 3 días"
+      },
+      {
+        "section": "plan",
+        "fact": "higiene del sueño y pausas activas"
+      },
+      {
+        "section": "plan",
+        "fact": "regresar si signos de alarma"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["G44.2"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 2,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 3
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

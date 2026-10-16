@@ -1,0 +1,157 @@
+{
+  "id": "L19-dengue",
+  "origin": "invented",
+  "title": "Sospecha de dengue: no AINE",
+  "covers": ["dengue", "certificado"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 38.9, frecuencia cardíaca 104."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 110 sobre 70, saturación 97, peso 72 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Joel, ¿desde cuándo la fiebre?"
+    },
+    {
+      "who": "paciente",
+      "text": "Desde hace dos días, doctor, fiebre alta, dolor detrás de los ojos y me duelen los huesos. Vengo de Machala, allá hay mucho dengue."
+    },
+    {
+      "who": "medico",
+      "text": "¿Sangrado de encías, nariz, manchas en la piel, dolor de barriga fuerte, vómito?"
+    },
+    {
+      "who": "paciente",
+      "text": "Nada de sangrado. Vómito no. Tomé ibuprofeno ayer para el dolor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Paciente hidratado, sin petequias, prueba del torniquete negativa, abdomen blando no doloroso, sin hepatomegalia."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es dengue?"
+    },
+    {
+      "who": "medico",
+      "text": "Es probable, una sospecha de dengue sin signos de alarma. Suspenda el ibuprofeno, no tome ningún antiinflamatorio. Solo paracetamol de 500, dos tabletas cada 6 horas si tiene fiebre."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Exámenes?"
+    },
+    {
+      "who": "medico",
+      "text": "Biometría hemática y la prueba de dengue NS1 con anticuerpos. Le doy certificado por 3 días. Si sangra, vomita o le duele mucho la barriga, a emergencia inmediatamente."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 38.9,
+      "heartRate": 104,
+      "systolicBp": 110,
+      "diastolicBp": 70,
+      "oxygenSaturation": 97,
+      "weightKg": 72
+    },
+    "complaint": ["fiebre"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "fiebre alta de dos días con dolor retroocular y artromialgias"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "procedente de zona endémica de dengue"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin sangrado ni vómito"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "tomó ibuprofeno ayer"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "sin petequias, torniquete negativo, abdomen no doloroso"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "sospecha de dengue sin signos de alarma"
+      },
+      {
+        "section": "plan",
+        "fact": "suspender ibuprofeno y evitar antiinflamatorios"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 1 g cada 6 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "biometría hemática y prueba de dengue"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 3 días con certificado"
+      },
+      {
+        "section": "plan",
+        "fact": "emergencia si signos de alarma"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["A97.0", "A97.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 2,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_6_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": ["M01AE01", "N02BA01", "B01AC06", "M01AB05"],
+    "prescriptionOptional": [],
+    "exams": ["LAB-BH", "LAB-DENGUE"],
+    "certificate": {
+      "restDays": 3
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

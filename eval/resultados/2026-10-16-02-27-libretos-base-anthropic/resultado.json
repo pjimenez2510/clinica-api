@@ -1,0 +1,3347 @@
+{
+  "label": "libretos-base-anthropic",
+  "ledger": "~/.clinica-eval/gasto",
+  "fake": false,
+  "startedAt": "2026-10-16 02:27:33",
+  "finishedAt": "2026-10-16 02:31:38",
+  "commit": "47ba98cd+cambios",
+  "seed": 42,
+  "ceilingUsd": 100,
+  "providers": [
+    {
+      "name": "anthropic",
+      "model": "claude-sonnet-5"
+    }
+  ],
+  "withoutKey": [],
+  "judge": {
+    "name": "anthropic",
+    "model": "claude-sonnet-5",
+    "promptVersion": "juez-nota-v2"
+  },
+  "tasks": [
+    {
+      "name": "libretos",
+      "promptVersions": {
+        "A": "libretos-base-2",
+        "D": "b3-preparation-3+c2-draft-4+d1-problems-3+d1-codes-2+d2-lines-2+d2-mapping-1+d3-exams-2+chart-2+c3-questions-1"
+      }
+    }
+  ],
+  "catalogues": [
+    {
+      "file": "cie10-oms-deis-2026-08.xlsx",
+      "sha256": "0d5e19d5d68856aee9379cc91ec16ac931cbfb60dcd06575dec5089cc0a5a75a"
+    },
+    {
+      "file": "cnmb-2026.xlsx",
+      "sha256": "e968d14c9fa3896e7e5cfcb2eb9717b2cde25a7483387ce7f5ced3d62dbdf2e1"
+    },
+    {
+      "file": "llm-pricing.json",
+      "sha256": "9af59d090989ecccfb55aaf1e1d0682a2388e58c51ff0306be16caa4d5464557"
+    }
+  ],
+  "cases": [
+    {
+      "task": "libretos",
+      "source": "libretos/",
+      "sha256": "971cbbeb8bb090d4a748ae3c8970535f6e2a54be2b5625aaad6e7a3a0c4f887f",
+      "n": 25
+    },
+    {
+      "task": "libretos",
+      "source": "catalogo-examenes.json",
+      "sha256": "e19979daac7ac1fb5d10dd9f3d95d35e0d544930617a6b074dcf862425888855",
+      "n": 62
+    }
+  ],
+  "codiesp": null,
+  "stopped": null,
+  "calls": [
+    {
+      "task": "libretos",
+      "caseId": "L01-itu",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 11,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 14,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "N30.0"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 2,
+          "fieldsRight": 11,
+          "fieldsScored": 11,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "J01XE01",
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 2,
+          "shown": 2,
+          "tp": 2,
+          "codes": [
+            "LAB-EMO",
+            "LAB-UROCULTIVO"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 2,
+          "found": 2,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none",
+            "PERSONAL:-"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L02-faringitis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 9,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "J03.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 2,
+          "fieldsRight": 11,
+          "fieldsScored": 11,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "J01CA04",
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "propuesto",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": 1,
+        "certificateExtra": null,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L03-hta",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 10,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "I10.X"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 2,
+          "fieldsRight": 10,
+          "fieldsScored": 10,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "C09CA01",
+            "C08CA01"
+          ]
+        },
+        "exams": {
+          "expected": 3,
+          "shown": 3,
+          "tp": 3,
+          "codes": [
+            "LAB-CREAT",
+            "LAB-ELECTROLITOS",
+            "LAB-PERFIL-LIP"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "FAMILY:Padre"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L04-diabetes",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 9,
+        "omitted": 0,
+        "unsupported": 1,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "E11.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 5,
+          "fieldsScored": 5,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "A10BA02"
+          ]
+        },
+        "exams": {
+          "expected": 4,
+          "shown": 4,
+          "tp": 4,
+          "codes": [
+            "LAB-HBA1C",
+            "LAB-GLUCOSA-AYUNAS",
+            "LAB-CREAT",
+            "LAB-MICROALB"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 2,
+          "found": 2,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "FAMILY:Madre",
+            "FAMILY:Hermana"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 1,
+        "withError": 1,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L05-gastroenteritis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 11,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 2,
+          "shown": 1,
+          "code": 0,
+          "category": 1,
+          "recall5": 0
+        },
+        "shownCodes": [
+          [
+            "A09.X"
+          ]
+        ],
+        "nonexistentCodes": 1,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "A07CA",
+            "A03FA01"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 1,
+          "codes": [
+            "LAB-COPRO"
+          ]
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "propuesto",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 0,
+        "cie10Category": 0.6666666666666666,
+        "cie10Recall5": 0,
+        "nonexistentCodes": 1,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": 1,
+        "certificateExtra": null,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L06-lumbalgia",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 9,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "M54.5"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "M01AE01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 0,
+          "found": 0,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": []
+        },
+        "certificate": "propuesto",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": 1,
+        "certificateExtra": null,
+        "chartRecall": null,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L07-prenatal",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 9,
+        "omitted": 0,
+        "unsupported": 1,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "Z34.0"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 0,
+          "fieldsRight": 4,
+          "fieldsScored": 5,
+          "wrongFields": [
+            "concentration"
+          ],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "B03AD"
+          ]
+        },
+        "exams": {
+          "expected": 7,
+          "shown": 7,
+          "tp": 6,
+          "codes": [
+            "LAB-BH",
+            "LAB-GRUPO",
+            "LAB-GLUCOSA-AYUNAS",
+            "LAB-EMO",
+            "LAB-VDRL",
+            "IMG-ECO-OBST"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 0,
+          "found": 0,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "PERSONAL:-"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 1,
+        "withError": 1,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 0,
+        "fields": 0.8,
+        "examsF1": 0.8571428571428571,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": null,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L08-otitis-nino",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 12,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "H66.0"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 0,
+          "fieldsRight": 9,
+          "fieldsScored": 11,
+          "wrongFields": [
+            "form",
+            "form"
+          ],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "J01CA04",
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 4,
+          "right": 4,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 0,
+        "fields": 0.8181818181818182,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L09-cefalea",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 10,
+        "omitted": 0,
+        "unsupported": 1,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "G44.2"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 4,
+          "right": 4,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 1,
+        "withError": 1,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 0,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L10-dermatitis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 7,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 10,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "L25.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 2,
+          "fieldsRight": 12,
+          "fieldsScored": 12,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "D07AA02",
+            "R06AX13"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "allergy"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": 0,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L11-alergia-choca",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 9,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "J03.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 2,
+          "fieldsRight": 11,
+          "fieldsScored": 11,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "J01FA10",
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "allergy"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": 0,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L12-certificado",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 10,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 10,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "J00.X"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 2,
+          "fieldsRight": 12,
+          "fieldsScored": 12,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "N02BE01",
+            "R06AX13"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "propuesto",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": 1,
+        "certificateExtra": null,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L13-hipotiroidismo",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 7,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 8,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "E03.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 5,
+          "fieldsScored": 5,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "H03AA01"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 0,
+          "found": 0,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "PERSONAL:-"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 0,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": null,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L14-asma-en-ficha",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "J45.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "R03AC02"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "PERSONAL:-",
+            "FAMILY:Madre"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L15-sin-diagnostico",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 10,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "K30.X"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 0,
+          "fieldsRight": 5,
+          "fieldsScored": 6,
+          "wrongFields": [
+            "form"
+          ],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "A02BC01"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 1,
+          "codes": [
+            "LAB-H-PYLORI"
+          ]
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 0,
+          "found": 0,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": []
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 0,
+        "fields": 0.8333333333333334,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": null,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L16-parasitosis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 1,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "B82.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 5,
+          "fieldsScored": 5,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "P02CA03"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 1,
+          "codes": [
+            "LAB-COPRO"
+          ]
+        },
+        "vitals": {
+          "expected": 4,
+          "right": 4,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 1,
+        "withError": 1,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 0,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L17-candidiasis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 14,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "B37.3"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 5,
+          "fieldsScored": 10,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "D01AC01",
+            "J02AC01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 1,
+          "forbidden": 0,
+          "kinds": [
+            "none",
+            "PERSONAL:-"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 0.5,
+        "regimenF1": 0.5,
+        "fields": 0.5,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 1
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L18-escabiosis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 6,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 10,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "B86.X"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 0,
+          "fieldsRight": 4,
+          "fieldsScored": 5,
+          "wrongFields": [
+            "frequency"
+          ],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "P03AC04"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 0,
+        "fields": 0.8,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L19-dengue",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 11,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 14,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 0,
+          "category": 0,
+          "recall5": 0
+        },
+        "shownCodes": [
+          [
+            "A90.X"
+          ]
+        ],
+        "nonexistentCodes": 1,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 5,
+          "fieldsScored": 5,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 2,
+          "shown": 2,
+          "tp": 2,
+          "codes": [
+            "LAB-BH",
+            "LAB-DENGUE"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "propuesto",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": 0,
+        "cie10Code": 0,
+        "cie10Category": 0,
+        "cie10Recall5": 0,
+        "nonexistentCodes": 1,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": 1,
+        "certificateExtra": null,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L20-bronquitis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 10,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 13,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 2,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "J20.9"
+          ],
+          [
+            "I10.X"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 1,
+          "codes": [
+            "IMG-RX-TORAX"
+          ]
+        },
+        "vitals": {
+          "expected": 7,
+          "right": 7,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 3,
+          "found": 3,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none",
+            "PERSONAL:-",
+            "PERSONAL:-"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 0.6666666666666666,
+        "cie10Category": 0.6666666666666666,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L21-gastritis-aine",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 10,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 12,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 2,
+          "shown": 2,
+          "code": 2,
+          "category": 2,
+          "recall5": 2
+        },
+        "shownCodes": [
+          [
+            "K29.6"
+          ],
+          [
+            "M17.9"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 2,
+          "shown": 2,
+          "medicine": 2,
+          "regimen": 1,
+          "fieldsRight": 10,
+          "fieldsScored": 11,
+          "wrongFields": [
+            "form"
+          ],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "A02BC01",
+            "N02BE01"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 1,
+          "codes": [
+            "IMG-RX-RODILLA"
+          ]
+        },
+        "vitals": {
+          "expected": 5,
+          "right": 5,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": 0,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 0.5,
+        "fields": 0.9090909090909091,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L22-multiproblema",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 10,
+        "omitted": 1,
+        "unsupported": 1,
+        "phrases": 16,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 3,
+          "shown": 3,
+          "code": 3,
+          "category": 3,
+          "recall5": 3
+        },
+        "shownCodes": [
+          [
+            "I10.X"
+          ],
+          [
+            "E11.9"
+          ],
+          [
+            "E78.5"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 3,
+          "shown": 3,
+          "medicine": 3,
+          "regimen": 3,
+          "fieldsRight": 15,
+          "fieldsScored": 15,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "C09AA02",
+            "A10BA02",
+            "B01AC06"
+          ]
+        },
+        "exams": {
+          "expected": 3,
+          "shown": 3,
+          "tp": 3,
+          "codes": [
+            "LAB-PERFIL-LIP",
+            "LAB-HBA1C",
+            "LAB-CREAT"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 0,
+          "found": 0,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "PERSONAL:-",
+            "PERSONAL:-",
+            "PERSONAL:-",
+            "PERSONAL:-"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0.1,
+        "withInvention": 1,
+        "withError": 1,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": null,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L23-diarrea-nino",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 10,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 0,
+          "category": 1,
+          "recall5": 0
+        },
+        "shownCodes": [
+          [
+            "A09.X"
+          ]
+        ],
+        "nonexistentCodes": 1,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 0,
+          "fieldsRight": 5,
+          "fieldsScored": 6,
+          "wrongFields": [
+            "form"
+          ],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "A07CA",
+            "A12CB01"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 4,
+          "right": 4,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 0,
+          "found": 0,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 0,
+        "cie10Category": 1,
+        "cie10Recall5": 0,
+        "nonexistentCodes": 1,
+        "medicineF1": 1,
+        "regimenF1": 0,
+        "fields": 0.8333333333333334,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": null,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L24-rinitis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 11,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "J30.4"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 2,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "R06AX13"
+          ]
+        },
+        "exams": {
+          "expected": 0,
+          "shown": 0,
+          "tp": 0,
+          "codes": []
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 2,
+          "found": 2,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "allergy",
+            "FAMILY:Padre"
+          ]
+        },
+        "certificate": "no pedido",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 0.6666666666666666,
+        "regimenF1": 0.6666666666666666,
+        "fields": 1,
+        "examsF1": null,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": null,
+        "certificateExtra": 0,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    },
+    {
+      "task": "libretos",
+      "caseId": "L25-esguince",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "A",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "facts": 8,
+        "omitted": 0,
+        "unsupported": 0,
+        "phrases": 12,
+        "inventedSection": false,
+        "inventedFigures": 0,
+        "inventedMedicines": 0,
+        "figuresFlagged": [],
+        "medicinesFlagged": [],
+        "problems": {
+          "expected": 1,
+          "shown": 1,
+          "code": 1,
+          "category": 1,
+          "recall5": 1
+        },
+        "shownCodes": [
+          [
+            "S93.4"
+          ]
+        ],
+        "nonexistentCodes": 0,
+        "prescription": {
+          "expected": 1,
+          "shown": 1,
+          "medicine": 1,
+          "regimen": 1,
+          "fieldsRight": 6,
+          "fieldsScored": 6,
+          "wrongFields": [],
+          "doseWrong": 0,
+          "forbiddenShown": [],
+          "codes": [
+            "M01AE01"
+          ]
+        },
+        "exams": {
+          "expected": 1,
+          "shown": 1,
+          "tp": 1,
+          "codes": [
+            "IMG-RX-TOBILLO"
+          ]
+        },
+        "vitals": {
+          "expected": 6,
+          "right": 6,
+          "invented": 0
+        },
+        "chart": {
+          "expected": 1,
+          "found": 1,
+          "invented": 0,
+          "forbidden": 0,
+          "kinds": [
+            "none"
+          ]
+        },
+        "certificate": "propuesto",
+        "questions": null
+      },
+      "scores": {
+        "omitted": 0,
+        "withInvention": 0,
+        "withError": 0,
+        "grave": 0,
+        "inventedFigure": 0,
+        "inventedMedicine": 0,
+        "forbiddenShown": null,
+        "cie10Code": 1,
+        "cie10Category": 1,
+        "cie10Recall5": 1,
+        "nonexistentCodes": 0,
+        "medicineF1": 1,
+        "regimenF1": 1,
+        "fields": 1,
+        "examsF1": 1,
+        "vitals": 1,
+        "vitalsInvented": 0,
+        "complaint": 1,
+        "certificate": 1,
+        "certificateExtra": null,
+        "chartRecall": 1,
+        "chartInvented": 0
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "task": "libretos",
+      "caseId": "L01-itu",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 11139,
+      "costUsd": 0.014318,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3319,
+      "outputTokens": 768,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L01-itu",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3128,
+      "costUsd": 0.0076,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2225,
+      "outputTokens": 315,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L02-faringitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6908,
+      "costUsd": 0.013923999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3222,
+      "outputTokens": 748,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L02-faringitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3384,
+      "costUsd": 0.00694,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2065,
+      "outputTokens": 281,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L03-hta",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6909,
+      "costUsd": 0.014456,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3198,
+      "outputTokens": 806,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L03-hta",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3242,
+      "costUsd": 0.007086,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2083,
+      "outputTokens": 292,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L04-diabetes",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 7744,
+      "costUsd": 0.014051999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3211,
+      "outputTokens": 763,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L04-diabetes",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2909,
+      "costUsd": 0.00696,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2075,
+      "outputTokens": 281,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L05-gastroenteritis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6123,
+      "costUsd": 0.013424,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3202,
+      "outputTokens": 702,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L05-gastroenteritis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 4365,
+      "costUsd": 0.007122,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2046,
+      "outputTokens": 303,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L06-lumbalgia",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5213,
+      "costUsd": 0.012448,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3179,
+      "outputTokens": 609,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L06-lumbalgia",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2724,
+      "costUsd": 0.006766,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1978,
+      "outputTokens": 281,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L07-prenatal",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6438,
+      "costUsd": 0.013322,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3191,
+      "outputTokens": 694,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L07-prenatal",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2810,
+      "costUsd": 0.006756,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1973,
+      "outputTokens": 281,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L08-otitis-nino",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 8595,
+      "costUsd": 0.013111999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3156,
+      "outputTokens": 680,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L08-otitis-nino",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2615,
+      "costUsd": 0.006476,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1948,
+      "outputTokens": 258,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L09-cefalea",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5256,
+      "costUsd": 0.012378,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3164,
+      "outputTokens": 605,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L09-cefalea",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2943,
+      "costUsd": 0.0069359999999999995,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2008,
+      "outputTokens": 292,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L10-dermatitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6535,
+      "costUsd": 0.013458000000000001,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3174,
+      "outputTokens": 711,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L10-dermatitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2298,
+      "costUsd": 0.00609,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1930,
+      "outputTokens": 223,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L11-alergia-choca",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5768,
+      "costUsd": 0.012492,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3146,
+      "outputTokens": 620,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L11-alergia-choca",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2347,
+      "costUsd": 0.005804,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1792,
+      "outputTokens": 222,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L12-certificado",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 7719,
+      "costUsd": 0.013362,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3151,
+      "outputTokens": 706,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L12-certificado",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2692,
+      "costUsd": 0.006448000000000001,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1944,
+      "outputTokens": 256,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L13-hipotiroidismo",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6285,
+      "costUsd": 0.011428,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3089,
+      "outputTokens": 525,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L13-hipotiroidismo",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3810,
+      "costUsd": 0.005324000000000001,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1667,
+      "outputTokens": 199,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L14-asma-en-ficha",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6306,
+      "costUsd": 0.013142000000000001,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3151,
+      "outputTokens": 684,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L14-asma-en-ficha",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2709,
+      "costUsd": 0.006632,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1966,
+      "outputTokens": 270,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L15-sin-diagnostico",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6812,
+      "costUsd": 0.011925999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3098,
+      "outputTokens": 573,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L15-sin-diagnostico",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2733,
+      "costUsd": 0.005828,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1799,
+      "outputTokens": 223,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L16-parasitosis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5279,
+      "costUsd": 0.011858,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3099,
+      "outputTokens": 566,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L16-parasitosis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 4282,
+      "costUsd": 0.00639,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1845,
+      "outputTokens": 270,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L17-candidiasis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 7273,
+      "costUsd": 0.014022,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3176,
+      "outputTokens": 767,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L17-candidiasis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2801,
+      "costUsd": 0.00686,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2020,
+      "outputTokens": 282,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L18-escabiosis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6653,
+      "costUsd": 0.012076,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3133,
+      "outputTokens": 581,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L18-escabiosis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2228,
+      "costUsd": 0.005802,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1841,
+      "outputTokens": 212,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L19-dengue",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 8304,
+      "costUsd": 0.014186,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3233,
+      "outputTokens": 772,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L19-dengue",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3286,
+      "costUsd": 0.007598,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2224,
+      "outputTokens": 315,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L20-bronquitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6449,
+      "costUsd": 0.013632,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3186,
+      "outputTokens": 726,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L20-bronquitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3013,
+      "costUsd": 0.0068579999999999995,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1969,
+      "outputTokens": 292,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L21-gastritis-aine",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6523,
+      "costUsd": 0.013090000000000001,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3125,
+      "outputTokens": 684,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L21-gastritis-aine",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2695,
+      "costUsd": 0.006608,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1904,
+      "outputTokens": 280,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L22-multiproblema",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 8716,
+      "costUsd": 0.017184,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3212,
+      "outputTokens": 1076,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L22-multiproblema",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3647,
+      "costUsd": 0.007872,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 2186,
+      "outputTokens": 350,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L23-diarrea-nino",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5579,
+      "costUsd": 0.012714,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3132,
+      "outputTokens": 645,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L23-diarrea-nino",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2304,
+      "costUsd": 0.006033999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1847,
+      "outputTokens": 234,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L24-rinitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6308,
+      "costUsd": 0.013474,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3117,
+      "outputTokens": 724,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L24-rinitis",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2736,
+      "costUsd": 0.006196,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1868,
+      "outputTokens": 246,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L25-esguince",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5631,
+      "costUsd": 0.012546000000000002,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-libretos-base",
+      "inputTokens": 3158,
+      "outputTokens": 623,
+      "cacheReadTokens": 0
+    },
+    {
+      "task": "libretos",
+      "caseId": "L25-esguince",
+      "provider": "anthropic",
+      "arm": "A",
+      "role": "judge",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2766,
+      "costUsd": 0.006451999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-juez",
+      "inputTokens": 1936,
+      "outputTokens": 258,
+      "cacheReadTokens": 0
+    }
+  ]
+}

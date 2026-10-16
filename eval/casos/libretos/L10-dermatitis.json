@@ -1,0 +1,149 @@
+{
+  "id": "L10-dermatitis",
+  "origin": "invented",
+  "title": "Dermatitis de contacto en manos",
+  "covers": ["dermatitis"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 116 sobre 72, frecuencia 70, temperatura 36.3."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 66 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenas, Paola. ¿Qué tiene en las manos?"
+    },
+    {
+      "who": "paciente",
+      "text": "Desde hace una semana me pica y se me puso roja la piel de las manos. Empecé a usar un detergente nuevo en la lavandería."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le ha salido en otra parte? ¿Ha tenido algo así antes?"
+    },
+    {
+      "who": "paciente",
+      "text": "Solo en las manos. Nunca antes."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgica a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "Al ibuprofeno, me hincha los ojos."
+    },
+    {
+      "who": "medico",
+      "text": "Placas eritematosas con descamación fina y algunas vesículas en dorso de ambas manos, sin signos de infección."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es contagioso?"
+    },
+    {
+      "who": "medico",
+      "text": "No. Es una dermatitis de contacto por el detergente. Hidrocortisona crema al 1 por ciento, aplicar cada 12 horas por 7 días, y loratadina de 10 miligramos, una tableta al día por 7 días para la picazón."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y el detergente?"
+    },
+    {
+      "who": "medico",
+      "text": "Deje de usarlo y use guantes de algodón debajo de los de caucho. Si no mejora en dos semanas, regresa."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 116,
+      "diastolicBp": 72,
+      "heartRate": 70,
+      "temperatureC": 36.3,
+      "weightKg": 66
+    },
+    "complaint": ["manos", "picazon", "pica"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "picazón y enrojecimiento de manos"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "prurito y eritema de una semana tras detergente nuevo"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "alergia al ibuprofeno con edema palpebral"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "placas eritematosas descamativas con vesículas en dorso de manos"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "dermatitis de contacto"
+      },
+      {
+        "section": "plan",
+        "fact": "hidrocortisona crema 1% cada 12 horas por 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "loratadina 10 mg al día por 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "suspender detergente y usar guantes"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["L23.9", "L24.9", "L25.9", "L23.5", "L24.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "D07AA02",
+        "form": "CREAM",
+        "concentration": "1%",
+        "route": "TOPICAL",
+        "doseAmount": 1,
+        "doseUnit": "APPLICATION",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": 7
+      },
+      {
+        "cnmbCode": "R06AX13",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 7
+      }
+    ],
+    "notPrescribed": ["M01AE01"],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "allergy",
+        "key": "ibuprofeno"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

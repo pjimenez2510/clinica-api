@@ -58,7 +58,8 @@ export interface EvalTask<Case extends EvalCase, Value> {
     | 'questions'
     | 'receta-campos'
     | 'sintomas'
-    | 'ficha';
+    | 'ficha'
+    | 'libretos';
   title: string;
   arms: readonly Arm[];
   /** EV-7. The version of each arm's prompt, stored with every result. */
@@ -71,6 +72,11 @@ export interface EvalTask<Case extends EvalCase, Value> {
    * may ask the SAME provider again (`followUp`), and the estimate counts it.
    */
   callsPerAnswer?: number;
+  /**
+   * AS-331. The requests one answer may make, for the estimate, when they are
+   * not all the size of `request` (a whole consultation run as the screen runs it).
+   */
+  estimateRequests?(item: Case, arm: Arm): LlmRequest<z.ZodType>[];
   request(item: Case, arm: Arm): LlmRequest<z.ZodType<Value>>;
   evaluate(
     item: Case,
