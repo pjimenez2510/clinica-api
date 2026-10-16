@@ -34,6 +34,7 @@
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "eval": "node --experimental-transform-types --no-warnings --env-file-if-exists=.env --import ./eval/register.mjs eval/main.ts",
     "eval:test": "vitest run --config eval/vitest.config.mts",
+    "eval:libretos-auditar": "node --experimental-transform-types --no-warnings --import ./eval/register.mjs eval/libretos/audit.ts",
     "eval:dictado": "node --experimental-transform-types --no-warnings --env-file-if-exists=.env --import ./eval/register.mjs eval/dictation/main.ts",
     "eval:preparacion": "node --experimental-transform-types --no-warnings --env-file-if-exists=.env --env-file-if-exists=.env.local --import ./eval/register.mjs eval/preparation/main.ts",
     "lint:check": "eslint \"{src,test}/**/*.ts\"",

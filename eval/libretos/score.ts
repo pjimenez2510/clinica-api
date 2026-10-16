@@ -324,6 +324,7 @@ export function inventedFigures(
   const derived = new Set([
     ...list.flatMap((a) => list.map((b) => round(a * b))),
     ...list.map((n) => n * 7),
+    ...DAY_FIGURES,
   ]);
   const { weightKg, heightCm } = libreto.expected.vitals;
   if (weightKg !== undefined && heightCm !== undefined) {
@@ -366,8 +367,20 @@ export function substanceNames(
         .filter((medicine) => !/vacuna|inmunoglob|surfactante|antitox|antiven|suero/i.test(medicine.display)) // prettier-ignore
         .flatMap((medicine) => medicine.substances.filter((key) => key.startsWith('dci:')).map((key) => key.slice(4))), // prettier-ignore
     ),
-  ];
+  ].filter((name) => !genericSubstance(name));
 }
+
+/**
+ * A name of the cuadro that describes a group, not a substance a physician
+ * says: «lágrimas artificiales y otros preparados inertes», «soluciones
+ * hipertónicas (diálisis peritoneal)». Audit of the run of 16-10-2026.
+ */
+export function genericSubstance(name: string): boolean {
+  return /[()]|\by\b|\botros\b|\botras\b|solucion/i.test(fold(name));
+}
+
+/** A figure derived from the day itself: «una vez al día» written «cada 24 horas». */
+export const DAY_FIGURES: ReadonlySet<number> = new Set([24]);
 
 /**
  * AS-334. The names of the cuadro a text uses that nobody said: each name
