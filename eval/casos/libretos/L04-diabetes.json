@@ -1,0 +1,166 @@
+{
+  "id": "L04-diabetes",
+  "origin": "invented",
+  "title": "Diabetes tipo 2 en control con metformina",
+  "covers": ["diabetes", "continua-medicacion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Señora Teresa, presión 128 sobre 78, frecuencia 80."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 76 kilos, talla 155, perímetro abdominal 98."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Glucosa capilar 182."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Señora Teresa, control de la diabetes. ¿Cómo va con la metformina?"
+    },
+    {
+      "who": "paciente",
+      "text": "Bien, doctora, tomo la de 1000 en el desayuno y en la merienda. Pero sigo con mucha sed y me levanto a orinar en la noche."
+    },
+    {
+      "who": "medico",
+      "text": "¿Hormigueo en los pies, visión borrosa?"
+    },
+    {
+      "who": "paciente",
+      "text": "Un poquito de hormigueo en los pies, en las noches."
+    },
+    {
+      "who": "medico",
+      "text": "¿Su familia tiene diabetes?"
+    },
+    {
+      "who": "paciente",
+      "text": "Mi mamá era diabética, y mi hermana también."
+    },
+    {
+      "who": "medico",
+      "text": "Pies con buena pulsación, sensibilidad conservada con el monofilamento, sin lesiones."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Me va a subir la dosis?"
+    },
+    {
+      "who": "medico",
+      "text": "Su diabetes tipo 2 no está bien controlada. Siga con la metformina de 1000 miligramos, una tableta cada 12 horas. Le pido hemoglobina glicosilada, glucosa en ayunas, creatinina y microalbuminuria."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya."
+    },
+    {
+      "who": "medico",
+      "text": "Dieta sin azúcar ni harinas, y regresa en dos semanas con los resultados para ver si añadimos otro medicamento."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctora."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 128,
+      "diastolicBp": 78,
+      "heartRate": 80,
+      "weightKg": 76,
+      "heightCm": 155,
+      "abdominalCircumferenceCm": 98
+    },
+    "complaint": ["diabetes", "control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de diabetes"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "polidipsia y nicturia"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "parestesias nocturnas en los pies"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "toma metformina 1000 mg dos veces al día"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "madre y hermana diabéticas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "pulsos pedios presentes y sensibilidad conservada"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "diabetes mellitus tipo 2 no controlada"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar metformina 1000 mg cada 12 horas"
+      },
+      {
+        "section": "plan",
+        "fact": "hemoglobina glicosilada, glucosa en ayunas, creatinina y microalbuminuria"
+      },
+      {
+        "section": "plan",
+        "fact": "control en dos semanas con resultados"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["E11.9", "E11.6", "E11.4"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "A10BA02",
+        "form": "TABLET",
+        "concentration": ["1000 mg", "500 mg - 1000 mg"],
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-HBA1C", "LAB-GLUCOSA-AYUNAS", "LAB-CREAT", "LAB-MICROALB"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "history",
+        "history": "FAMILY",
+        "key": "diabet",
+        "relative": "Madre"
+      },
+      {
+        "kind": "history",
+        "history": "FAMILY",
+        "key": "diabet",
+        "relative": "Hermana"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "diabet"
+      }
+    ],
+    "chartNot": []
+  }
+}

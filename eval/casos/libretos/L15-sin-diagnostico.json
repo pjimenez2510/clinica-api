@@ -1,0 +1,134 @@
+{
+  "id": "L15-sin-diagnostico",
+  "origin": "invented",
+  "title": "Dolor epigástrico sin diagnóstico dicho",
+  "covers": ["sin-diagnostico"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 124 sobre 80, frecuencia 74, temperatura 36.5."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 79 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Don Ramiro, ¿qué le molesta?"
+    },
+    {
+      "who": "paciente",
+      "text": "Hace un mes me arde la boca del estómago, sobre todo cuando como picante o tomo café, y me da llenura."
+    },
+    {
+      "who": "medico",
+      "text": "¿Vómito con sangre, heces negras, ha bajado de peso?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada de eso."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma algún analgésico seguido?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada."
+    },
+    {
+      "who": "medico",
+      "text": "Abdomen blando, dolor leve a la palpación en epigastrio, sin masas ni megalias."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Qué será?"
+    },
+    {
+      "who": "medico",
+      "text": "Vamos a darle omeprazol de 20 miligramos, una tableta en ayunas una vez al día por 14 días, y le pido el antígeno de Helicobacter pylori en heces."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y la comida?"
+    },
+    {
+      "who": "medico",
+      "text": "Evite picante, café y alcohol, y no se acueste recién comido. Regresa con el resultado."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno, gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 124,
+      "diastolicBp": 80,
+      "heartRate": 74,
+      "temperatureC": 36.5,
+      "weightKg": 79
+    },
+    "complaint": ["estomago", "ardor"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "ardor en la boca del estómago"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "pirosis epigástrica de un mes con plenitud, relacionada con picante y café"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin hematemesis, melena ni pérdida de peso"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "no consume analgésicos"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "dolor leve a la palpación en epigastrio"
+      },
+      {
+        "section": "plan",
+        "fact": "omeprazol 20 mg en ayunas por 14 días"
+      },
+      {
+        "section": "plan",
+        "fact": "antígeno de Helicobacter pylori en heces"
+      },
+      {
+        "section": "plan",
+        "fact": "evitar picante, café y alcohol"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["K30.X", "R10.1", "K29.7", "K21.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "A02BC01",
+        "form": "TABLET",
+        "concentration": "20 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 14
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-H-PYLORI"],
+    "certificate": null,
+    "chart": [],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

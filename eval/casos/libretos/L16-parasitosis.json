@@ -1,0 +1,141 @@
+{
+  "id": "L16-parasitosis",
+  "origin": "invented",
+  "title": "Parasitosis en niño de 6 años",
+  "covers": ["pediatria-peso"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Peso 22 kilos, talla 116 centímetros."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 36.6, frecuencia cardíaca 96."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, señor. ¿Qué le pasa a Samuel?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Doctora, se rasca mucho la colita en las noches y dice que le duele la barriga. No quiere comer."
+    },
+    {
+      "who": "medico",
+      "text": "¿Diarrea? ¿Alguien más en la casa con lo mismo?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Diarrea no. Su hermanita también se rasca."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algo?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Abdomen blando, no doloroso, ruidos normales. Región perianal con lesiones de rascado."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Son parásitos?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una parasitosis intestinal. Albendazol de 400 miligramos, una tableta dosis única, y la hermanita también. Le pido un coproparasitario."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Algo más?"
+    },
+    {
+      "who": "medico",
+      "text": "Uñas cortas, lavado de manos y lavar la ropa de cama con agua caliente."
+    },
+    {
+      "who": "acompanante",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "weightKg": 22,
+      "heightCm": 116,
+      "temperatureC": 36.6,
+      "heartRate": 96
+    },
+    "complaint": ["rasca", "barriga", "picazon"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "prurito anal y dolor abdominal"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "prurito anal nocturno, dolor abdominal e hiporexia"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "hermana con síntomas similares"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "sin alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "lesiones de rascado perianales, abdomen no doloroso"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "parasitosis intestinal"
+      },
+      {
+        "section": "plan",
+        "fact": "albendazol 400 mg dosis única"
+      },
+      {
+        "section": "plan",
+        "fact": "coproparasitario"
+      },
+      {
+        "section": "plan",
+        "fact": "medidas de higiene"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["B82.9", "B80.X", "B82.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "P02CA03",
+        "form": "TABLET",
+        "concentration": "400 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "SINGLE_DOSE",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-COPRO"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

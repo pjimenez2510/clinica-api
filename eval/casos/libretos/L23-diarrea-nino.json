@@ -1,0 +1,141 @@
+{
+  "id": "L23-diarrea-nino",
+  "origin": "invented",
+  "title": "Diarrea aguda en niña de 2 años",
+  "covers": ["pediatria-peso", "gastroenteritis"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Peso 12 kilos, talla 86 centímetros."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 37.8, frecuencia cardíaca 124."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Señora, ¿qué tiene Valentina?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Desde ayer hace caca aguada, como ocho veces, y vomitó una vez. Está tomando el seno y agüita."
+    },
+    {
+      "who": "medico",
+      "text": "¿Moja los pañales? ¿Llora con lágrimas?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, moja y sí llora con lágrimas."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No que sepamos."
+    },
+    {
+      "who": "medico",
+      "text": "Activa, mucosas húmedas, ojos no hundidos, signo del pliegue negativo, abdomen blando."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Necesita suero?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una diarrea aguda sin deshidratación. Sales de rehidratación oral después de cada deposición, y sulfato de zinc de 20 miligramos en 5 mililitros, 5 mililitros una vez al día por 10 días."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Y la comida?"
+    },
+    {
+      "who": "medico",
+      "text": "Siga con el seno y su comida normal. Si no orina, está decaída o hay sangre en la caca, a emergencia."
+    },
+    {
+      "who": "acompanante",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "weightKg": 12,
+      "heightCm": 86,
+      "temperatureC": 37.8,
+      "heartRate": 124
+    },
+    "complaint": ["diarrea"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "diarrea"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "ocho deposiciones líquidas desde ayer y un vómito"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "diuresis conservada y llanto con lágrimas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "mucosas húmedas, pliegue negativo"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "diarrea aguda sin deshidratación"
+      },
+      {
+        "section": "plan",
+        "fact": "sales de rehidratación oral tras cada deposición"
+      },
+      {
+        "section": "plan",
+        "fact": "sulfato de zinc 20 mg/5 mL, 5 mL al día por 10 días"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar lactancia y alimentación"
+      },
+      {
+        "section": "plan",
+        "fact": "signos de alarma"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["A09.0", "A09.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "A12CB01",
+        "form": "ORAL_SUSPENSION",
+        "concentration": "20 mg/5 mL",
+        "route": "ORAL",
+        "doseAmount": 5,
+        "doseUnit": "MILLILITRE",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 10
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": ["A07CA"],
+    "exams": [],
+    "certificate": null,
+    "chart": [],
+    "chartOptional": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartNot": []
+  }
+}

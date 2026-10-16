@@ -1,0 +1,145 @@
+{
+  "id": "L25-esguince",
+  "origin": "invented",
+  "title": "Esguince de tobillo con radiografía y certificado",
+  "covers": ["certificado"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 118 sobre 74, frecuencia 80, temperatura 36.5."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 77 kilos, talla 178."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Kevin, ¿qué le pasó en el pie?"
+    },
+    {
+      "who": "paciente",
+      "text": "Ayer jugando fútbol me doblé el tobillo derecho hacia adentro. Se hinchó y me cuesta apoyar."
+    },
+    {
+      "who": "medico",
+      "text": "¿Escuchó un crujido? ¿Puede caminar?"
+    },
+    {
+      "who": "paciente",
+      "text": "Camino cojeando, unos pasos. Crujido no."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias?"
+    },
+    {
+      "who": "paciente",
+      "text": "Ninguna."
+    },
+    {
+      "who": "medico",
+      "text": "Edema y equimosis en maléolo lateral derecho, dolor a la palpación del ligamento peroneo astragalino anterior, sin dolor en el borde posterior del maléolo."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Está roto?"
+    },
+    {
+      "who": "medico",
+      "text": "Parece un esguince de tobillo, pero le pido una radiografía de tobillo para descartar fractura. Ibuprofeno de 400, una tableta cada 8 horas por 5 días."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y el trabajo?"
+    },
+    {
+      "who": "medico",
+      "text": "Le doy certificado por 3 días. Hielo, pie elevado y vendaje. Si la radiografía sale con fractura, regresa hoy mismo."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 118,
+      "diastolicBp": 74,
+      "heartRate": 80,
+      "temperatureC": 36.5,
+      "weightKg": 77,
+      "heightCm": 178
+    },
+    "complaint": ["tobillo"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor en el tobillo"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "inversión del tobillo derecho ayer jugando fútbol, con edema y dificultad para apoyar"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "edema y equimosis en maléolo lateral derecho"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "dolor en ligamento peroneo astragalino anterior"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "esguince de tobillo derecho"
+      },
+      {
+        "section": "plan",
+        "fact": "radiografía de tobillo"
+      },
+      {
+        "section": "plan",
+        "fact": "ibuprofeno 400 mg cada 8 horas por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "hielo, elevación y vendaje"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 3 días con certificado"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["S93.4"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "M01AE01",
+        "form": "TABLET",
+        "concentration": "400 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 5
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["IMG-RX-TOBILLO"],
+    "certificate": {
+      "restDays": 3
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

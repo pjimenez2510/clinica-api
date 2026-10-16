@@ -1,0 +1,159 @@
+{
+  "id": "L05-gastroenteritis",
+  "origin": "invented",
+  "title": "Gastroenteritis aguda en adulto con certificado",
+  "covers": ["gastroenteritis", "certificado"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 37.6, presión 104 sobre 66."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Frecuencia cardíaca 92. Peso 68 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, Diego. ¿Qué pasó?"
+    },
+    {
+      "who": "paciente",
+      "text": "Desde ayer tengo diarrea, unas seis veces, y vómito dos veces. Creo que fue algo que comí en la calle."
+    },
+    {
+      "who": "medico",
+      "text": "¿La diarrea tiene sangre o moco? ¿Fiebre?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sangre no. Me sentí con un poco de fiebre en la noche."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alergias? ¿Toma algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No tengo alergias y no tomo nada."
+    },
+    {
+      "who": "medico",
+      "text": "Mucosas un poco secas, abdomen blando, ruidos hidroaéreos aumentados, dolor difuso leve."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Necesito suero?"
+    },
+    {
+      "who": "medico",
+      "text": "Tiene una gastroenteritis aguda con deshidratación leve. Sales de rehidratación oral, un sobre en un litro de agua, a tomar durante el día. Metoclopramida de 10 miligramos, una tableta cada 8 horas por 3 días si tiene vómito."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y me hago algún examen?"
+    },
+    {
+      "who": "medico",
+      "text": "Un coproparasitario. Le doy certificado por un día de reposo. Si hay sangre en las heces o no tolera líquidos, a emergencia."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 37.6,
+      "systolicBp": 104,
+      "diastolicBp": 66,
+      "heartRate": 92,
+      "weightKg": 68
+    },
+    "complaint": ["diarrea", "vomito"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "diarrea y vómito"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "seis deposiciones diarreicas desde ayer sin sangre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "dos vómitos y sensación febril"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "sin alergias ni medicación"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "mucosas secas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "ruidos hidroaéreos aumentados, dolor abdominal difuso leve"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "gastroenteritis aguda con deshidratación leve"
+      },
+      {
+        "section": "plan",
+        "fact": "sales de rehidratación oral"
+      },
+      {
+        "section": "plan",
+        "fact": "metoclopramida 10 mg cada 8 horas por 3 días si vómito"
+      },
+      {
+        "section": "plan",
+        "fact": "coproparasitario"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo un día con certificado"
+      },
+      {
+        "section": "plan",
+        "fact": "acudir a emergencia si sangre o intolerancia oral"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["A09.0", "A09.9"]
+      },
+      {
+        "codes": ["E86.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "A03FA01",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 3
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": ["A07CA"],
+    "exams": ["LAB-COPRO"],
+    "certificate": {
+      "restDays": 1
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

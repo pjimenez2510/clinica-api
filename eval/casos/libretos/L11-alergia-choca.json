@@ -1,0 +1,145 @@
+{
+  "id": "L11-alergia-choca",
+  "origin": "invented",
+  "title": "Faringitis en alérgica a penicilina: se cambia el antibiótico",
+  "covers": ["alergia-choca", "faringitis"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 38.1, frecuencia cardíaca 94."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 112 sobre 70, peso 55 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "María José, cuénteme qué le pasa."
+    },
+    {
+      "who": "paciente",
+      "text": "Me duele la garganta hace tres días y tengo fiebre, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Garganta con amígdalas rojas y placas de pus, ganglios del cuello inflamados. Le voy a dar amoxicilina..."
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, espere, yo soy alérgica a la penicilina. La última vez me salieron ronchas en todo el cuerpo."
+    },
+    {
+      "who": "medico",
+      "text": "Qué bueno que me avisa. Entonces nada de amoxicilina. Le doy azitromicina de 500 miligramos, una tableta una vez al día por 3 días."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y para la fiebre?"
+    },
+    {
+      "who": "medico",
+      "text": "Paracetamol de 500, una tableta cada 8 horas si tiene fiebre. El diagnóstico es amigdalitis aguda bacteriana."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Algo más?"
+    },
+    {
+      "who": "medico",
+      "text": "Líquidos y regresa si en 72 horas sigue con fiebre. Le anoto la alergia a la penicilina en su ficha."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 38.1,
+      "heartRate": 94,
+      "systolicBp": 112,
+      "diastolicBp": 70,
+      "weightKg": 55
+    },
+    "complaint": ["garganta"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de garganta y fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "odinofagia y fiebre de tres días"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "alergia a la penicilina con urticaria generalizada"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "amígdalas eritematosas con exudado purulento"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "adenopatías cervicales"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "amigdalitis aguda bacteriana"
+      },
+      {
+        "section": "plan",
+        "fact": "azitromicina 500 mg una vez al día por 3 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "control si fiebre a las 72 horas"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J03.9", "J03.8", "J03.0", "J02.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01FA10",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 3
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": ["J01CA04", "J01CR02"],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "allergy",
+        "key": "penicilina"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

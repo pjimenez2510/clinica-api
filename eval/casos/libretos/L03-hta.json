@@ -1,0 +1,174 @@
+{
+  "id": "L03-hta",
+  "origin": "invented",
+  "title": "Hipertensión en control, se añade amlodipina",
+  "covers": ["hipertension", "continua-medicacion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Don Luis, presión 152 sobre 96."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Frecuencia cardíaca 72, peso 84 kilos, talla 170."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Perímetro abdominal 102."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Don Luis, ¿cómo ha estado con la presión?"
+    },
+    {
+      "who": "paciente",
+      "text": "Más o menos, doctor. En la casa me sale 150, 155. Tomo el losartán de 50 todas las mañanas, no me lo salto."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de cabeza, dolor de pecho, se le hinchan los pies?"
+    },
+    {
+      "who": "paciente",
+      "text": "A veces dolor de cabeza en la nuca. Lo demás no."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alguien en su familia con problemas del corazón?"
+    },
+    {
+      "who": "paciente",
+      "text": "Mi papá murió de un infarto a los 60 años."
+    },
+    {
+      "who": "medico",
+      "text": "Corazón rítmico, sin soplos, pulmones limpios, no hay edemas en miembros inferiores."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Tengo que cambiar la pastilla?"
+    },
+    {
+      "who": "medico",
+      "text": "Su hipertensión no está controlada. Siga con el losartán de 50 miligramos, una tableta al día, y le añado amlodipina de 5 miligramos, una tableta una vez al día."
+    },
+    {
+      "who": "paciente",
+      "text": "Está bien."
+    },
+    {
+      "who": "medico",
+      "text": "Le pido creatinina, electrolitos y perfil lipídico. Menos sal, caminar 30 minutos al día, y control en un mes con los resultados."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 152,
+      "diastolicBp": 96,
+      "heartRate": 72,
+      "weightKg": 84,
+      "heightCm": 170,
+      "abdominalCircumferenceCm": 102
+    },
+    "complaint": ["presion", "control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de presión arterial"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "presiones domiciliarias de 150 a 155"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "cefalea occipital ocasional"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "toma losartán 50 mg cada mañana"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "padre fallecido por infarto a los 60 años"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "ruidos cardíacos rítmicos sin soplos, sin edemas"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "hipertensión arterial no controlada"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar losartán 50 mg al día"
+      },
+      {
+        "section": "plan",
+        "fact": "añadir amlodipina 5 mg una vez al día"
+      },
+      {
+        "section": "plan",
+        "fact": "creatinina, electrolitos y perfil lipídico"
+      },
+      {
+        "section": "plan",
+        "fact": "dieta hiposódica, caminar y control en un mes"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["I10.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "C09CA01",
+        "form": "TABLET",
+        "concentration": "50 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      },
+      {
+        "cnmbCode": "C08CA01",
+        "form": "TABLET",
+        "concentration": "5 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-CREAT", "LAB-ELECTROLITOS", "LAB-PERFIL-LIP"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "history",
+        "history": "FAMILY",
+        "key": "infarto",
+        "relative": "Padre"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "hipertens"
+      }
+    ],
+    "chartNot": []
+  }
+}

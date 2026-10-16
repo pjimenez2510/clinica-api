@@ -1,0 +1,145 @@
+{
+  "id": "L06-lumbalgia",
+  "origin": "invented",
+  "title": "Lumbalgia mecánica sin imagen",
+  "covers": ["lumbalgia", "certificado"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 130 sobre 84, frecuencia 76, temperatura 36.5."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 88 kilos, talla 175."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Pase, don Jorge. ¿Qué le pasó?"
+    },
+    {
+      "who": "paciente",
+      "text": "Ayer cargando unos sacos en el camión me dio un dolor fuerte en la parte baja de la espalda. No me puedo agachar."
+    },
+    {
+      "who": "medico",
+      "text": "¿El dolor baja a la pierna? ¿Hormigueo, se le duerme la pierna?"
+    },
+    {
+      "who": "paciente",
+      "text": "No baja, se queda en la cintura. Hormigueo no."
+    },
+    {
+      "who": "medico",
+      "text": "¿Problemas para orinar o defecar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada de eso."
+    },
+    {
+      "who": "medico",
+      "text": "Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Me tienen que tomar una placa?"
+    },
+    {
+      "who": "medico",
+      "text": "Por ahora no hace falta radiografía. Es una lumbalgia mecánica aguda. Ibuprofeno de 400, una tableta cada 8 horas por 5 días, con comida."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y para el trabajo?"
+    },
+    {
+      "who": "medico",
+      "text": "Le doy certificado de reposo por 3 días. Calor local, nada de cargar peso, y si el dolor baja a la pierna o no mejora en una semana, regresa."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 130,
+      "diastolicBp": 84,
+      "heartRate": 76,
+      "temperatureC": 36.5,
+      "weightKg": 88,
+      "heightCm": 175
+    },
+    "complaint": ["espalda", "dolor"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor lumbar"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "dolor lumbar desde ayer tras cargar peso"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin irradiación ni parestesias"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin alteración de esfínteres"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "contractura paravertebral lumbar"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "Lasègue negativo, fuerza y reflejos conservados"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "lumbalgia mecánica aguda"
+      },
+      {
+        "section": "plan",
+        "fact": "ibuprofeno 400 mg cada 8 horas por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "calor local, evitar cargar peso"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 3 días con certificado"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["M54.5"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "M01AE01",
+        "form": "TABLET",
+        "concentration": "400 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 5
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": {
+      "restDays": 3
+    },
+    "chart": [],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

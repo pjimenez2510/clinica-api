@@ -1,0 +1,163 @@
+{
+  "id": "L02-faringitis",
+  "origin": "invented",
+  "title": "Amigdalitis aguda con fiebre y certificado",
+  "covers": ["faringitis", "certificado"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Le tomo los signos. Temperatura 38.4."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 120 sobre 80, frecuencia cardíaca 96, saturación 97 por ciento."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 70 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenas tardes, Andrés. Cuénteme."
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, desde anteayer me duele mucho la garganta, no puedo ni tragar, y anoche tuve fiebre."
+    },
+    {
+      "who": "medico",
+      "text": "¿Tos, moco, dolor de oído?"
+    },
+    {
+      "who": "paciente",
+      "text": "Tos no, moco tampoco. Solo la garganta y el cuerpo cortado."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, a ninguno."
+    },
+    {
+      "who": "medico",
+      "text": "Abra la boca. Amígdalas hipertróficas con placas blanquecinas, ganglios del cuello aumentados y dolorosos."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es infección?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, es una amigdalitis aguda, probablemente bacteriana. Amoxicilina de 500 miligramos, una tableta cada 8 horas por 10 días. Paracetamol de 500, una tableta cada 8 horas si tiene fiebre."
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, ¿me puede dar un certificado para el trabajo? Trabajo en una bodega."
+    },
+    {
+      "who": "medico",
+      "text": "Sí, le doy certificado de reposo por 2 días. Abundantes líquidos y vuelva si no mejora en 3 días."
+    },
+    {
+      "who": "paciente",
+      "text": "Muchas gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 38.4,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "heartRate": 96,
+      "oxygenSaturation": 97,
+      "weightKg": 70
+    },
+    "complaint": ["garganta"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de garganta"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "odinofagia de dos días con fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin tos ni rinorrea"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "niega alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "amígdalas hipertróficas con placas blanquecinas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "adenopatías cervicales dolorosas"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "amigdalitis aguda"
+      },
+      {
+        "section": "plan",
+        "fact": "amoxicilina 500 mg cada 8 horas por 10 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 2 días con certificado"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J03.9", "J03.0", "J02.9", "J02.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01CA04",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 10
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": {
+      "restDays": 2
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

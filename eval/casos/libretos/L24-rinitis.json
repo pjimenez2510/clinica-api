@@ -1,0 +1,150 @@
+{
+  "id": "L24-rinitis",
+  "origin": "invented",
+  "title": "Rinitis alérgica",
+  "covers": ["alergia"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 114 sobre 72, frecuencia 68, temperatura 36.4."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 61 kilos, saturación 99."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, Camila. ¿Qué le molesta?"
+    },
+    {
+      "who": "paciente",
+      "text": "Estornudo todas las mañanas, me pica la nariz y los ojos, y tengo la nariz tapada. Así llevo como tres meses."
+    },
+    {
+      "who": "medico",
+      "text": "¿Empeora con algo?"
+    },
+    {
+      "who": "paciente",
+      "text": "Con el polvo y cuando barro. Soy alérgica al polvo desde chiquita."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alguien en su familia con alergias?"
+    },
+    {
+      "who": "paciente",
+      "text": "Mi papá tiene rinitis también."
+    },
+    {
+      "who": "medico",
+      "text": "Cornetes pálidos e hipertróficos, rinorrea hialina, conjuntivas levemente hiperémicas."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Hay cura?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una rinitis alérgica. Loratadina de 10 miligramos, una tableta al día por 30 días, y lavados nasales con suero fisiológico."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Algo más?"
+    },
+    {
+      "who": "medico",
+      "text": "Evitar el polvo, usar mascarilla al barrer, y control en un mes."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 114,
+      "diastolicBp": 72,
+      "heartRate": 68,
+      "temperatureC": 36.4,
+      "weightKg": 61,
+      "oxygenSaturation": 99
+    },
+    "complaint": ["estornud", "nariz"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "estornudos y congestión nasal"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "estornudos matutinos, prurito nasal y ocular de tres meses"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "empeora con el polvo"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "alergia al polvo desde la infancia"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "padre con rinitis"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "cornetes pálidos e hipertróficos con rinorrea hialina"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "rinitis alérgica"
+      },
+      {
+        "section": "plan",
+        "fact": "loratadina 10 mg al día por 30 días"
+      },
+      {
+        "section": "plan",
+        "fact": "lavados nasales y evitar el polvo"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J30.4", "J30.3", "J30.2"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "R06AX13",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 30
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "allergy",
+        "key": "polvo"
+      },
+      {
+        "kind": "history",
+        "history": "FAMILY",
+        "key": "rinitis",
+        "relative": "Padre"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

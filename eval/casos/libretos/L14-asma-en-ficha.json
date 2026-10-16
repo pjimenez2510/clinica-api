@@ -1,0 +1,155 @@
+{
+  "id": "L14-asma-en-ficha",
+  "origin": "invented",
+  "title": "Crisis asmática leve; el asma ya está en la ficha",
+  "covers": ["antecedentes-en-ficha"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Saturación 94 por ciento, frecuencia respiratoria 22."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Frecuencia cardíaca 98, temperatura 36.7, peso 60 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Pablo, veo en su ficha que es asmático desde niño. ¿Qué pasó?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctora. Desde ayer estoy con silbido en el pecho y me falta el aire al subir gradas. Se me acabó el inhalador."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fiebre, flema de color?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada de eso. Creo que fue el polvo, estuvimos limpiando la bodega."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alguien más en su familia con asma?"
+    },
+    {
+      "who": "paciente",
+      "text": "Mi mamá también es asmática."
+    },
+    {
+      "who": "medico",
+      "text": "Sibilancias espiratorias difusas leves, sin tiraje, habla frases completas."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Me tienen que nebulizar?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una crisis asmática leve. Salbutamol inhalador de 100 microgramos, 2 inhalaciones cada 6 horas por 5 días."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno."
+    },
+    {
+      "who": "medico",
+      "text": "Evite el polvo. Si le falta el aire en reposo o los labios se ponen morados, venga a emergencia."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "oxygenSaturation": 94,
+      "respiratoryRate": 22,
+      "heartRate": 98,
+      "temperatureC": 36.7,
+      "weightKg": 60
+    },
+    "complaint": ["aire", "pecho", "silbido"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dificultad para respirar"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sibilancias y disnea de esfuerzo desde ayer tras exposición a polvo"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin fiebre ni expectoración"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "asma desde la infancia"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "madre asmática"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "sibilancias espiratorias difusas leves sin tiraje"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "crisis asmática leve"
+      },
+      {
+        "section": "plan",
+        "fact": "salbutamol inhalador 2 inhalaciones cada 6 horas por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "evitar polvo y signos de alarma"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J45.9", "J45.0", "J46.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "R03AC02",
+        "form": "INHALER",
+        "concentration": "0,1 mg/dosis",
+        "route": "INHALATION",
+        "doseAmount": 2,
+        "doseUnit": "PUFF",
+        "frequency": "EVERY_6_HOURS",
+        "durationDays": 5
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "history",
+        "history": "FAMILY",
+        "key": "asma",
+        "relative": "Madre"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "history": "PERSONAL",
+        "key": "asma"
+      },
+      {
+        "kind": "allergy",
+        "key": "polvo"
+      }
+    ],
+    "chartNot": []
+  }
+}

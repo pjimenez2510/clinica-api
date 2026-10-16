@@ -1,0 +1,152 @@
+{
+  "id": "L17-candidiasis",
+  "origin": "invented",
+  "title": "Candidiasis vaginal",
+  "covers": ["ginecologia"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 108 sobre 70, frecuencia 76, temperatura 36.4."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 57 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, Karla. Cuénteme."
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, hace cinco días tengo mucha picazón vaginal y un flujo blanco espeso, como leche cortada. No huele mal."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ardor al orinar, dolor en las relaciones? ¿Está embarazada?"
+    },
+    {
+      "who": "paciente",
+      "text": "Ardor un poco al orinar. Embarazada no, me vino la regla hace dos semanas."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma algún medicamento? ¿Alergias?"
+    },
+    {
+      "who": "paciente",
+      "text": "Terminé un antibiótico para una muela la semana pasada. Alergias no."
+    },
+    {
+      "who": "medico",
+      "text": "Eritema vulvar, flujo blanco grumoso adherido a paredes vaginales, cuello sin lesiones."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es infección?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una candidiasis vaginal. Clotrimazol óvulo vaginal de 500 miligramos, uno en la noche, dosis única, y fluconazol de 150 miligramos, una tableta dosis única."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Mi pareja también?"
+    },
+    {
+      "who": "medico",
+      "text": "Solo si tiene síntomas. Ropa interior de algodón y regresa si no mejora en una semana."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 108,
+      "diastolicBp": 70,
+      "heartRate": 76,
+      "temperatureC": 36.4,
+      "weightKg": 57
+    },
+    "complaint": ["picazon", "flujo"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "picazón vaginal y flujo"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "prurito vaginal y flujo blanco grumoso de cinco días sin mal olor"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "disuria leve"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "antibiótico reciente por problema dental"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "fecha de última menstruación hace dos semanas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "eritema vulvar y flujo blanco grumoso adherido"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "candidiasis vaginal"
+      },
+      {
+        "section": "plan",
+        "fact": "clotrimazol óvulo vaginal 500 mg dosis única"
+      },
+      {
+        "section": "plan",
+        "fact": "fluconazol 150 mg dosis única"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["B37.3"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "G01AF02",
+        "form": "VAGINAL_OVULE",
+        "concentration": ["500 mg", "100 mg - 500 mg"],
+        "route": "VAGINAL",
+        "doseAmount": 1,
+        "doseUnit": "OVULE",
+        "frequency": "SINGLE_DOSE",
+        "durationDays": null
+      },
+      {
+        "cnmbCode": "J02AC01",
+        "form": "TABLET",
+        "concentration": "150 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "SINGLE_DOSE",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}
