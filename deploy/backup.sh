@@ -4,6 +4,8 @@
 # Corre dentro del servicio `backup` de docker-compose.prod.yml. Una copia ya:
 #   docker compose -f docker-compose.prod.yml exec backup sh /backup.sh ahora
 set -eu
+# Sin esto el `if` solo mira a age, y un pg_dump cortado se guardaría como bueno.
+set -o pipefail
 command -v age >/dev/null || apk add --no-cache age >/dev/null
 
 copy() {
@@ -21,8 +23,15 @@ copy() {
 
 if [ "${1:-}" = ahora ]; then copy; exit; fi
 
+# Solo tras una copia buena, y nunca las 7 más recientes: si las copias
+# fallan dos semanas, la retención no se lleva la última que sirve.
+prune() {
+  ls -1t /backups/clinica-*.dump.age 2>/dev/null | tail -n +8 | while read -r f; do
+    [ -n "$(find "$f" -mtime +"$BACKUP_RETENTION_DAYS")" ] && rm -v "$f"
+  done
+}
+
 while true; do
-  copy || true
-  find /backups -name 'clinica-*.dump.age' -mtime +"$BACKUP_RETENTION_DAYS" -print -delete
+  if copy; then prune; fi
   sleep "$BACKUP_EVERY_SECONDS"
 done

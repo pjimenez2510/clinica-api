@@ -8,7 +8,13 @@
 
 FROM node:24-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-RUN corepack enable
+# openssl ANTES de instalar: Prisma elige el binario de su motor según la
+# versión que encuentra; sin él baja el de OpenSSL 1.1 e intenta descargar el
+# bueno al arrancar, en un /app que es de solo lectura. tini recoge procesos.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl tini ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && corepack enable
 WORKDIR /app
 
 FROM base AS deps
@@ -22,13 +28,11 @@ RUN DATABASE_URL=postgresql://build@localhost/build pnpm prisma generate && pnpm
 
 FROM base AS runtime
 ENV NODE_ENV=production TZ=UTC
-# openssl: el motor de Prisma lo exige; tini recoge procesos y pasa señales.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl tini ca-certificates \
- && rm -rf /var/lib/apt/lists/*
-COPY --from=build --chown=node:node /app /app
-# Los scripts `db:*` cargan `.env` con --env-file; vacío, manda el entorno.
-RUN touch /app/.env && chown node:node /app/.env
+# Dueño root y solo lectura para `node`: quien tome el proceso no reescribe
+# el código. Los scripts `db:*` cargan `.env` con --env-file; vacío, manda el
+# entorno.
+COPY --from=build /app /app
+RUN touch /app/.env
 USER node
 EXPOSE 3000
 ENTRYPOINT ["/usr/bin/tini", "--"]

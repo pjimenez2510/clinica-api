@@ -1,8 +1,15 @@
 # Lo que nunca entra en la imagen: secretos, datos locales y artefactos.
-.env
-.env.*
+# `**/` porque sin él solo se excluye en la raíz: `deploy/.env` y
+# `deploy/secrets/` (los secretos de producción) entrarían con `COPY . .`.
+deploy
+**/.env
+**/.env.*
 !.env.example
-.dev-secrets
+**/secrets
+**/.dev-secrets
+**/*.p12
+**/*.pem
+**/*.age
 node_modules
 dist
 coverage
@@ -10,4 +17,3 @@ coverage
 *.log
 test-results
 evidencias
-deploy/backups
