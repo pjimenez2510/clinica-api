@@ -29,8 +29,11 @@ import { parseTaskTiming } from './domain/task-timing';
  * vouches that the task really closed.
  *
  * Recorded only after the route answered with success (TM-013), and awaited
- * so the measure is a fact when the answer leaves; `recordQuietly` swallows
- * its own failure, so measuring can never break the encounter (TM-014). A
+ * so the measure is a fact when the answer leaves — but for one second at
+ * most: a measure held up (by an evaluation being closed, a slow pool) goes
+ * on in the background, and the action that already committed answers.
+ * `recordQuietly` swallows its own failure, so measuring can never break or
+ * hold up the encounter (TM-014). A
  * route without the marker, or a request without a valid header, goes through
  * untouched (TM-012).
  */
@@ -63,13 +66,15 @@ export class TaskTimingInterceptor implements NestInterceptor {
     return next.handle().pipe(
       concatMap((answer: unknown) =>
         from(
-          this.telemetry.recordQuietly({
-            measured,
-            subjectId,
-            principal,
-            timing,
-            routePermissions,
-          }),
+          withinBudget(
+            this.telemetry.recordQuietly({
+              measured,
+              subjectId,
+              principal,
+              timing,
+              routePermissions,
+            }),
+          ),
         ).pipe(map((): unknown => answer)),
       ),
     );
@@ -90,4 +95,16 @@ export class TaskTimingInterceptor implements NestInterceptor {
     if (declared === undefined) return [];
     return typeof declared === 'string' ? [declared] : declared;
   }
+}
+
+/** TM-014. How long an action that already committed may wait for its measure. */
+export const MEASURE_BUDGET_MS = 1_000;
+
+function withinBudget(measure: Promise<void>): Promise<void> {
+  return Promise.race([
+    measure,
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, MEASURE_BUDGET_MS).unref();
+    }),
+  ]);
 }

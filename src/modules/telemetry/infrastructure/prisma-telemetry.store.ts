@@ -14,7 +14,10 @@ import type {
   TaskTimeDetail,
   TelemetryStore,
 } from '../application/telemetry.store';
-import { TelemetryEvaluationAlreadyOpenError } from '../domain/telemetry.errors';
+import {
+  TelemetryEvaluationAlreadyOpenError,
+  TelemetryNoOpenEvaluationError,
+} from '../domain/telemetry.errors';
 import type { Arm, ArmOrNone, Task } from '../domain/task-timing';
 import type { TaskTimeFigures } from '../domain/task-times';
 
@@ -89,14 +92,18 @@ export class PrismaTelemetryStore implements TelemetryStore {
 
   async armSubject(encounterId: string): Promise<ArmSubject | null> {
     const [row] = await this.prisma.$queryRaw<
-      { site_id: string; user_id: string }[]
+      { site_id: string; user_id: string; in_course: boolean }[]
     >`
-      SELECT e.site_id, p.user_id
+      SELECT e.site_id, p.user_id, e.status IN ('OPEN', 'ON_HOLD') AS in_course
         FROM encounter e
         JOIN practitioner p ON p.id = e.practitioner_id
        WHERE e.id = ${encounterId}::uuid`;
     return row
-      ? { siteId: row.site_id, practitionerUserId: row.user_id }
+      ? {
+          siteId: row.site_id,
+          practitionerUserId: row.user_id,
+          inCourse: row.in_course,
+        }
       : null;
   }
 
@@ -261,7 +268,6 @@ export class PrismaTelemetryStore implements TelemetryStore {
        GROUP BY t.encounter_id, t.actor_user_id, s.name, t.task, COALESCE(t.arm, 'NONE')
        ORDER BY clinical_date, s.name, t.encounter_id, t.task`;
     return rows.map((row) => ({
-      encounterId: row.encounter_id,
       actorUserId: row.actor_user_id,
       clinicalDate: row.clinical_date,
       siteName: row.site_name,
@@ -288,10 +294,13 @@ export class PrismaTelemetryStore implements TelemetryStore {
   ): Promise<void> {
     const all = { sites: 'all', siteId: null, actorUserId: null } as const;
     await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`
-        SELECT 1 FROM task_timing_evaluation
+      // Two closes at once: the second waits here, then finds it closed and
+      // is refused, instead of rewriting who closed it and when.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM task_timing_evaluation
          WHERE id = ${evaluationId}::uuid AND closed_at IS NULL
            FOR UPDATE`;
+      if (locked.length === 0) throw new TelemetryNoOpenEvaluationError();
       await tx.$executeRaw`
         INSERT INTO task_timing_total
                (evaluation_id, site_id, task, arm, encounters, used_encounters, median_ms, p90_ms)
@@ -304,7 +313,7 @@ export class PrismaTelemetryStore implements TelemetryStore {
       await tx.$executeRaw`
         UPDATE task_timing_evaluation
            SET closed_at = ${closedAt}, closed_by = ${closedBy}::uuid, pseudonym_key = NULL
-         WHERE id = ${evaluationId}::uuid`;
+         WHERE id = ${evaluationId}::uuid AND closed_at IS NULL`;
     });
   }
 

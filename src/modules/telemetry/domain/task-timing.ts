@@ -30,14 +30,22 @@ export const MAX_TASK_MS = 86_400_000;
 export interface TaskTiming {
   activeMs: number;
   elapsedMs: number;
+  /**
+   * The encounter whose task the screen timed. A prescription or an order is
+   * issued by its own id, and is measured only if it belongs to this one: the
+   * screen never credits its stopwatch to another encounter (TM-015).
+   */
+  encounterId: string;
 }
 
 /**
  * Ported from SIGMAI's `safeMeasures`, made stricter: the header is exactly
- * two integers and nothing else, so no word of a consultation or a name can
- * travel in it. Anything else is ignored (null), never echoed (TM-012).
+ * two integers and an encounter id, and nothing else, so no word of a
+ * consultation or a name can travel in it. Anything else is ignored (null),
+ * never echoed (TM-012).
  */
-const HEADER = /^active=(\d{1,8});elapsed=(\d{1,8})$/;
+const HEADER =
+  /^active=(\d{1,8});elapsed=(\d{1,8});encounter=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 export function parseTaskTiming(
   header: string | string[] | undefined,
@@ -48,7 +56,7 @@ export function parseTaskTiming(
   const activeMs = Number(match[1]);
   const elapsedMs = Number(match[2]);
   if (activeMs > elapsedMs || elapsedMs > MAX_TASK_MS) return null;
-  return { activeMs, elapsedMs };
+  return { activeMs, elapsedMs, encounterId: match[3]! };
 }
 
 /**

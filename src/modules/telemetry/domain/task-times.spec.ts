@@ -19,7 +19,6 @@ const figures = (over: Partial<TaskTimeFigures>): TaskTimeFigures => ({
 });
 
 const row = (over: Partial<TaskTimeCsvRow>): TaskTimeCsvRow => ({
-  caseKey: 'C-0a1b2c',
   professional: 'P-3d4e5f',
   clinicalDate: '2026-10-16', // fecha-fija: una etiqueta que el CSV copia tal cual
   siteName: 'Sede Norte',
@@ -67,10 +66,10 @@ describe('taskTimesCsv', () => {
 
     expect(lines[0]).toBe(TASK_TIME_CSV_HEADER.join(','));
     expect(lines[1]).toBe(
-      'C-0a1b2c,P-3d4e5f,2026-10-16,Sede Norte,nota,MEDICO,con_asistente,1,0,61.5,90,1',
+      'P-3d4e5f,2026-10-16,Sede Norte,nota,MEDICO,con_asistente,1,0,61.5,90,1',
     );
     expect(lines[2]).toBe(
-      'C-0a1b2c,P-3d4e5f,2026-10-16,Sede Norte,certificado,,sin_sorteo,1,,61.5,90,2',
+      'P-3d4e5f,2026-10-16,Sede Norte,certificado,,sin_sorteo,1,,61.5,90,2',
     );
     expect(lines[3]).toBe('');
   });
@@ -78,6 +77,11 @@ describe('taskTimesCsv', () => {
   it('TM-023 quotes a site name with a comma (RFC 4180)', () => {
     const csv = taskTimesCsv([row({ siteName: 'Norte, "La Y"' })]);
     expect(csv.split('\r\n')[1]).toContain('"Norte, ""La Y"""');
+  });
+
+  it('TM-023 keeps a site name that looks like a formula from running in a spreadsheet', () => {
+    const csv = taskTimesCsv([row({ siteName: '=HYPERLINK("x")' })]);
+    expect(csv.split('\r\n')[1]).toContain(`"'=HYPERLINK(""x"")"`);
   });
 
   it('TM-023 gives just the header when nothing was measured', () => {

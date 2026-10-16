@@ -43,19 +43,19 @@ su propio lector, sin importar de esos módulos.
 
 ## Vocabulario
 
-| Término | Significado exacto en este módulo |
-|---|---|
-| **Tarea** | Uno de seis trabajos de la atención, con la acción que la cierra: `preparation` (Guardar signos), `note` (firmar la nota), `diagnosis` (registrar un diagnóstico), `prescription` (emitir la receta), `order` (emitir la orden de exámenes), `certificate` (emitir el certificado) |
-| **Medida** | Una fila de `task_timing`: el cierre con éxito de una tarea, con su tiempo |
-| **Tiempo activo** | Milisegundos con la pestaña de la tarea abierta en la atención y la ventana visible; lo cuenta el navegador |
-| **Tiempo transcurrido** | Milisegundos de reloj desde que se abrió la tarea (o desde su último cierre) hasta el cierre, con las pausas |
-| **Tiempo de la tarea en la atención** | La suma del tiempo activo de las medidas de esa tarea en esa atención. Es la unidad que se resume |
-| **Evaluación** | El periodo en que se mide. Se abre y se cierra; a lo sumo una abierta |
-| **Brazo** | `ASSISTED` (con asistente) o `UNASSISTED` (sin él), sorteado por atención (§3). Sin sorteo, la medida no tiene brazo |
-| **Disponible** | El asistente estaba encendido para quien cerró la tarea, en la sede de la atención, en ese instante |
-| **Usado** | La atención tuvo, antes del cierre, algún intento del asistente de los propósitos de esa tarea |
-| **Seudónimo** | `P-` (persona) o `C-` (caso, la atención) y diez caracteres hexadecimales del HMAC-SHA256 de su identificador con la clave de la evaluación; la clave se borra al cerrarla |
-| **Totales** | Las cifras por sede, tarea y brazo que quedan de una evaluación cerrada |
+| Término                               | Significado exacto en este módulo                                                                                                                                                                                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tarea**                             | Uno de seis trabajos de la atención, con la acción que la cierra: `preparation` (Guardar signos), `note` (firmar la nota), `diagnosis` (registrar un diagnóstico), `prescription` (emitir la receta), `order` (emitir la orden de exámenes), `certificate` (emitir el certificado) |
+| **Medida**                            | Una fila de `task_timing`: el cierre con éxito de una tarea, con su tiempo                                                                                                                                                                                                         |
+| **Tiempo activo**                     | Milisegundos con la pestaña de la tarea abierta en la atención y la ventana visible; lo cuenta el navegador                                                                                                                                                                        |
+| **Tiempo transcurrido**               | Milisegundos de reloj desde que se abrió la tarea (o desde su último cierre) hasta el cierre, con las pausas                                                                                                                                                                       |
+| **Tiempo de la tarea en la atención** | La suma del tiempo activo de las medidas de esa tarea en esa atención. Es la unidad que se resume                                                                                                                                                                                  |
+| **Evaluación**                        | El periodo en que se mide. Se abre y se cierra; a lo sumo una abierta                                                                                                                                                                                                              |
+| **Brazo**                             | `ASSISTED` (con asistente) o `UNASSISTED` (sin él), sorteado por atención (§3). Sin sorteo, la medida no tiene brazo                                                                                                                                                               |
+| **Disponible**                        | El asistente estaba encendido para quien cerró la tarea, en la sede de la atención, en ese instante                                                                                                                                                                                |
+| **Usado**                             | La atención tuvo, antes del cierre, algún intento del asistente de los propósitos de esa tarea                                                                                                                                                                                     |
+| **Seudónimo** | `P-` y diez caracteres hexadecimales del HMAC-SHA256 del usuario con la clave de la evaluación; la clave se borra al cerrarla |
+| **Totales**                           | Las cifras por sede, tarea y brazo que quedan de una evaluación cerrada                                                                                                                                                                                                            |
 
 ---
 
@@ -134,8 +134,12 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 - El asistente sigue siendo el mismo en las dos ramas del brazo hasta que el
   módulo `assistant` obedezca el sorteo (Fuera de alcance); el análisis es por
   intención de tratar, con «usado» para el análisis por protocolo.
-- Un total de una sede con un solo médico es, de hecho, ese médico. Se acepta
-  con D-270 §4 (agregados); la pantalla no lo oculta.
+- Un total de una sede con un solo médico es, de hecho, ese médico, y en el CSV
+  la sede, la fecha y el rol pueden señalar a la persona detrás del seudónimo.
+  Cuánto debe tener como mínimo una celda, y quién recibe el CSV, están en
+  D-272; hasta que se decida, se construye como D-270 §4 lo dice.
+- Quien tiene `audit:read` en una sede y atiende en otra ve los totales de la
+  primera y no lo suyo de la segunda, como el tablero de calidad (D-266 §3).
 
 ---
 
@@ -173,9 +177,9 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 
 ## 3. El sorteo del brazo
 
-- **TM-006** — CUANDO el profesional de una atención la abra MIENTRAS hay una
-  evaluación abierta y el asistente le está disponible en la sede de la
-  atención, el sistema DEBERÁ sortear el brazo de esa atención una sola vez y
+- **TM-006** — CUANDO el profesional de una atención en curso (abierta o
+  suspendida) la abra MIENTRAS hay una evaluación abierta y el asistente le está
+  disponible en la sede de la atención, el sistema DEBERÁ sortear el brazo de esa atención una sola vez y
   guardarlo con la evaluación y el instante; volver a abrirla DEBERÁ devolver el
   mismo brazo, y la base DEBERÁ impedir dos sorteos de la misma atención.
 - **TM-007** — El sorteo DEBERÁ hacerse en bloques de dos por profesional y
@@ -195,16 +199,19 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
   válida, el sistema DEBERÁ registrar una medida de esa tarea.
 - **TM-011** — La tarea DEBERÁ decidirla la ruta que cierra, nunca la petición.
 - **TM-012** — SI la cabecera falta o no es exactamente
-  `active=<entero>;elapsed=<entero>` con `0 ≤ active ≤ elapsed ≤ 86 400 000`,
+  `active=<entero>;elapsed=<entero>;encounter=<uuid>` con `0 ≤ active ≤ elapsed ≤ 86 400 000`,
   ENTONCES el sistema NO DEBERÁ registrar nada ni repetir lo recibido en la
   respuesta ni en el log, y la acción DEBERÁ responder igual que sin ella.
 - **TM-013** — SI la acción falla, ENTONCES el sistema NO DEBERÁ registrar
   ninguna medida.
 - **TM-014** — SI registrar la medida falla, ENTONCES la acción DEBERÁ responder
-  igual que sin medir.
+  igual que sin medir; y SI la medida tarda (una evaluación cerrándose, la base
+  ocupada), ENTONCES la acción NO DEBERÁ esperarla más de un segundo.
 - **TM-015** — La atención y la sede de la medida DEBERÁN ser las de lo que se
   cerró —para la receta y la orden, las de su atención—, nunca un dato de la
-  petición; y el brazo, el sorteado para esa atención, o ninguno.
+  petición; y el brazo, el sorteado para esa atención, o ninguno. SI la
+  atención que la pantalla cronometró no es la de lo que se cerró, ENTONCES el
+  sistema NO DEBERÁ registrar la medida.
 - **TM-016** — El rol DEBERÁ ser el código del rol con el que quien cierra
   tiene, en la sede de la atención, el permiso de la ruta (con varios, el
   primero por código). «Disponible» DEBERÁ ser verdadero solo si, en el
@@ -242,12 +249,12 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
   evaluación cerrada, nada. Ninguna respuesta DEBERÁ llevar un usuario, una
   atención ni un paciente, y todas DEBERÁN ir con `Cache-Control: no-store`.
 - **TM-023** — CUANDO alguien con `audit:read` pida el CSV de la evaluación
-  abierta, el sistema DEBERÁ dar una fila por atención, tarea y persona con: el
-  seudónimo de la atención (el caso), el de quien la cerró, la fecha clínica en `America/Guayaquil`, la sede,
+  abierta, el sistema DEBERÁ dar una fila por atención, tarea y persona con: el seudónimo de quien la cerró, la fecha clínica en `America/Guayaquil`, la sede,
   la tarea, el rol, el brazo, disponible, usado, los segundos activos, los
   transcurridos y el número de cierres; sin el usuario, su nombre ni la
-  atención. El seudónimo de una persona o de una atención DEBERÁ ser el mismo
-  en toda la evaluación y distinto en otra.
+  atención. El seudónimo de una persona DEBERÁ ser el mismo en toda la
+  evaluación y distinto en otra, y un texto que una hoja de cálculo leería
+  como fórmula NO DEBERÁ llegar como fórmula.
 - **TM-024** — SI se pide el CSV de una evaluación cerrada, ENTONCES el sistema
   DEBERÁ rechazarlo con `TELEMETRY_EVALUATION_CLOSED`.
 - **TM-025** — La pantalla Reportes › Tiempo por tarea DEBERÁ mostrar, por
@@ -265,8 +272,9 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 - **TM-027** — CUANDO alguien con `settings:manage` en todas las sedes cierre la
   evaluación abierta, el sistema DEBERÁ, en una sola transacción: guardar sus
   totales por sede, tarea y brazo; borrar sus medidas y sus sorteos; borrar la
-  clave del seudónimo, y registrar quién y cuándo. SI no hay una abierta,
-  ENTONCES DEBERÁ rechazarlo con `TELEMETRY_NO_OPEN_EVALUATION`.
+  clave del seudónimo, y registrar quién y cuándo. SI no hay una abierta
+  —también cuando otro la cerró a la vez—, ENTONCES DEBERÁ rechazarlo con
+  `TELEMETRY_NO_OPEN_EVALUATION` sin cambiar quién la cerró ni cuándo.
 - **TM-028** — Los totales de una evaluación cerrada DEBERÁN ser iguales a lo
   que TM-021 daba de ella, por sede, justo antes de cerrarla.
 - **TM-029** — Los totales NO DEBERÁN llevar ningún usuario ni atención, y la
@@ -279,13 +287,13 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 
 ## Códigos de error nuevos
 
-| Código | HTTP | Cuándo |
-|---|---|---|
-| `TELEMETRY_EVALUATION_ALREADY_OPEN` | 409 | Abrir con otra evaluación abierta (TM-004) |
-| `TELEMETRY_NO_OPEN_EVALUATION` | 409 | Cerrar sin evaluación abierta (TM-027) |
-| `TELEMETRY_EVALUATION_CLOSED` | 409 | El CSV de una evaluación cerrada (TM-024) |
-| `TELEMETRY_EVALUATION_NOT_FOUND` | 404 | Una evaluación que no existe |
-| `TELEMETRY_ENCOUNTER_NOT_FOUND` | 404 | El brazo de una atención inexistente o fuera del alcance de quien pregunta |
+| Código                              | HTTP | Cuándo                                                                     |
+| ----------------------------------- | ---- | -------------------------------------------------------------------------- |
+| `TELEMETRY_EVALUATION_ALREADY_OPEN` | 409  | Abrir con otra evaluación abierta (TM-004)                                 |
+| `TELEMETRY_NO_OPEN_EVALUATION`      | 409  | Cerrar sin evaluación abierta (TM-027)                                     |
+| `TELEMETRY_EVALUATION_CLOSED`       | 409  | El CSV de una evaluación cerrada (TM-024)                                  |
+| `TELEMETRY_EVALUATION_NOT_FOUND`    | 404  | Una evaluación que no existe                                               |
+| `TELEMETRY_ENCOUNTER_NOT_FOUND`     | 404  | El brazo de una atención inexistente o fuera del alcance de quien pregunta |
 
 ## Niveles de prueba
 
@@ -301,5 +309,7 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 
 ## Preguntas abiertas
 
-Ninguna que bloquee. La obediencia del asistente al brazo (Fuera de alcance) se
-propone a la principal como entrega del módulo `assistant`.
+Ninguna que bloquee la construcción; D-272 reúne las que bloquean **abrir la
+evaluación con pacientes reales**: que el asistente obedezca el brazo (Fuera de
+alcance, entrega del módulo `assistant`), el aval ético del sorteo, el mínimo
+de cada celda, a quién va el CSV y cómo se avisa a enfermería.

@@ -23,6 +23,8 @@ export interface OpenEvaluation extends Evaluation {
 export interface ArmSubject {
   siteId: string;
   practitionerUserId: string;
+  /** Open or on hold: the encounter can still be worked on, and measured. */
+  inCourse: boolean;
 }
 
 /** The encounter of a closed task, resolved from the route (TM-015). */
@@ -60,7 +62,6 @@ export interface MeasureFilter {
 
 /** TM-023. One encounter's task by one person, before pseudonymising. */
 export interface TaskTimeDetail {
-  encounterId: string;
   actorUserId: string;
   clinicalDate: string;
   siteName: string;
@@ -135,7 +136,8 @@ export interface TelemetryStore {
   ): Promise<TaskTimeDetail[]>;
   /**
    * TM-027. In one transaction: the totals per site and for the clinic, the
-   * measures and draws deleted, the key erased, who and when.
+   * measures and draws deleted, the key erased, who and when. Throws
+   * `TelemetryNoOpenEvaluationError` if it is not open by the time it locks it.
    */
   close(evaluationId: string, closedBy: string, closedAt: Date): Promise<void>;
 
@@ -153,9 +155,9 @@ export const TELEMETRY_CLOCK = Symbol('TelemetryClock');
 export type TelemetryRandom = () => number;
 export const TELEMETRY_RANDOM = Symbol('TelemetryRandom');
 
-/** TM-004, TM-023. Makes keys and turns ids into pseudonyms with them. */
+/** TM-004, TM-023. Makes keys and turns a person's id into a pseudonym with them. */
 export interface Pseudonymiser {
   newKey(): Buffer;
-  pseudonym(prefix: 'P' | 'C', id: string, key: Buffer): string;
+  pseudonym(userId: string, key: Buffer): string;
 }
 export const PSEUDONYMISER = Symbol('Pseudonymiser');

@@ -17,22 +17,21 @@ describe('HmacPseudonymiser', () => {
     const id = randomUUID();
     const key = pseudonymiser.newKey();
 
-    const pseudonym = pseudonymiser.pseudonym('P', id, key);
+    const pseudonym = pseudonymiser.pseudonym(id, key);
     expect(pseudonym).toMatch(/^P-[0-9a-f]{10}$/);
-    expect(pseudonymiser.pseudonym('P', id, key)).toBe(pseudonym);
-    expect(pseudonymiser.pseudonym('P', id, pseudonymiser.newKey())).not.toBe(
+    expect(pseudonymiser.pseudonym(id, key)).toBe(pseudonym);
+    expect(pseudonymiser.pseudonym(id, pseudonymiser.newKey())).not.toBe(
       pseudonym,
     );
   });
 
-  it('TM-023 never carries the id, and a case and a person of the same id differ', () => {
-    const id = randomUUID();
+  it('TM-023 never carries the id, and two people differ', () => {
     const key = pseudonymiser.newKey();
+    const id = randomUUID();
 
-    const person = pseudonymiser.pseudonym('P', id, key);
-    const encounter = pseudonymiser.pseudonym('C', id, key);
-    expect(encounter).toMatch(/^C-[0-9a-f]{10}$/);
-    expect(person.slice(2)).not.toBe(encounter.slice(2));
-    expect(`${person}${encounter}`).not.toContain(id.slice(0, 8));
+    expect(pseudonymiser.pseudonym(id, key)).not.toContain(id.slice(0, 8));
+    expect(pseudonymiser.pseudonym(randomUUID(), key)).not.toBe(
+      pseudonymiser.pseudonym(id, key),
+    );
   });
 });

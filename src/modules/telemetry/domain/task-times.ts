@@ -31,8 +31,6 @@ export function sortFigures(
 
 /** TM-023. One encounter's task, as the CSV carries it. */
 export interface TaskTimeCsvRow {
-  /** The encounter, pseudonymised with the evaluation's key. */
-  caseKey: string;
   /** Who closed the task, pseudonymised with the evaluation's key. */
   professional: string;
   /** The clinical date of the last close, in America/Guayaquil. */
@@ -49,7 +47,6 @@ export interface TaskTimeCsvRow {
 }
 
 export const TASK_TIME_CSV_HEADER = [
-  'caso',
   'profesional',
   'fecha',
   'sede',
@@ -78,10 +75,16 @@ const ARM_LABEL: Record<ArmOrNone, string> = {
   NONE: 'sin_sorteo',
 };
 
-/** RFC 4180: a cell with a comma, a quote or a line break goes quoted. */
+/**
+ * RFC 4180: a cell with a comma, a quote or a line break goes quoted. And a
+ * text a spreadsheet would read as a formula (`=`, `+`, `-`, `@`) goes behind
+ * an apostrophe: a site's name is typed by an administrator, and the CSV is
+ * opened in a spreadsheet. Numbers are ours and go as they are.
+ */
 function cell(value: string | number | null): string {
   if (value === null) return '';
-  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof value === 'number') return String(value);
+  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
@@ -95,7 +98,6 @@ const seconds = (ms: number): number => Math.round(ms / 100) / 10;
 export function taskTimesCsv(rows: readonly TaskTimeCsvRow[]): string {
   const lines = rows.map((row) =>
     [
-      row.caseKey,
       row.professional,
       row.clinicalDate,
       row.siteName,

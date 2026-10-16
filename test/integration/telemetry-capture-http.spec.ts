@@ -31,6 +31,8 @@ import {
   type MeasuredTaskMetadata,
 } from '../../src/shared/telemetry/measured-task';
 
+import { MEASURE_BUDGET_MS } from '../../src/modules/telemetry/task-timing.interceptor';
+
 import { aTariffConcept, seedExams } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import {
@@ -49,6 +51,7 @@ import { closeApp, listenForTests } from './setup/http-server';
  * control: the same action, through the same route, with a valid header.
  */
 const PASSWORD = 'el caballo come alfalfa';
+/** What the screen sends: the times, and the encounter whose task it timed. */
 const TIMING = 'active=61500;elapsed=90000';
 /** What a measure must never hold: the patient and words of the record. */
 const PATIENT_NAMES = ['Rosa Elvira', 'Quishpe Toapanta'];
@@ -238,11 +241,14 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
       ).body as { arm: string }
     ).arm;
 
+  const timing = (encounter = encounterId) =>
+    `${TIMING};encounter=${encounter}`;
+
   /** Sends `X-Task-Timing` unless the header is `null`. */
-  const timed = (test: request.Test, header: string | null = TIMING) =>
+  const timed = (test: request.Test, header: string | null = timing()) =>
     header === null ? test : test.set('X-Task-Timing', header);
 
-  const saveVitals = (header: string | null = TIMING) =>
+  const saveVitals = (header: string | null = timing()) =>
     timed(
       request(app.getHttpServer())
         .put(`/api/v1/encounters/${encounterId}/vitals`)
@@ -252,7 +258,7 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
     );
 
   const recordDiagnosis = (
-    header: string | null = TIMING,
+    header: string | null = timing(),
     concept = conceptId,
   ) =>
     timed(
@@ -263,7 +269,7 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
       header,
     );
 
-  const issueCertificate = (header: string | null = TIMING) =>
+  const issueCertificate = (header: string | null = timing()) =>
     timed(
       request(app.getHttpServer())
         .post(`/api/v1/encounters/${encounterId}/certificates`)
@@ -273,7 +279,7 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
     );
 
   /** Drafts an order and issues it; `status` is what the issue must answer. */
-  async function issueOrder(header: string | null = TIMING, status = 200) {
+  async function issueOrder(header: string | null = timing(), status = 200) {
     const order = await request(app.getHttpServer())
       .post(`/api/v1/encounters/${encounterId}/orders`)
       .set('Authorization', `Bearer ${doctor.token}`)
@@ -418,8 +424,8 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
     const plain = await saveVitals(null).expect(200);
     for (const header of [
       `active=1;elapsed=2;patient=${PATIENT_NAMES[0]}`,
-      'active=3;elapsed=2',
-      'active=1;elapsed=86400001',
+      `active=3;elapsed=2;encounter=${encounterId}`,
+      `active=1;elapsed=86400001;encounter=${encounterId}`,
     ]) {
       const refused = await saveVitals(header).expect(200);
       expect(Object.keys(refused.body as object).sort()).toEqual(Object.keys(plain.body as object).sort()); // prettier-ignore
@@ -436,7 +442,7 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
   it('TM-013 records nothing when the action fails', async () => {
     await openEvaluation();
 
-    await recordDiagnosis(TIMING, randomUUID()).expect((response) => {
+    await recordDiagnosis(timing(), randomUUID()).expect((response) => {
       expect(response.status).toBeGreaterThanOrEqual(400);
     });
     expect(await prisma.taskTiming.count()).toBe(0);
@@ -463,6 +469,52 @@ describe('the measure of each task over HTTP (REQ-188)', () => {
     // Control positivo: with the table whole again, the same action measures.
     await issueCertificate().expect(201);
     expect(await prisma.taskTiming.count()).toBe(1);
+  });
+
+  it('TM-015 does not credit a timing to an encounter other than the one the screen timed', async () => {
+    await openEvaluation();
+
+    await recordDiagnosis(timing(randomUUID())).expect(201);
+    expect(await prisma.taskTiming.count()).toBe(0);
+
+    // Control positivo: the same route, timed for this encounter.
+    await recordDiagnosis().expect(201);
+    expect(await prisma.taskTiming.count()).toBe(1);
+  });
+
+  it('TM-014 answers a committed action within a second when its measure is held up', async () => {
+    await openEvaluation();
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked!: () => void;
+    const isLocked = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    // Another connection holds the evaluation as a close would: every measure
+    // waits for it in the trigger.
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`
+          SELECT 1 FROM task_timing_evaluation WHERE closed_at IS NULL FOR UPDATE`;
+        locked();
+        await released;
+      },
+      { timeout: 30_000 },
+    );
+    await isLocked;
+
+    const started = performance.now();
+    await recordDiagnosis().expect(201);
+    const took = performance.now() - started;
+    release();
+    await holder;
+
+    expect(took).toBeLessThan(MEASURE_BUDGET_MS + 1_500);
+    expect(await prisma.encounterDiagnosis.count({ where: { encounterId } })).toBe(1); // prettier-ignore
+    // The measure was not lost: it lands once the evaluation is free again.
+    await expect.poll(() => prisma.taskTiming.count()).toBe(1);
   });
 
   it('TM-016 records the assistant as not available when the site switched it off', async () => {

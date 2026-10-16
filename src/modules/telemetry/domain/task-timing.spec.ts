@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { randomUUID } from 'node:crypto';
+
 import {
   ARMS,
   type Arm,
@@ -8,20 +10,36 @@ import {
   purposesOf,
 } from './task-timing';
 
+const ENCOUNTER = randomUUID();
+const timed = (body: string) => `${body};encounter=${ENCOUNTER}`;
+
 describe('parseTaskTiming', () => {
   it('TM-012 reads the active and the elapsed milliseconds the screen sends', () => {
-    expect(parseTaskTiming('active=61500;elapsed=90000')).toEqual({
+    expect(parseTaskTiming(timed('active=61500;elapsed=90000'))).toEqual({
       activeMs: 61_500,
       elapsedMs: 90_000,
+      encounterId: ENCOUNTER,
     });
-    expect(parseTaskTiming('active=0;elapsed=0')).toEqual({
+    expect(parseTaskTiming(timed('active=0;elapsed=0'))).toEqual({
       activeMs: 0,
       elapsedMs: 0,
+      encounterId: ENCOUNTER,
     });
-    expect(parseTaskTiming('active=86400000;elapsed=86400000')).toEqual({
+    expect(parseTaskTiming(timed('active=86400000;elapsed=86400000'))).toEqual({
       activeMs: 86_400_000,
       elapsedMs: 86_400_000,
+      encounterId: ENCOUNTER,
     });
+  });
+
+  it('TM-012 TM-015 refuses a timing that does not say its encounter, or says it as anything but an id', () => {
+    expect(parseTaskTiming('active=1;elapsed=2')).toBeNull();
+    expect(
+      parseTaskTiming('active=1;elapsed=2;encounter=Juan Pérez'),
+    ).toBeNull();
+    expect(
+      parseTaskTiming(`active=1;elapsed=2;encounter=${ENCOUNTER};x=1`),
+    ).toBeNull();
   });
 
   it('TM-012 ignores a missing header', () => {
@@ -30,21 +48,28 @@ describe('parseTaskTiming', () => {
   });
 
   it('TM-012 refuses anything but the two integers, so no phrase or name gets through', () => {
-    expect(parseTaskTiming('active=1;elapsed=2;patient=Juan')).toBeNull();
-    expect(parseTaskTiming('Paciente refiere dolor torácico')).toBeNull();
-    expect(parseTaskTiming('active=1.5;elapsed=2')).toBeNull();
-    expect(parseTaskTiming('active=-1;elapsed=2')).toBeNull();
-    expect(parseTaskTiming(' active=1;elapsed=2')).toBeNull();
-    expect(parseTaskTiming('elapsed=2;active=1')).toBeNull();
     expect(
-      parseTaskTiming(['active=1;elapsed=2', 'active=1;elapsed=2']),
+      parseTaskTiming(`${timed('active=1;elapsed=2')};patient=Juan`),
+    ).toBeNull();
+    expect(parseTaskTiming('Paciente refiere dolor torácico')).toBeNull();
+    expect(parseTaskTiming(timed('active=1.5;elapsed=2'))).toBeNull();
+    expect(parseTaskTiming(timed('active=-1;elapsed=2'))).toBeNull();
+    expect(parseTaskTiming(` ${timed('active=1;elapsed=2')}`)).toBeNull();
+    expect(parseTaskTiming(timed('elapsed=2;active=1'))).toBeNull();
+    expect(
+      parseTaskTiming([
+        timed('active=1;elapsed=2'),
+        timed('active=1;elapsed=2'),
+      ]),
     ).toBeNull();
   });
 
   it('TM-012 refuses active time beyond the elapsed time, and more than a day', () => {
-    expect(parseTaskTiming('active=3;elapsed=2')).toBeNull();
-    expect(parseTaskTiming('active=1;elapsed=86400001')).toBeNull();
-    expect(parseTaskTiming(`active=1;elapsed=${'9'.repeat(400)}`)).toBeNull();
+    expect(parseTaskTiming(timed('active=3;elapsed=2'))).toBeNull();
+    expect(parseTaskTiming(timed('active=1;elapsed=86400001'))).toBeNull();
+    expect(
+      parseTaskTiming(timed(`active=1;elapsed=${'9'.repeat(400)}`)),
+    ).toBeNull();
   });
 });
 

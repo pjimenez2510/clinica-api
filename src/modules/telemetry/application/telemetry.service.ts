@@ -134,6 +134,10 @@ export class TelemetryService {
     }
     const drawn = await this.store.armOf(encounterId);
     if (drawn) return { evaluationOpen: true, arm: drawn };
+    // TM-006. Only an encounter still in course: reviewing a finished one
+    // would spend a draw on a case that is never measured, and unbalance the
+    // practitioner's pairs.
+    if (!subject.inCourse) return { evaluationOpen: true, arm: null };
     if (!(await this.available(principal, subject.siteId, 'note'))) {
       return { evaluationOpen: true, arm: null };
     }
@@ -226,15 +230,9 @@ export class TelemetryService {
       audit === ALL_SITES ? 'all' : audit,
     );
     const csv = taskTimesCsv(
-      detail.map(({ encounterId, actorUserId, ...row }) => ({
+      detail.map(({ actorUserId, ...row }) => ({
         ...row,
-        caseKey: this.pseudonymiser.pseudonym(
-          'C',
-          encounterId,
-          open.pseudonymKey,
-        ),
         professional: this.pseudonymiser.pseudonym(
-          'P',
           actorUserId,
           open.pseudonymKey,
         ),
@@ -250,7 +248,9 @@ export class TelemetryService {
       closed.measured.subject,
       closed.subjectId,
     );
-    if (!subject) return;
+    // TM-015. Only the encounter the screen timed: a prescription or an order
+    // of another encounter, issued from this screen, is not credited to it.
+    if (!subject || subject.encounterId !== closed.timing.encounterId) return;
 
     const task = closed.measured.task;
     const closedAt = this.clock();

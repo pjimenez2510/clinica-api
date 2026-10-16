@@ -292,6 +292,20 @@ describe('the task-time evaluation over HTTP (REQ-188)', () => {
       expect((await armOf(encounterId, nurse)).arm).toBeNull();
     });
 
+    it('TM-006 does not draw an encounter that is no longer in course, and draws one that is', async () => {
+      await open();
+      const finished = await encounterOf(doctor, siteId);
+      await prisma.$executeRaw`
+        UPDATE encounter SET status = 'ENTERED_IN_ERROR', ended_at = ${AGO(1)},
+          entered_in_error_reason = 'Paciente equivocado',
+          entered_in_error_at = ${AGO(1)}, entered_in_error_by_id = ${doctor.userId}::uuid
+        WHERE id = ${finished}::uuid`;
+
+      expect(await armOf(finished, doctor)).toEqual({ evaluationOpen: true, arm: null }); // prettier-ignore
+      expect(await prisma.taskTimingArm.count()).toBe(0);
+      expect((await armOf(await encounterOf(doctor, siteId), doctor)).arm).not.toBeNull(); // prettier-ignore
+    });
+
     it('TM-006 answers the same 404 for an encounter of another site and one that does not exist', async () => {
       await open();
       const foreign = await encounterOf(otherDoctor, otherSiteId);
@@ -486,7 +500,7 @@ describe('the task-time evaluation over HTTP (REQ-188)', () => {
       const lines = csv.trim().split('\r\n');
 
       expect(lines[0]).toBe(
-        'caso,profesional,fecha,sede,tarea,rol,brazo,disponible,usado,segundos_activos,segundos_transcurridos,cierres',
+        'profesional,fecha,sede,tarea,rol,brazo,disponible,usado,segundos_activos,segundos_transcurridos,cierres',
       );
       // Six encounters × (note, preparation, certificate); not the annulled one.
       expect(lines).toHaveLength(1 + 6 * 3);
@@ -501,14 +515,11 @@ describe('the task-time evaluation over HTTP (REQ-188)', () => {
       expect(csv).not.toContain('Villacís');
 
       const cells = lines.slice(1).map((line) => line.split(','));
-      const doctorNotes = cells.filter((c) => c[4] === 'nota' && c[3] === 'Sede Central'); // prettier-ignore
-      expect(new Set(doctorNotes.map((c) => c[1])).size).toBe(1);
-      expect(doctorNotes[0]![1]).toMatch(/^P-[0-9a-f]{10}$/);
+      const doctorNotes = cells.filter((c) => c[3] === 'nota' && c[2] === 'Sede Central'); // prettier-ignore
+      expect(new Set(doctorNotes.map((c) => c[0])).size).toBe(1);
+      expect(doctorNotes[0]![0]).toMatch(/^P-[0-9a-f]{10}$/);
       // The note closed twice in one encounter is one line of 120 s.
-      expect(doctorNotes.find((c) => c[11] === '2')?.[9]).toBe('120');
-      // An encounter's tasks share its case pseudonym.
-      const firstCase = doctorNotes[0]![0]!;
-      expect(cells.filter((c) => c[0] === firstCase).map((c) => c[4]).sort()).toEqual(['certificado', 'nota', 'preparacion']); // prettier-ignore
+      expect(doctorNotes.find((c) => c[10] === '2')?.[8]).toBe('120');
 
       await call('get', `/evaluations/${evaluationId}/task-times.csv`, doctor).expect(403); // prettier-ignore
     });
@@ -548,6 +559,16 @@ describe('the task-time evaluation over HTTP (REQ-188)', () => {
       expect(evaluation.closedBy).toBe(clinicAdmin.userId);
     });
 
+    it('TM-027 closes once when two administrators close at once, and keeps who closed it', async () => {
+      const answers = await Promise.all([
+        call('post', `/evaluations/${evaluationId}/close`, clinicAdmin),
+        call('post', `/evaluations/${evaluationId}/close`, clinicAdmin),
+      ]);
+      expect(answers.map((a) => a.status).sort()).toEqual([204, 409]);
+      expect((answers.find((a) => a.status === 409)!.body as Problem).code).toBe('TELEMETRY_NO_OPEN_EVALUATION'); // prettier-ignore
+      expect(await prisma.taskTimingTotal.count({ where: { evaluationId, siteId: null, task: 'note', arm: 'ASSISTED' } })).toBe(1); // prettier-ignore
+    });
+
     it('TM-024 TM-027 refuses the CSV of a closed evaluation and closing twice', async () => {
       await closeIt();
 
@@ -577,7 +598,7 @@ describe('the task-time evaluation over HTTP (REQ-188)', () => {
       const second = (await call('get', `/evaluations/${evaluationId}/task-times.csv`, clinicAdmin).expect(200)).text; // prettier-ignore
 
       const pseudonymOf = (csv: string) =>
-        csv.trim().split('\r\n').slice(1).map((line) => line.split(',')).find((c) => c[4] === 'nota' && c[3] === 'Sede Central')![1]; // prettier-ignore
+        csv.trim().split('\r\n').slice(1).map((line) => line.split(',')).find((c) => c[3] === 'nota' && c[2] === 'Sede Central')![0]; // prettier-ignore
       expect(pseudonymOf(second)).toMatch(/^P-/);
       expect(pseudonymOf(second)).not.toBe(pseudonymOf(first));
     });
