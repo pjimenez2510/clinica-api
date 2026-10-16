@@ -95,6 +95,10 @@ const PROTECTED = [
   // como mucho UNA contrarreferencia viva (EN-102). Prisma no puede describir
   // el predicado, así que lo lee como sobrante.
   'referral_one_live_response',
+  // TM-004 and TM-027: one open evaluation, and one total per cell. Both are
+  // partial or expression indexes that Prisma cannot describe.
+  'task_timing_evaluation_one_open',
+  'task_timing_total_one_per_cell',
 ];
 
 /**
