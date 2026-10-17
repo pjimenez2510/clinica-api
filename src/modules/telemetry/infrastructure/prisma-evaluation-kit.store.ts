@@ -263,7 +263,8 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
         -- Only the patients the command created: nothing here opens a real chart.
         JOIN patient p ON p.id = c.patient_id
                       AND p.residence_address_line = ${SIMULATED_PATIENT_ADDRESS}
-        JOIN agenda_entry a ON a.id = c.agenda_entry_id
+        -- And the booking read is that patient's: the base does not tie the two.
+        JOIN agenda_entry a ON a.id = c.agenda_entry_id AND a.patient_id = c.patient_id
         LEFT JOIN encounter e ON e.agenda_entry_id = c.agenda_entry_id
                              AND e.status <> 'ENTERED_IN_ERROR'
        WHERE c.evaluation_id = ${evaluationId}::uuid ${only}

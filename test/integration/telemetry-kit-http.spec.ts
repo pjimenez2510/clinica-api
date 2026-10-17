@@ -381,6 +381,29 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
       await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(404); // prettier-ignore
     });
 
+    it('TM-043 a simulated case whose booking is a real patient’s is never opened', async () => {
+      const evaluationId = await openEvaluation('ASSISTED_ONLY');
+      // The booking, its attention and its signed note are a real patient's.
+      const { caseId } = await aCase(evaluationId, true, false);
+      const { agendaEntryId } = await prisma.evaluationCase.findUniqueOrThrow({ where: { id: caseId } }); // prettier-ignore
+      const booked = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: agendaEntryId } }); // prettier-ignore
+      const realPatientId = booked.patientId as string;
+      // The case itself names a simulated patient: the mislink the base allows.
+      const simulated = await createPatient(prisma);
+      await prisma.patient.update({ where: { id: simulated.id }, data: { residenceAddressLine: SIMULATED_PATIENT_ADDRESS } }); // prettier-ignore
+      await prisma.evaluationCase.update({ where: { id: caseId }, data: { patientId: simulated.id } }); // prettier-ignore
+      const listed = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
+      expect(listed.body).toEqual({ cases: [] });
+      await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(404); // prettier-ignore
+
+      // Positive control: the same case, its booking's patient simulated and named.
+      await prisma.patient.update({ where: { id: realPatientId }, data: { residenceAddressLine: SIMULATED_PATIENT_ADDRESS } }); // prettier-ignore
+      await prisma.evaluationCase.update({ where: { id: caseId }, data: { patientId: realPatientId } }); // prettier-ignore
+      const now = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
+      expect(now.body).toEqual({ cases: [{ caseId, scriptCode: 'L03', scriptTitle: SCRIPT.title, reviewed: false }] }); // prettier-ignore
+      await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(200); // prettier-ignore
+    });
+
     it('TM-042 a case whose note is not signed is not offered', async () => {
       const evaluationId = await openEvaluation('ASSISTED_ONLY');
       const { caseId } = await aCase(evaluationId, false);
