@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   LIBRETOS_DIR,
   codeOf,
+  findingsOf,
   loadKit,
   type KitScript,
 } from './evaluation/kit-plan.mts';
@@ -77,6 +78,18 @@ function card(id: string): string {
   ].join('\n\n');
 }
 
+/** Given to the doctor when examining: the actor is healthy, the findings are not. */
+function findings(id: string): string {
+  const list = findingsOf(libreto(id).expected.facts);
+  return [
+    `## ${codeOf(id)} · Hallazgos del examen físico`,
+    '_Entréguela al médico cuando examine al paciente; no antes._',
+    ...(list.length
+      ? list.map((f) => `- ${f}`)
+      : ['- Examen sin hallazgos que anotar.']),
+  ].join('\n\n');
+}
+
 function answers(id: string): string {
   const l = libreto(id);
   const e = l.expected;
@@ -102,6 +115,7 @@ const BREAK = '\n\n<div style="page-break-after: always"></div>\n\n';
 const sheets = {
   'hojas-del-actor': { title: 'Hojas del actor', render: actor },
   'tarjetas-del-medico': { title: 'Tarjetas del médico', render: card },
+  'hallazgos-del-examen': { title: 'Hallazgos del examen (se entregan al examinar)', render: findings }, // prettier-ignore
   'respuestas-esperadas': { title: 'Respuestas esperadas (solo evaluador)', render: answers }, // prettier-ignore
 } as const;
 
