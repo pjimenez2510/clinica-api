@@ -8,10 +8,15 @@ import type { TaskTimeFigures } from '../domain/task-times';
  * `ai_run` by SQL, so this module imports none of their modules.
  */
 
+/** TM-031. `CROSSOVER`: the draw of §3; `ASSISTED_ONLY`: every case with the assistant. */
+export const EVALUATION_DESIGNS = ['CROSSOVER', 'ASSISTED_ONLY'] as const;
+export type EvaluationDesign = (typeof EVALUATION_DESIGNS)[number];
+
 export interface Evaluation {
   id: string;
   openedAt: Date;
   closedAt: Date | null;
+  design: EvaluationDesign;
 }
 
 /** What the open evaluation pseudonymises people and encounters with (TM-023). */
@@ -83,6 +88,7 @@ export interface TelemetryStore {
     openedBy: string;
     openedAt: Date;
     pseudonymKey: Buffer;
+    design: EvaluationDesign;
   }): Promise<Evaluation>;
   evaluations(): Promise<Evaluation[]>;
   evaluation(id: string): Promise<Evaluation | null>;
@@ -135,8 +141,9 @@ export interface TelemetryStore {
     sites: 'all' | string[],
   ): Promise<TaskTimeDetail[]>;
   /**
-   * TM-027. In one transaction: the totals per site and for the clinic, the
-   * measures and draws deleted, the key erased, who and when. Throws
+   * TM-027, TM-048. In one transaction: the totals per site and for the
+   * clinic, the measures, draws and everything of the kit deleted, the key
+   * erased, who and when. Throws
    * `TelemetryNoOpenEvaluationError` if it is not open by the time it locks it.
    */
   close(evaluationId: string, closedBy: string, closedAt: Date): Promise<void>;

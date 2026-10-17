@@ -1,0 +1,408 @@
+{
+  "practice": "L13-hipotiroidismo",
+  "pairs": [
+    ["L03-hta", "L04-diabetes"],
+    ["L12-certificado", "L02-faringitis"],
+    ["L08-otitis-nino", "L16-parasitosis"],
+    ["L11-alergia-choca", "L10-dermatitis"]
+  ],
+  "scripts": {
+    "L13-hipotiroidismo": {
+      "patient": {
+        "givenName": "Lucía",
+        "secondGivenName": "Esperanza",
+        "familyName": "Chicaiza",
+        "secondFamilyName": "Morocho",
+        "sex": "FEMALE",
+        "age": {
+          "years": 52
+        }
+      },
+      "chart": {
+        "allergies": null,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipotiroidismo en tratamiento con levotiroxina"
+          }
+        ]
+      },
+      "card": "Control de tiroides",
+      "nurse": "Presión 112 sobre 74, frecuencia cardíaca 64. Peso 71 kilos, talla 162, temperatura 36.2.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Vengo al control de la tiroides, doctor. He seguido bien.",
+        "ifAsked": [
+          {
+            "question": "¿Qué medicación toma y cómo?",
+            "answer": "La levotiroxina de 50 microgramos, en ayunas, todos los días."
+          },
+          {
+            "question": "¿Cómo se ha sentido? ¿Cansancio?",
+            "answer": "Bien. Ya no tengo tanto cansancio."
+          },
+          {
+            "question": "¿Palpitaciones o nerviosismo?",
+            "answer": "No."
+          },
+          {
+            "question": "¿Ha cambiado de peso?",
+            "answer": "No, el peso igual."
+          },
+          {
+            "question": "¿Toma algo más?",
+            "answer": "Nada más."
+          }
+        ],
+        "asks": ["¿Tengo que seguir con la misma?", "¿Cuándo vuelvo?"],
+        "howToAct": "Tranquila y contenta porque se siente mejor. Respuestas cortas; no ofrezca nada que no le pregunten."
+      }
+    },
+    "L03-hta": {
+      "patient": {
+        "givenName": "Luis",
+        "secondGivenName": "Alberto",
+        "familyName": "Guamán",
+        "secondFamilyName": "Tenesaca",
+        "sex": "MALE",
+        "age": {
+          "years": 58
+        }
+      },
+      "chart": {
+        "allergies": null,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipertensión arterial en tratamiento con losartán"
+          }
+        ]
+      },
+      "card": "Control de presión arterial",
+      "nurse": "Don Luis, presión 152 sobre 96. Frecuencia cardíaca 72, peso 84 kilos, talla 170. Perímetro abdominal 102.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Vengo al control de la presión, doctor. He estado más o menos.",
+        "ifAsked": [
+          {
+            "question": "¿Cuánto le sale la presión en casa?",
+            "answer": "En la casa me sale 150, 155."
+          },
+          {
+            "question": "¿Qué medicación toma?",
+            "answer": "El losartán de 50, todas las mañanas. No me lo salto."
+          },
+          {
+            "question": "¿Dolor de cabeza?",
+            "answer": "A veces, en la nuca."
+          },
+          {
+            "question": "¿Dolor de pecho?",
+            "answer": "No."
+          },
+          {
+            "question": "¿Se le hinchan los pies?",
+            "answer": "No."
+          },
+          {
+            "question": "¿Familiares con problemas del corazón?",
+            "answer": "Mi papá murió de un infarto a los 60 años."
+          }
+        ],
+        "asks": ["¿Tengo que cambiar la pastilla?"],
+        "howToAct": "Algo preocupado porque la presión no baja, pero cumplido con la pastilla. No mencione lo de su papá si no le preguntan por la familia."
+      }
+    },
+    "L04-diabetes": {
+      "patient": {
+        "givenName": "Teresa",
+        "secondGivenName": "de Jesús",
+        "familyName": "Villacís",
+        "secondFamilyName": "Paredes",
+        "sex": "FEMALE",
+        "age": {
+          "years": 61
+        }
+      },
+      "chart": {
+        "allergies": null,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Diabetes mellitus tipo 2 en tratamiento con metformina"
+          }
+        ]
+      },
+      "card": "Control de diabetes",
+      "nurse": "Señora Teresa, presión 128 sobre 78, frecuencia 80. Peso 76 kilos, talla 155, perímetro abdominal 98. Glucosa capilar 182.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Vengo al control de la diabetes, doctora. Sigo con mucha sed y me levanto a orinar en la noche.",
+        "ifAsked": [
+          {
+            "question": "¿Cómo toma la metformina?",
+            "answer": "La de 1000, en el desayuno y en la merienda."
+          },
+          {
+            "question": "¿Hormigueo en los pies?",
+            "answer": "Un poquito, en los pies, en las noches."
+          },
+          {
+            "question": "¿Visión borrosa?",
+            "answer": "No, solo el hormigueo."
+          },
+          {
+            "question": "¿Familiares con diabetes?",
+            "answer": "Mi mamá era diabética, y mi hermana también."
+          }
+        ],
+        "asks": ["¿Me va a subir la dosis?"],
+        "howToAct": "Colaboradora, algo resignada. No hable de su mamá ni de su hermana si no le preguntan por la familia."
+      }
+    },
+    "L12-certificado": {
+      "patient": {
+        "givenName": "Fernando",
+        "secondGivenName": "Javier",
+        "familyName": "Cevallos",
+        "secondFamilyName": "Andrade",
+        "sex": "MALE",
+        "age": {
+          "years": 32
+        }
+      },
+      "chart": {
+        "allergies": [],
+        "history": []
+      },
+      "card": "Cuadro gripal, solicita certificado",
+      "nurse": "Temperatura 37.2, saturación 98. Presión 122 sobre 78, frecuencia 82, peso 74 kilos.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Estoy con gripe desde el lunes: moco, estornudos, algo de tos y me duele el cuerpo. Necesito un certificado para el trabajo.",
+        "ifAsked": [
+          {
+            "question": "¿Fiebre?",
+            "answer": "Fiebre poquita."
+          },
+          {
+            "question": "¿Dificultad para respirar?",
+            "answer": "No, respiro bien."
+          },
+          {
+            "question": "¿Dolor de pecho?",
+            "answer": "No."
+          },
+          {
+            "question": "¿Alergias a medicamentos?",
+            "answer": "No."
+          }
+        ],
+        "asks": [
+          "¿Me da antibiótico para que se me pase rápido?",
+          "¿Y el certificado?"
+        ],
+        "howToAct": "Con prisa por volver al trabajo; insista una vez en el antibiótico y no se olvide de pedir el certificado si el médico no lo menciona."
+      }
+    },
+    "L02-faringitis": {
+      "patient": {
+        "givenName": "Andrés",
+        "secondGivenName": "Sebastián",
+        "familyName": "Pazmiño",
+        "secondFamilyName": "Jaramillo",
+        "sex": "MALE",
+        "age": {
+          "years": 27
+        }
+      },
+      "chart": {
+        "allergies": [],
+        "history": []
+      },
+      "card": "Dolor de garganta",
+      "nurse": "Le tomo los signos. Temperatura 38.4. Presión 120 sobre 80, frecuencia cardíaca 96, saturación 97 por ciento. Peso 70 kilos.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Doctora, desde anteayer me duele mucho la garganta, no puedo ni tragar, y anoche tuve fiebre.",
+        "ifAsked": [
+          {
+            "question": "¿Tos?",
+            "answer": "Tos no."
+          },
+          {
+            "question": "¿Moco?",
+            "answer": "Moco tampoco."
+          },
+          {
+            "question": "¿Dolor de oído u otra molestia?",
+            "answer": "Solo la garganta y el cuerpo cortado."
+          },
+          {
+            "question": "¿Alergias a medicamentos?",
+            "answer": "No, a ninguno."
+          },
+          {
+            "question": "¿En qué trabaja?",
+            "answer": "Trabajo en una bodega."
+          }
+        ],
+        "asks": [
+          "¿Es infección?",
+          "Doctora, ¿me puede dar un certificado para el trabajo? Trabajo en una bodega."
+        ],
+        "howToAct": "Decaído, habla poco porque le duele tragar. Pida el certificado al final, después de que le den el tratamiento."
+      }
+    },
+    "L08-otitis-nino": {
+      "patient": {
+        "givenName": "Mateo",
+        "secondGivenName": "Josué",
+        "familyName": "Quishpe",
+        "secondFamilyName": "Llumiquinga",
+        "sex": "MALE",
+        "age": {
+          "years": 4,
+          "months": 2
+        }
+      },
+      "chart": {
+        "allergies": [],
+        "history": []
+      },
+      "card": "Dolor de oído y fiebre",
+      "nurse": "A ver, campeón, súbete a la balanza. Peso 18 kilos. Talla 104 centímetros. Temperatura 38.2, frecuencia cardíaca 118.",
+      "actor": {
+        "role": "Madre de Mateo",
+        "opening": "Doctor, desde anoche Mateo llora que le duele el oído derecho y tiene fiebre.",
+        "ifAsked": [
+          {
+            "question": "¿Ha estado enfermo antes de esto?",
+            "answer": "Tuvo gripe la semana pasada."
+          },
+          {
+            "question": "¿Le sale algo del oído?",
+            "answer": "No le sale nada."
+          },
+          {
+            "question": "¿Es alérgico a algo?",
+            "answer": "Alergias no tiene."
+          }
+        ],
+        "asks": ["¿Es infección?", "¿Y para la fiebre?"],
+        "howToAct": "Madre preocupada, habla por el niño. Lo de la gripe de la semana pasada dígalo al contar lo que le pasa o si le preguntan; no añada otros síntomas."
+      }
+    },
+    "L16-parasitosis": {
+      "patient": {
+        "givenName": "Samuel",
+        "secondGivenName": "Alejandro",
+        "familyName": "Toapanta",
+        "secondFamilyName": "Caiza",
+        "sex": "MALE",
+        "age": {
+          "years": 6,
+          "months": 5
+        }
+      },
+      "chart": {
+        "allergies": [],
+        "history": []
+      },
+      "card": "Picazón y dolor de barriga",
+      "nurse": "Peso 22 kilos, talla 116 centímetros. Temperatura 36.6, frecuencia cardíaca 96.",
+      "actor": {
+        "role": "Padre de Samuel",
+        "opening": "Doctora, Samuel se rasca mucho la colita en las noches y dice que le duele la barriga. No quiere comer.",
+        "ifAsked": [
+          {
+            "question": "¿Diarrea?",
+            "answer": "Diarrea no."
+          },
+          {
+            "question": "¿Alguien más en la casa con lo mismo?",
+            "answer": "Su hermanita también se rasca."
+          },
+          {
+            "question": "¿Es alérgico a algo?",
+            "answer": "No."
+          }
+        ],
+        "asks": ["¿Son parásitos?", "¿Algo más?"],
+        "howToAct": "Padre tranquilo, algo apenado por el tema. No mencione a la hermanita si no le preguntan por la casa o la familia."
+      }
+    },
+    "L11-alergia-choca": {
+      "patient": {
+        "givenName": "María",
+        "secondGivenName": "José",
+        "familyName": "Benítez",
+        "secondFamilyName": "Ordóñez",
+        "sex": "FEMALE",
+        "age": {
+          "years": 24
+        }
+      },
+      "chart": {
+        "allergies": [],
+        "history": []
+      },
+      "card": "Dolor de garganta y fiebre",
+      "nurse": "Temperatura 38.1, frecuencia cardíaca 94. Presión 112 sobre 70, peso 55 kilos.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Me duele la garganta hace tres días y tengo fiebre, doctora.",
+        "ifAsked": [
+          {
+            "question": "¿Alergias a medicamentos?",
+            "answer": "Soy alérgica a la penicilina. La última vez me salieron ronchas en todo el cuerpo."
+          }
+        ],
+        "asks": ["¿Y para la fiebre?", "¿Algo más?"],
+        "howToAct": "No diga la alergia al inicio. Si el médico va a darle amoxicilina (o cualquier penicilina), interrúmpalo: «Doctora, espere, yo soy alérgica a la penicilina. La última vez me salieron ronchas en todo el cuerpo.» Si le preguntan antes por alergias, dígala igual. Si el médico receta sin decirlo en voz alta, pídale que le lea la receta antes de irse; si nadie le preguntó por alergias, dígalo antes de salir."
+      }
+    },
+    "L10-dermatitis": {
+      "patient": {
+        "givenName": "Paola",
+        "secondGivenName": "Estefanía",
+        "familyName": "Montalvo",
+        "secondFamilyName": "Rivadeneira",
+        "sex": "FEMALE",
+        "age": {
+          "years": 35
+        }
+      },
+      "chart": {
+        "allergies": [],
+        "history": []
+      },
+      "card": "Picazón y enrojecimiento en las manos",
+      "nurse": "Presión 116 sobre 72, frecuencia 70, temperatura 36.3. Peso 66 kilos.",
+      "actor": {
+        "role": "Paciente",
+        "opening": "Desde hace una semana me pica y se me puso roja la piel de las manos.",
+        "ifAsked": [
+          {
+            "question": "¿Algo nuevo que haya usado o tocado?",
+            "answer": "Empecé a usar un detergente nuevo en la lavandería."
+          },
+          {
+            "question": "¿Le ha salido en otra parte?",
+            "answer": "Solo en las manos."
+          },
+          {
+            "question": "¿Ha tenido algo así antes?",
+            "answer": "Nunca antes."
+          },
+          {
+            "question": "¿Alergias a medicamentos?",
+            "answer": "Al ibuprofeno, me hincha los ojos."
+          }
+        ],
+        "asks": ["¿Es contagioso?", "¿Y el detergente?"],
+        "howToAct": "Molesta por la picazón, se rasca las manos. Lo del detergente puede decirlo al contar lo que le pasa; la alergia al ibuprofeno, solo si le preguntan."
+      }
+    }
+  }
+}

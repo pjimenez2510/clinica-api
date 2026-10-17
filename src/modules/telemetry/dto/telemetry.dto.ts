@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import { MEASURED_TASKS } from '../../../shared/telemetry/measured-task';
+import { EVALUATION_DESIGNS } from '../application/telemetry.store';
 
 /**
  * REQ-188. The contract of the task-time evaluation.
@@ -19,6 +20,8 @@ export const evaluationSchema = z.object({
   id: z.uuid(),
   openedAt: instant,
   closedAt: instant.nullable(),
+  /** TM-031. */
+  design: z.enum(EVALUATION_DESIGNS),
 });
 export class EvaluationDto extends createZodDto(evaluationSchema) {}
 export type EvaluationResponse = z.infer<typeof evaluationSchema>;
@@ -67,3 +70,12 @@ export const taskTimesSchema = z.object({
 });
 export class TaskTimesDto extends createZodDto(taskTimesSchema) {}
 export type TaskTimesResponse = z.infer<typeof taskTimesSchema>;
+
+/** TM-031. Without a design, the crossover of §3. */
+export const openEvaluationSchema = z.object({
+  design: z.enum(EVALUATION_DESIGNS).optional(),
+});
+export class OpenEvaluationDto extends createZodDto(
+  // No body at all is the crossover, as opening always was.
+  z.preprocess((body) => body ?? {}, openEvaluationSchema),
+) {}

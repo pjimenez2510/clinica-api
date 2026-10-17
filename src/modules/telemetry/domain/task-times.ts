@@ -81,14 +81,14 @@ const ARM_LABEL: Record<ArmOrNone, string> = {
  * an apostrophe: a site's name is typed by an administrator, and the CSV is
  * opened in a spreadsheet. Numbers are ours and go as they are.
  */
-function cell(value: string | number | null): string {
+export function csvCell(value: string | number | null): string {
   if (value === null) return '';
   if (typeof value === 'number') return String(value);
   const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-const flag = (value: boolean | null): number | null =>
+export const csvFlag = (value: boolean | null): number | null =>
   value === null ? null : value ? 1 : 0;
 
 /** Milliseconds as seconds with at most one decimal, a dot as separator. */
@@ -104,13 +104,13 @@ export function taskTimesCsv(rows: readonly TaskTimeCsvRow[]): string {
       TASK_LABEL[row.task],
       row.roleCode,
       ARM_LABEL[row.arm],
-      flag(row.available),
-      flag(row.used),
+      csvFlag(row.available),
+      csvFlag(row.used),
       seconds(row.activeMs),
       seconds(row.elapsedMs),
       row.closes,
     ]
-      .map(cell)
+      .map(csvCell)
       .join(','),
   );
   return [TASK_TIME_CSV_HEADER.join(','), ...lines].join('\r\n') + '\r\n';

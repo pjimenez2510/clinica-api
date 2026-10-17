@@ -132,6 +132,7 @@ describe('the task timing tables', () => {
       'task_timing.role_code',
       'task_timing.task',
       'task_timing_arm.arm',
+      'task_timing_evaluation.design',
       'task_timing_total.arm',
       'task_timing_total.task',
     ]);

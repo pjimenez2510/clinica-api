@@ -1,6 +1,7 @@
 import {
   ConflictError,
   NotFoundError,
+  ValidationError,
 } from '../../../shared/domain/errors/domain-error';
 
 /**
@@ -63,5 +64,40 @@ export class TelemetryEncounterNotFoundError extends NotFoundError {
 
   constructor() {
     super('Encounter not found within the caller site scope');
+  }
+}
+
+/** TM-038, TM-040, TM-044. The typing test, the questionnaire or a review, twice. */
+export class TelemetryKitAlreadyAnsweredError extends ConflictError {
+  readonly code = 'TELEMETRY_KIT_ALREADY_ANSWERED';
+  override readonly userTitle =
+    'Eso ya lo respondió en esta evaluación: cuenta la primera vez';
+
+  constructor() {
+    super('Already answered in this evaluation');
+  }
+}
+
+/**
+ * TM-043. A case that does not exist, is not signed yet, or that the caller
+ * attended: one answer, so the blind review gives nothing away.
+ */
+export class TelemetryKitCaseNotFoundError extends NotFoundError {
+  readonly code = 'TELEMETRY_KIT_CASE_NOT_FOUND';
+  override readonly userTitle = 'Ese caso no está entre los que puede revisar';
+
+  constructor() {
+    super('Evaluation case not found');
+  }
+}
+
+/** TM-044. A review must give one verdict per key fact of the script. */
+export class TelemetryKitVerdictCountError extends ValidationError {
+  readonly code = 'TELEMETRY_KIT_VERDICT_COUNT';
+  override readonly userTitle =
+    'Marque cada dato clave como presente, ausente o incorrecto';
+
+  constructor(readonly expected: number) {
+    super('One verdict per key fact');
   }
 }

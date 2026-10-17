@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -32,6 +33,7 @@ import {
   type EvaluationResponse,
   EvaluationsDto,
   type EvaluationsResponse,
+  OpenEvaluationDto,
   TaskTimesDto,
   TaskTimesQueryDto,
   type TaskTimesResponse,
@@ -67,9 +69,12 @@ export class TelemetryController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Abre una evaluación del tiempo por tarea' })
   @ApiCreatedResponse({ type: EvaluationDto })
-  async open(): Promise<EvaluationResponse> {
+  async open(@Body() body: OpenEvaluationDto): Promise<EvaluationResponse> {
     return serialise(
-      await this.telemetry.open(this.currentUser.requirePrincipal()),
+      await this.telemetry.open(
+        this.currentUser.requirePrincipal(),
+        body.design,
+      ),
     );
   }
 
@@ -159,10 +164,11 @@ export class TelemetryController {
   }
 }
 
-function serialise(evaluation: Evaluation): EvaluationResponse {
+export function serialise(evaluation: Evaluation): EvaluationResponse {
   return {
     id: evaluation.id,
     openedAt: evaluation.openedAt.toISOString(),
     closedAt: evaluation.closedAt?.toISOString() ?? null,
+    design: evaluation.design,
   };
 }
