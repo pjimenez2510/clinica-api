@@ -128,9 +128,13 @@ export interface AccessAuditEntry {
   context?: AccessContext;
 }
 
-/** AG-073. The resource an access was reached from. */
+/**
+ * AG-073. The resource an access was reached from. AS-420, AS-421: for a
+ * voiceprint the base deleted, the account, grant or role whose change took
+ * the permission away (written by the base itself, never by this port).
+ */
 export interface AccessContext {
-  resourceType: 'agenda_entry';
+  resourceType: 'agenda_entry' | 'app_user' | 'user_role_grant' | 'role';
   resourceId: string;
 }
 

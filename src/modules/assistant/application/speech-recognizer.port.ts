@@ -5,14 +5,20 @@ export interface RecognizedSegment {
   startMs: number;
   endMs: number;
   text: string;
-  /** AS-315. Who said it, by the voiceprint; absent without one. */
-  speaker?: Speaker;
+  /**
+   * AS-315. Who said it, by the voiceprint; absent without one. AS-426:
+   * `null` when the voiceprint went and the phrase was too close to call.
+   */
+  speaker?: Speaker | null;
 }
 
-/** AS-316. A line already sent whose speaker changed, by its start. */
+/**
+ * AS-316. A line already sent whose speaker changed, by its start. AS-426:
+ * `null` when it became too close to call.
+ */
 export interface SpeakerChange {
   startMs: number;
-  speaker: Speaker;
+  speaker: Speaker | null;
 }
 
 /**

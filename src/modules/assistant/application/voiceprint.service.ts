@@ -112,11 +112,9 @@ export class VoiceprintService implements ListeningVoiceprints {
     await this.store.remove(owner.userId, trailOf(owner));
   }
 
-  /** AS-314. Read when a recognition is opened. */
-  async forListening(userId: string): Promise<ListeningVoiceprint | null> {
-    const stored = await this.store.find(userId);
-    if (!stored?.attribution) return null;
-    return { model: stored.model, vector: stored.vector };
+  /** AS-314, AS-423. Read when a recognition is opened. */
+  forListening(userId: string): Promise<ListeningVoiceprint | null> {
+    return this.store.forListening(userId);
   }
 }
 

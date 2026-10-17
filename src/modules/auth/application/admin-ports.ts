@@ -122,7 +122,15 @@ export interface AccountAdminRepositoryPort {
   create(input: CreateAccountInput): Promise<AccountView>;
   /** `null` when the row is gone; the service owns the refusal. */
   update(id: string, patch: AccountPatch): Promise<AccountView | null>;
-  setActive(id: string, active: boolean): Promise<AccountView | null>;
+  /**
+   * `actorId` is who switches it, for the trail the base writes when the
+   * account's voiceprint goes with it (AS-420).
+   */
+  setActive(
+    id: string,
+    active: boolean,
+    actorId: string,
+  ): Promise<AccountView | null>;
   /**
    * AU-035, AU-036. Removes the account's second factor, its backup codes and
    * its open sessions, AND writes the trail entry — ALL FOUR, OR NONE. `null`
@@ -243,7 +251,12 @@ export interface RoleAdminRepositoryPort {
   findById(id: string): Promise<RoleView | null>;
   /** Throws `RoleCodeDuplicateError` when the unique index refuses (AU-030). */
   create(input: CreateRoleInput): Promise<RoleView>;
-  update(id: string, patch: RolePatch): Promise<RoleView | null>;
+  /** `actorId`: who, for what the base trails when it switches off (AS-421). */
+  update(
+    id: string,
+    patch: RolePatch,
+    actorId: string,
+  ): Promise<RoleView | null>;
   /**
    * Hard delete (AU-031). `false` when the row does not exist; throws
    * `RoleInUseError` when a grant still references it and

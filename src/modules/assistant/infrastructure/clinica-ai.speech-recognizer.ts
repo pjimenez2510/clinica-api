@@ -29,15 +29,20 @@ const segmentSchema = z.object({
   startMs: z.number().int().min(0),
   endMs: z.number().int(),
   text: z.string(),
-  // Anything else than the two is dropped, not guessed: the line stays as today.
-  speaker: speakerSchema.optional().catch(undefined),
+  // Anything else than the two, or null (CAI-022, too close to call), is
+  // dropped, not guessed: the line stays as today.
+  speaker: speakerSchema.nullable().optional().catch(undefined),
 });
 
 /** CAI-018. Lines already sent whose speaker changed. */
 const speakersSchema = z.object({
   type: z.literal('speakers'),
   changes: z.array(
-    z.object({ startMs: z.number().int().min(0), speaker: speakerSchema }),
+    z.object({
+      startMs: z.number().int().min(0),
+      // AS-426. A line may become too close to call.
+      speaker: speakerSchema.nullable(),
+    }),
   ),
 });
 
@@ -177,7 +182,8 @@ async function listen(
           endMs,
           text: text.trim(),
           // AS-315. Only when a voiceprint went: a label nobody asked for is not kept.
-          ...(voiceprint && speaker && { speaker }),
+          // AS-426. `null` is a phrase the voices could not decide.
+          ...(voiceprint && speaker !== undefined && { speaker }),
         });
       }
       return;

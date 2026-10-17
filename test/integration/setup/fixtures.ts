@@ -125,6 +125,38 @@ export async function createUser(prisma: PrismaClient) {
   });
 }
 
+/**
+ * AS-422. A role holding `permission` (by default `assistant:voiceprint`),
+ * granted to the person at every site. The catalogue is truncated between
+ * tests, so the permission row is made here too.
+ */
+export async function grantPermission(
+  prisma: PrismaClient,
+  userId: string,
+  permission = 'assistant:voiceprint',
+) {
+  await prisma.permission.upsert({
+    where: { code: permission },
+    create: {
+      code: permission,
+      resource: 'assistant',
+      description: permission,
+    },
+    update: {},
+  });
+  const role = await prisma.role.create({
+    data: {
+      code: `ROL_${next()}`,
+      name: 'Rol de prueba',
+      permissions: { create: { permissionCode: permission } },
+    },
+  });
+  const grant = await prisma.userRoleGrant.create({
+    data: { userId, roleId: role.id },
+  });
+  return { roleId: role.id, grantId: grant.id };
+}
+
 export async function createPractitioner(prisma: PrismaClient) {
   const user = await prisma.user.create({
     data: {

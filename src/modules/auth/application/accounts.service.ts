@@ -252,7 +252,7 @@ export class AccountsService {
     const before = await this.accounts.findById(id);
     if (!before) throw new UserNotFoundError();
 
-    const updated = await this.accounts.setActive(id, false);
+    const updated = await this.accounts.setActive(id, false, requester.userId);
     if (!updated) throw new UserNotFoundError();
 
     // AU-023. After the flag, not before: if this failed first the account
@@ -274,7 +274,7 @@ export class AccountsService {
     const before = await this.accounts.findById(id);
     if (!before) throw new UserNotFoundError();
 
-    const updated = await this.accounts.setActive(id, true);
+    const updated = await this.accounts.setActive(id, true, requester.userId);
     if (!updated) throw new UserNotFoundError();
 
     await this.trail.record('UPDATE', updated.id, requester, {

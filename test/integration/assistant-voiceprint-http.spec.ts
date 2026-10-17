@@ -49,6 +49,7 @@ describe('«Mi voz» por HTTP (AS-310 a AS-313, AS-319)', () => {
   let siteId: string;
   let doctor: { token: string; userId: string };
   let nurse: string;
+  let nurseId: string;
   let reception: string;
 
   function answers(url: string) {
@@ -108,7 +109,9 @@ describe('«Mi voz» por HTTP (AS-310 a AS-313, AS-319)', () => {
     registry.invalidate();
     siteId = (await createSite(prisma)).id;
     doctor = await signIn('MEDICO', 'medico@clinica.ec', '1710034065');
-    nurse = (await signIn('ENFERMERIA', 'enfermeria@clinica.ec', '1104637283')).token; // prettier-ignore
+    const nursing = await signIn('ENFERMERIA', 'enfermeria@clinica.ec', '1104637283'); // prettier-ignore
+    nurse = nursing.token;
+    nurseId = nursing.userId;
     reception = (await signIn('RECEPCION', 'recepcion@clinica.ec', '1713175071')).token; // prettier-ignore
   });
 
@@ -116,7 +119,13 @@ describe('«Mi voz» por HTTP (AS-310 a AS-313, AS-319)', () => {
     await closeApp(app);
   });
 
-  async function signIn(roleCode: string, email: string, cedula: string) {
+  async function signIn(
+    roleCode: string,
+    email: string,
+    cedula: string,
+    /** The administrator's grant is clinic-wide. */
+    everySite = false,
+  ) {
     const user = await prisma.user.create({
       data: {
         email,
@@ -132,7 +141,7 @@ describe('«Mi voz» por HTTP (AS-310 a AS-313, AS-319)', () => {
       },
     });
     const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } }); // prettier-ignore
-    await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id, siteId } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id, siteId: everySite ? null : siteId } }); // prettier-ignore
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email, password: PASSWORD })
@@ -301,5 +310,128 @@ describe('«Mi voz» por HTTP (AS-310 a AS-313, AS-319)', () => {
     await remove(nurse).expect(204);
     expect((await view(nurse).expect(200)).body).toMatchObject({ registered: null }); // prettier-ignore
     expect(await prisma.professionalVoiceprint.count()).toBe(1);
+  });
+
+  describe('the voiceprint goes with the permission (AS-420, AS-421)', () => {
+    let admin: { token: string; userId: string };
+
+    beforeEach(async () => {
+      admin = await signIn('ADMIN', 'gerencia@clinica.ec', '1713175089', true);
+      await register(doctor.token).expect(200);
+      await register(nurse).expect(200);
+    });
+
+    const deleted = () =>
+      prisma.accessAudit.findMany({
+        where: { resourceType: 'professional_voiceprint', action: 'DELETE' },
+        select: {
+          userId: true,
+          resourceId: true,
+          contextType: true,
+          contextId: true,
+        },
+      });
+
+    it('AS-420 deactivating the account from administration deletes its voiceprint, trailed as the administrator', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/auth/users/${doctor.userId}/deactivate`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .expect(200);
+
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: doctor.userId } })).toBe(0); // prettier-ignore
+      // Positive control: the nurse's, untouched.
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: nurseId } })).toBe(1); // prettier-ignore
+      expect(await deleted()).toEqual([
+        { userId: admin.userId, resourceId: doctor.userId, contextType: 'app_user', contextId: doctor.userId }, // prettier-ignore
+      ]);
+    });
+
+    it('AS-421 taking assistant:voiceprint from the role deletes the voiceprints of who held it there, and only theirs', async () => {
+      const medico = await prisma.role.findUniqueOrThrow({
+        where: { code: 'MEDICO' },
+        include: { permissions: true },
+      });
+      const kept = medico.permissions
+        .map((p) => p.permissionCode)
+        .filter((code) => code !== 'assistant:voiceprint');
+
+      await request(app.getHttpServer())
+        .put(`/api/v1/auth/roles/${medico.id}/permissions`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ permissions: kept })
+        .expect(200);
+
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: doctor.userId } })).toBe(0); // prettier-ignore
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: nurseId } })).toBe(1); // prettier-ignore
+      expect(await deleted()).toEqual([
+        { userId: admin.userId, resourceId: doctor.userId, contextType: 'role', contextId: medico.id }, // prettier-ignore
+      ]);
+    });
+
+    it('AS-422 a reading that arrives after the grant was revoked is refused by its own code, and nothing is kept', async () => {
+      await prisma.professionalVoiceprint.deleteMany({ where: { userId: doctor.userId } }); // prettier-ignore
+      // The token still names the role: the route lets it through.
+      await prisma.userRoleGrant.updateMany({ where: { userId: doctor.userId }, data: { revokedAt: new Date() } }); // prettier-ignore
+
+      const refused = await register(doctor.token).expect(422);
+
+      expect((refused.body as { code: string }).code).toBe('ASSISTANT_VOICEPRINT_NOT_PERMITTED'); // prettier-ignore
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: doctor.userId } })).toBe(0); // prettier-ignore
+    });
+
+    it('AS-421 saving the role again with the permission, plus another one, keeps every voiceprint', async () => {
+      const medico = await prisma.role.findUniqueOrThrow({
+        where: { code: 'MEDICO' },
+        include: { permissions: true },
+      });
+      const codes = medico.permissions.map((p) => p.permissionCode);
+      const extra = codes.includes('audit:read') ? [] : ['audit:read'];
+
+      await request(app.getHttpServer())
+        .put(`/api/v1/auth/roles/${medico.id}/permissions`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ permissions: [...codes, ...extra] })
+        .expect(200);
+
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: doctor.userId } })).toBe(1); // prettier-ignore
+      expect(await deleted()).toEqual([]);
+    });
+
+    it('AS-421 moving the grant of the same role to every site keeps the voiceprint', async () => {
+      const enfermeria = await prisma.role.findUniqueOrThrow({ where: { code: 'ENFERMERIA' } }); // prettier-ignore
+
+      await request(app.getHttpServer())
+        .put(`/api/v1/auth/users/${nurseId}/roles`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ grants: [{ roleId: enfermeria.id, siteId: null }] })
+        .expect(200);
+
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: nurseId } })).toBe(1); // prettier-ignore
+      expect(await deleted()).toEqual([]);
+    });
+
+    it('AS-421 taking the role from the person deletes their voiceprint; a grant kept as it was keeps it', async () => {
+      const enfermeria = await prisma.role.findUniqueOrThrow({ where: { code: 'ENFERMERIA' } }); // prettier-ignore
+      const recepcion = await prisma.role.findUniqueOrThrow({ where: { code: 'RECEPCION' } }); // prettier-ignore
+
+      // Positive control: saving her grant as it was keeps it.
+      await request(app.getHttpServer())
+        .put(`/api/v1/auth/users/${nurseId}/roles`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ grants: [{ roleId: enfermeria.id, siteId }] })
+        .expect(200);
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: nurseId } })).toBe(1); // prettier-ignore
+
+      await request(app.getHttpServer())
+        .put(`/api/v1/auth/users/${nurseId}/roles`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ grants: [{ roleId: recepcion.id, siteId }] })
+        .expect(200);
+
+      expect(await prisma.professionalVoiceprint.count({ where: { userId: nurseId } })).toBe(0); // prettier-ignore
+      expect(await deleted()).toMatchObject([
+        { userId: admin.userId, resourceId: nurseId, contextType: 'user_role_grant' }, // prettier-ignore
+      ]);
+    });
   });
 });

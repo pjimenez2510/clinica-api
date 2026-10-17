@@ -707,3 +707,17 @@ export class TranscriptLineNotFoundError extends NotFoundError {
     super('Transcript line not found');
   }
 }
+
+/**
+ * AS-424 (D-269 §3). Who said each line is part of what the physician
+ * signed: once the 002 is signed, it closes like the rest of the note.
+ */
+export class TranscriptSignedError extends ConflictError {
+  readonly code = 'ASSISTANT_TRANSCRIPT_SIGNED';
+  override readonly userTitle =
+    'La atención ya está firmada: quién dijo cada línea ya no se corrige';
+
+  constructor() {
+    super('The attention is signed: the transcript labels are closed');
+  }
+}

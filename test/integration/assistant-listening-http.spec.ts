@@ -607,5 +607,31 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
         await prisma.transcriptSegment.findFirstOrThrow({ where: { encounterId, scope: 'PREPARATION' }, select: { speaker: true, speakerSource: true } }), // prettier-ignore
       ).toEqual({ speaker: 'PATIENT', speakerSource: 'PROFESSIONAL' });
     });
+
+    it('AS-424 once the 002 is signed, no line is corrected in either listening, and the transcript still reads', async () => {
+      await line('CONSULTATION', 0);
+      await line('PREPARATION', 0);
+      // Positive control: before the signature, the correction goes through.
+      await relabel('listening', 0, doctor.token, 'PATIENT').expect(204);
+
+      const noteId = crypto.randomUUID();
+      await prisma.clinicalNote.create({ data: { id: noteId, chainId: noteId, encounterId, formCode: '002', formVersion: '1', content: {}, authorId: doctor.practitionerId, status: 'SIGNED', signedById: doctor.practitionerId, contentHash: 'a'.repeat(64), signedAt: new Date() } }); // prettier-ignore
+
+      for (const [path, token] of [
+        ['listening', doctor.token],
+        ['preparation-listening', nurseToken],
+      ] as const) {
+        const refused = await relabel(path, 0, token).expect(409);
+        expect(refused.body).toMatchObject({
+          code: 'ASSISTANT_TRANSCRIPT_SIGNED',
+          title: 'La atención ya está firmada: quién dijo cada línea ya no se corrige', // prettier-ignore
+        });
+      }
+      expect(
+        await prisma.transcriptSegment.findMany({ where: { encounterId }, select: { speaker: true }, orderBy: { scope: 'asc' } }), // prettier-ignore
+      ).toEqual([{ speaker: 'PATIENT' }, { speaker: 'PATIENT' }]);
+      const body = (await request(app.getHttpServer()).get(url(encounterId)).set('Authorization', `Bearer ${doctor.token}`).expect(200)).body as { segments: unknown[] }; // prettier-ignore
+      expect(body.segments).toHaveLength(1);
+    });
   });
 });

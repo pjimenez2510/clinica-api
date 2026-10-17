@@ -1,5 +1,6 @@
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
+  LabelOutcome,
   ListeningStore,
   StoredListening,
   TranscriptLine,
@@ -25,6 +26,9 @@ import { transcriptPurgeCutoffs } from '../domain/transcript-retention';
  * AS-241, AS-242 (B3). One store per scope: everything it reads and writes is
  * of its own scope, so the consultation's readers never see the preparation.
  */
+/** AS-424. The consultation note of the attention, signed. */
+const SIGNED_002 = { formCode: '002', signedAt: { not: null } } as const;
+
 export class PrismaListeningStore implements ListeningStore {
   constructor(
     private readonly prisma: PrismaService,
@@ -87,9 +91,10 @@ export class PrismaListeningStore implements ListeningStore {
         startMs: segment.startMs,
         endMs: segment.endMs,
         text: segment.text,
-        // AS-315. The label and its source, both or neither.
+        // AS-315. The label and its source; AS-426: a phrase the model heard
+        // and could not decide keeps its source with no label.
         speaker: segment.speaker ?? null,
-        speakerSource: segment.speaker ? 'MODEL' : null,
+        speakerSource: segment.speaker === undefined ? null : 'MODEL',
         createdAt: at,
       })),
       skipDuplicates: true,
@@ -99,6 +104,7 @@ export class PrismaListeningStore implements ListeningStore {
   /**
    * AS-316. One statement per change, each only over a line the model
    * labelled and that says otherwise: a line labelled by hand is not touched.
+   * AS-426: to and from no label, too.
    */
   async relabel(
     encounterId: string,
@@ -113,7 +119,11 @@ export class PrismaListeningStore implements ListeningStore {
             scope: this.scope,
             startMs: change.startMs,
             speakerSource: 'MODEL',
-            speaker: { not: change.speaker },
+            // AS-424. Never once the 002 is signed (the base refuses it too).
+            encounter: { notes: { none: SIGNED_002 } },
+            ...(change.speaker === null
+              ? { speaker: { not: null } }
+              : { OR: [{ speaker: null }, { speaker: { not: change.speaker } }] }), // prettier-ignore
           },
           data: { speaker: change.speaker },
         }),
@@ -122,16 +132,26 @@ export class PrismaListeningStore implements ListeningStore {
     return changes.filter((_, i) => (counts[i]?.count ?? 0) > 0);
   }
 
+  /**
+   * AS-317, AS-424. The signature is asked in the same statement that
+   * changes the label: a 002 signed meanwhile leaves the line as it was.
+   */
   async label(
     encounterId: string,
     startMs: number,
     speaker: Speaker,
-  ): Promise<boolean> {
+  ): Promise<LabelOutcome> {
+    const line = { encounterId, scope: this.scope, startMs };
     const { count } = await this.prisma.transcriptSegment.updateMany({
-      where: { encounterId, scope: this.scope, startMs },
+      where: {
+        ...line,
+        encounter: { notes: { none: SIGNED_002 } },
+      },
       data: { speaker, speakerSource: 'PROFESSIONAL' },
     });
-    return count > 0;
+    if (count > 0) return 'labelled';
+    const there = await this.prisma.transcriptSegment.count({ where: line });
+    return there > 0 ? 'signed' : 'not-found';
   }
 
   async transcript(encounterId: string): Promise<TranscriptLine[]> {

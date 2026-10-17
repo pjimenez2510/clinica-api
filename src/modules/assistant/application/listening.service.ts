@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   ListeningNotOpenError,
   TranscriptLineNotFoundError,
+  TranscriptSignedError,
 } from '../domain/assistant.errors';
 import {
   frameEndMs,
@@ -354,16 +355,17 @@ export class ListeningService {
 
   /**
    * AS-317. The professional says who said the line; the model does not
-   * touch it again. Who may is decided before, as for reading it.
+   * touch it again. Who may is decided before, as for reading it. AS-424:
+   * never once the 002 is signed.
    */
   async label(
     encounterId: string,
     startMs: number,
     speaker: Speaker,
   ): Promise<void> {
-    if (!(await this.store.label(encounterId, startMs, speaker))) {
-      throw new TranscriptLineNotFoundError();
-    }
+    const outcome = await this.store.label(encounterId, startMs, speaker);
+    if (outcome === 'not-found') throw new TranscriptLineNotFoundError();
+    if (outcome === 'signed') throw new TranscriptSignedError();
   }
 
   /**
@@ -539,7 +541,7 @@ export class ListeningService {
     // or it would be kept later with the label clinica-ai already took back.
     const corrected = new Map(changes.map((c) => [c.startMs, c.speaker]));
     live.unstored = live.unstored.map((segment) =>
-      segment.speaker && corrected.has(segment.startMs)
+      segment.speaker !== undefined && corrected.has(segment.startMs)
         ? { ...segment, speaker: corrected.get(segment.startMs) }
         : segment,
     );

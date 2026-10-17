@@ -33,6 +33,17 @@ class MemoryStore implements VoiceprintStore {
     return Promise.resolve(this.rows.get(userId) ?? null);
   }
 
+  /** AS-423. Who no longer holds `assistant:voiceprint`. */
+  readonly withoutPermission = new Set<string>();
+
+  forListening(userId: string) {
+    const row = this.rows.get(userId);
+    if (!row?.attribution || this.withoutPermission.has(userId)) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve({ model: row.model, vector: row.vector });
+  }
+
   save(userId: string, voiceprint: Voiceprint, at: Date) {
     this.trail.push(this.rows.has(userId) ? 'UPDATE' : 'CREATE');
     const row = {
@@ -184,5 +195,16 @@ describe('VoiceprintService (E17)', () => {
       vector: PRINT.vector,
     });
     expect(await service.forListening('someone-else')).toBeNull();
+  });
+
+  it('AS-423 the listening gets no voiceprint whose owner lost the permission', async () => {
+    const { service, store } = setUp();
+    await service.register(OWNER, Buffer.from('audio'), true);
+    await service.setAttribution(OWNER, true);
+    expect(await service.forListening('user-1')).not.toBeNull();
+
+    store.withoutPermission.add('user-1');
+
+    expect(await service.forListening('user-1')).toBeNull();
   });
 });

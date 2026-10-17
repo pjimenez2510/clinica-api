@@ -676,6 +676,31 @@ reservado).
 **Solo interfaz:** AS-416 y AS-417. Son la pantalla de la hoja y su entrada
 desde la atención firmada; su mitad del servidor es AS-405 a AS-415.
 
+### E23 — La huella se cierra con el permiso y la etiqueta con la firma _(D-269 §1–§3, D-270 §5, 17-10-2026)_
+
+La revisión de la huella (D-269) dejó tres cabos. Una huella se quedaba
+guardada —y se seguía mandando— cuando su dueño perdía `assistant:voiceprint`
+o su cuenta se desactivaba; la etiqueta de una línea se podía corregir con la
+atención ya firmada; y la frase que el agrupamiento no sabe a quién dar se
+forzaba a «Profesional» o «Paciente». El autor resolvió las tres con su
+recomendación (16-10-2026).
+
+**Por qué va así:** la huella es un dato biométrico que sólo se justifica por
+el permiso (LOPDP art. 26, minimización): al irse el permiso se va el dato, y
+el borrado lo hace la base para que ningún camino —pantalla, semilla, SQL— lo
+olvide. La nota firmada no cambia (REQ-005) y quién dijo cada línea es parte
+de lo que el médico firmó. Una etiqueta dudosa que se muestra como cierta es
+peor que ninguna; estimar cuántas voces hay y calibrar el umbral necesita
+voces reales de la clínica (D-270 §5) y queda fuera.
+**Prueba independiente:** `medico@` registra su voz; `admin@` quita
+`assistant:voiceprint` al rol Médico y la fila desaparece con su `DELETE` en
+la bitácora; con la 002 firmada la hoja muestra la etiqueta sin botón y la
+API responde 409.
+**Cubre:** AS-420 a AS-426.
+**Solo servidor:** AS-420, AS-421, AS-422 y AS-423 (la base y la escucha). La
+pantalla los ve como «Mi voz» sin registrar.
+**Solo interfaz:** AS-425. Su mitad del servidor es AS-424.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3417,6 +3442,49 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   ofrecer «Hoja para el paciente» entre sus acciones, que lleva a la hoja;
   sin la nota firmada NO DEBERÁ ofrecerse.
 
+### 68. La huella se cierra con el permiso y la etiqueta con la firma (D-269, D-270 §5, LOPDP art. 26)
+
+- **AS-420** — CUANDO se desactive una cuenta que tiene huella, la base
+  DEBERÁ borrar la huella **en la misma transacción** y dejar su entrada
+  `DELETE` en la bitácora (`professional_voiceprint`, el dueño en
+  `resource_id`), con quien desactivó en `user_id` cuando se sabe y la causa
+  en `context_type`/`context_id` (`app_user` y la cuenta). Sin versión ni
+  copia, como AS-312.
+- **AS-421** — CUANDO alguien deje de tener `assistant:voiceprint` —porque se
+  le revoca o borra la concesión de un rol, se le quita el permiso a su rol o
+  se desactiva su rol—, la base DEBERÁ borrar su huella en la misma
+  transacción, con su `DELETE` como en AS-420 (causa `user_role_grant` o
+  `role`). Quien lo conserva por otra concesión activa DEBERÁ conservar su
+  huella; y se pregunta al confirmar la transacción, así que volver a guardar
+  el rol con el permiso o mover la concesión a otra sede NO DEBERÁ borrarla.
+- **AS-422** — SI se intenta guardar o cambiar la huella de alguien que no
+  tiene `assistant:voiceprint` vigente (cuenta activa, concesión sin revocar,
+  rol activo con el permiso), ENTONCES la base DEBERÁ rechazarlo
+  (`professional_voiceprint_requires_permission`, 422
+  `ASSISTANT_VOICEPRINT_NOT_PERMITTED`). Registrar y retirar a la
+  vez se ordenan: lo que quede es coherente con el permiso al terminar.
+- **AS-423** — CUANDO se abra la escucha (AS-314), la huella NO DEBERÁ
+  mandarse si su dueño no tiene `assistant:voiceprint` vigente en ese
+  momento, aunque la fila exista.
+- **AS-424** — SI la atención tiene su nota 002 firmada, ENTONCES corregir la
+  etiqueta de una línea (AS-317, en la consulta o en la preparación) DEBERÁ
+  responder 409 `ASSISTANT_TRANSCRIPT_SIGNED` sin cambiarla; leer la
+  transcripción DEBERÁ seguir como antes. La condición va en la misma
+  sentencia que cambia la etiqueta, y la base DEBERÁ rechazar cualquier
+  cambio de etiqueta —también la corrección del modelo— con la 002 firmada
+  (`transcript_segment_label_closes_with_signature`).
+- **AS-425** _(solo interfaz)_ — Con la nota 002 firmada, la hoja de la
+  transcripción y la escucha de la preparación DEBERÁN mostrar «Profesional» o
+  «Paciente» como texto, **sin** ofrecer el cambio.
+- **AS-426** — CUANDO `clinica-ai` mande una frase sin `speaker` por dudosa
+  (CAI-022), o corrija hacia atrás una línea a `speaker: null`, el sistema
+  DEBERÁ guardarla **sin etiqueta** y con fuente `MODEL` —salvo las
+  corregidas a mano (AS-316)—, avisar al canal y la pantalla DEBERÁ mostrarla
+  como una línea sin etiqueta (AS-321); una corrección del modelo desde «sin
+  etiqueta» a una etiqueta DEBERÁ aplicarse igual. Una línea oída sin huella
+  (sin fuente) NO DEBERÁ tocarla el modelo, y la base NO DEBERÁ admitir una
+  línea sin etiqueta con fuente `PROFESSIONAL`.
+
 ---
 
 ## Códigos de error nuevos
@@ -3462,6 +3530,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | `ASSISTANT_VOICE_UNAVAILABLE`        | `ExternalServiceError` | 503       | El servicio de voz o su modelo no están (AS-311) |
 | `ASSISTANT_VOICEPRINT_MISSING`       | `ConflictError`        | 409       | Encender «Distinguir mi voz» sin voz registrada (AS-313) |
 | `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND` | `NotFoundError`       | 404       | La línea cuya etiqueta se corrige no existe en esa escucha (AS-317) |
+| `ASSISTANT_TRANSCRIPT_SIGNED`        | `ConflictError`        | 409       | La atención tiene la nota 002 firmada: quién dijo cada línea ya no se corrige (AS-424) |
 | `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError`       | 409       | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405) |
 | `PATIENT_INSTRUCTIONS_STALE`         | `ConflictError`       | 409       | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
 | `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError`       | 404       | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |

@@ -79,7 +79,11 @@ class FakeRecognition implements RecognitionSession {
     speaker?: RecognizedSegment['speaker'],
   ): void {
     if (!this.held) return;
-    this.events.onSegment({ ...this.held, text, ...(speaker && { speaker }) });
+    this.events.onSegment({
+      ...this.held,
+      text,
+      ...(speaker !== undefined && { speaker }),
+    });
     this.held = null;
   }
 
@@ -137,7 +141,9 @@ class MemoryStore implements ListeningStore {
     for (const segment of segments) {
       if (!this.segments.some((s) => s.startMs === segment.startMs)) {
         this.segments.push(
-          segment.speaker ? { ...segment, speakerSource: 'MODEL' } : segment,
+          segment.speaker !== undefined
+            ? { ...segment, speakerSource: 'MODEL' }
+            : segment,
         );
       }
     }
@@ -157,12 +163,16 @@ class MemoryStore implements ListeningStore {
     return Promise.resolve(changed);
   }
 
+  /** AS-424. Set by a test: the 002 of the attention is signed. */
+  signed = false;
+
   label(_e: string, startMs: number, speaker: 'PROFESSIONAL' | 'PATIENT') {
     const line = this.segments.find((s) => s.startMs === startMs);
-    if (!line) return Promise.resolve(false);
+    if (!line) return Promise.resolve('not-found' as const);
+    if (this.signed) return Promise.resolve('signed' as const);
     line.speaker = speaker;
     line.speakerSource = 'PROFESSIONAL';
-    return Promise.resolve(true);
+    return Promise.resolve('labelled' as const);
   }
 
   transcript(): Promise<TranscriptLine[]> {
@@ -854,6 +864,49 @@ describe('ListeningService: who said each line (E17)', () => {
     await expect(
       service.label(ENCOUNTER, 4_000, 'PATIENT'),
     ).rejects.toMatchObject({ code: 'ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND' });
+  });
+
+  it('AS-426 a phrase too close to call is kept without a label, and a correction to none reaches the channel', async () => {
+    const { service, store, recognizer } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    recognizer.current.confirm('Ajá.', null);
+    await speak(service, ch.events, 1_000, 1_000);
+    recognizer.current.confirm('¿Desde cuándo?', 'PROFESSIONAL');
+    await flush();
+
+    recognizer.current.events.onSpeakers?.([
+      { startMs: 0, speaker: 'PATIENT' },
+      { startMs: 1_000, speaker: null },
+    ]);
+    await flush();
+
+    expect(store.segments.map((s) => [s.speaker, s.speakerSource])).toEqual([
+      ['PATIENT', 'MODEL'],
+      [null, 'MODEL'],
+    ]);
+    expect(ch.corrected).toEqual([
+      [
+        { startMs: 0, speaker: 'PATIENT' },
+        { startMs: 1_000, speaker: null },
+      ],
+    ]);
+  });
+
+  it('AS-424 a line of a signed attention is ASSISTANT_TRANSCRIPT_SIGNED and keeps its label', async () => {
+    const { service, store, recognizer } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    recognizer.current.confirm('¿Le duele?', 'PROFESSIONAL');
+    await flush();
+    store.signed = true;
+
+    await expect(service.label(ENCOUNTER, 0, 'PATIENT')).rejects.toMatchObject({
+      code: 'ASSISTANT_TRANSCRIPT_SIGNED',
+    });
+    expect((await store.transcript())[0]?.speaker).toBe('PROFESSIONAL');
   });
 
   it('AS-318 voices that cannot be told apart are said once, even across a reopening, and the listening goes on', async () => {

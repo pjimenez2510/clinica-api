@@ -3,7 +3,9 @@ import type { Prisma } from '@prisma/client';
 
 import type { AuditAction } from '../../../shared/audit/access-audit.port';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type { ListeningVoiceprint } from '../application/speech-recognizer.port';
 import {
+  VOICEPRINT_PERMISSION,
   VOICEPRINT_RESOURCE_TYPE,
   type StoredVoiceprint,
   type Voiceprint,
@@ -25,6 +27,35 @@ export class PrismaVoiceprintStore implements VoiceprintStore {
     return this.prisma.professionalVoiceprint.findUnique({
       where: { userId },
     });
+  }
+
+  /**
+   * AS-423. The same condition the base keeps (AS-422): a row that outlived
+   * the permission —however it did— is not sent.
+   */
+  async forListening(userId: string): Promise<ListeningVoiceprint | null> {
+    const found = await this.prisma.professionalVoiceprint.findFirst({
+      where: {
+        userId,
+        attribution: true,
+        user: {
+          active: true,
+          roleGrants: {
+            some: {
+              revokedAt: null,
+              role: {
+                active: true,
+                permissions: {
+                  some: { permissionCode: VOICEPRINT_PERMISSION },
+                },
+              },
+            },
+          },
+        },
+      },
+      select: { model: true, vector: true },
+    });
+    return found;
   }
 
   /** AS-312. A new reading replaces the vector; the switch stays where it was. */
