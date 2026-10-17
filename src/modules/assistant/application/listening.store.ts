@@ -31,6 +31,9 @@ export interface TranscriptLine {
   speakerSource?: SpeakerSource | null;
 }
 
+/** AS-317, AS-424. What came of labelling a line by hand. */
+export type LabelOutcome = 'labelled' | 'not-found' | 'signed';
+
 export interface ListeningStore {
   find(encounterId: string): Promise<StoredListening | null>;
   /** Writes the listening down, replacing the one the attention had. */
@@ -57,12 +60,12 @@ export interface ListeningStore {
     encounterId: string,
     changes: readonly SpeakerChange[],
   ): Promise<SpeakerChange[]>;
-  /** AS-317. The professional's label; `false` when the line is not there. */
+  /** AS-317. The professional's label; AS-424: never once the 002 is signed. */
   label(
     encounterId: string,
     startMs: number,
     speaker: Speaker,
-  ): Promise<boolean>;
+  ): Promise<LabelOutcome>;
   /** AS-056. The transcript, in order of start. */
   transcript(encounterId: string): Promise<TranscriptLine[]>;
   /** AS-057. Deletes what outlived its days; answers how many. */

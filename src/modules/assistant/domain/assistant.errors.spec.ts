@@ -42,6 +42,7 @@ import {
   DictationNotHeardError,
   DictationUnavailableError,
   TranscriptLineNotFoundError,
+  TranscriptSignedError,
   VoiceNotHeardError,
   VoiceprintConsentRequiredError,
   VoiceprintMissingError,
@@ -429,6 +430,15 @@ describe('E17 la huella de voz: códigos, estados y mensajes', () => {
 
     expect(error.code).toBe('ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND');
     expect(error).toBeInstanceOf(NotFoundError);
+    expect(DOMAIN_ERROR_CODES).toContain(error.code);
+  });
+
+  it('AS-424 answers ASSISTANT_TRANSCRIPT_SIGNED as a 409, saying the attention is signed', () => {
+    const error = new TranscriptSignedError();
+
+    expect(error.code).toBe('ASSISTANT_TRANSCRIPT_SIGNED');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.userTitle).toMatch(/firmada/);
     expect(DOMAIN_ERROR_CODES).toContain(error.code);
   });
 });

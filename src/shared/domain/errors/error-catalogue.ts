@@ -136,6 +136,8 @@ export const DOMAIN_ERROR_CODES = [
   'ASSISTANT_VOICE_UNAVAILABLE',
   'ASSISTANT_VOICEPRINT_MISSING',
   'ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND',
+  // AS-424 (D-269 §3): la etiqueta de una atención con la 002 firmada.
+  'ASSISTANT_TRANSCRIPT_SIGNED',
   // AS-405, AS-408, AS-410 (E22, D-270 §6): la hoja para el paciente antes de
   // firmar la nota (409), guardada sobre una revisión vieja (409) y su PDF
   // antes de entregarla (404, en `documents`).

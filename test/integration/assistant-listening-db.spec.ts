@@ -2,6 +2,8 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
+import { PrismaVoiceprintStore } from '../../src/modules/assistant/infrastructure/prisma-voiceprint.store';
+import { actingUser } from '../../src/shared/infrastructure/prisma/acting-user';
 
 import { useDatabase } from './setup/database';
 import {
@@ -9,6 +11,8 @@ import {
   createPatient,
   createPractitioner,
   createSite,
+  createUser,
+  grantPermission,
 } from './setup/fixtures';
 
 /**
@@ -349,18 +353,27 @@ describe('transcript_segment speaker (AS-315, AS-316)', () => {
     }
   });
 
-  it('AS-316: refuses a label or a source outside its list, and one without the other', async () => {
+  it('AS-316 AS-426: refuses a label or a source outside its list, and a label without its source', async () => {
     const prisma = db();
     const { encounter } = await anAttention(prisma);
 
-    // Positive control: a line without a label, as without a voiceprint.
+    // Positive controls: a line without a label, as without a voiceprint;
+    // and one the model heard and could not decide (AS-426).
     await prisma.transcriptSegment.create({ data: segment(encounter.id) });
+    await prisma.transcriptSegment.create({
+      data: {
+        ...segment(encounter.id, { startMs: 50_000, endMs: 51_000 }),
+        speaker: null,
+        speakerSource: 'MODEL',
+      },
+    });
 
     for (const [startMs, speaker, speakerSource] of [
       [10_000, 'DOCTOR', 'MODEL'],
       [20_000, 'PATIENT', 'NURSE'],
       [30_000, 'PATIENT', null],
-      [40_000, null, 'MODEL'],
+      [40_000, null, 'PROFESSIONAL'],
+      [60_000, null, 'NURSE'],
     ] as const) {
       await expect(
         prisma.transcriptSegment.create({
@@ -396,6 +409,7 @@ describe('professional_voiceprint (AS-310, AS-312)', () => {
   it('AS-312: keeps one per person, off by default, and deleting it leaves no row nor version', async () => {
     const prisma = db();
     const { userId } = await anAttention(prisma);
+    await grantPermission(prisma, userId);
 
     const kept = await prisma.professionalVoiceprint.create({
       data: voiceprint(userId),
@@ -420,6 +434,7 @@ describe('professional_voiceprint (AS-310, AS-312)', () => {
   it('AS-310: refuses a vector whose size is not its dimension, or that holds a value that is not finite', async () => {
     const prisma = db();
     const { userId } = await anAttention(prisma);
+    await grantPermission(prisma, userId);
 
     for (const over of [{ vector: vector.slice(1) }, { phrases: 0 }]) {
       await expect(
@@ -467,7 +482,7 @@ describe('PrismaListeningStore speakers (AS-315 to AS-317)', () => {
       ],
       at,
     );
-    expect(await store.label(encounter.id, 900, 'PATIENT')).toBe(true);
+    expect(await store.label(encounter.id, 900, 'PATIENT')).toBe('labelled');
 
     const changed = await store.relabel(encounter.id, [
       { startMs: 0, speaker: 'PATIENT' },
@@ -486,6 +501,302 @@ describe('PrismaListeningStore speakers (AS-315 to AS-317)', () => {
       ['PATIENT', 'PROFESSIONAL'],
       [null, null],
     ]);
-    expect(await store.label(encounter.id, 7_000, 'PATIENT')).toBe(false);
+    expect(await store.label(encounter.id, 7_000, 'PATIENT')).toBe('not-found');
+  });
+});
+
+describe('the voiceprint follows the permission (AS-420 to AS-423)', () => {
+  const vector = Array.from({ length: 192 }, (_, i) => (i % 7) / 10 - 0.3);
+
+  async function withVoiceprint(prisma: PrismaClient) {
+    const { userId } = await anAttention(prisma);
+    const held = await grantPermission(prisma, userId);
+    const now = new Date();
+    await prisma.professionalVoiceprint.create({
+      data: {
+        userId,
+        model: 'speechbrain/spkrec-ecapa-voxceleb',
+        dimension: 192,
+        vector,
+        phrases: 14,
+        seconds: 48.5,
+        attribution: true,
+        consentedAt: now,
+        updatedAt: now,
+      },
+    });
+    return { userId, ...held };
+  }
+
+  async function voiceprintOf(prisma: PrismaClient, userId: string) {
+    return prisma.professionalVoiceprint.count({ where: { userId } });
+  }
+
+  async function deletions(prisma: PrismaClient, userId: string) {
+    return prisma.accessAudit.findMany({
+      where: {
+        resourceType: 'professional_voiceprint',
+        resourceId: userId,
+        action: 'DELETE',
+      },
+      select: { userId: true, contextType: true, contextId: true },
+    });
+  }
+
+  /** What `auth` does inside its transaction: says who acts (AS-420). */
+  async function asActor<T>(
+    prisma: PrismaClient,
+    actorId: string,
+    work: (tx: PrismaClient) => Promise<T>,
+  ): Promise<T> {
+    return prisma.$transaction(async (tx) => {
+      await actingUser(tx, actorId);
+      return work(tx as PrismaClient);
+    });
+  }
+
+  it('AS-420: deactivating the account deletes its voiceprint, trailed as DELETE by who deactivated', async () => {
+    const prisma = db();
+    const { userId } = await withVoiceprint(prisma);
+    const other = await withVoiceprint(prisma);
+    const admin = await createUser(prisma);
+
+    // Positive control: an edit that does not deactivate keeps it.
+    await prisma.user.update({
+      where: { id: userId },
+      data: { firstName: 'Ana María' },
+    });
+    expect(await voiceprintOf(prisma, userId)).toBe(1);
+
+    await asActor(prisma, admin.id, (tx) =>
+      tx.user.update({ where: { id: userId }, data: { active: false } }),
+    );
+
+    expect(await voiceprintOf(prisma, userId)).toBe(0);
+    expect(await deletions(prisma, userId)).toEqual([
+      { userId: admin.id, contextType: 'app_user', contextId: userId },
+    ]);
+    // Somebody else's stays.
+    expect(await voiceprintOf(prisma, other.userId)).toBe(1);
+  });
+
+  it('AS-421: revoking the grant deletes it; keeping the permission through another grant keeps it', async () => {
+    const prisma = db();
+    const { userId, grantId } = await withVoiceprint(prisma);
+    const second = await grantPermission(prisma, userId);
+
+    // Positive control: another grant still gives the permission.
+    await prisma.userRoleGrant.update({
+      where: { id: grantId },
+      data: { revokedAt: new Date() },
+    });
+    expect(await voiceprintOf(prisma, userId)).toBe(1);
+    expect(await deletions(prisma, userId)).toEqual([]);
+
+    await prisma.userRoleGrant.update({
+      where: { id: second.grantId },
+      data: { revokedAt: new Date() },
+    });
+
+    expect(await voiceprintOf(prisma, userId)).toBe(0);
+    expect(await deletions(prisma, userId)).toEqual([
+      {
+        userId: null,
+        contextType: 'user_role_grant',
+        contextId: second.grantId,
+      },
+    ]);
+  });
+
+  it('AS-421: taking the permission from the role deletes the voiceprint of everyone who held it only there', async () => {
+    const prisma = db();
+    const first = await withVoiceprint(prisma);
+    const second = await withVoiceprint(prisma);
+    // The base keeps one active role with `user:manage` before it lets a
+    // role lose any permission.
+    await grantPermission(prisma, (await createUser(prisma)).id, 'user:manage');
+    // The second person also holds the role of the first.
+    await prisma.userRoleGrant.create({
+      data: { userId: second.userId, roleId: first.roleId },
+    });
+    await prisma.permission.upsert({
+      where: { code: 'assistant:use' },
+      create: {
+        code: 'assistant:use',
+        resource: 'assistant',
+        description: 'x',
+      },
+      update: {},
+    });
+    await prisma.rolePermission.create({
+      data: { roleId: first.roleId, permissionCode: 'assistant:use' },
+    });
+
+    // Positive control: taking ANOTHER permission keeps it.
+    await prisma.rolePermission.delete({
+      where: {
+        roleId_permissionCode: {
+          roleId: first.roleId,
+          permissionCode: 'assistant:use',
+        },
+      },
+    });
+    expect(await voiceprintOf(prisma, first.userId)).toBe(1);
+
+    await prisma.rolePermission.delete({
+      where: {
+        roleId_permissionCode: {
+          roleId: first.roleId,
+          permissionCode: 'assistant:voiceprint',
+        },
+      },
+    });
+
+    expect(await voiceprintOf(prisma, first.userId)).toBe(0);
+    expect(await deletions(prisma, first.userId)).toEqual([
+      { userId: null, contextType: 'role', contextId: first.roleId },
+    ]);
+    // Still held through its own role.
+    expect(await voiceprintOf(prisma, second.userId)).toBe(1);
+  });
+
+  it('AS-421: deactivating the role deletes it; reactivating does not bring it back', async () => {
+    const prisma = db();
+    const { userId, roleId } = await withVoiceprint(prisma);
+
+    // Positive control: renaming the role keeps it.
+    await prisma.role.update({ where: { id: roleId }, data: { name: 'Otro' } });
+    expect(await voiceprintOf(prisma, userId)).toBe(1);
+
+    await prisma.role.update({
+      where: { id: roleId },
+      data: { active: false },
+    });
+    expect(await voiceprintOf(prisma, userId)).toBe(0);
+    await prisma.role.update({ where: { id: roleId }, data: { active: true } });
+    expect(await voiceprintOf(prisma, userId)).toBe(0);
+    expect(await deletions(prisma, userId)).toHaveLength(1);
+  });
+
+  it('AS-422: refuses the voiceprint of whoever does not hold the permission', async () => {
+    const prisma = db();
+    const { userId } = await anAttention(prisma);
+    const now = new Date();
+    const data = {
+      userId,
+      model: 'speechbrain/spkrec-ecapa-voxceleb',
+      dimension: 192,
+      vector,
+      phrases: 14,
+      seconds: 48.5,
+      consentedAt: now,
+      updatedAt: now,
+    };
+
+    await expect(
+      prisma.professionalVoiceprint.create({ data }),
+    ).rejects.toThrow(/professional_voiceprint_requires_permission/);
+
+    // Positive control: with the permission it is kept, and an update while
+    // it is held passes too.
+    await grantPermission(prisma, userId);
+    await prisma.professionalVoiceprint.create({ data });
+    await prisma.professionalVoiceprint.update({
+      where: { userId },
+      data: { attribution: true },
+    });
+    expect(await voiceprintOf(prisma, userId)).toBe(1);
+  });
+
+  it('AS-423: the listening reads no voiceprint whose owner lost the permission, even if the row is there', async () => {
+    const prisma = db();
+    const { userId, grantId } = await withVoiceprint(prisma);
+    const store = new PrismaVoiceprintStore(prisma as never);
+
+    // Positive control: held, switched on, it is read.
+    expect((await store.forListening(userId))?.vector).toHaveLength(192);
+
+    // The row survives only if the base's own deletion is bypassed.
+    await prisma.$transaction([
+      prisma.$executeRawUnsafe(
+        'ALTER TABLE "user_role_grant" DISABLE TRIGGER USER',
+      ),
+      prisma.userRoleGrant.update({
+        where: { id: grantId },
+        data: { revokedAt: new Date() },
+      }),
+      prisma.$executeRawUnsafe(
+        'ALTER TABLE "user_role_grant" ENABLE TRIGGER USER',
+      ),
+    ]);
+    expect(await voiceprintOf(prisma, userId)).toBe(1);
+
+    expect(await store.forListening(userId)).toBeNull();
+  });
+});
+
+describe('the label closes with the signature (AS-424) and a doubtful line (AS-426)', () => {
+  it('AS-424: a line of an attention whose 002 is signed keeps its label', async () => {
+    const prisma = db();
+    const { encounter } = await anAttention(prisma);
+    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
+    await store.append(
+      encounter.id,
+      [{ startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL' }],
+      new Date(),
+    );
+
+    // Positive control: before the signature, the label changes.
+    expect(await store.label(encounter.id, 0, 'PATIENT')).toBe('labelled');
+
+    const noteId = crypto.randomUUID();
+    await prisma.clinicalNote.create({ data: { id: noteId, chainId: noteId, encounterId: encounter.id, formCode: '002', formVersion: '1', content: {}, authorId: encounter.practitionerId, status: 'SIGNED', signedById: encounter.practitionerId, contentHash: 'a'.repeat(64), signedAt: new Date() } }); // prettier-ignore
+
+    expect(await store.label(encounter.id, 0, 'PROFESSIONAL')).toBe('signed');
+    expect((await store.transcript(encounter.id))[0]?.speaker).toBe('PATIENT');
+    // A line that is not there is still not there.
+    expect(await store.label(encounter.id, 7_000, 'PATIENT')).toBe('not-found');
+  });
+
+  it('AS-426: the model may leave a line of its own without a label, and label it again; never a line labelled by hand', async () => {
+    const prisma = db();
+    const { encounter } = await anAttention(prisma);
+    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
+    await store.append(
+      encounter.id,
+      [
+        { startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL' },
+        { startMs: 900, endMs: 1_500, text: 'Sí.', speaker: null },
+        { startMs: 1_500, endMs: 2_000, text: 'Aquí.', speaker: 'PATIENT' },
+        { startMs: 2_000, endMs: 2_500, text: 'Sin voz.' },
+      ],
+      new Date(),
+    );
+    expect(await store.label(encounter.id, 1_500, 'PROFESSIONAL')).toBe(
+      'labelled',
+    );
+
+    const changed = await store.relabel(encounter.id, [
+      { startMs: 0, speaker: null },
+      { startMs: 900, speaker: 'PATIENT' },
+      { startMs: 1_500, speaker: null },
+      { startMs: 2_000, speaker: 'PATIENT' },
+    ]);
+
+    expect(changed).toEqual([
+      { startMs: 0, speaker: null },
+      { startMs: 900, speaker: 'PATIENT' },
+    ]);
+    expect(
+      (await store.transcript(encounter.id)).map((l) => [
+        l.speaker,
+        l.speakerSource,
+      ]),
+    ).toEqual([
+      [null, 'MODEL'],
+      ['PATIENT', 'MODEL'],
+      ['PROFESSIONAL', 'PROFESSIONAL'],
+      [null, null],
+    ]);
   });
 });

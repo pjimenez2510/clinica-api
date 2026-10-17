@@ -283,7 +283,20 @@ describe('ClinicaAiSpeechRecognizer: who said each line (E17)', () => {
           text: 'Bien.',
           speaker: 'nobody',
         },
-        { type: 'speakers', changes: [{ startMs: 0, speaker: 'patient' }] },
+        {
+          type: 'segment',
+          startMs: 2_000,
+          endMs: 2_400,
+          text: 'Ajá.',
+          speaker: null,
+        },
+        {
+          type: 'speakers',
+          changes: [
+            { startMs: 0, speaker: 'patient' },
+            { startMs: 900, speaker: null },
+          ],
+        },
         { type: 'ended' },
       ]) {
         socket.send(JSON.stringify(message));
@@ -309,7 +322,7 @@ describe('ClinicaAiSpeechRecognizer: who said each line (E17)', () => {
     };
   }
 
-  it('AS-314 sends the voiceprint in start before any audio, and only the label comes back', async () => {
+  it('AS-314 AS-426 sends the voiceprint in start before any audio, and only the label —or none, when too close to call— comes back', async () => {
     const fake = await fakeClinicaAi(attributing);
     const listened = heard();
     const session = await recognizer(fake).open(listened.events, {
@@ -329,8 +342,14 @@ describe('ClinicaAiSpeechRecognizer: who said each line (E17)', () => {
       { startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL' },
       { startMs: 900, endMs: 1_500, text: 'Sí.', speaker: 'PATIENT' },
       { startMs: 1_500, endMs: 2_000, text: 'Bien.' },
+      { startMs: 2_000, endMs: 2_400, text: 'Ajá.', speaker: null },
     ]);
-    expect(listened.changes).toEqual([[{ startMs: 0, speaker: 'PATIENT' }]]);
+    expect(listened.changes).toEqual([
+      [
+        { startMs: 0, speaker: 'PATIENT' },
+        { startMs: 900, speaker: null },
+      ],
+    ]);
   });
 
   it('AS-314 without a voiceprint nothing but audio goes, and a label that arrives anyway is not kept', async () => {
