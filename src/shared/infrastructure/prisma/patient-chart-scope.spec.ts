@@ -142,6 +142,12 @@ const NOT_HISTORY: Record<string, string> = {
     'atención recibida. Corregir la ficha absorbida no es historia clínica de ' +
     'la persona, y su régimen de rectificación es el de la ficha en la que se ' +
     'escribió.',
+  evaluation_case:
+    'REQ-190, TM-043. Contabilidad del kit de evaluación: qué guion se dio en ' +
+    'qué cita CONCRETA de un paciente que creó el comando, no algo que le ' +
+    'ocurrió a la persona. Nunca se pide por paciente —solo por evaluación, ' +
+    'caso y cita—, y si la ficha simulada se unificara, el caso sigue ' +
+    'nombrando la cita en la que se atendió, no las de otra ficha.',
 };
 
 /**
@@ -277,6 +283,13 @@ const EXEMPT: Record<string, string> = {
     'AG-150. Mismo caso que `applyStatusChange`: el estado de la atención ' +
     'viva de ESTA cita, que es lo que el menú necesita. Las atenciones de ' +
     'las fichas absorbidas no cuelgan de esta cita y no deben aparecer.',
+  'src/modules/telemetry/infrastructure/prisma-evaluation-kit.store.ts#caseRows':
+    'TM-042, TM-043. `agenda_entry` y `encounter` se leen desde el CASO, no ' +
+    'desde la ficha: la cita es `c.agenda_entry_id` y la atención, la abierta ' +
+    'desde esa cita. `patient_id` solo nombra filas —el paciente simulado del ' +
+    'caso y que la cita sea suya—. Resolver el alcance traería atenciones de ' +
+    'OTRAS citas de la ficha a la revisión de un caso que no es el suyo. Es ' +
+    'el mismo caso que `applyStatusChange` con `encounters`.',
 };
 
 // ---------------------------------------------------------------------------
