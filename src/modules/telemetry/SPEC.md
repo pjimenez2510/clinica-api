@@ -409,7 +409,11 @@ con la literatura, están en `clinica-docs/evaluacion/PROTOCOLO-EVALUACION-MEDIC
   nota firmada, los diagnósticos, las líneas de la receta emitida, los exámenes
   pedidos y los días del certificado, y los datos clave del guion en su orden.
   SI el caso es suyo o no existe, ENTONCES DEBERÁ responder
-  `TELEMETRY_KIT_CASE_NOT_FOUND`.
+  `TELEMETRY_KIT_CASE_NOT_FOUND`. SI el paciente del caso no lo creó
+  `evaluacion:citas`, o la cita o la atención del caso no son de ese paciente,
+  ENTONCES el caso no se ofrecerá ni se abrirá, y DEBERÁ responder
+  `TELEMETRY_KIT_CASE_NOT_FOUND`; el informe (TM-045) tampoco leerá esa
+  cita ni esa atención.
 - **TM-044** — CUANDO el revisor mande su revisión —un veredicto por dato clave
   (`PRESENT`, `ABSENT`, `INCORRECT`) y el PDQI-9 reducido (exhaustiva, exacta,
   sin invenciones; de 1 a 5)—, el sistema DEBERÁ guardarla una vez por caso y

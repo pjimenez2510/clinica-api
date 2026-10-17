@@ -251,7 +251,14 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
     }));
   }
 
-  /** The cases with their script and the attention opened from the booking, if any. */
+  /**
+   * The cases with their script and the attention opened from the booking, if any.
+   *
+   * TM-043. The booking and the attention are the case's own rows, and both must
+   * be the case's simulated patient's: the base ties neither to it. Exempt from
+   * PA-055 as a whole (`patient-chart-scope.spec.ts`): a read added here is not
+   * checked by that guard.
+   */
   private caseRows(evaluationId: string, caseId?: string): Promise<CaseRow[]> {
     const only = caseId ? Prisma.sql`AND c.id = ${caseId}::uuid` : Prisma.empty;
     return this.prisma.$queryRaw<CaseRow[]>`
@@ -263,8 +270,10 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
         -- Only the patients the command created: nothing here opens a real chart.
         JOIN patient p ON p.id = c.patient_id
                       AND p.residence_address_line = ${SIMULATED_PATIENT_ADDRESS}
-        JOIN agenda_entry a ON a.id = c.agenda_entry_id
+        -- And the booking read is that patient's: the base does not tie the two.
+        JOIN agenda_entry a ON a.id = c.agenda_entry_id AND a.patient_id = c.patient_id
         LEFT JOIN encounter e ON e.agenda_entry_id = c.agenda_entry_id
+                             AND e.patient_id = c.patient_id
                              AND e.status <> 'ENTERED_IN_ERROR'
        WHERE c.evaluation_id = ${evaluationId}::uuid ${only}
        ORDER BY c.clinical_date, c.practitioner_user_id, c.position`;
