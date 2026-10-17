@@ -1,7 +1,7 @@
 # SPEC — Módulo `telemetry`
 
 **Estado:** borrador · **Fecha:** 16 de octubre de 2026
-**Formato:** EARS, según ADR-010 · **Requisito de sistema:** REQ-188
+**Formato:** EARS, según ADR-010 · **Requisitos de sistema:** REQ-188, REQ-190
 
 Criterios de aceptación de la medición del tiempo por tarea. Cada requisito
 lleva un ID estable que **nunca se reutiliza** y que al menos una prueba debe
@@ -111,6 +111,50 @@ sorteos y sin clave de seudónimo; el CSV de la cerrada se rechaza.
 **Solo interfaz:** TM-030. Es la confirmación en pantalla; su mitad del servidor
 es el cierre.
 
+### T5 — El kit de la evaluación con médicos: el modo y las citas _(P1)_
+
+La evaluación con médicos (D-270 §2–§3, aprobada el 16-10-2026) se hace con
+consultas simuladas por guion, todas con asistente. Administración abre la
+evaluación en el modo «solo con asistente»; el autor corre
+`pnpm evaluacion:citas` y el médico encuentra en su agenda los pacientes del
+guion, en un orden sorteado.
+
+**Prueba independiente:** contra PostgreSQL, en una base marcada de evaluación,
+con la evaluación abierta en `ASSISTED_ONLY`: el comando deja un paciente y una
+cita por guion, en el horario del médico, con su caso guardado; correrlo otra
+vez no crea nada; en una base sin la marca, sin evaluación o con un guion ajeno
+se niega sin escribir; abrir la atención del caso le da «con asistente» sin
+sorteo.
+**Cubre:** TM-031, TM-032, TM-033, TM-034, TM-035, TM-036.
+**Solo servidor:** TM-033, TM-034, TM-035, TM-036.
+
+### T6 — Lo que el médico responde: la prueba de escritura y los cuestionarios _(P1)_
+
+**Prueba independiente:** contra PostgreSQL, un médico manda la prueba de
+escritura y queda solo su cifra de palabras por minuto, una vez; manda el SUS y
+el NASA-TLX y queda su puntaje; la base rechaza un ítem fuera de rango.
+**Cubre:** TM-037, TM-038, TM-039, TM-040, TM-041.
+**Solo interfaz:** TM-039 y TM-041. Son la pantalla; su mitad del servidor es
+la cifra y el cuestionario.
+
+### T7 — La revisión ciega del segundo médico _(P1)_
+
+**Prueba independiente:** contra PostgreSQL, el revisor ve el caso firmado por
+otro médico sin su nombre, con los datos clave del guion; guarda un veredicto
+por dato y el PDQI-9 reducido; no puede revisar un caso suyo.
+**Cubre:** TM-042, TM-043, TM-044.
+
+### T8 — El informe de la evaluación en Reportes _(P1)_
+
+**Prueba independiente:** contra PostgreSQL, con un caso atendido y medido, la
+prueba de escritura, el cuestionario y la revisión: el informe da el tiempo
+medido, las palabras, el estimado, el ahorro, las propuestas por tipo, los
+errores contra el guion, el SUS y el PDQI-9, iguales a calcularlos en la prueba;
+el CSV lleva el seudónimo y ningún usuario, paciente ni atención; cerrar la
+evaluación borra todo lo del kit.
+**Cubre:** TM-045, TM-046, TM-047, TM-048.
+**Solo interfaz:** TM-047. Es la pantalla; su mitad del servidor es el informe.
+
 ---
 
 ## Criterios de éxito
@@ -123,6 +167,12 @@ es el cierre.
   comprueba una prueba contra la base.
 - **SC-107** — Tras cerrar una evaluación no queda en la base ningún dato por
   persona de ella: ni medidas, ni sorteos, ni la clave del seudónimo.
+
+- **SC-108** — El autor corre `pnpm evaluacion:citas` para `medico@` hoy; el
+  médico hace la prueba de escritura, atiende un guion con el asistente y
+  responde el SUS y el NASA-TLX; otro médico lo revisa a ciegas, y `admin@` ve
+  en Reportes › Evaluación con médicos el tiempo medido, el estimado, las
+  propuestas y el SUS de esa consulta, y baja el CSV.
 
 ## Supuestos
 
@@ -285,6 +335,117 @@ es el cierre.
   quien tiene `settings:manage` en todas las sedes, y cerrar DEBERÁ pedir
   confirmación diciendo que el detalle se borra y no se recupera.
 
+## 7. El kit de la evaluación con médicos (D-270 §2–§3)
+
+El diseño lo aprobó el autor el 16-10-2026 (`planes/feat-kit-evaluacion.md`):
+consultas simuladas con guion, todas con asistente; el tiempo «a mano» se
+estima con la velocidad de escritura de cada médico. El método y sus límites,
+con la literatura, están en `clinica-docs/evaluacion/PROTOCOLO-EVALUACION-MEDICOS.md`.
+
+- **TM-031** — CUANDO se abra una evaluación, el sistema DEBERÁ guardar su
+  diseño: `CROSSOVER` (el sorteo de §3), o `ASSISTED_ONLY` si quien la abre lo
+  elige. El diseño NO DEBERÁ cambiar después, y la base DEBERÁ admitir solo
+  esos dos.
+- **TM-032** — MIENTRAS la evaluación abierta sea `ASSISTED_ONLY`, la atención
+  que TM-006 sortearía DEBERÁ quedar en el brazo `ASSISTED` sin sorteo; lo demás
+  de §3 y §4 DEBERÁ seguir igual.
+- **TM-033** — CUANDO el autor corra `pnpm evaluacion:citas --medico <correo>
+  --fecha <AAAA-MM-DD> [--guiones <códigos>]`, el sistema DEBERÁ crear, por
+  guion, un paciente con la ficha del guion —nombre, sexo, fecha de nacimiento
+  por la edad del guion a esa fecha, cédula con dígito verificador válido,
+  alergias y antecedentes previos— y darle una cita con ese médico ese día, en
+  su horario, en orden sorteado; y DEBERÁ guardar cada caso con la evaluación,
+  el médico, la fecha, el guion, su posición, si es de práctica, el paciente y
+  la cita. Sin `--guiones`, DEBERÁ dar el de práctica primero y uno de cada par
+  del kit, elegido al azar.
+- **TM-034** — SI ese médico ya tiene casos esa fecha en la evaluación abierta,
+  ENTONCES el comando NO DEBERÁ crear nada y DEBERÁ listar los que hay, en su
+  orden.
+- **TM-035** — SI la base no lleva la marca de base de evaluación de
+  `db:evaluacion`, o no hay evaluación abierta, o el correo no es de un médico,
+  o un guion no es del kit, o no quedan horas libres en su horario ese día,
+  ENTONCES el comando DEBERÁ negarse diciendo por qué, sin escribir nada.
+- **TM-036** — Lo que se compara de cada guion —su código, su título, los
+  datos clave de la nota y lo esperado en diagnósticos, receta, exámenes y
+  certificado— DEBERÁ copiarse a la base desde el libreto
+  (`eval/casos/libretos/`) al crear los casos, para que la API no lea archivos
+  del repositorio.
+
+### La prueba de escritura
+
+- **TM-037** — CUANDO un profesional con `assistant:use` mande la prueba de
+  escritura de la evaluación abierta, el sistema DEBERÁ guardar solo sus
+  palabras por minuto: las palabras escritas que coinciden, en orden, con las
+  del texto de la prueba, divididas por los dos minutos. NO DEBERÁ guardar el
+  texto escrito ni repetirlo en el log.
+- **TM-038** — SI ya hizo la prueba en esa evaluación, ENTONCES el sistema
+  DEBERÁ rechazarla con `TELEMETRY_KIT_ALREADY_ANSWERED`, y la garantía DEBERÁ
+  vivir en la base.
+- **TM-039** — La pantalla DEBERÁ mostrar el texto de la prueba, contar dos
+  minutos desde la primera tecla y mandarla sola al acabar; NO DEBERÁ admitir
+  pegar texto, y DEBERÁ decir al médico que solo se guarda la cifra.
+
+### El SUS y el NASA-TLX
+
+- **TM-040** — CUANDO el profesional mande el cuestionario de la evaluación
+  abierta —los diez ítems del SUS de 1 a 5, las seis escalas del NASA-TLX de 0
+  a 100 en pasos de 5, y si quiere los minutos por consulta que cree que le
+  ahorró el asistente—, el sistema DEBERÁ guardarlo una vez con su puntaje SUS
+  de 0 a 100 y su NASA-TLX sin ponderar (la media de las seis); un segundo
+  envío DEBERÁ rechazarse con `TELEMETRY_KIT_ALREADY_ANSWERED`, y la base
+  DEBERÁ rechazar un valor fuera de rango.
+- **TM-041** — La pantalla DEBERÁ mostrar el SUS en su versión española
+  validada y el NASA-TLX con sus seis escalas y su descripción, todos
+  obligatorios salvo el ahorro percibido.
+
+### La revisión ciega
+
+- **TM-042** — CUANDO un profesional con `assistant:use` pida los casos para
+  revisar, el sistema DEBERÁ dar los casos de la evaluación abierta con la nota
+  firmada que no atendió él, en un orden que no dependa del médico, sin el
+  nombre ni el seudónimo de quien atendió ni marca alguna del asistente, y si
+  ya los revisó.
+- **TM-043** — CUANDO pida un caso, el sistema DEBERÁ darle las secciones de la
+  nota firmada, los diagnósticos, las líneas de la receta emitida, los exámenes
+  pedidos y los días del certificado, y los datos clave del guion en su orden.
+  SI el caso es suyo o no existe, ENTONCES DEBERÁ responder
+  `TELEMETRY_KIT_CASE_NOT_FOUND`.
+- **TM-044** — CUANDO el revisor mande su revisión —un veredicto por dato clave
+  (`PRESENT`, `ABSENT`, `INCORRECT`) y el PDQI-9 reducido (exhaustiva, exacta,
+  sin invenciones; de 1 a 5)—, el sistema DEBERÁ guardarla una vez por caso y
+  revisor. SI el número de veredictos no es el de datos clave, ENTONCES DEBERÁ
+  rechazarla con `TELEMETRY_KIT_VERDICT_COUNT`; SI ya la mandó, con
+  `TELEMETRY_KIT_ALREADY_ANSWERED`.
+
+### El informe
+
+- **TM-045** — CUANDO alguien con `audit:read` en todas las sedes pida el
+  informe de la evaluación abierta, el sistema DEBERÁ dar, por caso: el
+  seudónimo del médico, el guion, si es de práctica, el tiempo medido (la suma
+  del tiempo activo de las tareas de su atención), las palabras del contenido
+  final (nota firmada, diagnósticos, receta emitida, exámenes pedidos, texto del
+  certificado y hoja para el paciente), el tiempo estimado a mano (esas palabras
+  ÷ las palabras por minuto del médico), el ahorro (estimado − medido), las
+  propuestas del asistente por tipo (aceptadas, editadas, descartadas, sin
+  tocar), los errores contra lo esperado del guion (diagnósticos, medicamentos
+  y exámenes que faltan o sobran, días de certificado distintos, un
+  medicamento que el guion prohíbe) y los veredictos y el PDQI-9 de sus
+  revisores; por médico: palabras por minuto, SUS, NASA-TLX y ahorro percibido;
+  y un resumen sin los casos de práctica con la mediana y su intervalo de
+  confianza del 95 % de lo medido, lo estimado, el ahorro, el SUS y el
+  NASA-TLX.
+- **TM-046** — CUANDO pida su CSV, el sistema DEBERÁ dar una fila por caso con
+  lo de TM-045 y el seudónimo, sin usuario, nombre, paciente ni atención, y
+  ningún texto como fórmula; de una evaluación cerrada, DEBERÁ rechazarlo con
+  `TELEMETRY_EVALUATION_CLOSED`.
+- **TM-047** — La pantalla Reportes › Evaluación con médicos DEBERÁ mostrar el
+  informe rotulado «Estudio piloto», decir cómo se estima el tiempo a mano y
+  qué no cuenta, y ofrecer «Descargar CSV»; sin casos, DEBERÁ decirlo.
+- **TM-048** — CUANDO se cierre la evaluación, sus casos, pruebas de escritura,
+  cuestionarios y revisiones DEBERÁN borrarse en la misma transacción de
+  TM-027, y la confirmación de cerrar DEBERÁ decir que el informe del kit se
+  borra y debe descargarse antes.
+
 ---
 
 ## Códigos de error nuevos
@@ -296,6 +457,9 @@ es el cierre.
 | `TELEMETRY_EVALUATION_CLOSED`       | 409  | El CSV de una evaluación cerrada (TM-024)                                  |
 | `TELEMETRY_EVALUATION_NOT_FOUND`    | 404  | Una evaluación que no existe                                               |
 | `TELEMETRY_ENCOUNTER_NOT_FOUND`     | 404  | El brazo de una atención inexistente o fuera del alcance de quien pregunta |
+| `TELEMETRY_KIT_ALREADY_ANSWERED`    | 409  | La prueba, el cuestionario o la revisión mandados dos veces (TM-038, TM-040, TM-044) |
+| `TELEMETRY_KIT_CASE_NOT_FOUND`      | 404  | Un caso que no existe o que atendió quien lo pide (TM-043) |
+| `TELEMETRY_KIT_VERDICT_COUNT`       | 422  | Una revisión sin un veredicto por dato clave (TM-044) |
 
 ## Niveles de prueba
 

@@ -5481,11 +5481,11 @@ enum DocumentKind {
   /// EN-243. Form 053 or 007 of a referral or interconsultation, composed on
   /// demand from its signed note and never archived, on the summary's template.
   CLINICAL_FORM
-
-  @@map("document_kind")
   /// AS-410 (E22). The patient's sheet, composed on demand from the version
   /// `patient_instructions` delivered and never archived, on the summary's template.
   PATIENT_INSTRUCTIONS
+
+  @@map("document_kind")
 }
 
 /// DOC-077. The RIMPE regime legend the RIDE carries, per the SRI's Ficha
@@ -6584,6 +6584,8 @@ model TaskTimingEvaluation {
   pseudonymKey Bytes?    @map("pseudonym_key")
   closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
   closedBy     String?   @map("closed_by") @db.Uuid
+  /// TM-031. `CROSSOVER` or `ASSISTED_ONLY`; a trigger in SQL refuses changing it.
+  design       String    @default("CROSSOVER") @db.VarChar(16)
 
   @@map("task_timing_evaluation")
 }
@@ -6637,4 +6639,71 @@ model TaskTimingTotal {
   p90Ms          Float   @map("p90_ms")
 
   @@map("task_timing_total")
+}
+
+/// TM-036 (REQ-190). What is compared of a script of the evaluation with
+/// doctors, copied from its libreto. Invented consultations: no person.
+model EvaluationScript {
+  code     String @id @db.VarChar(8)
+  title    String @db.VarChar(160)
+  facts    Json   @db.JsonB
+  expected Json   @db.JsonB
+
+  @@map("evaluation_script")
+}
+
+/// TM-033, TM-034. A script booked for a doctor on a day. Its foreign keys
+/// live in SQL only, so no other model carries a relation to this module.
+model EvaluationCase {
+  id                 String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  evaluationId       String   @map("evaluation_id") @db.Uuid
+  practitionerUserId String   @map("practitioner_user_id") @db.Uuid
+  clinicalDate       DateTime @map("clinical_date") @db.Date
+  scriptCode         String   @map("script_code") @db.VarChar(8)
+  position           Int      @db.SmallInt
+  practice           Boolean
+  patientId          String   @map("patient_id") @db.Uuid
+  agendaEntryId      String   @unique(map: "evaluation_case_agenda_entry_once") @map("agenda_entry_id") @db.Uuid
+
+  @@unique([evaluationId, practitionerUserId, clinicalDate, scriptCode], map: "evaluation_case_one_script_a_day")
+  @@unique([evaluationId, practitionerUserId, clinicalDate, position], map: "evaluation_case_one_position_a_day")
+  @@map("evaluation_case")
+}
+
+/// TM-037, TM-038. Only the figure, never the text typed.
+model EvaluationTypingTest {
+  evaluationId   String   @map("evaluation_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  wordsPerMinute Decimal  @map("words_per_minute") @db.Decimal(5, 1)
+  takenAt        DateTime @map("taken_at") @db.Timestamptz(6)
+
+  @@id([evaluationId, userId])
+  @@map("evaluation_typing_test")
+}
+
+/// TM-040. The SUS and the NASA-TLX of one doctor in one evaluation.
+model EvaluationQuestionnaire {
+  evaluationId          String   @map("evaluation_id") @db.Uuid
+  userId                String   @map("user_id") @db.Uuid
+  sus                   Int[]    @db.SmallInt
+  tlx                   Int[]    @db.SmallInt
+  perceivedMinutesSaved Int?     @map("perceived_minutes_saved") @db.SmallInt
+  answeredAt            DateTime @map("answered_at") @db.Timestamptz(6)
+
+  @@id([evaluationId, userId])
+  @@map("evaluation_questionnaire")
+}
+
+/// TM-044. The blind review of a case by a doctor who did not attend it.
+model EvaluationReview {
+  caseId          String   @map("case_id") @db.Uuid
+  reviewerUserId  String   @map("reviewer_user_id") @db.Uuid
+  facts           String[] @db.VarChar(10)
+  thorough        Int      @db.SmallInt
+  accurate        Int      @db.SmallInt
+  freeOfInvention Int      @map("free_of_invention") @db.SmallInt
+  reviewedAt      DateTime @map("reviewed_at") @db.Timestamptz(6)
+
+  @@id([caseId, reviewerUserId])
+  @@map("evaluation_review")
 }

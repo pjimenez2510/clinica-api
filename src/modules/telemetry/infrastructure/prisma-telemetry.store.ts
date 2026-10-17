@@ -4,15 +4,17 @@ import { Prisma } from '@prisma/client';
 import { CLINIC_TIME_ZONE } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { MeasuredSubject } from '../../../shared/telemetry/measured-task';
-import type {
-  ArmSubject,
-  ClosedTaskSubject,
-  Evaluation,
-  MeasureFilter,
-  OpenEvaluation,
-  TaskMeasure,
-  TaskTimeDetail,
-  TelemetryStore,
+import {
+  EVALUATION_DESIGNS,
+  type ArmSubject,
+  type ClosedTaskSubject,
+  type Evaluation,
+  type EvaluationDesign,
+  type MeasureFilter,
+  type OpenEvaluation,
+  type TaskMeasure,
+  type TaskTimeDetail,
+  type TelemetryStore,
 } from '../application/telemetry.store';
 import {
   TelemetryEvaluationAlreadyOpenError,
@@ -51,6 +53,7 @@ export class PrismaTelemetryStore implements TelemetryStore {
       id: row.id,
       openedAt: row.openedAt,
       closedAt: null,
+      design: designOf(row.design),
       pseudonymKey: Buffer.from(row.pseudonymKey),
     };
   }
@@ -63,31 +66,39 @@ export class PrismaTelemetryStore implements TelemetryStore {
     openedBy: string;
     openedAt: Date;
     pseudonymKey: Buffer;
+    design: EvaluationDesign;
   }): Promise<Evaluation> {
     const [row] = await this.prisma.$queryRaw<
       { id: string; opened_at: Date }[]
     >`
-      INSERT INTO task_timing_evaluation (opened_at, opened_by, pseudonym_key)
-      VALUES (${input.openedAt}, ${input.openedBy}::uuid, ${input.pseudonymKey})
+      INSERT INTO task_timing_evaluation (opened_at, opened_by, pseudonym_key, design)
+      VALUES (${input.openedAt}, ${input.openedBy}::uuid, ${input.pseudonymKey}, ${input.design})
       ON CONFLICT ((closed_at IS NULL)) WHERE closed_at IS NULL DO NOTHING
       RETURNING id, opened_at`;
     if (!row) throw new TelemetryEvaluationAlreadyOpenError();
-    return { id: row.id, openedAt: row.opened_at, closedAt: null };
+    return {
+      id: row.id,
+      openedAt: row.opened_at,
+      closedAt: null,
+      design: input.design,
+    };
   }
 
   async evaluations(): Promise<Evaluation[]> {
-    return this.prisma.taskTimingEvaluation.findMany({
-      select: { id: true, openedAt: true, closedAt: true },
+    const rows = await this.prisma.taskTimingEvaluation.findMany({
+      select: { id: true, openedAt: true, closedAt: true, design: true },
       orderBy: { openedAt: 'desc' },
     });
+    return rows.map((row) => ({ ...row, design: designOf(row.design) }));
   }
 
   async evaluation(id: string): Promise<Evaluation | null> {
     if (!UUID.test(id)) return null;
-    return this.prisma.taskTimingEvaluation.findUnique({
+    const row = await this.prisma.taskTimingEvaluation.findUnique({
       where: { id },
-      select: { id: true, openedAt: true, closedAt: true },
+      select: { id: true, openedAt: true, closedAt: true, design: true },
     });
+    return row && { ...row, design: designOf(row.design) };
   }
 
   async armSubject(encounterId: string): Promise<ArmSubject | null> {
@@ -310,6 +321,10 @@ export class PrismaTelemetryStore implements TelemetryStore {
          GROUP BY GROUPING SETS ((site_id, task, arm), (task, arm))`;
       await tx.$executeRaw`DELETE FROM task_timing WHERE evaluation_id = ${evaluationId}::uuid`;
       await tx.$executeRaw`DELETE FROM task_timing_arm WHERE evaluation_id = ${evaluationId}::uuid`;
+      // TM-048. The kit's rows are per person too; the reviews go with their case.
+      await tx.$executeRaw`DELETE FROM evaluation_case WHERE evaluation_id = ${evaluationId}::uuid`;
+      await tx.$executeRaw`DELETE FROM evaluation_typing_test WHERE evaluation_id = ${evaluationId}::uuid`;
+      await tx.$executeRaw`DELETE FROM evaluation_questionnaire WHERE evaluation_id = ${evaluationId}::uuid`;
       await tx.$executeRaw`
         UPDATE task_timing_evaluation
            SET closed_at = ${closedAt}, closed_by = ${closedBy}::uuid, pseudonym_key = NULL
@@ -373,4 +388,11 @@ function toFigures(row: FigureRow): TaskTimeFigures {
     medianMs: Number(row.median_ms),
     p90Ms: Number(row.p90_ms),
   };
+}
+
+/** TM-031. The base admits only the two designs; anything else is a bug here. */
+function designOf(value: string): EvaluationDesign {
+  const design = EVALUATION_DESIGNS.find((known) => known === value);
+  if (!design) throw new Error('Unknown evaluation design');
+  return design;
 }

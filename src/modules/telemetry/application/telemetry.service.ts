@@ -33,6 +33,7 @@ import {
 
 import {
   type Evaluation,
+  type EvaluationDesign,
   PSEUDONYMISER,
   type Pseudonymiser,
   TELEMETRY_CLOCK,
@@ -97,13 +98,17 @@ export class TelemetryService {
     return this.store.evaluations();
   }
 
-  /** TM-004. Only whoever manages every site: the evaluation is the clinic's. */
-  open(principal: Principal): Promise<Evaluation> {
+  /** TM-004, TM-031. Only whoever manages every site: the evaluation is the clinic's. */
+  open(
+    principal: Principal,
+    design: EvaluationDesign = 'CROSSOVER',
+  ): Promise<Evaluation> {
     this.requireEverySite(principal);
     return this.store.createEvaluation({
       openedBy: principal.userId,
       openedAt: this.clock(),
       pseudonymKey: this.pseudonymiser.newKey(),
+      design,
     });
   }
 
@@ -148,7 +153,11 @@ export class TelemetryService {
         practitionerUserId: principal.userId,
         drawnAt: this.clock(),
       },
-      (earlier) => nextArm(earlier, this.random),
+      // TM-032. Every case with the assistant, without spending the draw.
+      (earlier) =>
+        evaluation.design === 'ASSISTED_ONLY'
+          ? 'ASSISTED'
+          : nextArm(earlier, this.random),
     );
     return { evaluationOpen: true, arm };
   }
