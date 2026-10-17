@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { actingUser } from '../../../shared/infrastructure/prisma/acting-user';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   AccountAdminRepositoryPort,
@@ -194,17 +195,27 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
   }
 
   /** AU-022, AU-023. There is no `delete`, deliberately. */
-  async setActive(id: string, active: boolean): Promise<AccountView | null> {
+  async setActive(
+    id: string,
+    active: boolean,
+    actorId: string,
+  ): Promise<AccountView | null> {
     try {
-      const row = await this.prisma.user.update({
-        where: { id },
-        data: {
-          active,
-          // Reactivating clears the lockout: an account switched back on and
-          // still locked out looks to everybody like the reactivation failed.
-          ...(active ? { failedAttempts: 0, lockedUntil: null } : {}),
-        },
-        select: ACCOUNT_FIELDS,
+      // AS-420. Switched off, the base deletes the voiceprint in this same
+      // transaction and trails it as whoever is acting.
+      const row = await this.prisma.$transaction(async (tx) => {
+        await actingUser(tx, actorId);
+        return tx.user.update({
+          where: { id },
+          data: {
+            active,
+            // Reactivating clears the lockout: an account switched back on
+            // and still locked out looks to everybody like the reactivation
+            // failed.
+            ...(active ? { failedAttempts: 0, lockedUntil: null } : {}),
+          },
+          select: ACCOUNT_FIELDS,
+        });
       });
       return toView(row);
     } catch (error) {
@@ -342,6 +353,8 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
     const wanted = new Map(desired.map((grant) => [key(grant), grant]));
 
     await this.prisma.$transaction(async (tx) => {
+      // AS-421. A revoked grant may take the voiceprint with it.
+      await actingUser(tx, grantedById);
       const current = await tx.userRoleGrant.findMany({
         where: { userId, revokedAt: null },
         select: { id: true, roleId: true, siteId: true },

@@ -1,3 +1,5 @@
+import type { Permission } from '../../../shared/authorisation/permission.catalogue';
+
 import type { ListeningVoiceprint } from './speech-recognizer.port';
 
 /**
@@ -51,6 +53,9 @@ export const VOICEPRINT_ENROLLER = Symbol('VOICEPRINT_ENROLLER');
 /** The trail's name for it (AS-312): identifiers only, never the vector. */
 export const VOICEPRINT_RESOURCE_TYPE = 'professional_voiceprint';
 
+/** AS-422, AS-423. The permission without which there is no voiceprint. */
+export const VOICEPRINT_PERMISSION: Permission = 'assistant:voiceprint';
+
 export interface VoiceprintTrail {
   ip?: string;
   userAgent?: string;
@@ -58,6 +63,12 @@ export interface VoiceprintTrail {
 
 export interface VoiceprintStore {
   find(userId: string): Promise<StoredVoiceprint | null>;
+  /**
+   * AS-314, AS-423. The voiceprint a listening sends: switched on, and its
+   * owner holding `assistant:voiceprint` NOW —active account, live grant,
+   * active role—, asked in the same query, whatever the row says.
+   */
+  forListening(userId: string): Promise<ListeningVoiceprint | null>;
   /**
    * AS-312. Writes the voiceprint, replacing the one the person had; the
    * switch keeps its position, and a first one starts with it off (AS-313).

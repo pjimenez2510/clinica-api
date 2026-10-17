@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { actingUser } from '../../../shared/infrastructure/prisma/acting-user';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   CreateRoleInput,
@@ -125,12 +126,20 @@ export class PrismaRoleAdminRepository implements RoleAdminRepositoryPort {
   }
 
   /** AU-051. The code travels only for a clinic role; the service checks. */
-  async update(id: string, patch: RolePatch): Promise<RoleView | null> {
+  async update(
+    id: string,
+    patch: RolePatch,
+    actorId: string,
+  ): Promise<RoleView | null> {
     try {
-      const row = await this.prisma.role.update({
-        where: { id },
-        data: patch,
-        select: ROLE_SELECT,
+      // AS-421. Switched off, the role takes its holders' voiceprints.
+      const row = await this.prisma.$transaction(async (tx) => {
+        await actingUser(tx, actorId);
+        return tx.role.update({
+          where: { id },
+          data: patch,
+          select: ROLE_SELECT,
+        });
       });
       return toView(row);
     } catch (error) {
@@ -205,6 +214,8 @@ export class PrismaRoleAdminRepository implements RoleAdminRepositoryPort {
   ): Promise<readonly string[]> {
     try {
       await this.prisma.$transaction(async (tx) => {
+        // AS-421. Without `assistant:voiceprint`, its holders' voiceprints go.
+        await actingUser(tx, grantedById);
         await tx.rolePermission.deleteMany({ where: { roleId } });
         if (codes.length > 0) {
           await tx.rolePermission.createMany({

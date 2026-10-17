@@ -161,12 +161,16 @@ export class RolesService {
       throw new SystemRoleProtectedError();
     }
 
-    const updated = await this.roles.update(id, {
-      code,
-      name: command.name,
-      description: command.description,
-      active: command.active,
-    });
+    const updated = await this.roles.update(
+      id,
+      {
+        code,
+        name: command.name,
+        description: command.description,
+        active: command.active,
+      },
+      requester.userId,
+    );
     if (!updated) throw new RoleNotFoundError();
 
     this.cache.invalidate();
