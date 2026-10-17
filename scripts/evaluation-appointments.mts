@@ -45,6 +45,7 @@ const { values } = (() => {
         medico: { type: 'string' },
         fecha: { type: 'string' },
         guiones: { type: 'string' },
+        json: { type: 'boolean', default: false },
       },
       strict: true,
     });
@@ -58,10 +59,12 @@ function USAGE(): string {
 }
 
 // The compiled application (`pnpm build`): its classes need more than strip-types.
+// The walks build theirs elsewhere (`dist-e2e`) and say so.
+const DIST = `../${process.env.EVALUATION_DIST_DIR ?? 'dist'}`;
 const compiled = createRequire(import.meta.url);
 const load = <T,>(path: string, name: string): T =>
-  (compiled(`../dist/${path}.js`) as Record<string, T>)[name]!;
-const clinicTime = compiled('../dist/shared/domain/clinic-time.js') as typeof ClinicTime; // prettier-ignore
+  (compiled(`${DIST}/${path}.js`) as Record<string, T>)[name]!;
+const clinicTime = compiled(`${DIST}/shared/domain/clinic-time.js`) as typeof ClinicTime; // prettier-ignore
 
 const email = values.medico?.trim().toLowerCase();
 const date = values.fecha?.trim();
@@ -211,11 +214,16 @@ async function list(entryIds: string[]): Promise<void> {
     orderBy: { position: 'asc' },
     select: { position: true, scriptCode: true, practice: true, agendaEntryId: true }, // prettier-ignore
   });
+  const rows = [];
   for (const c of cases) {
-    const entry = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: c.agendaEntryId }, select: { startsAt: true, reason: true, patient: { select: { givenName: true, familyName: true } } } }); // prettier-ignore
+    const entry = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: c.agendaEntryId }, select: { siteId: true, startsAt: true, reason: true, patient: { select: { givenName: true, familyName: true } } } }); // prettier-ignore
     const time = entry.startsAt.toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit' }); // prettier-ignore
-    console.log(`  ${c.position}. ${time}  ${c.scriptCode}${c.practice ? ' (práctica)' : ''}  ${entry.patient?.givenName ?? ''} ${entry.patient?.familyName ?? ''} — ${entry.reason ?? ''}`); // prettier-ignore
+    const patientName = `${entry.patient?.givenName ?? ''} ${entry.patient?.familyName ?? ''}`; // prettier-ignore
+    console.log(`  ${c.position}. ${time}  ${c.scriptCode}${c.practice ? ' (práctica)' : ''}  ${patientName} — ${entry.reason ?? ''}`); // prettier-ignore
+    rows.push({ ...c, siteId: entry.siteId, startsAt: entry.startsAt.toISOString(), patientName }); // prettier-ignore
   }
+  // For the walks (`--json`): one line they can read among the logs.
+  if (values.json) console.log(`KIT-JSON ${JSON.stringify(rows)}`);
 }
 
 /** A wall-clock minute of a clinical date, in America/Guayaquil. */
