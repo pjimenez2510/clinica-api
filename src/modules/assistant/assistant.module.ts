@@ -1,3 +1,4 @@
+import './infrastructure/assistant.constraints';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 

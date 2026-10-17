@@ -3455,11 +3455,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   se desactiva su rol—, la base DEBERÁ borrar su huella en la misma
   transacción, con su `DELETE` como en AS-420 (causa `user_role_grant` o
   `role`). Quien lo conserva por otra concesión activa DEBERÁ conservar su
-  huella.
+  huella; y se pregunta al confirmar la transacción, así que volver a guardar
+  el rol con el permiso o mover la concesión a otra sede NO DEBERÁ borrarla.
 - **AS-422** — SI se intenta guardar o cambiar la huella de alguien que no
   tiene `assistant:voiceprint` vigente (cuenta activa, concesión sin revocar,
   rol activo con el permiso), ENTONCES la base DEBERÁ rechazarlo
-  (`professional_voiceprint_requires_permission`). Registrar y retirar a la
+  (`professional_voiceprint_requires_permission`, 422
+  `ASSISTANT_VOICEPRINT_NOT_PERMITTED`). Registrar y retirar a la
   vez se ordenan: lo que quede es coherente con el permiso al terminar.
 - **AS-423** — CUANDO se abra la escucha (AS-314), la huella NO DEBERÁ
   mandarse si su dueño no tiene `assistant:voiceprint` vigente en ese
@@ -3468,7 +3470,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   etiqueta de una línea (AS-317, en la consulta o en la preparación) DEBERÁ
   responder 409 `ASSISTANT_TRANSCRIPT_SIGNED` sin cambiarla; leer la
   transcripción DEBERÁ seguir como antes. La condición va en la misma
-  sentencia que cambia la etiqueta.
+  sentencia que cambia la etiqueta, y la base DEBERÁ rechazar cualquier
+  cambio de etiqueta —también la corrección del modelo— con la 002 firmada
+  (`transcript_segment_label_closes_with_signature`).
 - **AS-425** _(solo interfaz)_ — Con la nota 002 firmada, la hoja de la
   transcripción y la escucha de la preparación DEBERÁN mostrar «Profesional» o
   «Paciente» como texto, **sin** ofrecer el cambio.

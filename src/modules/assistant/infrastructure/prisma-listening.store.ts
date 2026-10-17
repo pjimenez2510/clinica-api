@@ -26,6 +26,9 @@ import { transcriptPurgeCutoffs } from '../domain/transcript-retention';
  * AS-241, AS-242 (B3). One store per scope: everything it reads and writes is
  * of its own scope, so the consultation's readers never see the preparation.
  */
+/** AS-424. The consultation note of the attention, signed. */
+const SIGNED_002 = { formCode: '002', signedAt: { not: null } } as const;
+
 export class PrismaListeningStore implements ListeningStore {
   constructor(
     private readonly prisma: PrismaService,
@@ -116,6 +119,8 @@ export class PrismaListeningStore implements ListeningStore {
             scope: this.scope,
             startMs: change.startMs,
             speakerSource: 'MODEL',
+            // AS-424. Never once the 002 is signed (the base refuses it too).
+            encounter: { notes: { none: SIGNED_002 } },
             ...(change.speaker === null
               ? { speaker: { not: null } }
               : { OR: [{ speaker: null }, { speaker: { not: change.speaker } }] }), // prettier-ignore
@@ -140,9 +145,7 @@ export class PrismaListeningStore implements ListeningStore {
     const { count } = await this.prisma.transcriptSegment.updateMany({
       where: {
         ...line,
-        encounter: {
-          notes: { none: { formCode: '002', signedAt: { not: null } } },
-        },
+        encounter: { notes: { none: SIGNED_002 } },
       },
       data: { speaker, speakerSource: 'PROFESSIONAL' },
     });

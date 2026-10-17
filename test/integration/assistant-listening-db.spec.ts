@@ -736,7 +736,7 @@ describe('the voiceprint follows the permission (AS-420 to AS-423)', () => {
 });
 
 describe('the label closes with the signature (AS-424) and a doubtful line (AS-426)', () => {
-  it('AS-424: a line of an attention whose 002 is signed keeps its label', async () => {
+  it('AS-424: a line of an attention whose 002 is signed keeps its label, by hand, by the model or by any path', async () => {
     const prisma = db();
     const { encounter } = await anAttention(prisma);
     const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
@@ -753,6 +753,19 @@ describe('the label closes with the signature (AS-424) and a doubtful line (AS-4
     await prisma.clinicalNote.create({ data: { id: noteId, chainId: noteId, encounterId: encounter.id, formCode: '002', formVersion: '1', content: {}, authorId: encounter.practitionerId, status: 'SIGNED', signedById: encounter.practitionerId, contentHash: 'a'.repeat(64), signedAt: new Date() } }); // prettier-ignore
 
     expect(await store.label(encounter.id, 0, 'PROFESSIONAL')).toBe('signed');
+    // Nor the model, correcting itself while a listening finishes.
+    expect(
+      await store.relabel(encounter.id, [
+        { startMs: 0, speaker: 'PROFESSIONAL' },
+      ]),
+    ).toEqual([]);
+    // And the base, whatever path writes.
+    await expect(
+      prisma.transcriptSegment.updateMany({
+        where: { encounterId: encounter.id },
+        data: { speaker: 'PROFESSIONAL' },
+      }),
+    ).rejects.toThrow(/transcript_segment_label_closes_with_signature/);
     expect((await store.transcript(encounter.id))[0]?.speaker).toBe('PATIENT');
     // A line that is not there is still not there.
     expect(await store.label(encounter.id, 7_000, 'PATIENT')).toBe('not-found');

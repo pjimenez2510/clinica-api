@@ -41,6 +41,13 @@ RETURNS VOID
 LANGUAGE plpgsql
 AS $$
 BEGIN
+  -- The rows first, then the lock: the order a change of the switch takes
+  -- them (its row, then the lock in `professional_voiceprint_requires_permission`),
+  -- or the two could wait on each other (security review).
+  PERFORM 1 FROM "professional_voiceprint"
+    WHERE "user_id" = ANY (p_user_ids)
+    ORDER BY "user_id"
+    FOR UPDATE;
   -- Taken even when nobody here has a voiceprint YET: one being registered
   -- is not visible before it commits, and looking first would let it in.
   PERFORM pg_advisory_xact_lock(hashtext('professional_voiceprint'));
@@ -63,11 +70,23 @@ $$;
 -- AS-420, AS-421. The causes of a deletion join the closed list of contexts
 -- (AG-073): the account, the grant or the role whose change took the
 -- permission away. One line here and one in `AccessContext`.
+-- NOT VALID, then VALIDATE: the trail is never purged, and checking it whole
+-- under the lock of ADD CONSTRAINT would stop every access being recorded.
 ALTER TABLE "access_audit"
   DROP CONSTRAINT "access_audit_context_declared_types",
   ADD CONSTRAINT "access_audit_context_declared_types"
     CHECK ("context_type" IS NULL
-           OR "context_type" IN ('agenda_entry', 'app_user', 'user_role_grant', 'role'));
+           OR "context_type" IN ('agenda_entry', 'app_user', 'user_role_grant', 'role'))
+    NOT VALID;
+ALTER TABLE "access_audit" VALIDATE CONSTRAINT "access_audit_context_declared_types";
+
+-- WHY THE FOUR TRIGGERS BELOW ARE DEFERRED TO THE COMMIT. Administration
+-- rewrites what it saves: a role's permissions are deleted and inserted
+-- again, a grant moved to another site is revoked and granted anew. Asked
+-- after the DELETE, the role holds nothing and every voiceprint of its
+-- holders would go, though the permission never left (clinical review G-1,
+-- I-1). At the commit, still inside the transaction, the question is asked
+-- of what the change leaves — as `trg_role_permission_keep_an_administrator`.
 
 -- AS-420. The account switched off.
 CREATE FUNCTION app_user_drops_voiceprint()
@@ -81,8 +100,9 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_app_user_drops_voiceprint
+CREATE CONSTRAINT TRIGGER trg_app_user_drops_voiceprint
   AFTER UPDATE OF "active" ON "app_user"
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
   WHEN (OLD."active" AND NOT NEW."active")
   EXECUTE FUNCTION app_user_drops_voiceprint();
@@ -99,8 +119,9 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_user_role_grant_drops_voiceprint
+CREATE CONSTRAINT TRIGGER trg_user_role_grant_drops_voiceprint
   AFTER UPDATE OR DELETE ON "user_role_grant"
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
   EXECUTE FUNCTION user_role_grant_drops_voiceprint();
 
@@ -128,8 +149,9 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_role_permission_drops_voiceprint
+CREATE CONSTRAINT TRIGGER trg_role_permission_drops_voiceprint
   AFTER UPDATE OR DELETE ON "role_permission"
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
   WHEN (OLD."permission_code" = 'assistant:voiceprint')
   EXECUTE FUNCTION role_permission_drops_voiceprint();
@@ -144,8 +166,9 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_role_drops_voiceprint
+CREATE CONSTRAINT TRIGGER trg_role_drops_voiceprint
   AFTER UPDATE OF "active" ON "role"
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
   WHEN (OLD."active" AND NOT NEW."active")
   EXECUTE FUNCTION role_drops_voiceprint_when_off();
@@ -185,3 +208,31 @@ ALTER TABLE "transcript_segment"
                      AND "speaker_source" IS NOT NULL
                      AND "speaker_source" IN ('MODEL', 'PROFESSIONAL')
            END);
+
+-- AS-424 (clinical review I-2). Once the 002 of the attention is signed, who
+-- said a line does not change — by hand or by the model correcting itself
+-- while a listening finishes. The stores ask it in their own statements; this
+-- is what holds whatever path writes.
+CREATE FUNCTION transcript_segment_label_closes_with_signature()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF (NEW."speaker", NEW."speaker_source")
+       IS DISTINCT FROM (OLD."speaker", OLD."speaker_source")
+     AND EXISTS (SELECT 1 FROM "clinical_note"
+                  WHERE "encounter_id" = NEW."encounter_id"
+                    AND "form_code" = '002'
+                    AND "signed_at" IS NOT NULL) THEN
+    RAISE EXCEPTION 'transcript_segment_label_closes_with_signature: the 002 of the attention is signed'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'transcript_segment_label_closes_with_signature';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_transcript_segment_label_closes_with_signature
+  BEFORE UPDATE OF "speaker", "speaker_source" ON "transcript_segment"
+  FOR EACH ROW
+  EXECUTE FUNCTION transcript_segment_label_closes_with_signature();

@@ -235,13 +235,18 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
     create: { ...DEV_SUPERUSER_ROLE, active: true },
   });
 
-  await prisma.rolePermission.deleteMany({ where: { roleId: superuser.id } });
-  await prisma.rolePermission.createMany({
-    data: SEEDABLE_PERMISSIONS.map((permissionCode) => ({
-      roleId: superuser.id,
-      permissionCode,
-    })),
-  });
+  // One transaction: the base asks at the commit whether the role's holders
+  // still hold `assistant:voiceprint` (AS-421). Two statements on their own
+  // would delete the voiceprints of the superuser's holders on every seed.
+  await prisma.$transaction([
+    prisma.rolePermission.deleteMany({ where: { roleId: superuser.id } }),
+    prisma.rolePermission.createMany({
+      data: SEEDABLE_PERMISSIONS.map((permissionCode) => ({
+        roleId: superuser.id,
+        permissionCode,
+      })),
+    }),
+  ]);
 
   // AG-138. The development role sees every column of the day board.
   await prisma.boardViewField.deleteMany({ where: { roleId: superuser.id } });
