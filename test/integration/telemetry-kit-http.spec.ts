@@ -395,6 +395,8 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
       const listed = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
       expect(listed.body).toEqual({ cases: [] });
       await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(404); // prettier-ignore
+      const report = await api().get(`/api/v1/telemetry/evaluations/${evaluationId}/kit-report`).set(as(admin)).expect(200); // prettier-ignore
+      expect((report.body as { cases: unknown[] }).cases).toEqual([]);
 
       // Positive control: the same case, its booking's patient simulated and named.
       await prisma.patient.update({ where: { id: realPatientId }, data: { residenceAddressLine: SIMULATED_PATIENT_ADDRESS } }); // prettier-ignore
@@ -402,6 +404,34 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
       const now = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
       expect(now.body).toEqual({ cases: [{ caseId, scriptCode: 'L03', scriptTitle: SCRIPT.title, reviewed: false }] }); // prettier-ignore
       await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(200); // prettier-ignore
+    });
+
+    it('TM-043 a simulated case whose attention is a real patient’s is never opened', async () => {
+      const evaluationId = await openEvaluation('ASSISTED_ONLY');
+      // Booked for a real patient, attended and signed for them.
+      const { caseId } = await aCase(evaluationId, true, false);
+      const { agendaEntryId } = await prisma.evaluationCase.findUniqueOrThrow({ where: { id: caseId } }); // prettier-ignore
+      const booked = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: agendaEntryId } }); // prettier-ignore
+      const realPatientId = booked.patientId as string;
+      // Then the booking and the case name a simulated patient; the attention stays the real one's.
+      const simulated = await createPatient(prisma);
+      await prisma.patient.update({ where: { id: simulated.id }, data: { residenceAddressLine: SIMULATED_PATIENT_ADDRESS } }); // prettier-ignore
+      await prisma.agendaEntry.update({ where: { id: agendaEntryId }, data: { patientId: simulated.id, editedById: admin.userId, editedAt: new Date() } }); // prettier-ignore
+      await prisma.evaluationCase.update({ where: { id: caseId }, data: { patientId: simulated.id } }); // prettier-ignore
+      const listed = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
+      expect(listed.body).toEqual({ cases: [] });
+      await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(404); // prettier-ignore
+      // The report keeps the case, without the real patient's record.
+      const report = await api().get(`/api/v1/telemetry/evaluations/${evaluationId}/kit-report`).set(as(admin)).expect(200); // prettier-ignore
+      expect((report.body as { cases: unknown[] }).cases).toEqual([expect.objectContaining({ signed: false, words: 0 })]); // prettier-ignore
+
+      // Positive control: the attention's patient made the simulated one of the case.
+      await prisma.patient.update({ where: { id: realPatientId }, data: { residenceAddressLine: SIMULATED_PATIENT_ADDRESS } }); // prettier-ignore
+      await prisma.agendaEntry.update({ where: { id: agendaEntryId }, data: { patientId: realPatientId, editedById: admin.userId, editedAt: new Date() } }); // prettier-ignore
+      await prisma.evaluationCase.update({ where: { id: caseId }, data: { patientId: realPatientId } }); // prettier-ignore
+      await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(200); // prettier-ignore
+      const signed = await api().get(`/api/v1/telemetry/evaluations/${evaluationId}/kit-report`).set(as(admin)).expect(200); // prettier-ignore
+      expect((signed.body as { cases: unknown[] }).cases).toEqual([expect.objectContaining({ signed: true })]); // prettier-ignore
     });
 
     it('TM-042 a case whose note is not signed is not offered', async () => {
