@@ -36,6 +36,9 @@ CREATE TABLE "evaluation_script" (
   "facts"    JSONB        NOT NULL,
   -- { problems, prescription, notPrescribed, prescriptionOptional, exams, certificate }.
   "expected" JSONB        NOT NULL,
+  -- What the reviewer judges against (TM-043): what the patient said, the
+  -- nurse's signs and the exam findings, as the actor sheet gives them.
+  "scenario" JSONB        NOT NULL,
   CONSTRAINT "evaluation_script_pkey" PRIMARY KEY ("code"),
   CONSTRAINT "evaluation_script_code_shape" CHECK ("code" ~ '^L[0-9]{2}$'),
   CONSTRAINT "evaluation_script_facts_list"
@@ -43,8 +46,10 @@ CREATE TABLE "evaluation_script" (
 );
 
 -- TM-033, TM-034. One case: a script booked for a doctor on a day.
+-- The id is random (v4), not uuidv7: its time would tell the reviewer the day,
+-- and the day the doctor (TM-042).
 CREATE TABLE "evaluation_case" (
-  "id"                   UUID        NOT NULL DEFAULT uuidv7(),
+  "id"                   UUID        NOT NULL DEFAULT gen_random_uuid(),
   "evaluation_id"        UUID        NOT NULL,
   "practitioner_user_id" UUID        NOT NULL,
   "clinical_date"        DATE        NOT NULL,
@@ -162,8 +167,12 @@ BEGIN
   ELSE
     evaluation := NEW."evaluation_id";
   END IF;
-  IF EXISTS (SELECT 1 FROM "task_timing_evaluation" e
-              WHERE e."id" = evaluation AND e."closed_at" IS NOT NULL) THEN
+  -- FOR SHARE waits for a close in flight (it holds the row FOR UPDATE) and
+  -- then reads it closed, as TM-029 does: nothing slips in after the delete.
+  PERFORM 1 FROM "task_timing_evaluation" e
+    WHERE e."id" = evaluation AND e."closed_at" IS NULL
+      FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'the evaluation is closed (TM-048)'
       USING ERRCODE = 'check_violation';
   END IF;

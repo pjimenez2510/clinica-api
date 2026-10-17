@@ -82,7 +82,16 @@ try {
   if (mark?.mark !== EVALUATION_MARK) refuse('Esta base no la preparó «pnpm db:evaluacion»: aquí no se crean pacientes de guion.'); // prettier-ignore
   const evaluation = await prisma.taskTimingEvaluation.findFirst({ where: { closedAt: null }, select: { id: true, design: true } }); // prettier-ignore
   if (!evaluation) refuse('No hay una evaluación abierta. Ábrala en Reportes › Tiempo por tarea, en «solo con asistente».'); // prettier-ignore
-  if (evaluation.design !== 'ASSISTED_ONLY') console.warn('Aviso: la evaluación abierta no es «solo con asistente»; los casos se sortearán.'); // prettier-ignore
+  // A crossover evaluation would draw manual cases, and the report would put
+  // their measured time beside an estimate of the same manual time.
+  if (evaluation.design !== 'ASSISTED_ONLY') refuse('La evaluación abierta no es «solo con asistente»: ciérrela y ábrala de nuevo eligiendo ese modo.'); // prettier-ignore
+  // The same facts `db:evaluacion` refuses to wipe (wipe-guard.mts): a base
+  // that became a clinic's keeps the mark, but not these.
+  if ((process.env.SRI_ENVIRONMENT ?? '1') !== '1') refuse('SRI_ENVIRONMENT no es 1: esto no es una base de evaluación.'); // prettier-ignore
+  const [real] = await prisma.$queryRaw<{ certificates: number; vouchers: number }[]>`
+    SELECT (SELECT count(*)::int FROM signing_certificate) AS certificates,
+           (SELECT count(*)::int FROM electronic_voucher WHERE status = 'AUTHORISED') AS vouchers`; // prettier-ignore
+  if ((real?.certificates ?? 0) > 0 || (real?.vouchers ?? 0) > 0) refuse('La base tiene un certificado de firma o comprobantes autorizados por el SRI: aquí no se crean pacientes de guion.'); // prettier-ignore
   const doctor = await prisma.practitioner.findFirst({
     where: { user: { email } },
     select: { id: true, userId: true },
@@ -154,51 +163,74 @@ try {
   const parish = await prisma.catalogConcept.findFirst({ where: { system: { code: 'DPA' }, code: { startsWith: '1701' }, validTo: null }, select: { id: true }, orderBy: { code: 'asc' } }); // prettier-ignore
   let serial = await prisma.evaluationCase.count();
 
-  const entries: string[] = [];
-  for (const [index, pick] of chosen.entries()) {
-    const sheet = kit.scripts[pick.id]!;
+  // TM-036. A script already in use keeps its key facts: the verdicts given
+  // are one per fact, in order, and a changed libreto would shift them.
+  for (const pick of chosen) {
     const record = records.get(pick.id)!;
-    await prisma.evaluationScript.upsert({
-      where: { code: record.code },
-      create: { code: record.code, title: record.title, facts: record.facts, expected: record.expected }, // prettier-ignore
-      update: { title: record.title, facts: record.facts, expected: record.expected }, // prettier-ignore
-    });
-    let cedula = kitCedula(serial++);
-    while (await prisma.patientIdentifier.findFirst({ where: { value: cedula }, select: { id: true } })) cedula = kitCedula(serial++); // prettier-ignore
-    const p = sheet.patient;
-    const created = await patients.create(
-      {
-        familyName: p.familyName,
-        secondFamilyName: p.secondFamilyName || undefined,
-        givenName: p.givenName,
-        secondGivenName: p.secondGivenName || undefined,
-        sex: p.sex,
-        birthDate: new Date(`${birthDateFor(p.age, date)}T00:00:00Z`),
-        birthDateEstimated: false,
-        phone: `09${cedula.slice(2, 10)}`,
-        residenceAddressLine: 'Paciente simulado de la evaluación',
-        residenceParishConceptId: parish?.id,
-        countryOfNationalityCode: 'ECU',
-        identifier: { type: 'CEDULA', issuingCountry: 'ECU', value: cedula },
-      } as Parameters<PatientsType['create']>[0],
-      { userId: registrar },
-      new Date(),
-    );
-    if (sheet.chart.allergies === null) {
-      await noAllergies.assertNoKnownAllergies(created.id, as);
-    } else {
-      for (const a of sheet.chart.allergies) await allergies.record({ patientId: created.id, substanceText: a.substance, reaction: a.reaction, criticality: a.criticality }, as); // prettier-ignore
+    const kept = await prisma.evaluationScript.findUnique({ where: { code: record.code }, select: { facts: true } }); // prettier-ignore
+    const inUse = await prisma.evaluationCase.count({ where: { evaluationId: evaluation.id, scriptCode: record.code } }); // prettier-ignore
+    if (kept && inUse > 0 && JSON.stringify(kept.facts) !== JSON.stringify(record.facts)) refuse(`El libreto ${record.code} cambió sus datos clave y ya tiene casos en esta evaluación: no se mezclan.`); // prettier-ignore
+  }
+
+  const entries: string[] = [];
+  const createdCases: string[] = [];
+  try {
+    for (const [index, pick] of chosen.entries()) {
+      const sheet = kit.scripts[pick.id]!;
+      const record = records.get(pick.id)!;
+      const script = { title: record.title, facts: record.facts, expected: record.expected, scenario: record.scenario }; // prettier-ignore
+      await prisma.evaluationScript.upsert({
+        where: { code: record.code },
+        create: { code: record.code, ...script },
+        update: script,
+      });
+      let cedula = kitCedula(serial++);
+      while (await prisma.patientIdentifier.findFirst({ where: { value: cedula }, select: { id: true } })) cedula = kitCedula(serial++); // prettier-ignore
+      const p = sheet.patient;
+      const created = await patients.create(
+        {
+          familyName: p.familyName,
+          secondFamilyName: p.secondFamilyName || undefined,
+          givenName: p.givenName,
+          secondGivenName: p.secondGivenName || undefined,
+          sex: p.sex,
+          birthDate: new Date(`${birthDateFor(p.age, date)}T00:00:00Z`),
+          birthDateEstimated: false,
+          phone: `09${cedula.slice(2, 10)}`,
+          residenceAddressLine: 'Paciente simulado de la evaluación',
+          residenceParishConceptId: parish?.id,
+          countryOfNationalityCode: 'ECU',
+          identifier: { type: 'CEDULA', issuingCountry: 'ECU', value: cedula },
+        } as Parameters<PatientsType['create']>[0],
+        { userId: registrar },
+        new Date(),
+      );
+      if (sheet.chart.allergies === null) {
+        await noAllergies.assertNoKnownAllergies(created.id, as);
+      } else {
+        for (const a of sheet.chart.allergies) await allergies.record({ patientId: created.id, substanceText: a.substance, reaction: a.reaction, criticality: a.criticality }, as); // prettier-ignore
+      }
+      for (const h of sheet.chart.history) await histories.record({ patientId: created.id, kind: h.kind, description: h.description, relative: h.relative } as Parameters<HistoryType['record']>[0], as); // prettier-ignore
+      const startsAt = wallClock(date, slots[index]!);
+      const { entry } = await agenda.book(
+        { siteId, practitionerId: doctor.id, patientId: created.id, startsAt, endsAt: new Date(startsAt.getTime() + SLOT_MINUTES * 60_000), bookingChannel: 'PHONE', serviceId: service?.id, reason: sheet.card } as Parameters<AgendaType['book']>[0], // prettier-ignore
+        { userId: registrar } as Parameters<AgendaType['book']>[1],
+      );
+      entries.push(entry.id);
+      const evaluationCase = await prisma.evaluationCase.create({
+        data: { evaluationId: evaluation.id, practitionerUserId: doctor.userId, clinicalDate, scriptCode: record.code, position: index + 1, practice: pick.practice, patientId: created.id, agendaEntryId: entry.id }, // prettier-ignore
+      });
+      createdCases.push(evaluationCase.id);
     }
-    for (const h of sheet.chart.history) await histories.record({ patientId: created.id, kind: h.kind, description: h.description, relative: h.relative } as Parameters<HistoryType['record']>[0], as); // prettier-ignore
-    const startsAt = wallClock(date, slots[index]!);
-    const { entry } = await agenda.book(
-      { siteId, practitionerId: doctor.id, patientId: created.id, startsAt, endsAt: new Date(startsAt.getTime() + SLOT_MINUTES * 60_000), bookingChannel: 'PHONE', serviceId: service?.id, reason: sheet.card } as Parameters<AgendaType['book']>[0], // prettier-ignore
-      { userId: registrar } as Parameters<AgendaType['book']>[1],
-    );
-    await prisma.evaluationCase.create({
-      data: { evaluationId: evaluation.id, practitionerUserId: doctor.userId, clinicalDate, scriptCode: record.code, position: index + 1, practice: pick.practice, patientId: created.id, agendaEntryId: entry.id }, // prettier-ignore
-    });
-    entries.push(entry.id);
+  } catch (error) {
+    // A day half booked could not be completed: a rerun would find cases and
+    // create nothing (TM-034). Undo the cases and their appointments; the
+    // simulated patients stay, harmless.
+    await prisma.evaluationCase.deleteMany({ where: { id: { in: createdCases } } }); // prettier-ignore
+    await prisma.agendaEntry.deleteMany({ where: { id: { in: entries } } }).catch(() => undefined); // prettier-ignore
+    await app.close();
+    console.error(`No se pudieron crear todas las citas; se deshicieron las ${entries.length} creadas. Corra el comando otra vez.`); // prettier-ignore
+    throw error;
   }
   await app.close();
   console.log(`${chosen.length} casos para ${email} el ${date} (${chosen.map((c) => codeOf(c.id)).join(', ')}):`); // prettier-ignore

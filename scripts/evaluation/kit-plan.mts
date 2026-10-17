@@ -82,6 +82,21 @@ export interface ScriptRecord {
     exams: string[];
     certificate: { restDays: number } | null;
   };
+  /** TM-043. What the reviewer judges against: the actor's sheet and the findings. */
+  scenario: {
+    opening: string;
+    ifAsked: { question: string; answer: string }[];
+    asks: string[];
+    nurse: string;
+    findings: string[];
+  };
+}
+
+/** The exam findings the doctor is told when examining: the libreto's own. */
+export function findingsOf(
+  facts: { section: string; fact: string }[],
+): string[] {
+  return facts.filter((f) => f.section === 'examen_fisico').map((f) => f.fact);
 }
 
 export function loadKit(file = KIT_FILE): Kit {
@@ -116,6 +131,13 @@ export function scriptRecords(
         prescriptionOptional: e.prescriptionOptional,
         exams: e.exams,
         certificate: e.certificate,
+      },
+      scenario: {
+        opening: kit.scripts[id]!.actor.opening,
+        ifAsked: kit.scripts[id]!.actor.ifAsked,
+        asks: kit.scripts[id]!.actor.asks,
+        nurse: kit.scripts[id]!.nurse,
+        findings: findingsOf(e.facts),
       },
     });
   }

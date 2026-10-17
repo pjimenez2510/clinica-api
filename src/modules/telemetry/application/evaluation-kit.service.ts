@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import {
+  ACCESS_AUDIT_RECORDER,
+  type AccessAuditRecorder,
+} from '../../../shared/audit/access-audit.port';
 import { PermissionDeniedError } from '../../../shared/authorisation/permission-denied.error';
 import {
   ALL_SITES,
@@ -56,7 +60,6 @@ export interface KitStatus {
 /** TM-045. One case of the report. */
 export interface KitReportCase {
   professional: string;
-  clinicalDate: string;
   position: number;
   scriptCode: string;
   practice: boolean;
@@ -113,6 +116,7 @@ export class EvaluationKitService {
     @Inject(TELEMETRY_STORE) private readonly telemetry: TelemetryStore,
     @Inject(TELEMETRY_CLOCK) private readonly clock: TelemetryClock,
     @Inject(PSEUDONYMISER) private readonly pseudonymiser: Pseudonymiser,
+    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
   ) {}
 
   async status(principal: Principal): Promise<KitStatus> {
@@ -174,6 +178,22 @@ export class EvaluationKitService {
     caseId: string,
     principal: Principal,
   ): Promise<CaseForReview> {
+    const found = await this.findReviewable(caseId, principal);
+    // The reviewer reads a signed record: logged as any reading of it is.
+    await this.audit.record({
+      userId: principal.userId,
+      resourceType: 'encounter',
+      resourceId: found.encounterId,
+      action: 'READ',
+    });
+    return found;
+  }
+
+  private async findReviewable(
+    caseId: string,
+    principal: Principal,
+  ): Promise<CaseForReview> {
+    // prettier-ignore
     const evaluation = await this.telemetry.openEvaluation();
     const found = evaluation && (await this.kit.caseForReview(evaluation.id, caseId, principal.userId)); // prettier-ignore
     if (!found || !principal.canAtSite('record:read', found.siteId)) {
@@ -188,7 +208,7 @@ export class EvaluationKitService {
     input: { facts: FactVerdict[]; thorough: number; accurate: number; freeOfInvention: number }, // prettier-ignore
     principal: Principal,
   ): Promise<void> {
-    const found = await this.caseForReview(caseId, principal);
+    const found = await this.findReviewable(caseId, principal);
     if (input.facts.length !== found.facts.length) {
       throw new TelemetryKitVerdictCountError(found.facts.length);
     }
@@ -248,7 +268,7 @@ export class EvaluationKitService {
       ...report.cases.map((c) => {
         const p = person.get(c.professional);
         return csvLine([
-          c.professional, c.clinicalDate, c.position, c.scriptCode, c.practice, c.signed,
+          c.professional, c.position, c.scriptCode, c.practice, c.signed,
           seconds(c.measuredMs), c.words, seconds(c.estimatedMs), seconds(c.savedMs),
           ...OUTCOMES.map((o) => c.suggestions[o]),
           c.errors.missingProblems, c.errors.extraProblems, c.errors.missingMedicines,
@@ -271,7 +291,7 @@ export class EvaluationKitService {
 }
 
 const CSV_HEADER = [
-  'profesional', 'fecha', 'orden', 'guion', 'practica', 'firmada',
+  'profesional', 'orden', 'guion', 'practica', 'firmada',
   'segundos_medidos', 'palabras', 'segundos_estimados_a_mano', 'segundos_ahorrados',
   'propuestas_aceptadas', 'propuestas_editadas', 'propuestas_descartadas', 'propuestas_sin_tocar',
   'dx_faltan', 'dx_sobran', 'med_faltan', 'med_sobran', 'med_prohibidos', 'examenes_faltan',
@@ -306,7 +326,6 @@ function caseOf(
   const verdicts = (v: FactVerdict) => mean(c.reviews.map((r) => r.facts.filter((f) => f === v).length)); // prettier-ignore
   return {
     professional,
-    clinicalDate: c.clinicalDate,
     position: c.position,
     scriptCode: c.scriptCode,
     practice: c.practice,

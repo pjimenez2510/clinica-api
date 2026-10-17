@@ -30,6 +30,8 @@ describe('TM-033 to TM-036 the plan of evaluacion:citas', () => {
       expect(record.facts.length).toBeGreaterThan(2);
     }
     expect(records.get('L03-hta')?.expected.prescription).toEqual(['C09CA01', 'C08CA01']); // prettier-ignore
+    // TM-043. The reviewer and the doctor get the libreto's exam findings.
+    expect(records.get('L08-otitis-nino')?.scenario.findings.length).toBeGreaterThan(0); // prettier-ignore
   });
 
   it('TM-033 by default: the practice first, then one of each pair', () => {

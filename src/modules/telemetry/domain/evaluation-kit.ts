@@ -44,6 +44,22 @@ export function countWords(text: string): number {
 }
 
 /**
+ * A word as the test compares it: without case, punctuation or accents. A
+ * doctor who skips a comma or a tilde typed the word all the same, and a
+ * note written by hand would carry the same words (clinical review, 17-10).
+ */
+function folded(word: string): string {
+  return word
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** The base refuses more (`evaluation_typing_test_wpm_range`); nobody types it. */
+export const MAX_WORDS_PER_MINUTE = 250;
+
+/**
  * TM-037. Words typed that match, in order, the words of the test: the
  * longest common subsequence, so one word skipped or added does not spoil the
  * rest, and a word corrected before moving on counts. Divided by the minutes.
@@ -52,9 +68,11 @@ export function wordsPerMinute(
   typed: string,
   source: string = TYPING_TEST_TEXT,
 ): number {
-  const written = wordsOf(typed);
+  const written = wordsOf(typed).map(folded);
   // Only as much of the source as could be aligned with what was written.
-  const reference = wordsOf(source).slice(0, written.length + 40);
+  const reference = wordsOf(source)
+    .slice(0, written.length + 40)
+    .map(folded);
   let previous = new Array<number>(reference.length + 1).fill(0);
   for (const word of written) {
     const current = new Array<number>(reference.length + 1).fill(0);
@@ -67,7 +85,8 @@ export function wordsPerMinute(
     previous = current;
   }
   const matched = previous[reference.length] ?? 0;
-  return Math.round((matched / TYPING_TEST_MINUTES) * 10) / 10;
+  const figure = Math.round((matched / TYPING_TEST_MINUTES) * 10) / 10;
+  return Math.min(figure, MAX_WORDS_PER_MINUTE);
 }
 
 /** TM-040. Brooke's score: odd items positive, even ones negative, × 2.5. */

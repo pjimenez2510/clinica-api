@@ -27,11 +27,12 @@ describe('TM-037 words per minute of the typing test', () => {
     expect(wordsPerMinute(added)).toBe(30);
   });
 
-  it('a misspelt word does not count, and accents matter', () => {
+  it('a misspelt word does not count; case, commas and tildes do not matter', () => {
     const words = wordsOf(TYPING_TEST_TEXT).slice(0, 20);
     const typo = words.map((w, i) => (i === 3 ? `${w}x` : w)).join(' ');
     expect(wordsPerMinute(typo)).toBe(9.5);
-    expect(wordsPerMinute('Paciente de cuarenta y dos anos')).toBe(2.5);
+    // Case, punctuation and accents do not count against the doctor.
+    expect(wordsPerMinute('paciente de cuarenta y dos anos')).toBe(3);
   });
 
   it('nothing typed is zero, and the text is longer than 150 wpm can copy', () => {

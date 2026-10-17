@@ -16,6 +16,7 @@ import {
   countWords,
   wordsOf,
 } from '../../src/modules/telemetry/domain/evaluation-kit';
+import { SIMULATED_PATIENT_ADDRESS } from '../../src/modules/telemetry/infrastructure/prisma-evaluation-kit.store';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
@@ -61,6 +62,15 @@ const SCRIPT = {
     prescriptionOptional: [],
     exams: ['LAB-CREAT'],
     certificate: null,
+  },
+  scenario: {
+    opening: 'Vengo al control de la presión.',
+    ifAsked: [
+      { question: '¿Dolor de cabeza?', answer: 'A veces, en la nuca.' },
+    ],
+    asks: [],
+    nurse: 'Presión 152 sobre 96.',
+    findings: ['ruidos cardíacos rítmicos sin soplos, sin edemas'],
   },
 };
 
@@ -163,7 +173,11 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
   }
 
   /** A case of the script booked an hour ago, its attention opened from it. */
-  async function aCase(evaluationId: string, signed: boolean) {
+  async function aCase(
+    evaluationId: string,
+    signed: boolean,
+    simulated = true,
+  ) {
     await prisma.evaluationScript.upsert({
       where: { code: SCRIPT.code },
       create: SCRIPT,
@@ -171,6 +185,10 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
     });
     const patient = await createPatient(prisma);
     patientName = `${patient.givenName} ${patient.familyName}`;
+    // What evaluacion:citas writes; without it the kit opens nothing.
+    if (simulated) {
+      await prisma.patient.update({ where: { id: patient.id }, data: { residenceAddressLine: SIMULATED_PATIENT_ADDRESS } }); // prettier-ignore
+    }
     const startsAt = new Date(Date.now() - 3_600_000);
     const entry = await prisma.agendaEntry.create({
       data: {
@@ -331,7 +349,10 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
       const listed = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
       expect(listed.body).toEqual({ cases: [{ caseId, scriptCode: 'L03', scriptTitle: SCRIPT.title, reviewed: false }] }); // prettier-ignore
       const opened = await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(200); // prettier-ignore
-      expect(opened.body).toMatchObject({ facts: SCRIPT.facts, diagnoses: [{ code: 'I10.X' }], certificateRestDays: null }); // prettier-ignore
+      expect(opened.body).toMatchObject({ facts: SCRIPT.facts, diagnoses: [{ code: 'I10.X' }], certificateRestDays: null, scenario: SCRIPT.scenario }); // prettier-ignore
+      // Read like any signed record: in the access log, with who read it.
+      const logged = await prisma.accessAudit.count({ where: { userId: reviewer.userId, resourceType: 'encounter', action: 'READ' } }); // prettier-ignore
+      expect(logged).toBe(1);
       expect((opened.body as { note: { key: string }[] }).note.map((n) => n.key)).toEqual(Object.keys(NOTE)); // prettier-ignore
       const text = JSON.stringify(opened.body);
       for (const leak of [
@@ -350,6 +371,14 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
       expect(own.body).toEqual({ cases: [] });
       const refused = await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(doctor)).expect(404); // prettier-ignore
       expect(refused.body).toMatchObject({ code: 'TELEMETRY_KIT_CASE_NOT_FOUND' }); // prettier-ignore
+    });
+
+    it('TM-043 a case whose patient the command did not create is never opened', async () => {
+      const evaluationId = await openEvaluation('ASSISTED_ONLY');
+      const { caseId } = await aCase(evaluationId, true, false);
+      const listed = await api().get('/api/v1/telemetry/kit/reviews').set(as(reviewer)).expect(200); // prettier-ignore
+      expect(listed.body).toEqual({ cases: [] });
+      await api().get(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).expect(404); // prettier-ignore
     });
 
     it('TM-042 a case whose note is not signed is not offered', async () => {
@@ -384,7 +413,8 @@ describe('the kit of the evaluation with doctors over HTTP', () => {
       await api().post(`/api/v1/telemetry/kit/reviews/${caseId}`).set(as(reviewer)).send({ facts: ['PRESENT', 'PRESENT', 'ABSENT'], thorough: 4, accurate: 5, freeOfInvention: 5 }).expect(204); // prettier-ignore
 
       const response = await api().get(`/api/v1/telemetry/evaluations/${evaluationId}/kit-report`).set(as(admin)).expect(200); // prettier-ignore
-      const words = Object.values(NOTE).reduce((n, t) => n + countWords(t), 0) + countWords('Hipertensión esencial'); // prettier-ignore
+      // Only what is typed: the CIE-10 is picked from the catalogue.
+      const words = Object.values(NOTE).reduce((n, t) => n + countWords(t), 0);
       const estimatedMs = Math.round((words / 40) * 60_000);
       const report = response.body as { cases: Record<string, unknown>[]; people: Record<string, unknown>[] }; // prettier-ignore
       expect(report.cases).toHaveLength(1);

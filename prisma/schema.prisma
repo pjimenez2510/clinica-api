@@ -6648,6 +6648,7 @@ model EvaluationScript {
   title    String @db.VarChar(160)
   facts    Json   @db.JsonB
   expected Json   @db.JsonB
+  scenario Json   @db.JsonB
 
   @@map("evaluation_script")
 }
@@ -6655,7 +6656,8 @@ model EvaluationScript {
 /// TM-033, TM-034. A script booked for a doctor on a day. Its foreign keys
 /// live in SQL only, so no other model carries a relation to this module.
 model EvaluationCase {
-  id                 String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Random (v4): a uuidv7 would tell the reviewer the day (TM-042).
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   evaluationId       String   @map("evaluation_id") @db.Uuid
   practitionerUserId String   @map("practitioner_user_id") @db.Uuid
   clinicalDate       DateTime @map("clinical_date") @db.Date

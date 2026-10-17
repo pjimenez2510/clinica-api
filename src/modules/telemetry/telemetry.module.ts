@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 
+import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ASSISTANT_SITE_SWITCH } from '../../shared/clinical/assistant-site-switch.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
+import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/prisma-assistant-site-switch';
 
 import { EVALUATION_KIT_STORE } from './application/evaluation-kit.store';
@@ -33,6 +35,7 @@ import { TelemetryController } from './telemetry.controller';
     TelemetryService,
     EvaluationKitService,
     { provide: EVALUATION_KIT_STORE, useClass: PrismaEvaluationKitStore },
+    { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     // Stateless: reads the caller from CLS, like every module provides it.
     CurrentUserService,
     { provide: TELEMETRY_STORE, useClass: PrismaTelemetryStore },

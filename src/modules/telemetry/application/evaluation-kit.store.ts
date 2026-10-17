@@ -27,6 +27,8 @@ export interface ReviewableCase {
 export interface CaseForReview {
   caseId: string;
   siteId: string;
+  /** For the access log only: never sent to the reviewer. */
+  encounterId: string;
   scriptCode: string;
   scriptTitle: string;
   facts: ScriptFact[];
@@ -36,6 +38,14 @@ export interface CaseForReview {
   prescription: string[];
   exams: string[];
   certificateRestDays: number | null;
+  /** What the patient said and what the exam found: what the note is judged against. */
+  scenario: {
+    opening: string;
+    ifAsked: { question: string; answer: string }[];
+    asks: string[];
+    nurse: string;
+    findings: string[];
+  };
   reviewed: boolean;
 }
 
@@ -55,8 +65,12 @@ export interface KitCaseFacts {
   signed: boolean;
   /** Sum of the active time of the attention's measured tasks. */
   measuredMs: number | null;
-  /** The words of the final record, by where they are. */
-  words: { note: number; diagnoses: number; prescription: number; exams: number; certificate: number; sheet: number }; // prettier-ignore
+  /**
+   * The words of the final record a doctor types by hand, by where they are.
+   * What is picked from a catalogue (the CIE-10, the medicine, the exam) is
+   * picked by hand too, and is not typed.
+   */
+  words: { note: number; prescription: number; exams: number; certificate: number; sheet: number }; // prettier-ignore
   expected: ScriptExpectation;
   final: FinalRecord;
   /** Per kind of proposal, how many ended each way. */

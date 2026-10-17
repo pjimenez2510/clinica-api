@@ -54,7 +54,7 @@ su propio lector, sin importar de esos módulos.
 | **Brazo**                             | `ASSISTED` (con asistente) o `UNASSISTED` (sin él), sorteado por atención (§3). Sin sorteo, la medida no tiene brazo                                                                                                                                                               |
 | **Disponible**                        | El asistente estaba encendido para quien cerró la tarea, en la sede de la atención, en ese instante                                                                                                                                                                                |
 | **Usado**                             | La atención tuvo, antes del cierre, algún intento del asistente de los propósitos de esa tarea                                                                                                                                                                                     |
-| **Seudónimo** | `P-` y diez caracteres hexadecimales del HMAC-SHA256 del usuario con la clave de la evaluación; la clave se borra al cerrarla |
+| **Seudónimo**                         | `P-` y diez caracteres hexadecimales del HMAC-SHA256 del usuario con la clave de la evaluación; la clave se borra al cerrarla                                                                                                                                                      |
 | **Totales**                           | Las cifras por sede, tarea y brazo que quedan de una evaluación cerrada                                                                                                                                                                                                            |
 
 ---
@@ -350,7 +350,7 @@ con la literatura, están en `clinica-docs/evaluacion/PROTOCOLO-EVALUACION-MEDIC
   que TM-006 sortearía DEBERÁ quedar en el brazo `ASSISTED` sin sorteo; lo demás
   de §3 y §4 DEBERÁ seguir igual.
 - **TM-033** — CUANDO el autor corra `pnpm evaluacion:citas --medico <correo>
-  --fecha <AAAA-MM-DD> [--guiones <códigos>]`, el sistema DEBERÁ crear, por
+--fecha <AAAA-MM-DD> [--guiones <códigos>]`, el sistema DEBERÁ crear, por
   guion, un paciente con la ficha del guion —nombre, sexo, fecha de nacimiento
   por la edad del guion a esa fecha, cédula con dígito verificador válido,
   alergias y antecedentes previos— y darle una cita con ese médico ese día, en
@@ -450,16 +450,16 @@ con la literatura, están en `clinica-docs/evaluacion/PROTOCOLO-EVALUACION-MEDIC
 
 ## Códigos de error nuevos
 
-| Código                              | HTTP | Cuándo                                                                     |
-| ----------------------------------- | ---- | -------------------------------------------------------------------------- |
-| `TELEMETRY_EVALUATION_ALREADY_OPEN` | 409  | Abrir con otra evaluación abierta (TM-004)                                 |
-| `TELEMETRY_NO_OPEN_EVALUATION`      | 409  | Cerrar sin evaluación abierta (TM-027)                                     |
-| `TELEMETRY_EVALUATION_CLOSED`       | 409  | El CSV de una evaluación cerrada (TM-024)                                  |
-| `TELEMETRY_EVALUATION_NOT_FOUND`    | 404  | Una evaluación que no existe                                               |
-| `TELEMETRY_ENCOUNTER_NOT_FOUND`     | 404  | El brazo de una atención inexistente o fuera del alcance de quien pregunta |
+| Código                              | HTTP | Cuándo                                                                               |
+| ----------------------------------- | ---- | ------------------------------------------------------------------------------------ |
+| `TELEMETRY_EVALUATION_ALREADY_OPEN` | 409  | Abrir con otra evaluación abierta (TM-004)                                           |
+| `TELEMETRY_NO_OPEN_EVALUATION`      | 409  | Cerrar sin evaluación abierta (TM-027)                                               |
+| `TELEMETRY_EVALUATION_CLOSED`       | 409  | El CSV de una evaluación cerrada (TM-024)                                            |
+| `TELEMETRY_EVALUATION_NOT_FOUND`    | 404  | Una evaluación que no existe                                                         |
+| `TELEMETRY_ENCOUNTER_NOT_FOUND`     | 404  | El brazo de una atención inexistente o fuera del alcance de quien pregunta           |
 | `TELEMETRY_KIT_ALREADY_ANSWERED`    | 409  | La prueba, el cuestionario o la revisión mandados dos veces (TM-038, TM-040, TM-044) |
-| `TELEMETRY_KIT_CASE_NOT_FOUND`      | 404  | Un caso que no existe o que atendió quien lo pide (TM-043) |
-| `TELEMETRY_KIT_VERDICT_COUNT`       | 422  | Una revisión sin un veredicto por dato clave (TM-044) |
+| `TELEMETRY_KIT_CASE_NOT_FOUND`      | 404  | Un caso que no existe o que atendió quien lo pide (TM-043)                           |
+| `TELEMETRY_KIT_VERDICT_COUNT`       | 422  | Una revisión sin un veredicto por dato clave (TM-044)                                |
 
 ## Niveles de prueba
 

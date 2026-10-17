@@ -34,6 +34,7 @@ interface CaseRow {
   practice: boolean;
   facts: ScriptFact[];
   expected: ScriptExpectation;
+  scenario: CaseForReview['scenario'];
   site_id: string;
   encounter_id: string | null;
 }
@@ -44,7 +45,7 @@ interface RecordRead {
   note: { key: string; text: string }[];
   diagnoses: { code: string; display: string }[];
   prescription: { code: string | null; line: string; extra: string }[];
-  exams: { code: string; display: string; extra: string }[];
+  exams: { order_id: string; code: string; display: string; extra: string }[];
   certificateRestDays: number | null;
   certificateText: string;
   sheet: string;
@@ -140,6 +141,7 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
     return {
       caseId: row.id,
       siteId: row.site_id,
+      encounterId: row.encounter_id,
       scriptCode: row.script_code,
       scriptTitle: row.title,
       facts: row.facts,
@@ -148,6 +150,7 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
       prescription: record.prescription.map((p) => p.line),
       exams: record.exams.map((e) => e.display),
       certificateRestDays: record.certificateRestDays,
+      scenario: row.scenario,
       reviewed: await this.reviewed(row.id, reviewerUserId),
     };
   }
@@ -201,16 +204,16 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
         measuredMs: measured?.ms ?? null,
         words: {
           note: words(record?.note.map((n) => n.text) ?? []),
-          diagnoses: words(record?.diagnoses.map((d) => d.display) ?? []),
-          prescription: words(record?.prescription.map((p) => `${p.line} ${p.extra}`) ?? []), // prettier-ignore
-          exams: words(record?.exams.map((e) => `${e.display} ${e.extra}`) ?? []), // prettier-ignore
+          prescription: words(record?.prescription.map((p) => p.extra) ?? []),
+          exams: words(record?.exams.map((e) => e.extra) ?? []),
           certificate: words([record?.certificateText ?? '']),
           sheet: words([record?.sheet ?? '']),
         },
         expected: row.expected,
         final: {
           diagnosisCodes: record?.diagnoses.map((d) => d.code) ?? [],
-          medicineCodes: (record?.prescription.map((p) => p.code) ?? []).filter((c): c is string => c !== null), // prettier-ignore
+          // A line outside the CNMB has no code: it is still a medicine given.
+          medicineCodes: record?.prescription.map((p) => p.code ?? OFF_FORMULARY) ?? [], // prettier-ignore
           examCodes: record?.exams.map((e) => e.code) ?? [],
           certificateRestDays: record?.certificateRestDays ?? null,
         },
@@ -253,10 +256,13 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
     const only = caseId ? Prisma.sql`AND c.id = ${caseId}::uuid` : Prisma.empty;
     return this.prisma.$queryRaw<CaseRow[]>`
       SELECT c.id, c.practitioner_user_id, to_char(c.clinical_date, 'YYYY-MM-DD') AS clinical_date,
-             c.position, c.script_code, s.title, c.practice, s.facts, s.expected,
+             c.position, c.script_code, s.title, c.practice, s.facts, s.expected, s.scenario,
              a.site_id, e.id AS encounter_id
         FROM evaluation_case c
         JOIN evaluation_script s ON s.code = c.script_code
+        -- Only the patients the command created: nothing here opens a real chart.
+        JOIN patient p ON p.id = c.patient_id
+                      AND p.residence_address_line = ${SIMULATED_PATIENT_ADDRESS}
         JOIN agenda_entry a ON a.id = c.agenda_entry_id
         LEFT JOIN encounter e ON e.agenda_entry_id = c.agenda_entry_id
                              AND e.status <> 'ENTERED_IN_ERROR'
@@ -309,9 +315,9 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
        WHERE p.encounter_id = ${encounterId}::uuid AND p.status IN ('ACTIVE', 'COMPLETED')
        ORDER BY p.issued_at, i.id`;
     const exams = await this.prisma.$queryRaw<
-      { code: string; display: string; extra: string }[]
+      { order_id: string; code: string; display: string; extra: string }[]
     >`
-      SELECT i.test_code AS code, i.test_display AS display, coalesce(o.clinical_note_text, '') AS extra
+      SELECT o.id AS order_id, i.test_code AS code, i.test_display AS display, coalesce(o.clinical_note_text, '') AS extra
         FROM service_order o
         JOIN service_order_item i ON i.service_order_id = o.id
        WHERE o.encounter_id = ${encounterId}::uuid AND o.status = 'ISSUED'
@@ -359,14 +365,22 @@ function noteRank(key: string): number {
 }
 
 /** The order's note is one text per order: count it on its first exam only. */
-function dedupeExtra<T extends { extra: string }>(rows: T[]): T[] {
+function dedupeExtra<T extends { order_id: string; extra: string }>(
+  rows: T[],
+): T[] {
+  // prettier-ignore
   const seen = new Set<string>();
   return rows.map((row) => {
-    if (seen.has(row.extra)) return { ...row, extra: '' };
-    seen.add(row.extra);
+    if (seen.has(row.order_id)) return { ...row, extra: '' };
+    seen.add(row.order_id);
     return row;
   });
 }
+
+/** What `evaluacion:citas` writes in every simulated patient's address. */
+export const SIMULATED_PATIENT_ADDRESS = 'Paciente simulado de la evaluación';
+/** A receta line without a CNMB code, for the comparison with the script. */
+const OFF_FORMULARY = 'FUERA-CNMB';
 
 /** TM-038, TM-040, TM-044. The primary key says «once»: a second one is refused. */
 async function once(write: Promise<unknown>): Promise<void> {

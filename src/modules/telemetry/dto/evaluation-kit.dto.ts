@@ -88,6 +88,13 @@ export const caseForReviewSchema = z.object({
   prescription: z.array(z.string()),
   exams: z.array(z.string()),
   certificateRestDays: z.number().int().nullable(),
+  scenario: z.object({
+    opening: z.string(),
+    ifAsked: z.array(z.object({ question: z.string(), answer: z.string() })),
+    asks: z.array(z.string()),
+    nurse: z.string(),
+    findings: z.array(z.string()),
+  }),
   reviewed: z.boolean(),
 });
 export class CaseForReviewDto extends createZodDto(caseForReviewSchema) {}
@@ -117,7 +124,6 @@ export const kitReportSchema = z.object({
   cases: z.array(
     z.object({
       professional: z.string(),
-      clinicalDate: z.string(),
       position: z.number().int(),
       scriptCode: z.string(),
       practice: z.boolean(),
