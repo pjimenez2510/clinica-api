@@ -53,7 +53,7 @@ export const USAGE = `Los signos dichos en la consulta (D-286, AS-436): SC-109 y
   pnpm eval:signos-consulta                   con el proveedor (Gemini), las claves del .env de este worktree
 
 Opciones:
-  --sets desarrollo,reservado,reservado-2,reservado-3   qué casos (por defecto el desarrollo y el primer reservado)
+  --sets desarrollo,reservado,reservado-2,reservado-3,reservado-4   qué casos (por defecto el desarrollo y el primer reservado)
   --lector modelo|reglas|oraculo  la lectura del modelo (por defecto), la de las reglas sin él (AS-432)
                                   o el oráculo: un modelo perfecto sacado del caso, para ver qué pierde
                                   el servidor (D-286 §9; sólo el desarrollo: lee lo esperado)
@@ -69,6 +69,8 @@ export const RESERVED = join(CASES_DIR, 'signos-consulta-reservado.json');
 export const RESERVED_2 = join(CASES_DIR, 'signos-consulta-reservado-2.json');
 /** D-286 §7: written blind, committed before the one run with Gemini. */
 export const RESERVED_3 = join(CASES_DIR, 'signos-consulta-reservado-3.json');
+/** D-286 §9: written blind, committed before the one run with Gemini; with corrections and two takings. */
+export const RESERVED_4 = join(CASES_DIR, 'signos-consulta-reservado-4.json');
 
 const print = (line: string): void => void process.stdout.write(`${line}\n`);
 
@@ -111,6 +113,7 @@ async function main(): Promise<void> {
     ['reservado', RESERVED],
     ['reservado-2', RESERVED_2],
     ['reservado-3', RESERVED_3],
+    ['reservado-4', RESERVED_4],
   ] as const) {
     // prettier-ignore
     if (!sets.includes(set)) continue;
