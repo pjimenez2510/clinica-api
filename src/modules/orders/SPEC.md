@@ -501,6 +501,17 @@ nominal manda el aviso vencido a esa persona.
 ORD-176. **Solo interfaz:** ORD-180.
 **Confirmar con clínico:** ORD-176 (D-171 §3) y ORD-177 a ORD-179 (D-207 §2).
 
+### E23 — Las colas se enteran solas _(P1, 18-10-2026)_
+
+D-187 extendido a las tres colas que aún iban por sondeo de un minuto: lo que
+se pide, se transcribe, se empareja o se corrige aparece en la cola sin
+recargar, por los avisos que esas escrituras ya publican (`encounter`,
+EN-285; `critical-results`, ORD-164). Sin aviso nuevo.
+**Prueba independiente:** con «Órdenes y resultados» abierta, transcribir el
+informe de una orden pendiente desde otra sesión: la orden sale de la cola
+sin recargar y sin esperar al minuto.
+**Cubre:** ORD-183. **Solo interfaz:** ORD-183.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -2705,6 +2716,20 @@ clínico**; lo construido se cambia sin tocar datos._
 - **ORD-182** — CADA VEZ que se actualice una orden en borrador, la base
   DEBERÁ poner su `revision` en la anterior más uno, mande lo que mande quien
   escribe; la de una orden que ya no es borrador NO DEBERÁ cambiar.
+- **ORD-183** — MIENTRAS el canal esté abierto y su bus no esté sordo
+  (AU-058), la interfaz NO DEBERÁ pedir cada minuto la cola de órdenes
+  pendientes, la de resultados sin orden ni la de correcciones avisadas:
+  DEBERÁ releer la de pendientes al llegar `encounter` o `critical-results` de
+  cualquiera de sus sedes, las otras dos al llegar `critical-results`, sin
+  ningún aviso visible, al volver el canal y, de respaldo, cada 5 minutos;
+  MIENTRAS el canal esté caído o sordo, cada minuto, como antes; MIENTRAS la
+  pestaña esté oculta NO DEBERÁ pedir nada; y la búsqueda por una cédula
+  completa NO DEBERÁ releerse sola (ORD-026).
+  > Pedir, emitir, descartar o anular una orden publica `encounter` (EN-285);
+  > transcribir o corregir un informe, emparejar un resultado y registrar un
+  > aviso publican `critical-results` (ORD-164). Entre los dos cubren cada
+  > escritura que mueve estas colas. El respaldo de 5 min es el de ORD-166:
+  > lo que cambia sólo con la hora —la edad de una orden— se ve a esa cadencia.
 
 ---
 
