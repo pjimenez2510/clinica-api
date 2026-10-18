@@ -51,6 +51,24 @@ describe('AS-436 the harness of the consultation read for Signos', () => {
     expect(passes(summariseConsultations([scored]))).toBe(false);
   });
 
+  it('AS-436 SC-109 counts a doubt of before as mixed: «Usar N» fills it with one touch', () => {
+    const scored = scoreConsultation({
+      item,
+      lines: heardLinesOf(item),
+      latencyMs: 1,
+      reading: {
+        values: {},
+        heightPosition: null,
+        unclear: [],
+        doubtful: [{ field: 'systolicBp', value: 150, named: 'systolicBp', startMs: 0, quote: '150', voice: null }], // prettier-ignore
+        repeated: [],
+        roles: [],
+      },
+    });
+    expect(scored.mixed).toBe(1);
+    expect(passes(summariseConsultations([scored]))).toBe(false);
+  });
+
   it('AS-436 SC-109 control positivo: the reading of now alone passes', () => {
     const scored = scoreConsultation({
       item,

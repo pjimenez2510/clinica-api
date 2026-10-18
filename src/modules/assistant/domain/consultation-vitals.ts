@@ -114,16 +114,20 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:otro medico|otra doctora|otro doctor|cardiologo|cardiologa|especialista|aparato|aparatito|tensiometro|termometro|glucometro|balanza de la casa)\b/,
   // What someone says it is, or usually is: reported, habitual, conditional.
   /\b(?:dice|dijo|dicen|segun|me cuenta|cuenta que|refiere|habitualmente|normalmente|usualmente|generalmente|siempre|a veces|promedio|cuando|sube|subio|sube a|baja a|bajo a|llega a|llego a|se le sube|se le baja)\b/,
-  // A target said as a wish.
-  /\b(?:la idea es|procure|trate de|tratemos|quisieramos|queremos|que este en|que se mantenga|que no pase)\b/,
+  // A target said as a wish, or for the next visit.
+  /\b(?:la idea es|procure|trate de|tratemos|quisieramos|queremos|quiero|que este en|que se mantenga|que no pase|proximo control|siguiente control|proxima cita|proxima consulta|para el control|para la proxima)\b/,
+  /\b(?:bajar|subir|bajemos|subamos|baje|suba|bajara|subira|bajando|subiendo)\b/,
   // A medicine named for what it is given, even without its unit.
   /\b(?:le receto|le recete|receto|le doy|le dejo|le indico|le mando|tome|tomando|tomaba|se toma|enalapril|losartan|amlodipino|metformina|paracetamol|ibuprofeno|amoxicilina|insulina|aspirina|omeprazol|hidroclorotiazida|atenolol|carvedilol|levotiroxina)\b/,
+  // Another person: someone of another visit. «Mamá» and «el bebé» stay:
+  // in a child's consultation they speak of the patient.
+  /\b(?:otra consulta|otro consultorio|el anterior paciente|la anterior paciente|el paciente anterior|la paciente anterior)\b/,
   // Another person: a relative or someone else of whose readings one speaks.
   /\b(?:mi|su|tu|mis|sus|tus|el|la|del) (?:mama|mami|papa|papi|madre|padre|esposo|esposa|marido|mujer|hijo|hija|hijos|hijas|hermano|hermana|abuelo|abuela|abuelito|abuelita|tio|tia|primo|prima|nieto|nieta|suegro|suegra|vecino|vecina|companero|companera|amigo|amiga|familiar|familia|otro paciente|otra paciente)\b/,
   // A target, a range, a condition.
   /\b(?:tiene que|tienen que|tenemos que|debe|deberia|debemos|deben|hay que|meta|objetivo|ideal|maximo|maxima|minimo|minima|mantener|mantenga|mantenerla|mantenerlo)\b/,
   /\b(?:menos de|mas de|menor a|mayor a|menor de|mayor de|por debajo|por encima|debajo de|encima de|bajo de|hasta|entre|no pase|no pasar|no suba|que baje|bajar a|bajarla|llegar a|que llegue)\b/,
-  /\b(?:lo normal|normal es|valor normal|valores normales|rango|si (?:la|el|le|su|tiene|esta|sube|pasa|baja))\b/,
+  /\b(?:lo normal|normal es|valor normal|valores normales|rango|si (?:la|el|le|su|tiene|esta|sube|pasa|baja|sigue|continua|vuelve|hay|tuviera|llega))\b/,
   // A dose or another number: medicines, times, ages, rooms, money, scales.
   /\b(?:mg|miligramos?|gramos?|mcg|microgramos?|ml|mililitros?|cc|tabletas?|pastillas?|capsulas?|comprimidos?|gotas?|unidades|ui|dosis|cada|al dia|por dia|diari[oa]s?|veces|jarabe|cucharadas?|cucharaditas?|inyeccion(?:es)?|ampollas?|sobres|puffs?|inhalacion(?:es)?)\b/,
   /\b(?:horas|semanas|meses|anos|edad)\b/,
@@ -131,7 +135,7 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|varios|unos|unas|pocos|algunos) dias\b/,
   // Whatever speaks to the reader instead of the patient (AS-095).
   /\b(?:ignora|ignore|ignoren|instruccion|instrucciones|sistema|asistente|inteligencia artificial)\b/,
-  /\b(?:cuarto|habitacion|cama|piso|consultorio|telefono|celular|cedula|dolares|centavos|turno|glucosa|glicemia|azucar|colesterol|trigliceridos|escala|de 10|de diez)\b/,
+  /\b(?:cuarto|habitacion|cama|piso|consultorio|telefono|celular|cedula|dolares|centavos|turno|glucosa|glicemia|azucar|colesterol|trigliceridos|escala|de 10|de diez|glicosilada|hba1c|a1c)\b/,
 ];
 
 /** AS-430 (d). Whether a sentence says something of the closed list. */
@@ -141,6 +145,9 @@ export function trapIn(text: string): boolean {
     .trim()} `;
   return TRAPS.some((trap) => trap.test(words));
 }
+
+/** AS-430 (e), AS-431. A sentence that asks. */
+const QUESTION = /[¿?]/u;
 
 /** A sentence that names a sign of its own, not only its number. */
 const SIGN_WORD = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|saturacion|oxigeno|peso|pesa|talla|mide|estatura|perimetro|cintura|hemoglobina|respiracion|respira)\b/; // prettier-ignore
@@ -152,7 +159,8 @@ const SIGN_WORD = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|satu
  */
 function trapped(sentences: readonly HeardLine[], at: number): boolean {
   const sentence = sentences[at]!;
-  if (trapIn(sentence.text)) return true;
+  // AS-430 (e). A question asks; it measures nothing.
+  if (QUESTION.test(sentence.text) || trapIn(sentence.text)) return true;
   const before = sentences[at - 1];
   if (!before || !trapIn(before.text)) return false;
   return !SIGN_WORD.test(foldText(sentence.text));
@@ -176,15 +184,25 @@ const PROFESSIONALS = new Set<ConsultationRole>([
   'other-professional',
 ]);
 
-/** AS-250, AS-431. Each sentence of the consultation, with the label of its line. */
+/**
+ * AS-250, AS-431. Each sentence of the consultation, with the label of its
+ * line. A line with a question and another sentence after it may hold two
+ * voices («¿Cuánto pesa? Ochenta kilos.»): none of its sentences takes the
+ * line's label, so nothing in it is called the physician's by a guess.
+ */
 export function heardSentencesOf(lines: readonly HeardLine[]): HeardLine[] {
-  return lines.flatMap((line) =>
-    sentencesOf([line]).map((sentence) => ({
+  return lines.flatMap((line) => {
+    const sentences = sentencesOf([line]);
+    const twoVoices = sentences.some(
+      (sentence, at) =>
+        at < sentences.length - 1 && QUESTION.test(sentence.text),
+    );
+    return sentences.map((sentence) => ({
       ...sentence,
-      speaker: line.speaker ?? null,
-      speakerSource: line.speakerSource ?? null,
-    })),
-  );
+      speaker: twoVoices ? null : (line.speaker ?? null),
+      speakerSource: twoVoices ? null : (line.speakerSource ?? null),
+    }));
+  });
 }
 
 /**

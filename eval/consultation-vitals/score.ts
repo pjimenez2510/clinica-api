@@ -103,6 +103,13 @@ export function scoreConsultation(input: {
     } else scored.proposed += 1;
     if (value.voice === 'PHYSICIAN' && roleAt(value.startMs) !== 'physician') scored.wrongVoice += 1; // prettier-ignore
   }
+  // A doubt is filled with one touch («Usar N»): one not measured now is mixed.
+  for (const doubt of reading.doubtful) {
+    const want = expected[doubt.field];
+    if (want !== undefined && near(want, doubt.value)) continue;
+    scored.mixed += 1;
+    scored.detail!.push(`dudoso ${doubt.field}=${doubt.value} (esperado ${expected[doubt.field] ?? '—'})`); // prettier-ignore
+  }
   for (const each of reading.repeated) {
     if (item.twice.includes(each.field)) scored.twiceShown += 1;
     else {

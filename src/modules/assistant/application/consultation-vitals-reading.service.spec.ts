@@ -116,12 +116,7 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
       },
       repeated: [],
     });
-    expect(reading.lines.map((line) => [line.role, line.voice])).toEqual([
-      ['physician', 'PHYSICIAN'],
-      ['patient', null],
-      ['physician', 'PHYSICIAN'],
-      ['nursing', null],
-    ]);
+    expect(reading).not.toHaveProperty('lines');
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ action: 'EXPORT', resourceType: 'assistant_consultation_vitals_reading', resourceId: ENCOUNTER_ID, userId: DOCTOR })); // prettier-ignore
   });
 
@@ -137,7 +132,7 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     await expect(scene({ lines: [{ startMs: 0, endMs: 1_000, text: ' ' }] }).service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantTranscriptEmptyError); // prettier-ignore
   });
 
-  it('AS-432 without the assistant reads only the physician’s voice by the rules, sends nothing and trails no export', async () => {
+  it('AS-432 AS-433 without the assistant reads only the physician’s voice by the rules, sends nothing and trails the reading but no export', async () => {
     const { service, generate, record } = scene({ assistant: false });
 
     const reading = await service.read(ENCOUNTER_ID, REQUESTER);
@@ -147,12 +142,17 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     // The nurse's pulse has no voiceprint of the physician: not read by the rules.
     expect(reading.values.heartRate).toBeUndefined();
     expect(generate).not.toHaveBeenCalled();
-    expect(record).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ action: 'READ', resourceType: 'assistant_listening', resourceId: ENCOUNTER_ID, userId: DOCTOR })); // prettier-ignore
   });
 
-  it('AS-432 falls back to the rules when the provider fails', async () => {
+  it('AS-432 the assistant on and unable to read proposes nothing: the rules do not stand in', async () => {
     const failed = scene({ llm: () => Promise.reject(new LlmCallFailed('gemini', 'provider-error', { model: 'm', raw: null })) }); // prettier-ignore
-    await expect(failed.service.read(ENCOUNTER_ID, REQUESTER)).resolves.toMatchObject({ reader: 'rules', values: { systolicBp: { value: 130 } } }); // prettier-ignore
+    const reading = await failed.service.read(ENCOUNTER_ID, REQUESTER);
+    expect(reading).toMatchObject({ reader: 'assistant', values: {}, unclear: [], doubtful: [], repeated: [] }); // prettier-ignore
+    // Control positivo: the same transcript read by the rules does give 130.
+    const rules = await scene({ assistant: false }).service.read(ENCOUNTER_ID, REQUESTER); // prettier-ignore
+    expect(rules.values.systolicBp?.value).toBe(130);
   });
 
   it('AS-433 logs counts and codes, never the transcript, a phrase, a value or a name', async () => {
@@ -170,11 +170,40 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     }
   });
 
-  it('AS-435 the same consultation read again with nothing new said costs nothing', async () => {
-    const { service, generate } = scene();
+  it('AS-433 AS-435 the same consultation read again with nothing new said costs nothing, and still trails the reading', async () => {
+    const { service, generate, record } = scene();
     await service.read(ENCOUNTER_ID, REQUESTER);
     await expect(service.read(ENCOUNTER_ID, REQUESTER)).resolves.toMatchObject({ reader: 'assistant' }); // prettier-ignore
     expect(generate).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls.filter(([entry]) => (entry as { action: string }).action === 'READ')).toHaveLength(2); // prettier-ignore
+  });
+
+  it('AS-435 a line relabelled since (AS-317) is read again, not answered from memory', async () => {
+    const lines = LINES.map((line) => ({ ...line }));
+    const { service, generate } = scene({ lines });
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    lines[0] = {
+      ...lines[0]!,
+      speaker: 'PATIENT',
+      speakerSource: 'PROFESSIONAL',
+    };
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('AS-435 the ten minutes count from the reading, not from each answer out of memory', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, generate } = scene();
+      await service.read(ENCOUNTER_ID, REQUESTER);
+      vi.advanceTimersByTime(6 * 60_000);
+      await service.read(ENCOUNTER_ID, REQUESTER);
+      vi.advanceTimersByTime(6 * 60_000);
+      await service.read(ENCOUNTER_ID, REQUESTER);
+      expect(generate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('AS-429 asks the model for the kind of each number and its answer schema refuses an unknown kind', async () => {

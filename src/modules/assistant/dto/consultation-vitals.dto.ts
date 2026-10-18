@@ -1,7 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
-import { CONSULTATION_ROLES } from '../domain/consultation-vitals';
 import { PREPARATION_FIELDS } from '../domain/preparation-reading';
 
 /**
@@ -23,16 +22,6 @@ export const consultationVitalsReadingSchema = z.object({
   /** AS-432. `rules` when the assistant did not read: only the physician's voice. */
   reader: z.enum(['assistant', 'rules']),
   demo: z.boolean(),
-  /** Each sentence, with who said it (the model's) and its voice (the voiceprint's). */
-  lines: z.array(
-    z.object({
-      startMs: z.number().int(),
-      endMs: z.number().int(),
-      text: z.string(),
-      role: z.enum(CONSULTATION_ROLES).nullable(),
-      voice,
-    }),
-  ),
   /** AS-429. The values measured now on this patient, by the taking's field. */
   values: z.partialRecord(field, proposed),
   heightPosition: z

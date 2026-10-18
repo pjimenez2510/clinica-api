@@ -25,11 +25,8 @@ import {
 import {
   heardSentencesOf,
   readConsultationByRules,
-  voiceOf,
-  type ConsultationRole,
   type ConsultationVitalsProposal,
   type HeardLine,
-  type Voice,
 } from '../domain/consultation-vitals';
 
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
@@ -61,6 +58,8 @@ const KEPT_READINGS = 100;
 
 /** AS-433 (EN-122). The trail's name: the consultation left for a provider, for Signos. */
 const EXPORT_RESOURCE = 'assistant_consultation_vitals_reading';
+/** AS-433. Every reading reads the transcript: the trail of reading it. */
+const READ_RESOURCE = 'assistant_listening';
 
 /** AS-427. Who asks: where they write the vitals AND use the assistant. */
 export interface ConsultationVitalsRequester {
@@ -77,13 +76,6 @@ export interface ConsultationVitalsReading extends Omit<
 > {
   reader: 'assistant' | 'rules';
   demo: boolean;
-  lines: {
-    startMs: number;
-    endMs: number;
-    text: string;
-    role: ConsultationRole | null;
-    voice: Voice | null;
-  }[];
   upToMs: number;
 }
 
@@ -95,7 +87,7 @@ export interface ConsultationVitalsReading extends Omit<
 @Injectable()
 export class ConsultationVitalsReadingService {
   private readonly logger = new Logger(ConsultationVitalsReadingService.name);
-  private readonly kept = new Map<string, { upToMs: number; at: number; proposal: ConsultationVitalsProposal }>(); // prettier-ignore
+  private readonly kept = new Map<string, { heard: string; at: number; proposal: ConsultationVitalsProposal }>(); // prettier-ignore
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
@@ -122,43 +114,57 @@ export class ConsultationVitalsReadingService {
       await this.transcripts.transcript(encounter.id)
     ).filter((line) => line.text.trim() !== '');
     if (kept.length === 0) throw new AssistantTranscriptEmptyError();
+    // AS-433. Whoever reads it, the transcript was read: as reading it.
+    await this.audit.record({
+      userId: requester.userId,
+      resourceType: READ_RESOURCE,
+      resourceId: encounter.id,
+      action: 'READ',
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
 
     const sentences = heardSentencesOf(kept);
     const upToMs = kept.reduce((most, line) => Math.max(most, line.endMs), 0);
-    const proposal = this.assistant
-      ? (this.keptFor(encounter.id, upToMs) ??
-        (await this.byAssistant(encounter, kept, requester)))
+    // AS-435. Nothing new said AND nobody relabelled a line (AS-317).
+    const heard = `${upToMs}|${kept.map((line) => `${line.startMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}`).join(',')}`; // prettier-ignore
+    const fromMemory = this.assistant
+      ? this.keptFor(encounter.id, heard)
       : null;
-    if (proposal) this.keep(encounter.id, upToMs, proposal);
-    const read = proposal ?? readConsultationByRules(sentences);
+    const proposal = this.assistant
+      ? (fromMemory ?? (await this.byAssistant(encounter, kept, requester)))
+      : null;
+    if (proposal && !fromMemory) this.keep(encounter.id, heard, proposal);
+    // AS-432. The assistant on for this and unable to read: nothing is
+    // proposed — the rules do not stand in, they read worse what is not now.
+    const read = this.assistant
+      ? (proposal ?? readConsultationByRules([]))
+      : readConsultationByRules(sentences);
     // AS-433. Counts and the reader: never a line, a phrase or a value.
     this.logger.log(
       {
         encounter_id: encounter.id,
-        assistant_reader: proposal ? 'assistant' : 'rules',
+        assistant_reader: this.assistant ? 'assistant' : 'rules',
+        assistant_read: this.assistant ? proposal !== null : true,
         assistant_values: Object.keys(read.values).length,
         assistant_repeated: read.repeated.length,
         assistant_lines: sentences.length,
       },
       'assistant consultation vitals read',
     );
-    const { roles, ...rest } = read;
     return {
-      ...rest,
-      reader: proposal ? 'assistant' : 'rules',
+      values: read.values,
+      heightPosition: read.heightPosition,
+      unclear: read.unclear,
+      doubtful: read.doubtful,
+      repeated: read.repeated,
+      reader: this.assistant ? 'assistant' : 'rules',
       demo: proposal !== null && this.demo,
-      lines: sentences.map((line, at) => ({
-        startMs: line.startMs,
-        endMs: line.endMs,
-        text: line.text,
-        role: roles[at] ?? null,
-        voice: voiceOf(line),
-      })),
       upToMs,
     };
   }
 
-  /** AS-429, AS-432. The assistant's reading, or null: then the rules read. */
+  /** AS-429, AS-432. The assistant's reading, or null: then nothing is proposed. */
   private async byAssistant(
     encounter: CodingEncounter,
     lines: readonly HeardLine[],
@@ -195,7 +201,7 @@ export class ConsultationVitalsReadingService {
           encounter_id: encounter.id,
           error_code: error instanceof DomainError ? error.code : 'UNEXPECTED',
         },
-        'assistant consultation vitals read by the rules',
+        'assistant consultation vitals not read: nothing proposed',
       );
       return null;
     } finally {
@@ -205,20 +211,20 @@ export class ConsultationVitalsReadingService {
 
   private keptFor(
     encounterId: string,
-    upToMs: number,
+    heard: string,
   ): ConsultationVitalsProposal | null {
     const kept = this.kept.get(encounterId);
-    if (!kept || kept.upToMs !== upToMs) return null;
+    if (!kept || kept.heard !== heard) return null;
     return Date.now() - kept.at <= KEPT_READING_MS ? kept.proposal : null;
   }
 
   private keep(
     encounterId: string,
-    upToMs: number,
+    heard: string,
     proposal: ConsultationVitalsProposal,
   ): void {
     this.kept.delete(encounterId);
-    this.kept.set(encounterId, { upToMs, at: Date.now(), proposal });
+    this.kept.set(encounterId, { heard, at: Date.now(), proposal });
     while (this.kept.size > KEPT_READINGS) {
       this.kept.delete(this.kept.keys().next().value!);
     }

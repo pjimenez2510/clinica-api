@@ -3538,8 +3538,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   encendido allí y la atención admitiendo contenido, el sistema DEBERÁ leer
   la transcripción guardada de la **consulta** —nunca la de la preparación—
   y responder la propuesta con la forma de AS-245 (`values`, `unclear`,
-  `doubtful`, `repeated`, `lines`, `reader`, `upToMs`), cada valor con
-  `voice` (AS-431), sin guardar nada en la toma (P1), en `no-store`, con el
+  `doubtful`, `repeated`, `reader`, `upToMs`), cada valor con
+  `voice` (AS-431) —sin las líneas de la transcripción, que la pantalla no
+  usa y ya se leen por la escucha—, sin guardar nada en la toma (P1), en `no-store`, con el
   tope de 30 por minuto. SI quien pide no es el profesional de la atención,
   ENTONCES DEBERÁ responder 403 `ASSISTANT_NOT_ENCOUNTER_OWNER`; SI la
   atención no está a su alcance, 404 `ASSISTANT_ENCOUNTER_NOT_FOUND`; SI ya no
@@ -3567,19 +3568,25 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «pesaba», «le salió»…), de otra persona («mi», «su» o «tu» seguido de un
   familiar), de una meta («tiene que», «debe», «meta», «menos de», «por
   debajo», «máximo», «lo normal»…) o de una dosis («mg», «miligramos»,
-  «tableta», «gotas», «cada», «al día», «dosis»…). La lista vive en
-  `consultation-vitals.ts` y sólo se amplía.
+  «tableta», «gotas», «cada», «al día», «dosis»…); o (e) es una pregunta
+  («¿Usted pesa 80 kilos?»). La lista vive en `consultation-vitals.ts` y
+  sólo se amplía.
 - **AS-431** — Cada valor propuesto, dudoso o repetido DEBERÁ llevar quién
   lo dijo según la huella (`voice`): `PHYSICIAN` sólo cuando su línea lleva
   la etiqueta `PROFESSIONAL` puesta por la huella (fuente `MODEL`) de quien
   abrió la escucha, que es el profesional de la atención (AS-045); en
   cualquier otro caso —sin huella, etiquetada a mano, o `PATIENT`— `null`,
-  sin deducirlo por lo dicho (D-286 §6).
+  sin deducirlo por lo dicho (D-286 §6). Una línea con una pregunta seguida
+  de otra frase («¿Cuánto pesa? Ochenta kilos.») puede llevar dos voces:
+  ninguna de sus frases DEBERÁ llevar la etiqueta de la línea.
   > **Falta esquema.** «Enfermería» y «Otro profesional» necesitan la huella
   > de esas personas en la escucha de la consulta; hoy sólo va la de quien la
   > abre (AS-314). Hasta entonces, sus valores van sin etiqueta.
-- **AS-432** — SI el asistente no puede leer (AS-251) o está apagado para
-  esto —`ASSISTANT_CONSULTATION_VITALS_REMOTE` distinto de `true`, apagado de
+- **AS-432** — SI el asistente está encendido para esto y no puede leer
+  (plazo, seudonimizador, proveedor), ENTONCES NO DEBERÁ proponerse nada:
+  las reglas no lo sustituyen, porque leen peor lo que no es de ahora
+  (revisión del 18-10-2026). SI está apagado para esto
+  —`ASSISTANT_CONSULTATION_VITALS_REMOTE` distinto de `true`, apagado de
   fábrica hasta medir SC-109 con el proveedor—, ENTONCES las reglas de AS-251 DEBERÁN leer **sólo** las frases que
   la huella etiquetó `PROFESSIONAL` (fuente `MODEL`) y que AS-430 (b) y (d)
   no excluyen; sin huella, la lectura por reglas NO DEBERÁ proponer nada
@@ -3589,7 +3596,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   lleva el lector y los recuentos, nunca una frase ni un valor (AS-252). Antes
   de que la conversación salga a un proveedor, DEBERÁ quedar en la bitácora
   `EXPORT` de `assistant_consultation_vitals_reading` con quién pidió
-  (EN-122).
+  (EN-122); y toda lectura —del modelo, de las reglas o de memoria— DEBERÁ
+  dejar antes `READ` de `assistant_listening`, como leer la transcripción.
 - **AS-434** — Si el mismo signo se dice con dos valores distintos en
   frases que AS-430 no excluye, el sistema DEBERÁ proponerlo como repetido
   (AS-365) y NO DEBERÁ elegir ninguno; una presión se juzga entera. SI el
@@ -3598,8 +3606,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   proponerse ni ofrecerse para elegir: queda entre los nombrados sin valor
   (`unclear`), y se escribe a mano.
 - **AS-435** — La misma conversación leída otra vez sin nada nuevo dicho
-  DEBERÁ responderse de memoria durante 10 minutos, como la preparación, sin
-  pagarla de nuevo.
+  DEBERÁ responderse de memoria durante 10 minutos desde que se leyó, como la
+  preparación, sin pagarla de nuevo; SI desde entonces cambió quién dijo una
+  línea (AS-317), ENTONCES DEBERÁ leerse de nuevo.
 - **AS-436** _(solo servidor, fuera del verify)_ — El arnés
   (`pnpm eval:signos-consulta`) DEBERÁ medir, con la misma función que la
   ruta, el set inventado de consultas con trampas —valores de antes, de un
@@ -3610,13 +3619,19 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   la pantalla DEBERÁ pedir la lectura de AS-427 en paralelo a la nota, sin
   esperar por ella para «Firmar», y guardarla en la memoria de la página hasta
   que se abra Signos; SI falla o responde 404, ENTONCES Signos DEBERÁ quedar
-  como estaba, sin aviso (AS-259). Mientras haya una propuesta sin revisar, la
+  como estaba, sin aviso (AS-259). Sólo DEBERÁ valer la última parada: una
+  respuesta anterior que llega tarde no la pisa, y una lectura posterior
+  vacía o fallida DEBERÁ deshacer lo que la anterior propuso y nadie
+  confirmó. Mientras haya una propuesta sin revisar, la
   pestaña Signos DEBERÁ llevar un punto.
 - **AS-438** _(solo interfaz)_ — Al abrir Signos, la propuesta DEBERÁ llenar
   **sólo las casillas vacías**, punteada y con su frase y «Médico» cuando
   `voice` es `PHYSICIAN`, como la preparación (AS-257); en una casilla con
   valor —tecleado o ya guardado— NO DEBERÁ tocarla y, si el valor dicho es
-  otro, DEBERÁ decir junto a ella «En la consulta se dijo N» con su frase.
+  otro, DEBERÁ decir junto a ella «En la consulta se dijo N» con su frase. La
+  presión es una toma: con una de sus dos casillas con valor, NO DEBERÁ
+  proponerse ninguna. Un signo repetido (AS-434) NO DEBERÁ elegirse ni con un
+  toque: su casilla queda vacía y se dicen sus dos frases.
   Con la toma ya guardada, DEBERÁ ofrecer «Revisar lo dicho en la consulta»,
   que abre «Corregir la toma» con la propuesta. Nada DEBERÁ guardarse sin
   «Guardar signos», que firma quien lo pulsa (EN-143).
