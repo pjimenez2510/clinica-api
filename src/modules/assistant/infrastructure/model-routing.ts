@@ -13,6 +13,13 @@ export const PROVIDER_CHAIN: readonly Exclude<ProviderName, 'fake'>[] = [
 ];
 
 /**
+ * AS-439 (D-286 §5, §7). The consultation read for Signos only by the
+ * provider measured on the reserved set: with it down, nothing is proposed —
+ * no unmeasured provider stands in.
+ */
+export const CONSULTATION_VITALS_PROVIDERS: readonly Exclude<ProviderName, 'fake'>[] = ['gemini']; // prettier-ignore
+
+/**
  * Gemini: `gemini-3.8-flash` on both tiers, what SigmAI ran (E-050) and the
  * author preferred. Its quality stayed unmeasured there: 18 of 23 calls were
  * 503 for high demand, which is exactly what the fallback is for.

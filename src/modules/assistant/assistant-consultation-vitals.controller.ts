@@ -53,7 +53,7 @@ export class AssistantConsultationVitalsController {
   @Header('Cache-Control', 'no-store')
   @RequirePermission('assistant:use', 'query')
   @Throttle({ long: { ttl: 60_000, limit: 30 } })
-  // Above the 20 s the assistant is waited for, so the rules answer.
+  // Above the 20 s the assistant is waited for, so the answer is always ours.
   @Timeout(30_000)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Leer la consulta escuchada como propuesta para la toma de signos; no guarda nada' }) // prettier-ignore

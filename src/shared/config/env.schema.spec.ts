@@ -281,7 +281,19 @@ describe('validateEnv', () => {
       expect(() =>
         validateEnv({ ...on, ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true' }),
       ).toThrow(/ASSISTANT_ALLOW_REMOTE/);
-      expect(() => validateEnv(on)).toThrow(/ASSISTANT_CONSULTATION_VITALS/);
+      const both = () => validateEnv(on);
+      expect(both).toThrow(/ASSISTANT_CONSULTATION_VITALS_REMOTE=true y ASSISTANT_ALLOW_REMOTE=true/); // prettier-ignore
+    });
+
+    it('AS-439 refuses to start with the model reader on and no key of the measured provider', () => {
+      const reader = { ...on, ASSISTANT_ALLOW_REMOTE: 'true', ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true' }; // prettier-ignore
+      expect(() =>
+        validateEnv({ ...reader, ASSISTANT_ANTHROPIC_API_KEY: 'k' }),
+      ).toThrow(/ASSISTANT_GEMINI_API_KEY/);
+      // Control: with the measured provider's key it starts.
+      expect(() =>
+        validateEnv({ ...reader, ASSISTANT_GEMINI_API_KEY: 'k' }),
+      ).not.toThrow();
     });
 
     it('AS-439 starts off, with the model reader, or with the demonstration', () => {
@@ -294,6 +306,7 @@ describe('validateEnv', () => {
         ...on,
         ASSISTANT_ALLOW_REMOTE: 'true',
         ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true',
+        ASSISTANT_GEMINI_API_KEY: 'k',
       });
       expect(model.ASSISTANT_CONSULTATION_VITALS).toBe(true);
       // The demonstration (the walks) is not the rules, and has no network.

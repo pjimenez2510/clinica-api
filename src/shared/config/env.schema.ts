@@ -575,12 +575,15 @@ export function validateEnv(raw: Record<string, unknown>): Env {
           !env.ASSISTANT_CONSULTATION_VITALS_REMOTE &&
             'ASSISTANT_CONSULTATION_VITALS_REMOTE=true',
           !env.ASSISTANT_ALLOW_REMOTE && 'ASSISTANT_ALLOW_REMOTE=true',
+          // Only the measured provider reads it: without its key, nobody.
+          env.ASSISTANT_GEMINI_API_KEY === undefined &&
+            'ASSISTANT_GEMINI_API_KEY',
         ].filter((need): need is string => need !== false);
         if (missing.length > 0) {
           ctx.addIssue({
             code: 'custom',
             path: ['ASSISTANT_CONSULTATION_VITALS'],
-            message: `los signos de la consulta sólo los lee el modelo medido, nunca las reglas solas (falta ${missing.join(' y ')}): apáguelo o encienda el lector del modelo`,
+            message: `los signos de la consulta sólo los lee el modelo medido (Gemini), nunca las reglas solas ni otro proveedor (falta ${missing.join(' y ')}): apáguelo o encienda el lector del modelo`,
           });
         }
       }

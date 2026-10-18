@@ -3639,12 +3639,18 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   que abre «Corregir la toma» con la propuesta. Nada DEBERÁ guardarse sin
   «Guardar signos», que firma quien lo pulsa (EN-143).
 - **AS-439** _(solo servidor)_ — SI `ASSISTANT_CONSULTATION_VITALS` es
-  `true` y la lectura no la hace el modelo —`ASSISTANT_CONSULTATION_VITALS_REMOTE`
-  o `ASSISTANT_ALLOW_REMOTE` distintos de `true`—, ENTONCES la API NO DEBERÁ
-  arrancar, y DEBERÁ decir qué falta: las reglas solas de AS-432 NO DEBERÁN
-  leer nunca los signos de la consulta en una instalación, porque en el
-  segundo reservado mezclaron valores (D-286 §7). El modo de demostración
-  (AS-029), que no son las reglas y no sale de la máquina, sí arranca.
+  `true` y la lectura no la hace el modelo medido —`ASSISTANT_CONSULTATION_VITALS_REMOTE`
+  o `ASSISTANT_ALLOW_REMOTE` distintos de `true`, o sin
+  `ASSISTANT_GEMINI_API_KEY`—, ENTONCES la API NO DEBERÁ arrancar, y DEBERÁ
+  decir qué falta: las reglas solas de AS-432 NO DEBERÁN leer nunca los
+  signos de la consulta en una instalación, porque en el segundo reservado
+  mezclaron valores (D-286 §7). La lectura DEBERÁ hacerla **sólo** el
+  proveedor medido en el reservado (Gemini, `CONSULTATION_VITALS_PROVIDERS`):
+  SI no responde, ENTONCES NO DEBERÁ leer otro de la cadena, y no se propone
+  nada (AS-432). Y el interruptor DEBERÁ quedar apagado donde no lee el
+  asistente, aunque la guarda se saltara. El modo de demostración (AS-029),
+  que no son las reglas y no sale de la máquina, sí arranca: lo usan los
+  recorridos, y no admite producción ni claves.
 
 ---
 

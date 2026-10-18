@@ -23,18 +23,22 @@ export interface ChainConfig {
 export function buildProviderChain(
   config: ChainConfig,
   fetcher: typeof fetch = fetch,
+  // AS-439. A reading measured with some providers only is built with them.
+  only: readonly (typeof PROVIDER_CHAIN)[number][] = PROVIDER_CHAIN,
 ): LlmProvider[] {
   if (!config.allowRemote) return [];
-  return PROVIDER_CHAIN.flatMap((name): LlmProvider[] => {
-    const key = config.keys[name];
-    if (!key) return [];
-    switch (name) {
-      case 'gemini':
-        return [new GeminiProvider(key, fetcher)];
-      case 'anthropic':
-        return [AnthropicProvider.withKey(key)];
-      case 'openai':
-        return [new OpenAiProvider(key, fetcher)];
-    }
-  });
+  return PROVIDER_CHAIN.filter((name) => only.includes(name)).flatMap(
+    (name): LlmProvider[] => {
+      const key = config.keys[name];
+      if (!key) return [];
+      switch (name) {
+        case 'gemini':
+          return [new GeminiProvider(key, fetcher)];
+        case 'anthropic':
+          return [AnthropicProvider.withKey(key)];
+        case 'openai':
+          return [new OpenAiProvider(key, fetcher)];
+      }
+    },
+  );
 }
