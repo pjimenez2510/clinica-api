@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { AccessAuditEntry } from '../../../shared/audit/access-audit.port';
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { InvalidRucError } from '../../../shared/domain/value-objects/ruc.vo';
 import {
   EstablishmentNotFoundError,
@@ -141,6 +142,12 @@ function makeDouble(answers: Answers): {
       note('siteHasEncounters', siteId);
       return Promise.resolve(answers.siteHasEncounters ?? false);
     },
+    listHeldSites: (scope: SiteScopeFilter, userId: string, today: string) => {
+      note('listHeldSites', scope, userId, today);
+      return Promise.resolve([
+        { id: SITE.id, name: SITE.name, scheduledToday: true },
+      ]);
+    },
   };
 
   return { repository, calls };
@@ -150,18 +157,25 @@ describe('OrganizationService', () => {
   let answers: Answers;
   let entries: AccessAuditEntry[];
 
+  let now: Date;
+
   const build = () => {
     const { repository, calls } = makeDouble(answers);
-    const service = new OrganizationService(repository, {
-      record: (entry) => {
-        entries.push(entry);
-        return Promise.resolve();
+    const service = new OrganizationService(
+      repository,
+      {
+        record: (entry) => {
+          entries.push(entry);
+          return Promise.resolve();
+        },
       },
-    });
+      () => now,
+    );
     return { service, calls };
   };
 
   beforeEach(() => {
+    now = new Date();
     entries = [];
     answers = {
       findEstablishment: ESTABLISHMENT,
@@ -678,6 +692,36 @@ describe('OrganizationService', () => {
 
       const update = calls.find((call) => call.method === 'updateSite');
       expect(update?.args[1]).not.toHaveProperty('mspUnicode');
+    });
+  });
+  describe("OR-044 the caller's own sites", () => {
+    it("OR-044 asks for the sites in the caller's scope on the clinic's day, not the server's", async () => {
+      // 03:00 UTC is still the evening before in Guayaquil (UTC-5): the
+      // day handed to the repository must be that one.
+      now = new Date();
+      now.setUTCHours(3, 0, 0, 0);
+      const utcDay = now.toISOString().slice(0, 10);
+      const { service, calls } = build();
+
+      const sites = await service.listHeldSites('user-1', ['site-1']);
+
+      expect(sites).toEqual([
+        { id: SITE.id, name: SITE.name, scheduledToday: true },
+      ]);
+      const call = calls.find((c) => c.method === 'listHeldSites')!;
+      expect(call.args.slice(0, 2)).toEqual([['site-1'], 'user-1']);
+      expect(call.args[2]).toBe(clinicalDateOf(now));
+      expect(call.args[2]).not.toBe(utcDay);
+    });
+
+    it('OR-044 passes a clinic-wide scope through as such', async () => {
+      const { service, calls } = build();
+
+      await service.listHeldSites('user-1', 'all');
+
+      expect(calls.find((c) => c.method === 'listHeldSites')!.args[0]).toBe(
+        'all',
+      );
     });
   });
 });
