@@ -116,7 +116,9 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:dice|dijo|dicen|segun|me cuenta|cuenta que|refiere|habitualmente|normalmente|usualmente|generalmente|siempre|a veces|promedio|cuando|sube|subio|sube a|baja a|bajo a|llega a|llego a|se le sube|se le baja)\b/,
   // A target said as a wish, or for the next visit.
   /\b(?:la idea es|procure|trate de|tratemos|quisieramos|queremos|quiero|que este en|que se mantenga|que no pase|proximo control|siguiente control|proxima cita|proxima consulta|para el control|para la proxima)\b/,
-  /\b(?:bajar|subir|bajemos|subamos|baje|suba|bajara|subira|bajando|subiendo)\b/,
+  /\b(?:bajar|subir|bajemos|subamos|baje|suba|bajara|subira|bajando|subiendo|bajado|subido|deseable|esperado|esperada|seria lo)\b/,
+  // Before: what the patient usually has, brought, or came with.
+  /\b(?:habitual|habitualmente|traia|traido|venia|vino con|al ingreso|ingreso|otra cita|de base|basal)\b/,
   // A medicine named for what it is given, even without its unit.
   /\b(?:le receto|le recete|receto|le doy|le dejo|le indico|le mando|tome|tomando|tomaba|se toma|enalapril|losartan|amlodipino|metformina|paracetamol|ibuprofeno|amoxicilina|insulina|aspirina|omeprazol|hidroclorotiazida|atenolol|carvedilol|levotiroxina)\b/,
   // Another person: someone of another visit. «Mamá» and «el bebé» stay:
@@ -186,17 +188,17 @@ const PROFESSIONALS = new Set<ConsultationRole>([
 
 /**
  * AS-250, AS-431. Each sentence of the consultation, with the label of its
- * line. A line with a question and another sentence after it may hold two
- * voices («¿Cuánto pesa? Ochenta kilos.»): none of its sentences takes the
- * line's label, so nothing in it is called the physician's by a guess.
+ * line. A line with a question and another sentence, in either order, may
+ * hold two voices («¿Cuánto pesa? Ochenta kilos.», «Peso 92 kilos. ¿Está
+ * bien, doctor?»): none of its sentences takes the line's label, so nothing
+ * in it is called the physician's by a guess.
  */
 export function heardSentencesOf(lines: readonly HeardLine[]): HeardLine[] {
   return lines.flatMap((line) => {
     const sentences = sentencesOf([line]);
-    const twoVoices = sentences.some(
-      (sentence, at) =>
-        at < sentences.length - 1 && QUESTION.test(sentence.text),
-    );
+    const twoVoices =
+      sentences.length > 1 &&
+      sentences.some((sentence) => QUESTION.test(sentence.text));
     return sentences.map((sentence) => ({
       ...sentence,
       speaker: twoVoices ? null : (line.speaker ?? null),

@@ -80,6 +80,11 @@ describe('AS-430 trapIn: the closed list of what is not a reading of now', () =>
     'Si sigue con temperatura de 39 me llama.',
     'El niño de la otra consulta pesa 20 kilos.',
     'La hemoglobina glicosilada está en 7.5.',
+    'Su presión habitual 150 sobre 90.',
+    'Presión 150 sobre 90, la que traía.',
+    'Presión 120 sobre 80 sería lo deseable.',
+    'Temperatura 39 al ingreso.',
+    'Peso 90 kilos, ha subido.',
   ])('AS-430 (d) «%s» is a trap', (text) => {
     expect(trapIn(text)).toBe(true);
   });
@@ -365,11 +370,20 @@ describe('heardSentencesOf', () => {
     expect(readConsultationByRules(sentences).values).toEqual({});
   });
 
-  it('AS-431 each sentence keeps the voiceprint label of its line', () => {
+  it('AS-431 the question after the answer too: «Peso 92 kilos. ¿Está bien, doctor?» takes no label and gives no value', () => {
     const sentences = heardSentencesOf([
-      { startMs: 0, endMs: 6_000, text: 'Pulso 80. ¿Le duele?', speaker: 'PROFESSIONAL', speakerSource: 'MODEL' }, // prettier-ignore
+      { startMs: 0, endMs: 4_000, text: 'Peso 92 kilos. ¿Está bien eso, doctor?', speaker: 'PROFESSIONAL', speakerSource: 'MODEL' }, // prettier-ignore
+    ]);
+    expect(sentences.every((each) => each.speaker === null)).toBe(true);
+    expect(readConsultationByRules(sentences).values).toEqual({});
+  });
+
+  it('AS-431 control positivo: a line of statements alone keeps the voiceprint label on each sentence', () => {
+    const sentences = heardSentencesOf([
+      { startMs: 0, endMs: 6_000, text: 'Ahora le tomo la presión. Presión 130 sobre 85.', speaker: 'PROFESSIONAL', speakerSource: 'MODEL' }, // prettier-ignore
     ]);
     expect(sentences).toHaveLength(2);
     expect(sentences.every((each) => each.speaker === 'PROFESSIONAL')).toBe(true); // prettier-ignore
+    expect(readConsultationByRules(sentences).values.systolicBp?.voice).toBe('PHYSICIAN'); // prettier-ignore
   });
 });

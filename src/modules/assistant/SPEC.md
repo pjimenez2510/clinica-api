@@ -3576,9 +3576,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   la etiqueta `PROFESSIONAL` puesta por la huella (fuente `MODEL`) de quien
   abrió la escucha, que es el profesional de la atención (AS-045); en
   cualquier otro caso —sin huella, etiquetada a mano, o `PATIENT`— `null`,
-  sin deducirlo por lo dicho (D-286 §6). Una línea con una pregunta seguida
-  de otra frase («¿Cuánto pesa? Ochenta kilos.») puede llevar dos voces:
-  ninguna de sus frases DEBERÁ llevar la etiqueta de la línea.
+  sin deducirlo por lo dicho (D-286 §6). Una línea con una pregunta y otra
+  frase, en cualquier orden («¿Cuánto pesa? Ochenta kilos.», «Peso 92 kilos.
+  ¿Está bien, doctor?»), puede llevar dos voces: ninguna de sus frases
+  DEBERÁ llevar la etiqueta de la línea.
   > **Falta esquema.** «Enfermería» y «Otro profesional» necesitan la huella
   > de esas personas en la escucha de la consulta; hoy sólo va la de quien la
   > abre (AS-314). Hasta entonces, sus valores van sin etiqueta.

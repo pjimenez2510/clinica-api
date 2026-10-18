@@ -214,13 +214,21 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
     expect(
       await prisma.accessAudit.count({ where: { resourceType: 'assistant_consultation_vitals_reading', resourceId: encounterId, action: 'EXPORT', userId: doctor.userId } }), // prettier-ignore
     ).toBe(1);
+    // AS-433. Reading it is reading the transcript; again from memory (AS-435), again a READ and no new export.
+    const reads = () => prisma.accessAudit.count({ where: { resourceType: 'assistant_listening', resourceId: encounterId, action: 'READ', userId: doctor.userId } }); // prettier-ignore
+    expect(await reads()).toBe(1);
+    await readFor(encounterId, doctor.token).expect(200);
+    expect(await reads()).toBe(2);
+    expect(
+      await prisma.accessAudit.count({ where: { resourceType: 'assistant_consultation_vitals_reading', resourceId: encounterId, action: 'EXPORT' } }), // prettier-ignore
+    ).toBe(1);
 
     // Control: «Guardar signos», by the taking's route, does write.
     await request(app.getHttpServer()).put(`/api/v1/encounters/${encounterId}/vitals`).set('Authorization', `Bearer ${doctor.token}`).send({ systolicBp: 130, diastolicBp: 85 }).expect(200); // prettier-ignore
     expect(await prisma.encounterVitals.findUnique({ where: { encounterId } })).not.toBeNull(); // prettier-ignore
   });
 
-  it('AS-427 refuses another physician of the same site and nursing, with the attention’s professional as control', async () => {
+  it('AS-427 AS-433 refuses another physician of the same site and nursing, with the attention’s professional as control, and trails nothing of theirs', async () => {
     await authorizeRecording(prisma, patientId, doctor.userId);
     await heard();
 
@@ -230,7 +238,7 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
     // Nursing takes the vitals (`assistant:dictate-vitals`), not the consultation.
     await readFor(encounterId, nurse.token).expect(403);
     expect(
-      await prisma.accessAudit.count({ where: { resourceType: 'assistant_consultation_vitals_reading', resourceId: encounterId, userId: { in: [colleague.userId, nurse.userId] } } }), // prettier-ignore
+      await prisma.accessAudit.count({ where: { resourceType: { in: ['assistant_consultation_vitals_reading', 'assistant_listening'] }, resourceId: encounterId, userId: { in: [colleague.userId, nurse.userId] } } }), // prettier-ignore
     ).toBe(0);
   });
 
