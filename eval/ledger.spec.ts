@@ -12,12 +12,7 @@ import { spendingMonthStart } from '../src/modules/assistant/domain/spending.ts'
 import { FakeLlmProvider } from '../src/modules/assistant/infrastructure/fake-llm.provider.ts';
 
 import { caseText } from './case-text.ts';
-import {
-  consultationVitalsCapUsd,
-  EVAL_PROVIDER_CAP_USD,
-  FileAiRunStore,
-  ProviderCapStore,
-} from './ledger.ts';
+import { FileAiRunStore, ProviderCapStore } from './ledger.ts';
 import {
   ceilingFrom,
   EVAL_CEILING_CAP_USD,
@@ -219,59 +214,7 @@ describe('spending of the harness', () => {
     await routingOn(capped(3), allowed, () => now).generate(request);
     expect(allowed.calls).toHaveLength(1);
   });
-
-  it('AS-098 D-286 §7 gives Gemini one dollar more than its 3.39 USD only for the consultation vitals; every other provider keeps 2', async () => {
-    expect(EVAL_PROVIDER_CAP_USD).toBe(2);
-    for (const other of ['anthropic', 'openai', 'fake']) {
-      expect(consultationVitalsCapUsd(other)).toBe(EVAL_PROVIDER_CAP_USD);
-    }
-    const cap = consultationVitalsCapUsd('gemini');
-    expect(cap).toBeCloseTo(3.39 + 1, 6);
-
-    const now = new Date();
-    const at = async (spent: number) => {
-      const ledger = new FileAiRunStore(
-        mkdtempSync(join(tmpdir(), 'eval-ledger-')),
-      );
-      await ledger.record({ ...EARLIER, provider: 'fake', costUsd: spent, worstCaseUsd: spent, startedAt: now }, null); // prettier-ignore
-      return new ProviderCapStore(ledger, ledger, 'fake', cap, 100);
-    };
-    // At the dollar's end, the next attempt is refused.
-    const refused = new FakeLlmProvider([{ kind: 'answer', text: '{"code":"R51.X"}' }]); // prettier-ignore
-    await expect(
-      routingOn(await at(cap - 0.0005), refused, () => now).generate(request),
-    ).rejects.toBeInstanceOf(AssistantSpendingCeilingReachedError);
-    expect(refused.calls).toHaveLength(0);
-    // Positive control: where Gemini stood (3.39 USD), it is admitted.
-    const allowed = new FakeLlmProvider([{ kind: 'answer', text: '{"code":"R51.X"}' }]); // prettier-ignore
-    await routingOn(await at(3.39), allowed, () => now).generate(request);
-    expect(allowed.calls).toHaveLength(1);
-  });
 });
-
-const EARLIER = {
-  requestId: 'earlier',
-  attempt: 1,
-  provider: 'fake',
-  model: 'fake-quality',
-  tier: 'quality',
-  purpose: 'eval-nota',
-  promptVersion: 'v1',
-  outcome: 'ok',
-  httpStatus: 200,
-  inputTokens: 1,
-  outputTokens: 1,
-  cacheReadTokens: null,
-  cacheWriteTokens: null,
-  reasoningTokens: null,
-  costUsd: 0,
-  worstCaseUsd: 0,
-  priceValidFrom: FAKE_PRICES[0]!.validFrom,
-  latencyMs: 1,
-  startedAt: new Date(0),
-  fallbackFrom: null,
-  encounterId: null,
-} as const;
 
 function routingOn(
   store: ProviderCapStore,

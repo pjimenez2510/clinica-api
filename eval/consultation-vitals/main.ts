@@ -26,7 +26,7 @@ import {
 import { caseText } from '../case-text.ts';
 import { CASES_DIR } from '../cases.ts';
 import {
-  consultationVitalsCapUsd,
+  EVAL_PROVIDER_CAP_USD,
   FileAiRunStore,
   ledgerDirFrom,
   ProviderCapStore,
@@ -128,8 +128,9 @@ async function main(): Promise<void> {
     if (ceilingUsd === undefined) throw new Error('Sin ASSISTANT_MONTHLY_SPEND_CEILING_USD no hay ninguna llamada (AS-017)'); // prettier-ignore
     const ledger = new FileAiRunStore(ledgerDirFrom(process.env));
     const before = new ProviderCapStore(ledger, ledger, measured.name, 0, 0).spentByProvider(); // prettier-ignore
-    // D-241, D-286 §7: Gemini one dollar more than it had spent, only here.
-    const providerCap = consultationVitalsCapUsd(measured.name);
+    // D-241. D-286 §7 gave Gemini one dollar more for ONE run (4.39 USD,
+    // commit 3de38303, measured in d96a68b7); back to the cap since.
+    const providerCap = EVAL_PROVIDER_CAP_USD;
     if (before >= providerCap) throw new Error(`${measured.name} ya gastó su tope de ${providerCap} USD (D-241, D-286 §7)`); // prettier-ignore
     const cap = Math.min(before + budget, providerCap);
     const store = new ProviderCapStore(ledger, ledger, measured.name, cap, ceilingUsd); // prettier-ignore
