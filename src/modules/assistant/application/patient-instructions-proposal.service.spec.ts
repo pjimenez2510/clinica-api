@@ -122,6 +122,8 @@ describe('AS-411 the proposal of the sheet', () => {
         returnWhen: 'Vuelva en una semana.',
       },
       dropped: 1,
+      repeated: 0,
+      colloquial: [],
     });
   });
 

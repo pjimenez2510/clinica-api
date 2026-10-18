@@ -161,20 +161,42 @@ export function medicationOf(line: IssuedLine): SheetMedication {
 }
 
 /**
- * AS-407. The sheet before anyone saved it: the warning signs the physician
- * already wrote in the issued recetas (PR-038), one per line and as written,
- * and the other three sections empty for the physician or the model.
+ * AS-448. What a sentence says, for telling a repeat: without case, accents
+ * or signs, but with its figures whole — «1,5 litros» is not «15 litros» and
+ * «2-3 veces» is not «23 veces» (clinical review).
+ */
+export function sayingOf(text: string): string {
+  const folded = text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+  return (folded.match(/\d+(?:[.,]\d+)?|\p{L}+/gu) ?? [])
+    .map((token) => token.replace(',', '.'))
+    .join(' ');
+}
+
+/**
+ * AS-407, AS-448. The sheet before anyone saved it: the warning signs the
+ * physician already wrote in the issued recetas (PR-038), one per line and
+ * as written, a line said twice only once; the other three sections empty
+ * for the physician or the model. A line is never reworded: «Acuda a
+ * emergencias si…» says where to go (clinical review, D-290 §7).
  */
 export function initialText(
   warningSigns: readonly (string | null)[],
 ): SheetText {
+  const said = new Set<string>();
+  const lines: string[] = [];
+  for (const written of warningSigns.map(asWritten)) {
+    for (const line of written?.split('\n') ?? []) {
+      const sign = line.trim();
+      const saying = sayingOf(sign);
+      if (saying === '' || said.has(saying)) continue;
+      said.add(saying);
+      lines.push(sign);
+    }
+  }
   return {
     condition: '',
     avoid: '',
-    warningSigns: warningSigns
-      .map(asWritten)
-      .filter((sign): sign is string => sign !== null)
-      .join('\n'),
+    warningSigns: lines.join('\n'),
     returnWhen: '',
   };
 }

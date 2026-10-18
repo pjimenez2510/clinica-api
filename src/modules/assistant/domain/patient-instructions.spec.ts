@@ -114,6 +114,26 @@ describe('AS-407 the sheet before anyone saved it', () => {
     });
   });
 
+  it('AS-407 AS-448 a sign written twice, in two recetas or in one, stays once, in its order and as written', () => {
+    expect(
+      initialText([
+        'Acuda a emergencias si tiene dificultad para respirar.\nFiebre alta',
+        'fiebre ALTA.',
+        'Regrese si la fiebre dura más de 3 días',
+        'Fiebre alta\nRegrese si la fiebre dura más de 3 días',
+      ]).warningSigns,
+    ).toBe(
+      'Acuda a emergencias si tiene dificultad para respirar.\nFiebre alta\nRegrese si la fiebre dura más de 3 días',
+    );
+  });
+
+  it('AS-448 «2-3 veces» is not «23 veces»: figures keep the lines apart (control)', () => {
+    expect(
+      initialText(['Vómitos 2-3 veces al día', 'Vómitos 23 veces al día'])
+        .warningSigns,
+    ).toBe('Vómitos 2-3 veces al día\nVómitos 23 veces al día');
+  });
+
   it('AS-407 without a receta every section starts empty', () => {
     expect(initialText([])).toEqual({
       condition: '',

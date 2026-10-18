@@ -1,4 +1,4 @@
-import type { SheetText } from './patient-instructions';
+import { sayingOf, type SheetText } from './patient-instructions';
 import { foldText } from './problem-coding';
 
 /**
@@ -18,6 +18,10 @@ export interface BackedSheet {
   text: SheetText;
   /** AS-414. How many sentences the barriers took out. */
   dropped: number;
+  /** AS-448. How many said again what their section already said. */
+  repeated: number;
+  /** AS-449. The colloquial words the kept sentences say, for the physician. */
+  colloquial: string[];
 }
 
 const SECTIONS = ['condition', 'avoid', 'warningSigns', 'returnWhen'] as const;
@@ -95,6 +99,22 @@ export function recetaWords(genericNames: readonly string[]): string[] {
   return genericNames.map((name) => wordsOf(name)[0] ?? '').filter(Boolean);
 }
 
+/**
+ * AS-449 (D-290 §2, §8). Words for the body that are not said to a patient on
+ * paper. Closed: a list that grows by guessing would flag ordinary words.
+ * Named for the physician to change, never removed nor replaced: the
+ * sentence may be a useful instruction (clinical review).
+ */
+const COLLOQUIAL = ['pis', 'pipí', 'popó', 'caca', 'panza', 'guata', 'chichi', 'potito']; // prettier-ignore
+const COLLOQUIAL_BY_FOLD = new Map(COLLOQUIAL.map((word) => [foldText(word), word])); // prettier-ignore
+
+/** AS-449. The listed words a text says, as whole words: «piso» is not «pis». */
+export function colloquialIn(text: string): string[] {
+  return wordsOf(text)
+    .map((word) => COLLOQUIAL_BY_FOLD.get(word))
+    .filter((word): word is string => word !== undefined);
+}
+
 /** AS-412. The quote is in the source, word for word, without case or accents. */
 function quoted(quote: string, source: string): boolean {
   const folded = foldText(quote);
@@ -130,19 +150,28 @@ export function backedSheet(
   mostPerSection: number,
 ): BackedSheet {
   let dropped = 0;
+  let repeated = 0;
+  const colloquial = new Set<string>();
   const text = {} as SheetText;
   for (const section of SECTIONS) {
     const kept: string[] = [];
+    // AS-448. Within the section only: the same words under the warning
+    // signs are not a repeat of the home care (clinical review).
+    const said = new Set<string>();
     for (const sentence of proposed[section]) {
       const passes =
         quoted(sentence.quote, source) &&
         figuresBacked(sentence) &&
         namesNoMedicine(sentence, medicines);
-      if (passes && kept.length < mostPerSection)
+      const saying = sayingOf(sentence.text);
+      if (passes && said.has(saying)) repeated += 1;
+      else if (passes && kept.length < mostPerSection) {
+        said.add(saying);
         kept.push(sentence.text.trim());
-      else dropped += 1;
+        for (const word of colloquialIn(sentence.text)) colloquial.add(word);
+      } else dropped += 1;
     }
     text[section] = kept.join('\n');
   }
-  return { text, dropped };
+  return { text, dropped, repeated, colloquial: [...colloquial] };
 }
