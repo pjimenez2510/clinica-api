@@ -157,11 +157,17 @@ import {
   ListeningGateway,
 } from './infrastructure/listening.gateway';
 import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
+import { AssistantConsultationVitalsController } from './assistant-consultation-vitals.controller';
 import { AssistantPreparationController } from './assistant-preparation.controller';
 import {
   PREPARATION_ASSISTANT,
   PreparationReadingService,
 } from './application/preparation-reading.service';
+import {
+  CONSULTATION_VITALS_ASSISTANT,
+  CONSULTATION_VITALS_ON,
+  ConsultationVitalsReadingService,
+} from './application/consultation-vitals-reading.service';
 import { PrismaListeningStore } from './infrastructure/prisma-listening.store';
 import {
   SUGGESTION_CLOCK,
@@ -211,6 +217,7 @@ const PURGE_EVERY_MS = 86_400_000;
     AssistantHistoryController,
     AssistantVitalsDictationController,
     AssistantPreparationController,
+    AssistantConsultationVitalsController,
     AssistantVoiceprintController,
     AssistantTranscriptSpeakerController,
     // AS-345 (E19). Outside the switch too: it reads what was registered.
@@ -324,6 +331,21 @@ const PURGE_EVERY_MS = 86_400_000;
           config.get('ASSISTANT_PREPARATION_REMOTE', { infer: true }) === true),
     },
     PreparationReadingService,
+    // AS-427 to AS-435 (D-286). The consultation read for Signos.
+    {
+      provide: CONSULTATION_VITALS_ON,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): boolean =>
+        config.get('ASSISTANT_CONSULTATION_VITALS', { infer: true }) === true,
+    },
+    {
+      provide: CONSULTATION_VITALS_ASSISTANT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): boolean =>
+        config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true ||
+        config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true,
+    },
+    ConsultationVitalsReadingService,
     // AS-086 to AS-097. The draft of the note (C2), told by the listening.
     { provide: NOTE_DRAFT_STORE, useClass: PrismaNoteDraftStore },
     { provide: NOTE_DRAFT_CONTEXT_READER, useClass: PrismaNoteDraftContextReader }, // prettier-ignore
@@ -404,6 +426,7 @@ export class AssistantModule
         AssistantCertificateController,
         AssistantVitalsDictationController,
         AssistantPreparationController,
+        AssistantConsultationVitalsController,
         AssistantVoiceprintController,
         AssistantTranscriptSpeakerController,
         PatientInstructionsProposalController,

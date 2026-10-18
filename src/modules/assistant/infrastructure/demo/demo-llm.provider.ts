@@ -10,6 +10,7 @@ import { DRAFT_PURPOSE } from '../../application/note-draft.prompts';
 import { QUESTIONS_PURPOSE } from '../../application/note-questions.prompts';
 import { PATIENT_INSTRUCTIONS_PURPOSE } from '../../application/patient-instructions.prompts';
 import { PREPARATION_PURPOSE } from '../../application/preparation-reading.prompts';
+import { CONSULTATION_VITALS_PURPOSE } from '../../application/consultation-vitals.prompts';
 import { EXAMS_PURPOSE } from '../../application/order-reading.prompts';
 import {
   LINES_PURPOSE,
@@ -23,6 +24,7 @@ import { LlmCallFailed } from '../../domain/assistant.errors';
 import type { ModelTier } from '../../domain/llm-outcome';
 import type { ModelPrice } from '../../domain/pricing';
 
+import { consultationVitalsOf } from './demo-consultation-vitals';
 import { preparationOf } from './demo-preparation';
 import script from './demo-script.json';
 
@@ -107,6 +109,9 @@ export class DemoLlmProvider implements LlmProvider {
     if (purpose === QUESTIONS_PURPOSE) return { questions: questionsOf(prompt) }; // prettier-ignore
     if (purpose === CHART_PURPOSE) return chartOf(prompt);
     if (purpose === PREPARATION_PURPOSE) return preparationOf(prompt);
+    if (purpose === CONSULTATION_VITALS_PURPOSE) {
+      return consultationVitalsOf(prompt);
+    }
     if (purpose === PATIENT_INSTRUCTIONS_PURPOSE) return sheetOf(prompt);
     return {};
   }
