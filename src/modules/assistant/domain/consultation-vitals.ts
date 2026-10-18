@@ -244,7 +244,7 @@ export function readConsultationAnswer(input: {
   // professionals' values, one of them never shown — nobody chose.
   const leftOut = answer.values.flatMap((each) => {
     const line = lineOf(each.line, markers);
-    const at = line ? lines.indexOf(line as HeardLine) : -1;
+    const at = line ? lines.indexOf(line) : -1;
     return each.kind === 'now' && at >= 0 && out[at] && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
       ? [{ field: each.field, said: each.said }]
       : [];
