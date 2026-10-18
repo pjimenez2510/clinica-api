@@ -81,6 +81,21 @@ export class FileAiRunStore implements AiRunStore {
 export const EVAL_PROVIDER_CAP_USD = 2;
 
 /**
+ * D-286 §7 (author, 18-10-2026). One more dollar for Gemini, ONLY for the
+ * measurement of the consultation vitals (SC-109): it had spent 3.39 USD in
+ * the ledger that day, so its cap there is 4.39. Every other harness, and
+ * every other provider, keeps D-241's.
+ */
+export const CONSULTATION_VITALS_GEMINI_CAP_USD = 4.39;
+
+/** D-241, D-286 §7. The total a provider may have spent before an attempt of `eval:signos-consulta`. */
+export function consultationVitalsCapUsd(provider: string): number {
+  return provider === 'gemini'
+    ? CONSULTATION_VITALS_GEMINI_CAP_USD
+    : EVAL_PROVIDER_CAP_USD;
+}
+
+/**
  * AS-098, D-241. A provider's own cap on top of the month's ceiling: as much
  * as the provider may have spent IN TOTAL in the shared ledger, counting the
  * attempt about to be made (the author: 2 USD per provider across every
