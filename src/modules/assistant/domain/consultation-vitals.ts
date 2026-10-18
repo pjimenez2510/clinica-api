@@ -202,7 +202,7 @@ export function readConsultationAnswer(input: {
       .map((line) => lines.indexOf(line as HeardLine)),
   );
   const out = lines.map((line, at) => {
-    const role = roles[at];
+    const role = roles[at] ?? null;
     return (
       role === null ||
       !PROFESSIONALS.has(role) ||
