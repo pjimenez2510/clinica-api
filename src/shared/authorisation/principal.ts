@@ -111,10 +111,13 @@ export class Principal {
    * An empty array means a session with no grant at any site.
    */
   sitesHeld(): typeof ALL_SITES | string[] {
-    if (this.grants.some((grant) => grant.siteId === null)) return ALL_SITES;
+    // A role left with no permission opens nothing there: not a place to
+    // offer in the switcher, where every screen would answer «sin acceso».
+    const working = this.grants.filter((grant) => grant.permissions.length > 0);
+    if (working.some((grant) => grant.siteId === null)) return ALL_SITES;
     return [
       ...new Set(
-        this.grants
+        working
           .map((grant) => grant.siteId)
           .filter((siteId): siteId is string => siteId !== null),
       ),

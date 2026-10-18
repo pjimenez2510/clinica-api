@@ -12,6 +12,10 @@ import { configureApp } from '../../src/bootstrap';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { ORGANIZATION_CLOCK } from '../../src/modules/organization/application/organization.service';
+import {
+  ORGANIZATION_REPOSITORY,
+  type OrganizationRepository,
+} from '../../src/modules/organization/domain/organization.repository';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import {
   addDays,
@@ -253,6 +257,23 @@ describe('OR-044 las sedes de quien tiene la sesión', () => {
     expect(response.body).toEqual({
       items: [{ id: norte.id, name: 'Sede Norte', scheduledToday: false }],
     });
+  });
+
+  it('OR-044 an empty scope lists nothing — it fails closed, never «every site»', async () => {
+    const norte = await createSite(prisma, 'Sede Norte');
+    const repository = app.get<OrganizationRepository>(ORGANIZATION_REPOSITORY);
+    const { practitionerId } = await signIn('ADMIN', null);
+    const userId = (
+      await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      })
+    ).userId;
+
+    // CONTROL POSITIVO: the same call with the site in scope finds it.
+    expect(await repository.listHeldSites([norte.id], userId, TODAY)).toEqual([
+      { id: norte.id, name: 'Sede Norte', scheduledToday: false },
+    ]);
+    expect(await repository.listHeldSites([], userId, TODAY)).toEqual([]);
   });
 
   it('OR-044 refuses a request without a session', async () => {
