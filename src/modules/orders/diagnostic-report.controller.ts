@@ -61,6 +61,7 @@ import {
   type CriticalResultListResponse,
   type UnmatchedResultListResponse,
 } from './dto/diagnostic-report.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The result: registering it, correcting it, and the two worklists that exist
@@ -370,6 +371,8 @@ export class DiagnosticReportController {
    * status code says so before anybody reads the documentation.
    */
   @Post('reports/:reportId/correct')
+  // EN-285. The corrected result shows in the attention of its order.
+  @AnnouncesClinicalChange('report', 'reportId')
   @RequirePermission('result:write', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -433,6 +436,8 @@ export class DiagnosticReportController {
 
   /** ORD-030 to ORD-042. Registers what came back against an order. */
   @Post(':orderId/reports')
+  // EN-285. A write here changes what the open attention shows.
+  @AnnouncesClinicalChange('order', 'orderId')
   @RequirePermission('result:write', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Registrar el informe de laboratorio de una orden' })

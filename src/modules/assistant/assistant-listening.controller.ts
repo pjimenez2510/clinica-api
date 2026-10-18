@@ -34,6 +34,7 @@ import {
   ListeningTicketDto,
   RecordingAuthorizationDto,
 } from './dto/listening.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * AS-045, AS-056. The HTTP half of the listening: the ticket the audio
@@ -117,6 +118,8 @@ export class AssistantListeningController {
    * room: the attention's own professional records it, like AS-045 asks.
    */
   @Post('authorization')
+  // EN-285. A write here changes what the open attention shows.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('assistant:use', 'query')
   // Recorded once per patient: ten a minute is a doctor retrying, not more.
   @Throttle({ long: { ttl: 60_000, limit: 10 } })

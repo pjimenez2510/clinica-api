@@ -35,6 +35,7 @@ import {
   PrescriptionProposalOverviewDto,
   PrescriptionProposalReadingDto,
 } from './dto/prescription-proposal.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /** AS-076. Proposing a receta writes toward one: the prescriber's permission. */
 const PRESCRIBING = ['prescription:write'] as const;
@@ -124,6 +125,8 @@ export class AssistantPrescriptionController {
 
   /** AS-074. Links the proposals to the lines of the draft saved from them. */
   @Post('link')
+  // EN-285. A write here changes what the open attention shows.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('assistant:use', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Enlazar las propuestas a la receta guardada' })

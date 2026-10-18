@@ -543,9 +543,9 @@ canal de avisos de `auth` (AU-054 a AU-058). El sondeo queda de respaldo.
 de espera de A abiertas, registrar la llegada de una cita de A desde otra
 sesión: las dos pantallas la pintan sin recargar; la misma llegada en la sede
 B no llega a ninguna de ellas.
-**Cubre:** AG-179 a AG-182.
+**Cubre:** AG-179 a AG-182, AG-187.
 **Solo servidor:** AG-179, AG-180.
-**Solo interfaz:** AG-181.
+**Solo interfaz:** AG-181, AG-187.
 
 ## Criterios de éxito
 
@@ -3037,6 +3037,13 @@ Convertirlo en configuración sería regalar la garantía.
   > el cupo que otro tomó lo rechaza el servidor y el diálogo lo dice
   > (AG-023). La primera apertura del canal, justo tras cargar, no relee lo
   > recién leído (más de 10 s, sí).
+- **AG-187** — MIENTRAS el canal esté caído, la agenda de día y de semana
+  DEBERÁ volver a pedir sus citas cada 30 segundos, como los tableros
+  (AG-181), y con el canal vivo NO DEBERÁ sondear; la disponibilidad NO
+  DEBERÁ releerse por este sondeo.
+  > Sin respaldo, una agenda abierta con el canal caído no veía la cita que
+  > otra recepción daba hasta volver a la pantalla (`fix/consulta-en-vivo`,
+  > 18-10-2026). La disponibilidad queda fuera por lo mismo que en AG-181.
 - **AG-182** — CUANDO se confirme una llegada calificada de emergencia que
   levante su aviso (AG-129), o su corrección a emergencia (AG-132), el sistema
   DEBERÁ publicar el aviso `emergency-alerts` dirigido sólo a los
@@ -3329,6 +3336,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-175 (enmendado)                              | Integración: la banda no trae el aviso de una cita ya `FULFILLED` y sí el de una `CHECKED_IN` |
 | AG-184, AG-185                                  | Integración contra PostgreSQL real: la nota de una cita de ayer o cerrada se rechaza sin escribir; la de hoy deja una fila en `access_audit` sin contenido; una edición de la cita archiva una versión sin `board_note` (control: con `board_note_at`) |
 | AG-186                                          | Integración contra PostgreSQL real: un bloqueo de lunes a viernes quita los cupos de los cinco días y deja libres el sábado; con citas dentro en dos sedes, el rechazo las enumera con su día + unitario de interfaz del diálogo |
+| AG-187                                          | Unitario de interfaz del composable de la agenda: con el canal caído relee cada 30 s, vivo no sondea |
 
 ## Preguntas abiertas
 

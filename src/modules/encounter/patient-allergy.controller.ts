@@ -45,6 +45,7 @@ import {
   type AssertRefutingResponse,
   type NoKnownAllergiesAssertedResponse,
 } from './dto/patient-allergy.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * REQ-008 — allergies: recorded, listed, and ruled out but never deleted.
@@ -89,6 +90,8 @@ import {
  * finding and the other is a typo.
  */
 @ApiTags('encounter')
+// EN-286. A change of the chart reaches the attention and the boards of today.
+@AnnouncesClinicalChange('patient', 'patientId')
 @Controller({ path: 'patients/:patientId', version: '1' })
 export class PatientAllergyController {
   constructor(

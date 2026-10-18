@@ -799,13 +799,14 @@ describe('los casos de uso de la nota clínica', () => {
     expect(heard).toEqual([
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
+      { kind: 'encounter', siteId: SITE },
       { kind: 'billing', siteId: SITE },
     ]);
   });
 
   it('AG-179 abrir la nota avisa al tablero, y una firma rechazada no avisa', async () => {
     await service.draft(draftRequest, requester);
-    expect(heard.map((event) => event.kind)).toEqual(['agenda', 'waiting-room']); // prettier-ignore
+    expect(heard.map((event) => event.kind)).toEqual(['agenda', 'waiting-room', 'encounter']); // prettier-ignore
 
     heard.length = 0;
     await expect(

@@ -27,6 +27,7 @@ import {
   UndoPatientMergeDto,
   type PatientMergeResponse,
 } from './dto/patient.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * Resolving duplicates: two charts of one person become one, reversibly
@@ -64,6 +65,8 @@ import {
  * mandatory body to say why would describe the opposite of what happens.
  */
 @ApiTags('patients')
+// EN-286. Merging, or undoing it, changes the chart the attention reads (EN-238).
+@AnnouncesClinicalChange('patient', 'id')
 @Controller({ path: 'patients/:id/merge', version: '1' })
 export class PatientMergeController {
   constructor(

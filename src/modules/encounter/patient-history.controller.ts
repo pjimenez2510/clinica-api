@@ -37,6 +37,7 @@ import {
   type HistoryVersionListResponse,
 } from './dto/patient-history.dto';
 import { toHistoryResponse } from './dto/patient-history.mapper';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * EN-085, EN-164. The patient's personal and family history.
@@ -45,6 +46,8 @@ import { toHistoryResponse } from './dto/patient-history.mapper';
  * site, and a chart is global (`patients`).
  */
 @ApiTags('encounter')
+// EN-286. A change of the chart reaches the attention and the boards of today.
+@AnnouncesClinicalChange('patient', 'patientId')
 @Controller({ path: 'patients/:patientId', version: '1' })
 export class PatientHistoryController {
   constructor(

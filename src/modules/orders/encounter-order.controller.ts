@@ -32,6 +32,7 @@ import {
   type ServiceOrderListResponse,
   type ServiceOrderResponse,
 } from './dto/service-order.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The orders of one attention: emitting them, and reading what was asked for.
@@ -48,6 +49,8 @@ import {
  * somebody can file under a colleague's name.
  */
 @ApiTags('orders')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId/orders', version: '1' })
 export class EncounterOrderController {
   constructor(
