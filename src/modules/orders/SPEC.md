@@ -2721,7 +2721,8 @@ clínico**; lo construido se cambia sin tocar datos._
   pendientes, la de resultados sin orden ni la de correcciones avisadas:
   DEBERÁ releer la de pendientes al llegar `encounter` o `critical-results` de
   cualquiera de sus sedes, las otras dos al llegar `critical-results`, sin
-  ningún aviso visible, al volver el canal y, de respaldo, cada 5 minutos;
+  ningún aviso visible, al volver el canal y, de respaldo, cada 5 minutos
+  —la de correcciones, cada minuto—;
   MIENTRAS el canal esté caído o sordo, cada minuto, como antes; MIENTRAS la
   pestaña esté oculta NO DEBERÁ pedir nada; y la búsqueda por una cédula
   completa NO DEBERÁ releerse sola (ORD-026).
@@ -2730,6 +2731,9 @@ clínico**; lo construido se cambia sin tocar datos._
   > aviso publican `critical-results` (ORD-164). Entre los dos cubren cada
   > escritura que mueve estas colas. El respaldo de 5 min es el de ORD-166:
   > lo que cambia sólo con la hora —la edad de una orden— se ve a esa cadencia.
+  > Las correcciones no: una fila pasa a «Vencido» y su aviso escala sólo con
+  > la hora (ORD-154), sin escritura que lo anuncie, así que conservan el
+  > minuto (revisión clínica M1).
 
 ---
 

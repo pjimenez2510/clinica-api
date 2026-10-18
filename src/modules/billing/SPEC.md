@@ -2735,8 +2735,8 @@ dos registros distintos.**
   > que el servidor ya no podía rechazar la factura por un importe que nadie
   > acordó. Se relee al volver a la pantalla y tras las acciones propias.
 - **BI-312** — MIENTRAS el canal esté vivo, la lista de facturas —la de la
-  sede con cualquier filtro y la de una cuenta— y la de notas de crédito
-  DEBERÁN volver a pedir lo suyo al llegar el aviso `sri` de su sede (SRI-092),
+  sede con cualquier filtro y la de una cuenta— y la de notas de crédito de la
+  sede DEBERÁN volver a pedir lo suyo al llegar el aviso `sri` de su sede (SRI-092),
   sin ningún aviso visible, de modo que el estado del comprobante («Enviando»,
   «Autorizada», «Devuelta») cambie sin recargar; la lista «Con saldo», además,
   al aviso `billing` (BI-259); y con el canal caído, al volver a la pantalla
@@ -2744,7 +2744,9 @@ dos registros distintos.**
   > Corrige un supuesto de BI-080: «una factura emitida no cambia» es cierto de
   > su contenido, no de su estado en el SRI, que se mueve solo minutos después
   > de emitirla. Sin sondeo, como el resto de caja (BI-239): el aviso sale de
-  > cada cambio de estado del comprobante.
+  > cada cambio de estado del comprobante. Las notas de crédito de UNA factura
+  > no: alimentan «Anular con nota de crédito», y releerlas volvía a marcar las
+  > líneas que caja había elegido, como la cuenta en G1 (revisión clínica M2).
 
 ## 22. Corregir una factura
 
