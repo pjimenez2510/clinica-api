@@ -533,7 +533,9 @@ de avisos (AU-054 a AU-058).
 **Prueba independiente:** con caja de la sede A en «Por cobrar», dar el alta a
 una atención de A desde otra sesión: aparece sin recargar; la de la sede B no
 la despierta.
-**Cubre:** BI-238, BI-239. **Solo servidor:** BI-238. **Solo interfaz:** BI-239.
+**Cubre:** BI-238, BI-239, BI-312. **Solo servidor:** BI-238. **Solo interfaz:** BI-239, BI-312.
+**Ampliado el 18-10-2026 (BI-312):** con una factura recién emitida a la vista,
+su estado pasa de «Enviando» a «Autorizada» sin recargar, por el aviso `sri`.
 
 ### B18 — El correo de la ficha llega a la factura, y vuelve a la ficha _(P1, 10-10-2026)_
 
@@ -2732,6 +2734,19 @@ dos registros distintos.**
   > releerla al aviso de un cargo nuevo cambiaba ese total en silencio, con lo
   > que el servidor ya no podía rechazar la factura por un importe que nadie
   > acordó. Se relee al volver a la pantalla y tras las acciones propias.
+- **BI-312** — MIENTRAS el canal esté vivo, la lista de facturas —la de la
+  sede con cualquier filtro y la de una cuenta— y la de notas de crédito de la
+  sede DEBERÁN volver a pedir lo suyo al llegar el aviso `sri` de su sede (SRI-092),
+  sin ningún aviso visible, de modo que el estado del comprobante («Enviando»,
+  «Autorizada», «Devuelta») cambie sin recargar; la lista «Con saldo», además,
+  al aviso `billing` (BI-259); y con el canal caído, al volver a la pantalla
+  cuando lo leído tenga más de 30 segundos.
+  > Corrige un supuesto de BI-080: «una factura emitida no cambia» es cierto de
+  > su contenido, no de su estado en el SRI, que se mueve solo minutos después
+  > de emitirla. Sin sondeo, como el resto de caja (BI-239): el aviso sale de
+  > cada cambio de estado del comprobante. Las notas de crédito de UNA factura
+  > no: alimentan «Anular con nota de crédito», y releerlas volvía a marcar las
+  > líneas que caja había elegido, como la cuenta en G1 (revisión clínica M2).
 
 ## 22. Corregir una factura
 
