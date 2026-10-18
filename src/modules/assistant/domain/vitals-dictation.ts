@@ -113,6 +113,13 @@ const HUNDREDS: Record<string, number> = {
   ciento: 100,
   doscientos: 200,
   trescientos: 300,
+  // «Siete kilos con quinientos» (gramos, D-286 §9).
+  cuatrocientos: 400,
+  quinientos: 500,
+  seiscientos: 600,
+  setecientos: 700,
+  ochocientos: 800,
+  novecientos: 900,
 };
 
 const CORRECTIONS = new Set(['perdon', 'perdone', 'no', 'digo', 'corrijo']);
@@ -205,13 +212,17 @@ export function interpretDictation(
   const spans = topicsIn(tokens, options.endAtUnknownWord ?? false);
   const found = new Map<VitalField, number[]>();
   const unclear = new Set<VitalField>();
+  // «Le tomo la presión. Presión 130 sobre 85»: a sign only named, with no
+  // number at all, is unclear only if no value of it is said (D-286 §9).
+  const named = new Set<VitalField>();
 
   for (const { topic, body, doubt } of spans) {
     const read = doubt ? null : readTopic(topic, body);
     const fields = fieldsOf(topic);
 
     if (read === null) {
-      fields.forEach((field) => unclear.add(field));
+      const bare = !doubt && body.every((token) => token.kind !== 'number');
+      fields.forEach((field) => (bare ? named : unclear).add(field));
       continue;
     }
 
@@ -219,6 +230,8 @@ export function interpretDictation(
       found.set(field, [...(found.get(field) ?? []), read[at]!]),
     );
   }
+
+  for (const field of named) if (!found.has(field)) unclear.add(field);
 
   const signs: Partial<Record<VitalField, number>> = {};
 
@@ -360,6 +373,10 @@ export function ownersOf(text: string, said: number): SaidOwner[] {
     return [{ fields: fieldsOf(span.topic), superseded }];
   });
   if (owned.length > 0) return owned;
+  // «Usted está en 118 sobre 76»: two numbers joined by «sobre» are a
+  // pressure, its sign unnamed (D-286 §9). Never «con»: «70 kilos con 500».
+  const pressure = tokens.some((token, at) => token.kind === 'number' && near(token.value) && ((wordAt(tokens, at + 1) === 'sobre' && tokens[at + 2]?.kind === 'number') || (wordAt(tokens, at - 1) === 'sobre' && tokens[at - 2]?.kind === 'number'))); // prettier-ignore
+  if (pressure) return [{ fields: fieldsOf('pressure'), superseded: false }];
   // «treinta y seis y medio de temperatura», «setenta y ocho de pulso»: the
   // field named right after its number, joined by «de».
   return tokens.flatMap((token, at) => {
@@ -399,7 +416,19 @@ function tokenize(text: string): Token[] {
     return { kind: 'word', text: piece };
   });
 
-  return withDecimals(withSpokenNumbers(withoutPercent(words)));
+  return withDecimals(
+    withSpokenNumbers(withoutPercent(withCorrections(words))),
+  );
+}
+
+/** AS-440. «Me equivoqué», «corrección»: said to take back a number, as «corrijo» (D-286 §9). */
+function withCorrections(tokens: Token[]): Token[] {
+  return tokens.flatMap((token, at) => {
+    const word = wordAt(tokens, at);
+    if (word === 'me' && /^equivoqu?[eo]$/.test(wordAt(tokens, at + 1) ?? '')) return []; // prettier-ignore
+    if (word !== null && /^(?:equivoqu?[eo]|equivocacion|correccion)$/.test(word)) return [{ kind: 'word', text: 'corrijo' }]; // prettier-ignore
+    return [token];
+  });
 }
 
 function wordAt(tokens: Token[], at: number): string | null {
@@ -730,8 +759,11 @@ function topicAt(
     case 'fc':
     case 'pulso':
       return { topic: 'heartRate', length: 1 };
+    // «Respiratoria 18», «respira 20 veces por minuto» (D-286 §9).
     case 'fr':
     case 'respiracion':
+    case 'respiratoria':
+    case 'respira':
       return { topic: 'respiratoryRate', length: 1 };
     case 'saturacion':
     case 'saturando':
@@ -743,8 +775,11 @@ function topicAt(
         topic: 'oxygenSaturation',
         length: next === 'de' && wordAt(tokens, at + 2) === 'oxigeno' ? 3 : 1,
       };
+    // «Le pongo el termómetro: 36.9» (D-286 §9). The patient's own («mi
+    // termómetro») is left out by the consultation's closed list.
     case 'temperatura':
     case 'temp':
+    case 'termometro':
       if (next === 'axilar') {
         return { topic: 'temperatureAxillaryC', length: 2 };
       }

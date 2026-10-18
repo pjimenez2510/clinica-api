@@ -214,3 +214,22 @@ describe('AS-280 a tens or hundreds in figures, «y» and one unit is one number
     expect(interpretDictation('Presión 130 y 5 sobre 80 y 5, saturación 90 y 4').signs).toMatchObject({ systolic: 135, diastolic: 85, oxygenSaturation: 94 }); // prettier-ignore
   });
 });
+
+describe('AS-440 SC-110 what the consultation says that used to be lost (D-286 §9)', () => {
+  it('AS-440 «me equivoqué» takes a number back as «corrijo» does', () => {
+    expect(interpretDictation('Temperatura 37, me equivoqué, 37.8.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 37.8 }); // prettier-ignore
+    expect(interpretDictation('Pulso 80, corrección, 84.', { endAtUnknownWord: true }).signs).toEqual({ heartRate: 84 }); // prettier-ignore
+  });
+
+  it('SC-110 «respiratoria» and «respira» alone are the breathing, «termómetro» the temperature', () => {
+    expect(interpretDictation('Respiratoria 18.', { endAtUnknownWord: true }).signs).toEqual({ respiratoryRate: 18 }); // prettier-ignore
+    expect(interpretDictation('Respira 20 veces por minuto.', { endAtUnknownWord: true }).signs).toEqual({ respiratoryRate: 20 }); // prettier-ignore
+    expect(interpretDictation('El termómetro marca 36.9.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 36.9 }); // prettier-ignore
+  });
+
+  it('SC-110 a sign only named, then said with its value, is the value; control positivo: only named, it stays unclear', () => {
+    expect(interpretDictation('Le tomo la presión. Presión 130 sobre 85.', { endAtUnknownWord: true })).toEqual({ signs: { systolic: 130, diastolic: 85 }, unclear: [] }); // prettier-ignore
+    expect(interpretDictation('Le tomo la presión.', { endAtUnknownWord: true }).unclear).toEqual(['systolic', 'diastolic']); // prettier-ignore
+    expect(interpretDictation('Presión 130 sobre. Presión 120 sobre 80.', { endAtUnknownWord: true }).signs).toEqual({}); // prettier-ignore
+  });
+});

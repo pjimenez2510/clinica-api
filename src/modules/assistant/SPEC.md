@@ -720,10 +720,10 @@ habla. Se activa sólo si la medición del reservado no mezcla ningún valor
 el médico escucha, detiene, abre Signos y ve la propuesta con su frase; una
 casilla ya tomada no cambia y dice lo que se dijo; enfermería recibe 403; el
 arnés da 0 valores mezclados en el reservado.
-**Cubre:** AS-427 a AS-439.
+**Cubre:** AS-427 a AS-441.
 **Solo servidor:** AS-433 (lo que no se guarda ni llega al log), AS-436 (el
 arnés, fuera del verify) y AS-439 (la guarda de arranque, D-286 §7). La pantalla los ve como AS-437.
-**Solo interfaz:** AS-437 y AS-438. Su mitad del servidor es AS-427 a AS-432.
+**Solo interfaz:** AS-437, AS-438 y AS-441. Su mitad del servidor es AS-427 a AS-432, AS-434 y AS-440.
 
 ## Criterios de éxito
 
@@ -791,8 +791,10 @@ arnés, fuera del verify) y AS-439 (la guarda de arranque, D-286 §7). La pantal
   con dos valores, y ninguno distinto del medido. Uno solo en el reservado y
   la función no se activa (D-286 §5).
 - **SC-110** — En esas corridas se informa la proporción de los valores
-  medidos ahora que se proponen, con su intervalo de Wilson; no tiene meta:
-  lo que falta se escribe a mano.
+  medidos ahora que se proponen, con su intervalo de Wilson. **Meta (D-286
+  §9): ≥ 95 %** en el reservado-4, con SC-109 en 0, cada signo corregido en
+  voz alta con su último valor (AS-440) y cada signo tomado dos veces
+  mostrado con sus frases (AS-434).
 - **SC-102** — En el set inventado de recetas leídas de la nota
   (`eval/casos/receta-notas.json` y el libreto con sus tres variantes), con el
   proveedor principal, **≥ 95 %** de los campos dichos o deducibles de cada
@@ -3565,12 +3567,22 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   ella un valor que no es `now`; o (d) dice, como palabras enteras y
   comparadas sin tildes, algo de la lista cerrada de antes («la última vez»,
   «la vez pasada», «anterior», «antes», «en casa», «ayer», «tenía», «estaba»,
-  «pesaba», «le salió»…), de otra persona («mi», «su» o «tu» seguido de un
-  familiar), de una meta («tiene que», «debe», «meta», «menos de», «por
-  debajo», «máximo», «lo normal»…) o de una dosis («mg», «miligramos»,
-  «tableta», «gotas», «cada», «al día», «dosis»…); o (e) es una pregunta
-  («¿Usted pesa 80 kilos?»). La lista vive en `consultation-vitals.ts` y
-  sólo se amplía.
+  «pesaba», «me tomé», «le tomaron»…), de otra persona («mi», «su» o «tu»
+  seguido de un familiar), de una meta («tiene que», «debe», «meta», «menos
+  de», «por debajo», «máximo», «lo normal»…) o de una dosis («mg»,
+  «miligramos», «tableta», «gotas», «cada», «al día», «dosis»…); o (e) es
+  una pregunta («¿Usted pesa 80 kilos?»). Una frase que sólo continúa, con
+  un número y sin nombrar el signo («150 sobre 90.»), una frase de la lista,
+  y la que empieza corrigiendo («No, perdón, 160») después de una de la
+  lista, DEBERÁN quedar fuera con ella; una frase con sujeto propio («Usted
+  tiene 124 sobre 82») NO DEBERÁ quedar fuera por la anterior. La lista
+  vive en `consultation-vitals.ts` y sólo se amplía, salvo las formas con
+  que quien toma el signo dice que lo mide ahora («le tomo», «le tomé», «le
+  mido», «le sale», «le salió», «el termómetro», «20 veces por minuto», «70
+  kilos con 500 gramos»), que D-286 §9 saca de la lista porque perdían
+  lecturas de ahora; cada una lleva su prueba de control con la forma del
+  paciente o de antes, que sigue en la lista («me tomé», «le tomaron», «mi
+  tensiómetro», «tome una tableta»).
 - **AS-431** — Cada valor propuesto, dudoso o repetido DEBERÁ llevar quién
   lo dijo según la huella (`voice`): `PHYSICIAN` sólo cuando su línea lleva
   la etiqueta `PROFESSIONAL` puesta por la huella (fuente `MODEL`) de quien
@@ -3602,8 +3614,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (EN-122); y toda lectura —del modelo, de las reglas o de memoria— DEBERÁ
   dejar antes `READ` de `assistant_listening`, como leer la transcripción.
 - **AS-434** — Si el mismo signo se dice con dos valores distintos en
-  frases que AS-430 no excluye, el sistema DEBERÁ proponerlo como repetido
-  (AS-365) y NO DEBERÁ elegir ninguno; una presión se juzga entera. SI el
+  frases que AS-430 no excluye, sin la corrección de AS-440 —dos tomas, o
+  dos personas—, el sistema DEBERÁ proponerlo como repetido (AS-365), con
+  cada frase, su valor y quién la dijo (AS-431), y NO DEBERÁ elegir
+  ninguno; una presión se juzga entera. CUANDO una frase que empieza
+  corrigiendo sigue a un valor de ahora con un número que el modelo no dio,
+  ese número DEBERÁ contarse como dicho en ella, para que el primero nunca
+  se proponga solo. SI el
   modelo da como de ahora, dicho por un profesional, otro valor del mismo
   signo en una frase que AS-430 excluye, ENTONCES el signo NO DEBERÁ
   proponerse ni ofrecerse para elegir: queda entre los nombrados sin valor
@@ -3633,11 +3650,27 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   valor —tecleado o ya guardado— NO DEBERÁ tocarla y, si el valor dicho es
   otro, DEBERÁ decir junto a ella «En la consulta se dijo N» con su frase. La
   presión es una toma: con una de sus dos casillas con valor, NO DEBERÁ
-  proponerse ninguna. Un signo repetido (AS-434) NO DEBERÁ elegirse ni con un
-  toque: su casilla queda vacía y se dicen sus dos frases.
+  proponerse ninguna. Un signo repetido (AS-434) NO DEBERÁ elegirse solo: su
+  casilla queda vacía y se ofrece como dice AS-441.
   Con la toma ya guardada, DEBERÁ ofrecer «Revisar lo dicho en la consulta»,
   que abre «Corregir la toma» con la propuesta. Nada DEBERÁ guardarse sin
   «Guardar signos», que firma quien lo pulsa (EN-143).
+- **AS-440** — CUANDO quien dijo un valor de ahora de un signo dice, en la
+  misma frase o en la siguiente —el mismo papel y la misma etiqueta de
+  huella—, una corrección («no», «perdón», «digo», «corrijo», «mejor
+  dicho», «me equivoqué», «corrección») seguida de otro valor del mismo
+  signo, el sistema DEBERÁ proponer sólo el último, citado con todo lo dicho
+  desde el primero, y NO DEBERÁ ofrecer el primero como repetido; lo dé el
+  modelo entero, sólo el primero o sólo el último. Una corrección de otra
+  persona NO DEBERÁ contar como corrección (AS-434). Una frase que AS-430
+  deja fuera NO DEBERÁ corregir nada ni corregirse hasta una propuesta.
+  La palabra de corrección vale también para «Dictar» (AS-253).
+- **AS-441** _(solo interfaz)_ — CUANDO la lectura de la consulta traiga un
+  signo repetido (AS-434), Signos DEBERÁ dejar su casilla vacía y mostrar
+  debajo cada frase con su valor y «Médico» cuando `voice` es `PHYSICIAN`,
+  con «Usar N» en cada una; «Usar N» DEBERÁ dejar ese valor como propuesta
+  con su frase, sin guardarlo hasta «Guardar signos». En una presión, «Usar
+  N» de una frase DEBERÁ proponer las dos cifras de esa toma.
 - **AS-439** _(solo servidor)_ — SI `ASSISTANT_CONSULTATION_VITALS` es
   `true` y la lectura no la hace el modelo medido —`ASSISTANT_CONSULTATION_VITALS_REMOTE`
   o `ASSISTANT_ALLOW_REMOTE` distintos de `true`, o sin
@@ -3822,9 +3855,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-255 | Arnés (`eval/`), fuera del verify |
 | AS-256 a AS-259 | Componente y composable; recorrido F-03 con el audio de prueba, `clinica-ai` y el modo de demostración |
 | AS-427, AS-428, AS-433 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-429 a AS-432, AS-434, AS-435 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos |
+| AS-429 a AS-432, AS-434, AS-435, AS-440 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos |
 | AS-436 | Arnés (`eval/`), fuera del verify |
-| AS-437, AS-438 | Componente y composable; recorrido F-04 con el audio de prueba y el modo de demostración |
+| AS-437, AS-438, AS-441 | Componente y composable; recorrido F-04 con el audio de prueba y el modo de demostración |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |

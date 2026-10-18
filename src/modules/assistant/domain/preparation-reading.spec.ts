@@ -710,3 +710,19 @@ describe('AS-365 (revisión) with the rules alone, too', () => {
     expect(got.repeated).toEqual([]);
   });
 });
+
+describe('SC-110 saidIn: the grams after the kilos (D-286 §9)', () => {
+  it.each([
+    ['Su bebé pesa siete kilos con doscientos.', 7.2],
+    ['Pesa 70 kilos con 500 gramos.', 70.5],
+    ['Pesa setenta kilos con quinientos gramos.', 70.5],
+  ])('AS-247 «%s» says %s for the weight', (phrase, weight) => {
+    expect(saidIn(phrase, 'weightKg')).toContain(weight);
+  });
+
+  it('AS-247 control positivo: «70 kilos y medio» and «70 kilos con la ropa» are not read as grams, nor for another sign', () => {
+    expect(saidIn('Pesa 70 kilos y medio.', 'weightKg')).toEqual([70.5]);
+    expect(saidIn('Pesa 70 kilos con la ropa.', 'weightKg')).toEqual([70]);
+    expect(saidIn('Pesa 70 kilos con 500 gramos.', 'heightCm')).not.toContain(70.5); // prettier-ignore
+  });
+});
