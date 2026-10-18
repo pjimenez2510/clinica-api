@@ -49,6 +49,7 @@ import {
   type PrescriptionVocabularyResponse,
 } from './dto/prescription.dto';
 import type { Requester } from './application/prescription.service';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * One prescription: the document it is, issuing it, discarding the draft and
@@ -76,6 +77,8 @@ import type { Requester } from './application/prescription.service';
  * — neither of which has a table yet (PR-071, PR-072).
  */
 @ApiTags('prescription')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('prescription', 'prescriptionId')
 @Controller({ path: 'prescriptions', version: '1' })
 export class PrescriptionController {
   constructor(

@@ -46,6 +46,7 @@ import {
   type ProgramsSheetResponse,
   type VaccinationRecordResponse,
 } from './dto/program-blocks.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * EN-090 to EN-093, EN-096, EN-097, EN-249. Blocks G (obstetric), H (SIVAN)
@@ -62,6 +63,8 @@ import {
  * Block J is NOT here: it has the door of the violence screening (EN-095).
  */
 @ApiTags('encounter')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId/programs', version: '1' })
 export class ProgramBlocksController {
   constructor(

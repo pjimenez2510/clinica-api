@@ -36,6 +36,7 @@ import {
   type PriorityGroupListResponse,
   type PriorityGroupResponse,
 } from './dto/patient.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * Why a patient is prioritised (PA-033 to PA-042, REQ-024, D-026, D-027).
@@ -60,6 +61,8 @@ import {
  * `patient:priority:protected` in one place.
  */
 @ApiTags('patients')
+// EN-286. A change of the chart reaches the attention and the boards of today.
+@AnnouncesClinicalChange('patient', 'id')
 @Controller({ path: 'patients/:id/priority-groups', version: '1' })
 export class PatientPriorityController {
   constructor(

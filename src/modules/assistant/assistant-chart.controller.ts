@@ -32,6 +32,7 @@ import {
   AcceptChartProposalDto,
   ChartOverviewDto,
 } from './dto/chart-proposal.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * AS-263 to AS-265. What the conversation said of the chart, proposed as its
@@ -70,6 +71,8 @@ export class AssistantChartController {
 
   /** AS-265. Links a proposal to the record just made by the chart's route. */
   @Post(':suggestionId/accept')
+  // EN-285. A write here changes what the open attention shows.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('assistant:use', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Enlazar una propuesta de la ficha con lo registrado' }) // prettier-ignore

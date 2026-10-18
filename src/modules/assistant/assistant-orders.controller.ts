@@ -33,6 +33,7 @@ import {
   OrderProposalOverviewDto,
   OrderProposalReadingDto,
 } from './dto/order-proposal.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * AS-103 to AS-111. The exams the assistant proposes in Exámenes.
@@ -96,6 +97,8 @@ export class AssistantOrdersController {
 
   /** AS-109. Links the proposals to the exams of the order saved from them. */
   @Post('link')
+  // EN-285. A write here changes what the open attention shows.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('assistant:use', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Enlazar los exámenes propuestos a la orden guardada' }) // prettier-ignore

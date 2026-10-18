@@ -170,9 +170,11 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
    */
   async function appointment(
     siteId: string,
-    options: { today?: boolean; practitionerId?: string } = {},
+    options: { today?: boolean; practitionerId?: string; patientId?: string } = {}, // prettier-ignore
   ): Promise<string> {
-    const patient = await createPatient(prisma);
+    const patient = options.patientId
+      ? { id: options.patientId }
+      : await createPatient(prisma);
     // One hour apart: the same practitioner cannot be booked twice at once.
     booked += 1;
     // An arrival is registered on the appointment's own day (Guayaquil).
@@ -491,5 +493,91 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
     });
     await settled(streamB);
     expect(ofKind(streamB, 'agenda')).toEqual([]);
+  });
+  it('EN-285: corregir la codificación de una atención de A avisa `encounter` a la consulta de A, y no a la de B (control: la misma ruta en B)', async () => {
+    const doctorA = await doctorAt(siteA, 'medico.norte@clinica.ec');
+    const doctorB = await doctorAt(siteB, 'medico.sur@clinica.ec');
+    const encounterAt = async (siteId: string, practitioner: string) =>
+      (
+        await createEncounter(prisma, {
+          siteId,
+          practitionerId: practitioner,
+          patientId: (await createPatient(prisma)).id,
+        })
+      ).id;
+    const inA = await encounterAt(siteA, doctorA.practitionerId);
+    const inB = await encounterAt(siteB, doctorB.practitionerId);
+    const streamA = await openStream(doctorA.token);
+    const streamB = await openStream(doctorB.token);
+    const correct = (token: string, encounterId: string) =>
+      request(app.getHttpServer())
+        .patch(`/api/v1/encounters/${encounterId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ visitSequence: 'SUBSEQUENT' })
+        .expect(200);
+
+    await correct(doctorA.token, inA);
+
+    await until(() => ofKind(streamA, 'encounter').length === 1);
+    expect(JSON.parse(ofKind(streamA, 'encounter')[0]!.data)).toEqual({
+      kind: 'encounter',
+      siteId: siteA,
+    });
+    // Control positivo: B hears its own site's write, and only that one.
+    await correct(doctorB.token, inB);
+    await until(() => ofKind(streamB, 'encounter').length === 1);
+    await settled(streamA);
+    expect(ofKind(streamA, 'encounter')).toHaveLength(1);
+  });
+
+  it('EN-286: «sin alergias conocidas» avisa `encounter` y `agenda` donde la persona está hoy —atención abierta, cita de hoy— y en ninguna otra sede', async () => {
+    const doctorA = await doctorAt(siteA, 'medico.norte@clinica.ec');
+    const doctorB = await doctorAt(siteB, 'medico.sur@clinica.ec');
+    const receptionA = await account('recepcion.norte@clinica.ec', 'RECEPCION', siteA); // prettier-ignore
+    const noneKnown = (token: string, patientId: string) =>
+      request(app.getHttpServer())
+        .post(`/api/v1/patients/${patientId}/allergies/none-known`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(201);
+
+    // At A: an attention still open. At B: nothing today —an attention
+    // already discharged and an appointment two days ahead do not count.
+    const patient = (await createPatient(prisma)).id;
+    await createEncounter(prisma, { siteId: siteA, practitionerId, patientId: patient }); // prettier-ignore
+    const ended = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId: patient }); // prettier-ignore
+    const annulledAt = new Date();
+    const annuller = await prisma.user.findUniqueOrThrow({ where: { email: 'medico.sur@clinica.ec' } }); // prettier-ignore
+    await prisma.encounter.update({
+      where: { id: ended.id },
+      data: { status: 'ENTERED_IN_ERROR', endedAt: annulledAt, enteredInErrorById: annuller.id, enteredInErrorAt: annulledAt }, // prettier-ignore
+    });
+    await appointment(siteB, { patientId: patient });
+
+    const streamA = await openStream(doctorA.token);
+    const streamB = await openStream(doctorB.token);
+    const boardA = await openStream(receptionA);
+
+    await noneKnown(doctorA.token, patient);
+
+    await until(() => ofKind(streamA, 'encounter').length === 1);
+    await until(() => ofKind(boardA, 'agenda').length === 1);
+    expect(JSON.parse(ofKind(streamA, 'encounter')[0]!.data)).toEqual({
+      kind: 'encounter',
+      siteId: siteA,
+    });
+    await settled(streamB);
+    expect(ofKind(streamB, 'encounter')).toEqual([]);
+
+    // Control positivo: someone with an appointment TODAY at B — B hears it.
+    const today = await appointment(siteB, { today: true });
+    const atB = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: today } }); // prettier-ignore
+    await noneKnown(doctorB.token, atB.patientId!);
+    await until(() => ofKind(streamB, 'encounter').length === 1);
+    expect(JSON.parse(ofKind(streamB, 'encounter')[0]!.data)).toEqual({
+      kind: 'encounter',
+      siteId: siteB,
+    });
+    await settled(streamA);
+    expect(ofKind(streamA, 'encounter')).toHaveLength(1);
   });
 });

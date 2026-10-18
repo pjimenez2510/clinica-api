@@ -39,6 +39,7 @@ import {
   type ReferralResponse,
   type ReferralSheetResponse,
 } from './dto/referral.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * Referral, counter-referral, derivation, reverse referral and the
@@ -49,6 +50,8 @@ import {
  * reading, `record:read`. Each with its scope at the attention's site.
  */
 @ApiTags('encounter')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId', version: '1' })
 export class ReferralController {
   constructor(

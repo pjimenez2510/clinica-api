@@ -40,6 +40,7 @@ import {
   type RevokedCertificateResponse,
   type Form117Response,
 } from './dto/certificate.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * One certificate: reading it and annulling it.
@@ -48,6 +49,8 @@ import {
  * permission that issues.
  */
 @ApiTags('certificates')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('certificate', 'certificateId')
 @Controller({ path: 'certificates', version: '1' })
 export class CertificateController {
   constructor(

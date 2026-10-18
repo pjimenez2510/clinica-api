@@ -37,6 +37,7 @@ import {
   type CertificateListResponse,
   type IssuedCertificateResponse,
 } from './dto/certificate.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The certificates of one attention: issuing them and listing them.
@@ -50,6 +51,8 @@ import {
  * caller's own resolved scope.
  */
 @ApiTags('certificates')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId/certificates', version: '1' })
 export class EncounterCertificatesController {
   constructor(
