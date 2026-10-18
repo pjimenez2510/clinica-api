@@ -280,6 +280,15 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   /**
+   * AS-432 (D-286 §5, P7). Whether the provider reads it — besides
+   * `ASSISTANT_ALLOW_REMOTE`. Off by default: until SC-109 is measured with
+   * the provider, the rules read the physician's voice only, in this machine.
+   */
+  ASSISTANT_CONSULTATION_VITALS_REMOTE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /**
    * AS-006. One key per provider of the chain (D-239 §5). A provider without
    * its key is left out of the chain. Never committed: they live in the
    * `.env` of the installation only.

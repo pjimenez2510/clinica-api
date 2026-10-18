@@ -47,7 +47,9 @@ export const CONSULTATION_VITALS_ON = Symbol('CONSULTATION_VITALS_ON');
 
 /**
  * AS-432. Whether the assistant reads it: the demonstration, or the remote
- * switch on. Off, the rules read the physician's voice only.
+ * switch AND this reading's own (`ASSISTANT_CONSULTATION_VITALS_REMOTE`, off
+ * until measured with the provider, P7). Off, the rules read the
+ * physician's voice only.
  */
 export const CONSULTATION_VITALS_ASSISTANT = Symbol(
   'CONSULTATION_VITALS_ASSISTANT',

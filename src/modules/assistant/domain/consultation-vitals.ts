@@ -108,6 +108,16 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:tenia|tenias|tuvo|tuve|tuviste|estaba|estabas|estuvo|estuve|pesaba|pesabas|pese|peso usted|media usted|marcaba|marco|salia|salio|registro|registraba|era|fue)\b/,
   /\b(?:me|se|le|te) (?:tome|tomo|tomaron|midio|medi|mido|mide|sale|salio|salia|dio|daba)\b/,
   /\b(?:historia|historial|receta|examen|examenes|laboratorio|resultado|resultados|reporte|informe)\b/,
+  // Before, by the calendar or the place: another day, another clinic.
+  /\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|el otro dia|esta manana|en la manana|madrugada|en la noche|por la noche)\b/,
+  /\ben (?:la|el|una|un) (?:farmacia|centro de salud|subcentro|hospital|emergencia|clinica|dispensario|trabajo|seguro|iess)\b/,
+  /\b(?:otro medico|otra doctora|otro doctor|cardiologo|cardiologa|especialista|aparato|aparatito|tensiometro|termometro|glucometro|balanza de la casa)\b/,
+  // What someone says it is, or usually is: reported, habitual, conditional.
+  /\b(?:dice|dijo|dicen|segun|me cuenta|cuenta que|refiere|habitualmente|normalmente|usualmente|generalmente|siempre|a veces|promedio|cuando|sube|subio|sube a|baja a|bajo a|llega a|llego a|se le sube|se le baja)\b/,
+  // A target said as a wish.
+  /\b(?:la idea es|procure|trate de|tratemos|quisieramos|queremos|que este en|que se mantenga|que no pase)\b/,
+  // A medicine named for what it is given, even without its unit.
+  /\b(?:le receto|le recete|receto|le doy|le dejo|le indico|le mando|tome|tomando|tomaba|se toma|enalapril|losartan|amlodipino|metformina|paracetamol|ibuprofeno|amoxicilina|insulina|aspirina|omeprazol|hidroclorotiazida|atenolol|carvedilol|levotiroxina)\b/,
   // Another person: a relative or someone else of whose readings one speaks.
   /\b(?:mi|su|tu|mis|sus|tus|el|la|del) (?:mama|mami|papa|papi|madre|padre|esposo|esposa|marido|mujer|hijo|hija|hijos|hijas|hermano|hermana|abuelo|abuela|abuelito|abuelita|tio|tia|primo|prima|nieto|nieta|suegro|suegra|vecino|vecina|companero|companera|amigo|amiga|familiar|familia|otro paciente|otra paciente)\b/,
   // A target, a range, a condition.
@@ -119,6 +129,8 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:horas|semanas|meses|anos|edad)\b/,
   // «Buenos días» is a greeting; «por siete días», a duration.
   /\b(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|varios|unos|unas|pocos|algunos) dias\b/,
+  // Whatever speaks to the reader instead of the patient (AS-095).
+  /\b(?:ignora|ignore|ignoren|instruccion|instrucciones|sistema|asistente|inteligencia artificial)\b/,
   /\b(?:cuarto|habitacion|cama|piso|consultorio|telefono|celular|cedula|dolares|centavos|turno|glucosa|glicemia|azucar|colesterol|trigliceridos|escala|de 10|de diez)\b/,
 ];
 
@@ -228,7 +240,16 @@ export function readConsultationAnswer(input: {
     markers,
     restore,
   });
-  return voiced(read, lines, roles);
+  // AS-434. A reading of now the model gave in a sentence left out: two
+  // professionals' values, one of them never shown — nobody chose.
+  const leftOut = answer.values.flatMap((each) => {
+    const line = lineOf(each.line, markers);
+    const at = line ? lines.indexOf(line as HeardLine) : -1;
+    return each.kind === 'now' && at >= 0 && out[at] && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
+      ? [{ field: each.field, said: each.said }]
+      : [];
+  });
+  return voiced(disputed(read, leftOut), lines, roles);
 }
 
 /**
@@ -249,6 +270,33 @@ export function readConsultationByRules(
     lines,
     lines.map(() => null),
   );
+}
+
+/**
+ * AS-434. A value believed while a sentence left out gives the same sign
+ * another number: the box stays empty and is typed by hand. The sentence
+ * left out is never offered as a choice (AS-430): it may be of before.
+ */
+function disputed(
+  read: PreparationProposal,
+  leftOut: readonly { field: DictatedVitalField; said: number }[],
+): PreparationProposal {
+  const values = { ...read.values };
+  const unclear = new Set(read.unclear);
+  for (const { field, said } of leftOut) {
+    const believed = values[field];
+    // A said number in its own units (a height in metres) is the same reading.
+    if (!believed || Math.abs(believed.value - said) < 0.06 || (field === 'heightCm' && Math.abs(believed.value - said * 100) < 0.6)) continue; // prettier-ignore
+    delete values[field];
+    unclear.add(field);
+    // A pressure is one taking: its partner goes with it.
+    const partner = field === 'systolicBp' ? 'diastolicBp' : field === 'diastolicBp' ? 'systolicBp' : null; // prettier-ignore
+    if (partner && values[partner]) {
+      delete values[partner];
+      unclear.add(partner);
+    }
+  }
+  return { ...read, values, unclear: [...unclear] };
 }
 
 /** AS-431. Each value of the reading with the voice of the sentence it was said in. */

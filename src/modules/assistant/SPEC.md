@@ -3579,7 +3579,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > de esas personas en la escucha de la consulta; hoy sólo va la de quien la
   > abre (AS-314). Hasta entonces, sus valores van sin etiqueta.
 - **AS-432** — SI el asistente no puede leer (AS-251) o está apagado para
-  esto, ENTONCES las reglas de AS-251 DEBERÁN leer **sólo** las frases que
+  esto —`ASSISTANT_CONSULTATION_VITALS_REMOTE` distinto de `true`, apagado de
+  fábrica hasta medir SC-109 con el proveedor—, ENTONCES las reglas de AS-251 DEBERÁN leer **sólo** las frases que
   la huella etiquetó `PROFESSIONAL` (fuente `MODEL`) y que AS-430 (b) y (d)
   no excluyen; sin huella, la lectura por reglas NO DEBERÁ proponer nada
   (nadie sabe quién habló). El demostrador (AS-254) DEBERÁ responder por
@@ -3591,7 +3592,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (EN-122).
 - **AS-434** — Si el mismo signo se dice con dos valores distintos en
   frases que AS-430 no excluye, el sistema DEBERÁ proponerlo como repetido
-  (AS-365) y NO DEBERÁ elegir ninguno; una presión se juzga entera.
+  (AS-365) y NO DEBERÁ elegir ninguno; una presión se juzga entera. SI el
+  modelo da como de ahora, dicho por un profesional, otro valor del mismo
+  signo en una frase que AS-430 excluye, ENTONCES el signo NO DEBERÁ
+  proponerse ni ofrecerse para elegir: queda entre los nombrados sin valor
+  (`unclear`), y se escribe a mano.
 - **AS-435** — La misma conversación leída otra vez sin nada nuevo dicho
   DEBERÁ responderse de memoria durante 10 minutos, como la preparación, sin
   pagarla de nuevo.

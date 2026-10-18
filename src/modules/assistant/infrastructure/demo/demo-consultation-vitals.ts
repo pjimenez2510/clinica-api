@@ -5,6 +5,8 @@ import {
 } from '../../domain/dictated-vitals';
 import { saidIn } from '../../domain/preparation-reading';
 
+/** A line in the first person: the patient's, for the demonstration. */
+const FIRST_PERSON = /\b(me|mi|tengo|ten[ií]a|estoy)\b/iu;
 /** A line that names a reading or asks: the professional's, for the demonstration. */
 const PROFESSIONAL = /([¿?]|\b(presi[oó]n|talla|peso|pesa|pulso|frecuencia|temperatura|saturaci[oó]n|hemoglobina|per[ií]metro|mide|buenos|buenas)\b)/iu; // prettier-ignore
 
@@ -23,7 +25,10 @@ export function consultationVitalsOf(prompt: string): AnsweredConsultation {
   return {
     lines: lines.map(({ line, text }) => ({
       line,
-      role: PROFESSIONAL.test(text) ? 'physician' : 'patient',
+      role:
+        PROFESSIONAL.test(text) && !FIRST_PERSON.test(text)
+          ? 'physician'
+          : 'patient',
     })),
     values: lines.flatMap(({ line, text }) =>
       Object.entries(
