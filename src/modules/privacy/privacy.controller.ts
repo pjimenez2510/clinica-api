@@ -60,6 +60,7 @@ import {
   type PatientAuthorizationResponse,
   type PrivacyNoticeResponse,
 } from './dto/privacy.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The privacy notice, the optional authorizations and the data subject's
@@ -127,6 +128,8 @@ export class PrivacyController {
 
   /** PD-068 to PD-071, PD-074, PD-075. */
   @Post('patients/:patientId/authorizations')
+  // EN-286. A change of the chart reaches the attention and the boards of today. The recording consent among them (AS-175).
+  @AnnouncesClinicalChange('patient', 'patientId')
   @RequirePermission('patient:write', 'global')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Registrar una autorización opcional' })
@@ -146,6 +149,8 @@ export class PrivacyController {
 
   /** PD-069, PD-072, PD-074, PD-075. */
   @Post('patients/:patientId/authorizations/:authorizationId/revocation')
+  // EN-286. A change of the chart reaches the attention and the boards of today. The recording consent among them (AS-175).
+  @AnnouncesClinicalChange('patient', 'patientId')
   @RequirePermission('patient:write', 'global')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Revocar una autorización opcional' })

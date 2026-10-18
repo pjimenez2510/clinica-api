@@ -40,6 +40,7 @@ import {
   type StaleDraftListResponse,
   type ServiceOrderResponse,
 } from './dto/service-order.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The order, addressed by its own identifier — and the worklist that is the
@@ -70,6 +71,8 @@ import {
  * answers (ORD-009).
  */
 @ApiTags('orders')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('order', 'orderId')
 @Controller({ path: 'orders', version: '1' })
 export class ServiceOrderController {
   constructor(

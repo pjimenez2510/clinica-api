@@ -35,6 +35,7 @@ import {
 } from './dto/diagnosis-proposal.dto';
 
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /** AS-026. Re-exported: the tests override it from here. */
 export { ASSISTANT_ENABLED };
@@ -105,6 +106,8 @@ export class AssistantDiagnosisController {
 
   /** AS-037. Links the proposal to the diagnosis recorded from it. */
   @Post(':suggestionId/accept')
+  // EN-285. A write here changes what the open attention shows.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('assistant:use', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Aceptar una propuesta con el diagnóstico registrado' }) // prettier-ignore

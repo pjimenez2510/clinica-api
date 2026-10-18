@@ -28,6 +28,7 @@ import {
   PatientInstructionsDto,
   PatientInstructionsWriteDto,
 } from './dto/patient-instructions.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * E22 (AS-405 to AS-410). The sheet the patient takes home.
@@ -38,6 +39,8 @@ import {
  * the site without it (AS-407); only its proposal (AS-411) is the assistant's.
  */
 @ApiTags('patient-instructions')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId/patient-instructions', version: '1' }) // prettier-ignore
 export class PatientInstructionsController {
   constructor(

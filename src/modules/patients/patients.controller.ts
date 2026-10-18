@@ -45,6 +45,7 @@ import {
   type PatientChangeHistoryResponse,
   type PatientDetailResponse,
 } from './dto/patient.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The patient register.
@@ -217,6 +218,8 @@ export class PatientsController {
    * el CHECK de la base: es el ancla de identidad, no un dato de la ficha.
    */
   @Patch(':id')
+  // EN-286. A change of the chart reaches the attention and the boards of today.
+  @AnnouncesClinicalChange('patient', 'id')
   @RequirePermission('patient:write', 'global')
   @ApiOperation({ summary: 'Correct a patient record' })
   @ApiOkResponse({ type: PatientDetailDto })
@@ -247,6 +250,8 @@ export class PatientsController {
    * field however the body is written.
    */
   @Patch(':id/contact')
+  // EN-286. A change of the chart reaches the attention and the boards of today.
+  @AnnouncesClinicalChange('patient', 'id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequirePermission('patient:contact:write', 'global')
   @ApiOperation({ summary: 'Correct the contact of a patient record' })
@@ -282,6 +287,8 @@ export class PatientsController {
    * vez, que es precisamente lo que REQ-010 tiene luego que fusionar.
    */
   @Post(':id/identifiers')
+  // EN-286. A change of the chart reaches the attention and the boards of today.
+  @AnnouncesClinicalChange('patient', 'id')
   @RequirePermission('patient:write', 'global')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Add an identity document to an existing record' })

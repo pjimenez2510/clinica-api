@@ -40,6 +40,7 @@ import {
   type ProcedureConsentResponse,
   type RefusalResponse,
 } from './dto/clinical-coding.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The form 024 beyond the procedure's own registration (EN-152 to EN-154,
@@ -51,6 +52,8 @@ import {
  * WITH its 024 is `POST …/procedures`, in `ClinicalCodingController`.
  */
 @ApiTags('encounter')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId', version: '1' })
 export class ProcedureConsentController {
   constructor(
