@@ -2050,7 +2050,10 @@ reclame, esa fila es la diferencia entre un incidente y una imputación penal.
   aviso y, en vez de los demás, una línea «y N avisos más · Ver» que los
   despliegue y se pueda volver a plegar; cada aviso DEBERÁ conservar su propio
   «Enterado», y el sistema NO DEBERÁ marcar ninguno por plegarlo, desplegarlo o
-  marcar otro. CUANDO queden dos o menos, la línea DEBERÁ desaparecer.
+  marcar otro. CUANDO queden dos o menos, la línea DEBERÁ desaparecer. CUANDO
+  un aviso acabe de ocupar en la banda el sitio de otro —llegó uno nuevo, o se
+  marcó el de encima—, el sistema NO DEBERÁ tomar como su «Enterado» un clic
+  en el primer instante (menos de un segundo).
   > **D-287 (decidida por el autor el 18-10-2026).** Un recuadro rojo de unos
   > 80 px por aviso, en cualquier pantalla: con tres pendientes «Guardar» de
   > Establecimiento ya salía de la pantalla a 1440, y una mañana con varias
@@ -2058,6 +2061,12 @@ reclame, esa fila es la diferencia entre un incidente y una imputación penal.
   > línea plegada sigue siendo roja y dice «emergencia», así que ninguno queda
   > escondido. No cambia a quién se avisa (D-170 §1) ni qué se registra
   > (Ley 77 art. 8): es sólo cuánto ocupa en la pantalla.
+  >
+  > **El clic que era para la fila de antes.** El más reciente va arriba, así
+  > que el que llega en vivo (AG-182) se pone bajo el puntero de quien iba a
+  > pulsar el de debajo, y marcaría uno que nadie leyó: el «Enterado» que
+  > apaga en el tablero el «avise en persona» (AG-183). Revisión en contexto
+  > limpio de `fix/banda-emergencias`.
 - **AG-183** — MIENTRAS una cita esté `CHECKED_IN` con la llegada calificada
   como emergencia (AG-128) y ninguno de sus avisos (AG-129) a quien tenía
   horario en la sede al recibirlo (`agenda_emergency_alert.on_duty`) esté
