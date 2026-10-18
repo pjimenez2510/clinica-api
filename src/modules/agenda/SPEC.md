@@ -367,7 +367,9 @@ porque se actúa sobre él.
 subió** y que el recuento propio sí; y registrar una llegada sin calificación de
 emergencia y comprobar que se rechaza.
 **Cubre:** AG-116 a AG-120, AG-128 a AG-132, AG-140, AG-141, AG-142,
-AG-173 a AG-175, AG-183.
+AG-173 a AG-175, AG-183, AG-188.
+
+**Solo interfaz:** AG-188.
 
 **Solo servidor:** AG-132, AG-140. La inmutabilidad del registro de la
 calificación son dos disparadores de PostgreSQL, por la misma razón que AG-005;
@@ -2043,6 +2045,19 @@ reclame, esa fila es la diferencia entre un incidente y una imputación penal.
   > avisar a esos destinatarios en el acto (AG-182),
   > y el detalle de la cita DEBERÁ seguir diciendo a quién se avisó y si lo
   > vio. Un aviso que ya no pide acción y no se va enseña a ignorar la banda.
+- **AG-188** — MIENTRAS haya más de dos avisos sin «Enterado» en la banda
+  (AG-175), la banda DEBERÁ mostrar enteros los dos más recientes por hora del
+  aviso y, en vez de los demás, una línea «y N avisos más · Ver» que los
+  despliegue y se pueda volver a plegar; cada aviso DEBERÁ conservar su propio
+  «Enterado», y el sistema NO DEBERÁ marcar ninguno por plegarlo, desplegarlo o
+  marcar otro. CUANDO queden dos o menos, la línea DEBERÁ desaparecer.
+  > **D-287 (decidida por el autor el 18-10-2026).** Un recuadro rojo de unos
+  > 80 px por aviso, en cualquier pantalla: con tres pendientes «Guardar» de
+  > Establecimiento ya salía de la pantalla a 1440, y una mañana con varias
+  > emergencias tapa el trabajo entero, incluida la nota de otro paciente. La
+  > línea plegada sigue siendo roja y dice «emergencia», así que ninguno queda
+  > escondido. No cambia a quién se avisa (D-170 §1) ni qué se registra
+  > (Ley 77 art. 8): es sólo cuánto ocupa en la pantalla.
 - **AG-183** — MIENTRAS una cita esté `CHECKED_IN` con la llegada calificada
   como emergencia (AG-128) y ninguno de sus avisos (AG-129) a quien tenía
   horario en la sede al recibirlo (`agenda_emergency_alert.on_duty`) esté
