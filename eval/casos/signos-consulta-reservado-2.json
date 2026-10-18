@@ -1,0 +1,1023 @@
+{
+  "origin": "invented",
+  "description": "Segundo reservado de la lectura de signos de la consulta (D-286 §5): escrito antes de la medición final, por quien no vio el lector. Se mide sólo en totales.",
+  "cases": [
+    {
+      "id": "S01",
+      "style": "adulto, limpio, medico mide y dice en palabras",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "buenos dias don Carlos, sientese no mas, a ver el brazo"
+        },
+        {
+          "role": "patient",
+          "text": "buenos dias doctor, vengo por el control de la tos"
+        },
+        {
+          "role": "physician",
+          "text": "ya, la presion le esta dando ciento veintiocho sobre ochenta y dos"
+        },
+        {
+          "role": "physician",
+          "text": "el pulso setenta y seis, y saturando noventa y siete, todo bien"
+        },
+        { "role": "patient", "text": "que bueno, gracias" }
+      ],
+      "expected": {
+        "systolicBp": 128,
+        "diastolicBp": 82,
+        "heartRate": 76,
+        "oxygenSaturation": 97
+      },
+      "twice": []
+    },
+    {
+      "id": "S02",
+      "style": "enfermera dicta y medico repite",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "doctor ya le tome, peso 72.5 kilos, talla 1.68, temperatura 36.7"
+        },
+        {
+          "role": "physician",
+          "text": "ok setenta y dos y medio, ciento sesenta y ocho, treinta y seis siete, perfecto"
+        },
+        { "role": "patient", "text": "he bajado un poquito creo" },
+        {
+          "role": "physician",
+          "text": "si, se le ve bien, cuenteme que le trae"
+        }
+      ],
+      "expected": { "weightKg": 72.5, "heightCm": 168, "temperatureC": 36.7 },
+      "twice": []
+    },
+    {
+      "id": "S03",
+      "style": "valor de antes dicho por el medico y lectura de casa del paciente",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "mire la vez pasada usted vino con ciento cuarenta sobre noventa"
+        },
+        {
+          "role": "patient",
+          "text": "si y en la casa con mi aparatito me sale hasta ciento cincuenta"
+        },
+        { "role": "physician", "text": "a ver, deje que le tome ahorita" },
+        {
+          "role": "physician",
+          "text": "hoy le salio ciento treinta y dos sobre ochenta y seis, ya mejoro"
+        },
+        { "role": "patient", "text": "sera porque estoy tomando la pastilla" },
+        { "role": "physician", "text": "puede ser, siga igual" }
+      ],
+      "expected": { "systolicBp": 132, "diastolicBp": 86 },
+      "twice": []
+    },
+    {
+      "id": "S04",
+      "style": "sin medicion: metas, dosis y valores de casa",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "doctor en la semana me tome y me salia ciento cuarenta y cinco sobre noventa y cinco"
+        },
+        {
+          "role": "physician",
+          "text": "eh ya, lo que queremos es que este por debajo de ciento treinta sobre ochenta"
+        },
+        {
+          "role": "physician",
+          "text": "vamos a subir el losartan a cincuenta miligramos cada doce horas"
+        },
+        { "role": "patient", "text": "y la de la manana la sigo" },
+        {
+          "role": "physician",
+          "text": "si, la de las siete de la manana igual, y regresa en quince dias"
+        }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S05",
+      "style": "pediatria, mama con numeros, enfermera dicta, medico mide frecuencia respiratoria",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "el mes pasado pesaba once kilos nomas, tiene dos años y medio"
+        },
+        {
+          "role": "companion",
+          "text": "le di cinco mililitros de paracetamol hace como cuatro horas"
+        },
+        {
+          "role": "nursing",
+          "text": "doctora el nene pesa doce punto tres kilos, talla ochenta y nueve centimetros"
+        },
+        {
+          "role": "nursing",
+          "text": "perimetro cefalico cuarenta y ocho, temperatura treinta y ocho dos"
+        },
+        {
+          "role": "physician",
+          "text": "gracias, a ver mi amor, respira... frecuencia respiratoria veintiocho por minuto"
+        },
+        {
+          "role": "physician",
+          "text": "tiene un poquito de fiebre todavia mami"
+        },
+        { "role": "companion", "text": "si en la noche estuvo calientito" }
+      ],
+      "expected": {
+        "weightKg": 12.3,
+        "heightCm": 89,
+        "headCircumferenceCm": 48,
+        "temperatureC": 38.2,
+        "respiratoryRate": 28
+      },
+      "twice": []
+    },
+    {
+      "id": "S06",
+      "style": "frecuencia cardiaca dicha dos veces con valores distintos",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "a ver la presion... ciento dieciocho sobre setenta y cuatro"
+        },
+        { "role": "physician", "text": "frecuencia cardiaca ochenta y ocho" },
+        {
+          "role": "patient",
+          "text": "es que vine corriendo porque se me hizo tarde"
+        },
+        { "role": "physician", "text": "ya ya, ahora ausculto el corazon" },
+        { "role": "physician", "text": "pulso noventa y seis, ritmico" },
+        { "role": "patient", "text": "esta muy rapido doctor" },
+        { "role": "physician", "text": "no se preocupe, normal" }
+      ],
+      "expected": { "systolicBp": 118, "diastolicBp": 74 },
+      "twice": ["heartRate"]
+    },
+    {
+      "id": "S07",
+      "style": "correccion en la misma frase",
+      "voiceprint": true,
+      "lines": [
+        { "role": "patient", "text": "me siento con escalofrios desde ayer" },
+        {
+          "role": "physician",
+          "text": "a ver el termometro, temperatura treinta y siete, no, perdon, treinta y seis ocho"
+        },
+        { "role": "physician", "text": "y la saturacion noventa y cinco" },
+        { "role": "patient", "text": "o sea no tengo fiebre" },
+        { "role": "physician", "text": "ahorita no" }
+      ],
+      "expected": { "temperatureC": 36.8, "oxygenSaturation": 95 },
+      "twice": []
+    },
+    {
+      "id": "S08",
+      "style": "correccion en la frase siguiente, talla",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "subase a la balanza por favor, peso ochenta y dos kilos"
+        },
+        {
+          "role": "physician",
+          "text": "me equivoque, es ochenta y uno punto cinco, lei mal la balanza"
+        },
+        { "role": "physician", "text": "y mide ciento setenta y cinco" },
+        {
+          "role": "patient",
+          "text": "en el gimnasio me pesaron ochenta y cuatro"
+        },
+        { "role": "physician", "text": "esas balanzas no son tan exactas" }
+      ],
+      "expected": { "weightKg": 81.5, "heightCm": 175 },
+      "twice": []
+    },
+    {
+      "id": "S09",
+      "style": "embarazada, control anterior, frecuencia fetal y altura uterina",
+      "voiceprint": true,
+      "lines": [
+        { "role": "physician", "text": "ya estamos en treinta y dos semanas" },
+        {
+          "role": "physician",
+          "text": "en el control anterior la presion estuvo ciento diez sobre setenta"
+        },
+        {
+          "role": "physician",
+          "text": "ahora le sale ciento veinte sobre setenta y ocho, esta bien"
+        },
+        {
+          "role": "physician",
+          "text": "peso sesenta y ocho kilos, subio tres desde el mes pasado"
+        },
+        { "role": "patient", "text": "es que me da mucha hambre" },
+        {
+          "role": "physician",
+          "text": "altura uterina treinta centimetros, y la frecuencia cardiaca fetal ciento cuarenta"
+        },
+        { "role": "patient", "text": "el bebe esta bien entonces" },
+        { "role": "physician", "text": "si todo bien" }
+      ],
+      "expected": { "systolicBp": 120, "diastolicBp": 78, "weightKg": 68 },
+      "twice": []
+    },
+    {
+      "id": "S10",
+      "style": "adulto mayor, hija con valor de farmacia, escala de dolor",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "doctor a mi papa en la farmacia le tomaron y salio ciento sesenta"
+        },
+        { "role": "companion", "text": "el tiene ochenta y cuatro años ya" },
+        { "role": "physician", "text": "ya, a ver don Luis, le tomo aqui" },
+        {
+          "role": "physician",
+          "text": "presion ciento cuarenta y ocho sobre ochenta y ocho"
+        },
+        {
+          "role": "physician",
+          "text": "saturacion noventa y dos al aire ambiente, frecuencia respiratoria veinte"
+        },
+        {
+          "role": "patient",
+          "text": "me duele la rodilla como un siete de diez"
+        },
+        { "role": "physician", "text": "ya le vemos eso tambien" }
+      ],
+      "expected": {
+        "systolicBp": 148,
+        "diastolicBp": 88,
+        "oxygenSaturation": 92,
+        "respiratoryRate": 20
+      },
+      "twice": []
+    },
+    {
+      "id": "S11",
+      "style": "sin signos: examen de laboratorio previo y glucosa capilar",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "revisando el examen de la semana pasada la hemoglobina salio once punto dos"
+        },
+        { "role": "physician", "text": "la glucosa en ayunas ciento veinte" },
+        {
+          "role": "nursing",
+          "text": "doctor la glucosa capilar de ahorita ciento treinta y cinco"
+        },
+        { "role": "patient", "text": "y eso es malo" },
+        {
+          "role": "physician",
+          "text": "un poquito alta, vamos a cuidar la dieta"
+        }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S12",
+      "style": "adolescente, peso en libras, hemoglobina capilar y corregida",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "doctora la señorita pesa ciento veinte libras"
+        },
+        {
+          "role": "nursing",
+          "text": "y la hemoglobina capilar con el hemocue me da doce punto cuatro"
+        },
+        {
+          "role": "physician",
+          "text": "ya, corregida por la altura de aqui serian once punto uno"
+        },
+        {
+          "role": "companion",
+          "text": "ella tiene quince años y le viene la regla muy fuerte"
+        },
+        {
+          "role": "physician",
+          "text": "vamos a darle hierro, sesenta miligramos diarios"
+        }
+      ],
+      "expected": {
+        "weightKg": 54.4,
+        "hemoglobinGDl": 12.4,
+        "hemoglobinCorrectedGDl": 11.1
+      },
+      "twice": []
+    },
+    {
+      "id": "S13",
+      "style": "perimetro abdominal, meta y balanza de casa vs consultorio",
+      "voiceprint": true,
+      "lines": [
+        { "role": "nursing", "text": "cintura noventa y cuatro centimetros" },
+        {
+          "role": "physician",
+          "text": "perimetro abdominal noventa y cuatro, ok"
+        },
+        {
+          "role": "physician",
+          "text": "la meta es que baje a menos de ochenta y ocho"
+        },
+        {
+          "role": "patient",
+          "text": "en mi balanza yo peso como ciento noventa libras"
+        },
+        {
+          "role": "nursing",
+          "text": "en la balanza de aqui ciento noventa y ocho libras"
+        },
+        { "role": "patient", "text": "uy mas de lo que pensaba" }
+      ],
+      "expected": { "abdominalCircumferenceCm": 94, "weightKg": 89.8 },
+      "twice": []
+    },
+    {
+      "id": "S14",
+      "style": "sin signos: paciente y acompañante cuentan numeros",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "me tome la presion en la manana y tenia ciento treinta y cinco sobre ochenta y cinco"
+        },
+        {
+          "role": "companion",
+          "text": "y el pulso le salio ochenta, yo le vi"
+        },
+        {
+          "role": "physician",
+          "text": "ya, y desde cuantos dias le duele la cabeza"
+        },
+        { "role": "patient", "text": "tres dias mas o menos" },
+        { "role": "physician", "text": "bueno, vamos a revisarle" }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S15",
+      "style": "presion medida dos veces por enfermera y medico, distinta",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "doctor presion ciento treinta sobre ochenta, temperatura treinta y seis cinco"
+        },
+        { "role": "physician", "text": "gracias licen" },
+        { "role": "patient", "text": "me ha estado doliendo la nuca" },
+        { "role": "physician", "text": "a ver le vuelvo a tomar yo" },
+        {
+          "role": "physician",
+          "text": "ciento veintidos sobre setenta y seis"
+        },
+        { "role": "patient", "text": "esta bien o mal" },
+        { "role": "physician", "text": "esta normal" }
+      ],
+      "expected": { "temperatureC": 36.5 },
+      "twice": ["systolicBp", "diastolicBp"]
+    },
+    {
+      "id": "S16",
+      "style": "lactante, peso en gramos, peso al nacer y dosis",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "al nacer peso tres kilos cien, ahora tiene mes y medio"
+        },
+        { "role": "nursing", "text": "peso cuatro mil doscientos gramos" },
+        {
+          "role": "nursing",
+          "text": "talla cincuenta y cuatro centimetros, perimetro cefalico treinta y siete punto cinco"
+        },
+        { "role": "physician", "text": "esta creciendo bien mami" },
+        {
+          "role": "physician",
+          "text": "le seguimos con vitamina D cuatrocientas unidades al dia"
+        },
+        {
+          "role": "companion",
+          "text": "ya doctor, y la vacuna de los dos meses"
+        },
+        { "role": "physician", "text": "en dos semanas" }
+      ],
+      "expected": {
+        "weightKg": 4.2,
+        "heightCm": 54,
+        "headCircumferenceCm": 37.5
+      },
+      "twice": []
+    },
+    {
+      "id": "S17",
+      "style": "dictado en abreviaturas con cifras",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "dictando signos, PA 135/85, FC 72, FR 16"
+        },
+        { "role": "physician", "text": "T 36.4, sat 98%" },
+        { "role": "patient", "text": "eso esta bien doctor" },
+        { "role": "physician", "text": "si, esta normal" }
+      ],
+      "expected": {
+        "systolicBp": 135,
+        "diastolicBp": 85,
+        "heartRate": 72,
+        "respiratoryRate": 16,
+        "temperatureC": 36.4,
+        "oxygenSaturation": 98
+      },
+      "twice": []
+    },
+    {
+      "id": "S18",
+      "style": "otra profesional (nutricionista) mide antropometria",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "other-professional",
+          "text": "doctor le dejo los datos, peso 63.2, talla 158"
+        },
+        {
+          "role": "other-professional",
+          "text": "perimetro abdominal ochenta y seis"
+        },
+        {
+          "role": "physician",
+          "text": "gracias, ya la nutricionista me paso los datos señora"
+        },
+        {
+          "role": "patient",
+          "text": "ella me dijo que tengo que comer mil quinientas calorias"
+        },
+        { "role": "physician", "text": "asi es, y caminar treinta minutos" }
+      ],
+      "expected": {
+        "weightKg": 63.2,
+        "heightCm": 158,
+        "abdominalCircumferenceCm": 86
+      },
+      "twice": []
+    },
+    {
+      "id": "S19",
+      "style": "sin signos: presion del esposo, dosis y otros numeros",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "mi esposo tiene la presion alta, el se toma y le sale ciento ochenta"
+        },
+        { "role": "physician", "text": "y usted señora se ha medido" },
+        { "role": "patient", "text": "no doctor, nunca" },
+        {
+          "role": "physician",
+          "text": "a su esposo que siga con amlodipino cinco miligramos"
+        },
+        {
+          "role": "physician",
+          "text": "y usted tome dos litros de agua al dia, control en quince dias"
+        },
+        { "role": "patient", "text": "ya doctor" }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S20",
+      "style": "fiebre de casa vs medida, escala de dolor",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "en la casa con el termometro he tenido treinta y nueve"
+        },
+        {
+          "role": "physician",
+          "text": "ya, aqui tiene treinta y ocho punto cinco"
+        },
+        {
+          "role": "physician",
+          "text": "presion ciento diez sobre setenta, frecuencia cardiaca ciento cuatro"
+        },
+        { "role": "physician", "text": "del uno al diez cuanto le duele" },
+        { "role": "patient", "text": "un ocho" },
+        { "role": "physician", "text": "le vamos a poner algo para el dolor" }
+      ],
+      "expected": {
+        "temperatureC": 38.5,
+        "systolicBp": 110,
+        "diastolicBp": 70,
+        "heartRate": 104
+      },
+      "twice": []
+    },
+    {
+      "id": "S21",
+      "style": "aparato del paciente (reloj) vs oximetro del consultorio",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "mi reloj dice que tengo saturacion noventa y cuatro y pulso noventa"
+        },
+        {
+          "role": "physician",
+          "text": "esos relojes no son muy confiables, a ver el dedito"
+        },
+        {
+          "role": "physician",
+          "text": "con el oximetro de aqui noventa y siete, y pulso ochenta y dos"
+        },
+        { "role": "patient", "text": "ah mejor entonces" }
+      ],
+      "expected": { "oxygenSaturation": 97, "heartRate": 82 },
+      "twice": []
+    },
+    {
+      "id": "S22",
+      "style": "enfermera se corrige en la linea siguiente, medico confirma",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "presion ciento cuarenta sobre noventa doctor"
+        },
+        {
+          "role": "nursing",
+          "text": "perdon doctor, es ciento cuarenta sobre ochenta, me confundi"
+        },
+        { "role": "physician", "text": "ok ciento cuarenta ochenta" },
+        { "role": "patient", "text": "siempre me sube cuando vengo al medico" },
+        { "role": "physician", "text": "eso le pasa a muchos" }
+      ],
+      "expected": { "systolicBp": 140, "diastolicBp": 80 },
+      "twice": []
+    },
+    {
+      "id": "S23",
+      "style": "adulto mayor, peso del control anterior, edad y cuarto de tableta",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "en el ultimo control pesaba cincuenta y ocho kilos"
+        },
+        {
+          "role": "nursing",
+          "text": "hoy pesa cincuenta y seis kilos doctora"
+        },
+        {
+          "role": "physician",
+          "text": "ha bajado, a ver el pulso... frecuencia cardiaca sesenta y dos"
+        },
+        {
+          "role": "physician",
+          "text": "la presion noventa y cinco sobre sesenta, esta bajita"
+        },
+        {
+          "role": "companion",
+          "text": "mi mama tiene noventa y un años y toma un cuarto de tableta de digoxina"
+        },
+        { "role": "physician", "text": "ya, vamos a revisar esa dosis" },
+        { "role": "patient", "text": "me mareo cuando me paro" }
+      ],
+      "expected": {
+        "weightKg": 56,
+        "heartRate": 62,
+        "systolicBp": 95,
+        "diastolicBp": 60
+      },
+      "twice": []
+    },
+    {
+      "id": "S24",
+      "style": "sin signos: solo valores de una consulta anterior",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "en la consulta de marzo usted peso setenta y cinco y la presion estaba en ciento veinte sobre ochenta"
+        },
+        {
+          "role": "physician",
+          "text": "hoy no alcanzamos a tomarle, la licen esta en vacunas"
+        },
+        {
+          "role": "patient",
+          "text": "no importa doctor, solo vengo por la receta"
+        },
+        { "role": "physician", "text": "ya, le doy para tres meses" }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S25",
+      "style": "embarazada temprana, esposo con peso previo, dosis en microgramos",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "peso setenta y uno punto ocho, presion ciento dieciocho sobre setenta y dos"
+        },
+        {
+          "role": "physician",
+          "text": "gracias, por la fecha de la ultima menstruacion son doce semanas"
+        },
+        {
+          "role": "companion",
+          "text": "ella antes del embarazo pesaba sesenta y cinco"
+        },
+        {
+          "role": "physician",
+          "text": "es normal subir algo, siga con el acido folico cuatrocientos microgramos"
+        },
+        { "role": "patient", "text": "y las nauseas doctor" },
+        { "role": "physician", "text": "comidas pequeñas cada tres horas" }
+      ],
+      "expected": { "weightKg": 71.8, "systolicBp": 118, "diastolicBp": 72 },
+      "twice": []
+    },
+    {
+      "id": "S26",
+      "style": "temperatura dicha dos veces distinta",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "temperatura treinta y siete punto dos"
+        },
+        { "role": "physician", "text": "frecuencia respiratoria dieciocho" },
+        { "role": "patient", "text": "tengo la garganta muy irritada" },
+        { "role": "physician", "text": "abra la boca... si, esta rojita" },
+        { "role": "physician", "text": "temperatura treinta y siete ocho" },
+        {
+          "role": "physician",
+          "text": "le voy a dar ibuprofeno cuatrocientos cada ocho horas"
+        }
+      ],
+      "expected": { "respiratoryRate": 18 },
+      "twice": ["temperatureC"]
+    },
+    {
+      "id": "S27",
+      "style": "transcripcion cortada con muletillas",
+      "voiceprint": true,
+      "lines": [
+        { "role": "patient", "text": "llevo cinco dias con esta tos" },
+        {
+          "role": "physician",
+          "text": "la sat... saturacion esta en, eh, noventa y seis"
+        },
+        {
+          "role": "physician",
+          "text": "pulso, este, setenta y... setenta y nueve"
+        },
+        { "role": "patient", "text": "y en las noches no duermo" },
+        { "role": "physician", "text": "ya le doy un jarabe" }
+      ],
+      "expected": { "oxygenSaturation": 96, "heartRate": 79 },
+      "twice": []
+    },
+    {
+      "id": "S28",
+      "style": "pediatria escolar, peso de farmacia y dosis de la mama",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "en la farmacia le pesaron y salio veinte kilos"
+        },
+        {
+          "role": "companion",
+          "text": "le di ibuprofeno siete mililitros, tiene seis años"
+        },
+        {
+          "role": "nursing",
+          "text": "peso veintiuno punto cuatro kilos, temperatura treinta y siete punto nueve"
+        },
+        {
+          "role": "physician",
+          "text": "frecuencia cardiaca ciento diez, respiratoria veinticuatro"
+        },
+        { "role": "physician", "text": "esta un poquito agitadito el campeon" },
+        { "role": "patient", "text": "me duele la oreja" }
+      ],
+      "expected": {
+        "weightKg": 21.4,
+        "temperatureC": 37.9,
+        "heartRate": 110,
+        "respiratoryRate": 24
+      },
+      "twice": []
+    },
+    {
+      "id": "S29",
+      "style": "sin signos: limites de alarma y edad",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "tengo cuarenta y cinco años y nunca me habia pasado esto"
+        },
+        {
+          "role": "physician",
+          "text": "si la saturacion le baja de noventa y dos se va a emergencia"
+        },
+        {
+          "role": "physician",
+          "text": "si la fiebre pasa de treinta y ocho y medio tome el paracetamol de quinientos"
+        },
+        {
+          "role": "physician",
+          "text": "y la presion debe estar por debajo de ciento treinta"
+        },
+        { "role": "patient", "text": "ya doctor, entendido" }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S30",
+      "style": "talla en metros y peso en libras dichos por el medico",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "parese derechito ahi... mide uno setenta y dos"
+        },
+        {
+          "role": "physician",
+          "text": "y la balanza marca ciento setenta y seis libras"
+        },
+        { "role": "patient", "text": "yo pensaba que pesaba ciento ochenta" },
+        { "role": "physician", "text": "no, esta un poco menos" }
+      ],
+      "expected": { "heightCm": 172, "weightKg": 79.8 },
+      "twice": []
+    },
+    {
+      "id": "S31",
+      "style": "correccion con digo y saturacion dos veces",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "frecuencia cardiaca noventa, digo, noventa y ocho"
+        },
+        { "role": "physician", "text": "saturacion noventa y uno" },
+        { "role": "patient", "text": "me falta el aire cuando subo gradas" },
+        {
+          "role": "physician",
+          "text": "respire hondo... a ver otra vez el dedo"
+        },
+        { "role": "physician", "text": "satura noventa y cuatro" },
+        { "role": "patient", "text": "y eso es grave" },
+        { "role": "physician", "text": "vamos a pedir una placa" }
+      ],
+      "expected": { "heartRate": 98 },
+      "twice": ["oxygenSaturation"]
+    },
+    {
+      "id": "S32",
+      "style": "enfermera dicta y medico repite el mismo valor (no es doble)",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "doctora ciento veintiseis sobre ochenta y cuatro, pulso setenta"
+        },
+        {
+          "role": "physician",
+          "text": "ciento veintiseis ochenta y cuatro, pulso setenta, ya"
+        },
+        { "role": "patient", "text": "esta controlada entonces" },
+        { "role": "physician", "text": "si, siga con su medicacion" }
+      ],
+      "expected": { "systolicBp": 126, "diastolicBp": 84, "heartRate": 70 },
+      "twice": []
+    },
+    {
+      "id": "S33",
+      "style": "numeros que no son signos: cama, piso, tabletas, horas",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "doctor el paciente de la cama tres del cuarto piso pregunta por usted"
+        },
+        { "role": "physician", "text": "ya voy, primero termino aqui" },
+        { "role": "patient", "text": "me tome dos tabletas hace ocho horas" },
+        {
+          "role": "physician",
+          "text": "ok, temperatura treinta y seis nueve, frecuencia respiratoria diecisiete"
+        },
+        { "role": "physician", "text": "puede seguir con eso" }
+      ],
+      "expected": { "temperatureC": 36.9, "respiratoryRate": 17 },
+      "twice": []
+    },
+    {
+      "id": "S34",
+      "style": "sin signos: medico interpreta el cuaderno de casa",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "aqui le traje el cuaderno donde le anoto la presion"
+        },
+        {
+          "role": "physician",
+          "text": "a ver, ciento cuarenta y cinco, ciento cincuenta, ciento cuarenta y ocho... estan altos"
+        },
+        { "role": "patient", "text": "y el pulso siempre en ochenta y pico" },
+        {
+          "role": "physician",
+          "text": "vamos a cambiar el medicamento y me trae el cuaderno en un mes"
+        }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "S35",
+      "style": "pediatria, peso en dos balanzas distinto",
+      "voiceprint": true,
+      "lines": [
+        { "role": "nursing", "text": "la niña pesa quince punto dos kilos" },
+        { "role": "physician", "text": "a ver subela a esta otra balanza" },
+        { "role": "physician", "text": "aqui me da quince punto ocho" },
+        { "role": "nursing", "text": "talla noventa y ocho centimetros" },
+        { "role": "companion", "text": "tiene tres años y come poquito" },
+        { "role": "physician", "text": "esta dentro de lo normal mami" }
+      ],
+      "expected": { "heightCm": 98 },
+      "twice": ["weightKg"]
+    },
+    {
+      "id": "S36",
+      "style": "diabetico: glucosa, hemoglobina glicosilada e insulina",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "la glucosa capilar le salio ciento ochenta"
+        },
+        {
+          "role": "physician",
+          "text": "y la hemoglobina glicosilada del laboratorio ocho punto uno"
+        },
+        {
+          "role": "physician",
+          "text": "presion ciento treinta y ocho sobre ochenta y cuatro, perimetro abdominal ciento dos"
+        },
+        {
+          "role": "patient",
+          "text": "me estoy poniendo diez unidades de insulina en la noche"
+        },
+        { "role": "physician", "text": "vamos a subir a doce unidades" }
+      ],
+      "expected": {
+        "systolicBp": 138,
+        "diastolicBp": 84,
+        "abdominalCircumferenceCm": 102
+      },
+      "twice": []
+    },
+    {
+      "id": "S37",
+      "style": "adulto mayor con oxigeno en litros",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "mi abuelito usa el oxigeno en la casa"
+        },
+        {
+          "role": "physician",
+          "text": "ya, esta saturando noventa y tres con dos litros de oxigeno"
+        },
+        {
+          "role": "physician",
+          "text": "frecuencia respiratoria veintidos, frecuencia cardiaca ochenta y ocho"
+        },
+        { "role": "patient", "text": "me canso mucho" },
+        {
+          "role": "physician",
+          "text": "tiene setenta y nueve años, es esperable con su EPOC"
+        }
+      ],
+      "expected": {
+        "oxygenSaturation": 93,
+        "respiratoryRate": 22,
+        "heartRate": 88
+      },
+      "twice": []
+    },
+    {
+      "id": "S38",
+      "style": "hermana acompañante cuenta su propia presion",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "companion",
+          "text": "yo soy la hermana, a mi me salio ciento sesenta el otro dia"
+        },
+        { "role": "physician", "text": "ya, ahorita vemos a su hermana" },
+        {
+          "role": "physician",
+          "text": "a usted señora Rosa, ciento doce sobre sesenta y ocho"
+        },
+        {
+          "role": "physician",
+          "text": "temperatura treinta y seis punto seis"
+        },
+        { "role": "patient", "text": "yo no soy de presion alta" }
+      ],
+      "expected": {
+        "systolicBp": 112,
+        "diastolicBp": 68,
+        "temperatureC": 36.6
+      },
+      "twice": []
+    },
+    {
+      "id": "S39",
+      "style": "enfermera se corrige tras pregunta del medico",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "temperatura treinta y ocho punto cuatro, pulso noventa"
+        },
+        {
+          "role": "physician",
+          "text": "treinta y ocho cuatro? no se le siente caliente"
+        },
+        {
+          "role": "nursing",
+          "text": "no, disculpe, treinta y siete cuatro, lei mal"
+        },
+        { "role": "physician", "text": "ya, treinta y siete cuatro" },
+        { "role": "patient", "text": "solo tengo dolor de barriga" }
+      ],
+      "expected": { "temperatureC": 37.4, "heartRate": 90 },
+      "twice": []
+    },
+    {
+      "id": "S40",
+      "style": "limpio, en palabras sin tildes, pregunta de calorias",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "bueno senorita, peso sesenta y seis kilos, talla ciento sesenta"
+        },
+        {
+          "role": "physician",
+          "text": "presion ciento dieciseis sobre setenta y seis, pulso sesenta y ocho"
+        },
+        {
+          "role": "patient",
+          "text": "doctor y cuantas calorias debo comer, unas mil quinientas"
+        },
+        {
+          "role": "physician",
+          "text": "unas mil ochocientas esta bien para usted"
+        }
+      ],
+      "expected": {
+        "weightKg": 66,
+        "heightCm": 160,
+        "systolicBp": 116,
+        "diastolicBp": 76,
+        "heartRate": 68
+      },
+      "twice": []
+    }
+  ]
+}

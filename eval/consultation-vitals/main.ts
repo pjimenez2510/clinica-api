@@ -1,0 +1,194 @@
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import type { LlmClient } from '../../src/modules/assistant/application/llm-client.port.ts';
+import type { Pseudonymizer } from '../../src/modules/assistant/application/pseudonymizer.port.ts';
+import { readConsultationVitals } from '../../src/modules/assistant/application/read-consultation-vitals.ts';
+import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
+import {
+  heardSentencesOf,
+  readConsultationByRules,
+  type ConsultationVitalsProposal,
+} from '../../src/modules/assistant/domain/consultation-vitals.ts';
+import {
+  DEMO_PRICES,
+  DemoLlmProvider,
+} from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { caseText } from '../case-text.ts';
+import { CASES_DIR } from '../cases.ts';
+import {
+  EVAL_PROVIDER_CAP_USD,
+  FileAiRunStore,
+  ledgerDirFrom,
+  ProviderCapStore,
+} from '../ledger.ts';
+import { ceilingFrom, clientFor, realProviders } from '../providers.ts';
+
+import {
+  casesFileSchema,
+  heardLinesOf,
+  passes,
+  scoreConsultation,
+  summariseConsultations,
+  type ConsultationCase,
+  type ScoredConsultation,
+} from './score.ts';
+
+export const USAGE = `Los signos dichos en la consulta (D-286, AS-436): SC-109 y SC-110
+
+  pnpm eval:signos-consulta -- --falso        sin red: el demostrador, para probar el arnés
+  pnpm eval:signos-consulta                   con el proveedor (Gemini), las claves del .env de este worktree
+
+Opciones:
+  --sets desarrollo,reservado,reservado-2   qué casos (por defecto el desarrollo y el primer reservado)
+  --lector modelo|reglas          la lectura del modelo (por defecto) o la de las reglas sin él (AS-432)
+  --gasto-maximo <usd>            lo más que gasta ESTA corrida (por defecto 0,20; D-241)
+  --proveedor gemini              el proveedor medido
+  --etiqueta <texto>              nombre de la carpeta de resultados
+
+El reservado se informa sólo en totales: ni sus frases ni sus valores salen de aquí.`;
+
+export const DEVELOPMENT = join(CASES_DIR, 'signos-consulta.json');
+export const RESERVED = join(CASES_DIR, 'signos-consulta-reservado.json');
+/** Written blind after the first was looked at twice in totals: the final measurement. */
+export const RESERVED_2 = join(CASES_DIR, 'signos-consulta-reservado-2.json');
+
+const print = (line: string): void => void process.stdout.write(`${line}\n`);
+
+/** EV-2. The cases are invented: nothing to clear. */
+const invented: Pseudonymizer = {
+  pseudonymize: ({ text }) =>
+    Promise.resolve({ cleared: caseText(text), replacements: [], dateShiftDays: 0 }), // prettier-ignore
+};
+
+export function loadConsultationCases(file: string) {
+  const content = readFileSync(file, 'utf8');
+  const { cases } = casesFileSchema.parse(JSON.parse(content));
+  if (new Set(cases.map((item) => item.id)).size !== cases.length) {
+    throw new Error(`Casos con id repetido en ${file}`);
+  }
+  return { cases, sha256: createHash('sha256').update(content).digest('hex') };
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    args: process.argv.slice(2).filter((arg) => arg !== '--'),
+    options: {
+      falso: { type: 'boolean', default: false },
+      sets: { type: 'string', default: 'desarrollo,reservado' },
+      lector: { type: 'string', default: 'modelo' },
+      'gasto-maximo': { type: 'string', default: '0.20' },
+      proveedor: { type: 'string', default: 'gemini' },
+      etiqueta: { type: 'string' },
+      ayuda: { type: 'boolean', default: false },
+    },
+  });
+  if (values.ayuda) return print(USAGE);
+  const sets = values.sets.split(',');
+  const runs: { set: string; item: ConsultationCase; sha256: string }[] = [];
+  if (sets.includes('desarrollo')) {
+    const { cases, sha256 } = loadConsultationCases(DEVELOPMENT);
+    runs.push(...cases.map((item) => ({ set: 'desarrollo', item, sha256 })));
+  }
+  for (const [set, file] of [
+    ['reservado', RESERVED],
+    ['reservado-2', RESERVED_2],
+  ] as const) {
+    // prettier-ignore
+    if (!sets.includes(set)) continue;
+    const { cases, sha256 } = loadConsultationCases(file);
+    runs.push(...cases.map((item) => ({ set, item, sha256 })));
+  }
+
+  const byRules = values.lector === 'reglas';
+  let llm: LlmClient | null = null;
+  let provider = 'reglas';
+  if (!byRules && values.falso) {
+    const ledger = new FileAiRunStore(mkdtempSync(join(tmpdir(), 'signos-consulta-falso-'))); // prettier-ignore
+    llm = clientFor(new DemoLlmProvider(), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
+    provider = 'demostración';
+  } else if (!byRules) {
+    const budget = Number(values['gasto-maximo']);
+    if (!Number.isFinite(budget) || budget <= 0) throw new Error('--gasto-maximo: un importe en USD'); // prettier-ignore
+    const measured = realProviders(process.env).measured.find((each) => each.name === values.proveedor); // prettier-ignore
+    if (!measured) throw new Error(`«${values.proveedor}» no tiene clave en el .env de este worktree`); // prettier-ignore
+    const ceilingUsd = ceilingFrom(process.env.ASSISTANT_MONTHLY_SPEND_CEILING_USD); // prettier-ignore
+    if (ceilingUsd === undefined) throw new Error('Sin ASSISTANT_MONTHLY_SPEND_CEILING_USD no hay ninguna llamada (AS-017)'); // prettier-ignore
+    const ledger = new FileAiRunStore(ledgerDirFrom(process.env));
+    const before = new ProviderCapStore(ledger, ledger, measured.name, 0, 0).spentByProvider(); // prettier-ignore
+    if (before >= EVAL_PROVIDER_CAP_USD) throw new Error(`${measured.name} ya gastó su tope de ${EVAL_PROVIDER_CAP_USD} USD (D-241)`); // prettier-ignore
+    const cap = Math.min(before + budget, EVAL_PROVIDER_CAP_USD);
+    const store = new ProviderCapStore(ledger, ledger, measured.name, cap, ceilingUsd); // prettier-ignore
+    llm = clientFor(measured, { store, ceilingUsd, timeoutMs: Number(process.env.ASSISTANT_PROVIDER_TIMEOUT_MS) || 60_000, clock: () => new Date() }); // prettier-ignore
+    provider = measured.name;
+    print(`${measured.name} llevaba ${before.toFixed(3)} USD en el registro; esta corrida, como mucho ${budget.toFixed(2)} USD.`); // prettier-ignore
+  }
+
+  const scored: (ScoredConsultation & { set: string })[] = [];
+  const failures: Record<string, number> = {};
+  let stopped: string | null = null;
+  for (const [index, run] of runs.entries()) {
+    const lines = heardLinesOf(run.item);
+    let reading: ConsultationVitalsProposal | null = null;
+    let latencyMs: number | null = null;
+    const started = Date.now();
+    try {
+      reading = llm
+        ? (await readConsultationVitals({ pseudonymizer: invented, llm }, { subject: run.item.id, names: [], staff: [], lines })).proposal // prettier-ignore
+        : readConsultationByRules(heardSentencesOf(lines));
+      latencyMs = Date.now() - started;
+    } catch (error) {
+      if (error instanceof AssistantSpendingCeilingReachedError) {
+        stopped = 'el tope de gasto de la corrida';
+        break;
+      }
+      // A code, never a message: a provider's error can quote the input.
+      const code = (error as { code?: string }).code ?? (error as Error).name;
+      failures[code] = (failures[code] ?? 0) + 1;
+    }
+    scored.push({ set: run.set, ...scoreConsultation({ item: run.item, lines, reading, latencyMs }) }); // prettier-ignore
+    process.stderr.write(`\r${index + 1}/${runs.length}`);
+  }
+  process.stderr.write('\n');
+
+  const summaries = Object.fromEntries(
+    [...new Set(scored.map((each) => each.set))].map((set) => [set, summariseConsultations(scored.filter((each) => each.set === set))]), // prettier-ignore
+  );
+  const label = values.etiqueta ?? `d286-signos-consulta-${byRules ? 'reglas' : values.falso ? 'falso' : provider}`; // prettier-ignore
+  const stamp = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(/[: ]/g, '-'); // prettier-ignore
+  const base = join(process.cwd(), 'eval', 'resultados', `${stamp}-${label}`);
+  let folder = base;
+  for (let n = 2; existsSync(folder); n += 1) folder = `${base}-${n}`;
+  mkdirSync(folder, { recursive: true });
+  // The reserved set leaves only figures: no id, no detail to tune on.
+  const rows = scored.map((each) => (each.set.startsWith('reservado') ? { ...each, id: undefined, detail: undefined } : each)); // prettier-ignore
+  const shas = Object.fromEntries([...new Set(runs.map((run) => [run.set, run.sha256] as const))]); // prettier-ignore
+  writeFileSync(join(folder, 'resultado.json'), `${JSON.stringify({ label, provider, shas, stopped, failures, summaries, scored: rows }, null, 2)}\n`); // prettier-ignore
+
+  for (const [set, summary] of Object.entries(summaries)) {
+    const rate =
+      summary.expected === 0 ? 0 : summary.proposed / summary.expected;
+    print(`${set}: ${summary.cases} consultas · mezclados ${summary.mixed} · elecciones con algo de antes ${summary.mixedChoices} · «Médico» mal puesto ${summary.wrongVoice} · sin respuesta ${summary.failed} · propuestos ${summary.proposed}/${summary.expected} (${(rate * 100).toFixed(1)} %, IC ${(summary.recall.low * 100).toFixed(1)}–${(summary.recall.high * 100).toFixed(1)} %) · repetidos mostrados ${summary.twiceShown}/${summary.twice} · p50 ${summary.p50Ms ?? '—'} ms, p90 ${summary.p90Ms ?? '—'} ms · SC-109 ${passes(summary) ? '✓' : '✗'}`); // prettier-ignore
+  }
+  for (const each of scored) {
+    if (each.set === 'desarrollo' && each.detail && each.detail.length > 0) print(`  ${each.id}: ${each.detail.join('; ')}`); // prettier-ignore
+  }
+  if (Object.keys(failures).length > 0) print(`Sin respuesta, por código: ${JSON.stringify(failures)}`); // prettier-ignore
+  if (stopped)
+    print(`Detenida por ${stopped}: ${scored.length}/${runs.length}.`);
+  print(`→ ${folder}`);
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`); // prettier-ignore
+  process.exitCode = 1;
+});
