@@ -268,6 +268,55 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('AS-439 the consultation read for Signos never by the rules alone', () => {
+    const on = { ...base, ASSISTANT_CONSULTATION_VITALS: 'true' };
+
+    it('AS-439 refuses to start with it on and the model reader off', () => {
+      expect(() =>
+        validateEnv({ ...on, ASSISTANT_ALLOW_REMOTE: 'true' }),
+      ).toThrow(/ASSISTANT_CONSULTATION_VITALS_REMOTE/);
+    });
+
+    it('AS-439 refuses to start with it on and no remote provider allowed', () => {
+      expect(() =>
+        validateEnv({ ...on, ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true' }),
+      ).toThrow(/ASSISTANT_ALLOW_REMOTE/);
+      const both = () => validateEnv(on);
+      expect(both).toThrow(/ASSISTANT_CONSULTATION_VITALS_REMOTE=true y ASSISTANT_ALLOW_REMOTE=true/); // prettier-ignore
+    });
+
+    it('AS-439 refuses to start with the model reader on and no key of the measured provider', () => {
+      const reader = { ...on, ASSISTANT_ALLOW_REMOTE: 'true', ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true' }; // prettier-ignore
+      expect(() =>
+        validateEnv({ ...reader, ASSISTANT_ANTHROPIC_API_KEY: 'k' }),
+      ).toThrow(/ASSISTANT_GEMINI_API_KEY/);
+      // Control: with the measured provider's key it starts.
+      expect(() =>
+        validateEnv({ ...reader, ASSISTANT_GEMINI_API_KEY: 'k' }),
+      ).not.toThrow();
+    });
+
+    it('AS-439 starts off, with the model reader, or with the demonstration', () => {
+      expect(validateEnv(base).ASSISTANT_CONSULTATION_VITALS).toBe(false);
+      // Off, the model reader's own switches are free: nothing reads.
+      expect(() =>
+        validateEnv({ ...base, ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true' }),
+      ).not.toThrow();
+      const model = validateEnv({
+        ...on,
+        ASSISTANT_ALLOW_REMOTE: 'true',
+        ASSISTANT_CONSULTATION_VITALS_REMOTE: 'true',
+        ASSISTANT_GEMINI_API_KEY: 'k',
+      });
+      expect(model.ASSISTANT_CONSULTATION_VITALS).toBe(true);
+      // The demonstration (the walks) is not the rules, and has no network.
+      expect(
+        validateEnv({ ...on, ASSISTANT_FAKE_PROVIDER: 'true' })
+          .ASSISTANT_CONSULTATION_VITALS,
+      ).toBe(true);
+    });
+  });
+
   describe('AS-031 AS-032 the local pseudonymizer, clinica-ai', () => {
     const SECRET = 'a'.repeat(64);
 
