@@ -21,6 +21,7 @@ import {
 } from '../../src/modules/assistant/application/llm-client.port';
 import {
   CONSULTATION_VITALS_ASSISTANT,
+  CONSULTATION_VITALS_LLM,
   CONSULTATION_VITALS_ON,
 } from '../../src/modules/assistant/application/consultation-vitals-reading.service';
 import {
@@ -121,6 +122,8 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
           },
           inject: [AI_RUN_STORE],
         })
+        .overrideProvider(CONSULTATION_VITALS_LLM)
+        .useFactory({ factory: () => llm, inject: [] })
         .compile();
       app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false }); // prettier-ignore
       configureApp(app);

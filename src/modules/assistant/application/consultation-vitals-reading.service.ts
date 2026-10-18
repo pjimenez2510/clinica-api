@@ -30,7 +30,7 @@ import {
 } from '../domain/consultation-vitals';
 
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import type { LlmClient } from './llm-client.port';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
@@ -46,11 +46,18 @@ export const CONSULTATION_VITALS_ON = Symbol('CONSULTATION_VITALS_ON');
  * AS-432. Whether the assistant reads it: the demonstration, or the remote
  * switch AND this reading's own (`ASSISTANT_CONSULTATION_VITALS_REMOTE`, off
  * until measured with the provider, P7). Off, the rules read the
- * physician's voice only.
+ * physician's voice only — for the harness and the tests: an installation
+ * never switches it on that way (AS-439).
  */
 export const CONSULTATION_VITALS_ASSISTANT = Symbol(
   'CONSULTATION_VITALS_ASSISTANT',
 );
+
+/**
+ * AS-439. The client of this reading: only the provider measured on the
+ * reserved set (D-286 §7), never the whole chain.
+ */
+export const CONSULTATION_VITALS_LLM = Symbol('CONSULTATION_VITALS_LLM');
 
 /** AS-435. The same consultation read again with nothing new said, from memory. */
 const KEPT_READING_MS = 10 * 60_000;
@@ -93,7 +100,7 @@ export class ConsultationVitalsReadingService {
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(LISTENING_STORE) private readonly transcripts: ListeningStore,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
-    @Inject(LLM_CLIENT) private readonly llm: LlmClient,
+    @Inject(CONSULTATION_VITALS_LLM) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,

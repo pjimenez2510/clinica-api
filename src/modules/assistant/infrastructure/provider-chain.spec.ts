@@ -9,11 +9,21 @@ import { RoutingLlmClient } from '../application/routing-llm.client';
 import { AssistantNotConfiguredError } from '../domain/assistant.errors';
 
 import { LLM_PRICES } from './llm-pricing';
+import { CONSULTATION_VITALS_PROVIDERS } from './model-routing';
 import { buildProviderChain } from './provider-chain';
 
 const keys = { gemini: 'g', anthropic: 'a', openai: 'o' };
 
 describe('buildProviderChain', () => {
+  it('AS-439 builds only the measured provider for the consultation vitals: no fallback to one that was not measured', () => {
+    const only = buildProviderChain({ allowRemote: true, keys }, vi.fn(), CONSULTATION_VITALS_PROVIDERS); // prettier-ignore
+    expect(only.map((provider) => provider.name)).toEqual(['gemini']);
+    // Without its key, nothing at all: no other provider stands in.
+    expect(buildProviderChain({ allowRemote: true, keys: { anthropic: 'a', openai: 'o' } }, vi.fn() as unknown as typeof fetch, CONSULTATION_VITALS_PROVIDERS)).toEqual([]); // prettier-ignore
+    // Control: the whole chain for everything else.
+    expect(buildProviderChain({ allowRemote: true, keys }).map((provider) => provider.name)).toEqual(['gemini', 'anthropic', 'openai']); // prettier-ignore
+  });
+
   it('AS-006 SC-089 builds nothing without the remote switch, and no request leaves', async () => {
     const fetcher = vi.fn() as unknown as typeof fetch;
     const chain = buildProviderChain({ allowRemote: false, keys }, fetcher);

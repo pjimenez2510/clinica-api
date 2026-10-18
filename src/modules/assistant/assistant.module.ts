@@ -165,6 +165,7 @@ import {
 } from './application/preparation-reading.service';
 import {
   CONSULTATION_VITALS_ASSISTANT,
+  CONSULTATION_VITALS_LLM,
   CONSULTATION_VITALS_ON,
   ConsultationVitalsReadingService,
 } from './application/consultation-vitals-reading.service';
@@ -184,6 +185,8 @@ import { PrismaAiRunStore } from './infrastructure/prisma-ai-run.store';
 import { PrismaSuggestionStore } from './infrastructure/prisma-suggestion.store';
 import { pseudonymizerFor } from './infrastructure/clinica-ai.pseudonymizer';
 import { buildProviderChain } from './infrastructure/provider-chain';
+import { consultationVitalsSwitches } from './consultation-vitals-switches';
+import { CONSULTATION_VITALS_PROVIDERS } from './infrastructure/model-routing';
 
 /**
  * The assistant (PLAN-ASISTENTE-IA.md). Composition root of the one door to a
@@ -196,6 +199,14 @@ import { buildProviderChain } from './infrastructure/provider-chain';
  */
 /** AS-015. Once a day: the retention is counted in days. */
 const PURGE_EVERY_MS = 86_400_000;
+
+const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
+  consultationVitalsSwitches({
+    ASSISTANT_CONSULTATION_VITALS: config.get('ASSISTANT_CONSULTATION_VITALS', { infer: true }) === true, // prettier-ignore
+    ASSISTANT_CONSULTATION_VITALS_REMOTE: config.get('ASSISTANT_CONSULTATION_VITALS_REMOTE', { infer: true }) === true, // prettier-ignore
+    ASSISTANT_ALLOW_REMOTE: config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true, // prettier-ignore
+    ASSISTANT_FAKE_PROVIDER: config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true, // prettier-ignore
+  });
 
 /**
  * `@Global` FOR ONE TOKEN, `ASSISTANT_AT_SIGNING` (E1): `encounter` asks it
@@ -235,7 +246,15 @@ const PURGE_EVERY_MS = 86_400_000;
     {
       provide: LLM_CLIENT,
       inject: [ConfigService, AI_RUN_STORE],
-      useFactory: buildLlmClient,
+      useFactory: (config: Config, store: AiRunStore) =>
+        buildLlmClient(config, store),
+    },
+    // AS-439. The consultation read for Signos: only the measured provider.
+    {
+      provide: CONSULTATION_VITALS_LLM,
+      inject: [ConfigService, AI_RUN_STORE],
+      useFactory: (config: Config, store: AiRunStore) =>
+        buildLlmClient(config, store, CONSULTATION_VITALS_PROVIDERS),
     },
     // AS-025, AS-029, AS-031. clinica-ai with its shared secret; without it,
     // MissingPseudonymizer: fails closed. The demonstration mode has its fake.
@@ -332,19 +351,18 @@ const PURGE_EVERY_MS = 86_400_000;
     },
     PreparationReadingService,
     // AS-427 to AS-435 (D-286). The consultation read for Signos.
+    // AS-439. On only where the assistant reads: never the rules alone.
     {
       provide: CONSULTATION_VITALS_ON,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): boolean =>
-        config.get('ASSISTANT_CONSULTATION_VITALS', { infer: true }) === true,
+        consultationVitalsSwitchesOf(config).on,
     },
     {
       provide: CONSULTATION_VITALS_ASSISTANT,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): boolean =>
-        config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true ||
-        (config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true &&
-          config.get('ASSISTANT_CONSULTATION_VITALS_REMOTE', { infer: true }) === true), // prettier-ignore
+        consultationVitalsSwitchesOf(config).byAssistant,
     },
     ConsultationVitalsReadingService,
     // AS-086 to AS-097. The draft of the note (C2), told by the listening.
@@ -577,7 +595,11 @@ export function buildSpeechRecognizer(config: Config): SpeechRecognizer {
  * provider is the script, priced at zero; `validateEnv` has already refused
  * that mode with any road to a real provider.
  */
-export function buildLlmClient(config: Config, store: AiRunStore): LlmClient {
+export function buildLlmClient(
+  config: Config,
+  store: AiRunStore,
+  only?: typeof CONSULTATION_VITALS_PROVIDERS,
+): LlmClient {
   const demo = config.get('ASSISTANT_FAKE_PROVIDER', { infer: true });
   const ceiling = config.get('ASSISTANT_MONTHLY_SPEND_CEILING_USD', { infer: true }); // prettier-ignore
   return new RoutingLlmClient({
@@ -590,7 +612,7 @@ export function buildLlmClient(config: Config, store: AiRunStore): LlmClient {
             anthropic: config.get('ASSISTANT_ANTHROPIC_API_KEY', { infer: true }), // prettier-ignore
             openai: config.get('ASSISTANT_OPENAI_API_KEY', { infer: true }),
           },
-        }),
+        }, fetch, only), // prettier-ignore
     store,
     prices: demo ? DEMO_PRICES : LLM_PRICES,
     // The script costs nothing; a ceiling of zero still admits it.

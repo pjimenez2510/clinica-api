@@ -10,8 +10,11 @@ import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing
 import type { Env } from '../../shared/config/env.schema';
 
 import type { AiRunRecord } from './application/ai-run.store';
+import { CONSULTATION_VITALS_LLM } from './application/consultation-vitals-reading.service';
 import {
   instruction,
+  LLM_CLIENT,
+  type LlmClient,
   type PseudonymizedText,
 } from './application/llm-client.port';
 import {
@@ -228,5 +231,60 @@ describe('the demonstration mode wiring (AS-025, AS-029)', () => {
     await expect(
       buildLlmClient(config({}), store).generate(request),
     ).rejects.toBeInstanceOf(AssistantNotConfiguredError);
+  });
+});
+
+describe('AS-439 the consultation vitals client, as the module builds it', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const factoryOf = (token: unknown) => {
+    const providers = Reflect.getMetadata('providers', AssistantModule) as {
+      provide?: unknown;
+      useFactory?: (config: ConfigService<Env, true>, store: AiRunStore) => LlmClient; // prettier-ignore
+    }[];
+    const found = providers.find((provider) => provider.provide === token);
+    if (!found?.useFactory) throw new Error('no factory');
+    return found.useFactory;
+  };
+
+  const attempted = async (token: unknown) => {
+    // Every provider down: each attempt is recorded with its provider.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 503 })))); // prettier-ignore
+    const providers: string[] = [];
+    const store: AiRunStore = {
+      record: (run) => {
+        providers.push(run.provider);
+        return Promise.resolve('run');
+      },
+      spentSince: () => Promise.resolve(0),
+      purgeExchanges: () => Promise.resolve(0),
+    };
+    const client = factoryOf(token)(
+      config({
+        ASSISTANT_ALLOW_REMOTE: true,
+        ASSISTANT_MONTHLY_SPEND_CEILING_USD: 100,
+        ASSISTANT_GEMINI_API_KEY: 'g',
+        ASSISTANT_ANTHROPIC_API_KEY: 'a',
+        ASSISTANT_OPENAI_API_KEY: 'o',
+      }),
+      store,
+    );
+    await client
+      .generate({
+        tier: 'fast',
+        purpose: PROBLEMS_PURPOSE,
+        promptVersion: 'v1',
+        system: instruction`s`,
+        prompt: 'p' as PseudonymizedText,
+        answer: problemsAnswer,
+      })
+      .catch(() => undefined);
+    return [...new Set(providers)];
+  };
+
+  it('AS-439 with Gemini down, the consultation vitals client tries no other provider of the chain', async () => {
+    expect(await attempted(CONSULTATION_VITALS_LLM)).toEqual(['gemini']);
+    // Control: the assistant's own client falls back through the chain.
+    expect(await attempted(LLM_CLIENT)).toEqual(['gemini', 'anthropic', 'openai']); // prettier-ignore
   });
 });

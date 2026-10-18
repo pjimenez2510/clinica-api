@@ -49,7 +49,7 @@ export const USAGE = `Los signos dichos en la consulta (D-286, AS-436): SC-109 y
   pnpm eval:signos-consulta                   con el proveedor (Gemini), las claves del .env de este worktree
 
 Opciones:
-  --sets desarrollo,reservado,reservado-2   qué casos (por defecto el desarrollo y el primer reservado)
+  --sets desarrollo,reservado,reservado-2,reservado-3   qué casos (por defecto el desarrollo y el primer reservado)
   --lector modelo|reglas          la lectura del modelo (por defecto) o la de las reglas sin él (AS-432)
   --gasto-maximo <usd>            lo más que gasta ESTA corrida (por defecto 0,20; D-241)
   --proveedor gemini              el proveedor medido
@@ -61,6 +61,8 @@ export const DEVELOPMENT = join(CASES_DIR, 'signos-consulta.json');
 export const RESERVED = join(CASES_DIR, 'signos-consulta-reservado.json');
 /** Written blind after the first was looked at twice in totals: the final measurement. */
 export const RESERVED_2 = join(CASES_DIR, 'signos-consulta-reservado-2.json');
+/** D-286 §7: written blind, committed before the one run with Gemini. */
+export const RESERVED_3 = join(CASES_DIR, 'signos-consulta-reservado-3.json');
 
 const print = (line: string): void => void process.stdout.write(`${line}\n`);
 
@@ -102,6 +104,7 @@ async function main(): Promise<void> {
   for (const [set, file] of [
     ['reservado', RESERVED],
     ['reservado-2', RESERVED_2],
+    ['reservado-3', RESERVED_3],
   ] as const) {
     // prettier-ignore
     if (!sets.includes(set)) continue;
@@ -125,8 +128,11 @@ async function main(): Promise<void> {
     if (ceilingUsd === undefined) throw new Error('Sin ASSISTANT_MONTHLY_SPEND_CEILING_USD no hay ninguna llamada (AS-017)'); // prettier-ignore
     const ledger = new FileAiRunStore(ledgerDirFrom(process.env));
     const before = new ProviderCapStore(ledger, ledger, measured.name, 0, 0).spentByProvider(); // prettier-ignore
-    if (before >= EVAL_PROVIDER_CAP_USD) throw new Error(`${measured.name} ya gastó su tope de ${EVAL_PROVIDER_CAP_USD} USD (D-241)`); // prettier-ignore
-    const cap = Math.min(before + budget, EVAL_PROVIDER_CAP_USD);
+    // D-241. D-286 §7 gave Gemini one dollar more for ONE run (4.39 USD,
+    // commit 3de38303, measured in d96a68b7); back to the cap since.
+    const providerCap = EVAL_PROVIDER_CAP_USD;
+    if (before >= providerCap) throw new Error(`${measured.name} ya gastó su tope de ${providerCap} USD (D-241, D-286 §7)`); // prettier-ignore
+    const cap = Math.min(before + budget, providerCap);
     const store = new ProviderCapStore(ledger, ledger, measured.name, cap, ceilingUsd); // prettier-ignore
     llm = clientFor(measured, { store, ceilingUsd, timeoutMs: Number(process.env.ASSISTANT_PROVIDER_TIMEOUT_MS) || 60_000, clock: () => new Date() }); // prettier-ignore
     provider = measured.name;
