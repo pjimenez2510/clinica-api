@@ -726,3 +726,23 @@ describe('SC-110 saidIn: the grams after the kilos (D-286 §9)', () => {
     expect(saidIn('Pesa 70 kilos con 500 gramos.', 'heightCm')).not.toContain(70.5); // prettier-ignore
   });
 });
+
+describe('SC-109 the kilos without their grams (D-286 §9)', () => {
+  const lines: TranscriptLine[] = [{ startMs: 0, endMs: 9_000, text: 'Su bebé pesa siete kilos con doscientos.' }]; // prettier-ignore
+  const read = (said: number) =>
+    readPreparationAnswer({
+      answer: { lines: [{ line: 'L1', speaker: 'nursing' }], values: [{ field: 'weightKg', line: 'L1', quote: 'pesa siete kilos con doscientos', said, unit: 'kg' }], heightPosition: null, complaint: null }, // prettier-ignore
+      lines,
+      markers: conversationOf(lines).markers,
+      restore: (text) => text,
+    });
+
+  it('AS-247 the kilos alone, when grams were said after them, are not the weight', () => {
+    expect(read(7).values.weightKg).toBeUndefined();
+    expect(read(7).unclear).toContain('weightKg');
+  });
+
+  it('AS-247 control positivo: the kilos with their grams are', () => {
+    expect(read(7.2).values.weightKg?.value).toBe(7.2);
+  });
+});

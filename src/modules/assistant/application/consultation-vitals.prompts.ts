@@ -14,7 +14,7 @@ import { instruction } from './llm-client.port';
  */
 
 /** The version stored beside every attempt (`ai_run.prompt_version`). */
-export const CONSULTATION_VITALS_PROMPT_VERSION = 'd286-consultation-vitals-1';
+export const CONSULTATION_VITALS_PROMPT_VERSION = 'd286-consultation-vitals-2';
 export const CONSULTATION_VITALS_PURPOSE = 'consultation-vitals-reading';
 /** A consultation is longer than a preparation: its lines, and a dozen numbers. */
 export const CONSULTATION_VITALS_MAX_TOKENS = 4_000;
@@ -28,7 +28,7 @@ Haz dos cosas:
 2. Para cada número que se dijo de un signo vital o una medida, da el campo, el marcador de la línea donde se dijo el número, la frase exacta copiada de esa línea que contiene el número, el número tal como se dijo, su unidad y su tipo. Campos: "weightKg" (peso), "heightCm" (talla o estatura), "headCircumferenceCm" (perímetro cefálico), "abdominalCircumferenceCm" (perímetro abdominal o cintura), "systolicBp" y "diastolicBp" (la presión: "120 sobre 80" o "120 con 80" son la sistólica y la diastólica), "heartRate" (pulso o frecuencia cardiaca), "respiratoryRate" (frecuencia respiratoria), "temperatureC" (temperatura), "oxygenSaturation" (saturación de oxígeno), "hemoglobinGDl" (hemoglobina) y "hemoglobinCorrectedGDl" (hemoglobina corregida).
 
 El tipo ("kind") es lo más importante:
-- "now": se midió AHORA, en esta consulta, a ESTE paciente, y lo dice el médico, la enfermera u otro profesional ("la presión está en 130 sobre 85", "tiene 78 de pulso", "pesa 70 kilos").
+- "now": se midió AHORA, en esta consulta, a ESTE paciente, y lo dice el médico, la enfermera u otro profesional ("la presión está en 130 sobre 85", "tiene 78 de pulso", "pesa 70 kilos", "le tomo la presión: 126 sobre 82", "ya le tomé: 122 sobre 78", "aquí le sale 130 sobre 84", "usted está en 118 sobre 76", "le pongo el termómetro: 36.9", "respira 20 veces por minuto").
 - "before": es de antes: de otra consulta, de otro día, de la casa, de un examen o de la historia ("la última vez tenía 140", "en la casa me salió 150", "ayer tenía 38 de fiebre").
 - "other-person": es de otra persona, no del paciente ("mi mamá tiene la presión en 150").
 - "target": es una meta, un límite o lo normal ("tiene que estar bajo 130", "lo normal es 120 sobre 80").
@@ -40,7 +40,9 @@ Reglas de las medidas:
 - "said" es el número exactamente como se dijo, en cifras: "ciento veinte" es 120, "treinta y seis y medio" es 36.5, "uno sesenta" es 1.6, "22.5" es 22.5, y "150 y 8" (así escribe la transcripción "ciento cincuenta y ocho") es 158. No lo conviertas ni lo redondees: si se dijo en libras, "said" es el número de libras y "unit" es "lb"; si la talla se dijo en metros ("uno sesenta", "1,60"), "said" es 1.6 y "unit" es "m".
 - "unit" es la unidad dicha o que se entiende: "kg", "lb", "cm", "m" o "none" para las medidas que no la necesitan (presión, pulso, temperatura…).
 - "quote" es un trozo copiado tal cual de esa línea, palabra por palabra, que contiene el número. No lo resumas ni lo corrijas.
-- Si una medida se dijo y luego se corrigió en la misma frase, da sólo la corregida. Si el mismo signo se midió dos veces con valores distintos, da los dos. Si no se entiende el número, no lo des.
+- Si quien dijo una medida la corrige en la misma frase o en la siguiente ("120, no, perdón, es 130", "pulso 80. No, me equivoqué, 88"), da sólo la corregida, en la línea donde se dijo la corrección. Si el mismo signo se midió dos veces con valores distintos sin corregirse (dos tomas, o dos personas que dicen valores distintos), da los dos, cada uno en su línea. Si no se entiende el número, no lo des.
+- Dos números unidos por "sobre" ("124 sobre 82") son la presión aunque no se diga "presión".
+- Un peso con gramos ("siete kilos con doscientos", "70 kilos con 500 gramos") es un solo número: 7.2 o 70.5, con "unit" "kg".
 - No des un número que nadie dijo. Si no se dijo ninguno, la lista va vacía.
 
 Si se dijo cómo se midió la talla, da "heightPosition": "STANDING" (de pie) o "LYING" (acostado), con el marcador y la frase copiada; si no, null.

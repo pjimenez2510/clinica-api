@@ -189,20 +189,31 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
   // «Siete kilos con doscientos», «70 kilos con 500 gramos»: the grams after
   // the kilos are its decimals (D-286 §9). Never «70 kilos y medio».
   if (field === 'weightKg' && GRAMS_AFTER.test(phrase)) {
-    for (const run of spokenNumberRuns(phrase.replace(GRAMS_AFTER, ' coma '))) {
+    for (const run of spokenNumberRuns(
+      phrase.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma '),
+    )) {
       said.push(...run.map((number) => number.value));
     }
   }
   return said;
 }
 
+/** «Siete kilos con doscientos» given as 7: the grams were said, and dropped (D-286 §9). */
+function gramsLeftOut(
+  field: DictatedVitalField,
+  said: number,
+  quote: string,
+): boolean {
+  return field === 'weightKg' && GRAMS_AFTER.test(quote) && saidIn(quote, field).some((each) => !Number.isInteger(each) && Math.floor(each) === said); // prettier-ignore
+}
+
 /** A weight's text with its grams said as its decimals, so its owner is found (D-286 §9). */
 function gramsAsDecimals(field: DictatedVitalField, text: string): string {
-  return field === 'weightKg' ? text.replace(GRAMS_AFTER, ' coma ') : text; // prettier-ignore
+  return field === 'weightKg' ? text.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma ') : text; // prettier-ignore
 }
 
 /** «kilos con» before the grams: a figure or a hundred. */
-const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+(?:con|y)\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b|cuatrocientos\b|quinientos\b|seiscientos\b|setecientos\b|ochocientos\b|novecientos\b))/giu; // prettier-ignore
+const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+(?:con|y)\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b|cuatrocientos\b|quinientos\b|seiscientos\b|setecientos\b|ochocientos\b|novecientos\b))/iu; // prettier-ignore
 
 /** AS-247. The readings a tenth said after its whole belongs to. */
 const TENTHS = new Set<DictatedVitalField | undefined>([
@@ -245,6 +256,7 @@ export function readPreparationAnswer(input: {
       line !== null &&
       holds(line.text, quote) &&
       says(quote, answered.said, answered.field) &&
+      !gramsLeftOut(answered.field, answered.said, quote) &&
       ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
