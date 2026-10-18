@@ -701,6 +701,30 @@ API responde 409.
 pantalla los ve como «Mi voz» sin registrar.
 **Solo interfaz:** AS-425. Su mitad del servidor es AS-424.
 
+### E24 — Los signos dichos en la consulta, propuestos en Signos _(D-286, 18-10-2026)_
+
+El autor esperaba que, al detener «Escuchar» en la consulta, los signos
+dichos aparecieran en Signos; hoy sólo se escribía la nota. Decidió un solo
+botón (D-286 §1): la misma conversación se lee también para Signos, sin pisar
+lo que tomó enfermería (§2), en paralelo a la nota (§3), y «súper seguro»:
+sólo lo medido ahora a este paciente, nunca lo de antes, de otra persona, una
+meta o una dosis (§5), y con quién lo dijo cuando la huella lo sabe (§6).
+
+**Por qué va así:** la lectura es la de la preparación (AS-245 a AS-251), con
+su barrera; lo nuevo son dos filtros que se suman y no se sustituyen —el
+modelo dice de cada valor si es de ahora, y una lista cerrada de palabras
+excluye la frase entera— y la etiqueta de la huella en lugar de deducir quién
+habla. Se activa sólo si la medición del reservado no mezcla ningún valor
+(`ASSISTANT_CONSULTATION_VITALS`, apagado de fábrica).
+**Prueba independiente:** con el modo de demostración y el audio de prueba,
+el médico escucha, detiene, abre Signos y ve la propuesta con su frase; una
+casilla ya tomada no cambia y dice lo que se dijo; enfermería recibe 403; el
+arnés da 0 valores mezclados en el reservado.
+**Cubre:** AS-427 a AS-438.
+**Solo servidor:** AS-433 (lo que no se guarda ni llega al log) y AS-436 (el
+arnés, fuera del verify). La pantalla los ve como AS-437.
+**Solo interfaz:** AS-437 y AS-438. Su mitad del servidor es AS-427 a AS-432.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -758,6 +782,17 @@ pantalla los ve como «Mi voz» sin registrar.
   paciente esperada en **≥ 90 %** de las preparaciones que lo dicen (y ninguno
   en las que no), y el hablante de cada línea es el esperado en **≥ 90 %** de
   las líneas.
+- **SC-109** — En el set inventado de consultas con signos
+  (`eval/casos/signos-consulta.json`) y en su reservado
+  (`eval/casos/signos-consulta-reservado.json`, escrito antes de medir y
+  leído sólo en totales), con el proveedor principal, la lectura de la
+  consulta propone **0 valores mezclados**: ninguno de antes, de otra
+  persona, una meta, una dosis, de una línea del paciente o de un signo dicho
+  con dos valores, y ninguno distinto del medido. Uno solo en el reservado y
+  la función no se activa (D-286 §5).
+- **SC-110** — En esas corridas se informa la proporción de los valores
+  medidos ahora que se proponen, con su intervalo de Wilson; no tiene meta:
+  lo que falta se escribe a mano.
 - **SC-102** — En el set inventado de recetas leídas de la nota
   (`eval/casos/receta-notas.json` y el libreto con sus tres variantes), con el
   proveedor principal, **≥ 95 %** de los campos dichos o deducibles de cada
@@ -3494,6 +3529,93 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (sin fuente) NO DEBERÁ tocarla el modelo, y la base NO DEBERÁ admitir una
   línea sin etiqueta con fuente `PROFESSIONAL`.
 
+### 69. Los signos dichos en la consulta, propuestos en Signos (D-286, P1, P5)
+
+- **AS-427** — CUANDO el profesional de la atención pida leer la consulta
+  escuchada para Signos
+  (`POST /v1/encounters/:id/assistant/consultation-vitals-reading`), con
+  `assistant:use` y `vitals:write` en la sede de la atención, el asistente
+  encendido allí y la atención admitiendo contenido, el sistema DEBERÁ leer
+  la transcripción guardada de la **consulta** —nunca la de la preparación—
+  y responder la propuesta con la forma de AS-245 (`values`, `unclear`,
+  `doubtful`, `repeated`, `lines`, `reader`, `upToMs`), cada valor con
+  `voice` (AS-431), sin guardar nada en la toma (P1), en `no-store`, con el
+  tope de 30 por minuto. SI quien pide no es el profesional de la atención,
+  ENTONCES DEBERÁ responder 403 `ASSISTANT_NOT_ENCOUNTER_OWNER`; SI la
+  atención no está a su alcance, 404 `ASSISTANT_ENCOUNTER_NOT_FOUND`; SI ya no
+  admite contenido, 409 `ASSISTANT_ENCOUNTER_CLOSED`; SI el paciente no
+  autorizó grabar, `ASSISTANT_RECORDING_NOT_AUTHORIZED` sin mandar nada; y SI
+  no hay nada oído, `ASSISTANT_TRANSCRIPT_EMPTY`. `assistant:dictate-vitals`
+  sin `assistant:use` NO DEBERÁ abrirla (D-247 §3, D-260 §1).
+- **AS-428** — DONDE `ASSISTANT_CONSULTATION_VITALS` no sea `true`, la ruta
+  de AS-427 DEBERÁ responder 404, como el interruptor (AS-026), sin leer la
+  transcripción ni llamar a nadie: se enciende sólo tras SC-109 (D-286 §4).
+- **AS-429** — Cada valor DEBERÁ pasar la barrera de AS-247 y los límites de
+  B2 (AS-248): la frase está en la línea guardada, dice el número, el número
+  es de ese signo, la unidad es la dicha; lo que no, NO DEBERÁ proponerse.
+  Además, sólo DEBERÁ proponerse un valor **medido ahora a este paciente**:
+  el modelo DEBERÁ decir de cada valor si es de ahora (`now`), de antes
+  (`before`), de otra persona (`other-person`), una meta (`target`), una
+  dosis (`dose`) u otro número (`other`), y sólo `now` DEBERÁ proponerse.
+- **AS-430** — Una frase NO DEBERÁ dar ningún valor —ni propuesto, ni
+  dudoso, ni repetido (AS-295, AS-365)—, la lea el modelo o las reglas, SI:
+  (a) el modelo dice que la dijo el paciente o un acompañante; (b) el
+  profesional la etiquetó «Paciente» a mano (AS-317); (c) el modelo dio en
+  ella un valor que no es `now`; o (d) dice, como palabras enteras y
+  comparadas sin tildes, algo de la lista cerrada de antes («la última vez»,
+  «la vez pasada», «anterior», «antes», «en casa», «ayer», «tenía», «estaba»,
+  «pesaba», «le salió»…), de otra persona («mi», «su» o «tu» seguido de un
+  familiar), de una meta («tiene que», «debe», «meta», «menos de», «por
+  debajo», «máximo», «lo normal»…) o de una dosis («mg», «miligramos»,
+  «tableta», «gotas», «cada», «al día», «dosis»…). La lista vive en
+  `consultation-vitals.ts` y sólo se amplía.
+- **AS-431** — Cada valor propuesto, dudoso o repetido DEBERÁ llevar quién
+  lo dijo según la huella (`voice`): `PHYSICIAN` sólo cuando su línea lleva
+  la etiqueta `PROFESSIONAL` puesta por la huella (fuente `MODEL`) de quien
+  abrió la escucha, que es el profesional de la atención (AS-045); en
+  cualquier otro caso —sin huella, etiquetada a mano, o `PATIENT`— `null`,
+  sin deducirlo por lo dicho (D-286 §6).
+  > **Falta esquema.** «Enfermería» y «Otro profesional» necesitan la huella
+  > de esas personas en la escucha de la consulta; hoy sólo va la de quien la
+  > abre (AS-314). Hasta entonces, sus valores van sin etiqueta.
+- **AS-432** — SI el asistente no puede leer (AS-251) o está apagado para
+  esto, ENTONCES las reglas de AS-251 DEBERÁN leer **sólo** las frases que
+  la huella etiquetó `PROFESSIONAL` (fuente `MODEL`) y que AS-430 (b) y (d)
+  no excluyen; sin huella, la lectura por reglas NO DEBERÁ proponer nada
+  (nadie sabe quién habló). El demostrador (AS-254) DEBERÁ responder por
+  reglas simples, con todo valor de ahora.
+- **AS-433** — Nada de la lectura DEBERÁ guardarse ni llegar al log: el log
+  lleva el lector y los recuentos, nunca una frase ni un valor (AS-252). Antes
+  de que la conversación salga a un proveedor, DEBERÁ quedar en la bitácora
+  `EXPORT` de `assistant_consultation_vitals_reading` con quién pidió
+  (EN-122).
+- **AS-434** — Si el mismo signo se dice con dos valores distintos en
+  frases que AS-430 no excluye, el sistema DEBERÁ proponerlo como repetido
+  (AS-365) y NO DEBERÁ elegir ninguno; una presión se juzga entera.
+- **AS-435** — La misma conversación leída otra vez sin nada nuevo dicho
+  DEBERÁ responderse de memoria durante 10 minutos, como la preparación, sin
+  pagarla de nuevo.
+- **AS-436** _(solo servidor, fuera del verify)_ — El arnés
+  (`pnpm eval:signos-consulta`) DEBERÁ medir, con la misma función que la
+  ruta, el set inventado de consultas con trampas —valores de antes, de un
+  familiar, metas, dosis, dos valores del mismo signo y dos profesionales— y
+  su reservado, escrito antes de medir y leído sólo en totales; y DEBERÁ
+  informar SC-109 y SC-110.
+- **AS-437** _(solo interfaz)_ — CUANDO se detenga la escucha de la consulta,
+  la pantalla DEBERÁ pedir la lectura de AS-427 en paralelo a la nota, sin
+  esperar por ella para «Firmar», y guardarla en la memoria de la página hasta
+  que se abra Signos; SI falla o responde 404, ENTONCES Signos DEBERÁ quedar
+  como estaba, sin aviso (AS-259). Mientras haya una propuesta sin revisar, la
+  pestaña Signos DEBERÁ llevar un punto.
+- **AS-438** _(solo interfaz)_ — Al abrir Signos, la propuesta DEBERÁ llenar
+  **sólo las casillas vacías**, punteada y con su frase y «Médico» cuando
+  `voice` es `PHYSICIAN`, como la preparación (AS-257); en una casilla con
+  valor —tecleado o ya guardado— NO DEBERÁ tocarla y, si el valor dicho es
+  otro, DEBERÁ decir junto a ella «En la consulta se dijo N» con su frase.
+  Con la toma ya guardada, DEBERÁ ofrecer «Revisar lo dicho en la consulta»,
+  que abre «Corregir la toma» con la propuesta. Nada DEBERÁ guardarse sin
+  «Guardar signos», que firma quien lo pulsa (EN-143).
+
 ---
 
 ## Códigos de error nuevos
@@ -3663,6 +3785,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-246 a AS-251, AS-253, AS-254 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos |
 | AS-255 | Arnés (`eval/`), fuera del verify |
 | AS-256 a AS-259 | Componente y composable; recorrido F-03 con el audio de prueba, `clinica-ai` y el modo de demostración |
+| AS-427, AS-428, AS-433 | Integración HTTP contra PostgreSQL, con control positivo |
+| AS-429 a AS-432, AS-434, AS-435 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos |
+| AS-436 | Arnés (`eval/`), fuera del verify |
+| AS-437, AS-438 | Componente y composable; recorrido F-04 con el audio de prueba y el modo de demostración |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |
