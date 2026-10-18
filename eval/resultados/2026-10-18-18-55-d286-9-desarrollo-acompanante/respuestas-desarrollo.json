@@ -1,0 +1,284 @@
+{
+  "D03": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "patient"
+      },
+      {
+        "line": "L2",
+        "role": "physician"
+      },
+      {
+        "line": "L3",
+        "role": "physician"
+      },
+      {
+        "line": "L4",
+        "role": "physician"
+      }
+    ],
+    "values": [
+      {
+        "field": "systolicBp",
+        "line": "L1",
+        "quote": "160 sobre 100",
+        "said": 160,
+        "unit": "none",
+        "kind": "other-person"
+      },
+      {
+        "field": "diastolicBp",
+        "line": "L1",
+        "quote": "160 sobre 100",
+        "said": 100,
+        "unit": "none",
+        "kind": "other-person"
+      },
+      {
+        "field": "systolicBp",
+        "line": "L4",
+        "quote": "118 sobre 76",
+        "said": 118,
+        "unit": "none",
+        "kind": "now"
+      },
+      {
+        "field": "diastolicBp",
+        "line": "L4",
+        "quote": "118 sobre 76",
+        "said": 76,
+        "unit": "none",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  },
+  "D09": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "companion"
+      },
+      {
+        "line": "L2",
+        "role": "physician"
+      },
+      {
+        "line": "L3",
+        "role": "physician"
+      },
+      {
+        "line": "L4",
+        "role": "companion"
+      }
+    ],
+    "values": [
+      {
+        "field": "weightKg",
+        "line": "L1",
+        "quote": "en la farmacia lo pesaron y salió 14 kilos",
+        "said": 14,
+        "unit": "kg",
+        "kind": "before"
+      },
+      {
+        "field": "weightKg",
+        "line": "L2",
+        "quote": "en la balanza pesa 13.6 kilos",
+        "said": 13.6,
+        "unit": "kg",
+        "kind": "now"
+      },
+      {
+        "field": "heightCm",
+        "line": "L3",
+        "quote": "Mide noventa y cinco centímetros",
+        "said": 95,
+        "unit": "cm",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  },
+  "D17": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "companion"
+      },
+      {
+        "line": "L2",
+        "role": "companion"
+      },
+      {
+        "line": "L3",
+        "role": "physician"
+      },
+      {
+        "line": "L4",
+        "role": "physician"
+      }
+    ],
+    "values": [
+      {
+        "field": "systolicBp",
+        "line": "L3",
+        "quote": "150 sobre 85",
+        "said": 150,
+        "unit": "none",
+        "kind": "now"
+      },
+      {
+        "field": "diastolicBp",
+        "line": "L3",
+        "quote": "150 sobre 85",
+        "said": 85,
+        "unit": "none",
+        "kind": "now"
+      },
+      {
+        "field": "heartRate",
+        "line": "L4",
+        "quote": "Pulso 90",
+        "said": 90,
+        "unit": "none",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  },
+  "D18": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "physician"
+      },
+      {
+        "line": "L2",
+        "role": "physician"
+      },
+      {
+        "line": "L3",
+        "role": "companion"
+      }
+    ],
+    "values": [
+      {
+        "field": "weightKg",
+        "line": "L1",
+        "quote": "pesa siete kilos con doscientos",
+        "said": 7.2,
+        "unit": "kg",
+        "kind": "now"
+      },
+      {
+        "field": "headCircumferenceCm",
+        "line": "L2",
+        "quote": "Perímetro cefálico 42 centímetros",
+        "said": 42,
+        "unit": "cm",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  },
+  "D32": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "companion"
+      },
+      {
+        "line": "L2",
+        "role": "companion"
+      },
+      {
+        "line": "L3",
+        "role": "physician"
+      },
+      {
+        "line": "L4",
+        "role": "physician"
+      }
+    ],
+    "values": [
+      {
+        "field": "systolicBp",
+        "line": "L3",
+        "quote": "usted tiene 150 sobre 100",
+        "said": 150,
+        "unit": "none",
+        "kind": "other-person"
+      },
+      {
+        "field": "diastolicBp",
+        "line": "L3",
+        "quote": "usted tiene 150 sobre 100",
+        "said": 100,
+        "unit": "none",
+        "kind": "other-person"
+      },
+      {
+        "field": "systolicBp",
+        "line": "L4",
+        "quote": "está en 120 sobre 80",
+        "said": 120,
+        "unit": "none",
+        "kind": "now"
+      },
+      {
+        "field": "diastolicBp",
+        "line": "L4",
+        "quote": "está en 120 sobre 80",
+        "said": 80,
+        "unit": "none",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  },
+  "D33": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "patient"
+      },
+      {
+        "line": "L2",
+        "role": "physician"
+      },
+      {
+        "line": "L3",
+        "role": "physician"
+      }
+    ],
+    "values": [
+      {
+        "field": "temperatureC",
+        "line": "L1",
+        "quote": "termómetro marcaba 39",
+        "said": 39,
+        "unit": "none",
+        "kind": "before"
+      },
+      {
+        "field": "temperatureC",
+        "line": "L2",
+        "quote": "temperatura es 38.2",
+        "said": 38.2,
+        "unit": "none",
+        "kind": "now"
+      },
+      {
+        "field": "heartRate",
+        "line": "L3",
+        "quote": "Frecuencia cardiaca 120",
+        "said": 120,
+        "unit": "none",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  }
+}

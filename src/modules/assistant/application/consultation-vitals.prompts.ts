@@ -14,7 +14,7 @@ import { instruction } from './llm-client.port';
  */
 
 /** The version stored beside every attempt (`ai_run.prompt_version`). */
-export const CONSULTATION_VITALS_PROMPT_VERSION = 'd286-consultation-vitals-2';
+export const CONSULTATION_VITALS_PROMPT_VERSION = 'd286-consultation-vitals-3';
 export const CONSULTATION_VITALS_PURPOSE = 'consultation-vitals-reading';
 /** A consultation is longer than a preparation: its lines, and a dozen numbers. */
 export const CONSULTATION_VITALS_MAX_TOKENS = 4_000;
@@ -30,7 +30,7 @@ Haz dos cosas:
 El tipo ("kind") es lo más importante:
 - "now": se midió AHORA, en esta consulta, a ESTE paciente, y lo dice el médico, la enfermera u otro profesional ("la presión está en 130 sobre 85", "tiene 78 de pulso", "pesa 70 kilos", "le tomo la presión: 126 sobre 82", "ya le tomé: 122 sobre 78", "aquí le sale 130 sobre 84", "usted está en 118 sobre 76", "le pongo el termómetro: 36.9", "respira 20 veces por minuto").
 - "before": es de antes: de otra consulta, de otro día, de la casa, de un examen o de la historia ("la última vez tenía 140", "en la casa me salió 150", "ayer tenía 38 de fiebre").
-- "other-person": es de otra persona, no del paciente ("mi mamá tiene la presión en 150").
+- "other-person": es de otra persona que NO es el paciente de esta consulta ("mi mamá tiene la presión en 150", dicho por el paciente de su madre). Si un acompañante habla del paciente ("mi papá", "mi hijo", "el niño"), el paciente es esa persona: lo que el profesional le mide hoy es "now", y la línea del profesional es suya ("physician" o "nursing"), no del acompañante.
 - "target": es una meta, un límite o lo normal ("tiene que estar bajo 130", "lo normal es 120 sobre 80").
 - "dose": es una dosis, una frecuencia o una cantidad de un medicamento ("losartán de 50", "cada 8 horas", "dos tabletas").
 - "other": cualquier otro número (la edad, los días, una hora, una escala de dolor) o si no estás seguro.

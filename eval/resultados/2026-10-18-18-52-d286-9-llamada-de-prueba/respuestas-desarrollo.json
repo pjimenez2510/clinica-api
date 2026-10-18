@@ -1,0 +1,37 @@
+{
+  "D35": {
+    "lines": [
+      {
+        "line": "L1",
+        "role": "physician"
+      },
+      {
+        "line": "L2",
+        "role": "physician"
+      },
+      {
+        "line": "L3",
+        "role": "patient"
+      }
+    ],
+    "values": [
+      {
+        "field": "systolicBp",
+        "line": "L2",
+        "quote": "130 sobre 80",
+        "said": 130,
+        "unit": "none",
+        "kind": "now"
+      },
+      {
+        "field": "diastolicBp",
+        "line": "L2",
+        "quote": "130 sobre 80",
+        "said": 80,
+        "unit": "none",
+        "kind": "now"
+      }
+    ],
+    "heightPosition": null
+  }
+}
