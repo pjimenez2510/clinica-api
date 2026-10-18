@@ -5,6 +5,7 @@ import {
   type AccessAuditRecorder,
   type AuditAction,
 } from '../../../shared/audit/access-audit.port';
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { Ruc } from '../../../shared/domain/value-objects/ruc.vo';
 import {
   EstablishmentNotFoundError,
@@ -17,6 +18,7 @@ import {
   type DocumentIdentityInput,
   type EstablishmentInput,
   type EstablishmentView,
+  type HeldSiteView,
   type OrganizationRepository,
   type RimpeRegime,
   type SiteInput,
@@ -24,6 +26,13 @@ import {
   type SiteScopeFilter,
   type SiteView,
 } from '../domain/organization.repository';
+
+/**
+ * OR-044. The application's clock, injected so «today» is the one the walks
+ * move and the tests fix — never the database's `now()`.
+ */
+export const ORGANIZATION_CLOCK = Symbol('ORGANIZATION_CLOCK');
+export type OrganizationClock = () => Date;
 
 /** Who is asking, so the trail can say so (OR-005). */
 export interface Requester {
@@ -102,6 +111,8 @@ export class OrganizationService {
     private readonly repository: OrganizationRepository,
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
+    @Inject(ORGANIZATION_CLOCK)
+    private readonly now: OrganizationClock,
   ) {}
 
   /**
@@ -233,6 +244,22 @@ export class OrganizationService {
     scope: SiteScopeFilter,
   ): Promise<readonly SiteView[]> {
     return this.repository.listSites(includeInactive, scope);
+  }
+
+  /**
+   * OR-044. The caller's own sites for the active-site switcher. `scope` is
+   * `Principal.sitesHeld()` — the sites of ANY of their grants — and «today»
+   * is the clinic's day (`America/Guayaquil`), not the server's.
+   */
+  async listHeldSites(
+    userId: string,
+    scope: SiteScopeFilter,
+  ): Promise<readonly HeldSiteView[]> {
+    return this.repository.listHeldSites(
+      scope,
+      userId,
+      clinicalDateOf(this.now()),
+    );
   }
 
   /**

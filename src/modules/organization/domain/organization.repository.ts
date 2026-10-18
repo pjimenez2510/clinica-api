@@ -1,3 +1,5 @@
+import type { ClinicalDate } from '../../../shared/domain/clinic-time';
+
 /**
  * What administering the establishment and its sites needs from storage,
  * stated without naming a database.
@@ -113,6 +115,14 @@ export interface SiteInput {
  */
 export type SiteScopeFilter = 'all' | readonly string[];
 
+/** OR-044. One of the caller's own sites, as the active-site switcher shows it. */
+export interface HeldSiteView {
+  id: string;
+  name: string;
+  /** A rule of the caller's own schedule in force at this site today. */
+  scheduledToday: boolean;
+}
+
 /**
  * Absent fields are left untouched; `null` clears an optional one. The MSP code
  * is not here: it cannot be edited.
@@ -176,6 +186,18 @@ export interface OrganizationRepository {
     includeInactive: boolean,
     scope: SiteScopeFilter,
   ): Promise<readonly SiteView[]>;
+
+  /**
+   * OR-044. The ACTIVE sites within `scope`, by name, each saying whether
+   * `userId` —through their practitioner profile, if they have one— has an
+   * active schedule rule there for `today`: its ISO weekday, `validFrom` on or
+   * before it and `validTo` absent or on or after it.
+   */
+  listHeldSites(
+    scope: SiteScopeFilter,
+    userId: string,
+    today: ClinicalDate,
+  ): Promise<readonly HeldSiteView[]>;
 
   findSite(id: string): Promise<SiteView | null>;
 

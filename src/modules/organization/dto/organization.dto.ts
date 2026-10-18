@@ -264,6 +264,23 @@ export const siteListSchema = z.object({
 /** Response of GET /organization/sites. */
 export class SiteListDto extends createZodDto(siteListSchema) {}
 
+/**
+ * OR-044. One of the caller's own sites: the name and nothing else of the
+ * site — this list reaches people without `site:read`, so it carries no MSP
+ * code, RUC, address or phone.
+ */
+export const heldSiteSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** A rule of the caller's own schedule in force at this site today. */
+  scheduledToday: z.boolean(),
+});
+export const heldSiteListSchema = z.object({
+  items: z.array(heldSiteSchema).readonly(),
+});
+/** Response of GET /organization/my-sites. */
+export class HeldSiteListDto extends createZodDto(heldSiteListSchema) {}
+
 // --- Consulting rooms (OR-020..OR-022) -------------------------------------
 
 const roomNameSchema = z
@@ -375,6 +392,7 @@ export class EmissionPointListDto extends createZodDto(
 export type EstablishmentResponse = z.infer<typeof establishmentSchema>;
 export type SiteResponse = z.infer<typeof siteSchema>;
 export type SiteListResponse = z.infer<typeof siteListSchema>;
+export type HeldSiteListResponse = z.infer<typeof heldSiteListSchema>;
 export type RoomResponse = z.infer<typeof roomSchema>;
 export type RoomListResponse = z.infer<typeof roomListSchema>;
 export type EmissionPointResponse = z.infer<typeof emissionPointSchema>;

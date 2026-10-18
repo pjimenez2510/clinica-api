@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import {
+  isoWeekdayOf,
+  type ClinicalDate,
+} from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { SiteInUseError } from '../domain/organization.errors';
 import type {
   DocumentIdentityInput,
   EstablishmentInput,
   EstablishmentView,
+  HeldSiteView,
   OrganizationRepository,
   SiteInput,
   SitePatch,
@@ -164,6 +169,47 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       select: SITE_SELECT,
       orderBy: { name: 'asc' },
     });
+  }
+
+  /**
+   * OR-044. One query: the sites, and per site at most one of the caller's
+   * rules in force today. A caller with no practitioner profile matches no
+   * rule, so every site comes back `scheduledToday: false`.
+   */
+  async listHeldSites(
+    scope: SiteScopeFilter,
+    userId: string,
+    today: ClinicalDate,
+  ): Promise<readonly HeldSiteView[]> {
+    const day = new Date(`${today}T00:00:00Z`);
+    const sites = await this.prisma.site.findMany({
+      where: {
+        active: true,
+        // Same fail-closed reading as `listSites`: an empty scope is `in: []`.
+        ...(scope === 'all' ? {} : { id: { in: [...scope] } }),
+      },
+      select: {
+        id: true,
+        name: true,
+        scheduleRules: {
+          where: {
+            practitioner: { userId },
+            active: true,
+            weekday: isoWeekdayOf(today),
+            validFrom: { lte: day },
+            OR: [{ validTo: null }, { validTo: { gte: day } }],
+          },
+          select: { id: true },
+          take: 1,
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+    return sites.map((site) => ({
+      id: site.id,
+      name: site.name,
+      scheduledToday: site.scheduleRules.length > 0,
+    }));
   }
 
   /** `null` for an unknown id; the service decides the refusal. */
