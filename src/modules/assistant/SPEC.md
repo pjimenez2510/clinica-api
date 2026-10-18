@@ -2301,10 +2301,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   interruptor, con su estado, para preguntárselo al paciente; NO DEBERÁ
   condicionar la llegada.
 - **AS-174** — MIENTRAS la ficha no tenga la autorización vigente, la atención
-  DEBERÁ mostrar, en lugar de «Escuchar», «El paciente no ha autorizado grabar
-  la consulta.» y «Registrar la autorización…», que pide confirmar que el
-  paciente la dio y, confirmada, **empieza a escuchar** sin otro toque
-  (autor, 18-10-2026); SI no se confirma, nada más; SI la escucha se detiene por
+  DEBERÁ mostrar «Escuchar» con «El paciente no ha autorizado grabar la
+  consulta.» en su ayuda emergente (AS-373); al tocarlo DEBERÁ pedir confirmar
+  que el paciente la dio, avisando de que al confirmar empieza a escuchar, y,
+  confirmada, **empezar a escuchar** sin otro toque (autor, 18-10-2026); SI no
+  se confirma, nada más; SI la escucha se detiene por
   AS-163 o AS-166, ENTONCES DEBERÁ decir por qué.
 - **AS-175** — CUANDO recepción registre o revoque la autorización con la
   atención abierta en otra pantalla, la atención DEBERÁ reflejarlo al volver a
@@ -3258,17 +3259,17 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   teléfono, en tres líneas, la sede y la hora; el nombre con su menú ⋯; y la
   edad, el sexo y la cédula. Debajo, los avisos en píldoras que se ajustan en
   una fila, con las alergias **una sola vez**. Por debajo de 1024 px, CUANDO
-  la cabecera salga de la vista, DEBERÁ quedar fija solo una barra de una línea
-  y 64 px como mucho, con el nombre, la edad · el sexo y el control de voz
-  (autor, 18-10-2026). «Ficha completa», «Historial» y «Descargar resumen» DEBERÁN
+  la cabecera salga de la vista, DEBERÁ quedar fija solo una barra de 64 px
+  como mucho, con el nombre, la edad · el sexo, las alergias en una línea
+  (REQ-008) y el control de voz (autor, 18-10-2026). «Ficha completa», «Historial» y «Descargar resumen» DEBERÁN
   ir en el menú ⋯ en el teléfono y como botones terciarios en el escritorio.
 - **AS-372** _(solo interfaz)_ — «Faltan N» DEBERÁ abrir la lista de lo que
   falta para firmar, cada punto con un enlace a su pestaña, y reemplazar la
   lista «Para firmar» del final de la atención.
 - **AS-373** _(solo interfaz)_ — La atención DEBERÁ tener **un solo control de
   voz**, en la cabecera y con contorno: «Escuchar», o «Dictar signos» cuando
-  no se ofrece «Escuchar» (D-264). Con la escucha de la consulta ofrecida,
-  Signos no DEBERÁ añadir otro, y nunca DEBERÁN estar abiertos dos micrófonos a
+  no se ofrece «Escuchar» (D-264). Con la escucha de la consulta ofrecida
+  —con el permiso o sin él—, Signos no DEBERÁ añadir otro, y nunca DEBERÁN estar abiertos dos micrófonos a
   la vez (autor, 18-10-2026). SI el paciente no autorizó grabar, ENTONCES el
   motivo DEBERÁ ir en una ayuda emergente del control, no en un párrafo.
 - **AS-374** _(solo interfaz)_ — MIENTRAS se graba, DEBERÁ verse una píldora
