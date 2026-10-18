@@ -322,7 +322,7 @@ paso falta y lleva a su pantalla.
   | Grupo | Entradas, en orden |
   |---|---|
   | Operación | Panel · Agenda · Pacientes · Tablero del día · Órdenes y resultados · Facturación · Sala de espera |
-  | Reportes | Catálogo CIE-10 · Inasistencia · Llegadas tardías · Calidad del asistente · Bitácora y MSP |
+  | Reportes | Catálogo CIE-10 · Inasistencia · Llegadas tardías · Calidad del asistente |
   | Administración › Clínica | Puesta en marcha · Establecimiento · Sedes y consultorios · Feriados y parámetros |
   | Administración › Personas | Cuentas · Roles y permisos · Profesionales |
   | Administración › Agenda | Especialidades · Horarios |
@@ -331,7 +331,8 @@ paso falta y lleva a su pantalla.
   | Administración › Privacidad | Aviso de privacidad · Solicitudes sobre datos |
 
   Cada entrada conserva su permiso; «Órdenes y resultados», su cuenta de
-  críticos (ORD-165).
+  críticos (ORD-165). «Bitácora y MSP» NO DEBERÁ aparecer mientras su pantalla
+  no lleve a ningún reporte (fix/movil-administracion, 18-10-2026).
   > El orden de Administración es el de puesta en marcha. «Funciones» (D-207
   > §7) no existe todavía y no se reserva sitio. Reescrito el 16-10-2026 tras
   > `feat/ux-papel-y-orden` (pendiente 7 de su plan); la tabla es la de
