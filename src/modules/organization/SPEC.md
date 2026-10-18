@@ -331,8 +331,9 @@ paso falta y lleva a su pantalla.
   | Administración › Privacidad | Aviso de privacidad · Solicitudes sobre datos |
 
   Cada entrada conserva su permiso; «Órdenes y resultados», su cuenta de
-  críticos (ORD-165). «Bitácora y MSP» NO DEBERÁ aparecer mientras su pantalla
-  no lleve a ningún reporte (fix/movil-administracion, 18-10-2026).
+  críticos (ORD-165). MIENTRAS la pantalla de «Bitácora y MSP» no lleve a ningún
+  reporte, el menú NO DEBERÁ mostrar su entrada (fix/movil-administracion,
+  18-10-2026).
   > El orden de Administración es el de puesta en marcha. «Funciones» (D-207
   > §7) no existe todavía y no se reserva sitio. Reescrito el 16-10-2026 tras
   > `feat/ux-papel-y-orden` (pendiente 7 de su plan); la tabla es la de
