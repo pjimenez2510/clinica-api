@@ -76,7 +76,9 @@ export class ListenerSet {
 
 /**
  * One API instance, no Redis: events circulate inside the process. What runs
- * in development without `REDIS_URL` and in the integration suite.
+ * without `REDIS_URL` — in CI's integration suite, for one. With a worktree's
+ * `.env` the integration suite does reach Redis, on a channel of each file's
+ * own (`test/integration/setup/test-env.ts`).
  */
 export class InProcessLiveEventBus extends LiveEventBus {
   private readonly listeners = new ListenerSet();

@@ -15,8 +15,9 @@ import { RedisLiveEventBus } from './redis-live-event-bus';
  *
  * WITH `REDIS_URL`, REDIS; WITHOUT IT, THE PROCESS (AU-058). Redis is what
  * lets an event written on one instance reach a stream held by another; on a
- * single instance — development, the integration suite — the process is the
- * whole world and needs no broker.
+ * single instance without it the process is the whole world and needs no
+ * broker. A development `.env` names the shared Redis, so whoever shares it —
+ * a branch, a test run — needs a `LIVE_EVENTS_CHANNEL` of its own.
  */
 @Global()
 @Module({

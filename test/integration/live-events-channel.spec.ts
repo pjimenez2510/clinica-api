@@ -32,6 +32,7 @@ describe('el canal en vivo de la integración', () => {
   let listener: ReturnType<typeof createClient>;
   let channel: string;
   const heard: Record<string, string[]> = {};
+  const previousRedisUrl = process.env.REDIS_URL;
 
   beforeAll(async () => {
     redis = await new GenericContainer('redis:8-alpine')
@@ -59,12 +60,14 @@ describe('el canal en vivo de la integración', () => {
   });
 
   afterAll(async () => {
-    await moduleRef?.close();
-    await listener?.quit();
+    // Each step on its own: one that throws must not leave the others undone.
+    await Promise.allSettled([moduleRef?.close(), listener?.quit()]);
     await redis?.stop();
+    if (previousRedisUrl === undefined) delete process.env.REDIS_URL;
+    else process.env.REDIS_URL = previousRedisUrl;
   });
 
-  it('AU-058: la corrida tiene un canal propio, nunca el de la instalación', () => {
+  it('AU-058: el archivo tiene un canal propio, nunca el de la instalación', () => {
     expect(channel).toMatch(/^clinica:live-events:integracion-[0-9a-f]{12}$/);
   });
 

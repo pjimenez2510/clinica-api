@@ -11,8 +11,10 @@ const INSTALLATION_PORT = 3000;
  * channel is the operator's choice.
  */
 export function liveChannelWarning(
-  env: Pick<Env, 'PORT' | 'REDIS_URL' | 'LIVE_EVENTS_CHANNEL'>,
+  env: Pick<Env, 'NODE_ENV' | 'PORT' | 'REDIS_URL' | 'LIVE_EVENTS_CHANNEL'>,
 ): string | undefined {
+  // An installation chooses its own port; the warning is for development.
+  if (env.NODE_ENV === 'production') return undefined;
   if (!env.REDIS_URL) return undefined;
   if (env.PORT === INSTALLATION_PORT) return undefined;
   if (env.LIVE_EVENTS_CHANNEL !== DEFAULT_LIVE_EVENTS_CHANNEL) return undefined;

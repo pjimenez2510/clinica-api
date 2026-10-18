@@ -57,6 +57,7 @@ async function bootstrap(): Promise<void> {
     'API started',
   );
   const sharedChannel = liveChannelWarning({
+    NODE_ENV: config.get('NODE_ENV', { infer: true }),
     PORT: port,
     REDIS_URL: config.get('REDIS_URL', { infer: true }),
     LIVE_EVENTS_CHANNEL: config.get('LIVE_EVENTS_CHANNEL', { infer: true }),

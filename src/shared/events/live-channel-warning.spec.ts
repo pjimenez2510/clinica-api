@@ -9,6 +9,7 @@ import { liveChannelWarning } from './live-channel-warning';
  */
 describe('the startup warning about a shared live-events channel', () => {
   const branch = {
+    NODE_ENV: 'development' as const,
     PORT: 3420,
     REDIS_URL: 'redis://localhost:6379',
     LIVE_EVENTS_CHANNEL: 'clinica:live-events',
@@ -28,6 +29,12 @@ describe('the startup warning about a shared live-events channel', () => {
         ...branch,
         LIVE_EVENTS_CHANNEL: 'clinica:live-events:canal-vivo',
       }),
+    ).toBeUndefined();
+  });
+
+  it('AU-058 stays quiet in production, whatever its port', () => {
+    expect(
+      liveChannelWarning({ ...branch, NODE_ENV: 'production' }),
     ).toBeUndefined();
   });
 
