@@ -523,11 +523,14 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
       kind: 'encounter',
       siteId: siteA,
     });
+    await settled(streamB);
+    expect(ofKind(streamB, 'encounter')).toEqual([]);
     // Control positivo: B hears its own site's write, and only that one.
     await correct(doctorB.token, inB);
     await until(() => ofKind(streamB, 'encounter').length === 1);
     await settled(streamA);
     expect(ofKind(streamA, 'encounter')).toHaveLength(1);
+    expect(ofKind(streamB, 'encounter')).toHaveLength(1);
   });
 
   it('EN-286: «sin alergias conocidas» avisa `encounter` y `agenda` donde la persona está hoy —atención abierta, cita de hoy— y en ninguna otra sede', async () => {

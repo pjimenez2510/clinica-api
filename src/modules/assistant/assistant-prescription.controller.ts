@@ -101,8 +101,6 @@ export class AssistantPrescriptionController {
 
   /** AS-073. The accepted lines, checked again, ready for the draft. Writes nothing. */
   @Post('confirm')
-  // EN-285. A write here changes what the open attention shows.
-  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('assistant:use', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Comprobar las líneas aceptadas para el borrador' })

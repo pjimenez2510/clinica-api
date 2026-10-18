@@ -11,7 +11,11 @@ import { Reflector } from '@nestjs/core';
 import { type Observable, tap } from 'rxjs';
 import { z } from 'zod';
 
-import type { SiteLiveEventKind } from './live-event';
+import {
+  liveEventSchema,
+  type LiveEvent,
+  type SiteLiveEventKind,
+} from './live-event';
 import { LiveEventBus } from './live-event-bus';
 
 /**
@@ -19,7 +23,13 @@ import { LiveEventBus } from './live-event-bus';
  * one: a receta, an order, a certificate— or a person's chart.
  */
 export type ClinicalSubject =
-  'encounter' | 'prescription' | 'order' | 'certificate' | 'patient';
+  | 'encounter'
+  | 'prescription'
+  | 'order'
+  /** A diagnostic report: the one a correction replaces (ORD-050). */
+  | 'report'
+  | 'certificate'
+  | 'patient';
 
 /** Which subject, and the route parameter that names it. */
 export interface ClinicalChangeTarget {
@@ -75,6 +85,7 @@ const KINDS: Record<ClinicalSubject, SiteLiveEventKind[]> = {
   encounter: ['encounter'],
   prescription: ['encounter'],
   order: ['encounter'],
+  report: ['encounter'],
   certificate: ['encounter'],
   patient: ['encounter', 'agenda'],
 };
@@ -128,7 +139,11 @@ export class AnnounceClinicalChangeInterceptor implements NestInterceptor {
       return;
     }
     for (const siteId of siteIds) {
-      for (const kind of KINDS[subject]) this.bus.publish({ kind, siteId });
+      for (const kind of KINDS[subject]) {
+        // The same validation as on the way in from Redis (AU-055).
+        const event = liveEventSchema.safeParse({ kind, siteId });
+        if (event.success) this.bus.publish(event.data as LiveEvent);
+      }
     }
   }
 }

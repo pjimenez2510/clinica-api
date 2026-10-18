@@ -635,6 +635,18 @@ describe('los casos de uso de la atención', () => {
       ]);
     });
 
+    it('EN-285 corregir los signos tras el alta avisa sólo a la consulta de su sede, no al tablero', async () => {
+      discharge();
+
+      await service.recordVitals(
+        'encounter-1',
+        { weightKg: 68.1 },
+        { ...nurse, signSites: [SITE] },
+      );
+
+      expect(heard).toEqual([{ kind: 'encounter', siteId: SITE }]);
+    });
+
     it('EN-228 D-140.4 tras el alta, quien firma en la sede sin perfil de profesional recibe PRACTITIONER_PROFILE_REQUIRED y la toma queda intacta', async () => {
       discharge();
       repository.practitioner = null;

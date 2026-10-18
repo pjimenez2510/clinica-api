@@ -5,6 +5,7 @@ import {
   type ClinicalSubject,
 } from '../../events/announces-clinical-change';
 import { clinicalDateOf, clinicalDayBounds } from '../../domain/clinic-time';
+import { chartScopeOfSurvivor } from '../prisma/patient-chart-scope';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -13,7 +14,10 @@ import { PrismaService } from '../prisma/prisma.service';
  *
  * THE CHART IS NOT OF ONE SITE (ADR-007): its change goes to every site
  * where the person is today —an attention open or on hold, an appointment
- * on today's clinical day in Guayaquil— and to no other. «Today» on the
+ * on today's clinical day in Guayaquil that was not cancelled or missed— and
+ * to no other. The PERSON, not the row: an attention opened on a chart that
+ * admissions merged afterwards still shows the survivor's allergies
+ * (`chartScopeOfSurvivor`, EN-237, PA-055). «Today» on the
  * application's clock, never on PostgreSQL's (the walkthroughs move it).
  */
 @Injectable()
@@ -31,6 +35,13 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
         return siteOf(await this.prisma.prescription.findUnique(where));
       case 'order':
         return siteOf(await this.prisma.serviceOrder.findUnique(where));
+      case 'report': {
+        const report = await this.prisma.diagnosticReport.findUnique({
+          where: { id },
+          select: { serviceOrder: { select: { siteId: true } } },
+        });
+        return siteOf(report?.serviceOrder ?? null);
+      }
       case 'certificate':
         return siteOf(await this.prisma.medicalCertificate.findUnique(where));
       case 'patient':
@@ -42,14 +53,19 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
     const today = clinicalDayBounds(clinicalDateOf(new Date()));
     const [attentions, appointments] = await Promise.all([
       this.prisma.encounter.findMany({
-        where: { patientId, status: { in: ['OPEN', 'ON_HOLD'] } },
+        where: {
+          ...chartScopeOfSurvivor(patientId),
+          status: { in: ['OPEN', 'ON_HOLD'] },
+        },
         select: { siteId: true },
         distinct: ['siteId'],
       }),
       this.prisma.agendaEntry.findMany({
         where: {
-          patientId,
+          ...chartScopeOfSurvivor(patientId),
           startsAt: { gte: today.startsAt, lt: today.endsAtExclusive },
+          // Cancelled or not come: the person is not at that site today.
+          status: { notIn: ['CANCELLED', 'NO_SHOW'] },
         },
         select: { siteId: true },
         distinct: ['siteId'],

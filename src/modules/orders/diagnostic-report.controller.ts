@@ -371,6 +371,8 @@ export class DiagnosticReportController {
    * status code says so before anybody reads the documentation.
    */
   @Post('reports/:reportId/correct')
+  // EN-285. The corrected result shows in the attention of its order.
+  @AnnouncesClinicalChange('report', 'reportId')
   @RequirePermission('result:write', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
