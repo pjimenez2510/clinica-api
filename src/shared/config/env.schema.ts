@@ -12,6 +12,9 @@ function emptyAsUndefined(value: unknown): unknown {
   return value === '' ? undefined : value;
 }
 
+/** AU-058. The installation's channel; a branch or a test run needs its own. */
+export const DEFAULT_LIVE_EVENTS_CHANNEL = 'clinica:live-events';
+
 export const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -115,7 +118,7 @@ export const envSchema = z.object({
    * database: two installations — or a branch and `main` — sharing one Redis
    * would otherwise hear each other's events.
    */
-  LIVE_EVENTS_CHANNEL: z.string().min(1).default('clinica:live-events'),
+  LIVE_EVENTS_CHANNEL: z.string().min(1).default(DEFAULT_LIVE_EVENTS_CHANNEL),
 
   /**
    * OPTIONAL until an adapter reads them.

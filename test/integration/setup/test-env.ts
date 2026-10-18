@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -99,3 +99,14 @@ process.env.IDENTITY_PROVIDER_URL = '';
 process.env.IDENTITY_PROVIDER_API_KEY = '';
 process.env.IDENTITY_PROVIDER_ALLOW_REMOTE = 'false';
 process.env.IDENTITY_LOOKUP_DIGEST_KEY = IDENTITY_LOOKUP_TEST_DIGEST_KEY;
+
+/**
+ * AU-058. A LIVE-EVENTS CHANNEL OF THE RUN'S OWN, forced like the SRI.
+ *
+ * A worktree's `.env` names the development Redis, which the author's API on
+ * :3000 also uses, and Redis pub/sub ignores the logical database. On the
+ * default channel every `AppModule` booted here published its test critical
+ * results to the author's screen (18-10-2026). A setup file runs once per
+ * test file, so every file gets a channel nobody listens to but itself.
+ */
+process.env.LIVE_EVENTS_CHANNEL = `clinica:live-events:integracion-${randomBytes(6).toString('hex')}`;

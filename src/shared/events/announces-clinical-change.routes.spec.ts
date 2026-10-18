@@ -85,5 +85,12 @@ describe('las rutas que anuncian un cambio clínico', () => {
     // Zero announcing routes would be zero failures: the walk must find them.
     expect(announcing).toBeGreaterThan(20);
     expect(broken).toEqual([]);
-  });
+    /**
+     * The ceiling of `route-parameter-contract.spec.ts`, for its reason: this
+     * imports EVERY controller, cold and under coverage. About 2 s alone; in
+     * `pnpm verify` beside other heavy runs it hit the 5 s default in two
+     * runs out of two (18-10-2026). Fixed, finite work: a longer ceiling hides
+     * nothing.
+     */
+  }, 30_000);
 });

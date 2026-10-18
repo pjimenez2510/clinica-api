@@ -9,6 +9,7 @@ import { AppModule } from './app.module';
 import { configureApp } from './bootstrap';
 import { enableBigIntSerialisation } from './shared/bigint-json';
 import type { Env } from './shared/config/env.schema';
+import { liveChannelWarning } from './shared/events/live-channel-warning';
 
 /**
  * Process entry point: build the application, apply `configureApp`, listen.
@@ -55,6 +56,13 @@ async function bootstrap(): Promise<void> {
     { port, docs: config.get('NODE_ENV', { infer: true }) !== 'production' },
     'API started',
   );
+  const sharedChannel = liveChannelWarning({
+    NODE_ENV: config.get('NODE_ENV', { infer: true }),
+    PORT: port,
+    REDIS_URL: config.get('REDIS_URL', { infer: true }),
+    LIVE_EVENTS_CHANNEL: config.get('LIVE_EVENTS_CHANNEL', { infer: true }),
+  });
+  if (sharedChannel) logger.warn(sharedChannel);
 }
 
 void bootstrap();
