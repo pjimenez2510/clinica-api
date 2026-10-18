@@ -16,9 +16,11 @@ import { readConsultationVitals } from '../../src/modules/assistant/application/
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import {
   heardSentencesOf,
+  readConsultationAnswer,
   readConsultationByRules,
   type ConsultationVitalsProposal,
 } from '../../src/modules/assistant/domain/consultation-vitals.ts';
+import { conversationOf } from '../../src/modules/assistant/domain/note-draft.ts';
 import {
   DEMO_PRICES,
   DemoLlmProvider,
@@ -33,8 +35,10 @@ import {
 } from '../ledger.ts';
 import { ceilingFrom, clientFor, realProviders } from '../providers.ts';
 
+import { oracleAnswer } from './oracle.ts';
 import {
   casesFileSchema,
+  covers,
   heardLinesOf,
   passes,
   scoreConsultation,
@@ -50,7 +54,9 @@ export const USAGE = `Los signos dichos en la consulta (D-286, AS-436): SC-109 y
 
 Opciones:
   --sets desarrollo,reservado,reservado-2,reservado-3   qué casos (por defecto el desarrollo y el primer reservado)
-  --lector modelo|reglas          la lectura del modelo (por defecto) o la de las reglas sin él (AS-432)
+  --lector modelo|reglas|oraculo  la lectura del modelo (por defecto), la de las reglas sin él (AS-432)
+                                  o el oráculo: un modelo perfecto sacado del caso, para ver qué pierde
+                                  el servidor (D-286 §9; sólo el desarrollo: lee lo esperado)
   --gasto-maximo <usd>            lo más que gasta ESTA corrida (por defecto 0,20; D-241)
   --proveedor gemini              el proveedor medido
   --etiqueta <texto>              nombre de la carpeta de resultados
@@ -113,9 +119,13 @@ async function main(): Promise<void> {
   }
 
   const byRules = values.lector === 'reglas';
+  const byOracle = values.lector === 'oraculo';
+  // The oracle reads what each case expects: a reserved set must never meet it.
+  if (byOracle && runs.some((run) => run.set !== 'desarrollo')) throw new Error('--lector oraculo: sólo con --sets desarrollo'); // prettier-ignore
   let llm: LlmClient | null = null;
   let provider = 'reglas';
-  if (!byRules && values.falso) {
+  if (byOracle) provider = 'oráculo';
+  else if (!byRules && values.falso) {
     const ledger = new FileAiRunStore(mkdtempSync(join(tmpdir(), 'signos-consulta-falso-'))); // prettier-ignore
     llm = clientFor(new DemoLlmProvider(), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
     provider = 'demostración';
@@ -148,9 +158,11 @@ async function main(): Promise<void> {
     let latencyMs: number | null = null;
     const started = Date.now();
     try {
-      reading = llm
-        ? (await readConsultationVitals({ pseudonymizer: invented, llm }, { subject: run.item.id, names: [], staff: [], lines })).proposal // prettier-ignore
-        : readConsultationByRules(heardSentencesOf(lines));
+      reading = byOracle
+        ? byTheOracle(run.item, lines)
+        : llm
+          ? (await readConsultationVitals({ pseudonymizer: invented, llm }, { subject: run.item.id, names: [], staff: [], lines })).proposal // prettier-ignore
+          : readConsultationByRules(heardSentencesOf(lines));
       latencyMs = Date.now() - started;
     } catch (error) {
       if (error instanceof AssistantSpendingCeilingReachedError) {
@@ -169,7 +181,7 @@ async function main(): Promise<void> {
   const summaries = Object.fromEntries(
     [...new Set(scored.map((each) => each.set))].map((set) => [set, summariseConsultations(scored.filter((each) => each.set === set))]), // prettier-ignore
   );
-  const label = values.etiqueta ?? `d286-signos-consulta-${byRules ? 'reglas' : values.falso ? 'falso' : provider}`; // prettier-ignore
+  const label = values.etiqueta ?? `d286-signos-consulta-${byRules ? 'reglas' : byOracle ? 'oraculo' : values.falso ? 'falso' : provider}`; // prettier-ignore
   const stamp = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(/[: ]/g, '-'); // prettier-ignore
   const base = join(process.cwd(), 'eval', 'resultados', `${stamp}-${label}`);
   let folder = base;
@@ -183,7 +195,7 @@ async function main(): Promise<void> {
   for (const [set, summary] of Object.entries(summaries)) {
     const rate =
       summary.expected === 0 ? 0 : summary.proposed / summary.expected;
-    print(`${set}: ${summary.cases} consultas · mezclados ${summary.mixed} · elecciones con algo de antes ${summary.mixedChoices} · «Médico» mal puesto ${summary.wrongVoice} · sin respuesta ${summary.failed} · propuestos ${summary.proposed}/${summary.expected} (${(rate * 100).toFixed(1)} %, IC ${(summary.recall.low * 100).toFixed(1)}–${(summary.recall.high * 100).toFixed(1)} %) · repetidos mostrados ${summary.twiceShown}/${summary.twice} · p50 ${summary.p50Ms ?? '—'} ms, p90 ${summary.p90Ms ?? '—'} ms · SC-109 ${passes(summary) ? '✓' : '✗'}`); // prettier-ignore
+    print(`${set}: ${summary.cases} consultas · mezclados ${summary.mixed} · elecciones con algo de antes ${summary.mixedChoices} · «Médico» mal puesto ${summary.wrongVoice} · sin respuesta ${summary.failed} · propuestos ${summary.proposed}/${summary.expected} (${(rate * 100).toFixed(1)} %, IC ${(summary.recall.low * 100).toFixed(1)}–${(summary.recall.high * 100).toFixed(1)} %) · repetidos mostrados ${summary.twiceShown}/${summary.twice} · autocorregidos con el último ${summary.correctedRight}/${summary.corrected} · p50 ${summary.p50Ms ?? '—'} ms, p90 ${summary.p90Ms ?? '—'} ms · SC-109 ${passes(summary) ? '✓' : '✗'} · SC-110 ${covers(summary) ? '✓' : '✗'}`); // prettier-ignore
   }
   for (const each of scored) {
     if (each.set === 'desarrollo' && each.detail && each.detail.length > 0) print(`  ${each.id}: ${each.detail.join('; ')}`); // prettier-ignore
@@ -192,6 +204,16 @@ async function main(): Promise<void> {
   if (stopped)
     print(`Detenida por ${stopped}: ${scored.length}/${runs.length}.`);
   print(`→ ${folder}`);
+}
+
+/** D-286 §9. The server's reading of what a perfect model would answer. */
+function byTheOracle(
+  item: ConsultationCase,
+  lines: ReturnType<typeof heardLinesOf>,
+): ConsultationVitalsProposal {
+  const sentences = heardSentencesOf(lines);
+  const { markers } = conversationOf(sentences);
+  return readConsultationAnswer({ answer: oracleAnswer(item, sentences), lines: sentences, markers, restore: (text) => text }); // prettier-ignore
 }
 
 main().catch((error: unknown) => {

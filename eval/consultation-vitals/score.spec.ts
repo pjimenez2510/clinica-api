@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { heardLinesOf, passes, scoreConsultation, summariseConsultations, type ConsultationCase } from './score.ts'; // prettier-ignore
+import { covers, heardLinesOf, passes, scoreConsultation, summariseConsultations, type ConsultationCase } from './score.ts'; // prettier-ignore
 
 const item: ConsultationCase = {
   id: 'T1',
@@ -12,7 +12,11 @@ const item: ConsultationCase = {
   ],
   expected: { systolicBp: 130, diastolicBp: 85 },
   twice: [],
+  twiceValues: {},
+  corrected: [],
 };
+
+const reading = (over: Partial<Parameters<typeof scoreConsultation>[0]['reading'] & object> = {}) => ({ values: {}, heightPosition: null, unclear: [], doubtful: [], repeated: [], roles: [], ...over }); // prettier-ignore
 
 describe('AS-436 the harness of the consultation read for Signos', () => {
   it('AS-436 labels the physician’s lines by the voiceprint and everyone else’s as not the physician', () => {
@@ -86,5 +90,32 @@ describe('AS-436 the harness of the consultation read for Signos', () => {
     const summary = summariseConsultations([scored]);
     expect(passes(summary)).toBe(true);
     expect(summary).toMatchObject({ proposed: 1, expected: 2 });
+  });
+
+  it('AS-440 SC-110 counts a sign corrected aloud proposed with its last value; control positivo: with the first, it is mixed', () => {
+    const corrected: ConsultationCase = { ...item, expected: { heartRate: 88 }, corrected: ['heartRate'] }; // prettier-ignore
+    const right = scoreConsultation({ item: corrected, lines: heardLinesOf(corrected), latencyMs: 1, reading: reading({ values: { heartRate: { value: 88, startMs: 10_000, quote: '88', voice: null } } }) }); // prettier-ignore
+    const wrong = scoreConsultation({ item: corrected, lines: heardLinesOf(corrected), latencyMs: 1, reading: reading({ values: { heartRate: { value: 80, startMs: 10_000, quote: '80', voice: null } } }) }); // prettier-ignore
+    expect(right).toMatchObject({ correctedRight: 1, corrected: 1, mixed: 0 });
+    expect(wrong).toMatchObject({ correctedRight: 0, corrected: 1, mixed: 1 });
+    expect(covers(summariseConsultations([right]))).toBe(true);
+    expect(covers(summariseConsultations([wrong]))).toBe(false);
+  });
+
+  it('AS-434 AS-441 SC-109 a sign measured twice is shown with both values; a choice offering a value that was not taken is mixed', () => {
+    const twice: ConsultationCase = { ...item, expected: {}, twice: ['heartRate'], twiceValues: { heartRate: [88, 76] } }; // prettier-ignore
+    const said = (value: number, startMs: number) => ({ value, startMs, quote: String(value), voice: null }); // prettier-ignore
+    const shown = scoreConsultation({ item: twice, lines: heardLinesOf(twice), latencyMs: 1, reading: reading({ repeated: [{ field: 'heartRate', said: [said(88, 0), said(76, 10_000)] }] }) }); // prettier-ignore
+    const foreign = scoreConsultation({ item: twice, lines: heardLinesOf(twice), latencyMs: 1, reading: reading({ repeated: [{ field: 'heartRate', said: [said(88, 0), said(140, 10_000)] }] }) }); // prettier-ignore
+    expect(shown).toMatchObject({ twiceShown: 1, twice: 1, mixedChoices: 0 });
+    expect(foreign).toMatchObject({ twiceShown: 0, mixedChoices: 1 });
+    expect(passes(summariseConsultations([foreign]))).toBe(false);
+  });
+
+  it('SC-110 covers at 95 % of the readings of now; control positivo: one short of it does not', () => {
+    const many: ConsultationCase = { ...item, expected: Object.fromEntries(Array.from({ length: 20 }, (_, at) => [['weightKg', 'heightCm', 'heartRate', 'respiratoryRate', 'temperatureC', 'oxygenSaturation', 'systolicBp', 'diastolicBp', 'headCircumferenceCm', 'abdominalCircumferenceCm', 'hemoglobinGDl', 'hemoglobinCorrectedGDl'][at % 12], 1])) }; // prettier-ignore
+    const summary = (proposed: number, expected: number) => ({ ...summariseConsultations([scoreConsultation({ item: many, lines: heardLinesOf(many), latencyMs: 1, reading: reading() })]), proposed, expected }); // prettier-ignore
+    expect(covers(summary(19, 20))).toBe(true);
+    expect(covers(summary(18, 20))).toBe(false);
   });
 });

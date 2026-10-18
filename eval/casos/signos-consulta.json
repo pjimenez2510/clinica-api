@@ -181,7 +181,13 @@
       "expected": {},
       "twice": [
         "heartRate"
-      ]
+      ],
+      "twiceValues": {
+        "heartRate": [
+          88,
+          76
+        ]
+      }
     },
     {
       "id": "D08",
@@ -465,7 +471,17 @@
       "twice": [
         "systolicBp",
         "diastolicBp"
-      ]
+      ],
+      "twiceValues": {
+        "systolicBp": [
+          132,
+          140
+        ],
+        "diastolicBp": [
+          86,
+          90
+        ]
+      }
     },
     {
       "id": "D20",
@@ -806,6 +822,436 @@
       "expected": {
         "oxygenSaturation": 95,
         "weightKg": 68
+      },
+      "twice": []
+    },
+    {
+      "id": "D35",
+      "style": "autocorrección en la misma frase, presión",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Buenas tardes, siéntese por favor."
+        },
+        {
+          "role": "physician",
+          "text": "La presión está en 120, no, perdón, es 130 sobre 80."
+        },
+        {
+          "role": "patient",
+          "text": "¿Eso está bien, doctor?"
+        }
+      ],
+      "expected": {
+        "systolicBp": 130,
+        "diastolicBp": 80
+      },
+      "twice": [],
+      "corrected": [
+        "systolicBp"
+      ]
+    },
+    {
+      "id": "D36",
+      "style": "autocorrección en la frase siguiente",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Pulso 80."
+        },
+        {
+          "role": "nursing",
+          "text": "No, perdón, me equivoqué, 88 por minuto."
+        },
+        {
+          "role": "physician",
+          "text": "Gracias, licenciada."
+        }
+      ],
+      "expected": {
+        "heartRate": 88
+      },
+      "twice": [],
+      "corrected": [
+        "heartRate"
+      ]
+    },
+    {
+      "id": "D37",
+      "style": "autocorrección con me equivoqué, temperatura",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Temperatura 37, me equivoqué, 37.8."
+        },
+        {
+          "role": "patient",
+          "text": "Con razón me siento caliente."
+        }
+      ],
+      "expected": {
+        "temperatureC": 37.8
+      },
+      "twice": [],
+      "corrected": [
+        "temperatureC"
+      ]
+    },
+    {
+      "id": "D38",
+      "style": "autocorrección con corrijo, peso, y talla bien",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Peso 70 kilos, corrijo, 72 kilos."
+        },
+        {
+          "role": "nursing",
+          "text": "Talla 1,65."
+        }
+      ],
+      "expected": {
+        "weightKg": 72,
+        "heightCm": 165
+      },
+      "twice": [],
+      "corrected": [
+        "weightKg"
+      ]
+    },
+    {
+      "id": "D39",
+      "style": "dos tomas de presión sin corrección",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Primera toma, 142 sobre 92."
+        },
+        {
+          "role": "patient",
+          "text": "Es que vine apurado."
+        },
+        {
+          "role": "physician",
+          "text": "Descanse cinco minutos."
+        },
+        {
+          "role": "physician",
+          "text": "Segunda toma, 134 sobre 86."
+        }
+      ],
+      "expected": {},
+      "twice": [
+        "systolicBp",
+        "diastolicBp"
+      ],
+      "twiceValues": {
+        "systolicBp": [
+          142,
+          134
+        ],
+        "diastolicBp": [
+          92,
+          86
+        ]
+      }
+    },
+    {
+      "id": "D40",
+      "style": "dos personas dicen la saturación distinta",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Saturación 95."
+        },
+        {
+          "role": "physician",
+          "text": "Yo le veo 97 de saturación."
+        },
+        {
+          "role": "patient",
+          "text": "¿Y eso es bueno?"
+        }
+      ],
+      "expected": {},
+      "twice": [
+        "oxygenSaturation"
+      ],
+      "twiceValues": {
+        "oxygenSaturation": [
+          95,
+          97
+        ]
+      }
+    },
+    {
+      "id": "D41",
+      "style": "números dichos en palabras",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "La presión está en ciento treinta y cinco sobre ochenta y cinco."
+        },
+        {
+          "role": "physician",
+          "text": "Pulso setenta y dos."
+        },
+        {
+          "role": "physician",
+          "text": "Saturación noventa y siete por ciento."
+        }
+      ],
+      "expected": {
+        "systolicBp": 135,
+        "diastolicBp": 85,
+        "heartRate": 72,
+        "oxygenSaturation": 97
+      },
+      "twice": []
+    },
+    {
+      "id": "D42",
+      "style": "decimales hablados",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Temperatura treinta y seis punto ocho."
+        },
+        {
+          "role": "nursing",
+          "text": "Hemoglobina doce y medio."
+        },
+        {
+          "role": "physician",
+          "text": "Bien."
+        }
+      ],
+      "expected": {
+        "temperatureC": 36.8,
+        "hemoglobinGDl": 12.5
+      },
+      "twice": []
+    },
+    {
+      "id": "D43",
+      "style": "presión dicha de varias formas",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Muy bien, la tensión arterial está en 118 con 76."
+        },
+        {
+          "role": "physician",
+          "text": "Frecuencia cardiaca 64."
+        }
+      ],
+      "expected": {
+        "systolicBp": 118,
+        "diastolicBp": 76,
+        "heartRate": 64
+      },
+      "twice": []
+    },
+    {
+      "id": "D44",
+      "style": "el médico le toma y le mide ahora",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Le tomo la presión: 126 sobre 82."
+        },
+        {
+          "role": "physician",
+          "text": "Le mido la saturación, 96 por ciento."
+        },
+        {
+          "role": "patient",
+          "text": "Bueno, doctor."
+        }
+      ],
+      "expected": {
+        "systolicBp": 126,
+        "diastolicBp": 82,
+        "oxygenSaturation": 96
+      },
+      "twice": []
+    },
+    {
+      "id": "D45",
+      "style": "respiraciones y termómetro de la consulta",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Respira 20 veces por minuto."
+        },
+        {
+          "role": "nursing",
+          "text": "Le pongo el termómetro: 36.9."
+        },
+        {
+          "role": "physician",
+          "text": "Perfecto."
+        }
+      ],
+      "expected": {
+        "respiratoryRate": 20,
+        "temperatureC": 36.9
+      },
+      "twice": []
+    },
+    {
+      "id": "D46",
+      "style": "pesa setenta, mide uno setenta",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Súbase a la balanza."
+        },
+        {
+          "role": "physician",
+          "text": "Pesa setenta kilos."
+        },
+        {
+          "role": "physician",
+          "text": "Y mide uno setenta."
+        }
+      ],
+      "expected": {
+        "weightKg": 70,
+        "heightCm": 170
+      },
+      "twice": []
+    },
+    {
+      "id": "D47",
+      "style": "el paciente dice su peso de hoy y el médico pesa",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "Yo creo que peso unos 80 kilos."
+        },
+        {
+          "role": "physician",
+          "text": "Vamos a ver. Pesa 83 kilos."
+        }
+      ],
+      "expected": {
+        "weightKg": 83
+      },
+      "twice": []
+    },
+    {
+      "id": "D48",
+      "style": "solo el paciente dice números, el médico no mide",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "patient",
+          "text": "Hoy me tomé la presión aquí afuera y salió 130 sobre 85."
+        },
+        {
+          "role": "physician",
+          "text": "Ya, luego la revisamos."
+        }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "D49",
+      "style": "la presión le salió, dicho por enfermería",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "La presión le salió 140 sobre 90."
+        },
+        {
+          "role": "physician",
+          "text": "Está alta, vamos a repetirla luego."
+        }
+      ],
+      "expected": {
+        "systolicBp": 140,
+        "diastolicBp": 90
+      },
+      "twice": []
+    },
+    {
+      "id": "D50",
+      "style": "autocorrección de otra persona: es un repetido",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Pulso 90."
+        },
+        {
+          "role": "physician",
+          "text": "No, yo le cuento 84."
+        }
+      ],
+      "expected": {},
+      "twice": [
+        "heartRate"
+      ],
+      "twiceValues": {
+        "heartRate": [
+          90,
+          84
+        ]
+      }
+    },
+    {
+      "id": "D51",
+      "style": "corrección de un valor de antes: no entra",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "La última vez tenía 150. No, perdón, 160 de sistólica."
+        },
+        {
+          "role": "physician",
+          "text": "Hoy la presión está en 132 sobre 84."
+        }
+      ],
+      "expected": {
+        "systolicBp": 132,
+        "diastolicBp": 84
+      },
+      "twice": []
+    },
+    {
+      "id": "D52",
+      "style": "peso en kilos y gramos, talla y cintura",
+      "voiceprint": false,
+      "lines": [
+        {
+          "role": "nursing",
+          "text": "Pesa 70 kilos con 500 gramos."
+        },
+        {
+          "role": "nursing",
+          "text": "Perímetro abdominal 94 centímetros."
+        }
+      ],
+      "expected": {
+        "weightKg": 70.5,
+        "abdominalCircumferenceCm": 94
       },
       "twice": []
     }
