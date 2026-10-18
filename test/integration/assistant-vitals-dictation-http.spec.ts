@@ -277,7 +277,19 @@ describe('los signos dictados por HTTP (AS-180, AS-184 a AS-187, AS-196)', () =>
 
     clinicaAi.mockImplementation(() => Promise.reject(new TypeError(SAID)));
     const down = await dictate(encounterId, nurse).expect(503);
-    expect(JSON.stringify(down.body)).not.toContain('120');
+    // Nothing heard leaves in the error, not even a piece of it. Each piece
+    // carries words: a bare «120» can be part of the encounter's uuid in
+    // `instance` (main, 18-10-2026).
+    const body = JSON.stringify(down.body);
+    for (const piece of [
+      SAID,
+      'Presión 120',
+      'sobre 80',
+      'pulso 72',
+      'peso 70 kilos',
+    ]) {
+      expect(body).not.toContain(piece);
+    }
   });
 
   it('AS-196 tells the screen how long a dictation may last', async () => {
