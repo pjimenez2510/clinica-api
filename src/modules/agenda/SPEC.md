@@ -2960,7 +2960,7 @@ Convertirlo en configuración sería regalar la garantía.
   asistió, se fue sin ser atendido, registrada por error, quitar bloqueo). Las dos pantallas DEBERÁN
   dar a la misma acción la misma forma. En el detalle de la cita, MIENTRAS
   haya alguna acción que no quite nada del día, las que lo quitan DEBERÁN
-  quedar plegadas tras «Más opciones», en su orden y a un toque de distancia;
+  quedar plegadas tras «Más acciones», en su orden y a un toque de distancia;
   si sólo hay de esas (un bloqueo), DEBERÁN verse sin pedirlas.
   > §9 ter: una principal por tarjeta o fila. Antes, cada acción traía su
   > propia variante y una cita llegada mostraba dos botones rellenos.
