@@ -24,7 +24,10 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ALL_SITES } from '../../shared/authorisation/principal';
-import { RequirePermission } from '../../shared/http/auth.decorators';
+import {
+  OwnAccount,
+  RequirePermission,
+} from '../../shared/http/auth.decorators';
 
 import {
   OrganizationService,
@@ -37,6 +40,7 @@ import type {
 import {
   CreateSiteDto,
   EstablishmentDto,
+  HeldSiteListDto,
   SaveDocumentIdentityDto,
   // NO `import type` for parameter DTOs: with `type` the class is erased at
   // compile time, `design:paramtypes` emits `Object`, and Swagger documents
@@ -48,6 +52,7 @@ import {
   SiteListDto,
   UpdateSiteDto,
   type EstablishmentResponse,
+  type HeldSiteListResponse,
   type SiteListResponse,
   type SiteResponse,
 } from './dto/organization.dto';
@@ -178,6 +183,28 @@ export class OrganizationController {
       scope === ALL_SITES ? 'all' : scope,
     );
     return { items: items.map((site) => this.visibleSite(site)) };
+  }
+
+  /**
+   * OR-044. The caller's OWN sites, for the active-site switcher (D-288).
+   *
+   * `@OwnAccount()` and not a permission: every session works somewhere, and
+   * the cashier —who has no `site:read`— needs the names as much as anybody.
+   * It takes nothing from the request: the user and the scope are the
+   * caller's, and what travels is a name per site, nothing more.
+   */
+  @Get('my-sites')
+  @OwnAccount()
+  @ApiOperation({ summary: 'Sedes donde trabaja quien llama' })
+  @ApiOkResponse({ type: HeldSiteListDto })
+  async listHeldSites(): Promise<HeldSiteListResponse> {
+    const principal = this.currentUser.requirePrincipal();
+    const scope = principal.sitesHeld();
+    const items = await this.organization.listHeldSites(
+      principal.userId,
+      scope === ALL_SITES ? 'all' : scope,
+    );
+    return { items };
   }
 
   /**
