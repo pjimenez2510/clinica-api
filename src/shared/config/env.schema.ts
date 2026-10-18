@@ -281,8 +281,9 @@ export const envSchema = z.object({
     .transform((value) => value === 'true'),
   /**
    * AS-432 (D-286 §5, P7). Whether the provider reads it — besides
-   * `ASSISTANT_ALLOW_REMOTE`. Off by default: until SC-109 is measured with
-   * the provider, the rules read the physician's voice only, in this machine.
+   * `ASSISTANT_ALLOW_REMOTE`. Off by default, until SC-109 is measured with
+   * the provider. With `ASSISTANT_CONSULTATION_VITALS` on, it must be on too:
+   * the rules alone never read it (AS-439).
    */
   ASSISTANT_CONSULTATION_VITALS_REMOTE: z
     .enum(['true', 'false'])
@@ -563,6 +564,23 @@ export function validateEnv(raw: Record<string, unknown>): Env {
             code: 'custom',
             path: ['ASSISTANT_FAKE_PROVIDER'],
             message: `el modo de demostración no admite un camino a un proveedor real (${roads.join(', ')}): apáguelo o quite eso`,
+          });
+        }
+      }
+      // AS-439 (D-286 §7). The consultation is read for Signos by the model
+      // or by the demonstration, never by the rules alone: in the reserved
+      // set they mixed values of before into today's taking.
+      if (env.ASSISTANT_CONSULTATION_VITALS && !env.ASSISTANT_FAKE_PROVIDER) {
+        const missing = [
+          !env.ASSISTANT_CONSULTATION_VITALS_REMOTE &&
+            'ASSISTANT_CONSULTATION_VITALS_REMOTE=true',
+          !env.ASSISTANT_ALLOW_REMOTE && 'ASSISTANT_ALLOW_REMOTE=true',
+        ].filter((need): need is string => need !== false);
+        if (missing.length > 0) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_CONSULTATION_VITALS'],
+            message: `los signos de la consulta sólo los lee el modelo medido, nunca las reglas solas (falta ${missing.join(' y ')}): apáguelo o encienda el lector del modelo`,
           });
         }
       }

@@ -720,9 +720,9 @@ habla. Se activa sólo si la medición del reservado no mezcla ningún valor
 el médico escucha, detiene, abre Signos y ve la propuesta con su frase; una
 casilla ya tomada no cambia y dice lo que se dijo; enfermería recibe 403; el
 arnés da 0 valores mezclados en el reservado.
-**Cubre:** AS-427 a AS-438.
-**Solo servidor:** AS-433 (lo que no se guarda ni llega al log) y AS-436 (el
-arnés, fuera del verify). La pantalla los ve como AS-437.
+**Cubre:** AS-427 a AS-439.
+**Solo servidor:** AS-433 (lo que no se guarda ni llega al log), AS-436 (el
+arnés, fuera del verify) y AS-439 (la guarda de arranque, D-286 §7). La pantalla los ve como AS-437.
 **Solo interfaz:** AS-437 y AS-438. Su mitad del servidor es AS-427 a AS-432.
 
 ## Criterios de éxito
@@ -3593,6 +3593,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   no excluyen; sin huella, la lectura por reglas NO DEBERÁ proponer nada
   (nadie sabe quién habló). El demostrador (AS-254) DEBERÁ responder por
   reglas simples, con todo valor de ahora.
+  Con AS-439, esa lectura por reglas queda para el arnés y las pruebas: una
+  instalación con la consulta encendida para Signos no arranca sin el modelo.
 - **AS-433** — Nada de la lectura DEBERÁ guardarse ni llegar al log: el log
   lleva el lector y los recuentos, nunca una frase ni un valor (AS-252). Antes
   de que la conversación salga a un proveedor, DEBERÁ quedar en la bitácora
@@ -3636,6 +3638,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   Con la toma ya guardada, DEBERÁ ofrecer «Revisar lo dicho en la consulta»,
   que abre «Corregir la toma» con la propuesta. Nada DEBERÁ guardarse sin
   «Guardar signos», que firma quien lo pulsa (EN-143).
+- **AS-439** _(solo servidor)_ — SI `ASSISTANT_CONSULTATION_VITALS` es
+  `true` y la lectura no la hace el modelo —`ASSISTANT_CONSULTATION_VITALS_REMOTE`
+  o `ASSISTANT_ALLOW_REMOTE` distintos de `true`—, ENTONCES la API NO DEBERÁ
+  arrancar, y DEBERÁ decir qué falta: las reglas solas de AS-432 NO DEBERÁN
+  leer nunca los signos de la consulta en una instalación, porque en el
+  segundo reservado mezclaron valores (D-286 §7). El modo de demostración
+  (AS-029), que no son las reglas y no sale de la máquina, sí arranca.
 
 ---
 
