@@ -30,6 +30,12 @@ export const LIVE_EVENT_PERMISSION = {
    * nothing else— hears this and only this.
    */
   'waiting-room': 'agenda:board:public',
+  /**
+   * EN-285, EN-286. An attention of the site, or the chart of someone who is
+   * at the site today, changed: the open attention reads itself again.
+   * `record:read`, the permission that opens the attention's screen.
+   */
+  encounter: 'record:read',
   /** BI-238. Caja of a site: an account, a charge, a visit ready to charge. */
   billing: 'billing:read',
   /** SRI-092. An electronic voucher of a site changed state. */
