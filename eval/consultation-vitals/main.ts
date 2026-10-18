@@ -49,7 +49,7 @@ export const USAGE = `Los signos dichos en la consulta (D-286, AS-436): SC-109 y
   pnpm eval:signos-consulta                   con el proveedor (Gemini), las claves del .env de este worktree
 
 Opciones:
-  --sets desarrollo,reservado     qué casos (por defecto los dos)
+  --sets desarrollo,reservado,reservado-2   qué casos (por defecto el desarrollo y el primer reservado)
   --lector modelo|reglas          la lectura del modelo (por defecto) o la de las reglas sin él (AS-432)
   --gasto-maximo <usd>            lo más que gasta ESTA corrida (por defecto 0,20; D-241)
   --proveedor gemini              el proveedor medido
@@ -59,6 +59,8 @@ El reservado se informa sólo en totales: ni sus frases ni sus valores salen de 
 
 export const DEVELOPMENT = join(CASES_DIR, 'signos-consulta.json');
 export const RESERVED = join(CASES_DIR, 'signos-consulta-reservado.json');
+/** Written blind after the first was looked at twice in totals: the final measurement. */
+export const RESERVED_2 = join(CASES_DIR, 'signos-consulta-reservado-2.json');
 
 const print = (line: string): void => void process.stdout.write(`${line}\n`);
 
@@ -97,9 +99,14 @@ async function main(): Promise<void> {
     const { cases, sha256 } = loadConsultationCases(DEVELOPMENT);
     runs.push(...cases.map((item) => ({ set: 'desarrollo', item, sha256 })));
   }
-  if (sets.includes('reservado')) {
-    const { cases, sha256 } = loadConsultationCases(RESERVED);
-    runs.push(...cases.map((item) => ({ set: 'reservado', item, sha256 })));
+  for (const [set, file] of [
+    ['reservado', RESERVED],
+    ['reservado-2', RESERVED_2],
+  ] as const) {
+    // prettier-ignore
+    if (!sets.includes(set)) continue;
+    const { cases, sha256 } = loadConsultationCases(file);
+    runs.push(...cases.map((item) => ({ set, item, sha256 })));
   }
 
   const byRules = values.lector === 'reglas';
@@ -163,7 +170,7 @@ async function main(): Promise<void> {
   for (let n = 2; existsSync(folder); n += 1) folder = `${base}-${n}`;
   mkdirSync(folder, { recursive: true });
   // The reserved set leaves only figures: no id, no detail to tune on.
-  const rows = scored.map((each) => (each.set === 'reservado' ? { ...each, id: undefined, detail: undefined } : each)); // prettier-ignore
+  const rows = scored.map((each) => (each.set.startsWith('reservado') ? { ...each, id: undefined, detail: undefined } : each)); // prettier-ignore
   const shas = Object.fromEntries([...new Set(runs.map((run) => [run.set, run.sha256] as const))]); // prettier-ignore
   writeFileSync(join(folder, 'resultado.json'), `${JSON.stringify({ label, provider, shas, stopped, failures, summaries, scored: rows }, null, 2)}\n`); // prettier-ignore
 
