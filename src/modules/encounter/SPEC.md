@@ -631,6 +631,21 @@ trae lo de la primera. Firmar desde la pestaña vieja tampoco firma.
 **Cubre:** EN-281 a EN-284. **Solo interfaz:** EN-284. **Solo servidor:**
 EN-283 (la base sube la revisión: se ve en EN-281).
 
+### H19 — La consulta abierta se entera sola _(P1, 18-10-2026)_
+
+`planes/fix-consulta-en-vivo.md`. El canal de avisos (D-187, AU-054 a AU-058)
+ya mueve la agenda y los tableros, pero la consulta abierta no lo escucha y
+varios cambios no se anuncian: el médico tenía que recargar para ver los
+signos que enfermería acababa de tomar o la alergia que recepción registró.
+**Prueba independiente:** con la consulta abierta como médico, guardar los
+signos desde la sesión de enfermería y registrar una alergia desde otra:
+aparecen sin recargar; lo que el médico tenía escrito sin guardar en la nota
+sigue ahí. Lo mismo en una sede donde la persona no tiene cita ni atención: no
+llega ningún aviso.
+
+**Cubre:** EN-285 a EN-287. **Solo servidor:** EN-285, EN-286. **Solo
+interfaz:** EN-287.
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5143,6 +5158,57 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > mismo médico con dos pestañas, no otra persona: el mensaje lo dice así
   > (recorrido de la principal, 11-10-2026).
 
+### La consulta que se entera sola (H19)
+
+- **EN-285** — CUANDO se guarde con éxito un cambio de una atención —abrirla,
+  sus signos, el estado (retener, reanudar, interrumpir, anular), firmar,
+  enmendar o retirar su nota, sus diagnósticos y procedimientos, sus órdenes,
+  recetas, certificados, referencias e interconsultas, su índice dental y sus
+  bloques de programa, la hoja de indicaciones, la corrección de un informe
+  de sus órdenes, la corrección de sus signos tras el alta y lo que se acepta
+  del asistente—, el sistema DEBERÁ
+  publicar el aviso `encounter` de la sede de esa atención, con su tipo y su
+  sede y nada más (AU-055), sólo para quien tenga `record:read` en ella
+  (AU-056); el guardado del borrador de la nota NO DEBERÁ publicarlo, y el
+  tamizaje de violencia y la prueba de VIH tampoco.
+  > El borrador se guarda solo cada segundo y medio: anunciarlo despertaría
+  > cada consulta abierta de la sede sin parar, y la nota en dos pestañas ya
+  > tiene su propia defensa (EN-281 a EN-284). El tamizaje y el VIH no se
+  > anuncian por AU-055: ni siquiera el «cuándo» de esos registros sale del
+  > servidor. El aviso se publica DESPUÉS de responder bien la escritura: un
+  > fallo no anuncia nada, y anunciar nunca hace fallar lo guardado (AU-058).
+  > Fuera, a sabiendas (revisión de la rama): emparejar un resultado que
+  > llegó sin orden —su identificador no es un uuid y la orden se conoce
+  > después— y la pantalla de una orden abierta, que no escucha el aviso.
+  > Se ven al volver a la ventana, como antes.
+- **EN-286** — CUANDO se guarde con éxito un cambio de la ficha de una
+  persona —sus datos, contacto e identificadores, sus alergias y «sin
+  alergias conocidas», sus antecedentes, sus grupos prioritarios, unificarla
+  con otra o deshacerlo, y la autorización de grabar la consulta o su
+  revocación (AS-175)—, el sistema DEBERÁ publicar `encounter` y `agenda` en
+  cada sede donde esa persona —cualquiera de sus fichas unificadas
+  (PA-055)— tenga una atención sin terminar (abierta o retenida) o una cita
+  no anulada ni perdida en el día clínico de hoy en `America/Guayaquil`, y en
+  NINGUNA otra sede.
+  > La ficha no es de una sede (ADR-007): el aviso va a donde hay una
+  > pantalla que la está mostrando hoy, la consulta y los tableros. Una sede
+  > donde la persona no está hoy no se entera de que existe.
+- **EN-287** — MIENTRAS una atención esté abierta en pantalla, CUANDO llegue
+  el aviso `encounter` de su sede, `resync` o el canal vuelva tras un hueco,
+  la pantalla DEBERÁ volver a pedir en silencio lo que muestra de esa
+  atención y de su ficha —la cabecera y su estado, los signos, la nota, los
+  diagnósticos, las órdenes, las recetas, los certificados, las alergias y la
+  ficha— sin recargar la página, UNA vez por ráfaga de avisos; NO DEBERÁ
+  volver a pedir lo que se lee una sola vez por apertura —el tamizaje de
+  violencia (EN-075), la prueba de VIH (EN-095), los programas—; con la
+  pestaña oculta NO DEBERÁ pedir nada y lo pedirá al volver; y NO DEBERÁ
+  reemplazar nada escrito y no guardado: la nota sigue EN-284, la enmienda
+  en curso se conserva, y los signos en edición conservan su borrador.
+  > Sin sondeo de respaldo: cada lectura de la atención deja su fila en la
+  > bitácora, y la consulta ya se relee al volver a la ventana. Un aviso de
+  > otra atención de la misma sede también la relee: el aviso no dice cuál
+  > (AU-055), y lo pedido es lo de una atención, no la sede entera.
+
 ---
 
 ## Códigos de error nuevos
@@ -5539,6 +5605,8 @@ prueba o el CI falla**.
 | EN-151, EN-152, EN-153, EN-154 | Contrato HTTP: un procedimiento de riesgo mínimo se registra **sin consentimiento alguno**; uno de riesgo mayor sin 024 se rechaza; la negativa **no cierra** la atención; y revocar deja el consentimiento anterior legible (contar filas) |
 | EN-155, EN-156 | Integración con el parámetro en sus dos posiciones: encendido, firmar sin certificado vigente falla; apagado, la nota se firma **y la constancia de que no lleva certificado viaja en la nota**, no en la pantalla |
 | EN-157, EN-158 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna |
+| EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
+| EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
 verificador calculado, y los diagnósticos de prueba son códigos CIE-10 reales

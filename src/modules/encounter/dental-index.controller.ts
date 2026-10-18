@@ -27,6 +27,7 @@ import {
   RecordDentalIndexDto,
   type DentalIndexResponse,
 } from './dto/dental-index.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * EN-052. The CEO-D / CPO-D of an odontology attention — columns 101 to 104
@@ -38,6 +39,8 @@ import {
  * diagnosis: it is the odontologist's finding, not a measurement of nursing.
  */
 @ApiTags('encounter')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId', version: '1' })
 export class DentalIndexController {
   constructor(

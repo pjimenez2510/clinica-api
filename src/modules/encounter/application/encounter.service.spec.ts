@@ -311,11 +311,12 @@ describe('los casos de uso de la atención', () => {
     });
   });
 
-  it('AG-179 abrir la atención avisa a la agenda y a la sala de su sede, no a caja; rechazada, a nadie', async () => {
+  it('AG-179, EN-285 abrir la atención avisa a la agenda, a la sala y a la consulta de su sede, no a caja; rechazada, a nadie', async () => {
     await service.open(openRequest, requester);
     expect(heard).toEqual([
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
+      { kind: 'encounter', siteId: SITE },
     ]);
 
     heard.length = 0;
@@ -486,15 +487,17 @@ describe('los casos de uso de la atención', () => {
     ]);
   });
 
-  it('AG-179 abrir y guardar los signos avisan al tablero de su sede', async () => {
+  it('AG-179, EN-285 abrir y guardar los signos avisan al tablero y a la consulta de su sede', async () => {
     await service.startVitals('encounter-1', requester);
     await service.recordVitals('encounter-1', { weightKg: 68.4 }, nurse);
 
     expect(heard).toEqual([
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
+      { kind: 'encounter', siteId: SITE },
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
+      { kind: 'encounter', siteId: SITE },
     ]);
   });
 
@@ -630,6 +633,18 @@ describe('los casos de uso de la atención', () => {
         { mayCorrectAfterDischarge: true },
         { mayCorrectAfterDischarge: true },
       ]);
+    });
+
+    it('EN-285 corregir los signos tras el alta avisa sólo a la consulta de su sede, no al tablero', async () => {
+      discharge();
+
+      await service.recordVitals(
+        'encounter-1',
+        { weightKg: 68.1 },
+        { ...nurse, signSites: [SITE] },
+      );
+
+      expect(heard).toEqual([{ kind: 'encounter', siteId: SITE }]);
     });
 
     it('EN-228 D-140.4 tras el alta, quien firma en la sede sin perfil de profesional recibe PRACTITIONER_PROFILE_REQUIRED y la toma queda intacta', async () => {

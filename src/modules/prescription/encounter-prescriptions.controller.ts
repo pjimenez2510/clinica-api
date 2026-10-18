@@ -35,6 +35,7 @@ import {
   type PrescriptionListResponse,
 } from './dto/prescription.dto';
 import type { Requester } from './application/prescription.service';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The prescriptions of one attention: composing them and listing them.
@@ -65,6 +66,8 @@ import type { Requester } from './application/prescription.service';
  * ser utilizadas en otros establecimientos de salud».
  */
 @ApiTags('prescription')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId/prescriptions', version: '1' })
 export class EncounterPrescriptionsController {
   constructor(

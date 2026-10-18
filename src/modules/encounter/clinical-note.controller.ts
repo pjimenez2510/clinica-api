@@ -40,6 +40,7 @@ import {
   type ClinicalNoteListResponse,
   type ClinicalNoteResponse,
 } from './dto/clinical-note.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * The clinical note and its chain of amendments.
@@ -214,6 +215,8 @@ export class ClinicalNoteController {
    * cambió», which is exactly what REQ-005 forbids happening.
    */
   @Post(':noteId/amend')
+  // EN-285. A write here changes what the open attention shows. Not the draft: it saves itself every second and a half.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('record:sign', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Enmendar una nota clínica firmada' })
@@ -256,6 +259,8 @@ export class ClinicalNoteController {
    * something quickly — the same line AG-114 drew for undoing a block.
    */
   @Post(':noteId/retract')
+  // EN-285. A write here changes what the open attention shows. Not the draft: it saves itself every second and a half.
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @RequirePermission('record:sign', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Retractar una nota clínica firmada' })

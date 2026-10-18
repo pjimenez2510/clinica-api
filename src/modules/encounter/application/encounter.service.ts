@@ -520,6 +520,9 @@ export class EncounterService {
     // AG-179. «Lista para pasar» on the board (revisión clínica M1).
     if (!correctingAfterDischarge) {
       announceEncounterChange(this.liveEvents, encounter.siteId, { ended: false }); // prettier-ignore
+    } else {
+      // EN-285. The board does not move, but the attention open elsewhere does.
+      this.liveEvents.publish({ kind: 'encounter', siteId: encounter.siteId });
     }
 
     return {

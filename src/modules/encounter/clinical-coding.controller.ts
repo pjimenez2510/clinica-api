@@ -67,6 +67,7 @@ import {
   toConsentResponse,
   toRefusalResponse,
 } from './procedure-consent.controller';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
  * Block K of the RDACAA: the diagnoses and the procedures of an attention.
@@ -104,6 +105,8 @@ import {
  * kept by the mark being OFF by default: without it nothing is asked.
  */
 @ApiTags('encounter')
+// EN-285. A write here changes what the open attention shows.
+@AnnouncesClinicalChange('encounter', 'encounterId')
 @Controller({ path: 'encounters/:encounterId', version: '1' })
 export class ClinicalCodingController {
   constructor(
