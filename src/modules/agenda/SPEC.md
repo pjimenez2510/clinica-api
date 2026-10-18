@@ -2958,9 +2958,14 @@ Convertirlo en configuración sería regalar la garantía.
   salvo que quite algo del día; el resto con contorno; y en rojo sólo las que
   quitan algo del día (anular, no
   asistió, se fue sin ser atendido, registrada por error, quitar bloqueo). Las dos pantallas DEBERÁN
-  dar a la misma acción la misma forma.
+  dar a la misma acción la misma forma. En el detalle de la cita, MIENTRAS
+  haya alguna acción que no quite nada del día, las que lo quitan DEBERÁN
+  quedar plegadas tras «Más acciones», en su orden y a un toque de distancia;
+  si sólo hay de esas (un bloqueo), DEBERÁN verse sin pedirlas.
   > §9 ter: una principal por tarjeta o fila. Antes, cada acción traía su
   > propia variante y una cita llegada mostraba dos botones rellenos.
+  > fix/movil-recepcion (18-10-2026): seis botones apilados medían 310 px en
+  > el teléfono y «Anular…» pesaba lo mismo que «Registrar llegada».
 - **AG-172** — MIENTRAS el tablero del día muestre un día que no es hoy en
   Ecuador, DEBERÁ decirlo junto a la fecha, con «Volver a hoy», y no en un
   aviso; y las citas cerradas DEBERÁN plegarse tras «N cerradas · Ver», con el
