@@ -8,7 +8,9 @@ import type { RecordingAuthorization } from '../../../shared/clinical/recording-
 import { readDictatedVitals } from '../domain/dictated-vitals';
 import type { PreparationProposal } from '../domain/preparation-reading';
 
-import { DictationAssistant, mergeDictation } from './dictation-assistant';
+import { mergeDictation } from '../domain/dictation-merge';
+
+import { DictationAssistant } from './dictation-assistant';
 import type { DictationAssistant as Reader } from './dictation-assistant';
 import type { LlmClient } from './llm-client.port';
 import type { Pseudonymizer } from './pseudonymizer.port';

@@ -17,10 +17,10 @@ import {
   readDictatedVitals,
   type DictatedVitals,
 } from '../domain/dictated-vitals';
+import { mergeDictation } from '../domain/dictation-merge';
 
 import {
   DictationAssistant,
-  mergeDictation,
   type DictationAuthor,
 } from './dictation-assistant';
 import {
