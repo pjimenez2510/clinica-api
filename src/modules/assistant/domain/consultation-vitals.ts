@@ -113,7 +113,8 @@ const TRAPS: readonly RegExp[] = [
   /\bla otra vez\b/,
   /\banterior(?:es|mente)?\b/,
   /\bantes\b/,
-  /\ben (?:la |su |mi )?casa\b/,
+  /\b(?:en|de) (?:la |su |mi )?casa\b/,
+  /\bla vez que (?:vino|vine|estuvo|estuve|fue|fui|vinimos)\b/,
   /\b(?:ayer|anoche|antier|anteayer)\b/,
   /\bhace (?:un|una|unos|unas|dos|tres|cuatro|cinco|\d+|poco|tiempo|rato)\b/,
   /\b(?:tenia|tenias|tuvo|tuve|tuviste|estaba|estabas|estuvo|estuve|pesaba|pesabas|pese|peso usted|media usted|marcaba|marco|salia|salio|registro|registraba|era|fue|respiraba)\b/,
@@ -184,7 +185,7 @@ const SIGN_WORD = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|satu
  * list: the patient spoken to, or now (D-286 §9). Anything else —«ella»,
  * «eh», «sí», «alrededor de»— goes on with the sentence before it.
  */
-const OWN_START = /^(?:usted|ahora|ahorita|hoy|aqui|aca|en este momento|ya)\b/u;
+const OWN_START = /^(?:usted|ahora|ahorita|hoy|aqui|aca|en este momento)\b/u;
 
 /**
  * AS-430 (d). The sentence is left out: it says something of the list; or,
@@ -197,8 +198,12 @@ function trapped(sentences: readonly HeardLine[], at: number): boolean {
   const sentence = sentences[at]!;
   // AS-430 (e). A question asks; it measures nothing.
   if (QUESTION.test(sentence.text) || trapIn(sentence.text)) return true;
-  const before = sentences[at - 1];
-  if (!before || !trapIn(before.text)) return false;
+  // «Su mamá tiene la presión alta.» «Bueno.» «160 sobre 100»: a sentence
+  // with no number between does not cut it from the one of the list.
+  let back = at - 1;
+  while (back > 0 && spokenNumberRuns(sentences[back]!.text).length === 0 && !trapIn(sentences[back]!.text) && !SIGN_WORD.test(plainWords(sentences[back]!.text))) back -= 1; // prettier-ignore
+  const before = sentences[back];
+  if (!before || back === at || !trapIn(before.text)) return false;
   const words = plainWords(sentence.text);
   if (CORRECTING.test(words)) return true;
   return !SIGN_WORD.test(words) && !OWN_START.test(words);
@@ -216,7 +221,7 @@ function plainWords(text: string): string {
  * that only corrects, or «no» right before a number or one of them. A «no»
  * of its own («No, ahora la presión…», «No hay fiebre») corrects nothing.
  */
-const CORRECTING = /^(?:perdon|perdone|digo|corrijo|mejor dicho|me equivoque|me equivoco|correccion|no (?:perdon|perdone|digo|corrijo|mejor dicho|me equivoque|me equivoco|\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos))\b/u; // prettier-ignore
+const CORRECTING = /^(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me equivoco|me confundi|correccion|ah no|espere|no espere|no (?:perdon|perdone|digo|corrijo|mejor dicho|me equivoque|me equivoco|\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos))\b/u; // prettier-ignore
 
 /** AS-431. The physician's voice by the voiceprint of whoever opened the listening. */
 export function voiceOf(line: HeardLine): Voice | null {
@@ -372,25 +377,29 @@ function saidNext(
     const to = from + 1;
     const next = lines[to];
     if (first.kind !== 'now' || from < 0 || out[from] || !next) continue;
-    // Whatever the model gave of the sign there —even a target— it read it.
-    if (values.some((each) => each.field === first.field && sentenceOf(each, lines, markers) === to)) continue; // prettier-ignore
+    const there = values.filter((each) => each.field === first.field && sentenceOf(each, lines, markers) === to); // prettier-ignore
     const words = plainWords(next.text);
-    const correcting = CORRECTING.test(words);
-    // «No, yo le cuento 84»: a «no» and a number the model gave no meaning.
     const numbered = spokenNumberRuns(next.text).length > 0;
-    const disputing = /^no\b/u.test(words) && numbered;
-    if (!correcting && !disputing) continue;
-    const read = readDictatedVitals(`${lines[from]!.text} ${next.text}`);
-    // «No, perdón, esa es la de la vez pasada»: taken back, and no new value.
-    const value = correcting && numbered ? read.signs[first.field] : undefined;
-    if (value === first.said) continue;
-    if (value === undefined || out[to]) {
+    const retract = () => {
       retracted.add(first.field);
       const partner = partnerOf(first.field);
       if (partner) retracted.add(partner);
+    };
+    if (CORRECTING.test(words)) {
+      // A value of now of the sign said there: `correctionsIn` weighs it.
+      if (there.some((each) => each.kind === 'now') && !out[to]) continue;
+      // Revisión G1: «Saturación 90.» «No, perdón, 90 es el pulso»; «No,
+      // perdón, 88 tenía en la emergencia»; «esa es la de la vez pasada».
+      // Taken back: only a new number of the sign, said there and read
+      // nowhere else by the model, stands in for it.
+      const value = numbered && !out[to] && there.length === 0 ? readDictatedVitals(`${lines[from]!.text} ${next.text}`).signs[first.field] : undefined; // prettier-ignore
+      if (value === undefined || value === first.said) retract();
+      else said.push({ field: first.field, line: `L${to + 1}`, quote: next.text, said: value, unit: 'none', kind: 'now' }); // prettier-ignore
       continue;
     }
-    said.push({ field: first.field, line: `L${to + 1}`, quote: next.text, said: value, unit: 'none', kind: 'now' }); // prettier-ignore
+    // «No, yo le cuento 84»: a «no» and a number the model gave no meaning.
+    // Whatever the model gave of the sign there —even a target— it read it.
+    if (/^no\b/u.test(words) && numbered && there.length === 0) retract();
   }
   return { said, retracted };
 }
@@ -427,7 +436,9 @@ function samePerson(
   if (roles[a] !== roles[b]) return false;
   const [x, y] = [lines[a]!, lines[b]!];
   if (x.turn !== undefined && x.turn === y.turn) return true;
-  return x.speaker != null && x.speaker === y.speaker && x.speakerSource === y.speakerSource; // prettier-ignore
+  // Only the voiceprint of whoever opened the listening names one person;
+  // `PATIENT` from the print says «another voice», not «the same» (revisión M1).
+  return voiceOf(x) === 'PHYSICIAN' && voiceOf(y) === 'PHYSICIAN';
 }
 
 /**
@@ -538,6 +549,19 @@ function choicesBacked(
       // A figure of one taking not said beside it: no taking is offered whole.
       repeated.splice(repeated.indexOf(twice), 1);
       unclear.add(partner).add(field);
+    }
+  }
+  // Revisión 2 m1: a pressure is one taking. One figure unclear or in
+  // dispute, the other is never proposed alone.
+  for (const field of ['systolicBp', 'diastolicBp'] as const) {
+    const partner = partnerOf(field)!;
+    if (
+      values[field] &&
+      (unclear.has(partner) || repeated.some((each) => each.field === partner))
+    ) {
+      // prettier-ignore
+      delete values[field];
+      unclear.add(field);
     }
   }
   return { ...read, values, unclear: [...unclear], repeated };

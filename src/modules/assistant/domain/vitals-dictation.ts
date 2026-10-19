@@ -755,10 +755,6 @@ function topicAt(
     case 'fr':
     case 'respiracion':
       return { topic: 'respiratoryRate', length: 1 };
-    // «Respira 20 veces por minuto»: only with its number right after it;
-    // «respira bien, 37 de temperatura» names no reading (revisión G1).
-    case 'respira':
-      return tokens[at + 1]?.kind === 'number' ? { topic: 'respiratoryRate', length: 1 } : null; // prettier-ignore
     case 'saturacion':
     case 'saturando':
     case 'satura':

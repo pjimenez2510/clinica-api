@@ -3572,9 +3572,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   de», «por debajo», «máximo», «lo normal»…) o de una dosis («mg»,
   «miligramos», «tableta», «gotas», «cada», «al día», «dosis»…); o (e) es
   una pregunta («¿Usted pesa 80 kilos?»). Justo después de una frase de la
-  lista, una frase DEBERÁ quedar fuera con ella salvo que nombre su signo o
-  empiece por «usted», «ahora», «ahorita», «hoy», «aquí», «acá», «en este
-  momento» o «ya» («Mi mamá tiene 150.» «Ella anda en 160» queda fuera;
+  lista —contando hacia atrás por encima de las frases sin número, como
+  «Bueno.»—, una frase DEBERÁ quedar fuera con ella salvo que nombre su
+  signo o empiece por «usted», «ahora», «ahorita», «hoy», «aquí», «acá» o
+  «en este momento» («Mi mamá tiene 150.» «Ella anda en 160» queda fuera;
   «Lo normal es 120 sobre 80.» «Usted tiene 124 sobre 82» no); y la que
   empieza corrigiendo («No, perdón, 160») DEBERÁ quedar fuera con ella
   aunque nombre el signo. La lista vive en `consultation-vitals.ts` y sólo
@@ -3585,7 +3586,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   pongo el termómetro», «el termómetro/tensiómetro marca» y «N veces por
   minuto»; y «gramos» sólo detrás de «kilos con N». Todo lo demás sigue en
   la lista («le tomó», «le midió», «le dio», «le salió» sin ancla, «mi
-  tensiómetro», «al nacer»), cada forma con su prueba de control.
+  tensiómetro», «al nacer», «la vez que vino», «de su casa», «en las
+  mañanas»), cada forma con su prueba de control.
 - **AS-431** — Cada valor propuesto, dudoso o repetido DEBERÁ llevar quién
   lo dijo según la huella (`voice`): `PHYSICIAN` sólo cuando su línea lleva
   la etiqueta `PROFESSIONAL` puesta por la huella (fuente `MODEL`) de quien
@@ -3624,13 +3626,17 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   ofrecerse las frases a las que el modelo dio el signo como de ahora —nunca
   una que sólo leen las reglas—; con menos de dos, el signo se escribe a
   mano. Una presión tomada dos veces DEBERÁ ofrecerse toma por toma, con sus
-  dos cifras, aunque una cifra se repita igual. CUANDO, tras un valor de
+  dos cifras, aunque una cifra se repita igual; y una cifra de la presión
+  NO DEBERÁ proponerse sola mientras la otra quede sin entender o en
+  disputa. CUANDO, tras un valor de
   ahora, la frase siguiente empieza corrigiendo —o con «no» y un número— y
   el modelo no dio ahí nada de ese signo, el sistema DEBERÁ contar el número
   corregido como dicho en ella; y SI no se puede saber cuál es («No, perdón,
   130» tras una presión entera, «No, perdón, esa es la de la vez pasada»,
-  «No, yo le cuento 84»), ENTONCES el signo —la presión entera— NO DEBERÁ
-  proponerse: el primero nunca se propone solo. SI el
+  «No, yo le cuento 84»), o la corrección repite el mismo número («No,
+  perdón, 90 es el pulso», «No, perdón, 88 tenía en la emergencia»),
+  ENTONCES el signo —la presión entera— NO DEBERÁ proponerse: el primero
+  nunca se propone solo. SI el
   modelo da como de ahora, dicho por un profesional, otro valor del mismo
   signo en una frase que AS-430 excluye, ENTONCES el signo NO DEBERÁ
   proponerse ni ofrecerse para elegir: queda entre los nombrados sin valor
@@ -3667,10 +3673,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «Guardar signos», que firma quien lo pulsa (EN-143).
 - **AS-440** — CUANDO quien dijo un valor de ahora de un signo dice, en la
   misma frase o en la siguiente —el mismo papel y, además, la misma línea
-  del reconocedor o la misma etiqueta de huella (sin huella, dos líneas
-  pueden ser dos personas: AS-434)—, una corrección («perdón», «digo»,
-  «corrijo», «mejor dicho», «me equivoqué», «corrección», o «no» seguido de
-  uno de ellos o de un número; un «no» suelto, como «No, ahora la presión…», NO DEBERÁ contar)
+  del reconocedor o la voz del médico por la huella en las dos (`PATIENT`
+  de la huella sólo dice «otra voz»: sin huella del médico, dos líneas
+  pueden ser dos personas, AS-434)—, una corrección («perdón», «disculpe»,
+  «digo», «corrijo», «mejor dicho», «me equivoqué», «me confundí»,
+  «corrección», «ah, no», «espere», o «no» seguido de uno de ellos o de un
+  número; un «no» suelto, como «No, ahora la presión…», NO DEBERÁ contar)
   seguida de otro valor del mismo signo, el sistema DEBERÁ proponer sólo el
   último, citado con todo lo dicho
   desde el primero, y NO DEBERÁ ofrecer el primero como repetido; lo dé el

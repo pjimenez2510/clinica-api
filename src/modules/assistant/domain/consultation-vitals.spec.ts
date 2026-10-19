@@ -794,3 +794,128 @@ describe('AS-434 AS-441 a sign said twice is offered only from what the model re
     ]);
   });
 });
+
+describe('revisión 2: a correction that repeats the number, two voices the print does not know, and what is said around a trap', () => {
+  it.each([
+    [
+      'Saturación 90.',
+      'No, perdón, 90 es el pulso.',
+      'oxygenSaturation',
+      90,
+      [value('heartRate', 'L2', '90 es el pulso', 90)],
+    ],
+    [
+      'Pulso 96.',
+      'No, perdón, 96 es la saturación.',
+      'heartRate',
+      96,
+      [value('oxygenSaturation', 'L2', '96 es la saturación', 96)],
+    ],
+    [
+      'Saturación 88.',
+      'No, perdón, 88 tenía en la emergencia.',
+      'oxygenSaturation',
+      88,
+      [
+        value(
+          'oxygenSaturation',
+          'L2',
+          '88 tenía en la emergencia',
+          88,
+          'before',
+        ),
+      ],
+    ],
+    ['Peso 70 kilos.', 'No, perdón, 70 pesaba antes.', 'weightKg', 70, []],
+  ] as const)(
+    'G1 «%s» «%s»: the value taken back is not proposed',
+    (first, next, field, said, more) => {
+      const proposal = readOf(
+        [
+          ['nursing', first, { turn: 0 }],
+          ['nursing', next, { turn: 0 }],
+        ],
+        [value(field, 'L1', first.replace(/\.$/, ''), said), ...more],
+      );
+      expect(proposal.values[field]).toBeUndefined();
+    },
+  );
+
+  it('G1 control positivo: «Saturación 90.» «No, perdón, el pulso es 90.» still proposes the pulse', () => {
+    const proposal = readOf(
+      [
+        ['nursing', 'Saturación 90.', { turn: 0 }],
+        ['nursing', 'No, perdón, el pulso es 90.', { turn: 0 }],
+      ],
+      [value('oxygenSaturation', 'L1', 'Saturación 90', 90), value('heartRate', 'L2', 'el pulso es 90', 90)], // prettier-ignore
+    );
+    expect(proposal.values.heartRate?.value).toBe(90);
+    expect(proposal.values.oxygenSaturation).toBeUndefined();
+  });
+
+  it('M1 two other voices the print labels PATIENT are not one person: both pulses shown', () => {
+    const lines: HeardLine[] = [
+      { startMs: 0, endMs: 9_000, text: 'Pulso 90.', speaker: 'PATIENT', speakerSource: 'MODEL', turn: 0 }, // prettier-ignore
+      { startMs: 10_000, endMs: 19_000, text: 'No, 84.', speaker: 'PATIENT', speakerSource: 'MODEL', turn: 1 }, // prettier-ignore
+    ];
+    const proposal = readConsultationAnswer({
+      answer: { lines: [{ line: 'L1', role: 'nursing' }, { line: 'L2', role: 'nursing' }], values: [value('heartRate', 'L1', 'Pulso 90', 90), value('heartRate', 'L2', '84', 84)], heightPosition: null }, // prettier-ignore
+      lines,
+      markers: conversationOf(lines).markers,
+      restore: (text) => text,
+    });
+    expect(proposal.values.heartRate).toBeUndefined();
+    expect(proposal.repeated.map((each) => each.said.map((said) => said.value))).toEqual([[90, 84]]); // prettier-ignore
+  });
+
+  it('M3 a sentence with no number between does not cut the chain: «Su mamá tiene la presión alta.» «Bueno.» «160 sobre 100.»', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Su mamá tiene la presión alta.'],
+        ['physician', 'Bueno.'],
+        ['physician', '160 sobre 100.'],
+      ],
+      [value('systolicBp', 'L3', '160 sobre 100', 160), value('diastolicBp', 'L3', '160 sobre 100', 100)], // prettier-ignore
+    );
+    expect(proposal.values).toEqual({});
+  });
+
+  it.each([
+    'Aquí le salió 150 la vez que vino.',
+    'El termómetro marca 39, el de su casa.',
+  ])('M4 «%s» is a trap', (text) => {
+    // prettier-ignore
+    expect(trapIn(text)).toBe(true);
+  });
+
+  it.each(['Disculpe, 84.', 'Me confundí, 84.', 'Ah, no, espere, 84.'])(
+    'M5 «Pulso 90.» «%s» never leaves 90 alone',
+    (next) => {
+      // prettier-ignore
+      const proposal = readOf(
+      [
+        ['nursing', 'Pulso 90.', { turn: 0 }],
+        ['nursing', next, { turn: 0 }],
+      ],
+      [value('heartRate', 'L1', 'Pulso 90', 90)],
+    );
+      expect(proposal.values.heartRate?.value ?? null).not.toBe(90);
+    },
+  );
+
+  it('m1 three takings 130/80, 120/80, 130/80: no half pressure is proposed', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Presión 130 sobre 80.'],
+        ['physician', 'Presión 120 sobre 80.'],
+        ['physician', 'Presión 130 sobre 80.'],
+      ],
+      [1, 2, 3].flatMap((n) => {
+        const sys = n === 2 ? 120 : 130;
+        return [value('systolicBp', `L${n}`, `Presión ${sys} sobre 80`, sys), value('diastolicBp', `L${n}`, `Presión ${sys} sobre 80`, 80)]; // prettier-ignore
+      }),
+    );
+    expect(proposal.values.diastolicBp).toBeUndefined();
+    expect(proposal.values.systolicBp).toBeUndefined();
+  });
+});

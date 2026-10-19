@@ -227,8 +227,8 @@ describe('AS-440 SC-110 what the consultation says that used to be lost (D-286 �
     expect(interpretDictation('Le pongo el termómetro, 38 de pulso.', { endAtUnknownWord: true }).signs).not.toHaveProperty('temperatureC'); // prettier-ignore
   });
 
-  it('SC-110 «respira» with its number right after it is the breathing', () => {
-    expect(interpretDictation('Respira 20 veces por minuto.', { endAtUnknownWord: true }).signs).toEqual({ respiratoryRate: 20 }); // prettier-ignore
+  it('revisión 2 M2 «respira» is not a reading: «Respira, 38 de temperatura» gives no breathing', () => {
+    expect(interpretDictation('Respira, 38 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
   });
 
   it('revisión M3 «quinientos» of a dose is not a number of the reading: «Temperatura 38, le doy paracetamol de quinientos»', () => {
