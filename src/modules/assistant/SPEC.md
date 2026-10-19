@@ -746,7 +746,7 @@ se pierde en la propuesta (AS-452).
 bajo los signos, el teléfono y la dirección de la sede; pide la propuesta y no
 ve una frase dos veces; el PDF dice lo mismo. El arnés da 0 inventados y 0
 coloquialismos en el set de desarrollo.
-**Cubre:** AS-445 a AS-451.
+**Cubre:** AS-445 a AS-452.
 **Solo servidor:** AS-447 (la instrucción) y AS-450 (el arnés, fuera del
 verify).
 **Solo interfaz:** AS-451. Su mitad del servidor es AS-445, AS-446, AS-448 y
