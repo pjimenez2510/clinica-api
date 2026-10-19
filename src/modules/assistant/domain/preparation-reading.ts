@@ -571,6 +571,42 @@ export function measuredText(
     .join(' ');
 }
 
+/** How many words after a number a cue still names it: «… de máxima». */
+const CUE_AFTER_WORDS = 3;
+
+/**
+ * The field whose cue is nearest to the number, by words: the last one before
+ * it (`before` ends where the number starts) or the first within
+ * `CUE_AFTER_WORDS` after it.
+ */
+function nearestCue(
+  before: string,
+  inside: string,
+  after: string,
+): DictatedVitalField | null {
+  // Said within the copied phrase: that one, unless two signs' are.
+  const within = Object.entries(UNNAMED_CUES).filter(([, cue]) => cue.test(inside)); // prettier-ignore
+  if (within.length === 1) return within[0]![0] as DictatedVitalField;
+  if (within.length > 1) return null;
+  let nearest: { field: DictatedVitalField; distance: number } | null = null;
+  const consider = (field: DictatedVitalField, distance: number) => {
+    if (!nearest || distance < nearest.distance) nearest = { field, distance };
+  };
+  const afterWords = after.split(' ').slice(0, CUE_AFTER_WORDS).join(' ');
+  for (const [field, cue] of Object.entries(UNNAMED_CUES)) {
+    for (const match of before.matchAll(new RegExp(cue.source, 'gu'))) {
+      const tail = before.slice(match.index + match[0].length).trim();
+      consider(field as DictatedVitalField, tail === '' ? 0 : tail.split(' ').length); // prettier-ignore
+    }
+    const first = new RegExp(cue.source, 'u').exec(afterWords);
+    if (first) {
+      const head = afterWords.slice(0, first.index).trim();
+      consider(field as DictatedVitalField, head === '' ? 0 : head.split(' ').length); // prettier-ignore
+    }
+  }
+  return (nearest as { field: DictatedVitalField } | null)?.field ?? null;
+}
+
 /** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {
   return foldText(text)
@@ -597,7 +633,11 @@ function unnamedOrOwnedBy(
   const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
   const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
   const cue = UNNAMED_CUES[field];
-  const words = bareWords(quote);
+  // The cue may stand outside the phrase the model copied, before it («Está
+  // respirando a [veintidós por minuto]») or right after it («[ciento
+  // veinte] de máxima»): the nearest one, on either side, decides.
+  const rest = at < 0 ? '' : line.text.slice(at + quote.length);
+  const words = `${bareWords(upTo)} ${bareWords(rest).split(' ').slice(0, CUE_AFTER_WORDS).join(' ')}`; // prettier-ignore
   // Its own sentence first: a sentence that names its sign by a cue
   // («Está respirando a veintidós») is not owned by the sign the sentence
   // before named («La presión ciento veinte sobre ochenta»).
@@ -607,8 +647,8 @@ function unnamedOrOwnedBy(
   const whole = ownersOf(gramsAsDecimals(field, `${cued ? '' : (before?.text ?? '')} ${line.text}`), said).at(-1); // prettier-ignore
   if (owner?.superseded || whole?.superseded) return false;
   if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
-  if (!cue?.test(words)) return false;
-  if (Object.entries(UNNAMED_CUES).some(([other, each]) => other !== field && each.test(words))) return false; // prettier-ignore
+  const beforeNumber = at < 0 ? upTo : line.text.slice(0, at);
+  if (!cue?.test(words) || nearestCue(bareWords(beforeNumber), bareWords(quote), bareWords(rest)) !== field) return false; // prettier-ignore
   // Taken back in its own sentence —the whole of it: the model may copy the
   // phrase without its comma— or by the next one of whoever measures opening
   // so. Not anywhere in the recording: in a conversation, a correction of the

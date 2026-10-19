@@ -162,4 +162,12 @@ describe('AS-457 la barrera en modo dictado', () => {
     const values = [{ field: 'respiratoryRate', line: 'L2', quote: 'respirando a veintidós por minuto', said: 22 }]; // prettier-ignore
     expect(read(said, values, true).values.respiratoryRate?.value).toBe(22);
   });
+
+  it('AS-457 la expresión vale aunque el modelo copie sólo el número («[veintidós por minuto]»), y manda la más cercana', () => {
+    const said = 'Está respirando a veintidós por minuto.';
+    expect(read(said, [{ field: 'respiratoryRate', line: 'L1', quote: 'veintidós por minuto', said: 22 }], true).values.respiratoryRate?.value).toBe(22); // prettier-ignore
+    // Control: the nearest cue is the breathing's, not the oxygen's.
+    const both = 'La oxigenación en noventa y seis y respira dieciocho.';
+    expect(read(both, [{ field: 'oxygenSaturation', line: 'L1', quote: 'dieciocho', said: 18 }], true).values.oxygenSaturation).toBeUndefined(); // prettier-ignore
+  });
 });
