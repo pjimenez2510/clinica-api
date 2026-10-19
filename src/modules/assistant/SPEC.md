@@ -2561,9 +2561,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   siguiente; números en cifras o en palabras («ciento cuarenta y cinco»),
   «y medio», «punto» y «coma», la presión «120 con 80», «120 sobre 80»,
   «120/80» y el «110,70» con que whisper escribe «con»; el peso en libras
-  pasado a kilos con un decimal; la talla en metros pasada a centímetros; y
-  ante «perdón», «no», «digo», «corrijo» o «mejor dicho» seguidos de un
-  número, lo que viene después.
+  pasado a kilos con un decimal; el peso con sus gramos («setenta y dos
+  kilos con quinientos» es 72,5); la talla en metros pasada a centímetros;
+  las mitades de la presión por sus nombres de todos los días («la alta» o
+  «máxima», «la baja» o «mínima»); y ante «perdón», «no», «digo», «corrijo»
+  o «mejor dicho» seguidos de un número, lo que viene después.
 - **AS-182** — SI un signo nombrado no se puede leer con certeza —no se dijo
   un número, se dudó («no sé», «espera», «creo», puntos suspensivos), se
   dijeron dos valores distintos para él, está fuera de lo que una persona

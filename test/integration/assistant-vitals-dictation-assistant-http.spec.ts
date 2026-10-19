@@ -38,8 +38,7 @@ import { closeApp, listenForTests } from './setup/http-server';
  * trail (EN-122) are the real ones.
  */
 const PASSWORD = 'el caballo come alfalfa';
-const SAID =
-  'Tiene ciento veinte de máxima y ochenta de mínima. El corazón le late a setenta y dos.';
+const SAID = 'El corazón le late a setenta y dos. Saturación noventa y siete.';
 const RECORDING = Buffer.from('RIFF\u0000\u0000\u0000\u0000WAVEfmt invented');
 const ANSWER = {
   lines: [
@@ -47,13 +46,14 @@ const ANSWER = {
     { line: 'L2', speaker: 'nursing' },
   ],
   values: [
-    { field: 'systolicBp', line: 'L1', quote: 'ciento veinte de máxima', said: 120, unit: 'none' }, // prettier-ignore
-    { field: 'diastolicBp', line: 'L1', quote: 'ochenta de mínima', said: 80, unit: 'none' }, // prettier-ignore
-    { field: 'heartRate', line: 'L2', quote: 'le late a setenta y dos', said: 72, unit: 'none' }, // prettier-ignore
+    { field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72, unit: 'none' }, // prettier-ignore
+    { field: 'oxygenSaturation', line: 'L2', quote: 'Saturación noventa y siete', said: 97, unit: 'none' }, // prettier-ignore
   ],
   heightPosition: null,
   complaint: null,
 };
+/** What the rules alone read of SAID: the saturation, never «le late a». */
+const BY_RULES = { oxygenSaturation: 97 };
 
 describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-458)', () => {
   const db = useDatabase();
@@ -172,9 +172,9 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
 
     const response = await dictate().expect(200);
 
-    expect(response.body).toMatchObject({
+    expect(response.body).toEqual({
       heard: SAID,
-      signs: { systolicBp: 120, diastolicBp: 80, heartRate: 72 },
+      signs: { heartRate: 72, oxygenSaturation: 97 },
       unclear: [],
     });
     expect(generate).toHaveBeenCalledTimes(1);
@@ -184,8 +184,12 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
   it('AS-458 sin la autorización de grabar, nada sale: leen las reglas y no hay fila de exportación', async () => {
     const response = await dictate().expect(200);
 
-    // The rules read nothing of «de máxima» or «le late a».
-    expect(response.body).toMatchObject({ heard: SAID, signs: {} });
+    // The rules alone: the saturation, and nothing of «le late a».
+    expect(response.body).toEqual({
+      heard: SAID,
+      signs: BY_RULES,
+      unclear: [],
+    });
     expect(generate).not.toHaveBeenCalled();
     expect(await exports()).toBe(0);
   });
@@ -198,7 +202,11 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
 
     const response = await dictate().expect(200);
 
-    expect(response.body).toMatchObject({ heard: SAID, signs: {} });
+    expect(response.body).toEqual({
+      heard: SAID,
+      signs: BY_RULES,
+      unclear: [],
+    });
     expect(await exports()).toBe(1);
   });
 });

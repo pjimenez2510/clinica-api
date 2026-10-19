@@ -1,8 +1,8 @@
 {
-  "label": "correccion-desarrollo",
+  "label": "alta-baja-desarrollo",
   "set": "desarrollo",
-  "startedAt": "2026-10-18 23:14:22",
-  "commit": "eecc73f5+cambios",
+  "startedAt": "2026-10-18 23:20:22",
+  "commit": "1348ecea+cambios",
   "casesSha256": "f76dfcf723b96dc095aa2baeacb86273f0ffb22f2251a41234dd9cce63d37b18",
   "heardSha256": "df245f914adde9b94853f50a869275bb54f701de1c5f20a0b6dd53c3d9a72c05",
   "voices": [

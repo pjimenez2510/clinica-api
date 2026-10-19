@@ -1,6 +1,6 @@
-# Signos dictados — correccion-desarrollo
+# Signos dictados — alta-baja-desarrollo
 
-- **Fecha:** 2026-10-18 23:14:22 (America/Guayaquil) · **Commit:** `eecc73f5+cambios`
+- **Fecha:** 2026-10-18 23:19:20 (America/Guayaquil) · **Commit:** `1348ecea+cambios`
 - **Set:** desarrollo
 - **Casos:** 40 frases inventadas (`signos-dictados.json`, SHA-256 `f76dfcf723b96dc0…`)
 - **Lo oído:** (SHA-256 `df245f914adde9b9…`), voces sintéticas de macOS (Paulina, Eddy (Español (México)), Flo (Español (México)), Mónica), a su velocidad y a 220 palabras por minuto, sin ruido, transcritas por `clinica-ai` (whisper + VAD) en esta máquina.
