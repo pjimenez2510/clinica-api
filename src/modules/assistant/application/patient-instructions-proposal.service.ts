@@ -13,38 +13,24 @@ import {
   AssistantNoteEmptyError,
   AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
-  PseudonymizerFailedError,
 } from '../domain/assistant.errors';
 import {
   backedSheet,
   proposedWords,
   recetaWords,
   type BackedSheet,
-  type ProposedSheet,
 } from '../domain/patient-instructions-reading';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
-import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
-import {
-  MOST_SENTENCES,
-  PATIENT_INSTRUCTIONS_INSTRUCTIONS,
-  PATIENT_INSTRUCTIONS_MAX_TOKENS,
-  PATIENT_INSTRUCTIONS_PROMPT_VERSION,
-  PATIENT_INSTRUCTIONS_PURPOSE,
-  patientInstructionsAnswer,
-  sourceText,
-} from './patient-instructions.prompts';
+import { MOST_SENTENCES } from './patient-instructions.prompts';
 import {
   PATIENT_INSTRUCTIONS_STORE,
   type PatientInstructionsStore,
 } from './patient-instructions.port';
-import {
-  PSEUDONYMIZER,
-  type Pseudonymizer,
-  restorePlaceholders,
-} from './pseudonymizer.port';
+import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import { readPatientSheet } from './read-patient-sheet';
 
 const READING_RESOURCE_TYPE = 'assistant_patient_instructions_reading';
 /** As the other readings: long enough for the quality tier, not for ever. */
@@ -80,7 +66,6 @@ export class PatientInstructionsProposalService {
     }
     const source = await this.store.source(encounter.id);
     if (!source) throw new PatientInstructionsNotAvailableError();
-    const text = sourceText(source);
     if (source.plan.trim() === '' && source.diagnoses.length === 0) {
       throw new AssistantNoteEmptyError();
     }
@@ -95,40 +80,20 @@ export class PatientInstructionsProposalService {
       userAgent: requester.userAgent,
     });
 
-    const signal = AbortSignal.timeout(READING_LIMIT_MS);
     const people = await this.context.people(encounter.id);
-    const cleared = await this.pseudonymizer.pseudonymize(
-      { text, subject: encounter.patientId, names: people.patient, staff: people.staff }, // prettier-ignore
-      signal,
+    const read = await readPatientSheet(
+      { pseudonymizer: this.pseudonymizer, llm: this.llm },
+      {
+        source,
+        subject: encounter.patientId,
+        names: people.patient,
+        staff: people.staff,
+        encounterId: encounter.id,
+        signal: AbortSignal.timeout(READING_LIMIT_MS),
+      },
     );
-    // AS-025 (P4). An identifier still in the cleared text: fail closed.
-    if (carriesAnIdentifier(cleared.cleared)) {
-      throw new PseudonymizerFailedError('invalid-answer');
-    }
-
-    const read = await this.llm.generate({
-      tier: 'quality',
-      purpose: PATIENT_INSTRUCTIONS_PURPOSE,
-      promptVersion: PATIENT_INSTRUCTIONS_PROMPT_VERSION,
-      system: PATIENT_INSTRUCTIONS_INSTRUCTIONS,
-      prompt: cleared.cleared,
-      answer: patientInstructionsAnswer,
-      maxTokens: PATIENT_INSTRUCTIONS_MAX_TOKENS,
-      signal,
-      encounterId: encounter.id,
-    });
     if (read.runId === null) throw new AssistantProposalNotKeptError();
-
-    const restore = (value: string) => restorePlaceholders(value, cleared.replacements); // prettier-ignore
-    const proposed: ProposedSheet = {
-      condition: read.value.condition,
-      avoid: read.value.avoid,
-      warningSigns: read.value.warningSigns,
-      returnWhen: read.value.returnWhen,
-    };
-    for (const key of Object.keys(proposed) as (keyof ProposedSheet)[]) {
-      proposed[key] = proposed[key].map((s) => ({ text: restore(s.text), quote: restore(s.quote) })); // prettier-ignore
-    }
+    const proposed = read.proposed;
     // AS-414 (review G1). A sentence naming any medicine goes, in the
     // source or not: the CNMB's, and the receta's own names.
     const words = proposedWords(proposed);
@@ -139,7 +104,7 @@ export class PatientInstructionsProposalService {
     )) {
       if (words.includes(word)) medicines.add(word);
     }
-    const backed = backedSheet(proposed, text, medicines, MOST_SENTENCES);
+    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES);
 
     // AS-449. How many colloquial words, never which: the log holds no text.
     this.logger.log({
