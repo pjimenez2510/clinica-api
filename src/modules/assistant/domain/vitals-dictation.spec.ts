@@ -229,7 +229,22 @@ describe('AS-440 SC-110 what the consultation says that used to be lost (D-286 �
 
   it('revisión 2 M2 «respira» is not a reading: «Respira, 38 de temperatura» gives no breathing', () => {
     expect(interpretDictation('Respira, 38 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+    expect(interpretDictation('Respira 38 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
   });
+
+  it.each([
+    ['Pulso 80, respira 20.', { heartRate: 80, respiratoryRate: 20 }],
+    [
+      'Presión 120 sobre 80, respira 18.',
+      { systolic: 120, diastolic: 80, respiratoryRate: 18 },
+    ],
+    ['Respira 20 veces por minuto.', { respiratoryRate: 20 }],
+  ])(
+    'revisión 3 «respira» with its number right after it is the breathing: «%s»',
+    (text, signs) => {
+      expect(interpretDictation(text).signs).toEqual(signs);
+    },
+  );
 
   it('revisión M3 «quinientos» of a dose is not a number of the reading: «Temperatura 38, le doy paracetamol de quinientos»', () => {
     expect(interpretDictation('Temperatura 38, le doy paracetamol de quinientos.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 38 }); // prettier-ignore

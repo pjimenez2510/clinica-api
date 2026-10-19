@@ -755,6 +755,13 @@ function topicAt(
     case 'fr':
     case 'respiracion':
       return { topic: 'respiratoryRate', length: 1 };
+    // «Pulso 80, respira 20»: only with its number right after it, and not
+    // that number of another sign («Respira, 38 de temperatura»; revisión 3).
+    case 'respira': {
+      const said = tokens[at + 1];
+      const after = tokens[at + 2];
+      return said?.kind === 'number' && !(after?.kind === 'word' && after.text === 'de') ? { topic: 'respiratoryRate', length: 1 } : null; // prettier-ignore
+    }
     case 'saturacion':
     case 'saturando':
     case 'satura':

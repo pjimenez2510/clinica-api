@@ -3677,13 +3677,15 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   de la huella sólo dice «otra voz»: sin huella del médico, dos líneas
   pueden ser dos personas, AS-434)—, una corrección («perdón», «disculpe»,
   «digo», «corrijo», «mejor dicho», «me equivoqué», «me confundí»,
-  «corrección», «ah, no», «espere», o «no» seguido de uno de ellos o de un
-  número; un «no» suelto, como «No, ahora la presión…», NO DEBERÁ contar)
+  «corrección», «ah, no», o «no» seguido de uno de ellos o de un
+  número; un «no» suelto, como «No, ahora la presión…», o un «espere» que
+  sólo pide tiempo NO DEBERÁN contar)
   seguida de otro valor del mismo signo, el sistema DEBERÁ proponer sólo el
   último, citado con todo lo dicho
   desde el primero, y NO DEBERÁ ofrecer el primero como repetido; lo dé el
   modelo entero, sólo el primero o sólo el último. Una corrección de otra
-  persona NO DEBERÁ contar como corrección (AS-434). Una frase que AS-430
+  persona NO DEBERÁ contar como corrección (AS-434), y sin número NO
+  DEBERÁ retirar nada («Disculpe, ¿me siento?» del paciente). Una frase que AS-430
   deja fuera NO DEBERÁ corregir nada ni corregirse hasta una propuesta.
   La palabra de corrección vale también para «Dictar» (AS-253).
 - **AS-441** _(solo interfaz)_ — CUANDO la lectura de la consulta traiga un

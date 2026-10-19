@@ -221,7 +221,7 @@ function plainWords(text: string): string {
  * that only corrects, or «no» right before a number or one of them. A «no»
  * of its own («No, ahora la presión…», «No hay fiebre») corrects nothing.
  */
-const CORRECTING = /^(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me equivoco|me confundi|correccion|ah no|espere|no espere|no (?:perdon|perdone|digo|corrijo|mejor dicho|me equivoque|me equivoco|\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos))\b/u; // prettier-ignore
+const CORRECTING = /^(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me equivoco|me confundi|correccion|ah no|no (?:perdon|perdone|digo|corrijo|mejor dicho|me equivoque|me equivoco|\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos))\b/u; // prettier-ignore
 
 /** AS-431. The physician's voice by the voiceprint of whoever opened the listening. */
 export function voiceOf(line: HeardLine): Voice | null {
@@ -299,7 +299,7 @@ export function readConsultationAnswer(input: {
       trapped(lines, at)
     );
   });
-  const next = saidNext(answer.values, lines, markers, out);
+  const next = saidNext(answer.values, lines, markers, roles, out);
   const given = [...answer.values, ...next.said];
   const corrected = correctionsIn(given, lines, markers, roles, out);
   const preparation: AnsweredPreparation = {
@@ -368,6 +368,7 @@ function saidNext(
   values: readonly AnsweredValue[],
   lines: readonly HeardLine[],
   markers: ReadonlyMap<string, TranscriptLine>,
+  roles: readonly (ConsultationRole | null)[],
   out: readonly boolean[],
 ): { said: AnsweredValue[]; retracted: Set<DictatedVitalField> } {
   const said: AnsweredValue[] = [];
@@ -388,6 +389,9 @@ function saidNext(
     if (CORRECTING.test(words)) {
       // A value of now of the sign said there: `correctionsIn` weighs it.
       if (there.some((each) => each.kind === 'now') && !out[to]) continue;
+      // «Temperatura 37.» and the patient: «Disculpe, ¿me siento?». Without
+      // a number, only the same person takes a value back (revisión 3).
+      if (!numbered && !samePerson(lines, roles, from, to)) continue;
       // Revisión G1: «Saturación 90.» «No, perdón, 90 es el pulso»; «No,
       // perdón, 88 tenía en la emergencia»; «esa es la de la vez pasada».
       // Taken back: only a new number of the sign, said there and read

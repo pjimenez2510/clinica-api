@@ -903,6 +903,58 @@ describe('revisión 2: a correction that repeats the number, two voices the prin
     },
   );
 
+  it.each([
+    ['Espere que marque.', 'Saturación 98.'],
+    ['Espere, temperatura 37.', 'Bueno.'],
+  ])(
+    'revisión 3 «espere» alone corrects nothing: «Pulso 80.» «%s» keeps the pulse',
+    (next, after) => {
+      const proposal = readOf(
+        [
+          ['nursing', 'Pulso 80.', { turn: 0 }],
+          ['nursing', next, { turn: 0 }],
+          ['nursing', after, { turn: 0 }],
+        ],
+        [value('heartRate', 'L1', 'Pulso 80', 80)],
+      );
+      expect(proposal.values.heartRate?.value).toBe(80);
+    },
+  );
+
+  it("revisión 3 the patient's «Disculpe, ¿me siento?» does not take back the nurse's temperature", () => {
+    const proposal = readOf(
+      [
+        ['nursing', 'Temperatura 37.'],
+        ['patient', 'Disculpe, ¿me siento?'],
+      ],
+      [value('temperatureC', 'L1', 'Temperatura 37', 37)],
+    );
+    expect(proposal.values.temperatureC?.value).toBe(37);
+  });
+
+  it("revisión 3 control positivo: the same nurse's «Disculpe.» with no number takes the temperature back", () => {
+    const proposal = readOf(
+      [
+        ['nursing', 'Temperatura 37.', { turn: 0 }],
+        ['nursing', 'Disculpe, no.', { turn: 0 }],
+      ],
+      [value('temperatureC', 'L1', 'Temperatura 37', 37)],
+    );
+    expect(proposal.values.temperatureC).toBeUndefined();
+  });
+
+  it('M3 «ya» is no anchor: «Mi mamá tiene 150.» «Ya.» «130 sobre 80.» stays out', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Mi mamá tiene 150.'],
+        ['physician', 'Ya.'],
+        ['physician', '130 sobre 80.'],
+      ],
+      [value('systolicBp', 'L3', '130 sobre 80', 130), value('diastolicBp', 'L3', '130 sobre 80', 80)], // prettier-ignore
+    );
+    expect(proposal.values).toEqual({});
+  });
+
   it('m1 three takings 130/80, 120/80, 130/80: no half pressure is proposed', () => {
     const proposal = readOf(
       [
