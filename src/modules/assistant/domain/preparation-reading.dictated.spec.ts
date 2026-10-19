@@ -108,4 +108,31 @@ describe('AS-457 la barrera en modo dictado', () => {
       .values.heartRate,
     ).toBeUndefined();
   });
+
+  it('AS-457 (segunda ronda) correcciones sin la lista de antes, o con la coma perdida, dejan el número a mano', () => {
+    const heart = (said: string, quote: string) =>
+      read(said, [{ field: 'heartRate', line: 'L1', quote, said: 72 }], true).values.heartRate; // prettier-ignore
+    expect(heart('Le late, a setenta y dos, perdón, ochenta y dos.', 'le late a setenta y dos')).toBeUndefined(); // prettier-ignore
+    expect(heart('Le late a setenta y dos. Ah, no, espere, ochenta y dos.', 'le late a setenta y dos')).toBeUndefined(); // prettier-ignore
+    expect(heart('Le late a setenta y dos. Eh, mejor pongamos ochenta y dos.', 'le late a setenta y dos')).toBeUndefined(); // prettier-ignore
+    expect(heart('Le late a setenta y dos, o sea ochenta y dos.', 'le late a setenta y dos')).toBeUndefined(); // prettier-ignore
+  });
+
+  it('AS-457 AS-365 (segunda ronda) el mismo signo dicho dos veces sin nombre queda a mano', () => {
+    expect(
+      read('Late a cien, pulsaciones noventa.', [{ field: 'heartRate', line: 'L1', quote: 'Late a cien', said: 100 }], true).values.heartRate, // prettier-ignore
+    ).toBeUndefined();
+    expect(
+      read('Treinta y siete grados. Treinta y nueve grados.', [{ field: 'temperatureC', line: 'L1', quote: 'Treinta y siete grados', said: 37 }], true).values.temperatureC, // prettier-ignore
+    ).toBeUndefined();
+  });
+
+  it('AS-457 (segunda ronda) el latido fetal y la fiebre de la casa no son lo medido', () => {
+    expect(
+      read('Latidos fetales ciento cuarenta.', [{ field: 'heartRate', line: 'L1', quote: 'Latidos fetales ciento cuarenta', said: 140 }], true).values.heartRate, // prettier-ignore
+    ).toBeUndefined();
+    expect(
+      read('En casa tuvo fiebre de treinta y nueve.', [{ field: 'temperatureC', line: 'L1', quote: 'fiebre de treinta y nueve', said: 39 }], true).values.temperatureC, // prettier-ignore
+    ).toBeUndefined();
+  });
 });

@@ -75,14 +75,16 @@ export class DictationAssistant {
   ): Promise<PreparationProposal | null> {
     const limitMs = Math.min(PREPARATION_READING_LIMIT_MS, budgetMs);
     if (!this.on || !author || limitMs < MIN_ASSISTANT_MS) return null;
-    // AS-458 (AS-169). Nothing said leaves without it.
-    if (!(await this.recording.isAuthorized(encounter.patientId))) return null;
-    // AS-251. The deadline of the person waiting; the screen giving up too.
+    // AS-251. The deadline of the person waiting, from here (M6): the checks
+    // below spend it too. The screen giving up ends it as well.
     const deadline = new AbortController();
     const timer = setTimeout(() => deadline.abort(new DOMException('plazo', 'TimeoutError')), limitMs); // prettier-ignore
     const gone = () => deadline.abort(signal?.reason);
     signal?.addEventListener('abort', gone, { once: true });
     try {
+      // AS-458 (AS-169). Nothing said leaves without it.
+      if (!(await this.recording.isAuthorized(encounter.patientId)))
+        return null;
       const people = await this.context.people(encounter.id);
       // EN-122. The dictation leaves for a provider: who asked, first.
       await this.audit.record({

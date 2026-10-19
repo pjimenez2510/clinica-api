@@ -262,4 +262,11 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     );
     expect(merged.signs).toEqual({});
   });
+
+  it('AS-457 (M2) sin plazo suficiente en la ruta, el modelo ni se llama y leen las reglas', async () => {
+    const { reader, generate } = assistant({});
+    const read = await reader.read(ENCOUNTER, { text: HEARD, seconds: 4 }, AUTHOR, undefined, 1_000); // prettier-ignore
+    expect(read).toBeNull();
+    expect(generate).not.toHaveBeenCalled();
+  });
 });

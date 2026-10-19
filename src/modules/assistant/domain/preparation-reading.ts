@@ -241,6 +241,7 @@ export function readPreparationAnswer(input: {
   dictated?: boolean;
 }): PreparationProposal {
   const { answer, markers, restore, lines, takenBack, dictated } = input;
+  const dictation = lines.map((each) => each.text).join(' ');
   const unclear = new Set<DictatedVitalField>();
   const found = new Map<DictatedVitalField, Provenanced<number>[]>();
   const doubts: Doubtful[] = [];
@@ -263,7 +264,7 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], lines[at + 1]) // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
         : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
@@ -520,10 +521,18 @@ const UNNAMED_CUES: Partial<Record<DictatedVitalField, RegExp>> = {
 };
 
 /**
- * AS-457 (revisión clínica G2). A number taken back aloud after it: «le late
- * a setenta y dos, no, perdón, a ochenta y dos».
+ * AS-457 (revisión clínica G2, segunda ronda). Anything that sounds like a
+ * correction ANYWHERE in the dictation —the model may copy a phrase without its
+ * comma, and people take numbers back in many ways («ah, no, espere», «mejor
+ * pongamos», «o sea»)—: then no number without a sign's name is believed.
  */
-const TAKEN_BACK_AFTER = /\b(?:perdon|perdone|disculpe|digo|corrijo|mejor dicho|me equivoque|me equivoco|me confundi|correccion)\b|\bno (?:es |son |era |eran )?(?:\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos)/u; // prettier-ignore
+const ANY_CORRECTION = /\b(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor|me equivoque|me equivoco|me confundi|correccion|o sea|espere|espera|rectifico)\b|(?:^|[,.;:!?¿¡]\s*)(?:ah |eh |este )?no\b/u; // prettier-ignore
+
+/**
+ * AS-457 (segunda ronda). A sentence that speaks of before, of home, of
+ * another person or of the unborn: what is referred, not measured.
+ */
+const NOT_MEASURED_HERE = /\b(?:fetal|fetales|feto|bebe|bebito|casa|domicilio|refiere|refirio|reporta|dice|dijo|segun|tuvo|tenia|estaba|ayer|anoche|antes|hace|anterior|pasado|pasada|mama|papa|esposo|esposa|hijo|hija|hermano|hermana)\b/u; // prettier-ignore
 
 /** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {
@@ -534,8 +543,10 @@ function bareWords(text: string): string {
 
 /**
  * AS-457. In a dictation, `ownedBy`; or, when nothing before the number names
- * a sign, the model's field if the phrase says that field's cue and no other
- * field's, and nothing after it takes the number back.
+ * a sign, the model's field only if: the phrase says that field's cue and no
+ * other field's; the cue is said once in the whole dictation (a sign said
+ * twice is chosen by hand, AS-365); nothing in the dictation sounds like a
+ * correction; and its sentence speaks of nothing referred.
  */
 function unnamedOrOwnedBy(
   field: DictatedVitalField,
@@ -543,7 +554,7 @@ function unnamedOrOwnedBy(
   quote: string,
   line: TranscriptLine,
   before: TranscriptLine | undefined,
-  after: TranscriptLine | undefined,
+  dictation: string,
 ): boolean {
   const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
   const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
@@ -551,22 +562,15 @@ function unnamedOrOwnedBy(
   const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
   if (owner?.superseded || whole?.superseded) return false;
   if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
-  const words = bareWords(quote);
   const cue = UNNAMED_CUES[field];
+  const words = bareWords(quote);
   if (!cue?.test(words)) return false;
-  const otherCue = Object.entries(UNNAMED_CUES).some(
-    ([other, each]) => other !== field && each.test(words),
-  );
-  if (otherCue) return false;
-  // Taken back in the rest of its sentence, or by the next one opening so.
-  const rest = at < 0 ? '' : line.text.slice(at + quote.length);
-  const opening = bareWords(after?.text ?? '')
-    .split(' ')
-    .slice(0, 3)
-    .join(' ');
-  return (
-    !TAKEN_BACK_AFTER.test(bareWords(rest)) && !TAKEN_BACK_AFTER.test(opening)
-  );
+  if (Object.entries(UNNAMED_CUES).some(([other, each]) => other !== field && each.test(words))) return false; // prettier-ignore
+  if (ANY_CORRECTION.test(foldText(dictation))) return false;
+  if (NOT_MEASURED_HERE.test(bareWords(line.text))) return false;
+  const everywhere = bareWords(dictation);
+  const times = everywhere.match(new RegExp(cue.source, 'gu'))?.length ?? 0;
+  return times === 1;
 }
 
 /**

@@ -96,12 +96,12 @@ export class VitalsDictationService {
     /** Aborted when the screen gave up: the recogniser is freed at once. */
     signal?: AbortSignal,
   ): Promise<VitalsDictation> {
+    const startedAt = Date.now();
     const encounter = await this.liveEncounter(encounterId, requester);
     if (this.inFlight >= MAX_DICTATIONS_IN_FLIGHT) {
       throw new DictationUnavailableError('busy');
     }
     this.inFlight += 1;
-    const startedAt = Date.now();
     let heard: DictationHeard;
     try {
       heard = await this.transcriber.transcribe(recording, signal);
