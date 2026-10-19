@@ -3,6 +3,7 @@ import {
   FIELD_OF,
   readDictatedVitals,
   type DictatedVitalField,
+  GRAMS_AFTER,
 } from './dictated-vitals';
 import { lineOf, type TranscriptLine } from './note-draft';
 import { foldText } from './problem-coding';
@@ -212,10 +213,6 @@ function gramsAsDecimals(field: DictatedVitalField, text: string): string {
   return field === 'weightKg' ? text.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma ') : text; // prettier-ignore
 }
 
-/** «kilos con» before the grams: a figure or a hundred the reader knows. */
-// Only «con»: «70 kilos y 165 de talla» is two readings (revisión M3).
-const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+con\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b))/iu; // prettier-ignore
-
 /** AS-247. The readings a tenth said after its whole belongs to. */
 const TENTHS = new Set<DictatedVitalField | undefined>([
   'temperatureC',
@@ -235,8 +232,16 @@ export function readPreparationAnswer(input: {
   restore: (text: string) => string;
   /** AS-440. By field, the starts of the sentences whose value was taken back aloud: never a second value. */
   takenBack?: ReadonlyMap<DictatedVitalField, ReadonlySet<number>>;
+  /**
+   * AS-457. A dictation: only whoever measures speaks, so a number whose
+   * phrase names NO sign («ciento veinte de máxima», «le late a setenta y
+   * dos») is the model's to place. One whose phrase names ANOTHER sign is
+   * still held apart (AS-295).
+   */
+  dictated?: boolean;
 }): PreparationProposal {
-  const { answer, markers, restore, lines, takenBack } = input;
+  const { answer, markers, restore, lines, takenBack, dictated } = input;
+  const dictation = lines.map((each) => each.text).join(' ');
   const unclear = new Set<DictatedVitalField>();
   const found = new Map<DictatedVitalField, Provenanced<number>[]>();
   const doubts: Doubtful[] = [];
@@ -258,7 +263,9 @@ export function readPreparationAnswer(input: {
       holds(line.text, quote) &&
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
-      ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) &&
+      (dictated
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
+        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
         : null;
@@ -495,6 +502,75 @@ function ownedBy(
   // A correction said after it, anywhere in the sentence, takes it back.
   const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
   return !owner.superseded && !whole?.superseded;
+}
+
+/**
+ * AS-457 (revisión clínica G1). In a dictation, a number whose phrase names no
+ * sign is believed only when the phrase says one of these, and only of the
+ * field it belongs to: a closed list, so a slip of the model's field («le late
+ * a setenta y dos» as the breathing, «treinta y ocho años» as a temperature)
+ * is never a value.
+ */
+const UNNAMED_CUES: Partial<Record<DictatedVitalField, RegExp>> = {
+  systolicBp: /\b(?:maxima|la alta)\b/u,
+  diastolicBp: /\b(?:minima|la baja)\b/u,
+  heartRate: /\b(?:late|laten|latidos?|pulsaciones)\b/u,
+  temperatureC: /\b(?:fiebre|grados|febril)\b/u,
+  oxygenSaturation: /\b(?:oxigenacion|oxigeno|satura|saturando)\b/u,
+  respiratoryRate: /\b(?:respira|respiraciones)\b/u,
+};
+
+/**
+ * AS-457 (revisión clínica G2, segunda ronda). Anything that sounds like a
+ * correction ANYWHERE in the dictation —the model may copy a phrase without its
+ * comma, and people take numbers back in many ways («ah, no, espere», «mejor
+ * pongamos», «o sea»)—: then no number without a sign's name is believed.
+ */
+const ANY_CORRECTION = /\b(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor|me equivoque|me equivoco|me confundi|correccion|o sea|espere|espera|rectifico)\b|(?:^|[,.;:!?¿¡]\s*)(?:ah |eh |este )?no\b/u; // prettier-ignore
+
+/**
+ * AS-457 (segunda ronda). A sentence that speaks of before, of home, of
+ * another person or of the unborn: what is referred, not measured.
+ */
+const NOT_MEASURED_HERE = /\b(?:fetal|fetales|feto|bebe|bebito|casa|domicilio|refiere|refirio|reporta|dice|dijo|segun|tuvo|tenia|estaba|ayer|anoche|antes|hace|anterior|pasado|pasada|mama|papa|esposo|esposa|hijo|hija|hermano|hermana)\b/u; // prettier-ignore
+
+/** Folded, without punctuation, single-spaced. */
+function bareWords(text: string): string {
+  return foldText(text)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/**
+ * AS-457. In a dictation, `ownedBy`; or, when nothing before the number names
+ * a sign, the model's field only if: the phrase says that field's cue and no
+ * other field's; the cue is said once in the whole dictation (a sign said
+ * twice is chosen by hand, AS-365); nothing in the dictation sounds like a
+ * correction; and its sentence speaks of nothing referred.
+ */
+function unnamedOrOwnedBy(
+  field: DictatedVitalField,
+  said: number,
+  quote: string,
+  line: TranscriptLine,
+  before: TranscriptLine | undefined,
+  dictation: string,
+): boolean {
+  const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
+  const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
+  const owner = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
+  const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
+  if (owner?.superseded || whole?.superseded) return false;
+  if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
+  const cue = UNNAMED_CUES[field];
+  const words = bareWords(quote);
+  if (!cue?.test(words)) return false;
+  if (Object.entries(UNNAMED_CUES).some(([other, each]) => other !== field && each.test(words))) return false; // prettier-ignore
+  if (ANY_CORRECTION.test(foldText(dictation))) return false;
+  if (NOT_MEASURED_HERE.test(bareWords(line.text))) return false;
+  const everywhere = bareWords(dictation);
+  const times = everywhere.match(new RegExp(cue.source, 'gu'))?.length ?? 0;
+  return times === 1;
 }
 
 /**

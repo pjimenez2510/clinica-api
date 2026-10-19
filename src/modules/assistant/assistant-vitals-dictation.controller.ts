@@ -108,7 +108,15 @@ export class AssistantVitalsDictationController {
     return this.dictation.dictate(
       encounterId,
       recording,
-      await this.requester(),
+      {
+        ...(await this.requester()),
+        // AS-458. Who dictates, for the export trail when the assistant reads.
+        author: {
+          userId: this.currentUser.requireUserId(),
+          ip: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      },
       gone.signal,
     );
   }

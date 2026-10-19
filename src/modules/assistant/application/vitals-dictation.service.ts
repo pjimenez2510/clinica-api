@@ -4,6 +4,7 @@ import {
   CODING_CONTEXT_READER,
   acceptsNewContent,
   type CodingContextReader,
+  type CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
   AssistantEncounterClosedError,
@@ -16,6 +17,11 @@ import {
   type DictatedVitals,
 } from '../domain/dictated-vitals';
 
+import {
+  DictationAssistant,
+  mergeDictation,
+  type DictationAuthor,
+} from './dictation-assistant';
 import {
   DICTATION_TRANSCRIBER,
   type DictationHeard,
@@ -32,9 +38,17 @@ export const MAX_DICTATION_SECONDS = 120;
  */
 export const MAX_DICTATIONS_IN_FLIGHT = 2;
 
+/**
+ * AS-457 (M2). The route answers within 65 s (its `@Timeout`): the
+ * transcription and the assistant share this, with a margin to answer.
+ */
+const DICTATION_ROUTE_BUDGET_MS = 60_000;
+
 /** AS-185. Where the requester may take vitals AND dictate them. */
 export interface DictationRequester {
   sites: 'all' | readonly string[];
+  /** AS-458. Who dictates, for the export trail when the assistant reads. */
+  author?: DictationAuthor;
 }
 
 /** AS-180. What one dictation gives back: a proposal, and what it was read from. */
@@ -62,6 +76,7 @@ export class VitalsDictationService {
     private readonly context: CodingContextReader,
     @Inject(DICTATION_TRANSCRIBER)
     private readonly transcriber: DictationTranscriber,
+    private readonly assistant: DictationAssistant,
   ) {}
 
   /** AS-196. What the screen needs before it records: the longest dictation. */
@@ -81,7 +96,8 @@ export class VitalsDictationService {
     /** Aborted when the screen gave up: the recogniser is freed at once. */
     signal?: AbortSignal,
   ): Promise<VitalsDictation> {
-    await this.liveEncounter(encounterId, requester);
+    const startedAt = Date.now();
+    const encounter = await this.liveEncounter(encounterId, requester);
     if (this.inFlight >= MAX_DICTATIONS_IN_FLIGHT) {
       throw new DictationUnavailableError('busy');
     }
@@ -108,7 +124,27 @@ export class VitalsDictationService {
         seconds: heard.seconds,
       });
     }
-    return { heard: text, ...readDictatedVitals(text) };
+    // AS-457. The assistant first; the rules complete it, or read alone.
+    const rules = readDictatedVitals(text);
+    const byAssistant = await this.assistant.read(
+      encounter,
+      { text, seconds: heard.seconds },
+      requester.author,
+      signal,
+      DICTATION_ROUTE_BUDGET_MS - (Date.now() - startedAt),
+    );
+    const read = byAssistant ? mergeDictation(byAssistant, rules) : rules;
+    // AS-458 (AS-184). Who read and how many: never a value or a phrase.
+    this.logger.log(
+      {
+        encounter_id: encounterId,
+        assistant_reader: byAssistant ? 'assistant' : 'rules',
+        assistant_values: Object.keys(read.signs).length,
+        assistant_unclear: read.unclear.length,
+      },
+      'assistant dictation read',
+    );
+    return { heard: text, ...read };
   }
 
   /**
@@ -118,7 +154,7 @@ export class VitalsDictationService {
   private async liveEncounter(
     encounterId: string,
     requester: DictationRequester,
-  ): Promise<void> {
+  ): Promise<CodingEncounter> {
     const encounter = await this.context.encounter(
       encounterId,
       requester.sites,
@@ -127,5 +163,6 @@ export class VitalsDictationService {
     if (!acceptsNewContent(encounter.status)) {
       throw new AssistantEncounterClosedError();
     }
+    return encounter;
   }
 }

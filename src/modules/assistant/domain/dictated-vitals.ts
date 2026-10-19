@@ -61,11 +61,22 @@ export const FIELD_OF: Readonly<Record<VitalField, DictatedVitalField>> = {
  * was in doubt, the temperature is in doubt — the rule SigmAI applies to the
  * same field said twice.
  */
+/**
+ * «kilos con» before the grams: a figure or a hundred the reader knows. Only
+ * «con»: «70 kilos y 165 de talla» is two readings (revisión M3).
+ */
+export const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+con\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b|cuatrocientos\b|quinientos\b|seiscientos\b|setecientos\b|ochocientos\b|novecientos\b))/iu; // prettier-ignore
+
 export function readDictatedVitals(
   text: string,
   options: DictationOptions = {},
 ): DictatedVitals {
-  const read = interpretDictation(text, options);
+  // «Setenta y dos kilos con quinientos» is 72.5: the grams are its decimals
+  // (read as 72 before, 18-10-2026).
+  const read = interpretDictation(
+    text.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma '),
+    options,
+  );
   const unclear = new Set(read.unclear.map((field) => FIELD_OF[field]));
   const values = new Map<DictatedVitalField, number>();
 
