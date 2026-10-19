@@ -12,6 +12,7 @@ import {
   DictationUnavailableError,
 } from '../domain/assistant.errors';
 
+import type { DictationAssistant } from './dictation-assistant';
 import {
   MAX_DICTATIONS_IN_FLIGHT,
   MAX_DICTATION_SECONDS,
@@ -44,6 +45,8 @@ function service(
     service: new VitalsDictationService(
       reader as unknown as CodingContextReader,
       transcriber,
+      // AS-457. Without the assistant, the rules read, as always.
+      { read: () => Promise.resolve(null) } as unknown as DictationAssistant,
     ),
   };
 }

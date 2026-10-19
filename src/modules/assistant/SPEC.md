@@ -412,6 +412,7 @@ AS-212.
 **Solo interfaz:** AS-210 a AS-216. Son las pestañas de Historia, la línea de
 tiempo y las tendencias de Evolución; su mitad del servidor es AS-200 a
 AS-206, que ya se prueban con esos números.
+
 ### E13 — Signos dictados _(B2, 12-10-2026)_
 
 `PLAN-ASISTENTE-IA.md` §7 B2: en la pestaña Signos, enfermería (en la
@@ -472,6 +473,7 @@ del verify). La pantalla los ve como AS-257.
 procedencia, los hablantes y los fallos en la pestaña Signos; su mitad del
 servidor es AS-240, AS-243, AS-245 y AS-251, que ya se prueban con esos
 números.
+
 ### E15 — El asistente llena como lo haría el médico _(13-10-2026)_
 
 El autor leyó el libreto de la amigdalitis con el modelo real y pidió cinco
@@ -2539,6 +2541,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-216** — Las tendencias de los exámenes DEBERÁN pedirse sólo al abrir
   Evolución, y sin resultados numéricos repetidos la sección NO DEBERÁ
   mostrarse.
+
 ### 48. Dictar los signos (B2)
 
 - **AS-180** — CUANDO alguien con `assistant:dictate-vitals` y `vitals:write`
@@ -2969,7 +2972,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   lo escrito, el sistema DEBERÁ elegir la **única** presentación del
   medicamento compatible con la forma y la concentración escritas; con
   ninguna o más de una, la deja vacía y dice por qué (`presentationGap:
-  'none' | 'several'`).
+'none' | 'several'`).
 - **AS-271** _(solo interfaz)_ — Lo que el sistema dedujo y nadie dijo —la
   presentación o su forma, la vía, la dosis de una unidad, la cantidad total—
   DEBERÁ verse llenado y marcado «Nadie lo dijo» campo por campo, en la fila y
@@ -3969,76 +3972,6 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | `SUGGESTION_PRESCRIPTION_MISMATCH`      | `ValidationError`      | 422       | La receta con que se enlaza no es de la atención, está descartada o no tiene esa línea (AS-074)                                               |
 | `SUGGESTION_ORDER_MISMATCH`             | `ValidationError`      | 422       | La orden con que se enlaza no es de la atención, está descartada, no tiene ese examen o el examen no es un candidato de la propuesta (AS-109) |
 
-| `ASSISTANT_TRANSCRIPT_EMPTY`         | `ValidationError`      | 422       | No hay transcripción de la que redactar el borrador (AS-086) |
-| `ASSISTANT_NOTE_NOT_OPEN`            | `ConflictError`        | 409       | La atención no tiene la nota 002 abierta en borrador (AS-086, AS-094) |
-| `ASSISTANT_DRAFT_INTERRUPTED`        | `ExternalServiceError` | 503       | La API se reinició mientras redactaba el borrador (AS-093) |
-| `ASSISTANT_DRAFT_FAILED`             | `ExternalServiceError` | 503       | El borrador falló por algo que no es del médico: la base, un fallo (AS-093) |
-| `ASSISTANT_DRAFT_RETRY_LIMIT`        | `QuotaExceededError`   | 429       | «Volver a pedir» sobre un tramo que ya falló tres veces (AS-093) |
-| `ASSISTANT_DRAFT_CANCELLED`          | `ConflictError`        | 409       | El borrador se canceló: se firmó la nota o el médico dejó de esperarlo (AS-143, AS-147) |
-| `NOTE_SIGN_WHILE_LISTENING`          | `ConflictError`        | 409       | Se pidió firmar mientras el asistente escucha la atención (AS-140). Vive en `encounter` |
-| `NOTE_SIGN_WHILE_DRAFTING`           | `ConflictError`        | 409       | Se pidió firmar mientras se redacta el borrador de la nota (AS-141). Vive en `encounter` |
-| `CLINICAL_HISTORY_CHART_NOT_OPEN`    | `ConflictError`        | 409       | La ficha de la historia no existe o la absorbió una unificación (AS-200)     |
-| `ASSISTANT_PREPARATION_OVER`         | `ConflictError`        | 409       | La consulta de la atención ya se escucha: la preparación terminó (AS-240, AS-244) |
-| `SUGGESTION_CHART_MISMATCH`          | `ValidationError`      | 422       | Lo registrado con que se acepta una propuesta de la ficha no es de su paciente, de su clase, de quien acepta o es anterior a ella (AS-265) |
-| `ASSISTANT_VOICEPRINT_CONSENT_REQUIRED` | `ValidationError`      | 422       | Se mandó la voz sin el consentimiento de su dueño (AS-310) |
-| `ASSISTANT_VOICE_NOT_HEARD`          | `ValidationError`      | 422       | La grabación no tiene voz suficiente para la huella (AS-311) |
-| `ASSISTANT_VOICE_UNAVAILABLE`        | `ExternalServiceError` | 503       | El servicio de voz o su modelo no están (AS-311) |
-| `ASSISTANT_VOICEPRINT_MISSING`       | `ConflictError`        | 409       | Encender «Distinguir mi voz» sin voz registrada (AS-313) |
-| `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND` | `NotFoundError`       | 404       | La línea cuya etiqueta se corrige no existe en esa escucha (AS-317) |
-| `ASSISTANT_TRANSCRIPT_SIGNED`        | `ConflictError`        | 409       | La atención tiene la nota 002 firmada: quién dijo cada línea ya no se corrige (AS-424) |
-| `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError`       | 409       | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405) |
-| `PATIENT_INSTRUCTIONS_STALE`         | `ConflictError`       | 409       | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
-| `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError`       | 404       | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |
-| `PATIENT_INSTRUCTIONS_OUTDATED`      | `ConflictError`       | 409       | Las recetas cambiaron después de entregar la hoja (AS-418). Vive en `documents` |
-
-## Niveles de prueba
-
-| Requisito                              | Nivel                                                                |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| AS-001                                 | Tipos (`@ts-expect-error`, lo comprueba `tsc`) y recorrido de `src/` |
-| AS-002 a AS-010                        | Unitario, con `fetch` y proveedores falsos                           |
-| AS-015 (al arrancar y cada día)        | Unitario del módulo con reloj falso                                  |
-| AS-011, AS-012, AS-014, AS-015, AS-017 | Integración contra PostgreSQL, con control positivo                  |
-| AS-020 a AS-024 (la base)              | Integración contra PostgreSQL, con control positivo                  |
-| AS-022 (el cálculo)                    | Unitario del dominio                                                 |
-| AS-013, AS-016, AS-018, AS-019         | Unitario (AS-018 sobre `pruneToAllowlist`)                           |
-| AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041 | Unitario con seudonimizador y proveedor falsos |
-| AS-026, AS-027, AS-036, AS-037, AS-038 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-042 | Arnés (`eval/`), fuera del verify |
-| AS-043, AS-044 | Componente de la pestaña y recorrido F-04 |
-| AS-045, AS-046, AS-047, AS-056 | Integración HTTP y del canal contra PostgreSQL, con control positivo |
-| AS-048, AS-049, AS-050, AS-051, AS-054, AS-055, AS-058 | Unitario con reconocedor y reloj falsos; AS-051 también de punta a punta en la integración |
-| AS-052, AS-053 (la base), AS-057 | Integración contra PostgreSQL, con control positivo |
-| AS-053 (el código) | Recorrido de los archivos de la escucha |
-| AS-059, AS-060, AS-061 | Componente y composable; recorrido F-04 con el audio de prueba |
-| AS-062 | Guion contra la API y `clinica-ai` en marcha, fuera del verify |
-| AS-086 (la base), AS-090, AS-094, AS-096, AS-097 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-087, AS-088, AS-089, AS-091, AS-092, AS-093, AS-095, AS-099 | Unitario con seudonimizador, proveedor, reloj y almacenes falsos |
-| AS-098 | Arnés (`eval/`), fuera del verify |
-| AS-100, AS-101, AS-102 | Componente y composable; recorrido F-04 con el audio de prueba |
-| AS-119 a AS-125 | Unitario con seudonimizador, proveedor, reloj y almacenes falsos |
-| AS-119, AS-121 (la base), AS-122, AS-123, AS-125 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-126 | Arnés (`eval/`), fuera del verify |
-| AS-127 | Unitario del proveedor de demostración |
-| AS-118, AS-128 a AS-133 | Componente y composable; recorrido F-04 con el audio de prueba |
-| AS-200 a AS-207 (la base) | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-203, AS-204, AS-205, AS-206 (el cálculo) | Unitario del dominio con el día de hoy inyectado |
-| SC-097 | Guion contra la API de la rama en marcha, fuera del verify |
-| AS-210 a AS-216 | Componente; recorrido F-04 |
-| AS-030 a AS-034                        | Unitario con `fetch` falso; AS-031 y AS-032 sobre `env.schema`; prueba manual contra `clinica-ai` en marcha |
-| AS-063 a AS-073, AS-077, AS-078 | Unitario con seudonimizador, proveedor y lector de alergias falsos |
-| AS-064, AS-069, AS-070, AS-072 a AS-076 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-079 | Arnés (`eval/`), fuera del verify |
-| AS-080 a AS-082 | Componente de la pestaña y recorrido F-05 |
-| AS-103 a AS-108, AS-110, AS-112, AS-113 | Unitario con seudonimizador, proveedor y catálogo falsos |
-| AS-104, AS-106, AS-107, AS-109 a AS-111 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-109 (la base) | Integración contra PostgreSQL, con control positivo |
-| AS-114 | Arnés (`eval/`), fuera del verify |
-| AS-115 a AS-117 | Componente de la pestaña y recorrido F-05 |
-| AS-140 a AS-142, AS-144, AS-147 | Integración HTTP contra PostgreSQL, con control positivo |
-| AS-143, AS-146, AS-151 | Unitario con almacenes, reloj, reconocedor y proveedor falsos |
-| AS-145 | Integración contra PostgreSQL, con control positivo |
-| AS-148 a AS-150, AS-152 | Componente y composable; recorrido F-04 con el audio de prueba |
 | `ASSISTANT_TRANSCRIPT_EMPTY` | `ValidationError` | 422 | No hay transcripción de la que redactar el borrador (AS-086) |
 | `ASSISTANT_NOTE_NOT_OPEN` | `ConflictError` | 409 | La atención no tiene la nota 002 abierta en borrador (AS-086, AS-094) |
 | `ASSISTANT_DRAFT_INTERRUPTED` | `ExternalServiceError` | 503 | La API se reinició mientras redactaba el borrador (AS-093) |
@@ -4047,9 +3980,79 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | `ASSISTANT_DRAFT_CANCELLED` | `ConflictError` | 409 | El borrador se canceló: se firmó la nota o el médico dejó de esperarlo (AS-143, AS-147) |
 | `NOTE_SIGN_WHILE_LISTENING` | `ConflictError` | 409 | Se pidió firmar mientras el asistente escucha la atención (AS-140). Vive en `encounter` |
 | `NOTE_SIGN_WHILE_DRAFTING` | `ConflictError` | 409 | Se pidió firmar mientras se redacta el borrador de la nota (AS-141). Vive en `encounter` |
+| `CLINICAL_HISTORY_CHART_NOT_OPEN` | `ConflictError` | 409 | La ficha de la historia no existe o la absorbió una unificación (AS-200) |
+| `ASSISTANT_PREPARATION_OVER` | `ConflictError` | 409 | La consulta de la atención ya se escucha: la preparación terminó (AS-240, AS-244) |
+| `SUGGESTION_CHART_MISMATCH` | `ValidationError` | 422 | Lo registrado con que se acepta una propuesta de la ficha no es de su paciente, de su clase, de quien acepta o es anterior a ella (AS-265) |
+| `ASSISTANT_VOICEPRINT_CONSENT_REQUIRED` | `ValidationError` | 422 | Se mandó la voz sin el consentimiento de su dueño (AS-310) |
+| `ASSISTANT_VOICE_NOT_HEARD` | `ValidationError` | 422 | La grabación no tiene voz suficiente para la huella (AS-311) |
+| `ASSISTANT_VOICE_UNAVAILABLE` | `ExternalServiceError` | 503 | El servicio de voz o su modelo no están (AS-311) |
+| `ASSISTANT_VOICEPRINT_MISSING` | `ConflictError` | 409 | Encender «Distinguir mi voz» sin voz registrada (AS-313) |
+| `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND` | `NotFoundError` | 404 | La línea cuya etiqueta se corrige no existe en esa escucha (AS-317) |
+| `ASSISTANT_TRANSCRIPT_SIGNED` | `ConflictError` | 409 | La atención tiene la nota 002 firmada: quién dijo cada línea ya no se corrige (AS-424) |
+| `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError` | 409 | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405) |
+| `PATIENT_INSTRUCTIONS_STALE` | `ConflictError` | 409 | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
+| `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError` | 404 | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |
+| `PATIENT_INSTRUCTIONS_OUTDATED` | `ConflictError` | 409 | Las recetas cambiaron después de entregar la hoja (AS-418). Vive en `documents` |
 
-| `ASSISTANT_DICTATION_NOT_HEARD`      | `ValidationError`      | 422       | La grabación del dictado llegó vacía, no se pudo leer o no se oyó ninguna voz (AS-186) |
-| `ASSISTANT_DICTATION_UNAVAILABLE`    | `ExternalServiceError` | 503       | `clinica-ai` no puede transcribir: sin reconocedor, sin secreto, caído o sin responder (AS-186) |
+## Niveles de prueba
+
+| Requisito                                                      | Nivel                                                                                                       |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| AS-001                                                         | Tipos (`@ts-expect-error`, lo comprueba `tsc`) y recorrido de `src/`                                        |
+| AS-002 a AS-010                                                | Unitario, con `fetch` y proveedores falsos                                                                  |
+| AS-015 (al arrancar y cada día)                                | Unitario del módulo con reloj falso                                                                         |
+| AS-011, AS-012, AS-014, AS-015, AS-017                         | Integración contra PostgreSQL, con control positivo                                                         |
+| AS-020 a AS-024 (la base)                                      | Integración contra PostgreSQL, con control positivo                                                         |
+| AS-022 (el cálculo)                                            | Unitario del dominio                                                                                        |
+| AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
+| AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |
+| AS-026, AS-027, AS-036, AS-037, AS-038                         | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-042                                                         | Arnés (`eval/`), fuera del verify                                                                           |
+| AS-043, AS-044                                                 | Componente de la pestaña y recorrido F-04                                                                   |
+| AS-045, AS-046, AS-047, AS-056                                 | Integración HTTP y del canal contra PostgreSQL, con control positivo                                        |
+| AS-048, AS-049, AS-050, AS-051, AS-054, AS-055, AS-058         | Unitario con reconocedor y reloj falsos; AS-051 también de punta a punta en la integración                  |
+| AS-052, AS-053 (la base), AS-057                               | Integración contra PostgreSQL, con control positivo                                                         |
+| AS-053 (el código)                                             | Recorrido de los archivos de la escucha                                                                     |
+| AS-059, AS-060, AS-061                                         | Componente y composable; recorrido F-04 con el audio de prueba                                              |
+| AS-062                                                         | Guion contra la API y `clinica-ai` en marcha, fuera del verify                                              |
+| AS-086 (la base), AS-090, AS-094, AS-096, AS-097               | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-087, AS-088, AS-089, AS-091, AS-092, AS-093, AS-095, AS-099 | Unitario con seudonimizador, proveedor, reloj y almacenes falsos                                            |
+| AS-098                                                         | Arnés (`eval/`), fuera del verify                                                                           |
+| AS-100, AS-101, AS-102                                         | Componente y composable; recorrido F-04 con el audio de prueba                                              |
+| AS-119 a AS-125                                                | Unitario con seudonimizador, proveedor, reloj y almacenes falsos                                            |
+| AS-119, AS-121 (la base), AS-122, AS-123, AS-125               | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-126                                                         | Arnés (`eval/`), fuera del verify                                                                           |
+| AS-127                                                         | Unitario del proveedor de demostración                                                                      |
+| AS-118, AS-128 a AS-133                                        | Componente y composable; recorrido F-04 con el audio de prueba                                              |
+| AS-200 a AS-207 (la base)                                      | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-203, AS-204, AS-205, AS-206 (el cálculo)                    | Unitario del dominio con el día de hoy inyectado                                                            |
+| SC-097                                                         | Guion contra la API de la rama en marcha, fuera del verify                                                  |
+| AS-210 a AS-216                                                | Componente; recorrido F-04                                                                                  |
+| AS-030 a AS-034                                                | Unitario con `fetch` falso; AS-031 y AS-032 sobre `env.schema`; prueba manual contra `clinica-ai` en marcha |
+| AS-063 a AS-073, AS-077, AS-078                                | Unitario con seudonimizador, proveedor y lector de alergias falsos                                          |
+| AS-064, AS-069, AS-070, AS-072 a AS-076                        | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-079                                                         | Arnés (`eval/`), fuera del verify                                                                           |
+| AS-080 a AS-082                                                | Componente de la pestaña y recorrido F-05                                                                   |
+| AS-103 a AS-108, AS-110, AS-112, AS-113                        | Unitario con seudonimizador, proveedor y catálogo falsos                                                    |
+| AS-104, AS-106, AS-107, AS-109 a AS-111                        | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-109 (la base)                                               | Integración contra PostgreSQL, con control positivo                                                         |
+| AS-114                                                         | Arnés (`eval/`), fuera del verify                                                                           |
+| AS-115 a AS-117                                                | Componente de la pestaña y recorrido F-05                                                                   |
+| AS-140 a AS-142, AS-144, AS-147                                | Integración HTTP contra PostgreSQL, con control positivo                                                    |
+| AS-143, AS-146, AS-151                                         | Unitario con almacenes, reloj, reconocedor y proveedor falsos                                               |
+| AS-145                                                         | Integración contra PostgreSQL, con control positivo                                                         |
+| AS-148 a AS-150, AS-152                                        | Componente y composable; recorrido F-04 con el audio de prueba                                              |
+| `ASSISTANT_TRANSCRIPT_EMPTY`                                   | `ValidationError`                                                                                           | 422 | No hay transcripción de la que redactar el borrador (AS-086)                             |
+| `ASSISTANT_NOTE_NOT_OPEN`                                      | `ConflictError`                                                                                             | 409 | La atención no tiene la nota 002 abierta en borrador (AS-086, AS-094)                    |
+| `ASSISTANT_DRAFT_INTERRUPTED`                                  | `ExternalServiceError`                                                                                      | 503 | La API se reinició mientras redactaba el borrador (AS-093)                               |
+| `ASSISTANT_DRAFT_FAILED`                                       | `ExternalServiceError`                                                                                      | 503 | El borrador falló por algo que no es del médico: la base, un fallo (AS-093)              |
+| `ASSISTANT_DRAFT_RETRY_LIMIT`                                  | `QuotaExceededError`                                                                                        | 429 | «Volver a pedir» sobre un tramo que ya falló tres veces (AS-093)                         |
+| `ASSISTANT_DRAFT_CANCELLED`                                    | `ConflictError`                                                                                             | 409 | El borrador se canceló: se firmó la nota o el médico dejó de esperarlo (AS-143, AS-147)  |
+| `NOTE_SIGN_WHILE_LISTENING`                                    | `ConflictError`                                                                                             | 409 | Se pidió firmar mientras el asistente escucha la atención (AS-140). Vive en `encounter`  |
+| `NOTE_SIGN_WHILE_DRAFTING`                                     | `ConflictError`                                                                                             | 409 | Se pidió firmar mientras se redacta el borrador de la nota (AS-141). Vive en `encounter` |
+
+| `ASSISTANT_DICTATION_NOT_HEARD` | `ValidationError` | 422 | La grabación del dictado llegó vacía, no se pudo leer o no se oyó ninguna voz (AS-186) |
+| `ASSISTANT_DICTATION_UNAVAILABLE` | `ExternalServiceError` | 503 | `clinica-ai` no puede transcribir: sin reconocedor, sin secreto, caído o sin responder (AS-186) |
 
 ## Niveles de prueba
 

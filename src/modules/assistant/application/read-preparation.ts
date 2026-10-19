@@ -37,6 +37,8 @@ export interface PreparationReadingInput {
   lines: readonly TranscriptLine[];
   encounterId?: string;
   signal?: AbortSignal;
+  /** AS-457. A dictation of whoever measures, not a conversation. */
+  dictated?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export async function readPreparation(
       answer: answer.value,
       lines,
       markers,
+      dictated: input.dictated,
       restore: (phrase) =>
         unshiftDates(
           restorePlaceholders(phrase, cleared.replacements),

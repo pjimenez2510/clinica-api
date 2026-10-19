@@ -235,8 +235,15 @@ export function readPreparationAnswer(input: {
   restore: (text: string) => string;
   /** AS-440. By field, the starts of the sentences whose value was taken back aloud: never a second value. */
   takenBack?: ReadonlyMap<DictatedVitalField, ReadonlySet<number>>;
+  /**
+   * AS-457. A dictation: only whoever measures speaks, so a number whose
+   * phrase names NO sign («ciento veinte de máxima», «le late a setenta y
+   * dos») is the model's to place. One whose phrase names ANOTHER sign is
+   * still held apart (AS-295).
+   */
+  dictated?: boolean;
 }): PreparationProposal {
-  const { answer, markers, restore, lines, takenBack } = input;
+  const { answer, markers, restore, lines, takenBack, dictated } = input;
   const unclear = new Set<DictatedVitalField>();
   const found = new Map<DictatedVitalField, Provenanced<number>[]>();
   const doubts: Doubtful[] = [];
@@ -258,7 +265,9 @@ export function readPreparationAnswer(input: {
       holds(line.text, quote) &&
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
-      ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) &&
+      (dictated
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1]) // prettier-ignore
+        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
         : null;
@@ -495,6 +504,27 @@ function ownedBy(
   // A correction said after it, anywhere in the sentence, takes it back.
   const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
   return !owner.superseded && !whole?.superseded;
+}
+
+/**
+ * AS-457. In a dictation, `ownedBy` or, when nothing before the number names
+ * a sign at all, the model's field. A sign named for another field, or a
+ * number taken back aloud, is never believed.
+ */
+function unnamedOrOwnedBy(
+  field: DictatedVitalField,
+  said: number,
+  quote: string,
+  line: TranscriptLine,
+  before: TranscriptLine | undefined,
+): boolean {
+  const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
+  const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
+  const owner = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
+  const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
+  if (owner?.superseded || whole?.superseded) return false;
+  if (!owner) return true;
+  return owner.fields.some((each) => FIELD_OF[each] === field);
 }
 
 /**

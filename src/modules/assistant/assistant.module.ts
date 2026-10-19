@@ -104,6 +104,10 @@ import {
 } from './application/dictation-transcriber.port';
 import { VitalsDictationService } from './application/vitals-dictation.service';
 import {
+  DICTATION_ASSISTANT_ON,
+  DictationAssistant,
+} from './application/dictation-assistant';
+import {
   LISTENING_VOICEPRINTS,
   VOICEPRINT_ENROLLER,
   VOICEPRINT_STORE,
@@ -391,12 +395,22 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: CLINICAL_HISTORY_CLOCK, useValue: () => new Date() },
     ClinicalHistoryService,
     // AS-180 to AS-186 (B2). The dictated vital signs: clinica-ai transcribes,
-    // a rule reads; no model, nothing kept.
+    // the assistant reads (E27) and the rules when it cannot; nothing kept.
     {
       provide: DICTATION_TRANSCRIBER,
       inject: [ConfigService],
       useFactory: buildDictationTranscriber,
     },
+    // AS-457, AS-458 (E27). The assistant reads the dictation first.
+    {
+      provide: DICTATION_ASSISTANT_ON,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): boolean =>
+        config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true ||
+        (config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true &&
+          config.get('ASSISTANT_DICTATION_REMOTE', { infer: true }) === true),
+    },
+    DictationAssistant,
     VitalsDictationService,
     // AS-310 to AS-314 (E17). «Mi voz»: the voiceprint clinica-ai makes, and
     // the switch the listening reads when it opens.
