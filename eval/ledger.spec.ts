@@ -12,12 +12,7 @@ import { spendingMonthStart } from '../src/modules/assistant/domain/spending.ts'
 import { FakeLlmProvider } from '../src/modules/assistant/infrastructure/fake-llm.provider.ts';
 
 import { caseText } from './case-text.ts';
-import {
-  consultationVitalsCapUsd,
-  EVAL_PROVIDER_CAP_USD,
-  FileAiRunStore,
-  ProviderCapStore,
-} from './ledger.ts';
+import { FileAiRunStore, ProviderCapStore } from './ledger.ts';
 import {
   ceilingFrom,
   EVAL_CEILING_CAP_USD,
@@ -218,14 +213,6 @@ describe('spending of the harness', () => {
     const allowed = new FakeLlmProvider([{ kind: 'answer', text: '{"code":"R51.X"}' }]); // prettier-ignore
     await routingOn(capped(3), allowed, () => now).generate(request);
     expect(allowed.calls).toHaveLength(1);
-  });
-
-  it('AS-098 D-286 §9 gives Gemini one dollar more than its 3.48 USD only for the consultation vitals; every other provider keeps 2', () => {
-    expect(EVAL_PROVIDER_CAP_USD).toBe(2);
-    for (const other of ['anthropic', 'openai', 'fake']) {
-      expect(consultationVitalsCapUsd(other)).toBe(EVAL_PROVIDER_CAP_USD);
-    }
-    expect(consultationVitalsCapUsd('gemini')).toBeCloseTo(3.48 + 1, 6);
   });
 });
 
