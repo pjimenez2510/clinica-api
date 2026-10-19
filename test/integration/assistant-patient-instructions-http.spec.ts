@@ -387,7 +387,7 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     const row = await prisma.patientInstructions.findUniqueOrThrow({ where: { encounterId } }); // prettier-ignore
     const before = { ...(row.delivered as Prisma.JsonObject) };
     delete before.contact;
-    await prisma.patientInstructions.update({ where: { encounterId }, data: { delivered: before } }); // prettier-ignore
+    await prisma.patientInstructions.update({ where: { encounterId }, data: { delivered: before, editedById: row.editedById, editedAt: new Date(row.editedAt.getTime() + 1000) } }); // prettier-ignore
 
     const legacy = await pdfText();
     expect(legacy).toContain(
