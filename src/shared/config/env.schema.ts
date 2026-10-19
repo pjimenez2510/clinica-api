@@ -278,6 +278,15 @@ export const envSchema = z.object({
    * Signos tab at all. Off by default: it is switched on only once the
    * measurement of SC-109 mixes no value in the reserved set.
    */
+  /**
+   * AS-458 (E27). Whether the provider reads the dictated vital signs —
+   * besides `ASSISTANT_ALLOW_REMOTE`. Off by default; off, the rules of AS-181
+   * read them, as they always did.
+   */
+  ASSISTANT_DICTATION_REMOTE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   ASSISTANT_CONSULTATION_VITALS: z
     .enum(['true', 'false'])
     .default('false')

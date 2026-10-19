@@ -778,6 +778,19 @@ consulta no deja nada en Signos.
 AS-180 a AS-187 y AS-196 (el dictado); AS-427 y AS-428 siguen, sin quien los
 pida desde la pantalla.
 
+### E27 — Los signos dictados, leídos por el asistente _(18-10-2026)_
+
+El dictado de E15 nunca tuvo modelo: whisper.cpp transcribe y unas reglas
+leen. Con E26 «Escuchar signos» quedó sólo con esas reglas, y el autor lo
+pidió al revés: «tan solo que la IA no esté funcionando se queda el dictado;
+caso contrario no». Lo transcrito pasa por el lector de la preparación
+(E14, el mismo que propone el motivo), y las reglas leen sólo si él no puede.
+
+**Prueba independiente:** con el proveedor falso, dictar «presión ciento
+veinte sobre ochenta y el pulso en setenta y dos» y recibir la propuesta del
+asistente; con el proveedor caído, recibir la de las reglas sin error.
+**Cubre:** AS-457, AS-458.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3909,6 +3922,23 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   pantalla NO DEBERÁ pedir la lectura de signos de AS-427 ni mostrar en
   Signos nada de lo dicho en la consulta (D-291 §1): AS-437, AS-438 y AS-441
   quedan retirados.
+
+### Los signos dictados, leídos por el asistente (E27)
+
+- **AS-457** — CUANDO se dicten signos y el asistente pueda leerlos (AS-458),
+  el sistema DEBERÁ leer lo transcrito con el lector de la preparación
+  (AS-245 a AS-250: sólo lo que la frase copiada respalda) y proponer sus
+  valores; un signo que el modelo no dio y que las reglas de AS-181 leyeron
+  DEBERÁ completarse con las reglas. SI el modelo falla, no responde dentro
+  del plazo de AS-251 o su respuesta no vale, ENTONCES DEBERÁN leer sólo las
+  reglas, sin error para quien dicta.
+- **AS-458** — Lo dictado DEBERÁ salir hacia el proveedor sólo con
+  `ASSISTANT_ALLOW_REMOTE` y `ASSISTANT_DICTATION_REMOTE` encendidos (o el
+  proveedor falso), con la autorización de grabar del paciente (AS-169),
+  seudonimizado (AS-025) y con su registro de exportación (EN-122); sin
+  cualquiera de ellos, DEBERÁN leer las reglas. El registro de la aplicación
+  DEBERÁ decir quién leyó (asistente o reglas) y cuántos valores, nunca un
+  valor ni una frase (AS-184).
 
 ---
 
