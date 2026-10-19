@@ -212,8 +212,9 @@ function gramsAsDecimals(field: DictatedVitalField, text: string): string {
   return field === 'weightKg' ? text.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma ') : text; // prettier-ignore
 }
 
-/** «kilos con» before the grams: a figure or a hundred. */
-const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+(?:con|y)\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b|cuatrocientos\b|quinientos\b|seiscientos\b|setecientos\b|ochocientos\b|novecientos\b))/iu; // prettier-ignore
+/** «kilos con» before the grams: a figure or a hundred the reader knows. */
+// Only «con»: «70 kilos y 165 de talla» is two readings (revisión M3).
+const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+con\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b))/iu; // prettier-ignore
 
 /** AS-247. The readings a tenth said after its whole belongs to. */
 const TENTHS = new Set<DictatedVitalField | undefined>([

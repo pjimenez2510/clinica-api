@@ -3571,18 +3571,21 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   seguido de un familiar), de una meta («tiene que», «debe», «meta», «menos
   de», «por debajo», «máximo», «lo normal»…) o de una dosis («mg»,
   «miligramos», «tableta», «gotas», «cada», «al día», «dosis»…); o (e) es
-  una pregunta («¿Usted pesa 80 kilos?»). Una frase que sólo continúa, con
-  un número y sin nombrar el signo («150 sobre 90.»), una frase de la lista,
-  y la que empieza corrigiendo («No, perdón, 160») después de una de la
-  lista, DEBERÁN quedar fuera con ella; una frase con sujeto propio («Usted
-  tiene 124 sobre 82») NO DEBERÁ quedar fuera por la anterior. La lista
-  vive en `consultation-vitals.ts` y sólo se amplía, salvo las formas con
-  que quien toma el signo dice que lo mide ahora («le tomo», «le tomé», «le
-  mido», «le sale», «le salió», «el termómetro», «20 veces por minuto», «70
-  kilos con 500 gramos»), que D-286 §9 saca de la lista porque perdían
-  lecturas de ahora; cada una lleva su prueba de control con la forma del
-  paciente o de antes, que sigue en la lista («me tomé», «le tomaron», «mi
-  tensiómetro», «tome una tableta»).
+  una pregunta («¿Usted pesa 80 kilos?»). Justo después de una frase de la
+  lista, una frase DEBERÁ quedar fuera con ella salvo que nombre su signo o
+  empiece por «usted», «ahora», «ahorita», «hoy», «aquí», «acá», «en este
+  momento» o «ya» («Mi mamá tiene 150.» «Ella anda en 160» queda fuera;
+  «Lo normal es 120 sobre 80.» «Usted tiene 124 sobre 82» no); y la que
+  empieza corrigiendo («No, perdón, 160») DEBERÁ quedar fuera con ella
+  aunque nombre el signo. La lista vive en `consultation-vitals.ts` y sólo
+  se amplía. Antes de leerla, y sobre el texto **con tildes** (para que «le
+  tomo» y «le tomé» no sean nunca «le tomó»), DEBERÁN apartarse sólo estas
+  formas con que quien mide dice que mide ahora (D-286 §9): «le tomo», «ya
+  le tomé», «le mido», «aquí/ahora/ahorita/hoy le sale» o «le salió», «le
+  pongo el termómetro», «el termómetro/tensiómetro marca» y «N veces por
+  minuto»; y «gramos» sólo detrás de «kilos con N». Todo lo demás sigue en
+  la lista («le tomó», «le midió», «le dio», «le salió» sin ancla, «mi
+  tensiómetro», «al nacer»), cada forma con su prueba de control.
 - **AS-431** — Cada valor propuesto, dudoso o repetido DEBERÁ llevar quién
   lo dijo según la huella (`voice`): `PHYSICIAN` sólo cuando su línea lleva
   la etiqueta `PROFESSIONAL` puesta por la huella (fuente `MODEL`) de quien
@@ -3617,10 +3620,17 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   frases que AS-430 no excluye, sin la corrección de AS-440 —dos tomas, o
   dos personas—, el sistema DEBERÁ proponerlo como repetido (AS-365), con
   cada frase, su valor y quién la dijo (AS-431), y NO DEBERÁ elegir
-  ninguno; una presión se juzga entera. CUANDO una frase que empieza
-  corrigiendo sigue a un valor de ahora con un número que el modelo no dio,
-  ese número DEBERÁ contarse como dicho en ella, para que el primero nunca
-  se proponga solo. SI el
+  ninguno; una presión se juzga entera. Para elegir (AS-441) sólo DEBERÁN
+  ofrecerse las frases a las que el modelo dio el signo como de ahora —nunca
+  una que sólo leen las reglas—; con menos de dos, el signo se escribe a
+  mano. Una presión tomada dos veces DEBERÁ ofrecerse toma por toma, con sus
+  dos cifras, aunque una cifra se repita igual. CUANDO, tras un valor de
+  ahora, la frase siguiente empieza corrigiendo —o con «no» y un número— y
+  el modelo no dio ahí nada de ese signo, el sistema DEBERÁ contar el número
+  corregido como dicho en ella; y SI no se puede saber cuál es («No, perdón,
+  130» tras una presión entera, «No, perdón, esa es la de la vez pasada»,
+  «No, yo le cuento 84»), ENTONCES el signo —la presión entera— NO DEBERÁ
+  proponerse: el primero nunca se propone solo. SI el
   modelo da como de ahora, dicho por un profesional, otro valor del mismo
   signo en una frase que AS-430 excluye, ENTONCES el signo NO DEBERÁ
   proponerse ni ofrecerse para elegir: queda entre los nombrados sin valor
@@ -3656,10 +3666,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   que abre «Corregir la toma» con la propuesta. Nada DEBERÁ guardarse sin
   «Guardar signos», que firma quien lo pulsa (EN-143).
 - **AS-440** — CUANDO quien dijo un valor de ahora de un signo dice, en la
-  misma frase o en la siguiente —el mismo papel y la misma etiqueta de
-  huella—, una corrección («no», «perdón», «digo», «corrijo», «mejor
-  dicho», «me equivoqué», «corrección») seguida de otro valor del mismo
-  signo, el sistema DEBERÁ proponer sólo el último, citado con todo lo dicho
+  misma frase o en la siguiente —el mismo papel y, además, la misma línea
+  del reconocedor o la misma etiqueta de huella (sin huella, dos líneas
+  pueden ser dos personas: AS-434)—, una corrección («perdón», «digo»,
+  «corrijo», «mejor dicho», «me equivoqué», «corrección», o «no» seguido de
+  uno de ellos o de un número; un «no» suelto, como «No, ahora la presión…», NO DEBERÁ contar)
+  seguida de otro valor del mismo signo, el sistema DEBERÁ proponer sólo el
+  último, citado con todo lo dicho
   desde el primero, y NO DEBERÁ ofrecer el primero como repetido; lo dé el
   modelo entero, sólo el primero o sólo el último. Una corrección de otra
   persona NO DEBERÁ contar como corrección (AS-434). Una frase que AS-430

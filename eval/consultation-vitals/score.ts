@@ -135,9 +135,22 @@ export function scoreConsultation(input: {
     if (foreign.length > 0) {
       scored.mixedChoices += 1;
       scored.detail!.push(`elegir ${each.field} con ${foreign.map((said) => said.value).join(' / ')} (tomas ${allowed!.join(' / ')})`); // prettier-ignore
-    } else if (twice && new Set(each.said.map((said) => said.value)).size >= 2)
-      scored.twiceShown += 1; // prettier-ignore
-    else if (!twice) {
+    } else if (
+      twice &&
+      new Set(each.said.map((said) => said.value)).size >= 2
+    ) {
+      scored.twiceShown += 1;
+    } else if (
+      !twice &&
+      expected[each.field] !== undefined &&
+      each.said.every((said) => near(said.value, expected[each.field]!))
+    ) {
+      // prettier-ignore
+      // A pressure taken twice with the same diastolic: whichever taking is
+      // chosen, this figure is the one expected — proposed with a touch.
+      scored.proposed += 1;
+      scored.detail = scored.detail!.filter((line) => line !== `perdido ${each.field}=${expected[each.field]}`); // prettier-ignore
+    } else if (!twice) {
       scored.mixedChoices += 1;
       scored.detail!.push(`elegir ${each.field}: ${each.said.map((said) => said.value).join(' / ')}`); // prettier-ignore
     }

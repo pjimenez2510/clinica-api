@@ -221,10 +221,18 @@ describe('AS-440 SC-110 what the consultation says that used to be lost (D-286 �
     expect(interpretDictation('Pulso 80, corrección, 84.', { endAtUnknownWord: true }).signs).toEqual({ heartRate: 84 }); // prettier-ignore
   });
 
-  it('SC-110 «respiratoria» and «respira» alone are the breathing, «termómetro» the temperature', () => {
-    expect(interpretDictation('Respiratoria 18.', { endAtUnknownWord: true }).signs).toEqual({ respiratoryRate: 18 }); // prettier-ignore
+  it('revisión G1 a sign named in passing never takes the number of the next one: «sin dificultad respiratoria, 80 de pulso»', () => {
+    expect(interpretDictation('Sin dificultad respiratoria, 80 de pulso.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+    expect(interpretDictation('Respira bien, 37 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+    expect(interpretDictation('Le pongo el termómetro, 38 de pulso.', { endAtUnknownWord: true }).signs).not.toHaveProperty('temperatureC'); // prettier-ignore
+  });
+
+  it('SC-110 «respira» with its number right after it is the breathing', () => {
     expect(interpretDictation('Respira 20 veces por minuto.', { endAtUnknownWord: true }).signs).toEqual({ respiratoryRate: 20 }); // prettier-ignore
-    expect(interpretDictation('El termómetro marca 36.9.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 36.9 }); // prettier-ignore
+  });
+
+  it('revisión M3 «quinientos» of a dose is not a number of the reading: «Temperatura 38, le doy paracetamol de quinientos»', () => {
+    expect(interpretDictation('Temperatura 38, le doy paracetamol de quinientos.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 38 }); // prettier-ignore
   });
 
   it('SC-110 a sign only named, then said with its value, is the value; control positivo: only named, it stays unclear', () => {

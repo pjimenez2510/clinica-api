@@ -113,13 +113,6 @@ const HUNDREDS: Record<string, number> = {
   ciento: 100,
   doscientos: 200,
   trescientos: 300,
-  // «Siete kilos con quinientos» (gramos, D-286 §9).
-  cuatrocientos: 400,
-  quinientos: 500,
-  seiscientos: 600,
-  setecientos: 700,
-  ochocientos: 800,
-  novecientos: 900,
 };
 
 const CORRECTIONS = new Set(['perdon', 'perdone', 'no', 'digo', 'corrijo']);
@@ -759,12 +752,13 @@ function topicAt(
     case 'fc':
     case 'pulso':
       return { topic: 'heartRate', length: 1 };
-    // «Respiratoria 18», «respira 20 veces por minuto» (D-286 §9).
     case 'fr':
     case 'respiracion':
-    case 'respiratoria':
-    case 'respira':
       return { topic: 'respiratoryRate', length: 1 };
+    // «Respira 20 veces por minuto»: only with its number right after it;
+    // «respira bien, 37 de temperatura» names no reading (revisión G1).
+    case 'respira':
+      return tokens[at + 1]?.kind === 'number' ? { topic: 'respiratoryRate', length: 1 } : null; // prettier-ignore
     case 'saturacion':
     case 'saturando':
     case 'satura':
@@ -775,11 +769,8 @@ function topicAt(
         topic: 'oxygenSaturation',
         length: next === 'de' && wordAt(tokens, at + 2) === 'oxigeno' ? 3 : 1,
       };
-    // «Le pongo el termómetro: 36.9» (D-286 §9). The patient's own («mi
-    // termómetro») is left out by the consultation's closed list.
     case 'temperatura':
     case 'temp':
-    case 'termometro':
       if (next === 'axilar') {
         return { topic: 'temperatureAxillaryC', length: 2 };
       }

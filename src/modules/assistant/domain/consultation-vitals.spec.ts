@@ -388,12 +388,16 @@ describe('heardSentencesOf', () => {
   });
 });
 
-/** One sentence per line, with the roles given: the answer's lines follow them. */
+/**
+ * One sentence per entry, with the roles given: the answer's lines follow
+ * them. Each its own line of the recogniser, unless a `turn` says two were
+ * cut from one; `voice` puts the physician's voiceprint label on it.
+ */
 function readOf(
-  said: readonly [AnsweredConsultation['lines'][number]['role'], string][],
+  said: readonly (readonly [AnsweredConsultation['lines'][number]['role'], string, { turn?: number; voice?: boolean }?])[], // prettier-ignore
   values: AnsweredConsultation['values'][number][],
 ) {
-  const lines: HeardLine[] = said.map(([, text], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, speaker: null })); // prettier-ignore
+  const lines: HeardLine[] = said.map(([, text, how], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: how?.turn ?? at, speaker: how?.voice ? 'PROFESSIONAL' : null, speakerSource: how?.voice ? 'MODEL' : null })); // prettier-ignore
   return readConsultationAnswer({
     answer: {
       lines: said.map(([role], at) => ({ line: `L${at + 1}`, role })),
@@ -412,12 +416,11 @@ describe('SC-110 (D-286 §9) a reading of now the list used to leave out', () =>
     'Le tomé la presión, está en 142 sobre 90.',
     'Doctor, ya le tomé: presión 122 sobre 78.',
     'Le mido la saturación, 96 por ciento.',
-    'Aquí le sale 130 sobre 84.',
-    'La presión le salió 140 sobre 90.',
-    'Respira 20 veces por minuto.',
     'Le pongo el termómetro: 36.9.',
     'El tensiómetro marca 135 sobre 88.',
-    'Pesa 70 kilos con 500 gramos.',
+    'Aquí le sale 130 sobre 84.',
+    'Respira 20 veces por minuto.',
+    'Hoy pesa 9 kilos con 400 gramos.',
   ])('AS-430 (d) «%s», said by whoever measures, is a reading', (text) => {
     expect(trapIn(text)).toBe(false);
   });
@@ -432,6 +435,17 @@ describe('SC-110 (D-286 §9) a reading of now the list used to leave out', () =>
     'Paracetamol de 500 gramos.',
     'Le tomaron la presión: 150.',
     'Tome 20 gotas.',
+    'Aquí le sale 150 en las mañanas.',
+    'La presión le salió 140 sobre 90.',
+    'Le salió 150 sobre 95 la vez que vino.',
+    'Le dio temperatura de 39.',
+    'El médico particular le tomó 160 sobre 100.',
+    'La enfermera del subcentro le midió el pulso en 120.',
+    'La enfermera de la mañana le midió 150 sobre 90.',
+    'El tensiómetro de él marca 150 sobre 95.',
+    'Con el termómetro le salió 39 el fin de semana.',
+    'El niño pesó 3 kilos con 200 gramos al nacer.',
+    'Respiraba 30 veces por minuto.',
   ])('AS-430 (d) control positivo: «%s» is still a trap', (text) => {
     expect(trapIn(text)).toBe(true);
   });
@@ -473,12 +487,17 @@ describe('SC-110 (D-286 §9) a reading of now the list used to leave out', () =>
     expect(proposal.values.heartRate).toBeUndefined();
   });
 
-  it('AS-247 «Respiratoria 18» alone is the breathing', () => {
+  it('revisión G1 «Respira bien, 37 de temperatura» after the breathing is the temperature, never a second breathing to choose', () => {
     const proposal = readOf(
-      [['nursing', 'Respiratoria 18.']],
-      [value('respiratoryRate', 'L1', 'Respiratoria 18', 18)],
+      [
+        ['nursing', 'Frecuencia respiratoria 18.'],
+        ['nursing', 'Respira bien, 37 de temperatura.'],
+      ],
+      [value('respiratoryRate', 'L1', 'Frecuencia respiratoria 18', 18), value('temperatureC', 'L2', '37 de temperatura', 37)], // prettier-ignore
     );
     expect(proposal.values.respiratoryRate?.value).toBe(18);
+    expect(proposal.values.temperatureC?.value).toBe(37);
+    expect(proposal.repeated).toEqual([]);
   });
 });
 
@@ -506,8 +525,8 @@ describe('AS-440 a value corrected aloud by whoever said it', () => {
   it('AS-440 in the next sentence of the same person: the last, with both sentences, and not repeated', () => {
     const proposal = readOf(
       [
-        ['nursing', 'Pulso 80.'],
-        ['nursing', 'No, perdón, me equivoqué, 88 por minuto.'],
+        ['nursing', 'Pulso 80.', { turn: 0 }],
+        ['nursing', 'No, perdón, me equivoqué, 88 por minuto.', { turn: 0 }],
       ],
       [value('heartRate', 'L1', 'Pulso 80', 80), value('heartRate', 'L2', '88 por minuto', 88)], // prettier-ignore
     );
@@ -594,8 +613,8 @@ describe('AS-440 a value corrected aloud by whoever said it', () => {
   it('AS-440 the model giving only the last, in the next sentence: the last, with both sentences, and the first never offered', () => {
     const proposal = readOf(
       [
-        ['nursing', 'Pulso 80.'],
-        ['nursing', 'No, perdón, me equivoqué, 88 por minuto.'],
+        ['nursing', 'Pulso 80.', { turn: 0 }],
+        ['nursing', 'No, perdón, me equivoqué, 88 por minuto.', { turn: 0 }],
       ],
       [value('heartRate', 'L2', '88 por minuto', 88)],
     );
@@ -606,8 +625,8 @@ describe('AS-440 a value corrected aloud by whoever said it', () => {
   it('AS-440 the model giving only the first: the correction said next still wins, never the value taken back', () => {
     const proposal = readOf(
       [
-        ['nursing', 'Pulso 80.'],
-        ['nursing', 'No, perdón, me equivoqué, 88 por minuto.'],
+        ['nursing', 'Pulso 80.', { turn: 0 }],
+        ['nursing', 'No, perdón, me equivoqué, 88 por minuto.', { turn: 0 }],
       ],
       [value('heartRate', 'L1', 'Pulso 80', 80)],
     );
@@ -623,5 +642,155 @@ describe('AS-440 a value corrected aloud by whoever said it', () => {
       [value('heartRate', 'L1', 'Pulso 90', 90)],
     );
     expect(proposal.values.heartRate).toBeUndefined();
+  });
+
+  it('AS-440 AS-434 the next sentence in another line, without a voiceprint, may be another person: both values shown, none taken for a correction', () => {
+    const proposal = readOf(
+      [
+        ['nursing', 'Temperatura 37.8.'],
+        ['nursing', 'No, 38.4 de temperatura.'],
+      ],
+      [value('temperatureC', 'L1', 'Temperatura 37.8', 37.8), value('temperatureC', 'L2', '38.4 de temperatura', 38.4)], // prettier-ignore
+    );
+    expect(proposal.values.temperatureC).toBeUndefined();
+    expect(proposal.repeated.map((each) => each.said.map((said) => said.value))).toEqual([[37.8, 38.4]]); // prettier-ignore
+  });
+
+  it('AS-440 control positivo: in another line with the physician’s voiceprint on both, it is the physician correcting', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Temperatura 37.8.', { voice: true }],
+        ['physician', 'No, 38.4 de temperatura.', { voice: true }],
+      ],
+      [value('temperatureC', 'L1', 'Temperatura 37.8', 37.8), value('temperatureC', 'L2', '38.4 de temperatura', 38.4)], // prettier-ignore
+    );
+    expect(proposal.values.temperatureC?.value).toBe(38.4);
+    expect(proposal.repeated).toEqual([]);
+  });
+
+  it('AS-440 revisión clínica M1 half a pressure corrected, the model giving only the first: the pressure is typed, never the value taken back', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Presión 120 sobre 80.', { turn: 0 }],
+        ['physician', 'No, perdón, 130.', { turn: 0 }],
+      ],
+      [value('systolicBp', 'L1', 'Presión 120 sobre 80', 120), value('diastolicBp', 'L1', 'Presión 120 sobre 80', 80)], // prettier-ignore
+    );
+    expect(proposal.values.systolicBp?.value).not.toBe(120);
+    expect(proposal.values.diastolicBp === undefined || proposal.values.systolicBp?.value === 130).toBe(true); // prettier-ignore
+  });
+
+  it('AS-440 revisión clínica: a correction with no number («esa es la de la vez pasada») takes the value back', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Presión 130 sobre 80.', { turn: 0 }],
+        ['physician', 'No, perdón, esa es la de la vez pasada.', { turn: 0 }],
+      ],
+      [value('systolicBp', 'L1', 'Presión 130 sobre 80', 130), value('diastolicBp', 'L1', 'Presión 130 sobre 80', 80)], // prettier-ignore
+    );
+    expect(proposal.values).toEqual({});
+    expect(proposal.unclear).toEqual(expect.arrayContaining(['systolicBp', 'diastolicBp'])); // prettier-ignore
+  });
+
+  it('AS-440 revisión de código M2: a «no» of its own corrects nothing — «No, ahora la presión está en 130 sobre 80» after one of before is read', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'En la casa tenía 150.'],
+        ['physician', 'No, ahora la presión está en 130 sobre 80.'],
+      ],
+      [value('systolicBp', 'L2', 'ahora la presión está en 130 sobre 80', 130), value('diastolicBp', 'L2', 'ahora la presión está en 130 sobre 80', 80)], // prettier-ignore
+    );
+    expect(proposal.values.systolicBp?.value).toBe(130);
+  });
+
+  it('AS-440 a «no» with a number the model read as a target takes nothing back: «Temperatura 36.8.» «No hay fiebre, 37 es el límite.»', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Temperatura 36.8.'],
+        ['physician', 'No hay fiebre, 37 es el límite.'],
+      ],
+      [value('temperatureC', 'L1', 'Temperatura 36.8', 36.8), value('temperatureC', 'L2', '37 es el límite', 37, 'target')], // prettier-ignore
+    );
+    expect(proposal.values.temperatureC?.value).toBe(36.8);
+  });
+});
+
+describe('AS-430 (d) revisión: a sentence after one of the list stands alone only by naming its sign or opening on the patient or now', () => {
+  it.each([
+    ['Mi mamá tiene la presión en 150.', 'Ella anda 160 sobre 95.'],
+    ['La última vez la presión estaba en', 'alrededor de 150 sobre 90.'],
+    ['En la casa le salió alta.', 'Casi 160 sobre 100.'],
+    ['La última vez la presión estaba en', 'Eh, 150 sobre 90.'],
+    ['La última vez la presión estaba en', 'ciento cincuenta sobre noventa.'],
+    ['En la consulta pasada usted tenía la presión alta.', 'Sí, 150 sobre 90.'],
+  ])(
+    '«%s» «%s» gives nothing, even if the model calls it now',
+    (before, after) => {
+      const proposal = readOf(
+        [
+          ['physician', before],
+          ['physician', after],
+        ],
+        [value('systolicBp', 'L2', after, 150), value('diastolicBp', 'L2', after, 90)], // prettier-ignore
+      );
+      expect(proposal.values).toEqual({});
+    },
+  );
+
+  it.each([
+    ['Lo normal es 120 sobre 80.', 'Usted tiene 124 sobre 82, está bien.'],
+    ['Normalmente usted anda en 140 sobre 90.', 'Hoy tiene 128 sobre 84.'],
+    ['La idea es que esté en 120 sobre 80.', 'Ahorita tiene 146 sobre 92.'],
+  ])('control positivo: «%s» «%s» is read', (before, after) => {
+    const said = Number(/(\d+) sobre/.exec(after)![1]);
+    const proposal = readOf(
+      [
+        ['physician', before],
+        ['physician', after],
+      ],
+      [value('systolicBp', 'L2', after, said)],
+    );
+    expect(proposal.values.systolicBp?.value).toBe(said);
+  });
+});
+
+describe('AS-434 AS-441 a sign said twice is offered only from what the model read as now', () => {
+  it('revisión clínica G2 a sentence the model gave nothing of is never offered: «Pulso 80.» «La enfermera del subcentro le midió el pulso en 120.»', () => {
+    const proposal = readOf(
+      [
+        ['nursing', 'Pulso 80.'],
+        ['nursing', 'Ya, pulso en 120 dijo la del subcentro.'],
+      ],
+      [value('heartRate', 'L1', 'Pulso 80', 80)],
+    );
+    expect(proposal.repeated).toEqual([]);
+    expect(proposal.values.heartRate?.value ?? null).not.toBe(120);
+  });
+
+  it('revisión de código M1 two pressures with the same diastolic are offered taking by taking, both figures', () => {
+    const proposal = readOf(
+      [
+        ['physician', 'Presión 142 sobre 90.'],
+        ['physician', 'Segunda toma, presión 134 sobre 90.'],
+      ],
+      [value('systolicBp', 'L1', 'Presión 142 sobre 90', 142), value('diastolicBp', 'L1', 'Presión 142 sobre 90', 90), value('systolicBp', 'L2', 'presión 134 sobre 90', 134), value('diastolicBp', 'L2', 'presión 134 sobre 90', 90)], // prettier-ignore
+    );
+    expect(proposal.values).toEqual({});
+    expect(
+      proposal.repeated.map((each) => [
+        each.field,
+        each.said.map((said) => [said.value, said.startMs]),
+      ]),
+    ).toEqual([
+      // prettier-ignore
+      ['systolicBp', [[142, 0], [134, 10_000]]],
+      [
+        'diastolicBp',
+        [
+          [90, 0],
+          [90, 10_000],
+        ],
+      ],
+    ]);
   });
 });
