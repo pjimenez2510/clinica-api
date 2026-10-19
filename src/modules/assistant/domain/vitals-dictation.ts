@@ -825,7 +825,8 @@ function readTopic(topic: Topic, said: Token[]): number[] | null {
   // were a weight of 90 and 130 (18-10-2026). Then the sign is typed by hand.
   if (
     corrected.length !== said.length &&
-    (foreignBeforeNumber(said) || foreignBeforeNumber(corrected))
+    (foreignIn(said.slice(0, said.length - corrected.length)) ||
+      foreignBeforeNumber(corrected))
   ) {
     return null;
   }
@@ -867,11 +868,30 @@ function hesitates(said: Token[]): boolean {
   );
 }
 
+/**
+ * What whoever measures says around a reading without it being another one:
+ * where it was taken and to whom it is said («pulso radial», «en reposo»,
+ * «perdón, doctor»).
+ */
+const AROUND_A_READING = new Set(['o', 'bueno', 'eh', 'este', 'ya', 'radial', 'reposo', 'ambiente', 'aire', 'al', 'brazo', 'derecho', 'izquierdo', 'del', 'doctor', 'doctora', 'senora', 'senor', 'senorita', 'licenciada', 'licenciado']); // prettier-ignore
+
+function foreign(token: Token): boolean {
+  return token.kind === 'word' && !STAYS_IN_READING.has(token.text) && !AROUND_A_READING.has(token.text); // prettier-ignore
+}
+
+/**
+ * (Revisión, 4.ª ronda) Anything foreign before a correction: «pulso ochenta
+ * y ocho, ¿tiene fiebre? No, treinta y ocho» was a pulse of 38.
+ */
+function foreignIn(said: Token[]): boolean {
+  return said.some(foreign);
+}
+
 /** A word that belongs to no reading before the first number of `said`. */
 function foreignBeforeNumber(said: Token[]): boolean {
   for (const token of said) {
     if (token.kind === 'number') return false;
-    if (token.kind === 'word' && !STAYS_IN_READING.has(token.text)) return true;
+    if (foreign(token)) return true;
   }
   return false;
 }

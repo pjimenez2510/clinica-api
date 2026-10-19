@@ -25,4 +25,15 @@ describe('AS-181 una corrección corrige sólo su signo', () => {
     expect(readDictatedVitals('frecuencia cardíaca máxima ciento ochenta').signs).toEqual({ heartRate: 180 }); // prettier-ignore
     expect(readDictatedVitals('Tiene ciento veinte de máxima y ochenta de mínima.').signs).toEqual({}); // prettier-ignore
   });
+
+  it('AS-181 (4.ª revisión) una corrección tras algo ajeno al signo lo deja a mano: «¿tiene fiebre? No, treinta y ocho» no es el pulso', () => {
+    expect(readDictatedVitals('Pulso ochenta y ocho, ¿tiene fiebre? No, treinta y ocho').signs.heartRate).toBeUndefined(); // prettier-ignore
+    expect(readDictatedVitals('Temperatura treinta y siete. Mi hijo tuvo treinta y nueve, no, cuarenta.').signs.temperatureC).not.toBe(40); // prettier-ignore
+  });
+
+  it('AS-181 (4.ª revisión) control: dónde se tomó y a quién se le habla no impiden corregir', () => {
+    expect(readDictatedVitals('pulso radial ochenta, perdón, ochenta y dos').signs).toEqual({ heartRate: 82 }); // prettier-ignore
+    expect(readDictatedVitals('frecuencia cardiaca en reposo ochenta, perdón, ochenta y dos').signs).toEqual({ heartRate: 82 }); // prettier-ignore
+    expect(readDictatedVitals('pulso ochenta, perdón doctor, ochenta y cuatro').signs).toEqual({ heartRate: 84 }); // prettier-ignore
+  });
 });

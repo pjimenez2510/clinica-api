@@ -42,15 +42,16 @@ const SAID = 'El corazón le late a setenta y dos. Saturación noventa y siete.'
 const RECORDING = Buffer.from('RIFF\u0000\u0000\u0000\u0000WAVEfmt invented');
 const ANSWER = {
   lines: [
-    { line: 'L1', speaker: 'nursing' },
+    { line: 'L1', speaker: 'patient' },
     { line: 'L2', speaker: 'nursing' },
+    { line: 'L3', speaker: 'nursing' },
   ],
   values: [
-    { field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72, unit: 'none' }, // prettier-ignore
-    { field: 'oxygenSaturation', line: 'L2', quote: 'Saturación noventa y siete', said: 97, unit: 'none' }, // prettier-ignore
+    { field: 'heartRate', line: 'L2', quote: 'le late a setenta y dos', said: 72, unit: 'none' }, // prettier-ignore
+    { field: 'oxygenSaturation', line: 'L3', quote: 'Saturación noventa y siete', said: 97, unit: 'none' }, // prettier-ignore
   ],
   heightPosition: null,
-  complaint: null,
+  complaint: { line: 'L1', toLine: null, quote: 'Me duele la garganta desde ayer', written: 'Dolor de garganta desde ayer' }, // prettier-ignore
 };
 /** What the rules alone read of SAID: the saturation, never «le late a». */
 const BY_RULES = { oxygenSaturation: 97 };
@@ -176,6 +177,11 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
       heard: SAID,
       signs: { heartRate: 72, oxygenSaturation: 97 },
       unclear: [],
+      // AS-459. The reason the patient said, with their sentence.
+      complaint: {
+        text: expect.any(String) as string,
+        quote: expect.stringContaining('Me duele la garganta') as string,
+      },
     });
     expect(generate).toHaveBeenCalledTimes(1);
     expect(await exports()).toBe(1);

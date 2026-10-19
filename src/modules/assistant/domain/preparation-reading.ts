@@ -251,7 +251,9 @@ export function readPreparationAnswer(input: {
   // AS-457. What whoever measures said: a patient's «No, doctor…» corrects
   // nothing of theirs, and a sign the patient names is not said twice.
   const dictation = lines
-    .filter((_, at) => speakers[at] !== 'patient')
+    .filter(
+      (each, at) => speakers[at] !== 'patient' || opensCorrecting(each.text),
+    ) // prettier-ignore
     .map((each) => each.text)
     .join(' ');
 
@@ -538,6 +540,36 @@ const ANY_CORRECTION = /\b(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor
  * another person or of the unborn: what is referred, not measured.
  */
 const NOT_MEASURED_HERE = /\b(?:fetal|fetales|feto|bebe|bebito|casa|domicilio|refiere|refirio|reporta|dice|dijo|segun|tuvo|tenia|estaba|ayer|anoche|antes|hace|anterior|pasado|pasada|mama|papa|esposo|esposa|hijo|hija|hermano|hermana)\b/u; // prettier-ignore
+
+/**
+ * (Revisión, 4.ª ronda) A sentence that opens taking a number back («No,
+ * perdón, ochenta y dos») counts as a correction even when the model gave it
+ * to the patient: a short «No…» is what it takes for the patient's.
+ */
+const OPENS_CORRECTING = /^(?:ah |eh )?(?:no|perdon|perdone|corrijo|digo|mejor dicho)(?: [a-z]+){0,2} (?:\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinti\w*|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento)/u; // prettier-ignore
+
+function opensCorrecting(text: string): boolean {
+  return OPENS_CORRECTING.test(bareWords(text));
+}
+
+/**
+ * AS-457 (revisión, 4.ª ronda). What the rules may read of a conversation:
+ * whoever measures, never the patient (by the model's speakers), and nothing
+ * referred (home, before, another person).
+ */
+export function measuredText(
+  lines: readonly TranscriptLine[],
+  speakers: readonly (Speaker | null)[],
+): string {
+  return lines
+    .filter(
+      (each, at) =>
+        speakers[at] !== 'patient' &&
+        !NOT_MEASURED_HERE.test(bareWords(each.text)),
+    ) // prettier-ignore
+    .map((each) => each.text)
+    .join(' ');
+}
 
 /** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {

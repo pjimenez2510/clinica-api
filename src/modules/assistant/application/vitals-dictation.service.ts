@@ -12,6 +12,7 @@ import {
   DictationNotHeardError,
   DictationUnavailableError,
 } from '../domain/assistant.errors';
+import { measuredText, sentencesOf } from '../domain/preparation-reading';
 import {
   readDictatedVitals,
   type DictatedVitals,
@@ -135,7 +136,19 @@ export class VitalsDictationService {
       signal,
       DICTATION_ROUTE_BUDGET_MS - (Date.now() - startedAt),
     );
-    const read = byAssistant ? mergeDictation(byAssistant, rules) : rules;
+    // A conversation: with the model's speakers, the rules read only what
+    // whoever measures said, never what the patient refers (revisión, 4.ª).
+    const read = byAssistant
+      ? mergeDictation(
+          byAssistant,
+          readDictatedVitals(
+            measuredText(
+              sentencesOf([{ startMs: 0, endMs: Math.round(heard.seconds * 1000), text }]), // prettier-ignore
+              byAssistant.speakers,
+            ),
+          ),
+        )
+      : rules;
     // AS-459. The reason the patient said, as the preparation proposes it.
     const complaint = byAssistant?.complaint
       ? { text: byAssistant.complaint.text, quote: byAssistant.complaint.quote }

@@ -148,4 +148,11 @@ describe('AS-457 la barrera en modo dictado', () => {
     // Control: the same «No» said by whoever measures still takes it back.
     expect(read(said, values, true, []).values.respiratoryRate).toBeUndefined();
   });
+
+  it('AS-457 (4.ª revisión) una corrección de quien mide que el modelo dio al paciente sigue retirando el número', () => {
+    const said =
+      'El corazón le late a setenta y dos. No, perdón, ochenta y dos.';
+    const values = [{ field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }]; // prettier-ignore
+    expect(read(said, values, true, ['L2']).values.heartRate).toBeUndefined();
+  });
 });

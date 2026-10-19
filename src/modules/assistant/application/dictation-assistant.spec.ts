@@ -297,4 +297,33 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(read.complaint?.quote).toContain('Me duele la garganta');
     expect(read.complaint?.text.length).toBeGreaterThan(0);
   });
+
+  it('AS-457 (4.ª revisión) en una conversación, las reglas no leen lo que el paciente cuenta de la casa', async () => {
+    const said =
+      'Pulso noventa. Doctor, anoche tuve temperatura de treinta y nueve.';
+    // Control: the rules over the whole conversation take the home fever.
+    expect(readDictatedVitals(said).signs.temperatureC).toBe(39);
+    const { reader } = assistant({
+      generate: () =>
+        Promise.resolve({
+          value: {
+            lines: [
+              { line: 'L1', speaker: 'nursing' },
+              { line: 'L2', speaker: 'patient' },
+            ],
+            values: [{ field: 'heartRate', line: 'L1', quote: 'Pulso noventa', said: 90, unit: 'none' }], // prettier-ignore
+            heightPosition: null,
+            complaint: null,
+          },
+          runId: 'run-4',
+        }),
+    });
+    const service = new VitalsDictationService(
+      { encounter: () => Promise.resolve(ENCOUNTER) } as unknown as CodingContextReader, // prettier-ignore
+      { transcribe: () => Promise.resolve({ text: said, seconds: 6 }) },
+      reader,
+    );
+    const read = await service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+    expect(read.signs).toEqual({ heartRate: 90 });
+  });
 });

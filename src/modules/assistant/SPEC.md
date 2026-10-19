@@ -2563,9 +2563,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «120/80» y el «110,70» con que whisper escribe «con»; el peso en libras
   pasado a kilos con un decimal; el peso con sus gramos («setenta y dos
   kilos con quinientos» es 72,5); la talla en metros pasada a centímetros;
-  las mitades de la presión por sus nombres de todos los días («la alta» o
-  «máxima», «la baja» o «mínima»); y ante «perdón», «no», «digo», «corrijo»
-  o «mejor dicho» seguidos de un número, lo que viene después.
+  y ante «perdón», «no», «digo», «corrijo» o «mejor dicho» seguidos de un
+  número, lo que viene después, salvo que antes de la corrección, o entre ella
+  y su número, se diga algo ajeno a la lectura: entonces el signo queda para
+  escribirlo a mano. Leída con el asistente (AS-457), las reglas sólo leen las
+  frases de quien mide que no hablan de la casa, de antes ni de otra persona.
 - **AS-182** — SI un signo nombrado no se puede leer con certeza —no se dijo
   un número, se dudó («no sé», «espera», «creo», puntos suspensivos), se
   dijeron dos valores distintos para él, está fuera de lo que una persona
