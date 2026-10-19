@@ -400,6 +400,8 @@ function sheetOf(prompt: string): unknown {
     condition: diagnosis ? [{ text: `Usted tiene ${diagnosis.toLowerCase()}.`, quote: diagnosis }] : [], // prettier-ignore
     avoid: [
       ...linesUnder('Recomendaciones de la receta').map(said),
+      // AS-448. Said again, as a model does: the server takes it out.
+      ...linesUnder('Recomendaciones de la receta').slice(0, 1).map(said),
       ...(plan[0] ? [{ text: 'Tome 2 tabletas cada 6 horas.', quote: plan[0] }] : []), // prettier-ignore
     ],
     warningSigns: linesUnder('Signos de alarma de la receta').map(said),

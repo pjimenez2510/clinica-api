@@ -17,6 +17,12 @@ import {
   vocabularyContext,
   writtenLines,
 } from '../../application/prescription-reading.prompts';
+import {
+  PATIENT_INSTRUCTIONS_PURPOSE,
+  patientInstructionsAnswer,
+  sourceText,
+} from '../../application/patient-instructions.prompts';
+
 import { DemoLlmProvider } from './demo-llm.provider';
 import { DemoPseudonymizer } from './demo.pseudonymizer';
 
@@ -25,7 +31,8 @@ const ask = <
     | typeof problemsAnswer
     | typeof codesAnswer
     | typeof linesAnswer
-    | typeof mappingAnswer,
+    | typeof mappingAnswer
+    | typeof patientInstructionsAnswer,
 >(
   purpose: string,
   prompt: string,
@@ -176,5 +183,15 @@ describe('the libreto in the demonstration (AS-278)', () => {
       expect.objectContaining({ drug: 'amoxicilina', strength: '500 mg', form: 'CAPSULE', doseAmount: 1, doseUnit: 'CAPSULE', frequency: 'EVERY_8_HOURS', durationDays: 7 }), // prettier-ignore
       expect.objectContaining({ drug: 'paracetamol', strength: null, form: null, frequency: 'EVERY_8_HOURS', instructions: 'si tiene fiebre o dolor', quote: 'Paracetamol de 500 cada 8 horas si tiene fiebre o dolor' }), // prettier-ignore
     ]);
+  });
+});
+
+describe('the sheet in the demonstration (AS-448)', () => {
+  it('AS-448 says a recommendation of the receta twice, so the screen shows the repeat taken out', async () => {
+    const prompt = sourceText({ plan: 'Faringitis. Control en una semana.', diagnoses: ['Faringitis aguda'], warningSigns: ['Fiebre que no cede'], advice: ['Tomar abundante líquido.'] }); // prettier-ignore
+
+    const { value } = await new DemoLlmProvider().generate(ask(PATIENT_INSTRUCTIONS_PURPOSE, prompt, patientInstructionsAnswer)); // prettier-ignore
+
+    expect(value.avoid.filter((s) => s.text === 'Tomar abundante líquido.')).toHaveLength(2); // prettier-ignore
   });
 });

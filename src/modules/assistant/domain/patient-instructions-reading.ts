@@ -138,10 +138,55 @@ function namesNoMedicine(
   return !wordsOf(sentence.text).some((word) => medicines.has(word));
 }
 
+/** AS-412 to AS-414. Which barrier a sentence fails, or `null` when it passes. */
+export function failedBarrier(
+  sentence: ProposedSentence,
+  source: string,
+  medicines: ReadonlySet<string>,
+): 'quote' | 'figure' | 'medicine' | null {
+  if (!quoted(sentence.quote, source)) return 'quote';
+  if (!figuresBacked(sentence)) return 'figure';
+  if (!namesNoMedicine(sentence, medicines)) return 'medicine';
+  return null;
+}
+
 /**
- * AS-412 to AS-414. The sentences that pass the three barriers, each section
- * one sentence per line. `medicines`: the words of `proposedWords` that name
- * a medicine of the CNMB or of the receta.
+ * AS-412 to AS-414, AS-448. The sentences of each section that pass the
+ * three barriers and say something their section has not said yet, up to
+ * `mostPerSection`; and how many fell, and how many were repeats.
+ */
+export function keptSentences(
+  proposed: ProposedSheet,
+  source: string,
+  medicines: ReadonlySet<string>,
+  mostPerSection: number,
+): { kept: ProposedSheet; dropped: number; repeated: number } {
+  let dropped = 0;
+  let repeated = 0;
+  const kept = {} as Record<keyof SheetText, ProposedSentence[]>;
+  for (const section of SECTIONS) {
+    kept[section] = [];
+    // AS-448. Within the section only: the same words under the warning
+    // signs are not a repeat of the home care (clinical review).
+    const said = new Set<string>();
+    for (const sentence of proposed[section]) {
+      const passes = failedBarrier(sentence, source, medicines) === null;
+      const saying = sayingOf(sentence.text);
+      if (passes && said.has(saying)) repeated += 1;
+      else if (passes && kept[section].length < mostPerSection) {
+        said.add(saying);
+        kept[section].push(sentence);
+      } else dropped += 1;
+    }
+  }
+  return { kept, dropped, repeated };
+}
+
+/**
+ * AS-412 to AS-414, AS-448, AS-449. The sentences that pass the barriers,
+ * each section one sentence per line, and the colloquial words they say.
+ * `medicines`: the words of `proposedWords` that name a medicine of the CNMB
+ * or of the receta.
  */
 export function backedSheet(
   proposed: ProposedSheet,
@@ -149,29 +194,14 @@ export function backedSheet(
   medicines: ReadonlySet<string>,
   mostPerSection: number,
 ): BackedSheet {
-  let dropped = 0;
-  let repeated = 0;
-  const colloquial = new Set<string>();
+  const { kept, dropped, repeated } = keptSentences(proposed, source, medicines, mostPerSection); // prettier-ignore
   const text = {} as SheetText;
+  const colloquial = new Set<string>();
   for (const section of SECTIONS) {
-    const kept: string[] = [];
-    // AS-448. Within the section only: the same words under the warning
-    // signs are not a repeat of the home care (clinical review).
-    const said = new Set<string>();
-    for (const sentence of proposed[section]) {
-      const passes =
-        quoted(sentence.quote, source) &&
-        figuresBacked(sentence) &&
-        namesNoMedicine(sentence, medicines);
-      const saying = sayingOf(sentence.text);
-      if (passes && said.has(saying)) repeated += 1;
-      else if (passes && kept.length < mostPerSection) {
-        said.add(saying);
-        kept.push(sentence.text.trim());
-        for (const word of colloquialIn(sentence.text)) colloquial.add(word);
-      } else dropped += 1;
+    text[section] = kept[section].map((sentence) => sentence.text.trim()).join('\n'); // prettier-ignore
+    for (const sentence of kept[section]) {
+      for (const word of colloquialIn(sentence.text)) colloquial.add(word);
     }
-    text[section] = kept.join('\n');
   }
   return { text, dropped, repeated, colloquial: [...colloquial] };
 }
