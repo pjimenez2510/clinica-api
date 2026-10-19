@@ -3603,10 +3603,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   coloquiales de su texto —el del médico o el copiado de la receta—
   (`colloquial` de AS-405 y AS-408; revisión clínica M3).
 - **AS-452** — SI una línea de los signos de alarma de las recetas (como
-  las parte AS-407) no queda entera en los signos propuestos por AS-411 —una
-  palabra del signo que no dice ningún signo propuesto desde esa línea, en
-  su cita y en su texto, o una línea que manda a emergencias, al hospital,
-  de inmediato o al 911 cuyos signos ya no lo dicen—, ENTONCES la propuesta
+  las parte AS-407) no queda entera en lo propuesto por AS-411 —una palabra
+  del signo que no dice el texto de ningún signo o «Cuándo volver» citado de
+  esa línea, contada por sus cuatro primeras letras y sin el verbo, el sujeto
+  ni los coloquialismos de AS-449, o una línea que manda a emergencias, al
+  hospital, de inmediato o al 911 cuyos signos ya no lo dicen—, ENTONCES la
+  propuesta
   DEBERÁ añadirla al final de `warningSigns` tal como la escribió el médico
   y decir cuántas (`addedSigns`): la propuesta sustituye la sección entera y
   un signo de la receta no DEBERÁ perderse en ella. Los signos de alarma NO

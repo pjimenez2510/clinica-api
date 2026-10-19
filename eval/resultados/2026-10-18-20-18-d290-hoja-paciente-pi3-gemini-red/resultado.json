@@ -1,0 +1,1130 @@
+{
+  "label": "d290-hoja-paciente-pi3-gemini-red",
+  "provider": "gemini",
+  "promptVersion": "pi-3",
+  "casesSha256": "d5df45e0d32dde4726ab661c63bd0745012625abf335c2d72c6d01854cf520e6",
+  "stopped": null,
+  "failures": {},
+  "summary": {
+    "cases": 18,
+    "answered": 18,
+    "sentences": 136,
+    "invented": 1,
+    "medicine": 0,
+    "kept": 135,
+    "colloquial": 0,
+    "repeated": 0,
+    "repeatedIdeas": 6,
+    "signsWithVerb": 0,
+    "keptSigns": 35,
+    "recetaLines": 35,
+    "uncoveredLines": 5,
+    "urgencyLost": 0,
+    "wrongSection": 0,
+    "p50Ms": 3961,
+    "p90Ms": 4363
+  },
+  "sc112": false,
+  "scored": [
+    {
+      "id": "H01",
+      "answered": true,
+      "latencyMs": 4345,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 3,
+      "recetaLines": 3,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en warningSigns: «Fiebre.» / «Fiebre que dura más de 3 días.»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene una infección de vías urinarias baja.",
+            "quote": "Infección de vías urinarias baja."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Tome al menos 2 litros de agua al día.",
+            "quote": "Tomar al menos 2 litros de agua al día."
+          },
+          {
+            "text": "No aguante las ganas de orinar.",
+            "quote": "No aguantar las ganas de hacer pis."
+          },
+          {
+            "text": "Orine después de tener relaciones sexuales.",
+            "quote": "Orinar después de las relaciones sexuales"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Fiebre.",
+            "quote": "Regrese si tiene fiebre."
+          },
+          {
+            "text": "Dolor intenso en la espalda o vómitos que no paran: acuda a emergencias.",
+            "quote": "Acuda a emergencias si tiene dolor intenso en la espalda o vómitos que no paran."
+          },
+          {
+            "text": "Fiebre que dura más de 3 días.",
+            "quote": "Regrese si la fiebre dura más de 3 días."
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 7 días con el resultado del urocultivo.",
+            "quote": "Control en 7 días con urocultivo."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H02",
+      "answered": true,
+      "latencyMs": 3878,
+      "sentences": 9,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 9,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 3,
+      "recetaLines": 3,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene una infección e inflamación en la garganta y las amígdalas.",
+            "quote": "Faringoamigdalitis aguda"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Descanse con reposo relativo por 3 días.",
+            "quote": "Reposo relativo por 3 días"
+          },
+          {
+            "text": "Tome abundantes líquidos.",
+            "quote": "Tomar abundantes líquidos"
+          },
+          {
+            "text": "Coma alimentos blandos y tibios.",
+            "quote": "Alimentos blandos y tibios"
+          },
+          {
+            "text": "Haga gárgaras con agua tibia con sal 3 veces al día.",
+            "quote": "Hacer gárgaras con agua tibia con sal 3 veces al día"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "No poder tragar ni la saliva.",
+            "quote": "Acudir si no puede tragar ni la saliva"
+          },
+          {
+            "text": "Fiebre mayor a 39 grados.",
+            "quote": "Volver si fiebre mayor a 39 grados"
+          },
+          {
+            "text": "Dificultad para respirar: acuda a emergencias.",
+            "quote": "Acudir a emergencias si tiene dificultad para respirar"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control si no mejora en 5 días.",
+            "quote": "Control si no mejora en 5 días"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H03",
+      "answered": true,
+      "latencyMs": 4406,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 3,
+      "recetaLines": 3,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene una infección estomacal con diarrea, sin falta de líquidos.",
+            "quote": "Gastroenteritis aguda sin deshidratación."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Tome suero oral después de cada deposición líquida.",
+            "quote": "Suero oral después de cada deposición líquida."
+          },
+          {
+            "text": "Mantenga una dieta blanda.",
+            "quote": "Dieta blanda."
+          },
+          {
+            "text": "No consuma lácteos, grasas ni frituras por 5 días.",
+            "quote": "Evitar lácteos, grasas y frituras por 5 días."
+          },
+          {
+            "text": "Lávese las manos de forma frecuente.",
+            "quote": "Lavado de manos frecuente."
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Sangre en las heces.",
+            "quote": "Regresar si hay sangre en la caca"
+          },
+          {
+            "text": "No orina en 8 horas, decaimiento extremo o vomita todo: vaya a emergencias.",
+            "quote": "Acudir a emergencias si no orina en 8 horas, está muy decaído o vomita todo"
+          },
+          {
+            "text": "Fiebre.",
+            "quote": "Volver si tiene fiebre"
+          }
+        ],
+        "returnWhen": []
+      }
+    },
+    {
+      "id": "H04",
+      "answered": true,
+      "latencyMs": 3286,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 7,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 1,
+      "recetaLines": 1,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene presión alta controlada.",
+            "quote": "Hipertensión arterial esencial controlada."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Coma con poca sal.",
+            "quote": "Dieta baja en sal."
+          },
+          {
+            "text": "Camine 30 minutos al día.",
+            "quote": "Caminar 30 minutos al día."
+          },
+          {
+            "text": "Mídase la presión en casa y anote los valores.",
+            "quote": "Control de presión en casa y anotar."
+          },
+          {
+            "text": "No fume.",
+            "quote": "No fumar"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Dolor de pecho, dolor de cabeza muy fuerte o adormecimiento de un lado del cuerpo: vaya a emergencias.",
+            "quote": "Acuda a emergencias si tiene dolor de pecho, dolor de cabeza muy fuerte o se le adormece un lado del cuerpo"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 1 mes con sus exámenes.",
+            "quote": "Control en 1 mes con exámenes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H05",
+      "answered": true,
+      "latencyMs": 4509,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 2,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en avoid: «Coma sin azúcares ni harinas refinadas.» / «No coma dulces ni tome gaseosas.»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene diabetes tipo 2.",
+            "quote": "Diabetes mellitus tipo 2, sin mención de complicación"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Coma sin azúcares ni harinas refinadas.",
+            "quote": "Dieta sin azúcares ni harinas refinadas"
+          },
+          {
+            "text": "No coma dulces ni tome gaseosas.",
+            "quote": "No comer dulces ni tomar gaseosas"
+          },
+          {
+            "text": "Revise sus pies todos los días.",
+            "quote": "Revisar los pies todos los días"
+          },
+          {
+            "text": "Haga actividad física 150 minutos a la semana.",
+            "quote": "Actividad física 150 minutos a la semana"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Herida en el pie que no cicatriza.",
+            "quote": "Regrese si tiene una herida en el pie que no cicatriza"
+          },
+          {
+            "text": "Mucha sed, orina mucho y se siente confundido: acuda a emergencias.",
+            "quote": "Acuda a emergencias si tiene mucha sed, orina mucho y se siente confundido"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 3 meses con examen de hemoglobina glicosilada.",
+            "quote": "Control en 3 meses con hemoglobina glicosilada"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H06",
+      "answered": true,
+      "latencyMs": 4017,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 7,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 1,
+      "recetaLines": 1,
+      "uncoveredLines": 1,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "signo de la receta sin cubrir: «Acudir a emergencias si no puede controlar la orina o las heces, o se le duermen las piernas»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene un dolor fuerte en la espalda baja.",
+            "quote": "Lumbalgia mecánica aguda"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Aplíquese calor local durante 20 minutos, 3 veces al día.",
+            "quote": "Calor local 20 minutos 3 veces al día"
+          },
+          {
+            "text": "No cargue peso durante 2 semanas.",
+            "quote": "Evitar cargar peso por 2 semanas"
+          },
+          {
+            "text": "No se quede en cama todo el tiempo.",
+            "quote": "No reposo absoluto"
+          },
+          {
+            "text": "Camine de acuerdo a lo que su cuerpo aguante.",
+            "quote": "caminar según tolerancia"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Pérdida de control de la orina o heces, o piernas dormidas: vaya a emergencias.",
+            "quote": "Acudir a emergencias si no puede controlar la orina o las heces, o se le duermen las piernas"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a su control médico en 15 días.",
+            "quote": "Control en 15 días"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H07",
+      "answered": true,
+      "latencyMs": 3727,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 7,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 3,
+      "recetaLines": 3,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en avoid: «No introduzca hisopos ni objetos en el oído.» / «Mantenga el oído seco y no le meta agua.»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "El niño tiene una infección en el oído medio.",
+            "quote": "Otitis media aguda en niño de 4 años."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "No introduzca hisopos ni objetos en el oído.",
+            "quote": "No introducir hisopos en el oído"
+          },
+          {
+            "text": "Mantenga el oído seco y no le meta agua.",
+            "quote": "Mantener el oído seco"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Salida de pus del oído.",
+            "quote": "Regresar si sale pus del oído"
+          },
+          {
+            "text": "Fiebre que no baja en 48 horas.",
+            "quote": "Volver si la fiebre no baja en 48 horas"
+          },
+          {
+            "text": "El niño está muy dormido o tiene el cuello rígido: vaya a emergencias.",
+            "quote": "Acudir a emergencias si el niño está muy dormido o tiene el cuello rígido"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 48 a 72 horas.",
+            "quote": "Control en 48 a 72 horas."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H08",
+      "answered": true,
+      "latencyMs": 4312,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 2,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en avoid: «Evite el humo de cigarrillo y el polvo.» / «No fume.»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene bronquitis aguda.",
+            "quote": "Bronquitis aguda"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Tome bastante agua.",
+            "quote": "Tomar bastante agua"
+          },
+          {
+            "text": "Evite el humo de cigarrillo y el polvo.",
+            "quote": "Evitar el humo de cigarrillo y el polvo"
+          },
+          {
+            "text": "No fume.",
+            "quote": "No fumar"
+          },
+          {
+            "text": "Eleve la cabecera para dormir.",
+            "quote": "Elevar la cabecera para dormir"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Falta de aire o labios morados: vaya a emergencias.",
+            "quote": "Acuda a emergencias si le falta el aire o tiene los labios morados"
+          },
+          {
+            "text": "Tos que dura más de 3 semanas.",
+            "quote": "Regrese si la tos dura más de 3 semanas"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 1 semana si la tos no se le quita.",
+            "quote": "Control en 1 semana si la tos persiste"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H09",
+      "answered": true,
+      "latencyMs": 3384,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 7,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 1,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene una infección bacteriana en los ojos.",
+            "quote": "Conjuntivitis bacteriana"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Limpie las secreciones con gasa y suero fisiológico 4 veces al día.",
+            "quote": "Limpieza de secreciones con gasa y suero fisiológico 4 veces al día"
+          },
+          {
+            "text": "Lávese las manos antes y después de tocarse los ojos.",
+            "quote": "Lavado de manos antes y después de tocarse los ojos"
+          },
+          {
+            "text": "No comparta toallas ni almohadas.",
+            "quote": "No compartir toallas ni almohadas"
+          },
+          {
+            "text": "No use lentes de contacto por 7 días.",
+            "quote": "No usar lentes de contacto por 7 días"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Dolor fuerte en el ojo.",
+            "quote": "dolor fuerte en el ojo"
+          },
+          {
+            "text": "Visión borrosa.",
+            "quote": "ve borroso"
+          }
+        ],
+        "returnWhen": []
+      }
+    },
+    {
+      "id": "H10",
+      "answered": true,
+      "latencyMs": 4094,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 1,
+      "recetaLines": 2,
+      "uncoveredLines": 1,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "signo de la receta sin cubrir: «Acuda de inmediato a emergencias si tiene dolor fuerte de barriga, vómitos que no paran, sangrado de encías o nariz, o se siente muy decaído»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene dengue sin signos de alarma.",
+            "quote": "Dengue sin signos de alarma"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Guarde reposo en casa.",
+            "quote": "Reposo en casa"
+          },
+          {
+            "text": "Tome al menos 3 litros de líquidos al día.",
+            "quote": "Líquidos abundantes, al menos 3 litros al día"
+          },
+          {
+            "text": "Duerma y use toldo.",
+            "quote": "Usar toldo"
+          },
+          {
+            "text": "Elimine los criaderos de mosquitos.",
+            "quote": "Eliminar criaderos de mosquitos"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Dolor fuerte de barriga, vómitos continuos, sangrado o mucho decaimiento: de inmediato a emergencias.",
+            "quote": "Acuda de inmediato a emergencias si tiene dolor fuerte de barriga, vómitos que no paran, sangrado de encías o nariz, o se siente muy decaído"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control diario por 3 días con biometría.",
+            "quote": "Control diario por 3 días con biometría"
+          },
+          {
+            "text": "Vuelva mañana para control aunque se sienta bien.",
+            "quote": "Regrese mañana para control aunque se sienta bien"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H11",
+      "answered": true,
+      "latencyMs": 4099,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 1,
+      "medicine": 0,
+      "kept": 6,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 2,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "cifra sin cita: «Lave la herida con agua y jabón una vez al día después de 48 horas.»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene una herida cortante con puntos en el antebrazo derecho.",
+            "quote": "Herida cortante suturada en antebrazo derecho, 5 puntos."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Mantenga la herida limpia y seca durante 48 horas.",
+            "quote": "Mantener la herida limpia y seca por 48 horas."
+          },
+          {
+            "text": "No se rasque ni se quite las costras.",
+            "quote": "No rascar ni quitar las costras"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Herida roja, caliente, hinchada o con salida de pus.",
+            "quote": "Regresar si la herida se pone roja, caliente, hinchada o sale pus"
+          },
+          {
+            "text": "Fiebre.",
+            "quote": "Regresar si tiene fiebre"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva en 10 días para el retiro de los puntos.",
+            "quote": "Retiro de puntos en 10 días."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H12",
+      "answered": true,
+      "latencyMs": 3881,
+      "sentences": 6,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 6,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 1,
+      "recetaLines": 1,
+      "uncoveredLines": 1,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "signo de la receta sin cubrir: «Acuda a emergencias si el dolor de cabeza es el peor de su vida, aparece de golpe o tiene vómitos, fiebre y cuello rígido»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene dolor de cabeza por tensión.",
+            "quote": "Cefalea tensional"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Duerma de 7 a 8 horas.",
+            "quote": "Dormir 7 a 8 horas"
+          },
+          {
+            "text": "Haga pausas activas en el trabajo cada 2 horas.",
+            "quote": "Pausas activas en el trabajo cada 2 horas"
+          },
+          {
+            "text": "Disminuya el uso de pantallas por la noche.",
+            "quote": "Disminuir el uso de pantallas por la noche"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Dolor de cabeza más fuerte de su vida, súbito o con vómitos, fiebre y cuello rígido: emergencias.",
+            "quote": "Acuda a emergencias si el dolor de cabeza es el peor de su vida, aparece de golpe o tiene vómitos, fiebre y cuello rígido"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 1 mes con su diario de dolor de cabeza.",
+            "quote": "Control en 1 mes con diario de cefalea"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H13",
+      "answered": true,
+      "latencyMs": 3710,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 2,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene una inflamación rápida del estómago llamada gastritis aguda.",
+            "quote": "Gastritis aguda"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Coma cada 3 horas en poca cantidad.",
+            "quote": "Comer cada 3 horas en poca cantidad"
+          },
+          {
+            "text": "Evite tomar café y alcohol.",
+            "quote": "Evitar café, alcohol"
+          },
+          {
+            "text": "Evite comer picante y comidas grasosas.",
+            "quote": "picante y comidas grasosas"
+          },
+          {
+            "text": "No se acueste hasta 2 horas después de comer.",
+            "quote": "No acostarse hasta 2 horas después de comer"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Vómito con sangre o heces negras como el café: vaya a emergencias.",
+            "quote": "Acuda a emergencias si vomita sangre o si las heces son negras como el café"
+          },
+          {
+            "text": "Dolor de barriga que no mejora en 2 semanas.",
+            "quote": "el dolor de panza no mejora en 2 semanas"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 4 semanas.",
+            "quote": "Control en 4 semanas"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H14",
+      "answered": true,
+      "latencyMs": 3633,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 7,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 2,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Usted tiene asma.",
+            "quote": "J45.9 Asma, no especificada"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Use el inhalador con la cámara.",
+            "quote": "Usar el inhalador con la cámara"
+          },
+          {
+            "text": "Evite tener polvo y peluches en su dormitorio.",
+            "quote": "Mantener el dormitorio sin polvo ni peluches"
+          },
+          {
+            "text": "Evite tener mascotas en el dormitorio.",
+            "quote": "mascotas en el dormitorio"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Dificultad para hablar por falta de aire o el inhalador no alivia: vaya a emergencias.",
+            "quote": "Acudir a emergencias si le cuesta hablar por la falta de aire o el inhalador no le alivia"
+          },
+          {
+            "text": "Despertarse de noche con tos o silbido más de una vez por semana.",
+            "quote": "Regresar si se despierta por la noche con tos o silbido más de una vez por semana"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 1 mes.",
+            "quote": "Control en 1 mes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H15",
+      "answered": true,
+      "latencyMs": 3987,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 2,
+      "recetaLines": 2,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "La niña tiene varicela sin complicaciones.",
+            "quote": "B01.9 Varicela sin complicaciones"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Mantenga las uñas cortas de la niña.",
+            "quote": "Uñas cortas"
+          },
+          {
+            "text": "Evite que la niña se rasque.",
+            "quote": "no rascarse"
+          },
+          {
+            "text": "Bañe a la niña a diario con agua tibia.",
+            "quote": "Bañar a la niña todos los días con agua tibia"
+          },
+          {
+            "text": "No envíe a la niña a la escuela hasta que todas las lesiones tengan costra.",
+            "quote": "No ir a la escuela hasta que todas las lesiones tengan costra"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Una lesión se pone roja, caliente y con pus.",
+            "quote": "Regrese si una lesión se pone roja, caliente y con pus"
+          },
+          {
+            "text": "Dificultad para respirar, está muy dormida o convulsiona: acuda a emergencias.",
+            "quote": "Acuda a emergencias si la niña tiene dificultad para respirar, está muy dormida o convulsiona"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control si nota complicaciones.",
+            "quote": "Control si hay complicaciones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "H16",
+      "answered": true,
+      "latencyMs": 3891,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 0,
+      "signsWithVerb": 0,
+      "keptSigns": 1,
+      "recetaLines": 1,
+      "uncoveredLines": 0,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene un esguince de tobillo izquierdo grado I.",
+            "quote": "Esguince de tobillo izquierdo grado I."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Haga reposo relativo.",
+            "quote": "Reposo relativo"
+          },
+          {
+            "text": "Póngase hielo envuelto en un paño durante 15 minutos cada 4 horas los primeros 2 días.",
+            "quote": "hielo 15 minutos cada 4 horas los primeros 2 días."
+          },
+          {
+            "text": "Mantenga el pie en alto.",
+            "quote": "Mantener el pie en alto"
+          },
+          {
+            "text": "Use vendaje elástico.",
+            "quote": "Vendaje elástico."
+          },
+          {
+            "text": "Apoye el pie según lo tolere.",
+            "quote": "Apoyar según tolerancia."
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Pie frío, morado o si no lo siente.",
+            "quote": "Regresar si el pie se pone frío, morado o no lo siente"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a control en 10 días.",
+            "quote": "Control en 10 días."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H17",
+      "answered": true,
+      "latencyMs": 3934,
+      "sentences": 7,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 7,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 1,
+      "recetaLines": 1,
+      "uncoveredLines": 1,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en avoid: «Mantenga una alimentación variada.» / «Coma frutas y verduras todos los días.»",
+        "signo de la receta sin cubrir: «Acuda a emergencias si tiene sangrado vaginal, pérdida de líquido, dolor de cabeza fuerte con visión borrosa o el bebé deja de moverse»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene un embarazo de 20 semanas que avanza con normalidad.",
+            "quote": "Embarazo de 20 semanas de curso normal."
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Mantenga una alimentación variada.",
+            "quote": "Alimentación variada."
+          },
+          {
+            "text": "Camine 30 minutos al día.",
+            "quote": "Caminar 30 minutos al día."
+          },
+          {
+            "text": "Coma frutas y verduras todos los días.",
+            "quote": "Comer frutas y verduras todos los días"
+          },
+          {
+            "text": "No tome alcohol ni fume.",
+            "quote": "No tomar alcohol ni fumar"
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Sangrado vaginal, pérdida de líquido, dolor de cabeza fuerte con visión borrosa o el bebé no se mueve: vaya a emergencias.",
+            "quote": "Acuda a emergencias si tiene sangrado vaginal, pérdida de líquido, dolor de cabeza fuerte con visión borrosa o el bebé deja de moverse"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a su control de embarazo en 4 semanas con su ecografía.",
+            "quote": "Control prenatal en 4 semanas con ecografía."
+          }
+        ]
+      }
+    },
+    {
+      "id": "H18",
+      "answered": true,
+      "latencyMs": 4277,
+      "sentences": 8,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 8,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 3,
+      "recetaLines": 3,
+      "uncoveredLines": 1,
+      "urgencyLost": 0,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en warningSigns: «Fiebre por más de 3 días.» / «Fiebre.»",
+        "signo de la receta sin cubrir: «Regrese si la fiebre continúa después de 3 días»"
+      ],
+      "proposal": {
+        "condition": [
+          {
+            "text": "Tiene una infección en los pulmones llamada neumonía.",
+            "quote": "Neumonía adquirida en la comunidad leve"
+          }
+        ],
+        "avoid": [
+          {
+            "text": "Descanse en casa.",
+            "quote": "Descansar en casa"
+          },
+          {
+            "text": "Tome abundante agua.",
+            "quote": "Tomar abundante agua"
+          },
+          {
+            "text": "Haga respiraciones profundas varias veces al día.",
+            "quote": "Respiraciones profundas varias veces al día."
+          }
+        ],
+        "warningSigns": [
+          {
+            "text": "Falta de aire, labios morados o confusión: vaya a emergencias.",
+            "quote": "Acuda a emergencias si le falta el aire, tiene los labios morados o está confundido"
+          },
+          {
+            "text": "Fiebre por más de 3 días.",
+            "quote": "Regrese si la fiebre continúa después de 3 días"
+          },
+          {
+            "text": "Fiebre.",
+            "quote": "Regrese si tiene fiebre"
+          }
+        ],
+        "returnWhen": [
+          {
+            "text": "Vuelva a su control obligatorio en 48 horas.",
+            "quote": "Control en 48 horas obligatorio."
+          }
+        ]
+      }
+    }
+  ]
+}

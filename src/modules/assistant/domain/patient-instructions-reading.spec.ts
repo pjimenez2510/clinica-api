@@ -390,6 +390,43 @@ describe('AS-452 no warning sign of the receta is left out of the proposal (clin
     expect(backed.text.warningSigns.split('\n').at(-1)).toBe(RECETA[0]);
   });
 
+  it('AS-452 the same sign in another form is carried: «se le adormece» as «adormecimiento», «caca» as «heces», a control in «Cuándo volver»', () => {
+    const receta = [
+      'Acuda a emergencias si se le adormece un lado de la cara',
+      'Regresar si hay sangre en la caca',
+      'Regrese mañana para control aunque se sienta bien',
+    ];
+    const backed = backedSheet(
+      sheet({
+        warningSigns: [
+          sign('Adormecimiento de un lado de la cara: vaya a emergencias.', 'emergencias si se le adormece un lado de la cara'), // prettier-ignore
+          sign('Sangre en las heces.', 'sangre en la caca'),
+        ],
+        returnWhen: [sign('Regrese mañana a control aunque ya se sienta bien.', 'Regrese mañana para control aunque se sienta bien')], // prettier-ignore
+      }),
+      `## Signos de alarma de la receta\n${receta.join('\n')}`,
+      new Set(),
+      6,
+      receta,
+    );
+
+    expect(backed.addedSigns).toBe(0);
+  });
+
+  it('AS-452 a sign made vaguer is not carried: «sangrado de encías o nariz» as «sangrados» adds the line (control of the one above)', () => {
+    const receta = ['Acuda de inmediato a emergencias si tiene vómitos que no paran o sangrado de encías o nariz']; // prettier-ignore
+    const backed = backedSheet(
+      sheet({ warningSigns: [sign('Vómitos o sangrados: vaya de inmediato a emergencias.', 'emergencias si tiene vómitos que no paran o sangrado de encías o nariz')] }), // prettier-ignore
+      `## Signos de alarma de la receta\n${receta[0]}`,
+      new Set(),
+      6,
+      receta,
+    );
+
+    expect(backed.addedSigns).toBe(1);
+    expect(backed.text.warningSigns.split('\n').at(-1)).toBe(receta[0]);
+  });
+
   it('AS-452 the other sections keep their cap, counted apart from what the barriers drop', () => {
     const many = Array.from({ length: 8 }, (_, at) => sign(`Haga ${'x'.repeat(at + 2)}.`, 'ardor al orinar')); // prettier-ignore
 

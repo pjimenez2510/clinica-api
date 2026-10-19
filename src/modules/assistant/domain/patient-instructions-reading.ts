@@ -193,12 +193,27 @@ export function keptSentences(
   return { kept, dropped, repeated, beyond };
 }
 
-/** AS-452. Words of a receta sign that say neither the action nor the place: what the sign is. */
+/**
+ * AS-452. Words of a receta sign that are not the sign: the action and the
+ * place (the title and the urgency rule carry them), who has it, verbs a sign
+ * is said around («si la fiebre dura…» is «Fiebre por más de…»), and the
+ * colloquial words `pi-3` changes on purpose («caca» is «heces»).
+ */
 const NOT_THE_SIGN = new Set([
   'acuda', 'acudir', 'regrese', 'regresar', 'vuelva', 'volver', 'consulte',
   'consultar', 'venga', 'tiene', 'tener', 'presenta', 'presentar', 'aparece',
   'emergencia', 'emergencias', 'hospital', 'inmediato', 'inmediata', 'mismo',
+  'puede', 'pone', 'sale', 'dura', 'esta', 'siente', 'sienta', 'hace',
+  'queda', 'sigue', 'cuesta', 'deja', 'mucho', 'mucha', 'muchos', 'muchas',
+  'cuando', 'aunque', 'para', 'como', 'bien', 'nino', 'nina', 'bebe', 'hijo',
+  'hija', 'usted', 'paciente', ...COLLOQUIAL.map(foldText),
 ]); // prettier-ignore
+
+/**
+ * AS-452. A word by its first four letters, so the same sign said in another
+ * form counts: «adormece» and «adormecimiento», «borroso» and «borrosa».
+ */
+const rootOf = (token: string): string => token.slice(0, 4);
 
 /** AS-452. What sends to emergencies or says it cannot wait. */
 const URGENT = ['emergencia', 'emergencias', 'hospital', 'inmediato', 'inmediata', '911']; // prettier-ignore
@@ -208,10 +223,11 @@ const isUrgent = (text: string): boolean => tokensOf(text).some((token) => URGEN
 
 /**
  * AS-452 (clinical review G1, I2). The lines of the receta's warning signs
- * the kept signs do not carry whole: a word of the sign missing from every
- * sign proposed from that line —said in its quote AND in its text, so a
- * reworded sign does not count—, or a line that sends to emergencies whose
- * signs no longer say so. Those go back as the physician wrote them.
+ * the kept signs do not carry whole: a word of the sign missing from the
+ * text of every sign proposed from that line (its quote is in the line), or
+ * a line that sends to emergencies whose signs no longer say so. Those go
+ * back as the physician wrote them. `kept`: the warning signs and «Cuándo
+ * volver», where a control the receta asks for belongs.
  */
 export function recetaSignsLeftOut(
   recetaSigns: readonly string[],
@@ -230,13 +246,9 @@ export function recetaSignCoverage(
   return recetaSigns.map((line) => {
     const lineSays = ` ${sayingOf(line)} `;
     const fromLine = kept.filter((s) => lineSays.includes(` ${sayingOf(s.quote)} `)); // prettier-ignore
-    const carried = new Set(
-      fromLine.flatMap((s) => {
-        const inText = new Set(tokensOf(s.text));
-        return tokensOf(s.quote).filter((token) => inText.has(token));
-      }),
-    );
-    const left = tokensOf(line).some((token) => token.length >= 4 && /\p{L}/u.test(token) && !NOT_THE_SIGN.has(token) && !carried.has(token)); // prettier-ignore
+    // What the patient reads: the text of the signs proposed from this line.
+    const carried = new Set(fromLine.flatMap((s) => tokensOf(s.text).map(rootOf))); // prettier-ignore
+    const left = tokensOf(line).some((token) => token.length >= 4 && /\p{L}/u.test(token) && !NOT_THE_SIGN.has(token) && !carried.has(rootOf(token))); // prettier-ignore
     const urgencyLost = isUrgent(line) && !fromLine.some((s) => isUrgent(s.text)); // prettier-ignore
     return { line, uncovered: left, urgencyLost };
   });
@@ -257,7 +269,7 @@ export function backedSheet(
   recetaSigns: readonly string[],
 ): BackedSheet {
   const { kept, dropped, repeated, beyond } = keptSentences(proposed, source, medicines, mostPerSection); // prettier-ignore
-  const added = recetaSignsLeftOut(recetaSigns, kept.warningSigns);
+  const added = recetaSignsLeftOut(recetaSigns, [...kept.warningSigns, ...kept.returnWhen]); // prettier-ignore
   const text = {} as SheetText;
   const colloquial = new Set<string>();
   for (const section of SECTIONS) {

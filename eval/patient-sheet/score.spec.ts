@@ -40,7 +40,10 @@ describe('AS-450 the sheet harness counts what D-290 asks', () => {
     });
 
     expect(scored).toMatchObject({ answered: true, unquoted: 0, unbackedFigure: 0, colloquial: 0, repeatedIdeas: 0, signsWithVerb: 0, recetaLines: 2, uncoveredLines: 0, urgencyLost: 0, wrongSection: 0, kept: 3 }); // prettier-ignore
-    expect(scored.proposal.warningSigns).toEqual(['Fiebre.', 'Dolor intenso en la espalda: vaya a emergencias.']); // prettier-ignore // prettier-ignore
+    expect(scored.proposal.warningSigns.map((s) => s.text)).toEqual([
+      'Fiebre.',
+      'Dolor intenso en la espalda: vaya a emergencias.',
+    ]); // prettier-ignore // prettier-ignore
     expect(passes(summariseSheets([scored]))).toBe(true);
   });
 

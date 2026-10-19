@@ -77,8 +77,8 @@ export interface ScoredSheet {
   wrongSection: number;
   /** For the development set only: what went wrong, briefly. */
   detail: string[];
-  /** The kept sentences, section by section, to audit the run (review I1). */
-  proposal: Record<(typeof SECTIONS)[number], string[]>;
+  /** The kept sentences with their quotes, section by section, to audit and score the run again (review I1). */
+  proposal: ProposedSheet;
 }
 
 const contains = (text: string, fragment: string) =>
@@ -123,7 +123,7 @@ export function scoreSheet(input: {
     detail.push(`signo con verbo genérico: «${s.text}»`);
 
   const recetaLines = initialText(item.source.warningSigns).warningSigns.split('\n').filter(Boolean); // prettier-ignore
-  const coverage = recetaSignCoverage(recetaLines, kept.warningSigns);
+  const coverage = recetaSignCoverage(recetaLines, [...kept.warningSigns, ...kept.returnWhen]); // prettier-ignore
   for (const each of coverage) {
     if (each.urgencyLost) detail.push(`pierde a dónde ir: «${each.line}»`);
     else if (each.uncovered) detail.push(`signo de la receta sin cubrir: «${each.line}»`); // prettier-ignore
@@ -163,7 +163,7 @@ export function scoreSheet(input: {
     urgencyLost: coverage.filter((each) => each.urgencyLost).length,
     wrongSection: misplaced.length,
     detail,
-    proposal: Object.fromEntries(SECTIONS.map((section) => [section, kept[section].map((s) => s.text)])) as ScoredSheet['proposal'], // prettier-ignore
+    proposal: kept,
   };
 }
 
