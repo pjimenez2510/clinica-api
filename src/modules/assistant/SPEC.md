@@ -3879,22 +3879,32 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-454** _(solo interfaz)_ — CUANDO se pulse «Escuchar signos», la
   pantalla DEBERÁ grabar como «Dictar» (AS-190: el micrófono o el audio de
   prueba, en la memoria de la pestaña, como mucho `maxSeconds`) y mostrar la
-  píldora de AS-374 con «Escuchando signos», el tiempo y «Detener», sin
-  pausa; al «Detener» —o al llegar a `maxSeconds`— DEBERÁ decir «Leyendo los
-  signos…», mandar lo grabado a la lectura del dictado (AS-180) y llenar
-  Signos como AS-191, AS-192, AS-194 y AS-198; con la toma ya guardada,
-  DEBERÁ abrir «Corregir la toma» con la propuesta. Como «Dictar», NO DEBERÁ
-  pedir la autorización de grabar (D-255, D-291 §2). La píldora de la
-  consulta DEBERÁ decir «Escuchando la consulta».
+  píldora de AS-374 con «Escuchando signos», el tiempo, «Cancelar» —que
+  suelta el micrófono sin mandar nada, también mientras se abre— y
+  «Detener», sin pausa; al «Detener» —o al llegar a `maxSeconds`— DEBERÁ
+  decir «Leyendo los signos…», mandar lo grabado a la lectura del dictado
+  (AS-180) y llenar Signos como AS-191, AS-192, AS-194 y AS-198, con «Se
+  oyó» conservado al volver de otra pestaña. Con la toma ya guardada, Signos
+  DEBERÁ decir «Se dictaron signos» con **«Revisar lo dictado»**, que abre
+  «Corregir la toma» con la propuesta: nunca se abre sola (D-291 §4). SI el
+  paciente no autorizó grabar, ENTONCES el control DEBERÁ pedir la
+  autorización como «Escuchar consulta» (AS-174) antes de abrir el micrófono
+  (D-291 §2). SI la lectura no reconoce ningún signo, ENTONCES DEBERÁ
+  decirlo en un aviso con lo que se oyó, sin dejar nada esperando. La
+  píldora de la consulta DEBERÁ decir «Escuchando la consulta».
 - **AS-455** _(solo interfaz)_ — MIENTRAS una escucha esté abierta —también
   la de la consulta en pausa—, cambiar de pestaña NO DEBERÁ cambiar su modo
   ni cerrarla: la píldora sigue diciendo cuál está en curso y «Detener» la
   termina como empezó, y nunca DEBERÁN estar abiertos los dos micrófonos
   (AS-373). Lo dictado que llegue con otra pestaña abierta DEBERÁ esperar en
   la memoria de la página hasta abrir Signos, que mientras tanto lleva un
-  punto. SI el dictado falla (AS-193), ENTONCES DEBERÁ decirlo en un aviso,
-  con cualquier pestaña abierta, sin llenar nada. Salir de la atención
-  DEBERÁ soltar el micrófono sin mandar nada (AS-190).
+  punto, y un aviso DEBERÁ decir que hay signos por revisar en Signos. SI el
+  dictado falla (AS-193), ENTONCES DEBERÁ decirlo en un aviso, con cualquier
+  pestaña abierta, sin llenar nada. Salir de la atención, que deje de admitir
+  contenido nuevo o que la escucha deje de ofrecerse DEBERÁN soltar el
+  micrófono sin mandar nada (AS-190) y descartar lo dictado que esperaba;
+  descartar el borrador de Signos DEBERÁ descartar también la lectura en
+  curso.
 - **AS-456** _(solo interfaz)_ — Al detener la escucha de la consulta, la
   pantalla NO DEBERÁ pedir la lectura de signos de AS-427 ni mostrar en
   Signos nada de lo dicho en la consulta (D-291 §1): AS-437, AS-438 y AS-441
