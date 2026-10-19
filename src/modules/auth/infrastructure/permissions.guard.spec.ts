@@ -8,9 +8,14 @@ import { LoggerModule } from 'nestjs-pino';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { ResolvedGrant } from '../../../shared/authorisation/principal';
+import type {
+  Principal,
+  ResolvedGrant,
+} from '../../../shared/authorisation/principal';
 import {
   CURRENT_USER,
+  OwnAccount,
+  PRINCIPAL,
   REQUIRED_PERMISSION_KEY,
   RequirePermission,
 } from '../../../shared/http/auth.decorators';
@@ -143,6 +148,28 @@ class AnyOfAtSiteController {
 }
 
 /**
+ * OR-044. La propia cuenta: sin rol que exigir, pero con el principal
+ * publicado, porque «mis sedes» lo necesita para saber dónde trabaja quien
+ * llama. Devuelve lo que el guard dejó en el contexto.
+ */
+@Controller('own')
+class OwnAccountController {
+  constructor(private readonly cls: ClsService) {}
+
+  @Get()
+  @OwnAccount()
+  read(): { userId: string | null; sites: string[] | 'all' | null } {
+    const principal = this.cls.get<Principal | undefined>(PRINCIPAL);
+    if (!principal) return { userId: null, sites: null };
+    const held = principal.sitesHeld();
+    return {
+      userId: principal.userId,
+      sites: typeof held === 'symbol' ? 'all' : held,
+    };
+  }
+}
+
+/**
  * Ocupa el sitio de `JwtAuthGuard`: publica los claims en el contexto cuando
  * la petición dice traer sesión, y no publica nada cuando no.
  *
@@ -213,6 +240,7 @@ describe('PermissionsGuard, cerrado por defecto', () => {
         AnyOfController,
         NoneOfController,
         AnyOfAtSiteController,
+        OwnAccountController,
       ],
       providers: [
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
@@ -309,6 +337,14 @@ describe('PermissionsGuard, cerrado por defecto', () => {
     const response = await withSession(`/sites/${NORTE}/patients`).expect(200);
 
     expect(response.body).toEqual({ reached: true });
+  });
+
+  it('OR-044 una ruta de la propia cuenta pasa sin permiso y con el principal publicado', async () => {
+    // LA MUTACIÓN QUE CAZA: volver al `return true` sin publicar nada. La
+    // ruta seguiría abriendo, y «mis sedes» respondería con un 500.
+    const response = await withSession('/own').expect(200);
+
+    expect(response.body).toEqual({ userId: USER, sites: [NORTE] });
   });
 
   it('AU-054 (afinado): «cualquiera de» deja pasar a quien trae uno, y rechaza a quien no trae ninguno', async () => {

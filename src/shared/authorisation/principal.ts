@@ -103,6 +103,28 @@ export class Principal {
   }
 
   /**
+   * OR-044. Sites where the caller holds ANY permission — where they work —,
+   * for the interface's active-site switcher.
+   *
+   * NOT AN AUTHORISATION ANSWER. Holding `billing:read` at a site does not
+   * open its agenda: every route still asks `sitesFor` its own permission.
+   * An empty array means a session with no grant at any site.
+   */
+  sitesHeld(): typeof ALL_SITES | string[] {
+    // A role left with no permission opens nothing there: not a place to
+    // offer in the switcher, where every screen would answer «sin acceso».
+    const working = this.grants.filter((grant) => grant.permissions.length > 0);
+    if (working.some((grant) => grant.siteId === null)) return ALL_SITES;
+    return [
+      ...new Set(
+        working
+          .map((grant) => grant.siteId)
+          .filter((siteId): siteId is string => siteId !== null),
+      ),
+    ];
+  }
+
+  /**
    * AU-011. A global grant (`siteId: null`) covers every site; otherwise the
    * site must be named by a grant holding this permission.
    */

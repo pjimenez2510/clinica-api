@@ -111,6 +111,21 @@ paso falta y lleva a su pantalla.
 
 **Solo interfaz:** OR-037 a OR-043.
 
+### O6 — Una sede activa para toda la aplicación _(P1, 18-10-2026)_
+
+D-288: la sede se elige una vez, en el menú lateral junto a la cuenta, y las
+pantallas de trabajo la siguen sin filtro propio. Reportes y administración
+conservan su elección, que empieza en la activa. Una sola ruta nueva: las
+sedes de quien tiene la sesión, con nombre, porque las listas que ya existen
+piden `agenda:read` o `site:read` y caja no tiene ninguno de los dos en común.
+
+**Prueba independiente:** con una cuenta de dos sedes, cambiar de sede en el
+menú y ver la agenda, el tablero y la caja de la otra sin tocar nada más; con
+una cuenta de una sola sede, ver su nombre y ningún selector.
+**Cubre:** OR-044 a OR-052.
+
+**Solo interfaz:** OR-045 a OR-052.
+
 ---
 
 ## Requisitos
@@ -384,6 +399,69 @@ paso falta y lleva a su pantalla.
   a 1280 y a 375 px.
   > Visto en `evidencias/fix-f07-aviso-critico-destino/F-07-30…`: «Abrir» del
   > aviso de un crítico caía sobre el botón del tema.
+
+### Una sede activa para toda la aplicación (REQ-153; D-288)
+
+- **OR-044** — CUANDO quien tiene la sesión pida sus sedes
+  (`GET /organization/my-sites`), el sistema DEBERÁ devolver, ordenadas por
+  nombre, las sedes ACTIVAS donde tiene algún permiso —todas las activas si
+  alguno de sus permisos es global; un rol sin permisos no cuenta—, cada una con su `id`, su nombre y si tiene
+  horario hoy en ella: una regla de horario activa de su ficha de profesional,
+  del día de la semana de hoy y vigente hoy, con «hoy» el día de la clínica
+  (`America/Guayaquil`) según el reloj de la aplicación. La ruta es de la
+  propia cuenta: NO DEBERÁ aceptar un usuario ni una sede de la petición, ni
+  devolver más datos de la sede que el nombre.
+  > Las listas que ya existen piden `agenda:read` (`GET /agenda/sites`) o
+  > `site:read` (`GET /organization/sites`), que caja no tiene en común: sin
+  > esta ruta, el selector de una cajera no tendría nombres que mostrar.
+- **OR-045** — La sede activa DEBERÁ resolverse así, entre las de OR-044: la
+  recordada en este equipo para esta cuenta, si sigue entre las suyas; si no,
+  la primera donde tiene horario hoy; si no, la primera de la lista. DEBERÁ
+  recordarse en el navegador por cuenta, guardando sólo el identificador de la
+  sede, y CUANDO se elija en una pestaña, las demás pestañas del mismo equipo
+  DEBERÁN pasar a ella (D-289 §3: lo recordado gana al horario de hoy).
+- **OR-046** — CUANDO la sesión tenga más de una sede, el menú lateral DEBERÁ
+  mostrar junto a la cuenta un selector con la sede activa y las demás, usable
+  también con el menú plegado a iconos y, a 375 px, dentro del menú del
+  teléfono; CUANDO tenga una sola, DEBERÁ mostrar su nombre como rótulo, sin
+  control; SIN sedes, NO DEBERÁ mostrar nada.
+- **OR-047** — La agenda, el tablero del día, el panel, la facturación y las
+  notas de crédito DEBERÁN mostrar la sede activa y NO DEBERÁN ofrecer un
+  filtro de sede propio. CUANDO cambie la sede activa, DEBERÁN releer lo de la
+  nueva sede y conservar el resto de su estado (día, vista, pestaña),
+  descartando sólo lo que pertenece a la sede anterior (profesional,
+  especialidad, columnas, paciente elegido en caja, y en la agenda los
+  diálogos abiertos). MIENTRAS la sede activa no esté resuelta NO DEBERÁN
+  mostrarse vacías, y SI no se pudieron leer las sedes, ENTONCES DEBERÁN
+  decirlo con «Reintentar»; sin sedes asignadas, DEBERÁN decirlo.
+  > Las colas de órdenes, resultados y críticos no la siguen: no tienen sede
+  > y juntan todas las de la sesión, y filtrarlas por la sede activa
+  > escondería un crítico de otra sede (D-289 §1, pendiente de confirmar).
+- **OR-048** — CUANDO una pantalla de OR-047 se abra con `?sede=` en la
+  dirección (un enlace, «volver atrás»), DEBERÁ fijar esa sede como activa si
+  está entre las de OR-044, y quitar `sede` de la dirección en cualquier caso;
+  esas pantallas NO DEBERÁN volver a escribir `sede` en la dirección.
+  > Que la dirección mande sólo en esa pantalla dejaría al menú diciendo una
+  > sede y a la pantalla mostrando otra.
+- **OR-049** — SI la sede activa no está entre las que una pantalla de OR-047
+  concede para su permiso, ENTONCES la pantalla DEBERÁ decir que en esa sede
+  no tiene acceso a ella y que puede cambiar de sede en el menú, y NO DEBERÁ
+  pedir sus datos ni mostrar los de otra sede.
+- **OR-050** — Una atención, una orden o una cuenta de caja abiertas DEBERÁN
+  seguir mostrando su propia sede, y NO DEBERÁN cambiar CUANDO cambie la sede
+  activa.
+- **OR-051** — Los reportes (calidad del asistente, tiempo por tarea), la
+  administración (horarios, parámetros) y la pantalla de pared de la sala de
+  espera DEBERÁN conservar su propia elección de sede, que empieza en la sede
+  activa —o, si su permiso no la cubre, en la primera de las suyas que cubra—
+  CUANDO la dirección no traiga otra, y NO DEBERÁN pedir nada hasta saberla;
+  la sala NO DEBERÁ cambiar la sede activa (D-289 §2);
+  «Todas las sedes», donde la pantalla la ofrece, sólo para quien tiene el
+  permiso de la pantalla en todas. Los campos de formulario donde la sede es un
+  dato (la sede de una regla de horario, el alcance de un permiso) no cambian.
+- **OR-052** — CUANDO cambien los permisos de la sesión o su lista de sedes y
+  la sede activa deje de estar entre las suyas, el sistema DEBERÁ pasar a la
+  que dicta OR-045, sin mostrar un error.
 
 ## Códigos de error
 

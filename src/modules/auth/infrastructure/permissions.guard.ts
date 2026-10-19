@@ -100,8 +100,12 @@ export class PermissionsGuard implements CanActivate {
     }
 
     // Acting on one's own account carries no role dimension: signing out and
-    // changing your own password are not things a role grants.
+    // changing your own password are not things a role grants. The principal
+    // is still published when there is a session (OR-044): «my sites» needs to
+    // know where the caller works, and that is resolved here and nowhere else.
     if (this.reflector.getAllAndOverride<boolean>(OWN_ACCOUNT_KEY, targets)) {
+      const claims = this.cls.get<AccessTokenClaims | undefined>(CURRENT_USER);
+      if (claims) this.cls.set(PRINCIPAL, await this.principalOf(claims));
       return true;
     }
 
@@ -144,10 +148,7 @@ export class PermissionsGuard implements CanActivate {
     // Permissions are resolved HERE, not carried in the token: once a role's
     // permissions are editable, a token would keep granting a permission that
     // was revoked until it expired.
-    const principal = new Principal(
-      claims.sub,
-      await this.roles.resolve(claims.grants),
-    );
+    const principal = await this.principalOf(claims);
 
     if (!anyOf.some((permission) => principal.can(permission))) {
       this.logger.warn(
@@ -202,5 +203,9 @@ export class PermissionsGuard implements CanActivate {
     // parsing claims again.
     this.cls.set(PRINCIPAL, principal);
     return true;
+  }
+
+  private async principalOf(claims: AccessTokenClaims): Promise<Principal> {
+    return new Principal(claims.sub, await this.roles.resolve(claims.grants));
   }
 }
