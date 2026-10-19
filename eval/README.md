@@ -207,5 +207,5 @@ con «emergencias», y palabras coloquiales del médico— con `readPatientSheet
 misma función de la ruta, y cuenta lo inventado antes de las barreras, los
 coloquialismos propuestos, los repetidos y las ideas dichas dos veces, los signos
 con verbo genérico, las emergencias perdidas y las frases en la sección
-equivocada. El tope de Gemini de este arnés es el de D-290
-(`PATIENT_SHEET_GEMINI_CAP_USD`); los demás arneses siguen con el de D-241.
+equivocada. D-290 dio a Gemini 4,48 USD en total para una sola corrida
+(19 llamadas, 0,038 USD); desde entonces el arnés vuelve al tope de D-241.

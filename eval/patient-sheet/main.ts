@@ -51,14 +51,6 @@ Opciones:
 
 export const DEVELOPMENT = join(CASES_DIR, 'hoja-paciente.json');
 
-/**
- * D-290 (author, 18-10-2026). Gemini may have spent 4.48 USD IN TOTAL in the
- * shared ledger before an attempt of THIS harness: the 3.48 it had plus the
- * one dollar the author approved for this branch and `feat/ia-signos-cobertura`
- * together. Every other harness and provider keeps D-241's.
- */
-export const PATIENT_SHEET_GEMINI_CAP_USD = 4.48;
-
 const print = (line: string): void => void process.stdout.write(`${line}\n`);
 
 /** EV-2. The cases are invented: nothing to clear. */
@@ -107,7 +99,10 @@ async function main(): Promise<void> {
     if (ceilingUsd === undefined) throw new Error('Sin ASSISTANT_MONTHLY_SPEND_CEILING_USD no hay ninguna llamada (AS-017)'); // prettier-ignore
     const ledger = new FileAiRunStore(ledgerDirFrom(process.env));
     const before = new ProviderCapStore(ledger, ledger, measured.name, 0, 0).spentByProvider(); // prettier-ignore
-    const providerCap = measured.name === 'gemini' ? PATIENT_SHEET_GEMINI_CAP_USD : EVAL_PROVIDER_CAP_USD; // prettier-ignore
+    // D-241. D-290 gave Gemini 4.48 USD in total for ONE run of this harness,
+    // shared with `feat/ia-signos-cobertura` (19 calls, 0.038 USD, commit
+    // ba483291); back to the cap since.
+    const providerCap = EVAL_PROVIDER_CAP_USD;
     if (before >= providerCap) throw new Error(`${measured.name} ya gastó su tope de ${providerCap} USD (D-241, D-290)`); // prettier-ignore
     const cap = Math.min(before + budget, providerCap);
     const store = new ProviderCapStore(ledger, ledger, measured.name, cap, ceilingUsd); // prettier-ignore
