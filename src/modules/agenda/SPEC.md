@@ -3027,7 +3027,8 @@ Convertirlo en configuración sería regalar la garantía.
   «Filtros»; la vista (Día o Semana), los profesionales, lo anulado o sin
   asistir (AG-169) y «Bloquear» (AG-037) DEBERÁN ir en un cajón que abre
   «Filtros», y el botón DEBERÁ decir cuántos de ellos no están en su valor de
-  partida. Desde 768 px la barra DEBERÁ seguir como estaba.
+  partida. MIENTRAS la vista sea la semana, la fila DEBERÁ decir de qué
+  profesional es. Desde 768 px la barra DEBERÁ seguir como estaba.
   > Pedido del autor el 18-10-2026, con capturas de su teléfono: la cabecera
   > y los filtros ocupaban media pantalla antes de la primera hora.
 
