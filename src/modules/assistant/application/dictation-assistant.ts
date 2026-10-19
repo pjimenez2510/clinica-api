@@ -124,9 +124,11 @@ export class DictationAssistant {
 }
 
 /**
- * AS-457. The assistant's reading first. A sign it did not give —and did not
- * hold apart as said twice or as naming another sign— is taken from the
- * rules, which read only what they read with certainty (AS-181, AS-182).
+ * AS-457. The assistant's reading first. A sign it did not mention at all is
+ * taken from the rules. One it named but did not believe —unclear, said twice,
+ * or naming another sign— is typed by hand: «setenta y dos kilos con
+ * quinientos» left unclear by the model is 72 for the rules, and 72.5 was said
+ * (real provider, 18-10-2026).
  */
 export function mergeDictation(
   assistant: PreparationProposal,
@@ -137,6 +139,7 @@ export function mergeDictation(
     if (proposed) signs[field as DictatedVitalField] = proposed.value;
   }
   const heldApart = new Set<DictatedVitalField>([
+    ...assistant.unclear,
     ...assistant.doubtful.map((each) => each.field),
     ...(assistant.repeated ?? []).map((each) => each.field),
   ]);
@@ -145,9 +148,9 @@ export function mergeDictation(
     if (signs[key] === undefined && !heldApart.has(key) && value !== undefined)
       signs[key] = value;
   }
-  const unclear = [
-    ...new Set([...assistant.unclear, ...heldApart, ...rules.unclear]),
-  ].filter((field) => signs[field] === undefined);
+  const unclear = [...new Set([...heldApart, ...rules.unclear])].filter(
+    (field) => signs[field] === undefined,
+  );
   const heightPosition =
     assistant.heightPosition?.value ?? rules.heightPosition;
   return {

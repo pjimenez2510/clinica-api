@@ -200,4 +200,24 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(merged.signs.heartRate).toBeUndefined();
     expect(merged.unclear).toEqual(['heartRate']);
   });
+
+  it('AS-457 un signo que el asistente dejó en duda no lo rellenan las reglas (72 por 72,5)', () => {
+    const said = 'Pesa setenta y dos kilos con quinientos.';
+    // Control: the rules read 72 where 72.5 was said.
+    expect(readDictatedVitals(said).signs.weightKg).toBe(72);
+    const merged = mergeDictation(
+      {
+        values: {},
+        heightPosition: null,
+        unclear: ['weightKg'],
+        doubtful: [],
+        repeated: [],
+        complaint: null,
+        speakers: [],
+      },
+      readDictatedVitals(said),
+    );
+    expect(merged.signs.weightKg).toBeUndefined();
+    expect(merged.unclear).toEqual(['weightKg']);
+  });
 });
