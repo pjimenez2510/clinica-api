@@ -241,7 +241,6 @@ export function readPreparationAnswer(input: {
   dictated?: boolean;
 }): PreparationProposal {
   const { answer, markers, restore, lines, takenBack, dictated } = input;
-  const dictation = lines.map((each) => each.text).join(' ');
   const unclear = new Set<DictatedVitalField>();
   const found = new Map<DictatedVitalField, Provenanced<number>[]>();
   const doubts: Doubtful[] = [];
@@ -249,6 +248,12 @@ export function readPreparationAnswer(input: {
     answer.lines.map((each) => [each.line.trim().replace(/^\[|\]$/g, '').toUpperCase(), each.speaker]), // prettier-ignore
   );
   const speakers = lines.map((_, at) => speakerOf.get(`L${at + 1}`) ?? 'other');
+  // AS-457. What whoever measures said: a patient's «No, doctor…» corrects
+  // nothing of theirs, and a sign the patient names is not said twice.
+  const dictation = lines
+    .filter((_, at) => speakers[at] !== 'patient')
+    .map((each) => each.text)
+    .join(' ');
 
   for (const answered of answer.values) {
     const line = lineOf(answered.line, markers);
@@ -264,7 +269,7 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, speakers[at - 1] === 'patient' ? undefined : lines[at - 1], dictation) // prettier-ignore
         : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
@@ -514,10 +519,10 @@ function ownedBy(
 const UNNAMED_CUES: Partial<Record<DictatedVitalField, RegExp>> = {
   systolicBp: /\b(?:maxima|la alta)\b/u,
   diastolicBp: /\b(?:minima|la baja)\b/u,
-  heartRate: /\b(?:late|laten|latidos?|pulsaciones)\b/u,
+  heartRate: /\b(?:late|laten|latiendo|latidos?|pulsaciones)\b/u,
   temperatureC: /\b(?:fiebre|grados|febril)\b/u,
   oxygenSaturation: /\b(?:oxigenacion|oxigeno|satura|saturando)\b/u,
-  respiratoryRate: /\b(?:respira|respiraciones)\b/u,
+  respiratoryRate: /\b(?:respira|respirando|respiracion|respiraciones)\b/u,
 };
 
 /**

@@ -269,4 +269,32 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(read).toBeNull();
     expect(generate).not.toHaveBeenCalled();
   });
+
+  it('AS-459 el motivo que dijo el paciente vuelve con la lectura del asistente', async () => {
+    const said = 'Me duele la garganta desde ayer. Pulso setenta y dos.';
+    const { reader } = assistant({
+      generate: () =>
+        Promise.resolve({
+          value: {
+            lines: [
+              { line: 'L1', speaker: 'patient' },
+              { line: 'L2', speaker: 'nursing' },
+            ],
+            values: [{ field: 'heartRate', line: 'L2', quote: 'Pulso setenta y dos', said: 72, unit: 'none' }], // prettier-ignore
+            heightPosition: null,
+            complaint: { line: 'L1', toLine: null, quote: 'Me duele la garganta desde ayer', written: 'Dolor de garganta desde ayer' }, // prettier-ignore
+          },
+          runId: 'run-3',
+        }),
+    });
+    const service = new VitalsDictationService(
+      { encounter: () => Promise.resolve(ENCOUNTER) } as unknown as CodingContextReader, // prettier-ignore
+      { transcribe: () => Promise.resolve({ text: said, seconds: 6 }) },
+      reader,
+    );
+    const read = await service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+    expect(read.signs).toEqual({ heartRate: 72 });
+    expect(read.complaint?.quote).toContain('Me duele la garganta');
+    expect(read.complaint?.text.length).toBeGreaterThan(0);
+  });
 });

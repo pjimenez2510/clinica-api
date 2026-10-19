@@ -8,13 +8,15 @@ function read(
   said: string,
   values: { field: string; line: string; quote: string; said: number }[],
   dictated: boolean,
+  /** The lines the model says the patient said. */
+  patientLines: string[] = [],
 ) {
   // prettier-ignore
   const lines = sentencesOf([{ startMs: 0, endMs: 6000, text: said }]);
   const { markers } = conversationOf(lines);
   return readPreparationAnswer({
     answer: {
-      lines: lines.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })), // prettier-ignore
+      lines: lines.map((_, at) => ({ line: `L${at + 1}`, speaker: patientLines.includes(`L${at + 1}`) ? ('patient' as const) : ('nursing' as const) })), // prettier-ignore
       values: values.map((each) => ({ ...each, unit: 'none' as const })) as never, // prettier-ignore
       heightPosition: null,
       complaint: null,
@@ -134,5 +136,16 @@ describe('AS-457 la barrera en modo dictado', () => {
     expect(
       read('En casa tuvo fiebre de treinta y nueve.', [{ field: 'temperatureC', line: 'L1', quote: 'fiebre de treinta y nueve', said: 39 }], true).values.temperatureC, // prettier-ignore
     ).toBeUndefined();
+  });
+
+  it('AS-459 AS-457 el «No, doctor» del paciente no anula lo que mide quien escucha, y «está respirando a veinte» vale', () => {
+    const said =
+      'No, doctor, tengo tos desde ayer. Está respirando a veinte por minuto.';
+    const values = [{ field: 'respiratoryRate', line: 'L2', quote: 'respirando a veinte por minuto', said: 20 }]; // prettier-ignore
+    expect(read(said, values, true, ['L1']).values.respiratoryRate?.value).toBe(
+      20,
+    );
+    // Control: the same «No» said by whoever measures still takes it back.
+    expect(read(said, values, true, []).values.respiratoryRate).toBeUndefined();
   });
 });

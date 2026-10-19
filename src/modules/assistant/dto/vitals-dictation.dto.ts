@@ -30,6 +30,12 @@ export const vitalsDictationSchema = z.object({
   unclear: z.array(dictatedField),
   /** AS-253. How the height was taken, when it was said with the height. */
   heightPosition: z.enum(['STANDING', 'LYING']).optional(),
+  /**
+   * AS-459. The reason for the visit the patient said, read by the assistant
+   * as in the preparation (AS-249): its wording and the patient's sentence.
+   * Absent when the rules read alone or the patient said none.
+   */
+  complaint: z.object({ text: z.string(), quote: z.string() }).optional(),
 });
 
 export class VitalsDictationDto extends createZodDto(vitalsDictationSchema) {}

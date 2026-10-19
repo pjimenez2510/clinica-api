@@ -54,6 +54,8 @@ export interface DictationRequester {
 /** AS-180. What one dictation gives back: a proposal, and what it was read from. */
 export interface VitalsDictation extends DictatedVitals {
   heard: string;
+  /** AS-459. The reason for the visit, when the assistant read one. */
+  complaint?: { text: string; quote: string };
 }
 
 /**
@@ -134,6 +136,10 @@ export class VitalsDictationService {
       DICTATION_ROUTE_BUDGET_MS - (Date.now() - startedAt),
     );
     const read = byAssistant ? mergeDictation(byAssistant, rules) : rules;
+    // AS-459. The reason the patient said, as the preparation proposes it.
+    const complaint = byAssistant?.complaint
+      ? { text: byAssistant.complaint.text, quote: byAssistant.complaint.quote }
+      : undefined;
     // AS-458 (AS-184). Who read and how many: never a value or a phrase.
     this.logger.log(
       {
@@ -144,7 +150,7 @@ export class VitalsDictationService {
       },
       'assistant dictation read',
     );
-    return { heard: text, ...read };
+    return { heard: text, ...read, ...(complaint ? { complaint } : {}) };
   }
 
   /**

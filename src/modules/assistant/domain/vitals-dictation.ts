@@ -712,18 +712,6 @@ function misheardPerimeter(word: string | null, next: string | null): string | n
   return next !== null && circumference.includes(next) ? 'perimetro' : word;
 } // prettier-ignore
 
-/** A number right after `from`, or after one linking word («la alta de 120», «la máxima es 140»). */
-function numberFollows(tokens: Token[], from: number): boolean {
-  const first = tokens[from];
-  if (first?.kind === 'number') return true;
-  const word = wordAt(tokens, from);
-  return (
-    word !== null &&
-    ['de', 'en', 'es', 'esta', 'fue', 'era'].includes(word) &&
-    tokens[from + 1]?.kind === 'number'
-  );
-}
-
 function topicAt(
   tokens: Token[],
   at: number,
@@ -741,24 +729,10 @@ function topicAt(
       if (which === 'diastolica') return { topic: 'diastolic', length: 2 + arterial }; // prettier-ignore
       return { topic: 'pressure', length: arterial ? 2 : 1 };
     }
-    // «La máxima ciento veinte, la mínima ochenta»: the halves by their
-    // everyday names. Unnamed, the next sign's «perdón» fell on the one
-    // named before: «pesa setenta kilos, la alta ciento veinte, la baja
-    // ochenta, perdón, la baja noventa» was a weight of 90 (18-10-2026).
     case 'sistolica':
-    case 'maxima':
-      return word === 'maxima' && !numberFollows(tokens, at + 1) ? null : { topic: 'systolic', length: 1 }; // prettier-ignore
+      return { topic: 'systolic', length: 1 };
     case 'diastolica':
-    case 'minima':
-      return word === 'minima' && !numberFollows(tokens, at + 1) ? null : { topic: 'diastolic', length: 1 }; // prettier-ignore
-    case 'la':
-      // Only with its number after it: in «ciento veinte de máxima y ochenta
-      // de mínima» the name comes after, and taking it as a name gave the
-      // systolic the 80 that follows. That form is the assistant's (AS-457).
-      if (!numberFollows(tokens, at + 2)) return null;
-      if (next === 'alta') return { topic: 'systolic', length: 2 };
-      if (next === 'baja') return { topic: 'diastolic', length: 2 };
-      return null;
+      return { topic: 'diastolic', length: 1 };
     case 'perimetro':
     case 'circunferencia':
       if (next === 'cefalico' || next === 'cefalica' || next === 'craneal') {
@@ -844,6 +818,17 @@ function readTopic(topic: Topic, said: Token[]): number[] | null {
   }
 
   const corrected = afterLastCorrection(said);
+  // A correction corrects this sign only when nothing foreign stands between
+  // the sign and its number, nor between the correction and the new one:
+  // «pesa setenta kilos, la alta ciento veinte, la baja ochenta, perdón, la
+  // baja noventa» and «peso. La alta ciento veinte, perdón, ciento treinta»
+  // were a weight of 90 and 130 (18-10-2026). Then the sign is typed by hand.
+  if (
+    corrected.length !== said.length &&
+    (foreignBeforeNumber(said) || foreignBeforeNumber(corrected))
+  ) {
+    return null;
+  }
   const body = TENS_AND_UNIT.has(topic) ? withTensAndUnit(corrected, leastTens(topic)) : corrected; // prettier-ignore
   const numbers = body.filter(
     (token): token is NumberToken => token.kind === 'number',
@@ -880,6 +865,15 @@ function hesitates(said: Token[]): boolean {
       phrase.every((word, offset) => wordAt(said, at + offset) === word),
     ),
   );
+}
+
+/** A word that belongs to no reading before the first number of `said`. */
+function foreignBeforeNumber(said: Token[]): boolean {
+  for (const token of said) {
+    if (token.kind === 'number') return false;
+    if (token.kind === 'word' && !STAYS_IN_READING.has(token.text)) return true;
+  }
+  return false;
 }
 
 /** «80, perdón, 84»: what counts is what comes after the last correction that says a number. */
