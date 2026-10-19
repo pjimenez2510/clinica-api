@@ -723,7 +723,7 @@ arnés da 0 valores mezclados en el reservado.
 **Cubre:** AS-427 a AS-441.
 **Solo servidor:** AS-433 (lo que no se guarda ni llega al log), AS-436 (el
 arnés, fuera del verify) y AS-439 (la guarda de arranque, D-286 §7). La pantalla los ve como AS-437.
-**Solo interfaz:** AS-437, AS-438 y AS-441. Su mitad del servidor es AS-427 a AS-432, AS-434 y AS-440.
+**Solo interfaz:** AS-437, AS-438 y AS-441 (retirados por E26, D-291). Su mitad del servidor es AS-427 a AS-432, AS-434 y AS-440.
 
 ### E25 — La hoja dice qué hacer en casa, con palabras respetuosas y sin repetir _(D-290, 18-10-2026)_
 
@@ -751,6 +751,32 @@ coloquialismos en el set de desarrollo.
 verify).
 **Solo interfaz:** AS-451. Su mitad del servidor es AS-445, AS-446, AS-448 y
 AS-449.
+
+### E26 — Un solo «Escuchar» que cambia con la pestaña _(D-291, 18-10-2026)_
+
+Leer los signos de toda la consulta (E24) propuso 74 de 114 en su reservado
+(64,9 %): el filtro que impide mezclar valores de antes o de otra persona
+descarta frases enteras. Dictarlos (E15) acertó 92 de 92 en el suyo, porque
+quien pulsa dice sólo signos de ahora y de ese paciente. El autor pidió un
+solo botón en la cabecera que diga lo que va a hacer según la pestaña:
+«Escuchar signos» en Signos, que dicta a sus casillas, y «Escuchar consulta»
+en las demás, que escribe la nota como antes de E24.
+
+**Por qué va así:** se reusa el dictado de E15 tal cual —la misma ruta, la
+misma revisión antes de guardar—; lo nuevo es sólo de pantalla: el rótulo,
+que el modo quede fijo hasta «Detener» y que lo dictado espere a Signos si se
+cambió de pestaña. La consulta deja de pedir la lectura de signos de E24, que
+sigue en el servidor tras su interruptor, apagado de fábrica (AS-428).
+**Prueba independiente:** `medico@` abre una atención: en Nota ve «Escuchar
+consulta»; en Signos, «Escuchar signos»; dicta con el audio de prueba, va a
+Nota mientras se graba y la píldora sigue diciendo «Escuchando signos»;
+detiene, vuelve a Signos —con su punto— y ve los signos propuestos, que sólo
+se guardan con «Confirmar lo dictado» y «Guardar signos». La escucha de la
+consulta no deja nada en Signos.
+**Cubre:** AS-453 a AS-456.
+**Solo interfaz:** AS-453, AS-454, AS-455 y AS-456. Su mitad del servidor es
+AS-180 a AS-187 y AS-196 (el dictado); AS-427 y AS-428 siguen, sin quien los
+pida desde la pantalla.
 
 ## Criterios de éxito
 
@@ -3340,7 +3366,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   falta para firmar, cada punto con un enlace a su pestaña, y reemplazar la
   lista «Para firmar» del final de la atención.
 - **AS-373** _(solo interfaz)_ — La atención DEBERÁ tener **un solo control de
-  voz**, en la cabecera y con contorno: «Escuchar», o «Dictar signos» cuando
+  voz**, en la cabecera y con contorno: «Escuchar» —«Escuchar consulta» o
+  «Escuchar signos» según la pestaña (AS-453)—, o «Dictar signos» cuando
   no se ofrece «Escuchar» (D-264). Con la escucha de la consulta ofrecida
   —con el permiso o sin él—, Signos no DEBERÁ añadir otro, y nunca DEBERÁN estar abiertos dos micrófonos a
   la vez (autor, 18-10-2026). SI el paciente no autorizó grabar, ENTONCES el
@@ -3783,7 +3810,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   familiar, metas, dosis, dos valores del mismo signo y dos profesionales— y
   su reservado, escrito antes de medir y leído sólo en totales; y DEBERÁ
   informar SC-109 y SC-110.
-- **AS-437** _(solo interfaz)_ — CUANDO se detenga la escucha de la consulta,
+- **AS-437** _(solo interfaz; retirado por D-291 y AS-456, 18-10-2026)_ — CUANDO se detenga la escucha de la consulta,
   la pantalla DEBERÁ pedir la lectura de AS-427 en paralelo a la nota, sin
   esperar por ella para «Firmar», y guardarla en la memoria de la página hasta
   que se abra Signos; SI falla o responde 404, ENTONCES Signos DEBERÁ quedar
@@ -3792,7 +3819,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   vacía o fallida DEBERÁ deshacer lo que la anterior propuso y nadie
   confirmó. Mientras haya una propuesta sin revisar, la
   pestaña Signos DEBERÁ llevar un punto.
-- **AS-438** _(solo interfaz)_ — Al abrir Signos, la propuesta DEBERÁ llenar
+- **AS-438** _(solo interfaz; retirado por D-291 y AS-456, 18-10-2026)_ — Al abrir Signos, la propuesta DEBERÁ llenar
   **sólo las casillas vacías**, punteada y con su frase y «Médico» cuando
   `voice` es `PHYSICIAN`, como la preparación (AS-257); en una casilla con
   valor —tecleado o ya guardado— NO DEBERÁ tocarla y, si el valor dicho es
@@ -3820,7 +3847,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ retirar nada («Disculpe, ¿me siento?» del paciente). Una frase que AS-430
   deja fuera NO DEBERÁ corregir nada ni corregirse hasta una propuesta.
   La palabra de corrección vale también para «Dictar» (AS-253).
-- **AS-441** _(solo interfaz)_ — CUANDO la lectura de la consulta traiga un
+- **AS-441** _(solo interfaz; retirado por D-291 y AS-456, 18-10-2026)_ — CUANDO la lectura de la consulta traiga un
   signo repetido (AS-434), Signos DEBERÁ dejar su casilla vacía y mostrar
   debajo cada frase con su valor y «Médico» cuando `voice` es `PHYSICIAN`,
   con «Usar N» en cada una; «Usar N» DEBERÁ dejar ese valor como propuesta
@@ -3839,6 +3866,49 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   asistente, aunque la guarda se saltara. El modo de demostración (AS-029),
   que no son las reglas y no sale de la máquina, sí arranca: lo usan los
   recorridos, y no admite producción ni claves.
+
+### 70. Escuchar según la pestaña (D-291, P1)
+
+- **AS-453** _(solo interfaz)_ — MIENTRAS la atención ofrezca la escucha de
+  la consulta (AS-059) y no haya ninguna escucha abierta, el control de voz
+  de la cabecera DEBERÁ decir **«Escuchar signos»** con la pestaña Signos
+  abierta, la cuenta con `vitals:write` y el dictado ofrecido (AS-189,
+  AS-196), y **«Escuchar consulta»** en cualquier otra pestaña o en Signos
+  sin el dictado. Signos NO DEBERÁ mostrar «Dictar signos» ni otro control de
+  voz propio (AS-373).
+- **AS-454** _(solo interfaz)_ — CUANDO se pulse «Escuchar signos», la
+  pantalla DEBERÁ grabar como «Dictar» (AS-190: el micrófono o el audio de
+  prueba, en la memoria de la pestaña, como mucho `maxSeconds`) y mostrar la
+  píldora de AS-374 con «Escuchando signos», el tiempo, «Cancelar» —que
+  suelta el micrófono sin mandar nada, también mientras se abre— y
+  «Detener», sin pausa; al «Detener» —o al llegar a `maxSeconds`— DEBERÁ
+  decir «Leyendo los signos…», mandar lo grabado a la lectura del dictado
+  (AS-180) y llenar Signos como AS-191, AS-192, AS-194 y AS-198, con «Se
+  oyó» conservado al volver de otra pestaña. Con la toma ya guardada, Signos
+  DEBERÁ decir «Se dictaron signos» con **«Revisar lo dictado»**, que abre
+  «Corregir la toma» con la propuesta: nunca se abre sola (D-291 §4). SI el
+  paciente no autorizó grabar, ENTONCES el control DEBERÁ pedir la
+  autorización como «Escuchar consulta» (AS-174) antes de abrir el micrófono
+  (D-291 §2). SI la lectura no reconoce ningún signo, ENTONCES DEBERÁ
+  decirlo en un aviso con lo que se oyó, sin dejar nada esperando. La
+  píldora de la consulta DEBERÁ decir «Escuchando la consulta».
+- **AS-455** _(solo interfaz)_ — MIENTRAS una escucha esté abierta —también
+  la de la consulta en pausa—, cambiar de pestaña NO DEBERÁ cambiar su modo
+  ni cerrarla: la píldora sigue diciendo cuál está en curso y «Detener» la
+  termina como empezó, y nunca DEBERÁN estar abiertos los dos micrófonos
+  (AS-373). Lo dictado que llegue con otra pestaña abierta DEBERÁ esperar en
+  la memoria de la página hasta abrir Signos, que mientras tanto lleva un
+  punto, y un aviso DEBERÁ decir que hay signos por revisar en Signos. SI el
+  dictado falla (AS-193), ENTONCES DEBERÁ decirlo en un aviso, con cualquier
+  pestaña abierta, sin llenar nada. Salir de la atención, que deje de admitir
+  contenido nuevo o que la escucha deje de ofrecerse DEBERÁN soltar el
+  micrófono sin mandar nada (AS-190) y descartar lo dictado que esperaba;
+  descartar el borrador de Signos DEBERÁ descartar también la lectura en
+  curso.
+- **AS-456** _(solo interfaz)_ — Al detener la escucha de la consulta, la
+  pantalla NO DEBERÁ pedir la lectura de signos de AS-427 ni mostrar en
+  Signos nada de lo dicho en la consulta (D-291 §1): AS-437, AS-438 y AS-441
+  quedan retirados.
 
 ---
 
@@ -4012,7 +4082,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-427, AS-428, AS-433 | Integración HTTP contra PostgreSQL, con control positivo |
 | AS-429 a AS-432, AS-434, AS-435, AS-440 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos |
 | AS-436 | Arnés (`eval/`), fuera del verify |
-| AS-437, AS-438, AS-441 | Componente y composable; recorrido F-04 con el audio de prueba y el modo de demostración |
+| AS-437, AS-438, AS-441 | Retirados (AS-456) |
+| AS-453 a AS-456 | Componente y composable; recorrido F-04 con los dos audios de prueba |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |
