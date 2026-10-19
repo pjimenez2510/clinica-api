@@ -173,7 +173,7 @@ describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
 
   it('AS-447 asks with pi-2, which asks for things to do at home, respectful words, one idea a line and the sign without its generic verb', async () => {
     const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
-    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, { generate } as unknown as LlmClient, audit); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, { generate }, audit); // prettier-ignore
 
     await service.propose('enc-1', requester);
 
