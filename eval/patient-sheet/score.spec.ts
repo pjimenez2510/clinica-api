@@ -34,12 +34,13 @@ describe('AS-450 the sheet harness counts what D-290 asks', () => {
         avoid: [{ text: 'Tome 2 litros de agua al día.', quote: 'Tomar al menos 2 litros de agua al día' }], // prettier-ignore
         warningSigns: [
           { text: 'Fiebre.', quote: 'Regrese si tiene fiebre' },
-          { text: 'Dolor fuerte en la espalda: vaya a emergencias.', quote: 'Acuda a emergencias si tiene dolor intenso en la espalda' }, // prettier-ignore
+          { text: 'Dolor intenso en la espalda: vaya a emergencias.', quote: 'Acuda a emergencias si tiene dolor intenso en la espalda' }, // prettier-ignore
         ],
       }),
     });
 
-    expect(scored).toMatchObject({ answered: true, unquoted: 0, unbackedFigure: 0, colloquial: 0, repeatedIdeas: 0, signsWithVerb: 0, emergencyLost: false, wrongSection: 0, kept: 3 }); // prettier-ignore
+    expect(scored).toMatchObject({ answered: true, unquoted: 0, unbackedFigure: 0, colloquial: 0, repeatedIdeas: 0, signsWithVerb: 0, recetaLines: 2, uncoveredLines: 0, urgencyLost: 0, wrongSection: 0, kept: 3 }); // prettier-ignore
+    expect(scored.proposal.warningSigns).toEqual(['Fiebre.', 'Dolor intenso en la espalda: vaya a emergencias.']); // prettier-ignore // prettier-ignore
     expect(passes(summariseSheets([scored]))).toBe(true);
   });
 
@@ -67,7 +68,7 @@ describe('AS-450 the sheet harness counts what D-290 asks', () => {
       }),
     });
 
-    expect(scored).toMatchObject({ unquoted: 1, unbackedFigure: 1, colloquial: 1, repeatedIdeas: 1, signsWithVerb: 1, emergencyLost: false, wrongSection: 1 }); // prettier-ignore
+    expect(scored).toMatchObject({ unquoted: 1, unbackedFigure: 1, colloquial: 1, repeatedIdeas: 1, signsWithVerb: 1, urgencyLost: 0, wrongSection: 1 }); // prettier-ignore
     expect(passes(summariseSheets([scored]))).toBe(false);
   });
 
@@ -78,9 +79,17 @@ describe('AS-450 the sheet harness counts what D-290 asks', () => {
     expect(passes(summary)).toBe(false);
   });
 
-  it('AS-450 the receta sends to emergencies and no proposed sign says so: counted as lost', () => {
-    const scored = scoreSheet({ item: ITEM, text: TEXT, latencyMs: 1, proposed: sheet({ warningSigns: [{ text: 'Dolor fuerte en la espalda.', quote: 'dolor intenso en la espalda' }] }) }); // prettier-ignore
+  it('AS-450 per line of the receta: the one sending to emergencies whose sign no longer says so, and the one left out', () => {
+    const scored = scoreSheet({ item: ITEM, text: TEXT, latencyMs: 1, proposed: sheet({ warningSigns: [{ text: 'Dolor intenso en la espalda.', quote: 'dolor intenso en la espalda' }] }) }); // prettier-ignore
 
-    expect(scored.emergencyLost).toBe(true);
+    expect(scored).toMatchObject({ recetaLines: 2, urgencyLost: 1, uncoveredLines: 1 }); // prettier-ignore
+    expect(summariseSheets([scored])).toMatchObject({ urgencyLost: 1, uncoveredLines: 1 }); // prettier-ignore
+  });
+
+  it('AS-450 «Si la fiebre dura más de 3 días» keeps its limit and is not a sign with a verb (control: «Regrese si…» is)', () => {
+    const signs = (text: string) => scoreSheet({ item: ITEM, text: TEXT, latencyMs: 1, proposed: sheet({ warningSigns: [{ text, quote: 'Regrese si tiene fiebre' }] }) }).signsWithVerb; // prettier-ignore
+
+    expect(signs('Si tiene fiebre.')).toBe(0);
+    expect(signs('Regrese si tiene fiebre.')).toBe(1);
   });
 });

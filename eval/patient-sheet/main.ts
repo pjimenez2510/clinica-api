@@ -82,7 +82,10 @@ async function main(): Promise<void> {
   });
   if (values.ayuda) return print(USAGE);
   const loaded = loadSheetCases(DEVELOPMENT);
-  const cases = loaded.cases.slice(0, values.casos ? Number(values.casos) : Infinity); // prettier-ignore
+  const first = values.casos === undefined ? Infinity : Number(values.casos);
+  if (!Number.isInteger(first) && first !== Infinity) throw new Error('--casos espera un número entero: --casos 1'); // prettier-ignore
+  if (first < 1) throw new Error('--casos espera al menos 1');
+  const cases = loaded.cases.slice(0, first);
 
   let llm: LlmClient;
   let provider: string;
@@ -148,7 +151,7 @@ async function main(): Promise<void> {
   const result = { label, provider, promptVersion: PATIENT_INSTRUCTIONS_PROMPT_VERSION, casesSha256: loaded.sha256, stopped, failures, summary, sc112: passes(summary), scored }; // prettier-ignore
   writeFileSync(join(folder, 'resultado.json'), `${JSON.stringify(result, null, 2)}\n`); // prettier-ignore
 
-  const line = `${summary.answered}/${summary.cases} hojas · frases ${summary.sentences} · inventadas ${summary.invented} · con medicamento ${summary.medicine} · propuestas ${summary.kept} · coloquiales ${summary.colloquial} · repetidas exactas ${summary.repeated} · ideas repetidas ${summary.repeatedIdeas} · signos con verbo ${summary.signsWithVerb}/${summary.keptSigns} · emergencia perdida ${summary.emergencyLost} · sección equivocada ${summary.wrongSection} · p50 ${summary.p50Ms ?? '—'} ms, p90 ${summary.p90Ms ?? '—'} ms · SC-112 ${passes(summary) ? '✓' : '✗'}`; // prettier-ignore
+  const line = `${summary.answered}/${summary.cases} hojas · frases ${summary.sentences} · inventadas ${summary.invented} · con medicamento ${summary.medicine} · propuestas ${summary.kept} · coloquiales ${summary.colloquial} · repetidas exactas ${summary.repeated} · ideas repetidas ${summary.repeatedIdeas} · signos con verbo ${summary.signsWithVerb}/${summary.keptSigns} · líneas de la receta sin cubrir ${summary.uncoveredLines}/${summary.recetaLines} · pierden a dónde ir ${summary.urgencyLost} · sección equivocada ${summary.wrongSection} · p50 ${summary.p50Ms ?? '—'} ms, p90 ${summary.p90Ms ?? '—'} ms · SC-112 ${passes(summary) ? '✓' : '✗'}`; // prettier-ignore
   const details = scored.filter((each) => each.detail.length > 0).map((each) => `- ${each.id}: ${each.detail.join('; ')}`); // prettier-ignore
   writeFileSync(join(folder, 'informe.md'), `# Hoja para el paciente (${label})\n\nProveedor: ${provider} · instrucción ${PATIENT_INSTRUCTIONS_PROMPT_VERSION} · casos ${loaded.sha256.slice(0, 12)}\n\n${line}\n\n${details.join('\n')}\n`); // prettier-ignore
   print(line);

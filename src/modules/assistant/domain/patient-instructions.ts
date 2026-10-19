@@ -12,6 +12,8 @@
  * (AS-411); this file is the only author of «Sus medicamentos».
  */
 
+import { foldText } from './problem-coding';
+
 /** One line of an issued receta (`ACTIVE` or `COMPLETED`), as it is stored. */
 export interface IssuedLine {
   genericName: string;
@@ -161,13 +163,13 @@ export function medicationOf(line: IssuedLine): SheetMedication {
 }
 
 /**
- * AS-448. What a sentence says, for telling a repeat: without case, accents
- * or signs, but with its figures whole — «1,5 litros» is not «15 litros» and
- * «2-3 veces» is not «23 veces» (clinical review).
+ * AS-412, AS-448. What a text says, word by word: without case, accents or
+ * punctuation, but with its figures whole and the signs that change their
+ * meaning — «1,5 litros» is not «15 litros», «2-3 veces» is not «23 veces»,
+ * «> 250» is not «< 250» and «½ vaso» is not «vaso» (clinical review).
  */
 export function sayingOf(text: string): string {
-  const folded = text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
-  return (folded.match(/\d+(?:[.,]\d+)?|\p{L}+/gu) ?? [])
+  return (foldText(text).match(/\d+(?:[.,]\d+)?|\p{N}|[%<>≤≥+]|\p{L}+/gu) ?? []) // prettier-ignore
     .map((token) => token.replace(',', '.'))
     .join(' ');
 }

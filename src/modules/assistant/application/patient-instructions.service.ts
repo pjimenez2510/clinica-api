@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { contactLines } from '../../../shared/domain/patient-contact';
+
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
@@ -20,6 +22,7 @@ import {
   readabilityOf,
   type Readability,
 } from '../domain/patient-instructions-readability';
+import { colloquialIn } from '../domain/patient-instructions-reading';
 import {
   PatientInstructionsNotAvailableError,
   PatientInstructionsStaleError,
@@ -70,8 +73,12 @@ export interface SheetView {
   deliveredAt: Date | null;
   /** AS-418. Delivered from recetas that are no longer the issued ones. */
   outdated: boolean;
-  /** AS-446. Who to turn to when a warning sign shows. */
+  /** AS-446. Who to turn to when a warning sign shows: as handed over, once it was. */
   contact: SheetContact;
+  /** AS-446, AS-451. The lines the PDF prints under the signs, for the screen to say the same. */
+  contactLines: string[];
+  /** AS-449, AS-451. Colloquial words of the list the saved text says, the physician's too. */
+  colloquial: string[];
 }
 
 /**
@@ -156,6 +163,8 @@ export class PatientInstructionsService {
   ): SheetView {
     const text = stored?.text ?? initialText(found.warningSigns);
     const medications = found.lines.map(medicationOf);
+    // AS-446 (review M2). The screen says the contact the paper says.
+    const contact = stored?.delivered?.contact ?? found.contact;
     return {
       encounterId: found.encounterId,
       patientName: found.patientName,
@@ -178,7 +187,13 @@ export class PatientInstructionsService {
       outdated:
         stored?.delivered != null &&
         !sameIds(stored.delivered.prescriptionIds ?? [], found.prescriptionIds),
-      contact: found.contact,
+      contact,
+      contactLines: contactLines(contact),
+      colloquial: [
+        ...new Set(
+          [text.condition, text.avoid, text.warningSigns, text.returnWhen].flatMap(colloquialIn), // prettier-ignore
+        ),
+      ],
     };
   }
 

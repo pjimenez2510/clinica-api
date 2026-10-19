@@ -739,7 +739,9 @@ coloquialismos al médico.
 cómo hacer la conducta, con palabras comunes y sin coloquialismos, y a quién
 llamar si aparece un signo; un título que no casa con su contenido confunde
 más que ninguno. El modelo no deja de citar: las barreras de AS-412 a AS-414
-no cambian, y la red de repetidos sólo quita lo idéntico.
+no cambian, y la red de repetidos sólo quita lo idéntico. La revisión clínica
+añadió que la cita compara también las cifras y que ningún signo de la receta
+se pierde en la propuesta (AS-452).
 **Prueba independiente:** `medico@` abre la hoja y ve «Qué hacer en casa» y,
 bajo los signos, el teléfono y la dirección de la sede; pide la propuesta y no
 ve una frase dos veces; el PDF dice lo mismo. El arnés da 0 inventados y 0
@@ -835,12 +837,13 @@ AS-449.
   registro con su línea, y **0** propuestos sin decirse.
 - **SC-112** — En el set inventado de hojas (`eval/casos/hoja-paciente.json`),
   con el proveedor principal y todas las hojas respondidas, lo que escribe el
-  modelo con `pi-2` trae **0** frases inventadas —sin cita literal o con una
+  modelo con `pi-3` trae **0** frases inventadas —sin cita literal o con una
   cifra que su cita no dice, antes de las barreras que las quitarían— y la
   propuesta, **0** frases con un coloquialismo de la lista de AS-449. Los
-  repetidos, las ideas dichas dos veces, los signos con verbo genérico, los
-  que pierden «emergencias» y las frases en la sección equivocada se informan
-  sin meta (D-290 §5).
+  repetidos, las ideas dichas dos veces, los signos con verbo genérico, las
+  líneas de la receta sin cubrir y las que pierden a dónde ir (antes de la
+  red de AS-452) y las frases en la sección equivocada se informan sin meta
+  (D-290 §5).
 
 ## Supuestos
 
@@ -3487,8 +3490,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   fuente del que sale. NO DEBERÁ proponer medicamentos: la propuesta no tiene
   dónde. Nada se guarda: lo guarda el médico (AS-408).
 - **AS-412** — SI la cita de una frase propuesta no está, palabra por
-  palabra y sin mayúsculas ni tildes, en la fuente de AS-411, ENTONCES la
-  frase NO DEBERÁ proponerse.
+  palabra y cifra por cifra, sin mayúsculas ni tildes, en la fuente de AS-411
+  —«mayor a 38» no está en «mayor a 39»; «38,5» y «38.5» son la misma
+  cifra—, ENTONCES la frase NO DEBERÁ proponerse (revisión clínica G2).
 - **AS-413** — SI una frase propuesta dice una cifra (en dígitos o en letra:
   «3», «tres», «38,5») que no está en su cita, ENTONCES la frase NO DEBERÁ
   proponerse.
@@ -3540,19 +3544,25 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   dirección, «En horario de atención, llame al {teléfono} o venga a
   {dirección}.», sólo con la parte que tenga. Una hoja entregada antes, sin
   contacto guardado, DEBERÁ imprimir el de la sede (D-290 §4, §6; Project
-  RED, «qué hacer si surge un problema»).
+  RED, «qué hacer si surge un problema»). Con la hoja entregada, `contact`
+  DEBERÁ ser el entregado, y la respuesta DEBERÁ llevar esas frases ya
+  compuestas (`contactLines`), las mismas del PDF.
 - **AS-447** — La propuesta de AS-411 DEBERÁ pedirse con la instrucción
-  `pi-2`, y el `ai_run` DEBERÁ llevar esa versión. La instrucción DEBERÁ
+  `pi-3`, y el `ai_run` DEBERÁ llevar esa versión. La instrucción DEBERÁ
   pedir: en «avoid», acciones concretas para hacer en casa, con cuánto y
   cada cuánto si la fuente lo dice, y lo que se evita dicho como acción
   («No …»); palabras comunes y respetuosas, sin coloquialismos ni jerga sin
-  explicar, de usted; una idea por línea, y de dos trozos de la fuente que
-  dicen lo mismo, una sola frase con la versión más precisa; en
-  «warningSigns», el signo sin el verbo genérico («vuelva», «regrese»,
-  «consulte»), pero **conservando** que vaya a emergencias o el plazo
-  cuando la fuente los dice (revisión clínica: el arranque lleva el nivel de
-  atención). Las reglas de cita, cifras, medicamentos y marcadores de AS-411
-  a AS-414 NO DEBERÁN cambiar (D-290 §1–§4; CDC Clear Communication Index,
+  explicar, de usted; una idea por línea, y fuera de los signos de alarma,
+  de dos trozos de la fuente que dicen lo mismo, una sola frase con la
+  versión más precisa que diga la fuente; en «warningSigns», el signo sin el
+  verbo genérico («vuelva», «regrese», «consulte»), pero **conservando** a
+  dónde ir y cuándo cuando la fuente lo dice —emergencias, hospital, de
+  inmediato, 911, un plazo—, los signos que la fuente manda a emergencias
+  juntos en una línea que lo diga, ninguno dejado fuera y ninguno unido a
+  otro que difiera en umbral, plazo o lugar (revisión clínica: el arranque
+  lleva el nivel de atención; G1, I1, I2). `pi-2`, sin estas tres últimas
+  reglas, se midió una vez (SC-112). Las reglas de cita, cifras,
+  medicamentos y marcadores de AS-411 a AS-414 NO DEBERÁN relajarse (D-290 §1–§4; CDC Clear Communication Index,
   «Specific directions» y «Common words»).
 - **AS-448** — SI dos frases propuestas por AS-411 **de la misma sección**
   que pasan AS-412 a AS-414 dicen lo mismo sin contar mayúsculas, tildes ni
@@ -3578,12 +3588,31 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   contar, por sección: frases sin cita literal o con cifra sin cita (las
   quitadas por AS-412 y AS-413), coloquialismos de la lista de AS-449,
   repetidos de AS-448, signos de alarma que empiezan con verbo y frases en
-  una sección que su caso marca como equivocada; e informar SC-112.
+  una sección que su caso marca como equivocada; **por línea de la receta**,
+  las que la propuesta no cubre y las que mandan a emergencias y su signo ya
+  no lo dice (revisión clínica I1, I2), antes de la red de AS-452 que las
+  devuelve; guardar las frases de cada hoja en el resultado; e informar
+  SC-112.
 - **AS-451** _(solo interfaz)_ — La hoja en pantalla DEBERÁ titular las
   secciones como el PDF (AS-445) y mostrar bajo los signos de alarma las
-  mismas frases de contacto de AS-446. Tras la propuesta, DEBERÁ decir
-  cuántas frases repetidas se quitaron (AS-448) y qué palabras coloquiales
-  conviene cambiar (AS-449), junto a las frases quitadas.
+  frases `contactLines` de AS-446, sin componerlas. Tras la propuesta, DEBERÁ
+  decir cuántas frases repetidas se quitaron (AS-448), cuántas no cupieron y
+  cuántos signos de la receta se añadieron tal cual para revisarlos
+  (AS-452), y qué palabras coloquiales conviene cambiar (AS-449), junto a las
+  frases quitadas. Con la hoja guardada, DEBERÁ nombrar también las palabras
+  coloquiales de su texto —el del médico o el copiado de la receta—
+  (`colloquial` de AS-405 y AS-408; revisión clínica M3).
+- **AS-452** — SI una línea de los signos de alarma de las recetas (como
+  las parte AS-407) no queda entera en los signos propuestos por AS-411 —una
+  palabra del signo que no dice ningún signo propuesto desde esa línea, en
+  su cita y en su texto, o una línea que manda a emergencias, al hospital,
+  de inmediato o al 911 cuyos signos ya no lo dicen—, ENTONCES la propuesta
+  DEBERÁ añadirla al final de `warningSigns` tal como la escribió el médico
+  y decir cuántas (`addedSigns`): la propuesta sustituye la sección entera y
+  un signo de la receta no DEBERÁ perderse en ella. Los signos de alarma NO
+  DEBERÁN tener el máximo por sección de AS-411; lo que pasa las barreras y
+  no cabe en las otras secciones DEBERÁ contarse aparte (`beyond`), no en
+  `dropped` (revisión clínica G1).
 
 ### 68. La huella se cierra con el permiso y la etiqueta con la firma (D-269, D-270 §5, LOPDP art. 26)
 

@@ -20,6 +20,10 @@ export interface BackedSheet {
   dropped: number;
   /** AS-448. How many said again what their section already said. */
   repeated: number;
+  /** AS-452. How many passed the barriers but did not fit the section's cap. */
+  beyond: number;
+  /** AS-452. Warning signs of the receta the proposal left out, added as written. */
+  addedSigns: number;
   /** AS-449. The colloquial words the kept sentences say, for the physician. */
   colloquial: string[];
 }
@@ -115,13 +119,15 @@ export function colloquialIn(text: string): string[] {
     .filter((word): word is string => word !== undefined);
 }
 
-/** AS-412. The quote is in the source, word for word, without case or accents. */
+/**
+ * AS-412. The quote is in the source, word for word and figure for figure,
+ * without case or accents: «mayor a 38» is not in «mayor a 39» (clinical
+ * review G2).
+ */
 function quoted(quote: string, source: string): boolean {
-  const folded = foldText(quote);
-  if (folded.length < 2) return false;
-  return ` ${wordsOf(source).join(' ')} `.includes(
-    ` ${wordsOf(quote).join(' ')} `,
-  );
+  const said = sayingOf(quote);
+  if (foldText(quote).length < 2 || said === '') return false;
+  return ` ${sayingOf(source)} `.includes(` ${said} `);
 }
 
 /** AS-413. Every figure of the sentence is in its quote. */
@@ -151,57 +157,115 @@ export function failedBarrier(
 }
 
 /**
- * AS-412 to AS-414, AS-448. The sentences of each section that pass the
- * three barriers and say something their section has not said yet, up to
- * `mostPerSection`; and how many fell, and how many were repeats.
+ * AS-412 to AS-414, AS-448, AS-452. The sentences of each section that pass
+ * the three barriers and say something their section has not said yet; up to
+ * `mostPerSection`, except the warning signs, which have no cap: a sign of
+ * the receta split in seven is seven (clinical review G1). How many fell to
+ * the barriers, how many were repeats and how many did not fit.
  */
 export function keptSentences(
   proposed: ProposedSheet,
   source: string,
   medicines: ReadonlySet<string>,
   mostPerSection: number,
-): { kept: ProposedSheet; dropped: number; repeated: number } {
+): { kept: ProposedSheet; dropped: number; repeated: number; beyond: number } {
   let dropped = 0;
   let repeated = 0;
+  let beyond = 0;
   const kept = {} as Record<keyof SheetText, ProposedSentence[]>;
   for (const section of SECTIONS) {
     kept[section] = [];
+    const most = section === 'warningSigns' ? Infinity : mostPerSection;
     // AS-448. Within the section only: the same words under the warning
     // signs are not a repeat of the home care (clinical review).
     const said = new Set<string>();
     for (const sentence of proposed[section]) {
-      const passes = failedBarrier(sentence, source, medicines) === null;
       const saying = sayingOf(sentence.text);
-      if (passes && said.has(saying)) repeated += 1;
-      else if (passes && kept[section].length < mostPerSection) {
+      if (failedBarrier(sentence, source, medicines) !== null) dropped += 1;
+      else if (said.has(saying)) repeated += 1;
+      else if (kept[section].length >= most) beyond += 1;
+      else {
         said.add(saying);
         kept[section].push(sentence);
-      } else dropped += 1;
+      }
     }
   }
-  return { kept, dropped, repeated };
+  return { kept, dropped, repeated, beyond };
+}
+
+/** AS-452. Words of a receta sign that say neither the action nor the place: what the sign is. */
+const NOT_THE_SIGN = new Set([
+  'acuda', 'acudir', 'regrese', 'regresar', 'vuelva', 'volver', 'consulte',
+  'consultar', 'venga', 'tiene', 'tener', 'presenta', 'presentar', 'aparece',
+  'emergencia', 'emergencias', 'hospital', 'inmediato', 'inmediata', 'mismo',
+]); // prettier-ignore
+
+/** AS-452. What sends to emergencies or says it cannot wait. */
+const URGENT = ['emergencia', 'emergencias', 'hospital', 'inmediato', 'inmediata', '911']; // prettier-ignore
+
+const tokensOf = (text: string): string[] => sayingOf(text).split(' ').filter(Boolean); // prettier-ignore
+const isUrgent = (text: string): boolean => tokensOf(text).some((token) => URGENT.includes(token)); // prettier-ignore
+
+/**
+ * AS-452 (clinical review G1, I2). The lines of the receta's warning signs
+ * the kept signs do not carry whole: a word of the sign missing from every
+ * sign proposed from that line —said in its quote AND in its text, so a
+ * reworded sign does not count—, or a line that sends to emergencies whose
+ * signs no longer say so. Those go back as the physician wrote them.
+ */
+export function recetaSignsLeftOut(
+  recetaSigns: readonly string[],
+  kept: readonly ProposedSentence[],
+): string[] {
+  return recetaSignCoverage(recetaSigns, kept)
+    .filter((each) => each.uncovered || each.urgencyLost)
+    .map((each) => each.line);
+}
+
+/** AS-450, AS-452. Per line of the receta: a word of its sign left out, and whether it lost where to go. */
+export function recetaSignCoverage(
+  recetaSigns: readonly string[],
+  kept: readonly ProposedSentence[],
+): { line: string; uncovered: boolean; urgencyLost: boolean }[] {
+  return recetaSigns.map((line) => {
+    const lineSays = ` ${sayingOf(line)} `;
+    const fromLine = kept.filter((s) => lineSays.includes(` ${sayingOf(s.quote)} `)); // prettier-ignore
+    const carried = new Set(
+      fromLine.flatMap((s) => {
+        const inText = new Set(tokensOf(s.text));
+        return tokensOf(s.quote).filter((token) => inText.has(token));
+      }),
+    );
+    const left = tokensOf(line).some((token) => token.length >= 4 && /\p{L}/u.test(token) && !NOT_THE_SIGN.has(token) && !carried.has(token)); // prettier-ignore
+    const urgencyLost = isUrgent(line) && !fromLine.some((s) => isUrgent(s.text)); // prettier-ignore
+    return { line, uncovered: left, urgencyLost };
+  });
 }
 
 /**
- * AS-412 to AS-414, AS-448, AS-449. The sentences that pass the barriers,
- * each section one sentence per line, and the colloquial words they say.
+ * AS-412 to AS-414, AS-448, AS-449, AS-452. The sentences that pass the
+ * barriers, each section one sentence per line, the receta's warning signs
+ * the proposal left out added as written, and the colloquial words said.
  * `medicines`: the words of `proposedWords` that name a medicine of the CNMB
- * or of the receta.
+ * or of the receta; `recetaSigns`: the receta's signs one per line (AS-407).
  */
 export function backedSheet(
   proposed: ProposedSheet,
   source: string,
   medicines: ReadonlySet<string>,
   mostPerSection: number,
+  recetaSigns: readonly string[],
 ): BackedSheet {
-  const { kept, dropped, repeated } = keptSentences(proposed, source, medicines, mostPerSection); // prettier-ignore
+  const { kept, dropped, repeated, beyond } = keptSentences(proposed, source, medicines, mostPerSection); // prettier-ignore
+  const added = recetaSignsLeftOut(recetaSigns, kept.warningSigns);
   const text = {} as SheetText;
   const colloquial = new Set<string>();
   for (const section of SECTIONS) {
-    text[section] = kept[section].map((sentence) => sentence.text.trim()).join('\n'); // prettier-ignore
+    const lines = kept[section].map((sentence) => sentence.text.trim());
+    text[section] = (section === 'warningSigns' ? [...lines, ...added] : lines).join('\n'); // prettier-ignore
     for (const sentence of kept[section]) {
       for (const word of colloquialIn(sentence.text)) colloquial.add(word);
     }
   }
-  return { text, dropped, repeated, colloquial: [...colloquial] };
+  return { text, dropped, repeated, beyond, addedSigns: added.length, colloquial: [...colloquial] }; // prettier-ignore
 }

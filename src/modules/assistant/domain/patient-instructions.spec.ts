@@ -127,6 +127,11 @@ describe('AS-407 the sheet before anyone saved it', () => {
     );
   });
 
+  it('AS-448 «>» is not «<» and «½ vaso» is not «vaso»: signs that change the meaning keep lines apart (control)', () => {
+    expect(initialText(['Acuda si glucosa > 250\nAcuda si glucosa < 250']).warningSigns).toBe('Acuda si glucosa > 250\nAcuda si glucosa < 250'); // prettier-ignore
+    expect(initialText(['Tome ½ vaso de suero\nTome vaso de suero']).warningSigns).toBe('Tome ½ vaso de suero\nTome vaso de suero'); // prettier-ignore
+  });
+
   it('AS-448 «2-3 veces» is not «23 veces»: figures keep the lines apart (control)', () => {
     expect(
       initialText(['Vómitos 2-3 veces al día', 'Vómitos 23 veces al día'])

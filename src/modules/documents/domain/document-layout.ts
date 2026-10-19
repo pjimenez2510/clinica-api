@@ -10,6 +10,7 @@ import {
 } from '../../../shared/domain/clinic-time';
 
 import { allergyHistoryOf } from '../../../shared/clinical/allergy-history';
+import { contactLines } from '../../../shared/domain/patient-contact';
 import { composeFrame } from './document-frame';
 import {
   OUTPATIENT_VALIDITY_DAYS,
@@ -2057,28 +2058,6 @@ export function composeClinicalFormLayout(
     blocks,
     tearOff: null,
   };
-}
-
-/**
- * AS-446 (D-290 §4, §6; clinical review). Who to turn to when a sign shows:
- * first, always, the way out at night or when it is serious —a site may have
- * no emergency room and be closed—, then the site's telephone and address,
- * only the part it has.
- */
-export function contactLines(contact: {
-  phone: string | null;
-  address: string | null;
-}): string[] {
-  const phone = contact.phone?.trim() || null;
-  const address = contact.address?.trim() || null;
-  const reach = [
-    phone === null ? null : `llame al ${phone}`,
-    address === null ? null : `venga a ${address}`,
-  ].filter(Boolean);
-  return [
-    'Si es grave o la clínica está cerrada, vaya a la emergencia más cercana o llame al 911.', // prettier-ignore
-    ...(reach.length === 0 ? [] : [`En horario de atención, ${reach.join(' o ')}.`]), // prettier-ignore
-  ];
 }
 
 /**

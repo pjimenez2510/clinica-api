@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
 import { extractText, getDocumentProxy } from 'unpdf';
@@ -377,8 +377,24 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     expect(text).toContain('vaya a la emergencia más cercana o llame al 911');
     expect(text).toContain('En horario de atención, llame al 0991112233 o venga a Calle Bolívar 5.'); // prettier-ignore
 
-    // Control: the live sheet follows the site, now without telephone.
+    // AS-451 (review M2): the screen says what the paper says, not the site's now.
     const now = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
-    expect(now.body).toMatchObject({ contact: { phone: null, address: 'Calle Bolívar 5' } }); // prettier-ignore
+    expect(now.body).toMatchObject({ contact: { phone: '0991112233', address: 'Calle Bolívar 5' } }); // prettier-ignore
+    expect((now.body as { contactLines: string[] }).contactLines).toEqual(['Si es grave o la clínica está cerrada, vaya a la emergencia más cercana o llame al 911.', 'En horario de atención, llame al 0991112233 o venga a Calle Bolívar 5.']); // prettier-ignore
+
+    // A sheet delivered before D-290 kept no contact: the paper and the screen
+    // say the site's, now without telephone (control of the line above).
+    const row = await prisma.patientInstructions.findUniqueOrThrow({ where: { encounterId } }); // prettier-ignore
+    const before = { ...(row.delivered as Prisma.JsonObject) };
+    delete before.contact;
+    await prisma.patientInstructions.update({ where: { encounterId }, data: { delivered: before } }); // prettier-ignore
+
+    const legacy = await pdfText();
+    expect(legacy).toContain(
+      'En horario de atención, venga a Calle Bolívar 5.',
+    );
+    expect(legacy).not.toContain('0991112233');
+    const legacySheet = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
+    expect(legacySheet.body).toMatchObject({ contact: { phone: null, address: 'Calle Bolívar 5' } }); // prettier-ignore
   });
 });

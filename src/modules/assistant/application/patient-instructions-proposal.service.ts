@@ -20,6 +20,7 @@ import {
   recetaWords,
   type BackedSheet,
 } from '../domain/patient-instructions-reading';
+import { initialText } from '../domain/patient-instructions';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
@@ -80,6 +81,8 @@ export class PatientInstructionsProposalService {
       userAgent: requester.userAgent,
     });
 
+    // One limit for the whole reading, from before its first lookup.
+    const signal = AbortSignal.timeout(READING_LIMIT_MS);
     const people = await this.context.people(encounter.id);
     const read = await readPatientSheet(
       { pseudonymizer: this.pseudonymizer, llm: this.llm },
@@ -89,7 +92,7 @@ export class PatientInstructionsProposalService {
         names: people.patient,
         staff: people.staff,
         encounterId: encounter.id,
-        signal: AbortSignal.timeout(READING_LIMIT_MS),
+        signal,
       },
     );
     if (read.runId === null) throw new AssistantProposalNotKeptError();
@@ -104,13 +107,17 @@ export class PatientInstructionsProposalService {
     )) {
       if (words.includes(word)) medicines.add(word);
     }
-    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES);
+    // AS-452. The receta's signs, one per line as the sheet starts with them.
+    const recetaSigns = initialText(source.warningSigns).warningSigns.split('\n').filter(Boolean); // prettier-ignore
+    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES, recetaSigns); // prettier-ignore
 
     // AS-449. How many colloquial words, never which: the log holds no text.
     this.logger.log({
       event: 'assistant.patient_instructions.proposed',
       dropped: backed.dropped,
       repeated: backed.repeated,
+      beyond: backed.beyond,
+      addedSigns: backed.addedSigns,
       colloquial: backed.colloquial.length,
     });
     return backed;

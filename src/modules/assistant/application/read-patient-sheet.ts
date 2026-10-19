@@ -32,8 +32,8 @@ export interface PatientSheetInput {
 
 /**
  * AS-411, AS-447. One reading of the sheet's source: cleared, sent as data
- * with `pi-2`, and the answer with its people put back. The barriers
- * (AS-412 to AS-414, AS-448, AS-449) are the caller's: they need the CNMB.
+ * with `pi-3`, and the answer with its people put back. The barriers
+ * (AS-412 to AS-414, AS-448, AS-449, AS-452) are the caller's: they need the CNMB.
  *
  * The service and the evaluation harness (AS-450) call this same function,
  * so what is measured is what runs.
