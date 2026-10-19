@@ -14,6 +14,12 @@ import type { Readability } from '../domain/patient-instructions-readability';
 /** The caller's site scope for one permission, as `Principal.sitesFor` says it. */
 export type SheetSites = 'all' | readonly string[];
 
+/** AS-446. The telephone and address of the attention's site, as Identidad has them. */
+export interface SheetContact {
+  phone: string | null;
+  address: string | null;
+}
+
 /** What the attention gives the sheet, read when it is shown (AS-405, AS-406). */
 export interface SheetFacts {
   encounterId: string;
@@ -31,6 +37,8 @@ export interface SheetFacts {
   prescriptionIds: string[];
   /** AS-407. The warning signs written in each issued receta. */
   warningSigns: (string | null)[];
+  /** AS-446. Of the attention's site, never of the menu's. */
+  contact: SheetContact;
 }
 
 /** AS-410. The sheet exactly as it was handed over. */
@@ -40,6 +48,8 @@ export interface DeliveredSheet {
   readability: Readability | null;
   /** AS-418. The issued recetas it was composed from. */
   prescriptionIds: string[];
+  /** AS-446. Who to turn to, as handed over; absent before D-290. */
+  contact?: SheetContact;
 }
 
 export interface StoredSheet {

@@ -406,6 +406,11 @@ export interface PatientInstructionsPrintData {
     avoid: string;
     warningSigns: string;
     returnWhen: string;
+    /**
+     * AS-446. The site's telephone and address as delivered; `null` for a
+     * sheet delivered before they were kept, which prints the site's own.
+     */
+    contact: { phone: string | null; address: string | null } | null;
   } | null;
 }
 

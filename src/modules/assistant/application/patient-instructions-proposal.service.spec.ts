@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
 import type { CodingContextReader } from '../../../shared/clinical/coding-context.port';
@@ -52,6 +53,7 @@ const FACTS: SheetFacts = {
   ],
   prescriptionIds: ['rx-1'],
   warningSigns: SOURCE.warningSigns,
+  contact: { phone: null, address: null },
 };
 
 /** What a model answers, ANOTHER dose of the same medicine among it. */
@@ -109,7 +111,7 @@ function llmAnswering(value: unknown): LlmClient {
 const requester = { userId: DOCTOR, readSites: 'all' as const, writeSites: 'all' as const }; // prettier-ignore
 
 describe('AS-411 the proposal of the sheet', () => {
-  it('AS-411 AS-413 proposes the four prose sections from the source, and drops the sentence with a dose its quote does not say', async () => {
+  it('AS-411 AS-413 AS-452 proposes the four prose sections from the source, drops the sentence with a dose its quote does not say, and gives back the receta sign it left out', async () => {
     const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit); // prettier-ignore
 
     const proposal = await service.propose('enc-1', requester);
@@ -118,10 +120,16 @@ describe('AS-411 the proposal of the sheet', () => {
       text: {
         condition: 'Tiene una infección de la garganta.',
         avoid: 'Tome mucho líquido.',
-        warningSigns: 'Vuelva si la fiebre sigue.',
+        // «no puede tragar» was left out: the receta's line comes back as
+        // written, in place of the sign proposed from it.
+        warningSigns: 'Si continua con fiebre o no puede tragar',
         returnWhen: 'Vuelva en una semana.',
       },
       dropped: 1,
+      repeated: 0,
+      beyond: 0,
+      addedSigns: 1,
+      colloquial: [],
     });
   });
 
@@ -161,5 +169,53 @@ describe('AS-411 the proposal of the sheet', () => {
 
     await expect(service.propose('enc-1', requester)).rejects.toBeInstanceOf(AssistantNotConfiguredError); // prettier-ignore
     expect(store.row.text.condition).toBe('Lo escrito.');
+  });
+});
+
+describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('AS-447 asks with pi-3, which asks for things to do at home, respectful words, one idea a line and the sign without its generic verb', async () => {
+    const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, { generate }, audit); // prettier-ignore
+
+    await service.propose('enc-1', requester);
+
+    const asked = generate.mock.calls[0]![0] as { promptVersion: string; system: string }; // prettier-ignore
+    expect(asked.promptVersion).toBe('pi-3');
+    expect(asked.system).toMatch(/"avoid": qué hacer en casa/);
+    expect(asked.system).toMatch(/sin coloquialismos/);
+    expect(asked.system).toMatch(/Una idea por línea/);
+    expect(asked.system).toMatch(/sin el verbo/);
+    expect(asked.system).toMatch(/emergencias, hospital, de inmediato, 911/);
+    // Clinical review G1, I1: no sign left out nor merged.
+    expect(asked.system).toMatch(
+      /no dejes fuera ninguno de la fuente y no unas signos/,
+    );
+    // The barriers' rules stay (AS-412 to AS-414).
+    expect(asked.system).toMatch(/COPIADO LITERALMENTE/);
+    expect(asked.system).toMatch(/No nombres ningún medicamento/);
+  });
+
+  it('AS-448 AS-449 a repeat is counted apart, a colloquial word is named, and the log says how many without the words', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined); // prettier-ignore
+    const answer = {
+      ...ANSWER,
+      avoid: [
+        { text: 'Tome mucho líquido.', quote: 'Abundantes líquidos' },
+        { text: 'Tome mucho líquido', quote: 'Tomar abundante líquido' },
+        { text: 'No aguante las ganas de hacer pis.', quote: 'Abundantes líquidos' }, // prettier-ignore
+      ],
+    };
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(answer), audit); // prettier-ignore
+
+    const proposal = await service.propose('enc-1', requester);
+
+    expect(proposal.repeated).toBe(1);
+    expect(proposal.colloquial).toEqual(['pis']);
+    expect(proposal.text.avoid).toBe('Tome mucho líquido.\nNo aguante las ganas de hacer pis.'); // prettier-ignore
+    const logged = log.mock.calls.map(([entry]) => entry as Record<string, unknown>); // prettier-ignore
+    expect(logged).toContainEqual({ event: 'assistant.patient_instructions.proposed', dropped: 0, repeated: 1, beyond: 0, addedSigns: 1, colloquial: 1 }); // prettier-ignore
+    expect(JSON.stringify(logged)).not.toMatch(/pis|líquido/);
   });
 });

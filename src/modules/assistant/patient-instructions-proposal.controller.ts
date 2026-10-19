@@ -57,6 +57,6 @@ export class PatientInstructionsProposalController {
       encounterId,
       await assistantRequester(this.currentUser, this.siteSwitch, req),
     );
-    return { ...proposal.text, dropped: proposal.dropped };
+    return { ...proposal.text, dropped: proposal.dropped, repeated: proposal.repeated, beyond: proposal.beyond, addedSigns: proposal.addedSigns, colloquial: proposal.colloquial }; // prettier-ignore
   }
 }

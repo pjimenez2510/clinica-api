@@ -50,6 +50,8 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
       select: {
         id: true,
         siteId: true,
+        // AS-446. The site's own: where the patient walks back to (DOC-102).
+        site: { select: { phone: true, addressLine: true } },
         startedAt: true,
         practitioner: { select: { userId: true, user: { select: { firstName: true, lastName: true } } } }, // prettier-ignore
         patient: {
@@ -92,6 +94,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
       encounterId: encounter.id,
       siteId: encounter.siteId,
       practitionerUserId: encounter.practitioner.userId,
+      contact: { phone: encounter.site.phone, address: encounter.site.addressLine }, // prettier-ignore
       noteSigned: encounter.notes.length > 0,
       clinicalDate: clinicalDateOf(encounter.startedAt),
       patientName: [

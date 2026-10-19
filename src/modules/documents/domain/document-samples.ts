@@ -351,6 +351,7 @@ export function sampleSubject(
             avoid: SAMPLE_MARK,
             warningSigns: SAMPLE_MARK,
             returnWhen: SAMPLE_MARK,
+            contact: null,
           },
         },
       };

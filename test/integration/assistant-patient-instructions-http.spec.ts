@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
+import { extractText, getDocumentProxy } from 'unpdf';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
@@ -336,5 +337,64 @@ describe('la hoja para el paciente por HTTP, con el asistente apagado', () => {
     expect(JSON.parse((outdated.body as Buffer).toString())).toMatchObject({ code: 'PATIENT_INSTRUCTIONS_OUTDATED' }); // prettier-ignore
     const sheet = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
     expect(sheet.body).toMatchObject({ outdated: true });
+  });
+
+  it('AS-445 AS-446: the sheet carries the site of the attention; the PDF says what to do at home and who to turn to, as delivered (control: a site without telephone)', async () => {
+    const encounterId = await theScene();
+    await sign(encounterId);
+    await prisma.site.update({ where: { id: siteId }, data: { phone: '0991112233', addressLine: 'Calle Bolívar 5' } }); // prettier-ignore
+    const doctorUser = await prisma.practitioner.findUniqueOrThrow({ where: { id: doctor.practitionerId } }); // prettier-ignore
+    await prisma.documentTemplate.create({
+      data: { kind: 'ENCOUNTER_SUMMARY', version: 1, accentColour: '#1f6f8b', publishedById: doctorUser.userId }, // prettier-ignore
+    });
+    const pdfText = async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/documents/patient-instructions/${encounterId}`)
+        .set('Authorization', `Bearer ${doctor.token}`)
+        .buffer()
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      const proxy = await getDocumentProxy(new Uint8Array(response.body as Buffer)); // prettier-ignore
+      return (await extractText(proxy, { mergePages: true })).text.replace(/\s+/g, ' '); // prettier-ignore
+    };
+
+    const sheet = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
+    expect(sheet.body).toMatchObject({ contact: { phone: '0991112233', address: 'Calle Bolívar 5' } }); // prettier-ignore
+
+    await send('put', `/${encounterId}/patient-instructions`, doctor.token, { ...TEXT, revision: 0 }).expect(200); // prettier-ignore
+    await send('post', `/${encounterId}/patient-instructions/delivery`, doctor.token, { revision: 1 }).expect(200); // prettier-ignore
+    // The site changes after delivering: the paper says what the patient took home.
+    await prisma.site.update({ where: { id: siteId }, data: { phone: null } });
+
+    const text = await pdfText();
+    expect(text).toContain('Qué hacer en casa');
+    expect(text).not.toContain('Qué evitar');
+    expect(text).toContain('Vuelva enseguida o vaya a emergencias si tiene');
+    expect(text).toContain('vaya a la emergencia más cercana o llame al 911');
+    expect(text).toContain('En horario de atención, llame al 0991112233 o venga a Calle Bolívar 5.'); // prettier-ignore
+
+    // AS-451 (review M2): the screen says what the paper says, not the site's now.
+    const now = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
+    expect(now.body).toMatchObject({ contact: { phone: '0991112233', address: 'Calle Bolívar 5' } }); // prettier-ignore
+    expect((now.body as { contactLines: string[] }).contactLines).toEqual(['Si es grave o la clínica está cerrada, vaya a la emergencia más cercana o llame al 911.', 'En horario de atención, llame al 0991112233 o venga a Calle Bolívar 5.']); // prettier-ignore
+
+    // A sheet delivered before D-290 kept no contact: the paper and the screen
+    // say the site's, now without telephone (control of the line above).
+    const row = await prisma.patientInstructions.findUniqueOrThrow({ where: { encounterId } }); // prettier-ignore
+    const before = { ...(row.delivered as Prisma.JsonObject) };
+    delete before.contact;
+    await prisma.patientInstructions.update({ where: { encounterId }, data: { delivered: before, editedById: row.editedById, editedAt: new Date(row.editedAt.getTime() + 1000) } }); // prettier-ignore
+
+    const legacy = await pdfText();
+    expect(legacy).toContain(
+      'En horario de atención, venga a Calle Bolívar 5.',
+    );
+    expect(legacy).not.toContain('0991112233');
+    const legacySheet = await send('get', `/${encounterId}/patient-instructions`, doctor.token).expect(200); // prettier-ignore
+    expect(legacySheet.body).toMatchObject({ contact: { phone: null, address: 'Calle Bolívar 5' } }); // prettier-ignore
   });
 });

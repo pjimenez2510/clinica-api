@@ -2617,3 +2617,59 @@ describe('AS-410 la hoja para el paciente en papel', () => {
     expect(layout.frame.title).toBe('INDICACIONES PARA EL PACIENTE');
   });
 });
+
+describe('AS-445 AS-446 la hoja dice qué hacer en casa y a quién acudir (D-290)', () => {
+  const EMERGENCY = 'Si es grave o la clínica está cerrada, vaya a la emergencia más cercana o llame al 911.'; // prettier-ignore
+  const sheetWith = (
+    over: Partial<{ warningSigns: string; contact: { phone: string | null; address: string | null } | null }>, // prettier-ignore
+  ) => {
+    const subject = sampleSubject('PATIENT_INSTRUCTIONS', new Date());
+    if (subject.kind !== 'PATIENT_INSTRUCTIONS' || subject.data.sheet === null) throw new Error('muestra'); // prettier-ignore
+    return { ...subject, data: { ...subject.data, sheet: { ...subject.data.sheet, contact: null, ...over } } }; // prettier-ignore
+  };
+  const texts = (layout: DocumentLayout) =>
+    layout.blocks.flatMap((block) => (block.kind === 'heading' || block.kind === 'paragraph' ? [block.text] : [])); // prettier-ignore
+
+  it('AS-445 «Qué hacer en casa» y «Vuelva enseguida o vaya a emergencias si tiene»; nunca «Qué evitar»', () => {
+    const said = texts(composeLayout(sheetWith({}), context, template));
+
+    expect(said).toContain('Qué hacer en casa');
+    expect(said).toContain('Vuelva enseguida o vaya a emergencias si tiene');
+    expect(said.join('\n')).not.toMatch(/Qué evitar/);
+  });
+
+  it('AS-446 bajo los signos, siempre la emergencia y luego el contacto que se entregó, en ese orden', () => {
+    const said = texts(composeLayout(sheetWith({ warningSigns: 'Fiebre alta', contact: { phone: '0991112233', address: 'Calle Bolívar 5' } }), context, template)); // prettier-ignore
+    const at = said.indexOf('Fiebre alta');
+
+    expect(said.slice(at + 1, at + 3)).toEqual([
+      EMERGENCY,
+      'En horario de atención, llame al 0991112233 o venga a Calle Bolívar 5.',
+    ]);
+  });
+
+  it('AS-446 sólo la parte que la sede tiene; sin ninguna, sólo la emergencia', () => {
+    const phoneOnly = texts(composeLayout(sheetWith({ contact: { phone: '0991112233', address: null } }), context, template)); // prettier-ignore
+    const addressOnly = texts(composeLayout(sheetWith({ contact: { phone: null, address: 'Calle Bolívar 5' } }), context, template)); // prettier-ignore
+    const none = texts(composeLayout(sheetWith({ contact: { phone: null, address: null } }), context, template)); // prettier-ignore
+
+    expect(phoneOnly).toContain('En horario de atención, llame al 0991112233.');
+    expect(addressOnly).toContain('En horario de atención, venga a Calle Bolívar 5.'); // prettier-ignore
+    expect(none).toContain(EMERGENCY);
+    expect(none.join('\n')).not.toMatch(/En horario de atención/);
+  });
+
+  it('AS-446 una hoja entregada sin contacto guardado imprime el de la sede (control: con contacto, el guardado)', () => {
+    const before = texts(composeLayout(sheetWith({ contact: null }), context, template)); // prettier-ignore
+    const kept = texts(composeLayout(sheetWith({ contact: { phone: '0991112233', address: null } }), context, template)); // prettier-ignore
+
+    expect(before).toContain('En horario de atención, llame al 04-2345678 o venga a Av. 9 de Octubre 123.'); // prettier-ignore
+    expect(kept.join('\n')).not.toMatch(/04-2345678/);
+  });
+
+  it('AS-446 sin signos de alarma no se imprime ningún contacto', () => {
+    const said = texts(composeLayout(sheetWith({ warningSigns: '  ', contact: { phone: '0991112233', address: null } }), context, template)); // prettier-ignore
+
+    expect(said.join('\n')).not.toMatch(/911|0991112233/);
+  });
+});

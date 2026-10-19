@@ -10,6 +10,7 @@ import {
 } from '../../../shared/domain/clinic-time';
 
 import { allergyHistoryOf } from '../../../shared/clinical/allergy-history';
+import { contactLines } from '../../../shared/domain/patient-contact';
 import { composeFrame } from './document-frame';
 import {
   OUTPATIENT_VALIDITY_DAYS,
@@ -2075,6 +2076,7 @@ export function composePatientInstructionsLayout(
     avoid: '',
     warningSigns: '',
     returnWhen: '',
+    contact: null,
   };
   const prose = (title: string, text: string): Block[] =>
     text.trim() === ''
@@ -2121,8 +2123,13 @@ export function composePatientInstructionsLayout(
     ]),
     ...prose('Lo que tiene', sheet.condition),
     ...medicines,
-    ...prose('Qué evitar', sheet.avoid),
-    ...prose('Signos de alarma: vuelva enseguida si tiene', sheet.warningSigns),
+    // AS-445 (D-290 §1, §4). What to do, and the action the signs ask for.
+    ...prose('Qué hacer en casa', sheet.avoid),
+    ...prose('Vuelva enseguida o vaya a emergencias si tiene', sheet.warningSigns), // prettier-ignore
+    ...(sheet.warningSigns.trim() === ''
+      ? []
+      : contactLines(sheet.contact ?? { phone: context.establishment.phone, address: context.establishment.addressLine }) // prettier-ignore
+          .map((text): Block => ({ kind: 'paragraph', text, emphasis: true }))),
     ...prose('Cuándo volver', sheet.returnWhen),
   ];
 

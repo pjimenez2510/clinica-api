@@ -73,6 +73,12 @@ export const patientInstructionsSchema = z.object({
   deliveredAt: z.string().datetime().nullable(),
   /** AS-418. The recetas changed after delivering: deliver it again. */
   outdated: z.boolean(),
+  /** AS-446. The telephone and address of the attention's site, each null when it has none. */
+  contact: z.object({ phone: z.string().nullable(), address: z.string().nullable() }), // prettier-ignore
+  /** AS-446, AS-451. The lines printed under the warning signs, as the PDF says them. */
+  contactLines: z.array(z.string()),
+  /** AS-449, AS-451. Colloquial words of the list in the saved text, for the physician to change. */
+  colloquial: z.array(z.string()),
 });
 
 export class PatientInstructionsDto extends createZodDto(
@@ -86,6 +92,14 @@ export const patientInstructionsProposalSchema = z.object({
   warningSigns: z.string(),
   returnWhen: z.string(),
   dropped: z.number().int(),
+  /** AS-448. Sentences that said again what their section said. */
+  repeated: z.number().int(),
+  /** AS-452. Sentences past the cap of a section (the warning signs have none). */
+  beyond: z.number().int(),
+  /** AS-452. Warning signs of the receta the proposal left out, added as written at the end. */
+  addedSigns: z.number().int(),
+  /** AS-449. Colloquial words of the list the proposal says, for the physician to change. */
+  colloquial: z.array(z.string()),
 });
 
 export class PatientInstructionsProposalDto extends createZodDto(

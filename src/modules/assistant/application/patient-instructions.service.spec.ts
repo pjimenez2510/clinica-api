@@ -49,6 +49,7 @@ function facts(overrides: Partial<SheetFacts> = {}): SheetFacts {
     ],
     prescriptionIds: ['rx-1'],
     warningSigns: ['SI CONTINUA CON FIEBRE'],
+    contact: { phone: '04-2345678', address: 'Av. 9 de Octubre 123' },
     ...overrides,
   };
 }
@@ -58,7 +59,7 @@ class MemoryStore implements PatientInstructionsStore {
   writes: SheetWrite[] = [];
   asked: SheetSites[] = [];
 
-  constructor(private readonly found: SheetFacts | null) {}
+  constructor(public found: SheetFacts | null) {}
 
   source() {
     return Promise.resolve(null);
@@ -303,5 +304,53 @@ describe('AS-418 the recetas changed after delivering', () => {
     expect((await service.view('enc-1', requester())).outdated).toBe(false);
     store.row = { ...store.row!, delivered: { ...store.row!.delivered!, prescriptionIds: ['rx-annulled'] } }; // prettier-ignore
     expect((await service.view('enc-1', requester())).outdated).toBe(true);
+  });
+});
+
+describe('AS-446 who to turn to, from the site of the attention', () => {
+  it('AS-446 the sheet carries the telephone and address of the site, each null when the site has none', async () => {
+    const { service } = setUp(facts({ contact: { phone: null, address: 'Av. 9 de Octubre 123' } })); // prettier-ignore
+
+    const sheet = await service.view('enc-1', requester());
+
+    expect(sheet.contact).toEqual({ phone: null, address: 'Av. 9 de Octubre 123' }); // prettier-ignore
+  });
+
+  it('AS-446 the delivery keeps the contact the patient took home; a save keeps none (control)', async () => {
+    const { service, store } = setUp();
+    await service.save('enc-1', TEXT, 0, requester());
+    expect(store.writes[0]?.delivered).toBeNull();
+
+    await service.deliver('enc-1', 1, requester());
+
+    expect(store.row?.delivered?.contact).toEqual({ phone: '04-2345678', address: 'Av. 9 de Octubre 123' }); // prettier-ignore
+  });
+  it("AS-446 AS-451 once delivered, the screen says the contact the paper says, though the site changed it (control: before delivering, the site's)", async () => {
+    const { service, store } = setUp();
+    const moved = { phone: '04-9999999', address: 'Av. Quito 1' };
+    store.found = { ...store.found!, contact: moved };
+    expect((await service.view('enc-1', requester())).contactLines).toContain('En horario de atención, llame al 04-9999999 o venga a Av. Quito 1.'); // prettier-ignore
+
+    store.found = { ...store.found, contact: { phone: '04-2345678', address: 'Av. 9 de Octubre 123' } }; // prettier-ignore
+    await service.deliver('enc-1', 0, requester());
+    store.found = { ...store.found, contact: moved };
+    const sheet = await service.view('enc-1', requester());
+
+    expect(sheet.contact).toEqual({ phone: '04-2345678', address: 'Av. 9 de Octubre 123' }); // prettier-ignore
+    expect(sheet.contactLines).toEqual([
+      'Si es grave o la clínica está cerrada, vaya a la emergencia más cercana o llame al 911.',
+      'En horario de atención, llame al 04-2345678 o venga a Av. 9 de Octubre 123.',
+    ]); // prettier-ignore
+  });
+});
+
+describe("AS-449 AS-451 the colloquial words of the saved text, the physician's too (review M3)", () => {
+  it('AS-449 the sheet names a colloquial word of the receta or of the physician, once (control: a formal text names none)', async () => {
+    const { service } = setUp();
+    expect((await service.view('enc-1', requester())).colloquial).toEqual([]);
+
+    const saved = await service.save('enc-1', { ...TEXT, avoid: 'No aguante las ganas de hacer pis.', warningSigns: 'Sangre en la caca.\nDolor de panza fuerte o pis con sangre.' }, 0, requester()); // prettier-ignore
+
+    expect(saved.colloquial).toEqual(['pis', 'caca', 'panza']);
   });
 });
