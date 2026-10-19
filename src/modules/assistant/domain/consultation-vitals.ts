@@ -1,9 +1,14 @@
-import type { DictatedVitalField } from './dictated-vitals';
+import {
+  FIELD_OF,
+  readDictatedVitals,
+  type DictatedVitalField,
+} from './dictated-vitals';
 import type { Speaker as VoiceLabel, SpeakerSource } from './listening';
 import { lineOf, type TranscriptLine } from './note-draft';
 import {
   readPreparationAnswer,
   readPreparationByRules,
+  saidIn,
   sentencesOf,
   type AnsweredPreparation,
   type PreparationProposal,
@@ -11,7 +16,11 @@ import {
   type SaidUnit,
 } from './preparation-reading';
 import { foldText } from './problem-coding';
-import type { HeightPosition } from './vitals-dictation';
+import {
+  ownersOf,
+  spokenNumberRuns,
+  type HeightPosition,
+} from './vitals-dictation';
 
 /**
  * D-286 (AS-427 to AS-434). The consultation listened to, read for the Signos
@@ -54,6 +63,8 @@ export type Voice = 'PHYSICIAN';
 export interface HeardLine extends TranscriptLine {
   speaker?: VoiceLabel | null;
   speakerSource?: SpeakerSource | null;
+  /** AS-440. The line of the recogniser a sentence was cut from (`heardSentencesOf`). */
+  turn?: number;
 }
 
 /** What the model answered, before anything of it is believed. */
@@ -102,14 +113,15 @@ const TRAPS: readonly RegExp[] = [
   /\bla otra vez\b/,
   /\banterior(?:es|mente)?\b/,
   /\bantes\b/,
-  /\ben (?:la |su |mi )?casa\b/,
+  /\b(?:en|de) (?:la |su |mi )?casa\b/,
+  /\bla vez que (?:vino|vine|estuvo|estuve|fue|fui|vinimos)\b/,
   /\b(?:ayer|anoche|antier|anteayer)\b/,
   /\bhace (?:un|una|unos|unas|dos|tres|cuatro|cinco|\d+|poco|tiempo|rato)\b/,
-  /\b(?:tenia|tenias|tuvo|tuve|tuviste|estaba|estabas|estuvo|estuve|pesaba|pesabas|pese|peso usted|media usted|marcaba|marco|salia|salio|registro|registraba|era|fue)\b/,
+  /\b(?:tenia|tenias|tuvo|tuve|tuviste|estaba|estabas|estuvo|estuve|pesaba|pesabas|pese|peso usted|media usted|marcaba|marco|salia|salio|registro|registraba|era|fue|respiraba)\b/,
   /\b(?:me|se|le|te) (?:tome|tomo|tomaron|midio|medi|mido|mide|sale|salio|salia|dio|daba)\b/,
   /\b(?:historia|historial|receta|examen|examenes|laboratorio|resultado|resultados|reporte|informe)\b/,
   // Before, by the calendar or the place: another day, another clinic.
-  /\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|el otro dia|esta manana|en la manana|madrugada|en la noche|por la noche)\b/,
+  /\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|el otro dia|esta manana|en la manana|madrugada|en la noche|por la noche|(?:en|por) las (?:mananas|tardes|noches)|de la (?:manana|tarde|noche)|fin de semana|fines de semana)\b/,
   /\ben (?:la|el|una|un) (?:farmacia|centro de salud|subcentro|hospital|emergencia|clinica|dispensario|trabajo|seguro|iess)\b/,
   /\b(?:otro medico|otra doctora|otro doctor|cardiologo|cardiologa|especialista|aparato|aparatito|tensiometro|termometro|glucometro|balanza de la casa)\b/,
   // What someone says it is, or usually is: reported, habitual, conditional.
@@ -131,7 +143,9 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:menos de|mas de|menor a|mayor a|menor de|mayor de|por debajo|por encima|debajo de|encima de|bajo de|hasta|entre|no pase|no pasar|no suba|que baje|bajar a|bajarla|llegar a|que llegue)\b/,
   /\b(?:lo normal|normal es|valor normal|valores normales|rango|si (?:la|el|le|su|tiene|esta|sube|pasa|baja|sigue|continua|vuelve|hay|tuviera|llega))\b/,
   // A dose or another number: medicines, times, ages, rooms, money, scales.
-  /\b(?:mg|miligramos?|gramos?|mcg|microgramos?|ml|mililitros?|cc|tabletas?|pastillas?|capsulas?|comprimidos?|gotas?|unidades|ui|dosis|cada|al dia|por dia|diari[oa]s?|veces|jarabe|cucharadas?|cucharaditas?|inyeccion(?:es)?|ampollas?|sobres|puffs?|inhalacion(?:es)?)\b/,
+  // «9 kilos con 400 gramos» is a weight; the weight at birth is of before.
+  /\b(?:al nacer|nacio|nacimiento)\b/,
+  /\b(?:mg|miligramos?|(?<!\bkilos? con \S+ )gramos?|mcg|microgramos?|ml|mililitros?|cc|tabletas?|pastillas?|capsulas?|comprimidos?|gotas?|unidades|ui|dosis|cada|al dia|por dia|diari[oa]s?|veces|jarabe|cucharadas?|cucharaditas?|inyeccion(?:es)?|ampollas?|sobres|puffs?|inhalacion(?:es)?)\b/,
   /\b(?:horas|semanas|meses|anos|edad)\b/,
   // «Buenos días» is a greeting; «por siete días», a duration.
   /\b(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|varios|unos|unas|pocos|algunos) dias\b/,
@@ -140,9 +154,21 @@ const TRAPS: readonly RegExp[] = [
   /\b(?:cuarto|habitacion|cama|piso|consultorio|telefono|celular|cedula|dolares|centavos|turno|glucosa|glicemia|azucar|colesterol|trigliceridos|escala|de 10|de diez|glicosilada|hba1c|a1c)\b/,
 ];
 
+/**
+ * AS-430 (d), D-286 §9. The only ways whoever measures says, in the first
+ * person, that it is measuring now — read on the text WITH its accents, so
+ * «le tomo» and «le tomé» (now) are never «le tomó» (someone else, before).
+ * «Le sale» and «le salió» only right after «aquí», «ahora», «ahorita» or
+ * «hoy»: alone they may be of before («le salió 150 la vez que vino»).
+ * Taken out before the list is read; nothing else of the list is lifted.
+ */
+const NOW_FORMS = /(?<![\p{L}\p{N}])(?:(?:ya )?le (?:tomo|tomé|mido)|(?:aquí|ahora|ahorita|hoy) le (?:sale|salió)|le pongo el termómetro|(?:el|este) (?:termómetro|tensiómetro) marca|veces por minuto)(?![\p{L}\p{N}])/giu; // prettier-ignore
+
 /** AS-430 (d). Whether a sentence says something of the closed list. */
 export function trapIn(text: string): boolean {
-  const words = ` ${foldText(text)
+  const words = ` ${foldText(
+    text.toLowerCase().replace(NOW_FORMS, ' medicion '),
+  )
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()} `;
   return TRAPS.some((trap) => trap.test(words));
@@ -155,18 +181,47 @@ const QUESTION = /[¿?]/u;
 const SIGN_WORD = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|saturacion|oxigeno|peso|pesa|talla|mide|estatura|perimetro|cintura|hemoglobina|respiracion|respira)\b/; // prettier-ignore
 
 /**
- * AS-430 (d). The sentence is left out: it says something of the list, or it
- * only gives a number right after a sentence that does («La última vez la
- * presión estaba en» «150 sobre 90»).
+ * AS-430 (d). What a sentence opens with to stand on its own after one of the
+ * list: the patient spoken to, or now (D-286 §9). Anything else —«ella»,
+ * «eh», «sí», «alrededor de»— goes on with the sentence before it.
+ */
+const OWN_START = /^(?:usted|ahora|ahorita|hoy|aqui|aca|en este momento)\b/u;
+
+/**
+ * AS-430 (d). The sentence is left out: it says something of the list; or,
+ * right after a sentence that does, it neither names its sign nor opens on
+ * its own («La última vez la presión estaba en» «150 sobre 90»; «Mi mamá
+ * tiene 150.» «Ella anda en 160»); or it opens correcting one that does
+ * («La última vez tenía 150. No, perdón, 160 de sistólica»).
  */
 function trapped(sentences: readonly HeardLine[], at: number): boolean {
   const sentence = sentences[at]!;
   // AS-430 (e). A question asks; it measures nothing.
   if (QUESTION.test(sentence.text) || trapIn(sentence.text)) return true;
-  const before = sentences[at - 1];
-  if (!before || !trapIn(before.text)) return false;
-  return !SIGN_WORD.test(foldText(sentence.text));
+  // «Su mamá tiene la presión alta.» «Bueno.» «160 sobre 100»: a sentence
+  // with no number between does not cut it from the one of the list.
+  let back = at - 1;
+  while (back > 0 && spokenNumberRuns(sentences[back]!.text).length === 0 && !trapIn(sentences[back]!.text) && !SIGN_WORD.test(plainWords(sentences[back]!.text))) back -= 1; // prettier-ignore
+  const before = sentences[back];
+  if (!before || back === at || !trapIn(before.text)) return false;
+  const words = plainWords(sentence.text);
+  if (CORRECTING.test(words)) return true;
+  return !SIGN_WORD.test(words) && !OWN_START.test(words);
 }
+
+/** Folded, without punctuation, single-spaced. */
+function plainWords(text: string): string {
+  return foldText(text)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/**
+ * AS-440. A sentence that opens by taking back what was just said: a word
+ * that only corrects, or «no» right before a number or one of them. A «no»
+ * of its own («No, ahora la presión…», «No hay fiebre») corrects nothing.
+ */
+const CORRECTING = /^(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me equivoco|me confundi|correccion|ah no|no (?:perdon|perdone|digo|corrijo|mejor dicho|me equivoque|me equivoco|\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos))\b/u; // prettier-ignore
 
 /** AS-431. The physician's voice by the voiceprint of whoever opened the listening. */
 export function voiceOf(line: HeardLine): Voice | null {
@@ -194,7 +249,7 @@ const PROFESSIONALS = new Set<ConsultationRole>([
  * in it is called the physician's by a guess.
  */
 export function heardSentencesOf(lines: readonly HeardLine[]): HeardLine[] {
-  return lines.flatMap((line) => {
+  return lines.flatMap((line, turn) => {
     const sentences = sentencesOf([line]);
     const twoVoices =
       sentences.length > 1 &&
@@ -203,6 +258,7 @@ export function heardSentencesOf(lines: readonly HeardLine[]): HeardLine[] {
       ...sentence,
       speaker: twoVoices ? null : (line.speaker ?? null),
       speakerSource: twoVoices ? null : (line.speakerSource ?? null),
+      turn,
     }));
   });
 }
@@ -243,23 +299,31 @@ export function readConsultationAnswer(input: {
       trapped(lines, at)
     );
   });
+  const next = saidNext(answer.values, lines, markers, roles, out);
+  const given = [...answer.values, ...next.said];
+  const corrected = correctionsIn(given, lines, markers, roles, out);
   const preparation: AnsweredPreparation = {
     lines: lines.map((_, at) => ({
       line: `L${at + 1}`,
       speaker: out[at] ? 'patient' : 'nursing',
     })),
-    values: answer.values
-      .filter((each) => each.kind === 'now')
+    values: given
+      .filter((each) => each.kind === 'now' && !corrected.dropped.has(each) && !next.retracted.has(each.field)) // prettier-ignore
       .map(({ field, line, quote, said, unit }) => ({ field, line, quote, said, unit })), // prettier-ignore
     heightPosition: answer.heightPosition,
     complaint: null,
   };
-  const read = readPreparationAnswer({
-    answer: preparation,
+  const read = widened(
+    readPreparationAnswer({
+      answer: preparation,
+      lines,
+      markers,
+      restore,
+      takenBack: corrected.takenBack,
+    }),
+    corrected.spans,
     lines,
-    markers,
-    restore,
-  });
+  );
   // AS-434. A reading of now the model gave in a sentence left out: two
   // professionals' values, one of them never shown — nobody chose.
   const leftOut = answer.values.flatMap((each) => {
@@ -269,7 +333,258 @@ export function readConsultationAnswer(input: {
       ? [{ field: each.field, said: each.said }]
       : [];
   });
-  return voiced(disputed(read, leftOut), lines, roles);
+  const backed = given.filter((each) => each.kind === 'now' && !corrected.dropped.has(each)); // prettier-ignore
+  const chosen = choicesBacked(read, backed, lines, markers);
+  return voiced(disputed(retracted(chosen, next.retracted), leftOut), lines, roles); // prettier-ignore
+}
+
+type AnsweredValue = AnsweredConsultation['values'][number];
+
+/** The sentence a value was said in, by its marker; -1 when none holds it. */
+function sentenceOf(
+  each: AnsweredValue,
+  lines: readonly HeardLine[],
+  markers: ReadonlyMap<string, TranscriptLine>,
+): number {
+  const line = lineOf(each.line, markers);
+  return line ? lines.indexOf(line) : -1;
+}
+
+/** AS-440. A pressure is one taking: its partner figure. */
+function partnerOf(field: DictatedVitalField): DictatedVitalField | null {
+  return field === 'systolicBp' ? 'diastolicBp' : field === 'diastolicBp' ? 'systolicBp' : null; // prettier-ignore
+}
+
+/**
+ * AS-440, AS-434. «Pulso 90.» «No, yo le cuento 84.»: a sentence that opens
+ * correcting, right after a value of now, where the model gave nothing of
+ * that sign. The number said there is added as said there (`said`), so the
+ * first value is never proposed alone: the same person's correction wins
+ * (AS-440), another person's makes the sign repeated. When no number of the
+ * sign can be told there —half a pressure, the grams, «esa es la de la vez
+ * pasada»—, the sign is taken back whole (`retracted`): typed by hand.
+ */
+function saidNext(
+  values: readonly AnsweredValue[],
+  lines: readonly HeardLine[],
+  markers: ReadonlyMap<string, TranscriptLine>,
+  roles: readonly (ConsultationRole | null)[],
+  out: readonly boolean[],
+): { said: AnsweredValue[]; retracted: Set<DictatedVitalField> } {
+  const said: AnsweredValue[] = [];
+  const retracted = new Set<DictatedVitalField>();
+  for (const first of values) {
+    const from = sentenceOf(first, lines, markers);
+    const to = from + 1;
+    const next = lines[to];
+    if (first.kind !== 'now' || from < 0 || out[from] || !next) continue;
+    const there = values.filter((each) => each.field === first.field && sentenceOf(each, lines, markers) === to); // prettier-ignore
+    const words = plainWords(next.text);
+    const numbered = spokenNumberRuns(next.text).length > 0;
+    const retract = () => {
+      retracted.add(first.field);
+      const partner = partnerOf(first.field);
+      if (partner) retracted.add(partner);
+    };
+    if (CORRECTING.test(words)) {
+      // A value of now of the sign said there: `correctionsIn` weighs it.
+      if (there.some((each) => each.kind === 'now') && !out[to]) continue;
+      // «Temperatura 37.» and the patient: «Disculpe, ¿me siento?». Without
+      // a number, only the same person takes a value back (revisión 3).
+      if (!numbered && !samePerson(lines, roles, from, to)) continue;
+      // Revisión G1: «Saturación 90.» «No, perdón, 90 es el pulso»; «No,
+      // perdón, 88 tenía en la emergencia»; «esa es la de la vez pasada».
+      // Taken back: only a new number of the sign, said there and read
+      // nowhere else by the model, stands in for it.
+      const value = numbered && !out[to] && there.length === 0 ? readDictatedVitals(`${lines[from]!.text} ${next.text}`).signs[first.field] : undefined; // prettier-ignore
+      if (value === undefined || value === first.said) retract();
+      else said.push({ field: first.field, line: `L${to + 1}`, quote: next.text, said: value, unit: 'none', kind: 'now' }); // prettier-ignore
+      continue;
+    }
+    // «No, yo le cuento 84»: a «no» and a number the model gave no meaning.
+    // Whatever the model gave of the sign there —even a target— it read it.
+    if (/^no\b/u.test(words) && numbered && there.length === 0) retract();
+  }
+  return { said, retracted };
+}
+
+/** AS-440. The signs taken back without a value that can be told: named, not proposed. */
+function retracted(
+  read: PreparationProposal,
+  fields: ReadonlySet<DictatedVitalField>,
+): PreparationProposal {
+  if (fields.size === 0) return read;
+  const values = { ...read.values };
+  for (const field of fields) delete values[field];
+  return {
+    ...read,
+    values,
+    unclear: [...new Set([...read.unclear, ...fields])],
+    repeated: (read.repeated ?? []).filter((each) => !fields.has(each.field)),
+    doubtful: read.doubtful.filter((each) => !fields.has(each.field)),
+  };
+}
+
+/**
+ * AS-440. The same person, as far as the transcript can tell: the same
+ * role, and the same line of the recogniser or the same voiceprint label.
+ * Two nurses without a voiceprint, each in her own line, are two persons:
+ * their two values are shown (AS-434), never one taken for a correction.
+ */
+function samePerson(
+  lines: readonly HeardLine[],
+  roles: readonly (ConsultationRole | null)[],
+  a: number,
+  b: number,
+): boolean {
+  if (roles[a] !== roles[b]) return false;
+  const [x, y] = [lines[a]!, lines[b]!];
+  if (x.turn !== undefined && x.turn === y.turn) return true;
+  // Only the voiceprint of whoever opened the listening names one person;
+  // `PATIENT` from the print says «another voice», not «the same» (revisión M1).
+  return voiceOf(x) === 'PHYSICIAN' && voiceOf(y) === 'PHYSICIAN';
+}
+
+/**
+ * AS-440. «120, no, perdón, es 130»: a value of now taken back by whoever
+ * said it, in the same sentence or the next one (`samePerson`), by a
+ * correction followed by another value of the same sign. The value taken
+ * back is dropped (`dropped`), its sentence never offers it as a second
+ * value (`takenBack`), and the last is cited from where the first was said
+ * (`spans`). A sentence AS-430 leaves out corrects nothing and is never
+ * corrected into a proposal.
+ */
+function correctionsIn(
+  values: readonly AnsweredValue[],
+  lines: readonly HeardLine[],
+  markers: ReadonlyMap<string, TranscriptLine>,
+  roles: readonly (ConsultationRole | null)[],
+  out: readonly boolean[],
+): {
+  dropped: Set<AnsweredValue>;
+  takenBack: Map<DictatedVitalField, Set<number>>;
+  spans: Map<DictatedVitalField, { from: number; to: number }>;
+} {
+  const dropped = new Set<AnsweredValue>();
+  const takenBack = new Map<DictatedVitalField, Set<number>>();
+  const spans = new Map<DictatedVitalField, { from: number; to: number }>();
+  const atOf = (each: AnsweredValue) => sentenceOf(each, lines, markers);
+  const now = values.filter((each) => each.kind === 'now' && atOf(each) >= 0 && !out[atOf(each)]); // prettier-ignore
+  const owns = (text: string, field: DictatedVitalField, said: number) =>
+    ownersOf(text, said).filter((owner) => owner.fields.some((each) => FIELD_OF[each] === field)); // prettier-ignore
+  const takeBack = (field: DictatedVitalField, from: number, to: number) => {
+    takenBack.set(field, (takenBack.get(field) ?? new Set()).add(lines[from]!.startMs)); // prettier-ignore
+    spans.set(field, { from, to });
+  };
+  for (const first of now) {
+    const from = atOf(first);
+    const last = now.find((each) => {
+      const to = atOf(each);
+      if (each === first || each.field !== first.field || each.said === first.said) return false; // prettier-ignore
+      if (to !== from && !(to === from + 1 && samePerson(lines, roles, from, to))) return false; // prettier-ignore
+      const said = to === from ? lines[from]!.text : `${lines[from]!.text} ${lines[to]!.text}`; // prettier-ignore
+      return owns(said, first.field, first.said).some((owner) => owner.superseded) && owns(said, each.field, each.said).some((owner) => !owner.superseded); // prettier-ignore
+    });
+    if (!last) continue;
+    dropped.add(first);
+    takeBack(first.field, from, atOf(last));
+  }
+  // The model gave only the last: the sentence before, by the same person,
+  // is taken back whole for that sign when this one opens correcting
+  // («Pulso 80.» «No, perdón, 88»).
+  for (const last of now) {
+    const to = atOf(last);
+    const from = to - 1;
+    if (from < 0 || out[from] || !samePerson(lines, roles, from, to) || !CORRECTING.test(plainWords(lines[to]!.text))) continue; // prettier-ignore
+    if (now.some((each) => each.field === last.field && atOf(each) === from)) continue; // prettier-ignore
+    if (saidIn(lines[from]!.text, last.field).length === 0) continue;
+    takeBack(last.field, from, to);
+  }
+  return { dropped, takenBack, spans };
+}
+
+/**
+ * AS-434, AS-441. A sign said twice is offered with «Usar N»: only the
+ * sentences where the model gave it as now are offered —never one the rules
+ * found in a sentence the model said nothing of, which may be of before
+ * (revisión clínica G2)—; with fewer than two of them, nothing is offered
+ * and the sign is typed by hand. A pressure is one taking: when one figure
+ * was said twice and the other was the same both times, both are offered
+ * taking by taking, so «Usar N» proposes the two figures of one taking.
+ */
+function choicesBacked(
+  read: PreparationProposal,
+  backed: readonly AnsweredValue[],
+  lines: readonly HeardLine[],
+  markers: ReadonlyMap<string, TranscriptLine>,
+): PreparationProposal {
+  const startsOf = (field: DictatedVitalField) =>
+    new Set(backed.filter((each) => each.field === field).map((each) => lines[sentenceOf(each, lines, markers)]?.startMs)); // prettier-ignore
+  const values = { ...read.values };
+  const unclear = new Set(read.unclear);
+  const repeated: NonNullable<PreparationProposal['repeated']> = [];
+  for (const each of read.repeated ?? []) {
+    const starts = startsOf(each.field);
+    const said = each.said.filter((one) => starts.has(one.startMs));
+    if (new Set(said.map((one) => one.value)).size >= 2) {
+      repeated.push({ field: each.field, said });
+      continue;
+    }
+    unclear.add(each.field);
+    const partner = partnerOf(each.field);
+    if (partner && values[partner]) {
+      delete values[partner];
+      unclear.add(partner);
+    }
+  }
+  for (const field of ['systolicBp', 'diastolicBp'] as const) {
+    const partner = partnerOf(field)!;
+    const twice = repeated.find((each) => each.field === field);
+    if (!twice || repeated.some((each) => each.field === partner) || !values[partner]) continue; // prettier-ignore
+    const pairs = twice.said.map((one) => {
+      const figure = backed.find((each) => each.field === partner && lines[sentenceOf(each, lines, markers)]?.startMs === one.startMs); // prettier-ignore
+      return figure ? { value: figure.said, startMs: one.startMs, quote: one.quote } : null; // prettier-ignore
+    });
+    delete values[partner];
+    const whole = pairs.filter((pair) => pair !== null);
+    if (whole.length === pairs.length)
+      repeated.push({ field: partner, said: whole }); // prettier-ignore
+    else {
+      // A figure of one taking not said beside it: no taking is offered whole.
+      repeated.splice(repeated.indexOf(twice), 1);
+      unclear.add(partner).add(field);
+    }
+  }
+  // Revisión 2 m1: a pressure is one taking. One figure unclear or in
+  // dispute, the other is never proposed alone.
+  for (const field of ['systolicBp', 'diastolicBp'] as const) {
+    const partner = partnerOf(field)!;
+    if (
+      values[field] &&
+      (unclear.has(partner) || repeated.some((each) => each.field === partner))
+    ) {
+      // prettier-ignore
+      delete values[field];
+      unclear.add(field);
+    }
+  }
+  return { ...read, values, unclear: [...unclear], repeated };
+}
+
+/** AS-440. The value said last, cited with the whole of what corrected it. */
+function widened(
+  read: PreparationProposal,
+  spans: ReadonlyMap<DictatedVitalField, { from: number; to: number }>,
+  lines: readonly HeardLine[],
+): PreparationProposal {
+  const values = { ...read.values };
+  for (const [field, { from, to }] of spans) {
+    const proposed = values[field];
+    if (!proposed || proposed.startMs !== lines[to]!.startMs) continue;
+    const quote = lines.slice(from, to + 1).map((line) => line.text).join(' '); // prettier-ignore
+    values[field] = { ...proposed, quote };
+  }
+  return { ...read, values };
 }
 
 /**
@@ -282,7 +597,8 @@ export function readConsultationByRules(
   lines: readonly HeardLine[],
 ): ConsultationVitalsProposal {
   const read = lines.filter(
-    (line, at) => voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at),
+    (line, at) =>
+      voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at), // prettier-ignore
   );
   const proposal = readPreparationByRules(read);
   return voiced(
@@ -290,6 +606,19 @@ export function readConsultationByRules(
     lines,
     lines.map(() => null),
   );
+}
+
+/**
+ * AS-440, AS-432. Without the model, a sentence the next one opens taking
+ * back —a correction, or a «no» with a number— is not read: the rules
+ * cannot tell which value holds (revisión: «No, perdón, esa es la de la
+ * vez pasada»).
+ */
+function takenBackNext(lines: readonly HeardLine[], at: number): boolean {
+  const next = lines[at + 1];
+  if (!next) return false;
+  const words = plainWords(next.text);
+  return CORRECTING.test(words) || (/^no\b/u.test(words) && spokenNumberRuns(next.text).length > 0); // prettier-ignore
 }
 
 /**

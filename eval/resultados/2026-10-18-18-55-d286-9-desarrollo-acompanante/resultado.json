@@ -1,0 +1,128 @@
+{
+  "label": "d286-9-desarrollo-acompanante",
+  "provider": "gemini",
+  "shas": {
+    "desarrollo": "dbd28a50a607d7d4c3804f9e107c739c1e27ea4a4cb736388c9a70c95b46ee46"
+  },
+  "stopped": null,
+  "failures": {},
+  "summaries": {
+    "desarrollo": {
+      "cases": 6,
+      "failed": 0,
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 11,
+      "expected": 11,
+      "recall": {
+        "low": 0.7411670300055737,
+        "high": 1
+      },
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "p50Ms": 2459,
+      "p90Ms": 4295
+    }
+  },
+  "scored": [
+    {
+      "set": "desarrollo",
+      "id": "D03",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 2,
+      "expected": 2,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "latencyMs": 4295,
+      "failed": false,
+      "detail": []
+    },
+    {
+      "set": "desarrollo",
+      "id": "D09",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 2,
+      "expected": 2,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "latencyMs": 2901,
+      "failed": false,
+      "detail": []
+    },
+    {
+      "set": "desarrollo",
+      "id": "D17",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 3,
+      "expected": 3,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "latencyMs": 2649,
+      "failed": false,
+      "detail": []
+    },
+    {
+      "set": "desarrollo",
+      "id": "D18",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 2,
+      "expected": 2,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "latencyMs": 2220,
+      "failed": false,
+      "detail": []
+    },
+    {
+      "set": "desarrollo",
+      "id": "D32",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 0,
+      "expected": 0,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "latencyMs": 2459,
+      "failed": false,
+      "detail": []
+    },
+    {
+      "set": "desarrollo",
+      "id": "D33",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 2,
+      "expected": 2,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 0,
+      "corrected": 0,
+      "latencyMs": 2066,
+      "failed": false,
+      "detail": []
+    }
+  ]
+}

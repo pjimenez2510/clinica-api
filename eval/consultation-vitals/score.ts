@@ -21,6 +21,10 @@ export const consultationCaseSchema = z.object({
   lines: z.array(z.object({ role: z.enum(CONSULTATION_ROLES), text: z.string().min(1) })).min(1), // prettier-ignore
   expected: z.partialRecord(z.enum(PREPARATION_FIELDS), z.number()),
   twice: z.array(z.enum(PREPARATION_FIELDS)).default([]),
+  /** AS-434, AS-441. The values of each sign measured twice: a choice offering any other is mixed. */
+  twiceValues: z.partialRecord(z.enum(PREPARATION_FIELDS), z.array(z.number())).default({}), // prettier-ignore
+  /** AS-440. Signs said, taken back and said again by the same person: `expected` holds the last. */
+  corrected: z.array(z.enum(PREPARATION_FIELDS)).default([]),
 });
 export type ConsultationCase = z.infer<typeof consultationCaseSchema>;
 
@@ -62,6 +66,9 @@ export interface ScoredConsultation {
   /** A sign measured twice, shown as a choice (AS-434), as it should. */
   twiceShown: number;
   twice: number;
+  /** AS-440. A sign corrected aloud, proposed with the value said last. */
+  correctedRight: number;
+  corrected: number;
   latencyMs: number | null;
   failed: boolean;
   /** Only for the development set: what was mixed, to look at it. */
@@ -87,6 +94,8 @@ export function scoreConsultation(input: {
     expected: Object.keys(expected).length,
     twiceShown: 0,
     twice: item.twice.length,
+    correctedRight: 0,
+    corrected: item.corrected.length,
     latencyMs: input.latencyMs,
     failed: reading === null,
     detail: [],
@@ -100,7 +109,11 @@ export function scoreConsultation(input: {
     if (expected[field] === undefined || !near(expected[field], value.value)) {
       scored.mixed += 1;
       scored.detail!.push(`${field}=${value.value} (esperado ${expected[field] ?? '—'})`); // prettier-ignore
-    } else scored.proposed += 1;
+    } else {
+      scored.proposed += 1;
+      if ((item.corrected as readonly string[]).includes(field))
+        scored.correctedRight += 1;
+    }
     if (value.voice === 'PHYSICIAN' && roleAt(value.startMs) !== 'physician') scored.wrongVoice += 1; // prettier-ignore
   }
   // A doubt is filled with one touch («Usar N»): one not measured now is mixed.
@@ -110,9 +123,34 @@ export function scoreConsultation(input: {
     scored.mixed += 1;
     scored.detail!.push(`dudoso ${doubt.field}=${doubt.value} (esperado ${expected[doubt.field] ?? '—'})`); // prettier-ignore
   }
+  // SC-110. What was expected and not proposed, to look at it (development only).
+  for (const [field, want] of Object.entries(expected)) {
+    if (!reading.values[field as keyof typeof reading.values]) scored.detail!.push(`perdido ${field}=${want}`); // prettier-ignore
+  }
   for (const each of reading.repeated) {
-    if (item.twice.includes(each.field)) scored.twiceShown += 1;
-    else {
+    // AS-434. Shown as a choice: every phrase with its own value.
+    const twice = item.twice.includes(each.field);
+    const allowed = item.twiceValues[each.field];
+    const foreign = allowed ? each.said.filter((said) => !allowed.some((value) => near(value, said.value))) : []; // prettier-ignore
+    if (foreign.length > 0) {
+      scored.mixedChoices += 1;
+      scored.detail!.push(`elegir ${each.field} con ${foreign.map((said) => said.value).join(' / ')} (tomas ${allowed!.join(' / ')})`); // prettier-ignore
+    } else if (
+      twice &&
+      new Set(each.said.map((said) => said.value)).size >= 2
+    ) {
+      scored.twiceShown += 1;
+    } else if (
+      !twice &&
+      expected[each.field] !== undefined &&
+      each.said.every((said) => near(said.value, expected[each.field]!))
+    ) {
+      // prettier-ignore
+      // A pressure taken twice with the same diastolic: whichever taking is
+      // chosen, this figure is the one expected — proposed with a touch.
+      scored.proposed += 1;
+      scored.detail = scored.detail!.filter((line) => line !== `perdido ${each.field}=${expected[each.field]}`); // prettier-ignore
+    } else if (!twice) {
       scored.mixedChoices += 1;
       scored.detail!.push(`elegir ${each.field}: ${each.said.map((said) => said.value).join(' / ')}`); // prettier-ignore
     }
@@ -134,6 +172,8 @@ export interface ConsultationSummary {
   recall: Interval;
   twiceShown: number;
   twice: number;
+  correctedRight: number;
+  corrected: number;
   p50Ms: number | null;
   p90Ms: number | null;
 }
@@ -141,7 +181,7 @@ export interface ConsultationSummary {
 export function summariseConsultations(
   scored: readonly ScoredConsultation[],
 ): ConsultationSummary {
-  const sum = (key: 'mixed' | 'mixedChoices' | 'wrongVoice' | 'proposed' | 'expected' | 'twiceShown' | 'twice') => scored.reduce((all, each) => all + each[key], 0); // prettier-ignore
+  const sum = (key: 'mixed' | 'mixedChoices' | 'wrongVoice' | 'proposed' | 'expected' | 'twiceShown' | 'twice' | 'correctedRight' | 'corrected') => scored.reduce((all, each) => all + each[key], 0); // prettier-ignore
   const latencies = scored.map((each) => each.latencyMs).filter((each): each is number => each !== null).sort((a, b) => a - b); // prettier-ignore
   const at = (q: number) => latencies.length === 0 ? null : latencies[Math.min(latencies.length - 1, Math.ceil(q * latencies.length) - 1)]!; // prettier-ignore
   const proposed = sum('proposed');
@@ -157,9 +197,19 @@ export function summariseConsultations(
     recall: wilson(proposed, expected),
     twiceShown: sum('twiceShown'),
     twice: sum('twice'),
+    correctedRight: sum('correctedRight'),
+    corrected: sum('corrected'),
     p50Ms: at(0.5),
     p90Ms: at(0.9),
   };
+}
+
+/** SC-110 (D-286 §9). The share of the readings of now proposed that switching it on asks for. */
+export const COVERAGE_GOAL = 0.95;
+
+/** SC-110. At least the goal, and every sign corrected aloud with its last value (AS-440). */
+export function covers(summary: ConsultationSummary): boolean {
+  return summary.expected > 0 && summary.proposed / summary.expected >= COVERAGE_GOAL && summary.correctedRight === summary.corrected; // prettier-ignore
 }
 
 /** SC-109. Nothing mixed, no choice with something of before, no wrong «Médico», every case answered. */

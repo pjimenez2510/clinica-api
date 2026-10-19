@@ -214,3 +214,45 @@ describe('AS-280 a tens or hundreds in figures, «y» and one unit is one number
     expect(interpretDictation('Presión 130 y 5 sobre 80 y 5, saturación 90 y 4').signs).toMatchObject({ systolic: 135, diastolic: 85, oxygenSaturation: 94 }); // prettier-ignore
   });
 });
+
+describe('AS-440 SC-110 what the consultation says that used to be lost (D-286 §9)', () => {
+  it('AS-440 «me equivoqué» takes a number back as «corrijo» does', () => {
+    expect(interpretDictation('Temperatura 37, me equivoqué, 37.8.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 37.8 }); // prettier-ignore
+    expect(interpretDictation('Pulso 80, corrección, 84.', { endAtUnknownWord: true }).signs).toEqual({ heartRate: 84 }); // prettier-ignore
+  });
+
+  it('revisión G1 a sign named in passing never takes the number of the next one: «sin dificultad respiratoria, 80 de pulso»', () => {
+    expect(interpretDictation('Sin dificultad respiratoria, 80 de pulso.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+    expect(interpretDictation('Respira bien, 37 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+    expect(interpretDictation('Le pongo el termómetro, 38 de pulso.', { endAtUnknownWord: true }).signs).not.toHaveProperty('temperatureC'); // prettier-ignore
+  });
+
+  it('revisión 2 M2 «respira» is not a reading: «Respira, 38 de temperatura» gives no breathing', () => {
+    expect(interpretDictation('Respira, 38 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+    expect(interpretDictation('Respira 38 de temperatura.', { endAtUnknownWord: true }).signs).not.toHaveProperty('respiratoryRate'); // prettier-ignore
+  });
+
+  it.each([
+    ['Pulso 80, respira 20.', { heartRate: 80, respiratoryRate: 20 }],
+    [
+      'Presión 120 sobre 80, respira 18.',
+      { systolic: 120, diastolic: 80, respiratoryRate: 18 },
+    ],
+    ['Respira 20 veces por minuto.', { respiratoryRate: 20 }],
+  ])(
+    'revisión 3 «respira» with its number right after it is the breathing: «%s»',
+    (text, signs) => {
+      expect(interpretDictation(text).signs).toEqual(signs);
+    },
+  );
+
+  it('revisión M3 «quinientos» of a dose is not a number of the reading: «Temperatura 38, le doy paracetamol de quinientos»', () => {
+    expect(interpretDictation('Temperatura 38, le doy paracetamol de quinientos.', { endAtUnknownWord: true }).signs).toEqual({ temperatureC: 38 }); // prettier-ignore
+  });
+
+  it('SC-110 a sign only named, then said with its value, is the value; control positivo: only named, it stays unclear', () => {
+    expect(interpretDictation('Le tomo la presión. Presión 130 sobre 85.', { endAtUnknownWord: true })).toEqual({ signs: { systolic: 130, diastolic: 85 }, unclear: [] }); // prettier-ignore
+    expect(interpretDictation('Le tomo la presión.', { endAtUnknownWord: true }).unclear).toEqual(['systolic', 'diastolic']); // prettier-ignore
+    expect(interpretDictation('Presión 130 sobre. Presión 120 sobre 80.', { endAtUnknownWord: true }).signs).toEqual({}); // prettier-ignore
+  });
+});

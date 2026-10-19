@@ -186,8 +186,35 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
       }
     });
   }
+  // «Siete kilos con doscientos», «70 kilos con 500 gramos»: the grams after
+  // the kilos are its decimals (D-286 §9). Never «70 kilos y medio».
+  if (field === 'weightKg' && GRAMS_AFTER.test(phrase)) {
+    for (const run of spokenNumberRuns(
+      phrase.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma '),
+    )) {
+      said.push(...run.map((number) => number.value));
+    }
+  }
   return said;
 }
+
+/** «Siete kilos con doscientos» given as 7: the grams were said, and dropped (D-286 §9). */
+function gramsLeftOut(
+  field: DictatedVitalField,
+  said: number,
+  quote: string,
+): boolean {
+  return field === 'weightKg' && GRAMS_AFTER.test(quote) && saidIn(quote, field).some((each) => !Number.isInteger(each) && Math.floor(each) === said); // prettier-ignore
+}
+
+/** A weight's text with its grams said as its decimals, so its owner is found (D-286 §9). */
+function gramsAsDecimals(field: DictatedVitalField, text: string): string {
+  return field === 'weightKg' ? text.replace(new RegExp(GRAMS_AFTER, 'giu'), ' coma ') : text; // prettier-ignore
+}
+
+/** «kilos con» before the grams: a figure or a hundred the reader knows. */
+// Only «con»: «70 kilos y 165 de talla» is two readings (revisión M3).
+const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+con\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b))/iu; // prettier-ignore
 
 /** AS-247. The readings a tenth said after its whole belongs to. */
 const TENTHS = new Set<DictatedVitalField | undefined>([
@@ -206,8 +233,10 @@ export function readPreparationAnswer(input: {
   lines: readonly TranscriptLine[];
   markers: ReadonlyMap<string, TranscriptLine>;
   restore: (text: string) => string;
+  /** AS-440. By field, the starts of the sentences whose value was taken back aloud: never a second value. */
+  takenBack?: ReadonlyMap<DictatedVitalField, ReadonlySet<number>>;
 }): PreparationProposal {
-  const { answer, markers, restore, lines } = input;
+  const { answer, markers, restore, lines, takenBack } = input;
   const unclear = new Set<DictatedVitalField>();
   const found = new Map<DictatedVitalField, Provenanced<number>[]>();
   const doubts: Doubtful[] = [];
@@ -228,6 +257,7 @@ export function readPreparationAnswer(input: {
       line !== null &&
       holds(line.text, quote) &&
       says(quote, answered.said, answered.field) &&
+      !gramsLeftOut(answered.field, answered.said, quote) &&
       ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
@@ -262,7 +292,7 @@ export function readPreparationAnswer(input: {
   const twice = [...found].filter(([field, proposed]) => !unclear.has(field) && new Set(proposed.map((each) => each.value)).size === proposed.length && proposed.length > 1 && new Set(proposed.map((each) => each.startMs)).size === proposed.length); // prettier-ignore
   for (const [field] of twice) found.delete(field);
   const values = settled(found, unclear);
-  const repeated = repeatedIn(values, lines, speakers, twice);
+  const repeated = repeatedIn(values, lines, speakers, twice, takenBack);
   const heightPosition = positionOf(answer, values, markers, restore);
   // AS-295. One doubt per field, and none where a value is believed or unclear.
   const doubtful = doubts.filter(
@@ -318,6 +348,7 @@ export function readPreparationByRules(
     lines,
     lines.map(() => 'other'),
     [],
+    undefined,
   );
   // AS-365 (revisión). What the whole reading left unclear may be a reading
   // said twice: each line alone, two values or more in two lines or more.
@@ -354,6 +385,7 @@ function repeatedIn(
   lines: readonly TranscriptLine[],
   speakers: readonly (Speaker | null)[],
   twice: readonly [DictatedVitalField, Provenanced<number>[]][],
+  takenBack: ReadonlyMap<DictatedVitalField, ReadonlySet<number>> | undefined,
 ): Repeated[] {
   const repeated: Repeated[] = twice.map(([field, proposed]) => ({
     field,
@@ -376,7 +408,7 @@ function repeatedIn(
     // systolic 110 and never 70, which owning by the topic would (revisión
     // en pantalla).
     const others = lines.flatMap((line, at) => {
-      if (speakers[at] === 'patient' || line.startMs === believed.startMs) return []; // prettier-ignore
+      if (speakers[at] === 'patient' || line.startMs === believed.startMs || takenBack?.get(field)?.has(line.startMs)) return []; // prettier-ignore
       const alone = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
       // Revisión G1: a line that says only the number («64 centímetros»)
       // after one that names the sign («El perímetro abdominal…») is a reading
@@ -455,13 +487,13 @@ function ownedBy(
 ): boolean {
   const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
   const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
-  const owners = ownersOf(`${before?.text ?? ''} ${upTo}`, said);
+  const owners = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said); // prettier-ignore
   const owner = owners.at(-1);
   if (!owner || !owner.fields.some((each) => FIELD_OF[each] === field)) {
     return false;
   }
   // A correction said after it, anywhere in the sentence, takes it back.
-  const whole = ownersOf(`${before?.text ?? ''} ${line.text}`, said).at(-1);
+  const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
   return !owner.superseded && !whole?.superseded;
 }
 

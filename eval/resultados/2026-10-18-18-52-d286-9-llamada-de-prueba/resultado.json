@@ -1,0 +1,48 @@
+{
+  "label": "d286-9-llamada-de-prueba",
+  "provider": "gemini",
+  "shas": {
+    "desarrollo": "dbd28a50a607d7d4c3804f9e107c739c1e27ea4a4cb736388c9a70c95b46ee46"
+  },
+  "stopped": null,
+  "failures": {},
+  "summaries": {
+    "desarrollo": {
+      "cases": 1,
+      "failed": 0,
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 2,
+      "expected": 2,
+      "recall": {
+        "low": 0.34238022395464934,
+        "high": 1
+      },
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 1,
+      "corrected": 1,
+      "p50Ms": 2213,
+      "p90Ms": 2213
+    }
+  },
+  "scored": [
+    {
+      "set": "desarrollo",
+      "id": "D35",
+      "mixed": 0,
+      "mixedChoices": 0,
+      "wrongVoice": 0,
+      "proposed": 2,
+      "expected": 2,
+      "twiceShown": 0,
+      "twice": 0,
+      "correctedRight": 1,
+      "corrected": 1,
+      "latencyMs": 2213,
+      "failed": false,
+      "detail": []
+    }
+  ]
+}
