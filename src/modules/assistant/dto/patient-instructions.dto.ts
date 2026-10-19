@@ -86,6 +86,10 @@ export const patientInstructionsProposalSchema = z.object({
   warningSigns: z.string(),
   returnWhen: z.string(),
   dropped: z.number().int(),
+  /** AS-448. Sentences that said again what their section said. */
+  repeated: z.number().int(),
+  /** AS-449. Colloquial words of the list the proposal says, for the physician to change. */
+  colloquial: z.array(z.string()),
 });
 
 export class PatientInstructionsProposalDto extends createZodDto(

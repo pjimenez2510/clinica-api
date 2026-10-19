@@ -141,9 +141,12 @@ export class PatientInstructionsProposalService {
     }
     const backed = backedSheet(proposed, text, medicines, MOST_SENTENCES);
 
+    // AS-449. How many colloquial words, never which: the log holds no text.
     this.logger.log({
       event: 'assistant.patient_instructions.proposed',
       dropped: backed.dropped,
+      repeated: backed.repeated,
+      colloquial: backed.colloquial.length,
     });
     return backed;
   }

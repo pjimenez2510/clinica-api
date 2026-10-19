@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
 import type { CodingContextReader } from '../../../shared/clinical/coding-context.port';
@@ -163,5 +164,49 @@ describe('AS-411 the proposal of the sheet', () => {
 
     await expect(service.propose('enc-1', requester)).rejects.toBeInstanceOf(AssistantNotConfiguredError); // prettier-ignore
     expect(store.row.text.condition).toBe('Lo escrito.');
+  });
+});
+
+describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('AS-447 asks with pi-2, which asks for things to do at home, respectful words, one idea a line and the sign without its generic verb', async () => {
+    const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, { generate } as unknown as LlmClient, audit); // prettier-ignore
+
+    await service.propose('enc-1', requester);
+
+    const asked = generate.mock.calls[0]![0] as { promptVersion: string; system: string }; // prettier-ignore
+    expect(asked.promptVersion).toBe('pi-2');
+    expect(asked.system).toMatch(/"avoid": qué hacer en casa/);
+    expect(asked.system).toMatch(/sin coloquialismos/);
+    expect(asked.system).toMatch(/Una idea por línea/);
+    expect(asked.system).toMatch(/sin el verbo/);
+    expect(asked.system).toMatch(/emergencias/);
+    // The barriers' rules stay (AS-412 to AS-414).
+    expect(asked.system).toMatch(/COPIADO LITERALMENTE/);
+    expect(asked.system).toMatch(/No nombres ningún medicamento/);
+  });
+
+  it('AS-448 AS-449 a repeat is counted apart, a colloquial word is named, and the log says how many without the words', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined); // prettier-ignore
+    const answer = {
+      ...ANSWER,
+      avoid: [
+        { text: 'Tome mucho líquido.', quote: 'Abundantes líquidos' },
+        { text: 'Tome mucho líquido', quote: 'Tomar abundante líquido' },
+        { text: 'No aguante las ganas de hacer pis.', quote: 'Abundantes líquidos' }, // prettier-ignore
+      ],
+    };
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(answer), audit); // prettier-ignore
+
+    const proposal = await service.propose('enc-1', requester);
+
+    expect(proposal.repeated).toBe(1);
+    expect(proposal.colloquial).toEqual(['pis']);
+    expect(proposal.text.avoid).toBe('Tome mucho líquido.\nNo aguante las ganas de hacer pis.'); // prettier-ignore
+    const logged = log.mock.calls.map(([entry]) => entry as Record<string, unknown>); // prettier-ignore
+    expect(logged).toContainEqual({ event: 'assistant.patient_instructions.proposed', dropped: 0, repeated: 1, colloquial: 1 }); // prettier-ignore
+    expect(JSON.stringify(logged)).not.toMatch(/pis|líquido/);
   });
 });
