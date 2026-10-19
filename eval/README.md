@@ -197,3 +197,15 @@ Cada corrida escribe `resultados/<fecha>-<etiqueta>/` (EV-7):
 - **Casos propios** escritos para el arnés por el desarrollador: el código, la
   receta y los hechos esperados deben confirmarlos un codificador, un
   farmacéutico o un médico antes de usar las cifras para decidir.
+
+## La hoja para el paciente (D-290, AS-450, SC-112)
+
+`pnpm eval:hoja-paciente -- --falso` prueba el arnés sin red; `pnpm eval:hoja-paciente`
+mide con Gemini (la clave en `.env.local`). Lee `casos/hoja-paciente.json` —18
+atenciones inventadas con repetidos entre el Plan y la receta, signos con verbo y
+con «emergencias», y palabras coloquiales del médico— con `readPatientSheet`, la
+misma función de la ruta, y cuenta lo inventado antes de las barreras, los
+coloquialismos propuestos, los repetidos y las ideas dichas dos veces, los signos
+con verbo genérico, las emergencias perdidas y las frases en la sección
+equivocada. El tope de Gemini de este arnés es el de D-290
+(`PATIENT_SHEET_GEMINI_CAP_USD`); los demás arneses siguen con el de D-241.

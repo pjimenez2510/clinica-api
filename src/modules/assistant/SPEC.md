@@ -834,11 +834,13 @@ AS-449.
   conocidas» y antecedentes personales y familiares dichos, propuestos como
   registro con su línea, y **0** propuestos sin decirse.
 - **SC-112** — En el set inventado de hojas (`eval/casos/hoja-paciente.json`),
-  con el proveedor principal, la propuesta de AS-411 trae **0** frases
-  inventadas (sin cita literal o con cifra sin cita, antes de las barreras)
-  que lleguen a proponerse y **0** coloquialismos de la lista de AS-449; los
-  repetidos, los signos con verbo y las frases en la sección equivocada se
-  informan sin meta (D-290 §5).
+  con el proveedor principal y todas las hojas respondidas, lo que escribe el
+  modelo con `pi-2` trae **0** frases inventadas —sin cita literal o con una
+  cifra que su cita no dice, antes de las barreras que las quitarían— y la
+  propuesta, **0** frases con un coloquialismo de la lista de AS-449. Los
+  repetidos, las ideas dichas dos veces, los signos con verbo genérico, los
+  que pierden «emergencias» y las frases en la sección equivocada se informan
+  sin meta (D-290 §5).
 
 ## Supuestos
 

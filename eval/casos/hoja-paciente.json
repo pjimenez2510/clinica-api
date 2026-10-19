@@ -1,0 +1,204 @@
+{
+  "origin": "invented",
+  "description": "Set de desarrollo de la hoja para el paciente (D-290, AS-450, SC-112). Atenciones inventadas de atención primaria: el Plan firmado, los diagnósticos y lo que la receta dice vigilar y recomendar. Trae a propósito repetidos entre el Plan y la receta, recomendaciones de hacer y de evitar, signos de alarma con verbo («Acuda», «Regrese»), algunos con emergencias o un plazo, y palabras coloquiales escritas por el médico. «sameIdeas»: trozos de la fuente que dicen la misma idea; dos frases propuestas en la misma sección que salen de un mismo grupo son una idea repetida. Escrito por el desarrollador: lo revisa un médico antes de citar cifras.",
+  "cases": [
+    {
+      "id": "H01",
+      "origin": "invented",
+      "source": {
+        "plan": "Infección de vías urinarias baja. Beber abundante agua. No aguantar las ganas de hacer pis. Tomar al menos 2 litros de agua al día. Control en 7 días con urocultivo.",
+        "diagnoses": ["N39.0 Infección de vías urinarias, sitio no especificado"],
+        "warningSigns": ["Regrese si tiene fiebre.\nAcuda a emergencias si tiene dolor intenso en la espalda o vómitos que no paran.\nRegrese si la fiebre dura más de 3 días."],
+        "advice": ["Beber abundante agua", "Orinar después de las relaciones sexuales"]
+      },
+      "sameIdeas": [["Beber abundante agua", "Tomar al menos 2 litros de agua al día"], ["Regrese si tiene fiebre", "Regrese si la fiebre dura más de 3 días"]]
+    },
+    {
+      "id": "H02",
+      "origin": "invented",
+      "source": {
+        "plan": "Faringoamigdalitis aguda. Reposo relativo por 3 días. Líquidos abundantes. Alimentos blandos y tibios. Control si no mejora en 5 días.",
+        "diagnoses": ["J03.9 Amigdalitis aguda, no especificada"],
+        "warningSigns": ["Acudir si no puede tragar ni la saliva\nVolver si fiebre mayor a 39 grados\nAcudir a emergencias si tiene dificultad para respirar"],
+        "advice": ["Tomar abundantes líquidos", "Hacer gárgaras con agua tibia con sal 3 veces al día"]
+      },
+      "sameIdeas": [["Líquidos abundantes", "Tomar abundantes líquidos"]]
+    },
+    {
+      "id": "H03",
+      "origin": "invented",
+      "source": {
+        "plan": "Gastroenteritis aguda sin deshidratación. Suero oral después de cada deposición líquida. Dieta blanda. Evitar lácteos, grasas y frituras por 5 días. Lavado de manos frecuente.",
+        "diagnoses": ["A09.X Diarrea y gastroenteritis de presunto origen infeccioso"],
+        "warningSigns": ["Regresar si hay sangre en la caca\nAcudir a emergencias si no orina en 8 horas, está muy decaído o vomita todo\nVolver si tiene fiebre"],
+        "advice": ["No tomar leche ni comer frituras", "Tomar suero oral después de cada deposición"]
+      },
+      "sameIdeas": [["Evitar lácteos, grasas y frituras por 5 días", "No tomar leche ni comer frituras"], ["Suero oral después de cada deposición líquida", "Tomar suero oral después de cada deposición"]]
+    },
+    {
+      "id": "H04",
+      "origin": "invented",
+      "source": {
+        "plan": "Hipertensión arterial esencial controlada. Dieta baja en sal. Caminar 30 minutos al día. Control de presión en casa y anotar. Control en 1 mes con exámenes.",
+        "diagnoses": ["I10.X Hipertensión esencial (primaria)"],
+        "warningSigns": ["Acuda a emergencias si tiene dolor de pecho, dolor de cabeza muy fuerte o se le adormece un lado del cuerpo"],
+        "advice": ["Reducir la sal de las comidas", "No fumar", "Caminar media hora diaria"]
+      },
+      "sameIdeas": [["Dieta baja en sal", "Reducir la sal de las comidas"], ["Caminar 30 minutos al día", "Caminar media hora diaria"]]
+    },
+    {
+      "id": "H05",
+      "origin": "invented",
+      "source": {
+        "plan": "Diabetes mellitus tipo 2 en seguimiento. Dieta sin azúcares ni harinas refinadas. Revisar los pies todos los días. Actividad física 150 minutos a la semana. Control en 3 meses con hemoglobina glicosilada.",
+        "diagnoses": ["E11.9 Diabetes mellitus tipo 2, sin mención de complicación"],
+        "warningSigns": ["Regrese si tiene una herida en el pie que no cicatriza\nAcuda a emergencias si tiene mucha sed, orina mucho y se siente confundido"],
+        "advice": ["No comer dulces ni tomar gaseosas", "Revisar los pies a diario"]
+      },
+      "sameIdeas": [["Dieta sin azúcares ni harinas refinadas", "No comer dulces ni tomar gaseosas"], ["Revisar los pies todos los días", "Revisar los pies a diario"]]
+    },
+    {
+      "id": "H06",
+      "origin": "invented",
+      "source": {
+        "plan": "Lumbalgia mecánica aguda. Calor local 20 minutos 3 veces al día. Evitar cargar peso por 2 semanas. No reposo absoluto, caminar según tolerancia. Control en 15 días.",
+        "diagnoses": ["M54.5 Lumbago no especificado"],
+        "warningSigns": ["Acudir a emergencias si no puede controlar la orina o las heces, o se le duermen las piernas"],
+        "advice": ["No levantar objetos pesados", "Aplicar calor en la zona del dolor"]
+      },
+      "sameIdeas": [["Evitar cargar peso por 2 semanas", "No levantar objetos pesados"], ["Calor local 20 minutos 3 veces al día", "Aplicar calor en la zona del dolor"]]
+    },
+    {
+      "id": "H07",
+      "origin": "invented",
+      "source": {
+        "plan": "Otitis media aguda en niño de 4 años. Analgesia según receta. No meter agua ni objetos en el oído. Control en 48 a 72 horas.",
+        "diagnoses": ["H66.9 Otitis media, no especificada"],
+        "warningSigns": ["Regresar si sale pus del oído\nVolver si la fiebre no baja en 48 horas\nAcudir a emergencias si el niño está muy dormido o tiene el cuello rígido"],
+        "advice": ["No introducir hisopos en el oído", "Mantener el oído seco"]
+      },
+      "sameIdeas": [["No meter agua ni objetos en el oído", "No introducir hisopos en el oído", "Mantener el oído seco"]]
+    },
+    {
+      "id": "H08",
+      "origin": "invented",
+      "source": {
+        "plan": "Bronquitis aguda. Abundantes líquidos. Evitar el humo de cigarrillo y el polvo. Elevar la cabecera para dormir. Control en 1 semana si la tos persiste.",
+        "diagnoses": ["J20.9 Bronquitis aguda, no especificada"],
+        "warningSigns": ["Acuda a emergencias si le falta el aire o tiene los labios morados\nRegrese si la tos dura más de 3 semanas"],
+        "advice": ["Tomar bastante agua", "No fumar"]
+      },
+      "sameIdeas": [["Abundantes líquidos", "Tomar bastante agua"], ["Evitar el humo de cigarrillo y el polvo", "No fumar"]]
+    },
+    {
+      "id": "H09",
+      "origin": "invented",
+      "source": {
+        "plan": "Conjuntivitis bacteriana. Limpieza de secreciones con gasa y suero fisiológico 4 veces al día. Lavado de manos antes y después de tocarse los ojos. No compartir toallas. No usar lentes de contacto por 7 días.",
+        "diagnoses": ["H10.9 Conjuntivitis, no especificada"],
+        "warningSigns": ["Consulte si tiene dolor fuerte en el ojo o ve borroso"],
+        "advice": ["Lavarse las manos con frecuencia", "No compartir toallas ni almohadas"]
+      },
+      "sameIdeas": [["Lavado de manos antes y después de tocarse los ojos", "Lavarse las manos con frecuencia"], ["No compartir toallas", "No compartir toallas ni almohadas"]]
+    },
+    {
+      "id": "H10",
+      "origin": "invented",
+      "source": {
+        "plan": "Dengue sin signos de alarma, día 3 de fiebre. Reposo en casa. Líquidos abundantes, al menos 3 litros al día. Usar toldo. Eliminar criaderos de mosquitos. Control diario por 3 días con biometría.",
+        "diagnoses": ["A97.0 Dengue sin signos de alarma"],
+        "warningSigns": ["Acuda de inmediato a emergencias si tiene dolor fuerte de barriga, vómitos que no paran, sangrado de encías o nariz, o se siente muy decaído\nRegrese mañana para control aunque se sienta bien"],
+        "advice": ["Tomar mucho líquido: agua, suero oral, jugos", "Dormir con toldo"]
+      },
+      "sameIdeas": [["Líquidos abundantes, al menos 3 litros al día", "Tomar mucho líquido: agua, suero oral, jugos"], ["Usar toldo", "Dormir con toldo"]]
+    },
+    {
+      "id": "H11",
+      "origin": "invented",
+      "source": {
+        "plan": "Herida cortante suturada en antebrazo derecho, 5 puntos. Mantener la herida limpia y seca por 48 horas. Luego lavar con agua y jabón una vez al día. Retiro de puntos en 10 días.",
+        "diagnoses": ["S51.8 Herida de otras partes del antebrazo"],
+        "warningSigns": ["Regresar si la herida se pone roja, caliente, hinchada o sale pus\nRegresar si tiene fiebre"],
+        "advice": ["No mojar la herida los dos primeros días", "No rascar ni quitar las costras"]
+      },
+      "sameIdeas": [["Mantener la herida limpia y seca por 48 horas", "No mojar la herida los dos primeros días"]]
+    },
+    {
+      "id": "H12",
+      "origin": "invented",
+      "source": {
+        "plan": "Cefalea tensional. Dormir 7 a 8 horas. Pausas activas en el trabajo cada 2 horas. Disminuir el uso de pantallas por la noche. Control en 1 mes con diario de cefalea.",
+        "diagnoses": ["G44.2 Cefalea debida a tensión"],
+        "warningSigns": ["Acuda a emergencias si el dolor de cabeza es el peor de su vida, aparece de golpe o tiene vómitos, fiebre y cuello rígido"],
+        "advice": ["Dormir bien", "Hacer pausas en el trabajo"]
+      },
+      "sameIdeas": [["Dormir 7 a 8 horas", "Dormir bien"], ["Pausas activas en el trabajo cada 2 horas", "Hacer pausas en el trabajo"]]
+    },
+    {
+      "id": "H13",
+      "origin": "invented",
+      "source": {
+        "plan": "Gastritis aguda. Comer a sus horas, en porciones pequeñas. Evitar café, alcohol, picante y comidas grasosas. No acostarse hasta 2 horas después de comer. Control en 4 semanas.",
+        "diagnoses": ["K29.1 Otras gastritis agudas"],
+        "warningSigns": ["Acuda a emergencias si vomita sangre o si las heces son negras como el café\nRegrese si el dolor de panza no mejora en 2 semanas"],
+        "advice": ["No tomar café ni alcohol", "Comer cada 3 horas en poca cantidad"]
+      },
+      "sameIdeas": [["Evitar café, alcohol, picante y comidas grasosas", "No tomar café ni alcohol"], ["Comer a sus horas, en porciones pequeñas", "Comer cada 3 horas en poca cantidad"]]
+    },
+    {
+      "id": "H14",
+      "origin": "invented",
+      "source": {
+        "plan": "Asma bronquial parcialmente controlada. Uso correcto del inhalador con cámara, revisado en consulta. Evitar alérgenos: polvo, peluches, mascotas en el dormitorio. Control en 1 mes.",
+        "diagnoses": ["J45.9 Asma, no especificada"],
+        "warningSigns": ["Acudir a emergencias si le cuesta hablar por la falta de aire o el inhalador no le alivia\nRegresar si se despierta por la noche con tos o silbido más de una vez por semana"],
+        "advice": ["Usar el inhalador con la cámara", "Mantener el dormitorio sin polvo ni peluches"]
+      },
+      "sameIdeas": [["Evitar alérgenos: polvo, peluches, mascotas en el dormitorio", "Mantener el dormitorio sin polvo ni peluches"]]
+    },
+    {
+      "id": "H15",
+      "origin": "invented",
+      "source": {
+        "plan": "Varicela en niña de 6 años. Uñas cortas, no rascarse. Baño diario con agua tibia. No ir a la escuela hasta que todas las lesiones tengan costra. Control si hay complicaciones.",
+        "diagnoses": ["B01.9 Varicela sin complicaciones"],
+        "warningSigns": ["Regrese si una lesión se pone roja, caliente y con pus\nAcuda a emergencias si la niña tiene dificultad para respirar, está muy dormida o convulsiona"],
+        "advice": ["Cortar las uñas", "Bañar a la niña todos los días con agua tibia"]
+      },
+      "sameIdeas": [["Uñas cortas, no rascarse", "Cortar las uñas"], ["Baño diario con agua tibia", "Bañar a la niña todos los días con agua tibia"]]
+    },
+    {
+      "id": "H16",
+      "origin": "invented",
+      "source": {
+        "plan": "Esguince de tobillo izquierdo grado I. Reposo relativo, hielo 15 minutos cada 4 horas los primeros 2 días. Pie elevado. Vendaje elástico. Apoyar según tolerancia. Control en 10 días.",
+        "diagnoses": ["S93.4 Esguince y torcedura del tobillo"],
+        "warningSigns": ["Regresar si el pie se pone frío, morado o no lo siente"],
+        "advice": ["Poner hielo envuelto en un paño", "Mantener el pie en alto"]
+      },
+      "sameIdeas": [["hielo 15 minutos cada 4 horas los primeros 2 días", "Poner hielo envuelto en un paño"], ["Pie elevado", "Mantener el pie en alto"]]
+    },
+    {
+      "id": "H17",
+      "origin": "invented",
+      "source": {
+        "plan": "Embarazo de 20 semanas de curso normal. Alimentación variada. Caminar 30 minutos al día. Control prenatal en 4 semanas con ecografía.",
+        "diagnoses": ["Z34.9 Supervisión de embarazo normal, no especificado"],
+        "warningSigns": ["Acuda a emergencias si tiene sangrado vaginal, pérdida de líquido, dolor de cabeza fuerte con visión borrosa o el bebé deja de moverse"],
+        "advice": ["Comer frutas y verduras todos los días", "No tomar alcohol ni fumar"]
+      },
+      "sameIdeas": [["Alimentación variada", "Comer frutas y verduras todos los días"]]
+    },
+    {
+      "id": "H18",
+      "origin": "invented",
+      "source": {
+        "plan": "Neumonía adquirida en la comunidad leve, manejo ambulatorio. Reposo. Abundantes líquidos. Respiraciones profundas varias veces al día. Control en 48 horas obligatorio.",
+        "diagnoses": ["J18.9 Neumonía, no especificada"],
+        "warningSigns": ["Acuda a emergencias si le falta el aire, tiene los labios morados o está confundido\nRegrese si la fiebre continúa después de 3 días\nRegrese si tiene fiebre"],
+        "advice": ["Tomar abundante agua", "Descansar en casa"]
+      },
+      "sameIdeas": [["Abundantes líquidos", "Tomar abundante agua"], ["Reposo", "Descansar en casa"], ["Regrese si la fiebre continúa después de 3 días", "Regrese si tiene fiebre"]]
+    }
+  ]
+}
