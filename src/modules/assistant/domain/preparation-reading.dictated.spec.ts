@@ -81,4 +81,31 @@ describe('AS-457 la barrera en modo dictado', () => {
     );
     expect(proposal.values.heartRate).toBeUndefined();
   });
+
+  it('AS-457 (G1) un número sin nombre en el campo equivocado no se cree: «le late a» como respiración, «años» como temperatura', () => {
+    expect(
+      read('El corazón le late a setenta y dos.', [{ field: 'respiratoryRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }], true) // prettier-ignore
+      .values.respiratoryRate,
+    ).toBeUndefined();
+    expect(
+      read('Tiene treinta y ocho años.', [{ field: 'temperatureC', line: 'L1', quote: 'treinta y ocho años', said: 38 }], true) // prettier-ignore
+      .values.temperatureC,
+    ).toBeUndefined();
+    // Sin ninguna expresión del signo, tampoco: «noventa y cuatro, setenta y dos».
+    expect(
+      read('Noventa y cuatro, setenta y dos.', [{ field: 'heartRate', line: 'L1', quote: 'Noventa y cuatro', said: 94 }], true) // prettier-ignore
+      .values.heartRate,
+    ).toBeUndefined();
+  });
+
+  it('AS-457 (G2) lo retirado en voz alta no se cree, en la misma frase o al abrir la siguiente', () => {
+    expect(
+      read('Le late a setenta y dos, no, perdón, a ochenta y dos.', [{ field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }], true) // prettier-ignore
+      .values.heartRate,
+    ).toBeUndefined();
+    expect(
+      read('Le late a setenta y dos. No, perdón, ochenta y dos.', [{ field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }], true) // prettier-ignore
+      .values.heartRate,
+    ).toBeUndefined();
+  });
 });

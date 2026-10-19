@@ -220,4 +220,46 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(merged.signs.weightKg).toBeUndefined();
     expect(merged.unclear).toEqual(['weightKg']);
   });
+
+  const EMPTY: PreparationProposal = {
+    values: {},
+    heightPosition: null,
+    unclear: [],
+    doubtful: [],
+    repeated: [],
+    complaint: null,
+    speakers: [],
+  };
+  const at = (value: number) => ({ value, startMs: 0, quote: '' });
+
+  it('AS-457 (G3) si el asistente y las reglas leen valores distintos, queda para escribirlo a mano', () => {
+    const merged = mergeDictation(
+      { ...EMPTY, values: { heartRate: at(72) } },
+      { signs: { heartRate: 82 }, unclear: [] },
+    );
+    expect(merged.signs.heartRate).toBeUndefined();
+    expect(merged.unclear).toEqual(['heartRate']);
+  });
+
+  it('AS-457 (G3) la presión sale entera de una sola fuente, nunca una mitad de cada una', () => {
+    const merged = mergeDictation(
+      { ...EMPTY, values: { systolicBp: at(120) } },
+      { signs: { systolicBp: 130, diastolicBp: 90 }, unclear: [] },
+    );
+    expect(merged.signs.systolicBp).toBeUndefined();
+    expect(merged.signs.diastolicBp).toBeUndefined();
+    expect(merged.unclear.sort()).toEqual(['diastolicBp', 'systolicBp']);
+    // Control: the model silent on the pressure, the rules' pair stands.
+    expect(
+      mergeDictation(EMPTY, { signs: { systolicBp: 130, diastolicBp: 90 }, unclear: [] }).signs, // prettier-ignore
+    ).toEqual({ systolicBp: 130, diastolicBp: 90 });
+  });
+
+  it('AS-457 (G3) una presión con la sistólica por debajo de la diastólica no se propone', () => {
+    const merged = mergeDictation(
+      { ...EMPTY, values: { systolicBp: at(80), diastolicBp: at(120) } },
+      { signs: {}, unclear: [] },
+    );
+    expect(merged.signs).toEqual({});
+  });
 });

@@ -3930,11 +3930,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 
 - **AS-457** — CUANDO se dicten signos y el asistente pueda leerlos (AS-458),
   el sistema DEBERÁ leer lo transcrito con el lector de la preparación
-  (AS-245 a AS-250: sólo lo que la frase copiada respalda) y proponer sus
-  valores; un signo que el modelo no dio y que las reglas de AS-181 leyeron
-  DEBERÁ completarse con las reglas. SI el modelo falla, no responde dentro
-  del plazo de AS-251 o su respuesta no vale, ENTONCES DEBERÁN leer sólo las
-  reglas, sin error para quien dicta.
+  (AS-245 a AS-250: sólo lo que la frase copiada respalda), con esta única
+  diferencia: un número cuya frase no nombra ningún signo se cree del campo
+  que da el modelo sólo si la frase dice una expresión de ese campo de una
+  lista cerrada («de máxima», «de mínima», «la alta», «la baja», «late»,
+  «latidos», «pulsaciones», «fiebre», «grados», «oxigenación», «oxígeno»,
+  «satura», «respira», «respiraciones») y de ningún otro, y nada después lo
+  retira en voz alta («no, perdón», «corrijo»). Las reglas de AS-181 DEBERÁN
+  completar sólo los signos que el modelo no mencionó; un signo que los dos
+  leen con valores distintos, o que el modelo nombró sin proponer, DEBERÁ
+  quedar para escribirlo a mano; la presión DEBERÁ salir entera de una sola
+  fuente y con la sistólica por encima de la diastólica. SI el modelo falla,
+  no responde dentro del plazo de AS-251 (o del que le quede a la ruta) o su
+  respuesta no vale, ENTONCES DEBERÁN leer sólo las reglas, sin error para
+  quien dicta.
 - **AS-458** — Lo dictado DEBERÁ salir hacia el proveedor sólo con
   `ASSISTANT_ALLOW_REMOTE` y `ASSISTANT_DICTATION_REMOTE` encendidos (o el
   proveedor falso), con la autorización de grabar del paciente (AS-169),
@@ -4117,6 +4126,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-436 | Arnés (`eval/`), fuera del verify |
 | AS-437, AS-438, AS-441 | Retirados (AS-456) |
 | AS-453 a AS-456 | Componente y composable; recorrido F-04 con los dos audios de prueba |
+| AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |

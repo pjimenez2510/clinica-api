@@ -38,6 +38,12 @@ export const MAX_DICTATION_SECONDS = 120;
  */
 export const MAX_DICTATIONS_IN_FLIGHT = 2;
 
+/**
+ * AS-457 (M2). The route answers within 65 s (its `@Timeout`): the
+ * transcription and the assistant share this, with a margin to answer.
+ */
+const DICTATION_ROUTE_BUDGET_MS = 60_000;
+
 /** AS-185. Where the requester may take vitals AND dictate them. */
 export interface DictationRequester {
   sites: 'all' | readonly string[];
@@ -95,6 +101,7 @@ export class VitalsDictationService {
       throw new DictationUnavailableError('busy');
     }
     this.inFlight += 1;
+    const startedAt = Date.now();
     let heard: DictationHeard;
     try {
       heard = await this.transcriber.transcribe(recording, signal);
@@ -124,6 +131,7 @@ export class VitalsDictationService {
       { text, seconds: heard.seconds },
       requester.author,
       signal,
+      DICTATION_ROUTE_BUDGET_MS - (Date.now() - startedAt),
     );
     const read = byAssistant ? mergeDictation(byAssistant, rules) : rules;
     // AS-458 (AS-184). Who read and how many: never a value or a phrase.

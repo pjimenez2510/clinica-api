@@ -266,7 +266,7 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1]) // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], lines[at + 1]) // prettier-ignore
         : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
@@ -507,9 +507,38 @@ function ownedBy(
 }
 
 /**
- * AS-457. In a dictation, `ownedBy` or, when nothing before the number names
- * a sign at all, the model's field. A sign named for another field, or a
- * number taken back aloud, is never believed.
+ * AS-457 (revisión clínica G1). In a dictation, a number whose phrase names no
+ * sign is believed only when the phrase says one of these, and only of the
+ * field it belongs to: a closed list, so a slip of the model's field («le late
+ * a setenta y dos» as the breathing, «treinta y ocho años» as a temperature)
+ * is never a value.
+ */
+const UNNAMED_CUES: Partial<Record<DictatedVitalField, RegExp>> = {
+  systolicBp: /\b(?:maxima|la alta)\b/u,
+  diastolicBp: /\b(?:minima|la baja)\b/u,
+  heartRate: /\b(?:late|laten|latidos?|pulsaciones)\b/u,
+  temperatureC: /\b(?:fiebre|grados|febril)\b/u,
+  oxygenSaturation: /\b(?:oxigenacion|oxigeno|satura|saturando)\b/u,
+  respiratoryRate: /\b(?:respira|respiraciones)\b/u,
+};
+
+/**
+ * AS-457 (revisión clínica G2). A number taken back aloud after it: «le late
+ * a setenta y dos, no, perdón, a ochenta y dos».
+ */
+const TAKEN_BACK_AFTER = /\b(?:perdon|perdone|disculpe|digo|corrijo|mejor dicho|me equivoque|me equivoco|me confundi|correccion)\b|\bno (?:es |son |era |eran )?(?:\d|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos)/u; // prettier-ignore
+
+/** Folded, without punctuation, single-spaced. */
+function bareWords(text: string): string {
+  return foldText(text)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/**
+ * AS-457. In a dictation, `ownedBy`; or, when nothing before the number names
+ * a sign, the model's field if the phrase says that field's cue and no other
+ * field's, and nothing after it takes the number back.
  */
 function unnamedOrOwnedBy(
   field: DictatedVitalField,
@@ -517,14 +546,30 @@ function unnamedOrOwnedBy(
   quote: string,
   line: TranscriptLine,
   before: TranscriptLine | undefined,
+  after: TranscriptLine | undefined,
 ): boolean {
   const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
   const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
   const owner = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
   const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
   if (owner?.superseded || whole?.superseded) return false;
-  if (!owner) return true;
-  return owner.fields.some((each) => FIELD_OF[each] === field);
+  if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
+  const words = bareWords(quote);
+  const cue = UNNAMED_CUES[field];
+  if (!cue?.test(words)) return false;
+  const otherCue = Object.entries(UNNAMED_CUES).some(
+    ([other, each]) => other !== field && each.test(words),
+  );
+  if (otherCue) return false;
+  // Taken back in the rest of its sentence, or by the next one opening so.
+  const rest = at < 0 ? '' : line.text.slice(at + quote.length);
+  const opening = bareWords(after?.text ?? '')
+    .split(' ')
+    .slice(0, 3)
+    .join(' ');
+  return (
+    !TAKEN_BACK_AFTER.test(bareWords(rest)) && !TAKEN_BACK_AFTER.test(opening)
+  );
 }
 
 /**

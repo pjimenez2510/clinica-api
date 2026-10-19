@@ -31,6 +31,9 @@ import { readPreparation } from './read-preparation';
  */
 export const DICTATION_ASSISTANT_ON = Symbol('DICTATION_ASSISTANT_ON');
 
+/** Below this, the model is not even asked: the rules read at once. */
+const MIN_ASSISTANT_MS = 3_000;
+
 /** The audit trail's name (EN-122): a dictation left for a provider. */
 const EXPORT_RESOURCE = 'assistant_vitals_dictation';
 
@@ -67,13 +70,16 @@ export class DictationAssistant {
     heard: { text: string; seconds: number },
     author: DictationAuthor | undefined,
     signal?: AbortSignal,
+    /** M2. What the route has left: the person dictating never waits into an error. */
+    budgetMs: number = PREPARATION_READING_LIMIT_MS,
   ): Promise<PreparationProposal | null> {
-    if (!this.on || !author) return null;
+    const limitMs = Math.min(PREPARATION_READING_LIMIT_MS, budgetMs);
+    if (!this.on || !author || limitMs < MIN_ASSISTANT_MS) return null;
     // AS-458 (AS-169). Nothing said leaves without it.
     if (!(await this.recording.isAuthorized(encounter.patientId))) return null;
     // AS-251. The deadline of the person waiting; the screen giving up too.
     const deadline = new AbortController();
-    const timer = setTimeout(() => deadline.abort(new DOMException('plazo', 'TimeoutError')), PREPARATION_READING_LIMIT_MS); // prettier-ignore
+    const timer = setTimeout(() => deadline.abort(new DOMException('plazo', 'TimeoutError')), limitMs); // prettier-ignore
     const gone = () => deadline.abort(signal?.reason);
     signal?.addEventListener('abort', gone, { once: true });
     try {
@@ -123,34 +129,59 @@ export class DictationAssistant {
   }
 }
 
+/** The two halves of a pressure: one taking, so one source (revisión clínica G3). */
+const PRESSURE: readonly DictatedVitalField[] = ['systolicBp', 'diastolicBp'];
+
 /**
- * AS-457. The assistant's reading first. A sign it did not mention at all is
- * taken from the rules. One it named but did not believe —unclear, said twice,
- * or naming another sign— is typed by hand: «setenta y dos kilos con
- * quinientos» left unclear by the model is 72 for the rules, and 72.5 was said
- * (real provider, 18-10-2026).
+ * AS-457. The assistant's reading first, checked against the rules:
+ * - a sign both read with different values is typed by hand (G3): «le late a
+ *   setenta y dos, no, el pulso ochenta y dos» is 82 for the rules;
+ * - a sign the assistant named but did not believe —unclear, said twice, or
+ *   naming another sign— is typed by hand too: «setenta y dos kilos con
+ *   quinientos» left unclear by the model is 72 for the rules, and 72.5 was
+ *   said (real provider, 18-10-2026);
+ * - a sign the assistant did not mention at all is the rules';
+ * - a pressure comes whole from one source, systolic above diastolic.
  */
 export function mergeDictation(
   assistant: PreparationProposal,
   rules: DictatedVitals,
 ): DictatedVitals {
-  const signs: DictatedVitals['signs'] = {};
+  const byModel: DictatedVitals['signs'] = {};
   for (const [field, proposed] of Object.entries(assistant.values)) {
-    if (proposed) signs[field as DictatedVitalField] = proposed.value;
+    if (proposed) byModel[field as DictatedVitalField] = proposed.value;
   }
-  const heldApart = new Set<DictatedVitalField>([
+  const doubt = new Set<DictatedVitalField>([
     ...assistant.unclear,
     ...assistant.doubtful.map((each) => each.field),
     ...(assistant.repeated ?? []).map((each) => each.field),
+    ...rules.unclear,
   ]);
   for (const [field, value] of Object.entries(rules.signs)) {
     const key = field as DictatedVitalField;
-    if (signs[key] === undefined && !heldApart.has(key) && value !== undefined)
-      signs[key] = value;
+    const model = byModel[key];
+    if (model !== undefined && value !== undefined && Math.abs(model - value) > 0.05) doubt.add(key); // prettier-ignore
   }
-  const unclear = [...new Set([...heldApart, ...rules.unclear])].filter(
-    (field) => signs[field] === undefined,
-  );
+  const signs: DictatedVitals['signs'] = {};
+  for (const [field, value] of Object.entries(byModel)) {
+    const key = field as DictatedVitalField;
+    if (!doubt.has(key) && !PRESSURE.includes(key)) signs[key] = value;
+  }
+  for (const [field, value] of Object.entries(rules.signs)) {
+    const key = field as DictatedVitalField;
+    if (value !== undefined && !doubt.has(key) && !PRESSURE.includes(key) && signs[key] === undefined) signs[key] = value; // prettier-ignore
+  }
+  // The pressure: the model's pair, else the rules' pair, never one of each.
+  const pressureDoubt = PRESSURE.some((each) => doubt.has(each));
+  const pair = (from: DictatedVitals['signs']) =>
+    from.systolicBp !== undefined && from.diastolicBp !== undefined && from.systolicBp > from.diastolicBp // prettier-ignore
+      ? { systolicBp: from.systolicBp, diastolicBp: from.diastolicBp }
+      : null;
+  const named = PRESSURE.some((each) => byModel[each] !== undefined || rules.signs[each] !== undefined); // prettier-ignore
+  const pressure = pressureDoubt ? null : (pair(byModel) ?? (PRESSURE.some((each) => byModel[each] !== undefined) ? null : pair(rules.signs))); // prettier-ignore
+  if (pressure) Object.assign(signs, pressure);
+  else if (named) for (const each of PRESSURE) doubt.add(each);
+  const unclear = [...doubt].filter((field) => signs[field] === undefined);
   const heightPosition =
     assistant.heightPosition?.value ?? rules.heightPosition;
   return {
