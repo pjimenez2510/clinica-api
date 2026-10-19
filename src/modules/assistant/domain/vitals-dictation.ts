@@ -818,6 +818,16 @@ function readTopic(topic: Topic, said: Token[]): number[] | null {
   }
 
   const corrected = afterLastCorrection(said);
+  // A correction corrects the reading right before it. With more numbers
+  // before it than the field takes, it may correct something else said under
+  // no sign's name: «pesa setenta kilos, la alta ciento veinte, la baja
+  // ochenta, perdón, la baja noventa» was a weight of 90 (18-10-2026).
+  if (corrected.length !== said.length) {
+    const before = said.slice(0, said.length - corrected.length);
+    const shaped = TENS_AND_UNIT.has(topic) ? withTensAndUnit(before, leastTens(topic)) : before; // prettier-ignore
+    const numbers = shaped.filter((token) => token.kind === 'number').length;
+    if (numbers > (topic === 'pressure' ? 2 : 1)) return null;
+  }
   const body = TENS_AND_UNIT.has(topic) ? withTensAndUnit(corrected, leastTens(topic)) : corrected; // prettier-ignore
   const numbers = body.filter(
     (token): token is NumberToken => token.kind === 'number',
