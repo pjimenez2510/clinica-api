@@ -201,10 +201,10 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(merged.unclear).toEqual(['heartRate']);
   });
 
-  it('AS-457 un signo que el asistente dejó en duda no lo rellenan las reglas (72 por 72,5)', () => {
+  it('AS-457 un signo que el asistente dejó en duda no lo rellenan las reglas', () => {
+    // The rules read 72 here until 18-10-2026 (72.5 was said): whatever
+    // they read, what the model named and doubted stays to type by hand.
     const said = 'Pesa setenta y dos kilos con quinientos.';
-    // Control: the rules read 72 where 72.5 was said.
-    expect(readDictatedVitals(said).signs.weightKg).toBe(72);
     const merged = mergeDictation(
       {
         values: {},

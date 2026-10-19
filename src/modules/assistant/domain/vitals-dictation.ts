@@ -113,6 +113,14 @@ const HUNDREDS: Record<string, number> = {
   ciento: 100,
   doscientos: 200,
   trescientos: 300,
+  // The grams of a weight («setenta y dos kilos con quinientos»): no sign
+  // reaches them alone, and the plausibility of each sign still refuses them.
+  cuatrocientos: 400,
+  quinientos: 500,
+  seiscientos: 600,
+  setecientos: 700,
+  ochocientos: 800,
+  novecientos: 900,
 };
 
 const CORRECTIONS = new Set(['perdon', 'perdone', 'no', 'digo', 'corrijo']);
