@@ -532,8 +532,8 @@ citas anuladas plegadas tras «N anuladas o sin asistir · Ver»; abrir un cupo
 libre sin que se vuelva a pedir la disponibilidad que la vista de día ya
 tenía; en el tablero, ver las cerradas tras su línea y otro día dicho junto a
 la fecha.
-**Cubre:** AG-169 a AG-172, AG-178.
-**Solo interfaz:** AG-169, AG-170, AG-171, AG-172.
+**Cubre:** AG-169 a AG-172, AG-178, AG-189.
+**Solo interfaz:** AG-169, AG-170, AG-171, AG-172, AG-189.
 
 ### E13 — La agenda, los tableros y la sala se enteran solos _(P1, 08-10-2026)_
 
@@ -3022,6 +3022,14 @@ Convertirlo en configuración sería regalar la garantía.
   > tope es de 7 días —la semana de toda la sede, que es lo que pide la
   > pantalla—; un mes de todas las columnas sólo lo pediría una vista de mes,
   > que no existe. Con un profesional sigue siendo un mes (31 días).
+- **AG-189** — MIENTRAS la ventana mida menos de 768 px, la agenda DEBERÁ
+  mostrar sobre la rejilla una sola fila con la fecha y sus flechas, «Hoy» y
+  «Filtros»; la vista (Día o Semana), los profesionales, lo anulado o sin
+  asistir (AG-169) y «Bloquear» (AG-037) DEBERÁN ir en un cajón que abre
+  «Filtros», y el botón DEBERÁ decir cuántos de ellos no están en su valor de
+  partida. Desde 768 px la barra DEBERÁ seguir como estaba.
+  > Pedido del autor el 18-10-2026, con capturas de su teléfono: la cabecera
+  > y los filtros ocupaban media pantalla antes de la primera hora.
 
 ## 13. Los avisos en vivo (D-187, paso 2)
 

@@ -126,6 +126,20 @@ una cuenta de una sola sede, ver su nombre y ningún selector.
 
 **Solo interfaz:** OR-045 a OR-052.
 
+### O7 — Más espacio en el teléfono _(P1, 18-10-2026)_
+
+Pedido del autor con capturas de su teléfono por el túnel: la barra superior
+repetía su nombre, que ya está en el pie del menú, y cada pantalla repetía su
+título en grande debajo; el menú de la cuenta se salía por la derecha, y un
+selector con buscador escondía el buscador al abrirse el teclado.
+
+**Prueba independiente:** a 390 px, abrir la agenda y ver «Agenda» en la barra
+y nada repetido debajo; abrir el menú de la cuenta y verlo entero; abrir un
+selector con buscador, escribir y ver lo escrito.
+**Cubre:** OR-053 a OR-055.
+
+**Solo interfaz:** OR-053 a OR-055.
+
 ---
 
 ## Requisitos
@@ -462,6 +476,20 @@ una cuenta de una sola sede, ver su nombre y ningún selector.
 - **OR-052** — CUANDO cambien los permisos de la sesión o su lista de sedes y
   la sede activa deje de estar entre las suyas, el sistema DEBERÁ pasar a la
   que dicta OR-045, sin mostrar un error.
+
+### Más espacio en el teléfono (O7)
+
+- **OR-053** — La barra superior de toda pantalla con menú DEBERÁ mostrar el
+  título de la pantalla, y NO DEBERÁ mostrar el nombre de quien tiene la
+  sesión (está en el pie del menú, OR-046); la pantalla NO DEBERÁ repetir ese
+  título en su cuerpo. La banda del paciente (D-217 §1) DEBERÁ seguir en el
+  cuerpo de la ficha.
+- **OR-054** — CUANDO se abra el menú de la cuenta (Mi cuenta, Cerrar sesión)
+  con la ventana por debajo de 768 px, DEBERÁ abrirse entero dentro de la
+  pantalla, del mismo lado que el selector de sede.
+- **OR-055** — MIENTRAS la ventana mida menos de 768 px, un selector con
+  buscador DEBERÁ abrirse en un cajón con el buscador arriba, de modo que el
+  buscador y lo escrito sigan a la vista con el teclado del teléfono abierto.
 
 ## Códigos de error
 
