@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
 import type {
   CodingContextReader,
   CodingEncounter,
@@ -58,7 +57,7 @@ function assistant(options: {
     options.on ?? true,
     { people: () => Promise.resolve({ patient: [], staff: [] }) } as unknown as CodingContextReader, // prettier-ignore
     { isAuthorized: () => Promise.resolve(options.authorized ?? true) } as unknown as RecordingAuthorization, // prettier-ignore
-    audit as unknown as AccessAuditRecorder,
+    audit,
     {
       pseudonymize: ({ text }: { text: string }) =>
         Promise.resolve({ cleared: text, replacements: [], dateShiftDays: 0 }),
