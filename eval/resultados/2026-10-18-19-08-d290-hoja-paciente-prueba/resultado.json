@@ -1,0 +1,48 @@
+{
+  "label": "d290-hoja-paciente-prueba",
+  "provider": "gemini",
+  "promptVersion": "pi-2",
+  "casesSha256": "d5df45e0d32dde4726ab661c63bd0745012625abf335c2d72c6d01854cf520e6",
+  "stopped": null,
+  "failures": {},
+  "summary": {
+    "cases": 1,
+    "answered": 1,
+    "sentences": 9,
+    "invented": 0,
+    "medicine": 0,
+    "kept": 9,
+    "colloquial": 0,
+    "repeated": 0,
+    "repeatedIdeas": 1,
+    "signsWithVerb": 0,
+    "keptSigns": 4,
+    "emergencyLost": 0,
+    "wrongSection": 0,
+    "p50Ms": 3977,
+    "p90Ms": 3977
+  },
+  "sc112": true,
+  "scored": [
+    {
+      "id": "H01",
+      "answered": true,
+      "latencyMs": 3977,
+      "sentences": 9,
+      "unquoted": 0,
+      "unbackedFigure": 0,
+      "medicine": 0,
+      "kept": 9,
+      "colloquial": 0,
+      "repeated": 0,
+      "repeatedIdeas": 1,
+      "signsWithVerb": 0,
+      "keptSigns": 4,
+      "emergencyLost": false,
+      "wrongSection": 0,
+      "detail": [
+        "idea repetida en warningSigns: «Fiebre.» / «Fiebre por más de 3 días.»"
+      ]
+    }
+  ]
+}
