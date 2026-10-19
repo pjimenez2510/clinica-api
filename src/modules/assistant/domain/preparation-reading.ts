@@ -271,7 +271,7 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, speakers[at - 1] === 'patient' ? undefined : lines[at - 1], dictation) // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, speakers[at - 1] === 'patient' ? undefined : lines[at - 1], dictation, lines[at + 1] && (speakers[at + 1] !== 'patient' || opensCorrecting(lines[at + 1]!.text)) ? lines[at + 1] : undefined) // prettier-ignore
         : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
@@ -592,18 +592,30 @@ function unnamedOrOwnedBy(
   line: TranscriptLine,
   before: TranscriptLine | undefined,
   dictation: string,
+  after: TranscriptLine | undefined,
 ): boolean {
   const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
   const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
-  const owner = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
-  const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
-  if (owner?.superseded || whole?.superseded) return false;
-  if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
   const cue = UNNAMED_CUES[field];
   const words = bareWords(quote);
+  // Its own sentence first: a sentence that names its sign by a cue
+  // («Está respirando a veintidós») is not owned by the sign the sentence
+  // before named («La presión ciento veinte sobre ochenta»).
+  const here = ownersOf(gramsAsDecimals(field, upTo), said).at(-1);
+  const cued = !here && cue?.test(words) === true;
+  const owner = cued ? undefined : ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
+  const whole = ownersOf(gramsAsDecimals(field, `${cued ? '' : (before?.text ?? '')} ${line.text}`), said).at(-1); // prettier-ignore
+  if (owner?.superseded || whole?.superseded) return false;
+  if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
   if (!cue?.test(words)) return false;
   if (Object.entries(UNNAMED_CUES).some(([other, each]) => other !== field && each.test(words))) return false; // prettier-ignore
-  if (ANY_CORRECTION.test(foldText(dictation))) return false;
+  // Taken back in its own sentence —the whole of it: the model may copy the
+  // phrase without its comma— or by the next one of whoever measures opening
+  // so. Not anywhere in the recording: in a conversation, a correction of the
+  // pulse said later does not touch the breathing said now.
+  if (ANY_CORRECTION.test(foldText(line.text))) return false;
+  if (after && opensCorrecting(after.text)) return false;
+  if (after && /^(?:ah |eh )?(?:no|perdon|perdone|corrijo|digo|mejor|me equivoque|espere|espera|o sea)\b/u.test(bareWords(after.text))) return false; // prettier-ignore
   if (NOT_MEASURED_HERE.test(bareWords(line.text))) return false;
   const everywhere = bareWords(dictation);
   const times = everywhere.match(new RegExp(cue.source, 'gu'))?.length ?? 0;

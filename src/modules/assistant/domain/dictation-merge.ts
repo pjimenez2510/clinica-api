@@ -27,7 +27,10 @@ export function mergeDictation(
     ...assistant.unclear,
     ...assistant.doubtful.map((each) => each.field),
     ...(assistant.repeated ?? []).map((each) => each.field),
-    ...rules.unclear,
+    // The rules' doubt only where the model gave nothing: a value it backs
+    // with its phrase is not undone by the rules getting lost in a
+    // conversation («presión 120 sobre 80. Está respirando a 22…»).
+    ...rules.unclear.filter((field) => byModel[field] === undefined),
   ]);
   for (const [field, value] of Object.entries(rules.signs)) {
     const key = field as DictatedVitalField;

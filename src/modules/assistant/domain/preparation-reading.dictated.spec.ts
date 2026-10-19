@@ -145,8 +145,9 @@ describe('AS-457 la barrera en modo dictado', () => {
     expect(read(said, values, true, ['L1']).values.respiratoryRate?.value).toBe(
       20,
     );
-    // Control: the same «No» said by whoever measures still takes it back.
-    expect(read(said, values, true, []).values.respiratoryRate).toBeUndefined();
+    // Control: a «No, perdón…» of whoever measures AFTER the number takes it back.
+    const taken = 'Está respirando a veinte por minuto. No, perdón, veintidós.';
+    expect(read(taken, [{ field: 'respiratoryRate', line: 'L1', quote: 'respirando a veinte por minuto', said: 20 }], true).values.respiratoryRate).toBeUndefined(); // prettier-ignore
   });
 
   it('AS-457 (4.ª revisión) una corrección de quien mide que el modelo dio al paciente sigue retirando el número', () => {
@@ -154,5 +155,11 @@ describe('AS-457 la barrera en modo dictado', () => {
       'El corazón le late a setenta y dos. No, perdón, ochenta y dos.';
     const values = [{ field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }]; // prettier-ignore
     expect(read(said, values, true, ['L2']).values.heartRate).toBeUndefined();
+  });
+
+  it('AS-457 una frase con su propia expresión no la toma el signo de la frase anterior; una corrección del pulso no anula la respiración', () => {
+    const said = 'La presión ciento veinte sobre ochenta. Está respirando a veintidós por minuto. El pulso noventa, no, perdón, noventa y dos.'; // prettier-ignore
+    const values = [{ field: 'respiratoryRate', line: 'L2', quote: 'respirando a veintidós por minuto', said: 22 }]; // prettier-ignore
+    expect(read(said, values, true).values.respiratoryRate?.value).toBe(22);
   });
 });
