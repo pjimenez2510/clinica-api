@@ -741,11 +741,11 @@ function topicAt(
       if (which === 'diastolica') return { topic: 'diastolic', length: 2 + arterial }; // prettier-ignore
       return { topic: 'pressure', length: arterial ? 2 : 1 };
     }
-    case 'sistolica':
     // «La máxima ciento veinte, la mínima ochenta»: the halves by their
     // everyday names. Unnamed, the next sign's «perdón» fell on the one
     // named before: «pesa setenta kilos, la alta ciento veinte, la baja
     // ochenta, perdón, la baja noventa» was a weight of 90 (18-10-2026).
+    case 'sistolica':
     case 'maxima':
       return word === 'maxima' && !numberFollows(tokens, at + 1) ? null : { topic: 'systolic', length: 1 }; // prettier-ignore
     case 'diastolica':
