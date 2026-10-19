@@ -3597,27 +3597,29 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   secciones como el PDF (AS-445) y mostrar bajo los signos de alarma las
   frases `contactLines` de AS-446, sin componerlas. Tras la propuesta, DEBERÁ
   decir cuántas frases repetidas se quitaron (AS-448), cuántas no cupieron y
-  cuántos signos de la receta se añadieron tal cual para revisarlos
+  cuántos signos se devolvieron como los escribió el médico en la receta
   (AS-452), y qué palabras coloquiales conviene cambiar (AS-449), junto a las
   frases quitadas. Con la hoja guardada, DEBERÁ nombrar también las palabras
   coloquiales de su texto —el del médico o el copiado de la receta—
   (`colloquial` de AS-405 y AS-408; revisión clínica M3).
 - **AS-452** — SI una línea de los signos de alarma de las recetas (como
-  las parte AS-407) no queda entera en lo propuesto por AS-411 —una palabra
-  del signo que no dice el texto de ningún signo o «Cuándo volver» citado de
-  esa línea, contada por sus cuatro primeras letras y sin el verbo, el sujeto
-  ni los coloquialismos de AS-449, o una línea que manda a emergencias, al
-  hospital, de inmediato o al 911 cuyos signos ya no lo dicen—, ENTONCES la
-  propuesta
-  DEBERÁ añadirla al final de `warningSigns` tal como la escribió el médico
-  y decir cuántas (`addedSigns`): la propuesta sustituye la sección entera y
-  un signo de la receta no DEBERÁ perderse en ella. Los signos de alarma NO
-  DEBERÁN tener el máximo por sección de AS-411; lo que pasa las barreras y
-  no cabe en las otras secciones DEBERÁ contarse aparte (`beyond`), no en
-  `dropped` (revisión clínica G1).
-
-### 68. La huella se cierra con el permiso y la etiqueta con la firma (D-269, D-270 §5, LOPDP art. 26)
-
+  las parte AS-407) no queda entera en lo propuesto por AS-411 desde ella
+  —en el texto de los signos que la citan, y de «Cuándo volver» sólo si no
+  manda a emergencias— porque falta una palabra del signo (la misma palabra
+  en otra forma cuenta: comparten sus cinco primeras letras; sin el verbo ni
+  el sujeto; un coloquialismo de AS-449 cuenta sólo con su palabra formal),
+  o falta tal cual una negación, un comparador o una cifra suya («no»,
+  «ni», «sin», «más», «menos», «mayor», «menor», «<», «>»), o manda a
+  emergencias, al hospital, de inmediato o al 911 y alguno de sus signos ya
+  no lo dice, ENTONCES la propuesta DEBERÁ poner esa línea tal como la
+  escribió el médico **en lugar de** los signos propuestos desde ella, o al
+  final si no hubo ninguno, y decir cuántas (`addedSigns`): la propuesta
+  sustituye la sección entera y un signo de la receta no DEBERÁ perderse ni
+  cambiar de sentido en ella. Los signos de alarma NO DEBERÁN tener el
+  máximo por sección de AS-411; lo que pasa las barreras y no cabe en las
+  otras secciones DEBERÁ contarse aparte (`beyond`), no en `dropped`, y
+  `colloquial` DEBERÁ mirar también las líneas devueltas (revisión clínica
+  G1; segunda ronda I-1, I-2, I-3, M-1 a M-3).
 - **AS-420** — CUANDO se desactive una cuenta que tiene huella, la base
   DEBERÁ borrar la huella **en la misma transacción** y dejar su entrada
   `DELETE` en la bitácora (`professional_voiceprint`, el dueño en

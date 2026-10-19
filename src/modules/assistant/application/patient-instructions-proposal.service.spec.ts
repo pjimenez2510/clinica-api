@@ -120,8 +120,9 @@ describe('AS-411 the proposal of the sheet', () => {
       text: {
         condition: 'Tiene una infección de la garganta.',
         avoid: 'Tome mucho líquido.',
-        // «no puede tragar» was left out: the receta's line comes back as written.
-        warningSigns: 'Vuelva si la fiebre sigue.\nSi continua con fiebre o no puede tragar', // prettier-ignore
+        // «no puede tragar» was left out: the receta's line comes back as
+        // written, in place of the sign proposed from it.
+        warningSigns: 'Si continua con fiebre o no puede tragar',
         returnWhen: 'Vuelva en una semana.',
       },
       dropped: 1,

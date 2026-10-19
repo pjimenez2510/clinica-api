@@ -123,7 +123,7 @@ export function scoreSheet(input: {
     detail.push(`signo con verbo genérico: «${s.text}»`);
 
   const recetaLines = initialText(item.source.warningSigns).warningSigns.split('\n').filter(Boolean); // prettier-ignore
-  const coverage = recetaSignCoverage(recetaLines, [...kept.warningSigns, ...kept.returnWhen]); // prettier-ignore
+  const coverage = recetaSignCoverage(recetaLines, kept);
   for (const each of coverage) {
     if (each.urgencyLost) detail.push(`pierde a dónde ir: «${each.line}»`);
     else if (each.uncovered) detail.push(`signo de la receta sin cubrir: «${each.line}»`); // prettier-ignore

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   backedSheet,
+  recetaSignCoverage,
   figuresIn,
   namesAMedicine,
   proposedWords,
@@ -331,7 +332,7 @@ describe('AS-452 no warning sign of the receta is left out of the proposal (clin
       sign('Fiebre.', 'fiebre'),
       sign('Ardor al orinar.', 'ardor al orinar'),
       sign('Fiebre o ardor al orinar.', 'Regrese si tiene fiebre o ardor al orinar'),
-      sign('Sangrado vaginal o pérdida de líquido.', 'sangrado vaginal, pérdida de líquido'),
+      sign('Sangrado vaginal o pérdida de líquido: vaya a emergencias.', 'sangrado vaginal, pérdida de líquido'), // prettier-ignore
     ]; // prettier-ignore
 
     const backed = backedSheet(sheet({ warningSigns: seven }), SOURCE_TEXT, new Set(), 6, RECETA); // prettier-ignore
@@ -387,7 +388,8 @@ describe('AS-452 no warning sign of the receta is left out of the proposal (clin
     );
 
     expect(backed.addedSigns).toBe(1);
-    expect(backed.text.warningSigns.split('\n').at(-1)).toBe(RECETA[0]);
+    // In place of the sign proposed from it, not beside it (second round I-3).
+    expect(backed.text.warningSigns.split('\n')).toEqual([RECETA[0], 'Fiebre o ardor al orinar.']); // prettier-ignore
   });
 
   it('AS-452 the same sign in another form is carried: «se le adormece» as «adormecimiento», «caca» as «heces», a control in «Cuándo volver»', () => {
@@ -425,6 +427,59 @@ describe('AS-452 no warning sign of the receta is left out of the proposal (clin
 
     expect(backed.addedSigns).toBe(1);
     expect(backed.text.warningSigns.split('\n').at(-1)).toBe(receta[0]);
+  });
+
+  describe('second round of the clinical review', () => {
+    const coverage = (line: string, warningSigns: { text: string; quote: string }[], returnWhen: { text: string; quote: string }[] = []) =>
+      recetaSignCoverage([line], { warningSigns, returnWhen })[0]!; // prettier-ignore
+
+    it.each([
+      ['Regrese si la fiebre no baja', 'Fiebre baja.', 'fiebre no baja', 'Fiebre que no baja.'],
+      ['Regrese si no orina en 8 horas', 'Orina en 8 horas.', 'no orina en 8 horas', 'No orina en 8 horas.'],
+      ['Regrese si orina más de 8 veces al día', 'Orina menos de 8 veces al día.', 'orina más de 8 veces al día', 'Orina más de 8 veces al día.'],
+      ['Acuda si la glucosa es > 250', 'Glucosa < 250.', 'glucosa es > 250', 'Glucosa > 250.'],
+      ['Regrese si tiene más de 3 deposiciones con sangre al día', 'Deposiciones con sangre al día.', 'más de 3 deposiciones con sangre al día', 'Más de 3 deposiciones con sangre al día.'],
+    ])('AS-452 «%s» turned into «%s» is not carried (I-1; control: said as written, it is)', (line, turned, quote, kept) => {
+      expect(coverage(line, [sign(turned, quote)]).uncovered).toBe(true);
+      expect(coverage(line, [sign(kept, quote)]).uncovered).toBe(false);
+    }); // prettier-ignore
+
+    it.each([
+      ['Acuda si no responde', 'Dificultad para respirar.', 'no responde'],
+      ['Acuda si tiene dolor intenso', 'Dolor en el intestino.', 'dolor intenso'],
+      ['Acuda si tiene dolor fuerte', 'Dolor fuera de lo normal.', 'dolor fuerte'],
+    ])('AS-452 «%s» is not carried by a word that only starts the same: «%s» (M-1)', (line, text, quote) => {
+      expect(coverage(line, [sign(text, quote)]).uncovered).toBe(true);
+    }); // prettier-ignore
+
+    it('AS-452 a line sending to emergencies, split, needs every one of its signs to say so (I-2; control: all say it)', () => {
+      const line = 'Acuda a emergencias si tiene dolor de pecho, dolor de cabeza muy fuerte o se le adormece un lado del cuerpo'; // prettier-ignore
+      const split = (last: string) => [
+        sign('Dolor de pecho: vaya a emergencias.', 'emergencias si tiene dolor de pecho'),
+        sign('Dolor de cabeza muy fuerte: vaya a emergencias.', 'dolor de cabeza muy fuerte'),
+        sign(last, 'se le adormece un lado del cuerpo'),
+      ]; // prettier-ignore
+
+      expect(coverage(line, split('Adormecimiento de un lado del cuerpo.')).urgencyLost).toBe(true); // prettier-ignore
+      expect(coverage(line, split('Adormecimiento de un lado del cuerpo: vaya a emergencias.'))).toMatchObject({ uncovered: false, urgencyLost: false }); // prettier-ignore
+    });
+
+    it('AS-452 a line sending to emergencies is not carried by «Cuándo volver» alone (M-3; control: a control is)', () => {
+      const urgent = 'Acuda a emergencias si tiene dolor de pecho';
+      const control = 'Regrese mañana a control';
+      expect(coverage(urgent, [], [sign('Vuelva si tiene dolor de pecho o vaya a emergencias.', 'emergencias si tiene dolor de pecho')]).urgencyLost).toBe(true); // prettier-ignore
+      expect(coverage(control, [], [sign('Regrese mañana a control.', 'Regrese mañana a control')]).uncovered).toBe(false); // prettier-ignore
+    });
+
+    it('AS-449 a colloquial word of a receta line put back is named too (M-2)', () => {
+      const receta = ['Regresar si hay sangre en la caca'];
+      const backed = backedSheet(sheet({ warningSigns: [sign('Sangre.', 'sangre')] }), `## Signos de alarma de la receta\n${receta[0]}`, new Set(), 6, receta); // prettier-ignore
+
+      expect(backed.text.warningSigns).toBe(receta[0]);
+      expect(backed.colloquial).toEqual(['caca']);
+      // Control: said with its formal word, the sign is carried.
+      expect(backedSheet(sheet({ warningSigns: [sign('Sangre en las heces.', 'sangre en la caca')] }), `## Signos de alarma de la receta\n${receta[0]}`, new Set(), 6, receta)).toMatchObject({ addedSigns: 0, colloquial: [] }); // prettier-ignore
+    });
   });
 
   it('AS-452 the other sections keep their cap, counted apart from what the barriers drop', () => {

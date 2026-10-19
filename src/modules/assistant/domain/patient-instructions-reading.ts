@@ -22,7 +22,7 @@ export interface BackedSheet {
   repeated: number;
   /** AS-452. How many passed the barriers but did not fit the section's cap. */
   beyond: number;
-  /** AS-452. Warning signs of the receta the proposal left out, added as written. */
+  /** AS-452. Lines of the receta's warning signs put back as written, in place of what was proposed from them. */
   addedSigns: number;
   /** AS-449. The colloquial words the kept sentences say, for the physician. */
   colloquial: string[];
@@ -196,8 +196,7 @@ export function keptSentences(
 /**
  * AS-452. Words of a receta sign that are not the sign: the action and the
  * place (the title and the urgency rule carry them), who has it, verbs a sign
- * is said around («si la fiebre dura…» is «Fiebre por más de…»), and the
- * colloquial words `pi-3` changes on purpose («caca» is «heces»).
+ * is said around («si la fiebre dura…» is «Fiebre por más de…»).
  */
 const NOT_THE_SIGN = new Set([
   'acuda', 'acudir', 'regrese', 'regresar', 'vuelva', 'volver', 'consulte',
@@ -206,52 +205,104 @@ const NOT_THE_SIGN = new Set([
   'puede', 'pone', 'sale', 'dura', 'esta', 'siente', 'sienta', 'hace',
   'queda', 'sigue', 'cuesta', 'deja', 'mucho', 'mucha', 'muchos', 'muchas',
   'cuando', 'aunque', 'para', 'como', 'bien', 'nino', 'nina', 'bebe', 'hijo',
-  'hija', 'usted', 'paciente', ...COLLOQUIAL.map(foldText),
+  'hija', 'usted', 'paciente',
 ]); // prettier-ignore
 
 /**
- * AS-452. A word by its first four letters, so the same sign said in another
- * form counts: «adormece» and «adormecimiento», «borroso» and «borrosa».
+ * AS-452. The same word in another form: they share their first five letters,
+ * or the whole of the shorter one under five — «adormece» and
+ * «adormecimiento», «orina» and «orinar» —, never «fuerte» and «fuera» nor
+ * «intenso» and «intestino» (clinical review, second round M-1).
  */
-const rootOf = (token: string): string => token.slice(0, 4);
+function sameWord(a: string, b: string): boolean {
+  let common = 0;
+  while (common < a.length && a[common] === b[common]) common += 1;
+  return common >= Math.min(5, a.length, b.length);
+}
+
+/**
+ * AS-452. What turns a sign around or sets its threshold, which must be said
+ * as written: «no», «ni», «sin», «más», «menos», «mayor», «menor», the
+ * comparison signs and every figure — «la fiebre no baja» is not «fiebre
+ * baja», «más de 8 veces» is not «menos de 8 veces» (second round I-1).
+ */
+const EXACT = new Set(['no', 'ni', 'sin', 'nunca', 'mas', 'menos', 'mayor', 'menor', '<', '>', '≤', '≥', '%']); // prettier-ignore
+const isExact = (token: string): boolean => EXACT.has(token) || /\p{N}/u.test(token); // prettier-ignore
+
+/**
+ * AS-452. The formal words `pi-3` writes for a colloquial one (AS-449): «caca»
+ * is carried by «heces», never by nothing — «Sangre.» does not say where.
+ */
+const FORMAL_FOR: Record<string, readonly string[]> = {
+  pis: ['orina', 'orinar'], pipi: ['orina', 'orinar'], chichi: ['orina', 'orinar'],
+  popo: ['heces', 'deposicion', 'deposiciones'], caca: ['heces', 'deposicion', 'deposiciones'],
+  panza: ['barriga', 'abdomen', 'abdominal', 'estomago', 'vientre'],
+  guata: ['barriga', 'abdomen', 'abdominal', 'estomago', 'vientre'],
+  potito: ['nalgas', 'gluteos'],
+}; // prettier-ignore
 
 /** AS-452. What sends to emergencies or says it cannot wait. */
 const URGENT = ['emergencia', 'emergencias', 'hospital', 'inmediato', 'inmediata', '911']; // prettier-ignore
 
 const tokensOf = (text: string): string[] => sayingOf(text).split(' ').filter(Boolean); // prettier-ignore
 const isUrgent = (text: string): boolean => tokensOf(text).some((token) => URGENT.includes(token)); // prettier-ignore
+const quotesLine = (line: string, sentence: ProposedSentence): boolean => ` ${sayingOf(line)} `.includes(` ${sayingOf(sentence.quote)} `); // prettier-ignore
 
 /**
- * AS-452 (clinical review G1, I2). The lines of the receta's warning signs
- * the kept signs do not carry whole: a word of the sign missing from the
- * text of every sign proposed from that line (its quote is in the line), or
- * a line that sends to emergencies whose signs no longer say so. Those go
- * back as the physician wrote them. `kept`: the warning signs and «Cuándo
- * volver», where a control the receta asks for belongs.
+ * AS-452 (clinical review G1, I2; second round I-1, I-2, M-3). The lines of
+ * the receta's warning signs what is proposed from them does not carry
+ * whole. A line is carried by the text the patient reads of the sentences
+ * that quote it: the warning signs, and «Cuándo volver» for a control. It is
+ * not when a word of its sign is missing from that text (`uncovered`) or a
+ * negation, comparison or figure of it is not there as written; nor when it
+ * sends to emergencies and one of its warning signs no longer says so, or
+ * only «Cuándo volver» carries it (`urgencyLost`).
  */
-export function recetaSignsLeftOut(
-  recetaSigns: readonly string[],
-  kept: readonly ProposedSentence[],
-): string[] {
-  return recetaSignCoverage(recetaSigns, kept)
-    .filter((each) => each.uncovered || each.urgencyLost)
-    .map((each) => each.line);
-}
-
-/** AS-450, AS-452. Per line of the receta: a word of its sign left out, and whether it lost where to go. */
 export function recetaSignCoverage(
   recetaSigns: readonly string[],
-  kept: readonly ProposedSentence[],
+  kept: Pick<ProposedSheet, 'warningSigns' | 'returnWhen'>,
 ): { line: string; uncovered: boolean; urgencyLost: boolean }[] {
   return recetaSigns.map((line) => {
-    const lineSays = ` ${sayingOf(line)} `;
-    const fromLine = kept.filter((s) => lineSays.includes(` ${sayingOf(s.quote)} `)); // prettier-ignore
-    // What the patient reads: the text of the signs proposed from this line.
-    const carried = new Set(fromLine.flatMap((s) => tokensOf(s.text).map(rootOf))); // prettier-ignore
-    const left = tokensOf(line).some((token) => token.length >= 4 && /\p{L}/u.test(token) && !NOT_THE_SIGN.has(token) && !carried.has(rootOf(token))); // prettier-ignore
-    const urgencyLost = isUrgent(line) && !fromLine.some((s) => isUrgent(s.text)); // prettier-ignore
-    return { line, uncovered: left, urgencyLost };
+    const signs = kept.warningSigns.filter((s) => quotesLine(line, s));
+    const urgent = isUrgent(line);
+    const carriers = urgent ? signs : [...signs, ...kept.returnWhen.filter((s) => quotesLine(line, s))]; // prettier-ignore
+    const said = carriers.flatMap((s) => tokensOf(s.text));
+    const uncovered = tokensOf(line).some(
+      (token) =>
+      isExact(token)
+        ? !said.includes(token)
+        : (token.length >= 4 || token in FORMAL_FOR) && !NOT_THE_SIGN.has(token) && ![token, ...(FORMAL_FOR[token] ?? [])].some((meant) => said.some((word) => sameWord(meant, word))), // prettier-ignore
+    );
+    const urgencyLost = urgent && (signs.length === 0 || !signs.every((s) => isUrgent(s.text))); // prettier-ignore
+    return { line, uncovered, urgencyLost };
   });
+}
+
+/**
+ * AS-452 (second round I-3). The warning signs with every line of the
+ * receta not carried whole back as the physician wrote it, **in place of**
+ * the signs proposed from it —not beside them, so the physician has nothing
+ * to delete but the safe line—, or at the end when none was.
+ */
+function warningSignsWithReceta(
+  kept: ProposedSheet,
+  recetaSigns: readonly string[],
+): { lines: string[]; restored: number } {
+  const back = recetaSignCoverage(recetaSigns, kept)
+    .filter((each) => each.uncovered || each.urgencyLost)
+    .map((each) => each.line);
+  const placed = new Set<string>();
+  const lines: string[] = [];
+  for (const sentence of kept.warningSigns) {
+    const line = back.find((each) => quotesLine(each, sentence));
+    if (line === undefined) lines.push(sentence.text.trim());
+    else if (!placed.has(line)) {
+      placed.add(line);
+      lines.push(line);
+    }
+  }
+  lines.push(...back.filter((line) => !placed.has(line)));
+  return { lines, restored: back.length };
 }
 
 /**
@@ -269,15 +320,13 @@ export function backedSheet(
   recetaSigns: readonly string[],
 ): BackedSheet {
   const { kept, dropped, repeated, beyond } = keptSentences(proposed, source, medicines, mostPerSection); // prettier-ignore
-  const added = recetaSignsLeftOut(recetaSigns, [...kept.warningSigns, ...kept.returnWhen]); // prettier-ignore
+  const signs = warningSignsWithReceta(kept, recetaSigns);
   const text = {} as SheetText;
-  const colloquial = new Set<string>();
   for (const section of SECTIONS) {
-    const lines = kept[section].map((sentence) => sentence.text.trim());
-    text[section] = (section === 'warningSigns' ? [...lines, ...added] : lines).join('\n'); // prettier-ignore
-    for (const sentence of kept[section]) {
-      for (const word of colloquialIn(sentence.text)) colloquial.add(word);
-    }
+    const lines = section === 'warningSigns' ? signs.lines : kept[section].map((sentence) => sentence.text.trim()); // prettier-ignore
+    text[section] = lines.join('\n');
   }
-  return { text, dropped, repeated, beyond, addedSigns: added.length, colloquial: [...colloquial] }; // prettier-ignore
+  // Over what is proposed, the receta's lines put back too (second round M-2).
+  const colloquial = new Set(SECTIONS.flatMap((section) => colloquialIn(text[section]))); // prettier-ignore
+  return { text, dropped, repeated, beyond, addedSigns: signs.restored, colloquial: [...colloquial] }; // prettier-ignore
 }
