@@ -38,7 +38,8 @@ import { closeApp, listenForTests } from './setup/http-server';
  * trail (EN-122) are the real ones.
  */
 const PASSWORD = 'el caballo come alfalfa';
-const SAID = 'El corazón le late a setenta y dos. Saturación noventa y siete.';
+const SAID =
+  'Me duele la garganta desde ayer. El corazón le late a setenta y dos. Saturación noventa y siete.';
 const RECORDING = Buffer.from('RIFF\u0000\u0000\u0000\u0000WAVEfmt invented');
 const ANSWER = {
   lines: [
