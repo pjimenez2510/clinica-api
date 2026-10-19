@@ -1682,6 +1682,11 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
                 avoid: said(text.avoid),
                 warningSigns: said(text.warningSigns),
                 returnWhen: said(text.returnWhen),
+                // AS-446. Kept with the delivery since D-290; before, none.
+                contact:
+                  isRecord(delivered) && isRecord(delivered.contact)
+                    ? { phone: maybe(delivered.contact.phone), address: maybe(delivered.contact.address) } // prettier-ignore
+                    : null,
                 medications: medications.filter(isRecord).map((m) => ({
                   drug: said(m.drug),
                   dose: maybe(m.dose),

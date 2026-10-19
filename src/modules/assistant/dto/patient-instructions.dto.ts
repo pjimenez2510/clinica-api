@@ -73,6 +73,8 @@ export const patientInstructionsSchema = z.object({
   deliveredAt: z.string().datetime().nullable(),
   /** AS-418. The recetas changed after delivering: deliver it again. */
   outdated: z.boolean(),
+  /** AS-446. The telephone and address of the attention's site, each null when it has none. */
+  contact: z.object({ phone: z.string().nullable(), address: z.string().nullable() }), // prettier-ignore
 });
 
 export class PatientInstructionsDto extends createZodDto(

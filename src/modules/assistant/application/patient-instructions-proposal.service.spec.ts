@@ -53,6 +53,7 @@ const FACTS: SheetFacts = {
   ],
   prescriptionIds: ['rx-1'],
   warningSigns: SOURCE.warningSigns,
+  contact: { phone: null, address: null },
 };
 
 /** What a model answers, ANOTHER dose of the same medicine among it. */

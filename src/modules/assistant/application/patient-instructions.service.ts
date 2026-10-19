@@ -29,6 +29,7 @@ import {
   PATIENT_INSTRUCTIONS_RESOURCE_TYPE,
   PATIENT_INSTRUCTIONS_STORE,
   type PatientInstructionsStore,
+  type SheetContact,
   type SheetFacts,
   type SheetSites,
   type StoredSheet,
@@ -69,6 +70,8 @@ export interface SheetView {
   deliveredAt: Date | null;
   /** AS-418. Delivered from recetas that are no longer the issued ones. */
   outdated: boolean;
+  /** AS-446. Who to turn to when a warning sign shows. */
+  contact: SheetContact;
 }
 
 /**
@@ -137,7 +140,7 @@ export class PatientInstructionsService {
       revision,
       text,
       delivered: delivering
-        ? { text, medications, readability: readabilityOf(sheetSentences(text, medications)), prescriptionIds: found.prescriptionIds } // prettier-ignore
+        ? { text, medications, readability: readabilityOf(sheetSentences(text, medications)), prescriptionIds: found.prescriptionIds, contact: found.contact } // prettier-ignore
         : null,
       by: requester.userId,
       at: this.now(),
@@ -175,6 +178,7 @@ export class PatientInstructionsService {
       outdated:
         stored?.delivered != null &&
         !sameIds(stored.delivered.prescriptionIds ?? [], found.prescriptionIds),
+      contact: found.contact,
     };
   }
 

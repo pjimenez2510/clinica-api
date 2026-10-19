@@ -49,6 +49,7 @@ function facts(overrides: Partial<SheetFacts> = {}): SheetFacts {
     ],
     prescriptionIds: ['rx-1'],
     warningSigns: ['SI CONTINUA CON FIEBRE'],
+    contact: { phone: '04-2345678', address: 'Av. 9 de Octubre 123' },
     ...overrides,
   };
 }
@@ -303,5 +304,25 @@ describe('AS-418 the recetas changed after delivering', () => {
     expect((await service.view('enc-1', requester())).outdated).toBe(false);
     store.row = { ...store.row!, delivered: { ...store.row!.delivered!, prescriptionIds: ['rx-annulled'] } }; // prettier-ignore
     expect((await service.view('enc-1', requester())).outdated).toBe(true);
+  });
+});
+
+describe('AS-446 who to turn to, from the site of the attention', () => {
+  it('AS-446 the sheet carries the telephone and address of the site, each null when the site has none', async () => {
+    const { service } = setUp(facts({ contact: { phone: null, address: 'Av. 9 de Octubre 123' } })); // prettier-ignore
+
+    const sheet = await service.view('enc-1', requester());
+
+    expect(sheet.contact).toEqual({ phone: null, address: 'Av. 9 de Octubre 123' }); // prettier-ignore
+  });
+
+  it('AS-446 the delivery keeps the contact the patient took home; a save keeps none (control)', async () => {
+    const { service, store } = setUp();
+    await service.save('enc-1', TEXT, 0, requester());
+    expect(store.writes[0]?.delivered).toBeNull();
+
+    await service.deliver('enc-1', 1, requester());
+
+    expect(store.row?.delivered?.contact).toEqual({ phone: '04-2345678', address: 'Av. 9 de Octubre 123' }); // prettier-ignore
   });
 });

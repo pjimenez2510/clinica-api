@@ -2060,6 +2060,28 @@ export function composeClinicalFormLayout(
 }
 
 /**
+ * AS-446 (D-290 §4, §6; clinical review). Who to turn to when a sign shows:
+ * first, always, the way out at night or when it is serious —a site may have
+ * no emergency room and be closed—, then the site's telephone and address,
+ * only the part it has.
+ */
+export function contactLines(contact: {
+  phone: string | null;
+  address: string | null;
+}): string[] {
+  const phone = contact.phone?.trim() || null;
+  const address = contact.address?.trim() || null;
+  const reach = [
+    phone === null ? null : `llame al ${phone}`,
+    address === null ? null : `venga a ${address}`,
+  ].filter(Boolean);
+  return [
+    'Si es grave o la clínica está cerrada, vaya a la emergencia más cercana o llame al 911.', // prettier-ignore
+    ...(reach.length === 0 ? [] : [`En horario de atención, ${reach.join(' o ')}.`]), // prettier-ignore
+  ];
+}
+
+/**
  * AS-410 (E22). The patient's sheet as delivered: the five sections in the
  * order the patient reads them, each medicine as the receta said it. Not
  * signed, not confidential beyond any paper that names a patient.
@@ -2075,6 +2097,7 @@ export function composePatientInstructionsLayout(
     avoid: '',
     warningSigns: '',
     returnWhen: '',
+    contact: null,
   };
   const prose = (title: string, text: string): Block[] =>
     text.trim() === ''
@@ -2121,8 +2144,13 @@ export function composePatientInstructionsLayout(
     ]),
     ...prose('Lo que tiene', sheet.condition),
     ...medicines,
-    ...prose('Qué evitar', sheet.avoid),
-    ...prose('Signos de alarma: vuelva enseguida si tiene', sheet.warningSigns),
+    // AS-445 (D-290 §1, §4). What to do, and the action the signs ask for.
+    ...prose('Qué hacer en casa', sheet.avoid),
+    ...prose('Vuelva enseguida o vaya a emergencias si tiene', sheet.warningSigns), // prettier-ignore
+    ...(sheet.warningSigns.trim() === ''
+      ? []
+      : contactLines(sheet.contact ?? { phone: context.establishment.phone, address: context.establishment.addressLine }) // prettier-ignore
+          .map((text): Block => ({ kind: 'paragraph', text, emphasis: true }))),
     ...prose('Cuándo volver', sheet.returnWhen),
   ];
 
