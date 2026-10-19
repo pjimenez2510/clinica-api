@@ -482,8 +482,11 @@ selector con buscador, escribir y ver lo escrito.
 - **OR-053** — La barra superior de toda pantalla con menú DEBERÁ mostrar el
   título de la pantalla, y NO DEBERÁ mostrar el nombre de quien tiene la
   sesión (está en el pie del menú, OR-046); la pantalla NO DEBERÁ repetir ese
-  título en su cuerpo. La banda del paciente (D-217 §1) DEBERÁ seguir en el
-  cuerpo de la ficha.
+  título en su cuerpo; lo que la cabecera lleva bajo el título (los avisos al
+  equipo de TM-025, el del estudio piloto) DEBERÁ seguir a la vista en el
+  cuerpo. La banda del paciente (D-217 §1) y la cabecera de la atención
+  DEBERÁN seguir en el cuerpo, con la barra sin título: son el paciente, no el
+  nombre de la pantalla.
 - **OR-054** — CUANDO se abra el menú de la cuenta (Mi cuenta, Cerrar sesión)
   con la ventana por debajo de 768 px, DEBERÁ abrirse entero dentro de la
   pantalla, del mismo lado que el selector de sede.
