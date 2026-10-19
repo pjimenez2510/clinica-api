@@ -3024,8 +3024,9 @@ Convertirlo en configuración sería regalar la garantía.
   > que no existe. Con un profesional sigue siendo un mes (31 días).
 - **AG-189** — MIENTRAS la ventana mida menos de 768 px, la agenda DEBERÁ
   mostrar sobre la rejilla una sola fila con la fecha y sus flechas, «Hoy» y
-  «Filtros»; la vista (Día o Semana), los profesionales, lo anulado o sin
-  asistir (AG-169) y «Bloquear» (AG-037) DEBERÁN ir en un cajón que abre
+  «Filtros», y debajo, sólo si hay alguna, la línea de lo anulado o sin
+  asistir (AG-169); la vista (Día o Semana), los profesionales y «Bloquear»
+  (AG-037) DEBERÁN ir en un cajón que abre
   «Filtros», y el botón DEBERÁ decir cuántos de ellos no están en su valor de
   partida. MIENTRAS la vista sea la semana, la fila DEBERÁ decir de qué
   profesional es. Desde 768 px la barra DEBERÁ seguir como estaba.
