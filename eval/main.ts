@@ -78,7 +78,8 @@ Opciones:
   --salida <carpeta>           por defecto eval/resultados
   --estimar                    sólo dice cuántas llamadas y el peor caso de gasto, sin llamar
   --tope-proveedor <usd>       lo más que cada proveedor puede llevar gastado en el registro, contando el intento (D-241)
-  --set-borrador <nota|reservado>  casos del borrador y de las preguntas: nota.json (por defecto) o nota-reservada.json, que no se usa para ajustar el prompt
+  --set-borrador <nota|reservado|ficha>  casos del borrador y de las preguntas: nota.json (por defecto), nota-reservada.json, que no se usa para ajustar el prompt, o nota-ficha.json, consultas cuya ficha registra lo que no se dice (AS-475)
+  --con-ficha                  el borrador recibe la ficha de cada caso, como en el producto (AS-470); sin la opción, la misma consulta sin ficha
   --libretos L03-hta,L12-certificado  sólo esos libretos (AS-388); un id que no existe para la corrida antes de llamar
   --brazos A,D                 sólo esos brazos (por ejemplo, repetir la línea base A sin pagar otra vez la cadena D)
   --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano
@@ -213,6 +214,7 @@ export async function runFromArgs(
       estimar: { type: 'boolean', default: false },
       'tope-proveedor': { type: 'string' },
       'set-borrador': { type: 'string', default: 'nota' },
+      'con-ficha': { type: 'boolean', default: false },
       revision: { type: 'string' },
       brazos: { type: 'string' },
       libretos: { type: 'string' },
@@ -390,16 +392,20 @@ export async function runFromArgs(
   // AS-098 (C2). The product's writer on the same invented consultations,
   // or on the held-out ones the prompt was never tuned on (SC-091).
   if (wanted.includes('borrador')) {
-    const heldOut = values['set-borrador'] === 'reservado';
-    if (!heldOut && values['set-borrador'] !== 'nota') {
-      throw new Error('--set-borrador: nota o reservado');
-    }
-    const set = heldOut ? invented.noteHeldOut : invented.note;
+    const sets = {
+      nota: [invented.note, 'nota.json'],
+      reservado: [invented.noteHeldOut, 'nota-reservada.json'],
+      // AS-475. With and without `--con-ficha`, the same consultations.
+      ficha: [invented.noteChart, 'nota-ficha.json'],
+    } as const;
+    const chosen = sets[values['set-borrador'] as keyof typeof sets] as (typeof sets)[keyof typeof sets] | undefined; // prettier-ignore
+    if (!chosen) throw new Error('--set-borrador: nota, reservado o ficha');
+    const [set, source] = chosen;
     const own = set.cases.slice(0, limit);
-    add(draftTask(catalogues, { review: reviewWriter(values.revision) }), own);
+    add(draftTask(catalogues, { review: reviewWriter(values.revision), withChart: values['con-ficha'] }), own); // prettier-ignore
     casesMeta.push({
       task: 'draft',
-      source: heldOut ? 'nota-reservada.json' : 'nota.json',
+      source: values['con-ficha'] ? `${source} con ficha` : source,
       sha256: set.sha256,
       n: own.length,
     });

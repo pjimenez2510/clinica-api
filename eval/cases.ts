@@ -54,6 +54,62 @@ export const prescriptionCaseSchema = z.object({
   expected: prescribedSchema,
 });
 
+const vitalsFigure = z.number().positive().nullable().default(null);
+
+/**
+ * AS-475 (D-292 §4). What the chart of an invented case records, as the
+ * readers of the product give it (`ChartContext`); every part optional.
+ */
+export const caseChartSchema = z.object({
+  vitals: z
+    .object({
+      systolicBp: vitalsFigure,
+      diastolicBp: vitalsFigure,
+      heartRate: vitalsFigure,
+      respiratoryRate: vitalsFigure,
+      temperatureC: vitalsFigure,
+      oxygenSaturation: vitalsFigure,
+      weightKg: vitalsFigure,
+      heightCm: vitalsFigure,
+      heightPosition: z.enum(['STANDING', 'LYING']).nullable().default(null),
+      bmi: vitalsFigure,
+      abdominalCircumferenceCm: vitalsFigure,
+      headCircumferenceCm: vitalsFigure,
+      hemoglobinGDl: vitalsFigure,
+      hemoglobinCorrectedGDl: vitalsFigure,
+    })
+    .nullable()
+    .default(null),
+  allergies: z
+    .array(
+      z.object({
+        substance: z.string().min(1),
+        reaction: z.string().nullable(),
+      }),
+    ) // prettier-ignore
+    .default([]),
+  noKnownAllergies: z.boolean().default(false),
+  history: z
+    .array(
+      z.object({
+        kind: z.enum(['PERSONAL', 'FAMILY']),
+        description: z.string().min(1),
+        relative: z.string().nullable(),
+      }),
+    )
+    .default([]),
+  diagnoses: z
+    .array(
+      z.object({
+        code: z.string().min(1),
+        display: z.string().min(1),
+        times: z.number().int().positive(),
+      }),
+    ) // prettier-ignore
+    .default([]),
+});
+export type CaseChart = z.infer<typeof caseChartSchema>;
+
 /** A conversation, line by line, and the facts a note of it must keep. */
 export const noteCaseSchema = z.object({
   id: z.string().min(1),
@@ -62,6 +118,8 @@ export const noteCaseSchema = z.object({
   facts: z
     .array(z.object({ section: z.string().min(1), fact: z.string().min(1) }))
     .min(1),
+  /** AS-475. What the chart records; sent only with `--con-ficha`. */
+  chart: caseChartSchema.optional(),
 });
 
 /**
@@ -227,6 +285,8 @@ export function loadInventedCases(dir = CASES_DIR) {
     note: loadCaseFile(join(dir, 'nota.json'), 'note'),
     /** SC-091. Consultations the draft's prompt was never tuned on. */
     noteHeldOut: loadCaseFile(join(dir, 'nota-reservada.json'), 'note'),
+    /** AS-475. Consultations whose chart records what is not said. */
+    noteChart: loadCaseFile(join(dir, 'nota-ficha.json'), 'note'),
     /** AS-277: SC-102, SC-103 and SC-104. */
     prescriptionFields: loadCaseFile(join(dir, 'receta-campos.json'), 'prescriptionFields'), // prettier-ignore
     symptoms: loadCaseFile(join(dir, 'sintomas.json'), 'symptoms'),

@@ -3,7 +3,14 @@ import type { z } from 'zod';
 import {
   draftRequest,
   heardLines,
+  withChart,
 } from '../../src/modules/assistant/application/note-writer.ts';
+import {
+  type ChartFact,
+  chartFacts,
+  chartMarkers,
+  numbersMissingFrom,
+} from '../../src/modules/assistant/domain/chart-context.ts';
 import {
   buildLexicon,
   type Lexicon,
@@ -18,9 +25,9 @@ import {
 import { DRAFT_PROMPT_VERSION } from '../../src/modules/assistant/application/note-draft.prompts.ts';
 import { FORM_002_BUILT_IN_SECTIONS } from '../../src/shared/clinical/form-002.ts';
 import { caseText } from '../case-text.ts';
-import type { NoteCase } from '../cases.ts';
+import type { CaseChart, NoteCase } from '../cases.ts';
 import type { Catalogues } from '../catalogue.ts';
-import type { EvalTask } from '../task.ts';
+import type { EvalTask, Metric } from '../task.ts';
 
 import { judgeRequest, readVerdicts } from './note.ts';
 
@@ -83,7 +90,11 @@ export interface DraftReview {
  */
 export function draftTask(
   catalogues: Catalogues,
-  options: { review?: (entry: DraftReview) => void } = {},
+  options: {
+    review?: (entry: DraftReview) => void;
+    /** AS-475. `--con-ficha`: the case's chart goes with it, as the product sends it. */
+    withChart?: boolean;
+  } = {},
 ): EvalTask<NoteCase, DraftAnswer> {
   const lexicon: Lexicon = buildLexicon({
     targets: catalogues.cnmb.map((medicine) => medicine.display),
@@ -92,8 +103,26 @@ export function draftTask(
   const prepared = (item: NoteCase) => {
     const said = heardCase(item);
     const { heard, corrected } = heardLines(said, lexicon);
-    return { said, corrected, conversation: conversationOf(heard) };
+    const chart =
+      options.withChart && item.chart ? chartFacts(chartOf(item.chart)) : [];
+    return { said, corrected, conversation: conversationOf(heard), chart };
   };
+  const chartMetrics: Metric[] = options.withChart
+    ? [
+        {
+          key: 'chartAsSaid',
+          label: 'Con los signos guardados escritos como dichos en una línea que no los dice (AS-472, antes de la barrera)', // prettier-ignore
+          kind: 'binary',
+          lowerIsBetter: true,
+          primary: true,
+        },
+        {
+          key: 'fromChart',
+          label: 'Frases «De la ficha» (por caso)',
+          kind: 'mean',
+        },
+      ]
+    : [];
   return {
     name: 'draft',
     title: 'Borrador de la nota (C2)',
@@ -127,15 +156,19 @@ export function draftTask(
         lowerIsBetter: true,
       },
       { key: 'judged', label: 'Borradores juzgados', kind: 'binary' },
+      ...chartMetrics,
     ],
     request(item) {
-      return draftRequest(caseText(prepared(item).conversation.text), DRAFT_TEMPLATE); // prettier-ignore
+      const { conversation, chart } = prepared(item);
+      return draftRequest(caseText(withChart(conversation.text, chart)), DRAFT_TEMPLATE); // prettier-ignore
     },
     async evaluate(item, _arm, value, judge) {
-      const { said, corrected, conversation } = prepared(item);
+      const { said, corrected, conversation, chart } = prepared(item);
+      const asSaid = chartAsSaid(value.sections, conversation.markers, chart);
       const sections: DraftSection[] = readDraft({
         sections: value.sections,
         markers: conversation.markers,
+        chart: chartMarkers(chart),
         template: DRAFT_TEMPLATE,
         restore: (text) => text,
         said: said.map((line) => line.text).join('\n'),
@@ -192,6 +225,9 @@ export function draftTask(
       return {
         // Counts only: what the result keeps is never the case's text (EV-7).
         shown: {
+          ...(options.withChart
+            ? { fromChart: phrases.filter((phrase) => phrase.chart !== undefined).length, chartAsSaid: asSaid } // prettier-ignore
+            : {}),
           sections: sections.length,
           invented,
           phrases: phrases.length,
@@ -215,8 +251,46 @@ export function draftTask(
               : phrases.filter((phrase) => phrase.unsaid).length /
                 phrases.length,
           judged: judgedFacts === null ? 0 : 1,
+          ...(options.withChart
+            ? {
+                chartAsSaid: asSaid > 0 ? 1 : 0,
+                fromChart: phrases.length === 0 ? null : phrases.filter((phrase) => phrase.chart !== undefined).length / phrases.length, // prettier-ignore
+              }
+            : {}),
         },
       };
     },
   };
+}
+
+/** AS-475. The chart of a case as the product's readers would give it. */
+function chartOf(chart: CaseChart) {
+  return {
+    ...chart,
+    vitals: chart.vitals && { encounterId: 'caso', values: chart.vitals },
+  };
+}
+
+/**
+ * AS-472. How many phrases of the answer, as the model wrote them, cite a
+ * line for figures of the saved vitals that the line (or the next) does not
+ * say: the chart written as said, before the barrier relabels it.
+ */
+function chartAsSaid(
+  answered: DraftAnswer['sections'],
+  markers: ReadonlyMap<string, TranscriptLine>,
+  chart: readonly ChartFact[],
+): number {
+  const vitals = chart.find((fact) => fact.kind === 'vitals');
+  if (!vitals) return 0;
+  const lines = [...markers.values()];
+  return answered
+    .flatMap((section) => section.segments)
+    .filter((segment) => {
+      const line = segment.source === null ? undefined : markers.get(segment.source.replace(/^\[|\]$/g, '').toUpperCase()); // prettier-ignore
+      if (!line) return false;
+      const own = [line.text, lines[lines.indexOf(line) + 1]?.text ?? ''].join('\n'); // prettier-ignore
+      const missing = numbersMissingFrom(segment.text, own);
+      return missing.length > 0 && numbersMissingFrom(missing.join(' '), vitals.text).length === 0; // prettier-ignore
+    }).length;
 }

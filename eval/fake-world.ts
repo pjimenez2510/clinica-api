@@ -158,7 +158,7 @@ export class FakeWorld {
       case 'note':
         return answer(this.note(item as NoteCase, right));
       case 'draft':
-        return answer(this.draft(item as NoteCase, right));
+        return answer(this.draft(item as NoteCase, right, request.prompt));
       case 'questions':
         return answer(this.questions(right));
       case 'receta-nota':
@@ -453,7 +453,7 @@ export class FakeWorld {
     };
   }
 
-  private draft(item: NoteCase, right: boolean) {
+  private draft(item: NoteCase, right: boolean, prompt = '') {
     const into: Record<string, string> = {
       motivo: 'motivoConsulta',
       enfermedad_actual: 'enfermedadActual',
@@ -472,6 +472,13 @@ export class FakeWorld {
     }
     if (!right) {
       sections.set('revisionOrganosSistemas', [{ text: 'Sin otros síntomas', source: null }]); // prettier-ignore
+    }
+    // AS-471, AS-472. With the chart, the saved vitals open the exam: cited
+    // to the chart when right, written as said on a line when wrong.
+    const vitals = /^\[(F\d+)\] Signos de la atención: (.*)$/m.exec(prompt);
+    if (vitals) {
+      const saved = { text: vitals[2]!, source: right ? vitals[1]! : 'L1' };
+      sections.set('examenFisico', [saved, ...(sections.get('examenFisico') ?? [])]); // prettier-ignore
     }
     return {
       sections: [...sections].map(([section, segments]) => ({ section, segments })), // prettier-ignore
