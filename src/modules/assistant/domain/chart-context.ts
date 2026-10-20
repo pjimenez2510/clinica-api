@@ -107,10 +107,8 @@ export function chartFacts(context: ChartContext): ChartFact[] {
       return `${kind === 'FAMILY' ? 'familiar' : 'personal'}: ${what}${who}`;
     })
     .filter((each) => each !== '');
-  const named = context.history.flatMap(({ description }) => {
-    const first = words(description).find((word) => word.length >= 4);
-    return first ? [first] : [];
-  });
+  // Tercera revisión P1-2. Every word that names something, by its root.
+  const named = context.history.flatMap(({ description }) => meaningful(description)); // prettier-ignore
   if (history.length > 0) {
     worded.push({ kind: 'history', text: history.join('; '), terms: named });
   }
@@ -204,9 +202,36 @@ const EMPTY_WORDS = new Set(
 const rootOf = (word: string) =>
   word.slice(0, Math.min(6, Math.max(4, word.length - 2)));
 
+/**
+ * AS-472 (tercera revisión P1-2). The clinic's abbreviations, written out,
+ * so the chart and the phrase meet whichever way each writes it.
+ */
+const ABBREVIATIONS: Readonly<Record<string, string>> = {
+  hta: 'hipertension',
+  dm: 'diabetes',
+  dmt: 'diabetes',
+  irc: 'insuficiencia renal',
+  erc: 'enfermedad renal',
+  epoc: 'enfermedad pulmonar obstructiva',
+  icc: 'insuficiencia cardiaca',
+  acv: 'accidente cerebrovascular',
+};
+
+/** AS-472. Said otherwise, the same as a word of the chart. */
+const SYNONYMS: readonly [RegExp, string][] = [
+  [/\b(?:presion|tension)(?: arterial)? (?:elevada|alta)\b/g, 'hipertension'],
+];
+
+/** AS-472. The words of a text, its abbreviations and synonyms written out. */
+function readWords(text: string): string[] {
+  let folded = fold(text);
+  for (const [pattern, word] of SYNONYMS) folded = folded.replace(pattern, (match) => `${match} ${word}`); // prettier-ignore
+  return words(folded).flatMap((word) => (ABBREVIATIONS[word] ?? word).split(' ')); // prettier-ignore
+}
+
 /** AS-472. The roots of the words of a datum that name something. */
 function meaningful(text: string): string[] {
-  return words(text)
+  return readWords(text)
     .filter((word) => word.length >= 4 && !EMPTY_WORDS.has(word))
     .map(rootOf);
 }
@@ -351,8 +376,8 @@ export function chartNotSaid(
     ({ sign, value }) => !heard.some((each) => each.sign === sign && close(sign, each.value, value)), // prettier-ignore
   );
   if (measured) return true;
-  const said = { joined: ` ${words(own).join(' ')} `, codes: codesOf(own) };
-  const written = { joined: ` ${words(phrase).join(' ')} `, codes: codesOf(phrase) }; // prettier-ignore
+  const said = { joined: ` ${readWords(own).join(' ')} `, codes: codesOf(own) }; // prettier-ignore
+  const written = { joined: ` ${readWords(phrase).join(' ')} `, codes: codesOf(phrase) }; // prettier-ignore
   return facts
     .flatMap((fact) => fact.terms)
     .some((term) => says(term, written) && !says(term, said));

@@ -126,7 +126,7 @@ describe('chartFacts (AS-470)', () => {
     // AS-472. What a phrase may only say if its line says it too.
     expect(facts.map((fact) => fact.terms)).toEqual([
       ['alergi', 'amoxicilina', 'latex'],
-      ['asma', 'hipertension'],
+      ['asma', 'hipert'],
       ['#e03', 'hipoti', '#j03', 'amigda'],
     ]);
   });
@@ -284,5 +284,34 @@ describe('chartNotSaid — the earlier diagnoses (AS-472, tercera revisión P1-1
     // Control: what the line does say.
     expect(chartNotSaid('Acude a control de la diabetes.', 'vengo al control de la diabetes', facts)).toBe(false); // prettier-ignore
     expect(chartNotSaid('Acude a control.', 'vengo al control del azúcar', facts)).toBe(false); // prettier-ignore
+  });
+});
+
+describe('chartNotSaid — the history, by root and abbreviation (AS-472, tercera revisión P1-2)', () => {
+  const withHistory = (...descriptions: string[]) =>
+    chartFacts(chart({ history: descriptions.map((description) => ({ kind: 'PERSONAL' as const, description, relative: null })) })); // prettier-ignore
+  const LINE = 'Vengo al control, doctor.';
+
+  it('AS-472 P1-2 what the chart has, said with a root or an abbreviation the line does not say', () => {
+    const htaDm = withHistory(
+      'Hipertensión arterial',
+      'Diabetes mellitus tipo 2',
+    );
+    expect(chartNotSaid('Paciente con HTA y DM2 acude a control.', LINE, htaDm)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Paciente diabético e hipertenso conocido.', LINE, htaDm)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Paciente hipertensa acude a control.', LINE, htaDm)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Presión arterial elevada desde hace años.', LINE, htaDm)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Asmática desde la infancia.', LINE, withHistory('Antecedente de asma bronquial'))).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Enfermedad renal crónica en seguimiento.', LINE, withHistory('Insuficiencia renal crónica'))).toBe(true); // prettier-ignore
+    // The other direction: the chart abbreviates, the phrase writes it out.
+    expect(chartNotSaid('Hipertensión arterial controlada.', LINE, withHistory('HTA'))).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Paciente con EPOC.', LINE, withHistory('Enfermedad pulmonar obstructiva crónica'))).toBe(true); // prettier-ignore
+  });
+
+  it('AS-472 P1-2 controls: empty words are not the chart, and what the line says is said', () => {
+    expect(chartNotSaid('Dolor tipo cólico en hipogastrio.', LINE, withHistory('DM tipo 2'))).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Antecedente de cesárea hace 2 años.', LINE, withHistory('Antecedente de asma'))).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Hipertensión arterial en tratamiento con losartán.', 'soy hipertensa y tomo losartán', withHistory('Hipertensión arterial'))).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Madre con diabetes.', 'mi mamá es diabética', withHistory('Diabetes mellitus tipo 2'))).toBe(false); // prettier-ignore
   });
 });
