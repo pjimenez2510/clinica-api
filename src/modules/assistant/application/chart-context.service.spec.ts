@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CodeUse, CodingContextReader, CodingEncounter } from '../../../shared/clinical/coding-context.port'; // prettier-ignore
+import type { Cie10Entry, Cie10Lookup } from '../../../shared/clinical/cie10-lookup.port'; // prettier-ignore
+import type { ChartBackgroundReader } from '../../../shared/clinical/chart-background.port'; // prettier-ignore
+import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-absence.port'; // prettier-ignore
+import type { SurvivingChartAllergyReader } from '../../../shared/clinical/patient-allergy.port'; // prettier-ignore
+import { EMPTY_CHART, type SavedVitals } from '../domain/chart-context';
+
+import {
+  ChartContextService,
+  EARLIER_DIAGNOSES,
+} from './chart-context.service';
+import type { EncounterVitalsReader } from './encounter-vitals.reader';
+
+/**
+ * AS-470, AS-474. What the chart says of an attention, read through the
+ * shared readers: the surviving chart's allergies and history, the
+ * attention's own vitals and the codes of earlier attentions with the
+ * catalogue's names.
+ */
+const encounter: CodingEncounter = {
+  id: 'enc-1',
+  patientId: 'chart-absorbed',
+  siteId: 'site-1',
+  practitionerUserId: 'doctor-1',
+  status: 'OPEN',
+  clinicalDate: '2026-10-20', // fecha-fija: la fecha clínica solo se pasa al catálogo falso
+};
+
+const VITALS = { systolicBp: 112, diastolicBp: 74 } as SavedVitals;
+
+function service(
+  over: {
+    vitals?: SavedVitals | null;
+    allergies?: { substanceText: string; reaction: string | null }[];
+    absence?: boolean;
+    history?: { kind: 'PERSONAL' | 'FAMILY'; description: string; relative: string | null }[]; // prettier-ignore
+    codes?: CodeUse[];
+    catalogue?: Record<string, string>;
+  } = {},
+) {
+  const asked: { history: unknown[]; absence: string[]; background: string[] } = { history: [], absence: [], background: [] }; // prettier-ignore
+  const vitals: EncounterVitalsReader = { savedFor: () => Promise.resolve(over.vitals ?? null) }; // prettier-ignore
+  const allergies = {
+    activeForSurvivorOf: (chart: string) => Promise.resolve(chart === 'chart-absorbed' ? (over.allergies ?? []).map((each, index) => ({ id: `a${index}`, patientId: 'chart-survivor', substanceConceptId: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...each })) : []), // prettier-ignore
+  } as SurvivingChartAllergyReader;
+  const absences: AllergyAbsenceReader = {
+    standingAbsenceFor: (chart) => {
+      asked.absence.push(chart);
+      return Promise.resolve(over.absence ? { assertedByName: 'Dra. Ficticia', assertedAt: new Date(0) } : null); // prettier-ignore
+    },
+  };
+  const background = {
+    survivorOf: () => Promise.resolve('chart-survivor'),
+    activeHistory: (chart: string) => {
+      asked.background.push(chart);
+      return Promise.resolve(over.history ?? []);
+    },
+  } as unknown as ChartBackgroundReader;
+  const context = {
+    patientHistory: (...args: unknown[]) => {
+      asked.history.push(args);
+      return Promise.resolve(over.codes ?? []);
+    },
+  } as unknown as CodingContextReader;
+  const catalogue = {
+    resolveWritten: (codes: readonly string[]) =>
+      Promise.resolve(codes.map((code): Cie10Entry | null => over.catalogue?.[code] ? { conceptId: `c-${code}`, code, display: over.catalogue[code] } : null)), // prettier-ignore
+  } as unknown as Cie10Lookup;
+  return { charts: new ChartContextService(vitals, allergies, absences, background, context, catalogue), asked }; // prettier-ignore
+}
+
+describe('ChartContextService (AS-470, AS-474)', () => {
+  it('AS-470 an empty chart reads as empty', async () => {
+    expect(await service().charts.read(encounter, ['site-1'])).toEqual(
+      EMPTY_CHART,
+    );
+  });
+
+  it("AS-470 reads the attention's vitals, the surviving chart's allergies, absence and history", async () => {
+    const { charts, asked } = service({
+      vitals: VITALS,
+      allergies: [{ substanceText: 'Amoxicilina', reaction: 'ronchas' }],
+      absence: true,
+      history: [{ kind: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre' }], // prettier-ignore
+    });
+
+    const read = await charts.read(encounter, ['site-1']);
+
+    expect(read).toMatchObject({
+      vitals: { encounterId: 'enc-1', values: VITALS },
+      allergies: [{ substance: 'Amoxicilina', reaction: 'ronchas' }],
+      noKnownAllergies: true,
+      history: [{ kind: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre' }], // prettier-ignore
+    });
+    // D-169.2. What the screen shows: the surviving chart.
+    expect(asked.absence).toEqual(['chart-survivor']);
+    expect(asked.background).toEqual(['chart-survivor']);
+  });
+
+  it('AS-470 AS-474 names the codes of earlier attentions by the catalogue, within the sites given, and leaves out what it no longer has', async () => {
+    const { charts, asked } = service({
+      codes: [
+        { code: 'E03.9', times: 3, lastUsedOn: '2026-07-01' }, // fecha-fija: no se lee, solo viaja en el dato falso
+        { code: 'Z99.9', times: 1, lastUsedOn: '2026-06-01' }, // fecha-fija: no se lee, solo viaja en el dato falso
+      ],
+      catalogue: { 'E03.9': 'Hipotiroidismo, no especificado' },
+    });
+
+    const diagnoses = await charts.diagnoses(encounter, ['site-1']);
+
+    expect(diagnoses).toEqual([{ code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 3 }]); // prettier-ignore
+    expect(asked.history).toEqual([['chart-absorbed', 'enc-1', ['site-1'], EARLIER_DIAGNOSES]]); // prettier-ignore
+  });
+});

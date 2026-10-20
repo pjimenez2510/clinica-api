@@ -13,6 +13,11 @@ const phraseSchema = z.object({
   toMs: z.number().int().nullable(),
   /** AS-089. «Nadie lo dijo». */
   unsaid: z.boolean(),
+  /**
+   * AS-472. The datum of the chart that backs it («Signos de la atención»):
+   * registered, never said. Null when the conversation backs it.
+   */
+  chart: z.string().nullable(),
 });
 
 const sectionSchema = z.object({

@@ -44,7 +44,9 @@ import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical
 import { PrismaChartBackgroundReader } from '../../shared/infrastructure/clinical/prisma-chart-background.reader';
 
 import { AI_RUN_STORE, type AiRunStore } from './application/ai-run.store';
+import { ChartContextService } from './application/chart-context.service';
 import { ChartProposalService } from './application/chart-proposal.service';
+import { ENCOUNTER_VITALS_READER } from './application/encounter-vitals.reader';
 import {
   ASSISTANT_DEMO,
   DIAGNOSIS_PROPOSAL_CLOCK,
@@ -90,6 +92,7 @@ import {
 } from './application/clinical-history.reader';
 import { ClinicalHistoryService } from './application/clinical-history.service';
 import { PrismaClinicalHistoryReader } from './infrastructure/prisma-clinical-history.reader';
+import { PrismaEncounterVitalsReader } from './infrastructure/prisma-encounter-vitals.reader';
 import { ASSISTANT_QUALITY_READER } from './application/assistant-quality.reader';
 import { AssistantQualityService } from './application/assistant-quality.service';
 import { AssistantQualityController } from './assistant-quality.controller';
@@ -378,6 +381,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // AS-260 to AS-265. What the conversation says of the chart, as records.
     { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
     ChartProposalService,
+    // AS-470. What the chart records, for the draft, the questions and the problems.
+    ChartContextService,
+    { provide: ENCOUNTER_VITALS_READER, useClass: PrismaEncounterVitalsReader },
     { provide: NOTE_QUESTION_CHECK_STORE, useClass: PrismaNoteQuestionCheckStore }, // prettier-ignore
     NoteQuestionService,
     // AS-140 to AS-146 (E1). What a signature asks and tells.

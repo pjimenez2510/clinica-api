@@ -85,7 +85,7 @@ interface Overview {
     text: string;
     status: string;
     demo: boolean;
-    phrases: { text: string; fromMs: number | null; unsaid: boolean }[];
+    phrases: { text: string; fromMs: number | null; unsaid: boolean; chart: string | null }[]; // prettier-ignore
   }[];
   demo: boolean;
 }
@@ -283,6 +283,28 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       { kind: 'transcript', fromMs: 0, toMs: 12_048 },
       { kind: 'transcript', fromMs: 12_049, toMs: 16_254 },
     ]);
+  });
+
+  it("AS-470 AS-471 AS-472 with the vitals saved, the exam opens with them as the chart's, cited to encounter_vitals", async () => {
+    // Control: an attention without vitals has no phrase of the chart.
+    const plain = await drafted();
+    expect(plain.sections.flatMap((each) => each.phrases).every((phrase) => phrase.chart === null)).toBe(true); // prettier-ignore
+
+    ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+    await prisma.encounterVitals.create({
+      data: { encounterId, systolicBp: 118, diastolicBp: 76, heartRate: 72, temperatureC: 37.9, recordedById: doctor.userId }, // prettier-ignore
+    });
+    const overview = await drafted();
+
+    const exam = overview.sections.find((each) => each.section === 'examenFisico')!; // prettier-ignore
+    expect(exam.phrases[0]).toMatchObject({ fromMs: null, unsaid: false, chart: 'Signos de la atención' }); // prettier-ignore
+    expect(exam.phrases[0]!.text).toContain('presión arterial 118/76 mmHg');
+    expect(exam.phrases[0]!.text).toContain('temperatura 37.9 °C');
+    expect(exam.text.startsWith('Signos de la atención:')).toBe(true);
+    const kept = await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: exam.id } }); // prettier-ignore
+    expect(kept.sources).toContainEqual({ kind: 'chart', table: 'encounter_vitals', id: encounterId }); // prettier-ignore
+    // AS-095. One EXPORT for the conversation and the chart together.
+    expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, resourceType: 'assistant_note_draft_reading', action: 'EXPORT' } })).toBe(1); // prettier-ignore
   });
 
   it('AS-086 AS-260 the same stretch is drafted once however many times it is asked for, and its chart read once', async () => {

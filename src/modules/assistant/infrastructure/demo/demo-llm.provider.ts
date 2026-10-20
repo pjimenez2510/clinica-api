@@ -172,6 +172,13 @@ function draftOf(prompt: string): DraftAnswer[] {
     if (segments.some((segment) => segment.text === text)) continue;
     sections.set(section, [...segments, { text, source: line.marker }]);
   }
+  // AS-471. The saved vitals of the chart open the exam, with their marker.
+  const vitals = /^\[(F\d+)\] Signos de la atención: (.*)$/m.exec(prompt);
+  const exam = [...keys].find((key) => /examen/i.test(key));
+  if (vitals && exam) {
+    const saved = { text: `Signos de la atención: ${vitals[2]!}.`, source: vitals[1]! }; // prettier-ignore
+    sections.set(exam, [saved, ...(sections.get(exam) ?? [])]);
+  }
   const last = [...sections.keys()].at(-1);
   if (last !== undefined) {
     const home = sections.has('planTratamiento') ? 'planTratamiento' : last;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
 import { buildLexicon } from '../domain/lexicon';
 
 import type {
@@ -176,7 +177,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-5');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-6');
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -197,5 +198,87 @@ describe('writeNoteDraft', () => {
       ),
     ).rejects.toBeInstanceOf(PseudonymizerFailedError);
     expect(llm.requests).toHaveLength(0);
+  });
+});
+
+describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
+  it('AS-471 AS-472 the instructions write only the saved vitals, with the marker of the chart, and both values when they differ (c2-draft-6)', () => {
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-6');
+    expect(DRAFT_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/nunca se escribe como dicho en la consulta/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/la primera frase del examen físico son los signos guardados/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/escribe las dos frases, cada una con su marcador/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/Las alergias, los antecedentes y los diagnósticos de la ficha no se copian/); // prettier-ignore
+  });
+
+  const facts = chartFacts({
+    ...EMPTY_CHART,
+    vitals: {
+      encounterId: '019a0000-0000-7000-8000-0000000000bb',
+      values: {
+        systolicBp: 112, diastolicBp: 74, heartRate: 64, respiratoryRate: null,
+        temperatureC: null, oxygenSaturation: null, weightKg: null, heightCm: null,
+        heightPosition: null, bmi: null, abdominalCircumferenceCm: null,
+        headCircumferenceCm: null, hemoglobinGDl: null, hemoglobinCorrectedGDl: null,
+      },
+    }, // prettier-ignore
+    history: [{ kind: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre' }], // prettier-ignore
+  });
+  const examTemplate = [
+    ...draftableSections(template),
+    {
+      key: 'examenFisico',
+      title: 'Examen físico regional',
+      help: 'Hallazgos.',
+    },
+  ];
+
+  it('AS-470 sends the chart after the conversation and before the template, cleared with it in one call', async () => {
+    const pseudonymizer = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [] });
+
+    await writeNoteDraft(
+      { pseudonymizer, llm, lexicon },
+      { ...people, lines, template: examTemplate, chart: facts },
+    );
+
+    expect(pseudonymizer.seen).toHaveLength(1);
+    expect(pseudonymizer.seen[0]!.text).toContain(
+      '[F1] Signos de la atención: presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm',
+    );
+    expect(pseudonymizer.seen[0]!.text).toContain('[F2] Antecedentes: familiar: Hipertensión arterial (Madre)'); // prettier-ignore
+    const prompt = llm.requests[0]!.prompt;
+    expect(prompt.indexOf('</conversacion>')).toBeLessThan(prompt.indexOf('<ficha>')); // prettier-ignore
+    expect(prompt.indexOf('</ficha>')).toBeLessThan(prompt.indexOf('SECCIONES DE LA NOTA')); // prettier-ignore
+  });
+
+  it("AS-472 a phrase from the chart comes back as the chart's, with no line", async () => {
+    const llm = new ScriptedLlm({
+      sections: [
+        { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }] }, // prettier-ignore
+      ],
+    });
+
+    const written = await writeNoteDraft(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      { ...people, lines, template: examTemplate, chart: facts },
+    );
+
+    expect(written.sections[0]!.phrases).toEqual([
+      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
+    ]);
+  });
+
+  it('AS-475 without anything in the chart the text sent is the one sent before', async () => {
+    const before = new ShiftingPseudonymizer();
+    const after = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [] });
+
+    await writeNoteDraft({ pseudonymizer: before, llm, lexicon }, { ...people, lines, template: examTemplate }); // prettier-ignore
+    await writeNoteDraft({ pseudonymizer: after, llm, lexicon }, { ...people, lines, template: examTemplate, chart: [] }); // prettier-ignore
+
+    expect(after.seen[0]!.text).toBe(before.seen[0]!.text);
+    expect(before.seen[0]!.text).not.toContain('ficha');
+    expect(llm.requests[1]!.prompt).toBe(llm.requests[0]!.prompt);
   });
 });
