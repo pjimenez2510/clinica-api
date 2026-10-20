@@ -58,6 +58,8 @@ export interface WrittenDraft {
   runId: string | null;
   /** AS-092. How many words the lexicon corrected: a count, never the words. */
   corrected: number;
+  /** AS-472 (tercera revisión P2-1). Phrases dropped for citing the chart: a count. */
+  citedChart: number;
 }
 
 /** AS-088. A note's sections that a draft writes: the prose ones (`TEXT`). */
@@ -124,7 +126,11 @@ export async function writeNoteDraft(
     // words as they were said.
     said: input.lines.map((line) => line.text).join('\n'),
   });
-  return { sections, runId: answer.runId, corrected };
+  const markers = chartMarkers(chart);
+  const citedChart = answer.value.sections
+    .flatMap((section) => section.segments)
+    .filter((segment) => segment.source !== null && markers.has(segment.source.trim().replace(/^\[|\]$/g, '').toUpperCase())).length; // prettier-ignore
+  return { sections, runId: answer.runId, corrected, citedChart };
 }
 
 /**

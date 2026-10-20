@@ -1055,4 +1055,24 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
       { text: 'Dolor de garganta.', fromMs: 0, toMs: 6_000, unsaid: false },
     ]);
   });
+
+  it('AS-472 P2-1 the log counts the phrases dropped for citing the chart, and only the count survives the allowlist', async () => {
+    const lines: unknown[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((...args: unknown[]) => void lines.push(args)); // prettier-ignore
+    const world = new World();
+    world.chartRecords = { ...EMPTY_CHART, vitals: { encounterId: ENCOUNTER, values: VITALS_ROW } }; // prettier-ignore
+    world.answer = {
+      sections: [
+        { section: 'motivoConsulta', segments: [{ text: 'PA 112/74 mmHg', source: 'F1' }, { text: 'Dolor de garganta', source: 'L1' }] }, // prettier-ignore
+        { section: 'enfermedadActual', segments: [{ text: 'FC 64 lpm', source: '[F1]' }] }, // prettier-ignore
+      ],
+    };
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    const written = lines.map((args) => pruneToAllowlist((args as unknown[])[0]) as Record<string, unknown>); // prettier-ignore
+    expect(written).toContainEqual(expect.objectContaining({ assistant_draft_cited_chart: 2 })); // prettier-ignore
+    expect(JSON.stringify(written)).not.toMatch(/112\/74|64 lpm|garganta/);
+  });
 });

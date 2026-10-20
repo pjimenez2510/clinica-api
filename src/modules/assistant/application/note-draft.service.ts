@@ -568,6 +568,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           assistant_draft_sections: written.sections.length,
           assistant_draft_unsaid: written.sections.reduce((sum, section) => sum + section.phrases.filter((phrase) => phrase.unsaid).length, 0), // prettier-ignore
           assistant_draft_corrected: written.corrected,
+          assistant_draft_cited_chart: written.citedChart,
           duration_ms: this.clock().getTime() - draft.requestedAt.getTime(),
         },
         'assistant note draft written',
