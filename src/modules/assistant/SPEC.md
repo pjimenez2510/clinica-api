@@ -4039,16 +4039,26 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-472** _(enmendado el 20-10-2026)_ — Lo registrado en la ficha NUNCA
   DEBERÁ guardarse como dicho en la consulta: SI una frase del borrador cita
   un marcador de la ficha (`F1`…), ENTONCES DEBERÁ descartarse; y SI una
-  frase citada a una línea, con la ficha enviada, mide un signo vital cuyo
-  valor no mide esa línea para el mismo signo —comparado signo por signo y
-  con las unidades convertidas (cm y m, kg y lb)—, dice una sustancia o la
-  palabra «alergia» de las alergias de la ficha, o la primera palabra de un
-  antecedente de la ficha, que esa línea no dice, o empieza por «Signos
-  registrados…», ENTONCES DEBERÁ guardarse entera como «Nadie lo dijo» (ni
-  sustituida ni borrada). La línea siguiente cuenta sólo si continúa la
-  frase cortada: la citada no acaba en punto y la siguiente empieza en
-  minúscula. Las cifras dichas sólo en palabras no se leen: la frase queda
-  sin respaldo.
+  frase citada a una línea, con la ficha enviada, dice algo de la ficha que
+  esa línea no dice, ENTONCES DEBERÁ guardarse entera como «Nadie lo dijo»
+  (ni sustituida ni borrada). Cuenta como de la ficha: un signo vital cuyo
+  valor la línea no mide para el mismo signo —signo por signo, con las
+  unidades convertidas (cm y m, kg y lb); también hemoglobina, «índice de
+  masa corporal» y la PA con guion; un porcentaje sólo es saturación si lo
+  dice—; con signos en la ficha, un calificativo de signo («afebril»,
+  «normotenso», «eupneico», «taquicárdico»…), «signos vitales …» o «presión
+  arterial normal»; de las alergias, sus sustancias, «alergia»,
+  «hipersensibilidad», «reacción adversa» y RAM o NAMC como palabra entera;
+  de los antecedentes y los diagnósticos anteriores, cada palabra con
+  significado por su raíz (sin las vacías: «antecedente», «tipo», «madre»,
+  «arterial»…), con las abreviaturas escritas (HTA, DM/DM2, IRC/ERC, EPOC,
+  ICC, ACV) y «presión arterial elevada/alta», y el código CIE-10 por su
+  categoría; y una frase que empieza por «Signos registrados…». La línea
+  siguiente cuenta sólo si continúa la frase cortada: la citada no acaba en
+  punto y la siguiente empieza en minúscula. Las cifras dichas sólo en
+  palabras no se leen: la frase queda sin respaldo. El registro DEBERÁ
+  contar, sin texto, las frases descartadas por citar la ficha
+  (`assistant_draft_cited_chart`).
 - **AS-473** — «Podría preguntar» (AS-119) DEBERÁ recibir lo registrado en la
   ficha como AS-470, seudonimizado con la conversación y la nota, y NO
   DEBERÁ preguntar lo que la ficha ya tiene (antecedentes, diagnósticos,
