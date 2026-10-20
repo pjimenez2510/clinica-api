@@ -138,9 +138,18 @@ describe('the sentence that asks for an exam (AS-103)', () => {
 
   it('AS-465 «antes de la próxima cita» is today only when the sentence asks for it; a maybe for later is not (revisión clínica)', () => {
     const later = [
-      ['Antes de la próxima cita veremos si pedimos TSH.', 'veremos si pedimos TSH'],
-      ['Antes del próximo control se valorará TSH según evolución.', 'se valorará TSH'],
-      ['TSH antes de la próxima cita solo si reaparece el cansancio.', 'TSH antes de la próxima cita'],
+      [
+        'Antes de la próxima cita veremos si pedimos TSH.',
+        'veremos si pedimos TSH',
+      ],
+      [
+        'Antes del próximo control se valorará TSH según evolución.',
+        'se valorará TSH',
+      ],
+      [
+        'TSH antes de la próxima cita solo si reaparece el cansancio.',
+        'TSH antes de la próxima cita',
+      ],
     ] as const;
     for (const [text, quote] of later) {
       const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore

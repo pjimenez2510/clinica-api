@@ -123,7 +123,8 @@ const NOT_TODAY: readonly RegExp[] = [
 const BEFORE_NEXT_VISIT =
   /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
 /** AS-465 (revisión clínica). The sentence asks for the exam today. */
-const ASKS_TODAY = /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
+const ASKS_TODAY =
+  /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
 
 /**
  * In the clause of the phrase (between commas, colons or semicolons): a

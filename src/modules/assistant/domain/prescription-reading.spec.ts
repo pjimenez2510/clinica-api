@@ -651,7 +651,10 @@ describe('the warning signs and the advice the note writes (AS-466)', () => {
     backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [drug] }); // prettier-ignore
 
   it('AS-466 proposes the warning signs and the advice as the whole sentences of the note they come from', () => {
-    const proposed = advice({ warningSigns: [warning], recommendations: [diet] });
+    const proposed = advice({
+      warningSigns: [warning],
+      recommendations: [diet],
+    });
     expect(proposed).toEqual([
       { field: 'warningSigns', text: warning, quotes: [{ quote: warning, section: 'planTratamiento' }] }, // prettier-ignore
       { field: 'recommendations', text: diet, quotes: [{ quote: diet, section: 'planTratamiento' }] }, // prettier-ignore

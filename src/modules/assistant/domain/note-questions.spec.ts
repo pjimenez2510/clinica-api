@@ -354,10 +354,12 @@ describe('a question asked, as the clinical review read it (AS-464)', () => {
   });
 
   it('AS-464 an answer in lower case is not the question going on: «sí, con un antibiótico»', () => {
-    const said = lines('¿Le han dado ronchas con algún medicamento?', 'sí, con un antibiótico que me dieron');
+    const said = lines(
+      '¿Le han dado ronchas con algún medicamento?',
+      'sí, con un antibiótico que me dieron',
+    );
     expect(askedInConversation('¿Qué antibiótico le dio ronchas?', said)).toBe(false); // prettier-ignore
     const known = lines('¿Ha tenido algún problema con la anestesia?', 'que yo sepa no, pero me operaron de apendicitis'); // prettier-ignore
     expect(askedInConversation('¿Lo operaron de apendicitis?', known)).toBe(false); // prettier-ignore
   });
 });
-
