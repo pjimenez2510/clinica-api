@@ -89,6 +89,16 @@ export interface PrescribingContextReader {
     prescriptionId: string,
     line: number,
   ): Promise<PrescribedLine | null>;
+
+  /**
+   * AS-466. The two free fields (PR-038) of `prescriptionId` when that receta
+   * is of THIS attention and not discarded; null otherwise. Empty for a field
+   * nobody wrote.
+   */
+  prescriptionAdvice(
+    encounterId: string,
+    prescriptionId: string,
+  ): Promise<{ warningSigns: string; nonPharmacologicalAdvice: string } | null>;
 }
 
 export const PRESCRIBING_CONTEXT_READER = Symbol('PRESCRIBING_CONTEXT_READER');

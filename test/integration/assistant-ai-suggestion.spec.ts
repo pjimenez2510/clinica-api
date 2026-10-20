@@ -244,6 +244,44 @@ describe('ai_suggestion (assistant)', () => {
     ).resolves.toMatchObject({ status: 'ACCEPTED' });
   });
 
+  it('AS-466 a proposed warning sign or advice is kept, and accepted only linked to a receta of its attention', async () => {
+    const prisma = db();
+    const own = await anEncounterWithNote(prisma);
+    const decider = await createUser(prisma);
+    const advice = () =>
+      propose(prisma, { encounterId: own.encounter.id, aiRunId: own.run.id }, {
+        kind: 'prescription-advice',
+        proposal: { field: 'warningSigns', text: 'Acudir antes si tiene fiebre.', quotes: [] }, // prettier-ignore
+      });
+    const decision = (overrides: Record<string, unknown>) => ({
+      status: 'ACCEPTED',
+      distance: 0,
+      decidedBy: decider.id,
+      decidedAt: new Date(),
+      ...overrides,
+    });
+
+    // Not the note: its record is the receta.
+    const onNote = await advice();
+    await expect(
+      prisma.aiSuggestion.update({ where: { id: onNote.id }, data: decision({ clinicalNoteId: own.note.id }) }), // prettier-ignore
+    ).rejects.toThrow(/ai_suggestion_accepted_links_its_record/);
+
+    // Control positivo: on a receta of its attention.
+    const prescription = await prisma.prescription.create({
+      data: { encounterId: own.encounter.id, siteId: own.encounter.siteId, prescriberId: own.practitioner.id }, // prettier-ignore
+    });
+    const onReceta = await advice();
+    await expect(
+      prisma.aiSuggestion.update({ where: { id: onReceta.id }, data: decision({ prescriptionId: prescription.id }) }), // prettier-ignore
+    ).resolves.toMatchObject({ status: 'ACCEPTED', prescriptionId: prescription.id }); // prettier-ignore
+
+    // A kind nobody declared is still refused.
+    await expect(
+      propose(prisma, { encounterId: own.encounter.id, aiRunId: own.run.id }, { kind: 'prescription-note' }), // prettier-ignore
+    ).rejects.toThrow(/ai_suggestion_kind_known/);
+  });
+
   it('AS-021 AS-022 refuses who without when, a distance that does not match the status, and accepts each valid one', async () => {
     const prisma = db();
     const { encounter, note, run } = await anEncounterWithNote(prisma);

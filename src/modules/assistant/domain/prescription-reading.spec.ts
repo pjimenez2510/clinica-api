@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  backedAdvice,
   allergyVerdictOf,
   backedLines,
   blockOf,
@@ -634,5 +635,50 @@ describe('what was said, matched to the cuadro (AS-393 to AS-395)', () => {
     // A fraction is no strength per volume; nor a «mcg» the unit was not said of.
     expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '160/5' }).strengthDeduced).toBe(false); // prettier-ignore
     expect(choosePresentation([{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '160 mcg/5 mL', route: 'O - Oral' }], undefined, { form: 'SYRUP', strength: '160 en 5' }).strength).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('the warning signs and the advice the note writes (AS-466)', () => {
+  // A synthetic control visit: the plan as the draft writes it.
+  const plan =
+    'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo. ' +
+    'Control en 3 meses. Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.';
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t });
+
+  it('AS-466 proposes the warning signs and the advice with the phrases of the note they come from', () => {
+    const proposed = advice({
+      warningSigns: ['Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.'], // prettier-ignore
+      recommendations: ['sola con agua antes del desayuno'],
+    });
+    expect(proposed).toEqual([
+      {
+        field: 'warningSigns',
+        text: 'Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.', // prettier-ignore
+        quotes: [{ quote: 'Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.', section: 'planTratamiento' }], // prettier-ignore
+      },
+      {
+        field: 'recommendations',
+        text: 'Sola con agua antes del desayuno.',
+        quotes: [{ quote: 'sola con agua antes del desayuno', section: 'planTratamiento' }], // prettier-ignore
+      },
+    ]);
+  });
+
+  it('AS-466 a phrase the note does not write, or nothing at all, proposes nothing: the field stays empty', () => {
+    expect(advice({ warningSigns: ['Acudir a emergencias si tiene dolor de pecho.'], recommendations: ['Caminar 30 minutos al día.'] })).toEqual([]); // prettier-ignore
+    expect(advice({ warningSigns: [], recommendations: [] })).toEqual([]);
+    // Control: one written and one not keeps only the written one.
+    const mixed = advice({ warningSigns: [], recommendations: ['Caminar 30 minutos al día.', 'sola con agua antes del desayuno'] }); // prettier-ignore
+    expect(mixed.map((each) => each.text)).toEqual(['Sola con agua antes del desayuno.']); // prettier-ignore
+  });
+
+  it('AS-466 the same phrase is not proposed twice, nor as advice when it is already a warning sign', () => {
+    const warning = 'Acudir antes de la cita si presenta corazón acelerado';
+    const proposed = advice({ warningSigns: [warning, warning], recommendations: [warning] }); // prettier-ignore
+    expect(proposed).toHaveLength(1);
+    expect(proposed[0]!.field).toBe('warningSigns');
+    expect(proposed[0]!.quotes).toHaveLength(1);
   });
 });

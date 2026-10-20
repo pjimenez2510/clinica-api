@@ -108,6 +108,21 @@ export class PrismaPrescribingContextReader implements PrescribingContextReader 
       quantity: item.quantity === null ? null : Number(item.quantity),
     };
   }
+
+  async prescriptionAdvice(
+    encounterId: string,
+    prescriptionId: string,
+  ): Promise<{ warningSigns: string; nonPharmacologicalAdvice: string } | null> {
+    const prescription = await this.prisma.prescription.findFirst({
+      where: { id: prescriptionId, encounterId, status: { in: [...STANDING] } },
+      select: { warningSigns: true, nonPharmacologicalAdvice: true },
+    });
+    if (!prescription) return null;
+    return {
+      warningSigns: prescription.warningSigns ?? '',
+      nonPharmacologicalAdvice: prescription.nonPharmacologicalAdvice ?? '',
+    };
+  }
 }
 
 /** The importer's own folding (`substanceKeyOf`): no accents, no case. */

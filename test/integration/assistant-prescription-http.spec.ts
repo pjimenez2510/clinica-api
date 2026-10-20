@@ -452,6 +452,45 @@ describe('la receta propuesta por HTTP (AS-063 a AS-077)', () => {
     expect(Number(changed.distance)).toBeGreaterThan(0);
   });
 
+  it('AS-466 the warning signs the note writes are proposed with their phrase, written by the receta’s route and linked «tal cual»', async () => {
+    const warning = 'Regresar si la fiebre dura más de tres días.';
+    encounterId = (await attentionWithNote(doctor.practitionerId, { ...NOTE, planTratamiento: `${NOTE.planTratamiento} ${warning}` })).id; // prettier-ignore
+
+    const read = await post(encounterId, '/read', doctor.token).expect(200);
+    const advice = (read.body as { advice: { id: string; field: string; text: string; quotes: { quote: string }[] }[] }).advice; // prettier-ignore
+    expect(advice).toEqual([expect.objectContaining({ field: 'warningSigns', text: warning, quotes: [expect.objectContaining({ quote: warning })] })]); // prettier-ignore
+
+    const [line] = (read.body as { lines: Line[] }).lines;
+    const [item] = ((await post(encounterId, '/confirm', doctor.token, { suggestionIds: [line!.id] }).expect(200)).body as { items: Record<string, unknown>[] }).items; // prettier-ignore
+    const codes = Object.fromEntries(Object.entries(item!).filter(([key, value]) => key !== 'suggestionId' && value !== null)); // prettier-ignore
+    const composed = await request(app.getHttpServer())
+      .post(`/api/v1/encounters/${encounterId}/prescriptions`)
+      .set('Authorization', `Bearer ${doctor.token}`)
+      .send({ items: [codes], warningSigns: warning })
+      .expect(201);
+    const prescriptionId = (composed.body as { prescription: { id: string } }).prescription.id; // prettier-ignore
+
+    await post(encounterId, '/link', doctor.token, { prescriptionId, lines: [], advice: [advice[0]!.id] }).expect(200); // prettier-ignore
+    const kept = await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: advice[0]!.id } }); // prettier-ignore
+    expect([kept.kind, kept.status, Number(kept.distance), kept.prescriptionId]).toEqual(['prescription-advice', 'ACCEPTED', 0, prescriptionId]); // prettier-ignore
+  });
+
+  it('AS-466 a field the saved receta left empty links nothing; nor does a link that names nothing', async () => {
+    const warning = 'Regresar si la fiebre dura más de tres días.';
+    encounterId = (await attentionWithNote(doctor.practitionerId, { ...NOTE, planTratamiento: `${NOTE.planTratamiento} ${warning}` })).id; // prettier-ignore
+    const advice = ((await post(encounterId, '/read', doctor.token).expect(200)).body as { advice: { id: string }[] }).advice; // prettier-ignore
+    const empty = await prisma.prescription.create({ data: { encounterId, siteId, prescriberId: doctor.practitionerId } }); // prettier-ignore
+
+    const refused = await post(encounterId, '/link', doctor.token, { prescriptionId: empty.id, lines: [], advice: [advice[0]!.id] }).expect(422); // prettier-ignore
+    expect((refused.body as Problem).code).toBe('SUGGESTION_PRESCRIPTION_MISMATCH'); // prettier-ignore
+    await post(encounterId, '/link', doctor.token, { prescriptionId: empty.id, lines: [] }).expect(422); // prettier-ignore
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: advice[0]!.id } })).status).toBe('PROPOSED'); // prettier-ignore
+
+    // Control positivo: the same receta with the field written links.
+    await prisma.prescription.update({ where: { id: empty.id }, data: { warningSigns: warning } }); // prettier-ignore
+    await post(encounterId, '/link', doctor.token, { prescriptionId: empty.id, lines: [], advice: [advice[0]!.id] }).expect(200); // prettier-ignore
+  });
+
   it('AS-074 a receta of another attention, or a line it does not have, is not linked', async () => {
     const [line] = await readLines();
     const otherEncounter = await attentionWithNote(doctor.practitionerId);

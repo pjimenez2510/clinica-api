@@ -149,6 +149,7 @@ function prescribing(
       ),
     prescribedCodes: () => Promise.resolve([]),
     prescriptionLine: () => Promise.resolve(null),
+    prescriptionAdvice: () => Promise.resolve(null),
     ...overrides,
   };
 }
@@ -209,6 +210,8 @@ const NOT_IN_CUADRO = {
 function model(answers: {
   lines?: object[];
   choices?: { line: number; medicine: number | null; presentation: number | null }[]; // prettier-ignore
+  warningSigns?: string[];
+  recommendations?: string[];
 }) {
   const sent: LlmRequest<z.ZodType>[] = [];
   const client: LlmClient = {
@@ -216,7 +219,7 @@ function model(answers: {
       sent.push(request);
       const value =
         request.purpose === LINES_PURPOSE
-          ? { lines: answers.lines ?? [LINE, NOT_IN_CUADRO] }
+          ? { lines: answers.lines ?? [LINE, NOT_IN_CUADRO], warningSigns: answers.warningSigns ?? [], recommendations: answers.recommendations ?? [] } // prettier-ignore
           : { choices: answers.choices ?? [{ line: 1, medicine: 1, presentation: 2 }] }; // prettier-ignore
       return Promise.resolve({
         value: request.answer.parse(value),
@@ -255,7 +258,9 @@ function suggestions(stored: SuggestionView[] = []) {
     }),
     accept: vi.fn(() => Promise.resolve(stored[0]!)),
     discard: vi.fn(() => Promise.resolve(stored[0]!)),
-    ofEncounter: vi.fn(() => Promise.resolve(stored)),
+    ofEncounter: vi.fn((_encounterId: string, _requester: unknown, kind?: string) =>
+      Promise.resolve(kind ? stored.filter((each) => each.kind === kind) : stored), // prettier-ignore
+    ),
   };
   return { service: service as unknown as SuggestionService, proposed, raw: service }; // prettier-ignore
 }
@@ -627,9 +632,80 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
 });
 
 describe('the instructions of the receta reading (AS-272, AS-291)', () => {
-  it('AS-291 a medicine the physician says to keep taking is a line only when the note says how (d2-lines-3)', () => {
-    expect(LINES_PROMPT_VERSION).toBe('d2-lines-3');
+  it('AS-291 a medicine the physician says to keep taking is a line only when the note says how', () => {
     expect(LINES_INSTRUCTIONS).toMatch(/«siga con su losartán».*tampoco es una línea/); // prettier-ignore
     expect(LINES_INSTRUCTIONS).toMatch(/Solo si la nota dice cómo tomarlo.*es una línea/); // prettier-ignore
+  });
+});
+
+describe('the warning signs and the advice of the receta (AS-466)', () => {
+  const WARNING = 'Regresar antes si la fiebre dura más de tres días.';
+  const ADVICE = 'Abundantes líquidos y reposo en casa.';
+  const withAdvice = () =>
+    context({
+      consultationNote: () =>
+        Promise.resolve({
+          id: 'note-1',
+          sections: [{ key: 'planTratamiento', label: 'Plan', text: `${PLAN} ${WARNING} ${ADVICE}` }], // prettier-ignore
+        }),
+    });
+
+  it('AS-466 the reading asks for them as phrases copied from the note (d2-lines-4)', () => {
+    expect(LINES_PROMPT_VERSION).toBe('d2-lines-4');
+    expect(LINES_INSTRUCTIONS).toMatch(/"warningSigns"/);
+    expect(LINES_INSTRUCTIONS).toMatch(/"recommendations"/);
+    expect(LINES_INSTRUCTIONS).toMatch(/COPIADAS LITERALMENTE/);
+  });
+
+  it('AS-466 proposes each field with its phrase, kept as a proposal of its own; a phrase the note lacks proposes nothing', async () => {
+    const { client } = model({ warningSigns: [WARNING, 'Acudir si tiene convulsiones.'], recommendations: [ADVICE] }); // prettier-ignore
+    const { service, store } = build({ reader: withAdvice(), llm: client });
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.advice).toEqual([
+      expect.objectContaining({ field: 'warningSigns', text: WARNING, quotes: [{ quote: WARNING, section: 'planTratamiento' }], status: 'PROPOSED', prescriptionId: null }), // prettier-ignore
+      expect.objectContaining({ field: 'recommendations', text: ADVICE, status: 'PROPOSED' }), // prettier-ignore
+    ]);
+    const kept = store.proposed.filter((each) => each.kind === 'prescription-advice'); // prettier-ignore
+    expect(kept).toHaveLength(2);
+    expect(kept[0]).toMatchObject({ aiRunId: `run-${LINES_PURPOSE}`, sources: [{ kind: 'chart', table: 'clinical_note', id: 'note-1' }] }); // prettier-ignore
+    // The lines are as before.
+    expect(reading.lines).toHaveLength(2);
+
+    // Control: nothing said, nothing proposed: the fields stay empty.
+    const none = build({ reader: withAdvice() });
+    expect((await none.service.read('enc-1', requester())).advice).toEqual([]);
+  });
+
+  it('AS-466 accepted with what the saved receta says in that field, «con cambios» by the system; an empty field links nothing', async () => {
+    const { client } = model({ warningSigns: [WARNING] });
+    const saved = { warningSigns: `${WARNING} O si aparece dificultad para respirar.`, nonPharmacologicalAdvice: '' }; // prettier-ignore
+    const { service, store } = build({
+      reader: withAdvice(),
+      llm: client,
+      prescribingReader: prescribing({ prescriptionAdvice: (_e, id) => Promise.resolve(id === 'rx-1' ? saved : null) }), // prettier-ignore
+    });
+    const reading = await service.read('enc-1', requester());
+    const advice = reading.advice[0]!.id;
+
+    await expect(service.link({ encounterId: 'enc-1', prescriptionId: 'rx-2', lines: [], advice: [advice] }, requester())).rejects.toBeInstanceOf(SuggestionPrescriptionMismatchError); // prettier-ignore
+    expect(store.raw.accept).not.toHaveBeenCalled();
+
+    await service.link({ encounterId: 'enc-1', prescriptionId: 'rx-1', lines: [], advice: [advice] }, requester()); // prettier-ignore
+    expect(store.raw.accept).toHaveBeenCalledWith(
+      { suggestionId: advice, recordId: 'rx-1', saved: saved.warningSigns },
+      { userId: DOCTOR, sites: 'all' },
+    );
+  });
+
+  it('AS-466 the physician discards one', async () => {
+    const { client } = model({ recommendations: [ADVICE] });
+    const { service, store } = build({ reader: withAdvice(), llm: client });
+    const reading = await service.read('enc-1', requester());
+
+    await service.discard({ encounterId: 'enc-1', suggestionId: reading.advice[0]!.id }, requester()); // prettier-ignore
+
+    expect(store.raw.discard).toHaveBeenCalledWith(reading.advice[0]!.id, { userId: DOCTOR, sites: 'all' }); // prettier-ignore
   });
 });

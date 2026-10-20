@@ -79,7 +79,8 @@ const fold = (text: string) =>
 /** The fields SC-102 counts, as the receta writes them. */
 const FIELDS = ['form', 'concentration', 'route', 'dose'] as const;
 
-type LinesAnswer = z.infer<typeof linesAnswer>;
+// AS-466: the harness measures the lines; the free fields are not in its sets.
+type LinesAnswer = Pick<z.infer<typeof linesAnswer>, 'lines'>;
 
 /** AS-277, SC-102. The receta of the note, field by field. */
 export function prescriptionFieldsTask(

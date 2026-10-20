@@ -293,6 +293,64 @@ export function backedLines(input: {
   return { kept, dropped: input.read.length - kept.length };
 }
 
+/** AS-466. The two free fields of the receta (PR-038) the assistant proposes. */
+export type AdviceField = 'warningSigns' | 'recommendations';
+
+/** AS-466. What the model read for them: phrases copied from the note. */
+export interface ReadAdvice {
+  warningSigns: readonly string[];
+  recommendations: readonly string[];
+}
+
+/** AS-466. A field proposed: the phrases themselves, and where each is. */
+export interface BackedAdvice {
+  field: AdviceField;
+  /** What goes into the field: the phrases as written, one after another. */
+  text: string;
+  quotes: { quote: string; section: string }[];
+}
+
+/**
+ * AS-466 (AS-247: only what is backed). Each phrase the model copied counts
+ * only when it is in the cleared text it read AND, restored, in the note as
+ * whole words and not denied there (`locateQuote`). The field says those
+ * phrases, never the model's words; without one, the field is not proposed.
+ * A phrase is proposed once, and as a warning sign before as advice.
+ */
+export function backedAdvice(input: {
+  read: ReadAdvice;
+  cleared: string;
+  sections: readonly { key: string; text: string }[];
+  restore: (text: string) => string;
+}): BackedAdvice[] {
+  const cleared = foldText(input.cleared);
+  const seen = new Set<string>();
+  const fields: [AdviceField, readonly string[]][] = [
+    ['warningSigns', input.read.warningSigns],
+    ['recommendations', input.read.recommendations],
+  ];
+  return fields.flatMap(([field, phrases]) => {
+    const quotes = phrases.flatMap((phrase) => {
+      const key = foldText(phrase);
+      if (key === '' || seen.has(key) || !cleared.includes(key)) return [];
+      const quote = input.restore(phrase).trim();
+      const located = locateQuote(quote, input.sections);
+      if (!located) return [];
+      seen.add(key);
+      return [{ quote, section: located.section }];
+    });
+    if (quotes.length === 0) return [];
+    const text = quotes.map(({ quote }) => asSentence(quote)).join(' ');
+    return [{ field, text, quotes }];
+  });
+}
+
+/** «sola con agua antes del desayuno» as the field writes it: «Sola con agua antes del desayuno.» */
+function asSentence(phrase: string): string {
+  const closed = /[.!?…]$/.test(phrase) ? phrase : `${phrase}.`;
+  return closed.charAt(0).toLocaleUpperCase('es') + closed.slice(1);
+}
+
 /** AS-291. «Siga con su losartán»: what is kept, not prescribed. */
 const KEEP_TAKING =
   /\b(?:continu\p{L}*|sig(?:a|an|ue|uir)\s+(?:con|tomando)|segui\p{L}*\s+(?:con|tomando)|como siempre|de manera habitual|habitual)\b/u;

@@ -139,7 +139,7 @@ export class AssistantPrescriptionController {
     this.requireEnabled();
     return toResponse(
       await this.proposals.link(
-        { encounterId, prescriptionId: dto.prescriptionId, lines: dto.lines },
+        { encounterId, prescriptionId: dto.prescriptionId, lines: dto.lines, advice: dto.advice }, // prettier-ignore
         await assistantRequester(
           this.currentUser,
           this.siteSwitch,

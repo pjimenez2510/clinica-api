@@ -71,8 +71,22 @@ const lineSchema = z.object({
   demo: z.boolean(),
 });
 
+/** AS-466. A proposed «Signos de alarma» or «Recomendaciones no farmacológicas». */
+const adviceSchema = z.object({
+  id: z.uuid(),
+  field: z.enum(['warningSigns', 'recommendations']),
+  /** What goes into the field: the note's phrases, as written. */
+  text: z.string(),
+  /** Each phrase and the section of the note it is in (P2). */
+  quotes: z.array(z.object({ quote: z.string(), section: z.string() })),
+  status: z.enum(['PROPOSED', 'ACCEPTED', 'ACCEPTED_WITH_CHANGES', 'DISCARDED']), // prettier-ignore
+  prescriptionId: z.uuid().nullable(),
+  demo: z.boolean(),
+});
+
 export const prescriptionOverviewSchema = z.object({
   lines: z.array(lineSchema),
+  advice: z.array(adviceSchema),
   /** AS-069, AS-070. Said once, above the lines. */
   allergies: z.object({
     checked: z.boolean(),
@@ -88,7 +102,7 @@ export class PrescriptionProposalOverviewDto extends createZodDto(
 ) {}
 
 export const prescriptionReadingSchema = prescriptionOverviewSchema.extend({
-  /** AS-081. How many lines this reading proposed: 0 is said on screen. */
+  /** AS-081, AS-466. How many lines and fields this reading proposed: 0 is said on screen. */
   found: z.number().int(),
   /** Lines the model read whose phrase is not in the note: dropped. */
   dropped: z.number().int(),
@@ -126,20 +140,26 @@ export class ConfirmedPrescriptionLinesDto extends createZodDto(
   confirmedLinesSchema,
 ) {}
 
-export const linkPrescriptionProposalSchema = z.object({
-  /** The receta the draft was saved as (PR-001, PR-100). */
-  prescriptionId: z.uuid({ message: 'Indique la receta guardada' }),
-  lines: z
-    .array(
-      z.object({
-        suggestionId: z.uuid(),
-        /** 1-based, the receta's own order. */
-        line: z.number().int().min(1).max(20),
-      }),
-    )
-    .min(1)
-    .max(20),
-});
+export const linkPrescriptionProposalSchema = z
+  .object({
+    /** The receta the draft was saved as (PR-001, PR-100). */
+    prescriptionId: z.uuid({ message: 'Indique la receta guardada' }),
+    lines: z
+      .array(
+        z.object({
+          suggestionId: z.uuid(),
+          /** 1-based, the receta's own order. */
+          line: z.number().int().min(1).max(20),
+        }),
+      )
+      .max(20),
+    /** AS-466. The proposed fields the draft was saved with. */
+    advice: z.array(z.uuid()).max(2).default([]),
+  })
+  .refine((body) => body.lines.length + body.advice.length > 0, {
+    message: 'Indique qué propuestas fueron a la receta',
+    path: ['lines'],
+  });
 /** Body of POST …/assistant/prescription/link. */
 export class LinkPrescriptionProposalDto extends createZodDto(
   linkPrescriptionProposalSchema,

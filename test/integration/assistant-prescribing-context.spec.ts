@@ -215,4 +215,19 @@ describe('what the attention already prescribes (AS-072, AS-074)', () => {
     await prisma.prescription.update({ where: { id: draft.id }, data: { status: 'DISCARDED', ...(await discarded(prisma)) } }); // prettier-ignore
     expect(await reader.prescriptionLine(encounter.id, draft.id, 2)).toBeNull();
   });
+
+  it('AS-466 reads the two free fields of a receta of the attention, and nothing of another attention or a discarded one', async () => {
+    const prisma = db();
+    const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
+    const { site, practitioner, encounter, patient } = await anAttention(prisma); // prettier-ignore
+    const base = { encounterId: encounter.id, siteId: site.id, prescriberId: practitioner.id }; // prettier-ignore
+    const draft = await prisma.prescription.create({ data: { ...base, warningSigns: 'Regresar si hay fiebre.' } }); // prettier-ignore
+
+    expect(await reader.prescriptionAdvice(encounter.id, draft.id)).toEqual({ warningSigns: 'Regresar si hay fiebre.', nonPharmacologicalAdvice: '' }); // prettier-ignore
+
+    const other = await createEncounter(prisma, { siteId: site.id, practitionerId: practitioner.id, patientId: patient.id }); // prettier-ignore
+    expect(await reader.prescriptionAdvice(other.id, draft.id)).toBeNull();
+    await prisma.prescription.update({ where: { id: draft.id }, data: { status: 'DISCARDED', ...(await discarded(prisma)) } }); // prettier-ignore
+    expect(await reader.prescriptionAdvice(encounter.id, draft.id)).toBeNull();
+  });
 });

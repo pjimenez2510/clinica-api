@@ -4080,6 +4080,24 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > barrera descartaba la frase de la TSH por «próxima cita», y el médico
   > leyó «no encontró» como «no se escuchó».
 
+- **AS-466** — CUANDO se proponga la receta (AS-063), la misma lectura
+  (`d2-lines-4`) DEBERÁ proponer además «Signos de alarma» y
+  «Recomendaciones no farmacológicas» (PR-038) con las frases que la nota
+  escribe —copiadas por el modelo y creídas sólo si están en la nota como
+  palabras enteras y no negadas (AS-247: sólo lo respaldado)—: el texto
+  propuesto DEBERÁ ser esas frases tal cual, nunca una redacción del
+  modelo, y cada una DEBERÁ llevar su frase de origen y su sección. SIN
+  frase, el campo NO DEBERÁ proponerse y queda vacío. Cada campo DEBERÁ
+  guardarse como una propuesta propia (`prescription-advice`, AS-020) que
+  el médico acepta —pasa al borrador de la receta y, guardada, se enlaza
+  leyendo lo que la receta dice en ese campo: «tal cual» o «con cambios» lo
+  decide el sistema (AS-022)—, edita o descarta (AS-075). Una receta que
+  dejó vacío el campo, o de otra atención, NO DEBERÁ enlazarse
+  (`SUGGESTION_PRESCRIPTION_MISMATCH`). Una frase va una sola vez, y como
+  signo de alarma antes que como recomendación.
+  > En la consulta de prueba el médico dijo los signos de alarma y cómo
+  > tomar la pastilla, y los dos campos quedaron para escribirlos a mano.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -4256,6 +4274,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-466 | Unitario del dominio (la frase que la nota no dice, la repetida), del servicio y del proveedor de demostración; integración de la clase y su enlace contra PostgreSQL, del lector y de la ruta (enlace «tal cual», campo vacío, control positivo); componente en la web |
 | AS-465 | Unitario de la barrera (antes de la próxima cita, frente a en la próxima cita); componente del aviso en la web |
 | AS-464 | Unitario del dominio con una transcripción sintética como la de la consulta de prueba (la pregunta hecha con la respuesta perdida, la que siguió en la línea siguiente, la que nadie hizo aunque sus palabras estén en una respuesta) y del prompt |
 | AS-463 | Unitario del dominio (la frase, el motivo que nombra la enfermedad, el problema nuevo en un control, el «control en 3 días») y del servicio; componente del panel en la web (el toque registra «Subsecuente») |
