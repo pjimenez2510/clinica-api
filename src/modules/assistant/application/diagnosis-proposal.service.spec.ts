@@ -807,8 +807,8 @@ describe('DiagnosisProposalService — a follow-up with more detail (AS-474, rev
     patientHistory: (...args: unknown[]) => {
       asked.push(args);
       return Promise.resolve([
-        { code: 'E11.9', times: 3, lastUsedOn: '2026-07-01' },
-      ]); // fecha-fija: dato del doble, no se compara con el reloj
+        { code: 'E11.9', times: 3, lastUsedOn: '2026-07-01' }, // fecha-fija: dato del doble, no se compara con el reloj
+      ]);
     },
   });
 
