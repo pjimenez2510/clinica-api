@@ -4110,8 +4110,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   ninguna). Y la barrera de AS-103 NO DEBERÁ tener por «para después» un
   examen pedido hoy para hacerse **antes de** la próxima visita («…para
   realizarse unos días antes de la próxima cita», «antes del próximo
-  control»); «en la próxima cita» y «en el próximo control» siguen
-  descartándose (revisión G1).
+  control») **cuando la oración lo pide** («se solicita», «realizarse»,
+  «hacerse»); «en la próxima cita» y «en el próximo control» siguen
+  descartándose (revisión G1), y también lo que se deja para después:
+  «veremos si», «se valorará», «según evolución», «si reaparece»
+  (revisión clínica del 20-10-2026).
   > En la consulta de prueba el aviso no venía de un examen ya propuesto: la
   > barrera descartaba la frase de la TSH por «próxima cita», y el médico
   > leyó «no encontró» como «no se escuchó».

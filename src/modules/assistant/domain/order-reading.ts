@@ -102,7 +102,11 @@ export interface SpokenSegment {
  * today, whatever comma splits it.
  */
 const NOT_TODAY: readonly RegExp[] = [
-  /\bsi (?:no |persiste|empeora|continua|hay |aparece)/,
+  /\bsi (?:no |persiste|empeora|continua|hay |aparece|reaparece)/,
+  // AS-465 (revisión clínica). A maybe for later: «veremos si», «se valorará».
+  /\b(?:veremos|valoraremos|se valorara|valorara) si\b/,
+  /\bse valorara\b/,
+  /\bsegun (?:evolucion|resultados?|respuesta)\b/,
   /\b(?:proximo|siguiente|otro) control\b/,
   /\b(?:proxima|proximo|siguiente) (?:consulta|cita|visita)\b/,
   /\bde ser necesario\b/,
@@ -118,6 +122,8 @@ const NOT_TODAY: readonly RegExp[] = [
  */
 const BEFORE_NEXT_VISIT =
   /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
+/** AS-465 (revisión clínica). The sentence asks for the exam today. */
+const ASKS_TODAY = /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
 
 /**
  * In the clause of the phrase (between commas, colons or semicolons): a
@@ -151,7 +157,8 @@ export function deniedIn(
   named?: string,
 ): boolean {
   const folded = foldText(sentence);
-  const today = folded.replace(BEFORE_NEXT_VISIT, ' ');
+  // AS-465. «antes de la próxima cita» is today's only when the sentence asks for it.
+  const today = ASKS_TODAY.test(folded) ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded; // prettier-ignore
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
