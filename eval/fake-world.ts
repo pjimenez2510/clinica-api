@@ -473,8 +473,8 @@ export class FakeWorld {
     if (!right) {
       sections.set('revisionOrganosSistemas', [{ text: 'Sin otros síntomas', source: null }]); // prettier-ignore
     }
-    // AS-471, AS-472. With the chart, the saved vitals open the exam: cited
-    // to the chart when right, written as said on a line when wrong.
+    // AS-472. With the chart, the fake repeats the saved vitals: cited to
+    // the chart when right (dropped), to a line when wrong («Nadie lo dijo»).
     const vitals = /^\[(F\d+)\] Signos de la atención: (.*)$/m.exec(prompt);
     if (vitals) {
       const saved = { text: vitals[2]!, source: right ? vitals[1]! : 'L1' };

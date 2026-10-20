@@ -12,22 +12,13 @@
 /** The four things the chart says, in the order they are sent. */
 export type ChartFactKind = 'vitals' | 'allergies' | 'history' | 'diagnoses';
 
-/** AS-471. How the screen names the source of a phrase that comes from the chart. */
+/** AS-470. How each datum is named in the block the model reads. */
 export const CHART_LABELS: Readonly<Record<ChartFactKind, string>> = {
   vitals: 'Signos de la atención',
   allergies: 'Alergias',
   history: 'Antecedentes',
   diagnoses: 'Diagnósticos anteriores',
 };
-
-/**
- * AS-471. What the note may write from the chart: only the vitals. The
- * allergies and the history are the chart's, printed from it (AS-273); the
- * earlier diagnoses wait for D-292 §4 bis.
- */
-export const WRITTEN_FROM_CHART: ReadonlySet<ChartFactKind> = new Set([
-  'vitals',
-]);
 
 /** The values of `encounter_vitals`, as numbers; null where nothing was measured. */
 export interface SavedVitals {
@@ -79,28 +70,19 @@ export interface ChartFact {
   kind: ChartFactKind;
   label: string;
   text: string;
-  /** AS-020. The row a phrase written from it cites; null when there is no one row. */
-  source: { table: 'encounter_vitals'; id: string } | null;
   /**
-   * AS-471 (revisión clínica C1). What the note says when a phrase cites it,
-   * written by the server from the saved values, never by the model; only
-   * the vitals have one.
+   * AS-472. The words of the datum a phrase may only say if its line says
+   * them too: the substances and «alergi» for the allergies, the first word
+   * of each history entry. Folded, without accents.
    */
-  phrase?: string | null;
+  terms: readonly string[];
 }
 
 /** AS-470. The data the chart has, each with its marker; none when it has nothing. */
 export function chartFacts(context: ChartContext): ChartFact[] {
-  const worded: { kind: ChartFactKind; text: string; source: ChartFact['source']; phrase?: string | null }[] = []; // prettier-ignore
+  const worded: { kind: ChartFactKind; text: string; terms: string[] }[] = [];
   const vitals = context.vitals && vitalsText(context.vitals.values);
-  if (context.vitals && vitals) {
-    worded.push({
-      kind: 'vitals',
-      text: vitals,
-      source: { table: 'encounter_vitals', id: context.vitals.encounterId },
-      phrase: vitalsPhrase(context.vitals.values),
-    });
-  }
+  if (vitals) worded.push({ kind: 'vitals', text: vitals, terms: [] });
   const allergies = context.allergies
     .map(({ substance, reaction }) =>
       reaction && flat(reaction) !== ''
@@ -108,10 +90,13 @@ export function chartFacts(context: ChartContext): ChartFact[] {
         : flat(substance),
     )
     .filter((each) => each !== '');
+  const substances = context.allergies.flatMap(({ substance }) =>
+    words(substance).filter((word) => word.length >= 4),
+  );
   if (allergies.length > 0) {
-    worded.push({ kind: 'allergies', text: allergies.join('; '), source: null }); // prettier-ignore
+    worded.push({ kind: 'allergies', text: allergies.join('; '), terms: [ALLERGY, ...substances] }); // prettier-ignore
   } else if (context.noKnownAllergies) {
-    worded.push({ kind: 'allergies', text: 'Sin alergias conocidas', source: null }); // prettier-ignore
+    worded.push({ kind: 'allergies', text: 'Sin alergias conocidas', terms: [ALLERGY] }); // prettier-ignore
   }
   const history = context.history
     .map(({ kind, description, relative }) => {
@@ -122,23 +107,26 @@ export function chartFacts(context: ChartContext): ChartFact[] {
       return `${kind === 'FAMILY' ? 'familiar' : 'personal'}: ${what}${who}`;
     })
     .filter((each) => each !== '');
+  const named = context.history.flatMap(({ description }) => {
+    const first = words(description).find((word) => word.length >= 4);
+    return first ? [first] : [];
+  });
   if (history.length > 0) {
-    worded.push({ kind: 'history', text: history.join('; '), source: null });
+    worded.push({ kind: 'history', text: history.join('; '), terms: named });
   }
   const diagnoses = context.diagnoses.map(
     ({ code, display, times }) =>
       `${flat(code)} ${flat(display)} (en ${times} ${times === 1 ? 'atención' : 'atenciones'})`, // prettier-ignore
   );
   if (diagnoses.length > 0) {
-    worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), source: null }); // prettier-ignore
+    worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), terms: [] }); // prettier-ignore
   }
   return worded.map((each, index) => ({
     marker: `F${index + 1}`,
     kind: each.kind,
     label: CHART_LABELS[each.kind],
     text: each.text,
-    source: each.source,
-    ...(each.phrase === undefined ? {} : { phrase: each.phrase }),
+    terms: [...new Set(each.terms)],
   }));
 }
 
@@ -156,7 +144,7 @@ export function chartBlock(facts: readonly ChartFact[]): string {
   ].join('\n');
 }
 
-/** AS-470. The markers of the chart, to read back what a phrase cites. */
+/** AS-470. The markers of the chart, to know a phrase that cites it. */
 export function chartMarkers(
   facts: readonly ChartFact[],
 ): ReadonlyMap<string, ChartFact> {
@@ -173,7 +161,7 @@ const MARK = /<\s*\/?\s*(ficha|nota|conversacion)\s*>/g;
  */
 export function withoutChartMarks(text: string): string {
   const visible = text.replace(/\p{Cf}/gu, '');
-  const folded = visible.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const folded = visible.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase(); // prettier-ignore
   if (!MARK.test(folded)) return visible;
   MARK.lastIndex = 0;
   return folded.replace(MARK, '‹$1›');
@@ -184,22 +172,13 @@ function flat(text: string): string {
   return withoutChartMarks(text).replace(/\s+/g, ' ').trim();
 }
 
-/**
- * AS-472. The figures of a phrase that its source does not say. A figure is
- * compared as a number: «36,2» is «36.2», «71.0» is «71»; the digit of a
- * name («SatO2») is not a figure.
- */
-export function numbersMissingFrom(phrase: string, source: string): string[] {
-  const said = new Set(numbersOf(source));
-  return numbersOf(phrase).filter((each) => !said.has(each));
-}
+const fold = (text: string) =>
+  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-function numbersOf(text: string): string[] {
-  // A digit glued to a word is part of its name: «SatO2», «kg/m2».
-  return [...text.matchAll(/(?<!\p{L})\d+(?:[.,]\d+)?/gu)].map((match) =>
-    String(Number(match[0].replace(',', '.'))),
-  );
-}
+const words = (text: string) => fold(text).split(/[^\p{L}]+/u).filter(Boolean); // prettier-ignore
+
+/** AS-472. «alergia», «alérgica», «alérgico». */
+const ALLERGY = 'alergi';
 
 /** AS-470. The saved vitals in one line, with their units; null with none. */
 function vitalsText(values: SavedVitals): string | null {
@@ -232,70 +211,114 @@ function figure(value: number): string {
   return String(Number(value.toFixed(3)));
 }
 
-/** AS-471. The heading that carries where the figures come from into the note. */
-export const VITALS_HEADING = 'Signos registrados en la atención';
+/** The vitals a phrase or a line may measure. */
+export type VitalSign =
+  'pa' | 'fc' | 'fr' | 't' | 'sat' | 'peso' | 'talla' | 'imc';
 
-/**
- * AS-471 (revisión clínica C1, I1). The phrase of the saved vitals, in a fixed
- * form, headed so that the text accepted into the note still says it is
- * what was registered and not what was said: «Signos registrados en la
- * atención: PA 112/74 mmHg, FC 64 lpm, …». Null when nothing was measured.
- */
-export function vitalsPhrase(values: SavedVitals | null): string | null {
-  if (!values) return null;
-  const parts: string[] = [];
-  const add = (value: number | null, words: string) => {
-    if (value !== null) parts.push(words.replace('#', figure(value)));
-  };
-  if (values.systolicBp !== null && values.diastolicBp !== null) {
-    parts.push(`PA ${values.systolicBp}/${values.diastolicBp} mmHg`);
-  }
-  add(values.heartRate, 'FC # lpm');
-  add(values.respiratoryRate, 'FR # rpm');
-  add(values.temperatureC, 'T # °C');
-  add(values.oxygenSaturation, 'SatO2 # %');
-  add(values.weightKg, 'peso # kg');
-  if (values.heightCm !== null) {
-    const position = { STANDING: ' (de pie)', LYING: ' (acostado)' };
-    parts.push(`talla ${figure(values.heightCm)} cm${values.heightPosition ? position[values.heightPosition] : ''}`); // prettier-ignore
-  }
-  add(values.bmi, 'IMC #');
-  add(values.abdominalCircumferenceCm, 'perímetro abdominal # cm');
-  add(values.headCircumferenceCm, 'perímetro cefálico # cm');
-  add(values.hemoglobinGDl, 'Hb # g/dl');
-  add(values.hemoglobinCorrectedGDl, 'Hb corregida # g/dl');
-  return parts.length > 0 ? `${VITALS_HEADING}: ${parts.join(', ')}.` : null;
+/** One vital measured, in the clinic's unit: mmHg as «s/d», kg, cm. */
+export interface VitalMeasure {
+  sign: VitalSign;
+  value: string;
 }
 
-const FIGURE = String.raw`\d+(?:[.,]\d+)?`;
-/** A vital measured: a pressure, a figure with a vital's unit, or a vital's name before a figure. */
-const MEASURES = [
-  new RegExp(
-    String.raw`(?<!\p{L})(\d{2,3})\s*(?:\/|sobre|con)\s*(\d{2,3})(?!\d)`,
-    'gu',
-  ),
-  new RegExp(String.raw`(?<!\p{L})(${FIGURE})\s*(?:mmhg|lpm|rpm|°\s*c|grados|%|por ciento|kg|kilos|cm|centimetros|latidos|respiraciones|pulsaciones)`, 'gu'), // prettier-ignore
-  new RegExp(String.raw`(?:\bpa|\bta|\bfc|\bfr|\bt|sato2|spo2|\bsat|temperatura|pulso|frecuencia cardiaca|frecuencia respiratoria|saturacion|peso|talla|imc)\s*(?:de|en|:)?\s*(${FIGURE})`, 'gu'), // prettier-ignore
+const N = String.raw`(\d+(?:[.,]\d+)?)`;
+const GAP = String.raw`[^\d\n]{0,18}?`;
+/** Longest names first: «sato2» before «sat», «frecuencia cardiaca» before «fc». */
+const READINGS: { sign: VitalSign; pattern: RegExp; unit?: number }[] = [
+  { sign: 'pa', pattern: new RegExp(String.raw`(?:presion(?: arterial)?|tension(?: arterial)?|\bpa\b|\bta\b)${GAP}(\d{2,3})\s*(?:\/|sobre|con)\s*(\d{2,3})(?![\d/])`, 'g') }, // prettier-ignore
+  { sign: 'pa', pattern: new RegExp(String.raw`(?<![\d/])(\d{2,3})\s*(?:\/|sobre)\s*(\d{2,3})\s*(?:mmhg|milimetros)`, 'g') }, // prettier-ignore
+  { sign: 'fc', pattern: new RegExp(String.raw`(?:frecuencia cardiaca|\bfc\b|pulso)${GAP}${N}`, 'g') }, // prettier-ignore
+  { sign: 'fc', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:lpm|latidos|pulsaciones)`, 'g') }, // prettier-ignore
+  { sign: 'fr', pattern: new RegExp(String.raw`(?:frecuencia respiratoria|\bfr\b)${GAP}${N}`, 'g') }, // prettier-ignore
+  { sign: 'fr', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:rpm|respiraciones)`, 'g') }, // prettier-ignore
+  { sign: 'sat', pattern: new RegExp(String.raw`(?:saturacion(?: de oxigeno)?|sato2|spo2|\bsat\b)${GAP}${N}`, 'g') }, // prettier-ignore
+  { sign: 'sat', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:%|por ciento)`, 'g') }, // prettier-ignore
+  { sign: 't', pattern: new RegExp(String.raw`(?:temperatura|\btemp\b|\bt\b)${GAP}${N}`, 'g') }, // prettier-ignore
+  { sign: 't', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:°\s*c?|grados)`, 'g') }, // prettier-ignore
+  { sign: 'peso', pattern: new RegExp(String.raw`peso${GAP}${N}\s*(kg|kilos|kilogramos|lb|libras)?`, 'g') }, // prettier-ignore
+  { sign: 'peso', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(kg|kilos|kilogramos|lb|libras)\b`, 'g') }, // prettier-ignore
+  { sign: 'talla', pattern: new RegExp(String.raw`(?:talla|estatura|mide)${GAP}${N}\s*(cm|centimetros|m|metros)?\b`, 'g') }, // prettier-ignore
+  { sign: 'talla', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(cm|centimetros)\b`, 'g') }, // prettier-ignore
+  { sign: 'imc', pattern: new RegExp(String.raw`imc${GAP}${N}`, 'g') },
 ];
 
 /**
- * AS-471 (revisión clínica I2). The figures of the vitals a phrase measures
- * («PA de 130/85», «FC 98 lpm», «peso de 80 kilos»), as numbers; none for a
- * figure that is not a vital («3 días», «cada 8 horas»).
+ * AS-472. The vitals a text measures, each by its sign and in the clinic's
+ * unit: «talla 1,62 m» is 162 cm, «154 libras» 69.9 kg, «120 sobre 80»
+ * 120/80. A figure that is not a vital («3 días», «cada 8 horas», «500 mg»)
+ * measures nothing.
  */
-export function vitalsMeasured(text: string): string[] {
-  const folded = text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-  const found: string[] = [];
-  for (const measure of MEASURES) {
-    for (const match of folded.matchAll(measure)) {
-      for (const each of match.slice(1)) {
-        if (each !== undefined)
-          found.push(String(Number(each.replace(',', '.'))));
-      }
+export function vitalsMeasured(text: string): VitalMeasure[] {
+  const folded = fold(text);
+  const found = new Map<string, VitalMeasure>();
+  for (const { sign, pattern } of READINGS) {
+    for (const match of folded.matchAll(pattern)) {
+      const value = valueOf(sign, match[1]!, match[2]);
+      if (value !== null) found.set(`${sign}:${value}`, { sign, value });
     }
   }
-  return [...new Set(found)];
+  return [...found.values()];
+}
+
+function valueOf(
+  sign: VitalSign,
+  first: string,
+  second?: string,
+): string | null {
+  if (sign === 'pa') return `${Number(first)}/${Number(second)}`;
+  const number = Number(first.replace(',', '.'));
+  if (!Number.isFinite(number)) return null;
+  if (sign === 'peso' && second && /^(lb|libras)$/.test(second)) {
+    return String(Math.round(number * 0.45359237 * 10) / 10);
+  }
+  if (
+    sign === 'talla' &&
+    ((second && /^(m|metros)$/.test(second)) || number < 3)
+  ) {
+    return String(Math.round(number * 100));
+  }
+  return String(number);
+}
+
+/** AS-472. A heading the model may copy to pass the chart for the note's own. */
+const FALSE_HEADING = /^\s*signos (?:vitales )?registrados/;
+
+/**
+ * AS-472 (D-292 §4, segunda revisión clínica). Whether a phrase cited to a
+ * line, with the chart sent, says something only the chart says: a vital
+ * whose sign and value its own text does not measure (compared sign by
+ * sign, with the units converted), a word of an allergy or a history entry
+ * of the chart its own text does not say, or a heading of saved vitals.
+ * `own` is the cited line, and the next when it continues the cut sentence.
+ * Then the phrase is «Nadie lo dijo», whole: never replaced, never dropped.
+ */
+export function chartNotSaid(
+  phrase: string,
+  own: string,
+  facts: readonly ChartFact[],
+): boolean {
+  if (facts.length === 0) return false;
+  const text = fold(phrase);
+  if (FALSE_HEADING.test(text)) return true;
+  const heard = vitalsMeasured(own);
+  const measured = vitalsMeasured(phrase).some(
+    ({ sign, value }) => !heard.some((each) => each.sign === sign && close(sign, each.value, value)), // prettier-ignore
+  );
+  if (measured) return true;
+  const said = ` ${words(own).join(' ')} `;
+  const written = ` ${words(phrase).join(' ')} `;
+  return facts
+    .flatMap((fact) => fact.terms)
+    .some((term) => written.includes(` ${term}`) && !said.includes(` ${term}`));
+}
+
+/** Converted units round: within a tenth of a kilo, half a centimetre. */
+function close(sign: VitalSign, heard: string, written: string): boolean {
+  if (sign === 'pa') return heard === written;
+  const gap = Math.abs(Number(heard) - Number(written));
+  return sign === 'peso'
+    ? gap <= 0.15
+    : sign === 'talla'
+      ? gap <= 0.5
+      : gap === 0;
 }

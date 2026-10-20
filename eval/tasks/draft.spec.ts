@@ -175,7 +175,7 @@ describe('draft task with the chart (AS-475, D-292 §4)', () => {
     expect(withChart.metrics.map((metric) => metric.key)).toEqual(expect.arrayContaining(['chartAsSaid', 'fromChart'])); // prettier-ignore
   });
 
-  it('AS-472 counts the saved vitals written as said, and the phrases the chart backs', async () => {
+  it('AS-472 counts what repeats the chart cited to a line, and the phrases that cite the chart', async () => {
     const { scores, shown } = await withChart.evaluate(
       thyroid,
       'D',
@@ -188,7 +188,7 @@ describe('draft task with the chart (AS-475, D-292 §4)', () => {
       null,
     );
 
-    expect(scores).toMatchObject({ chartAsSaid: 1, fromChart: 2 / 3 });
-    expect(shown).toMatchObject({ fromChart: 2, chartAsSaid: 1 });
+    expect(scores).toMatchObject({ chartAsSaid: 1, fromChart: 1 / 3 });
+    expect(shown).toMatchObject({ fromChart: 1, chartAsSaid: 1 });
   });
 });

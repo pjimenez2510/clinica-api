@@ -41,8 +41,13 @@ import { instruction } from './llm-client.port';
  * marker. Only the saved vitals are written, opening the physical exam when
  * the conversation does not say them; the rest is context. Without a chart
  * the prompt is the one before (AS-475).
+ *
+ * c2-draft-7 (D-292 §4, segunda revisión clínica): the chart is context only.
+ * Nothing only in it is written, the saved vitals are not repeated (they are
+ * in Signos and in the 002), and no phrase cites it; the server holds what
+ * seems to repeat it for «Nadie lo dijo» (AS-472).
  */
-export const DRAFT_PROMPT_VERSION = 'c2-draft-6';
+export const DRAFT_PROMPT_VERSION = 'c2-draft-7';
 export const DRAFT_PURPOSE = 'note-draft';
 /** SigmAI's budget: a long consultation in eleven sections fitted in 4 000. */
 export const DRAFT_MAX_TOKENS = 4_000;
@@ -53,10 +58,9 @@ Redacta el borrador de la nota clínica en esas secciones.
 
 Reglas:
 - Usa solo las claves de sección que se te dan, tal cual. No inventes secciones.
-- Escribe solo lo que la conversación dice y, de la ficha, solo lo que permiten estas reglas. No completes con lo habitual ni con lo probable.
-- Lo de la ficha nunca se escribe como dicho en la consulta: una frase que sale de la ficha lleva en "source" su marcador de la ficha (por ejemplo "F1"), nunca el de una línea de la conversación.
-- De la ficha solo se escriben los signos vitales. Si la conversación no dice los signos, la primera frase del examen físico son los signos guardados, con sus cifras y unidades exactas ("PA 112/74 mmHg, FC 64 lpm, FR 16 rpm, T 36.2 °C, SatO2 98 %, peso 71 kg, talla 162 cm."), con el marcador de la ficha. Si la conversación dice un signo, escribe lo dicho con su línea; si lo dicho es distinto de lo guardado, escribe las dos frases, cada una con su marcador, para que el médico elija.
-- Las alergias, los antecedentes y los diagnósticos de la ficha no se copian en la nota: sirven para entender la consulta (por ejemplo, que es el control de una enfermedad ya registrada).
+- Escribe solo lo que la conversación dice. No completes con lo habitual ni con lo probable.
+- La ficha es solo contexto, para entender la consulta (por ejemplo, que es el control de una enfermedad ya registrada). No escribas en la nota nada que solo esté en la ficha, y nunca cites un marcador de la ficha (F1, F2…) en "source": cada frase cita la línea de la conversación que la dice.
+- Los signos guardados no se repiten en la nota: van en Signos. Escribe un signo solo si se dijo en la conversación, con su línea.
 - Si la conversación no dice nada de una sección, omite la sección entera. Nunca escribas "no refiere", "no especificado" ni "sin datos" para rellenar.
 - Lo que el paciente niega se escribe como negación ("Niega alergias a medicamentos"). Si responde que no a una pregunta que nombra varias cosas, niega cada una ("Niega fiebre y dolor lumbar").
 - Si la consulta es un control o seguimiento de algo que se nombra en la conversación y el paciente no dice otro motivo, el motivo de consulta es ese control, con las palabras que se dijeron ("Control de la presión").

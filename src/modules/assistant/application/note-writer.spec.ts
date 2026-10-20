@@ -177,7 +177,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-6');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-7');
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -202,13 +202,13 @@ describe('writeNoteDraft', () => {
 });
 
 describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
-  it('AS-471 AS-472 the instructions write only the saved vitals, with the marker of the chart, and both values when they differ (c2-draft-6)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-6');
+  it('AS-471 the instructions keep the chart as context: nothing only in it is written, and the saved vitals are not repeated (c2-draft-7)', () => {
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-7');
     expect(DRAFT_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
-    expect(DRAFT_INSTRUCTIONS).toMatch(/nunca se escribe como dicho en la consulta/); // prettier-ignore
-    expect(DRAFT_INSTRUCTIONS).toMatch(/la primera frase del examen físico son los signos guardados/); // prettier-ignore
-    expect(DRAFT_INSTRUCTIONS).toMatch(/escribe las dos frases, cada una con su marcador/); // prettier-ignore
-    expect(DRAFT_INSTRUCTIONS).toMatch(/Las alergias, los antecedentes y los diagnósticos de la ficha no se copian/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/No escribas en la nota nada que solo esté en la ficha/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/Los signos guardados no se repiten en la nota/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/nunca cites un marcador de la ficha/);
+    expect(DRAFT_INSTRUCTIONS).not.toMatch(/la primera frase del examen físico son los signos guardados/); // prettier-ignore
   });
 
   const facts = chartFacts({
@@ -252,10 +252,10 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     expect(prompt.indexOf('</ficha>')).toBeLessThan(prompt.indexOf('SECCIONES DE LA NOTA')); // prettier-ignore
   });
 
-  it("AS-472 a phrase from the chart comes back as the chart's, with no line", async () => {
+  it('AS-472 a phrase that cites the chart is not written, and one that repeats it cited to a line is «Nadie lo dijo»', async () => {
     const llm = new ScriptedLlm({
       sections: [
-        { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }] }, // prettier-ignore
+        { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }, { text: 'FC 64 lpm.', source: 'L1' }] }, // prettier-ignore
       ],
     });
 
@@ -265,7 +265,7 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     );
 
     expect(written.sections[0]!.phrases).toEqual([
-      { text: 'Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
+      { text: 'FC 64 lpm.', fromMs: null, toMs: null, unsaid: true },
     ]);
   });
 

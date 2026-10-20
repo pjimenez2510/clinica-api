@@ -38,11 +38,9 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
-import { chartFacts, vitalsPhrase } from '../domain/chart-context';
+import { chartFacts } from '../domain/chart-context';
 import {
   asStoredSection,
-  sectionText,
-  settleVitals,
   type DraftPhrase,
   draftDue,
   type NoteDraftStatus,
@@ -97,10 +95,7 @@ export interface DraftSectionView {
   section: string;
   title: string;
   text: string;
-  phrases: (Omit<DraftPhrase, 'chart' | 'conflict'> & {
-    chart: string | null;
-    conflict: boolean;
-  })[];
+  phrases: DraftPhrase[];
   status: SuggestionStatus;
   /** The text accepted earlier for this section: «Actualizar» swaps it instead of adding twice. */
   acceptedBefore: string | null;
@@ -233,15 +228,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     const note = await this.notes.consultationDraft(encounter.id);
     if (!note || note.id !== input.noteId)
       throw new AssistantNoteNotOpenError();
-    const view = await this.sectionOf(encounter, input.suggestionId, requester); // prettier-ignore
-    // AS-471 (revisión clínica G2). Measured against what the screen showed:
-    // the vitals phrase written again from the vitals in force.
-    const current = vitalsPhrase(await this.charts.vitalsOf(encounter.id));
-    const shown = sectionView(view, null, current);
+    await this.sectionOf(encounter, input.suggestionId, requester);
     // AS-022. The store reads the section from the note itself, in the
     // transaction that decides: what the caller says is not the saved value.
     await this.suggestions.accept(
-      { suggestionId: input.suggestionId, recordId: note.id, proposed: shown.text }, // prettier-ignore
+      { suggestionId: input.suggestionId, recordId: note.id },
       writer(requester),
     );
     this.announce(encounter.siteId, requester.userId);
@@ -492,9 +483,10 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
       const people = await this.context.people(encounter.id);
-      // AS-470. What the chart records goes with it, marked as the chart's.
-      // The earlier diagnoses of this site only: the draft is written in the
-      // professional's name, without their sites (EN-121).
+      // AS-470. What the chart records goes with it, as context only: the
+      // note never cites it (AS-472). The earlier diagnoses of this site
+      // only: the draft is written in the professional's name, without their
+      // sites (EN-121).
       const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
@@ -576,7 +568,6 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           assistant_draft_sections: written.sections.length,
           assistant_draft_unsaid: written.sections.reduce((sum, section) => sum + section.phrases.filter((phrase) => phrase.unsaid).length, 0), // prettier-ignore
           assistant_draft_corrected: written.corrected,
-          assistant_draft_from_chart: written.sections.reduce((sum, section) => sum + section.phrases.filter((phrase) => phrase.chart !== undefined).length, 0), // prettier-ignore
           duration_ms: this.clock().getTime() - draft.requestedAt.getTime(),
         },
         'assistant note draft written',
@@ -604,16 +595,13 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     encounter: CodingEncounter,
     requester: DraftRequester,
   ): Promise<DraftOverview> {
-    const [latest, done, doneIds, lines, stored, vitals] = await Promise.all([
+    const [latest, done, doneIds, lines, stored] = await Promise.all([
       this.drafts.latest(encounter.id),
       this.drafts.latestDone(encounter.id),
       this.drafts.doneIds(encounter.id),
       this.transcripts.transcript(encounter.id),
       this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
-      this.charts.vitalsOf(encounter.id),
     ]);
-    // AS-471 (revisión clínica G2). The vitals in force, not those of the draft.
-    const current = vitalsPhrase(vitals);
     const views = new Map(stored.map((each) => [each.id, each]));
     const shown = shownSections(stored.map(asStoredSection), new Set(doneIds));
     return {
@@ -627,7 +615,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       },
       coveredUpToMs: done?.upToMs ?? 0,
       transcriptUpToMs: lines.reduce((most, line) => Math.max(most, line.endMs), 0), // prettier-ignore
-      sections: shown.map((each) => sectionView(views.get(each.section.id)!, each.acceptedBefore, current)), // prettier-ignore
+      sections: shown.map((each) => sectionView(views.get(each.section.id)!, each.acceptedBefore)), // prettier-ignore
       demo: this.demo,
     };
   }
@@ -728,23 +716,14 @@ function codeOf(error: unknown): string {
 function sectionView(
   view: SuggestionView,
   acceptedBefore: string | null,
-  vitals: string | null,
 ): DraftSectionView {
   const proposal = view.proposal as unknown as SectionProposal;
-  // AS-471 (revisión clínica G2, I2). Only a proposal still to decide is
-  // written again: a decided one says what was decided.
-  const phrases =
-    view.status === 'PROPOSED'
-      ? settleVitals(proposal.phrases, vitals)
-      : proposal.phrases;
   return {
     id: view.id,
     section: proposal.section,
     title: proposal.title,
-    text: view.status === 'PROPOSED' ? sectionText(phrases) : proposal.text,
-    // AS-472. `chart` says the chart backs it; a phrase kept before it
-    // existed is the conversation's.
-    phrases: phrases.map((phrase) => ({ ...phrase, chart: phrase.chart ?? null, conflict: phrase.conflict ?? false })), // prettier-ignore
+    text: proposal.text,
+    phrases: proposal.phrases,
     status: view.status,
     acceptedBefore,
     demo: proposal.demo,

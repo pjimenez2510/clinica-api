@@ -6,7 +6,6 @@ import type {
 } from '../../application/llm-client.port';
 import { writeNoteDraft } from '../../application/note-writer';
 import type { Pseudonymizer } from '../../application/pseudonymizer.port';
-import { chartFacts, EMPTY_CHART } from '../../domain/chart-context';
 import { buildLexicon } from '../../domain/lexicon';
 
 import { DemoLlmProvider } from './demo-llm.provider';
@@ -61,57 +60,5 @@ describe('the demonstration draft (AS-099)', () => {
       true,
     );
     expect(phrases.find((phrase) => /paracetamol/i.test(phrase.text))!.fromMs).toBe(12_049); // prettier-ignore
-  });
-});
-
-describe('the demonstration draft with the chart (AS-099, AS-471)', () => {
-  it('AS-471 the demonstration opens the physical exam with the saved vitals, cited to the chart', async () => {
-    const demo = new DemoLlmProvider();
-    const llm: LlmClient = {
-      async generate(request) {
-        const answer = await demo.generate(request);
-        return { value: answer.value, provider: 'fake', model: answer.model, requestId: 'r', runId: 'run-demo' }; // prettier-ignore
-      },
-    };
-    const chart = chartFacts({
-      ...EMPTY_CHART,
-      noKnownAllergies: true,
-      vitals: {
-        encounterId: '019a0000-0000-7000-8000-0000000000cc',
-        values: {
-          systolicBp: 118, diastolicBp: 76, heartRate: 72, respiratoryRate: 18,
-          temperatureC: 37.9, oxygenSaturation: 97, weightKg: 64, heightCm: null,
-          heightPosition: null, bmi: null, abdominalCircumferenceCm: null,
-          headCircumferenceCm: null, hemoglobinGDl: null, hemoglobinCorrectedGDl: null,
-        },
-      }, // prettier-ignore
-    });
-
-    const { sections } = await writeNoteDraft(
-      { pseudonymizer: identity, llm, lexicon },
-      {
-        ...people,
-        lines: [{ startMs: 0, endMs: 5_000, text: 'Me duele la garganta desde hace tres días.' }], // prettier-ignore
-        template: [
-          { key: 'enfermedadActual', title: 'Enfermedad o problema actual', help: '' }, // prettier-ignore
-          { key: 'examenFisico', title: 'Examen físico regional', help: '' },
-        ],
-        chart,
-      },
-    );
-
-    const exam = sections.find((section) => section.section === 'examenFisico');
-    expect(exam!.phrases[0]).toMatchObject({ unsaid: false, fromMs: null, chart: 'Signos de la atención' }); // prettier-ignore
-    expect(exam!.phrases[0]!.text).toContain('118/76 mmHg');
-    // Control: without the chart the demonstration writes no exam of its own.
-    const plain = await writeNoteDraft(
-      { pseudonymizer: identity, llm, lexicon },
-      {
-        ...people,
-        lines: [{ startMs: 0, endMs: 5_000, text: 'Me duele la garganta desde hace tres días.' }], // prettier-ignore
-        template: [{ key: 'examenFisico', title: 'Examen físico regional', help: '' }], // prettier-ignore
-      },
-    );
-    expect(plain.sections.flatMap((section) => section.phrases).some((phrase) => phrase.chart)).toBe(false); // prettier-ignore
   });
 });

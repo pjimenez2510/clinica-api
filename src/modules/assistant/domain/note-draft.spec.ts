@@ -4,8 +4,6 @@ import { chartFacts, chartMarkers, EMPTY_CHART } from './chart-context';
 import {
   conversationOf,
   draftDue,
-  sectionText,
-  settleVitals,
   inventedSection,
   readDraft,
   REDRAFT_EVERY_MS,
@@ -269,180 +267,92 @@ describe('readDraft — a scale said «N de M» counts only for its own phrase (
   });
 });
 
-describe('readDraft — what the chart records (AS-471, AS-472, revisión clínica C1, G1, I2)', () => {
-  const ENCOUNTER = '019a0000-0000-7000-8000-0000000000aa';
+describe('readDraft — the chart is context only (AS-472, segunda revisión clínica)', () => {
   const said = [
     { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },
     { startMs: 4_000, endMs: 8_000, text: 'La presión le salió 130 sobre 85 hoy en la farmacia.' }, // prettier-ignore
+    { startMs: 8_000, endMs: 12_000, text: 'me duele aquí abajo a la derecha' },
     {
-      startMs: 8_000,
-      endMs: 12_000,
-      text: 'Le reviso el cuello, no hay bocio.',
+      startMs: 12_000,
+      endMs: 16_000,
+      text: 'Ahora le tomo la frecuencia cardiaca',
     },
-    { startMs: 12_000, endMs: 16_000, text: 'Está tranquila y sin molestias.' },
+    { startMs: 16_000, endMs: 20_000, text: 'y está en 64 por minuto.' },
   ];
   const examTemplate = [
     ...template,
     { key: 'examenFisico', title: 'Examen físico regional' },
     { key: 'antecedentes', title: 'Antecedentes' },
   ];
-  const SAVED = 'Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm, FR 16 rpm, T 38 °C, SatO2 98 %, peso 71 kg, talla 162 cm (de pie).'; // prettier-ignore
   const facts = chartFacts({
     ...EMPTY_CHART,
     vitals: {
-      encounterId: ENCOUNTER,
+      encounterId: '019a0000-0000-7000-8000-0000000000aa',
       values: {
         systolicBp: 112, diastolicBp: 74, heartRate: 64, respiratoryRate: 16,
-        temperatureC: 38, oxygenSaturation: 98, weightKg: 71, heightCm: 162,
+        temperatureC: 36.2, oxygenSaturation: 98, weightKg: 71, heightCm: 162,
         heightPosition: 'STANDING', bmi: null, abdominalCircumferenceCm: null,
         headCircumferenceCm: null, hemoglobinGDl: null, hemoglobinCorrectedGDl: null,
       },
     }, // prettier-ignore
     noKnownAllergies: true,
+    history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }], // prettier-ignore
     diagnoses: [{ code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 2 }], // prettier-ignore
   });
   const { markers } = conversationOf(said);
-  const read = (
-    sections: {
-      section: string;
-      segments: { text: string; source: string | null }[];
-    }[],
-  ) =>
-    // prettier-ignore
+  const read = (key: string, text: string, source: string, chart = facts) =>
     readDraft({
-      sections,
+      sections: [{ section: key, segments: [{ text, source }] }],
       markers,
-      chart: chartMarkers(facts),
+      chart: chartMarkers(chart),
       template: examTemplate,
       restore: same,
       said: said.map((line) => line.text).join('\n'),
     });
-  const exam = (text: string, source: string) =>
-    read([{ section: 'examenFisico', segments: [{ text, source }] }]);
+  const phraseOf = (key: string, text: string, source: string, chart = facts) =>
+    read(key, text, source, chart)[0]?.phrases[0];
 
-  it("AS-471 C1 a phrase that cites the saved vitals is the server's own, from the saved values, whatever the model wrote", () => {
+  it('AS-472 C1 a phrase that cites the chart is never written, whatever it says', () => {
     for (const written of [
       'Abdomen blando, depresible, no doloroso.',
       'Signos vitales dentro de parámetros normales.',
       'PA 112/74; abdomen doloroso en FID.',
       'FC 98 lpm, SatO2 64 %.',
     ]) {
-      const [section] = exam(written, 'F1');
-      expect(section!.phrases).toEqual([
-        { text: SAVED, fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
-      ]);
-      expect(section!.text).toBe(SAVED);
-      expect(section!.sources).toEqual([{ kind: 'chart', table: 'encounter_vitals', id: ENCOUNTER }]); // prettier-ignore
+      expect(read('examenFisico', written, 'F1')).toEqual([]);
+      expect(read('examenFisico', written, '[F2]')).toEqual([]);
     }
   });
 
-  it('AS-471 the saved vitals go first in their section, once, before what was said', () => {
-    const [section] = read([
-      {
-        section: 'examenFisico',
-        segments: [
-          { text: 'Cuello sin bocio.', source: 'L3' },
-          { text: 'PA 112/74 mmHg.', source: '[F1]' },
-          { text: 'FC 64 lpm.', source: 'F1' },
-        ],
-      },
-    ]);
-
-    expect(section!.phrases.map((phrase) => phrase.text)).toEqual([SAVED, 'Cuello sin bocio.']); // prettier-ignore
-    expect(section!.sources).toEqual([
-      { kind: 'transcript', fromMs: 8_000, toMs: 12_000 },
-      { kind: 'chart', table: 'encounter_vitals', id: ENCOUNTER },
-    ]);
+  it('AS-472 G-b a finding with a vital the line does not say is «Nadie lo dijo» whole, never dropped', () => {
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3')).toEqual({
+      text: 'Dolor a la palpación en FID, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true,
+    }); // prettier-ignore
+    // Control: the finding alone is said.
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID.', 'L3')).toMatchObject({ unsaid: false, fromMs: 8_000 }); // prettier-ignore
   });
 
-  it('AS-471 I2 what was said and differs from what was saved: both shown marked, neither copied until the physician chooses', () => {
-    const [section] = read([
-      {
-        section: 'examenFisico',
-        segments: [
-          { text: 'PA 112/74 mmHg.', source: 'F1' },
-          { text: 'Refiere PA de 130/85 en la farmacia.', source: 'L2' },
-          { text: 'Cuello sin bocio.', source: 'L3' },
-        ],
-      },
-    ]);
-
-    expect(section!.phrases.map(({ text, conflict }) => [text, conflict ?? false])).toEqual([
-      [SAVED, true],
-      ['Refiere PA de 130/85 en la farmacia.', true],
-      ['Cuello sin bocio.', false],
-    ]); // prettier-ignore
-    expect(section!.text).toBe('Cuello sin bocio.');
-    // Control: the same figures said as saved are no conflict.
-    const [same] = read([
-      { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg.', source: 'F1' }, { text: 'Cuello sin bocio.', source: 'L3' }] }, // prettier-ignore
-    ]);
-    expect(same!.phrases.some((phrase) => phrase.conflict)).toBe(false);
+  it('AS-472 K1 the vital said in the line is backed; the next line counts only when it continues the cut sentence', () => {
+    expect(phraseOf('examenFisico', 'PA 130/85 en la farmacia.', 'L2')).toMatchObject({ unsaid: false }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'FC 64 lpm.', 'L4')).toMatchObject({ unsaid: false, fromMs: 12_000 }); // prettier-ignore
+    // Not a continuation: «…derecha» does not run into «Ahora…».
+    expect(phraseOf('examenFisico', 'Dolor en FID, FC 64 lpm.', 'L3')).toMatchObject({ unsaid: true }); // prettier-ignore
+    // The saved pressure where another was said.
+    expect(phraseOf('examenFisico', 'PA 112/74 mmHg.', 'L2')).toMatchObject({ unsaid: true }); // prettier-ignore
   });
 
-  it('AS-472 G1 figures of the saved vitals cited to a line that does not say them are never kept as said', () => {
-    // Only the saved figures: the phrase is the chart's, written by the server.
-    const [onlySaved] = exam('Paciente afebril con 38 respiraciones.', 'L4');
-    expect(onlySaved!.phrases).toEqual([
-      { text: SAVED, fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
-    ]);
-    // With figures that are not the saved ones too: «Nadie lo dijo».
-    for (const written of [
-      'Peso 71 kg, talla 1,62 m.',
-      'PA 112/74, IMC 27,1.',
-    ]) {
-      const [section] = exam(written, 'L1');
-      expect(section!.phrases).toEqual([{ text: written, fromMs: null, toMs: null, unsaid: true }]); // prettier-ignore
-      expect(section!.text).toBe('');
-    }
-    // Control: a figure the line does say stays the conversation's.
-    const [said130] = exam('PA 130/85 en la farmacia.', 'L2');
-    expect(said130!.phrases[0]).toMatchObject({ fromMs: 4_000, unsaid: false });
-    expect(said130!.phrases[0]!.chart).toBeUndefined();
+  it('AS-472 G-d the allergies and the history of the chart cited to a line that does not say them', () => {
+    expect(phraseOf('antecedentes', 'Niega alergias conocidas.', 'L1')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(phraseOf('antecedentes', 'Antecedente personal de hipotiroidismo.', 'L1')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'Peso 71 kg, talla 1,62 m.', 'L1')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'Signos registrados en la atención: PA 130/85 mmHg.', 'L2')).toMatchObject({ unsaid: true }); // prettier-ignore
   });
 
-  it('AS-471 the allergies, the history and the diagnoses of the chart are not written into the note', () => {
-    const sections = read([
-      { section: 'antecedentes', segments: [{ text: 'Sin alergias conocidas.', source: 'F2' }] }, // prettier-ignore
-      { section: 'motivoConsulta', segments: [{ text: 'Control de hipotiroidismo.', source: 'F3' }, { text: 'Control de la tiroides.', source: 'L1' }] }, // prettier-ignore
-    ]);
-
-    expect(sections.map((each) => each.section)).toEqual(['motivoConsulta']);
-    expect(sections[0]!.phrases.map((phrase) => phrase.text)).toEqual(['Control de la tiroides.']); // prettier-ignore
-  });
-
-  it('AS-472 without the chart a marker of the chart is not a citation: «Nadie lo dijo»', () => {
-    const [section] = readDraft({
-      sections: [{ section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg.', source: 'F1' }] }], // prettier-ignore
-      markers,
-      template: examTemplate,
-      restore: same,
-      said: '',
-    });
-
-    expect(section!.phrases[0]).toMatchObject({ unsaid: true });
-  });
-});
-
-describe('settleVitals (AS-471, revisión clínica G2)', () => {
-  const NOW = 'Signos registrados en la atención: PA 120/80 mmHg.';
-  const stored = [
-    { text: 'Signos registrados en la atención: PA 112/74 mmHg.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
-    { text: 'Refiere PA de 120/80 en casa.', fromMs: 0, toMs: 4_000, unsaid: false }, // prettier-ignore
-  ];
-
-  it('AS-471 G2 the vitals phrase is written again from the vitals in force, and its conflicts with them', () => {
-    const now = settleVitals(stored, NOW);
-
-    expect(now.map(({ text, conflict }) => [text, conflict ?? false])).toEqual([
-      [NOW, false],
-      ['Refiere PA de 120/80 en casa.', false],
-    ]); // prettier-ignore
-    expect(sectionText(now)).toBe(`${NOW} Refiere PA de 120/80 en casa.`);
-    // The vitals taken away: the phrase goes.
-    expect(settleVitals(stored, null).map((phrase) => phrase.text)).toEqual(['Refiere PA de 120/80 en casa.']); // prettier-ignore
-    // Control: a section without the vitals phrase gets none.
-    expect(settleVitals([stored[1]!], NOW)).toEqual([stored[1]]);
+  it('AS-475 without the chart the same phrases are read as before', () => {
+    expect(phraseOf('antecedentes', 'Antecedente personal de hipotiroidismo.', 'L1', [])).toMatchObject({ unsaid: false }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3', [])).toMatchObject({ unsaid: false }); // prettier-ignore
+    // Without the chart a marker of the chart is no citation: «Nadie lo dijo», as any unknown marker.
+    expect(phraseOf('examenFisico', 'PA 112/74 mmHg.', 'F1', [])).toMatchObject({ unsaid: true }); // prettier-ignore
   });
 });
 

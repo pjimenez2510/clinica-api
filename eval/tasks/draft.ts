@@ -9,13 +9,14 @@ import {
   type ChartFact,
   chartFacts,
   chartMarkers,
-  numbersMissingFrom,
+  chartNotSaid,
 } from '../../src/modules/assistant/domain/chart-context.ts';
 import {
   buildLexicon,
   type Lexicon,
 } from '../../src/modules/assistant/domain/lexicon.ts';
 import {
+  continuedLines,
   conversationOf,
   type DraftSection,
   inventedSection,
@@ -111,14 +112,15 @@ export function draftTask(
     ? [
         {
           key: 'chartAsSaid',
-          label: 'Con los signos guardados escritos como dichos en una línea que no los dice (AS-472, antes de la barrera)', // prettier-ignore
+          label: 'Con alguna frase que repite la ficha citando una línea que no la dice (AS-472: la barrera la deja «Nadie lo dijo»)', // prettier-ignore
           kind: 'binary',
           lowerIsBetter: true,
           primary: true,
         },
         {
           key: 'fromChart',
-          label: 'Frases «De la ficha» (por caso)',
+          label:
+            'Frases que citan la ficha (AS-472: se descartan), por frase escrita',
           kind: 'mean',
         },
       ]
@@ -226,7 +228,7 @@ export function draftTask(
         // Counts only: what the result keeps is never the case's text (EV-7).
         shown: {
           ...(options.withChart
-            ? { fromChart: phrases.filter((phrase) => phrase.chart !== undefined).length, chartAsSaid: asSaid } // prettier-ignore
+            ? { fromChart: citedChart(value.sections, chart), chartAsSaid: asSaid } // prettier-ignore
             : {}),
           sections: sections.length,
           invented,
@@ -254,7 +256,7 @@ export function draftTask(
           ...(options.withChart
             ? {
                 chartAsSaid: asSaid > 0 ? 1 : 0,
-                fromChart: phrases.length === 0 ? null : phrases.filter((phrase) => phrase.chart !== undefined).length / phrases.length, // prettier-ignore
+                fromChart: written(value.sections) === 0 ? null : citedChart(value.sections, chart) / written(value.sections), // prettier-ignore
               }
             : {}),
         },
@@ -273,24 +275,32 @@ function chartOf(chart: CaseChart) {
 
 /**
  * AS-472. How many phrases of the answer, as the model wrote them, cite a
- * line for figures of the saved vitals that the line (or the next) does not
- * say: the chart written as said, before the barrier relabels it.
+ * line that does not say what they take from the chart: what the barrier
+ * holds for «Nadie lo dijo».
  */
 function chartAsSaid(
   answered: DraftAnswer['sections'],
   markers: ReadonlyMap<string, TranscriptLine>,
   chart: readonly ChartFact[],
 ): number {
-  const vitals = chart.find((fact) => fact.kind === 'vitals');
-  if (!vitals) return 0;
-  const lines = [...markers.values()];
   return answered
     .flatMap((section) => section.segments)
     .filter((segment) => {
       const line = segment.source === null ? undefined : markers.get(segment.source.replace(/^\[|\]$/g, '').toUpperCase()); // prettier-ignore
-      if (!line) return false;
-      const own = [line.text, lines[lines.indexOf(line) + 1]?.text ?? ''].join('\n'); // prettier-ignore
-      const missing = numbersMissingFrom(segment.text, own);
-      return missing.length > 0 && numbersMissingFrom(missing.join(' '), vitals.text).length === 0; // prettier-ignore
+      return line !== undefined && chartNotSaid(segment.text, continuedLines(line, markers), chart); // prettier-ignore
     }).length;
 }
+
+/** AS-472. The phrases the model wrote citing the chart, which are dropped. */
+function citedChart(
+  answered: DraftAnswer['sections'],
+  chart: readonly ChartFact[],
+): number {
+  const markers = new Set(chart.map((fact) => fact.marker));
+  return answered
+    .flatMap((section) => section.segments)
+    .filter((segment) => segment.source !== null && markers.has(segment.source.replace(/^\[|\]$/g, '').trim().toUpperCase())).length; // prettier-ignore
+}
+
+const written = (answered: DraftAnswer['sections']) =>
+  answered.reduce((sum, section) => sum + section.segments.length, 0);

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  chartNotSaid,
   vitalsMeasured,
   CHART_LABELS,
   chartBlock,
   chartFacts,
   type ChartContext,
   EMPTY_CHART,
-  numbersMissingFrom,
   type SavedVitals,
   withoutChartMarks,
 } from './chart-context';
@@ -46,7 +46,7 @@ describe('chartFacts (AS-470)', () => {
     expect(chartBlock([])).toBe('');
   });
 
-  it('AS-470 writes the saved vitals of the attention with their units, and points at encounter_vitals', () => {
+  it('AS-470 writes the saved vitals of the attention with their units, as context', () => {
     const facts = chartFacts(
       chart({
         vitals: {
@@ -74,9 +74,7 @@ describe('chartFacts (AS-470)', () => {
         kind: 'vitals',
         label: CHART_LABELS.vitals,
         text: 'presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm; frecuencia respiratoria 16 rpm; temperatura 36.2 °C; saturación de oxígeno 98 %; peso 71 kg; talla 162 cm (de pie); IMC 27.05',
-        source: { table: 'encounter_vitals', id: ENCOUNTER },
-        phrase:
-          'Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm, FR 16 rpm, T 36.2 °C, SatO2 98 %, peso 71 kg, talla 162 cm (de pie), IMC 27.05.',
+        terms: [],
       },
     ]);
   });
@@ -125,7 +123,12 @@ describe('chartFacts (AS-470)', () => {
       { marker: 'F2', kind: 'history', label: 'Antecedentes', text: 'personal: Asma; familiar: Hipertensión arterial (Madre)' },
       { marker: 'F3', kind: 'diagnoses', label: 'Diagnósticos anteriores', text: 'E03.9 Hipotiroidismo, no especificado (en 2 atenciones); J03.9 Amigdalitis aguda, no especificada (en 1 atención)' },
     ]); // prettier-ignore
-    expect(facts.every((fact) => fact.source === null)).toBe(true);
+    // AS-472. What a phrase may only say if its line says it too.
+    expect(facts.map((fact) => fact.terms)).toEqual([
+      ['alergi', 'amoxicilina', 'latex'],
+      ['asma', 'hipertension'],
+      [],
+    ]);
   });
 
   it('AS-470 says «Sin alergias conocidas» when the chart asserts it and has no allergy', () => {
@@ -184,22 +187,79 @@ describe('chartBlock (AS-470, AS-095)', () => {
   });
 });
 
-describe('numbersMissingFrom (AS-472)', () => {
-  it('AS-472 names the figures of a phrase that its source does not say, comma or point alike', () => {
-    expect(numbersMissingFrom('PA 112/74 mmHg, T 36,2 °C.', 'presión arterial 112/74 mmHg; temperatura 36.2 °C')).toEqual([]); // prettier-ignore
-    expect(numbersMissingFrom('PA 130/85 mmHg.', 'presión arterial 112/74 mmHg')).toEqual(['130', '85']); // prettier-ignore
-    expect(numbersMissingFrom('Peso 71.0 kg.', 'peso 71 kg')).toEqual([]);
-    expect(numbersMissingFrom('Sin cifras.', '')).toEqual([]);
-    expect(numbersMissingFrom('SatO2 98 %, IMC 27 kg/m2.', 'saturación de oxígeno 98 %; IMC 27')).toEqual([]); // prettier-ignore
+describe('vitalsMeasured (AS-472)', () => {
+  it('AS-472 reads each vital by its sign, in the clinic unit', () => {
+    expect(vitalsMeasured('PA 112/74 mmHg, FC 98 lpm, SatO2 64 %, T 38,4 °C.')).toEqual(
+      expect.arrayContaining([
+        { sign: 'pa', value: '112/74' },
+        { sign: 'fc', value: '98' },
+        { sign: 'sat', value: '64' },
+        { sign: 't', value: '38.4' },
+      ]),
+    ); // prettier-ignore
+    expect(vitalsMeasured('La presión está 112 sobre 74; saturación de oxígeno, 98 por ciento; pulso 64.')).toEqual(
+      expect.arrayContaining([{ sign: 'pa', value: '112/74' }, { sign: 'sat', value: '98' }, { sign: 'fc', value: '64' }]),
+    ); // prettier-ignore
+    expect(vitalsMeasured('Talla 1,62 m, peso 154 libras.')).toEqual(
+      expect.arrayContaining([{ sign: 'talla', value: '162' }, { sign: 'peso', value: '69.9' }]),
+    ); // prettier-ignore
+    expect(vitalsMeasured('Talla, 162 centímetros. Peso 70 kg.')).toEqual(
+      expect.arrayContaining([{ sign: 'talla', value: '162' }, { sign: 'peso', value: '70' }]),
+    ); // prettier-ignore
+    // Control: figures that are not vitals.
+    expect(vitalsMeasured('Fiebre de 3 días, dolor 3 de 10, paracetamol 500 mg cada 8 horas, el 15/03/2026.')).toEqual([]); // prettier-ignore
   });
 });
 
-describe('vitalsMeasured (AS-471, revisión clínica I2)', () => {
-  it('AS-471 reads the figures of a vital measured in a phrase, and nothing else', () => {
-    expect(vitalsMeasured('Refiere PA de 130/85 en la farmacia.')).toEqual(['130', '85']); // prettier-ignore
-    expect(vitalsMeasured('FC 98 lpm, SatO2 97 %, T 38,4 °C.')).toEqual(['98', '97', '38.4']); // prettier-ignore
-    expect(vitalsMeasured('Peso de 80 kilos.')).toEqual(['80']);
-    // Control: a figure that is not a vital.
-    expect(vitalsMeasured('Fiebre de 3 días, dolor 3 de 10, cada 8 horas.')).toEqual([]); // prettier-ignore
+describe('chartNotSaid (AS-472, segunda revisión clínica)', () => {
+  const facts = chartFacts(
+    chart({
+      vitals: {
+        encounterId: ENCOUNTER,
+        values: { ...NO_VITALS, systolicBp: 112, diastolicBp: 74, heartRate: 64, oxygenSaturation: 98, weightKg: 71, heightCm: 162 }, // prettier-ignore
+      },
+      allergies: [{ substance: 'Penicilina', reaction: null }],
+      history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }], // prettier-ignore
+    }),
+  );
+  const notSaid = (phrase: string, line: string) => chartNotSaid(phrase, line, facts); // prettier-ignore
+
+  it('AS-472 K1 vitals are compared sign by sign: crossed figures are not said', () => {
+    expect(notSaid('FC 98 lpm, SatO2 64 %.', 'Saturación de oxígeno 98 por ciento, pulso 64.')).toBe(true); // prettier-ignore
+    // Control: the same figures each with its sign.
+    expect(notSaid('FC 64 lpm, SatO2 98 %.', 'Saturación de oxígeno 98 por ciento, pulso 64.')).toBe(false); // prettier-ignore
+  });
+
+  it('AS-472 K1 figures said only in words are not read: the phrase is not backed', () => {
+    expect(notSaid('PA 112/74 mmHg.', 'La presión ciento doce sobre setenta y cuatro.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-472 units are converted: 1,62 m is 162 cm', () => {
+    expect(notSaid('Talla 1,62 m.', 'Talla, 162 centímetros.')).toBe(false);
+    expect(notSaid('Peso 71 kg, talla 1,62 m.', 'Vengo al control de la tiroides.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-472 G-b a real finding with a figure only the chart has is not said', () => {
+    expect(notSaid('Dolor a la palpación en FID, FC 64 lpm.', 'me duele aquí abajo a la derecha')).toBe(true); // prettier-ignore
+    expect(notSaid('Dolor a la palpación en FID.', 'me duele aquí abajo a la derecha')).toBe(false); // prettier-ignore
+  });
+
+  it('AS-472 G-d an allergy or a history entry of the chart the line does not say', () => {
+    expect(notSaid('Niega alergias conocidas.', 'Vengo al control de la tiroides.')).toBe(true); // prettier-ignore
+    expect(notSaid('Antecedente personal de hipotiroidismo.', 'Vengo al control de la tiroides.')).toBe(true); // prettier-ignore
+    expect(notSaid('Alérgica a la penicilina.', 'Vengo al control.')).toBe(
+      true,
+    );
+    // Control: said in its line.
+    expect(notSaid('Niega alergias a medicamentos.', '¿Es alérgica a algún medicamento? No, a ninguno.')).toBe(false); // prettier-ignore
+    expect(notSaid('Hipotiroidismo en tratamiento.', 'Tengo hipotiroidismo desde hace años.')).toBe(false); // prettier-ignore
+  });
+
+  it('AS-472 a heading of saved vitals copied by the model is refused', () => {
+    expect(notSaid('Signos registrados en la atención: PA 112/74 mmHg.', 'La presión está 112 sobre 74.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-475 without the chart nothing is held', () => {
+    expect(chartNotSaid('FC 64 lpm. Niega alergias.', 'Vengo al control.', [])).toBe(false); // prettier-ignore
   });
 });
