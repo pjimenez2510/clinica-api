@@ -81,11 +81,16 @@ const pseudonymizer: Pseudonymizer & { current: Pseudonymizer } = {
 
 /** I5. What reached the provider, after the pseudonymizer: the chain is the demonstration. */
 const sent: { purpose: string; prompt: string }[] = [];
+/** P2-3. What the model answers the draft instead of the script, when set: its attempt is still recorded. */
+let draftAnswer: unknown = null;
 function spying(client: LlmClient): LlmClient {
   return {
-    generate: (request) => {
+    generate: async (request) => {
       sent.push({ purpose: request.purpose, prompt: String(request.prompt) });
-      return client.generate(request);
+      const answer = await client.generate(request);
+      return request.purpose === 'note-draft' && draftAnswer !== null
+        ? { ...answer, value: draftAnswer as typeof answer.value }
+        : answer;
     },
   };
 }
@@ -300,21 +305,49 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     ]);
   });
 
-  it('AS-470 AS-472 with the vitals saved, they reach the provider as context and the draft does not write them', async () => {
+  it('AS-470 AS-472 P2-3 with the vitals saved: they reach the provider as context; a phrase that repeats them is «Nadie lo dijo», one that cites the chart is dropped, and what was said stays said', async () => {
     await prisma.encounterVitals.create({
       data: { encounterId, systolicBp: 118, diastolicBp: 76, heartRate: 72, temperatureC: 37.9, recordedById: doctor.userId }, // prettier-ignore
     });
     sent.length = 0;
-    const overview = await drafted();
+    draftAnswer = {
+      sections: [
+        {
+          section: 'examenFisico',
+          segments: [
+            { text: 'PA 118/76 mmHg.', source: 'L3' },
+            { text: 'Faringe eritematosa.', source: 'L3' },
+            { text: 'FC 72 lpm.', source: 'F1' },
+          ],
+        },
+      ],
+    };
+    try {
+      const overview = await drafted();
 
-    expect(sent.find((each) => each.purpose === 'note-draft')!.prompt).toContain('Signos de la atención: presión arterial 118/76 mmHg'); // prettier-ignore
-    const phrases = overview.sections.flatMap((each) => each.phrases);
-    expect(phrases.length).toBeGreaterThan(0);
-    expect(phrases.some((phrase) => /118\/76|37[.,]9/.test(phrase.text))).toBe(false); // prettier-ignore
-    const kept = await prisma.aiSuggestion.findMany({ where: { encounterId } });
-    expect(kept.flatMap((each) => each.sources as { kind: string }[]).every((source) => source.kind === 'transcript')).toBe(true); // prettier-ignore
-    // AS-095. One EXPORT for the conversation and the chart together.
-    expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, resourceType: 'assistant_note_draft_reading', action: 'EXPORT' } })).toBe(1); // prettier-ignore
+      expect(sent.find((each) => each.purpose === 'note-draft')!.prompt).toContain('Signos de la atención: presión arterial 118/76 mmHg'); // prettier-ignore
+      const exam = overview.sections.find((each) => each.section === 'examenFisico')!; // prettier-ignore
+      expect(exam.phrases).toEqual([
+        { text: 'PA 118/76 mmHg.', fromMs: null, toMs: null, unsaid: true },
+        // Control positivo: the finding of the same line is said.
+        { text: 'Faringe eritematosa.', fromMs: 16_254, toMs: 24_018, unsaid: false }, // prettier-ignore
+      ]);
+      expect(exam.text).toBe('Faringe eritematosa.');
+      const kept = await prisma.aiSuggestion.findMany({
+        where: { encounterId },
+      });
+      expect(kept.flatMap((each) => each.sources as { kind: string }[]).every((source) => source.kind === 'transcript')).toBe(true); // prettier-ignore
+      // AS-095. One EXPORT for the conversation and the chart together.
+      expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, resourceType: 'assistant_note_draft_reading', action: 'EXPORT' } })).toBe(1); // prettier-ignore
+
+      // AS-475. Control: the same answer for an attention without anything in
+      // the chart keeps the pressure as said, by the same path.
+      ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+      const plain = await drafted();
+      expect(plain.sections.find((each) => each.section === 'examenFisico')!.phrases[0]).toMatchObject({ text: 'PA 118/76 mmHg.', unsaid: false }); // prettier-ignore
+    } finally {
+      draftAnswer = null;
+    }
   });
 
   it("AS-470 I5 the chart that reaches the provider: definitive diagnoses of this site, never another site's, a presumptive one nor a refuted allergy; the absorbed chart's; history oldest first", async () => {
