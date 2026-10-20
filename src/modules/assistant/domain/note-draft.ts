@@ -113,38 +113,41 @@ const folded = (text: string) =>
  * of it that names something —five letters or more— is a WHOLE word of the
  * line it cites («inestable» is not «estable»), or of the next one when the
  * recogniser cut the sentence there (`cutLines`), never further; and nothing
- * denies any of those words in its own clause (`deniedIn`). Else it is
- * «Nadie lo dijo». Who said it, the transcript does not tell (D-249 §2).
+ * denies it (`denied`). Else it is «Nadie lo dijo». Who said it, the
+ * transcript does not tell (D-249 §2).
  */
 function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const clauses = folded(said)
-    .split(/[.;:,!?]+/)
-    .map((clause) => clause.split(/[^\p{L}]+/u).filter(Boolean));
+  const sentences = folded(said).split(/[.;!?]+/);
   const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
     .filter((word) => word.length >= 5);
   return wanted.some((word) => {
-    const clause = clauses.find((words) => words.includes(word));
-    return !clause || deniedIn(clause, clause.indexOf(word));
+    const sentence = sentences.find((each) => wordsIn(each).includes(word));
+    return sentence === undefined || denied(sentence, word);
   });
 }
 
-/**
- * AS-462 (segunda revisión). Whether the clause denies the word at `at`: a
- * «no» before it in the clause —not the «no espere» of a warning sign—, or a
- * «descart…» before or after it.
- */
-function deniedIn(clause: readonly string[], at: number): boolean {
-  if (clause.some((word) => word.startsWith('descart'))) return true;
-  return clause
-    .slice(0, at)
-    .some((word, index) => word === 'no' && !NOT_A_DENIAL.has(clause[index + 1] ?? '')); // prettier-ignore
-}
+const wordsIn = (text: string) => text.split(/[^\p{L}]+/u).filter(Boolean);
 
-/** AS-462. «no espere», «no deje», «no olvide»: what a warning sign says, denying nothing. */
-const NOT_A_DENIAL = new Set(['espere', 'deje', 'olvide', 'dude']);
+/**
+ * AS-462 (tercera revisión). What denies the impression in its sentence —
+ * across commas and colons: «Descartamos, por ahora, neumonía», «No creo,
+ * la verdad, que sea…», «Se descarta: neumonía»—; or a «no» at most four
+ * words before the word in its clause («su hipotiroidismo no está
+ * estable»). A «no» further back denies nothing: «…no se quede en casa,
+ * venga antes; le resumo entonces hipotiroidismo».
+ */
+const DENIES_THE_SENTENCE = /\b(?:descart\p{L}*|no creo|no parece|no se trata|no corresponde|no impresiona)\b/u; // prettier-ignore
+const DENIAL_REACH = 4;
+
+function denied(sentence: string, word: string): boolean {
+  if (DENIES_THE_SENTENCE.test(sentence)) return true;
+  const clause = sentence.split(/[,:]/).map(wordsIn).find((words) => words.includes(word)) ?? []; // prettier-ignore
+  const at = clause.indexOf(word);
+  return clause.slice(Math.max(0, at - DENIAL_REACH), at).includes('no');
+}
 
 /**
  * AS-462 (revisión clínica). The cited line, and the next one only when the
