@@ -819,6 +819,9 @@ diagnóstico como «Subsecuente»; las preguntas ya hechas no vuelven; la
 receta propone los signos de alarma y la recomendación con su frase; Signos
 no pide el motivo.
 **Cubre:** AS-462 a AS-469.
+**Solo interfaz:** AS-468. Es «Escuchar signos» con el dictado tras la
+consulta; su mitad del servidor es la del dictado (AS-180 a AS-187, AS-457),
+que no cambia.
 
 ## Criterios de éxito
 
@@ -3972,6 +3975,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > preparación; el dictado de una vez (AS-180) queda sólo para «Dictar» de
   > la tarjeta donde no hay escucha.
   > Sin el motivo de consulta desde AS-467 (D-292 §1, 20-10-2026): se escribe una sola vez, en la Nota.
+  > Con la escucha de la consulta ya iniciada, AS-468 (D-292 §3).
 - **AS-455** _(solo interfaz)_ — MIENTRAS una escucha esté abierta —también
   la de la consulta en pausa—, cambiar de pestaña NO DEBERÁ cambiar su modo
   ni cerrarla: la píldora sigue diciendo cuál está en curso y «Detener» la
@@ -4117,6 +4121,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > AS-460, y la parte del motivo de AS-246, AS-254, AS-284, AS-301,
   > AS-454 y SC-101. Las pruebas que los citan afirman ahora que el motivo
   > no se propone.
+
+- **AS-468** _(solo interfaz; D-292 §3, enmienda AS-454)_ — CUANDO se
+  pulse «Escuchar signos» en una atención cuya escucha de la consulta ya se
+  inició (hay sesión de la consulta, aunque esté detenida: el servidor ya no
+  admite la de la preparación, AS-240), la pantalla DEBERÁ grabar con el
+  dictado de una vez (AS-180, leído por el asistente según AS-457) en vez
+  de abrir la escucha de la preparación, por la misma píldora («Escuchando
+  signos», el tiempo, «Cancelar» que suelta el micrófono sin mandar nada y
+  «Detener» que manda lo grabado y dice «Leyendo los signos…»), y NO
+  DEBERÁ mostrar el aviso de bloqueo de la preparación. Lo leído DEBERÁ
+  llegar a Signos como lo de la escucha (AS-455). Sin escucha de la
+  consulta, como AS-454.
+  > D-292 §3 (autor, 20-10-2026): «un botón para cada cosa». Construido con
+  > la recomendación; pendiente de confirmar.
 
 ## Códigos de error nuevos
 
@@ -4294,6 +4312,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-468 | Composable de la cabecera (dictado con la consulta iniciada, «Cancelar», control sin consulta); recorrido F-04 |
 | AS-467 | Unitario del servicio (el prompt no lo pide; un motivo que el modelo dé no se propone), del lector de demostración; integración de la ruta de la preparación; componente de Signos en la web y recorrido F-03 |
 | AS-466 | Unitario del dominio (la frase que la nota no dice, la repetida), del servicio y del proveedor de demostración; integración de la clase y su enlace contra PostgreSQL, del lector y de la ruta (enlace «tal cual», campo vacío, control positivo); componente en la web |
 | AS-465 | Unitario de la barrera (antes de la próxima cita, frente a en la próxima cita); componente del aviso en la web |
