@@ -819,9 +819,10 @@ diagnóstico como «Subsecuente»; las preguntas ya hechas no vuelven; la
 receta propone los signos de alarma y la recomendación con su frase; Signos
 no pide el motivo.
 **Cubre:** AS-462 a AS-469.
-**Solo interfaz:** AS-468. Es «Escuchar signos» con el dictado tras la
-consulta; su mitad del servidor es la del dictado (AS-180 a AS-187, AS-457),
-que no cambia.
+**Solo interfaz:** AS-468 y AS-469. Son «Escuchar signos» con el dictado
+tras la consulta y la pantalla encendida mientras se graba; su mitad del
+servidor es la del dictado (AS-180 a AS-187, AS-457) y la de la escucha, que
+no cambian.
 
 ## Criterios de éxito
 
@@ -4136,6 +4137,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > D-292 §3 (autor, 20-10-2026): «un botón para cada cosa». Construido con
   > la recomendación; pendiente de confirmar.
 
+- **AS-469** _(solo interfaz)_ — MIENTRAS una escucha (la de la consulta o
+  la de la preparación) o un dictado capture, la pantalla DEBERÁ pedir que
+  el dispositivo no apague la pantalla (Screen Wake Lock,
+  `navigator.wakeLock.request('screen')`), soltarlo al pausar, detener,
+  cancelar o salir, y volver a pedirlo cuando la página vuelva a primer
+  plano (`visibilitychange`) si sigue capturando. Sin soporte del navegador,
+  o si lo niega, NO DEBERÁ dar error. CUANDO la escucha se pause por perder
+  el micrófono o la conexión después de que la página quedó oculta, el
+  aviso DEBERÁ decir «En pausa: la pantalla se apagó o cambió de
+  aplicación. Pulse Reanudar».
+  > Pregunta del autor (20-10-2026): «si se está grabando desde el teléfono,
+  > ¿el teléfono se apaga?». Lo ya oído queda en el servidor; esto evita la
+  > pausa y, si ocurre, dice qué hacer.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -4312,6 +4327,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-469 | Composable `useScreenAwake` con `navigator.wakeLock` simulado (pide al capturar, suelta al pausar o detener y al salir, repide al volver visible, sin soporte no falla); `useListening` con la página oculta; texto de la pausa |
 | AS-468 | Composable de la cabecera (dictado con la consulta iniciada, «Cancelar», control sin consulta); recorrido F-04 |
 | AS-467 | Unitario del servicio (el prompt no lo pide; un motivo que el modelo dé no se propone), del lector de demostración; integración de la ruta de la preparación; componente de Signos en la web y recorrido F-03 |
 | AS-466 | Unitario del dominio (la frase que la nota no dice, la repetida), del servicio y del proveedor de demostración; integración de la clase y su enlace contra PostgreSQL, del lector y de la ruta (enlace «tal cual», campo vacío, control positivo); componente en la web |
