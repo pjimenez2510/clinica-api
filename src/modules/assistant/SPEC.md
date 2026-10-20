@@ -4149,7 +4149,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   escribe —copiadas por el modelo y creídas sólo si están en la nota como
   palabras enteras y no negadas (AS-247: sólo lo respaldado)—: el texto
   propuesto DEBERÁ ser la **oración completa del plan** (o de una sección
-  de indicaciones; nunca de la anamnesis, que puede decir las mismas
+  propia de la plantilla cuyo título diga indicaciones, signos de alarma o
+  recomendaciones; nunca de la anamnesis, que puede decir las mismas
   palabras antes) que contiene cada frase —un signo de alarma recortado
   nunca se propone como completo; una frase copiada como bloque de varias
   oraciones cuenta oración por oración—, nunca una redacción del modelo, y

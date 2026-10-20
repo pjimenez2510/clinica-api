@@ -310,8 +310,16 @@ export interface BackedAdvice {
   quotes: { quote: string; section: string }[];
 }
 
-/** AS-466 (segunda revisión). Where the receta's free fields are written: the plan, or a section of indications. */
+/**
+ * AS-466 (segunda y tercera revisión). Where the receta's free fields are
+ * written: the plan, or a section the template titles as indications,
+ * warning signs or advice (its key is `extraN`: read by its title).
+ */
 const ADVICE_SECTION = /^(?:planTratamiento|indicaciones\w*)$/;
+const ADVICE_TITLE =
+  /\b(?:indicacion\p{L}*|signos de alarma|recomendacion\p{L}*|plan)\b/u;
+const isAdviceSection = (section: { key: string; label?: string }) =>
+  ADVICE_SECTION.test(section.key) || ADVICE_TITLE.test(foldText(section.label ?? '')); // prettier-ignore
 /** AS-466. How to take a medicine: its line's, never advice. */
 const HOW_TO_TAKE = /\b(?:ayunas|con agua|con leche|desayuno|almuerzo|merienda|cena|comidas?|alimentos|mastica\p{L}*|disolver|disuelt\p{L}*|sublingual|antes de dormir)\b/u; // prettier-ignore
 
@@ -332,13 +340,14 @@ const HOW_TO_TAKE = /\b(?:ayunas|con agua|con leche|desayuno|almuerzo|merienda|c
 export function backedAdvice(input: {
   read: ReadAdvice;
   cleared: string;
-  sections: readonly { key: string; text: string }[];
+  /** `label`: the section's title, for a template's own sections. */
+  sections: readonly { key: string; text: string; label?: string }[];
   restore: (text: string) => string;
   /** The sentences of the lines proposed in this reading. */
   lineSentences: readonly string[];
 }): BackedAdvice[] {
   const cleared = foldText(input.cleared);
-  const where = input.sections.filter((section) => ADVICE_SECTION.test(section.key)); // prettier-ignore
+  const where = input.sections.filter(isAdviceSection);
   const lines = new Set(input.lineSentences.map(foldText));
   const seen = new Set<string>();
   const fields: [AdviceField, readonly string[]][] = [

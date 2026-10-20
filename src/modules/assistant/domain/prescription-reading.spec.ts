@@ -745,3 +745,16 @@ describe('the advice said with a medicine, third review (AS-466)', () => {
     expect(advice('Loratadina 10 mg cada día para evitar la picazón.', 'evitar la picazón')).toEqual([]); // prettier-ignore
   });
 });
+
+describe('the template’s own sections of indications (AS-466)', () => {
+  it('AS-466 an extra section titled «Signos de alarma» or «Recomendaciones» is read; another extra section is not', () => {
+    const warning = 'Acudir si la fiebre dura más de tres días.';
+    const read = (label: string) =>
+      backedAdvice({ read: { warningSigns: [warning], recommendations: [] }, cleared: warning, sections: [{ key: 'extra1', label, text: warning }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(read('Signos de alarma')).toHaveLength(1);
+    expect(read('Recomendaciones al alta')).toHaveLength(1);
+    expect(read('Indicaciones')).toHaveLength(1);
+    // Control: an extra section of history is not where the receta reads.
+    expect(read('Antecedentes gineco-obstétricos')).toEqual([]);
+  });
+});
