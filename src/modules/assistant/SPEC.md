@@ -4180,7 +4180,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   o si lo niega, NO DEBERÁ dar error. CUANDO la escucha se pause por perder
   el micrófono o la conexión después de que la página quedó oculta, el
   aviso DEBERÁ decir «En pausa: la pantalla se apagó o cambió de
-  aplicación. Pulse Reanudar».
+  aplicación. Pulse Reanudar»; vuelta la página a la vista, a los tres
+  segundos se olvida que estuvo oculta. Un bloqueo que llega después de
+  salir DEBERÁ soltarse en cuanto llega (revisión clínica del 20-10-2026).
   > Pregunta del autor (20-10-2026): «si se está grabando desde el teléfono,
   > ¿el teléfono se apaga?». Lo ya oído queda en el servidor; esto evita la
   > pausa y, si ocurre, dice qué hacer.
