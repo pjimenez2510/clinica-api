@@ -70,6 +70,11 @@ export interface ListeningStore {
   transcript(encounterId: string): Promise<TranscriptLine[]>;
   /** AS-057. Deletes what outlived its days; answers how many. */
   purge(now: Date): Promise<number>;
+  /**
+   * AS-461. «Cancelar»: deletes the lines heard from `fromMs` of the clock
+   * on —the run that was cancelled—; answers how many.
+   */
+  forget(encounterId: string, fromMs: number): Promise<number>;
 }
 
 export const LISTENING_STORE = Symbol('LISTENING_STORE');

@@ -76,6 +76,8 @@ const commandSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('pause') }),
   z.object({ type: z.literal('stop') }),
+  // AS-461. «Cancelar» of the preparation: stops and forgets the run.
+  z.object({ type: z.literal('discard') }),
 ]);
 
 interface Connection {
@@ -339,6 +341,15 @@ export class ListeningGateway
       case 'stop': {
         const { offsetMs } = await listening.stop(encounterId, channel);
         send(connection.socket, { type: 'stopped', offsetMs });
+        return;
+      }
+      case 'discard': {
+        // AS-461. Only the preparation's run is ever discarded: what the
+        // consultation heard is the note's source.
+        if (grant.scope !== 'PREPARATION') throw new ListeningNotOpenError();
+        const { offsetMs, discarded } = await listening.discard(encounterId, channel); // prettier-ignore
+        if (discarded) await this.access.recordDiscard(grant, connection.address); // prettier-ignore
+        send(connection.socket, { type: 'stopped', offsetMs, discarded });
         return;
       }
     }

@@ -706,6 +706,8 @@ function positionOf(
 /**
  * AS-249, AS-282. The patient's own sentence, as it is in a line the patient
  * said, and the reason worded from it when nothing of the wording is new.
+ * AS-460: or the sentence whoever prepares states («El paciente acude
+ * porque…»), never one they ask.
  */
 function complaintOf(
   answer: AnsweredPreparation,
@@ -717,10 +719,11 @@ function complaintOf(
   const said = answer.complaint;
   if (!said) return null;
   const line = lineOf(said.line, markers);
-  if (line === null || speakers[lines.indexOf(line)] !== 'patient') return null;
+  const speaker = line === null ? null : speakers[lines.indexOf(line)];
+  if (line === null || !tellsTheReason(speaker, line)) return null;
   const quote = restore(said.quote).trim();
   // Revisión G3: the whole sentence, so a «no» before the phrase is never cut off.
-  const text = spanOf(line, said.toLine, markers, speakers, lines);
+  const text = spanOf(line, said.toLine, markers, speakers, lines, speaker!);
   if (text.length > LONGEST_COMPLAINT || !holds(text, quote)) return null;
   // AS-282 (fifth clinical review): a wording that names someone —a name the
   // pseudonymizer took out— is never believed: whose symptom is whose.
@@ -731,9 +734,29 @@ function complaintOf(
 }
 
 /**
+ * AS-460 (clinical review I1). What reports the reason in the words of whoever
+ * prepares: «el paciente acude/viene/llega por/porque», «acude por», «motivo de
+ * (la) consulta», «refiere», «consulta por», «manifiesta». A plain «Viene por
+ * dolor de cabeza.» may be a question whose marks the recogniser dropped.
+ */
+const REPORTS_THE_REASON = /(^| )((el|la) paciente (acude|viene|llega) (por|porque)|acude (por|porque)|motivo de (la )?consulta|refiere|consulta por|manifiesta)( |$)/; // prettier-ignore
+
+/** AS-249, AS-460. The patient tells the reason; whoever prepares, only reporting it, never asking. */
+function tellsTheReason(
+  speaker: Speaker | null | undefined,
+  line: TranscriptLine,
+) {
+  if (speaker === 'patient') return true;
+  if (speaker !== 'nursing' || /[?¿]/.test(line.text)) return false;
+  return REPORTS_THE_REASON.test(foldText(line.text).replace(/[^a-zñ ]+/g, ' ')); // prettier-ignore
+}
+
+/**
  * AS-294. The patient's lines from `first` to `toLine`, joined, when every one
  * between was said by the patient and they come one after the other; else
- * only the first, and only the first when the join would not fit.
+ * only the first, and only the first when the join would not fit. AS-460
+ * (clinical review M1): the reason whoever prepares reports is its one
+ * sentence — the next may already be a reading they took.
  */
 function spanOf(
   first: TranscriptLine,
@@ -741,8 +764,10 @@ function spanOf(
   markers: ReadonlyMap<string, TranscriptLine>,
   speakers: readonly (Speaker | null)[],
   lines: readonly TranscriptLine[],
+  speaker: Speaker,
 ): string {
   const alone = first.text.trim();
+  if (speaker !== 'patient') return alone;
   const last = toLine ? lineOf(toLine, markers) : null;
   const from = lines.indexOf(first);
   const to = last === null ? -1 : lines.indexOf(last);

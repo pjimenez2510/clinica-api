@@ -151,6 +151,17 @@ export class ListeningAccess {
     return { ticket, expiresAt };
   }
 
+  /** AS-461. The lines of a cancelled run were deleted: the trail says who did it. */
+  async recordDiscard(grant: ListeningGrant, ip: string): Promise<void> {
+    await this.audit.record({
+      userId: grant.userId,
+      resourceType: AUDIT_RESOURCE[grant.scope],
+      resourceId: grant.encounterId,
+      action: 'DELETE',
+      ip,
+    });
+  }
+
   /** AS-046. The grant of a ticket, once; `null` when unknown, used or expired. */
   redeem(ticket: string): ListeningGrant | null {
     const pending = this.pending.get(ticket);

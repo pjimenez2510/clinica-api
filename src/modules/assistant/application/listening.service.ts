@@ -136,6 +136,12 @@ export class ListeningService {
   private readonly live = new Map<string, Live>();
   /** One command at a time per attention: a stop never overtakes its start. */
   private readonly turns = new Map<string, Promise<unknown>>();
+  /**
+   * AS-461. Where on the clock the run in course began: a start after a stop
+   * opens one, a resume after a pause continues it. In this process only, as
+   * the capture (D-247 §5): after a restart it is not known.
+   */
+  private readonly runs = new Map<string, number>();
 
   constructor(
     @Inject(SPEECH_RECOGNIZER) private readonly recognizer: SpeechRecognizer,
@@ -185,6 +191,7 @@ export class ListeningService {
 
       const stored = await this.store.find(encounterId);
       const offsetMs = stored?.offsetMs ?? 0;
+      if (!stored || stored.state === 'STOPPED') this.runs.set(encounterId, offsetMs); // prettier-ignore
       const live: Live = {
         encounterId,
         userId,
@@ -266,6 +273,7 @@ export class ListeningService {
     channel: ListeningChannel,
   ): Promise<{ offsetMs: number }> {
     return this.inTurn(encounterId, async () => {
+      this.runs.delete(encounterId);
       const live = this.live.get(encounterId);
       if (live) {
         // AS-151. Held by another channel —another tab, a device that lost
@@ -290,6 +298,34 @@ export class ListeningService {
   }
 
   /**
+   * AS-461. «Cancelar» of the signs heard from the header: the listening
+   * stops, what the recogniser still holds is dropped, and the lines the run
+   * heard are deleted, so no later reading takes them. Where the run began is
+   * not known after a restart: then it only stops, and says nothing was
+   * discarded.
+   */
+  discard(
+    encounterId: string,
+    channel: ListeningChannel,
+  ): Promise<{ offsetMs: number; discarded: boolean }> {
+    return this.inTurn(encounterId, async () => {
+      const live = this.live.get(encounterId);
+      let stopped: { offsetMs: number };
+      if (live) {
+        if (live.channel !== channel) live.channel.onTakenOver();
+        stopped = await this.finish(live, 'STOPPED', null, true);
+      } else {
+        stopped = await this.stopWritten(encounterId);
+      }
+      const fromMs = this.runs.get(encounterId);
+      this.runs.delete(encounterId);
+      if (fromMs === undefined) return { ...stopped, discarded: false };
+      await this.store.forget(encounterId, fromMs);
+      return { ...stopped, discarded: true };
+    });
+  }
+
+  /**
    * AS-059 (D-247 §7). The attention no longer takes content — signed with
    * its discharge, annulled, interrupted —: whatever channel holds it, the
    * listening stops, and nothing more is written into the closed attention.
@@ -303,6 +339,7 @@ export class ListeningService {
     options: { discardHeld?: boolean } = {},
   ): Promise<{ offsetMs: number }> {
     return this.inTurn(encounterId, async () => {
+      this.runs.delete(encounterId);
       const live = this.live.get(encounterId);
       if (live) {
         return this.finish(live, 'STOPPED', null, options.discardHeld);
