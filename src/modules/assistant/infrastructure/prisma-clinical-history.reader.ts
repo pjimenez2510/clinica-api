@@ -219,13 +219,16 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
         patientId: true,
         site: { select: { name: true } },
         vitals: { select: { presentingComplaint: true } },
-        // AS-467 (revisión clínica). The reason is the note's now: the latest
-        // version of the 002, signed or not, never one retracted in error.
+        // AS-467 (revisiones clínicas). The reason is the note's now: the
+        // latest version of the 002's chain —the draft before it is signed;
+        // signed, the last signed, as an amendment is signed when written—.
+        // Retracted in error, that note says nothing, nor the version it
+        // replaced (`noteReason`).
         notes: {
-          where: { formCode: '002', status: { not: 'ENTERED_IN_ERROR' } },
+          where: { formCode: '002' },
           orderBy: [{ version: 'desc' }],
           take: 1,
-          select: { content: true },
+          select: { content: true, status: true },
         },
         // EN-041. The frozen code and wording, principal first; three, as
         // the summary (EN-159): the comorbidities that matter at a glance.
@@ -243,9 +246,7 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
       startedAt: row.startedAt,
       // AS-467. The taking's reason only for attentions from before D-292 §1.
       presentingComplaint:
-        noteReason(row.notes[0]?.content) ??
-        row.vitals?.presentingComplaint ??
-        null,
+        noteReason(row.notes[0]) ?? row.vitals?.presentingComplaint ?? null,
       siteName: row.site.name,
       diagnoses: row.diagnoses.map((diagnosis) => ({
         code: diagnosis.cie10Code,
@@ -269,8 +270,11 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
   }
 }
 
-/** AS-467. The `motivoConsulta` of a note's content, or null when blank. */
-function noteReason(content: unknown): string | null {
-  const reason = (content as { motivoConsulta?: unknown } | null)?.motivoConsulta; // prettier-ignore
+/** AS-467. The `motivoConsulta` of the current note, or null when blank or retracted. */
+function noteReason(
+  note: { content: unknown; status: string } | undefined,
+): string | null {
+  if (!note || note.status === 'ENTERED_IN_ERROR') return null;
+  const reason = (note.content as { motivoConsulta?: unknown } | null)?.motivoConsulta; // prettier-ignore
   return typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : null; // prettier-ignore
 }

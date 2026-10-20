@@ -2505,8 +2505,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   terminarlo (D-256 §2): la receta de un catarro no suspende el enalapril.
 - **AS-205** — La línea de tiempo DEBERÁ agrupar por día del calendario de
   Guayaquil, del más reciente al más antiguo: cada visita (el motivo de
-  consulta de su nota 002 —la última versión, firmada o no, nunca una
-  anulada—; para las atenciones anteriores a AS-467 sin ese motivo, el que
+  consulta de su nota 002 —la última versión de su cadena: el borrador
+  mientras no se firma, y firmada, la última firmada, porque una enmienda
+  se firma al escribirse; SI esa última está anulada (`ENTERED_IN_ERROR`),
+  ENTONCES ninguna, tampoco la versión que reemplazó—; para las atenciones anteriores a AS-467 sin ese motivo, el que
   se tomó en la preparación; si no, «Consulta»), con sus diagnósticos vigentes por
   rango, y su sede); cada medicamento el día que empieza —la primera vez, o
   de nuevo tras haber terminado— y el día que termina, si ya pasó y nadie lo
