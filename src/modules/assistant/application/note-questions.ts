@@ -1,4 +1,5 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import type { ChartFact } from '../domain/chart-context';
 import { unshiftDates } from '../domain/date-restore';
 import type { Lexicon } from '../domain/lexicon';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -24,7 +25,7 @@ import {
   QUESTIONS_PURPOSE,
   questionsAnswer,
 } from './note-questions.prompts';
-import { draftableSections, heardLines } from './note-writer';
+import { draftableSections, heardLines, withChart } from './note-writer';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
 
 export interface QuestionsDependencies {
@@ -48,6 +49,8 @@ export interface QuestionsInput {
   discarded: readonly string[];
   /** AS-276. The questions proposed earlier in this attention, oldest first. */
   earlier?: readonly string[];
+  /** AS-473. What the chart records, behind its markers; none leaves the text as before. */
+  chart?: readonly ChartFact[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -114,13 +117,13 @@ export async function askNoteQuestions(
 }
 
 /**
- * AS-119, AS-124. What a review sends, before the pseudonymizer: the
+ * AS-119, AS-124, AS-473. What a review sends, before the pseudonymizer: the
  * conversation corrected and marked, then the note's prose sections as
- * written. The evaluation harness (AS-126) builds its prompt with this same
+ * written, then what the chart records. The evaluation harness (AS-126) builds its prompt with this same
  * function, so what is measured is what runs.
  */
 export function questionsInput(
-  input: Pick<QuestionsInput, 'lines' | 'template' | 'written'>,
+  input: Pick<QuestionsInput, 'lines' | 'template' | 'written' | 'chart'>,
   lexicon: Lexicon | null,
 ) {
   const { heard } = heardLines(input.lines, lexicon);
@@ -134,7 +137,8 @@ export function questionsInput(
     })),
   );
   return {
-    text: `${conversation.text}\n\n${note}`,
+    // AS-473. The chart after the note, marked as such (AS-470).
+    text: withChart(`${conversation.text}\n\n${note}`, input.chart ?? []),
     markers: conversation.markers,
     sections,
   };

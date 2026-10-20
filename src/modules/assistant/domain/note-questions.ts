@@ -202,7 +202,8 @@ export function noteDigestInput(
  * accent or in full width: the data cannot close its own block (AS-095).
  */
 function withoutMarks(text: string): string {
-  const mark = /<\s*(\/?)\s*(nota|conversaci[oó]n)\s*>/giu;
+  // AS-473. The chart's block too: it goes after the note.
+  const mark = /<\s*(\/?)\s*(nota|conversaci[oó]n|ficha)\s*>/giu;
   // Invisible format characters first: «</no\u200Bta>» is a mark too
   // (security review of 12-10-2026).
   const visible = text.replace(/\p{Cf}/gu, '');

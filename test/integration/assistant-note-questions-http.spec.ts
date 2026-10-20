@@ -271,6 +271,21 @@ describe('las preguntas para completar la nota por HTTP (AS-119 a AS-125)', () =
     expect(((await get(encounterId, doctor.token).expect(200)).body as Overview).questions).toHaveLength(2); // prettier-ignore
   });
 
+  it('AS-473 the review reads the chart from the base: vitals saved since the last one ask again, the same chart does not', async () => {
+    await post(encounterId, '', doctor.token).expect(200);
+    // Control: nothing new, no call.
+    await post(encounterId, '', doctor.token).expect(200);
+    expect(await prisma.aiRun.count({ where: { encounterId } })).toBe(1);
+
+    await prisma.encounterVitals.create({
+      data: { encounterId, systolicBp: 118, diastolicBp: 76, recordedById: doctor.userId }, // prettier-ignore
+    });
+    await post(encounterId, '', doctor.token).expect(200);
+    expect(await prisma.aiRun.count({ where: { encounterId } })).toBe(2);
+    await post(encounterId, '', doctor.token).expect(200);
+    expect(await prisma.aiRun.count({ where: { encounterId } })).toBe(2);
+  });
+
   it('AS-125 «No hace falta» takes it off, it does not come back, and one not on screen is refused', async () => {
     const { questions } = (await post(encounterId, '', doctor.token).expect(200)).body as Overview; // prettier-ignore
     const tos = questions.find((each) => /tos/.test(each.text))!;

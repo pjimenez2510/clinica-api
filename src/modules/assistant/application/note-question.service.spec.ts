@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
@@ -22,13 +24,16 @@ import {
   LlmCallFailed,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
+import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
 import type { TranscriptLine } from '../domain/note-draft';
+import { noteDigestInput } from '../domain/note-questions';
 import {
   decisionOf,
   type SuggestionVerdict,
   type SuggestionView,
 } from '../domain/suggestion';
 
+import type { ChartContextService } from './chart-context.service';
 import type { ListeningStore } from './listening.store';
 import type {
   LlmAnswer,
@@ -44,6 +49,7 @@ import {
   type QuestionRequester,
   NoteQuestionService,
 } from './note-question.service';
+import { QUESTIONS_PROMPT_VERSION } from './note-questions.prompts';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { SuggestionService } from './suggestion.service';
 import type { NewSuggestion } from './suggestion.store';
@@ -204,6 +210,16 @@ class World {
   /** AS-169 (A3). The authorization to record. */
   authorized = true;
 
+  /** AS-473. What the chart records, and the sites each read was bound to. */
+  chartRecords: ChartContext = EMPTY_CHART;
+  chartSites: unknown[] = [];
+  charts = {
+    read: (_encounter: unknown, sites: unknown) => {
+      this.chartSites.push(sites);
+      return Promise.resolve(this.chartRecords);
+    },
+  } as unknown as ChartContextService;
+
   service(demo = false) {
     return new NoteQuestionService(
       this.context,
@@ -220,6 +236,7 @@ class World {
         isAuthorized: () => Promise.resolve(this.authorized),
         grant: () => Promise.resolve(),
       },
+      this.charts,
     );
   }
 }
@@ -453,5 +470,58 @@ describe('NoteQuestionService — failures and privacy (AS-124)', () => {
 
     expect(checked.demo).toBe(true);
     expect(checked.questions.every((each) => each.demo)).toBe(true);
+  });
+});
+
+describe('NoteQuestionService — what the chart records (AS-473)', () => {
+  it('AS-473 the review sends the chart of the attention, read within its own site', async () => {
+    const world = new World();
+    world.chartRecords = { ...EMPTY_CHART, noKnownAllergies: true };
+
+    await world.service().check(ENCOUNTER, doctor);
+
+    expect(world.chartSites).toEqual([[SITE]]);
+    expect(world.prompts[0]).toContain('<ficha>\n[F1] Alergias: Sin alergias conocidas\n</ficha>'); // prettier-ignore
+  });
+
+  it('AS-473 AS-123 the same chart answers the last review without calling anyone, and a change in it asks again', async () => {
+    const world = new World();
+    world.chartRecords = { ...EMPTY_CHART, noKnownAllergies: true };
+    const service = world.service();
+    await service.check(ENCOUNTER, doctor);
+    await service.check(ENCOUNTER, doctor);
+    expect(world.prompts).toHaveLength(1);
+
+    world.chartRecords = { ...EMPTY_CHART, allergies: [{ substance: 'Penicilina', reaction: null }] }; // prettier-ignore
+    await service.check(ENCOUNTER, doctor);
+
+    expect(world.prompts).toHaveLength(2);
+    expect(world.prompts[1]).toContain('[F1] Alergias: Penicilina');
+  });
+
+  it('AS-475 with nothing in the chart the digest of the review is the one before', async () => {
+    const world = new World();
+    await world.service().check(ENCOUNTER, doctor);
+    const empty = world.checks[0]!.noteDigest;
+    const withChart = new World();
+    withChart.chartRecords = { ...EMPTY_CHART, noKnownAllergies: true };
+    await withChart.service().check(ENCOUNTER, doctor);
+
+    const before = createHash('sha256')
+      .update(
+        noteDigestInput(
+          world
+            .note!.sections.filter((each) => each.kind === 'TEXT')
+            .map((each) => ({
+              key: each.key,
+              text: world.note!.written[each.key] ?? '',
+            })),
+          QUESTIONS_PROMPT_VERSION,
+        ),
+      ) // prettier-ignore
+      .digest('hex');
+    expect(empty).toBe(before);
+    expect(withChart.checks[0]!.noteDigest).not.toBe(empty);
+    expect(world.prompts[0]).not.toContain('<ficha>');
   });
 });

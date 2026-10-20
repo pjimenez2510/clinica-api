@@ -32,6 +32,7 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
+import { chartBlock, chartFacts } from '../domain/chart-context';
 import type { TranscriptLine } from '../domain/note-draft';
 import {
   currentQuestions,
@@ -40,6 +41,7 @@ import {
 } from '../domain/note-questions';
 import { type SuggestionView, validSources } from '../domain/suggestion';
 
+import { ChartContextService } from './chart-context.service';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
@@ -111,6 +113,7 @@ export class NoteQuestionService {
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
+    private readonly charts: ChartContextService,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -173,13 +176,21 @@ export class NoteQuestionService {
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
     const template = draftableSections(note.sections);
+    // AS-473. What the chart records goes too, read within the attention's
+    // site as the draft's (AS-470); a change in it asks again (AS-123).
+    const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
+    const recorded = chartBlock(chart);
     const noteDigest = createHash('sha256')
       .update(
         noteDigestInput(
-          template.map((section) => ({
-            key: section.key,
-            text: note.written[section.key] ?? '',
-          })),
+          [
+            ...template.map((section) => ({
+              key: section.key,
+              text: note.written[section.key] ?? '',
+            })),
+            // AS-475. Nothing in the chart leaves the digest as before.
+            ...(recorded === '' ? [] : [{ key: '<ficha>', text: recorded }]),
+          ],
           QUESTIONS_PROMPT_VERSION,
         ),
       ) // prettier-ignore
@@ -211,6 +222,7 @@ export class NoteQuestionService {
         lines,
         template: note.sections,
         written: note.written,
+        chart,
         discarded: stored
           .filter((each) => each.status === 'DISCARDED')
           .flatMap(({ proposal }) =>
