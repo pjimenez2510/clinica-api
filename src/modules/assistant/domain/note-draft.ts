@@ -2,6 +2,7 @@ import {
   CHART_LABELS,
   type ChartFact,
   numbersMissingFrom,
+  vitalsMeasured,
   WRITTEN_FROM_CHART,
 } from './chart-context';
 import { datesNotSaid } from './date-restore';
@@ -44,6 +45,11 @@ export interface DraftPhrase {
    * never a line; absent when the conversation backs it.
    */
   chart?: string;
+  /**
+   * AS-471 (revisión clínica I2). Said and saved disagree: shown marked, not
+   * copied into the note until the physician chooses.
+   */
+  conflict?: boolean;
 }
 
 /** A section of the draft, as it is kept in `ai_suggestion.proposal`. */
@@ -154,27 +160,26 @@ export function readDraft(input: {
   said: string;
 }): DraftSection[] {
   const chart = input.chart ?? new Map<string, ChartFact>();
-  const vitals = [...chart.values()].find((fact) => fact.kind === 'vitals');
+  const vitals = [...chart.values()].find(
+    (fact) => fact.kind === 'vitals' && WRITTEN_FROM_CHART.has(fact.kind),
+  );
+  const saved = vitals?.phrase ?? null;
   return input.template.flatMap(({ key, title }) => {
-    const cited: ChartFact[] = [];
-    const fromChart = (text: string, fact: ChartFact): DraftPhrase => {
-      cited.push(fact);
-      return { text, fromMs: null, toMs: null, unsaid: false, chart: fact.label }; // prettier-ignore
-    };
+    // AS-471 (revisión clínica C1). The phrase of the saved vitals is the
+    // server's, from the saved values: what the model wrote citing them only
+    // says where it goes.
+    let wantsVitals = false;
     const phrases = input.sections
       .filter((answered) => answered.section === key)
       .flatMap((answered) => answered.segments)
       .map((segment): DraftPhrase | null => {
         const text = closed(withoutLabel(input.restore(segment.text), title));
         if (text === '') return null;
-        // AS-471. A datum of the chart: only the vitals are written, and
-        // only with the figures they have.
+        // AS-471. Any other datum of the chart is not written (AS-273).
         const fact = chartOf(segment.source, chart);
         if (fact) {
-          if (!WRITTEN_FROM_CHART.has(fact.kind)) return null;
-          return numbersMissingFrom(text, fact.text).length > 0
-            ? { text, fromMs: null, toMs: null, unsaid: true }
-            : fromChart(text, fact);
+          if (fact === vitals && saved !== null) wantsVitals = true;
+          return null;
         }
         const line = lineOf(segment.source, input.markers);
         const unsaid =
@@ -183,32 +188,83 @@ export function readDraft(input: {
             0 || // prettier-ignore
           impressionNotSaid(text, line.text);
         if (unsaid) return { text, fromMs: null, toMs: null, unsaid: true };
-        // AS-472. The saved vitals, cited to a line that does not say them,
-        // are the chart's and not something said.
-        const notSaid = numbersMissingFrom(text, ownLines(line, input.markers));
-        if (vitals && notSaid.length > 0 && numbersMissingFrom(notSaid.join(' '), vitals.text).length === 0) {
-          return fromChart(text, vitals);
-        } // prettier-ignore
+        // AS-472 (revisión clínica G1). A figure of the saved vitals that the
+        // cited line does not say is never kept as said: the phrase is the
+        // chart's when that is all it adds, and «Nadie lo dijo» otherwise.
+        if (saved !== null) {
+          const notSaid = numbersMissingFrom(text, ownLines(line, input.markers)); // prettier-ignore
+          const ofVitals = notSaid.filter((figure) => numbersMissingFrom(figure, saved).length === 0); // prettier-ignore
+          if (ofVitals.length > 0 && ofVitals.length === notSaid.length) {
+            wantsVitals = true;
+            return null;
+          }
+          if (ofVitals.length > 0) {
+            return { text, fromMs: null, toMs: null, unsaid: true };
+          }
+        }
         return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);
-    if (phrases.length === 0) return [];
-    // AS-471. The saved vitals open their section.
-    const first = (phrase: DraftPhrase) => phrase.chart === CHART_LABELS.vitals;
-    const ordered = [...phrases.filter(first), ...phrases.filter((phrase) => !first(phrase))]; // prettier-ignore
+    const settled = settleVitals(
+      wantsVitals ? [vitalsPhraseOf(saved!), ...phrases] : phrases,
+      saved,
+    );
+    if (settled.length === 0) return [];
+    const cited = settled.some(isVitals) && vitals ? [vitals] : [];
     return [
       {
         section: key,
         title,
-        text: ordered
-          .filter((phrase) => !phrase.unsaid)
-          .map((phrase) => phrase.text)
-          .join(' '),
-        phrases: ordered,
-        sources: [...sourcesOf(ordered), ...chartSourcesOf(cited)],
+        text: sectionText(settled),
+        phrases: settled,
+        sources: [...sourcesOf(settled), ...chartSourcesOf(cited)],
       },
     ];
   });
+}
+
+const isVitals = (phrase: DraftPhrase) => phrase.chart === CHART_LABELS.vitals;
+
+function vitalsPhraseOf(text: string): DraftPhrase {
+  return { text, fromMs: null, toMs: null, unsaid: false, chart: CHART_LABELS.vitals }; // prettier-ignore
+}
+
+/**
+ * AS-471 (revisión clínica G2, I2). A section's phrases against the vitals
+ * in force: the phrase of the saved vitals, if the section has one, written
+ * again from `current` and put first (gone if nothing is saved now); and a
+ * phrase said in the consultation that measures a vital otherwise than
+ * saved marks a conflict — both are shown, neither is copied, until the
+ * physician chooses. Run when the draft is read and every time it is shown
+ * or accepted, so a correction of the vitals (EN-143) is what the note gets.
+ */
+export function settleVitals(
+  phrases: readonly DraftPhrase[],
+  current: string | null,
+): DraftPhrase[] {
+  const had = phrases.some(isVitals);
+  const rest = phrases
+    .filter((phrase) => !isVitals(phrase))
+    .map((phrase) => {
+      const { conflict, ...plain } = phrase;
+      return conflict === undefined ? phrase : plain;
+    });
+  if (!had || current === null) return rest;
+  const differs = (phrase: DraftPhrase) =>
+    !phrase.unsaid &&
+    phrase.chart === undefined &&
+    vitalsMeasured(phrase.text).some((figure) => numbersMissingFrom(figure, current).length > 0); // prettier-ignore
+  const marked = rest.map((phrase): DraftPhrase => (differs(phrase) ? { ...phrase, conflict: true } : phrase)); // prettier-ignore
+  const head = vitalsPhraseOf(current);
+  return [marked.some((phrase) => phrase.conflict) ? { ...head, conflict: true } : head, ...marked]; // prettier-ignore
+}
+
+/** AS-089, AS-471. What «Aceptar» copies: neither what nobody said nor a conflict. */
+export function sectionText(phrases: readonly DraftPhrase[]): string {
+  return phrases
+    .filter((phrase) => !phrase.unsaid && !phrase.conflict)
+    .map((phrase) => phrase.text)
+    .join(' ');
 }
 
 /** AS-470. A marker of the chart that was sent, or null: `F1`, `[F1]`. */

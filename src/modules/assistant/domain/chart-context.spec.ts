@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  vitalsMeasured,
   CHART_LABELS,
   chartBlock,
   chartFacts,
@@ -74,6 +75,8 @@ describe('chartFacts (AS-470)', () => {
         label: CHART_LABELS.vitals,
         text: 'presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm; frecuencia respiratoria 16 rpm; temperatura 36.2 °C; saturación de oxígeno 98 %; peso 71 kg; talla 162 cm (de pie); IMC 27.05',
         source: { table: 'encounter_vitals', id: ENCOUNTER },
+        phrase:
+          'Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm, FR 16 rpm, T 36.2 °C, SatO2 98 %, peso 71 kg, talla 162 cm (de pie), IMC 27.05.',
       },
     ]);
   });
@@ -188,5 +191,15 @@ describe('numbersMissingFrom (AS-472)', () => {
     expect(numbersMissingFrom('Peso 71.0 kg.', 'peso 71 kg')).toEqual([]);
     expect(numbersMissingFrom('Sin cifras.', '')).toEqual([]);
     expect(numbersMissingFrom('SatO2 98 %, IMC 27 kg/m2.', 'saturación de oxígeno 98 %; IMC 27')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('vitalsMeasured (AS-471, revisión clínica I2)', () => {
+  it('AS-471 reads the figures of a vital measured in a phrase, and nothing else', () => {
+    expect(vitalsMeasured('Refiere PA de 130/85 en la farmacia.')).toEqual(['130', '85']); // prettier-ignore
+    expect(vitalsMeasured('FC 98 lpm, SatO2 97 %, T 38,4 °C.')).toEqual(['98', '97', '38.4']); // prettier-ignore
+    expect(vitalsMeasured('Peso de 80 kilos.')).toEqual(['80']);
+    // Control: a figure that is not a vital.
+    expect(vitalsMeasured('Fiebre de 3 días, dolor 3 de 10, cada 8 horas.')).toEqual([]); // prettier-ignore
   });
 });

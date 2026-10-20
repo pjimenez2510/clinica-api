@@ -81,17 +81,24 @@ export interface ChartFact {
   text: string;
   /** AS-020. The row a phrase written from it cites; null when there is no one row. */
   source: { table: 'encounter_vitals'; id: string } | null;
+  /**
+   * AS-471 (revisión clínica C1). What the note says when a phrase cites it,
+   * written by the server from the saved values, never by the model; only
+   * the vitals have one.
+   */
+  phrase?: string | null;
 }
 
 /** AS-470. The data the chart has, each with its marker; none when it has nothing. */
 export function chartFacts(context: ChartContext): ChartFact[] {
-  const worded: { kind: ChartFactKind; text: string; source: ChartFact['source'] }[] = []; // prettier-ignore
+  const worded: { kind: ChartFactKind; text: string; source: ChartFact['source']; phrase?: string | null }[] = []; // prettier-ignore
   const vitals = context.vitals && vitalsText(context.vitals.values);
   if (context.vitals && vitals) {
     worded.push({
       kind: 'vitals',
       text: vitals,
       source: { table: 'encounter_vitals', id: context.vitals.encounterId },
+      phrase: vitalsPhrase(context.vitals.values),
     });
   }
   const allergies = context.allergies
@@ -131,6 +138,7 @@ export function chartFacts(context: ChartContext): ChartFact[] {
     label: CHART_LABELS[each.kind],
     text: each.text,
     source: each.source,
+    ...(each.phrase === undefined ? {} : { phrase: each.phrase }),
   }));
 }
 
@@ -222,4 +230,72 @@ function vitalsText(values: SavedVitals): string | null {
 /** «71.000» from a `Decimal(6,3)` is «71»: as a number, with a point. */
 function figure(value: number): string {
   return String(Number(value.toFixed(3)));
+}
+
+/** AS-471. The heading that carries where the figures come from into the note. */
+export const VITALS_HEADING = 'Signos registrados en la atención';
+
+/**
+ * AS-471 (revisión clínica C1, I1). The phrase of the saved vitals, in a fixed
+ * form, headed so that the text accepted into the note still says it is
+ * what was registered and not what was said: «Signos registrados en la
+ * atención: PA 112/74 mmHg, FC 64 lpm, …». Null when nothing was measured.
+ */
+export function vitalsPhrase(values: SavedVitals | null): string | null {
+  if (!values) return null;
+  const parts: string[] = [];
+  const add = (value: number | null, words: string) => {
+    if (value !== null) parts.push(words.replace('#', figure(value)));
+  };
+  if (values.systolicBp !== null && values.diastolicBp !== null) {
+    parts.push(`PA ${values.systolicBp}/${values.diastolicBp} mmHg`);
+  }
+  add(values.heartRate, 'FC # lpm');
+  add(values.respiratoryRate, 'FR # rpm');
+  add(values.temperatureC, 'T # °C');
+  add(values.oxygenSaturation, 'SatO2 # %');
+  add(values.weightKg, 'peso # kg');
+  if (values.heightCm !== null) {
+    const position = { STANDING: ' (de pie)', LYING: ' (acostado)' };
+    parts.push(`talla ${figure(values.heightCm)} cm${values.heightPosition ? position[values.heightPosition] : ''}`); // prettier-ignore
+  }
+  add(values.bmi, 'IMC #');
+  add(values.abdominalCircumferenceCm, 'perímetro abdominal # cm');
+  add(values.headCircumferenceCm, 'perímetro cefálico # cm');
+  add(values.hemoglobinGDl, 'Hb # g/dl');
+  add(values.hemoglobinCorrectedGDl, 'Hb corregida # g/dl');
+  return parts.length > 0 ? `${VITALS_HEADING}: ${parts.join(', ')}.` : null;
+}
+
+const FIGURE = String.raw`\d+(?:[.,]\d+)?`;
+/** A vital measured: a pressure, a figure with a vital's unit, or a vital's name before a figure. */
+const MEASURES = [
+  new RegExp(
+    String.raw`(?<!\p{L})(\d{2,3})\s*(?:\/|sobre|con)\s*(\d{2,3})(?!\d)`,
+    'gu',
+  ),
+  new RegExp(String.raw`(?<!\p{L})(${FIGURE})\s*(?:mmhg|lpm|rpm|°\s*c|grados|%|por ciento|kg|kilos|cm|centimetros|latidos|respiraciones|pulsaciones)`, 'gu'), // prettier-ignore
+  new RegExp(String.raw`(?:\bpa|\bta|\bfc|\bfr|\bt|sato2|spo2|\bsat|temperatura|pulso|frecuencia cardiaca|frecuencia respiratoria|saturacion|peso|talla|imc)\s*(?:de|en|:)?\s*(${FIGURE})`, 'gu'), // prettier-ignore
+];
+
+/**
+ * AS-471 (revisión clínica I2). The figures of the vitals a phrase measures
+ * («PA de 130/85», «FC 98 lpm», «peso de 80 kilos»), as numbers; none for a
+ * figure that is not a vital («3 días», «cada 8 horas»).
+ */
+export function vitalsMeasured(text: string): string[] {
+  const folded = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const found: string[] = [];
+  for (const measure of MEASURES) {
+    for (const match of folded.matchAll(measure)) {
+      for (const each of match.slice(1)) {
+        if (each !== undefined)
+          found.push(String(Number(each.replace(',', '.'))));
+      }
+    }
+  }
+  return [...new Set(found)];
 }

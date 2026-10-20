@@ -265,7 +265,7 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     );
 
     expect(written.sections[0]!.phrases).toEqual([
-      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
+      { text: 'Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
     ]);
   });
 
