@@ -839,21 +839,14 @@ describe('AS-460 the reason said by whoever prepares, in an affirmation', () => 
     }
   });
 
-  it('AS-460 the nurse’s reason joins only the nurse’s affirmations that follow', () => {
+  it('AS-460 the nurse’s reason is the one sentence that reports it: never joined to the next, which may carry a reading', () => {
     const lines: TranscriptLine[] = [
       { startMs: 0, endMs: 3_000, text: 'Motivo de consulta: tos desde hace tres días.' }, // prettier-ignore
-      { startMs: 3_000, endMs: 6_000, text: 'Refiere fiebre por las noches.' },
-      { startMs: 6_000, endMs: 9_000, text: '¿Le duele algo más?' },
+      { startMs: 3_000, endMs: 6_000, text: 'Refiere fiebre de 38.5 por las noches.' }, // prettier-ignore
     ];
     const nursing = lines.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })); // prettier-ignore
 
     expect(reasonOf(lines, nursing, { line: 'L1', toLine: 'L2', quote: 'tos desde hace tres días' })?.quote) // prettier-ignore
-      .toBe('Motivo de consulta: tos desde hace tres días. Refiere fiebre por las noches.'); // prettier-ignore
-    expect(reasonOf(lines, nursing, { line: 'L1', toLine: 'L3', quote: 'tos desde hace tres días' })?.quote) // prettier-ignore
-      .toBe('Motivo de consulta: tos desde hace tres días.');
-    // A patient's line between the nurse's two leaves only the first.
-    const between = [nursing[0]!, { line: 'L2', speaker: 'patient' as const }, nursing[2]!]; // prettier-ignore
-    expect(reasonOf(lines, between, { line: 'L1', toLine: 'L2', quote: 'tos desde hace tres días' })?.quote) // prettier-ignore
       .toBe('Motivo de consulta: tos desde hace tres días.');
   });
 

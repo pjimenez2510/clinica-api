@@ -3157,9 +3157,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   frase de quien prepara es una **pregunta** —lleva «¿» o «?»— o no lleva
   ninguna de esas expresiones («Viene por dolor de cabeza.», que puede ser
   una pregunta sin sus signos), ENTONCES NO DEBERÁ proponerse como motivo;
-  tampoco la de otra persona (`other`). Las
-  líneas seguidas de AS-294 DEBERÁN ser todas del mismo hablante que la
-  primera y, si es quien prepara, todas afirmaciones.
+  tampoco la de otra persona (`other`). El motivo de quien prepara DEBERÁ
+  ser **sólo esa frase**: NO DEBERÁ unirse a las siguientes (AS-294 es sólo
+  del paciente), que pueden traer ya una medida.
   > Pedido del autor (19-10-2026): en la prueba interna, el motivo dictado
   > por quien mide («El paciente acude porque le duele mucho la cabeza en la
   > parte frontal.») se descartaba por no decirlo el paciente. La pregunta

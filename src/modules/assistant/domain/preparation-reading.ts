@@ -752,9 +752,11 @@ function tellsTheReason(
 }
 
 /**
- * AS-294. The lines from `first` to `toLine`, joined, when every one between
- * tells the reason by the same speaker (AS-460) and they come one after the
- * other; else only the first, and only the first when the join would not fit.
+ * AS-294. The patient's lines from `first` to `toLine`, joined, when every one
+ * between was said by the patient and they come one after the other; else
+ * only the first, and only the first when the join would not fit. AS-460
+ * (clinical review M1): the reason whoever prepares reports is its one
+ * sentence — the next may already be a reading they took.
  */
 function spanOf(
   first: TranscriptLine,
@@ -765,13 +767,13 @@ function spanOf(
   speaker: Speaker,
 ): string {
   const alone = first.text.trim();
+  if (speaker !== 'patient') return alone;
   const last = toLine ? lineOf(toLine, markers) : null;
   const from = lines.indexOf(first);
   const to = last === null ? -1 : lines.indexOf(last);
   if (to <= from) return alone;
   const span = lines.slice(from, to + 1);
-  const told = (line: TranscriptLine, at: number) => speakers[from + at] === speaker && tellsTheReason(speaker, line); // prettier-ignore
-  if (!span.every(told)) return alone;
+  if (span.some((_, at) => speakers[from + at] !== 'patient')) return alone;
   const joined = span.map((line) => line.text.trim()).join(' ');
   return joined.length > LONGEST_COMPLAINT ? alone : joined;
 }
