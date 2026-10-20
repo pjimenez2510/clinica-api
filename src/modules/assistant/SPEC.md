@@ -2504,8 +2504,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   como activo ni como terminado. Una receta que **no** lo incluye NO DEBERÁ
   terminarlo (D-256 §2): la receta de un catarro no suspende el enalapril.
 - **AS-205** — La línea de tiempo DEBERÁ agrupar por día del calendario de
-  Guayaquil, del más reciente al más antiguo: cada visita (el motivo que se
-  tomó en la preparación, o «Consulta», con sus diagnósticos vigentes por
+  Guayaquil, del más reciente al más antiguo: cada visita (el motivo de
+  consulta de su nota 002 —la última versión, firmada o no, nunca una
+  anulada—; para las atenciones anteriores a AS-467 sin ese motivo, el que
+  se tomó en la preparación; si no, «Consulta»), con sus diagnósticos vigentes por
   rango, y su sede); cada medicamento el día que empieza —la primera vez, o
   de nuevo tras haber terminado— y el día que termina, si ya pasó y nadie lo
   volvió a recetar antes; y cada resultado **fuera de rango** —bajo, alto o
@@ -2518,6 +2520,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   recetas leídas se cortaron por el tope (AS-207), ENTONCES la más antigua
   leída de cada medicamento NO DEBERÁ escribir «Empieza»: pudo empezar
   antes.
+  > Enmendado por AS-467 (revisión clínica, 20-10-2026): sin el motivo en
+  > Signos, la historia perdía el de las visitas nuevas y decía «Consulta».
 - **AS-206** — Las tendencias DEBERÁN poder dibujarse sin juntar lo que no se
   compara: cada resultado numérico DEBERÁ llevar la clave de su serie
   (`seriesKey`: la determinación del catálogo, o su nombre, **con su unidad**),
@@ -4143,7 +4147,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «Escuchar signos» NO DEBERÁ llenarla. El motivo ya guardado en una toma
   (`presenting_complaint`, EN-163) DEBERÁ seguir viéndose de solo lectura en
   la toma guardada y en su historial. El motivo se escribe una sola vez, en
-  la Nota.
+  la Nota, y la historia (AS-205) DEBERÁ leer de allí el motivo de cada
+  visita.
   > Retira AS-249, AS-281, AS-282, AS-283, AS-285, AS-286, AS-294 y
   > AS-460, y la parte del motivo de AS-246, AS-254, AS-284, AS-301,
   > AS-454 y SC-101. Las pruebas que los citan afirman ahora que el motivo

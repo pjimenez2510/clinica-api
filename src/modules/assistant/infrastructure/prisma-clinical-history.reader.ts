@@ -219,6 +219,14 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
         patientId: true,
         site: { select: { name: true } },
         vitals: { select: { presentingComplaint: true } },
+        // AS-467 (revisión clínica). The reason is the note's now: the latest
+        // version of the 002, signed or not, never one retracted in error.
+        notes: {
+          where: { formCode: '002', status: { not: 'ENTERED_IN_ERROR' } },
+          orderBy: [{ version: 'desc' }],
+          take: 1,
+          select: { content: true },
+        },
         // EN-041. The frozen code and wording, principal first; three, as
         // the summary (EN-159): the comorbidities that matter at a glance.
         diagnoses: {
@@ -233,7 +241,11 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
     return rows.map((row) => ({
       encounterId: row.id,
       startedAt: row.startedAt,
-      presentingComplaint: row.vitals?.presentingComplaint ?? null,
+      // AS-467. The taking's reason only for attentions from before D-292 §1.
+      presentingComplaint:
+        noteReason(row.notes[0]?.content) ??
+        row.vitals?.presentingComplaint ??
+        null,
       siteName: row.site.name,
       diagnoses: row.diagnoses.map((diagnosis) => ({
         code: diagnosis.cie10Code,
@@ -255,4 +267,10 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
     });
     return found !== null;
   }
+}
+
+/** AS-467. The `motivoConsulta` of a note's content, or null when blank. */
+function noteReason(content: unknown): string | null {
+  const reason = (content as { motivoConsulta?: unknown } | null)?.motivoConsulta; // prettier-ignore
+  return typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : null; // prettier-ignore
 }
