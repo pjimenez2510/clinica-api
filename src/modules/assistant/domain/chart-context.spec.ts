@@ -134,8 +134,8 @@ describe('chartFacts (AS-470)', () => {
         'amoxicilina',
         'latex',
       ],
-      ['asma', 'hipert'],
-      ['#e03', 'hipoti', '#j03', 'amigda'],
+      ['asma', 'hiperten'],
+      ['#e03', 'hipotiroid', '#j03', 'amigdal'],
     ]);
   });
 
@@ -376,5 +376,44 @@ describe('chartNotSaid — what the line says without naming the sign first (AS-
     // Control: the figure said is still compared sign by sign.
     expect(chartNotSaid('PA 152/96 mmHg.', 'Ahora está en 138 sobre 88.', facts)).toBe(true); // prettier-ignore
     expect(chartNotSaid('T 38 °C.', 'Veo que tiene 37.8 de temperatura.', facts)).toBe(true); // prettier-ignore
+  });
+});
+
+describe('chartNotSaid — cuarta revisión (AS-472)', () => {
+  it('AS-472 P1-A «hipertensión» and «hipertiroidismo» are different roots', () => {
+    const hta = chartFacts(chart({ history: [{ kind: 'PERSONAL', description: 'Hipertensión arterial', relative: null }] })); // prettier-ignore
+    expect(chartNotSaid('Antecedente de hipertensión arterial e hipertiroidismo.', 'tengo hipertiroidismo', hta)).toBe(true); // prettier-ignore
+    // Controls: «hipertensa», «hipertenso» still meet the chart; diabetes, asma, cesárea as before.
+    expect(chartNotSaid('Paciente hipertensa.', 'soy hipertensa', hta)).toBe(
+      false,
+    );
+    expect(chartNotSaid('Paciente hipertenso.', 'Vengo al control.', hta)).toBe(true); // prettier-ignore
+    const others = chartFacts(chart({ history: [{ kind: 'PERSONAL', description: 'Diabetes mellitus tipo 2', relative: null }, { kind: 'PERSONAL', description: 'Asma', relative: null }] })); // prettier-ignore
+    expect(chartNotSaid('Paciente diabético y asmático.', 'Vengo al control.', others)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Madre con diabetes.', 'mi mamá es diabética', others)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Antecedente de cesárea hace 2 años.', 'Vengo al control.', others)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-472 P1-B SO2, oximetría and «al aire ambiente» are a saturation', () => {
+    const sat = chartFacts(chart({ vitals: { encounterId: ENCOUNTER, values: { ...NO_VITALS, oxygenSaturation: 95 } } })); // prettier-ignore
+    for (const written of [
+      'SO2 95%.',
+      'Oximetría 95%.',
+      '95% al aire ambiente.',
+    ]) {
+      expect(chartNotSaid(written, 'me duele la barriga desde ayer', sat)).toBe(true); // prettier-ignore
+    }
+    expect(vitalsMeasured('SO2 95%, oximetría 95 %, 95% al aire ambiente.')).toEqual([{ sign: 'sat', value: '95' }]); // prettier-ignore
+    // Control: a glycated haemoglobin is no saturation.
+    expect(vitalsMeasured('HbA1c 7,5 %.')).toEqual([]);
+  });
+
+  it('AS-472 P2 «febril» is backed by «fiebre», «taquicárdico» by «corazón acelerado» or «palpitaciones»', () => {
+    const facts = chartFacts(chart({ vitals: { encounterId: ENCOUNTER, values: { ...NO_VITALS, temperatureC: 38.2, heartRate: 110 } } })); // prettier-ignore
+    expect(chartNotSaid('Cuadro febril de tres días.', 'tengo fiebre desde hace tres días', facts)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Refiere episodios taquicárdicos.', 'siento el corazón acelerado', facts)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Refiere episodios taquicárdicos.', 'tengo palpitaciones', facts)).toBe(false); // prettier-ignore
+    // Control: without them in the line.
+    expect(chartNotSaid('Cuadro febril de tres días.', 'me duele la cabeza', facts)).toBe(true); // prettier-ignore
   });
 });

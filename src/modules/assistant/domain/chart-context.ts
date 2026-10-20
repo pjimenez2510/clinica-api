@@ -212,9 +212,21 @@ const EMPTY_WORDS = new Set(
   ).split(' '),
 );
 
+/**
+ * AS-472 (cuarta revisión P2). How a patient says what the clinic writes as
+ * a qualifier: «febril» is «fiebre»; «taquicárdico», «corazón acelerado» or
+ * «palpitaciones».
+ */
+const SAID_AS: Readonly<Record<string, readonly string[]>> = {
+  febril: ['fiebre'],
+  taquicar: ['corazon acelerado', 'palpitacion'],
+};
+
 /** AS-472. A word's root, so «hipertensa» and «diabético» meet the chart. */
 const rootOf = (word: string) =>
-  word.slice(0, Math.min(6, Math.max(4, word.length - 2)));
+  // Cuarta revisión P1-A: long words keep all but their last four letters,
+  // so «hipertensión» (hiperten) is not «hipertiroidismo» (hipertiroid).
+  word.slice(0, Math.max(Math.min(6, word.length), word.length - 4));
 
 /**
  * AS-472 (tercera revisión P1-2). The clinic's abbreviations, written out,
@@ -318,7 +330,9 @@ const READINGS: { sign: VitalSign; pattern: RegExp; unit?: number }[] = [
   { sign: 'fc', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:lpm|latidos|pulsaciones)`, 'g') }, // prettier-ignore
   { sign: 'fr', pattern: new RegExp(String.raw`(?:frecuencia respiratoria|\bfr\b)${GAP}${N}`, 'g') }, // prettier-ignore
   { sign: 'fr', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:rpm|respiraciones)`, 'g') }, // prettier-ignore
-  { sign: 'sat', pattern: new RegExp(String.raw`(?:saturacion(?: de oxigeno)?|sato2|spo2|\bsat\b)${GAP}${N}`, 'g') }, // prettier-ignore
+  { sign: 'sat', pattern: new RegExp(String.raw`(?:saturacion(?: de oxigeno)?|sato2|spo2|\bso2\b|oximetr|\bo2\b|\bsat\b)${GAP}${N}`, 'g') }, // prettier-ignore
+  // Cuarta revisión P1-B. «95% al aire ambiente» is a saturation too.
+  { sign: 'sat', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*%\s*(?:al |a )?aire ambiente`, 'g') }, // prettier-ignore
   { sign: 't', pattern: new RegExp(String.raw`(?:temperatura|\btemp\b|\bt\b)${GAP}${N}`, 'g') }, // prettier-ignore
   { sign: 't', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:°\s*c?|grados)`, 'g') }, // prettier-ignore
   { sign: 'peso', pattern: new RegExp(String.raw`peso${GAP}${N}\s*(kg|kilos|kilogramos|lb|libras)?`, 'g') }, // prettier-ignore
@@ -413,7 +427,7 @@ export function chartNotSaid(
   const written = { joined: ` ${readWords(phrase).join(' ')} `, codes: codesOf(phrase) }; // prettier-ignore
   return facts
     .flatMap((fact) => fact.terms)
-    .some((term) => says(term, written) && !says(term, said));
+    .some((term) => says(term, written) && !says(term, said) && !(SAID_AS[term] ?? []).some((other) => says(other, said))); // prettier-ignore
 }
 
 /** Converted units round: within a tenth of a kilo, half a centimetre. */
