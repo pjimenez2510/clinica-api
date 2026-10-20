@@ -1,3 +1,9 @@
+import {
+  CHART_LABELS,
+  type ChartFact,
+  numbersMissingFrom,
+  WRITTEN_FROM_CHART,
+} from './chart-context';
 import { datesNotSaid } from './date-restore';
 import type {
   SuggestionSource,
@@ -33,6 +39,11 @@ export interface DraftPhrase {
   toMs: number | null;
   /** AS-089. «Nadie lo dijo»: shown marked, never hidden. */
   unsaid: boolean;
+  /**
+   * AS-472. The datum of the chart that backs it («Signos de la atención»),
+   * never a line; absent when the conversation backs it.
+   */
+  chart?: string;
 }
 
 /** A section of the draft, as it is kept in `ai_suggestion.proposal`. */
@@ -89,12 +100,13 @@ function neutralised(text: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  const marks = [...folded.matchAll(/<\s*\/?\s*conversacion\s*>/g)];
+  // AS-470. The marks of the chart's block too: the chart goes after it.
+  const marks = [...folded.matchAll(/<\s*\/?\s*(conversacion|ficha)\s*>/g)];
   let out = text;
   // NFKD keeps one character per letter here except the accents it drops:
   // map back by rebuilding from the folded string where a mark was found.
   if (marks.length > 0) {
-    out = folded.replace(/<\s*\/?\s*conversacion\s*>/g, '‹conversacion›');
+    out = folded.replace(/<\s*\/?\s*(conversacion|ficha)\s*>/g, '‹$1›');
   }
   return out.replace(/secciones de la nota/gi, 'secciones');
 }
@@ -133,44 +145,92 @@ function impressionNotSaid(text: string, cited: string): boolean {
 export function readDraft(input: {
   sections: readonly AnsweredSection[];
   markers: ReadonlyMap<string, TranscriptLine>;
+  /** AS-470. The data of the chart that were sent, by their marker; none if none. */
+  chart?: ReadonlyMap<string, ChartFact>;
   template: readonly { key: string; title: string }[];
   /** Names and dates back, as the pseudonymizer took them out. */
   restore: (text: string) => string;
   /** What was said, to check the dates of each phrase against. */
   said: string;
 }): DraftSection[] {
+  const chart = input.chart ?? new Map<string, ChartFact>();
+  const vitals = [...chart.values()].find((fact) => fact.kind === 'vitals');
   return input.template.flatMap(({ key, title }) => {
+    const cited: ChartFact[] = [];
+    const fromChart = (text: string, fact: ChartFact): DraftPhrase => {
+      cited.push(fact);
+      return { text, fromMs: null, toMs: null, unsaid: false, chart: fact.label }; // prettier-ignore
+    };
     const phrases = input.sections
       .filter((answered) => answered.section === key)
       .flatMap((answered) => answered.segments)
       .map((segment): DraftPhrase | null => {
         const text = closed(withoutLabel(input.restore(segment.text), title));
         if (text === '') return null;
+        // AS-471. A datum of the chart: only the vitals are written, and
+        // only with the figures they have.
+        const fact = chartOf(segment.source, chart);
+        if (fact) {
+          if (!WRITTEN_FROM_CHART.has(fact.kind)) return null;
+          return numbersMissingFrom(text, fact.text).length > 0
+            ? { text, fromMs: null, toMs: null, unsaid: true }
+            : fromChart(text, fact);
+        }
         const line = lineOf(segment.source, input.markers);
         const unsaid =
           !line ||
           datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
             0 || // prettier-ignore
           impressionNotSaid(text, line.text);
-        return unsaid
-          ? { text, fromMs: null, toMs: null, unsaid: true }
-          : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
+        if (unsaid) return { text, fromMs: null, toMs: null, unsaid: true };
+        // AS-472. The saved vitals, cited to a line that does not say them,
+        // are the chart's and not something said.
+        const notSaid = numbersMissingFrom(text, ownLines(line, input.markers));
+        if (vitals && notSaid.length > 0 && numbersMissingFrom(notSaid.join(' '), vitals.text).length === 0) {
+          return fromChart(text, vitals);
+        } // prettier-ignore
+        return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);
     if (phrases.length === 0) return [];
+    // AS-471. The saved vitals open their section.
+    const first = (phrase: DraftPhrase) => phrase.chart === CHART_LABELS.vitals;
+    const ordered = [...phrases.filter(first), ...phrases.filter((phrase) => !first(phrase))]; // prettier-ignore
     return [
       {
         section: key,
         title,
-        text: phrases
+        text: ordered
           .filter((phrase) => !phrase.unsaid)
           .map((phrase) => phrase.text)
           .join(' '),
-        phrases,
-        sources: sourcesOf(phrases),
+        phrases: ordered,
+        sources: [...sourcesOf(ordered), ...chartSourcesOf(cited)],
       },
     ];
   });
+}
+
+/** AS-470. A marker of the chart that was sent, or null: `F1`, `[F1]`. */
+function chartOf(
+  source: string | null,
+  chart: ReadonlyMap<string, ChartFact>,
+): ChartFact | null {
+  if (source === null) return null;
+  const marker = source
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toUpperCase();
+  return chart.get(marker) ?? null;
+}
+
+/** AS-471 (AS-020). Each row of the chart cited once. */
+function chartSourcesOf(cited: readonly ChartFact[]): SuggestionSource[] {
+  const rows = new Map<string, SuggestionSource>();
+  for (const { source } of cited) {
+    if (source) rows.set(`${source.table}:${source.id}`, { kind: 'chart', ...source }); // prettier-ignore
+  }
+  return [...rows.values()];
 }
 
 /** SC-091. A section none of whose phrases anybody said. */
