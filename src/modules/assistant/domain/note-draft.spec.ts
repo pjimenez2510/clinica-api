@@ -294,6 +294,32 @@ describe('readDraft — the impression and the next line, reviewed (AS-462, revi
   });
 });
 
+describe('readDraft — the denied impression, second review (AS-462)', () => {
+  const plan = (lines: string[], text: string) => {
+    const said = lines.map((line, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text: line })); // prettier-ignore
+    return readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source: 'L1' }] }], // prettier-ignore
+      markers: conversationOf(said).markers,
+      template,
+      restore: same,
+      said: lines.join('\n'),
+    })[0]!.phrases[0]!.unsaid;
+  };
+
+  it('AS-462 a denial before any word, or a «descartada» after, in the same clause is «Nadie lo dijo»', () => {
+    expect(plan(['su hipotiroidismo no está estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(true); // prettier-ignore
+    expect(plan(['Neumonía descartada por ahora'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
+    expect(plan(['No parece que se trate de una neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
+    expect(plan(['No se trata de una neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-462 a «no» of another clause, or a «no espere» of the warning signs, does not deny it', () => {
+    expect(plan(['cansancio fuerte no espere a la cita venga antes le resumo entonces hipotiroidismo', 'estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
+    expect(plan(['No hay duda: hipotiroidismo'], 'Impresión diagnóstica: hipotiroidismo.')).toBe(false); // prettier-ignore
+    expect(plan(['si sangra no espere venga, resumo cistitis aguda'], 'Impresión diagnóstica: cistitis aguda.')).toBe(false); // prettier-ignore
+  });
+});
+
 describe('readDraft — a scale said «N de M» counts only for its own phrase (AS-368)', () => {
   const said = [
     { startMs: 0, endMs: 4_000, text: 'Me duele como un peso, no es muy fuerte, como' },

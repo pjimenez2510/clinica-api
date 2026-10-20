@@ -4050,9 +4050,14 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   dentro de otra: «inestable» no es «estable»), en la línea citada **o en la
   siguiente cuando el reconocedor cortó la oración allí** (la citada termina
   sin punto y la siguiente empieza en minúscula), nunca más allá. SI falta
-  alguna, o SI a cuatro palabras o menos antes de la impresión se dice «no»
-  o «descart…» («no es», «no creo», «descartamos»), ENTONCES DEBERÁ marcarse
-  «Nadie lo dijo» como en AS-297.
+  alguna, o SI en la cláusula de alguna de ellas (cortada en «.», «;», «:»,
+  «,») se dice antes un «no» («no es», «no está», «no creo», «no parece»;
+  nunca el «no espere», «no deje», «no olvide» de un signo de alarma) o un
+  «descart…» antes o después («descartamos», «descartada»), ENTONCES DEBERÁ
+  marcarse «Nadie lo dijo» como en AS-297.
+  > Límite conocido (segunda revisión): una línea siguiente en minúscula
+  > que dice el paciente («diabetes también tengo doctor») se une a la
+  > citada; la transcripción no dice quién habla y no hay una regla segura.
   > Revisión clínica (20-10-2026): por subcadena y con cualquier línea
   > siguiente se creían «hipotiroidismo / está inestable» como «estable» y
   > «hipotiroidismo.» / «Paciente: … también tengo diabetes» como dos
