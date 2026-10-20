@@ -119,7 +119,9 @@ const folded = (text: string) =>
 function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const words = folded(said).split(/[^\p{L}]+/u).filter(Boolean);
+  const words = folded(said)
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
   const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
     .filter((word) => word.length >= 5);

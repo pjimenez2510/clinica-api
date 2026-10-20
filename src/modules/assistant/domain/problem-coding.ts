@@ -254,45 +254,74 @@ export function namedFirst<C extends OfferedCode>(
 }
 
 /**
- * AS-463. A phrase that presents a disease as already known and followed:
- * «hipotiroidismo estable», «bien controlada», «seguimiento de…», «sigue
- * con…», «control de…». Not a bare «control en 3 días», which books a visit.
+ * AS-463 (revisión clínica). Words of a reason for the visit that name no
+ * disease: «Paciente acude a control», «Control de embarazo», «Control de
+ * presión arterial» say a visit, not which disease is known.
  */
-const FOLLOWED =
-  /\b(?:estable|controlad[oa]s?|seguimiento|sigue con|continua con|control (?:de|del)\b)/;
-/** AS-463. A reason for the visit that presents it as a control. */
-const CONTROL_VISIT = /\b(?:control|seguimiento|sigue con)\b/;
-const CONTROL_WORDS = new Set(['control', 'seguimiento', 'sigue']);
-/** The six first letters: «tiroides» names «hipotiroidismo» (as AS-292). */
-const STEM = 6;
-const SHORTEST_NAMING_WORD = 5;
+const GENERIC = new Set(
+  (
+    'paciente acude acudir refiere control controles seguimiento sigue continua ' +
+    'presion arterial embarazo prenatal consulta chequeo revision general rutina ' +
+    'medico medica salud resultados examenes tratamiento'
+  ).split(' '),
+);
+/** AS-463. A disease said to be new is never «Subsecuente». */
+const SAID_NEW =
+  /\b(?:recien diagnosticad[oa]s?|nuev[oa]s?|debut|de novo|primera vez)\b/;
+/** AS-463. Before the disease: «seguimiento de», «control de (la)», «sigue con». Not «control del dolor». */
+const FOLLOWED_BEFORE = /(?:^| )(?:seguimiento de|control de|sigue con|continua con)(?: la| el| los| las)?$/; // prettier-ignore
+/** AS-463. After the disease, at most three words on: «estable», «(bien) controlado/a». */
+const FOLLOWED_AFTER = /^(?:estable|controlad[oa]s?)$/;
+const QUALIFIER_REACH = 3;
+
+/** Folded words, a plural «s» after a vowel dropped: «tiroides» stays, «diabetes» too. */
+const wordsOf = (text: string) =>
+  foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => (word.length > 5 ? word.replace(/(?<=[aeiou])s$/, '') : word)); // prettier-ignore
 
 /**
- * AS-463 (D-292 §2). «Subsecuente» for a diagnosis the note presents as a
- * disease already known: its own phrase says so, or the reason for the visit
- * is the control of that disease (a word of the reason names it). Per
- * diagnosis, as the RDACAA counts it: a new problem found in a control visit
- * gets no proposal. Null leaves it to the chart (EN-184), and the physician
- * changes either.
+ * AS-463 (D-292 §2; revisión clínica). «Subsecuente» for a diagnosis only
+ * when the note presents THAT disease as known: in its own stretch of the
+ * phrase —the clause that names it, cut at commas, «y» and full stops— with
+ * the qualifier attached to it («hipotiroidismo estable», «seguimiento de
+ * diabetes», «sigue con hipertensión»), or a reason for the visit that is the
+ * control of it by its own name («Control de hipotiroidismo»; generic words
+ * and shared roots do not count: «Control de la tiroides» is not a nodule's).
+ * A disease said new, or anything in doubt, gets no proposal: null leaves it
+ * to the chart (EN-184), the strong signal, and the physician changes either.
  */
 export function followUpOccurrence(input: {
   problem: string;
   quote: string;
   sections: readonly { key: string; text: string }[];
 }): 'SUBSEQUENT' | null {
-  if (FOLLOWED.test(foldText(input.quote))) return 'SUBSEQUENT';
-  const reason = foldText(
-    input.sections.find((section) => section.key === 'motivoConsulta')?.text ?? '', // prettier-ignore
+  const named = new Set(
+    wordsOf(input.problem).filter((word) => word.length >= 5 && !GENERIC.has(word)), // prettier-ignore
   );
-  if (!CONTROL_VISIT.test(reason)) return null;
-  const named = foldText(`${input.problem} ${input.quote}`);
-  const namesIt = reason
-    .split(/[^\p{L}]+/u)
-    .filter(
-      (word) => word.length >= SHORTEST_NAMING_WORD && !CONTROL_WORDS.has(word),
-    ) // prettier-ignore
-    .some((word) => named.includes(word.slice(0, STEM)));
-  return namesIt ? 'SUBSEQUENT' : null;
+  if (named.size === 0) return null;
+  const clauses = foldText(input.quote).split(/[,;:.]| y | e /);
+  let own = false;
+  for (const clause of clauses) {
+    const words = wordsOf(clause);
+    const at = words.findIndex((word) => named.has(word));
+    if (at < 0) continue;
+    own = true;
+    if (SAID_NEW.test(clause)) return null;
+    const last = words.length - 1 - [...words].reverse().findIndex((word) => named.has(word)); // prettier-ignore
+    const after = words.slice(last + 1, last + 1 + QUALIFIER_REACH);
+    const qualified = after.findIndex((word) => FOLLOWED_AFTER.test(word));
+    if (qualified >= 0 && after[qualified - 1] !== 'no') return 'SUBSEQUENT';
+    if (FOLLOWED_BEFORE.test(words.slice(Math.max(0, at - 3), at).join(' '))) return 'SUBSEQUENT'; // prettier-ignore
+  }
+  if (!own) return null;
+  const reason = foldText(input.sections.find((section) => section.key === 'motivoConsulta')?.text ?? ''); // prettier-ignore
+  const object = /(?:control|seguimiento) de (?:la |el |los |las )?([^,;.]+)|sigue con ([^,;.]+)/.exec(reason); // prettier-ignore
+  const controlled = wordsOf(object?.[1] ?? object?.[2] ?? '').filter(
+    (word) => word.length >= 5 && !GENERIC.has(word),
+  );
+  return controlled.some((word) => named.has(word)) ? 'SUBSEQUENT' : null;
 }
 
 /** AS-267. Chapter XVIII of the ICD-10: symptoms, signs and abnormal findings. */

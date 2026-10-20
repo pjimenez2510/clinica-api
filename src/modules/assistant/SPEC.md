@@ -4055,22 +4055,29 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > / «estable». Sin la línea siguiente, la impresión se quitaba y la
   > codificación tomaba el motivo (E07.9 en vez de la enfermedad dicha).
 
-- **AS-463** (D-292 §2) — CUANDO se muestre un diagnóstico propuesto cuya
-  frase lo presenta como enfermedad ya conocida («estable», «controlado/a»,
-  «seguimiento», «sigue con», «continúa con», «control de…»), o cuyo
-  **motivo de consulta** la presenta como control («control»,
-  «seguimiento», «sigue con») y nombra esa enfermedad (una palabra de cinco
-  letras o más cuyas seis primeras están en el problema o su frase:
-  «tiroides» en «hipotiroidismo»), el sistema DEBERÁ proponerlo con
-  condición «Subsecuente» (`occurrence: SUBSEQUENT`); si no, `null`, y la
-  condición la propone la ficha (EN-184: «Subsecuente» si el código ya está
-  en sus diagnósticos anteriores, si no «Primera vez»). Un problema nuevo
-  en una consulta de control NO DEBERÁ proponerse «Subsecuente» por ella,
-  ni un «control en 3 días» del plan. El médico DEBERÁ poder cambiarlo
-  (EN-215).
+- **AS-463** (D-292 §2; revisión clínica del 20-10-2026) — CUANDO se
+  muestre un diagnóstico propuesto, el sistema DEBERÁ proponerlo con
+  condición «Subsecuente» (`occurrence: SUBSEQUENT`) SÓLO SI la nota
+  presenta **esa** enfermedad como ya conocida: en su propio tramo de la
+  frase —la cláusula que la nombra, cortada en comas, «y» y puntos— con el
+  calificativo pegado a ella («hipotiroidismo estable», «bien controlada»,
+  «seguimiento de diabetes», «control de la hipertensión», «sigue con…»), o
+  un motivo de consulta que es el control de ella **por su nombre**
+  («Control de hipotiroidismo»). NO DEBERÁN contar las palabras genéricas
+  del motivo («paciente», «acude», «control», «presión», «arterial»,
+  «embarazo»…), una raíz compartida («tiroides» no es «nódulo tiroideo»),
+  un calificativo de otra cláusula («hipotiroidismo estable y cistitis
+  aguda», «Neumonía…, paciente estable»), «control del dolor»,
+  «seguimiento en 3 días», un «no controlada» ni una enfermedad dicha nueva
+  («recién diagnosticada», «nuevo»). Si no, `null`. La pantalla DEBERÁ
+  preguntar siempre a la ficha (EN-184), que es la señal fuerte: con el
+  código en un diagnóstico anterior, «Subsecuente»; sin nada en la ficha,
+  lo que diga la nota; si tampoco, «Primera vez». Antes del toque, la
+  tarjeta DEBERÁ decir «Subsecuente — cámbielo si es nuevo». El médico
+  DEBERÁ poder cambiarlo (EN-215).
   > Por diagnóstico y no por consulta, como lo cuenta el RDACAA
   > (`DiagnosisOccurrence` en el esquema): una cistitis encontrada en el
-  > control de la tiroides es de primera vez.
+  > control de la tiroides es de primera vez. Ante la duda, «Primera vez».
 
 - **AS-464** — «Podría preguntar» NO DEBERÁ proponer una pregunta que el
   médico ya hizo en la conversación, aunque no se oiga la respuesta: el
