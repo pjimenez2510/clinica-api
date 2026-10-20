@@ -21,7 +21,7 @@ import {
   SURVIVING_CHART_ALLERGY_READER,
   type SurvivingChartAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
-import type { ChartContext } from '../domain/chart-context';
+import type { ChartContext, SavedVitals } from '../domain/chart-context';
 
 import { earlierDiagnoses } from './earlier-diagnoses';
 import {
@@ -71,6 +71,11 @@ export class ChartContextService {
       history: history.map(({ kind, description, relative }) => ({ kind, description, relative })), // prettier-ignore
       diagnoses,
     };
+  }
+
+  /** AS-471 (revisión clínica G2). The vitals of the attention in force now. */
+  vitalsOf(encounterId: string): Promise<SavedVitals | null> {
+    return this.vitals.savedFor(encounterId);
   }
 
   /** AS-474. The codes of earlier attentions within `sites`, named by the catalogue. */

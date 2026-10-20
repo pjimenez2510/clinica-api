@@ -59,7 +59,17 @@ export class SuggestionService {
    * (D-243 §5), takes `saved` from the caller.
    */
   accept(
-    request: { suggestionId: string; recordId: string; saved?: string },
+    request: {
+      suggestionId: string;
+      recordId: string;
+      saved?: string;
+      /**
+       * AS-471 (revisión clínica G2). What the proposal says now, when part
+       * of it is written again from the record (the vitals in force): the
+       * distance is measured against what the screen showed.
+       */
+      proposed?: string;
+    },
     requester: SuggestionRequester,
   ): Promise<SuggestionView> {
     return this.store.decide(
@@ -72,7 +82,11 @@ export class SuggestionService {
       (suggestion, stored) => {
         const saved = stored ?? request.saved;
         if (saved === undefined) throw new SuggestionInvalidError('saved');
-        return decisionOf(suggestion, {
+        const shown =
+          request.proposed === undefined
+            ? suggestion
+            : { ...suggestion, proposal: { ...suggestion.proposal, text: request.proposed } }; // prettier-ignore
+        return decisionOf(shown, {
           outcome: 'accept',
           recordId: request.recordId,
           saved,

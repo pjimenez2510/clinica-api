@@ -18,6 +18,11 @@ const phraseSchema = z.object({
    * registered, never said. Null when the conversation backs it.
    */
   chart: z.string().nullable(),
+  /**
+   * AS-471 (revisión clínica I2). Said and saved disagree: shown marked, not
+   * in `text`, until the physician chooses.
+   */
+  conflict: z.boolean(),
 });
 
 const sectionSchema = z.object({

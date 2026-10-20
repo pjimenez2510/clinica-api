@@ -253,19 +253,25 @@ class World {
       return Promise.resolve(views);
     },
     ofEncounter: () => Promise.resolve(this.suggestions),
-    accept: (request: { suggestionId: string; recordId: string }) =>
+    accept: (request: {
+      suggestionId: string;
+      recordId: string;
+      proposed?: string;
+    }) =>
+      // prettier-ignore
       this.decide(request.suggestionId, {
         outcome: 'accept',
         recordId: request.recordId,
         saved: this.noteContent[String(this.suggestions.find((s) => s.id === request.suggestionId)!.proposal.section)] ?? '', // prettier-ignore
-      }),
+      }, request.proposed),
     discard: (suggestionId: string) =>
       this.decide(suggestionId, { outcome: 'discard' }),
   } as unknown as SuggestionService;
 
-  private decide(id: string, verdict: SuggestionVerdict) {
+  private decide(id: string, verdict: SuggestionVerdict, proposed?: string) {
     const index = this.suggestions.findIndex((s) => s.id === id);
-    const decision = decisionOf(this.suggestions[index]!, verdict);
+    const current = this.suggestions[index]!;
+    const decision = decisionOf(proposed === undefined ? current : { ...current, proposal: { ...current.proposal, text: proposed } }, verdict); // prettier-ignore
     this.suggestions[index] = { ...this.suggestions[index]!, ...decision, decidedBy: DOCTOR, decidedAt: new Date(this.clock) }; // prettier-ignore
     return Promise.resolve(this.suggestions[index]);
   }
@@ -297,6 +303,7 @@ class World {
       this.chartSites.push(sites);
       return Promise.resolve(this.chartRecords);
     },
+    vitalsOf: () => Promise.resolve(this.chartRecords.vitals?.values ?? null),
   } as unknown as ChartContextService;
 
   /** AS-161, AS-169 (A3). The site switch and the authorization to record. */
@@ -1053,11 +1060,32 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     const overview = await service.overview(ENCOUNTER, doctor);
     const shown = Object.fromEntries(overview.sections.map((each) => [each.section, each.phrases])); // prettier-ignore
     expect(shown.examenFisico).toEqual([
-      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención' }, // prettier-ignore
+      { text: 'Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: false, chart: 'Signos de la atención', conflict: false }, // prettier-ignore
     ]);
     // A phrase of the conversation says so too: `chart` is null, never absent.
     expect(shown.motivoConsulta).toEqual([
-      { text: 'Dolor de garganta.', fromMs: 0, toMs: 6_000, unsaid: false, chart: null }, // prettier-ignore
+      { text: 'Dolor de garganta.', fromMs: 0, toMs: 6_000, unsaid: false, chart: null, conflict: false }, // prettier-ignore
     ]);
+  });
+
+  it('AS-471 G2 vitals corrected after the draft: the screen and the acceptance get the vitals in force', async () => {
+    const world = new World();
+    world.note!.sections.push({ key: 'examenFisico', title: 'Examen físico regional', help: '', kind: 'TEXT' }); // prettier-ignore
+    world.chartRecords = { ...EMPTY_CHART, vitals: { encounterId: ENCOUNTER, values: VITALS_ROW } }; // prettier-ignore
+    world.answer = { sections: [{ section: 'examenFisico', segments: [{ text: 'PA', source: 'F1' }] }] }; // prettier-ignore
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    // EN-143. The nurse corrects the pressure after the draft was written.
+    world.chartRecords = { ...EMPTY_CHART, vitals: { encounterId: ENCOUNTER, values: { ...VITALS_ROW, systolicBp: 128, diastolicBp: 82 } } }; // prettier-ignore
+    const overview = await service.overview(ENCOUNTER, doctor);
+    const exam = overview.sections.find((each) => each.section === 'examenFisico')!; // prettier-ignore
+    expect(exam.text).toBe('Signos registrados en la atención: PA 128/82 mmHg, FC 64 lpm.'); // prettier-ignore
+
+    world.noteContent = { examenFisico: exam.text };
+    await service.accept({ encounterId: ENCOUNTER, suggestionId: exam.id, noteId: NOTE }, doctor); // prettier-ignore
+    // Accepted as shown: at distance 0 from the vitals in force, not the old ones.
+    expect(world.suggestions.find((each) => each.id === exam.id)).toMatchObject({ status: 'ACCEPTED', distance: 0 }); // prettier-ignore
   });
 });

@@ -298,13 +298,41 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
 
     const exam = overview.sections.find((each) => each.section === 'examenFisico')!; // prettier-ignore
     expect(exam.phrases[0]).toMatchObject({ fromMs: null, unsaid: false, chart: 'Signos de la atención' }); // prettier-ignore
-    expect(exam.phrases[0]!.text).toContain('presión arterial 118/76 mmHg');
-    expect(exam.phrases[0]!.text).toContain('temperatura 37.9 °C');
-    expect(exam.text.startsWith('Signos de la atención:')).toBe(true);
+    // C1. Written by the server from the row, headed with where it comes from.
+    expect(exam.phrases[0]!.text).toBe('Signos registrados en la atención: PA 118/76 mmHg, FC 72 lpm, T 37.9 °C.'); // prettier-ignore
+    expect(exam.text.startsWith('Signos registrados en la atención:')).toBe(
+      true,
+    );
     const kept = await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: exam.id } }); // prettier-ignore
     expect(kept.sources).toContainEqual({ kind: 'chart', table: 'encounter_vitals', id: encounterId }); // prettier-ignore
     // AS-095. One EXPORT for the conversation and the chart together.
     expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, resourceType: 'assistant_note_draft_reading', action: 'EXPORT' } })).toBe(1); // prettier-ignore
+  });
+
+  it('AS-471 G2 vitals corrected after the draft (EN-143): the draft shows and the note gets the vitals in force', async () => {
+    await prisma.encounterVitals.create({
+      data: { encounterId, systolicBp: 118, diastolicBp: 76, recordedById: doctor.userId }, // prettier-ignore
+    });
+    const first = await drafted();
+    const before = first.sections.find((each) => each.section === 'examenFisico')!; // prettier-ignore
+    expect(before.phrases[0]!.text).toContain('PA 118/76 mmHg');
+
+    // The correction: the author stays, who corrected and when are stamped.
+    await prisma.encounterVitals.update({
+      where: { encounterId },
+      data: { systolicBp: 132, diastolicBp: 84, correctedById: doctor.userId, correctedAt: new Date() }, // prettier-ignore
+    });
+    const now = (await get(encounterId, doctor.token).expect(200)).body as Overview; // prettier-ignore
+    const exam = now.sections.find((each) => each.section === 'examenFisico')!;
+    expect(exam.phrases[0]!.text).toBe('Signos registrados en la atención: PA 132/84 mmHg.'); // prettier-ignore
+    expect(exam.text).not.toContain('118/76');
+
+    await saveSection('examenFisico', exam.text);
+    await post(encounterId, `/sections/${exam.id}/accept`, doctor.token, { noteId }).expect(200); // prettier-ignore
+    const note = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    expect((note.content as Record<string, string>).examenFisico).toContain('PA 132/84 mmHg'); // prettier-ignore
+    // Accepted at distance 0 from what was shown: the vitals in force.
+    expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: exam.id } })).toMatchObject({ status: 'ACCEPTED' }); // prettier-ignore
   });
 
   it('AS-086 AS-260 the same stretch is drafted once however many times it is asked for, and its chart read once', async () => {
