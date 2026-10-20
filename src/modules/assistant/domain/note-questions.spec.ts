@@ -309,8 +309,12 @@ describe('a question the physician already asked (AS-464)', () => {
 
   it('AS-464 a question asked in the conversation is not proposed again, even with its answer lost', () => {
     expect(askedInConversation('¿Tiene alguna otra enfermedad como presión alta o diabetes?', said)).toBe(true); // prettier-ignore
-    expect(askedInConversation('¿Fuma o consume bebidas alcohólicas?', said)).toBe(true); // prettier-ignore
-    expect(askedInConversation('¿Tiene algún familiar con problemas de tiroides u otra enfermedad importante?', said)).toBe(true); // prettier-ignore
+    // Segunda revisión: a next line without «?» is not the question going on,
+    // so what L44 asks with no mark is left to the prompt (`c3-questions-2`).
+    expect(askedInConversation('¿Fuma o consume bebidas alcohólicas?', said)).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Tiene algún familiar con problemas de tiroides u otra enfermedad importante?', said)).toBe(false); // prettier-ignore
+    // Control: the question L43 asks, with its mark, is asked.
+    expect(askedInConversation('¿Alguien en su familia tiene problemas de tiroides?', said)).toBe(true); // prettier-ignore
   });
 
   it('AS-464 control: a question nobody asked is kept, even if its words were in an answer', () => {
@@ -332,7 +336,7 @@ describe('a question the physician already asked (AS-464)', () => {
       discarded: [],
       restore: (text) => text,
     });
-    expect(kept.map((each) => each.text)).toEqual(['¿Desde hace cuánto tiempo toma la levotiroxina?']); // prettier-ignore
+    expect(kept.map((each) => each.text)).toEqual(['¿Fuma o consume bebidas alcohólicas?', '¿Desde hace cuánto tiempo toma la levotiroxina?']); // prettier-ignore
   });
 });
 
@@ -361,5 +365,22 @@ describe('a question asked, as the clinical review read it (AS-464)', () => {
     expect(askedInConversation('¿Qué antibiótico le dio ronchas?', said)).toBe(false); // prettier-ignore
     const known = lines('¿Ha tenido algún problema con la anestesia?', 'que yo sepa no, pero me operaron de apendicitis'); // prettier-ignore
     expect(askedInConversation('¿Lo operaron de apendicitis?', known)).toBe(false); // prettier-ignore
+  });
+});
+
+describe('a question asked, second review (AS-464)', () => {
+  const lines = (...texts: string[]): TranscriptLine[] =>
+    texts.map((text, at) => ({ startMs: at * 3_000, endMs: at * 3_000 + 2_500, text })); // prettier-ignore
+
+  it('AS-464 «otro» asks for something more, and «médico» is not «medicamento»', () => {
+    expect(askedInConversation('¿Toma algún otro medicamento?', lines('¿Qué medicación toma para la presión?', 'Losartán.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Tiene alguna otra enfermedad?', lines('¿Tiene alguna enfermedad del corazón?', 'No.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Qué medicamento le cambiaron?', lines('¿Algún otro médico le ha cambiado algo?', 'Sí.'))).toBe(false); // prettier-ignore
+  });
+
+  it('AS-464 a next line with no question mark is not the question going on', () => {
+    expect(askedInConversation('¿Ha tenido fiebre?', lines('¿Ha tenido tos?', 'fiebre no doctor tampoco'))).toBe(false); // prettier-ignore
+    // Control: a question cut by the recogniser, its second half with its mark.
+    expect(askedInConversation('¿Ha tenido fiebre o tos?', lines('¿Ha tenido fiebre', 'o tos?'))).toBe(true); // prettier-ignore
   });
 });

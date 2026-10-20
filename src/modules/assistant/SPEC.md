@@ -4105,10 +4105,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (AS-276, el criterio de `sameWords`), comparadas por sus cinco primeras
   letras y con una lista cerrada de sinónimos legos («azúcar»/«diabetes»,
   «toma»/«consume», «bebidas»/«alcohol»), están en una pregunta de la
-  transcripción. Una pregunta de la transcripción DEBERÁ ser su línea hasta
-  el último «?» (entera con un «¿» sin cerrar), más la siguiente sólo
-  cuando el reconocedor la cortó allí (empieza en minúscula, no termina una
-  frase y no es una respuesta: «sí…», «no…», «que yo sepa…»). Las
+  transcripción. «otro/otra» cuenta como palabra con contenido (pide algo
+  más) y las palabras de raíz ambigua se comparan enteras («médico» no es
+  «medicamento»). Una pregunta de la transcripción DEBERÁ ser su línea
+  hasta el último «?» (entera con un «¿» sin cerrar), más la siguiente
+  hasta su último «?» sólo cuando el reconocedor la cortó allí (empieza en
+  minúscula, **lleva «¿» o «?»** y no es una respuesta: «sí…», «no…», «que
+  yo sepa…»; segunda revisión). Las
   preguntas sobre **alergias** y **embarazo** NUNCA DEBERÁN filtrarse (a qué
   medicamento, una que preguntó el paciente, confirmar lo de la ficha).
   > En la consulta de prueba, «¿Fuma o toma alcohol?» y «¿Y en su familia…?»

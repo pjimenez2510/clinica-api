@@ -121,19 +121,32 @@ const NEVER_FILTERED = /^(?:alerg|ronch|reacc|embar|gesta)/;
 /** AS-464. A line that answers: «sí, …», «no, …», «que yo sepa…». */
 const ANSWERS = /^(?:si|no|que yo sepa|nunca|ninguno|ninguna|claro|creo que)\b/;
 
+/** AS-464 (segunda revisión). «otro medicamento» asks for one more: not empty here. */
+const ASKS_MORE = new Set(['otro', 'otra', 'otros', 'otras']);
+/** AS-464 (segunda revisión). Stems that join different words: «médico», «medicamento». Compared whole. */
+const AMBIGUOUS_STEM = new Set(['medic']);
+
 const stemsOf = (text: string) =>
-  [...questionWords(text)]
-    .filter((word) => !ASKED_EMPTY.has(word))
-    .map((word) => word.slice(0, ASKED_STEM))
+  questionKey(text)
+    .split(' ')
+    .filter((word) => word.length > 1 && !ASKED_EMPTY.has(word))
+    .filter((word) => ASKS_MORE.has(word) || !EMPTY_WORDS.has(word))
+    .map((word) =>
+      word.length > 4 ? word.replace(/(?<=[aeiou])s$/, '') : word,
+    ) // prettier-ignore
+    .map((word) => {
+      const stem = word.slice(0, ASKED_STEM);
+      return AMBIGUOUS_STEM.has(stem) ? word : stem;
+    })
     .map((stem) => SAME_STEM[stem] ?? stem);
 
 /**
  * AS-464. What the physician asked in each question of the conversation: the
  * line up to its last «?» (or whole, with a «¿» the recogniser did not
- * close), and the next line when the recogniser cut the question there —
- * it starts in lower case, does not end a sentence and does not answer
- * («…de tiroides?» / «o alguna enfermedad importante… fuma o toma alcohol»;
- * never «sí, con un antibiótico»).
+ * close), and the next line, up to its last «?», when the recogniser cut
+ * the question there — it starts in lower case, carries a «¿» or a «?» and
+ * does not answer («¿Ha tenido fiebre» / «o tos?»; never «sí, con un
+ * antibiótico», nor «fiebre no doctor tampoco», segunda revisión).
  */
 function questionsAsked(lines: readonly TranscriptLine[]): string[] {
   return lines.flatMap((line, at) => {
@@ -144,9 +157,10 @@ function questionsAsked(lines: readonly TranscriptLine[]): string[] {
     const next = lines[at + 1]?.text.trim() ?? '';
     const cut =
       /^\p{Ll}/u.test(next) &&
-      !/[.!?…]$/.test(next) &&
+      /[¿?]/.test(next) &&
       !ANSWERS.test(questionKey(next));
-    return [cut ? `${asked} ${next}` : asked];
+    const more = next.lastIndexOf('?') < 0 ? next : next.slice(0, next.lastIndexOf('?') + 1); // prettier-ignore
+    return [cut ? `${asked} ${more}` : asked];
   });
 }
 
