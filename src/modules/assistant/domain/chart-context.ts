@@ -114,12 +114,16 @@ export function chartFacts(context: ChartContext): ChartFact[] {
   if (history.length > 0) {
     worded.push({ kind: 'history', text: history.join('; '), terms: named });
   }
+  const coded = context.diagnoses.flatMap(({ code, display }) => [
+    codeTerm(code),
+    ...meaningful(display),
+  ]);
   const diagnoses = context.diagnoses.map(
     ({ code, display, times }) =>
       `${flat(code)} ${flat(display)} (en ${times} ${times === 1 ? 'atención' : 'atenciones'})`, // prettier-ignore
   );
   if (diagnoses.length > 0) {
-    worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), terms: [] }); // prettier-ignore
+    worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), terms: coded }); // prettier-ignore
   }
   return worded.map((each, index) => ({
     marker: `F${index + 1}`,
@@ -179,6 +183,48 @@ const words = (text: string) => fold(text).split(/[^\p{L}]+/u).filter(Boolean); 
 
 /** AS-472. «alergia», «alérgica», «alérgico». */
 const ALLERGY = 'alergi';
+
+/**
+ * AS-472 (tercera revisión). Words that name nothing of the chart on their
+ * own: a phrase may say them without its line.
+ */
+const EMPTY_WORDS = new Set(
+  (
+    'antecedente antecedentes personal personales familiar familiares tipo ' +
+    'del las los con sin por para una uno unos unas que desde hace ' +
+    'madre padre hermano hermana hijo hija abuelo abuela tio tia ' +
+    'arterial cronico cronica agudo aguda leve moderado moderada severo severa grave ' +
+    'enfermedad trastorno especificado especificada especificados especificadas ' +
+    'mencion complicacion complicaciones otro otra otros otras primaria secundaria ' +
+    'paciente conocido conocida'
+  ).split(' '),
+);
+
+/** AS-472. A word's root, so «hipertensa» and «diabético» meet the chart. */
+const rootOf = (word: string) =>
+  word.slice(0, Math.min(6, Math.max(4, word.length - 2)));
+
+/** AS-472. The roots of the words of a datum that name something. */
+function meaningful(text: string): string[] {
+  return words(text)
+    .filter((word) => word.length >= 4 && !EMPTY_WORDS.has(word))
+    .map(rootOf);
+}
+
+/** AS-472 (tercera revisión P1-1). A CIE-10 code by its category: «I10.X» is «#i10». */
+const codeTerm = (code: string) => `#${fold(code).slice(0, 3)}`;
+
+/** The CIE-10 categories a text writes: «(I10)», «E11.9». */
+const codesOf = (text: string) =>
+  [...fold(text).matchAll(/(?<![a-z\d])([a-z]\d{2})(?:\.[\dx])?(?![\d])/g)].map((match) => `#${match[1]!}`); // prettier-ignore
+
+/** Whether a text says a term: a code, or a word that starts with the root. */
+function says(
+  term: string,
+  text: { joined: string; codes: readonly string[] },
+): boolean {
+  return term.startsWith('#') ? text.codes.includes(term) : text.joined.includes(` ${term}`); // prettier-ignore
+}
 
 /** AS-470. The saved vitals in one line, with their units; null with none. */
 function vitalsText(values: SavedVitals): string | null {
@@ -305,11 +351,11 @@ export function chartNotSaid(
     ({ sign, value }) => !heard.some((each) => each.sign === sign && close(sign, each.value, value)), // prettier-ignore
   );
   if (measured) return true;
-  const said = ` ${words(own).join(' ')} `;
-  const written = ` ${words(phrase).join(' ')} `;
+  const said = { joined: ` ${words(own).join(' ')} `, codes: codesOf(own) };
+  const written = { joined: ` ${words(phrase).join(' ')} `, codes: codesOf(phrase) }; // prettier-ignore
   return facts
     .flatMap((fact) => fact.terms)
-    .some((term) => written.includes(` ${term}`) && !said.includes(` ${term}`));
+    .some((term) => says(term, written) && !says(term, said));
 }
 
 /** Converted units round: within a tenth of a kilo, half a centimetre. */

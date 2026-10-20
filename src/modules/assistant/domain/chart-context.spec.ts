@@ -127,7 +127,7 @@ describe('chartFacts (AS-470)', () => {
     expect(facts.map((fact) => fact.terms)).toEqual([
       ['alergi', 'amoxicilina', 'latex'],
       ['asma', 'hipertension'],
-      [],
+      ['#e03', 'hipoti', '#j03', 'amigda'],
     ]);
   });
 
@@ -261,5 +261,28 @@ describe('chartNotSaid (AS-472, segunda revisión clínica)', () => {
 
   it('AS-475 without the chart nothing is held', () => {
     expect(chartNotSaid('FC 64 lpm. Niega alergias.', 'Vengo al control.', [])).toBe(false); // prettier-ignore
+  });
+});
+
+describe('chartNotSaid — the earlier diagnoses (AS-472, tercera revisión P1-1)', () => {
+  const facts = chartFacts(
+    chart({
+      diagnoses: [
+        {
+          code: 'I10.X',
+          display: 'Hipertensión esencial (primaria)',
+          times: 3,
+        },
+        { code: 'E11.9', display: 'Diabetes mellitus no insulinodependiente, sin mención de complicación', times: 2 }, // prettier-ignore
+      ],
+    }),
+  );
+
+  it('AS-472 P1-1 a diagnosis of the chart, by its code or its name, the line does not say', () => {
+    expect(chartNotSaid('Paciente con hipertensión esencial (I10) y E11.9 acude a control.', 'vengo al control del azúcar', facts)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Control de E11.9.', 'vengo al control del azúcar', facts)).toBe(true); // prettier-ignore
+    // Control: what the line does say.
+    expect(chartNotSaid('Acude a control de la diabetes.', 'vengo al control de la diabetes', facts)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Acude a control.', 'vengo al control del azúcar', facts)).toBe(false); // prettier-ignore
   });
 });
