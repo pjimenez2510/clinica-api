@@ -116,6 +116,22 @@ describe('the sentence that asks for an exam (AS-103)', () => {
     }
   });
 
+  it('AS-465 an exam asked today to be done before the next visit is kept; one left for the next visit is not', () => {
+    const asked = [
+      ['Se solicita examen de sangre TSH de control para realizarse unos días antes de la próxima cita.', 'examen de sangre TSH'], // prettier-ignore
+      ['Glucosa en ayunas, hacerla antes del próximo control.', 'Glucosa en ayunas'], // prettier-ignore
+    ] as const;
+    for (const [text, quote] of asked) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toHaveLength(1);
+    }
+    // Control: the next visit itself, as before (review G1).
+    for (const [text, quote] of [['TSH en la próxima cita.', 'TSH en la próxima cita'], ['Perfil lipídico en el próximo control.', 'Perfil lipídico']] as const) { // prettier-ignore
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toEqual([]);
+    }
+  });
+
   it('AS-103 a request that only shares a word with a denial is kept: «ya que tiene», and the clause after a result (review 3)', () => {
     const asked = [
       [

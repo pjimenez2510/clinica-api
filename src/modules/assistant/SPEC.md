@@ -4067,6 +4067,19 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > se preguntaron, el reconocedor perdió las respuestas cortas y el
   > asistente las volvió a proponer.
 
+- **AS-465** — Al volver a pedir exámenes, SI la lectura no propone ninguno
+  nuevo y quedan propuestas sin decidir a la vista, ENTONCES el aviso DEBERÁ
+  decir «Los exámenes pedidos ya están propuestos arriba», no «El asistente
+  no encontró exámenes pedidos con su frase» (que queda para cuando no hay
+  ninguna). Y la barrera de AS-103 NO DEBERÁ tener por «para después» un
+  examen pedido hoy para hacerse **antes de** la próxima visita («…para
+  realizarse unos días antes de la próxima cita», «antes del próximo
+  control»); «en la próxima cita» y «en el próximo control» siguen
+  descartándose (revisión G1).
+  > En la consulta de prueba el aviso no venía de un examen ya propuesto: la
+  > barrera descartaba la frase de la TSH por «próxima cita», y el médico
+  > leyó «no encontró» como «no se escuchó».
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -4243,6 +4256,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-465 | Unitario de la barrera (antes de la próxima cita, frente a en la próxima cita); componente del aviso en la web |
 | AS-464 | Unitario del dominio con una transcripción sintética como la de la consulta de prueba (la pregunta hecha con la respuesta perdida, la que siguió en la línea siguiente, la que nadie hizo aunque sus palabras estén en una respuesta) y del prompt |
 | AS-463 | Unitario del dominio (la frase, el motivo que nombra la enfermedad, el problema nuevo en un control, el «control en 3 días») y del servicio; componente del panel en la web (el toque registra «Subsecuente») |
 | AS-280 | Unitario del lector de números, con los falsos positivos |

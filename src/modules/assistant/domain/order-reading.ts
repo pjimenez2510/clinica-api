@@ -112,6 +112,14 @@ const NOT_TODAY: readonly RegExp[] = [
 ];
 
 /**
+ * AS-465. «…para realizarse unos días antes de la próxima cita»: asked today,
+ * to be done before the next visit. Not the later visit of `NOT_TODAY`, which
+ * leaves the exam for then («en el próximo control»).
+ */
+const BEFORE_NEXT_VISIT =
+  /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
+
+/**
  * In the clause of the phrase (between commas, colons or semicolons): a
  * result brought or reported, an exam done before, one the patient has.
  * Only the clause, so «Trae EMO normal, se solicita urocultivo» still asks
@@ -143,7 +151,8 @@ export function deniedIn(
   named?: string,
 ): boolean {
   const folded = foldText(sentence);
-  if (NOT_TODAY.some((pattern) => pattern.test(folded))) return true;
+  const today = folded.replace(BEFORE_NEXT_VISIT, ' ');
+  if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
     .find((words) => words.length >= 3 && folded.includes(words));
