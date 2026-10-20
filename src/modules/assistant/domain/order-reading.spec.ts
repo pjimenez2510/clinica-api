@@ -126,7 +126,11 @@ describe('the sentence that asks for an exam (AS-103)', () => {
       expect(backed.kept, text).toHaveLength(1);
     }
     // Control: the next visit itself, as before (review G1).
-    for (const [text, quote] of [['TSH en la próxima cita.', 'TSH en la próxima cita'], ['Perfil lipídico en el próximo control.', 'Perfil lipídico']] as const) { // prettier-ignore
+    for (const [text, quote] of [
+      ['TSH en la próxima cita.', 'TSH en la próxima cita'],
+      ['Perfil lipídico en el próximo control.', 'Perfil lipídico'],
+    ] as const) {
+      // prettier-ignore
       const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
       expect(backed.kept, text).toEqual([]);
     }

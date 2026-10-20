@@ -288,7 +288,9 @@ export function followUpOccurrence(input: {
   const named = foldText(`${input.problem} ${input.quote}`);
   const namesIt = reason
     .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= SHORTEST_NAMING_WORD && !CONTROL_WORDS.has(word)) // prettier-ignore
+    .filter(
+      (word) => word.length >= SHORTEST_NAMING_WORD && !CONTROL_WORDS.has(word),
+    ) // prettier-ignore
     .some((word) => named.includes(word.slice(0, STEM)));
   return namesIt ? 'SUBSEQUENT' : null;
 }

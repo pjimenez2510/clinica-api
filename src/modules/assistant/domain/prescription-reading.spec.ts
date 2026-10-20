@@ -644,8 +644,10 @@ describe('the warning signs and the advice the note writes (AS-466)', () => {
     'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo. ' +
     'Control en 3 meses. Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.';
   const sections = [{ key: 'planTratamiento', text: plan }];
-  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
-    backedAdvice({ read, cleared: plan, sections, restore: (t) => t });
+  const advice = (read: {
+    warningSigns: string[];
+    recommendations: string[];
+  }) => backedAdvice({ read, cleared: plan, sections, restore: (t) => t });
 
   it('AS-466 proposes the warning signs and the advice with the phrases of the note they come from', () => {
     const proposed = advice({

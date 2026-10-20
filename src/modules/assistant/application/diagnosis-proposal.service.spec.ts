@@ -729,7 +729,14 @@ describe('DiagnosisProposalService — the code named first (AS-369)', () => {
 });
 
 describe('DiagnosisProposalService — «Subsecuente» in a control (AS-463)', () => {
-  const visit = (motivo: string, plan: string, problem: string, quote: string, code: string) => { // prettier-ignore
+  const visit = (
+    motivo: string,
+    plan: string,
+    problem: string,
+    quote: string,
+    code: string,
+  ) => {
+    // prettier-ignore
     const reader = context({
       consultationNote: () =>
         Promise.resolve({

@@ -216,14 +216,19 @@ function noteOf(prompt: string): string {
 }
 
 /** AS-466. What makes a sentence of the plan a warning sign, or advice. */
-const WARNING = /\b(?:regres\p{L}*|acud\p{L}*|vuelv\p{L}*|emergencia\p{L}*|si presenta)\b/iu;
-const ADVICE = /\b(?:reposo|l[ií]quidos|dieta|abundante\p{L}*|hidrataci[oó]n)\b/iu;
+const WARNING =
+  /\b(?:regres\p{L}*|acud\p{L}*|vuelv\p{L}*|emergencia\p{L}*|si presenta)\b/iu;
+const ADVICE =
+  /\b(?:reposo|l[ií]quidos|dieta|abundante\p{L}*|hidrataci[oó]n)\b/iu;
 
 /**
  * AS-029, AS-466. The warning signs and the advice of the script: each
  * sentence of the note that says them, copied whole, as the prompt asks.
  */
-function adviceIn(text: string): { warningSigns: string[]; recommendations: string[] } {
+function adviceIn(text: string): {
+  warningSigns: string[];
+  recommendations: string[];
+} {
   const sentences = text
     .split(/(?<=[.!?\n])/)
     .map((sentence) => sentence.trim())

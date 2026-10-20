@@ -212,7 +212,6 @@ describe('AS-248 readPreparationAnswer: what a person can measure', () => {
 });
 
 describe('AS-250 readPreparationAnswer: who said each line', () => {
-
   it('AS-250 says who said each line, and «other» for a line the reader did not label', () => {
     expect(read({}).speakers).toEqual(['nursing', 'patient', 'nursing', 'other', 'other', 'other']); // prettier-ignore
   });
@@ -651,4 +650,3 @@ describe('SC-109 the kilos without their grams (D-286 §9)', () => {
     expect(read(7.2).values.weightKg?.value).toBe(7.2);
   });
 });
-

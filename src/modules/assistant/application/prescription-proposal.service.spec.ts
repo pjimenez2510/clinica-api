@@ -258,7 +258,8 @@ function suggestions(stored: SuggestionView[] = []) {
     }),
     accept: vi.fn(() => Promise.resolve(stored[0]!)),
     discard: vi.fn(() => Promise.resolve(stored[0]!)),
-    ofEncounter: vi.fn((_encounterId: string, _requester: unknown, kind?: string) =>
+    ofEncounter: vi.fn(
+      (_encounterId: string, _requester: unknown, kind?: string) =>
       Promise.resolve(kind ? stored.filter((each) => each.kind === kind) : stored), // prettier-ignore
     ),
   };

@@ -249,10 +249,14 @@ describe('ai_suggestion (assistant)', () => {
     const own = await anEncounterWithNote(prisma);
     const decider = await createUser(prisma);
     const advice = () =>
-      propose(prisma, { encounterId: own.encounter.id, aiRunId: own.run.id }, {
-        kind: 'prescription-advice',
-        proposal: { field: 'warningSigns', text: 'Acudir antes si tiene fiebre.', quotes: [] }, // prettier-ignore
-      });
+      propose(
+        prisma,
+        { encounterId: own.encounter.id, aiRunId: own.run.id },
+        {
+          kind: 'prescription-advice',
+          proposal: { field: 'warningSigns', text: 'Acudir antes si tiene fiebre.', quotes: [] }, // prettier-ignore
+        },
+      );
     const decision = (overrides: Record<string, unknown>) => ({
       status: 'ACCEPTED',
       distance: 0,

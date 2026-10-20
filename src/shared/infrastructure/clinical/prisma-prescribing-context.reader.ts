@@ -112,7 +112,10 @@ export class PrismaPrescribingContextReader implements PrescribingContextReader 
   async prescriptionAdvice(
     encounterId: string,
     prescriptionId: string,
-  ): Promise<{ warningSigns: string; nonPharmacologicalAdvice: string } | null> {
+  ): Promise<{
+    warningSigns: string;
+    nonPharmacologicalAdvice: string;
+  } | null> {
     const prescription = await this.prisma.prescription.findFirst({
       where: { id: prescriptionId, encounterId, status: { in: [...STANDING] } },
       select: { warningSigns: true, nonPharmacologicalAdvice: true },
