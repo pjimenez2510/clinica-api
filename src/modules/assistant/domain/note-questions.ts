@@ -98,6 +98,49 @@ export function sameQuestion(left: string, right: string): boolean {
   return shared / (a.size + b.size - shared) >= SAME_QUESTION;
 }
 
+/** AS-464. «tiroides» and «tiroideo», «alcohol» and «alcohólicas»: the first five letters. */
+const ASKED_STEM = 5;
+
+/**
+ * AS-464. What the physician asked in each question of the conversation: the
+ * line up to its last «?» (or whole, with a «¿» the recogniser did not
+ * close), and the next line when the recogniser cut the question there —
+ * it starts in lower case and does not end a sentence («…de tiroides?» /
+ * «o alguna enfermedad importante… fuma o toma alcohol»). An answer that
+ * ends its sentence («La levotiroxina de 50…») is not the question.
+ */
+function questionsAsked(lines: readonly TranscriptLine[]): string[] {
+  return lines.flatMap((line, at) => {
+    const text = line.text;
+    const closes = text.lastIndexOf('?');
+    if (closes < 0 && !text.includes('¿')) return [];
+    const asked = closes < 0 ? text : text.slice(0, closes + 1);
+    const next = lines[at + 1]?.text.trim() ?? '';
+    const cut = /^\p{Ll}/u.test(next) && !/[.!?…]$/.test(next);
+    return [cut ? `${asked} ${next}` : asked];
+  });
+}
+
+/**
+ * AS-464. Whether the physician already asked it, even if the recogniser lost
+ * the short answer («Sí», «No, doctor»): at least half of its content words
+ * (AS-276), and two when it has two or more, are in one question of the
+ * conversation, compared by their first five letters.
+ */
+export function askedInConversation(
+  question: string,
+  lines: readonly TranscriptLine[],
+): boolean {
+  const stem = (word: string) => word.slice(0, ASKED_STEM);
+  const wanted = [...new Set([...questionWords(question)].map(stem))];
+  if (wanted.length === 0) return false;
+  const needed = Math.max(Math.min(2, wanted.length), Math.ceil(wanted.length / 2)); // prettier-ignore
+  return questionsAsked(lines).some((asked) => {
+    const said = new Set([...questionWords(asked)].map(stem));
+    return wanted.filter((word) => said.has(word)).length >= needed;
+  });
+}
+
 /**
  * AS-120. The questions that may be shown: backed by a line the model was
  * given, five at most, none twice and none the professional discarded, each
@@ -128,6 +171,8 @@ export function backedQuestions(input: {
       continue;
     }
     if (questionKey(text) === '') continue;
+    // AS-464. Asked already: the answer may be lost, the question was not.
+    if (askedInConversation(text, [...input.markers.values()])) continue;
     // AS-276. Put away in any wording, put away; asked before, asked as before.
     if (input.discarded.some((each) => sameWords(each, text))) continue;
     const worded = input.earlier?.find((each) => sameQuestion(each, text)) ?? text; // prettier-ignore

@@ -17,10 +17,13 @@ import { instruction } from './llm-client.port';
  *   already answers does not come back (AS-123);
  * - no record facts (D-249 §1), no diagnosis (D-249 §2), no date of today
  *   (D-246 §4).
+ *
+ * `c3-questions-2` (AS-464): nor a question the physician already asked,
+ * even when the recogniser lost its short answer.
  */
 
 /** The version stored beside every attempt (`ai_run.prompt_version`). */
-export const QUESTIONS_PROMPT_VERSION = 'c3-questions-1';
+export const QUESTIONS_PROMPT_VERSION = 'c3-questions-2';
 export const QUESTIONS_PURPOSE = 'note-questions';
 /** Five short questions with their markers fit well within this. */
 export const QUESTIONS_MAX_TOKENS = 1_200;
@@ -32,6 +35,7 @@ Propón hasta cinco preguntas cortas que el médico todavía podría hacerle al 
 Reglas:
 - Pregunta sólo por lo que la conversación dejó a medias o sin decir y la nota necesita: desde cuándo, cuánto, dónde, qué lo mejora o lo empeora, lo que se nombró sin detalle.
 - No preguntes lo que la conversación ya respondió ni lo que la nota ya dice, aunque esté dicho con otras palabras.
+- No propongas una pregunta que el médico ya hizo en la conversación, aunque no se oiga la respuesta: la transcripción pierde las respuestas cortas («Sí», «No, doctor»). Tampoco con otras palabras.
 - No preguntes por un diagnóstico ni propongas uno: lo decide el médico.
 - Cada pregunta en el español de la clínica, dirigida al paciente y en una sola frase ("¿Desde cuándo tiene la tos?").
 - En "source" copia el marcador de la línea de la conversación que motiva la pregunta, sin los corchetes (por ejemplo "L3"). Si ninguna línea la motiva, no escribas la pregunta: se descarta.

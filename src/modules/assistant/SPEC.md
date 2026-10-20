@@ -4053,6 +4053,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > (`DiagnosisOccurrence` en el esquema): una cistitis encontrada en el
   > control de la tiroides es de primera vez.
 
+- **AS-464** — «Podría preguntar» NO DEBERÁ proponer una pregunta que el
+  médico ya hizo en la conversación, aunque no se oiga la respuesta: el
+  modelo DEBERÁ recibirlo como regla (`c3-questions-2`) y el sistema DEBERÁ
+  descartar, además, la pregunta propuesta cuyas palabras con contenido
+  (AS-276), comparadas por sus cinco primeras letras, están en una pregunta
+  de la transcripción —al menos la mitad y, si tiene dos o más, al menos
+  dos—. Una pregunta de la transcripción DEBERÁ ser su línea hasta el último
+  «?» (entera con un «¿» sin cerrar), más la siguiente cuando el
+  reconocedor la cortó allí (empieza en minúscula y no termina una frase);
+  la respuesta que termina su frase NO DEBERÁ contarse como pregunta.
+  > En la consulta de prueba, «¿Fuma o toma alcohol?» y «¿Y en su familia…?»
+  > se preguntaron, el reconocedor perdió las respuestas cortas y el
+  > asistente las volvió a proponer.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -4229,6 +4243,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-464 | Unitario del dominio con una transcripción sintética como la de la consulta de prueba (la pregunta hecha con la respuesta perdida, la que siguió en la línea siguiente, la que nadie hizo aunque sus palabras estén en una respuesta) y del prompt |
 | AS-463 | Unitario del dominio (la frase, el motivo que nombra la enfermedad, el problema nuevo en un control, el «control en 3 días») y del servicio; componente del panel en la web (el toque registra «Subsecuente») |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |

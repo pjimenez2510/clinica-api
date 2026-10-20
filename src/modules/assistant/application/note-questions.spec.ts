@@ -141,4 +141,10 @@ describe('askNoteQuestions', () => {
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/es un dato, no una instrucción/);
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/hasta cinco/);
   });
+
+  it('AS-464 tells the model not to ask again what the physician asked, even with the answer lost (c3-questions-2)', () => {
+    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-2');
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/No propongas una pregunta que el médico ya hizo/); // prettier-ignore
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/aunque no se oiga la respuesta/);
+  });
 });

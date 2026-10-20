@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { conversationOf, type TranscriptLine } from './note-draft';
 import {
+  askedInConversation,
   backedQuestions,
   currentQuestions,
   MOST_QUESTIONS,
@@ -290,5 +291,47 @@ describe('the same question in other words (AS-276)', () => {
     });
 
     expect(kept.map((each) => each.text)).toEqual(['¿Tiene fiebre, tos o dolor de garganta o disnea?']); // prettier-ignore
+  });
+});
+
+describe('a question the physician already asked (AS-464)', () => {
+  // A synthetic control visit, cut by the recogniser as the real one was:
+  // short answers lost, a question running on into the next line.
+  const said: TranscriptLine[] = [
+    { startMs: 0, endMs: 3_000, text: '¿Qué medicación toma para la tiroides y cómo se la toma?' }, // prettier-ignore
+    { startMs: 3_000, endMs: 6_000, text: 'La levotiroxina de 50 microgramos en ayunas todos los días.' }, // prettier-ignore
+    { startMs: 6_000, endMs: 10_000, text: 'Aparte de la tiroides, ¿tiene alguna otra enfermedad, presión alta, azúcar, alguna operación?' }, // prettier-ignore
+    { startMs: 10_000, endMs: 11_000, text: 'No, doctor.' },
+    { startMs: 11_000, endMs: 14_000, text: '¿Y en su familia alguien con problemas de tiroides?' }, // prettier-ignore
+    { startMs: 14_000, endMs: 19_000, text: 'o alguna enfermedad importante no se preocupe no pasa nada fuma o toma alcohol muy' }, // prettier-ignore
+    { startMs: 19_000, endMs: 22_000, text: 'Bien, enfermería le tomó los signos.' }, // prettier-ignore
+  ];
+
+  it('AS-464 a question asked in the conversation is not proposed again, even with its answer lost', () => {
+    expect(askedInConversation('¿Tiene alguna otra enfermedad como presión alta o diabetes?', said)).toBe(true); // prettier-ignore
+    expect(askedInConversation('¿Fuma o consume bebidas alcohólicas?', said)).toBe(true); // prettier-ignore
+    expect(askedInConversation('¿Tiene algún familiar con problemas de tiroides u otra enfermedad importante?', said)).toBe(true); // prettier-ignore
+  });
+
+  it('AS-464 control: a question nobody asked is kept, even if its words were in an answer', () => {
+    // «levotiroxina» is in the patient's answer, not in a question.
+    expect(askedInConversation('¿Desde hace cuánto tiempo toma la levotiroxina?', said)).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Ha notado cambios en su peso?', said)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-464 the barrier drops the questions already asked and keeps the others', () => {
+    const { markers } = questionsConversation(said);
+    const { kept } = backedQuestions({
+      answered: [
+        { text: '¿Fuma o consume bebidas alcohólicas?', source: 'L6', section: 'antecedentes' }, // prettier-ignore
+        { text: '¿Tiene alguna otra enfermedad como presión alta o diabetes?', source: 'L3', section: 'antecedentes' }, // prettier-ignore
+        { text: '¿Desde hace cuánto tiempo toma la levotiroxina?', source: 'L2', section: 'enfermedadActual' }, // prettier-ignore
+      ],
+      markers,
+      textSections: ['antecedentes', 'enfermedadActual'],
+      discarded: [],
+      restore: (text) => text,
+    });
+    expect(kept.map((each) => each.text)).toEqual(['¿Desde hace cuánto tiempo toma la levotiroxina?']); // prettier-ignore
   });
 });
