@@ -160,9 +160,11 @@ export class PrismaCodingContextReader implements CodingContextReader {
     exceptEncounterId: string,
     sites: 'all' | readonly string[],
     limit: number,
+    options: { definitiveOnly?: boolean } = {},
   ): Promise<CodeUse[]> {
     const rows = await this.prisma.encounterDiagnosis.findMany({
       where: {
+        ...(options.definitiveOnly ? { certainty: 'DEFINITIVE' as const } : {}),
         encounter: {
           ...chartScopeOfSurvivor(patientId),
           id: { not: exceptEncounterId },

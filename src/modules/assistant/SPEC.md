@@ -4048,19 +4048,24 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   ficha como AS-470, seudonimizado con la conversación y la nota, y NO
   DEBERÁ preguntar lo que la ficha ya tiene (antecedentes, diagnósticos,
   signos), salvo para confirmar un cambio que la conversación sugiere; las
-  alergias registradas SÍ DEBERÁ poder proponer confirmarlas si la
-  conversación no lo hizo, sobre todo antes de recetar (revisión clínica I3:
-  la ficha va sin fecha); una pregunta con el marcador de la ficha y no de una línea DEBERÁ
+  instrucción DEBERÁ admitir que proponga confirmar las alergias
+  registradas si la conversación no lo hizo, sobre todo antes de recetar
+  (revisión clínica I3: la ficha va sin fecha); una pregunta con el marcador de la ficha y no de una línea DEBERÁ
   descartarse (AS-120); y la huella de la revisión (AS-123) DEBERÁ incluir lo
   que se mandó de la ficha, de modo que un cambio en la ficha pida otra.
 - **AS-474** — La lectura de los problemas (AS-028) DEBERÁ recibir los
-  diagnósticos anteriores de la ficha (AS-470), seudonimizados con la nota,
-  con la instrucción de nombrar con el nombre de la ficha el problema que es
-  uno de ellos; y entre los códigos de un problema, el de un diagnóstico
-  anterior DEBERÁ ir primero —después del que el médico nombró por su título
-  (AS-369)—, y DEBERÁ añadirse si el problema se llama como él y el modelo no
-  lo dio. La frase de cada problema sigue siendo de la nota (AS-028): una de
-  la ficha se descarta.
+  diagnósticos anteriores **definitivos** de la ficha (AS-470; un presuntivo
+  no va), seudonimizados con la nota, con la instrucción de nombrar con el
+  nombre de la ficha el problema que es uno de ellos sólo si la nota no da
+  más detalle (tipo, complicación, lado, descompensación); entre los códigos
+  de un problema, el de un diagnóstico anterior DEBERÁ ir primero —después
+  del que el médico nombró por su título (AS-369)— y DEBERÁ añadirse si el
+  problema se llama como él y el modelo no lo dio; SI entre los ofrecidos hay
+  otro código de su misma categoría, ENTONCES NO DEBERÁ ni adelantarse ni
+  añadirse (revisión clínica I4: «diabetes tipo 2 descompensada con
+  cetoacidosis» con E11.9 en la ficha propone E11.1 primero). La frase de
+  cada problema sigue siendo de la nota (AS-028): una de la ficha se
+  descarta.
   > Con AS-463 (`fix/consulta-lucia`), que propone «Subsecuente» cuando el
   > código ya está en la ficha.
 - **AS-475** — SI la ficha no tiene ninguno de esos datos, ENTONCES el texto

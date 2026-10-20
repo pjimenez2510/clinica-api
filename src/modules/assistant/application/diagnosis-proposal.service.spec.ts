@@ -617,7 +617,7 @@ describe('DiagnosisProposalService', () => {
 
 describe('DiagnosisProposalService — symptoms (AS-267)', () => {
   it('AS-267 the model is told a symptom of a diagnosis of the note is not a problem of its own (d1-problems-4)', () => {
-    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-5');
+    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-6');
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/no es un problema aparte/);
   });
 
@@ -761,7 +761,7 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
     await serviceWith(controlNote, client).read('enc-1', requester({ readSites: ['site-1'] })); // prettier-ignore
 
     const problems = sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!;
-    expect(problems.promptVersion).toBe('d1-problems-5');
+    expect(problems.promptVersion).toBe('d1-problems-6');
     expect(problems.prompt).toContain('</nota>\n\n<ficha>\n[F1] Diagnósticos anteriores: E03.9 Hipotiroidismo, no especificado (en 2 atenciones)\n</ficha>'); // prettier-ignore
     expect(sent.find((each) => each.purpose === CODES_PURPOSE)!.prompt).not.toContain('ficha'); // prettier-ignore
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/nómbralo con el nombre que tiene en la ficha/); // prettier-ignore
@@ -788,5 +788,41 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
 
     expect(sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!.prompt).toBe('<nota>\n## Motivo\nControl de la tiroides.\n</nota>'); // prettier-ignore
     expect(read.problems[0]!.candidates.map(({ code }) => code)).toEqual(['E07.9']); // prettier-ignore
+  });
+});
+
+describe('DiagnosisProposalService — a follow-up with more detail (AS-474, revisión clínica I4)', () => {
+  const E119 = { conceptId: 'c-E11.9', code: 'E11.9', display: 'Diabetes mellitus no insulinodependiente, sin mención de complicación' }; // prettier-ignore
+  const E111 = { conceptId: 'c-E11.1', code: 'E11.1', display: 'Diabetes mellitus no insulinodependiente, con cetoacidosis' }; // prettier-ignore
+  const diabetesCatalogue: Cie10Lookup = {
+    resolveWritten: (codes) => Promise.resolve(codes.map((code) => (code === 'E11.9' ? E119 : code === 'E11.1' ? E111 : null))), // prettier-ignore
+  };
+  const asked: unknown[] = [];
+  const reader = context({
+    consultationNote: () =>
+      Promise.resolve({
+        id: 'note-1',
+        sections: [{ key: 'planTratamiento', label: 'Plan', text: 'Impresión diagnóstica: diabetes tipo 2 descompensada con cetoacidosis.' }], // prettier-ignore
+      }),
+    patientHistory: (...args: unknown[]) => {
+      asked.push(args);
+      return Promise.resolve([
+        { code: 'E11.9', times: 3, lastUsedOn: '2026-07-01' },
+      ]); // fecha-fija: dato del doble, no se compara con el reloj
+    },
+  });
+
+  it('AS-474 I4 E11.9 in the chart and a note with ketoacidosis: E11.1 first, and only definitive diagnoses are read', async () => {
+    const { client } = model({
+      problems: [{ problem: 'DIABETES TIPO 2 DESCOMPENSADA CON CETOACIDOSIS', quote: 'diabetes tipo 2 descompensada con cetoacidosis' }], // prettier-ignore
+      codes: { 'DIABETES TIPO 2 DESCOMPENSADA CON CETOACIDOSIS': ['E11.1', 'E11.9'] }, // prettier-ignore
+    });
+    const service = new DiagnosisProposalService(reader, diabetesCatalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false); // prettier-ignore
+
+    const read = await service.read('enc-1', requester());
+
+    expect(read.problems[0]!.candidates.map(({ code }) => code)).toEqual(['E11.1', 'E11.9']); // prettier-ignore
+    expect(asked[0]).toEqual(['pat-1', 'enc-1', 'all', 5, { definitiveOnly: true }]); // prettier-ignore
+    expect(PROBLEMS_INSTRUCTIONS).toMatch(/solo si la nota no dice más/);
   });
 });

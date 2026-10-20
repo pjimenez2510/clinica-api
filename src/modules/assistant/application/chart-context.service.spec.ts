@@ -109,6 +109,6 @@ describe('ChartContextService (AS-470, AS-474)', () => {
     const diagnoses = await charts.diagnoses(encounter, ['site-1']);
 
     expect(diagnoses).toEqual([{ conceptId: 'c-E03.9', code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 3 }]); // prettier-ignore
-    expect(asked.history).toEqual([['chart-absorbed', 'enc-1', ['site-1'], EARLIER_DIAGNOSES]]); // prettier-ignore
+    expect(asked.history).toEqual([['chart-absorbed', 'enc-1', ['site-1'], EARLIER_DIAGNOSES, { definitiveOnly: true }]]); // prettier-ignore
   });
 });
