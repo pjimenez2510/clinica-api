@@ -4050,15 +4050,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   dentro de otra: «inestable» no es «estable»), en la línea citada **o en la
   siguiente cuando el reconocedor cortó la oración allí** (la citada termina
   sin punto y la siguiente empieza en minúscula), nunca más allá. SI falta
-  alguna; o SI la oración de alguna (cortada en «.», «;», «?», «!») la niega
-  —«descart…», «no creo», «no parece», «no se trata», «no corresponde»,
-  «no impresiona», aunque haya comas o dos puntos en medio: «Descartamos,
-  por ahora, neumonía», «Se descarta: neumonía»—; o SI un «no» está a
-  cuatro palabras o menos delante de alguna en su cláusula (cortada además
-  en «,» y «:»: «su hipotiroidismo no está estable»), ENTONCES DEBERÁ
-  marcarse «Nadie lo dijo» como en AS-297. Un «no» más atrás no niega
-  («…no se quede en casa venga antes le resumo entonces hipotiroidismo»;
-  tercera revisión).
+  alguna, o SI en el **tramo** de la impresión —desde el último reinicio del
+  resumen antes de su primera palabra («le resumo», «en resumen»,
+  «entonces», «impresión», «diagnóstico», un «.» o un «;») hasta el fin de
+  la oración— hay CUALQUIER señal de negación o duda («no», «ni», «sin»,
+  «descart…», «nada», «tampoco», «nunca», «parece», «creo», «impresiona»,
+  «probable», «posible», «sospech…», «quizá», «tal vez»; salvo el «no
+  espere», «no deje», «no olvide» de un signo de alarma), ENTONCES DEBERÁ
+  marcarse «Nadie lo dijo» como en AS-297.
+  > **Conservadora a propósito** (cuarta revisión, decisión de la
+  > principal): falla hacia el ámbar visible, que el médico confirma, nunca
+  > hacia creer. Una impresión sana con un «no» de la misma oración y sin
+  > reinicio entre medias («…no tiene palpitaciones ni temblor y su
+  > hipotiroidismo está estable»), o tras dos puntos («No hay duda:
+  > hipotiroidismo»), queda en ámbar.
   > Límite conocido (segunda revisión): una línea siguiente en minúscula
   > que dice el paciente («diabetes también tengo doctor») se une a la
   > citada; la transcripción no dice quién habla y no hay una regla segura.

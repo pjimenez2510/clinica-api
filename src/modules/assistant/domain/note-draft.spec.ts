@@ -294,7 +294,7 @@ describe('readDraft — the impression and the next line, reviewed (AS-462, revi
   });
 });
 
-describe('readDraft — the denied impression, second review (AS-462)', () => {
+describe('readDraft — the denied or doubted impression, a conservative rule (AS-462, cuarta revisión)', () => {
   const plan = (lines: string[], text: string) => {
     const said = lines.map((line, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text: line })); // prettier-ignore
     return readDraft({
@@ -305,45 +305,33 @@ describe('readDraft — the denied impression, second review (AS-462)', () => {
       said: lines.join('\n'),
     })[0]!.phrases[0]!.unsaid;
   };
+  const pneumonia = 'Impresión diagnóstica: neumonía.';
 
-  it('AS-462 a denial before any word, or a «descartada» after, in the same clause is «Nadie lo dijo»', () => {
+  it('AS-462 any sign of denial or doubt in the stretch of the impression is «Nadie lo dijo»', () => {
+    for (const line of [
+      'No hay datos que sugieran neumonía.',
+      'No tiene para nada una neumonía.',
+      'No veo signos clínicos de neumonía.',
+      'Descartamos, por ahora, neumonía',
+      'No creo, la verdad, que sea neumonía',
+      'Se descarta: neumonía',
+      'No parece que se trate de una neumonía',
+      'Tal vez sea una neumonía',
+      'Probable neumonía',
+    ]) {
+      expect(plan([line], pneumonia), line).toBe(true);
+    }
     expect(plan(['su hipotiroidismo no está estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(true); // prettier-ignore
-    expect(plan(['Neumonía descartada por ahora'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-    expect(plan(['No parece que se trate de una neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-    expect(plan(['No se trata de una neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
   });
 
-  it('AS-462 a «no» of another clause, or a «no espere» of the warning signs, does not deny it', () => {
-    expect(plan(['cansancio fuerte no espere a la cita venga antes le resumo entonces hipotiroidismo', 'estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
-    expect(plan(['No hay duda: hipotiroidismo'], 'Impresión diagnóstica: hipotiroidismo.')).toBe(false); // prettier-ignore
+  it('AS-462 what comes before the restart of the summary, and the «no espere» of a warning sign, do not count', () => {
+    const control = 'Impresión diagnóstica: hipotiroidismo estable.';
+    expect(plan(['cansancio fuerte no espere a la cita venga antes le resumo entonces hipotiroidismo', 'estable'], control)).toBe(false); // prettier-ignore
+    expect(plan(['si vuelve el cansancio fuerte no se quede en casa venga antes le resumo entonces hipotiroidismo', 'estable'], control)).toBe(false); // prettier-ignore
+    expect(plan(['El corazón tranquilo, no tiene palpitaciones ni temblor; su hipotiroidismo está estable'], control)).toBe(false); // prettier-ignore
     expect(plan(['si sangra no espere venga, resumo cistitis aguda'], 'Impresión diagnóstica: cistitis aguda.')).toBe(false); // prettier-ignore
-  });
-});
-
-describe('readDraft — the denied impression, third review (AS-462)', () => {
-  const plan = (lines: string[], text: string) => {
-    const said = lines.map((line, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text: line })); // prettier-ignore
-    return readDraft({
-      sections: [{ section: 'planTratamiento', segments: [{ text, source: 'L1' }] }], // prettier-ignore
-      markers: conversationOf(said).markers,
-      template,
-      restore: same,
-      said: lines.join('\n'),
-    })[0]!.phrases[0]!.unsaid;
-  };
-
-  it('AS-462 a denial of the sentence, across commas or a colon, is «Nadie lo dijo»', () => {
-    expect(plan(['Descartamos, por ahora, neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-    expect(plan(['No creo, la verdad, que sea neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-    expect(plan(['Se descarta: neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-    expect(plan(['su hipotiroidismo no está estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(true); // prettier-ignore
-    expect(plan(['No parece que se trate de una neumonía'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-  });
-
-  it('AS-462 a «no» far before the impression denies nothing, whatever verb follows it', () => {
-    expect(plan(['si vuelve el cansancio fuerte no se quede en casa venga antes le resumo entonces hipotiroidismo', 'estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
-    expect(plan(['El corazón tranquilo, no tiene palpitaciones ni temblor y su hipotiroidismo está estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
-    expect(plan(['cansancio fuerte no espere a la cita venga antes le resumo entonces hipotiroidismo', 'estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
+    // Conservative on purpose: without a restart, a «no» of the same sentence is amber.
+    expect(plan(['El corazón tranquilo, no tiene palpitaciones ni temblor y su hipotiroidismo está estable'], control)).toBe(true); // prettier-ignore
   });
 });
 

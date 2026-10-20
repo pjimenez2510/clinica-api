@@ -113,40 +113,51 @@ const folded = (text: string) =>
  * of it that names something —five letters or more— is a WHOLE word of the
  * line it cites («inestable» is not «estable»), or of the next one when the
  * recogniser cut the sentence there (`cutLines`), never further; and nothing
- * denies it (`denied`). Else it is «Nadie lo dijo». Who said it, the
- * transcript does not tell (D-249 §2).
+ * in its stretch denies or doubts it (`doubted`). Else it is «Nadie lo
+ * dijo». Who said it, the transcript does not tell (D-249 §2).
  */
 function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const sentences = folded(said).split(/[.;!?]+/);
+  const tokens: string[] = folded(said).match(/\p{L}+|[.;!?]/gu) ?? [];
   const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
     .filter((word) => word.length >= 5);
-  return wanted.some((word) => {
-    const sentence = sentences.find((each) => wordsIn(each).includes(word));
-    return sentence === undefined || denied(sentence, word);
-  });
+  if (wanted.length === 0) return false;
+  if (wanted.some((word) => !tokens.includes(word))) return true;
+  const first = Math.min(...wanted.map((word) => tokens.indexOf(word)));
+  return doubted(tokens, first);
 }
 
-const wordsIn = (text: string) => text.split(/[^\p{L}]+/u).filter(Boolean);
-
 /**
- * AS-462 (tercera revisión). What denies the impression in its sentence —
- * across commas and colons: «Descartamos, por ahora, neumonía», «No creo,
- * la verdad, que sea…», «Se descarta: neumonía»—; or a «no» at most four
- * words before the word in its clause («su hipotiroidismo no está
- * estable»). A «no» further back denies nothing: «…no se quede en casa,
- * venga antes; le resumo entonces hipotiroidismo».
+ * AS-462 (cuarta revisión). A CONSERVATIVE rule, on purpose: it fails towards
+ * amber —the physician confirms— and never towards believing. The stretch of
+ * the impression runs from the last restart of the summary before its first
+ * word («le resumo», «en resumen», «entonces», «impresión», «diagnóstico», a
+ * «.» or a «;») to the end of the sentence; any sign of denial or doubt in
+ * it («no», «ni», «sin», «descart…», «nada», «tampoco», «nunca», «parece»,
+ * «creo», «impresiona», «probable», «posible», «sospech…», «quizá», «tal
+ * vez») doubts it. Only the «no espere», «no deje», «no olvide» of a warning
+ * sign do not.
  */
-const DENIES_THE_SENTENCE = /\b(?:descart\p{L}*|no creo|no parece|no se trata|no corresponde|no impresiona)\b/u; // prettier-ignore
-const DENIAL_REACH = 4;
+const RESTARTS = new Set(['.', ';', 'resumo', 'resumen', 'entonces', 'impresion', 'diagnostico']); // prettier-ignore
+const SENTENCE_END = new Set(['.', ';', '!', '?']);
+const DOUBTS = new Set(['no', 'ni', 'sin', 'nada', 'tampoco', 'nunca', 'parece', 'creo', 'impresiona', 'probable', 'posible', 'quiza', 'quizas']); // prettier-ignore
+const WARNING_VERBS = new Set(['espere', 'deje', 'olvide']);
 
-function denied(sentence: string, word: string): boolean {
-  if (DENIES_THE_SENTENCE.test(sentence)) return true;
-  const clause = sentence.split(/[,:]/).map(wordsIn).find((words) => words.includes(word)) ?? []; // prettier-ignore
-  const at = clause.indexOf(word);
-  return clause.slice(Math.max(0, at - DENIAL_REACH), at).includes('no');
+function doubted(tokens: readonly string[], first: number): boolean {
+  let from = first;
+  while (from > 0 && !RESTARTS.has(tokens[from - 1]!)) from -= 1;
+  let to = first;
+  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!)) to += 1;
+  const stretch = tokens.slice(from, to);
+  return stretch.some(
+    (word, at) =>
+      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? ''))) || // prettier-ignore
+      word.startsWith('descart') ||
+      word.startsWith('sospech') ||
+      (word === 'tal' && stretch[at + 1] === 'vez'),
+  );
 }
 
 /**
