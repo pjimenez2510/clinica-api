@@ -25,6 +25,7 @@ import {
   SuggestionDiagnosisMismatchError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
+import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
 import {
   backedProblems,
   baselineOf,
@@ -35,12 +36,15 @@ import {
   type DiagnosisProposal,
   type OfferedCode,
   PROPOSED,
+  earlierFirst,
   namedFirst,
   withoutSymptoms,
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { earlierDiagnoses } from './earlier-diagnoses';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import { withChart } from './note-writer';
 import {
   CODES_INSTRUCTIONS,
   CODES_MAX_TOKENS,
@@ -241,7 +245,11 @@ export class DiagnosisProposalService {
       return cleared;
     };
 
-    const cleared = await clear(noteText(note.sections));
+    // AS-474. The earlier diagnoses go after the note, marked as the chart's,
+    // within the sites the requester reads (the reach of the history, AS-027).
+    const earlier = await earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, requester.readSites); // prettier-ignore
+    const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier });
+    const cleared = await clear(withChart(noteText(note.sections), chart));
     const named = await this.llm.generate({
       tier: 'quality',
       purpose: PROBLEMS_PURPOSE,
@@ -296,10 +304,11 @@ export class DiagnosisProposalService {
       coded.map(({ problem, written }) => {
         // AS-369. The code the physician named by its title goes first.
         const candidates = namedFirst(
-          dedupe(written.map(() => resolved[next++]).filter(isEntry)),
+          // AS-474. In a follow-up, the code the chart already has.
+          earlierFirst(dedupe(written.map(() => resolved[next++]).filter(isEntry)), earlier, problem.problem), // prettier-ignore
           // Revisión 6: what the physician said, never the model's label.
           problem.quote,
-        );
+        ).slice(0, PROPOSED);
         const proposal: DiagnosisProposal = {
           problem: problem.problem,
           quote: problem.quote,

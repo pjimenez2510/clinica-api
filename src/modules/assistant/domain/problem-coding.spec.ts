@@ -8,6 +8,7 @@ import {
   foldText,
   type OfferedCode,
   namedFirst,
+  earlierFirst,
   withoutSymptoms,
   type DiagnosisProposal,
 } from './problem-coding';
@@ -257,5 +258,22 @@ describe('AS-369 the code the physician named goes first', () => {
     expect(namedFirst([n390, n300], 'Disuria y polaquiuria de tres días.')).toEqual([n390, n300]); // prettier-ignore
     // Part of a title is not the title: «cistitis» alone does not name N30.0.
     expect(namedFirst([n390, n300], 'Una cistitis, probablemente.')).toEqual([n390, n300]); // prettier-ignore
+  });
+});
+
+describe('the code of an earlier attention first (AS-474)', () => {
+  const e039 = { conceptId: 'c-E03.9', code: 'E03.9', display: 'Hipotiroidismo, no especificado' }; // prettier-ignore
+  const e079 = { conceptId: 'c-E07.9', code: 'E07.9', display: 'Trastorno de la glándula tiroides, no especificado' }; // prettier-ignore
+  const e038 = { conceptId: 'c-E03.8', code: 'E03.8', display: 'Otros hipotiroidismos especificados' }; // prettier-ignore
+
+  it('AS-474 the code already in the chart goes before the others the model gave', () => {
+    expect(earlierFirst([e079, e039, e038], [e039], 'TRASTORNO TIROIDEO').map(({ code }) => code)).toEqual(['E03.9', 'E07.9', 'E03.8']); // prettier-ignore
+  });
+
+  it('AS-474 a problem named as the earlier diagnosis gets its code even when the model did not give it', () => {
+    expect(earlierFirst([e079, e038], [e039], 'HIPOTIROIDISMO, NO ESPECIFICADO').map(({ code }) => code)).toEqual(['E03.9', 'E07.9', 'E03.8']); // prettier-ignore
+    // Control: a problem named otherwise does not get it added.
+    expect(earlierFirst([e079, e038], [e039], 'HIPOTIROIDISMO').map(({ code }) => code)).toEqual(['E07.9', 'E03.8']); // prettier-ignore
+    expect(earlierFirst([e079], [], 'HIPOTIROIDISMO, NO ESPECIFICADO')).toEqual([e079]); // prettier-ignore
   });
 });

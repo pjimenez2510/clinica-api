@@ -7,10 +7,8 @@ import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-abse
 import type { SurvivingChartAllergyReader } from '../../../shared/clinical/patient-allergy.port'; // prettier-ignore
 import { EMPTY_CHART, type SavedVitals } from '../domain/chart-context';
 
-import {
-  ChartContextService,
-  EARLIER_DIAGNOSES,
-} from './chart-context.service';
+import { ChartContextService } from './chart-context.service';
+import { EARLIER_DIAGNOSES } from './earlier-diagnoses';
 import type { EncounterVitalsReader } from './encounter-vitals.reader';
 
 /**
@@ -110,7 +108,7 @@ describe('ChartContextService (AS-470, AS-474)', () => {
 
     const diagnoses = await charts.diagnoses(encounter, ['site-1']);
 
-    expect(diagnoses).toEqual([{ code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 3 }]); // prettier-ignore
+    expect(diagnoses).toEqual([{ conceptId: 'c-E03.9', code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 3 }]); // prettier-ignore
     expect(asked.history).toEqual([['chart-absorbed', 'enc-1', ['site-1'], EARLIER_DIAGNOSES]]); // prettier-ignore
   });
 });

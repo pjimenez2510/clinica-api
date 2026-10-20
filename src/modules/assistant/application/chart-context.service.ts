@@ -23,13 +23,11 @@ import {
 } from '../../../shared/clinical/patient-allergy.port';
 import type { ChartContext } from '../domain/chart-context';
 
+import { earlierDiagnoses } from './earlier-diagnoses';
 import {
   ENCOUNTER_VITALS_READER,
   type EncounterVitalsReader,
 } from './encounter-vitals.reader';
-
-/** AS-470. The earlier diagnoses sent, most used first. */
-export const EARLIER_DIAGNOSES = 5;
 
 /**
  * AS-470, AS-473, AS-474 (D-292 §4). What the chart records of an attention,
@@ -75,26 +73,11 @@ export class ChartContextService {
     };
   }
 
-  /**
-   * AS-474. The codes of the person's earlier attentions within `sites`,
-   * most used first, each with the catalogue's name; a code the catalogue
-   * no longer has in force is left out.
-   */
-  async diagnoses(
+  /** AS-474. The codes of earlier attentions within `sites`, named by the catalogue. */
+  diagnoses(
     encounter: CodingEncounter,
     sites: 'all' | readonly string[],
   ): Promise<ChartContext['diagnoses']> {
-    const used = await this.context.patientHistory(encounter.patientId, encounter.id, sites, EARLIER_DIAGNOSES); // prettier-ignore
-    if (used.length === 0) return [];
-    const entries = await this.catalogue.resolveWritten(
-      used.map(({ code }) => code),
-      encounter.clinicalDate,
-    );
-    return used.flatMap(({ code, times }, index) => {
-      const entry = entries[index];
-      return entry && entry.code === code
-        ? [{ code, display: entry.display, times }]
-        : [];
-    });
+    return earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, sites); // prettier-ignore
   }
 }
