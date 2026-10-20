@@ -29,6 +29,9 @@ import {
   type EncounterVitalsReader,
 } from './encounter-vitals.reader';
 
+/** AS-470 (revisión clínica M2). The history entries sent, the most recent. */
+export const HISTORY_SENT = 15;
+
 /**
  * AS-470, AS-473, AS-474 (D-292 §4). What the chart records of an attention,
  * read for the assistant through the readers the chart's own screen uses:
@@ -68,7 +71,8 @@ export class ChartContextService {
         reaction: each.reaction,
       })),
       noKnownAllergies: absence !== null,
-      history: history.map(({ kind, description, relative }) => ({ kind, description, relative })), // prettier-ignore
+      // M2. The most recent ones: the reader gives them oldest first (M1).
+      history: history.slice(-HISTORY_SENT).map(({ kind, description, relative }) => ({ kind, description, relative })), // prettier-ignore
       diagnoses,
     };
   }

@@ -7,7 +7,7 @@ import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-abse
 import type { SurvivingChartAllergyReader } from '../../../shared/clinical/patient-allergy.port'; // prettier-ignore
 import { EMPTY_CHART, type SavedVitals } from '../domain/chart-context';
 
-import { ChartContextService } from './chart-context.service';
+import { ChartContextService, HISTORY_SENT } from './chart-context.service';
 import { EARLIER_DIAGNOSES } from './earlier-diagnoses';
 import type { EncounterVitalsReader } from './encounter-vitals.reader';
 
@@ -110,5 +110,15 @@ describe('ChartContextService (AS-470, AS-474)', () => {
 
     expect(diagnoses).toEqual([{ conceptId: 'c-E03.9', code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 3 }]); // prettier-ignore
     expect(asked.history).toEqual([['chart-absorbed', 'enc-1', ['site-1'], EARLIER_DIAGNOSES, { definitiveOnly: true }]]); // prettier-ignore
+  });
+
+  it('AS-470 M2 sends at most the 15 most recent history entries, oldest first (M1: the reader orders by recordedAt, id)', async () => {
+    const history = Array.from({ length: 20 }, (_, index) => ({ kind: 'PERSONAL' as const, description: `Antecedente ${index + 1}`, relative: null })); // prettier-ignore
+    const { charts } = service({ history });
+
+    const read = await charts.read(encounter, ['site-1']);
+
+    expect(read.history.map((each) => each.description)).toEqual(history.slice(5).map((each) => each.description)); // prettier-ignore
+    expect(HISTORY_SENT).toBe(15);
   });
 });
