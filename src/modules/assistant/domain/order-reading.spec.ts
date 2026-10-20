@@ -202,6 +202,27 @@ describe('the sentence that asks for an exam (AS-103)', () => {
     }
   });
 
+  it('AS-465 a maybe for later anywhere in the sentence drops the exam whose own clause does not ask for it (cuarta revisión)', () => {
+    const later = [
+      [
+        'Tomografía de tórax, se valorará según evolución.',
+        'Tomografía de tórax',
+      ],
+      [
+        'Tomografía, si reaparece el dolor.',
+        'Tomografía, si reaparece el dolor',
+      ],
+      ['Se valorará, con la evolución, una tomografía.', 'una tomografía'],
+    ] as const;
+    for (const [text, quote] of later) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toEqual([]);
+    }
+    // Control: the clause that asks for it today.
+    const asked = 'Se solicita urocultivo, se valorará con el resultado.';
+    expect(backedExams({ read: [read('Se solicita urocultivo')], cleared: asked, sections: plan(asked), transcript: [], restore: (t) => t }).kept).toHaveLength(1); // prettier-ignore
+  });
+
   it('AS-103 a request that only shares a word with a denial is kept: «ya que tiene», and the clause after a result (review 3)', () => {
     const asked = [
       [

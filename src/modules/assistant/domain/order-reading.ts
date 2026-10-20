@@ -182,9 +182,11 @@ export function deniedIn(
     .map((mark) => folded.indexOf(mark, to))
     .filter((index) => index >= 0);
   const clause = folded.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
-  // AS-465 (tercera revisión). A maybe for later is judged in the exam's own
-  // clause: «Se solicita biometría; se valorará tomografía…» asks for the one.
-  if (!ASKS_TODAY.test(clause) && MAYBE_LATER.some((pattern) => pattern.test(clause))) return true; // prettier-ignore
+  // AS-465 (cuarta revisión). A maybe for later anywhere in the sentence
+  // drops the exam, forgiven only when its own clause asks for it today:
+  // «Se solicita urocultivo, se valorará con el resultado» keeps it;
+  // «Tomografía de tórax, se valorará según evolución» does not.
+  if (MAYBE_LATER.some((pattern) => pattern.test(folded)) && !ASKS_TODAY.test(clause)) return true; // prettier-ignore
   return NOT_ASKED.some((pattern) => pattern.test(clause));
 }
 

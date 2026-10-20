@@ -4139,8 +4139,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   control») **cuando la oración lo pide** («se solicita», «realizarse»,
   «hacerse»); «en la próxima cita» y «en el próximo control» siguen
   descartándose (revisión G1), y también lo que se deja para después
-  —«veremos si», «se valorará», «según evolución», «si reaparece»— SÓLO
-  cuando la **cláusula del examen** no lo pide: «Se solicita urocultivo, se
+  —«veremos si», «se valorará», «según evolución», «si reaparece»— dicho en
+  cualquier parte de la oración, salvo que la **cláusula del examen** lo
+  pida hoy («Tomografía de tórax, se valorará según evolución» se
+  descarta): «Se solicita urocultivo, se
   valorará con el resultado» lo pide hoy; en «Se solicita biometría
   hemática; se valorará tomografía según evolución» pasa la biometría y no
   la tomografía (revisiones clínicas del 20-10-2026).
