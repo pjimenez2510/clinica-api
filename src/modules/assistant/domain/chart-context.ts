@@ -82,7 +82,7 @@ export interface ChartFact {
 export function chartFacts(context: ChartContext): ChartFact[] {
   const worded: { kind: ChartFactKind; text: string; terms: string[] }[] = [];
   const vitals = context.vitals && vitalsText(context.vitals.values);
-  if (vitals) worded.push({ kind: 'vitals', text: vitals, terms: [] });
+  if (vitals) worded.push({ kind: 'vitals', text: vitals, terms: [...SIGN_WORDS] }); // prettier-ignore
   const allergies = context.allergies
     .map(({ substance, reaction }) =>
       reaction && flat(reaction) !== ''
@@ -94,9 +94,9 @@ export function chartFacts(context: ChartContext): ChartFact[] {
     words(substance).filter((word) => word.length >= 4),
   );
   if (allergies.length > 0) {
-    worded.push({ kind: 'allergies', text: allergies.join('; '), terms: [ALLERGY, ...substances] }); // prettier-ignore
+    worded.push({ kind: 'allergies', text: allergies.join('; '), terms: [...ALLERGY_WORDS, ...substances] }); // prettier-ignore
   } else if (context.noKnownAllergies) {
-    worded.push({ kind: 'allergies', text: 'Sin alergias conocidas', terms: [ALLERGY] }); // prettier-ignore
+    worded.push({ kind: 'allergies', text: 'Sin alergias conocidas', terms: [...ALLERGY_WORDS] }); // prettier-ignore
   }
   const history = context.history
     .map(({ kind, description, relative }) => {
@@ -179,8 +179,22 @@ const fold = (text: string) =>
 
 const words = (text: string) => fold(text).split(/[^\p{L}]+/u).filter(Boolean); // prettier-ignore
 
-/** AS-472. «alergia», «alérgica», «alérgico». */
-const ALLERGY = 'alergi';
+/**
+ * AS-472 (tercera revisión P1-3). How the clinic writes an allergy: «alergia»,
+ * «hipersensibilidad», «reacción adversa», and «RAM» or «NAMC» as whole words
+ * (`=`), so «ramipril» is not «RAM».
+ */
+const ALLERGY_WORDS = ['alergi', 'hipersensib', 'reaccion advers', '=ram', '=namc']; // prettier-ignore
+
+/**
+ * AS-472 (tercera revisión P1-3). A sign said by its qualifier, or the signs
+ * as a whole: with the vitals in the chart, they need their line too.
+ */
+const SIGN_WORDS = [
+  'normoten', 'hipoten', 'hiperten', 'afebril', 'febril', 'eupne', 'taquicar',
+  'bradicar', 'normocar', 'taquipn', 'bradipn', 'normoterm',
+  'signos vitales', 'constantes vitales', 'presion arterial normal',
+]; // prettier-ignore
 
 /**
  * AS-472 (tercera revisión). Words that name nothing of the chart on their
@@ -248,7 +262,9 @@ function says(
   term: string,
   text: { joined: string; codes: readonly string[] },
 ): boolean {
-  return term.startsWith('#') ? text.codes.includes(term) : text.joined.includes(` ${term}`); // prettier-ignore
+  if (term.startsWith('#')) return text.codes.includes(term);
+  if (term.startsWith('=')) return text.joined.includes(` ${term.slice(1)} `);
+  return text.joined.includes(` ${term}`);
 }
 
 /** AS-470. The saved vitals in one line, with their units; null with none. */
@@ -284,7 +300,7 @@ function figure(value: number): string {
 
 /** The vitals a phrase or a line may measure. */
 export type VitalSign =
-  'pa' | 'fc' | 'fr' | 't' | 'sat' | 'peso' | 'talla' | 'imc';
+  'pa' | 'fc' | 'fr' | 't' | 'sat' | 'peso' | 'talla' | 'imc' | 'hb';
 
 /** One vital measured, in the clinic's unit: mmHg as «s/d», kg, cm. */
 export interface VitalMeasure {
@@ -296,21 +312,23 @@ const N = String.raw`(\d+(?:[.,]\d+)?)`;
 const GAP = String.raw`[^\d\n]{0,18}?`;
 /** Longest names first: «sato2» before «sat», «frecuencia cardiaca» before «fc». */
 const READINGS: { sign: VitalSign; pattern: RegExp; unit?: number }[] = [
-  { sign: 'pa', pattern: new RegExp(String.raw`(?:presion(?: arterial)?|tension(?: arterial)?|\bpa\b|\bta\b)${GAP}(\d{2,3})\s*(?:\/|sobre|con)\s*(\d{2,3})(?![\d/])`, 'g') }, // prettier-ignore
-  { sign: 'pa', pattern: new RegExp(String.raw`(?<![\d/])(\d{2,3})\s*(?:\/|sobre)\s*(\d{2,3})\s*(?:mmhg|milimetros)`, 'g') }, // prettier-ignore
+  { sign: 'pa', pattern: new RegExp(String.raw`(?:presion(?: arterial)?|tension(?: arterial)?|\bpa\b|\bta\b)${GAP}(\d{2,3})\s*(?:\/|sobre|con|-)\s*(\d{2,3})(?![\d/])`, 'g') }, // prettier-ignore
+  { sign: 'pa', pattern: new RegExp(String.raw`(?<![\d/])(\d{2,3})\s*(?:\/|sobre|-)\s*(\d{2,3})\s*(?:mmhg|milimetros)`, 'g') }, // prettier-ignore
   { sign: 'fc', pattern: new RegExp(String.raw`(?:frecuencia cardiaca|\bfc\b|pulso)${GAP}${N}`, 'g') }, // prettier-ignore
   { sign: 'fc', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:lpm|latidos|pulsaciones)`, 'g') }, // prettier-ignore
   { sign: 'fr', pattern: new RegExp(String.raw`(?:frecuencia respiratoria|\bfr\b)${GAP}${N}`, 'g') }, // prettier-ignore
   { sign: 'fr', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:rpm|respiraciones)`, 'g') }, // prettier-ignore
   { sign: 'sat', pattern: new RegExp(String.raw`(?:saturacion(?: de oxigeno)?|sato2|spo2|\bsat\b)${GAP}${N}`, 'g') }, // prettier-ignore
-  { sign: 'sat', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:%|por ciento)`, 'g') }, // prettier-ignore
   { sign: 't', pattern: new RegExp(String.raw`(?:temperatura|\btemp\b|\bt\b)${GAP}${N}`, 'g') }, // prettier-ignore
   { sign: 't', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:°\s*c?|grados)`, 'g') }, // prettier-ignore
   { sign: 'peso', pattern: new RegExp(String.raw`peso${GAP}${N}\s*(kg|kilos|kilogramos|lb|libras)?`, 'g') }, // prettier-ignore
   { sign: 'peso', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(kg|kilos|kilogramos|lb|libras)\b`, 'g') }, // prettier-ignore
   { sign: 'talla', pattern: new RegExp(String.raw`(?:talla|estatura|mide)${GAP}${N}\s*(cm|centimetros|m|metros)?\b`, 'g') }, // prettier-ignore
   { sign: 'talla', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(cm|centimetros)\b`, 'g') }, // prettier-ignore
-  { sign: 'imc', pattern: new RegExp(String.raw`imc${GAP}${N}`, 'g') },
+  { sign: 'imc', pattern: new RegExp(String.raw`(?:imc|indice de masa corporal)${GAP}${N}`, 'g') }, // prettier-ignore
+  // Tercera revisión P1-3. Not the glycated one (HbA1c), which is no sign.
+  { sign: 'hb', pattern: new RegExp(String.raw`(?:hemoglobina|\bhb\b|\bhgb\b)(?! glicosilada| a1c)${GAP}${N}`, 'g') }, // prettier-ignore
+  { sign: 'hb', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:g\/dl|gramos por decilitro)`, 'g') }, // prettier-ignore
 ];
 
 /**

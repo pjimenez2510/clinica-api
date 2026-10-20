@@ -74,7 +74,7 @@ describe('chartFacts (AS-470)', () => {
         kind: 'vitals',
         label: CHART_LABELS.vitals,
         text: 'presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm; frecuencia respiratoria 16 rpm; temperatura 36.2 °C; saturación de oxígeno 98 %; peso 71 kg; talla 162 cm (de pie); IMC 27.05',
-        terms: [],
+        terms: expect.arrayContaining(['afebril', 'normoten', 'signos vitales']), // prettier-ignore
       },
     ]);
   });
@@ -125,7 +125,15 @@ describe('chartFacts (AS-470)', () => {
     ]); // prettier-ignore
     // AS-472. What a phrase may only say if its line says it too.
     expect(facts.map((fact) => fact.terms)).toEqual([
-      ['alergi', 'amoxicilina', 'latex'],
+      [
+        'alergi',
+        'hipersensib',
+        'reaccion advers',
+        '=ram',
+        '=namc',
+        'amoxicilina',
+        'latex',
+      ],
       ['asma', 'hipert'],
       ['#e03', 'hipoti', '#j03', 'amigda'],
     ]);
@@ -313,5 +321,46 @@ describe('chartNotSaid — the history, by root and abbreviation (AS-472, tercer
     expect(chartNotSaid('Antecedente de cesárea hace 2 años.', LINE, withHistory('Antecedente de asma'))).toBe(false); // prettier-ignore
     expect(chartNotSaid('Hipertensión arterial en tratamiento con losartán.', 'soy hipertensa y tomo losartán', withHistory('Hipertensión arterial'))).toBe(false); // prettier-ignore
     expect(chartNotSaid('Madre con diabetes.', 'mi mamá es diabética', withHistory('Diabetes mellitus tipo 2'))).toBe(false); // prettier-ignore
+  });
+});
+
+describe('chartNotSaid — qualifiers of a sign, more readings and allergy words (AS-472, tercera revisión P1-3)', () => {
+  const facts = chartFacts(
+    chart({
+      vitals: { encounterId: ENCOUNTER, values: { ...NO_VITALS, systolicBp: 120, diastolicBp: 80, temperatureC: 36.5, hemoglobinGDl: 11.2, bmi: 27.1 } }, // prettier-ignore
+      allergies: [{ substance: 'Penicilina', reaction: null }],
+    }),
+  );
+  const notSaid = (phrase: string, line: string) => chartNotSaid(phrase, line, facts); // prettier-ignore
+
+  it('AS-472 P1-3 a sign said by its qualifier, or «signos vitales», without the line', () => {
+    expect(notSaid('Paciente afebril, normotenso, eupneico, hidratado.', 'Le voy a revisar.')).toBe(true); // prettier-ignore
+    expect(notSaid('Presión arterial normal.', 'Le voy a revisar.')).toBe(true);
+    expect(notSaid('Signos vitales estables.', 'Le voy a revisar.')).toBe(true);
+    expect(notSaid('Taquicárdico.', 'Le voy a revisar.')).toBe(true);
+    // Control: the line says it; and a phrase with no sign.
+    expect(notSaid('Paciente afebril.', 'Está afebril, sin fiebre desde ayer.')).toBe(false); // prettier-ignore
+    expect(notSaid('Paciente hidratado.', 'Le voy a revisar.')).toBe(false);
+  });
+
+  it('AS-472 P1-3 hemoglobin, body mass index and a pressure with a dash are signs', () => {
+    expect(notSaid('Hemoglobina 11,2 g/dl.', 'Le voy a revisar.')).toBe(true);
+    expect(notSaid('Índice de masa corporal 27,1.', 'Le voy a revisar.')).toBe(true); // prettier-ignore
+    expect(notSaid('PA 120-80 mmHg.', 'Le voy a revisar.')).toBe(true);
+    expect(vitalsMeasured('PA 120-80 mmHg, Hb 11,2 g/dl, índice de masa corporal 27,1.')).toEqual(
+      expect.arrayContaining([{ sign: 'pa', value: '120/80' }, { sign: 'hb', value: '11.2' }, { sign: 'imc', value: '27.1' }]),
+    ); // prettier-ignore
+    // Control: a percentage that is not a saturation is not a sign.
+    expect(vitalsMeasured('Hemoglobina glicosilada 7,5 %.')).toEqual([]);
+    expect(notSaid('PA 120-80 mmHg.', 'La presión está 120 sobre 80.')).toBe(false); // prettier-ignore
+  });
+
+  it('AS-472 P1-3 the clinic words for an allergy the line does not say', () => {
+    expect(notSaid('Hipersensibilidad a betalactámicos.', '¿Es alérgico a algo?')).toBe(true); // prettier-ignore
+    expect(notSaid('NAMC.', '¿Es alérgico a algo?')).toBe(true);
+    expect(notSaid('Niega RAM.', '¿Es alérgico a algo?')).toBe(true);
+    expect(notSaid('Reacción adversa a la penicilina.', '¿Es alérgico a algo?')).toBe(true); // prettier-ignore
+    // Control: «ramipril» is not «RAM».
+    expect(notSaid('Ramipril 5 mg al día.', 'Siga con la misma pastilla de 5.')).toBe(false); // prettier-ignore
   });
 });
