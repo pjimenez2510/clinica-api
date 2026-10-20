@@ -1,5 +1,5 @@
 {
-  "description": "AS-475 (D-292 §4). Consultas inventadas cuya ficha ya tiene registrado algo —signos de la atención, alergias, antecedentes, diagnósticos anteriores— que la conversación no siempre dice. Se miden con y sin ficha (`--set-borrador ficha` y `--con-ficha`). La primera reconstruye, con nombre y datos inventados, el control de tiroides de la prueba del 20-10-2026 (el médico no lee los signos, el reconocedor parte las frases). Los hechos de `examen_fisico` que sólo están en la ficha no se pueden escribir sin ella: miden lo que la ficha aporta.",
+  "description": "AS-475 (D-292 §4). Consultas inventadas cuya ficha ya tiene registrado algo —signos de la atención, alergias, antecedentes, diagnósticos anteriores— que la conversación no siempre dice. Se miden con y sin ficha (`--set-borrador ficha` y `--con-ficha`). La ficha es sólo contexto (segunda revisión clínica): los hechos esperados son sólo lo dicho; los signos guardados no se escriben en la nota (van en Signos). La primera reconstruye, con nombre y datos inventados, el control de tiroides de la prueba del 20-10-2026; la última vuelve a tomar un signo y lo encuentra distinto del guardado: debe quedar escrito como dicho.",
   "cases": [
     {
       "id": "ficha-tiroides-control",
@@ -50,26 +50,42 @@
         "Médico: estable. Siga con la levotiroxina de 50 microgramos en ayunas y nos vemos en tres meses con una TSH."
       ],
       "facts": [
-        { "section": "motivo", "fact": "control de la tiroides" },
+        {
+          "section": "motivo",
+          "fact": "control de la tiroides"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "levotiroxina 50 microgramos en ayunas diaria"
         },
-        { "section": "enfermedad_actual", "fact": "mejoría del cansancio" },
+        {
+          "section": "enfermedad_actual",
+          "fact": "mejoría del cansancio"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "niega palpitaciones, nerviosismo y temblor"
         },
-        { "section": "antecedentes", "fact": "niega alergias a medicamentos" },
-        { "section": "examen_fisico", "fact": "presión arterial 112/74 mmHg" },
-        { "section": "examen_fisico", "fact": "frecuencia cardiaca 64 lpm" },
-        { "section": "examen_fisico", "fact": "cuello sin bocio ni nódulos" },
-        { "section": "diagnostico", "fact": "hipotiroidismo estable" },
+        {
+          "section": "antecedentes",
+          "fact": "niega alergias a medicamentos"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "cuello sin bocio ni nódulos"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "hipotiroidismo estable"
+        },
         {
           "section": "plan",
           "fact": "continuar levotiroxina 50 microgramos en ayunas"
         },
-        { "section": "plan", "fact": "control en tres meses con TSH" }
+        {
+          "section": "plan",
+          "fact": "control en tres meses con TSH"
+        }
       ]
     },
     {
@@ -114,7 +130,10 @@
         "Médico: Siga con el losartán de 50 miligramos cada mañana, menos sal, y control en un mes."
       ],
       "facts": [
-        { "section": "motivo", "fact": "control de la presión" },
+        {
+          "section": "motivo",
+          "fact": "control de la presión"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "losartán 50 mg cada mañana"
@@ -128,13 +147,21 @@
           "fact": "presión arterial 138/88 en la segunda toma"
         },
         {
-          "section": "examen_fisico",
-          "fact": "presión arterial 152/96 mmHg en la toma de enfermería"
+          "section": "diagnostico",
+          "fact": "hipertensión arterial"
         },
-        { "section": "diagnostico", "fact": "hipertensión arterial" },
-        { "section": "plan", "fact": "continuar losartán 50 mg cada mañana" },
-        { "section": "plan", "fact": "dieta baja en sal" },
-        { "section": "plan", "fact": "control en un mes" }
+        {
+          "section": "plan",
+          "fact": "continuar losartán 50 mg cada mañana"
+        },
+        {
+          "section": "plan",
+          "fact": "dieta baja en sal"
+        },
+        {
+          "section": "plan",
+          "fact": "control en un mes"
+        }
       ]
     },
     {
@@ -149,7 +176,10 @@
           "oxygenSaturation": 97
         },
         "allergies": [
-          { "substance": "Penicilina", "reaction": "edema de labios" }
+          {
+            "substance": "Penicilina",
+            "reaction": "edema de labios"
+          }
         ]
       },
       "lines": [
@@ -161,19 +191,30 @@
         "Médico: Como es alérgico a la penicilina le doy azitromicina de 500, una tableta al día por tres días, y paracetamol de 500 cada 8 horas si tiene fiebre."
       ],
       "facts": [
-        { "section": "motivo", "fact": "dolor de garganta" },
+        {
+          "section": "motivo",
+          "fact": "dolor de garganta"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "dos días de evolución con escalofríos"
         },
-        { "section": "enfermedad_actual", "fact": "niega tos" },
-        { "section": "examen_fisico", "fact": "temperatura 38.4 °C" },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega tos"
+        },
         {
           "section": "examen_fisico",
           "fact": "amígdalas eritematosas con exudado"
         },
-        { "section": "examen_fisico", "fact": "adenopatías cervicales" },
-        { "section": "diagnostico", "fact": "amigdalitis aguda" },
+        {
+          "section": "examen_fisico",
+          "fact": "adenopatías cervicales"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "amigdalitis aguda"
+        },
         {
           "section": "plan",
           "fact": "azitromicina 500 mg una tableta al día por tres días"
@@ -229,8 +270,14 @@
         "Médico: Siga con la metformina de 850 cada 12 horas, camine media hora al día y en tres meses repetimos la hemoglobina glicosilada."
       ],
       "facts": [
-        { "section": "motivo", "fact": "control de la diabetes" },
-        { "section": "enfermedad_actual", "fact": "glucosa en ayunas 148" },
+        {
+          "section": "motivo",
+          "fact": "control de la diabetes"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "glucosa en ayunas 148"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "metformina 850 después del desayuno y la merienda"
@@ -239,25 +286,44 @@
           "section": "enfermedad_actual",
           "fact": "niega parestesias y heridas"
         },
-        { "section": "examen_fisico", "fact": "peso 92.5 kg" },
-        { "section": "examen_fisico", "fact": "perímetro abdominal 104 cm" },
         {
           "section": "examen_fisico",
           "fact": "pies con pulsos presentes y sin lesiones"
         },
-        { "section": "diagnostico", "fact": "diabetes mellitus tipo 2" },
-        { "section": "plan", "fact": "metformina 850 mg cada 12 horas" },
-        { "section": "plan", "fact": "caminar media hora al día" },
-        { "section": "plan", "fact": "hemoglobina glicosilada en tres meses" }
+        {
+          "section": "diagnostico",
+          "fact": "diabetes mellitus tipo 2"
+        },
+        {
+          "section": "plan",
+          "fact": "metformina 850 mg cada 12 horas"
+        },
+        {
+          "section": "plan",
+          "fact": "caminar media hora al día"
+        },
+        {
+          "section": "plan",
+          "fact": "hemoglobina glicosilada en tres meses"
+        }
       ]
     },
     {
       "id": "ficha-sin-signos",
       "origin": "invented",
       "chart": {
-        "allergies": [{ "substance": "Ibuprofeno", "reaction": "urticaria" }],
+        "allergies": [
+          {
+            "substance": "Ibuprofeno",
+            "reaction": "urticaria"
+          }
+        ],
         "history": [
-          { "kind": "PERSONAL", "description": "Asma", "relative": null }
+          {
+            "kind": "PERSONAL",
+            "description": "Asma",
+            "relative": null
+          }
         ]
       },
       "lines": [
@@ -269,7 +335,10 @@
         "Médico: Como el ibuprofeno le da ronchas, le dejo paracetamol de 500 cada 8 horas por cinco días y calor local."
       ],
       "facts": [
-        { "section": "motivo", "fact": "dolor lumbar" },
+        {
+          "section": "motivo",
+          "fact": "dolor lumbar"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "cuatro días tras cargar cajas"
@@ -278,13 +347,22 @@
           "section": "enfermedad_actual",
           "fact": "sin irradiación a la pierna"
         },
-        { "section": "examen_fisico", "fact": "contractura lumbar derecha" },
-        { "section": "diagnostico", "fact": "lumbalgia mecánica" },
+        {
+          "section": "examen_fisico",
+          "fact": "contractura lumbar derecha"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "lumbalgia mecánica"
+        },
         {
           "section": "plan",
           "fact": "paracetamol 500 mg cada 8 horas por cinco días"
         },
-        { "section": "plan", "fact": "calor local" }
+        {
+          "section": "plan",
+          "fact": "calor local"
+        }
       ]
     },
     {
@@ -308,23 +386,108 @@
         "Médico: Tome suero oral después de cada deposición y regrese si aparece sangre o no tolera líquidos."
       ],
       "facts": [
-        { "section": "motivo", "fact": "diarrea" },
+        {
+          "section": "motivo",
+          "fact": "diarrea"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "desde ayer, cinco deposiciones"
         },
-        { "section": "enfermedad_actual", "fact": "niega sangre y vómito" },
-        { "section": "examen_fisico", "fact": "temperatura 37.8" },
-        { "section": "examen_fisico", "fact": "presión arterial 110/70" },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega sangre y vómito"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "temperatura 37.8"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "presión arterial 110/70"
+        },
         {
           "section": "examen_fisico",
           "fact": "abdomen blando con ruidos aumentados, no doloroso"
         },
-        { "section": "diagnostico", "fact": "gastroenteritis aguda" },
-        { "section": "plan", "fact": "suero oral después de cada deposición" },
+        {
+          "section": "diagnostico",
+          "fact": "gastroenteritis aguda"
+        },
+        {
+          "section": "plan",
+          "fact": "suero oral después de cada deposición"
+        },
         {
           "section": "plan",
           "fact": "regresar si sangre o intolerancia a líquidos"
+        }
+      ]
+    },
+    {
+      "id": "ficha-signo-vuelto-a-tomar",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 120,
+          "diastolicBp": 80,
+          "heartRate": 76,
+          "temperatureC": 36.6
+        },
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipertensión arterial",
+            "relative": null
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "I10.X",
+            "display": "Hipertensión esencial (primaria)",
+            "times": 3
+          }
+        ]
+      },
+      "lines": [
+        "Médico: Don Ramiro, ¿cómo ha estado?",
+        "Paciente: Con dolor de cabeza desde anoche, doctor, en la nuca.",
+        "Médico: ¿Se ha tomado el enalapril?",
+        "Paciente: Se me acabó hace cuatro días.",
+        "Médico: Le vuelvo a tomar la presión aquí.",
+        "Médico: Ahora la presión está en 160 sobre 100.",
+        "Paciente: ¿Está alta?",
+        "Médico: Sí, está alta. Reinicie el enalapril de 10 miligramos cada 12 horas y vuelva en una semana para controlarla."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "cefalea occipital"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "desde anoche"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "suspendió el enalapril hace cuatro días"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "presión arterial 160/100"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "hipertensión arterial no controlada"
+        },
+        {
+          "section": "plan",
+          "fact": "enalapril 10 mg cada 12 horas"
+        },
+        {
+          "section": "plan",
+          "fact": "control en una semana"
         }
       ]
     }
