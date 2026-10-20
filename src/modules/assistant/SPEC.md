@@ -4171,7 +4171,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   enteras, desde la cláusula donde termina el consejo hacia atrás, nunca
   la primera cláusula (la del medicamento) ni un tramo con una cifra y su
   unidad (mg, ml, horas, días)—, y un signo de alarma en esa oración es la
-  condición de la línea y no se propone. SIN
+  condición de la línea y no se propone. En cualquier sección, una
+  oración con una dosis de medicamento (cifra con mg, mcg, g, ml o UI, o
+  gotas, tabletas, cápsulas, cucharadas…: «Tomar 20 gotas de paracetamol»)
+  NO DEBERÁ proponerse como recomendación (cuarta revisión). SIN
   frase, el campo NO DEBERÁ proponerse y queda vacío. Cada campo DEBERÁ
   guardarse como una propuesta propia (`prescription-advice`, AS-020) que
   el médico acepta —pasa al borrador de la receta y, guardada, se enlaza

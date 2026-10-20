@@ -758,3 +758,14 @@ describe('the template’s own sections of indications (AS-466)', () => {
     expect(read('Antecedentes gineco-obstétricos')).toEqual([]);
   });
 });
+
+describe('a dose is not advice, in any section (AS-466, cuarta revisión)', () => {
+  it('AS-466 «Tomar 20 gotas de paracetamol» is not proposed as advice; «reposo por 3 días» is', () => {
+    const read = (text: string, label = 'Plan') =>
+      backedAdvice({ read: { warningSigns: [], recommendations: [text] }, cleared: text, sections: [{ key: 'extra1', label, text }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(read('Tomar 20 gotas de paracetamol.')).toEqual([]);
+    expect(read('Dar una cucharada de jarabe en la noche.', 'Indicaciones')).toEqual([]); // prettier-ignore
+    // Control: a duration of rest is advice.
+    expect(read('Reposo por 3 días.')).toHaveLength(1);
+  });
+});

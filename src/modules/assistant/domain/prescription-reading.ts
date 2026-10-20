@@ -363,6 +363,7 @@ export function backedAdvice(input: {
         const located = locateQuote(input.restore(phrase).trim().replace(/[.!?]$/, ''), where); // prettier-ignore
         if (!located) return [];
         let quote = located.sentence;
+        if (field === 'recommendations' && MEDICINE_DOSE.test(foldText(quote)) && !lines.has(foldText(quote))) return []; // prettier-ignore
         if (lines.has(foldText(quote))) {
           if (field === 'warningSigns' || HOW_TO_TAKE.test(key)) return [];
           const own = ownStretch(quote, key);
@@ -380,6 +381,11 @@ export function backedAdvice(input: {
   });
 }
 
+/**
+ * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,
+ * or the forms it is taken in. Never advice, in any section.
+ */
+const MEDICINE_DOSE = /\b(?:\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui)|gotas?|tabletas?|capsulas?|cucharadas?|cucharaditas?|comprimidos?|sobres?)\b/; // prettier-ignore
 /** AS-466. A dose or a duration: what belongs to the medicine's line. */
 const DOSE =
   /\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui|gotas?|tabletas?|capsulas?|horas?|dias?|semanas?)\b/;
