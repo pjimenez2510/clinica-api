@@ -745,9 +745,9 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
     patientHistory: (_patient, _except, sites) =>
       Promise.resolve(
         sites === 'all' || sites.includes('site-1')
-          ? [{ code: 'E03.9', times: 2, lastUsedOn: '2026-07-01' }]
+          ? [{ code: 'E03.9', times: 2, lastUsedOn: '2026-07-01' }] // fecha-fija: dato del doble, no se compara con el reloj
           : [],
-      ), // fecha-fija: dato del doble
+      ),
   });
   const serviceWith = (reader: CodingContextReader, llm: LlmClient) =>
     new DiagnosisProposalService(reader, hypoCatalogue, new NamesPseudonymizer(), llm, suggestions().service, audit, () => new Date(), false); // prettier-ignore
