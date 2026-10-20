@@ -265,6 +265,13 @@ const GENERIC = new Set(
     'medico medica salud resultados examenes tratamiento'
   ).split(' '),
 );
+/**
+ * AS-463 (segunda revisión). An acute problem said stable or controlled is
+ * still today's: «bronquitis aguda clínicamente estable», «crisis asmática
+ * controlada con nebulización».
+ */
+const ACUTE =
+  /\b(?:agud[oa]s?|leve|crisis|episodio|exacerbacion|exacerbad[oa])\b/;
 /** AS-463. A disease said to be new is never «Subsecuente». */
 const SAID_NEW =
   /\b(?:recien diagnosticad[oa]s?|nuev[oa]s?|debut|de novo|primera vez)\b/;
@@ -308,17 +315,20 @@ export function followUpOccurrence(input: {
     const at = words.findIndex((word) => named.has(word));
     if (at < 0) continue;
     own = true;
-    if (SAID_NEW.test(clause)) return null;
+    if (SAID_NEW.test(clause) || ACUTE.test(clause)) return null;
     const last = words.length - 1 - [...words].reverse().findIndex((word) => named.has(word)); // prettier-ignore
     const after = words.slice(last + 1, last + 1 + QUALIFIER_REACH);
     const qualified = after.findIndex((word) => FOLLOWED_AFTER.test(word));
     if (qualified >= 0 && after[qualified - 1] !== 'no') return 'SUBSEQUENT';
     if (FOLLOWED_BEFORE.test(words.slice(Math.max(0, at - 3), at).join(' '))) return 'SUBSEQUENT'; // prettier-ignore
   }
-  if (!own) return null;
+  if (!own || ACUTE.test(foldText(input.problem))) return null;
   const reason = foldText(input.sections.find((section) => section.key === 'motivoConsulta')?.text ?? ''); // prettier-ignore
   const object = /(?:control|seguimiento) de (?:la |el |los |las )?([^,;.]+)|sigue con ([^,;.]+)/.exec(reason); // prettier-ignore
-  const controlled = wordsOf(object?.[1] ?? object?.[2] ?? '').filter(
+  // AS-463 (segunda revisión). Of its first disease only: «Control de
+  // diabetes y dolor de garganta» is not the control of the throat.
+  const first = (object?.[1] ?? object?.[2] ?? '').split(/ y | e |,/)[0] ?? '';
+  const controlled = wordsOf(first).filter(
     (word) => word.length >= 5 && !GENERIC.has(word),
   );
   return controlled.some((word) => named.has(word)) ? 'SUBSEQUENT' : null;

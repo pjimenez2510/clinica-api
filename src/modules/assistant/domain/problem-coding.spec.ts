@@ -324,3 +324,21 @@ describe('followUpOccurrence — what the clinical review found (AS-463)', () =>
     expect(occurrence('DIABETES MELLITUS TIPO 2', 'Diabetes no controlada, recién diagnosticada.')).toBeNull(); // prettier-ignore
   });
 });
+
+describe('followUpOccurrence — second review (AS-463)', () => {
+  const occurrence = (problem: string, quote: string, motivo = '') =>
+    followUpOccurrence({ problem, quote, sections: [{ key: 'motivoConsulta', text: motivo }] }); // prettier-ignore
+
+  it('AS-463 an acute problem said stable or controlled is still first time: «aguda», «leve», «crisis»', () => {
+    expect(occurrence('BRONQUITIS AGUDA', 'Bronquitis aguda clínicamente estable.')).toBeNull(); // prettier-ignore
+    expect(occurrence('NEUMONIA', 'Impresión diagnóstica: neumonía leve estable.')).toBeNull(); // prettier-ignore
+    expect(occurrence('ASMA', 'Crisis asmática controlada con nebulización.')).toBeNull(); // prettier-ignore
+    // Control: a chronic disease said stable.
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo estable.')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 the control of the reason is of its first disease only: «Control de diabetes y dolor de garganta»', () => {
+    expect(occurrence('DOLOR DE GARGANTA', 'Dolor de garganta.', 'Control de diabetes y dolor de garganta')).toBeNull(); // prettier-ignore
+    expect(occurrence('DIABETES MELLITUS', 'Diabetes mellitus.', 'Control de diabetes y dolor de garganta')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+});

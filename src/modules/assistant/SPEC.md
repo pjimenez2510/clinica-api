@@ -4074,11 +4074,18 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «embarazo»…), una raíz compartida («tiroides» no es «nódulo tiroideo»),
   un calificativo de otra cláusula («hipotiroidismo estable y cistitis
   aguda», «Neumonía…, paciente estable»), «control del dolor»,
-  «seguimiento en 3 días», un «no controlada» ni una enfermedad dicha nueva
-  («recién diagnosticada», «nuevo»). Si no, `null`. La pantalla DEBERÁ
+  «seguimiento en 3 días», un «no controlada», una enfermedad dicha nueva
+  («recién diagnosticada», «nuevo») ni un problema agudo aunque se diga
+  estable o controlado («aguda», «leve», «crisis», «episodio»,
+  «exacerbación»); del motivo sólo cuenta la primera enfermedad del
+  control («Control de diabetes y dolor de garganta» no es el control de la
+  garganta). Si no, `null`. La pantalla DEBERÁ
   preguntar siempre a la ficha (EN-184), que es la señal fuerte: con el
-  código en un diagnóstico anterior, «Subsecuente»; sin nada en la ficha,
-  lo que diga la nota; si tampoco, «Primera vez». Antes del toque, la
+  código en un diagnóstico anterior, «Subsecuente»; si la ficha dice
+  «Primera vez» y la nota presenta un control, «Subsecuente» (D-292 §2: la
+  nota puede proponerlo aunque la ficha no lo tenga; el choque con
+  EN-184/RDACAA lo registra la principal en DECISIONES-PENDIENTES); si
+  tampoco, «Primera vez». Antes del toque, la
   tarjeta DEBERÁ decir «Subsecuente — cámbielo si es nuevo». El médico
   DEBERÁ poder cambiarlo (EN-215).
   > Por diagnóstico y no por consulta, como lo cuenta el RDACAA
