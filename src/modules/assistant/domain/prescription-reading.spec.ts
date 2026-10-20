@@ -733,3 +733,15 @@ describe('the warning signs and the advice, second review (AS-466)', () => {
     expect(proposed!.text).toBe(`${first} ${second}`);
   });
 });
+
+describe('the advice said with a medicine, third review (AS-466)', () => {
+  const advice = (sentence: string, phrase: string) =>
+    backedAdvice({ read: { warningSigns: [], recommendations: [phrase] }, cleared: sentence, sections: [{ key: 'planTratamiento', text: sentence }], restore: (t) => t, lineSentences: [sentence] }); // prettier-ignore
+
+  it('AS-466 the stretch is the advice’s own clause, never the medicine’s nor a dose', () => {
+    expect(advice('Naproxeno 550 mg cada 12 horas por 5 días, no cargar peso.', 'no cargar peso')[0]?.text).toBe('No cargar peso.'); // prettier-ignore
+    expect(advice('Loratadina 10 mg cada día para evitar la picazón, evitar el polvo y los ácaros', 'evitar el polvo y los ácaros')[0]?.text).toBe('Evitar el polvo y los ácaros.'); // prettier-ignore
+    // Control: the advice that only lives in the medicine's clause is not proposed.
+    expect(advice('Loratadina 10 mg cada día para evitar la picazón.', 'evitar la picazón')).toEqual([]); // prettier-ignore
+  });
+});

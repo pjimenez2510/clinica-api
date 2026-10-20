@@ -4154,9 +4154,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   proponerse como recomendación cuando su oración es la de una línea de la
   receta: va en la línea (regla del prompt y barrera del código; revisión
   clínica, mientras el autor no decida otra cosa); otra recomendación dicha
-  en esa oración («reposo relativo y abundantes líquidos») DEBERÁ
-  proponerse como su propio tramo entre comas, y un signo de alarma en esa
-  oración es la condición de la línea y no se propone. SIN
+  en esa oración («reposo relativo y abundantes líquidos», «no cargar
+  peso») DEBERÁ proponerse como su propio tramo entre comas —por palabras
+  enteras, desde la cláusula donde termina el consejo hacia atrás, nunca
+  la primera cláusula (la del medicamento) ni un tramo con una cifra y su
+  unidad (mg, ml, horas, días)—, y un signo de alarma en esa oración es la
+  condición de la línea y no se propone. SIN
   frase, el campo NO DEBERÁ proponerse y queda vacío. Cada campo DEBERÁ
   guardarse como una propuesta propia (`prescription-advice`, AS-020) que
   el médico acepta —pasa al borrador de la receta y, guardada, se enlaza

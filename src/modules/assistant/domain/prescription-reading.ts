@@ -371,15 +371,29 @@ export function backedAdvice(input: {
   });
 }
 
-/** AS-466. The clauses of a sentence, between commas, that hold the phrase. */
+/** AS-466. A dose or a duration: what belongs to the medicine's line. */
+const DOSE =
+  /\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui|gotas?|tabletas?|capsulas?|horas?|dias?|semanas?)\b/;
+
+/**
+ * AS-466 (tercera revisión). The clauses of a sentence, between commas, that
+ * hold the phrase as whole words: anchored at the clause where the advice
+ * ends and widened backwards only as far as it needs. Never the medicine's
+ * own first clause, nor a stretch with a dose or a duration in it.
+ */
 function ownStretch(sentence: string, phrase: string): string | null {
+  const plain = (text: string) =>
+    ` ${foldText(text)
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()} `;
+  const wanted = plain(phrase);
+  const last = wanted.trim().split(' ').at(-1) ?? '';
   const clauses = sentence.replace(/[.!?]$/, '').split(/[,;]/).map((each) => each.trim()); // prettier-ignore
-  const first = phrase.split(' ')[0] ?? '';
-  const at = clauses.findIndex((clause) => foldText(clause).includes(first));
-  if (at < 0) return null;
-  for (let to = at; to < clauses.length; to += 1) {
-    const stretch = clauses.slice(at, to + 1).join(', ');
-    if (foldText(stretch).includes(phrase)) return stretch;
+  const end = clauses.findLastIndex((clause) => plain(clause).includes(` ${last} `)); // prettier-ignore
+  for (let from = end; from >= 1; from -= 1) {
+    const stretch = clauses.slice(from, end + 1).join(', ');
+    if (DOSE.test(foldText(stretch))) return null;
+    if (plain(stretch).includes(wanted)) return stretch;
   }
   return null;
 }
