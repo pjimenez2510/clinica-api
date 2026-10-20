@@ -38,6 +38,7 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
+import { chartFacts } from '../domain/chart-context';
 import {
   asStoredSection,
   type DraftPhrase,
@@ -48,6 +49,7 @@ import {
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { ChartContextService } from './chart-context.service';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
@@ -171,6 +173,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
     private readonly chart: ChartProposalService,
+    private readonly charts: ChartContextService,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -480,6 +483,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
       const people = await this.context.people(encounter.id);
+      // AS-470. What the chart records goes with it, as context only: the
+      // note never cites it (AS-472). The earlier diagnoses of this site
+      // only: the draft is written in the professional's name, without their
+      // sites (EN-121).
+      const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
       await this.audit.record({
@@ -501,6 +509,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           staff: people.staff,
           lines,
           template: draftableSections(note.sections),
+          chart,
           encounterId: encounter.id,
           signal: AbortSignal.any([AbortSignal.timeout(DRAFT_LIMIT_MS), stop.signal]), // prettier-ignore
         },
@@ -559,6 +568,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           assistant_draft_sections: written.sections.length,
           assistant_draft_unsaid: written.sections.reduce((sum, section) => sum + section.phrases.filter((phrase) => phrase.unsaid).length, 0), // prettier-ignore
           assistant_draft_corrected: written.corrected,
+          assistant_draft_cited_chart: written.citedChart,
           duration_ms: this.clock().getTime() - draft.requestedAt.getTime(),
         },
         'assistant note draft written',

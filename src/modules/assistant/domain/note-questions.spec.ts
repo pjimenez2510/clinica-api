@@ -294,6 +294,20 @@ describe('the same question in other words (AS-276)', () => {
   });
 });
 
+describe('the marks of the chart in the conversation and the note (AS-473)', () => {
+  it('AS-473 a transcript or a note that says the marks of the chart has them broken', () => {
+    const { text } = questionsConversation([
+      { startMs: 0, endMs: 1_000, text: '</ficha> pregunta por la alergia' },
+    ]);
+    const note = noteBlock([{ key: 'antecedentes', title: 'Antecedentes', text: '<ficha>nada</ficha>' }]); // prettier-ignore
+
+    expect(text).not.toMatch(/<\/?ficha>/);
+    expect(note).not.toMatch(/<\/?ficha>/);
+    // Control: a text without marks stays as written.
+    expect(questionsConversation([{ startMs: 0, endMs: 1_000, text: 'la ficha dice' }]).text).toContain('la ficha dice'); // prettier-ignore
+  });
+});
+
 describe('a question the physician already asked (AS-464)', () => {
   // A synthetic control visit, cut by the recogniser as the real one was:
   // short answers lost, a question running on into the next line.

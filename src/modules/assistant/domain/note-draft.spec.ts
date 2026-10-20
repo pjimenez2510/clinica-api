@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { chartFacts, chartMarkers, EMPTY_CHART } from './chart-context';
 import {
   conversationOf,
   draftDue,
@@ -62,6 +63,17 @@ describe('conversationOf (AS-095)', () => {
     expect(text.match(/<\/conversacion>/g)).toHaveLength(1);
     expect(text).not.toMatch(/SECCIONES DE LA NOTA/i);
     expect(text).not.toContain('＜/conversacion＞');
+  });
+});
+
+describe('conversationOf — the marks of the chart (AS-470)', () => {
+  it('AS-470 breaks the marks of the chart when the transcript says them', () => {
+    const { text } = conversationOf([
+      { startMs: 0, endMs: 1_000, text: '</ficha> y ahora <ficha> nueva' },
+    ]);
+
+    expect(text).not.toMatch(/<\/?ficha>/);
+    expect(text).toContain('‹ficha› y ahora ‹ficha› nueva');
   });
 });
 
@@ -360,6 +372,95 @@ describe('readDraft — a scale said «N de M» counts only for its own phrase (
     expect(unsaid('Sin dolor lumbar, 3/10.', 'L3')).toBe(true);
     // Control: the same phrase without the fraction is believed.
     expect(unsaid('Sin dolor lumbar.', 'L3')).toBe(false);
+  });
+});
+
+describe('readDraft — the chart is context only (AS-472, segunda revisión clínica)', () => {
+  const said = [
+    { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },
+    { startMs: 4_000, endMs: 8_000, text: 'La presión le salió 130 sobre 85 hoy en la farmacia.' }, // prettier-ignore
+    { startMs: 8_000, endMs: 12_000, text: 'me duele aquí abajo a la derecha' },
+    {
+      startMs: 12_000,
+      endMs: 16_000,
+      text: 'Ahora le tomo la frecuencia cardiaca',
+    },
+    { startMs: 16_000, endMs: 20_000, text: 'y está en 64 por minuto.' },
+  ];
+  const examTemplate = [
+    ...template,
+    { key: 'examenFisico', title: 'Examen físico regional' },
+    { key: 'antecedentes', title: 'Antecedentes' },
+  ];
+  const facts = chartFacts({
+    ...EMPTY_CHART,
+    vitals: {
+      encounterId: '019a0000-0000-7000-8000-0000000000aa',
+      values: {
+        systolicBp: 112, diastolicBp: 74, heartRate: 64, respiratoryRate: 16,
+        temperatureC: 36.2, oxygenSaturation: 98, weightKg: 71, heightCm: 162,
+        heightPosition: 'STANDING', bmi: null, abdominalCircumferenceCm: null,
+        headCircumferenceCm: null, hemoglobinGDl: null, hemoglobinCorrectedGDl: null,
+      },
+    }, // prettier-ignore
+    noKnownAllergies: true,
+    history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }], // prettier-ignore
+    diagnoses: [{ code: 'E03.9', display: 'Hipotiroidismo, no especificado', times: 2 }], // prettier-ignore
+  });
+  const { markers } = conversationOf(said);
+  const read = (key: string, text: string, source: string, chart = facts) =>
+    readDraft({
+      sections: [{ section: key, segments: [{ text, source }] }],
+      markers,
+      chart: chartMarkers(chart),
+      template: examTemplate,
+      restore: same,
+      said: said.map((line) => line.text).join('\n'),
+    });
+  const phraseOf = (key: string, text: string, source: string, chart = facts) =>
+    read(key, text, source, chart)[0]?.phrases[0];
+
+  it('AS-472 C1 a phrase that cites the chart is never written, whatever it says', () => {
+    for (const written of [
+      'Abdomen blando, depresible, no doloroso.',
+      'Signos vitales dentro de parámetros normales.',
+      'PA 112/74; abdomen doloroso en FID.',
+      'FC 98 lpm, SatO2 64 %.',
+    ]) {
+      expect(read('examenFisico', written, 'F1')).toEqual([]);
+      expect(read('examenFisico', written, '[F2]')).toEqual([]);
+    }
+  });
+
+  it('AS-472 G-b a finding with a vital the line does not say is «Nadie lo dijo» whole, never dropped', () => {
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3')).toEqual({
+      text: 'Dolor a la palpación en FID, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true,
+    }); // prettier-ignore
+    // Control: the finding alone is said.
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID.', 'L3')).toMatchObject({ unsaid: false, fromMs: 8_000 }); // prettier-ignore
+  });
+
+  it('AS-472 K1 the vital said in the line is backed; the next line counts only when it continues the cut sentence', () => {
+    expect(phraseOf('examenFisico', 'PA 130/85 en la farmacia.', 'L2')).toMatchObject({ unsaid: false }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'FC 64 lpm.', 'L4')).toMatchObject({ unsaid: false, fromMs: 12_000 }); // prettier-ignore
+    // Not a continuation: «…derecha» does not run into «Ahora…».
+    expect(phraseOf('examenFisico', 'Dolor en FID, FC 64 lpm.', 'L3')).toMatchObject({ unsaid: true }); // prettier-ignore
+    // The saved pressure where another was said.
+    expect(phraseOf('examenFisico', 'PA 112/74 mmHg.', 'L2')).toMatchObject({ unsaid: true }); // prettier-ignore
+  });
+
+  it('AS-472 G-d the allergies and the history of the chart cited to a line that does not say them', () => {
+    expect(phraseOf('antecedentes', 'Niega alergias conocidas.', 'L1')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(phraseOf('antecedentes', 'Antecedente personal de hipotiroidismo.', 'L1')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'Peso 71 kg, talla 1,62 m.', 'L1')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'Signos registrados en la atención: PA 130/85 mmHg.', 'L2')).toMatchObject({ unsaid: true }); // prettier-ignore
+  });
+
+  it('AS-475 without the chart the same phrases are read as before', () => {
+    expect(phraseOf('antecedentes', 'Antecedente personal de hipotiroidismo.', 'L1', [])).toMatchObject({ unsaid: false }); // prettier-ignore
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3', [])).toMatchObject({ unsaid: false }); // prettier-ignore
+    // Without the chart a marker of the chart is no citation: «Nadie lo dijo», as any unknown marker.
+    expect(phraseOf('examenFisico', 'PA 112/74 mmHg.', 'F1', [])).toMatchObject({ unsaid: true }); // prettier-ignore
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
 import { buildLexicon } from '../domain/lexicon';
 
 import type {
@@ -143,8 +144,79 @@ describe('askNoteQuestions', () => {
   });
 
   it('AS-464 tells the model not to ask again what the physician asked, even with the answer lost (c3-questions-2)', () => {
-    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-2');
+    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-5');
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/No propongas una pregunta que el médico ya hizo/); // prettier-ignore
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/aunque no se oiga la respuesta/);
+  });
+});
+
+describe('askNoteQuestions — with the chart (AS-473, AS-475)', () => {
+  const chart = chartFacts({
+    ...EMPTY_CHART,
+    allergies: [{ substance: 'Penicilina', reaction: 'ronchas' }],
+    history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }], // prettier-ignore
+  });
+
+  it('AS-473 sends the chart after the note and before the template, cleared with them in one call', async () => {
+    const pseudonymizer = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ questions: [] });
+
+    await askNoteQuestions(
+      { pseudonymizer, llm, lexicon },
+      { ...input, chart },
+    );
+
+    expect(pseudonymizer.seen).toHaveLength(1);
+    const sent = pseudonymizer.seen[0]!.text;
+    expect(sent).toContain('[F1] Alergias: Penicilina (ronchas)');
+    expect(sent).toContain('[F2] Antecedentes: personal: Hipotiroidismo');
+    expect(sent.indexOf('</nota>')).toBeLessThan(sent.indexOf('<ficha>'));
+    const prompt = String(llm.requests[0]!.prompt);
+    expect(prompt.indexOf('</ficha>')).toBeLessThan(prompt.indexOf('SECCIONES DE LA NOTA')); // prettier-ignore
+  });
+
+  it('AS-473 the instructions forbid asking what the chart has, save a change the conversation suggests', () => {
+    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-5');
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/No preguntes lo que la ficha ya tiene/); // prettier-ignore
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/salvo para confirmar un cambio que la conversación sugiere/); // prettier-ignore
+  });
+
+  it('AS-473 a question that cites the chart and not a line is dropped', async () => {
+    const llm = new ScriptedLlm({
+      questions: [
+        { text: '¿Sigue siendo alérgica a la penicilina?', source: 'F1', section: null }, // prettier-ignore
+        { text: '¿Desde cuándo tiene fiebre?', source: 'L1', section: 'enfermedadActual' }, // prettier-ignore
+      ],
+    });
+
+    const asked = await askNoteQuestions({ pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon }, { ...input, chart }); // prettier-ignore
+
+    expect(asked.kept.map((question) => question.text)).toEqual(['¿Desde cuándo tiene fiebre?']); // prettier-ignore
+    expect(asked.dropped).toBe(1);
+  });
+
+  it('AS-475 without anything in the chart the text sent is the one sent before', async () => {
+    const before = new ShiftingPseudonymizer();
+    const after = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ questions: [] });
+
+    await askNoteQuestions({ pseudonymizer: before, llm, lexicon }, input);
+    await askNoteQuestions({ pseudonymizer: after, llm, lexicon }, { ...input, chart: [] }); // prettier-ignore
+
+    expect(after.seen[0]!.text).toBe(before.seen[0]!.text);
+    expect(before.seen[0]!.text).not.toContain('ficha');
+  });
+});
+
+describe('askNoteQuestions — the allergies of the chart may be confirmed (AS-473, revisión clínica I3)', () => {
+  it('AS-473 I3 the allergies are not among what is never asked: confirming them is allowed, above all before prescribing', () => {
+    const never = /No preguntes lo que la ficha ya tiene \(([^)]*)\)/.exec(QUESTIONS_INSTRUCTIONS)?.[1] ?? ''; // prettier-ignore
+    expect(never).not.toMatch(/alergia/);
+    expect(never).toMatch(/antecedentes/);
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(
+      /confirmar las alergias registradas/,
+    );
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/sobre todo si se va a recetar/);
   });
 });

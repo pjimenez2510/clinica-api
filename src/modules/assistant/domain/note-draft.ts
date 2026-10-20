@@ -1,3 +1,4 @@
+import { type ChartFact, chartNotSaid } from './chart-context';
 import { datesNotSaid } from './date-restore';
 import type {
   SuggestionSource,
@@ -89,12 +90,13 @@ function neutralised(text: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  const marks = [...folded.matchAll(/<\s*\/?\s*conversacion\s*>/g)];
+  // AS-470. The marks of the chart's block too: the chart goes after it.
+  const marks = [...folded.matchAll(/<\s*\/?\s*(conversacion|ficha)\s*>/g)];
   let out = text;
   // NFKD keeps one character per letter here except the accents it drops:
   // map back by rebuilding from the folded string where a mark was found.
   if (marks.length > 0) {
-    out = folded.replace(/<\s*\/?\s*conversacion\s*>/g, '‹conversacion›');
+    out = folded.replace(/<\s*\/?\s*(conversacion|ficha)\s*>/g, '‹$1›');
   }
   return out.replace(/secciones de la nota/gi, 'secciones');
 }
@@ -161,12 +163,12 @@ function doubted(tokens: readonly string[], first: number): boolean {
 }
 
 /**
- * AS-462 (revisión clínica). The cited line, and the next one only when the
+ * AS-462 (revisión clínica), AS-472. The cited line, and the next one only when the
  * recogniser cut a sentence in two: the cited line ends without closing it
  * and the next begins in lower case («…le resumo entonces hipotiroidismo» /
  * «estable»). A closed line and a new one are two things said.
  */
-function cutLines(
+export function cutLines(
   line: TranscriptLine,
   markers: ReadonlyMap<string, TranscriptLine>,
 ): string {
@@ -185,12 +187,16 @@ function cutLines(
 export function readDraft(input: {
   sections: readonly AnsweredSection[];
   markers: ReadonlyMap<string, TranscriptLine>;
+  /** AS-470. The data of the chart that were sent, by their marker; none if none. */
+  chart?: ReadonlyMap<string, ChartFact>;
   template: readonly { key: string; title: string }[];
   /** Names and dates back, as the pseudonymizer took them out. */
   restore: (text: string) => string;
   /** What was said, to check the dates of each phrase against. */
   said: string;
 }): DraftSection[] {
+  const chart = input.chart ?? new Map<string, ChartFact>();
+  const facts = [...chart.values()];
   return input.template.flatMap(({ key, title }) => {
     const phrases = input.sections
       .filter((answered) => answered.section === key)
@@ -198,12 +204,16 @@ export function readDraft(input: {
       .map((segment): DraftPhrase | null => {
         const text = closed(withoutLabel(input.restore(segment.text), title));
         if (text === '') return null;
+        // AS-472. The note never cites the chart: it is context only.
+        if (chartOf(segment.source, chart)) return null;
         const line = lineOf(segment.source, input.markers);
         const unsaid =
           !line ||
           datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
             0 || // prettier-ignore
-          impressionNotSaid(text, cutLines(line, input.markers));
+          impressionNotSaid(text, cutLines(line, input.markers)) ||
+          // AS-472. What only the chart says is «Nadie lo dijo», whole.
+          chartNotSaid(text, cutLines(line, input.markers), facts);
         return unsaid
           ? { text, fromMs: null, toMs: null, unsaid: true }
           : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
@@ -223,6 +233,19 @@ export function readDraft(input: {
       },
     ];
   });
+}
+
+/** AS-470. A marker of the chart that was sent, or null: `F1`, `[F1]`. */
+function chartOf(
+  source: string | null,
+  chart: ReadonlyMap<string, ChartFact>,
+): ChartFact | null {
+  if (source === null) return null;
+  const marker = source
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toUpperCase();
+  return chart.get(marker) ?? null;
 }
 
 /** SC-091. A section none of whose phrases anybody said. */

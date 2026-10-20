@@ -9,6 +9,7 @@ import {
   followUpOccurrence,
   type OfferedCode,
   namedFirst,
+  earlierFirst,
   withoutSymptoms,
   type DiagnosisProposal,
 } from './problem-coding';
@@ -258,6 +259,36 @@ describe('AS-369 the code the physician named goes first', () => {
     expect(namedFirst([n390, n300], 'Disuria y polaquiuria de tres días.')).toEqual([n390, n300]); // prettier-ignore
     // Part of a title is not the title: «cistitis» alone does not name N30.0.
     expect(namedFirst([n390, n300], 'Una cistitis, probablemente.')).toEqual([n390, n300]); // prettier-ignore
+  });
+});
+
+describe('the code of an earlier attention first (AS-474)', () => {
+  const e039 = { conceptId: 'c-E03.9', code: 'E03.9', display: 'Hipotiroidismo, no especificado' }; // prettier-ignore
+  const e079 = { conceptId: 'c-E07.9', code: 'E07.9', display: 'Trastorno de la glándula tiroides, no especificado' }; // prettier-ignore
+  const r53 = { conceptId: 'c-R53.X', code: 'R53.X', display: 'Malestar y fatiga' }; // prettier-ignore
+
+  it('AS-474 the code already in the chart goes before the others the model gave', () => {
+    expect(earlierFirst([e079, e039, r53], [e039], 'TRASTORNO TIROIDEO').map(({ code }) => code)).toEqual(['E03.9', 'E07.9', 'R53.X']); // prettier-ignore
+  });
+
+  it('AS-474 a problem named as the earlier diagnosis gets its code even when the model did not give it', () => {
+    expect(earlierFirst([e079, r53], [e039], 'HIPOTIROIDISMO, NO ESPECIFICADO').map(({ code }) => code)).toEqual(['E03.9', 'E07.9', 'R53.X']); // prettier-ignore
+    // Control: a problem named otherwise does not get it added.
+    expect(earlierFirst([e079, r53], [e039], 'HIPOTIROIDISMO').map(({ code }) => code)).toEqual(['E07.9', 'R53.X']); // prettier-ignore
+    expect(earlierFirst([e079], [], 'HIPOTIROIDISMO, NO ESPECIFICADO')).toEqual([e079]); // prettier-ignore
+  });
+});
+
+describe('a more specific code is not pushed aside by the chart (AS-474, revisión clínica I4)', () => {
+  const e119 = { conceptId: 'c-E11.9', code: 'E11.9', display: 'Diabetes mellitus no insulinodependiente, sin mención de complicación' }; // prettier-ignore
+  const e111 = { conceptId: 'c-E11.1', code: 'E11.1', display: 'Diabetes mellitus no insulinodependiente, con cetoacidosis' }; // prettier-ignore
+  const e101 = { conceptId: 'c-E10.1', code: 'E10.1', display: 'Diabetes mellitus insulinodependiente, con cetoacidosis' }; // prettier-ignore
+
+  it('AS-474 I4 with a code of the same category among those offered, the earlier one goes neither first nor in', () => {
+    expect(earlierFirst([e111, e119], [e119], 'DIABETES TIPO 2 CON CETOACIDOSIS').map(({ code }) => code)).toEqual(['E11.1', 'E11.9']); // prettier-ignore
+    expect(earlierFirst([e111, e101], [e119], e119.display).map(({ code }) => code)).toEqual(['E11.1', 'E10.1']); // prettier-ignore
+    // Control: alone in its category, it still goes first.
+    expect(earlierFirst([e101, e119], [e119], 'DIABETES').map(({ code }) => code)).toEqual(['E11.9', 'E10.1']); // prettier-ignore
   });
 });
 

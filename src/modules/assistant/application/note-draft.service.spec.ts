@@ -14,6 +14,7 @@ import type {
 } from '../../../shared/clinical/note-draft-context.port';
 import type { LiveEvent } from '../../../shared/events/live-event';
 import type { LiveEventBus } from '../../../shared/events/live-event-bus';
+import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
 import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
@@ -32,6 +33,7 @@ import {
   type SuggestionView,
 } from '../domain/suggestion';
 
+import type { ChartContextService } from './chart-context.service';
 import type { ListeningStore } from './listening.store';
 import type {
   LlmAnswer,
@@ -287,6 +289,16 @@ class World {
     },
   } as unknown as ChartProposalService;
 
+  /** AS-470. What the chart records, and the sites each read was bound to. */
+  chartRecords: ChartContext = EMPTY_CHART;
+  chartSites: unknown[] = [];
+  charts = {
+    read: (_encounter: CodingEncounter, sites: unknown) => {
+      this.chartSites.push(sites);
+      return Promise.resolve(this.chartRecords);
+    },
+  } as unknown as ChartContextService;
+
   /** AS-161, AS-169 (A3). The site switch and the authorization to record. */
   enabledSites = [SITE];
   authorized = true;
@@ -310,6 +322,7 @@ class World {
         grant: () => Promise.resolve(),
       },
       this.chart,
+      this.charts,
     );
   }
 }
@@ -996,5 +1009,70 @@ describe('NoteDraftService — the site switch and the authorization (A3)', () =
     service.transcriptGrew(ENCOUNTER, 181_000);
     await vi.waitFor(() => expect(world.drafts).toHaveLength(1));
     await service.settled();
+  });
+});
+
+describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () => {
+  const VITALS_ROW = {
+    systolicBp: 112, diastolicBp: 74, heartRate: 64, respiratoryRate: null,
+    temperatureC: null, oxygenSaturation: null, weightKg: null, heightCm: null,
+    heightPosition: null, bmi: null, abdominalCircumferenceCm: null,
+    headCircumferenceCm: null, hemoglobinGDl: null, hemoglobinCorrectedGDl: null,
+  }; // prettier-ignore
+
+  it('AS-470 sends the chart of the attention, read within its own site, in the same request and the same EXPORT', async () => {
+    const world = new World();
+    world.chartRecords = { ...EMPTY_CHART, noKnownAllergies: true, vitals: { encounterId: ENCOUNTER, values: VITALS_ROW } }; // prettier-ignore
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.chartSites).toEqual([[SITE]]);
+    expect(world.prompts).toHaveLength(1);
+    expect(world.prompts[0]).toContain('[F1] Signos de la atención: presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm'); // prettier-ignore
+    expect(world.prompts[0]).toContain('[F2] Alergias: Sin alergias conocidas');
+    expect(world.audits.filter((each) => each.action === 'EXPORT')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-472 a phrase that cites the chart is not kept, and no section cites encounter_vitals', async () => {
+    const world = new World();
+    world.note!.sections.push({ key: 'examenFisico', title: 'Examen físico regional', help: '', kind: 'TEXT' }); // prettier-ignore
+    world.chartRecords = { ...EMPTY_CHART, vitals: { encounterId: ENCOUNTER, values: VITALS_ROW } }; // prettier-ignore
+    world.answer = {
+      sections: [
+        { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm', source: 'F1' }] }, // prettier-ignore
+        { section: 'motivoConsulta', segments: [{ text: 'Dolor de garganta', source: 'L1' }] }, // prettier-ignore
+      ],
+    };
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.suggestions.map((each) => each.proposal.section)).toEqual(['motivoConsulta']); // prettier-ignore
+    expect(world.suggestions.flatMap((each) => each.sources).every((source) => source.kind === 'transcript')).toBe(true); // prettier-ignore
+    const overview = await service.overview(ENCOUNTER, doctor);
+    expect(overview.sections[0]!.phrases).toEqual([
+      { text: 'Dolor de garganta.', fromMs: 0, toMs: 6_000, unsaid: false },
+    ]);
+  });
+
+  it('AS-472 P2-1 the log counts the phrases dropped for citing the chart, and only the count survives the allowlist', async () => {
+    const lines: unknown[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((...args: unknown[]) => void lines.push(args)); // prettier-ignore
+    const world = new World();
+    world.chartRecords = { ...EMPTY_CHART, vitals: { encounterId: ENCOUNTER, values: VITALS_ROW } }; // prettier-ignore
+    world.answer = {
+      sections: [
+        { section: 'motivoConsulta', segments: [{ text: 'PA 112/74 mmHg', source: 'F1' }, { text: 'Dolor de garganta', source: 'L1' }] }, // prettier-ignore
+        { section: 'enfermedadActual', segments: [{ text: 'FC 64 lpm', source: '[F1]' }] }, // prettier-ignore
+      ],
+    };
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    const written = lines.map((args) => pruneToAllowlist((args as unknown[])[0]) as Record<string, unknown>); // prettier-ignore
+    expect(written).toContainEqual(expect.objectContaining({ assistant_draft_cited_chart: 2 })); // prettier-ignore
+    expect(JSON.stringify(written)).not.toMatch(/112\/74|64 lpm|garganta/);
   });
 });

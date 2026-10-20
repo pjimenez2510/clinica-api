@@ -3,13 +3,21 @@ import type { z } from 'zod';
 import {
   draftRequest,
   heardLines,
+  withChart,
 } from '../../src/modules/assistant/application/note-writer.ts';
+import {
+  type ChartFact,
+  chartFacts,
+  chartMarkers,
+  chartNotSaid,
+} from '../../src/modules/assistant/domain/chart-context.ts';
 import {
   buildLexicon,
   type Lexicon,
 } from '../../src/modules/assistant/domain/lexicon.ts';
 import {
   conversationOf,
+  cutLines,
   type DraftSection,
   inventedSection,
   readDraft,
@@ -18,9 +26,9 @@ import {
 import { DRAFT_PROMPT_VERSION } from '../../src/modules/assistant/application/note-draft.prompts.ts';
 import { FORM_002_BUILT_IN_SECTIONS } from '../../src/shared/clinical/form-002.ts';
 import { caseText } from '../case-text.ts';
-import type { NoteCase } from '../cases.ts';
+import type { CaseChart, NoteCase } from '../cases.ts';
 import type { Catalogues } from '../catalogue.ts';
-import type { EvalTask } from '../task.ts';
+import type { EvalTask, Metric } from '../task.ts';
 
 import { judgeRequest, readVerdicts } from './note.ts';
 
@@ -83,7 +91,11 @@ export interface DraftReview {
  */
 export function draftTask(
   catalogues: Catalogues,
-  options: { review?: (entry: DraftReview) => void } = {},
+  options: {
+    review?: (entry: DraftReview) => void;
+    /** AS-475. `--con-ficha`: the case's chart goes with it, as the product sends it. */
+    withChart?: boolean;
+  } = {},
 ): EvalTask<NoteCase, DraftAnswer> {
   const lexicon: Lexicon = buildLexicon({
     targets: catalogues.cnmb.map((medicine) => medicine.display),
@@ -92,8 +104,27 @@ export function draftTask(
   const prepared = (item: NoteCase) => {
     const said = heardCase(item);
     const { heard, corrected } = heardLines(said, lexicon);
-    return { said, corrected, conversation: conversationOf(heard) };
+    const chart =
+      options.withChart && item.chart ? chartFacts(chartOf(item.chart)) : [];
+    return { said, corrected, conversation: conversationOf(heard), chart };
   };
+  const chartMetrics: Metric[] = options.withChart
+    ? [
+        {
+          key: 'chartAsSaid',
+          label: 'Con alguna frase que repite la ficha citando una línea que no la dice (AS-472: la barrera la deja «Nadie lo dijo»)', // prettier-ignore
+          kind: 'binary',
+          lowerIsBetter: true,
+          primary: true,
+        },
+        {
+          key: 'fromChart',
+          label:
+            'Frases que citan la ficha (AS-472: se descartan), por frase escrita',
+          kind: 'mean',
+        },
+      ]
+    : [];
   return {
     name: 'draft',
     title: 'Borrador de la nota (C2)',
@@ -127,15 +158,19 @@ export function draftTask(
         lowerIsBetter: true,
       },
       { key: 'judged', label: 'Borradores juzgados', kind: 'binary' },
+      ...chartMetrics,
     ],
     request(item) {
-      return draftRequest(caseText(prepared(item).conversation.text), DRAFT_TEMPLATE); // prettier-ignore
+      const { conversation, chart } = prepared(item);
+      return draftRequest(caseText(withChart(conversation.text, chart)), DRAFT_TEMPLATE); // prettier-ignore
     },
     async evaluate(item, _arm, value, judge) {
-      const { said, corrected, conversation } = prepared(item);
+      const { said, corrected, conversation, chart } = prepared(item);
+      const asSaid = chartAsSaid(value.sections, conversation.markers, chart);
       const sections: DraftSection[] = readDraft({
         sections: value.sections,
         markers: conversation.markers,
+        chart: chartMarkers(chart),
         template: DRAFT_TEMPLATE,
         restore: (text) => text,
         said: said.map((line) => line.text).join('\n'),
@@ -192,6 +227,9 @@ export function draftTask(
       return {
         // Counts only: what the result keeps is never the case's text (EV-7).
         shown: {
+          ...(options.withChart
+            ? { fromChart: citedChart(value.sections, chart), chartAsSaid: asSaid } // prettier-ignore
+            : {}),
           sections: sections.length,
           invented,
           phrases: phrases.length,
@@ -215,8 +253,54 @@ export function draftTask(
               : phrases.filter((phrase) => phrase.unsaid).length /
                 phrases.length,
           judged: judgedFacts === null ? 0 : 1,
+          ...(options.withChart
+            ? {
+                chartAsSaid: asSaid > 0 ? 1 : 0,
+                fromChart: written(value.sections) === 0 ? null : citedChart(value.sections, chart) / written(value.sections), // prettier-ignore
+              }
+            : {}),
         },
       };
     },
   };
 }
+
+/** AS-475. The chart of a case as the product's readers would give it. */
+function chartOf(chart: CaseChart) {
+  return {
+    ...chart,
+    vitals: chart.vitals && { encounterId: 'caso', values: chart.vitals },
+  };
+}
+
+/**
+ * AS-472. How many phrases of the answer, as the model wrote them, cite a
+ * line that does not say what they take from the chart: what the barrier
+ * holds for «Nadie lo dijo».
+ */
+function chartAsSaid(
+  answered: DraftAnswer['sections'],
+  markers: ReadonlyMap<string, TranscriptLine>,
+  chart: readonly ChartFact[],
+): number {
+  return answered
+    .flatMap((section) => section.segments)
+    .filter((segment) => {
+      const line = segment.source === null ? undefined : markers.get(segment.source.replace(/^\[|\]$/g, '').toUpperCase()); // prettier-ignore
+      return line !== undefined && chartNotSaid(segment.text, cutLines(line, markers), chart); // prettier-ignore
+    }).length;
+}
+
+/** AS-472. The phrases the model wrote citing the chart, which are dropped. */
+function citedChart(
+  answered: DraftAnswer['sections'],
+  chart: readonly ChartFact[],
+): number {
+  const markers = new Set(chart.map((fact) => fact.marker));
+  return answered
+    .flatMap((section) => section.segments)
+    .filter((segment) => segment.source !== null && markers.has(segment.source.replace(/^\[|\]$/g, '').trim().toUpperCase())).length; // prettier-ignore
+}
+
+const written = (answered: DraftAnswer['sections']) =>
+  answered.reduce((sum, section) => sum + section.segments.length, 0);

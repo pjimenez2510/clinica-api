@@ -19,6 +19,8 @@ export class PrismaChartBackgroundReader implements ChartBackgroundReader {
     const rows = await this.prisma.patientHistory.findMany({
       // PA-055. The chart and those it absorbed, as the history panel reads it.
       where: { ...chartScope(chartId), refutedAt: null },
+      // Revisión clínica M1. A stable order, oldest first.
+      orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }],
       select: { kind: true, description: true, relative: true },
     });
     return rows.map((row) => ({

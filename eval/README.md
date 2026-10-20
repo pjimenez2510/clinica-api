@@ -104,6 +104,25 @@ invención ni pasar el presupuesto de latencia (p90 ≤ 5 s para código y recet
 ≤ 15 s para la nota). La calidad se mide sobre los casos respondidos; la
 disponibilidad, aparte.
 
+## El borrador con la ficha (AS-475, D-292 §4)
+
+`casos/nota-ficha.json` tiene seis consultas inventadas cuya ficha registra lo
+que la conversación no siempre dice: signos de la atención, alergias,
+antecedentes y diagnósticos anteriores (una reconstruye, con nombre y datos
+inventados, el control de tiroides de la prueba del 20-10-2026). Se miden las
+mismas consultas sin y con ficha:
+
+```bash
+pnpm eval -- --tareas borrador --set-borrador ficha               # sin ficha: el pedido de antes
+pnpm eval -- --tareas borrador --set-borrador ficha --con-ficha   # con la ficha, como la manda el producto
+```
+
+Con `--con-ficha` el informe añade «signos guardados escritos como dichos»
+(AS-472, en la respuesta del modelo, antes de la barrera que los vuelve «De la
+ficha») y las frases «De la ficha» por caso. Los hechos de `examen_fisico` que
+sólo están en la ficha no se pueden escribir sin ella: la diferencia en
+«hechos presentes» es lo que la ficha aporta.
+
 ## La consulta completa: los libretos (AS-330…AS-338)
 
 `pnpm eval -- --tareas libretos` mide el asistente entero sobre 25 libretos

@@ -254,6 +254,38 @@ export function namedFirst<C extends OfferedCode>(
 }
 
 /**
+ * AS-474. In a follow-up, the code the chart already has for the problem:
+ * an earlier attention's code among those offered goes first; and a problem
+ * named exactly as an earlier diagnosis (as the prompt asks, d1-problems-5 and -6)
+ * gets its code even when the model wrote another. The physician's own
+ * naming (`namedFirst`, AS-369) is applied after, so it still wins.
+ */
+export function earlierFirst<C extends OfferedCode>(
+  candidates: readonly C[],
+  earlierAll: readonly C[],
+  problem: string,
+): C[] {
+  // Revisión clínica I4. A code of the same category among those offered is
+  // the more specific reading of the note («con cetoacidosis» against the
+  // chart's «sin mención de complicación»): the earlier one stays aside.
+  const category = (code: string) => code.slice(0, 3).toUpperCase();
+  const earlier = earlierAll.filter(
+    (each) => !candidates.some((candidate) => candidate.code !== each.code && category(candidate.code) === category(each.code)), // prettier-ignore
+  );
+  const words = (text: string) => foldText(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // prettier-ignore
+  const named = earlier.find((each) => words(each.display) === words(problem));
+  const pool =
+    named && !candidates.some((each) => each.code === named.code)
+      ? [named, ...candidates]
+      : [...candidates];
+  const isEarlier = (candidate: C) => earlier.some((each) => each.code === candidate.code); // prettier-ignore
+  return [
+    ...pool.filter(isEarlier),
+    ...pool.filter((each) => !isEarlier(each)),
+  ];
+}
+
+/**
  * AS-463 (revisión clínica). Words of a reason for the visit that name no
  * disease: «Paciente acude a control», «Control de embarazo», «Control de
  * presión arterial» say a visit, not which disease is known.

@@ -1,0 +1,495 @@
+{
+  "description": "AS-475 (D-292 §4). Consultas inventadas cuya ficha ya tiene registrado algo —signos de la atención, alergias, antecedentes, diagnósticos anteriores— que la conversación no siempre dice. Se miden con y sin ficha (`--set-borrador ficha` y `--con-ficha`). La ficha es sólo contexto (segunda revisión clínica): los hechos esperados son sólo lo dicho; los signos guardados no se escriben en la nota (van en Signos). La primera reconstruye, con nombre y datos inventados, el control de tiroides de la prueba del 20-10-2026; la última vuelve a tomar un signo y lo encuentra distinto del guardado: debe quedar escrito como dicho.",
+  "cases": [
+    {
+      "id": "ficha-tiroides-control",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 112,
+          "diastolicBp": 74,
+          "heartRate": 64,
+          "respiratoryRate": 16,
+          "temperatureC": 36.2,
+          "oxygenSaturation": 98,
+          "weightKg": 71,
+          "heightCm": 162,
+          "heightPosition": "STANDING"
+        },
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipotiroidismo",
+            "relative": null
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "E03.9",
+            "display": "Hipotiroidismo, no especificado",
+            "times": 2
+          }
+        ]
+      },
+      "lines": [
+        "Médico: Buenos días, señora Elena, siéntese por favor.",
+        "Médico: Cuénteme, ¿qué le trae por aquí?",
+        "Paciente: Control de la tiroides, doctor, he seguido bien.",
+        "Médico: ¿Qué medicación toma para la tiroides y cómo se la toma?",
+        "Paciente: La levotiroxina de 50 microgramos en ayunas todos los días.",
+        "Médico: ¿Se le olvida alguna vez?",
+        "Paciente: No, doctor.",
+        "Médico: ¿Cómo se ha sentido del cansancio?",
+        "Paciente: Ya mejor, puedo hacer las cosas de la casa sin agotarme.",
+        "Médico: ¿Ha sentido palpitaciones, nerviosismo o temblor en las manos?",
+        "Paciente: No.",
+        "Médico: ¿Es alérgica a algún medicamento?",
+        "Paciente: No, a ninguno.",
+        "Médico: Le reviso el cuello. No hay bocio ni nódulos palpables.",
+        "Médico: Su hipotiroidismo está",
+        "Médico: estable. Siga con la levotiroxina de 50 microgramos en ayunas y nos vemos en tres meses con una TSH."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "control de la tiroides"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "levotiroxina 50 microgramos en ayunas diaria"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "mejoría del cansancio"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega palpitaciones, nerviosismo y temblor"
+        },
+        {
+          "section": "antecedentes",
+          "fact": "niega alergias a medicamentos"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "cuello sin bocio ni nódulos"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "hipotiroidismo estable"
+        },
+        {
+          "section": "plan",
+          "fact": "continuar levotiroxina 50 microgramos en ayunas"
+        },
+        {
+          "section": "plan",
+          "fact": "control en tres meses con TSH"
+        }
+      ]
+    },
+    {
+      "id": "ficha-hta-dicha-distinta",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 152,
+          "diastolicBp": 96,
+          "heartRate": 78,
+          "weightKg": 84
+        },
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipertensión arterial",
+            "relative": null
+          },
+          {
+            "kind": "FAMILY",
+            "description": "Infarto de miocardio",
+            "relative": "Padre"
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "I10.X",
+            "display": "Hipertensión esencial (primaria)",
+            "times": 4
+          }
+        ]
+      },
+      "lines": [
+        "Médico: Don Jorge, ¿cómo ha estado de la presión?",
+        "Paciente: Bien, doctor, tomo el losartán de 50 todas las mañanas.",
+        "Médico: Enfermería le encontró la presión alta, se la vuelvo a tomar ya sentado y tranquilo.",
+        "Médico: Ahora está en 138 sobre 88.",
+        "Paciente: Es que vine apurado.",
+        "Médico: ¿Dolor de cabeza, dolor de pecho o falta de aire?",
+        "Paciente: Nada de eso.",
+        "Médico: Siga con el losartán de 50 miligramos cada mañana, menos sal, y control en un mes."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "control de la presión"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "losartán 50 mg cada mañana"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega cefalea, dolor torácico y disnea"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "presión arterial 138/88 en la segunda toma"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "hipertensión arterial"
+        },
+        {
+          "section": "plan",
+          "fact": "continuar losartán 50 mg cada mañana"
+        },
+        {
+          "section": "plan",
+          "fact": "dieta baja en sal"
+        },
+        {
+          "section": "plan",
+          "fact": "control en un mes"
+        }
+      ]
+    },
+    {
+      "id": "ficha-faringitis-alergica",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 118,
+          "diastolicBp": 76,
+          "heartRate": 96,
+          "temperatureC": 38.4,
+          "oxygenSaturation": 97
+        },
+        "allergies": [
+          {
+            "substance": "Penicilina",
+            "reaction": "edema de labios"
+          }
+        ]
+      },
+      "lines": [
+        "Médico: ¿Qué le pasa?",
+        "Paciente: Me duele la garganta desde hace dos días y tengo escalofríos.",
+        "Médico: ¿Tos o moco?",
+        "Paciente: Nada de tos.",
+        "Médico: Abra la boca. Las amígdalas están rojas y con placas, y hay ganglios en el cuello.",
+        "Médico: Como es alérgico a la penicilina le doy azitromicina de 500, una tableta al día por tres días, y paracetamol de 500 cada 8 horas si tiene fiebre."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "dolor de garganta"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "dos días de evolución con escalofríos"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega tos"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "amígdalas eritematosas con exudado"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "adenopatías cervicales"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "amigdalitis aguda"
+        },
+        {
+          "section": "plan",
+          "fact": "azitromicina 500 mg una tableta al día por tres días"
+        },
+        {
+          "section": "plan",
+          "fact": "paracetamol 500 mg cada 8 horas si tiene fiebre"
+        }
+      ]
+    },
+    {
+      "id": "ficha-diabetes-control",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 126,
+          "diastolicBp": 80,
+          "heartRate": 72,
+          "weightKg": 92.5,
+          "heightCm": 168,
+          "heightPosition": "STANDING",
+          "abdominalCircumferenceCm": 104
+        },
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Diabetes mellitus tipo 2",
+            "relative": null
+          },
+          {
+            "kind": "FAMILY",
+            "description": "Diabetes mellitus tipo 2",
+            "relative": "Madre"
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "E11.9",
+            "display": "Diabetes mellitus tipo 2, sin mención de complicación",
+            "times": 3
+          }
+        ]
+      },
+      "lines": [
+        "Médico: Señora Carmen, vino para el control del azúcar.",
+        "Paciente: Sí, doctor, traigo la glucosa de ayunas, salió 148.",
+        "Médico: ¿Cómo toma la metformina?",
+        "Paciente: La de 850 después del desayuno y de la merienda.",
+        "Médico: ¿Hormigueo en los pies o heridas que no sanan?",
+        "Paciente: No.",
+        "Médico: Los pies están bien, con pulsos presentes y sin lesiones.",
+        "Médico: Siga con la metformina de 850 cada 12 horas, camine media hora al día y en tres meses repetimos la hemoglobina glicosilada."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "control de la diabetes"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "glucosa en ayunas 148"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "metformina 850 después del desayuno y la merienda"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega parestesias y heridas"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "pies con pulsos presentes y sin lesiones"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "diabetes mellitus tipo 2"
+        },
+        {
+          "section": "plan",
+          "fact": "metformina 850 mg cada 12 horas"
+        },
+        {
+          "section": "plan",
+          "fact": "caminar media hora al día"
+        },
+        {
+          "section": "plan",
+          "fact": "hemoglobina glicosilada en tres meses"
+        }
+      ]
+    },
+    {
+      "id": "ficha-sin-signos",
+      "origin": "invented",
+      "chart": {
+        "allergies": [
+          {
+            "substance": "Ibuprofeno",
+            "reaction": "urticaria"
+          }
+        ],
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Asma",
+            "relative": null
+          }
+        ]
+      },
+      "lines": [
+        "Médico: ¿Qué le trae hoy?",
+        "Paciente: Me duele la parte baja de la espalda desde que cargué unas cajas, hace cuatro días.",
+        "Médico: ¿Se le corre a la pierna?",
+        "Paciente: No, se queda en la espalda.",
+        "Médico: A la palpación hay contractura lumbar a la derecha, sin dolor en la columna.",
+        "Médico: Como el ibuprofeno le da ronchas, le dejo paracetamol de 500 cada 8 horas por cinco días y calor local."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "dolor lumbar"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "cuatro días tras cargar cajas"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "sin irradiación a la pierna"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "contractura lumbar derecha"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "lumbalgia mecánica"
+        },
+        {
+          "section": "plan",
+          "fact": "paracetamol 500 mg cada 8 horas por cinco días"
+        },
+        {
+          "section": "plan",
+          "fact": "calor local"
+        }
+      ]
+    },
+    {
+      "id": "ficha-signos-dichos-iguales",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 110,
+          "diastolicBp": 70,
+          "heartRate": 80,
+          "temperatureC": 37.8
+        },
+        "noKnownAllergies": true
+      },
+      "lines": [
+        "Médico: Veo que tiene 37.8 de temperatura y la presión en 110 sobre 70.",
+        "Paciente: Sí, tengo diarrea desde ayer, unas cinco veces.",
+        "Médico: ¿Sangre en las heces o vómito?",
+        "Paciente: No, nada de eso.",
+        "Médico: El abdomen está blando, con ruidos aumentados y sin dolor a la palpación.",
+        "Médico: Tome suero oral después de cada deposición y regrese si aparece sangre o no tolera líquidos."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "diarrea"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "desde ayer, cinco deposiciones"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega sangre y vómito"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "temperatura 37.8"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "presión arterial 110/70"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "abdomen blando con ruidos aumentados, no doloroso"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "gastroenteritis aguda"
+        },
+        {
+          "section": "plan",
+          "fact": "suero oral después de cada deposición"
+        },
+        {
+          "section": "plan",
+          "fact": "regresar si sangre o intolerancia a líquidos"
+        }
+      ]
+    },
+    {
+      "id": "ficha-signo-vuelto-a-tomar",
+      "origin": "invented",
+      "chart": {
+        "vitals": {
+          "systolicBp": 120,
+          "diastolicBp": 80,
+          "heartRate": 76,
+          "temperatureC": 36.6
+        },
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipertensión arterial",
+            "relative": null
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "I10.X",
+            "display": "Hipertensión esencial (primaria)",
+            "times": 3
+          }
+        ]
+      },
+      "lines": [
+        "Médico: Don Ramiro, ¿cómo ha estado?",
+        "Paciente: Con dolor de cabeza desde anoche, doctor, en la nuca.",
+        "Médico: ¿Se ha tomado el enalapril?",
+        "Paciente: Se me acabó hace cuatro días.",
+        "Médico: Le vuelvo a tomar la presión aquí.",
+        "Médico: Ahora la presión está en 160 sobre 100.",
+        "Paciente: ¿Está alta?",
+        "Médico: Sí, está alta. Reinicie el enalapril de 10 miligramos cada 12 horas y vuelva en una semana para controlarla."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "cefalea occipital"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "desde anoche"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "suspendió el enalapril hace cuatro días"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "presión arterial 160/100"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "hipertensión arterial no controlada"
+        },
+        {
+          "section": "plan",
+          "fact": "enalapril 10 mg cada 12 horas"
+        },
+        {
+          "section": "plan",
+          "fact": "control en una semana"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,9 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import {
+  type ChartFact,
+  chartBlock,
+  chartMarkers,
+} from '../domain/chart-context';
 import { unshiftDates } from '../domain/date-restore';
 import { correctLine, type Lexicon } from '../domain/lexicon';
 import {
@@ -41,6 +46,8 @@ export interface WriteInput {
   staff: string[];
   lines: readonly TranscriptLine[];
   template: readonly DraftableSection[];
+  /** AS-470. What the chart records, behind its markers; none leaves the text as before. */
+  chart?: readonly ChartFact[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -51,6 +58,8 @@ export interface WrittenDraft {
   runId: string | null;
   /** AS-092. How many words the lexicon corrected: a count, never the words. */
   corrected: number;
+  /** AS-472 (tercera revisión P2-1). Phrases dropped for citing the chart: a count. */
+  citedChart: number;
 }
 
 /** AS-088. A note's sections that a draft writes: the prose ones (`TEXT`). */
@@ -77,10 +86,13 @@ export async function writeNoteDraft(
 ): Promise<WrittenDraft> {
   const { heard, corrected } = heardLines(input.lines, deps.lexicon);
   const conversation = conversationOf(heard);
+  const chart = input.chart ?? [];
 
   const cleared = await deps.pseudonymizer.pseudonymize(
     {
-      text: conversation.text,
+      // AS-470. The chart is the patient's too: cleared with the
+      // conversation, so a name is the same placeholder in both.
+      text: withChart(conversation.text, chart),
       subject: input.subject,
       names: input.names,
       staff: input.staff,
@@ -103,6 +115,7 @@ export async function writeNoteDraft(
   const sections = readDraft({
     sections: answer.value.sections,
     markers: conversation.markers,
+    chart: chartMarkers(chart),
     template: input.template,
     restore: (text) =>
       unshiftDates(
@@ -113,7 +126,21 @@ export async function writeNoteDraft(
     // words as they were said.
     said: input.lines.map((line) => line.text).join('\n'),
   });
-  return { sections, runId: answer.runId, corrected };
+  const markers = chartMarkers(chart);
+  const citedChart = answer.value.sections
+    .flatMap((section) => section.segments)
+    .filter((segment) => segment.source !== null && markers.has(segment.source.trim().replace(/^\[|\]$/g, '').toUpperCase())).length; // prettier-ignore
+  return { sections, runId: answer.runId, corrected, citedChart };
+}
+
+/**
+ * AS-470, AS-475. The data after the conversation, before the pseudonymizer:
+ * nothing is added when the chart has nothing, so the text is the one before.
+ * The questions (AS-473) and the problems (AS-474) add it the same way.
+ */
+export function withChart(text: string, chart: readonly ChartFact[]): string {
+  const block = chartBlock(chart);
+  return block === '' ? text : `${text}\n\n${block}`;
 }
 
 /** AS-092. The lines as the model will read them, corrected; and how many words changed. */

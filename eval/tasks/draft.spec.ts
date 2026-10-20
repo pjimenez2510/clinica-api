@@ -153,3 +153,42 @@ describe('the lexicon against the real CNMB (AS-092)', () => {
     expect(correctLine(line, lexicon)).toEqual({ text: line, changes: 0 });
   });
 });
+
+describe('draft task with the chart (AS-475, D-292 §4)', () => {
+  const charted = loadInventedCases().noteChart.cases;
+  const thyroid = charted.find((each) => each.id === 'ficha-tiroides-control')!; // prettier-ignore
+  const withChart = draftTask(loadCatalogues(), { withChart: true });
+
+  it('AS-475 without --con-ficha the request of a case with chart is the one without it', () => {
+    const plain = task.request(thyroid, 'D');
+    const bare = { ...thyroid, chart: undefined };
+
+    expect(plain.prompt).toBe(task.request(bare, 'D').prompt);
+    expect(plain.prompt).not.toContain('<ficha>');
+  });
+
+  it('AS-470 AS-475 with --con-ficha the chart goes after the conversation, as the product sends it', () => {
+    const request = withChart.request(thyroid, 'D');
+
+    expect(request.prompt).toContain('</conversacion>\n\n<ficha>\n[F1] Signos de la atención: presión arterial 112/74 mmHg'); // prettier-ignore
+    expect(request.prompt).toContain('[F3] Diagnósticos anteriores: E03.9 Hipotiroidismo, no especificado (en 2 atenciones)'); // prettier-ignore
+    expect(withChart.metrics.map((metric) => metric.key)).toEqual(expect.arrayContaining(['chartAsSaid', 'fromChart'])); // prettier-ignore
+  });
+
+  it('AS-472 counts what repeats the chart cited to a line, and the phrases that cite the chart', async () => {
+    const { scores, shown } = await withChart.evaluate(
+      thyroid,
+      'D',
+      {
+        sections: [
+          { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }, { text: 'Cuello sin bocio.', source: 'L14' }] }, // prettier-ignore
+          { section: 'motivoConsulta', segments: [{ text: 'Control de la tiroides. TA 112/74.', source: 'L3' }] }, // prettier-ignore
+        ],
+      },
+      null,
+    );
+
+    expect(scores).toMatchObject({ chartAsSaid: 1, fromChart: 1 / 3 });
+    expect(shown).toMatchObject({ fromChart: 1, chartAsSaid: 1 });
+  });
+});

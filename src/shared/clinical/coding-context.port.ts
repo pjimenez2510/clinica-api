@@ -121,6 +121,11 @@ export interface CodingContextReader {
     exceptEncounterId: string,
     sites: 'all' | readonly string[],
     limit: number,
+    /**
+     * AS-474 (revisión clínica I4). Only `DEFINITIVE` diagnoses: what the
+     * assistant reads as «the chart says» leaves out a presumptive one.
+     */
+    options?: { definitiveOnly?: boolean },
   ): Promise<CodeUse[]>;
   /**
    * AS-027, D-245 §4. What the clinic records most since `since`, every site,

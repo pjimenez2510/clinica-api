@@ -1808,7 +1808,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   sección de la que la conversación no habló NO DEBERÁ aparecer.
   > La plantilla la escribe la clínica, no el paciente: va al modelo como
   > contexto (`withContext`), con las instrucciones fijas. Lo que la ficha ya
-  > sabe no se copia (D-249 §1), ni un diagnóstico: va en Diagnósticos, y la
+  > sabe no se copia (D-249 §1; desde AS-470 va sólo como contexto), ni
+  > un diagnóstico: va en Diagnósticos, y la
   > transcripción no dice quién habla (D-249 §2). Salvo la impresión que el
   > médico dice en voz alta, al comienzo del Plan y sin registrarse (AS-297,
   > pendiente de confirmar en D-268).
@@ -2151,8 +2152,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   `ASSISTANT_NOTE_NOT_OPEN`; SI ya hay una revisión de esa atención en curso,
   con `ASSISTANT_READING_IN_PROGRESS`; y quién, dónde y la atención viva, como
   AS-039.
-  > La ficha no va (D-249 §1). No se pregunta lo que la conversación o la nota
-  > ya responden, ni un diagnóstico (D-249 §2).
+  > La ficha no iba (D-249 §1); desde AS-473 va aparte, marcada como ficha.
+  > No se pregunta lo que la conversación o la nota ya responden, ni un
+  > diagnóstico (D-249 §2).
 - **AS-120** — Una pregunta DEBERÁ mostrarse sólo si su marcador es de una
   línea que se le dio al modelo y esa línea sigue en la transcripción; una sin
   marcador, con uno que no se dio o vacía DEBERÁ descartarse y contarse, nunca
@@ -2942,7 +2944,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   borrador: el borrador se guarda y la lectura de la ficha queda en el log con
   su código.
   > Cambia D-249 §1 (D-261): lo que la conversación dice de la ficha va a la
-  > ficha y no a la prosa; la ficha registrada sigue sin ir al modelo.
+  > ficha y no a la prosa. La ficha registrada no iba al modelo; desde AS-470
+  > (D-292 §4) va al borrador, aparte y marcada, pero no a esta lectura.
 - **AS-261** _(solo interfaz)_ — En la sección de antecedentes de la nota,
   bajo **Alergias** y bajo **Antecedentes**, cada propuesta de la ficha DEBERÁ
   verse en su fila con «Propuesta», lo que se registraría («Sin alergias
@@ -4041,6 +4044,92 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ decir quién leyó (asistente o reglas) y cuántos valores, nunca un
   valor ni una frase (AS-184).
 
+### 72. La ficha como contexto de la consulta (D-292 §4, P2, P5)
+
+> Cambia D-249 §1 y la nota de AS-260 («la ficha registrada sigue sin ir al
+> modelo»): el autor pidió el 20-10-2026 que la IA tenga lo registrado aunque
+> el médico no lo lea en voz alta. Lo de la ficha va aparte de la
+> conversación, con su propio marcador, y nunca cuenta como dicho.
+
+- **AS-470** — El borrador de la nota (AS-086) DEBERÁ recibir, después de la
+  conversación y entre `<ficha>` y `</ficha>`, cada dato registrado con su
+  marcador (`[F1]`, `[F2]`…): los signos vitales guardados de esta atención
+  con sus unidades, las alergias activas con su reacción —o «Sin alergias
+  conocidas» si la ficha lo afirma y no tiene ninguna—, los antecedentes
+  vigentes —los 15 más recientes, del más antiguo al más reciente (revisión
+  clínica M1, M2)— y los diagnósticos definitivos de las atenciones
+  anteriores de la misma sede (código, nombre del catálogo y en cuántas
+  atenciones; un presuntivo no va, I4); seudonimizado junto
+  con la conversación (AS-025), en el mismo pedido y con el mismo `EXPORT`
+  (AS-095); y las marcas de la ficha DEBERÁN romperse si un registro las dice,
+  como las de la conversación.
+  > La fecha de los diagnósticos anteriores no va: con la de hoy, delataría
+  > el desplazamiento (AS-091). La sede, por la misma razón que la historia
+  > (EN-121): el borrador se escribe a nombre del profesional, sin sus sedes.
+- **AS-471** _(enmendado el 20-10-2026 tras la segunda revisión clínica)_ —
+  Lo registrado en la ficha DEBERÁ ir al borrador sólo como contexto: la
+  instrucción (`c2-draft-7`) DEBERÁ decir que no se escriba en la nota nada
+  que sólo esté en la ficha, que los signos guardados no se repiten (van en
+  Signos y en el 002) y que ninguna frase cite un marcador de la ficha. El
+  sistema NO DEBERÁ escribir en la nota ninguna frase propia con los signos
+  guardados ni rehacerla al ver o aceptar el borrador.
+  > Decisión de la principal (D-292 §4): la frase de signos generada por el
+  > servidor, los conflictos entre lo dicho y lo guardado y «Usar esta» se
+  > retiraron: los signos ya salen en el 002 desde Signos. Si la nota debe
+  > mencionar los diagnósticos anteriores queda en D-292 §4 bis.
+- **AS-472** _(enmendado el 20-10-2026)_ — Lo registrado en la ficha NUNCA
+  DEBERÁ guardarse como dicho en la consulta: SI una frase del borrador cita
+  un marcador de la ficha (`F1`…), ENTONCES DEBERÁ descartarse; y SI una
+  frase citada a una línea, con la ficha enviada, dice algo de la ficha que
+  esa línea no dice, ENTONCES DEBERÁ guardarse entera como «Nadie lo dijo»
+  (ni sustituida ni borrada). Cuenta como de la ficha: un signo vital cuyo
+  valor la línea no mide para el mismo signo —signo por signo, con las
+  unidades convertidas (cm y m, kg y lb); también hemoglobina, «índice de
+  masa corporal» y la PA con guion; un porcentaje sólo es saturación si lo
+  dice—; con signos en la ficha, un calificativo de signo («afebril»,
+  «normotenso», «eupneico», «taquicárdico»…), «signos vitales …» o «presión
+  arterial normal»; de las alergias, sus sustancias, «alergia»,
+  «hipersensibilidad», «reacción adversa» y RAM o NAMC como palabra entera;
+  de los antecedentes y los diagnósticos anteriores, cada palabra con
+  significado por su raíz (sin las vacías: «antecedente», «tipo», «madre»,
+  «arterial»…), con las abreviaturas escritas (HTA, DM/DM2, IRC/ERC, EPOC,
+  ICC, ACV) y «presión arterial elevada/alta», y el código CIE-10 por su
+  categoría; y una frase que empieza por «Signos registrados…». La línea
+  siguiente cuenta sólo si continúa la frase cortada: la citada no acaba en
+  punto y la siguiente empieza en minúscula. Las cifras dichas sólo en
+  palabras no se leen: la frase queda sin respaldo. El registro DEBERÁ
+  contar, sin texto, las frases descartadas por citar la ficha
+  (`assistant_draft_cited_chart`).
+- **AS-473** — «Podría preguntar» (AS-119) DEBERÁ recibir lo registrado en la
+  ficha como AS-470, seudonimizado con la conversación y la nota, y NO
+  DEBERÁ preguntar lo que la ficha ya tiene (antecedentes, diagnósticos,
+  signos), salvo para confirmar un cambio que la conversación sugiere; las
+  instrucción DEBERÁ admitir que proponga confirmar las alergias
+  registradas si la conversación no lo hizo, sobre todo antes de recetar
+  (revisión clínica I3: la ficha va sin fecha); una pregunta con el marcador de la ficha y no de una línea DEBERÁ
+  descartarse (AS-120); y la huella de la revisión (AS-123) DEBERÁ incluir lo
+  que se mandó de la ficha, de modo que un cambio en la ficha pida otra.
+- **AS-474** — La lectura de los problemas (AS-028) DEBERÁ recibir los
+  diagnósticos anteriores **definitivos** de la ficha (AS-470; un presuntivo
+  no va), seudonimizados con la nota, con la instrucción de nombrar con el
+  nombre de la ficha el problema que es uno de ellos sólo si la nota no da
+  más detalle (tipo, complicación, lado, descompensación); entre los códigos
+  de un problema, el de un diagnóstico anterior DEBERÁ ir primero —después
+  del que el médico nombró por su título (AS-369)— y DEBERÁ añadirse si el
+  problema se llama como él y el modelo no lo dio; SI entre los ofrecidos hay
+  otro código de su misma categoría, ENTONCES NO DEBERÁ ni adelantarse ni
+  añadirse (revisión clínica I4: «diabetes tipo 2 descompensada con
+  cetoacidosis» con E11.9 en la ficha propone E11.1 primero). La frase de
+  cada problema sigue siendo de la nota (AS-028): una de la ficha se
+  descarta.
+  > Con AS-463 (`fix/consulta-lucia`), que propone «Subsecuente» cuando el
+  > código ya está en la ficha.
+- **AS-475** — SI la ficha no tiene ninguno de esos datos, ENTONCES el texto
+  que se manda al modelo en el borrador, las preguntas y los problemas DEBERÁ
+  ser byte a byte el de antes de AS-470, y la barrera de AS-472 NO DEBERÁ
+  actuar; y el arnés del borrador DEBERÁ medir
+  con y sin ficha (`--con-ficha`) sobre casos inventados.
+
 ---
 
 ### 71. Lo que enseñó la consulta de prueba del 20-10-2026 (D-292, P1, P5)
@@ -4058,6 +4147,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «probable», «posible», «sospech…», «quizá», «tal vez»; salvo el «no
   espere», «no deje», «no olvide» de un signo de alarma), ENTONCES DEBERÁ
   marcarse «Nadie lo dijo» como en AS-297.
+
   > **Conservadora a propósito** (cuarta revisión, decisión de la
   > principal): falla hacia el ámbar visible, que el médico confirma, nunca
   > hacia creer. Una impresión sana con un «no» de la misma oración y sin
@@ -4102,6 +4192,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   tampoco, «Primera vez». Antes del toque, la
   tarjeta DEBERÁ decir «Subsecuente — cámbielo si es nuevo». El médico
   DEBERÁ poder cambiarlo (EN-215).
+
   > Por diagnóstico y no por consulta, como lo cuenta el RDACAA
   > (`DiagnosisOccurrence` en el esquema): una cistitis encontrada en el
   > control de la tiroides es de primera vez. Ante la duda, «Primera vez».
@@ -4123,6 +4214,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   yo sepa…»; segunda revisión). Las
   preguntas sobre **alergias** y **embarazo** NUNCA DEBERÁN filtrarse (a qué
   medicamento, una que preguntó el paciente, confirmar lo de la ficha).
+
   > En la consulta de prueba, «¿Fuma o toma alcohol?» y «¿Y en su familia…?»
   > se preguntaron, el reconocedor perdió las respuestas cortas y el
   > asistente las volvió a proponer. La revisión clínica mostró que comparar
@@ -4146,6 +4238,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   valorará con el resultado» lo pide hoy; en «Se solicita biometría
   hemática; se valorará tomografía según evolución» pasa la biometría y no
   la tomografía (revisiones clínicas del 20-10-2026).
+
   > En la consulta de prueba el aviso no venía de un examen ya propuesto: la
   > barrera descartaba la frase de la TSH por «próxima cita», y el médico
   > leyó «no encontró» como «no se escuchó».
@@ -4183,6 +4276,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   dejó vacío el campo, o de otra atención, NO DEBERÁ enlazarse
   (`SUGGESTION_PRESCRIPTION_MISMATCH`). Una frase va una sola vez, y como
   signo de alarma antes que como recomendación.
+
   > En la consulta de prueba el médico dijo los signos de alarma y cómo
   > tomar la pastilla, y los dos campos quedaron para escribirlos a mano.
 
@@ -4196,6 +4290,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   la toma guardada y en su historial. El motivo se escribe una sola vez, en
   la Nota, y la historia (AS-205) DEBERÁ leer de allí el motivo de cada
   visita.
+
   > Retira AS-249, AS-281, AS-282, AS-283, AS-285, AS-286, AS-294 y
   > AS-460, y la parte del motivo de AS-246, AS-254, AS-284, AS-301,
   > AS-454 y SC-101. Las pruebas que los citan afirman ahora que el motivo
@@ -4212,6 +4307,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ mostrar el aviso de bloqueo de la preparación. Lo leído DEBERÁ
   llegar a Signos como lo de la escucha (AS-455). Sin escucha de la
   consulta, como AS-454.
+
   > D-292 §3 (autor, 20-10-2026): «un botón para cada cosa». Construido con
   > la recomendación; pendiente de confirmar.
 
@@ -4414,6 +4510,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-465 | Unitario de la barrera (antes de la próxima cita, frente a en la próxima cita); componente del aviso en la web |
 | AS-464 | Unitario del dominio con una transcripción sintética como la de la consulta de prueba (la pregunta hecha con la respuesta perdida, la que siguió en la línea siguiente, la que nadie hizo aunque sus palabras estén en una respuesta) y del prompt |
 | AS-463 | Unitario del dominio (la frase, el motivo que nombra la enfermedad, el problema nuevo en un control, el «control en 3 días») y del servicio; componente del panel en la web (el toque registra «Subsecuente») |
+| AS-470 a AS-475 | Unitario del dominio (los datos de la ficha, sus marcas, las cifras), del redactor, de las preguntas y de los problemas con seudonimizador y proveedor falsos (AS-475: el texto sin ficha igual al de antes); integración del borrador por HTTP con la ficha y un proveedor espía (lo que llega y lo que no); la barrera de AS-472 con los escenarios de las dos revisiones clínicas; recorrido F-04 con una ficha con antecedentes y signos; arnés `--con-ficha`, fuera del verify |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |
