@@ -4015,8 +4015,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   marcador (`[F1]`, `[F2]`…): los signos vitales guardados de esta atención
   con sus unidades, las alergias activas con su reacción —o «Sin alergias
   conocidas» si la ficha lo afirma y no tiene ninguna—, los antecedentes
-  vigentes y los diagnósticos de las atenciones anteriores de la misma sede
-  (código, nombre del catálogo y en cuántas atenciones); seudonimizado junto
+  vigentes —los 15 más recientes, del más antiguo al más reciente (revisión
+  clínica M1, M2)— y los diagnósticos definitivos de las atenciones
+  anteriores de la misma sede (código, nombre del catálogo y en cuántas
+  atenciones; un presuntivo no va, I4); seudonimizado junto
   con la conversación (AS-025), en el mismo pedido y con el mismo `EXPORT`
   (AS-095); y las marcas de la ficha DEBERÁN romperse si un registro las dice,
   como las de la conversación.
@@ -4024,26 +4026,33 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > el desplazamiento (AS-091). La sede, por la misma razón que la historia
   > (EN-121): el borrador se escribe a nombre del profesional, sin sus sedes.
 - **AS-471** — CUANDO la conversación no diga los signos, el borrador DEBERÁ
-  empezar el examen físico con los signos guardados, con el marcador de la
-  ficha; la pantalla DEBERÁ citar su fuente como «Signos de la atención» y
-  no una línea; y el sistema DEBERÁ ponerla la primera de su sección. Lo dicho
-  en la consulta prevalece: SI lo dicho difiere de lo guardado, ENTONCES el
-  borrador DEBERÁ proponer las dos frases, cada una con su fuente, para que el
-  médico elija. Una frase que cita la ficha con una cifra que el dato no tiene
-  DEBERÁ marcarse «Nadie lo dijo». Las alergias, los antecedentes y los
-  diagnósticos de la ficha NO DEBERÁN escribirse en la nota (AS-273): una
-  frase que los cita se descarta.
+  empezar el examen físico con los signos guardados; la frase DEBERÁ
+  escribirla el servidor desde `encounter_vitals`, con formato fijo y
+  encabezada «Signos registrados en la atención: PA 112/74 mmHg, FC 64 lpm,
+  …», sea cual sea el texto que el modelo escribió citando la ficha
+  (revisión clínica C1, I1); y DEBERÁ ponerla la primera de su sección, una
+  vez. Cualquier otra frase que cite la ficha DEBERÁ descartarse: las
+  alergias, los antecedentes y los diagnósticos de la ficha NO DEBERÁN
+  escribirse en la nota (AS-273). Lo dicho en la consulta prevalece: SI una
+  frase dicha mide un signo con cifras distintas de las guardadas, ENTONCES
+  ella y la de los signos DEBERÁN mostrarse marcadas como en conflicto y
+  ninguna DEBERÁ entrar en el texto aceptado hasta que el médico elija una
+  (I2). CUANDO se vea o se acepte el borrador, la frase de los signos y sus
+  conflictos DEBERÁN rehacerse desde los signos vigentes, de modo que una
+  corrección posterior (EN-143) sea lo que la nota recibe (G2).
   > Las fuentes de la sección llevan además `{kind: 'chart', table:
 'encounter_vitals', id}` (AS-020). Si la nota debe mencionar los
   > diagnósticos anteriores queda en D-292 §4 bis.
 - **AS-472** — Lo registrado en la ficha NUNCA DEBERÁ guardarse como dicho en
   la consulta: cada frase del borrador DEBERÁ decir en `chart` el nombre del
   dato de la ficha que la respalda («Signos de la atención») o `null` si la
-  respalda la conversación; SI una frase que cita una línea lleva cifras que
-  ni esa línea ni la siguiente dicen y que sí son de los signos guardados,
-  ENTONCES DEBERÁ guardarse como de la ficha y no como dicha. La pestaña Nota
-  DEBERÁ mostrarla «De la ficha · Signos de la atención», sin subrayado ni
-  transcripción.
+  respalda la conversación, y en `conflict` si está en conflicto (AS-471);
+  SI una frase que cita una línea lleva alguna cifra de los signos guardados
+  que ni esa línea ni la siguiente dicen, ENTONCES NO DEBERÁ guardarse como
+  dicha: si es todo lo que añade, la frase es la de los signos del servidor;
+  si lleva además otras cifras que la línea no dice, «Nadie lo dijo» (G1).
+  La pestaña Nota DEBERÁ mostrarla «De la ficha · Signos de la atención»,
+  sin subrayado ni transcripción.
 - **AS-473** — «Podría preguntar» (AS-119) DEBERÁ recibir lo registrado en la
   ficha como AS-470, seudonimizado con la conversación y la nota, y NO
   DEBERÁ preguntar lo que la ficha ya tiene (antecedentes, diagnósticos,
