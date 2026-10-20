@@ -17,7 +17,10 @@ import {
   type AiRunStore,
 } from '../../src/modules/assistant/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
-import { LLM_CLIENT } from '../../src/modules/assistant/application/llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../src/modules/assistant/application/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
 import {
   MissingPseudonymizer,
@@ -36,6 +39,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 
 import { useDatabase } from './setup/database';
 import {
+  createDiagnosis,
   createEncounter,
   createPatient,
   createSite,
@@ -74,6 +78,17 @@ const pseudonymizer: Pseudonymizer & { current: Pseudonymizer } = {
   current: new DemoPseudonymizer(),
   pseudonymize: (input, signal) => pseudonymizer.current.pseudonymize(input, signal), // prettier-ignore
 };
+
+/** I5. What reached the provider, after the pseudonymizer: the chain is the demonstration. */
+const sent: { purpose: string; prompt: string }[] = [];
+function spying(client: LlmClient): LlmClient {
+  return {
+    generate: (request) => {
+      sent.push({ purpose: request.purpose, prompt: String(request.prompt) });
+      return client.generate(request);
+    },
+  };
+}
 
 interface Overview {
   draft: { id: string; status: string; upToMs: number; failureCode: string | null } | null; // prettier-ignore
@@ -128,7 +143,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
         .useValue(pseudonymizer)
         .overrideProvider(LLM_CLIENT)
         .useFactory({
-          factory: (store: AiRunStore) => buildLlmClient(demoConfig, store),
+          factory: (store: AiRunStore) => spying(buildLlmClient(demoConfig, store)), // prettier-ignore
           inject: [AI_RUN_STORE],
         })
         .compile();
@@ -333,6 +348,40 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect((note.content as Record<string, string>).examenFisico).toContain('PA 132/84 mmHg'); // prettier-ignore
     // Accepted at distance 0 from what was shown: the vitals in force.
     expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: exam.id } })).toMatchObject({ status: 'ACCEPTED' }); // prettier-ignore
+  });
+
+  it("AS-470 I5 the chart that reaches the provider: definitive diagnoses of this site, never another site's, a presumptive one nor a refuted allergy; the absorbed chart's; history oldest first", async () => {
+    const otherSite = (await createSite(prisma, 'Sede Norte')).id;
+    const system = await prisma.catalogSystem.upsert({ where: { code: 'CIE10' }, create: { code: 'CIE10', name: 'CIE-10', hierarchical: true }, update: {} }); // prettier-ignore
+    for (const [code, display] of [['J03.9', 'Amigdalitis aguda, no especificada'], ['E03.9', 'Hipotiroidismo, no especificado'], ['K29.7', 'Gastritis, no especificada']]) {
+      await prisma.catalogConcept.create({ data: { systemId: system.id, code: code!, display: display!, attributes: { level: 3, use: 'PRINCIPAL' }, validFrom: new Date('2019-01-01') } }); // fecha-fija: vigente desde siempre
+    } // prettier-ignore
+    const at = (site: string) => createEncounter(prisma, { siteId: site, practitionerId: doctor.practitionerId, patientId }); // prettier-ignore
+    // Control positivo: a definitive diagnosis of this site.
+    await createDiagnosis(prisma, (await at(siteId)).id, 'J03.9');
+    const presumptive = await at(siteId);
+    const gastritis = await prisma.catalogConcept.findFirstOrThrow({ where: { systemId: system.id, code: 'K29.7' } }); // prettier-ignore
+    await prisma.encounterDiagnosis.create({ data: { encounterId: presumptive.id, conceptId: gastritis.id, cie10Code: 'K29.7', cie10Display: gastritis.display, certainty: 'PRESUMPTIVE', occurrence: 'FIRST_TIME', rank: 1 } }); // prettier-ignore
+    await createDiagnosis(prisma, (await at(otherSite)).id, 'E03.9');
+    const refuted = await prisma.patientAllergy.create({ data: { patientId, substanceText: 'Penicilina', recordedById: doctor.userId } }); // prettier-ignore
+    await prisma.patientAllergy.update({ where: { id: refuted.id }, data: { refutedAt: new Date(), refutedById: doctor.userId, changedById: doctor.userId, changedAt: new Date() } }); // prettier-ignore
+    await prisma.patientAllergy.create({ data: { patientId, substanceText: 'Látex', recordedById: doctor.userId } }); // prettier-ignore
+    const absorbed = await createPatient(prisma);
+    await prisma.patientAllergy.create({ data: { patientId: absorbed.id, substanceText: 'Sulfas', recordedById: doctor.userId } }); // prettier-ignore
+    await prisma.patient.update({ where: { id: absorbed.id }, data: { mergedIntoId: patientId, mergedAt: new Date() } }); // prettier-ignore
+    const now = Date.now();
+    await prisma.patientHistory.create({ data: { patientId, kind: 'PERSONAL', description: 'Hipertensión arterial', recordedById: doctor.userId, recordedAt: new Date(now) } }); // prettier-ignore
+    await prisma.patientHistory.create({ data: { patientId: absorbed.id, kind: 'PERSONAL', description: 'Asma', recordedById: doctor.userId, recordedAt: new Date(now - 86_400_000) } }); // prettier-ignore
+    sent.length = 0;
+
+    await drafted();
+
+    const prompt = sent.find((each) => each.purpose === 'note-draft')!.prompt;
+    expect(prompt).toContain('Diagnósticos anteriores: J03.9 Amigdalitis aguda, no especificada (en 1 atención)'); // prettier-ignore
+    expect(prompt).not.toMatch(/E03\.9|K29\.7|Penicilina/);
+    expect(prompt).toMatch(/Alergias: [^\n]*Látex/);
+    expect(prompt).toMatch(/Alergias: [^\n]*Sulfas/);
+    expect(prompt).toContain('Antecedentes: personal: Asma; personal: Hipertensión arterial'); // prettier-ignore
   });
 
   it('AS-086 AS-260 the same stretch is drafted once however many times it is asked for, and its chart read once', async () => {
