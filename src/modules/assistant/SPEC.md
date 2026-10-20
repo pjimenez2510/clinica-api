@@ -1780,7 +1780,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   sección de la que la conversación no habló NO DEBERÁ aparecer.
   > La plantilla la escribe la clínica, no el paciente: va al modelo como
   > contexto (`withContext`), con las instrucciones fijas. Lo que la ficha ya
-  > sabe no se copia (D-249 §1), ni un diagnóstico: va en Diagnósticos, y la
+  > sabe no se copia (D-249 §1; salvo los signos de la atención, AS-471), ni
+  > un diagnóstico: va en Diagnósticos, y la
   > transcripción no dice quién habla (D-249 §2). Salvo la impresión que el
   > médico dice en voz alta, al comienzo del Plan y sin registrarse (AS-297,
   > pendiente de confirmar en D-268).
@@ -2123,8 +2124,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   `ASSISTANT_NOTE_NOT_OPEN`; SI ya hay una revisión de esa atención en curso,
   con `ASSISTANT_READING_IN_PROGRESS`; y quién, dónde y la atención viva, como
   AS-039.
-  > La ficha no va (D-249 §1). No se pregunta lo que la conversación o la nota
-  > ya responden, ni un diagnóstico (D-249 §2).
+  > La ficha no iba (D-249 §1); desde AS-473 va aparte, marcada como ficha.
+  > No se pregunta lo que la conversación o la nota ya responden, ni un
+  > diagnóstico (D-249 §2).
 - **AS-120** — Una pregunta DEBERÁ mostrarse sólo si su marcador es de una
   línea que se le dio al modelo y esa línea sigue en la transcripción; una sin
   marcador, con uno que no se dio o vacía DEBERÁ descartarse y contarse, nunca
@@ -2906,7 +2908,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   borrador: el borrador se guarda y la lectura de la ficha queda en el log con
   su código.
   > Cambia D-249 §1 (D-261): lo que la conversación dice de la ficha va a la
-  > ficha y no a la prosa; la ficha registrada sigue sin ir al modelo.
+  > ficha y no a la prosa. La ficha registrada no iba al modelo; desde AS-470
+  > (D-292 §4) va al borrador, aparte y marcada, pero no a esta lectura.
 - **AS-261** _(solo interfaz)_ — En la sección de antecedentes de la nota,
   bajo **Alergias** y bajo **Antecedentes**, cada propuesta de la ficha DEBERÁ
   verse en su fila con «Propuesta», lo que se registraría («Sin alergias
