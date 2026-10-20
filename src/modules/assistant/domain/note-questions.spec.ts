@@ -335,3 +335,29 @@ describe('a question the physician already asked (AS-464)', () => {
     expect(kept.map((each) => each.text)).toEqual(['¿Desde hace cuánto tiempo toma la levotiroxina?']); // prettier-ignore
   });
 });
+
+describe('a question asked, as the clinical review read it (AS-464)', () => {
+  const lines = (...texts: string[]): TranscriptLine[] =>
+    texts.map((text, at) => ({ startMs: at * 3_000, endMs: at * 3_000 + 2_500, text })); // prettier-ignore
+
+  it('AS-464 a question that asks something new is kept, even about what was asked: where the chest pain goes', () => {
+    const said = lines('¿Tiene dolor de pecho?', 'Sí, a veces.');
+    expect(askedInConversation('¿El dolor de pecho se le va al brazo?', said)).toBe(false); // prettier-ignore
+    // Control: the same question again asks nothing new.
+    expect(askedInConversation('¿Tiene dolor en el pecho?', said)).toBe(true);
+  });
+
+  it('AS-464 allergies and pregnancy are never filtered: which medicine, and a question the patient asked', () => {
+    expect(askedInConversation('¿A qué medicamento es alérgico?', lines('¿Es alérgico a algún medicamento?', 'Sí, a uno, pero no me acuerdo.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Es alérgica a la penicilina?', lines('Doctor, ¿yo soy alérgica a la penicilina?', 'Lo revisamos.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Está embarazada?', lines('¿Está embarazada?', 'no sé'))).toBe(false); // prettier-ignore
+  });
+
+  it('AS-464 an answer in lower case is not the question going on: «sí, con un antibiótico»', () => {
+    const said = lines('¿Le han dado ronchas con algún medicamento?', 'sí, con un antibiótico que me dieron');
+    expect(askedInConversation('¿Qué antibiótico le dio ronchas?', said)).toBe(false); // prettier-ignore
+    const known = lines('¿Ha tenido algún problema con la anestesia?', 'que yo sepa no, pero me operaron de apendicitis'); // prettier-ignore
+    expect(askedInConversation('¿Lo operaron de apendicitis?', known)).toBe(false); // prettier-ignore
+  });
+});
+

@@ -4079,19 +4079,25 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > (`DiagnosisOccurrence` en el esquema): una cistitis encontrada en el
   > control de la tiroides es de primera vez. Ante la duda, «Primera vez».
 
-- **AS-464** — «Podría preguntar» NO DEBERÁ proponer una pregunta que el
-  médico ya hizo en la conversación, aunque no se oiga la respuesta: el
-  modelo DEBERÁ recibirlo como regla (`c3-questions-2`) y el sistema DEBERÁ
-  descartar, además, la pregunta propuesta cuyas palabras con contenido
-  (AS-276), comparadas por sus cinco primeras letras, están en una pregunta
-  de la transcripción —al menos la mitad y, si tiene dos o más, al menos
-  dos—. Una pregunta de la transcripción DEBERÁ ser su línea hasta el último
-  «?» (entera con un «¿» sin cerrar), más la siguiente cuando el
-  reconocedor la cortó allí (empieza en minúscula y no termina una frase);
-  la respuesta que termina su frase NO DEBERÁ contarse como pregunta.
+- **AS-464** _(revisión clínica del 20-10-2026)_ — «Podría preguntar» NO
+  DEBERÁ proponer una pregunta que el médico ya hizo en la conversación,
+  aunque no se oiga la respuesta: el modelo DEBERÁ recibirlo como regla
+  (`c3-questions-2`) y el sistema DEBERÁ descartar, además, la pregunta
+  propuesta que **no pide nada nuevo**: **todas** sus palabras con contenido
+  (AS-276, el criterio de `sameWords`), comparadas por sus cinco primeras
+  letras y con una lista cerrada de sinónimos legos («azúcar»/«diabetes»,
+  «toma»/«consume», «bebidas»/«alcohol»), están en una pregunta de la
+  transcripción. Una pregunta de la transcripción DEBERÁ ser su línea hasta
+  el último «?» (entera con un «¿» sin cerrar), más la siguiente sólo
+  cuando el reconocedor la cortó allí (empieza en minúscula, no termina una
+  frase y no es una respuesta: «sí…», «no…», «que yo sepa…»). Las
+  preguntas sobre **alergias** y **embarazo** NUNCA DEBERÁN filtrarse (a qué
+  medicamento, una que preguntó el paciente, confirmar lo de la ficha).
   > En la consulta de prueba, «¿Fuma o toma alcohol?» y «¿Y en su familia…?»
   > se preguntaron, el reconocedor perdió las respuestas cortas y el
-  > asistente las volvió a proponer.
+  > asistente las volvió a proponer. La revisión clínica mostró que comparar
+  > la mitad de las palabras suprimía preguntas necesarias («¿…se le va al
+  > brazo?», «¿A qué medicamento es alérgico?»).
 
 - **AS-465** — Al volver a pedir exámenes, SI la lectura no propone ninguno
   nuevo y quedan propuestas sin decidir a la vista, ENTONCES el aviso DEBERÁ

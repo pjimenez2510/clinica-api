@@ -100,14 +100,40 @@ export function sameQuestion(left: string, right: string): boolean {
 
 /** AS-464. «tiroides» and «tiroideo», «alcohol» and «alcohólicas»: the first five letters. */
 const ASKED_STEM = 5;
+/**
+ * AS-464. The lay word and the one a question is written with, as one: the
+ * patient says «azúcar» for the diabetes, «toma» for «consume». A closed
+ * list, by stem.
+ */
+const SAME_STEM: Readonly<Record<string, string>> = {
+  azuca: 'diabe',
+  bebid: 'alcoh',
+  consu: 'toma',
+};
+/** AS-464. Words that ask nothing here besides the empty ones of AS-276. */
+const ASKED_EMPTY = new Set(['como']);
+/**
+ * AS-464 (revisión clínica). Never filtered: an allergy or a pregnancy asked
+ * again may be the one that matters (which medicine, a question the patient
+ * asked), and confirming what the chart holds is asked on purpose.
+ */
+const NEVER_FILTERED = /^(?:alerg|ronch|reacc|embar|gesta)/;
+/** AS-464. A line that answers: «sí, …», «no, …», «que yo sepa…». */
+const ANSWERS = /^(?:si|no|que yo sepa|nunca|ninguno|ninguna|claro|creo que)\b/;
+
+const stemsOf = (text: string) =>
+  [...questionWords(text)]
+    .filter((word) => !ASKED_EMPTY.has(word))
+    .map((word) => word.slice(0, ASKED_STEM))
+    .map((stem) => SAME_STEM[stem] ?? stem);
 
 /**
  * AS-464. What the physician asked in each question of the conversation: the
  * line up to its last «?» (or whole, with a «¿» the recogniser did not
  * close), and the next line when the recogniser cut the question there —
- * it starts in lower case and does not end a sentence («…de tiroides?» /
- * «o alguna enfermedad importante… fuma o toma alcohol»). An answer that
- * ends its sentence («La levotiroxina de 50…») is not the question.
+ * it starts in lower case, does not end a sentence and does not answer
+ * («…de tiroides?» / «o alguna enfermedad importante… fuma o toma alcohol»;
+ * never «sí, con un antibiótico»).
  */
 function questionsAsked(lines: readonly TranscriptLine[]): string[] {
   return lines.flatMap((line, at) => {
@@ -116,28 +142,32 @@ function questionsAsked(lines: readonly TranscriptLine[]): string[] {
     if (closes < 0 && !text.includes('¿')) return [];
     const asked = closes < 0 ? text : text.slice(0, closes + 1);
     const next = lines[at + 1]?.text.trim() ?? '';
-    const cut = /^\p{Ll}/u.test(next) && !/[.!?…]$/.test(next);
+    const cut =
+      /^\p{Ll}/u.test(next) &&
+      !/[.!?…]$/.test(next) &&
+      !ANSWERS.test(questionKey(next));
     return [cut ? `${asked} ${next}` : asked];
   });
 }
 
 /**
- * AS-464. Whether the physician already asked it, even if the recogniser lost
- * the short answer («Sí», «No, doctor»): at least half of its content words
- * (AS-276), and two when it has two or more, are in one question of the
- * conversation, compared by their first five letters.
+ * AS-464 (revisión clínica). Whether the physician already asked it, even if
+ * the recogniser lost the short answer: EVERY content word of it (AS-276,
+ * the criterion of `sameWords`), compared by its first five letters, is in
+ * one question of the conversation — a question that asks one thing more
+ * («¿…se le va al brazo?») is kept. Allergies and pregnancy are never
+ * filtered.
  */
 export function askedInConversation(
   question: string,
   lines: readonly TranscriptLine[],
 ): boolean {
-  const stem = (word: string) => word.slice(0, ASKED_STEM);
-  const wanted = [...new Set([...questionWords(question)].map(stem))];
+  const wanted = [...new Set(stemsOf(question))];
   if (wanted.length === 0) return false;
-  const needed = Math.max(Math.min(2, wanted.length), Math.ceil(wanted.length / 2)); // prettier-ignore
+  if (wanted.some((stem) => NEVER_FILTERED.test(stem))) return false;
   return questionsAsked(lines).some((asked) => {
-    const said = new Set([...questionWords(asked)].map(stem));
-    return wanted.filter((word) => said.has(word)).length >= needed;
+    const said = new Set(stemsOf(asked));
+    return wanted.every((stem) => said.has(stem));
   });
 }
 
