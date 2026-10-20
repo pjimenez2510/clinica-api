@@ -110,19 +110,44 @@ const folded = (text: string) =>
 
 /**
  * AS-297 (revisión M2), AS-462. An impression is believed only when every word
- * of it that names something —five letters or more— is in the line it cites
- * or in the next one (the recogniser cuts at silences: «…le resumo entonces
- * hipotiroidismo» / «estable»), never further: one the model completed is
+ * of it that names something —five letters or more— is a WHOLE word of the
+ * line it cites («inestable» is not «estable»), or of the next one when the
+ * recogniser cut the sentence there (`cutLines`), never further; and nothing
+ * denies it just before («no es», «no creo», «descartamos»). Else it is
  * «Nadie lo dijo». Who said it, the transcript does not tell (D-249 §2).
  */
-function impressionNotSaid(text: string, cited: string): boolean {
+function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const line = folded(cited);
-  return folded(impression)
+  const words = folded(said).split(/[^\p{L}]+/u).filter(Boolean);
+  const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= 5)
-    .some((word) => !line.includes(word));
+    .filter((word) => word.length >= 5);
+  if (wanted.length === 0) return false;
+  if (wanted.some((word) => !words.includes(word))) return true;
+  const first = Math.min(...wanted.map((word) => words.indexOf(word)));
+  return words
+    .slice(Math.max(0, first - DENIAL_REACH), first)
+    .some((word) => word === 'no' || word.startsWith('descart'));
+}
+
+/** AS-462. How far before the impression a «no» or a «descart…» denies it. */
+const DENIAL_REACH = 4;
+
+/**
+ * AS-462 (revisión clínica). The cited line, and the next one only when the
+ * recogniser cut a sentence in two: the cited line ends without closing it
+ * and the next begins in lower case («…le resumo entonces hipotiroidismo» /
+ * «estable»). A closed line and a new one are two things said.
+ */
+function cutLines(
+  line: TranscriptLine,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): string {
+  const lines = [...markers.values()];
+  const next = lines[lines.indexOf(line) + 1]?.text.trim() ?? '';
+  const cut = !/[.!?…]$/.test(line.text.trim()) && /^\p{Ll}/u.test(next);
+  return cut ? `${line.text} ${next}` : line.text;
 }
 
 /**
@@ -152,7 +177,7 @@ export function readDraft(input: {
           !line ||
           datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
             0 || // prettier-ignore
-          impressionNotSaid(text, ownLines(line, input.markers));
+          impressionNotSaid(text, cutLines(line, input.markers));
         return unsaid
           ? { text, fromMs: null, toMs: null, unsaid: true }
           : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };

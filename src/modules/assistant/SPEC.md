@@ -4040,9 +4040,17 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 ### 71. Lo que enseñó la consulta de prueba del 20-10-2026 (D-292, P1, P5)
 
 - **AS-462** _(enmienda AS-297)_ — La impresión diagnóstica DEBERÁ creerse
-  si cada palabra de cinco letras o más está en la línea citada **o en la
-  siguiente**, nunca más allá; SI no, ENTONCES DEBERÁ marcarse «Nadie lo
-  dijo» como en AS-297.
+  si cada palabra de cinco letras o más está, **como palabra entera** (no
+  dentro de otra: «inestable» no es «estable»), en la línea citada **o en la
+  siguiente cuando el reconocedor cortó la oración allí** (la citada termina
+  sin punto y la siguiente empieza en minúscula), nunca más allá. SI falta
+  alguna, o SI a cuatro palabras o menos antes de la impresión se dice «no»
+  o «descart…» («no es», «no creo», «descartamos»), ENTONCES DEBERÁ marcarse
+  «Nadie lo dijo» como en AS-297.
+  > Revisión clínica (20-10-2026): por subcadena y con cualquier línea
+  > siguiente se creían «hipotiroidismo / está inestable» como «estable» y
+  > «hipotiroidismo.» / «Paciente: … también tengo diabetes» como dos
+  > impresiones.
   > El reconocedor corta por silencios: «…le resumo entonces hipotiroidismo»
   > / «estable». Sin la línea siguiente, la impresión se quitaba y la
   > codificación tomaba el motivo (E07.9 en vez de la enfermedad dicha).
