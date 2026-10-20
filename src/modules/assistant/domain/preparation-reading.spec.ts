@@ -808,9 +808,35 @@ describe('AS-460 the reason said by whoever prepares, in an affirmation', () => 
     ];
 
     expect(reasonOf(asked, speakers, { line: 'L1', quote: 'Viene por dolor de cabeza' })).toBeNull(); // prettier-ignore
-    // Control: only the question mark tells them apart.
-    const stated = [{ ...asked[0]!, text: 'Viene por dolor de cabeza.' }];
-    expect(reasonOf(stated, speakers.slice(0, 1), { line: 'L1', quote: 'Viene por dolor de cabeza' })?.quote).toBe('Viene por dolor de cabeza.'); // prettier-ignore
+    // The recogniser may drop the marks: without a cue that reports the
+    // reason, the same words are not the reason either (clinical review I1).
+    const unmarked = [{ ...asked[0]!, text: 'Viene por dolor de cabeza.' }];
+    expect(reasonOf(unmarked, speakers.slice(0, 1), { line: 'L1', quote: 'Viene por dolor de cabeza' })).toBeNull(); // prettier-ignore
+  });
+
+  it('AS-460 the nurse’s reason needs a cue that reports it, and is never a question', () => {
+    const nurseSays = (text: string, quote: string) =>
+      reasonOf([{ startMs: 0, endMs: 3_000, text }], [{ line: 'L1', speaker: 'nursing' }], { line: 'L1', quote })?.quote ?? null; // prettier-ignore
+
+    for (const [text, quote] of [
+      ['El paciente viene por dolor de cabeza.', 'dolor de cabeza'],
+      ['La paciente llega porque se cayó.', 'se cayó'],
+      ['Acude por tos desde hace tres días.', 'tos desde hace tres días'],
+      ['Motivo de la consulta: fiebre.', 'fiebre'],
+      ['Refiere dolor de garganta.', 'dolor de garganta'],
+      ['Consulta por mareo.', 'mareo'],
+      ['Manifiesta dolor en el pecho.', 'dolor en el pecho'],
+    ]) {
+      expect(nurseSays(text!, quote!)).toBe(text);
+    }
+    for (const [text, quote] of [
+      ['Viene por dolor de cabeza.', 'dolor de cabeza'],
+      ['Le duele la cabeza.', 'Le duele la cabeza'],
+      ['Ha tenido fiebre.', 'fiebre'],
+      ['¿Refiere dolor de garganta?', 'dolor de garganta'],
+    ]) {
+      expect(nurseSays(text!, quote!)).toBeNull();
+    }
   });
 
   it('AS-460 the nurse’s reason joins only the nurse’s affirmations that follow', () => {

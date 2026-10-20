@@ -3148,12 +3148,16 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   paciente, o no son seguidas, ENTONCES el motivo DEBERÁ ser sólo la primera.
   Las barreras de AS-282 se aplican a la fuente unida.
 - **AS-460** — La lectura de la preparación DEBERÁ aceptar también el
-  motivo que dice **quien prepara** en una **afirmación** («El paciente
-  acude porque…», «Motivo de consulta: …», «Refiere …»), con su frase entera
+  motivo que dice **quien prepara** en una **afirmación que lo refiere**:
+  la frase DEBERÁ llevar una de estas expresiones —«el/la paciente
+  acude/viene/llega por/porque», «acude por/porque», «motivo de (la)
+  consulta», «refiere», «consulta por», «manifiesta»—, con su frase entera
   como fuente y comprobado igual que el del paciente (AS-249, AS-282,
   AS-294: la redacción sólo si pasa sus barreras; si no, la frase). SI la
-  frase de quien prepara es una **pregunta** —lleva «¿» o «?»—, ENTONCES NO
-  DEBERÁ proponerse como motivo; tampoco la de otra persona (`other`). Las
+  frase de quien prepara es una **pregunta** —lleva «¿» o «?»— o no lleva
+  ninguna de esas expresiones («Viene por dolor de cabeza.», que puede ser
+  una pregunta sin sus signos), ENTONCES NO DEBERÁ proponerse como motivo;
+  tampoco la de otra persona (`other`). Las
   líneas seguidas de AS-294 DEBERÁN ser todas del mismo hablante que la
   primera y, si es quien prepara, todas afirmaciones.
   > Pedido del autor (19-10-2026): en la prueba interna, el motivo dictado

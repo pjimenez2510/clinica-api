@@ -733,14 +733,22 @@ function complaintOf(
   return { text: worded, quote: text, startMs: line.startMs };
 }
 
-/** AS-249, AS-460. The patient tells the reason; whoever prepares, only in an affirmation. */
+/**
+ * AS-460 (clinical review I1). What reports the reason in the words of whoever
+ * prepares: «el paciente acude/viene/llega por/porque», «acude por», «motivo de
+ * (la) consulta», «refiere», «consulta por», «manifiesta». A plain «Viene por
+ * dolor de cabeza.» may be a question whose marks the recogniser dropped.
+ */
+const REPORTS_THE_REASON = /(^| )((el|la) paciente (acude|viene|llega) (por|porque)|acude (por|porque)|motivo de (la )?consulta|refiere|consulta por|manifiesta)( |$)/; // prettier-ignore
+
+/** AS-249, AS-460. The patient tells the reason; whoever prepares, only reporting it, never asking. */
 function tellsTheReason(
   speaker: Speaker | null | undefined,
   line: TranscriptLine,
 ) {
-  return (
-    speaker === 'patient' || (speaker === 'nursing' && !/[?¿]/.test(line.text))
-  );
+  if (speaker === 'patient') return true;
+  if (speaker !== 'nursing' || /[?¿]/.test(line.text)) return false;
+  return REPORTS_THE_REASON.test(foldText(line.text).replace(/[^a-zñ ]+/g, ' ')); // prettier-ignore
 }
 
 /**
