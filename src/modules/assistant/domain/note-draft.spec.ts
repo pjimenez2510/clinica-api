@@ -227,6 +227,41 @@ describe('readDraft — the impression said aloud (AS-297, revisión M2)', () =>
   });
 });
 
+describe('readDraft — the impression the recogniser cut in two (AS-462)', () => {
+  // The control visit of a synthetic patient: the recogniser cut the summary
+  // at a silence, «estable» fell on the next line.
+  const said = [
+    { startMs: 0, endMs: 5_000, text: 'Si vuelve el cansancio fuerte no espere a la cita, venga antes. Le resumo entonces hipotiroidismo' },
+    { startMs: 5_000, endMs: 6_000, text: 'estable' },
+    { startMs: 6_500, endMs: 9_000, text: 'Seguimos con la levotiroxina de 50 microgramos.' },
+    { startMs: 9_500, endMs: 12_000, text: 'Y nos vemos en tres meses, controlado.' },
+  ]; // prettier-ignore
+  const { markers } = conversationOf(said);
+  const plan = (text: string, source: string) =>
+    readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source }] }], // prettier-ignore
+      markers,
+      template,
+      restore: same,
+      said: said.map((line) => line.text).join('\n'),
+    })[0]!.phrases[0]!;
+
+  it('AS-462 an impression whose last word fell on the next line is believed, citing the line where it starts', () => {
+    const phrase = plan('Impresión diagnóstica: hipotiroidismo estable.', 'L1');
+    expect(phrase.unsaid).toBe(false);
+    expect(phrase.fromMs).toBe(0);
+  });
+
+  it('AS-462 never beyond the next line: a word two lines down is «Nadie lo dijo»', () => {
+    // «controlado» is on L4, two lines after L2.
+    expect(plan('Impresión diagnóstica: hipotiroidismo controlado.', 'L1').unsaid).toBe(true); // prettier-ignore
+    // Control: the same words from the line that says them are believed.
+    expect(plan('Impresión diagnóstica: estable.', 'L2').unsaid).toBe(false);
+    // Nor the line before: citing L2, «hipotiroidismo» (on L1) was not said there.
+    expect(plan('Impresión diagnóstica: hipotiroidismo estable.', 'L2').unsaid).toBe(true); // prettier-ignore
+  });
+});
+
 describe('readDraft — a scale said «N de M» counts only for its own phrase (AS-368)', () => {
   const said = [
     { startMs: 0, endMs: 4_000, text: 'Me duele como un peso, no es muy fuerte, como' },

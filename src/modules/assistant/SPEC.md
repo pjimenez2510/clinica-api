@@ -797,6 +797,29 @@ veinte sobre ochenta y el pulso en setenta y dos» y recibir la propuesta del
 asistente; con el proveedor caído, recibir la de las reglas sin error.
 **Cubre:** AS-457, AS-458.
 
+### E28 — Lo que enseñó la consulta de prueba del 20-10-2026 _(D-292, 20-10-2026)_
+
+En una consulta de control de hipotiroidismo con el modelo real, el médico
+dijo «le resumo entonces hipotiroidismo» y el reconocedor dejó «estable» en
+la línea siguiente: la impresión se marcó «Nadie lo dijo» y la codificación
+propuso E07.9 desde el motivo. «Podría preguntar» repitió preguntas ya
+hechas cuyas respuestas cortas el reconocedor perdió; la receta dejó vacíos
+los signos de alarma y las recomendaciones que el médico sí dijo; Exámenes
+dijo «no encontró» cuando lo encontrado ya estaba propuesto; y la atención
+tenía dos «Motivo de consulta», uno en Signos y otro en la Nota. El autor
+decidió uno solo, en la Nota (D-292 §1), «Subsecuente» en los controles
+(§2) y un botón por cosa (§3).
+
+**Por qué va así:** cada arreglo se queda en la barrera que ya existía —la
+línea siguiente que ya acepta AS-368, la frase de origen de AS-247—, sin
+creer más de lo que se dijo.
+**Prueba independiente:** con el modo de demostración, una consulta de
+control cuyo resumen cae en dos líneas deja la impresión en el Plan y el
+diagnóstico como «Subsecuente»; las preguntas ya hechas no vuelven; la
+receta propone los signos de alarma y la recomendación con su frase; Signos
+no pide el motivo.
+**Cubre:** AS-462 a AS-469.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3182,6 +3205,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   letras o más de la impresión no está en la línea que cita, ENTONCES la frase
   DEBERÁ marcarse «Nadie lo dijo» (AS-089). Nada se registra en Diagnósticos:
   lo registra el médico.
+  > Enmendado por AS-462 (20-10-2026): o en la línea siguiente.
 - **AS-298** _(solo interfaz)_ — CUANDO el borrador de la nota se relee con
   preguntas a la vista, la pantalla DEBERÁ pedir una revisión de las
   preguntas (AS-119), para que la respondida se retire (AS-122).
@@ -4002,6 +4026,16 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 
 ---
 
+### 71. Lo que enseñó la consulta de prueba del 20-10-2026 (D-292, P1, P5)
+
+- **AS-462** _(enmienda AS-297)_ — La impresión diagnóstica DEBERÁ creerse
+  si cada palabra de cinco letras o más está en la línea citada **o en la
+  siguiente**, nunca más allá; SI no, ENTONCES DEBERÁ marcarse «Nadie lo
+  dijo» como en AS-297.
+  > El reconocedor corta por silencios: «…le resumo entonces hipotiroidismo»
+  > / «estable». Sin la línea siguiente, la impresión se quitaba y la
+  > codificación tomaba el motivo (E07.9 en vez de la enfermedad dicha).
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -4177,6 +4211,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-461 | Unitarias del servicio (cancelar y volver a escuchar: lo cancelado no vuelve; lo retenido se tira; una tanda pausada y reanudada se descarta entera; sin saber el comienzo no se borra nada); integración del almacén y del canal contra PostgreSQL (bitácora `DELETE`, la consulta no descarta) |
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
+| AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |

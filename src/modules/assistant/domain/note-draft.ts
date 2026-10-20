@@ -109,10 +109,11 @@ const folded = (text: string) =>
     .toLowerCase();
 
 /**
- * AS-297 (revisión M2). An impression is believed only when every word of it
- * that names something —five letters or more— is in the line it cites: one
- * the model completed is «Nadie lo dijo». Who said it, the transcript does
- * not tell (D-249 §2).
+ * AS-297 (revisión M2), AS-462. An impression is believed only when every word
+ * of it that names something —five letters or more— is in the line it cites
+ * or in the next one (the recogniser cuts at silences: «…le resumo entonces
+ * hipotiroidismo» / «estable»), never further: one the model completed is
+ * «Nadie lo dijo». Who said it, the transcript does not tell (D-249 §2).
  */
 function impressionNotSaid(text: string, cited: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
@@ -151,7 +152,7 @@ export function readDraft(input: {
           !line ||
           datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
             0 || // prettier-ignore
-          impressionNotSaid(text, line.text);
+          impressionNotSaid(text, ownLines(line, input.markers));
         return unsaid
           ? { text, fromMs: null, toMs: null, unsaid: true }
           : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
