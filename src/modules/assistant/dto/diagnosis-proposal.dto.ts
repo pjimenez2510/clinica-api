@@ -35,6 +35,11 @@ const problemSchema = z.object({
   ),
   /** AS-267. The symptoms this diagnosis explains, with their phrase: not codes. */
   symptoms: z.array(z.object({ problem: z.string(), quote: z.string() })),
+  /**
+   * AS-463. «Subsecuente» when the note presents it as a known disease
+   * (control, seguimiento, estable); null leaves it to the chart (EN-184).
+   */
+  occurrence: z.enum(['SUBSEQUENT']).nullable(),
   status: z.enum([
     'PROPOSED',
     'ACCEPTED',

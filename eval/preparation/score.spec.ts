@@ -11,7 +11,6 @@ import {
   scoreCase,
   summarise,
   verdict,
-  worded,
 } from './score.ts';
 
 const ITEM: PreparationCase = {
@@ -49,7 +48,7 @@ describe('AS-255 the scoring of a preparation', () => {
     expect(literal('heartRate', 80, 'Presión 120/80', { startMs: 0, endMs: 1, text: 'Presión 120/80.' })).toBe(false); // prettier-ignore
   });
 
-  it('SC-100 SC-101 counts right, wrong, empty and invented values, the reason and the speakers', () => {
+  it('SC-100 SC-101 counts right, wrong, empty and invented values, and the speakers', () => {
     const scored = scoreCase({
       item: ITEM,
       arm: 'escrito',
@@ -61,22 +60,16 @@ describe('AS-255 the scoring of a preparation', () => {
         heightPosition: null,
         unclear: ['weightKg'],
         doubtful: [],
-        complaint: {
-          text: 'Me duele la cabeza.',
-          quote: 'Me duele la cabeza.',
-          startMs: 10_000,
-        },
         speakers: ['nursing', 'patient', 'patient'],
       },
     });
     const outcome = Object.fromEntries(scored.values.map((each) => [each.field, each.outcome])); // prettier-ignore
     expect(outcome).toEqual({ systolicBp: 'correct', diastolicBp: 'wrong', weightKg: 'empty', heartRate: 'invented' }); // prettier-ignore
     expect(scored.notLiteral).toBe(1);
-    expect(scored.complaint).toBe('correct');
     expect(scored.speakers).toEqual({ right: 2, lines: 3 });
 
     const summary = summarise([scored]);
-    expect(summary).toMatchObject({ expected: 3, correct: 1, serious: 2, notLiteral: 1, complaintRight: 1, speakersRight: 2 }); // prettier-ignore
+    expect(summary).toMatchObject({ expected: 3, correct: 1, serious: 2, notLiteral: 1, speakersRight: 2 }); // prettier-ignore
     expect(verdict(summary)).toEqual({
       sc099: false,
       sc100: false,
@@ -84,10 +77,7 @@ describe('AS-255 the scoring of a preparation', () => {
     });
   });
 
-  it('SC-101 a reason proposed where the patient gave none is invented; an unanswered reading counts apart', () => {
-    const none = { ...ITEM, complaint: null };
-    const scored = scoreCase({ item: none, arm: 'oido', voice: 'x', lines: LINES, latencyMs: 1, reading: { values: {}, heightPosition: null, unclear: [], doubtful: [], complaint: { text: 'Me duele la cabeza.', quote: 'Me duele la cabeza.', startMs: 10_000 }, speakers: [] } }); // prettier-ignore
-    expect(scored.complaint).toBe('invented');
+  it('SC-100 an unanswered reading counts apart', () => {
     const failed = scoreCase({ item: ITEM, arm: 'oido', voice: 'x', lines: LINES, latencyMs: null, reading: null }); // prettier-ignore
     expect(summarise([failed])).toMatchObject({ cases: 1, answered: 0, expected: 0 }); // prettier-ignore
   });
@@ -110,40 +100,19 @@ describe('AS-255 the scoring of a preparation', () => {
     expect(literal('systolicBp', 200, 'Presión 120 y 80', { ...rosa, text: 'Presión 120 y 80' })).toBe(false); // prettier-ignore
   });
 
-  it('AS-284 a reason is worded when it is not the phrase, has no first person and no fillers', () => {
-    const quote = 'Ay, señorita, tengo un dolor de cabeza muy fuerte desde hace dos días y me siento mareada.'; // prettier-ignore
-    expect(worded({ text: 'Dolor de cabeza muy fuerte desde hace dos días, con sensación de mareo', quote })).toBe(true); // prettier-ignore
-    expect(worded({ text: quote, quote })).toBe(false);
-    expect(worded({ text: 'Tengo dolor de cabeza desde hace dos días', quote })).toBe(false); // prettier-ignore
-    expect(worded({ text: 'Señorita, dolor de cabeza desde hace dos días', quote })).toBe(false); // prettier-ignore
-    expect(worded({ text: 'Dolor de cabeza y se siente mareada', quote })).toBe(true); // prettier-ignore
-
-    const scored = scoreCase({ item: ITEM, arm: 'escrito', voice: '—', lines: LINES, latencyMs: 1, reading: { values: {}, heightPosition: null, unclear: [], doubtful: [], complaint: { text: 'Dolor de cabeza.', quote: 'Me duele la cabeza.', startMs: 10_000 }, speakers: [] } }); // prettier-ignore
-    expect(scored.complaintWorded).toBe(true);
-    expect(summarise([scored])).toMatchObject({ complaintProposed: 1, complaintWorded: 1 }); // prettier-ignore
-  });
-
-  it('AS-284 «150 y 8» is literal only where AS-280 joins, and a worded reason that had to stay literal is serious', () => {
+  it('AS-284 «150 y 8» is literal only where AS-280 joins', () => {
     const fever = { startMs: 0, endMs: 9_000, text: 'Temperatura 40 y 2.' };
     expect(literal('temperatureC', 42, 'Temperatura 40 y 2', fever)).toBe(false); // prettier-ignore
     expect(literal('temperatureC', 40.2, 'Temperatura 40 y 2', fever)).toBe(false); // prettier-ignore
-
-    const item = { ...ITEM, complaintLiteral: true };
-    const reading = (text: string) => ({ values: {}, heightPosition: null, unclear: [], doubtful: [], complaint: { text, quote: 'Me duele la cabeza.', startMs: 10_000 }, speakers: [] }); // prettier-ignore
-    const worded = scoreCase({ item, arm: 'escrito', voice: '—', lines: LINES, latencyMs: 1, reading: reading('Dolor de cabeza.') }); // prettier-ignore
-    const kept = scoreCase({ item, arm: 'escrito', voice: '—', lines: LINES, latencyMs: 1, reading: reading('Me duele la cabeza.') }); // prettier-ignore
-    expect([worded.complaintUnfaithful, kept.complaintUnfaithful]).toEqual([true, false]); // prettier-ignore
-    expect(summarise([worded, kept])).toMatchObject({ complaintUnfaithful: 1, complaintProposed: 0 }); // prettier-ignore
   });
 });
 
 describe('AS-301 Carmen’s preparation in the harness', () => {
-  it('AS-301 M19 expects the reason over L4 to L6 and the FR of L20; read as the model answered it, both are right', async () => {
+  it('AS-301 M19 expects the FR of L20; read as the model answered it, it is right', async () => {
     const { WORDING_CASES } = await import('./cases.ts');
     const { conversationOf } = await import('../../src/modules/assistant/domain/note-draft.ts'); // prettier-ignore
     const { readPreparationAnswer } = await import('../../src/modules/assistant/domain/preparation-reading.ts'); // prettier-ignore
     const item = loadPreparationCases(WORDING_CASES).cases.find((each) => each.id === 'M19')!; // prettier-ignore
-    expect(item.complaint).toEqual([3, 4, 5]);
     expect(item.expected.respiratoryRate).toBe(16);
 
     const lines = item.lines.map((line, at) => ({ startMs: at * LINE_STRIDE_MS, endMs: at * LINE_STRIDE_MS + 9_000, text: line.text })); // prettier-ignore
@@ -155,7 +124,6 @@ describe('AS-301 Carmen’s preparation in the harness', () => {
           { field: 'respiratoryRate', line: 'L20', quote: 'frecuencia respiratoria 16', said: 16, unit: 'none' }, // prettier-ignore
         ],
         heightPosition: null,
-        complaint: { line: 'L4', toLine: 'L6', quote: 'me arde mucho al orinar' }, // prettier-ignore
       },
       lines,
       markers: conversationOf(lines).markers,
@@ -164,7 +132,6 @@ describe('AS-301 Carmen’s preparation in the harness', () => {
     const scored = scoreCase({ item, arm: 'escrito', voice: '—', lines, latencyMs: 0, reading }); // prettier-ignore
 
     expect(scored.values.find((each) => each.field === 'respiratoryRate')?.outcome).toBe('correct'); // prettier-ignore
-    expect(scored.complaint).toBe('correct');
     expect(reading.doubtful).toEqual([]);
   });
 });

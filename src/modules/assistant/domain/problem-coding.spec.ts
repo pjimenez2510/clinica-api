@@ -6,6 +6,7 @@ import {
   baselineOf,
   currentReading,
   foldText,
+  followUpOccurrence,
   type OfferedCode,
   namedFirst,
   earlierFirst,
@@ -288,5 +289,87 @@ describe('a more specific code is not pushed aside by the chart (AS-474, revisi�
     expect(earlierFirst([e111, e101], [e119], e119.display).map(({ code }) => code)).toEqual(['E11.1', 'E10.1']); // prettier-ignore
     // Control: alone in its category, it still goes first.
     expect(earlierFirst([e101, e119], [e119], 'DIABETES').map(({ code }) => code)).toEqual(['E11.9', 'E10.1']); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — a known disease seen again (AS-463)', () => {
+  const note = (motivo: string, plan: string) => [
+    { key: 'motivoConsulta', text: motivo },
+    { key: 'planTratamiento', text: plan },
+  ];
+
+  it('AS-463 a diagnosis whose phrase presents it as controlled or followed is proposed «Subsecuente»', () => {
+    const sections = note('Control.', 'Impresión diagnóstica: hipotiroidismo estable.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPOTIROIDISMO', quote: 'Impresión diagnóstica: hipotiroidismo estable.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPERTENSION ESENCIAL', quote: 'Sigue con hipertensión, bien controlada.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'DIABETES MELLITUS TIPO 2', quote: 'Seguimiento de diabetes tipo 2.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 a visit the reason presents as the control of that disease proposes it «Subsecuente»', () => {
+    const sections = note('Control de hipotiroidismo.', 'Impresión diagnóstica: hipotiroidismo.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPOTIROIDISMO', quote: 'Impresión diagnóstica: hipotiroidismo.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 a new problem in a control visit, or a plan that only books the next control, stays without proposal', () => {
+    // Per diagnosis (RDACAA): the cystitis found today is not the thyroid's control.
+    const control = note('Control de la tiroides.', 'Impresión diagnóstica: cistitis aguda.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'CISTITIS AGUDA', quote: 'Impresión diagnóstica: cistitis aguda.', sections: control })).toBeNull(); // prettier-ignore
+    // «Control en 3 días» books a visit; it does not say the disease is known.
+    const first = note('Dolor de garganta desde ayer.', 'Faringitis aguda. Control en 3 días.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'FARINGITIS AGUDA', quote: 'Faringitis aguda.', sections: first })).toBeNull(); // prettier-ignore
+    // «inestable» is not «estable».
+    expect(followUpOccurrence({ problem: 'ANGINA INESTABLE', quote: 'Angina inestable.', sections: first })).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — what the clinical review found (AS-463)', () => {
+  const sections = (motivo: string, plan = '') => [
+    { key: 'motivoConsulta', text: motivo },
+    { key: 'planTratamiento', text: plan },
+  ];
+  const occurrence = (problem: string, quote: string, motivo = '', plan = '') =>
+    followUpOccurrence({ problem, quote, sections: sections(motivo, plan) });
+
+  it('AS-463 a generic word of the reason names no disease: «paciente», «embarazo», «presión»', () => {
+    expect(occurrence('CISTITIS AGUDA', 'Impresión diagnóstica: cistitis aguda.', 'Paciente acude a control')).toBeNull(); // prettier-ignore
+    expect(occurrence('INFECCION DE VIAS URINARIAS', 'Infección de vías urinarias.', 'Control de embarazo')).toBeNull(); // prettier-ignore
+    expect(occurrence('INSUFICIENCIA ARTERIAL PERIFERICA', 'Insuficiencia arterial periférica.', 'Control de presión arterial')).toBeNull(); // prettier-ignore
+  });
+
+  it('AS-463 a shared root is not the disease: a new thyroid nodule in a control of the thyroid', () => {
+    expect(occurrence('NODULO TIROIDEO', 'Nódulo tiroideo nuevo.', 'Control de la tiroides')).toBeNull(); // prettier-ignore
+    // Control: the reason that names the disease itself.
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo.', 'Control de hipotiroidismo')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 the qualifier counts only for the disease it is attached to', () => {
+    expect(occurrence('DIABETES MELLITUS', 'Impresión diagnóstica: hipotiroidismo, diabetes.', 'Control de hipotiroidismo')).toBeNull(); // prettier-ignore
+    expect(occurrence('CISTITIS AGUDA', 'Impresión diagnóstica: hipotiroidismo estable y cistitis aguda.')).toBeNull(); // prettier-ignore
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo estable y cistitis aguda.')).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(occurrence('NEUMONIA', 'Neumonía adquirida en la comunidad, paciente estable.')).toBeNull(); // prettier-ignore
+  });
+
+  it('AS-463 «control del dolor», «seguimiento en 3 días» and a disease said new or uncontrolled-and-new are not a known disease', () => {
+    expect(occurrence('DOLOR LUMBAR', 'Analgesia para control del dolor lumbar.')).toBeNull(); // prettier-ignore
+    expect(occurrence('FARINGITIS AGUDA', 'Faringitis aguda, seguimiento en 3 días.')).toBeNull(); // prettier-ignore
+    expect(occurrence('DIABETES MELLITUS TIPO 2', 'Diabetes no controlada, recién diagnosticada.')).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — second review (AS-463)', () => {
+  const occurrence = (problem: string, quote: string, motivo = '') =>
+    followUpOccurrence({ problem, quote, sections: [{ key: 'motivoConsulta', text: motivo }] }); // prettier-ignore
+
+  it('AS-463 an acute problem said stable or controlled is still first time: «aguda», «leve», «crisis»', () => {
+    expect(occurrence('BRONQUITIS AGUDA', 'Bronquitis aguda clínicamente estable.')).toBeNull(); // prettier-ignore
+    expect(occurrence('NEUMONIA', 'Impresión diagnóstica: neumonía leve estable.')).toBeNull(); // prettier-ignore
+    expect(occurrence('ASMA', 'Crisis asmática controlada con nebulización.')).toBeNull(); // prettier-ignore
+    // Control: a chronic disease said stable.
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo estable.')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 the control of the reason is of its first disease only: «Control de diabetes y dolor de garganta»', () => {
+    expect(occurrence('DOLOR DE GARGANTA', 'Dolor de garganta.', 'Control de diabetes y dolor de garganta')).toBeNull(); // prettier-ignore
+    expect(occurrence('DIABETES MELLITUS', 'Diabetes mellitus.', 'Control de diabetes y dolor de garganta')).toBe('SUBSEQUENT'); // prettier-ignore
   });
 });

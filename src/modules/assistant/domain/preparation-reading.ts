@@ -1,4 +1,3 @@
-import { groundedWording } from './complaint-wording';
 import {
   FIELD_OF,
   readDictatedVitals,
@@ -19,7 +18,8 @@ import { PLAUSIBLE, type PlausibleRange } from './vitals-plausibility';
 /**
  * B3 (AS-245 to AS-251). The preparation listened to, read into a proposal for
  * the taking's form: each value with the line it comes from and the phrase
- * that says it, who said each line, and the reason in the patient's words.
+ * that says it, and who said each line. The reason for the visit is not
+ * proposed: it is written once, in the note (AS-467, D-292 §1).
  *
  * The model only points: which field, which line, which phrase, which number
  * as it was said. Everything it points at is checked here against the
@@ -67,16 +67,6 @@ export interface AnsweredPreparation {
     line: string;
     quote: string;
   } | null;
-  /**
-   * AS-281. `written`: the reason worded as the nurse writes it. AS-294.
-   * `toLine`: the last of the patient's lines, one after the other, it spans.
-   */
-  complaint: {
-    line: string;
-    toLine?: string | null;
-    quote: string;
-    written?: string | null;
-  } | null;
 }
 
 /** AS-246. One value proposed, with where it was said (null when no single line holds it). */
@@ -113,18 +103,9 @@ export interface PreparationProposal {
    * only so the harness's fixed proposals (`eval/`) need not name it.
    */
   repeated?: Repeated[];
-  /**
-   * AS-249, AS-282. The reason proposed (`text`): its wording if the barrier
-   * believes it, else the patient's whole sentence, which is always its source
-   * (`quote`).
-   */
-  complaint: { text: string; quote: string; startMs: number } | null;
   /** AS-250. By line, in the order of the transcript; null when the rules read it. */
   speakers: (Speaker | null)[];
 }
-
-/** AS-249. What the taking keeps of the reason (`presenting_complaint`). */
-export const LONGEST_COMPLAINT = 500;
 
 const POUND_KG = 0.45359237;
 
@@ -316,7 +297,6 @@ export function readPreparationAnswer(input: {
     unclear: [...unclear],
     doubtful,
     repeated,
-    complaint: complaintOf(answer, markers, speakers, lines, restore),
     speakers,
   };
 }
@@ -324,7 +304,7 @@ export function readPreparationAnswer(input: {
 /**
  * AS-251, AS-253. Without the assistant: the rules of «Dictar» over the whole
  * conversation, each value with the one line that says it, if only one does.
- * No speakers and no reason: the rules cannot tell who speaks.
+ * No speakers: the rules cannot tell who speaks.
  */
 export function readPreparationByRules(
   lines: readonly TranscriptLine[],
@@ -376,7 +356,6 @@ export function readPreparationByRules(
     unclear: [...unclear],
     doubtful: [],
     repeated,
-    complaint: null,
     speakers: lines.map(() => null),
   };
 }
@@ -701,81 +680,6 @@ function positionOf(
   if (line === null || !holds(line.text, quote)) return null;
   if (!POSITION_WORDS[said.position].test(plain(quote))) return null;
   return { value: said.position, startMs: line.startMs, quote };
-}
-
-/**
- * AS-249, AS-282. The patient's own sentence, as it is in a line the patient
- * said, and the reason worded from it when nothing of the wording is new.
- * AS-460: or the sentence whoever prepares states («El paciente acude
- * porque…»), never one they ask.
- */
-function complaintOf(
-  answer: AnsweredPreparation,
-  markers: ReadonlyMap<string, TranscriptLine>,
-  speakers: readonly (Speaker | null)[],
-  lines: readonly TranscriptLine[],
-  restore: (text: string) => string,
-): PreparationProposal['complaint'] {
-  const said = answer.complaint;
-  if (!said) return null;
-  const line = lineOf(said.line, markers);
-  const speaker = line === null ? null : speakers[lines.indexOf(line)];
-  if (line === null || !tellsTheReason(speaker, line)) return null;
-  const quote = restore(said.quote).trim();
-  // Revisión G3: the whole sentence, so a «no» before the phrase is never cut off.
-  const text = spanOf(line, said.toLine, markers, speakers, lines, speaker!);
-  if (text.length > LONGEST_COMPLAINT || !holds(text, quote)) return null;
-  // AS-282 (fifth clinical review): a wording that names someone —a name the
-  // pseudonymizer took out— is never believed: whose symptom is whose.
-  const wording = (said.written ?? '').trim();
-  const written = restore(wording).trim();
-  const worded = written === wording && groundedWording(written, text) ? written : text; // prettier-ignore
-  return { text: worded, quote: text, startMs: line.startMs };
-}
-
-/**
- * AS-460 (clinical review I1). What reports the reason in the words of whoever
- * prepares: «el paciente acude/viene/llega por/porque», «acude por», «motivo de
- * (la) consulta», «refiere», «consulta por», «manifiesta». A plain «Viene por
- * dolor de cabeza.» may be a question whose marks the recogniser dropped.
- */
-const REPORTS_THE_REASON = /(^| )((el|la) paciente (acude|viene|llega) (por|porque)|acude (por|porque)|motivo de (la )?consulta|refiere|consulta por|manifiesta)( |$)/; // prettier-ignore
-
-/** AS-249, AS-460. The patient tells the reason; whoever prepares, only reporting it, never asking. */
-function tellsTheReason(
-  speaker: Speaker | null | undefined,
-  line: TranscriptLine,
-) {
-  if (speaker === 'patient') return true;
-  if (speaker !== 'nursing' || /[?¿]/.test(line.text)) return false;
-  return REPORTS_THE_REASON.test(foldText(line.text).replace(/[^a-zñ ]+/g, ' ')); // prettier-ignore
-}
-
-/**
- * AS-294. The patient's lines from `first` to `toLine`, joined, when every one
- * between was said by the patient and they come one after the other; else
- * only the first, and only the first when the join would not fit. AS-460
- * (clinical review M1): the reason whoever prepares reports is its one
- * sentence — the next may already be a reading they took.
- */
-function spanOf(
-  first: TranscriptLine,
-  toLine: string | null | undefined,
-  markers: ReadonlyMap<string, TranscriptLine>,
-  speakers: readonly (Speaker | null)[],
-  lines: readonly TranscriptLine[],
-  speaker: Speaker,
-): string {
-  const alone = first.text.trim();
-  if (speaker !== 'patient') return alone;
-  const last = toLine ? lineOf(toLine, markers) : null;
-  const from = lines.indexOf(first);
-  const to = last === null ? -1 : lines.indexOf(last);
-  if (to <= from) return alone;
-  const span = lines.slice(from, to + 1);
-  if (span.some((_, at) => speakers[from + at] !== 'patient')) return alone;
-  const joined = span.map((line) => line.text.trim()).join(' ');
-  return joined.length > LONGEST_COMPLAINT ? alone : joined;
 }
 
 /**

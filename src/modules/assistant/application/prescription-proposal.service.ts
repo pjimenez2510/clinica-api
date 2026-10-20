@@ -57,8 +57,11 @@ import {
   blockOf,
   canonicalLine,
   choosePresentation,
+  backedAdvice,
   chosenIsWritten,
   cnmbSearchName,
+  type AdviceField,
+  type BackedAdvice,
   knownCodes,
   proposedFields,
   strengthIn,
@@ -156,8 +159,27 @@ export interface PrescriptionLineView {
   demo: boolean;
 }
 
+/** AS-466. A proposed «Signos de alarma» or «Recomendaciones no farmacológicas». */
+export interface PrescriptionAdviceView {
+  id: string;
+  field: AdviceField;
+  text: string;
+  quotes: { quote: string; section: string }[];
+  status: SuggestionStatus;
+  /** The receta it went to, once linked. */
+  prescriptionId: string | null;
+  demo: boolean;
+}
+
+/** AS-466. What is kept of a field in `ai_suggestion.proposal`. */
+interface AdviceProposal extends BackedAdvice {
+  demo: boolean;
+}
+
 export interface PrescriptionOverview {
   lines: PrescriptionLineView[];
+  /** AS-466. The receta's free fields the note writes, as proposals. */
+  advice: PrescriptionAdviceView[];
   allergies: AllergyCheck;
   readAt: Date | null;
   demo: boolean;
@@ -357,17 +379,36 @@ export class PrescriptionProposalService {
       };
     });
 
+    // AS-466. The free fields: only the phrases the note holds.
+    const advice = backedAdvice({
+      read: read.value,
+      cleared: cleared.cleared,
+      sections: note.sections,
+      restore: (text) => restorePlaceholders(text, cleared.replacements),
+      lineSentences: backed.kept.map((line) => line.quote),
+    }).map((each): AdviceProposal => ({ ...each, demo: this.demo }));
+
     // AS-077. Up to 90 s went by: nothing is kept on an attention closed since.
     await this.ownLiveEncounter(encounter.id, requester);
-    if (proposals.length > 0) {
+    const sources = [{ kind: 'chart' as const, table: 'clinical_note' as const, id: note.id }]; // prettier-ignore
+    if (proposals.length > 0 || advice.length > 0) {
       await this.suggestions.propose(
-        proposals.map((proposal) => ({
-          encounterId: encounter.id,
-          aiRunId: read.runId!,
-          kind: 'prescription-item',
-          proposal: { ...proposal },
-          sources: [{ kind: 'chart', table: 'clinical_note', id: note.id }],
-        })),
+        [
+          ...proposals.map((proposal) => ({
+            encounterId: encounter.id,
+            aiRunId: read.runId!,
+            kind: 'prescription-item' as const,
+            proposal: { ...proposal },
+            sources,
+          })),
+          ...advice.map((proposal) => ({
+            encounterId: encounter.id,
+            aiRunId: read.runId!,
+            kind: 'prescription-advice' as const,
+            proposal: { ...proposal },
+            sources,
+          })),
+        ],
         writer(requester),
       );
     }
@@ -378,13 +419,14 @@ export class PrescriptionProposalService {
         assistant_lines: proposals.length,
         assistant_lines_without_quote: backed.dropped,
         assistant_lines_in_cnmb: proposals.filter((each) => each.medicine).length, // prettier-ignore
+        assistant_advice: advice.length,
       },
       'assistant prescription read',
     );
 
     return {
       ...(await this.overviewOf(encounter, requester)),
-      found: proposals.length,
+      found: proposals.length + advice.length,
       dropped: backed.dropped,
     };
   }
@@ -518,11 +560,14 @@ export class PrescriptionProposalService {
       encounterId: string;
       prescriptionId: string;
       lines: readonly { suggestionId: string; line: number }[];
+      /** AS-466. The proposed fields the draft was saved with. */
+      advice?: readonly string[];
     },
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
     const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const fields = await this.adviceSaved(encounter, input.prescriptionId, input.advice ?? [], requester); // prettier-ignore
     // Everything is checked before anything is written: one link that cannot
     // be made leaves none made (reviews of 12-10-2026).
     const ids = input.lines.map((each) => each.suggestionId);
@@ -555,7 +600,7 @@ export class PrescriptionProposalService {
         return { suggestionId, text: savedText(written) };
       }),
     );
-    for (const { suggestionId, text } of saved) {
+    for (const { suggestionId, text } of [...saved, ...fields]) {
       await this.suggestions.accept(
         { suggestionId, recordId: input.prescriptionId, saved: text },
         writer(requester),
@@ -565,13 +610,45 @@ export class PrescriptionProposalService {
     return this.overviewOf(encounter, requester);
   }
 
-  /** AS-075. The physician says no to a line. */
+  /**
+   * AS-466. What the saved receta says in the field of each proposed one,
+   * read from it: «tal cual» or «con cambios» is the system's. A field left
+   * empty, or a receta not of this attention, links nothing.
+   */
+  private async adviceSaved(
+    encounter: CodingEncounter,
+    prescriptionId: string,
+    ids: readonly string[],
+    requester: ProposalRequester,
+  ): Promise<{ suggestionId: string; text: string }[]> {
+    if (ids.length === 0) return [];
+    if (new Set(ids).size !== ids.length) throw new SuggestionInvalidError('advice'); // prettier-ignore
+    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-advice'); // prettier-ignore
+    const shown = await this.shownAdviceOf(encounter, stored);
+    const written = await this.prescribing.prescriptionAdvice(encounter.id, prescriptionId); // prettier-ignore
+    return ids.map((suggestionId) => {
+      const suggestion = shown.find((each) => each.id === suggestionId);
+      if (!suggestion) throw new SuggestionNotFoundError();
+      if (suggestion.status !== 'PROPOSED') {
+        throw new SuggestionAlreadyDecidedError();
+      }
+      const field = adviceOf(suggestion).field;
+      const text = (field === 'warningSigns' ? written?.warningSigns : written?.nonPharmacologicalAdvice)?.trim() ?? ''; // prettier-ignore
+      if (text === '') throw new SuggestionPrescriptionMismatchError();
+      return { suggestionId, text };
+    });
+  }
+
+  /** AS-075, AS-466. The physician says no to a line or to a field. */
   async discard(
     input: { encounterId: string; suggestionId: string },
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const stored = [
+      ...(await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item')), // prettier-ignore
+      ...(await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-advice')), // prettier-ignore
+    ];
     if (!stored.some((each) => each.id === input.suggestionId)) {
       throw new SuggestionNotFoundError();
     }
@@ -593,6 +670,10 @@ export class PrescriptionProposalService {
     );
     const shown = await this.shownOf(encounter, stored);
     const proposals = shown.map(proposalOf);
+    const advice = await this.shownAdviceOf(
+      encounter,
+      await this.suggestions.ofEncounter(encounter.id, { userId: requester.userId, sites: requester.readSites }, 'prescription-advice'), // prettier-ignore
+    );
     const check = await this.allergyCheckOf(
       encounter,
       proposals.flatMap((each) => (each.medicine ? [each.medicine.conceptId] : [])), // prettier-ignore
@@ -630,12 +711,43 @@ export class PrescriptionProposalService {
           demo: proposal.demo,
         };
       }),
+      advice: advice.map((suggestion) => {
+        const proposal = adviceOf(suggestion);
+        return {
+          id: suggestion.id,
+          field: proposal.field,
+          text: proposal.text,
+          quotes: proposal.quotes,
+          status: suggestion.status,
+          prescriptionId:
+            suggestion.record?.kind === 'prescription'
+              ? suggestion.record.id
+              : null,
+          demo: proposal.demo,
+        };
+      }),
       allergies: check.ok
         ? { checked: true, uncoded: check.uncoded, notAsked: check.notAsked }
         : { checked: false, uncoded: false, notAsked: false },
-      readAt: shown[0]?.proposedAt ?? null,
+      readAt: (shown[0] ?? advice[0])?.proposedAt ?? null,
       demo: this.demo,
     };
+  }
+
+  /**
+   * AS-466. The fields of the latest reading, less the discarded, whose
+   * phrases the note still says — every one of them, as AS-072.
+   */
+  private async shownAdviceOf(
+    encounter: CodingEncounter,
+    stored: readonly SuggestionView[],
+  ): Promise<SuggestionView[]> {
+    const sections: NoteSectionText[] =
+      (await this.context.consultationNote(encounter.id))?.sections ?? [];
+    return currentReading(stored).filter((suggestion) => {
+      const { quotes } = adviceOf(suggestion);
+      return quotes.length > 0 && quotes.every(({ quote }) => locateQuote(quote, sections) !== null); // prettier-ignore
+    });
   }
 
   /**
@@ -730,6 +842,10 @@ export class PrescriptionProposalService {
 
 function writer(requester: ProposalRequester): SuggestionRequester {
   return { userId: requester.userId, sites: requester.writeSites };
+}
+
+function adviceOf(suggestion: SuggestionView): AdviceProposal {
+  return suggestion.proposal as unknown as AdviceProposal;
 }
 
 function proposalOf(suggestion: SuggestionView): PrescriptionProposal {

@@ -30,6 +30,7 @@ import {
   backedProblems,
   baselineOf,
   carriesAnIdentifier,
+  followUpOccurrence,
   locateQuote,
   type BaselineCode,
   currentReading,
@@ -103,6 +104,11 @@ export interface ProblemView {
   candidates: (OfferedCode & { recorded: boolean })[];
   /** AS-267. The symptoms this diagnosis explains: its phrases, not codes. */
   symptoms: { problem: string; quote: string }[];
+  /**
+   * AS-463. «Subsecuente» when the note presents it as a known disease;
+   * null leaves it to the chart (EN-184).
+   */
+  occurrence: 'SUBSEQUENT' | null;
   status: SuggestionStatus;
   /** The diagnosis it was accepted as, if it was. */
   diagnosisId: string | null;
@@ -440,7 +446,7 @@ export class DiagnosisProposalService {
 
     return {
       baseline: baselineOf({ history, frequency, recorded, resolved }),
-      problems: shown.map((suggestion) => problemView(suggestion, taken)),
+      problems: shown.map((suggestion) => problemView(suggestion, taken, sections)), // prettier-ignore
       readAt: shown[0]?.proposedAt ?? null,
       demo: this.demo,
     };
@@ -507,6 +513,7 @@ function dedupe(entries: readonly OfferedCode[]): OfferedCode[] {
 function problemView(
   suggestion: SuggestionView,
   recorded: ReadonlySet<string>,
+  sections: readonly { key: string; text: string }[],
 ): ProblemView {
   const proposal = suggestion.proposal as unknown as DiagnosisProposal;
   return {
@@ -519,6 +526,7 @@ function problemView(
       recorded: recorded.has(candidate.code),
     })),
     symptoms: proposal.symptoms ?? [],
+    occurrence: followUpOccurrence({ problem: proposal.problem, quote: proposal.quote, sections }), // prettier-ignore
     status: suggestion.status,
     diagnosisId:
       suggestion.record?.kind === 'encounter_diagnosis'

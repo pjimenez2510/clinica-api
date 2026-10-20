@@ -16,8 +16,8 @@ import {
   type Lexicon,
 } from '../../src/modules/assistant/domain/lexicon.ts';
 import {
-  continuedLines,
   conversationOf,
+  cutLines,
   type DraftSection,
   inventedSection,
   readDraft,
@@ -287,7 +287,7 @@ function chartAsSaid(
     .flatMap((section) => section.segments)
     .filter((segment) => {
       const line = segment.source === null ? undefined : markers.get(segment.source.replace(/^\[|\]$/g, '').toUpperCase()); // prettier-ignore
-      return line !== undefined && chartNotSaid(segment.text, continuedLines(line, markers), chart); // prettier-ignore
+      return line !== undefined && chartNotSaid(segment.text, cutLines(line, markers), chart); // prettier-ignore
     }).length;
 }
 

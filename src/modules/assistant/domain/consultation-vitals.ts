@@ -311,7 +311,6 @@ export function readConsultationAnswer(input: {
       .filter((each) => each.kind === 'now' && !corrected.dropped.has(each) && !next.retracted.has(each.field)) // prettier-ignore
       .map(({ field, line, quote, said, unit }) => ({ field, line, quote, said, unit })), // prettier-ignore
     heightPosition: answer.heightPosition,
-    complaint: null,
   };
   const read = widened(
     readPreparationAnswer({

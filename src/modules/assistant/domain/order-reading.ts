@@ -112,6 +112,29 @@ const NOT_TODAY: readonly RegExp[] = [
 ];
 
 /**
+ * AS-465. «…para realizarse unos días antes de la próxima cita»: asked today,
+ * to be done before the next visit. Not the later visit of `NOT_TODAY`, which
+ * leaves the exam for then («en el próximo control»).
+ */
+const BEFORE_NEXT_VISIT =
+  /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
+/**
+ * AS-465 (revisión clínica). A maybe for later: «veremos si», «se valorará»,
+ * «según evolución», «si reaparece». Only where the sentence does not ask
+ * for the exam (segunda revisión): «Se solicita urocultivo, se valorará con
+ * el resultado» asks for it today.
+ */
+const MAYBE_LATER: readonly RegExp[] = [
+  /\b(?:veremos|valoraremos|se valorara|valorara) si\b/,
+  /\bse valorara\b/,
+  /\bsegun (?:evolucion|resultados?|respuesta)\b/,
+  /\bsi reaparece\b/,
+];
+/** AS-465 (revisión clínica). The sentence asks for the exam today. */
+const ASKS_TODAY =
+  /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
+
+/**
  * In the clause of the phrase (between commas, colons or semicolons): a
  * result brought or reported, an exam done before, one the patient has.
  * Only the clause, so «Trae EMO normal, se solicita urocultivo» still asks
@@ -143,7 +166,11 @@ export function deniedIn(
   named?: string,
 ): boolean {
   const folded = foldText(sentence);
-  if (NOT_TODAY.some((pattern) => pattern.test(folded))) return true;
+  // AS-465. «antes de la próxima cita» is today's only when the sentence
+  // asks for it.
+  const asks = ASKS_TODAY.test(folded);
+  const today = asks ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded;
+  if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
     .find((words) => words.length >= 3 && folded.includes(words));
@@ -155,6 +182,11 @@ export function deniedIn(
     .map((mark) => folded.indexOf(mark, to))
     .filter((index) => index >= 0);
   const clause = folded.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
+  // AS-465 (cuarta revisión). A maybe for later anywhere in the sentence
+  // drops the exam, forgiven only when its own clause asks for it today:
+  // «Se solicita urocultivo, se valorará con el resultado» keeps it;
+  // «Tomografía de tórax, se valorará según evolución» does not.
+  if (MAYBE_LATER.some((pattern) => pattern.test(folded)) && !ASKS_TODAY.test(clause)) return true; // prettier-ignore
   return NOT_ASKED.some((pattern) => pattern.test(clause));
 }
 

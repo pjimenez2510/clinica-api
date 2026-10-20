@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { conversationOf, type TranscriptLine } from './note-draft';
 import {
+  askedInConversation,
   backedQuestions,
   currentQuestions,
   MOST_QUESTIONS,
@@ -304,5 +305,96 @@ describe('the marks of the chart in the conversation and the note (AS-473)', () 
     expect(note).not.toMatch(/<\/?ficha>/);
     // Control: a text without marks stays as written.
     expect(questionsConversation([{ startMs: 0, endMs: 1_000, text: 'la ficha dice' }]).text).toContain('la ficha dice'); // prettier-ignore
+  });
+});
+
+describe('a question the physician already asked (AS-464)', () => {
+  // A synthetic control visit, cut by the recogniser as the real one was:
+  // short answers lost, a question running on into the next line.
+  const said: TranscriptLine[] = [
+    { startMs: 0, endMs: 3_000, text: '¿Qué medicación toma para la tiroides y cómo se la toma?' }, // prettier-ignore
+    { startMs: 3_000, endMs: 6_000, text: 'La levotiroxina de 50 microgramos en ayunas todos los días.' }, // prettier-ignore
+    { startMs: 6_000, endMs: 10_000, text: 'Aparte de la tiroides, ¿tiene alguna otra enfermedad, presión alta, azúcar, alguna operación?' }, // prettier-ignore
+    { startMs: 10_000, endMs: 11_000, text: 'No, doctor.' },
+    { startMs: 11_000, endMs: 14_000, text: '¿Y en su familia alguien con problemas de tiroides?' }, // prettier-ignore
+    { startMs: 14_000, endMs: 19_000, text: 'o alguna enfermedad importante no se preocupe no pasa nada fuma o toma alcohol muy' }, // prettier-ignore
+    { startMs: 19_000, endMs: 22_000, text: 'Bien, enfermería le tomó los signos.' }, // prettier-ignore
+  ];
+
+  it('AS-464 a question asked in the conversation is not proposed again, even with its answer lost', () => {
+    expect(askedInConversation('¿Tiene alguna otra enfermedad como presión alta o diabetes?', said)).toBe(true); // prettier-ignore
+    // Segunda revisión: a next line without «?» is not the question going on,
+    // so what L44 asks with no mark is left to the prompt (`c3-questions-2`).
+    expect(askedInConversation('¿Fuma o consume bebidas alcohólicas?', said)).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Tiene algún familiar con problemas de tiroides u otra enfermedad importante?', said)).toBe(false); // prettier-ignore
+    // Control: the question L43 asks, with its mark, is asked.
+    expect(askedInConversation('¿Alguien en su familia tiene problemas de tiroides?', said)).toBe(true); // prettier-ignore
+  });
+
+  it('AS-464 control: a question nobody asked is kept, even if its words were in an answer', () => {
+    // «levotiroxina» is in the patient's answer, not in a question.
+    expect(askedInConversation('¿Desde hace cuánto tiempo toma la levotiroxina?', said)).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Ha notado cambios en su peso?', said)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-464 the barrier drops the questions already asked and keeps the others', () => {
+    const { markers } = questionsConversation(said);
+    const { kept } = backedQuestions({
+      answered: [
+        { text: '¿Fuma o consume bebidas alcohólicas?', source: 'L6', section: 'antecedentes' }, // prettier-ignore
+        { text: '¿Tiene alguna otra enfermedad como presión alta o diabetes?', source: 'L3', section: 'antecedentes' }, // prettier-ignore
+        { text: '¿Desde hace cuánto tiempo toma la levotiroxina?', source: 'L2', section: 'enfermedadActual' }, // prettier-ignore
+      ],
+      markers,
+      textSections: ['antecedentes', 'enfermedadActual'],
+      discarded: [],
+      restore: (text) => text,
+    });
+    expect(kept.map((each) => each.text)).toEqual(['¿Fuma o consume bebidas alcohólicas?', '¿Desde hace cuánto tiempo toma la levotiroxina?']); // prettier-ignore
+  });
+});
+
+describe('a question asked, as the clinical review read it (AS-464)', () => {
+  const lines = (...texts: string[]): TranscriptLine[] =>
+    texts.map((text, at) => ({ startMs: at * 3_000, endMs: at * 3_000 + 2_500, text })); // prettier-ignore
+
+  it('AS-464 a question that asks something new is kept, even about what was asked: where the chest pain goes', () => {
+    const said = lines('¿Tiene dolor de pecho?', 'Sí, a veces.');
+    expect(askedInConversation('¿El dolor de pecho se le va al brazo?', said)).toBe(false); // prettier-ignore
+    // Control: the same question again asks nothing new.
+    expect(askedInConversation('¿Tiene dolor en el pecho?', said)).toBe(true);
+  });
+
+  it('AS-464 allergies and pregnancy are never filtered: which medicine, and a question the patient asked', () => {
+    expect(askedInConversation('¿A qué medicamento es alérgico?', lines('¿Es alérgico a algún medicamento?', 'Sí, a uno, pero no me acuerdo.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Es alérgica a la penicilina?', lines('Doctor, ¿yo soy alérgica a la penicilina?', 'Lo revisamos.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Está embarazada?', lines('¿Está embarazada?', 'no sé'))).toBe(false); // prettier-ignore
+  });
+
+  it('AS-464 an answer in lower case is not the question going on: «sí, con un antibiótico»', () => {
+    const said = lines(
+      '¿Le han dado ronchas con algún medicamento?',
+      'sí, con un antibiótico que me dieron',
+    );
+    expect(askedInConversation('¿Qué antibiótico le dio ronchas?', said)).toBe(false); // prettier-ignore
+    const known = lines('¿Ha tenido algún problema con la anestesia?', 'que yo sepa no, pero me operaron de apendicitis'); // prettier-ignore
+    expect(askedInConversation('¿Lo operaron de apendicitis?', known)).toBe(false); // prettier-ignore
+  });
+});
+
+describe('a question asked, second review (AS-464)', () => {
+  const lines = (...texts: string[]): TranscriptLine[] =>
+    texts.map((text, at) => ({ startMs: at * 3_000, endMs: at * 3_000 + 2_500, text })); // prettier-ignore
+
+  it('AS-464 «otro» asks for something more, and «médico» is not «medicamento»', () => {
+    expect(askedInConversation('¿Toma algún otro medicamento?', lines('¿Qué medicación toma para la presión?', 'Losartán.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Tiene alguna otra enfermedad?', lines('¿Tiene alguna enfermedad del corazón?', 'No.'))).toBe(false); // prettier-ignore
+    expect(askedInConversation('¿Qué medicamento le cambiaron?', lines('¿Algún otro médico le ha cambiado algo?', 'Sí.'))).toBe(false); // prettier-ignore
+  });
+
+  it('AS-464 a next line with no question mark is not the question going on', () => {
+    expect(askedInConversation('¿Ha tenido fiebre?', lines('¿Ha tenido tos?', 'fiebre no doctor tampoco'))).toBe(false); // prettier-ignore
+    // Control: a question cut by the recogniser, its second half with its mark.
+    expect(askedInConversation('¿Ha tenido fiebre o tos?', lines('¿Ha tenido fiebre', 'o tos?'))).toBe(true); // prettier-ignore
   });
 });

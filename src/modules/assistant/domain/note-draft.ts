@@ -111,19 +111,71 @@ const folded = (text: string) =>
     .toLowerCase();
 
 /**
- * AS-297 (revisión M2). An impression is believed only when every word of it
- * that names something —five letters or more— is in the line it cites: one
- * the model completed is «Nadie lo dijo». Who said it, the transcript does
- * not tell (D-249 §2).
+ * AS-297 (revisión M2), AS-462. An impression is believed only when every word
+ * of it that names something —five letters or more— is a WHOLE word of the
+ * line it cites («inestable» is not «estable»), or of the next one when the
+ * recogniser cut the sentence there (`cutLines`), never further; and nothing
+ * in its stretch denies or doubts it (`doubted`). Else it is «Nadie lo
+ * dijo». Who said it, the transcript does not tell (D-249 §2).
  */
-function impressionNotSaid(text: string, cited: string): boolean {
+function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const line = folded(cited);
-  return folded(impression)
+  const tokens: string[] = folded(said).match(/\p{L}+|[.;!?]/gu) ?? [];
+  const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= 5)
-    .some((word) => !line.includes(word));
+    .filter((word) => word.length >= 5);
+  if (wanted.length === 0) return false;
+  if (wanted.some((word) => !tokens.includes(word))) return true;
+  const first = Math.min(...wanted.map((word) => tokens.indexOf(word)));
+  return doubted(tokens, first);
+}
+
+/**
+ * AS-462 (cuarta revisión). A CONSERVATIVE rule, on purpose: it fails towards
+ * amber —the physician confirms— and never towards believing. The stretch of
+ * the impression runs from the last restart of the summary before its first
+ * word («le resumo», «en resumen», «entonces», «impresión», «diagnóstico», a
+ * «.» or a «;») to the end of the sentence; any sign of denial or doubt in
+ * it («no», «ni», «sin», «descart…», «nada», «tampoco», «nunca», «parece»,
+ * «creo», «impresiona», «probable», «posible», «sospech…», «quizá», «tal
+ * vez») doubts it. Only the «no espere», «no deje», «no olvide» of a warning
+ * sign do not.
+ */
+const RESTARTS = new Set(['.', ';', 'resumo', 'resumen', 'entonces', 'impresion', 'diagnostico']); // prettier-ignore
+const SENTENCE_END = new Set(['.', ';', '!', '?']);
+const DOUBTS = new Set(['no', 'ni', 'sin', 'nada', 'tampoco', 'nunca', 'parece', 'creo', 'impresiona', 'probable', 'posible', 'quiza', 'quizas']); // prettier-ignore
+const WARNING_VERBS = new Set(['espere', 'deje', 'olvide']);
+
+function doubted(tokens: readonly string[], first: number): boolean {
+  let from = first;
+  while (from > 0 && !RESTARTS.has(tokens[from - 1]!)) from -= 1;
+  let to = first;
+  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!)) to += 1;
+  const stretch = tokens.slice(from, to);
+  return stretch.some(
+    (word, at) =>
+      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? ''))) || // prettier-ignore
+      word.startsWith('descart') ||
+      word.startsWith('sospech') ||
+      (word === 'tal' && stretch[at + 1] === 'vez'),
+  );
+}
+
+/**
+ * AS-462 (revisión clínica), AS-472. The cited line, and the next one only when the
+ * recogniser cut a sentence in two: the cited line ends without closing it
+ * and the next begins in lower case («…le resumo entonces hipotiroidismo» /
+ * «estable»). A closed line and a new one are two things said.
+ */
+export function cutLines(
+  line: TranscriptLine,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): string {
+  const lines = [...markers.values()];
+  const next = lines[lines.indexOf(line) + 1]?.text.trim() ?? '';
+  const cut = !/[.!?…]$/.test(line.text.trim()) && /^\p{Ll}/u.test(next);
+  return cut ? `${line.text} ${next}` : line.text;
 }
 
 /**
@@ -159,9 +211,9 @@ export function readDraft(input: {
           !line ||
           datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
             0 || // prettier-ignore
-          impressionNotSaid(text, line.text) ||
+          impressionNotSaid(text, cutLines(line, input.markers)) ||
           // AS-472. What only the chart says is «Nadie lo dijo», whole.
-          chartNotSaid(text, continuedLines(line, input.markers), facts);
+          chartNotSaid(text, cutLines(line, input.markers), facts);
         return unsaid
           ? { text, fromMs: null, toMs: null, unsaid: true }
           : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
@@ -297,21 +349,6 @@ function ownLines(
   const lines = [...markers.values()];
   const at = lines.indexOf(line);
   return [line.text, lines[at + 1]?.text ?? ''].join('\n');
-}
-
-/**
- * AS-472. The cited line, and the next only when it continues a sentence the
- * recogniser cut: the line does not close it and the next starts in lower
- * case («…frecuencia cardíaca» / «64 por minuto»).
- */
-export function continuedLines(
-  line: TranscriptLine,
-  markers: ReadonlyMap<string, TranscriptLine>,
-): string {
-  const lines = [...markers.values()];
-  const next = lines[lines.indexOf(line) + 1];
-  const cut = !/[.?!…]\s*$/.test(line.text) && next !== undefined && /^\s*\p{Ll}/u.test(next.text); // prettier-ignore
-  return cut ? `${line.text} ${next.text}` : line.text;
 }
 
 /** Each line cited once, in order of the conversation. */

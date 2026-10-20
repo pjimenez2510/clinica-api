@@ -1801,6 +1801,10 @@ requisitos que cambian.
   vitales y con el mismo permiso, el **motivo de la consulta en las palabras
   del paciente**, con su autor, y DEBERÁ mostrarlo a quien atienda junto a los
   signos.
+  > Enmienda (D-292 §1, 20-10-2026, AS-467 de `assistant`): el autor
+  > decidió un solo motivo de consulta, en la Nota. La pantalla de Signos ya
+  > no lo pide ni lo guarda; la toma sigue admitiéndolo por la API y lo ya
+  > guardado se sigue mostrando, de solo lectura, junto a los signos.
   > **Paso 2 de FLUJO-DE-LA-ATENCION.md y F-03**: la preconsulta recoge el
   > motivo «en las palabras del paciente». No puede vivir en la sección
   > `motivoConsulta` del 002: esa nota la escribe el médico con
