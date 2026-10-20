@@ -181,6 +181,27 @@ describe('the sentence that asks for an exam (AS-103)', () => {
     }
   });
 
+  it('AS-465 a maybe for later is judged in the clause of each exam: the one asked passes, the one left for later does not (tercera revisión)', () => {
+    const cases = [
+      [
+        'Se solicita biometría hemática; se valorará tomografía según evolución.',
+        'se valorará tomografía',
+      ],
+      [
+        'Se solicita biometría hemática, veremos si hace falta tomografía.',
+        'veremos si hace falta tomografía',
+      ],
+    ] as const;
+    for (const [text, later] of cases) {
+      const backed = backedExams({ read: [read('Se solicita biometría hemática'), read(later)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(
+        backed.kept.map((each) => each.quote),
+        text,
+      ).toHaveLength(1);
+      expect(backed.dropped, text).toBe(1);
+    }
+  });
+
   it('AS-103 a request that only shares a word with a denial is kept: «ya que tiene», and the clause after a result (review 3)', () => {
     const asked = [
       [

@@ -167,11 +167,10 @@ export function deniedIn(
 ): boolean {
   const folded = foldText(sentence);
   // AS-465. «antes de la próxima cita» is today's only when the sentence
-  // asks for it; and a maybe for later counts only where it does not.
+  // asks for it.
   const asks = ASKS_TODAY.test(folded);
   const today = asks ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded;
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
-  if (!asks && MAYBE_LATER.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
     .find((words) => words.length >= 3 && folded.includes(words));
@@ -183,6 +182,9 @@ export function deniedIn(
     .map((mark) => folded.indexOf(mark, to))
     .filter((index) => index >= 0);
   const clause = folded.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
+  // AS-465 (tercera revisión). A maybe for later is judged in the exam's own
+  // clause: «Se solicita biometría; se valorará tomografía…» asks for the one.
+  if (!ASKS_TODAY.test(clause) && MAYBE_LATER.some((pattern) => pattern.test(clause))) return true; // prettier-ignore
   return NOT_ASKED.some((pattern) => pattern.test(clause));
 }
 
