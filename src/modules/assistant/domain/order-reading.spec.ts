@@ -160,6 +160,27 @@ describe('the sentence that asks for an exam (AS-103)', () => {
     expect(backedExams({ read: [read('Se solicita TSH')], cleared: asked, sections: plan(asked), transcript: [], restore: (t) => t }).kept).toHaveLength(1); // prettier-ignore
   });
 
+  it('AS-465 a sentence that asks for the exam today keeps it, whatever it leaves for later (segunda revisión)', () => {
+    const asked = [
+      [
+        'Se solicita urocultivo, se valorará con el resultado.',
+        'Se solicita urocultivo',
+      ],
+      [
+        'Se solicita biometría hemática y PCR, según resultados se decide antibiótico.',
+        'Se solicita biometría hemática y PCR',
+      ],
+      [
+        'Se solicita radiografía de tórax hoy y veremos si requiere hospitalización.',
+        'Se solicita radiografía de tórax hoy',
+      ],
+    ] as const;
+    for (const [text, quote] of asked) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toHaveLength(1);
+    }
+  });
+
   it('AS-103 a request that only shares a word with a denial is kept: «ya que tiene», and the clause after a result (review 3)', () => {
     const asked = [
       [

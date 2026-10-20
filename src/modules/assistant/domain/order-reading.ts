@@ -102,11 +102,7 @@ export interface SpokenSegment {
  * today, whatever comma splits it.
  */
 const NOT_TODAY: readonly RegExp[] = [
-  /\bsi (?:no |persiste|empeora|continua|hay |aparece|reaparece)/,
-  // AS-465 (revisión clínica). A maybe for later: «veremos si», «se valorará».
-  /\b(?:veremos|valoraremos|se valorara|valorara) si\b/,
-  /\bse valorara\b/,
-  /\bsegun (?:evolucion|resultados?|respuesta)\b/,
+  /\bsi (?:no |persiste|empeora|continua|hay |aparece)/,
   /\b(?:proximo|siguiente|otro) control\b/,
   /\b(?:proxima|proximo|siguiente) (?:consulta|cita|visita)\b/,
   /\bde ser necesario\b/,
@@ -122,6 +118,18 @@ const NOT_TODAY: readonly RegExp[] = [
  */
 const BEFORE_NEXT_VISIT =
   /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
+/**
+ * AS-465 (revisión clínica). A maybe for later: «veremos si», «se valorará»,
+ * «según evolución», «si reaparece». Only where the sentence does not ask
+ * for the exam (segunda revisión): «Se solicita urocultivo, se valorará con
+ * el resultado» asks for it today.
+ */
+const MAYBE_LATER: readonly RegExp[] = [
+  /\b(?:veremos|valoraremos|se valorara|valorara) si\b/,
+  /\bse valorara\b/,
+  /\bsegun (?:evolucion|resultados?|respuesta)\b/,
+  /\bsi reaparece\b/,
+];
 /** AS-465 (revisión clínica). The sentence asks for the exam today. */
 const ASKS_TODAY =
   /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
@@ -158,9 +166,12 @@ export function deniedIn(
   named?: string,
 ): boolean {
   const folded = foldText(sentence);
-  // AS-465. «antes de la próxima cita» is today's only when the sentence asks for it.
-  const today = ASKS_TODAY.test(folded) ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded; // prettier-ignore
+  // AS-465. «antes de la próxima cita» is today's only when the sentence
+  // asks for it; and a maybe for later counts only where it does not.
+  const asks = ASKS_TODAY.test(folded);
+  const today = asks ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded;
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
+  if (!asks && MAYBE_LATER.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
     .find((words) => words.length >= 3 && folded.includes(words));

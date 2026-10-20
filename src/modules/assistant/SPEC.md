@@ -4112,9 +4112,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   realizarse unos días antes de la próxima cita», «antes del próximo
   control») **cuando la oración lo pide** («se solicita», «realizarse»,
   «hacerse»); «en la próxima cita» y «en el próximo control» siguen
-  descartándose (revisión G1), y también lo que se deja para después:
-  «veremos si», «se valorará», «según evolución», «si reaparece»
-  (revisión clínica del 20-10-2026).
+  descartándose (revisión G1), y también lo que se deja para después
+  —«veremos si», «se valorará», «según evolución», «si reaparece»— SÓLO
+  cuando la oración no pide el examen: «Se solicita urocultivo, se valorará
+  con el resultado» lo pide hoy (revisiones clínicas del 20-10-2026).
   > En la consulta de prueba el aviso no venía de un examen ya propuesto: la
   > barrera descartaba la frase de la TSH por «próxima cita», y el médico
   > leyó «no encontró» como «no se escuchó».
