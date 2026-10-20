@@ -4125,13 +4125,19 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «Recomendaciones no farmacológicas» (PR-038) con las frases que la nota
   escribe —copiadas por el modelo y creídas sólo si están en la nota como
   palabras enteras y no negadas (AS-247: sólo lo respaldado)—: el texto
-  propuesto DEBERÁ ser la **oración completa** de la nota que contiene cada
-  frase (un signo de alarma recortado nunca se propone como completo),
-  nunca una redacción del modelo, y cada una DEBERÁ llevar esa oración y su
-  sección. Cómo tomar un medicamento (en ayunas, con agua, antes del
-  desayuno) NO DEBERÁ proponerse como recomendación cuando su oración es la
-  de una línea de la receta: va en la línea (regla del prompt y barrera del
-  código; revisión clínica, mientras el autor no decida otra cosa). SIN
+  propuesto DEBERÁ ser la **oración completa del plan** (o de una sección
+  de indicaciones; nunca de la anamnesis, que puede decir las mismas
+  palabras antes) que contiene cada frase —un signo de alarma recortado
+  nunca se propone como completo; una frase copiada como bloque de varias
+  oraciones cuenta oración por oración—, nunca una redacción del modelo, y
+  cada una DEBERÁ llevar esa oración y su sección. Cómo tomar un
+  medicamento (en ayunas, con agua, antes del desayuno) NO DEBERÁ
+  proponerse como recomendación cuando su oración es la de una línea de la
+  receta: va en la línea (regla del prompt y barrera del código; revisión
+  clínica, mientras el autor no decida otra cosa); otra recomendación dicha
+  en esa oración («reposo relativo y abundantes líquidos») DEBERÁ
+  proponerse como su propio tramo entre comas, y un signo de alarma en esa
+  oración es la condición de la línea y no se propone. SIN
   frase, el campo NO DEBERÁ proponerse y queda vacío. Cada campo DEBERÁ
   guardarse como una propuesta propia (`prescription-advice`, AS-020) que
   el médico acepta —pasa al borrador de la receta y, guardada, se enlaza

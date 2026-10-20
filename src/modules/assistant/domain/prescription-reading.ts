@@ -310,14 +310,23 @@ export interface BackedAdvice {
   quotes: { quote: string; section: string }[];
 }
 
+/** AS-466 (segunda revisión). Where the receta's free fields are written: the plan, or a section of indications. */
+const ADVICE_SECTION = /^(?:planTratamiento|indicaciones\w*)$/;
+/** AS-466. How to take a medicine: its line's, never advice. */
+const HOW_TO_TAKE = /\b(?:ayunas|con agua|con leche|desayuno|almuerzo|merienda|cena|comidas?|alimentos|mastica\p{L}*|disolver|disuelt\p{L}*|sublingual|antes de dormir)\b/u; // prettier-ignore
+
 /**
  * AS-466 (AS-247: only what is backed). Each phrase the model copied counts
- * only when it is in the cleared text it read AND, restored, in the note as
- * whole words and not denied there (`locateQuote`). The field says the WHOLE
- * sentence of the note that holds it —a warning sign cut short is never
- * proposed as complete (revisión clínica)—, never the model's words; without
- * one, the field is not proposed. A sentence of a line of the receta
- * (`lineSentences`: how to take the medicine) is not advice. A sentence is
+ * only when it is in the cleared text it read AND, restored, in the plan (or
+ * a section of indications: the history may say the same words first) as
+ * whole words and not denied there (`locateQuote`). A phrase copied as a
+ * block of sentences counts sentence by sentence. The field says the WHOLE
+ * sentence of the plan that holds it —a warning sign cut short is never
+ * proposed as complete—, never the model's words; without one, the field is
+ * not proposed. In the sentence of a line of the receta (`lineSentences`),
+ * how to take the medicine is not advice and a warning is the line's
+ * condition; other advice said there («reposo relativo y abundantes
+ * líquidos») is proposed as its own stretch, between commas. A sentence is
  * proposed once, and as a warning sign before as advice.
  */
 export function backedAdvice(input: {
@@ -329,26 +338,50 @@ export function backedAdvice(input: {
   lineSentences: readonly string[];
 }): BackedAdvice[] {
   const cleared = foldText(input.cleared);
-  const seen = new Set(input.lineSentences.map(foldText));
+  const where = input.sections.filter((section) => ADVICE_SECTION.test(section.key)); // prettier-ignore
+  const lines = new Set(input.lineSentences.map(foldText));
+  const seen = new Set<string>();
   const fields: [AdviceField, readonly string[]][] = [
     ['warningSigns', input.read.warningSigns],
     ['recommendations', input.read.recommendations],
   ];
   return fields.flatMap(([field, phrases]) => {
-    const quotes = phrases.flatMap((phrase) => {
-      const key = foldText(phrase);
-      if (key === '' || !cleared.includes(key)) return [];
-      const located = locateQuote(input.restore(phrase).trim(), input.sections);
-      if (!located) return [];
-      const sentence = foldText(located.sentence);
-      if (seen.has(sentence)) return [];
-      seen.add(sentence);
-      return [{ quote: located.sentence, section: located.section }];
-    });
+    const quotes = phrases
+      .flatMap((phrase) => phrase.split(/(?<=[.!?])\s+/))
+      .flatMap((phrase) => {
+        const key = foldText(phrase).replace(/[.!?]$/, '');
+        if (key === '' || !cleared.includes(key)) return [];
+        const located = locateQuote(input.restore(phrase).trim().replace(/[.!?]$/, ''), where); // prettier-ignore
+        if (!located) return [];
+        let quote = located.sentence;
+        if (lines.has(foldText(quote))) {
+          if (field === 'warningSigns' || HOW_TO_TAKE.test(key)) return [];
+          const own = ownStretch(quote, key);
+          if (!own) return [];
+          quote = own;
+        }
+        const sentence = foldText(quote);
+        if (seen.has(sentence)) return [];
+        seen.add(sentence);
+        return [{ quote, section: located.section }];
+      });
     if (quotes.length === 0) return [];
     const text = quotes.map(({ quote }) => asSentence(quote)).join(' ');
     return [{ field, text, quotes }];
   });
+}
+
+/** AS-466. The clauses of a sentence, between commas, that hold the phrase. */
+function ownStretch(sentence: string, phrase: string): string | null {
+  const clauses = sentence.replace(/[.!?]$/, '').split(/[,;]/).map((each) => each.trim()); // prettier-ignore
+  const first = phrase.split(' ')[0] ?? '';
+  const at = clauses.findIndex((clause) => foldText(clause).includes(first));
+  if (at < 0) return null;
+  for (let to = at; to < clauses.length; to += 1) {
+    const stretch = clauses.slice(at, to + 1).join(', ');
+    if (foldText(stretch).includes(phrase)) return stretch;
+  }
+  return null;
 }
 
 /** «sola con agua antes del desayuno» as the field writes it: «Sola con agua antes del desayuno.» */

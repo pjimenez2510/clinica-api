@@ -689,3 +689,47 @@ describe('the warning signs and the advice the note writes (AS-466)', () => {
     expect(proposed[0]!.quotes).toHaveLength(1);
   });
 });
+
+describe('the warning signs and the advice, second review (AS-466)', () => {
+  const read = (sections: { key: string; text: string }[], warningSigns: string[], recommendations: string[], lineSentences: string[] = []) => // prettier-ignore
+    backedAdvice({ read: { warningSigns, recommendations }, cleared: sections.map((each) => each.text).join('\n'), sections, restore: (t) => t, lineSentences }); // prettier-ignore
+
+  it('AS-466 the sentence is the plan’s, never the history’s that says the same words first', () => {
+    const plan =
+      'Acudir a emergencias si presenta fiebre de 39 grados que no cede con paracetamol.';
+    const [proposed] = read(
+      [
+        {
+          key: 'enfermedadActual',
+          text: 'Presenta fiebre de 39 grados desde ayer, con tos seca.',
+        },
+        { key: 'planTratamiento', text: plan },
+      ],
+      ['fiebre de 39 grados'],
+      [],
+    );
+    expect(proposed).toEqual({ field: 'warningSigns', text: plan, quotes: [{ quote: plan, section: 'planTratamiento' }] }); // prettier-ignore
+  });
+
+  it('AS-466 advice said in the sentence of a medicine is not lost: its own stretch is proposed; how to take it is not', () => {
+    const drug =
+      'Paracetamol 500 mg, una tableta cada 8 horas por 3 días, en ayunas, reposo relativo y abundantes líquidos.';
+    const sections = [{ key: 'planTratamiento', text: drug }];
+    const [proposed] = read(
+      sections,
+      [],
+      ['reposo relativo y abundantes líquidos'],
+      [drug],
+    );
+    expect(proposed).toMatchObject({ field: 'recommendations', text: 'Reposo relativo y abundantes líquidos.' }); // prettier-ignore
+    expect(read(sections, [], ['en ayunas'], [drug])).toEqual([]);
+  });
+
+  it('AS-466 warning signs copied as a block of sentences propose each sentence of the plan', () => {
+    const first = 'Acudir si la fiebre dura más de tres días.';
+    const second = 'Acudir si aparece dificultad para respirar.';
+    const [proposed] = read([{ key: 'planTratamiento', text: `Reposo. ${first} ${second}` }], [`${first} ${second}`], []); // prettier-ignore
+    expect(proposed!.quotes.map((each) => each.quote)).toEqual([first, second]);
+    expect(proposed!.text).toBe(`${first} ${second}`);
+  });
+});
