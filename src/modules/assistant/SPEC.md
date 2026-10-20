@@ -3927,7 +3927,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   la frase de donde sale con quién la dijo, y el motivo (AS-249, AS-460),
   como la escucha de la preparación de la tarjeta. Signos DEBERÁ mostrar la
   transcripción guardada (sus líneas con quién habla y su hoja, AS-257), que
-  sigue ahí al recargar. Con la toma ya guardada, Signos DEBERÁ decir que hay
+  sigue ahí al recargar; MIENTRAS «Escuchar signos» no escuche ni lea y haya
+  algo oído, Signos DEBERÁ ofrecer **«Leer de nuevo»**, que lo lee y lo
+  propone igual: lo que esperaba en la memoria de la página no sobrevive a
+  una recarga, la transcripción sí (revisión clínica I3). Con la toma ya guardada, Signos DEBERÁ decir que hay
   signos por revisar con **«Revisar lo dictado»**, que abre «Corregir la
   toma» con la propuesta: nunca se abre sola (D-291 §4). SI el paciente no
   autorizó grabar, ENTONCES el control DEBERÁ pedir la autorización como
