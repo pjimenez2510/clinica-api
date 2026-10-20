@@ -706,6 +706,8 @@ function positionOf(
 /**
  * AS-249, AS-282. The patient's own sentence, as it is in a line the patient
  * said, and the reason worded from it when nothing of the wording is new.
+ * AS-460: or the sentence whoever prepares states («El paciente acude
+ * porque…»), never one they ask.
  */
 function complaintOf(
   answer: AnsweredPreparation,
@@ -717,10 +719,11 @@ function complaintOf(
   const said = answer.complaint;
   if (!said) return null;
   const line = lineOf(said.line, markers);
-  if (line === null || speakers[lines.indexOf(line)] !== 'patient') return null;
+  const speaker = line === null ? null : speakers[lines.indexOf(line)];
+  if (line === null || !tellsTheReason(speaker, line)) return null;
   const quote = restore(said.quote).trim();
   // Revisión G3: the whole sentence, so a «no» before the phrase is never cut off.
-  const text = spanOf(line, said.toLine, markers, speakers, lines);
+  const text = spanOf(line, said.toLine, markers, speakers, lines, speaker!);
   if (text.length > LONGEST_COMPLAINT || !holds(text, quote)) return null;
   // AS-282 (fifth clinical review): a wording that names someone —a name the
   // pseudonymizer took out— is never believed: whose symptom is whose.
@@ -730,10 +733,20 @@ function complaintOf(
   return { text: worded, quote: text, startMs: line.startMs };
 }
 
+/** AS-249, AS-460. The patient tells the reason; whoever prepares, only in an affirmation. */
+function tellsTheReason(
+  speaker: Speaker | null | undefined,
+  line: TranscriptLine,
+) {
+  return (
+    speaker === 'patient' || (speaker === 'nursing' && !/[?¿]/.test(line.text))
+  );
+}
+
 /**
- * AS-294. The patient's lines from `first` to `toLine`, joined, when every one
- * between was said by the patient and they come one after the other; else
- * only the first, and only the first when the join would not fit.
+ * AS-294. The lines from `first` to `toLine`, joined, when every one between
+ * tells the reason by the same speaker (AS-460) and they come one after the
+ * other; else only the first, and only the first when the join would not fit.
  */
 function spanOf(
   first: TranscriptLine,
@@ -741,6 +754,7 @@ function spanOf(
   markers: ReadonlyMap<string, TranscriptLine>,
   speakers: readonly (Speaker | null)[],
   lines: readonly TranscriptLine[],
+  speaker: Speaker,
 ): string {
   const alone = first.text.trim();
   const last = toLine ? lineOf(toLine, markers) : null;
@@ -748,7 +762,8 @@ function spanOf(
   const to = last === null ? -1 : lines.indexOf(last);
   if (to <= from) return alone;
   const span = lines.slice(from, to + 1);
-  if (span.some((_, at) => speakers[from + at] !== 'patient')) return alone;
+  const told = (line: TranscriptLine, at: number) => speakers[from + at] === speaker && tellsTheReason(speaker, line); // prettier-ignore
+  if (!span.every(told)) return alone;
   const joined = span.map((line) => line.text.trim()).join(' ');
   return joined.length > LONGEST_COMPLAINT ? alone : joined;
 }

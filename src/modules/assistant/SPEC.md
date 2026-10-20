@@ -769,6 +769,10 @@ misma revisión antes de guardar—; lo nuevo es sólo de pantalla: el rótulo,
 que el modo quede fijo hasta «Detener» y que lo dictado espere a Signos si se
 cambió de pestaña. La consulta deja de pedir la lectura de signos de E24, que
 sigue en el servidor tras su interruptor, apagado de fábrica (AS-428).
+**Enmienda (19-10-2026, D-291 §2 cambiada por el autor):** «Escuchar signos»
+deja de grabar como «Dictar» y abre la escucha de la preparación (E14,
+AS-256…AS-259): la transcripción queda guardada, la lectura dice quién habló
+y de qué frase sale cada valor, y propone el motivo (AS-454, AS-460).
 **Prueba independiente:** `medico@` abre una atención: en Nota ve «Escuchar
 consulta»; en Signos, «Escuchar signos»; dicta con el audio de prueba, va a
 Nota mientras se graba y la píldora sigue diciendo «Escuchando signos»;
@@ -2795,6 +2799,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > reescribe, así no puede inventarse (D-260 §5).
   > Desde AS-282 (D-263), esta frase es la **fuente** del motivo, y lo que
   > se propone en la casilla es su redacción, si pasa sus barreras.
+  > Desde AS-460 (19-10-2026), también la que afirma quien prepara.
 - **AS-250** — La lectura DEBERÁ hacerse **por frase**: cada línea de la
   transcripción partida tras un punto, una interrogación o una exclamación
   (no el punto entre cifras), cada frase con un inicio estimado dentro de su
@@ -3142,6 +3147,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   unidas, hasta 500 caracteres, y SI entre ellas hay una que no dijo el
   paciente, o no son seguidas, ENTONCES el motivo DEBERÁ ser sólo la primera.
   Las barreras de AS-282 se aplican a la fuente unida.
+- **AS-460** — La lectura de la preparación DEBERÁ aceptar también el
+  motivo que dice **quien prepara** en una **afirmación** («El paciente
+  acude porque…», «Motivo de consulta: …», «Refiere …»), con su frase entera
+  como fuente y comprobado igual que el del paciente (AS-249, AS-282,
+  AS-294: la redacción sólo si pasa sus barreras; si no, la frase). SI la
+  frase de quien prepara es una **pregunta** —lleva «¿» o «?»—, ENTONCES NO
+  DEBERÁ proponerse como motivo; tampoco la de otra persona (`other`). Las
+  líneas seguidas de AS-294 DEBERÁN ser todas del mismo hablante que la
+  primera y, si es quien prepara, todas afirmaciones.
+  > Pedido del autor (19-10-2026): en la prueba interna, el motivo dictado
+  > por quien mide («El paciente acude porque le duele mucho la cabeza en la
+  > parte frontal.») se descartaba por no decirlo el paciente. La pregunta
+  > queda fuera porque su respuesta («Sí») no dice el motivo y la pregunta
+  > misma no es lo que el paciente contó.
 - **AS-295** — SI la frase de un valor de la preparación nombra **otro**
   signo del que el modelo propone («frecuencia cardíaca 16» propuesto como
   FR) y lo demás de AS-247 se cumple, ENTONCES el sistema DEBERÁ proponerlo
@@ -3892,33 +3911,40 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   AS-196), y **«Escuchar consulta»** en cualquier otra pestaña o en Signos
   sin el dictado. Signos NO DEBERÁ mostrar «Dictar signos» ni otro control de
   voz propio (AS-373).
-- **AS-454** _(solo interfaz)_ — CUANDO se pulse «Escuchar signos», la
-  pantalla DEBERÁ grabar como «Dictar» (AS-190: el micrófono o el audio de
-  prueba, en la memoria de la pestaña, como mucho `maxSeconds`) y mostrar la
-  píldora de AS-374 con «Escuchando signos», el tiempo, «Cancelar» —que
-  suelta el micrófono sin mandar nada, también mientras se abre— y
-  «Detener», sin pausa; al «Detener» —o al llegar a `maxSeconds`— DEBERÁ
-  decir «Leyendo los signos…», mandar lo grabado a la lectura del dictado
-  (AS-180) y llenar Signos como AS-191, AS-192, AS-194 y AS-198, con «Se
-  oyó» conservado al volver de otra pestaña. Con la toma ya guardada, Signos
-  DEBERÁ decir «Se dictaron signos» con **«Revisar lo dictado»**, que abre
-  «Corregir la toma» con la propuesta: nunca se abre sola (D-291 §4). SI el
-  paciente no autorizó grabar, ENTONCES el control DEBERÁ pedir la
-  autorización como «Escuchar consulta» (AS-174) antes de abrir el micrófono
-  (D-291 §2). SI la lectura no reconoce ningún signo, ENTONCES DEBERÁ
-  decirlo en un aviso con lo que se oyó, sin dejar nada esperando. La
+- **AS-454** _(solo interfaz; enmendado el 19-10-2026, D-291 §2)_ — CUANDO
+  se pulse «Escuchar signos», la pantalla DEBERÁ abrir la **escucha de la
+  preparación** de la atención (AS-256: el micrófono o el audio de prueba,
+  con la transcripción guardada en el servidor) y mostrar la píldora de
+  AS-374 con «Escuchando signos», el tiempo, «Cancelar» —que la detiene sin
+  leer nada, también mientras se abre— y «Detener», sin pausa; al
+  «Detener» DEBERÁ decir «Leyendo los signos…», pedir la lectura de la
+  preparación (AS-257) y llenar Signos con cada valor propuesto, su marca y
+  la frase de donde sale con quién la dijo, y el motivo (AS-249, AS-460),
+  como la escucha de la preparación de la tarjeta. Signos DEBERÁ mostrar la
+  transcripción guardada (sus líneas con quién habla y su hoja, AS-257), que
+  sigue ahí al recargar. Con la toma ya guardada, Signos DEBERÁ decir que hay
+  signos por revisar con **«Revisar lo dictado»**, que abre «Corregir la
+  toma» con la propuesta: nunca se abre sola (D-291 §4). SI el paciente no
+  autorizó grabar, ENTONCES el control DEBERÁ pedir la autorización como
+  «Escuchar consulta» (AS-174) antes de abrir el micrófono. SI la lectura
+  falla, ENTONCES DEBERÁ decirlo en un aviso, sin dejar nada esperando. La
   píldora de la consulta DEBERÁ decir «Escuchando la consulta».
+  > Enmienda (autor, 19-10-2026, D-291 §2): grabar como «Dictar» no guardaba
+  > la transcripción, no decía quién habló ni de qué frase salía cada valor
+  > —sólo «Se oyó»—. «Escuchar signos» vuelve a la escucha de la
+  > preparación; el dictado de una vez (AS-180) queda sólo para «Dictar» de
+  > la tarjeta donde no hay escucha.
 - **AS-455** _(solo interfaz)_ — MIENTRAS una escucha esté abierta —también
   la de la consulta en pausa—, cambiar de pestaña NO DEBERÁ cambiar su modo
   ni cerrarla: la píldora sigue diciendo cuál está en curso y «Detener» la
   termina como empezó, y nunca DEBERÁN estar abiertos los dos micrófonos
-  (AS-373). Lo dictado que llegue con otra pestaña abierta DEBERÁ esperar en
+  (AS-373). Lo leído que llegue con otra pestaña abierta DEBERÁ esperar en
   la memoria de la página hasta abrir Signos, que mientras tanto lleva un
-  punto, y un aviso DEBERÁ decir que hay signos por revisar en Signos. SI el
-  dictado falla (AS-193), ENTONCES DEBERÁ decirlo en un aviso, con cualquier
+  punto, y un aviso DEBERÁ decir que hay signos por revisar en Signos. SI la
+  lectura falla, ENTONCES DEBERÁ decirlo en un aviso, con cualquier
   pestaña abierta, sin llenar nada. Salir de la atención, que deje de admitir
   contenido nuevo o que la escucha deje de ofrecerse DEBERÁN soltar el
-  micrófono sin mandar nada (AS-190) y descartar lo dictado que esperaba;
+  micrófono sin leer nada y descartar lo leído que esperaba;
   descartar el borrador de Signos DEBERÁ descartar también la lectura en
   curso.
 - **AS-456** _(solo interfaz)_ — Al detener la escucha de la consulta, la
@@ -4125,7 +4151,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-429 a AS-432, AS-434, AS-435, AS-440 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos |
 | AS-436 | Arnés (`eval/`), fuera del verify |
 | AS-437, AS-438, AS-441 | Retirados (AS-456) |
-| AS-453 a AS-456 | Componente y composable; recorrido F-04 con los dos audios de prueba |
+| AS-453 a AS-456 | Componente y composable; recorrido F-04 con los audios de prueba (AS-454: el de la preparación) |
+| AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
