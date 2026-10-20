@@ -727,3 +727,28 @@ describe('DiagnosisProposalService — the code named first (AS-369)', () => {
     expect(reading.problems[0]!.candidates.map(({ code }) => code)).toEqual(['N39.0', 'N30.9']); // prettier-ignore
   });
 });
+
+describe('DiagnosisProposalService — «Subsecuente» in a control (AS-463)', () => {
+  const visit = (motivo: string, plan: string, problem: string, quote: string, code: string) => { // prettier-ignore
+    const reader = context({
+      consultationNote: () =>
+        Promise.resolve({
+          id: 'note-1',
+          sections: [
+            { key: 'motivoConsulta', label: 'Motivo de consulta', text: motivo }, // prettier-ignore
+            { key: 'planTratamiento', label: 'Plan', text: plan },
+          ],
+        }),
+    });
+    const { client } = model({ problems: [{ problem, quote }], codes: { [problem]: [code] } }); // prettier-ignore
+    return build({ llm: client, reader });
+  };
+
+  it('AS-463 the diagnosis of a control visit says it is «Subsecuente»; a new one says nothing and the chart decides', async () => {
+    const control = visit('Control de la tiroides.', 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg.', 'HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo estable', 'J02.9'); // prettier-ignore
+    expect((await control.service.read('enc-1', requester())).problems[0]).toMatchObject({ occurrence: 'SUBSEQUENT' }); // prettier-ignore
+
+    const first = visit('Dolor de garganta.', 'Impresión diagnóstica: faringitis aguda. Control en 3 días.', 'FARINGITIS AGUDA', 'Impresión diagnóstica: faringitis aguda', 'J02.9'); // prettier-ignore
+    expect((await first.service.read('enc-1', requester())).problems[0]).toMatchObject({ occurrence: null }); // prettier-ignore
+  });
+});

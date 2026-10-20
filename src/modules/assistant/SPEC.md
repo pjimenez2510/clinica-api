@@ -4036,6 +4036,23 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > / «estable». Sin la línea siguiente, la impresión se quitaba y la
   > codificación tomaba el motivo (E07.9 en vez de la enfermedad dicha).
 
+- **AS-463** (D-292 §2) — CUANDO se muestre un diagnóstico propuesto cuya
+  frase lo presenta como enfermedad ya conocida («estable», «controlado/a»,
+  «seguimiento», «sigue con», «continúa con», «control de…»), o cuyo
+  **motivo de consulta** la presenta como control («control»,
+  «seguimiento», «sigue con») y nombra esa enfermedad (una palabra de cinco
+  letras o más cuyas seis primeras están en el problema o su frase:
+  «tiroides» en «hipotiroidismo»), el sistema DEBERÁ proponerlo con
+  condición «Subsecuente» (`occurrence: SUBSEQUENT`); si no, `null`, y la
+  condición la propone la ficha (EN-184: «Subsecuente» si el código ya está
+  en sus diagnósticos anteriores, si no «Primera vez»). Un problema nuevo
+  en una consulta de control NO DEBERÁ proponerse «Subsecuente» por ella,
+  ni un «control en 3 días» del plan. El médico DEBERÁ poder cambiarlo
+  (EN-215).
+  > Por diagnóstico y no por consulta, como lo cuenta el RDACAA
+  > (`DiagnosisOccurrence` en el esquema): una cistitis encontrada en el
+  > control de la tiroides es de primera vez.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -4212,6 +4229,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-463 | Unitario del dominio (la frase, el motivo que nombra la enfermedad, el problema nuevo en un control, el «control en 3 días») y del servicio; componente del panel en la web (el toque registra «Subsecuente») |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
 | AS-281 a AS-283 | Unitario del dominio y del servicio con seudonimizador y proveedor falsos, y del proveedor de demostración |
 | AS-284 | Arnés (`eval/`), fuera del verify |

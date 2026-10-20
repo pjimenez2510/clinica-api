@@ -6,6 +6,7 @@ import {
   baselineOf,
   currentReading,
   foldText,
+  followUpOccurrence,
   type OfferedCode,
   namedFirst,
   withoutSymptoms,
@@ -257,5 +258,35 @@ describe('AS-369 the code the physician named goes first', () => {
     expect(namedFirst([n390, n300], 'Disuria y polaquiuria de tres días.')).toEqual([n390, n300]); // prettier-ignore
     // Part of a title is not the title: «cistitis» alone does not name N30.0.
     expect(namedFirst([n390, n300], 'Una cistitis, probablemente.')).toEqual([n390, n300]); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — a known disease seen again (AS-463)', () => {
+  const note = (motivo: string, plan: string) => [
+    { key: 'motivoConsulta', text: motivo },
+    { key: 'planTratamiento', text: plan },
+  ];
+
+  it('AS-463 a diagnosis whose phrase presents it as controlled or followed is proposed «Subsecuente»', () => {
+    const sections = note('Control.', 'Impresión diagnóstica: hipotiroidismo estable.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPOTIROIDISMO', quote: 'Impresión diagnóstica: hipotiroidismo estable.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPERTENSION ESENCIAL', quote: 'Sigue con hipertensión, bien controlada.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'DIABETES MELLITUS TIPO 2', quote: 'Seguimiento de diabetes tipo 2.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 a visit the reason presents as the control of that disease proposes it «Subsecuente»', () => {
+    const sections = note('Control de la tiroides.', 'Impresión diagnóstica: hipotiroidismo.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPOTIROIDISMO', quote: 'Impresión diagnóstica: hipotiroidismo.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 a new problem in a control visit, or a plan that only books the next control, stays without proposal', () => {
+    // Per diagnosis (RDACAA): the cystitis found today is not the thyroid's control.
+    const control = note('Control de la tiroides.', 'Impresión diagnóstica: cistitis aguda.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'CISTITIS AGUDA', quote: 'Impresión diagnóstica: cistitis aguda.', sections: control })).toBeNull(); // prettier-ignore
+    // «Control en 3 días» books a visit; it does not say the disease is known.
+    const first = note('Dolor de garganta desde ayer.', 'Faringitis aguda. Control en 3 días.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'FARINGITIS AGUDA', quote: 'Faringitis aguda.', sections: first })).toBeNull(); // prettier-ignore
+    // «inestable» is not «estable».
+    expect(followUpOccurrence({ problem: 'ANGINA INESTABLE', quote: 'Angina inestable.', sections: first })).toBeNull(); // prettier-ignore
   });
 });

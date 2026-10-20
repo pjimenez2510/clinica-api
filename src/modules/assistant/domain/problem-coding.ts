@@ -253,6 +253,46 @@ export function namedFirst<C extends OfferedCode>(
   return [...candidates.filter(named), ...candidates.filter((each) => !named(each))]; // prettier-ignore
 }
 
+/**
+ * AS-463. A phrase that presents a disease as already known and followed:
+ * «hipotiroidismo estable», «bien controlada», «seguimiento de…», «sigue
+ * con…», «control de…». Not a bare «control en 3 días», which books a visit.
+ */
+const FOLLOWED =
+  /\b(?:estable|controlad[oa]s?|seguimiento|sigue con|continua con|control (?:de|del)\b)/;
+/** AS-463. A reason for the visit that presents it as a control. */
+const CONTROL_VISIT = /\b(?:control|seguimiento|sigue con)\b/;
+const CONTROL_WORDS = new Set(['control', 'seguimiento', 'sigue']);
+/** The six first letters: «tiroides» names «hipotiroidismo» (as AS-292). */
+const STEM = 6;
+const SHORTEST_NAMING_WORD = 5;
+
+/**
+ * AS-463 (D-292 §2). «Subsecuente» for a diagnosis the note presents as a
+ * disease already known: its own phrase says so, or the reason for the visit
+ * is the control of that disease (a word of the reason names it). Per
+ * diagnosis, as the RDACAA counts it: a new problem found in a control visit
+ * gets no proposal. Null leaves it to the chart (EN-184), and the physician
+ * changes either.
+ */
+export function followUpOccurrence(input: {
+  problem: string;
+  quote: string;
+  sections: readonly { key: string; text: string }[];
+}): 'SUBSEQUENT' | null {
+  if (FOLLOWED.test(foldText(input.quote))) return 'SUBSEQUENT';
+  const reason = foldText(
+    input.sections.find((section) => section.key === 'motivoConsulta')?.text ?? '', // prettier-ignore
+  );
+  if (!CONTROL_VISIT.test(reason)) return null;
+  const named = foldText(`${input.problem} ${input.quote}`);
+  const namesIt = reason
+    .split(/[^\p{L}]+/u)
+    .filter((word) => word.length >= SHORTEST_NAMING_WORD && !CONTROL_WORDS.has(word)) // prettier-ignore
+    .some((word) => named.includes(word.slice(0, STEM)));
+  return namesIt ? 'SUBSEQUENT' : null;
+}
+
 /** AS-267. Chapter XVIII of the ICD-10: symptoms, signs and abnormal findings. */
 const SYMPTOM = /^R\d/i;
 
