@@ -332,15 +332,30 @@ const READINGS: { sign: VitalSign; pattern: RegExp; unit?: number }[] = [
 ];
 
 /**
+ * AS-472 (medición real P1-4). How a line says a sign without naming it
+ * first: «está en 138 sobre 88», «37.8 de temperatura». Read only in what was
+ * heard, where it backs a phrase; never to hold one written.
+ */
+const SPOKEN: { sign: VitalSign; pattern: RegExp }[] = [
+  {
+    sign: 'pa',
+    pattern: /(?<![\d/.,])(\d{2,3})\s*(?:\/|sobre|con)\s*(\d{2,3})(?![\d/])/g,
+  },
+  { sign: 't', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:grados\s*)?de (?:temperatura|fiebre)`, 'g') }, // prettier-ignore
+  { sign: 'fc', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*de (?:pulso|frecuencia cardiaca)`, 'g') }, // prettier-ignore
+  { sign: 'sat', pattern: new RegExp(String.raw`(?<![\d.,])${N}\s*(?:%|por ciento)?\s*de saturacion`, 'g') }, // prettier-ignore
+];
+
+/**
  * AS-472. The vitals a text measures, each by its sign and in the clinic's
  * unit: «talla 1,62 m» is 162 cm, «154 libras» 69.9 kg, «120 sobre 80»
  * 120/80. A figure that is not a vital («3 días», «cada 8 horas», «500 mg»)
  * measures nothing.
  */
-export function vitalsMeasured(text: string): VitalMeasure[] {
+export function vitalsMeasured(text: string, heard = false): VitalMeasure[] {
   const folded = fold(text);
   const found = new Map<string, VitalMeasure>();
-  for (const { sign, pattern } of READINGS) {
+  for (const { sign, pattern } of heard ? [...READINGS, ...SPOKEN] : READINGS) {
     for (const match of folded.matchAll(pattern)) {
       const value = valueOf(sign, match[1]!, match[2]);
       if (value !== null) found.set(`${sign}:${value}`, { sign, value });
@@ -389,7 +404,7 @@ export function chartNotSaid(
   if (facts.length === 0) return false;
   const text = fold(phrase);
   if (FALSE_HEADING.test(text)) return true;
-  const heard = vitalsMeasured(own);
+  const heard = vitalsMeasured(own, true);
   const measured = vitalsMeasured(phrase).some(
     ({ sign, value }) => !heard.some((each) => each.sign === sign && close(sign, each.value, value)), // prettier-ignore
   );

@@ -364,3 +364,17 @@ describe('chartNotSaid — qualifiers of a sign, more readings and allergy words
     expect(notSaid('Ramipril 5 mg al día.', 'Siga con la misma pastilla de 5.')).toBe(false); // prettier-ignore
   });
 });
+
+describe('chartNotSaid — what the line says without naming the sign first (AS-472, medición real P1-4)', () => {
+  const facts = chartFacts(
+    chart({ vitals: { encounterId: ENCOUNTER, values: { ...NO_VITALS, systolicBp: 152, diastolicBp: 96, temperatureC: 37.8 } } }), // prettier-ignore
+  );
+
+  it('AS-472 P1-4 a pressure said as «138 sobre 88» and a temperature as «37.8 de temperatura» back the phrase that writes them', () => {
+    expect(chartNotSaid('PA 138/88 mmHg en la segunda toma.', 'Ahora está en 138 sobre 88.', facts)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('T 37.8 °C, PA 110/70 mmHg.', 'Veo que tiene 37.8 de temperatura y la presión en 110 sobre 70.', facts)).toBe(false); // prettier-ignore
+    // Control: the figure said is still compared sign by sign.
+    expect(chartNotSaid('PA 152/96 mmHg.', 'Ahora está en 138 sobre 88.', facts)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('T 38 °C.', 'Veo que tiene 37.8 de temperatura.', facts)).toBe(true); // prettier-ignore
+  });
+});
