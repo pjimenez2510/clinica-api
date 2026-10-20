@@ -877,6 +877,7 @@ no pide el motivo.
   paciente esperada en **≥ 90 %** de las preparaciones que lo dicen (y ninguno
   en las que no), y el hablante de cada línea es el esperado en **≥ 90 %** de
   las líneas.
+  > Desde AS-467 (D-292 §1, 20-10-2026) sólo cuenta el hablante: el motivo ya no se propone.
 - **SC-109** — En el set inventado de consultas con signos
   (`eval/casos/signos-consulta.json`) y en su reservado
   (`eval/casos/signos-consulta-reservado.json`, escrito antes de medir y
@@ -2783,6 +2784,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   `hemoglobinCorrectedGDl`— y el motivo (`presentingComplaint`), **cada uno
   con el inicio de su línea y la frase exacta** de donde sale; lo que no se
   habló NO DEBERÁ aparecer.
+  > Sin el motivo de consulta desde AS-467 (D-292 §1, 20-10-2026): se escribe una sola vez, en la Nota.
 - **AS-247** — El sistema DEBERÁ proponer un valor sólo si su frase está en
   su línea de la transcripción guardada —comparadas sin mayúsculas, tildes ni
   signos, tras devolver los nombres que quitó el seudonimizador— y el número
@@ -2814,7 +2816,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   en `unclear`. La posición de la talla DEBERÁ proponerse sólo si su frase
   dice «de pie», «parado», «acostado», «echado» o «decúbito», y nunca sin la
   talla en la misma lectura.
-- **AS-249** — El motivo DEBERÁ ser la **frase entera** (≤ 500 caracteres)
+- **AS-249** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — El motivo DEBERÁ ser la **frase entera** (≤ 500 caracteres)
   de la transcripción que la lectura atribuye al **paciente** y que contiene
   lo que el lector señaló, así una negación («no me duele el pecho») nunca
   queda fuera; SI no la hay, ENTONCES NO DEBERÁ proponerse ningún motivo.
@@ -2876,6 +2878,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   el hablante por su contenido (la pregunta, enfermería; «me duele»,
   «tengo», el paciente) y el motivo de la primera línea del paciente que lo
   cuenta; y la respuesta DEBERÁ decir que es de demostración (AS-029).
+  > Sin el motivo de consulta desde AS-467 (D-292 §1, 20-10-2026): se escribe una sola vez, en la Nota.
 
 ### 53. Medir la preparación (B3, P7)
 
@@ -3082,13 +3085,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Whisper escribe así lo que se dice «ciento cincuenta y ocho»; es la
   > forma que el reconocedor deja, no la que alguien dicta. En los campos
   > con décimas «40 y 2» ya era 40,2 (revisión clínica G1).
-- **AS-281** — La lectura del asistente DEBERÁ pedir al modelo, para el
+- **AS-281** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — La lectura del asistente DEBERÁ pedir al modelo, para el
   motivo, además de la línea y la frase copiada del paciente, su
   **redacción** (`written`): como la escribe la enfermera, en tercera
   persona o sin persona, sin muletillas ni vocativos («ay», «señorita»,
   «doctora», «mire») y concisa; y el modelo DEBERÁ dar el número de «150 y
   8» como 158.
-- **AS-282** — El motivo propuesto DEBERÁ ser la redacción SÓLO SI, frente
+- **AS-282** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — El motivo propuesto DEBERÁ ser la redacción SÓLO SI, frente
   a la frase entera de AS-249 (su **fuente**): (a) no es más larga que
   ella ni que 500 caracteres; (b) cada palabra suya la dijo el paciente
   **en el mismo orden** —comparadas sin mayúsculas, tildes ni signos: la
@@ -3119,7 +3122,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > palabras sueltas deja pasar una negación invertida, duraciones
   > cruzadas, un síntoma quitado o el de otra persona; en esos casos queda
   > lo literal, que nunca se inventa.
-- **AS-283** — DONDE `ASSISTANT_FAKE_PROVIDER` sea `true`, el lector de
+- **AS-283** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — DONDE `ASSISTANT_FAKE_PROVIDER` sea `true`, el lector de
   demostración DEBERÁ redactar el motivo sin red: quitar del comienzo de la
   frase las muletillas y los vocativos y un «tengo», empezar «me duele…»
   como «Dolor en…» y pasar «me siento» a «se siente»; y su redacción DEBERÁ
@@ -3138,10 +3141,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «tengo», «estoy»), sin muletillas ni vocativos y distinta de la frase—
   con su intervalo de Wilson, que con el proveedor principal DEBERÁ ser
   **≥ 90 %**.
-- **AS-285** _(solo interfaz)_ — La casilla del motivo DEBERÁ llamarse
+  > Sin el motivo de consulta desde AS-467 (D-292 §1, 20-10-2026): se escribe una sola vez, en la Nota.
+- **AS-285** _(solo interfaz; retirado por D-292 §1 y AS-467, 20-10-2026)_ — La casilla del motivo DEBERÁ llamarse
   **«Motivo de consulta»** en la toma, con la ayuda «Lo que refiere el
   paciente», y en su lectura guardada, sin ayuda (D-263 §2).
-- **AS-286** _(solo interfaz)_ — Bajo el motivo propuesto, la procedencia
+- **AS-286** _(solo interfaz; retirado por D-292 §1 y AS-467, 20-10-2026)_ — Bajo el motivo propuesto, la procedencia
   DEBERÁ citar la **fuente** («Paciente · 00:07 «Ay, señorita, tengo…»»), no
   la redacción, y abrir la transcripción en esa frase como las demás.
 
@@ -3165,12 +3169,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   mostrarse (AS-263).
 - **AS-293** _(solo interfaz)_ — Un antecedente con `alreadyAs` DEBERÁ decir
   «Ya consta como <texto de la ficha>» y NO DEBERÁ tener ✓; sólo ✕.
-- **AS-294** — El motivo de la preparación DEBERÁ poder citar **varias líneas
+- **AS-294** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — El motivo de la preparación DEBERÁ poder citar **varias líneas
   seguidas** del paciente (`complaint.toLine`): su fuente es esas líneas
   unidas, hasta 500 caracteres, y SI entre ellas hay una que no dijo el
   paciente, o no son seguidas, ENTONCES el motivo DEBERÁ ser sólo la primera.
   Las barreras de AS-282 se aplican a la fuente unida.
-- **AS-460** — La lectura de la preparación DEBERÁ aceptar también el
+- **AS-460** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — La lectura de la preparación DEBERÁ aceptar también el
   motivo que dice **quien prepara** en una **afirmación que lo refiere**:
   la frase DEBERÁ llevar una de estas expresiones —«el/la paciente
   acude/viene/llega por/porque», «acude por/porque», «motivo de (la)
@@ -3222,6 +3226,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-301** — El arnés DEBERÁ tener el caso de Carmen (la transcripción
   seudonimizada) con lo esperado del libreto: en la preparación, el motivo de
   L4 a L6 y la FR de L20; SC-099 sigue midiéndose igual.
+  > Sin el motivo de consulta desde AS-467 (D-292 §1, 20-10-2026): se escribe una sola vez, en la Nota.
 
 ### 64. Calidad y costo del asistente (E2, F-08)
 
@@ -3966,6 +3971,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > —sólo «Se oyó»—. «Escuchar signos» vuelve a la escucha de la
   > preparación; el dictado de una vez (AS-180) queda sólo para «Dictar» de
   > la tarjeta donde no hay escucha.
+  > Sin el motivo de consulta desde AS-467 (D-292 §1, 20-10-2026): se escribe una sola vez, en la Nota.
 - **AS-455** _(solo interfaz)_ — MIENTRAS una escucha esté abierta —también
   la de la consulta en pausa—, cambiar de pestaña NO DEBERÁ cambiar su modo
   ni cerrarla: la píldora sigue diciendo cuál está en curso y «Detener» la
@@ -4097,6 +4103,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   signo de alarma antes que como recomendación.
   > En la consulta de prueba el médico dijo los signos de alarma y cómo
   > tomar la pastilla, y los dos campos quedaron para escribirlos a mano.
+
+- **AS-467** (D-292 §1) — La lectura de la preparación
+  (`b3-preparation-6`) y la de los signos dictados NO DEBERÁN pedir al
+  modelo el motivo de consulta ni proponerlo: la respuesta NO DEBERÁ llevar
+  `complaint`, aunque el modelo lo dé; tampoco el lector de demostración.
+  Signos NO DEBERÁ mostrar la casilla «Motivo de consulta» ni guardarla, y
+  «Escuchar signos» NO DEBERÁ llenarla. El motivo ya guardado en una toma
+  (`presenting_complaint`, EN-163) DEBERÁ seguir viéndose de solo lectura en
+  la toma guardada y en su historial. El motivo se escribe una sola vez, en
+  la Nota.
+  > Retira AS-249, AS-281, AS-282, AS-283, AS-285, AS-286, AS-294 y
+  > AS-460, y la parte del motivo de AS-246, AS-254, AS-284, AS-301,
+  > AS-454 y SC-101. Las pruebas que los citan afirman ahora que el motivo
+  > no se propone.
 
 ## Códigos de error nuevos
 
@@ -4274,6 +4294,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
+| AS-467 | Unitario del servicio (el prompt no lo pide; un motivo que el modelo dé no se propone), del lector de demostración; integración de la ruta de la preparación; componente de Signos en la web y recorrido F-03 |
 | AS-466 | Unitario del dominio (la frase que la nota no dice, la repetida), del servicio y del proveedor de demostración; integración de la clase y su enlace contra PostgreSQL, del lector y de la ruta (enlace «tal cual», campo vacío, control positivo); componente en la web |
 | AS-465 | Unitario de la barrera (antes de la próxima cita, frente a en la próxima cita); componente del aviso en la web |
 | AS-464 | Unitario del dominio con una transcripción sintética como la de la consulta de prueba (la pregunta hecha con la respuesta perdida, la que siguió en la línea siguiente, la que nadie hizo aunque sus palabras estén en una respuesta) y del prompt |

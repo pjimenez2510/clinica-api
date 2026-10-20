@@ -396,7 +396,8 @@ export function libretosTask(
       note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore
       inventedSection: sections.some(inventedSection),
       vitals,
-      complaint: proposal.complaint?.text ?? null,
+      // AS-467 (D-292 §1): the reason is the note's, never the preparation's.
+      complaint: sections.find((section) => section.section === 'motivoConsulta')?.text || null, // prettier-ignore
       problems,
       writtenCodes,
       nonexistentCodes: writtenCodes.filter((code) => inForce(code) === null)

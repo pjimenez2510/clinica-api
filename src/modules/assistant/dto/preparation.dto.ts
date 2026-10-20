@@ -62,10 +62,6 @@ export const preparationReadingSchema = z.object({
       ),
     }),
   ),
-  /** AS-249, AS-282. The reason proposed, and the patient's sentence it comes from. */
-  complaint: z
-    .object({ text: z.string(), quote: z.string(), startMs: z.number().int() })
-    .nullable(),
   /** How far the transcript read goes, in the listening's clock. */
   upToMs: z.number().int(),
 });

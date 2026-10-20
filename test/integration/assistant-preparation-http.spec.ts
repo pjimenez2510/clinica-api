@@ -465,7 +465,7 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
     const readFor = (id: string, token: string) =>
       request(app.getHttpServer()).post(url(id, 'preparation-reading')).set('Authorization', `Bearer ${token}`); // prettier-ignore
 
-    it('AS-245 AS-252 proposes each value with its phrase and who said it, writes nothing in the taking, keeps nothing, and trails the export', async () => {
+    it('AS-245 AS-252 AS-467 proposes each value with its phrase and who said it, and no reason for the visit; writes nothing in the taking, keeps nothing, and trails the export', async () => {
       await authorizeRecording(prisma, patientId, doctor.userId);
       await heard();
 
@@ -482,8 +482,9 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
           heightCm: { value: 160, startMs: 9_000 },
         },
         heightPosition: { value: 'STANDING', startMs: 9_000 },
-        complaint: { text: 'Dolor en la espalda y el pecho desde ayer.', quote: 'Me duele la espalda y el pecho desde ayer.', startMs: 3_000 }, // prettier-ignore
       });
+      // AS-467 (D-292 §1): the patient said why they came; the reading does not propose it.
+      expect(response.body).not.toHaveProperty('complaint');
       const body = response.body as { lines: { speaker: string }[] };
       expect(body.lines.map((line) => line.speaker)).toEqual(['nursing', 'nursing', 'patient', 'nursing', 'nursing']); // prettier-ignore
       expect(await prisma.encounterVitals.findUnique({ where: { encounterId } })).toBeNull(); // prettier-ignore
@@ -508,7 +509,6 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
         reader: 'rules',
         demo: false,
         values: { systolicBp: { value: 120 }, diastolicBp: { value: 100 }, heightCm: { value: 160 } }, // prettier-ignore
-        complaint: null,
       });
     });
 
