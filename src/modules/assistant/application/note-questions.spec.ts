@@ -170,7 +170,7 @@ describe('askNoteQuestions — with the chart (AS-473, AS-475)', () => {
   });
 
   it('AS-473 the instructions forbid asking what the chart has, save a change the conversation suggests', () => {
-    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-3');
+    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-4');
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/No preguntes lo que la ficha ya tiene/); // prettier-ignore
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/salvo para confirmar un cambio que la conversación sugiere/); // prettier-ignore
@@ -200,5 +200,17 @@ describe('askNoteQuestions — with the chart (AS-473, AS-475)', () => {
 
     expect(after.seen[0]!.text).toBe(before.seen[0]!.text);
     expect(before.seen[0]!.text).not.toContain('ficha');
+  });
+});
+
+describe('askNoteQuestions — the allergies of the chart may be confirmed (AS-473, revisión clínica I3)', () => {
+  it('AS-473 I3 the allergies are not among what is never asked: confirming them is allowed, above all before prescribing', () => {
+    const never = /No preguntes lo que la ficha ya tiene \(([^)]*)\)/.exec(QUESTIONS_INSTRUCTIONS)?.[1] ?? ''; // prettier-ignore
+    expect(never).not.toMatch(/alergia/);
+    expect(never).toMatch(/antecedentes/);
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(
+      /confirmar las alergias registradas/,
+    );
+    expect(QUESTIONS_INSTRUCTIONS).toMatch(/sobre todo si se va a recetar/);
   });
 });

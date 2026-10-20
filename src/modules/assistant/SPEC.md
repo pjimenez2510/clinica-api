@@ -4046,9 +4046,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   transcripción.
 - **AS-473** — «Podría preguntar» (AS-119) DEBERÁ recibir lo registrado en la
   ficha como AS-470, seudonimizado con la conversación y la nota, y NO
-  DEBERÁ preguntar lo que la ficha ya tiene (alergias, antecedentes,
-  diagnósticos, signos), salvo para confirmar un cambio que la conversación
-  sugiere; una pregunta con el marcador de la ficha y no de una línea DEBERÁ
+  DEBERÁ preguntar lo que la ficha ya tiene (antecedentes, diagnósticos,
+  signos), salvo para confirmar un cambio que la conversación sugiere; las
+  alergias registradas SÍ DEBERÁ poder proponer confirmarlas si la
+  conversación no lo hizo, sobre todo antes de recetar (revisión clínica I3:
+  la ficha va sin fecha); una pregunta con el marcador de la ficha y no de una línea DEBERÁ
   descartarse (AS-120); y la huella de la revisión (AS-123) DEBERÁ incluir lo
   que se mandó de la ficha, de modo que un cambio en la ficha pida otra.
 - **AS-474** — La lectura de los problemas (AS-028) DEBERÁ recibir los

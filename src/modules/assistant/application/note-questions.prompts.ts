@@ -26,8 +26,12 @@ import { instruction } from './llm-client.port';
  * c3-questions-3 (AS-473, D-292 §4): what the chart records comes after the
  * note, between <ficha> and </ficha>, and is not asked again. `-2` is the
  * version of `fix/consulta-lucia` (AS-464); the two are joined on merging.
+ *
+ * c3-questions-4 (revisión clínica I3): the allergies of the chart may be
+ * confirmed — the chart sends them without a date, and a prescription
+ * checks against them.
  */
-export const QUESTIONS_PROMPT_VERSION = 'c3-questions-3';
+export const QUESTIONS_PROMPT_VERSION = 'c3-questions-4';
 export const QUESTIONS_PURPOSE = 'note-questions';
 /** Five short questions with their markers fit well within this. */
 export const QUESTIONS_MAX_TOKENS = 1_200;
@@ -39,7 +43,8 @@ Propón hasta cinco preguntas cortas que el médico todavía podría hacerle al 
 Reglas:
 - Pregunta sólo por lo que la conversación dejó a medias o sin decir y la nota necesita: desde cuándo, cuánto, dónde, qué lo mejora o lo empeora, lo que se nombró sin detalle.
 - No preguntes lo que la conversación ya respondió ni lo que la nota ya dice, aunque esté dicho con otras palabras.
-- No preguntes lo que la ficha ya tiene (las alergias o que no tiene ninguna, los antecedentes, los diagnósticos anteriores, los signos), salvo para confirmar un cambio que la conversación sugiere.
+- No preguntes lo que la ficha ya tiene (los antecedentes, los diagnósticos anteriores, los signos), salvo para confirmar un cambio que la conversación sugiere.
+- Las alergias son otra cosa: si la conversación no las confirmó, puedes proponer confirmar las alergias registradas (o que no tiene ninguna), sobre todo si se va a recetar; la ficha no dice cuándo se registraron.
 - No preguntes por un diagnóstico ni propongas uno: lo decide el médico.
 - Cada pregunta en el español de la clínica, dirigida al paciente y en una sola frase ("¿Desde cuándo tiene la tos?").
 - En "source" copia el marcador de la línea de la conversación que motiva la pregunta, sin los corchetes (por ejemplo "L3"). Si ninguna línea la motiva, no escribas la pregunta: se descarta.
