@@ -651,8 +651,9 @@ describe('the warning signs and the advice of the receta (AS-466)', () => {
         }),
     });
 
-  it('AS-466 the reading asks for them as phrases copied from the note (d2-lines-4)', () => {
-    expect(LINES_PROMPT_VERSION).toBe('d2-lines-4');
+  it('AS-466 the reading asks for them as phrases copied from the note, never how to take a medicine its line says (d2-lines-5)', () => {
+    expect(LINES_PROMPT_VERSION).toBe('d2-lines-5');
+    expect(LINES_INSTRUCTIONS).toMatch(/Cómo tomar un medicamento .* no es una recomendación/);
     expect(LINES_INSTRUCTIONS).toMatch(/"warningSigns"/);
     expect(LINES_INSTRUCTIONS).toMatch(/"recommendations"/);
     expect(LINES_INSTRUCTIONS).toMatch(/COPIADAS LITERALMENTE/);

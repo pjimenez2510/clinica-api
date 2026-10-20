@@ -385,6 +385,7 @@ export class PrescriptionProposalService {
       cleared: cleared.cleared,
       sections: note.sections,
       restore: (text) => restorePlaceholders(text, cleared.replacements),
+      lineSentences: backed.kept.map((line) => line.quote),
     }).map((each): AdviceProposal => ({ ...each, demo: this.demo }));
 
     // AS-077. Up to 90 s went by: nothing is kept on an attention closed since.

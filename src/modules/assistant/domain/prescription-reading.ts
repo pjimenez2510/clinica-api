@@ -313,18 +313,23 @@ export interface BackedAdvice {
 /**
  * AS-466 (AS-247: only what is backed). Each phrase the model copied counts
  * only when it is in the cleared text it read AND, restored, in the note as
- * whole words and not denied there (`locateQuote`). The field says those
- * phrases, never the model's words; without one, the field is not proposed.
- * A phrase is proposed once, and as a warning sign before as advice.
+ * whole words and not denied there (`locateQuote`). The field says the WHOLE
+ * sentence of the note that holds it —a warning sign cut short is never
+ * proposed as complete (revisión clínica)—, never the model's words; without
+ * one, the field is not proposed. A sentence of a line of the receta
+ * (`lineSentences`: how to take the medicine) is not advice. A sentence is
+ * proposed once, and as a warning sign before as advice.
  */
 export function backedAdvice(input: {
   read: ReadAdvice;
   cleared: string;
   sections: readonly { key: string; text: string }[];
   restore: (text: string) => string;
+  /** The sentences of the lines proposed in this reading. */
+  lineSentences: readonly string[];
 }): BackedAdvice[] {
   const cleared = foldText(input.cleared);
-  const seen = new Set<string>();
+  const seen = new Set(input.lineSentences.map(foldText));
   const fields: [AdviceField, readonly string[]][] = [
     ['warningSigns', input.read.warningSigns],
     ['recommendations', input.read.recommendations],
@@ -332,12 +337,13 @@ export function backedAdvice(input: {
   return fields.flatMap(([field, phrases]) => {
     const quotes = phrases.flatMap((phrase) => {
       const key = foldText(phrase);
-      if (key === '' || seen.has(key) || !cleared.includes(key)) return [];
-      const quote = input.restore(phrase).trim();
-      const located = locateQuote(quote, input.sections);
+      if (key === '' || !cleared.includes(key)) return [];
+      const located = locateQuote(input.restore(phrase).trim(), input.sections);
       if (!located) return [];
-      seen.add(key);
-      return [{ quote, section: located.section }];
+      const sentence = foldText(located.sentence);
+      if (seen.has(sentence)) return [];
+      seen.add(sentence);
+      return [{ quote: located.sentence, section: located.section }];
     });
     if (quotes.length === 0) return [];
     const text = quotes.map(({ quote }) => asSentence(quote)).join(' ');
