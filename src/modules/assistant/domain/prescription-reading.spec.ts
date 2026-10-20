@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  backedAdvice,
   allergyVerdictOf,
   backedLines,
   blockOf,
@@ -634,5 +635,137 @@ describe('what was said, matched to the cuadro (AS-393 to AS-395)', () => {
     // A fraction is no strength per volume; nor a «mcg» the unit was not said of.
     expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '160/5' }).strengthDeduced).toBe(false); // prettier-ignore
     expect(choosePresentation([{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '160 mcg/5 mL', route: 'O - Oral' }], undefined, { form: 'SYRUP', strength: '160 en 5' }).strength).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('the warning signs and the advice the note writes (AS-466)', () => {
+  // A synthetic control visit: the plan as the draft writes it.
+  const drug =
+    'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo.';
+  const warning =
+    'Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.';
+  const diet = 'Mantener una dieta balanceada.';
+  const plan = `${drug} Control en 3 meses. ${warning} ${diet}`;
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [drug] }); // prettier-ignore
+
+  it('AS-466 proposes the warning signs and the advice as the whole sentences of the note they come from', () => {
+    const proposed = advice({
+      warningSigns: [warning],
+      recommendations: [diet],
+    });
+    expect(proposed).toEqual([
+      { field: 'warningSigns', text: warning, quotes: [{ quote: warning, section: 'planTratamiento' }] }, // prettier-ignore
+      { field: 'recommendations', text: diet, quotes: [{ quote: diet, section: 'planTratamiento' }] }, // prettier-ignore
+    ]);
+  });
+
+  it('AS-466 a warning sign the model cut short is proposed whole: never «…corazón acelerado» alone (revisión clínica)', () => {
+    const [proposed] = advice({ warningSigns: ['Acudir antes de la cita si presenta corazón acelerado'], recommendations: [] }); // prettier-ignore
+    expect(proposed!.text).toBe(warning);
+    expect(proposed!.quotes).toEqual([{ quote: warning, section: 'planTratamiento' }]); // prettier-ignore
+  });
+
+  it('AS-466 how to take the medicine, already in its line, is not advice (revisión clínica, duda 1)', () => {
+    expect(advice({ warningSigns: [], recommendations: ['sola con agua antes del desayuno'] })).toEqual([]); // prettier-ignore
+    // Control: the same phrase with no line that says it is advice.
+    const alone = backedAdvice({ read: { warningSigns: [], recommendations: ['Mantener una dieta balanceada'] }, cleared: plan, sections, restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(alone.map((each) => each.text)).toEqual([diet]);
+  });
+
+  it('AS-466 a phrase the note does not write, or nothing at all, proposes nothing: the field stays empty', () => {
+    expect(advice({ warningSigns: ['Acudir a emergencias si tiene dolor de pecho.'], recommendations: ['Caminar 30 minutos al día.'] })).toEqual([]); // prettier-ignore
+    expect(advice({ warningSigns: [], recommendations: [] })).toEqual([]);
+    const mixed = advice({ warningSigns: [], recommendations: ['Caminar 30 minutos al día.', diet] }); // prettier-ignore
+    expect(mixed.map((each) => each.text)).toEqual([diet]);
+  });
+
+  it('AS-466 the same sentence is not proposed twice, nor as advice when it is already a warning sign', () => {
+    const cut = 'Acudir antes de la cita si presenta corazón acelerado';
+    const proposed = advice({ warningSigns: [cut, warning], recommendations: [cut] }); // prettier-ignore
+    expect(proposed).toHaveLength(1);
+    expect(proposed[0]!.field).toBe('warningSigns');
+    expect(proposed[0]!.quotes).toHaveLength(1);
+  });
+});
+
+describe('the warning signs and the advice, second review (AS-466)', () => {
+  const read = (sections: { key: string; text: string }[], warningSigns: string[], recommendations: string[], lineSentences: string[] = []) => // prettier-ignore
+    backedAdvice({ read: { warningSigns, recommendations }, cleared: sections.map((each) => each.text).join('\n'), sections, restore: (t) => t, lineSentences }); // prettier-ignore
+
+  it('AS-466 the sentence is the plan’s, never the history’s that says the same words first', () => {
+    const plan =
+      'Acudir a emergencias si presenta fiebre de 39 grados que no cede con paracetamol.';
+    const [proposed] = read(
+      [
+        {
+          key: 'enfermedadActual',
+          text: 'Presenta fiebre de 39 grados desde ayer, con tos seca.',
+        },
+        { key: 'planTratamiento', text: plan },
+      ],
+      ['fiebre de 39 grados'],
+      [],
+    );
+    expect(proposed).toEqual({ field: 'warningSigns', text: plan, quotes: [{ quote: plan, section: 'planTratamiento' }] }); // prettier-ignore
+  });
+
+  it('AS-466 advice said in the sentence of a medicine is not lost: its own stretch is proposed; how to take it is not', () => {
+    const drug =
+      'Paracetamol 500 mg, una tableta cada 8 horas por 3 días, en ayunas, reposo relativo y abundantes líquidos.';
+    const sections = [{ key: 'planTratamiento', text: drug }];
+    const [proposed] = read(
+      sections,
+      [],
+      ['reposo relativo y abundantes líquidos'],
+      [drug],
+    );
+    expect(proposed).toMatchObject({ field: 'recommendations', text: 'Reposo relativo y abundantes líquidos.' }); // prettier-ignore
+    expect(read(sections, [], ['en ayunas'], [drug])).toEqual([]);
+  });
+
+  it('AS-466 warning signs copied as a block of sentences propose each sentence of the plan', () => {
+    const first = 'Acudir si la fiebre dura más de tres días.';
+    const second = 'Acudir si aparece dificultad para respirar.';
+    const [proposed] = read([{ key: 'planTratamiento', text: `Reposo. ${first} ${second}` }], [`${first} ${second}`], []); // prettier-ignore
+    expect(proposed!.quotes.map((each) => each.quote)).toEqual([first, second]);
+    expect(proposed!.text).toBe(`${first} ${second}`);
+  });
+});
+
+describe('the advice said with a medicine, third review (AS-466)', () => {
+  const advice = (sentence: string, phrase: string) =>
+    backedAdvice({ read: { warningSigns: [], recommendations: [phrase] }, cleared: sentence, sections: [{ key: 'planTratamiento', text: sentence }], restore: (t) => t, lineSentences: [sentence] }); // prettier-ignore
+
+  it('AS-466 the stretch is the advice’s own clause, never the medicine’s nor a dose', () => {
+    expect(advice('Naproxeno 550 mg cada 12 horas por 5 días, no cargar peso.', 'no cargar peso')[0]?.text).toBe('No cargar peso.'); // prettier-ignore
+    expect(advice('Loratadina 10 mg cada día para evitar la picazón, evitar el polvo y los ácaros', 'evitar el polvo y los ácaros')[0]?.text).toBe('Evitar el polvo y los ácaros.'); // prettier-ignore
+    // Control: the advice that only lives in the medicine's clause is not proposed.
+    expect(advice('Loratadina 10 mg cada día para evitar la picazón.', 'evitar la picazón')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('the template’s own sections of indications (AS-466)', () => {
+  it('AS-466 an extra section titled «Signos de alarma» or «Recomendaciones» is read; another extra section is not', () => {
+    const warning = 'Acudir si la fiebre dura más de tres días.';
+    const read = (label: string) =>
+      backedAdvice({ read: { warningSigns: [warning], recommendations: [] }, cleared: warning, sections: [{ key: 'extra1', label, text: warning }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(read('Signos de alarma')).toHaveLength(1);
+    expect(read('Recomendaciones al alta')).toHaveLength(1);
+    expect(read('Indicaciones')).toHaveLength(1);
+    // Control: an extra section of history is not where the receta reads.
+    expect(read('Antecedentes gineco-obstétricos')).toEqual([]);
+  });
+});
+
+describe('a dose is not advice, in any section (AS-466, cuarta revisión)', () => {
+  it('AS-466 «Tomar 20 gotas de paracetamol» is not proposed as advice; «reposo por 3 días» is', () => {
+    const read = (text: string, label = 'Plan') =>
+      backedAdvice({ read: { warningSigns: [], recommendations: [text] }, cleared: text, sections: [{ key: 'extra1', label, text }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(read('Tomar 20 gotas de paracetamol.')).toEqual([]);
+    expect(read('Dar una cucharada de jarabe en la noche.', 'Indicaciones')).toEqual([]); // prettier-ignore
+    // Control: a duration of rest is advice.
+    expect(read('Reposo por 3 días.')).toHaveLength(1);
   });
 });

@@ -293,6 +293,132 @@ export function backedLines(input: {
   return { kept, dropped: input.read.length - kept.length };
 }
 
+/** AS-466. The two free fields of the receta (PR-038) the assistant proposes. */
+export type AdviceField = 'warningSigns' | 'recommendations';
+
+/** AS-466. What the model read for them: phrases copied from the note. */
+export interface ReadAdvice {
+  warningSigns: readonly string[];
+  recommendations: readonly string[];
+}
+
+/** AS-466. A field proposed: the phrases themselves, and where each is. */
+export interface BackedAdvice {
+  field: AdviceField;
+  /** What goes into the field: the phrases as written, one after another. */
+  text: string;
+  quotes: { quote: string; section: string }[];
+}
+
+/**
+ * AS-466 (segunda y tercera revisión). Where the receta's free fields are
+ * written: the plan, or a section the template titles as indications,
+ * warning signs or advice (its key is `extraN`: read by its title).
+ */
+const ADVICE_SECTION = /^(?:planTratamiento|indicaciones\w*)$/;
+const ADVICE_TITLE =
+  /\b(?:indicacion\p{L}*|signos de alarma|recomendacion\p{L}*|plan)\b/u;
+const isAdviceSection = (section: { key: string; label?: string }) =>
+  ADVICE_SECTION.test(section.key) || ADVICE_TITLE.test(foldText(section.label ?? '')); // prettier-ignore
+/** AS-466. How to take a medicine: its line's, never advice. */
+const HOW_TO_TAKE = /\b(?:ayunas|con agua|con leche|desayuno|almuerzo|merienda|cena|comidas?|alimentos|mastica\p{L}*|disolver|disuelt\p{L}*|sublingual|antes de dormir)\b/u; // prettier-ignore
+
+/**
+ * AS-466 (AS-247: only what is backed). Each phrase the model copied counts
+ * only when it is in the cleared text it read AND, restored, in the plan (or
+ * a section of indications: the history may say the same words first) as
+ * whole words and not denied there (`locateQuote`). A phrase copied as a
+ * block of sentences counts sentence by sentence. The field says the WHOLE
+ * sentence of the plan that holds it —a warning sign cut short is never
+ * proposed as complete—, never the model's words; without one, the field is
+ * not proposed. In the sentence of a line of the receta (`lineSentences`),
+ * how to take the medicine is not advice and a warning is the line's
+ * condition; other advice said there («reposo relativo y abundantes
+ * líquidos») is proposed as its own stretch, between commas. A sentence is
+ * proposed once, and as a warning sign before as advice.
+ */
+export function backedAdvice(input: {
+  read: ReadAdvice;
+  cleared: string;
+  /** `label`: the section's title, for a template's own sections. */
+  sections: readonly { key: string; text: string; label?: string }[];
+  restore: (text: string) => string;
+  /** The sentences of the lines proposed in this reading. */
+  lineSentences: readonly string[];
+}): BackedAdvice[] {
+  const cleared = foldText(input.cleared);
+  const where = input.sections.filter(isAdviceSection);
+  const lines = new Set(input.lineSentences.map(foldText));
+  const seen = new Set<string>();
+  const fields: [AdviceField, readonly string[]][] = [
+    ['warningSigns', input.read.warningSigns],
+    ['recommendations', input.read.recommendations],
+  ];
+  return fields.flatMap(([field, phrases]) => {
+    const quotes = phrases
+      .flatMap((phrase) => phrase.split(/(?<=[.!?])\s+/))
+      .flatMap((phrase) => {
+        const key = foldText(phrase).replace(/[.!?]$/, '');
+        if (key === '' || !cleared.includes(key)) return [];
+        const located = locateQuote(input.restore(phrase).trim().replace(/[.!?]$/, ''), where); // prettier-ignore
+        if (!located) return [];
+        let quote = located.sentence;
+        if (field === 'recommendations' && MEDICINE_DOSE.test(foldText(quote)) && !lines.has(foldText(quote))) return []; // prettier-ignore
+        if (lines.has(foldText(quote))) {
+          if (field === 'warningSigns' || HOW_TO_TAKE.test(key)) return [];
+          const own = ownStretch(quote, key);
+          if (!own) return [];
+          quote = own;
+        }
+        const sentence = foldText(quote);
+        if (seen.has(sentence)) return [];
+        seen.add(sentence);
+        return [{ quote, section: located.section }];
+      });
+    if (quotes.length === 0) return [];
+    const text = quotes.map(({ quote }) => asSentence(quote)).join(' ');
+    return [{ field, text, quotes }];
+  });
+}
+
+/**
+ * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,
+ * or the forms it is taken in. Never advice, in any section.
+ */
+const MEDICINE_DOSE = /\b(?:\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui)|gotas?|tabletas?|capsulas?|cucharadas?|cucharaditas?|comprimidos?|sobres?)\b/; // prettier-ignore
+/** AS-466. A dose or a duration: what belongs to the medicine's line. */
+const DOSE =
+  /\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml|ui|gotas?|tabletas?|capsulas?|horas?|dias?|semanas?)\b/;
+
+/**
+ * AS-466 (tercera revisión). The clauses of a sentence, between commas, that
+ * hold the phrase as whole words: anchored at the clause where the advice
+ * ends and widened backwards only as far as it needs. Never the medicine's
+ * own first clause, nor a stretch with a dose or a duration in it.
+ */
+function ownStretch(sentence: string, phrase: string): string | null {
+  const plain = (text: string) =>
+    ` ${foldText(text)
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()} `;
+  const wanted = plain(phrase);
+  const last = wanted.trim().split(' ').at(-1) ?? '';
+  const clauses = sentence.replace(/[.!?]$/, '').split(/[,;]/).map((each) => each.trim()); // prettier-ignore
+  const end = clauses.findLastIndex((clause) => plain(clause).includes(` ${last} `)); // prettier-ignore
+  for (let from = end; from >= 1; from -= 1) {
+    const stretch = clauses.slice(from, end + 1).join(', ');
+    if (DOSE.test(foldText(stretch))) return null;
+    if (plain(stretch).includes(wanted)) return stretch;
+  }
+  return null;
+}
+
+/** «sola con agua antes del desayuno» as the field writes it: «Sola con agua antes del desayuno.» */
+function asSentence(phrase: string): string {
+  const closed = /[.!?…]$/.test(phrase) ? phrase : `${phrase}.`;
+  return closed.charAt(0).toLocaleUpperCase('es') + closed.slice(1);
+}
+
 /** AS-291. «Siga con su losartán»: what is kept, not prescribed. */
 const KEEP_TAKING =
   /\b(?:continu\p{L}*|sig(?:a|an|ue|uir)\s+(?:con|tomando)|segui\p{L}*\s+(?:con|tomando)|como siempre|de manera habitual|habitual)\b/u;

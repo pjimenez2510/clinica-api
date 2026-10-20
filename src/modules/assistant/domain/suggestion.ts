@@ -21,7 +21,9 @@ export type SuggestionKind =
   /** AS-260. What the conversation said of the chart, proposed as its record. */
   | 'chart-allergy'
   | 'chart-no-allergy'
-  | 'chart-history';
+  | 'chart-history'
+  /** AS-466. The receta's «Signos de alarma» or «Recomendaciones no farmacológicas». */
+  | 'prescription-advice';
 
 export type SuggestionStatus =
   'PROPOSED' | 'ACCEPTED' | 'ACCEPTED_WITH_CHANGES' | 'DISCARDED';
@@ -145,6 +147,7 @@ const RECORD_OF: Readonly<
   'note-section': 'clinical_note',
   diagnosis: 'encounter_diagnosis',
   'prescription-item': 'prescription',
+  'prescription-advice': 'prescription',
   'order-item': 'service_order',
   'chart-allergy': 'patient_allergy',
   'chart-no-allergy': 'patient_allergy_absence',

@@ -103,7 +103,7 @@ export class DemoLlmProvider implements LlmProvider {
       const codes = (script.codes as Record<string, string[]>)[problem] ?? [];
       return { codes };
     }
-    if (purpose === LINES_PURPOSE) return { lines: linesIn(noteOf(prompt)) };
+    if (purpose === LINES_PURPOSE) return { lines: linesIn(noteOf(prompt)), ...adviceIn(noteOf(prompt)) }; // prettier-ignore
     if (purpose === MAPPING_PURPOSE) return { choices: choicesIn(prompt) };
     if (purpose === EXAMS_PURPOSE) return { exams: examsIn(prompt) };
     if (purpose === QUESTIONS_PURPOSE) return { questions: questionsOf(prompt) }; // prettier-ignore
@@ -213,6 +213,30 @@ function questionsOf(prompt: string) {
 /** The note of a prompt: what is between <nota> and </nota>, not the lists after it. */
 function noteOf(prompt: string): string {
   return /<nota>([\s\S]*?)<\/nota>/.exec(prompt)?.[1] ?? prompt;
+}
+
+/** AS-466. What makes a sentence of the plan a warning sign, or advice. */
+const WARNING =
+  /\b(?:regres\p{L}*|acud\p{L}*|vuelv\p{L}*|emergencia\p{L}*|si presenta)\b/iu;
+const ADVICE =
+  /\b(?:reposo|l[ií]quidos|dieta|abundante\p{L}*|hidrataci[oó]n)\b/iu;
+
+/**
+ * AS-029, AS-466. The warning signs and the advice of the script: each
+ * sentence of the note that says them, copied whole, as the prompt asks.
+ */
+function adviceIn(text: string): {
+  warningSigns: string[];
+  recommendations: string[];
+} {
+  const sentences = text
+    .split(/(?<=[.!?\n])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== '' && !sentence.startsWith('#'));
+  return {
+    warningSigns: sentences.filter((sentence) => WARNING.test(sentence)),
+    recommendations: sentences.filter((sentence) => !WARNING.test(sentence) && ADVICE.test(sentence)), // prettier-ignore
+  };
 }
 
 /**

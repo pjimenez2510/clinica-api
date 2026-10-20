@@ -34,7 +34,6 @@ function answer(over: Partial<AnsweredPreparation> = {}): AnsweredPreparation {
     ],
     values: [],
     heightPosition: null,
-    complaint: null,
     ...over,
   };
 }
@@ -212,19 +211,7 @@ describe('AS-248 readPreparationAnswer: what a person can measure', () => {
   });
 });
 
-describe('AS-249 AS-250 readPreparationAnswer: the reason, and who said each line', () => {
-  it('AS-249 proposes the reason as the patient’s own phrase', () => {
-    const proposal = read({
-      complaint: { line: 'L2', quote: 'Me duele la espalda y el pecho' },
-    });
-    expect(proposal.complaint).toEqual({ text: 'Me duele la espalda y el pecho desde ayer.', quote: 'Me duele la espalda y el pecho desde ayer.', startMs: 3_000 }); // prettier-ignore
-  });
-
-  it('AS-249 proposes no reason from a line of the nurse, nor one that is not in its line', () => {
-    expect(read({ complaint: { line: 'L1', quote: '¿qué le trae por aquí?' } }).complaint).toBeNull(); // prettier-ignore
-    expect(read({ complaint: { line: 'L2', quote: 'Tengo fiebre' } }).complaint).toBeNull(); // prettier-ignore
-  });
-
+describe('AS-250 readPreparationAnswer: who said each line', () => {
   it('AS-250 says who said each line, and «other» for a line the reader did not label', () => {
     expect(read({}).speakers).toEqual(['nursing', 'patient', 'nursing', 'other', 'other', 'other']); // prettier-ignore
   });
@@ -245,7 +232,6 @@ describe('AS-251 readPreparationByRules: without the assistant', () => {
       heightCm: { value: 160, startMs: 8_000, quote: 'Talla 160 y de pie.' },
     });
     expect(proposal.heightPosition).toEqual({ value: 'STANDING', startMs: null, quote: null }); // prettier-ignore
-    expect(proposal.complaint).toBeNull();
     expect(proposal.speakers).toEqual([null, null, null, null]);
   });
 });
@@ -280,7 +266,7 @@ describe('AS-250 sentencesOf: who speaks changes within a window of the recognis
   });
 });
 
-describe('AS-247 AS-249 the barrier against what the review found (13-10-2026)', () => {
+describe('AS-247 the barrier against what the review found (13-10-2026)', () => {
   const one = (
     text: string,
     values: AnsweredPreparation['values'],
@@ -289,7 +275,7 @@ describe('AS-247 AS-249 the barrier against what the review found (13-10-2026)',
     // prettier-ignore
     const lines = [{ startMs: 0, endMs: 4_000, text }];
     return readPreparationAnswer({
-      answer: { lines: [{ line: 'L1', speaker }], values, heightPosition: null, complaint: null }, // prettier-ignore
+      answer: { lines: [{ line: 'L1', speaker }], values, heightPosition: null }, // prettier-ignore
       lines,
       markers: conversationOf(lines).markers,
       restore: (phrase) => phrase,
@@ -324,7 +310,7 @@ describe('AS-247 AS-249 the barrier against what the review found (13-10-2026)',
       { startMs: 2_000, endMs: 4_000, text: 'Setenta kilos.' },
     ];
     const proposal = readPreparationAnswer({
-      answer: { lines: [{ line: 'L1', speaker: 'nursing' }, { line: 'L2', speaker: 'nursing' }], values: [{ field: 'weightKg', line: 'L2', quote: 'Setenta kilos', said: 70, unit: 'kg' }], heightPosition: null, complaint: null }, // prettier-ignore
+      answer: { lines: [{ line: 'L1', speaker: 'nursing' }, { line: 'L2', speaker: 'nursing' }], values: [{ field: 'weightKg', line: 'L2', quote: 'Setenta kilos', said: 70, unit: 'kg' }], heightPosition: null }, // prettier-ignore
       lines,
       markers: conversationOf(lines).markers,
       restore: (phrase) => phrase,
@@ -347,17 +333,6 @@ describe('AS-247 AS-249 the barrier against what the review found (13-10-2026)',
     const home = one('En la casa me tomé la presión y tenía ciento sesenta con cien.', [{ field: 'systolicBp', line: 'L1', quote: 'presión y tenía ciento sesenta', said: 160, unit: 'none' }], 'patient'); // prettier-ignore
     expect(home.values).toEqual({});
     expect(home.unclear).toEqual([]);
-  });
-
-  it('AS-249 the reason is the whole sentence, so a «no» is never cut off', () => {
-    const lines = [{ startMs: 0, endMs: 4_000, text: 'No me duele el pecho, me duele la espalda.' }]; // prettier-ignore
-    const proposal = readPreparationAnswer({
-      answer: { lines: [{ line: 'L1', speaker: 'patient' }], values: [], heightPosition: null, complaint: { line: 'L1', quote: 'me duele el pecho' } }, // prettier-ignore
-      lines,
-      markers: conversationOf(lines).markers,
-      restore: (phrase) => phrase,
-    });
-    expect(proposal.complaint?.text).toBe('No me duele el pecho, me duele la espalda.'); // prettier-ignore
   });
 
   it('AS-251 by the rules, a value no single sentence holds is typed by hand', () => {
@@ -437,48 +412,6 @@ describe('AS-280 the height whisper writes «150 y 8»', () => {
   });
 });
 
-describe('AS-282 the reason worded as the nurse writes it, with the patient’s phrase as its source', () => {
-  const ROSA: TranscriptLine[] = [
-    { startMs: 7_000, endMs: 13_000, text: 'Ay, señorita, tengo un dolor de cabeza muy fuerte desde hace dos días y me siento mareada.' }, // prettier-ignore
-  ];
-  const reason = (written: string | undefined) =>
-    readPreparationAnswer({
-      answer: { lines: [{ line: 'L1', speaker: 'patient' }], values: [], heightPosition: null, complaint: { line: 'L1', quote: 'tengo un dolor de cabeza', written } }, // prettier-ignore
-      lines: ROSA,
-      markers: conversationOf(ROSA).markers,
-      restore: (phrase) => phrase,
-    }).complaint;
-
-  it('AS-282 proposes the wording, and keeps the whole phrase as its source', () => {
-    expect(
-      reason(
-        'Dolor de cabeza muy fuerte desde hace dos días, con sensación de mareo',
-      ),
-    ).toEqual({
-      // prettier-ignore
-      text: 'Dolor de cabeza muy fuerte desde hace dos días, con sensación de mareo',
-      quote: ROSA[0]!.text,
-      startMs: 7_000,
-    });
-  });
-
-  it('AS-282 a wording that names someone, put back from the pseudonymizer, keeps the whole phrase (fifth review)', () => {
-    const lines: TranscriptLine[] = [{ startMs: 0, endMs: 5_000, text: 'Juan con fiebre y tengo tos.' }]; // prettier-ignore
-    const named = readPreparationAnswer({
-      answer: { lines: [{ line: 'L1', speaker: 'patient' }], values: [], heightPosition: null, complaint: { line: 'L1', quote: 'Juan con fiebre', written: '[PERSONA_1] con fiebre y tos' } }, // prettier-ignore
-      lines,
-      markers: conversationOf(lines).markers,
-      restore: (phrase) => phrase.replace('[PERSONA_1]', 'Juan'),
-    }).complaint;
-    expect(named?.text).toBe(lines[0]!.text);
-  });
-
-  it('AS-282 falls back to the whole phrase when the wording adds what was not said, or is missing', () => {
-    expect(reason('Dolor de cabeza desde hace dos semanas')?.text).toBe(ROSA[0]!.text); // prettier-ignore
-    expect(reason(undefined)?.text).toBe(ROSA[0]!.text);
-  });
-});
-
 /** The preparation of the author's libreto (Carmen, 13-10-2026), as the recogniser wrote it. */
 const CARMEN: TranscriptLine[] = [
   'Buenos días, [NOMBRE_1].',
@@ -504,40 +437,11 @@ const carmenSpeakers = CARMEN.map((_, at) => ({
 
 const readCarmen = (over: Partial<AnsweredPreparation>) =>
   readPreparationAnswer({
-    answer: { lines: carmenSpeakers, values: [], heightPosition: null, complaint: null, ...over }, // prettier-ignore
+    answer: { lines: carmenSpeakers, values: [], heightPosition: null, ...over }, // prettier-ignore
     lines: CARMEN,
     markers: conversationOf(CARMEN).markers,
     restore: (text) => text,
   });
-
-describe('AS-294 the reason over several lines the patient said one after the other', () => {
-  it('AS-294 the reason quotes L4 to L6, joined, and is not cut at the first line', () => {
-    const { complaint } = readCarmen({
-      complaint: { line: 'L4', toLine: 'L6', quote: 'me arde mucho al orinar', written: null }, // prettier-ignore
-    });
-
-    expect(complaint).toEqual({
-      text: 'Señorita, desde hace tres días me arde mucho al orinar y voy al baño. A cada rato. Hoy me duele un poco la parte de abajo de la orilla.', // prettier-ignore
-      quote: 'Señorita, desde hace tres días me arde mucho al orinar y voy al baño. A cada rato. Hoy me duele un poco la parte de abajo de la orilla.', // prettier-ignore
-      startMs: 15_000,
-    });
-  });
-
-  it('AS-294 a line someone else said in between, or lines out of order, leave only the first', () => {
-    const first = 'Señorita, desde hace tres días me arde mucho al orinar y voy al baño.'; // prettier-ignore
-    expect(readCarmen({ complaint: { line: 'L4', toLine: 'L8', quote: 'me arde mucho al orinar' } }).complaint?.text).toBe(first); // prettier-ignore
-    expect(readCarmen({ complaint: { line: 'L4', toLine: 'L3', quote: 'me arde mucho al orinar' } }).complaint?.text).toBe(first); // prettier-ignore
-    expect(readCarmen({ complaint: { line: 'L4', toLine: 'L99', quote: 'me arde mucho al orinar' } }).complaint?.text).toBe(first); // prettier-ignore
-  });
-
-  it('AS-294 the barriers of AS-282 read the joined source: a wording that drops what L5 says is not believed', () => {
-    const { complaint } = readCarmen({
-      complaint: { line: 'L4', toLine: 'L5', quote: 'me arde mucho al orinar', written: 'Desde hace tres días arde mucho al orinar y va al baño' }, // prettier-ignore
-    });
-
-    expect(complaint?.text).toBe('Señorita, desde hace tres días me arde mucho al orinar y voy al baño. A cada rato.'); // prettier-ignore
-  });
-});
 
 describe('AS-295 a value whose phrase names another sign is proposed apart, as doubtful', () => {
   it('AS-295 «Frecuencia cardíaca 16» proposed as the breathing is doubtful, not proposed and not unclear', () => {
@@ -605,7 +509,6 @@ describe('AS-365 a reading said twice with two values is proposed apart, as repe
         lines: speakers,
         values,
         heightPosition: null,
-        complaint: null,
       },
       lines: at,
       markers: conversationOf(at).markers,
@@ -732,7 +635,7 @@ describe('SC-109 the kilos without their grams (D-286 §9)', () => {
   const lines: TranscriptLine[] = [{ startMs: 0, endMs: 9_000, text: 'Su bebé pesa siete kilos con doscientos.' }]; // prettier-ignore
   const read = (said: number) =>
     readPreparationAnswer({
-      answer: { lines: [{ line: 'L1', speaker: 'nursing' }], values: [{ field: 'weightKg', line: 'L1', quote: 'pesa siete kilos con doscientos', said, unit: 'kg' }], heightPosition: null, complaint: null }, // prettier-ignore
+      answer: { lines: [{ line: 'L1', speaker: 'nursing' }], values: [{ field: 'weightKg', line: 'L1', quote: 'pesa siete kilos con doscientos', said, unit: 'kg' }], heightPosition: null }, // prettier-ignore
       lines,
       markers: conversationOf(lines).markers,
       restore: (text) => text,
@@ -745,127 +648,5 @@ describe('SC-109 the kilos without their grams (D-286 §9)', () => {
 
   it('AS-247 control positivo: the kilos with their grams are', () => {
     expect(read(7.2).values.weightKg?.value).toBe(7.2);
-  });
-});
-
-describe('AS-460 the reason said by whoever prepares, in an affirmation', () => {
-  /** The transcript of the author's test (19-10-2026), as the recogniser wrote it. */
-  const SAID: TranscriptLine[] = [
-    'El paciente acude porque le duele mucho la cabeza en la parte frontal.',
-    'Peso 165, perdón, peso 65 kilogramos, talla 165, perimetro cefálico 50, perimetro abdominal 65, se mide de pie, presión 120,95, frecuencia cardíaca 80, frecuencia respiratoria.', // prettier-ignore
-    'Frecuencia respiratoria 90, temperatura 37,5, saturación 98, hemoglobina 20.', // prettier-ignore
-  ].map((text, at) => ({ startMs: at * 6_000, endMs: at * 6_000 + 5_000, text })); // prettier-ignore
-
-  const reasonOf = (
-    lines: TranscriptLine[],
-    speakers: AnsweredPreparation['lines'],
-    complaint: AnsweredPreparation['complaint'],
-  ) =>
-    readPreparationAnswer({
-      answer: { lines: speakers, values: [], heightPosition: null, complaint },
-      lines,
-      markers: conversationOf(lines).markers,
-      restore: (text) => text,
-    }).complaint;
-
-  const allNursing = SAID.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })); // prettier-ignore
-
-  it('AS-460 proposes the reason the nurse states («El paciente acude porque…»), with its line as the source', () => {
-    const complaint = reasonOf(SAID, allNursing, {
-      line: 'L1',
-      quote: 'le duele mucho la cabeza en la parte frontal',
-      written: 'Dolor de cabeza en la parte frontal',
-    });
-
-    // The wording is checked like the patient's (AS-282): «le duele» reads as
-    // someone else's pain, so it is not believed and the sentence is proposed.
-    expect(complaint).toEqual({
-      text: SAID[0]!.text,
-      quote: SAID[0]!.text,
-      startMs: 0,
-    });
-  });
-
-  it('AS-460 the nurse’s reason passes the same barrier of AS-282: a wording that drops words said is not believed', () => {
-    const lines: TranscriptLine[] = [
-      { startMs: 0, endMs: 4_000, text: 'Motivo de consulta: tos desde hace tres días.' }, // prettier-ignore
-    ];
-    const worded = (written: string) =>
-      reasonOf(lines, [{ line: 'L1', speaker: 'nursing' }], { line: 'L1', quote: 'tos desde hace tres días', written }); // prettier-ignore
-
-    expect(worded('Tos desde hace tres días')).toEqual({ text: lines[0]!.text, quote: lines[0]!.text, startMs: 0 }); // prettier-ignore
-    expect(worded('Tos desde hace dos días')?.text).toBe(lines[0]!.text);
-  });
-
-  it('AS-460 never takes the reason from a question of the nurse', () => {
-    const asked: TranscriptLine[] = [
-      { startMs: 0, endMs: 3_000, text: '¿Viene por dolor de cabeza?' },
-      { startMs: 3_000, endMs: 6_000, text: 'Sí.' },
-    ];
-    const speakers = [
-      { line: 'L1', speaker: 'nursing' as const },
-      { line: 'L2', speaker: 'patient' as const },
-    ];
-
-    expect(reasonOf(asked, speakers, { line: 'L1', quote: 'Viene por dolor de cabeza' })).toBeNull(); // prettier-ignore
-    // The recogniser may drop the marks: without a cue that reports the
-    // reason, the same words are not the reason either (clinical review I1).
-    const unmarked = [{ ...asked[0]!, text: 'Viene por dolor de cabeza.' }];
-    expect(reasonOf(unmarked, speakers.slice(0, 1), { line: 'L1', quote: 'Viene por dolor de cabeza' })).toBeNull(); // prettier-ignore
-  });
-
-  it('AS-460 the nurse’s reason needs a cue that reports it, and is never a question', () => {
-    const nurseSays = (text: string, quote: string) =>
-      reasonOf([{ startMs: 0, endMs: 3_000, text }], [{ line: 'L1', speaker: 'nursing' }], { line: 'L1', quote })?.quote ?? null; // prettier-ignore
-
-    for (const [text, quote] of [
-      ['El paciente viene por dolor de cabeza.', 'dolor de cabeza'],
-      ['La paciente llega porque se cayó.', 'se cayó'],
-      ['Acude por tos desde hace tres días.', 'tos desde hace tres días'],
-      ['Motivo de la consulta: fiebre.', 'fiebre'],
-      ['Refiere dolor de garganta.', 'dolor de garganta'],
-      ['Consulta por mareo.', 'mareo'],
-      ['Manifiesta dolor en el pecho.', 'dolor en el pecho'],
-    ]) {
-      expect(nurseSays(text!, quote!)).toBe(text);
-    }
-    for (const [text, quote] of [
-      ['Viene por dolor de cabeza.', 'dolor de cabeza'],
-      ['Le duele la cabeza.', 'Le duele la cabeza'],
-      ['Ha tenido fiebre.', 'fiebre'],
-      ['¿Refiere dolor de garganta?', 'dolor de garganta'],
-    ]) {
-      expect(nurseSays(text!, quote!)).toBeNull();
-    }
-  });
-
-  it('AS-460 the nurse’s reason is the one sentence that reports it: never joined to the next, which may carry a reading', () => {
-    const lines: TranscriptLine[] = [
-      { startMs: 0, endMs: 3_000, text: 'Motivo de consulta: tos desde hace tres días.' }, // prettier-ignore
-      { startMs: 3_000, endMs: 6_000, text: 'Refiere fiebre de 38.5 por las noches.' }, // prettier-ignore
-    ];
-    const nursing = lines.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })); // prettier-ignore
-
-    expect(reasonOf(lines, nursing, { line: 'L1', toLine: 'L2', quote: 'tos desde hace tres días' })?.quote) // prettier-ignore
-      .toBe('Motivo de consulta: tos desde hace tres días.');
-  });
-
-  it('AS-460 the patient’s reason is unchanged, and never joins a line of the nurse', () => {
-    const lines: TranscriptLine[] = [
-      { startMs: 0, endMs: 3_000, text: 'Me duele la garganta desde ayer.' },
-      { startMs: 3_000, endMs: 6_000, text: 'Refiere dolor de garganta.' },
-    ];
-    const speakers = [
-      { line: 'L1', speaker: 'patient' as const },
-      { line: 'L2', speaker: 'nursing' as const },
-    ];
-
-    expect(reasonOf(lines, speakers, { line: 'L1', toLine: 'L2', quote: 'Me duele la garganta' })).toEqual({ text: lines[0]!.text, quote: lines[0]!.text, startMs: 0 }); // prettier-ignore
-  });
-
-  it('AS-460 a reason said by someone else («other») is never proposed', () => {
-    const others = allNursing.map((each) => ({ ...each, speaker: 'other' as const })); // prettier-ignore
-
-    expect(reasonOf(SAID, others, { line: 'L1', quote: 'le duele mucho la cabeza en la parte frontal' })).toBeNull(); // prettier-ignore
   });
 });

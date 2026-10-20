@@ -227,6 +227,114 @@ describe('readDraft — the impression said aloud (AS-297, revisión M2)', () =>
   });
 });
 
+describe('readDraft — the impression the recogniser cut in two (AS-462)', () => {
+  // The control visit of a synthetic patient: the recogniser cut the summary
+  // at a silence, «estable» fell on the next line.
+  const said = [
+    { startMs: 0, endMs: 5_000, text: 'Si vuelve el cansancio fuerte no espere a la cita, venga antes. Le resumo entonces hipotiroidismo' },
+    { startMs: 5_000, endMs: 6_000, text: 'estable' },
+    { startMs: 6_500, endMs: 9_000, text: 'Seguimos con la levotiroxina de 50 microgramos.' },
+    { startMs: 9_500, endMs: 12_000, text: 'Y nos vemos en tres meses, controlado.' },
+  ]; // prettier-ignore
+  const { markers } = conversationOf(said);
+  const plan = (text: string, source: string) =>
+    readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source }] }], // prettier-ignore
+      markers,
+      template,
+      restore: same,
+      said: said.map((line) => line.text).join('\n'),
+    })[0]!.phrases[0]!;
+
+  it('AS-462 an impression whose last word fell on the next line is believed, citing the line where it starts', () => {
+    const phrase = plan('Impresión diagnóstica: hipotiroidismo estable.', 'L1');
+    expect(phrase.unsaid).toBe(false);
+    expect(phrase.fromMs).toBe(0);
+  });
+
+  it('AS-462 never beyond the next line: a word two lines down is «Nadie lo dijo»', () => {
+    // «controlado» is on L4, two lines after L2.
+    expect(plan('Impresión diagnóstica: hipotiroidismo controlado.', 'L1').unsaid).toBe(true); // prettier-ignore
+    // Control: the same words from the line that says them are believed.
+    expect(plan('Impresión diagnóstica: estable.', 'L2').unsaid).toBe(false);
+    // Nor the line before: citing L2, «hipotiroidismo» (on L1) was not said there.
+    expect(plan('Impresión diagnóstica: hipotiroidismo estable.', 'L2').unsaid).toBe(true); // prettier-ignore
+  });
+});
+
+describe('readDraft — the impression and the next line, reviewed (AS-462, revisión clínica)', () => {
+  const plan = (lines: string[], text: string) => {
+    const said = lines.map((line, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text: line })); // prettier-ignore
+    return readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source: 'L1' }] }], // prettier-ignore
+      markers: conversationOf(said).markers,
+      template,
+      restore: same,
+      said: lines.join('\n'),
+    })[0]!.phrases[0]!.unsaid;
+  };
+
+  it('AS-462 a word inside another is not the word: «inestable» is not «estable»', () => {
+    expect(plan(['Le resumo entonces el hipotiroidismo', 'está inestable, hay que subir la dosis'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(true); // prettier-ignore
+    // Control: «estable» said whole on the cut line.
+    expect(plan(['Le resumo entonces el hipotiroidismo', 'estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
+  });
+
+  it('AS-462 the next line counts only when the recogniser cut the sentence: a closed line and a new one are not one', () => {
+    expect(plan(['Le resumo: hipotiroidismo.', 'Paciente: yo creo que también tengo diabetes'], 'Impresión diagnóstica: hipotiroidismo, diabetes.')).toBe(true); // prettier-ignore
+    expect(plan(['Le resumo: hipotiroidismo', 'Yo creo que también tengo diabetes'], 'Impresión diagnóstica: hipotiroidismo, diabetes.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-462 an impression said denied is «Nadie lo dijo»: «no es», «descartamos», «no creo»', () => {
+    expect(plan(['Esto no es una cistitis aguda, es otra cosa'], 'Impresión diagnóstica: cistitis aguda.')).toBe(true); // prettier-ignore
+    expect(plan(['Descartamos neumonía por ahora'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
+    expect(plan(['No creo que sea hipotiroidismo'], 'Impresión diagnóstica: hipotiroidismo.')).toBe(true); // prettier-ignore
+    // Control: a «no» further back, not before the impression.
+    expect(plan(['Si vuelve el cansancio no espere a la cita, venga antes; le resumo entonces hipotiroidismo', 'estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(false); // prettier-ignore
+  });
+});
+
+describe('readDraft — the denied or doubted impression, a conservative rule (AS-462, cuarta revisión)', () => {
+  const plan = (lines: string[], text: string) => {
+    const said = lines.map((line, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text: line })); // prettier-ignore
+    return readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source: 'L1' }] }], // prettier-ignore
+      markers: conversationOf(said).markers,
+      template,
+      restore: same,
+      said: lines.join('\n'),
+    })[0]!.phrases[0]!.unsaid;
+  };
+  const pneumonia = 'Impresión diagnóstica: neumonía.';
+
+  it('AS-462 any sign of denial or doubt in the stretch of the impression is «Nadie lo dijo»', () => {
+    for (const line of [
+      'No hay datos que sugieran neumonía.',
+      'No tiene para nada una neumonía.',
+      'No veo signos clínicos de neumonía.',
+      'Descartamos, por ahora, neumonía',
+      'No creo, la verdad, que sea neumonía',
+      'Se descarta: neumonía',
+      'No parece que se trate de una neumonía',
+      'Tal vez sea una neumonía',
+      'Probable neumonía',
+    ]) {
+      expect(plan([line], pneumonia), line).toBe(true);
+    }
+    expect(plan(['su hipotiroidismo no está estable'], 'Impresión diagnóstica: hipotiroidismo estable.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-462 what comes before the restart of the summary, and the «no espere» of a warning sign, do not count', () => {
+    const control = 'Impresión diagnóstica: hipotiroidismo estable.';
+    expect(plan(['cansancio fuerte no espere a la cita venga antes le resumo entonces hipotiroidismo', 'estable'], control)).toBe(false); // prettier-ignore
+    expect(plan(['si vuelve el cansancio fuerte no se quede en casa venga antes le resumo entonces hipotiroidismo', 'estable'], control)).toBe(false); // prettier-ignore
+    expect(plan(['El corazón tranquilo, no tiene palpitaciones ni temblor; su hipotiroidismo está estable'], control)).toBe(false); // prettier-ignore
+    expect(plan(['si sangra no espere venga, resumo cistitis aguda'], 'Impresión diagnóstica: cistitis aguda.')).toBe(false); // prettier-ignore
+    // Conservative on purpose: without a restart, a «no» of the same sentence is amber.
+    expect(plan(['El corazón tranquilo, no tiene palpitaciones ni temblor y su hipotiroidismo está estable'], control)).toBe(true); // prettier-ignore
+  });
+});
+
 describe('readDraft — a scale said «N de M» counts only for its own phrase (AS-368)', () => {
   const said = [
     { startMs: 0, endMs: 4_000, text: 'Me duele como un peso, no es muy fuerte, como' },

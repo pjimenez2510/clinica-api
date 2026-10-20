@@ -253,6 +253,87 @@ export function namedFirst<C extends OfferedCode>(
   return [...candidates.filter(named), ...candidates.filter((each) => !named(each))]; // prettier-ignore
 }
 
+/**
+ * AS-463 (revisión clínica). Words of a reason for the visit that name no
+ * disease: «Paciente acude a control», «Control de embarazo», «Control de
+ * presión arterial» say a visit, not which disease is known.
+ */
+const GENERIC = new Set(
+  (
+    'paciente acude acudir refiere control controles seguimiento sigue continua ' +
+    'presion arterial embarazo prenatal consulta chequeo revision general rutina ' +
+    'medico medica salud resultados examenes tratamiento'
+  ).split(' '),
+);
+/**
+ * AS-463 (segunda revisión). An acute problem said stable or controlled is
+ * still today's: «bronquitis aguda clínicamente estable», «crisis asmática
+ * controlada con nebulización».
+ */
+const ACUTE =
+  /\b(?:agud[oa]s?|leve|crisis|episodio|exacerbacion|exacerbad[oa])\b/;
+/** AS-463. A disease said to be new is never «Subsecuente». */
+const SAID_NEW =
+  /\b(?:recien diagnosticad[oa]s?|nuev[oa]s?|debut|de novo|primera vez)\b/;
+/** AS-463. Before the disease: «seguimiento de», «control de (la)», «sigue con». Not «control del dolor». */
+const FOLLOWED_BEFORE = /(?:^| )(?:seguimiento de|control de|sigue con|continua con)(?: la| el| los| las)?$/; // prettier-ignore
+/** AS-463. After the disease, at most three words on: «estable», «(bien) controlado/a». */
+const FOLLOWED_AFTER = /^(?:estable|controlad[oa]s?)$/;
+const QUALIFIER_REACH = 3;
+
+/** Folded words, a plural «s» after a vowel dropped: «tiroides» stays, «diabetes» too. */
+const wordsOf = (text: string) =>
+  foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => (word.length > 5 ? word.replace(/(?<=[aeiou])s$/, '') : word)); // prettier-ignore
+
+/**
+ * AS-463 (D-292 §2; revisión clínica). «Subsecuente» for a diagnosis only
+ * when the note presents THAT disease as known: in its own stretch of the
+ * phrase —the clause that names it, cut at commas, «y» and full stops— with
+ * the qualifier attached to it («hipotiroidismo estable», «seguimiento de
+ * diabetes», «sigue con hipertensión»), or a reason for the visit that is the
+ * control of it by its own name («Control de hipotiroidismo»; generic words
+ * and shared roots do not count: «Control de la tiroides» is not a nodule's).
+ * A disease said new, or anything in doubt, gets no proposal: null leaves it
+ * to the chart (EN-184), the strong signal, and the physician changes either.
+ */
+export function followUpOccurrence(input: {
+  problem: string;
+  quote: string;
+  sections: readonly { key: string; text: string }[];
+}): 'SUBSEQUENT' | null {
+  const named = new Set(
+    wordsOf(input.problem).filter((word) => word.length >= 5 && !GENERIC.has(word)), // prettier-ignore
+  );
+  if (named.size === 0) return null;
+  const clauses = foldText(input.quote).split(/[,;:.]| y | e /);
+  let own = false;
+  for (const clause of clauses) {
+    const words = wordsOf(clause);
+    const at = words.findIndex((word) => named.has(word));
+    if (at < 0) continue;
+    own = true;
+    if (SAID_NEW.test(clause) || ACUTE.test(clause)) return null;
+    const last = words.length - 1 - [...words].reverse().findIndex((word) => named.has(word)); // prettier-ignore
+    const after = words.slice(last + 1, last + 1 + QUALIFIER_REACH);
+    const qualified = after.findIndex((word) => FOLLOWED_AFTER.test(word));
+    if (qualified >= 0 && after[qualified - 1] !== 'no') return 'SUBSEQUENT';
+    if (FOLLOWED_BEFORE.test(words.slice(Math.max(0, at - 3), at).join(' '))) return 'SUBSEQUENT'; // prettier-ignore
+  }
+  if (!own || ACUTE.test(foldText(input.problem))) return null;
+  const reason = foldText(input.sections.find((section) => section.key === 'motivoConsulta')?.text ?? ''); // prettier-ignore
+  const object = /(?:control|seguimiento) de (?:la |el |los |las )?([^,;.]+)|sigue con ([^,;.]+)/.exec(reason); // prettier-ignore
+  // AS-463 (segunda revisión). Of its first disease only: «Control de
+  // diabetes y dolor de garganta» is not the control of the throat.
+  const first = (object?.[1] ?? object?.[2] ?? '').split(/ y | e |,/)[0] ?? '';
+  const controlled = wordsOf(first).filter(
+    (word) => word.length >= 5 && !GENERIC.has(word),
+  );
+  return controlled.some((word) => named.has(word)) ? 'SUBSEQUENT' : null;
+}
+
 /** AS-267. Chapter XVIII of the ICD-10: symptoms, signs and abnormal findings. */
 const SYMPTOM = /^R\d/i;
 
