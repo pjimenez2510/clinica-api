@@ -184,6 +184,13 @@ class MemoryStore implements ListeningStore {
   purge(): Promise<number> {
     return Promise.resolve(0);
   }
+
+  forget(_e: string, fromMs: number): Promise<number> {
+    const before = this.segments.length;
+    const kept = this.segments.filter((s) => s.startMs < fromMs);
+    this.segments.splice(0, this.segments.length, ...kept);
+    return Promise.resolve(before - kept.length);
+  }
 }
 
 function channel() {
@@ -924,5 +931,91 @@ describe('ListeningService: who said each line (E17)', () => {
     expect(ch.unattributed).toEqual(['falta el modelo']);
     expect(ch.paused).toEqual([]);
     expect(ch.heard.map((s) => s.text)).toEqual(['Sigue escuchando.']);
+  });
+});
+
+describe('AS-461 «Cancelar» discards what the run heard', () => {
+  const texts = async (store: MemoryStore) =>
+    (await store.transcript()).map((line) => line.text);
+
+  it('AS-461 cancel then listen again: the cancelled value never comes back, and an earlier run stays', async () => {
+    const { service, recognizer, store } = setup();
+    // An earlier run, stopped with «Detener»: it is kept.
+    const first = channel();
+    await service.start(ENCOUNTER, USER, 'computador', first.events);
+    await speak(service, first.events, 0, 1_000);
+    recognizer.current.confirm('Presión 120 sobre 80.');
+    await service.stop(ENCOUNTER, first.events);
+
+    const cancelled = channel();
+    await service.start(ENCOUNTER, USER, 'computador', cancelled.events);
+    await speak(service, cancelled.events, 1_000, 1_000);
+    recognizer.current.confirm('Peso ochenta y dos kilos.');
+    await flush();
+    expect(await texts(store)).toContain('Peso ochenta y dos kilos.');
+
+    const answer = await service.discard(ENCOUNTER, cancelled.events);
+
+    expect(answer).toEqual({ offsetMs: 2_000, discarded: true });
+    expect(store.session?.state).toBe('STOPPED');
+    expect(await texts(store)).toEqual(['Presión 120 sobre 80.']);
+
+    const again = channel();
+    await service.start(ENCOUNTER, USER, 'computador', again.events);
+    await speak(service, again.events, 2_000, 1_000);
+    recognizer.current.confirm('Pulso 70.');
+    await service.stop(ENCOUNTER, again.events);
+    expect(await texts(store)).toEqual(['Presión 120 sobre 80.', 'Pulso 70.']);
+  });
+
+  it('AS-461 what the recogniser still held when cancelled is dropped, never kept', async () => {
+    const { service, store } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+
+    await service.discard(ENCOUNTER, ch.events);
+
+    expect(store.segments).toEqual([]);
+  });
+
+  it('AS-461 a run the system paused and that was resumed is discarded whole', async () => {
+    const { service, recognizer, store } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    recognizer.current.confirm('Peso ochenta y dos kilos.');
+    await service.disconnected(ch.events);
+    expect(store.session?.state).toBe('PAUSED');
+
+    const back = channel();
+    await service.start(ENCOUNTER, USER, 'computador', back.events);
+    await speak(service, back.events, 1_000, 1_000);
+    recognizer.current.confirm('Talla 165.');
+    const answer = await service.discard(ENCOUNTER, back.events);
+
+    expect(answer.discarded).toBe(true);
+    expect(store.segments).toEqual([]);
+  });
+
+  it('AS-461 where the run began is not known (the API restarted): nothing is deleted, and it says so', async () => {
+    const { service, store, now } = setup();
+    store.session = {
+      encounterId: ENCOUNTER,
+      state: 'PAUSED',
+      offsetMs: 3_000,
+      reason: 'device-lost',
+      device: 'computador',
+      startedBy: USER,
+      startedAt: now(),
+      updatedAt: now(),
+    };
+    store.segments.push({ startMs: 1_000, endMs: 2_000, text: 'Peso 82.' });
+
+    const answer = await service.discard(ENCOUNTER, channel().events);
+
+    expect(answer).toEqual({ offsetMs: 3_000, discarded: false });
+    expect(store.session?.state).toBe('STOPPED');
+    expect(store.segments).toHaveLength(1);
   });
 });

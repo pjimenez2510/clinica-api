@@ -779,7 +779,7 @@ Nota mientras se graba y la píldora sigue diciendo «Escuchando signos»;
 detiene, vuelve a Signos —con su punto— y ve los signos propuestos, que sólo
 se guardan con «Confirmar lo dictado» y «Guardar signos». La escucha de la
 consulta no deja nada en Signos.
-**Cubre:** AS-453 a AS-456.
+**Cubre:** AS-453 a AS-456 y AS-461.
 **Solo interfaz:** AS-453, AS-454, AS-455 y AS-456. Su mitad del servidor es
 AS-180 a AS-187 y AS-196 (el dictado); AS-427 y AS-428 siguen, sin quien los
 pida desde la pantalla.
@@ -3916,7 +3916,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   preparación** de la atención (AS-256: el micrófono o el audio de prueba,
   con la transcripción guardada en el servidor) y mostrar la píldora de
   AS-374 con «Escuchando signos», el tiempo, «Cancelar» —que la detiene sin
-  leer nada, también mientras se abre— y «Detener», sin pausa; al
+  leer nada y descarta lo que oyó desde que se pulsó «Escuchar signos»
+  (AS-461), también mientras se abre— y «Detener», sin pausa; al
   «Detener» DEBERÁ decir «Leyendo los signos…», pedir la lectura de la
   preparación (AS-257) y llenar Signos con cada valor propuesto, su marca y
   la frase de donde sale con quién la dijo, y el motivo (AS-249, AS-460),
@@ -3951,6 +3952,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   pantalla NO DEBERÁ pedir la lectura de signos de AS-427 ni mostrar en
   Signos nada de lo dicho en la consulta (D-291 §1): AS-437, AS-438 y AS-441
   quedan retirados.
+- **AS-461** — CUANDO quien escucha la preparación mande `discard` por el
+  canal (el «Cancelar» de AS-454), el sistema DEBERÁ detener la escucha
+  —sin guardar lo que el reconocedor aún retiene— y borrar las líneas de la
+  preparación oídas desde el comienzo de esa tanda (el último inicio tras
+  una detención; una reanudación tras una pausa sigue la misma tanda), de
+  modo que ninguna lectura posterior (AS-245) las tome; las de tandas
+  anteriores y las de la consulta NO DEBERÁN tocarse. DEBERÁ responder
+  `stopped` con `discarded: true` y dejar un `DELETE` en la bitácora
+  (`assistant_preparation_listening`). SI no se sabe dónde empezó la tanda
+  (la API se reinició), ENTONCES DEBERÁ sólo detenerla, no borrar nada y
+  responder `discarded: false`. El canal de la consulta NO DEBERÁ
+  descartar: responde `ASSISTANT_LISTENING_NOT_OPEN`.
+  > Revisión clínica G1 (19-10-2026): sin esto, un «peso ochenta y dos»
+  > cancelado volvía en la lectura siguiente, que lee toda la preparación.
 
 ### Los signos dictados, leídos por el asistente (E27)
 
@@ -4152,6 +4167,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 | AS-436 | Arnés (`eval/`), fuera del verify |
 | AS-437, AS-438, AS-441 | Retirados (AS-456) |
 | AS-453 a AS-456 | Componente y composable; recorrido F-04 con los audios de prueba (AS-454: el de la preparación) |
+| AS-461 | Unitarias del servicio (cancelar y volver a escuchar: lo cancelado no vuelve; lo retenido se tira; una tanda pausada y reanudada se descarta entera; sin saber el comienzo no se borra nada); integración del almacén y del canal contra PostgreSQL (bitácora `DELETE`, la consulta no descarta) |
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
 | AS-280 | Unitario del lector de números, con los falsos positivos |
