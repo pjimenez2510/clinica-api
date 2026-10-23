@@ -304,6 +304,35 @@ describe('the sentence that asks for an exam (AS-103)', () => {
   });
 });
 
+describe('an exam quoted with more than its sentence, and asked «previo a la cita» (AS-476, AS-477)', () => {
+  const tsh = (quote: string): ReadExam => ({
+    requested: 'TSH',
+    quote,
+    candidates: [1],
+  });
+  const kept = (text: string, quote: string) =>
+    backedExams({ read: [tsh(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 a quote of two sentences is believed by the sentence that names the exam', () => {
+    const text = 'Control en tres meses. Se solicita TSH de control.';
+    expect(kept(text, text).map((each) => each.quote)).toEqual(['Se solicita TSH de control.']); // prettier-ignore
+    // Control: no sentence of the quote names it.
+    expect(kept('Control en tres meses. Se solicita glucosa en ayunas.', 'Control en tres meses. Se solicita glucosa en ayunas.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-477 an exam asked today to be done «previo a la cita» is kept; one done before is not', () => {
+    // The plan of the test consultation of 22-10-2026.
+    const text = 'Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.'; // prettier-ignore
+    expect(kept(text, 'Se solicita examen de sangre TSH de control previo a la cita.')).toHaveLength(1); // prettier-ignore
+    expect(kept(text, text)).toHaveLength(1);
+    expect(kept('TSH de control, realizarla previo al próximo control.', 'TSH de control')).toHaveLength(1); // prettier-ignore
+    // Controls: a past exam, and one left for the visit itself.
+    expect(kept('TSH previa normal.', 'TSH previa normal')).toEqual([]);
+    expect(kept('Trae TSH previa a la consulta, normal.', 'TSH previa a la consulta')).toEqual([]); // prettier-ignore
+    expect(kept('TSH en la próxima cita.', 'TSH en la próxima cita')).toEqual([]); // prettier-ignore
+  });
+});
+
 describe('the candidates offered (AS-104)', () => {
   it('AS-104 keeps only the numbers it was offered, once each, at most five, in the model’s order', () => {
     expect(offeredCandidates([4, 9, 0, 4, 1, -2, 2.5], CATALOGUE).map((each) => each.code)).toEqual(['IMG-RX-TORAX', 'LAB-BH']); // prettier-ignore

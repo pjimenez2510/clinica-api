@@ -1,4 +1,4 @@
-import { foldText, locateQuote } from './problem-coding';
+import { foldText, locateHolding, locateQuote } from './problem-coding';
 
 /**
  * AS-103 to AS-107, AS-109. The rules of «Proponer exámenes» that need no
@@ -112,12 +112,13 @@ const NOT_TODAY: readonly RegExp[] = [
 ];
 
 /**
- * AS-465. «…para realizarse unos días antes de la próxima cita»: asked today,
- * to be done before the next visit. Not the later visit of `NOT_TODAY`, which
+ * AS-465, AS-477. «…para realizarse unos días antes de la próxima cita»,
+ * «…de control previo a la cita»: asked today, to be done before the next
+ * visit. Not the later visit of `NOT_TODAY`, which
  * leaves the exam for then («en el próximo control»).
  */
 const BEFORE_NEXT_VISIT =
-  /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
+  /\b(?:antes (?:de la|del|de el)|previ[oa]s? (?:a la|al|a el)) (?:(?:proxima|proximo|siguiente) )?(?:consulta|cita|visita|control)\b/g;
 /**
  * AS-465 (revisión clínica). A maybe for later: «veremos si», «se valorará»,
  * «según evolución», «si reaparece». Only where the sentence does not ask
@@ -169,19 +170,20 @@ export function deniedIn(
   // AS-465. «antes de la próxima cita» is today's only when the sentence
   // asks for it.
   const asks = ASKS_TODAY.test(folded);
+  // AS-477. Out of the clause too: «previo a la cita» is not a past exam.
   const today = asks ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded;
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
-    .find((words) => words.length >= 3 && folded.includes(words));
-  const at = focus ? folded.indexOf(focus) : -1;
+    .find((words) => words.length >= 3 && today.includes(words));
+  const at = focus ? today.indexOf(focus) : -1;
   const from = at < 0 ? 0 : at;
-  const to = at < 0 ? folded.length : at + focus!.length;
-  const start = Math.max(...[',', ':', ';'].map((mark) => folded.lastIndexOf(mark, from - 1))) + 1; // prettier-ignore
+  const to = at < 0 ? today.length : at + focus!.length;
+  const start = Math.max(...[',', ':', ';'].map((mark) => today.lastIndexOf(mark, from - 1))) + 1; // prettier-ignore
   const ends = [',', ':', ';']
-    .map((mark) => folded.indexOf(mark, to))
+    .map((mark) => today.indexOf(mark, to))
     .filter((index) => index >= 0);
-  const clause = folded.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
+  const clause = today.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
   // AS-465 (cuarta revisión). A maybe for later anywhere in the sentence
   // drops the exam, forgiven only when its own clause asks for it today:
   // «Se solicita urocultivo, se valorará con el resultado» keeps it;
@@ -196,7 +198,10 @@ function locatedAsking(
   sections: readonly { key: string; text: string }[],
   named?: string,
 ): ReturnType<typeof locateQuote> {
-  const located = locateQuote(quote, sections);
+  // AS-476. A quote of two sentences: the one that names the exam.
+  const words = foldText(named ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3); // prettier-ignore
+  const holds = (sentence: string) => words.some((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
+  const located = locateHolding(quote, sections, holds);
   return located && !deniedIn(located.sentence, quote, named) ? located : null;
 }
 

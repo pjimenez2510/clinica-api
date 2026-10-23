@@ -81,6 +81,41 @@ const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * AS-476. «sin suspender», «no la suspenda», «sin interrumpir», «no deje de
+ * tomar»: the physician says to keep taking it. Folded.
+ */
+const KEEP_TAKING_IT =
+  /\b(?:sin|no)(?:\s+(?:la|lo|las|los|le|se))?\s+(?:suspend\p{L}*|interrump\p{L}*|deje\s+de\s+tomar\p{L}*|dejar\s+de\s+tomar\p{L}*)/gu;
+
+/** A sentence ends at «;», «!», «?», a line break or a point that is not a decimal. */
+const SENTENCE_BREAK = /(?<=[;!?\n]|\.(?!\d))/;
+
+/**
+ * AS-476. Where a phrase the model copied is in the note: the whole of it, as
+ * AS-028; and when it spans more than one sentence of the note, the sentence
+ * of it that `holds` what is proposed —the medicine, the problem, the exam—.
+ * A copy of two sentences never backs anything through the one that does not
+ * hold it.
+ */
+export function locateHolding(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+  holds: (sentence: string) => boolean,
+  denials: ReadonlySet<string> = new Set(),
+): LocatedQuote | null {
+  const whole = locateQuote(quote, sections, denials);
+  if (whole) return whole;
+  const parts = quote.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
+  if (parts.length < 2) return null;
+  for (const part of parts) {
+    if (!holds(part)) continue;
+    const located = locateQuote(part, sections, denials);
+    if (located) return located;
+  }
+  return null;
+}
+
+/**
  * AS-028. The sentence of the note that holds the phrase as whole words, or
  * null: not there, too short to mean anything, or right after a negation of
  * the same sentence.
@@ -104,12 +139,15 @@ export function locateQuote(
   );
   for (const section of sections) {
     // A point between figures is a decimal («2.5 mg»), not a sentence end.
-    for (const sentence of section.text.split(/(?<=[;!?\n]|\.(?!\d))/)) {
+    for (const sentence of section.text.split(SENTENCE_BREAK)) {
       const plain = foldText(sentence);
       const match = whole.exec(plain);
       if (!match) continue;
+      // AS-476. «sin suspender», «no la suspenda»: to keep taking it, not
+      // a denial of what follows.
       const before = plain
         .slice(0, match.index + match[1]!.length)
+        .replace(KEEP_TAKING_IT, ' ')
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean)
         .slice(-NEGATION_REACH);
@@ -162,7 +200,10 @@ export function backedProblems(input: {
     if (!cleared.includes(foldText(named.quote))) continue;
     const problem = input.restore(named.problem).trim();
     if (problem === '' || DATE_LIKE.test(problem)) continue;
-    const located = locateQuote(input.restore(named.quote).trim(), input.sections); // prettier-ignore
+    // AS-476. A quote of two sentences: the one that names the problem.
+    const head = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4).sort((a, b) => b.length - a.length)[0] ?? ''; // prettier-ignore
+    const holds = (sentence: string) => head !== '' && new RegExp(`(^|[^\\p{L}])${head}`, 'u').test(foldText(sentence)); // prettier-ignore
+    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds); // prettier-ignore
     if (!located) continue;
     kept.push({
       problem,

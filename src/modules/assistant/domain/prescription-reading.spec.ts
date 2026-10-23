@@ -769,3 +769,61 @@ describe('a dose is not advice, in any section (AS-466, cuarta revisión)', () =
     expect(read('Reposo por 3 días.')).toHaveLength(1);
   });
 });
+
+describe('a line quoted with more than its sentence (AS-476)', () => {
+  // The plan of the test consultation of 22-10-2026, invented patient.
+  const PLAN = [
+    {
+      key: 'planTratamiento',
+      text: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg tabletas, una tableta al día por vía oral en ayunas, tomada sola con agua antes del desayuno. Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.',
+    },
+  ];
+  const levothyroxine = (quote: string, overrides: Partial<ReadLine> = {}) =>
+    read({ drug: 'Levotiroxina', strength: '50 mcg', form: 'TABLET', doseAmount: 1, doseUnit: 'TABLET', route: 'ORAL', frequency: 'ONCE_DAILY', durationDays: null, instructions: null, quote, ...overrides }); // prettier-ignore
+
+  it('AS-476 a quote of two sentences is believed by the sentence that names the medicine, every field backed by it', () => {
+    const { kept, dropped } = backedLines({
+      read: [levothyroxine('Levotiroxina 50 mcg tabletas, una tableta al día por vía oral en ayunas, tomada sola con agua antes del desayuno. Tratamiento continuo sin suspender.')], // prettier-ignore
+      cleared: PLAN[0]!.text,
+      sections: PLAN,
+      restore: (text) => text,
+    });
+
+    expect(dropped).toBe(0);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      drug: 'Levotiroxina',
+      strength: '50 mcg',
+      doseAmount: 1,
+      frequency: 'ONCE_DAILY',
+      quote: 'Levotiroxina 50 mcg tabletas, una tableta al día por vía oral en ayunas, tomada sola con agua antes del desayuno.', // prettier-ignore
+      section: 'planTratamiento',
+    });
+  });
+
+  it('AS-476 «sin suspender» and «no la suspenda» say to keep taking it, not that it is stopped; «suspender» alone still denies', () => {
+    const plan = (text: string) => [{ key: 'planTratamiento', text }];
+    const kept = (text: string, quote: string) =>
+      backedLines({ read: [levothyroxine(quote)], cleared: text, sections: plan(text), restore: (t) => t }).kept; // prettier-ignore
+
+    expect(kept('Continuar sin suspender levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toHaveLength(1); // prettier-ignore
+    expect(kept('No la suspenda: levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toHaveLength(1); // prettier-ignore
+    // Controls: stopped, or not given, is still no line.
+    expect(kept('Suspender levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toEqual([]); // prettier-ignore
+    expect(kept('No dar levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-476 a quote whose sentences none names the medicine, or that are not in the note, backs nothing', () => {
+    const { kept } = backedLines({
+      read: [
+        levothyroxine('Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.'), // prettier-ignore
+        levothyroxine('Levotiroxina 25 mcg al día. Tratamiento continuo sin suspender.'), // prettier-ignore
+      ],
+      cleared: `${PLAN[0]!.text} Levotiroxina 25 mcg al día. Tratamiento continuo sin suspender.`,
+      sections: PLAN,
+      restore: (text) => text,
+    });
+
+    expect(kept).toEqual([]);
+  });
+});

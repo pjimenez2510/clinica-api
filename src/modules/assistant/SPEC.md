@@ -4327,6 +4327,88 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > ¿el teléfono se apaga?». Lo ya oído queda en el servidor; esto evita la
   > pausa y, si ocurre, dice qué hacer.
 
+### 73. La IA de la consulta, validada de punta a punta (23-10-2026, P1, P2, P5)
+
+> Dos consultas de prueba con Lucía Lucía Andrade (22-10-2026): la receta
+> salió sin la levotiroxina, Exámenes dijo «Sin exámenes nuevos» con la TSH
+> pedida y el motivo quedó vacío porque el reconocedor perdió la respuesta
+> de la paciente. Plan `fix/ia-consulta-completa`.
+
+- **AS-476** _(enmienda AS-063, AS-028 y AS-103)_ — SI la frase que el
+  modelo copió para una línea de la receta, un problema o un examen abarca
+  más de una oración de la nota y no está entera en ninguna, ENTONCES el
+  sistema DEBERÁ creerla por la oración de esa copia que nombra lo
+  propuesto —el medicamento por su palabra principal, el problema por la
+  suya, el examen por las palabras con que el modelo lo pidió—, y cada campo
+  DEBERÁ respaldarlo esa oración (AS-063 G2). SIN una oración que lo nombre
+  y esté en la nota, NO DEBERÁ proponerse. «sin suspender», «no la
+  suspenda», «sin interrumpir» y «no deje de tomar» NO DEBERÁN contar como
+  negación de lo que sigue: dicen que se siga tomando; «suspender»,
+  «suspenda» y «no dar» solos siguen negando.
+
+  > En la consulta, el modelo copió «Levotiroxina 50 mcg tabletas, una
+  > tableta al día … antes del desayuno. Tratamiento continuo sin
+  > suspender.»: ninguna oración tenía las dos y la línea se perdía entera.
+
+- **AS-477** _(enmienda AS-465)_ — La barrera de AS-103 NO DEBERÁ tener por
+  examen previo ni por «para después» el que la oración pide hoy para
+  hacerse **previo a** la cita, la consulta o el control («Se solicita
+  examen de sangre TSH de control previo a la cita»), como «antes de la
+  próxima cita»; «TSH previa normal», «trae TSH previa» y «en la próxima
+  cita» siguen descartándose.
+
+- **AS-478** — La semilla de facturación DEBERÁ dar ficha de examen
+  (`service_exam`) y determinaciones a todo servicio de laboratorio o imagen
+  que siembra —también LAB-TSH, LAB-HBA1C, LAB-PERFIL-LIPIDICO, LAB-QUIMICA,
+  LAB-COPROPARASITARIO, IMG-RX-SIMPLE e IMG-ECO-OBSTETRICA—, de modo que
+  todos sean ordenables y el asistente pueda ofrecerlos. Una prueba DEBERÁ
+  fallar si un servicio de laboratorio o imagen sembrado no tiene su
+  examen. `pnpm db:seed:exams` DEBERÁ sembrar solo las determinaciones y las
+  fichas de examen, con la misma regla de la semilla (se crea lo que falta,
+  nada se sobreescribe), sin tocar impuestos, pagadores, prestaciones ni
+  precios. Las determinaciones nuevas NO DEBERÁN llevar rangos de
+  referencia ni código LOINC ni MSP inventados: los pone el laboratorio.
+
+- **AS-479** _(solo interfaz; enmienda AS-107 y AS-465)_ — CUANDO una
+  lectura de Exámenes no proponga ninguno nuevo, el aviso DEBERÁ decir lo
+  que pasó: con exámenes oídos que la frase no pide para hoy (`dropped`),
+  «El asistente oyó exámenes, pero la frase no los pide para hoy. Revise el
+  plan de la nota.»; con propuestas sin decidir a la vista, la de AS-465; y
+  «El asistente no encontró exámenes pedidos con su frase» solo cuando no
+  oyó ninguno. Una línea sin candidatos DEBERÁ decir que el examen no está
+  en el catálogo de la sede.
+
+- **AS-480** _(enmienda AS-086, AS-470 y D-292 §1)_ — El borrador de la
+  nota DEBERÁ recibir, después de la conversación y antes de la ficha,
+  entre `<preparacion>` y `</preparacion>`, lo oído en la escucha de la
+  preparación (Signos) de la misma atención, cada línea con su marcador
+  (`[P1]`, `[P2]`…), seudonimizado con la conversación; sin escucha de la
+  preparación, el texto DEBERÁ ser el de antes. La instrucción
+  (`c2-draft-8`) DEBERÁ decir que eso solo sirve para el motivo de consulta
+  —en tercera persona, «Control de la tiroides»— cuando la conversación no
+  dice otro, y que los signos de allí no se escriben. Una frase que cita un
+  marcador `P` DEBERÁ conservarse solo en «Motivo de consulta»
+  (`motivoConsulta`), marcada como oída en Signos (`heardIn: preparation`,
+  sin minuto de la conversación); en otra sección DEBERÁ descartarse, y con
+  una cifra DEBERÁ ser «Nadie lo dijo».
+
+- **AS-481** _(enmienda AS-036 y AS-466)_ — Las líneas y los campos libres
+  de la receta que se muestran DEBERÁN ser de la misma lectura: la última
+  que guardó alguno de ellos. Una lectura nueva reemplaza en pantalla lo no
+  decidido de la anterior; lo anterior queda en la tabla (AS-036).
+
+- **AS-482** _(arnés, enmienda AS-330)_ — `pnpm eval -- --tareas libretos
+  --set-libretos guiones` DEBERÁ medir los nueve guiones de demostración de
+  `clinica-docs/evaluacion/kit/demo/` (L02, L03, L04, L08, L10, L11, L12,
+  L13, L16), cada uno limpio —el diálogo del guion— y ruidoso —respuestas
+  perdidas, frases partidas y palabras mal oídas («TCH», «legotiroxina»,
+  «50 gramos»)—, con lo esperado de su lista «Después de escuchar»; y el
+  borrador del arnés DEBERÁ recibir la preparación como el producto
+  (AS-480). `--sin-juez` DEBERÁ correr sin juez y dejar los hechos sin
+  puntuar.
+
+---
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |

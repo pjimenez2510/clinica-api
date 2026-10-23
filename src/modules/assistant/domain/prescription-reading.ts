@@ -30,7 +30,7 @@ import {
   type MedicationRoute,
 } from '../../../shared/clinical/prescription-vocabulary';
 
-import { foldText, locateQuote } from './problem-coding';
+import { foldText, locateHolding, locateQuote } from './problem-coding';
 
 /** AS-063. A line as the model read it, every field as written or null. */
 export interface ReadLine {
@@ -275,7 +275,9 @@ export function backedLines(input: {
     if (!cleared.includes(foldText(line.quote))) continue;
     const drug = input.restore(line.drug).trim();
     if (drug === '') continue;
-    const located = locateQuote(input.restore(line.quote).trim(), input.sections, NOT_PRESCRIBED); // prettier-ignore
+    // AS-476. A quote of two sentences: the one that names the medicine.
+    const head = headWord(drug);
+    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED); // prettier-ignore
     if (!located) continue;
     const restored: ReadLine = {
       ...line,
