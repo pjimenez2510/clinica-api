@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { Logger } from '@nestjs/common';
@@ -97,11 +97,26 @@ type Env = Record<string, string | undefined>;
  * outside the repository, one JSON line per judged draft, never into the
  * result (EV-7).
  */
-/** A folder for case text: never inside the repository (EV-7). */
+/** Whether a folder, or the nearest one of it that exists, is in a git working tree. */
+function insideAnyRepository(folder: string): boolean {
+  let at = folder;
+  while (!existsSync(at) && dirname(at) !== at) at = dirname(at);
+  try {
+    execFileSync('git', ['-C', at, 'rev-parse', '--show-toplevel'], { stdio: 'ignore' }); // prettier-ignore
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A folder for case text: never inside the repository, nor any other (EV-7). */
 function outsideRepository(option: string, dir: string): string {
   const folder = resolve(dir);
   const inside = relative(process.cwd(), folder);
-  if (!inside.startsWith('..') && !inside.startsWith('/')) {
+  if (
+    (!inside.startsWith('..') && !inside.startsWith('/')) ||
+    insideAnyRepository(folder)
+  ) {
     throw new Error(`${option}: la carpeta tiene que estar fuera del repositorio`); // prettier-ignore
   }
   return folder;

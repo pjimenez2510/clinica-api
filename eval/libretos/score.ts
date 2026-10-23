@@ -416,13 +416,17 @@ export function inventedMedicines(
 }
 
 /**
- * AS-482. What the libreto says, folded, and once more without spaces: a
+ * AS-482. What the libreto says, folded, and each two neighbouring words joined: a
  * name the recogniser split («para cetamol») and the lexicon joined back
  * (AS-092) was said.
  */
 function saidText(libreto: Libreto): string {
   const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
-  return `${said} ${said.replace(/\s+/g, '')}`;
+  // Only two neighbouring words joined: the whole text without spaces would
+  // match across words (revisión de código).
+  const words = said.split(/[^a-z0-9]+/).filter(Boolean);
+  const pairs = words.slice(1).map((word, at) => `${words[at]}${word}`);
+  return `${said} ${pairs.join(' ')}`;
 }
 
 /** A medicine shown that the libreto never names (by its display), the receta's invention. */

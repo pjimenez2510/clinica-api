@@ -144,7 +144,9 @@ export function replaying(
       const file = join(dir, `${key}.json`);
       if (existsSync(file)) {
         const kept = JSON.parse(readFileSync(file, 'utf8')) as { value: unknown; provider: string; model: string }; // prettier-ignore
-        return { value: request.answer.parse(kept.value), provider: kept.provider, model: kept.model, requestId: 'cache', runId: null } as LlmAnswer<z.infer<Shape>>; // prettier-ignore
+        // An answer kept before the schema changed is asked again.
+        const parsed = request.answer.safeParse(kept.value);
+        if (parsed.success) return { value: parsed.data, provider: kept.provider, model: kept.model, requestId: 'cache', runId: null } as LlmAnswer<z.infer<Shape>>; // prettier-ignore
       }
       const answer = await client.generate(request);
       writeFileSync(file, JSON.stringify({ value: answer.value, provider: answer.provider, model: answer.model })); // prettier-ignore
