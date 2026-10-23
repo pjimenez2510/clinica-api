@@ -192,6 +192,10 @@ export function deniedIn(
   return NOT_ASKED.some((pattern) => pattern.test(clause));
 }
 
+/** AS-476 (ronda 2). The exam called off: «mejor cancelamos», «ya se la hizo», «no hace falta». Folded. */
+const CANCELLED =
+  /\bcancel\p{L}*|\bmejor no\b|\bya se l[ao]s? (?:hizo|realizo|tomo)\b|\bno hace falta\b|\bya l[ao]s? trae\b/u;
+
 /** AS-476. Words of an exam's name that name no exam by themselves. Folded. */
 const GENERIC_EXAM_WORDS = new Set(['control', 'examen', 'examenes', 'sangre', 'orina', 'laboratorio', 'prueba', 'pruebas', 'del', 'los', 'las', 'para', 'con']); // prettier-ignore
 
@@ -206,7 +210,10 @@ function locatedAsking(
   // «sangre»: revisión de código M1).
   const words = foldText(named ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3 && !GENERIC_EXAM_WORDS.has(word)); // prettier-ignore
   const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
-  const located = locateHolding(quote, sections, holds);
+  // Ronda 2 (G5): a sentence of the copy that cancels it, or says it is
+  // done or not needed, drops it; so does one that names it and denies it.
+  const withdraws = (part: string, named: boolean) => CANCELLED.test(foldText(part)) || (named && deniedIn(part, part)); // prettier-ignore
+  const located = locateHolding(quote, sections, holds, new Set(), withdraws);
   return located && !deniedIn(located.sentence, quote, named) ? located : null;
 }
 

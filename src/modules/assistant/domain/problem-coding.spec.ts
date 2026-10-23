@@ -412,3 +412,16 @@ describe('a problem the same copy rules out (AS-476, revisión clínica G2, M1)'
     expect(kept[0]!.quote).toBe('Infección respiratoria alta.');
   });
 });
+
+describe('ronda 2: a problem the copy or its own sentence rules out (AS-476)', () => {
+  const propose = (text: string, problem: string) =>
+    backedProblems({ named: [{ problem, quote: text, codes: [] }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-476 ruled out in another sentence (by any word or by the verb alone), or in its own, is not proposed', () => {
+    expect(propose('Probable infección de vías urinarias. Se descarta infección urinaria con el EMO.', 'Infección de vías urinarias')).toEqual([]); // prettier-ignore
+    expect(propose('Neumonía adquirida en la comunidad. Mejor la descartamos por la placa normal.', 'Neumonía adquirida en la comunidad')).toEqual([]); // prettier-ignore
+    expect(propose('Se descarta neumonía.', 'Neumonía')).toEqual([]);
+    // Control: asserted.
+    expect(propose('Neumonía adquirida en la comunidad.', 'Neumonía adquirida en la comunidad')).toHaveLength(1); // prettier-ignore
+    expect(propose('Paciente sin fiebre, faringitis aguda.', 'Faringitis aguda')).toHaveLength(1); // prettier-ignore
+  });
+});

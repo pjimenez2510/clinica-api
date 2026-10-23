@@ -11,6 +11,9 @@
 /** The physician gets five per list (RF-F01 of SigmAI). More is a list nobody reads. */
 export const PROPOSED = 5;
 
+/** AS-476 (ronda 2). Words of a problem's name too common to tell one from another. Folded. */
+const GENERIC_PROBLEM_WORDS = new Set(['infeccion', 'enfermedad', 'sindrome', 'trastorno', 'aguda', 'agudo', 'cronica', 'cronico', 'dolor', 'problema']); // prettier-ignore
+
 /** What the model named, before anything is checked. */
 export interface NamedProblem {
   problem: string;
@@ -82,10 +85,11 @@ const escapeRegExp = (text: string) =>
 
 /**
  * AS-476. «sin suspender», «no la suspenda», «sin interrumpir», «no deje de
- * tomar»: the physician says to keep taking it. Folded.
+ * tomar», «no olvide», «nunca suspender», «no se debe suspender», «sin
+ * falta»: the physician says to keep taking it —not when «ni» follows. Folded.
  */
 const KEEP_TAKING_IT =
-  /\b(?:sin|no)(?:\s+(?:la|lo|las|los|le|se))?\s+(?:suspend\p{L}*|interrump\p{L}*|deje\s+de\s+tomar\p{L}*|dejar\s+de\s+tomar\p{L}*)(?![\p{L}])(?!\s+ni\b)/gu;
+  /\b(?:sin|no|nunca)(?:\s+(?:la|lo|las|los|le|se))?(?:\s+(?:se\s+)?debe)?\s+(?:suspend|interrump|olvid|dej)\p{L}*(?:\s+de\s+tomar\p{L}*)?(?![\p{L}])(?!\s+ni\b)|\bsin falta\b/gu;
 
 /** A sentence ends at «;», «!», «?», a line break or a point that is not a decimal. */
 const SENTENCE_BREAK = /(?<=[;!?\n]|\.(?!\d))/;
@@ -102,21 +106,24 @@ export function locateHolding(
   sections: readonly { key: string; text: string }[],
   holds: (sentence: string) => boolean,
   denials: ReadonlySet<string> = new Set(),
-  /** AS-476 (revisión clínica G2). Whether a sentence of the note takes it back. */
-  denied: (sentence: string) => boolean = () => false,
+  /**
+   * AS-476 (revisiones G2, ronda 2). Whether a sentence of a copy of several
+   * takes back what is proposed —told whether it names it—: one that does
+   * drops the whole copy.
+   */
+  withdraws: (part: string, named: boolean) => boolean = () => false,
 ): LocatedQuote | null {
   const whole = locateQuote(quote, sections, denials);
   if (whole) return whole;
   const parts = quote.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
   if (parts.length < 2) return null;
+  if (parts.some((part) => withdraws(part, holds(part)))) return null;
   let found: LocatedQuote | null = null;
   for (const part of parts) {
     if (!holds(part)) continue;
-    // Any sentence of the copy that names it and takes it back drops it all
-    // («Ibuprofeno 400 mg. Mejor no, suspender el ibuprofeno»).
     const there = sentenceWith(part, sections);
-    if (there !== null && denied(there)) return null;
     const located = locateQuote(part, sections, denials);
+    // In the note but denied there: the copy takes it back.
     if (!located) {
       if (there !== null) return null;
       continue;
@@ -157,7 +164,12 @@ export function deniedBefore(
   const tokens = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const at = tokens.findIndex((token) => words.some((word) => word !== '' && token.startsWith(word))); // prettier-ignore
   if (at < 0) return false;
-  return tokens.slice(Math.max(0, at - NEGATION_REACH), at).some((token) => NEGATIONS.has(token) || denials.has(token)); // prettier-ignore
+  // Ronda 2 (G3): only its own clause —«Si no mejora, paracetamol…», «Por
+  // alergia a penicilina, azitromicina…» do not deny what follows the comma.
+  const head = tokens[at]!;
+  const clause = plain.slice(0, plain.search(new RegExp(`(^|[^\\p{L}\\p{N}])${head}`, 'u')) + 1); // prettier-ignore
+  const own = clause.slice(Math.max(...[',', ';', ':'].map((mark) => clause.lastIndexOf(mark))) + 1); // prettier-ignore
+  return own.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(-NEGATION_REACH).some((token) => NEGATIONS.has(token) || denials.has(token)); // prettier-ignore
 }
 
 /**
@@ -250,8 +262,18 @@ export function backedProblems(input: {
     // problem's name, not only the longest: «infección» is any infection.
     const words = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
     const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
-    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds, new Set(), (sentence) => deniedBefore(sentence, words)); // prettier-ignore
-    if (!located) continue;
+    // Ronda 2 (G4): a sentence of the copy that rules anything out, or that
+    // denies this problem, drops it; so does a denial in its own sentence.
+    const own = words.filter((word) => !GENERIC_PROBLEM_WORDS.has(word)).map((word) => word.slice(0, 5)); // prettier-ignore
+    const withdraws = (part: string, named: boolean) => {
+      const plain = foldText(part);
+      const tokens = plain.split(/[^\p{L}]+/u);
+      const discards = /\bdescart\p{L}*/u.test(plain);
+      // Ruled out by a word of its own name, or by a pronoun («la descartamos»).
+      return (discards && (tokens.some((token) => own.includes(token.slice(0, 5))) || /\b(?:lo|la|los|las) descart/u.test(plain))) || (named && deniedBefore(part, words)); // prettier-ignore
+    };
+    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds, new Set(), withdraws); // prettier-ignore
+    if (!located || deniedBefore(located.sentence, words)) continue;
     kept.push({
       problem,
       quote: located.sentence,

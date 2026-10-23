@@ -55,12 +55,22 @@ function reasonHeard(text: string, line: string): boolean {
   if (FIGURE_WORDS.test(reason)) return false;
   const said = folded(line)
     .split(/[^\p{L}]+/u)
-    .map((word) => word.slice(0, 5));
-  return reason
-    .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= 5 && !REASON_FILLER.has(word))
-    .every((word) => said.includes(word.slice(0, 5)));
+    .filter(Boolean);
+  const heard = (word: string) => {
+    const stem = word.slice(0, Math.min(5, word.length));
+    return said.some((each) => each.startsWith(stem) || (SAID_AS[word] ?? []).some((other) => each.startsWith(other))); // prettier-ignore
+  };
+  // Ronda 2 (m1): every word that says something —short ones and acronyms
+  // too: «HTA», «tos»—; with only generic ones («Control.»), one of them.
+  const words = reason.split(/[^\p{L}]+/u).filter((word) => word.length >= 3 && !REASON_STOPWORDS.has(word)); // prettier-ignore
+  const content = words.filter((word) => !REASON_FILLER.has(word));
+  return content.length > 0 ? content.every(heard) : words.some(heard);
 }
+
+/** Ronda 2. Function words of a reason. */
+const REASON_STOPWORDS = new Set(['del', 'las', 'los', 'por', 'con', 'una', 'uno', 'para', 'desde', 'que']); // prettier-ignore
+/** Ronda 2. How a patient says the word of the reason: «me duele» is «dolor». */
+const SAID_AS: Readonly<Record<string, readonly string[]>> = { dolor: ['duel', 'dolid'] }; // prettier-ignore
 
 /** AS-480. The one section a phrase heard in Signos may write. */
 export const REASON_SECTION = 'motivoConsulta';

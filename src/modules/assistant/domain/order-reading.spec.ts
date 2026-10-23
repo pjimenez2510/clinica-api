@@ -336,6 +336,22 @@ describe('an exam quoted with more than its sentence, and asked «previo a la ci
   });
 });
 
+describe('ronda 2: an exam the copy cancels (AS-476, AS-103)', () => {
+  it('AS-476 a sentence of the copy that cancels the exam, or says it is done, drops it', () => {
+    for (const text of [
+      'Se solicita TSH. Mejor cancelamos la TSH, la trajo la semana pasada.',
+      'Se solicita TSH. Ya se la hizo el lunes.',
+      'Se solicita TSH. Mejor no la pedimos.',
+      'Se solicita biometría hemática. La biometría hemática ya la trae de ayer, no hace falta.',
+    ]) {
+      const requested = text.includes('biometría')
+        ? 'biometría hemática'
+        : 'TSH';
+      expect(backedExams({ read: [{ requested, quote: text, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept, text).toEqual([]); // prettier-ignore
+    }
+  });
+});
+
 describe('the candidates offered (AS-104)', () => {
   it('AS-104 keeps only the numbers it was offered, once each, at most five, in the model’s order', () => {
     expect(offeredCandidates([4, 9, 0, 4, 1, -2, 2.5], CATALOGUE).map((each) => each.code)).toEqual(['IMG-RX-TORAX', 'LAB-BH']); // prettier-ignore

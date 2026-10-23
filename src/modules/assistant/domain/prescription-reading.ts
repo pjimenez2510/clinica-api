@@ -283,12 +283,16 @@ export function backedLines(input: {
     // AS-476. A quote of two sentences: the one that names the medicine.
     const head = headWord(drug);
     const denied = (sentence: string) => deniedBefore(sentence, [head], NOT_PRESCRIBED); // prettier-ignore
-    // Another sentence of the copy withdraws it only with no figure and no
-    // condition: «No administrar … más seguido que cada 6 horas» is a limit,
-    // «Suspender … si presenta ronchas» a conditional stop (L08 con ruido).
-    const withdrawn = (sentence: string) => denied(sentence) && !/\d|\b(?:si|en caso de|ante)\b/.test(foldText(sentence)); // prettier-ignore
-    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED, withdrawn); // prettier-ignore
-    // Revisión clínica G2: a denial in the medicine's own sentence, before it.
+    // Ronda 2 (G2). Another sentence of the copy withdraws it unless it is a
+    // dose limit («más seguido que cada 6 horas») or a real condition («si»,
+    // not «sí»; «en caso de»); and one that withdraws «lo» without naming it.
+    const withdraws = (part: string, named: boolean) => {
+      const plain = foldText(part);
+      if (named) return (deniedBefore(part, [head], NOT_PRESCRIBED) || PRONOUN_WITHDRAWAL.test(plain) || /\b(?:suspend|retir|cancel)\p{L}*/u.test(plain.replace(KEEP_TAKING_IT_TOO, ' '))) && !DOSE_LIMIT.test(plain) && !REAL_CONDITION.test(part.toLowerCase()); // prettier-ignore
+      return PRONOUN_WITHDRAWAL.test(plain) && !REAL_CONDITION.test(part.toLowerCase()); // prettier-ignore
+    };
+    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED, withdraws); // prettier-ignore
+    // Revisión clínica G2: a denial in the medicine's own clause, before it.
     if (!located || denied(located.sentence)) continue;
     const restored: ReadLine = {
       ...line,
@@ -305,6 +309,18 @@ export function backedLines(input: {
   }
   return { kept, dropped: input.read.length - kept.length };
 }
+
+/** Ronda 2. A dose limit: never a withdrawal. Folded. */
+const DOSE_LIMIT =
+  /\bmas (?:seguido|frecuente|a menudo)\b|\bmas de \d|\bmaximo\b|\bno (?:exceder|pasar)\b/;
+/** Ronda 2. A condition, «si» written without accent (not «sí») or «en caso de». Lower case, accents kept. */
+const REAL_CONDITION = /(?:^|[^\p{L}])si(?![\p{L}])|\ben caso de\b/u;
+/** Ronda 2. «Mejor no», «lo suspendemos», «no se lo doy»: withdrawn without its name. Folded. */
+const PRONOUN_WITHDRAWAL =
+  /\bmejor no\b|\b(?:lo|la|los|las)\s+(?:suspend|retir|cancel)\p{L}*|\bno se l[oa]s? (?:doy|damos|receto)\b/u;
+/** «sin suspender», «no la suspenda»…: kept, as in `problem-coding`. Folded. */
+const KEEP_TAKING_IT_TOO =
+  /\b(?:sin|no|nunca)(?:\s+(?:la|lo|las|los|le|se))?(?:\s+(?:se\s+)?debe)?\s+(?:suspend|interrump|olvid|dej)\p{L}*/gu;
 
 /** AS-466. The two free fields of the receta (PR-038) the assistant proposes. */
 export type AdviceField = 'warningSigns' | 'recommendations';
@@ -387,7 +403,8 @@ export function backedAdvice(input: {
         // AS-484. An exam asked for or a certificate has its own document;
         // the next visit is no advice, and a warning only on a condition.
         const notAdvice = ORDER_OR_PAPER.test(sentence) || NEXT_VISIT.test(sentence); // prettier-ignore
-        if (notAdvice && (field === 'recommendations' || !CONDITION.test(sentence))) return []; // prettier-ignore
+        // Ronda 2 (G1): a warning that says when or says to come is kept.
+        if (notAdvice && (field === 'recommendations' || !(CONDITION.test(sentence) || COME_NOW.test(sentence)))) return []; // prettier-ignore
         if (seen.has(sentence)) return [];
         seen.add(sentence);
         return [{ quote, section: located.section }];
@@ -414,6 +431,9 @@ const NEXT_VISIT =
   /\bcontrol(?:\s+medico)?\s+(?:en\s+(?:\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|treinta)\s+(?:hora|dia|semana|mes)\p{L}*|a\s+l[ao]s\s+\d+|dentro\s+de|si|con\s+(?:el|los|la|las)?\s*resultados?)\b|(?<!esperar a |antes de )\b(?:la|el)\s+(?:proxim[oa]|siguiente)\s+(?:cita|control|consulta)\b/u;
 /** AS-484. A warning sign says when: «si…», «en caso de…», «ante…». */
 const CONDITION = /\b(?:si|en caso de|ante)\b/;
+/** AS-484 (ronda 2). A warning that says to come: «acudir», «regresar», «emergencia», «de inmediato». */
+const COME_NOW =
+  /\b(?:acud|regres|vuelv|volver|consult|emergencia|urgencia|inmediat)\p{L}*/u;
 
 /**
  * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,

@@ -168,7 +168,7 @@ function isGeneralAllergyQuestion(sentence: string): boolean {
  * allergy or a reaction named, «sí, a…», «a esa sí» — also after a question.
  */
 const TAKES_IT_BACK =
-  /alergi|alergic|ronchas?\b|hinch|picaz|brot[oa]|urticaria|\bsi,? a\b|a esa si|cae mal/u;
+  /alergi|alergic|ronchas?\b|hinch|picaz|brot[oa]|urticaria|\bsi,? a\b|a esa si|cae mal|asma\b|manchas?\b|reacci|\bme (?:dio|hizo|cayo|salieron|salio|cerro)\b|se me cerro/u;
 /** AS-262. An allergy stated: «soy alérgica a…», «alergia a…». */
 const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
 /** AS-262 (revisión clínica G-A). The clauses of a sentence: an allergy is denied in its own. */
@@ -327,8 +327,11 @@ const EVERY_ONE = /\b(?:ningun[ao]?|nada)\b/;
 function lastQuestion(sentences: readonly string[]): string | null {
   const at = sentences.findLastIndex(isQuestion);
   if (at < 0) return null;
+  // Ronda 2: only the physician's own clarification may come after it
+  // («Se lo pregunto especialmente por la penicilina»): any answer between
+  // —«Al diclofenaco.», «La sulfa, doctor.»— keeps «Sin alergias» out.
   const after = sentences.slice(at + 1);
-  if (after.some((each) => TAKES_IT_BACK.test(each) || STATED_ALLERGY.test(each) || /^(?:si|claro|tengo)\b/.test(each))) return null; // prettier-ignore
+  if (after.some((each) => !/^(?:se lo|le|lo) pregunt\p{L}*/u.test(each) || TAKES_IT_BACK.test(each))) return null; // prettier-ignore
   return sentences[at]!;
 }
 

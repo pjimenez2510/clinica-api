@@ -910,3 +910,63 @@ describe('a medicine the same copy takes back (AS-476, revisión clínica G2)', 
     expect(kept('No suspenda ni tome ibuprofeno 400 mg, una tableta.', 'ibuprofeno 400 mg, una tableta')).toEqual([]); // prettier-ignore
   });
 });
+
+describe('ronda 2 de la revisión clínica (AS-476, AS-484)', () => {
+  const line = (drug: string, quote: string, overrides: Partial<ReadLine> = {}) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote, ...overrides }); // prettier-ignore
+  const kept = (text: string, drug: string, quote = text) =>
+    backedLines({ read: [line(drug, quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 a withdrawal in the copy drops the line, with a figure, «sí», «ante» or only a pronoun; a dose limit and a real condition do not', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg cada 8 horas. Suspender el ibuprofeno de 400 mg.',
+      'Ibuprofeno 400 mg cada 8 horas. Suspender el ibuprofeno desde hoy, tiene gastritis hace 2 semanas.',
+      'Ibuprofeno 400 mg cada 8 horas. Mejor no, suspender el ibuprofeno, sí, por la gastritis.',
+      'Ibuprofeno 400 mg cada 8 horas. No dar ibuprofeno ante la gastritis.',
+      'Ibuprofeno 400 mg cada 8 horas. Mejor no, lo suspendemos por la gastritis.',
+    ]) {
+      expect(kept(text, 'Ibuprofeno'), text).toEqual([]);
+    }
+    expect(kept('Ibuprofeno 400 mg cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
+    expect(kept('Ibuprofeno 400 mg cada 8 horas. Suspender ibuprofeno y acudir si presenta ronchas.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-476 a denial of another clause, a condition, or «no olvide», «no deje», «nunca suspender» do not drop the medicine of the sentence', () => {
+    for (const [text, drug] of [
+      [
+        'No olvide tomar amoxicilina 500 mg cada 8 horas por 7 días.',
+        'Amoxicilina',
+      ],
+      ['Si no mejora, paracetamol 500 mg cada 8 horas.', 'Paracetamol'],
+      ['Suspender ibuprofeno, paracetamol 500 mg cada 8 horas.', 'Paracetamol'],
+      [
+        'Por alergia a penicilina, azitromicina 500 mg al día por 3 días.',
+        'Azitromicina',
+      ],
+      ['No deje la metformina 850 mg cada 12 horas.', 'Metformina'],
+      ['Sin falta metformina 850 mg cada 12 horas.', 'Metformina'],
+    ] as const) {
+      expect(kept(text, drug), text).toHaveLength(1);
+    }
+    for (const second of [
+      'Nunca suspender la levotiroxina.',
+      'No se debe suspender la levotiroxina.',
+      'No olvidar la levotiroxina.',
+    ]) {
+      const text = `Levotiroxina 50 mcg, una tableta al día. ${second}`;
+      expect(kept(text, 'Levotiroxina'), text).toHaveLength(1);
+    }
+  });
+
+  it('AS-484 a warning that says to come or go to the emergency is kept, whatever visit or exam it names', () => {
+    const sentences = [
+      'Acudir de inmediato por dificultad para respirar, no espere hasta la próxima cita.',
+      'Acudir a emergencia por sangrado abundante, sin esperar el control en 3 días.',
+      'Acudir a emergencia con fiebre mayor a 39 grados o rigidez de nuca, no esperar al control en 3 días.',
+      'Acudir al laboratorio de emergencia del hospital con dolor de pecho.',
+    ];
+    const plan = sentences.join(' ');
+    const [warnings] = backedAdvice({ read: { warningSigns: sentences, recommendations: [] }, cleared: plan, sections: [{ key: 'planTratamiento', text: plan }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual(sentences);
+  });
+});

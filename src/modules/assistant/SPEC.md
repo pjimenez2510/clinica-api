@@ -4464,6 +4464,36 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Guion L02 (23-10-2026): el resumen del médico retiraba el «No, a
   > ninguno» del paciente.
 
+- **Revisión clínica, ronda 2 (23-10-2026), sobre AS-476, AS-480, AS-484
+  y AS-485** — DEBERÁ cumplirse además:
+  - AS-476, receta: otra oración de la copia lo retira si lo niega o dice
+    «suspender/retirar/cancelar», «mejor no» o «no se lo doy» —también sin
+    nombrarlo: «lo suspendemos»—, salvo un límite de dosis («más seguido que
+    cada 6 horas», «máximo») o una condición real («si» sin tilde, «en caso
+    de»); «sí» y «ante» no son condición. En su propia oración solo cuenta
+    la negación de su cláusula («Si no mejora, paracetamol…», «Por alergia a
+    penicilina, azitromicina…» se proponen), y «no olvide», «no deje»,
+    «nunca suspender», «no se debe suspender» y «sin falta» dicen que se
+    siga tomando.
+  - AS-476, problemas: una oración de la copia que descarta («descart…»)
+    por una palabra propia de su nombre (no «infección», «enfermedad»,
+    «aguda»…) o por pronombre («la descartamos») lo retira; también la
+    negación en su propia cláusula («Se descarta neumonía.»).
+  - AS-476, exámenes: una oración de la copia que lo cancela, dice que ya
+    se hizo o que no hace falta («mejor cancelamos», «ya se la hizo», «no
+    hace falta», «ya la trae») lo retira.
+  - AS-480: el motivo oído en Signos se cree solo si cada palabra con
+    contenido —también las cortas y las siglas: «HTA», «tos»— está en su
+    línea («me duele» vale por «dolor»).
+  - AS-484: un signo de alarma que dice cuándo o que hay que acudir
+    («acudir», «regresar», «emergencia», «de inmediato») NO DEBERÁ
+    descartarse aunque nombre la próxima visita, un examen o el laboratorio.
+  - AS-485: entre la pregunta general y «No, a ninguno» solo puede haber la
+    aclaración del propio médico («Se lo pregunto…»); cualquier otra
+    respuesta («Al diclofenaco.», «La sulfa, doctor.») la deja fuera, y una
+    reacción dicha después («me dio asma», «me salieron manchas», «se me
+    cerró la garganta») la retira.
+
 ---
 
 ## Códigos de error nuevos

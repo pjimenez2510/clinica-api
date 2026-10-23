@@ -473,3 +473,36 @@ describe('AS-485 «sin alergias» as the guion L02 says it', () => {
     expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'No es alérgico a ningún medicamento, pero la amoxicilina le dio ronchas.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
   });
 });
+
+describe('AS-485 ronda 2: nothing but the physician’s own clarification between the question and «No, a ninguno»', () => {
+  const read = (texts: string[], answered: Partial<ChartAnswer>) => reading(texts, answered).kept.map((each) => each.text); // prettier-ignore
+  it('AS-485 a medicine or a reaction said after the question keeps «Sin alergias» out', () => {
+    for (const [before, answer] of [
+      ['¿Es alérgico a algún medicamento? Al diclofenaco.', 'No, a ninguno.'],
+      [
+        '¿Es alérgico a algún medicamento? Eh, la sulfa, doctor.',
+        'No, a ninguno.',
+      ],
+      [
+        '¿Es alérgica a algún medicamento? Una vez con el ibuprofeno se me cerró la garganta.',
+        'Nada.',
+      ],
+      [
+        '¿Es alérgico a algún medicamento? Con la amoxicilina me salieron manchas en todo el cuerpo.',
+        'No, a ninguno.',
+      ],
+      [
+        '¿Es alérgico a algún medicamento? La penicilina me hizo daño una vez.',
+        'No, a ninguno.',
+      ],
+    ] as const) {
+      expect(read([before, answer], { noKnownAllergies: { source: 'L2' } }), before).toEqual([]); // prettier-ignore
+    }
+    // Control: the physician’s own «se lo pregunto por…» still lets it through.
+    expect(read(['¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+  });
+
+  it('AS-485 a reaction said after the confirmation takes it back', () => {
+    expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'Entonces no es alérgico a ningún medicamento. Aunque con la aspirina me dio asma.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+  });
+});

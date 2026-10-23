@@ -655,6 +655,11 @@ describe('readDraft — the reason heard in Signos (AS-480)', () => {
       unsaid: true,
     });
     expect(phrase('Control.')).toMatchObject({ unsaid: false, heardIn: 'preparation' }); // prettier-ignore
+    // Ronda 2 (m1): short words and acronyms count too; «duele» is «dolor».
+    expect(phrase('Control de HTA.')).toMatchObject({ unsaid: true });
+    expect(phrase('Tos.')).toMatchObject({ unsaid: true });
+    const throat = preparationOf([{ startMs: 0, endMs: 3_000, text: 'Me duele la garganta desde ayer.' }]); // prettier-ignore
+    expect(readDraft({ sections: [{ section: 'motivoConsulta', segments: [{ text: 'Dolor de garganta.', source: 'P1' }] }], markers, preparation: throat.markers, template, restore: same, said: '' })[0]!.phrases[0]).toMatchObject({ unsaid: false }); // prettier-ignore
   });
 
   it('AS-480 nothing else of Signos reaches the note: another section drops it, and a figure is «Nadie lo dijo»', () => {
