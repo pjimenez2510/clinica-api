@@ -729,6 +729,30 @@ const SERVICES: SeedService[] = [
     taxSriCode: HEALTH_ZERO,
     selfPayAmount: '20.00',
   },
+  // AS-478. Los que piden los guiones de la evaluación (L03, L04) y la
+  // atención primaria de control: hasta hoy no existían. Precio de ejemplo,
+  // como los demás.
+  {
+    code: 'LAB-CREATININA',
+    name: 'Creatinina sérica',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '6.00',
+  },
+  {
+    code: 'LAB-ELECTROLITOS',
+    name: 'Electrolitos (sodio, potasio y cloro)',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '12.00',
+  },
+  {
+    code: 'LAB-MICROALBUMINURIA',
+    name: 'Microalbuminuria',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '15.00',
+  },
 
   // ── Imagen ───────────────────────────────────────────────────────────────
   {
@@ -1155,6 +1179,10 @@ const ANALYTES: SeedAnalyte[] = [
       ['UREA', 'Urea', 'mg/dL', 0],
       ['CREATININA', 'Creatinina', 'mg/dL', 2],
       ['ACIDO-URICO', 'Ácido úrico', 'mg/dL', 1],
+      ['SODIO', 'Sodio', 'mmol/L', 0],
+      ['POTASIO', 'Potasio', 'mmol/L', 1],
+      ['CLORO', 'Cloro', 'mmol/L', 0],
+      ['MICROALBUMINA', 'Microalbúmina en orina', 'mg/L', 1],
     ] as const
   ).map(([code, name, unit, decimals]): SeedAnalyte => ({
     code,
@@ -1335,6 +1363,27 @@ const EXAMS: SeedExam[] = [
         'HECES',
         'Heces',
         ['INFORME'],
+      ],
+      [
+        'LAB-CREATININA',
+        'Creatinina sérica',
+        'BIOQUÍMICA',
+        'Suero',
+        ['CREATININA'],
+      ],
+      [
+        'LAB-ELECTROLITOS',
+        'Electrolitos (sodio, potasio y cloro)',
+        'BIOQUÍMICA',
+        'Suero',
+        ['SODIO', 'POTASIO', 'CLORO'],
+      ],
+      [
+        'LAB-MICROALBUMINURIA',
+        'Microalbuminuria',
+        'ORINA',
+        'Orina',
+        ['MICROALBUMINA'],
       ],
       [
         'IMG-RX-SIMPLE',
@@ -1638,6 +1687,8 @@ async function ensureExamAnalyte(
 async function writeExams(
   tx: Client,
   serviceIdByCode: ReadonlyMap<string, string>,
+  /** AS-478. `db:seed:exams` leaves out what the base does not have; the whole seed never does. */
+  only: ReadonlySet<string> | null = null,
 ): Promise<{
   analytes: number;
   ranges: number;
@@ -1658,6 +1709,7 @@ async function writeExams(
   }
 
   for (const exam of EXAMS) {
+    if (only !== null && !only.has(exam.serviceCode)) continue;
     const serviceId = serviceIdByCode.get(exam.serviceCode);
     if (!serviceId) {
       throw new Error(
@@ -1694,6 +1746,23 @@ async function writeExams(
 }
 
 /**
+ * AS-482. What the clinic's seed makes orderable to the assistant —its
+ * laboratory and imaging exams, as `orderableExams` reads them—, for the
+ * harness to measure the guiones against the catalogue the product has.
+ */
+export function seededOrderableExams(): {
+  code: string;
+  name: string;
+  category: 'LABORATORY' | 'IMAGING';
+}[] {
+  return EXAMS.flatMap((exam) => {
+    const kind = SERVICES.find((service) => service.code === exam.serviceCode)?.kind; // prettier-ignore
+    if (kind !== 'LAB_EXAM' && kind !== 'IMAGING') return [];
+    return [{ code: exam.serviceCode, name: exam.name, category: kind === 'LAB_EXAM' ? ('LABORATORY' as const) : ('IMAGING' as const) }]; // prettier-ignore
+  });
+}
+
+/**
  * AS-478. The seeded services of laboratory and imaging that are not exams:
  * empty, or the assistant hears one and has nothing to offer. For the test.
  */
@@ -1710,8 +1779,8 @@ export function servicesWithoutExam(): string[] {
  * AS-478. `pnpm db:seed:exams`: ONLY the analytes and the exams, on the
  * services already in the base —no tax, payer, service nor price is
  * touched—. Same rule as the whole seed: what is missing is created, nothing
- * is overwritten. A seeded exam whose service the base does not have is
- * skipped and said.
+ * is overwritten. A seeded exam whose service the base does not have, or
+ * that the clinic renamed, is skipped and said.
  */
 export async function seedExamCatalogue(prisma: PrismaClient): Promise<void> {
   const codes = EXAMS.map((exam) => exam.serviceCode);
@@ -1720,23 +1789,25 @@ export async function seedExamCatalogue(prisma: PrismaClient): Promise<void> {
     where: { code: { in: codes } },
     select: { id: true, code: true, name: true },
   });
-  const missing = codes.filter(
-    (code) => !found.some((row) => row.code === code),
-  );
-  const renamed = found.filter((row) => SERVICES.find((each) => each.code === row.code)?.name !== row.name); // prettier-ignore
-  if (missing.length > 0 || renamed.length > 0) {
-    throw new Error(
-      `No se siembra nada: faltan los servicios ${missing.join(', ') || '—'} o la clínica los renombró (${renamed.map((row) => row.code).join(', ') || '—'})`,
-    );
-  }
+  // The clinic's own: a service it renamed is its own exam, never seeded over.
+  const usable = found.filter((row) => SERVICES.find((each) => each.code === row.code)?.name === row.name); // prettier-ignore
+  const left = codes.filter((code) => !usable.some((row) => row.code === code));
   const counts = await prisma.$transaction(
-    (tx) => writeExams(tx, new Map(found.map((row) => [row.code, row.id]))),
+    (tx) =>
+      writeExams(
+        tx,
+        new Map(usable.map((row) => [row.code, row.id])),
+        new Set(usable.map((row) => row.code)),
+      ),
     { timeout: 120_000, maxWait: 30_000 },
   );
   const after = await prisma.serviceExam.count();
   console.log(
     `Catálogo de exámenes: ${counts.exams} exámenes y ${counts.analytes} determinaciones garantizados; ` +
-      `${after - before} fichas de examen nuevas. Nada más se tocó.`,
+      `${after - before} fichas de examen nuevas. Nada más se tocó.` +
+      (left.length > 0
+        ? `\n  Sin sembrar, porque la base no tiene el servicio o la clínica lo renombró: ${left.join(', ')}.`
+        : ''),
   );
 }
 

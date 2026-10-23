@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   seedBilling,
@@ -24,7 +24,10 @@ beforeEach(() => {
   prisma = db();
 });
 
-const SEVEN = [
+const SEEDED = [
+  'LAB-CREATININA',
+  'LAB-ELECTROLITOS',
+  'LAB-MICROALBUMINURIA',
   'LAB-TSH',
   'LAB-HBA1C',
   'LAB-PERFIL-LIPIDICO',
@@ -48,12 +51,12 @@ describe('AS-478 los exámenes que la semilla cobra, ordenables', () => {
     expect(servicesWithoutExam()).toEqual([]);
   });
 
-  it('AS-478 la semilla completa deja los siete con su ficha y sus determinaciones', async () => {
+  it('AS-478 la semilla completa deja los diez con su ficha y sus determinaciones', async () => {
     await seedSpecialties(prisma);
     await seedBilling(prisma);
 
-    const exams = await examsOf(SEVEN);
-    expect(exams.map((each) => each.service.code).sort()).toEqual([...SEVEN].sort()); // prettier-ignore
+    const exams = await examsOf(SEEDED);
+    expect(exams.map((each) => each.service.code).sort()).toEqual([...SEEDED].sort()); // prettier-ignore
     for (const exam of exams) {
       expect(exam._count.analytes, exam.service.code).toBeGreaterThan(0);
     }
@@ -93,13 +96,33 @@ describe('AS-478 los exámenes que la semilla cobra, ordenables', () => {
     expect(await prisma.service.findMany({ orderBy: { id: 'asc' } })).toEqual(servicesBefore); // prettier-ignore
   });
 
-  it('AS-478 db:seed:exams no siembra nada si falta un servicio o la clínica lo renombró', async () => {
+  it('AS-478 db:seed:exams omite, y lo dice, el servicio que la base no tiene o que la clínica renombró; el resto sí', async () => {
     await seedSpecialties(prisma);
     await seedBilling(prisma);
+    const unlink = async (code: string) => {
+      const service = await prisma.service.findUniqueOrThrow({
+        where: { code },
+      });
+      await prisma.serviceExamAnalyte.deleteMany({
+        where: { serviceId: service.id },
+      });
+      await prisma.serviceExam.delete({ where: { serviceId: service.id } });
+      return service;
+    };
+    await unlink('LAB-TSH');
+    await unlink('LAB-HBA1C');
+    const created = await unlink('LAB-CREATININA');
     await prisma.service.update({ where: { code: 'LAB-TSH' }, data: { name: 'TSH ultrasensible' } }); // prettier-ignore
-    const before = await prisma.serviceExam.count();
+    // A base from before the creatinine existed.
+    await prisma.price.deleteMany({ where: { serviceId: created.id } });
+    await prisma.service.delete({ where: { id: created.id } });
+    const said = vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
-    await expect(seedExamCatalogue(prisma)).rejects.toThrow(/LAB-TSH/);
-    expect(await prisma.serviceExam.count()).toBe(before);
+    await seedExamCatalogue(prisma);
+
+    expect(await examsOf(['LAB-TSH'])).toEqual([]);
+    expect(await examsOf(['LAB-HBA1C'])).toHaveLength(1);
+    expect(said.mock.calls.flat().join(' ')).toMatch(/LAB-TSH, .*LAB-CREATININA|LAB-CREATININA.*LAB-TSH/s); // prettier-ignore
+    said.mockRestore();
   });
 });
