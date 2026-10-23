@@ -283,7 +283,11 @@ export function backedLines(input: {
     // AS-476. A quote of two sentences: the one that names the medicine.
     const head = headWord(drug);
     const denied = (sentence: string) => deniedBefore(sentence, [head], NOT_PRESCRIBED); // prettier-ignore
-    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED, denied); // prettier-ignore
+    // Another sentence of the copy withdraws it only with no figure and no
+    // condition: «No administrar … más seguido que cada 6 horas» is a limit,
+    // «Suspender … si presenta ronchas» a conditional stop (L08 con ruido).
+    const withdrawn = (sentence: string) => denied(sentence) && !/\d|\b(?:si|en caso de|ante)\b/.test(foldText(sentence)); // prettier-ignore
+    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED, withdrawn); // prettier-ignore
     // Revisión clínica G2: a denial in the medicine's own sentence, before it.
     if (!located || denied(located.sentence)) continue;
     const restored: ReadLine = {

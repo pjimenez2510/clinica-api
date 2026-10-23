@@ -903,6 +903,9 @@ describe('a medicine the same copy takes back (AS-476, revisión clínica G2)', 
     }
     // Control: the same line, prescribed.
     expect(kept('Ibuprofeno 400 mg, una tableta. Tomar con comida.', 'Ibuprofeno 400 mg, una tableta. Tomar con comida.')).toHaveLength(1); // prettier-ignore
+    // L08 con ruido: a dose limit or a conditional stop is no withdrawal.
+    expect(kept('Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.', 'Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.')).toHaveLength(1); // prettier-ignore
+    expect(kept('Ibuprofeno 400 mg, una tableta. Suspender ibuprofeno y acudir si presenta ronchas.', 'Ibuprofeno 400 mg, una tableta. Suspender ibuprofeno y acudir si presenta ronchas.')).toHaveLength(1); // prettier-ignore
     // M2: «no suspenda ni tome» still denies what follows.
     expect(kept('No suspenda ni tome ibuprofeno 400 mg, una tableta.', 'ibuprofeno 400 mg, una tableta')).toEqual([]); // prettier-ignore
   });

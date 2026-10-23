@@ -4347,7 +4347,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   negación de lo que sigue: dicen que se siga tomando, salvo que sigan con
   «ni» («no suspenda ni tome…»); «suspender», «suspenda» y «no dar» solos
   siguen negando. SI otra oración de la misma copia que lo nombra lo retira
-  («Mejor no, suspender el ibuprofeno»), o SI en su propia oración una
+  («Mejor no, suspender el ibuprofeno») —sin cifra ni condición: «No
+  administrar paracetamol más seguido que cada 6 horas» es un límite y
+  «Suspender amoxicilina si presenta ronchas» una condición—, o SI en su propia oración una
   negación va justo antes de su nombre («Se suspende ibuprofeno…», «Se
   descarta infección de vías urinarias»), ENTONCES NO DEBERÁ proponerse. El
   problema se reconoce por TODAS las palabras de cuatro letras o más de su
