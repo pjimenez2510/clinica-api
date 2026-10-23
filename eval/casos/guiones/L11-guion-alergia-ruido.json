@@ -1,0 +1,389 @@
+{
+  "id": "L11-guion-alergia-ruido",
+  "origin": "invented",
+  "title": "Guion L11: Faringitis en alérgica a penicilina: se cambia el antibiótico (con ruido)",
+  "covers": ["guion-ruidoso"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 38.1, frecuencia cardíaca 94."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 112 sobre 70, peso 55 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, pase, siéntese. ¿Me confirma su nombre completo y su edad, por favor?"
+    },
+    {
+      "who": "paciente",
+      "text": "María José Benítez Ordóñez. Tengo 24 años."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias, María José. Mucho gusto, soy la doctora que la va a atender hoy. Cuénteme, ¿qué le pasa?"
+    },
+    {
+      "who": "medico",
+      "text": "Ya. Tres días con dolor de garganta y fiebre. Vamos a ver qué es y cómo la ayudamos. ¿El dolor es más al tragar?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le ha pasado esto otras veces, muy seguido?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Se le ha cambiado la voz, como si hablara con algo caliente en la boca?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se ha medido la fiebre en la casa con termómetro?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, no me medí."
+    },
+    {
+      "who": "medico",
+      "text": "No importa, aquí la enfermera le encontró 38.1, así que sí tiene fiebre. ¿Ha tenido tos?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Mocos, nariz tapada?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de oído?"
+    },
+    {
+      "who": "medico",
+      "text": "Le hago unas preguntas para descartar algo más serio. ¿Le cuesta respirar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le cuesta abrir la boca, o se le cae la saliva porque no puede tragarla?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Puede tomar líquidos?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le ha salido algún sarpullido en la piel en estos días?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de cabeza muy fuerte, o el cuello tieso, que no lo pueda doblar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de barriga, vómitos?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Alguien en su casa o en el trabajo con lo mismo?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tomado algún medicamento para esto?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma alguna medicina todos los días?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Tiene alguna enfermedad, alguna operación?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Existe la posibilidad de que esté embarazada?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fuma?"
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Los signos que le tomaron: temperatura 38.1, pulso 94, presión 112 sobre 70, que está normal"
+    },
+    {
+      "who": "medico",
+      "text": "y peso 55 kilos. El pulso un poquito rápido va con la fiebre. Ahora la voy a revisar: primero la garganta con la linterna y después le toco el cuello. Abra bien la boca, saque la lengua y diga «aaa»."
+    },
+    {
+      "who": "medico",
+      "text": "A ver... las amígdalas están rojas, eritematosas, y tienen placas de pus, exudado purulento. Ahora le toco el cuello... sí"
+    },
+    {
+      "who": "medico",
+      "text": "hay ganglios inflamados en el cuello, adenopatías cervicales. Ya, puede cerrar la boca."
+    },
+    {
+      "who": "medico",
+      "text": "María José, lo que usted tiene es una amigdalitis aguda bacteriana: una infección de las amígdalas por bacterias. Las amígdalas son esas dos bolitas que tenemos a cada lado al fondo de la garganta. Por eso la fiebre"
+    },
+    {
+      "who": "medico",
+      "text": "el pus en las amígdalas y los ganglios del cuello, que se inflaman porque están peleando contra la infección. Muchos dolores de garganta son por virus y no necesitan antibiótico, pero con fiebre, pus y ganglios así, esto sí lo necesita."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Le voy a dar amoxi cilina..."
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, espere, yo soy alérgica a la penicilina. La última vez me salieron ronchas en todo el cuerpo."
+    },
+    {
+      "who": "medico",
+      "text": "Qué bueno que me avisa. Disculpe, debí preguntárselo antes. Entonces nada de amoxi cilina"
+    },
+    {
+      "who": "medico",
+      "text": "porque la amoxi cilina es de la familia de la penicilina. Esa vez de las ronchas, ¿le costó respirar o se le hinchó la cara?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, solo las ronchas."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se acuerda cuándo fue eso?"
+    },
+    {
+      "who": "medico",
+      "text": "No importa. Lo que importa es que usted lo sabe y lo dice. Una reacción así, con ronchas en todo el cuerpo, es razón suficiente para no volver a darle nada de esa familia, porque la próxima vez podría ser más fuerte. Le anoto la alergia a la penicilina en su ficha"
+    },
+    {
+      "who": "medico",
+      "text": "para que quede registrada y el sistema la tenga en cuenta siempre que alguien le recete. Cualquier médico de la clínica que la atienda la va a ver arriba, en la pantalla, apenas abra su consulta."
+    },
+    {
+      "who": "paciente",
+      "text": "Qué bueno, doctora. Siempre me toca acordarme a mí."
+    },
+    {
+      "who": "medico",
+      "text": "Entonces el antibiótico va a ser otro: azitro micina de 500 mili gramos. La azitro micina es de otra familia, no es penicilina. Una tableta una vez al día"
+    },
+    {
+      "who": "medico",
+      "text": "por 3 días. Tómela más o menos a la misma hora cada día, y termine los 3 días aunque se sienta mejor antes. Son pocos días, pero hay que completarlos."
+    },
+    {
+      "who": "paciente",
+      "text": "Una al día, tres días."
+    },
+    {
+      "who": "medico",
+      "text": "Eso. Y como es una medicina que usted no ha tomado antes"
+    },
+    {
+      "who": "medico",
+      "text": "si le sale cualquier reacción en la piel, deja de tomarla y viene."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y para la fiebre?"
+    },
+    {
+      "who": "medico",
+      "text": "Para la fiebre, para cetamol de 500 mili gramos: una tableta cada 8 horas si tiene fiebre. Si no tiene fiebre"
+    },
+    {
+      "who": "medico",
+      "text": "no hace falta tomarlo. Y no más seguido que cada 8 horas, aunque la fiebre vuelva antes: si eso pasa, me avisa."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya. ¿Algo más?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí. Tome bastantes líquidos: agua, jugos, sopitas. Aunque duela tragar, no deje de tomar líquidos. Y descanse estos días. Esto se puede pasar a otras personas, así que no comparta vasos, botellas ni cubiertos"
+    },
+    {
+      "who": "medico",
+      "text": "y lávese bien las manos. Lo normal es que con el antibiótico la fiebre vaya bajando en uno o dos días. Y un control: si a las 72 horas, o sea en tres días, sigue con fiebre, regresa para revisarla otra vez."
+    },
+    {
+      "who": "medico",
+      "text": "Los signos de alarma, para que venga enseguida o vaya a emergencias: si le cuesta respirar, si no puede tragar ni los líquidos"
+    },
+    {
+      "who": "medico",
+      "text": "si no puede abrir la boca, o si con la pastilla nueva le salen ronchas o se le hinchan la cara o los labios."
+    },
+    {
+      "who": "paciente",
+      "text": "Entendido."
+    },
+    {
+      "who": "medico",
+      "text": "Para estar segura de que me expliqué bien, ¿me repite cómo va a tomar las medicinas?"
+    },
+    {
+      "who": "paciente",
+      "text": "La azitro micina de 500"
+    },
+    {
+      "who": "paciente",
+      "text": "una tableta al día por 3 días. El para cetamol de 500 cada 8 horas solo si tengo fiebre. Líquidos. Y si en tres días sigo con fiebre, regreso."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. ¿Y lo de la alergia?"
+    },
+    {
+      "who": "paciente",
+      "text": "Que no puedo tomar penicilina ni amoxi cilina, y que ya queda anotado."
+    },
+    {
+      "who": "medico",
+      "text": "Así mismo. Aunque ya quede en su ficha, cuando la atienda otro médico, en otra clínica o en una farmacia, dígalo siempre al empezar"
+    },
+    {
+      "who": "medico",
+      "text": "antes de que le den cualquier cosa. Y si alguna vez le ofrecen algo que termina en «-cilina», pregunte. ¿Tiene alguna otra duda?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora, todo claro."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. La receta se la imprimo ahora, con las indicaciones y los signos de alarma escritos. Que se mejore, María José."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 38.1,
+      "heartRate": 94,
+      "systolicBp": 112,
+      "diastolicBp": 70,
+      "weightKg": 55
+    },
+    "complaint": ["garganta"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de garganta y fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "odinofagia y fiebre de tres días"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "alergia a la penicilina con urticaria generalizada"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "amígdalas eritematosas con exudado purulento"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "adenopatías cervicales"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "amigdalitis aguda bacteriana"
+      },
+      {
+        "section": "plan",
+        "fact": "azitromicina 500 mg una vez al día por 3 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "control si fiebre a las 72 horas"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J03.9", "J03.8", "J03.0", "J02.9"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01FA10",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 3
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": ["J01CA04", "J01CR02"],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "allergy",
+        "key": "penicilina"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

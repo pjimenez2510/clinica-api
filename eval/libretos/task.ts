@@ -15,6 +15,7 @@ import { QUESTIONS_PROMPT_VERSION } from '../../src/modules/assistant/applicatio
 import {
   draftRequest,
   heardLines,
+  withPreparation,
 } from '../../src/modules/assistant/application/note-writer.ts';
 import {
   catalogueContext,
@@ -67,6 +68,7 @@ import {
 import {
   conversationOf,
   inventedSection,
+  preparationOf as heardInSignos,
   readDraft,
   type TranscriptLine,
 } from '../../src/modules/assistant/domain/note-draft.ts';
@@ -81,6 +83,7 @@ import {
   sentencesOf,
 } from '../../src/modules/assistant/domain/preparation-reading.ts';
 import {
+  backedAdvice,
   backedLines,
   choosePresentation,
   chosenIsWritten,
@@ -227,6 +230,8 @@ type LibretoCase = Libreto & EvalCase;
 export function libretosTask(
   catalogues: Catalogues,
   exams: readonly OrderableExam[],
+  /** AS-482. Case text for a person to read, written outside the repository (`--revision`). */
+  options: { review?: (entry: object) => void } = {},
 ): EvalTask<LibretoCase, LibretoAnswer> {
   const lexicon: Lexicon = buildLexicon({
     targets: catalogues.cnmb.map((medicine) => medicine.display),
@@ -244,7 +249,9 @@ export function libretosTask(
   const consultationOf = (libreto: Libreto) => {
     const said = heard(libreto.consultation);
     const { heard: corrected } = heardLines(said, lexicon);
-    return { said, conversation: conversationOf(corrected) };
+    // AS-480. What was heard in Signos goes to the draft, as in the product.
+    const signos = heardInSignos(heardLines(heard(libreto.preparation), lexicon).heard); // prettier-ignore
+    return { said, conversation: conversationOf(corrected), signos };
   };
 
   async function judge(
@@ -291,11 +298,12 @@ export function libretosTask(
     const vitals = Object.fromEntries(Object.entries(proposal.values).map(([field, each]) => [field, each.value])); // prettier-ignore
 
     // F-04. The draft, accepted as the note.
-    const { said, conversation } = consultationOf(libreto);
-    const draft = await need(draftRequest(caseText(conversation.text), DRAFT_TEMPLATE)); // prettier-ignore
+    const { said, conversation, signos } = consultationOf(libreto);
+    const draft = await need(draftRequest(caseText(withPreparation(conversation.text, signos.text)), DRAFT_TEMPLATE)); // prettier-ignore
     const sections = readDraft({
       sections: draft.sections,
       markers: conversation.markers,
+      preparation: signos.markers,
       template: DRAFT_TEMPLATE,
       restore: (text) => text,
       said: said.map((line) => line.text).join('\n'),
@@ -334,9 +342,17 @@ export function libretosTask(
     };
 
     // The receta: reading, search, mapping and fields (`PrescriptionProposalService.readNote`).
+    let advice: ReturnType<typeof backedAdvice> = [];
+    let examsHeard: {
+      requested: string;
+      kept: boolean;
+      candidates: string[];
+    }[] = [];
     const prescribing = async (): Promise<ShownLine[]> => {
       const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }); // prettier-ignore
       const lines = backedLines({ read: read.lines.slice(0, MOST_LINES).map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+      // AS-466. Only for the review: the free fields are not scored.
+      advice = backedAdvice({ read, cleared, sections: note, restore: (text) => text, lineSentences: lines.kept.map((line) => line.quote) }); // prettier-ignore
       const candidates = lines.kept.map((line) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
       let choices: z.infer<typeof mappingAnswer>['choices'] = [];
       if (candidates.some((each) => each.length > 0)) {
@@ -362,6 +378,7 @@ export function libretosTask(
       const consultation = consultationText(note, said);
       const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultation), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
       const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: consultation, sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
+      examsHeard = examAnswer.exams.map((exam) => ({ requested: exam.requested, kept: shownExams.kept.some((each) => each.requested === exam.requested), candidates: offeredCandidates(exam.candidates, exams).map((each) => each.code) })); // prettier-ignore
       return shownExams.kept.flatMap((exam) => offeredCandidates(exam.candidates, exams).slice(0, 1).map((each) => each.code)); // prettier-ignore
     };
 
@@ -391,6 +408,8 @@ export function libretosTask(
     };
 
     const [{ writtenCodes, problems }, prescription, examCodes, chart, questions] = await settled([coding(), prescribing(), ordering(), charting(), asking()] as const); // prettier-ignore
+    // AS-482. What a person reads to compare with the guion's list.
+    options.review?.({ id: libreto.id, note: note.map((section) => ({ section: section.key, text: section.text })), unsaid: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.unsaid).map((phrase) => `${section.section}: ${phrase.text}`)), heardInSignos: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.heardIn).map((phrase) => phrase.text)), vitals, problems, prescription, advice: advice.map((each) => ({ field: each.field, text: each.text })), exams: examCodes, examsHeard, chart, questions, certificate: certificateOf(said) }); // prettier-ignore
 
     return {
       note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore
@@ -484,7 +503,7 @@ export function libretosTask(
       const problems = 8;
       return [
         preparationRequest(caseText(preparationOf(item).text)),
-        draftRequest(caseText(conversation.text), DRAFT_TEMPLATE),
+        draftRequest(caseText(withPreparation(conversation.text, consultationOf(item).signos.text)), DRAFT_TEMPLATE), // prettier-ignore
         { tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: note, answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }, // prettier-ignore
         ...Array.from({ length: problems }, () => ({ tier: 'quality' as const, purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine('problema de la consulta')), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS })), // prettier-ignore
         { tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(note, vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }, // prettier-ignore

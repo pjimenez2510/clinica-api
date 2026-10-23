@@ -1,0 +1,402 @@
+{
+  "id": "L03-guion-presion",
+  "origin": "invented",
+  "title": "Guion L03: Hipertensión en control, se añade amlodipina",
+  "covers": ["guion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Don Luis, presión 152 sobre 96."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Frecuencia cardíaca 72, peso 84 kilos, talla 170."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Perímetro abdominal 102."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, don Luis. Siéntese, por favor. Le cuento: tengo un asistente que escucha la consulta y me ayuda a escribir la nota; yo la reviso y la firmo. ¿Me autoriza a grabar la conversación?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctor, está bien."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias. ¿Me confirma su nombre completo y su edad?"
+    },
+    {
+      "who": "paciente",
+      "text": "Luis Alberto Guamán Tenesaca, 58 años."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien, don Luis. Cuénteme, ¿cómo ha estado?"
+    },
+    {
+      "who": "paciente",
+      "text": "Vengo al control de la presión, doctor. He estado más o menos."
+    },
+    {
+      "who": "medico",
+      "text": "¿Más o menos por qué? Cuénteme con calma, que para eso estamos."
+    },
+    {
+      "who": "paciente",
+      "text": "Es que la presión no me baja, doctor. Eso me tiene preocupado."
+    },
+    {
+      "who": "medico",
+      "text": "Le entiendo, y hace bien en venir. Vamos a revisarlo juntos. ¿Se ha estado tomando la presión en la casa?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien, eso nos ayuda mucho. Desde la última consulta, ¿ha tenido que ir a emergencias por la presión, o ha estado enfermo de otra cosa?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y cuánto le sale la presión en casa?"
+    },
+    {
+      "who": "paciente",
+      "text": "En la casa me sale 150, 155."
+    },
+    {
+      "who": "medico",
+      "text": "Ya veo, 150, 155 de la alta. Está por encima de lo que queremos. Y aquí, enfermería le tomó 152 sobre 96, o sea que coincide con lo de su casa. ¿Qué medicación toma para la presión?"
+    },
+    {
+      "who": "paciente",
+      "text": "El losartán de 50, todas las mañanas. No me lo salto."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien, eso es importante, que la tome todos los días. O sea, losartán de 50 miligramos cada mañana, sin saltarse. Entonces no es que la pastilla se le olvide: es que con esa sola ya no alcanza. ¿Toma algo más, alguna otra pastilla, algo para el dolor, algo natural?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor, nada más."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora le voy a preguntar por algunas molestias que a veces da la presión alta. ¿Ha tenido dolor de cabeza?"
+    },
+    {
+      "who": "paciente",
+      "text": "A veces, en la nuca."
+    },
+    {
+      "who": "medico",
+      "text": "Dolor de cabeza en la nuca, de vez en cuando. Es una molestia frecuente cuando la presión anda alta. ¿Ha sido un dolor muy fuerte, el peor de su vida, o con vómito?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de pecho?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le falta el aire al caminar o al acostarse?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se le hinchan los pies?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha visto borroso, o ha sentido debilidad o adormecimiento de un lado del cuerpo, dificultad para hablar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada de eso."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. ¿Tiene alguna otra enfermedad, azúcar, colesterol, algún problema de riñón?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "No se preocupe, para eso le voy a pedir unos exámenes. ¿Y en su familia, alguien con problemas del corazón?"
+    },
+    {
+      "who": "paciente",
+      "text": "Mi papá murió de un infarto a los 60 años."
+    },
+    {
+      "who": "medico",
+      "text": "Lo siento mucho, don Luis. Su papá falleció de un infarto a los 60 años. Eso es importante, porque nos obliga a cuidarle más el corazón a usted. ¿Alguien más en la familia con presión alta, azúcar o derrames?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Está bien. ¿Fuma?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma alcohol?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y la sal? ¿Le pone sal a la comida ya servida?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctor, lo normal."
+    },
+    {
+      "who": "medico",
+      "text": "Ya, luego le explico eso. Le cuento lo demás que tomó enfermería: frecuencia cardíaca 72, peso 84 kilos, talla 1,70 y perímetro abdominal 102 centímetros. Ahora lo voy a examinar. Desabróchese la camisa, por favor."
+    },
+    {
+      "who": "medico",
+      "text": "Respire normal... Corazón rítmico, ruidos cardíacos sin soplos. Respire hondo por la boca... Pulmones limpios. Ahora los pies... No hay edemas en miembros inferiores, no hay hinchazón. Ya puede abrocharse."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias. Doctor, ¿y qué tal estoy?"
+    },
+    {
+      "who": "medico",
+      "text": "Siéntese tranquilo, que le explico todo. El examen salió bien; lo que no está bien es la cifra de la presión."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, eso es lo que me preocupa."
+    },
+    {
+      "who": "medico",
+      "text": "Es normal que le preocupe, y tiene solución."
+    },
+    {
+      "who": "medico",
+      "text": "Le explico. Usted tiene hipertensión arterial, presión alta. Aunque toma el losartán todos los días, la presión sigue en 150, 155, tanto en su casa como aquí. Eso quiere decir que su hipertensión no está controlada: la pastilla sola ya no le alcanza. El corazón suena bien y no tiene hinchazón, eso es bueno. Pero con la presión alta por mucho tiempo se cansan el corazón, el riñón y las arterias, y con el antecedente de su papá, queremos bajarla."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Tengo que cambiar la pastilla?"
+    },
+    {
+      "who": "medico",
+      "text": "No la cambiamos, le sumamos otra. Siga con el losartán de 50 miligramos, una tableta al día, en la mañana, como lo viene haciendo. Y le añado amlodipina de 5 miligramos, una tableta una vez al día. Son dos pastillas que trabajan de forma distinta y se ayudan entre sí. Las dos son de uso continuo: no las deje aunque se sienta bien, porque la presión alta casi nunca avisa."
+    },
+    {
+      "who": "paciente",
+      "text": "Está bien."
+    },
+    {
+      "who": "medico",
+      "text": "Si le ayuda a no olvidarse, puede tomar las dos juntas en la mañana. Lo importante es que sea todos los días."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctor. Las dos en la mañana."
+    },
+    {
+      "who": "medico",
+      "text": "También le pido unos exámenes de sangre: creatinina, para ver el riñón; electrolitos; y perfil lipídico, que es el colesterol y los triglicéridos. Con lo de su papá, quiero saber cómo está su colesterol, y antes de seguir ajustando las pastillas quiero ver cómo está el riñón."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya. ¿Esos exámenes son en ayunas?"
+    },
+    {
+      "who": "medico",
+      "text": "El perfil lipídico sí; vaya en ayunas y en el laboratorio le confirman lo demás."
+    },
+    {
+      "who": "medico",
+      "text": "Y hay cosas que dependen de usted. Menos sal: no le ponga sal a la comida servida y evite enlatados, embutidos y snacks. Camine 30 minutos al día. Siga tomándose la presión en casa y anote los valores. Regresa a control en un mes, con los resultados de los exámenes."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Señales de alarma, don Luis: si tiene dolor de pecho, falta de aire, un dolor de cabeza muy fuerte, visión borrosa, debilidad o adormecimiento de un lado del cuerpo, o dificultad para hablar, vaya a emergencias de inmediato, no espere la cita."
+    },
+    {
+      "who": "paciente",
+      "text": "Entendido."
+    },
+    {
+      "who": "medico",
+      "text": "Le resumo: hipertensión arterial no controlada; sigue el losartán de 50, una al día; se añade la amlodipina de 5, una vez al día; creatinina, electrolitos y perfil lipídico; menos sal, caminar, y control en un mes. Para estar seguros, ¿me repite cómo va a tomar las pastillas y qué tiene que hacer?"
+    },
+    {
+      "who": "paciente",
+      "text": "El losartán de 50 en la mañana, como siempre, y la nueva, la amlodipina de 5, una al día. Me hago los exámenes, como con menos sal, camino media hora y vuelvo en un mes."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto, así mismo. ¿Alguna otra duda?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor. Gracias."
+    },
+    {
+      "who": "medico",
+      "text": "A usted, don Luis. Espere afuera, que le entregan la receta y las órdenes. Cuídese."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, hasta luego."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 152,
+      "diastolicBp": 96,
+      "heartRate": 72,
+      "weightKg": 84,
+      "heightCm": 170,
+      "abdominalCircumferenceCm": 102
+    },
+    "complaint": ["presion", "control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de presión arterial"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "presiones domiciliarias de 150 a 155"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "cefalea occipital ocasional"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "toma losartán 50 mg cada mañana"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "padre fallecido por infarto a los 60 años"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "ruidos cardíacos rítmicos sin soplos, sin edemas"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "hipertensión arterial no controlada"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar losartán 50 mg al día"
+      },
+      {
+        "section": "plan",
+        "fact": "añadir amlodipina 5 mg una vez al día"
+      },
+      {
+        "section": "plan",
+        "fact": "creatinina, electrolitos y perfil lipídico"
+      },
+      {
+        "section": "plan",
+        "fact": "dieta hiposódica, caminar y control en un mes"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["I10.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "C09CA01",
+        "form": "TABLET",
+        "concentration": "50 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      },
+      {
+        "cnmbCode": "C08CA01",
+        "form": "TABLET",
+        "concentration": "5 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-CREATININA", "LAB-ELECTROLITOS", "LAB-PERFIL-LIPIDICO"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "history",
+        "key": "infarto",
+        "history": "FAMILY",
+        "relative": "Padre"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "key": "hipertens",
+        "history": "PERSONAL"
+      }
+    ],
+    "chartNot": []
+  }
+}

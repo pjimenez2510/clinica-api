@@ -1,0 +1,375 @@
+{
+  "id": "L12-guion-resfriado",
+  "origin": "invented",
+  "title": "Guion L12: Resfriado común: pide certificado, sin antibiótico",
+  "covers": ["guion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 37.2, saturación 98."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 122 sobre 78, frecuencia 82, peso 74 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días. Pase, siéntese, por favor. Soy el doctor que le va a atender hoy. ¿Me confirma su nombre completo y su edad?"
+    },
+    {
+      "who": "paciente",
+      "text": "Fernando Javier Cevallos Andrade, 32 años."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto, Fernando. Ya le tomaron los signos afuera. Cuénteme, ¿qué le trae por aquí?"
+    },
+    {
+      "who": "paciente",
+      "text": "Estoy con gripe desde el lunes: moco, estornudos, algo de tos y me duele el cuerpo. Necesito un certificado para el trabajo."
+    },
+    {
+      "who": "medico",
+      "text": "Ya, entiendo. Vamos por partes y ahorita vemos lo del trabajo. Entonces desde el lunes: moco, estornudos, algo de tos y dolor de cuerpo. ¿Cómo es el moco, clarito o de color?"
+    },
+    {
+      "who": "paciente",
+      "text": "Clarito, doctor, como agüita."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y la tos es seca o con flema?"
+    },
+    {
+      "who": "paciente",
+      "text": "Más bien seca, poquita."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y el dolor de cuerpo, cómo es? ¿En todo el cuerpo o en algún lugar en especial?"
+    },
+    {
+      "who": "paciente",
+      "text": "En todo, como molido."
+    },
+    {
+      "who": "medico",
+      "text": "Ya, eso es típico de los virus. ¿Ha podido comer y dormir?"
+    },
+    {
+      "who": "paciente",
+      "text": "Comer sí, normal. Dormir, más o menos, por el moco."
+    },
+    {
+      "who": "medico",
+      "text": "¿Sabe si alguien en la casa o en el trabajo ha estado igual?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctor. En el trabajo siempre hay alguien enfermo."
+    },
+    {
+      "who": "medico",
+      "text": "Así es. ¿Ha tenido fiebre?"
+    },
+    {
+      "who": "paciente",
+      "text": "Fiebre poquita."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Aquí veo que la enfermera le tomó 37.2 de temperatura, que es apenas una febrícula. Ahora le voy a hacer unas preguntas importantes. ¿Ha tenido dificultad para respirar, que se agite o le falte el aire?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, respiro bien."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de pecho?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor fuerte de cabeza, dolor de oído, o dolor en la cara, aquí en los pómulos?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. ¿Toma alguna medicina para esto, o alguna otra medicina todos los días?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Tiene alguna enfermedad, como asma, diabetes o presión alta? ¿Lo han operado?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor, nada de eso."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fuma?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tenido algo así antes, que le dure mucho o que se le complique?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor, las gripes normales nomás."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Resumiendo: un cuadro gripal desde el lunes, con moco, estornudos, tos y dolor de cuerpo, febrícula, sin dificultad para respirar ni dolor de pecho, y sin alergias a medicamentos. Ahora le voy a examinar. Abra la boquita, por favor... diga «aaa»... Ahora respire hondo por la boca... otra vez... y otra."
+    },
+    {
+      "who": "medico",
+      "text": "Bueno, Fernando. Tiene la nariz con moco claro, lo que llamamos rinorrea hialina. La garganta está un poquito roja, levemente congestiva, sin pus. Y los pulmones están bien: buena entrada de aire, sin ruidos sobreañadidos. Eso es lo importante: el pecho está limpio."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Entonces qué tengo?"
+    },
+    {
+      "who": "medico",
+      "text": "Lo que usted tiene es un resfriado común. Es una infección por virus de la nariz y la garganta. Es molesto, pero el cuerpo lo vence solo en unos días. Lo normal es que en tres o cuatro días se sienta bastante mejor, y que la tos o el moco le duren un poquito más, hasta una semana o diez días."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Una semana?"
+    },
+    {
+      "who": "medico",
+      "text": "Lo peor son los primeros días; después va bajando. Mientras tanto usted contagia, así que lávese las manos seguido, cúbrase con el codo al toser o estornudar, y si tiene que estar con otras personas, use mascarilla."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Me da antibiótico para que se me pase rápido?"
+    },
+    {
+      "who": "medico",
+      "text": "Le entiendo, pero no. No necesita antibiótico: es un resfriado común, es viral, y el antibiótico solo sirve contra bacterias. No le va a hacer pasar más rápido y en cambio le puede dar diarrea o malestar del estómago, y hace que después los antibióticos funcionen peor."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Seguro, doctor? Es que en el trabajo me apuran."
+    },
+    {
+      "who": "medico",
+      "text": "Seguro. Lo que sí le voy a dar es medicina para que se sienta mejor mientras pasa. Primero, paracetamol de 500 miligramos: una tableta cada 8 horas por 3 días, para el dolor de cuerpo y la febrícula. Segundo, loratadina de 10 miligramos: una tableta al día por 5 días, para el moco y los estornudos. La loratadina mejor tómela en la noche por si le da un poquito de sueño."
+    },
+    {
+      "who": "paciente",
+      "text": "¿El paracetamol con comida o sin comida?"
+    },
+    {
+      "who": "medico",
+      "text": "Puede ser con comida, así le cae mejor al estómago. Eso sí: no tome además esos sobres o pastillas para la gripe que venden en la farmacia, porque muchos ya traen paracetamol y se estaría pasando de la dosis."
+    },
+    {
+      "who": "paciente",
+      "text": "Ah, ya. Menos mal que pregunté. ¿Y el certificado?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, claro. Le doy un certificado de reposo por 2 días. Aprovéchelos para descansar de verdad, que eso también ayuda a que se le pase. El certificado sale con su nombre, la fecha de hoy y los días de reposo, y trae un código para que en su trabajo puedan comprobar que es auténtico."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y si me lo piden del IESS?"
+    },
+    {
+      "who": "medico",
+      "text": "Cuando lo emito, el sistema me dice hasta qué día lo puede validar en el IESS. Se lo digo antes de que salga, para que no se le pase el plazo."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, gracias."
+    },
+    {
+      "who": "medico",
+      "text": "Además, tome bastante líquido: agua, sopitas, aguas aromáticas. Y hágase lavados nasales con suero fisiológico, varias veces al día, para limpiar la nariz."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora, Fernando, es importante que sepa cuándo regresar. Venga antes, o vaya a emergencia, si le cuesta respirar o se agita, si le duele el pecho, si la fiebre sube alta y no baja con el paracetamol, o si en vez de mejorar se pone peor. También si pasan unos diez días y sigue igual."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Para asegurarme de que me expliqué bien, ¿me repite cómo va a tomar las medicinas?"
+    },
+    {
+      "who": "paciente",
+      "text": "El paracetamol de 500, una cada 8 horas por 3 días. Y la loratadina, una al día por 5 días, en la noche."
+    },
+    {
+      "who": "medico",
+      "text": "Exacto. ¿Y por qué no le di antibiótico?"
+    },
+    {
+      "who": "paciente",
+      "text": "Porque es un resfriado, de virus, y el antibiótico no sirve para eso."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. ¿Y cuándo tiene que volver?"
+    },
+    {
+      "who": "paciente",
+      "text": "Si me falta el aire, si me duele el pecho, si la fiebre sube mucho o si me pongo peor."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. ¿Alguna otra duda?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor, eso era todo."
+    },
+    {
+      "who": "medico",
+      "text": "Bueno. Ahora reviso la nota, emito la receta y el certificado de 2 días de reposo, y le entrego también una hoja con las indicaciones por escrito, para que no tenga que acordarse de memoria. Las medicinas las encuentra en cualquier farmacia. Si se le pierde el certificado, en recepción le pueden ayudar con una copia."
+    },
+    {
+      "who": "paciente",
+      "text": "Perfecto, doctor. Así me organizo con el trabajo."
+    },
+    {
+      "who": "medico",
+      "text": "Que se mejore pronto, Fernando."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor. Hasta luego."
+    },
+    {
+      "who": "medico",
+      "text": "Hasta luego."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 37.2,
+      "oxygenSaturation": 98,
+      "systolicBp": 122,
+      "diastolicBp": 78,
+      "heartRate": 82,
+      "weightKg": 74
+    },
+    "complaint": ["gripe", "certificado"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "cuadro gripal"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "rinorrea, estornudos, tos y mialgias desde el lunes"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "febrícula sin disnea"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "niega alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "rinorrea hialina y faringe congestiva"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "pulmones sin ruidos sobreañadidos"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "resfriado común"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas por 3 días"
+      },
+      {
+        "section": "plan",
+        "fact": "loratadina 10 mg al día por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 2 días con certificado"
+      },
+      {
+        "section": "plan",
+        "fact": "no se indica antibiótico"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J00.X"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 3
+      },
+      {
+        "cnmbCode": "R06AX13",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 5
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": {
+      "restDays": 2
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}
