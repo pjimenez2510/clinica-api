@@ -4334,7 +4334,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 > pedida y el motivo quedó vacío porque el reconocedor perdió la respuesta
 > de la paciente. Plan `fix/ia-consulta-completa`.
 
-- **AS-476** _(enmienda AS-063, AS-028 y AS-103)_ — SI la frase que el
+- **AS-476** _(enmienda AS-063, AS-028 y AS-103; ampliado tras las revisiones)_ — SI la frase que el
   modelo copió para una línea de la receta, un problema o un examen abarca
   más de una oración de la nota y no está entera en ninguna, ENTONCES el
   sistema DEBERÁ creerla por la oración de esa copia que nombra lo
@@ -4343,8 +4343,14 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ respaldarlo esa oración (AS-063 G2). SIN una oración que lo nombre
   y esté en la nota, NO DEBERÁ proponerse. «sin suspender», «no la
   suspenda», «sin interrumpir» y «no deje de tomar» NO DEBERÁN contar como
-  negación de lo que sigue: dicen que se siga tomando; «suspender»,
-  «suspenda» y «no dar» solos siguen negando.
+  negación de lo que sigue: dicen que se siga tomando, salvo que sigan con
+  «ni» («no suspenda ni tome…»); «suspender», «suspenda» y «no dar» solos
+  siguen negando. SI otra oración de la misma copia que lo nombra lo retira
+  («Mejor no, suspender el ibuprofeno»), o SI en su propia oración una
+  negación va justo antes de su nombre («Se suspende ibuprofeno…», «Se
+  descarta infección de vías urinarias»), ENTONCES NO DEBERÁ proponerse. El
+  problema se reconoce por TODAS las palabras de cuatro letras o más de su
+  nombre (revisión clínica M1).
 
   > En la consulta, el modelo copió «Levotiroxina 50 mcg tabletas, una
   > tableta al día … antes del desayuno. Tratamiento continuo sin
@@ -4389,8 +4395,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   dice otro, y que los signos de allí no se escriben. Una frase que cita un
   marcador `P` DEBERÁ conservarse solo en «Motivo de consulta»
   (`motivoConsulta`), marcada como oída en Signos (`heardIn: preparation`,
-  sin minuto de la conversación); en otra sección DEBERÁ descartarse, y con
-  una cifra DEBERÁ ser «Nadie lo dijo».
+  sin minuto de la conversación); en otra sección DEBERÁ descartarse; y
+  DEBERÁ ser «Nadie lo dijo» si lleva una cifra —también en palabras:
+  «ciento doce sobre setenta»—, si alguna de sus palabras de cinco letras o
+  más (salvo «control», «consulta», «chequeo»…) no está en su línea, o si
+  dice algo que solo la ficha dice (AS-472) (revisiones del 23-10-2026).
 
 - **AS-481** _(enmienda AS-036 y AS-466)_ — Las líneas y los campos libres
   de la receta que se muestran DEBERÁN ser de la misma lectura: la última

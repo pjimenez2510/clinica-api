@@ -85,7 +85,7 @@ const escapeRegExp = (text: string) =>
  * tomar»: the physician says to keep taking it. Folded.
  */
 const KEEP_TAKING_IT =
-  /\b(?:sin|no)(?:\s+(?:la|lo|las|los|le|se))?\s+(?:suspend\p{L}*|interrump\p{L}*|deje\s+de\s+tomar\p{L}*|dejar\s+de\s+tomar\p{L}*)/gu;
+  /\b(?:sin|no)(?:\s+(?:la|lo|las|los|le|se))?\s+(?:suspend\p{L}*|interrump\p{L}*|deje\s+de\s+tomar\p{L}*|dejar\s+de\s+tomar\p{L}*)(?![\p{L}])(?!\s+ni\b)/gu;
 
 /** A sentence ends at «;», «!», «?», a line break or a point that is not a decimal. */
 const SENTENCE_BREAK = /(?<=[;!?\n]|\.(?!\d))/;
@@ -102,17 +102,62 @@ export function locateHolding(
   sections: readonly { key: string; text: string }[],
   holds: (sentence: string) => boolean,
   denials: ReadonlySet<string> = new Set(),
+  /** AS-476 (revisión clínica G2). Whether a sentence of the note takes it back. */
+  denied: (sentence: string) => boolean = () => false,
 ): LocatedQuote | null {
   const whole = locateQuote(quote, sections, denials);
   if (whole) return whole;
   const parts = quote.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
   if (parts.length < 2) return null;
+  let found: LocatedQuote | null = null;
   for (const part of parts) {
     if (!holds(part)) continue;
+    // Any sentence of the copy that names it and takes it back drops it all
+    // («Ibuprofeno 400 mg. Mejor no, suspender el ibuprofeno»).
+    const there = sentenceWith(part, sections);
+    if (there !== null && denied(there)) return null;
     const located = locateQuote(part, sections, denials);
-    if (located) return located;
+    if (!located) {
+      if (there !== null) return null;
+      continue;
+    }
+    found ??= located;
+  }
+  return found;
+}
+
+/** The note's sentence that holds the phrase as whole words, denied or not. */
+function sentenceWith(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+): string | null {
+  const folded = foldText(quote);
+  if (folded.length < SHORTEST_QUOTE) return null;
+  const whole = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(folded)}($|[^\\p{L}\\p{N}])`, 'u'); // prettier-ignore
+  for (const section of sections) {
+    for (const sentence of section.text.split(SENTENCE_BREAK)) {
+      if (whole.test(foldText(sentence))) return sentence.trim();
+    }
   }
   return null;
+}
+
+/**
+ * AS-476 (revisión clínica G2). Whether, in its own sentence, a denial comes
+ * right before the first of `words` (a medicine's or a problem's): «Se
+ * suspende ibuprofeno», «No dar ibuprofeno», «Se descarta infección…».
+ * «sin suspender» and «no la suspenda» keep it (AS-476).
+ */
+export function deniedBefore(
+  sentence: string,
+  words: readonly string[],
+  denials: ReadonlySet<string> = new Set(),
+): boolean {
+  const plain = foldText(sentence).replace(KEEP_TAKING_IT, ' ');
+  const tokens = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const at = tokens.findIndex((token) => words.some((word) => word !== '' && token.startsWith(word))); // prettier-ignore
+  if (at < 0) return false;
+  return tokens.slice(Math.max(0, at - NEGATION_REACH), at).some((token) => NEGATIONS.has(token) || denials.has(token)); // prettier-ignore
 }
 
 /**
@@ -201,9 +246,11 @@ export function backedProblems(input: {
     const problem = input.restore(named.problem).trim();
     if (problem === '' || DATE_LIKE.test(problem)) continue;
     // AS-476. A quote of two sentences: the one that names the problem.
-    const head = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4).sort((a, b) => b.length - a.length)[0] ?? ''; // prettier-ignore
-    const holds = (sentence: string) => head !== '' && new RegExp(`(^|[^\\p{L}])${head}`, 'u').test(foldText(sentence)); // prettier-ignore
-    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds); // prettier-ignore
+    // AS-476 (revisión clínica M1). Every word of four letters or more of the
+    // problem's name, not only the longest: «infección» is any infection.
+    const words = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
+    const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
+    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds, new Set(), (sentence) => deniedBefore(sentence, words)); // prettier-ignore
     if (!located) continue;
     kept.push({
       problem,

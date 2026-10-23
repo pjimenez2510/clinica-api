@@ -30,7 +30,12 @@ import {
   type MedicationRoute,
 } from '../../../shared/clinical/prescription-vocabulary';
 
-import { foldText, locateHolding, locateQuote } from './problem-coding';
+import {
+  deniedBefore,
+  foldText,
+  locateHolding,
+  locateQuote,
+} from './problem-coding';
 
 /** AS-063. A line as the model read it, every field as written or null. */
 export interface ReadLine {
@@ -277,8 +282,10 @@ export function backedLines(input: {
     if (drug === '') continue;
     // AS-476. A quote of two sentences: the one that names the medicine.
     const head = headWord(drug);
-    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED); // prettier-ignore
-    if (!located) continue;
+    const denied = (sentence: string) => deniedBefore(sentence, [head], NOT_PRESCRIBED); // prettier-ignore
+    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED, denied); // prettier-ignore
+    // Revisión clínica G2: a denial in the medicine's own sentence, before it.
+    if (!located || denied(located.sentence)) continue;
     const restored: ReadLine = {
       ...line,
       drug,

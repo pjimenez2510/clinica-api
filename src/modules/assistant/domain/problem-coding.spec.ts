@@ -393,3 +393,22 @@ describe('a problem quoted with more than its sentence (AS-476)', () => {
     ]);
   });
 });
+
+describe('a problem the same copy rules out (AS-476, revisión clínica G2, M1)', () => {
+  it('AS-476 a problem ruled out in a sentence of the copy is not proposed; the one asserted beside it is', () => {
+    const plan = [{ key: 'planTratamiento', text: 'Se descarta infección de vías urinarias. Infección respiratoria alta.' }]; // prettier-ignore
+    const quote = plan[0]!.text;
+    const { kept } = backedProblems({
+      named: [
+        { problem: 'Infección de vías urinarias', quote, codes: [] },
+        { problem: 'Infección respiratoria alta', quote, codes: [] },
+      ],
+      cleared: quote,
+      sections: plan,
+      restore: (text) => text,
+    });
+
+    expect(kept.map((each) => each.problem)).toEqual(['Infección respiratoria alta']); // prettier-ignore
+    expect(kept[0]!.quote).toBe('Infección respiratoria alta.');
+  });
+});

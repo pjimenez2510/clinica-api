@@ -38,6 +38,30 @@ export interface DraftPhrase {
   heardIn?: 'preparation';
 }
 
+/** AS-480. Figures, also in words: a vital sign is never a reason. Folded. */
+const FIGURE_WORDS =
+  /\d|\b(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|grados?|sobre|kilos?|centimetros?|metros?|por ciento)\b/;
+/** AS-480. Words of a reason that say nothing by themselves. */
+const REASON_FILLER = new Set(['control', 'consulta', 'paciente', 'acude', 'refiere', 'viene', 'chequeo', 'revision', 'seguimiento']); // prettier-ignore
+
+/**
+ * AS-480 (revisiones G3, M2). A reason heard in Signos: no figure, and every
+ * word of five letters or more —but the generic ones— said in its own line,
+ * by its first five letters. «Control de hipotiroidismo» cited to «vengo al
+ * control» is the chart's, not heard.
+ */
+function reasonHeard(text: string, line: string): boolean {
+  const reason = folded(text);
+  if (FIGURE_WORDS.test(reason)) return false;
+  const said = folded(line)
+    .split(/[^\p{L}]+/u)
+    .map((word) => word.slice(0, 5));
+  return reason
+    .split(/[^\p{L}]+/u)
+    .filter((word) => word.length >= 5 && !REASON_FILLER.has(word))
+    .every((word) => said.includes(word.slice(0, 5)));
+}
+
 /** AS-480. The one section a phrase heard in Signos may write. */
 export const REASON_SECTION = 'motivoConsulta';
 
@@ -251,7 +275,7 @@ export function readDraft(input: {
         const heard = lineOf(segment.source, input.preparation ?? new Map());
         if (heard || /^\[?P\d+\]?$/i.test(segment.source?.trim() ?? '')) {
           if (key !== REASON_SECTION) return null;
-          return heard && !/\d/.test(text)
+          return heard && reasonHeard(text, heard.text) && !chartNotSaid(text, heard.text, facts) // prettier-ignore
             ? {
                 text,
                 fromMs: null,

@@ -885,3 +885,25 @@ describe('what is not advice, without losing a warning sign (AS-484, revisión c
     expect(recommended!.quotes.map((each) => each.quote)).toEqual([sentences.atHome]); // prettier-ignore
   });
 });
+
+describe('a medicine the same copy takes back (AS-476, revisión clínica G2)', () => {
+  const ibuprofen = (quote: string) =>
+    read({ drug: 'Ibuprofeno', strength: '400 mg', form: 'TABLET', doseAmount: 1, doseUnit: 'TABLET', frequency: null, durationDays: null, quote }); // prettier-ignore
+  const kept = (text: string, quote: string) =>
+    backedLines({ read: [ibuprofen(quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 a sentence of the copy that withdraws the medicine drops it, and so does a denial inside its own sentence', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg, una tableta. Mejor no, suspender el ibuprofeno por la gastritis.',
+      'Ibuprofeno 400 mg, una tableta. No, el ibuprofeno no se lo doy por la gastritis.',
+      'Se suspende ibuprofeno 400 mg, una tableta, por la gastritis.',
+      'No dar ibuprofeno 400 mg, una tableta.',
+    ]) {
+      expect(kept(text, text), text).toEqual([]);
+    }
+    // Control: the same line, prescribed.
+    expect(kept('Ibuprofeno 400 mg, una tableta. Tomar con comida.', 'Ibuprofeno 400 mg, una tableta. Tomar con comida.')).toHaveLength(1); // prettier-ignore
+    // M2: «no suspenda ni tome» still denies what follows.
+    expect(kept('No suspenda ni tome ibuprofeno 400 mg, una tableta.', 'ibuprofeno 400 mg, una tableta')).toEqual([]); // prettier-ignore
+  });
+});

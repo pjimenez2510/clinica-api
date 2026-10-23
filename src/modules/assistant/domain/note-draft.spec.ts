@@ -647,9 +647,22 @@ describe('readDraft — the reason heard in Signos (AS-480)', () => {
     ]);
   });
 
+  it('AS-480 (revisión M2) a reason that only the chart says is «Nadie lo dijo», though it cites Signos', () => {
+    const facts = chartFacts({ ...EMPTY_CHART, history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }] }); // prettier-ignore
+    const signos = preparationOf([{ startMs: 0, endMs: 3_000, text: 'Vengo al control, señorita.' }]); // prettier-ignore
+    const phrase = (text: string) => readDraft({ sections: [{ section: 'motivoConsulta', segments: [{ text, source: 'P1' }] }], markers, preparation: signos.markers, chart: chartMarkers(facts), template, restore: same, said: '' })[0]!.phrases[0]; // prettier-ignore
+    expect(phrase('Control de hipotiroidismo.')).toMatchObject({
+      unsaid: true,
+    });
+    expect(phrase('Control.')).toMatchObject({ unsaid: false, heardIn: 'preparation' }); // prettier-ignore
+  });
+
   it('AS-480 nothing else of Signos reaches the note: another section drops it, and a figure is «Nadie lo dijo»', () => {
     expect(read('enfermedadActual', 'Refiere que ha seguido bien.', 'P2')).toEqual([]); // prettier-ignore
     expect(read('motivoConsulta', 'Control de presión 112/74.', 'P3')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
+    // Revisión clínica G3: vitals said in words, or the name of a vital, are not a reason.
+    expect(read('motivoConsulta', 'Presión de ciento doce sobre setenta y cuatro.', 'P3')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(read('motivoConsulta', 'Control de la presión.', 'P2')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
     // Control: a marker never sent backs nothing.
     expect(read('motivoConsulta', 'Control de la tiroides.', 'P9')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
   });
