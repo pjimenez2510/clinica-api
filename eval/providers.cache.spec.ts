@@ -42,7 +42,9 @@ describe('AS-482 the replay cache', () => {
     expect((await client.generate(request('b'))).value).toEqual({ n: 2 });
     // The schema changed: the kept answer no longer fits, it is asked again.
     expect((await client.generate(request('a', z.object({ n: z.number(), s: z.string() })))).value).toEqual({ n: 3, s: 'x' }); // prettier-ignore
-    expect(asked).toBe(3);
-    expect(readdirSync(dir)).toHaveLength(2);
+    // Another tier is another request.
+    expect((await client.generate({ ...request('b'), tier: 'fast' })).value).toEqual({ n: 4 }); // prettier-ignore
+    expect(asked).toBe(4);
+    expect(readdirSync(dir)).toHaveLength(3);
   });
 });

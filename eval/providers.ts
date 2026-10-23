@@ -133,6 +133,9 @@ export function replaying(
         .update(
           JSON.stringify([
             model,
+            // The tier only when it is not the measured one: the answers
+            // kept so far were all `quality`.
+            ...(request.tier === 'quality' ? [] : [request.tier]),
             request.purpose,
             request.promptVersion,
             request.system,
