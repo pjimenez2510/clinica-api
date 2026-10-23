@@ -648,7 +648,7 @@ describe('DiagnosisProposalService — symptoms (AS-267)', () => {
 
 describe('DiagnosisProposalService — the impression said aloud (AS-297)', () => {
   it('AS-297 the draft writes the impression said aloud at the start of the plan, and the reading takes it as the problem', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-7');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-8');
     expect(DRAFT_INSTRUCTIONS).toMatch(
       /"Impresión diagnóstica: cistitis aguda\."/,
     );

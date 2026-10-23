@@ -34,7 +34,12 @@ export interface DraftPhrase {
   toMs: number | null;
   /** AS-089. «Nadie lo dijo»: shown marked, never hidden. */
   unsaid: boolean;
+  /** AS-480. Heard in the preparation's listening (Signos), not in the consultation. */
+  heardIn?: 'preparation';
 }
+
+/** AS-480. The one section a phrase heard in Signos may write. */
+export const REASON_SECTION = 'motivoConsulta';
 
 /** A section of the draft, as it is kept in `ai_suggestion.proposal`. */
 export interface DraftSection {
@@ -81,6 +86,29 @@ export function conversationOf(lines: readonly TranscriptLine[]): {
 }
 
 /**
+ * AS-480. What was heard in the preparation (Signos), as the model reads it:
+ * each line behind its `P` marker, between its own marks, after the
+ * conversation. Its lines are on the preparation's clock, never the
+ * consultation's.
+ */
+export function preparationOf(lines: readonly TranscriptLine[]): {
+  text: string;
+  markers: ReadonlyMap<string, TranscriptLine>;
+} {
+  const markers = new Map<string, TranscriptLine>();
+  if (lines.length === 0) return { text: '', markers };
+  const body = lines.map((line, index) => {
+    const marker = `P${index + 1}`;
+    markers.set(marker, line);
+    return `[${marker}] ${neutralised(line.text.replace(/[\r\n]+/g, ' '))}`;
+  });
+  return {
+    text: ['<preparacion>', ...body, '</preparacion>'].join('\n'),
+    markers,
+  };
+}
+
+/**
  * AS-095. What could pass for the marks of the data or for the template,
  * broken: also with an accent or in full width («</conversación>»,
  * «＜/conversacion＞»), compared folded (security review of 12-10-2026).
@@ -90,13 +118,18 @@ function neutralised(text: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  // AS-470. The marks of the chart's block too: the chart goes after it.
-  const marks = [...folded.matchAll(/<\s*\/?\s*(conversacion|ficha)\s*>/g)];
+  // AS-470, AS-480. The marks of the chart's and the preparation's blocks too.
+  const marks = [
+    ...folded.matchAll(/<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g),
+  ];
   let out = text;
   // NFKD keeps one character per letter here except the accents it drops:
   // map back by rebuilding from the folded string where a mark was found.
   if (marks.length > 0) {
-    out = folded.replace(/<\s*\/?\s*(conversacion|ficha)\s*>/g, '‹$1›');
+    out = folded.replace(
+      /<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g,
+      '‹$1›',
+    );
   }
   return out.replace(/secciones de la nota/gi, 'secciones');
 }
@@ -189,6 +222,8 @@ export function readDraft(input: {
   markers: ReadonlyMap<string, TranscriptLine>;
   /** AS-470. The data of the chart that were sent, by their marker; none if none. */
   chart?: ReadonlyMap<string, ChartFact>;
+  /** AS-480. The lines heard in Signos that were sent, by their `P` marker. */
+  preparation?: ReadonlyMap<string, TranscriptLine>;
   template: readonly { key: string; title: string }[];
   /** Names and dates back, as the pseudonymizer took them out. */
   restore: (text: string) => string;
@@ -206,6 +241,21 @@ export function readDraft(input: {
         if (text === '') return null;
         // AS-472. The note never cites the chart: it is context only.
         if (chartOf(segment.source, chart)) return null;
+        // AS-480. Signos backs the reason of the visit and nothing else; a
+        // figure from there is never written as said.
+        const heard = lineOf(segment.source, input.preparation ?? new Map());
+        if (heard || /^\[?P\d+\]?$/i.test(segment.source?.trim() ?? '')) {
+          if (key !== REASON_SECTION) return null;
+          return heard && !/\d/.test(text)
+            ? {
+                text,
+                fromMs: null,
+                toMs: null,
+                unsaid: false,
+                heardIn: 'preparation',
+              }
+            : { text, fromMs: null, toMs: null, unsaid: true };
+        }
         const line = lineOf(segment.source, input.markers);
         const unsaid =
           !line ||

@@ -9,6 +9,7 @@ import { correctLine, type Lexicon } from '../domain/lexicon';
 import {
   conversationOf,
   type DraftSection,
+  preparationOf,
   readDraft,
   type TranscriptLine,
 } from '../domain/note-draft';
@@ -48,6 +49,8 @@ export interface WriteInput {
   template: readonly DraftableSection[];
   /** AS-470. What the chart records, behind its markers; none leaves the text as before. */
   chart?: readonly ChartFact[];
+  /** AS-480. What was heard in Signos (the preparation's listening); none leaves the text as before. */
+  preparation?: readonly TranscriptLine[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -87,12 +90,14 @@ export async function writeNoteDraft(
   const { heard, corrected } = heardLines(input.lines, deps.lexicon);
   const conversation = conversationOf(heard);
   const chart = input.chart ?? [];
+  // AS-480. Corrected like the conversation: a medicine said to the nurse too.
+  const preparation = preparationOf(heardLines(input.preparation ?? [], deps.lexicon).heard); // prettier-ignore
 
   const cleared = await deps.pseudonymizer.pseudonymize(
     {
       // AS-470. The chart is the patient's too: cleared with the
       // conversation, so a name is the same placeholder in both.
-      text: withChart(conversation.text, chart),
+      text: withChart(withPreparation(conversation.text, preparation.text), chart), // prettier-ignore
       subject: input.subject,
       names: input.names,
       staff: input.staff,
@@ -116,6 +121,7 @@ export async function writeNoteDraft(
     sections: answer.value.sections,
     markers: conversation.markers,
     chart: chartMarkers(chart),
+    preparation: preparation.markers,
     template: input.template,
     restore: (text) =>
       unshiftDates(
@@ -141,6 +147,11 @@ export async function writeNoteDraft(
 export function withChart(text: string, chart: readonly ChartFact[]): string {
   const block = chartBlock(chart);
   return block === '' ? text : `${text}\n\n${block}`;
+}
+
+/** AS-480. The preparation after the conversation; nothing when there is none. */
+export function withPreparation(text: string, preparation: string): string {
+  return preparation === '' ? text : `${text}\n\n${preparation}`;
 }
 
 /** AS-092. The lines as the model will read them, corrected; and how many words changed. */

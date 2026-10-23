@@ -13,6 +13,8 @@ const phraseSchema = z.object({
   toMs: z.number().int().nullable(),
   /** AS-089. «Nadie lo dijo». */
   unsaid: z.boolean(),
+  /** AS-480. Heard in Signos (the preparation's listening), with no minute of the conversation. */
+  heardIn: z.enum(['preparation']).nullable(),
 });
 
 const sectionSchema = z.object({
