@@ -1138,6 +1138,34 @@ const ANALYTES: SeedAnalyte[] = [
     allowedValues: null,
     ranges: [],
   },
+
+  // ── AS-478. Las determinaciones de los exámenes que ya se cobraban ──────
+  // FIXTURE DE DESARROLLO, sin fuente: el nombre y la unidad UCUM de cada
+  // una, y nada más. Sin rangos de referencia, sin LOINC: los pone el
+  // laboratorio de la clínica (un rango inventado marcaría resultados sanos
+  // como anormales).
+  ...(
+    [
+      ['TSH', 'TSH (hormona estimulante de la tiroides)', 'm[IU]/L', 2],
+      ['HBA1C', 'Hemoglobina glicosilada (HbA1c)', '%', 1],
+      ['COL-TOTAL', 'Colesterol total', 'mg/dL', 0],
+      ['COL-HDL', 'Colesterol HDL', 'mg/dL', 0],
+      ['COL-LDL', 'Colesterol LDL', 'mg/dL', 0],
+      ['TRIGLICERIDOS', 'Triglicéridos', 'mg/dL', 0],
+      ['UREA', 'Urea', 'mg/dL', 0],
+      ['CREATININA', 'Creatinina', 'mg/dL', 2],
+      ['ACIDO-URICO', 'Ácido úrico', 'mg/dL', 1],
+    ] as const
+  ).map(([code, name, unit, decimals]): SeedAnalyte => ({
+    code,
+    name,
+    loincCode: null,
+    unit,
+    valueType: 'NUMERIC',
+    decimals,
+    allowedValues: null,
+    ranges: [],
+  })),
 ];
 
 /**
@@ -1164,7 +1192,7 @@ interface SeedExam {
    * opcional, sale en el RIDE, y no es condición para pedirlo. Se escribe en
    * el servicio sólo si no tiene ya uno.
    */
-  mspCode: string;
+  mspCode: string | null;
   /** En orden de impresión. */
   analyteCodes: string[];
 }
@@ -1267,6 +1295,81 @@ const EXAMS: SeedExam[] = [
     mspCode: '550123',
     analyteCodes: ['INFORME'],
   },
+  // AS-478. Los demás exámenes que la semilla ya cobraba, ahora ordenables:
+  // sin su ficha, el asistente oía «TSH» y no tenía qué ofrecer. FIXTURE DE
+  // DESARROLLO: sección del 010A, muestra y preparación genéricas, sin código
+  // MSP; la clínica los corrige en Servicios.
+  ...(
+    [
+      [
+        'LAB-TSH',
+        'TSH (hormona estimulante de la tiroides)',
+        'HORMONAS',
+        'Suero',
+        ['TSH'],
+      ],
+      [
+        'LAB-HBA1C',
+        'Hemoglobina glicosilada (HbA1c)',
+        'BIOQUÍMICA',
+        'Sangre total con EDTA',
+        ['HBA1C'],
+      ],
+      [
+        'LAB-PERFIL-LIPIDICO',
+        'Perfil lipídico',
+        'BIOQUÍMICA',
+        'Suero',
+        ['COL-TOTAL', 'COL-HDL', 'COL-LDL', 'TRIGLICERIDOS'],
+      ],
+      [
+        'LAB-QUIMICA',
+        'Química sanguínea (perfil básico)',
+        'BIOQUÍMICA',
+        'Suero',
+        ['GLU', 'UREA', 'CREATININA', 'ACIDO-URICO'],
+      ],
+      [
+        'LAB-COPROPARASITARIO',
+        'Coproparasitario',
+        'HECES',
+        'Heces',
+        ['INFORME'],
+      ],
+      [
+        'IMG-RX-SIMPLE',
+        'Radiografía simple (una proyección)',
+        'RAYOS X',
+        '',
+        ['INFORME'],
+      ],
+      [
+        'IMG-ECO-OBSTETRICA',
+        'Ecografía obstétrica',
+        'ECOGRAFÍA',
+        '',
+        ['INFORME'],
+      ],
+    ] as const
+  ).map(
+    ([
+      serviceCode,
+      name,
+      form010Section,
+      specimenType,
+      analyteCodes,
+    ]): SeedExam => ({
+      name,
+      form010Section,
+      specimenType,
+      patientPreparation: 'Consulte la preparación con el laboratorio.',
+      turnaroundHours: 24,
+      fastingHours: null,
+      serviceCode,
+      mspCode: null,
+      analyteCodes: [...analyteCodes],
+    }),
+  ),
 ];
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -1496,10 +1599,13 @@ async function ensureExam(
   exam: SeedExam,
   serviceId: string,
 ): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE "service"
-       SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
-     WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
+  // AS-478. A fixture without its MSP code touches nothing of the service.
+  if (exam.mspCode !== null) {
+    await tx.$executeRaw`
+      UPDATE "service"
+         SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
+       WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
+  }
 
   await tx.$executeRaw`
     INSERT INTO "service_exam"
@@ -1522,6 +1628,116 @@ async function ensureExamAnalyte(
     INSERT INTO "service_exam_analyte" ("service_id", "analyte_definition_id", "position")
     VALUES (${serviceId}::uuid, ${analyteId}::uuid, ${position})
     ON CONFLICT ("service_id", "analyte_definition_id") DO NOTHING`;
+}
+
+/**
+ * Analytes, their ranges, the exams and what each returns: created where
+ * missing, never overwritten. `seedBilling` calls it with the services it
+ * just made sure of; `seedExamCatalogue` (AS-478) with those already there.
+ */
+async function writeExams(
+  tx: Client,
+  serviceIdByCode: ReadonlyMap<string, string>,
+): Promise<{
+  analytes: number;
+  ranges: number;
+  exams: number;
+  examAnalytes: number;
+}> {
+  const counts = { analytes: 0, ranges: 0, exams: 0, examAnalytes: 0 };
+  const analyteIdByCode = new Map<string, string>();
+  for (const analyte of ANALYTES) {
+    const analyteId = await ensureAnalyte(tx, analyte);
+    analyteIdByCode.set(analyte.code, analyteId);
+    counts.analytes += 1;
+
+    for (const range of analyte.ranges) {
+      await ensureRange(tx, analyteId, range);
+      counts.ranges += 1;
+    }
+  }
+
+  for (const exam of EXAMS) {
+    const serviceId = serviceIdByCode.get(exam.serviceCode);
+    if (!serviceId) {
+      throw new Error(
+        `El examen ${exam.serviceCode} no está en el catálogo de servicios`,
+      );
+    }
+
+    // ADR-013. The exam IS its service: a seed that drifted would give it
+    // another name than the one written here.
+    const seeded = SERVICES.find((each) => each.code === exam.serviceCode);
+    if (seeded?.name !== exam.name) {
+      throw new Error(
+        `El examen ${exam.serviceCode} se llama «${exam.name}» y su servicio «${seeded?.name}»`,
+      );
+    }
+
+    await ensureExam(tx, exam, serviceId);
+    counts.exams += 1;
+
+    let position = 1;
+    for (const analyteCode of exam.analyteCodes) {
+      const analyteId = analyteIdByCode.get(analyteCode);
+      if (!analyteId) {
+        throw new Error(
+          `El examen ${exam.serviceCode} incluye el analito ${analyteCode}, que no se sembró`,
+        );
+      }
+      await ensureExamAnalyte(tx, serviceId, analyteId, position);
+      position += 1;
+      counts.examAnalytes += 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * AS-478. The seeded services of laboratory and imaging that are not exams:
+ * empty, or the assistant hears one and has nothing to offer. For the test.
+ */
+export function servicesWithoutExam(): string[] {
+  const exams = new Set(EXAMS.map((exam) => exam.serviceCode));
+  return SERVICES.filter(
+    (service) =>
+      (service.kind === 'LAB_EXAM' || service.kind === 'IMAGING') &&
+      !exams.has(service.code),
+  ).map((service) => service.code);
+}
+
+/**
+ * AS-478. `pnpm db:seed:exams`: ONLY the analytes and the exams, on the
+ * services already in the base —no tax, payer, service nor price is
+ * touched—. Same rule as the whole seed: what is missing is created, nothing
+ * is overwritten. A seeded exam whose service the base does not have is
+ * skipped and said.
+ */
+export async function seedExamCatalogue(prisma: PrismaClient): Promise<void> {
+  const codes = EXAMS.map((exam) => exam.serviceCode);
+  const before = await prisma.serviceExam.count();
+  const found = await prisma.service.findMany({
+    where: { code: { in: codes } },
+    select: { id: true, code: true, name: true },
+  });
+  const missing = codes.filter(
+    (code) => !found.some((row) => row.code === code),
+  );
+  const renamed = found.filter((row) => SERVICES.find((each) => each.code === row.code)?.name !== row.name); // prettier-ignore
+  if (missing.length > 0 || renamed.length > 0) {
+    throw new Error(
+      `No se siembra nada: faltan los servicios ${missing.join(', ') || '—'} o la clínica los renombró (${renamed.map((row) => row.code).join(', ') || '—'})`,
+    );
+  }
+  const counts = await prisma.$transaction(
+    (tx) => writeExams(tx, new Map(found.map((row) => [row.code, row.id]))),
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+  const after = await prisma.serviceExam.count();
+  console.log(
+    `Catálogo de exámenes: ${counts.exams} exámenes y ${counts.analytes} determinaciones garantizados; ` +
+      `${after - before} fichas de examen nuevas. Nada más se tocó.`,
+  );
 }
 
 /**
@@ -1646,51 +1862,7 @@ export async function seedBilling(prisma: PrismaClient): Promise<void> {
       }
 
       // 6. Analitos, rangos, exámenes y su composición.
-      const analyteIdByCode = new Map<string, string>();
-      for (const analyte of ANALYTES) {
-        const analyteId = await ensureAnalyte(tx, analyte);
-        analyteIdByCode.set(analyte.code, analyteId);
-        counts.analytes += 1;
-
-        for (const range of analyte.ranges) {
-          await ensureRange(tx, analyteId, range);
-          counts.ranges += 1;
-        }
-      }
-
-      for (const exam of EXAMS) {
-        const serviceId = serviceIdByCode.get(exam.serviceCode);
-        if (!serviceId) {
-          throw new Error(
-            `El examen ${exam.serviceCode} no está en el catálogo de servicios`,
-          );
-        }
-
-        // ADR-013. The exam IS its service: a seed that drifted would give it
-        // another name than the one written here.
-        const seeded = SERVICES.find((each) => each.code === exam.serviceCode);
-        if (seeded?.name !== exam.name) {
-          throw new Error(
-            `El examen ${exam.serviceCode} se llama «${exam.name}» y su servicio «${seeded?.name}»`,
-          );
-        }
-
-        await ensureExam(tx, exam, serviceId);
-        counts.exams += 1;
-
-        let position = 1;
-        for (const analyteCode of exam.analyteCodes) {
-          const analyteId = analyteIdByCode.get(analyteCode);
-          if (!analyteId) {
-            throw new Error(
-              `El examen ${exam.serviceCode} incluye el analito ${analyteCode}, que no se sembró`,
-            );
-          }
-          await ensureExamAnalyte(tx, serviceId, analyteId, position);
-          position += 1;
-          counts.examAnalytes += 1;
-        }
-      }
+      Object.assign(counts, await writeExams(tx, serviceIdByCode));
     },
     // Son ~200 sentencias pequeñas; los 5 s por defecto se quedan cortos en un
     // portátil cargado y la siembra abortaría a medias.
@@ -1744,5 +1916,16 @@ async function main(): Promise<void> {
 // Sólo cuando se invoca directamente, para que importar `seedBilling` desde
 // `seed.mts` o desde una prueba no siembre la base al cargar el módulo.
 if (process.argv[1]?.endsWith('seed-billing.mts')) {
-  await main();
+  if (process.argv.includes('--solo-examenes')) {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    });
+    try {
+      await seedExamCatalogue(prisma);
+    } finally {
+      await prisma.$disconnect();
+    }
+  } else {
+    await main();
+  }
 }

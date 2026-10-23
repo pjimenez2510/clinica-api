@@ -234,9 +234,14 @@ describe('el catálogo de exámenes, administrado (E10)', () => {
       // BI-285. La clave conserva su nombre; el valor es el código MSP.
       tariffCode: bh.mspCode,
     });
-    // Sin extensión (una química sin ficha de orden) o desactivado, no.
-    expect(await prisma.serviceExam.count({ where: { service: { code: 'LAB-QUIMICA' } } })).toBe(0); // prettier-ignore
-    expect(codes).not.toContain('LAB-QUIMICA');
+    // Sin extensión (un servicio de laboratorio sin ficha de orden) o
+    // desactivado, no.
+    const plain = await prisma.service.create({
+      data: { code: 'LAB-SIN-FICHA', name: 'Laboratorio sin ficha', kind: 'LAB_EXAM', taxRateId: bh.taxRateId }, // prettier-ignore
+    });
+    expect(await prisma.serviceExam.count({ where: { serviceId: plain.id } })).toBe(0); // prettier-ignore
+    const again = (await get('/exams').expect(200)).body as { items: { code: string }[] }; // prettier-ignore
+    expect(again.items.map((e) => e.code)).not.toContain('LAB-SIN-FICHA');
     expect(codes).not.toContain('LAB-PERFIL-RENAL');
   });
 
@@ -300,11 +305,11 @@ describe('el catálogo de exámenes, administrado (E10)', () => {
   it('ORD-104 ORD-105 ORD-111 da de alta dos determinaciones y las pone en el servicio, en su orden', async () => {
     const exam = await aRenalProfile();
     const creatinine = (await send('post', '/exam-catalogue/analytes', {
-      code: 'CREA', name: 'Creatinina', valueType: 'NUMERIC', unit: 'mg/dL',
+      code: 'CREA', name: 'Creatinina sérica', valueType: 'NUMERIC', unit: 'mg/dL',
       decimals: 2, allowedValues: null, loincCode: null, active: true,
     }).expect(201)).body as AdminAnalyte; // prettier-ignore
     const urea = (await send('post', '/exam-catalogue/analytes', {
-      code: 'UREA', name: 'Urea', valueType: 'NUMERIC', unit: 'mg/dL',
+      code: 'UREA-SERICA', name: 'Urea sérica', valueType: 'NUMERIC', unit: 'mg/dL',
       decimals: 0, allowedValues: null, loincCode: null, active: true,
     }).expect(201)).body as AdminAnalyte; // prettier-ignore
 
@@ -319,15 +324,15 @@ describe('el catálogo de exámenes, administrado (E10)', () => {
     expect(
       structured.analytes.map((a) => [a.position, a.analyte.code]),
     ).toEqual([
-      [1, 'UREA'],
+      [1, 'UREA-SERICA'],
       [2, 'CREA'],
     ]);
     // Y al pedir, el catálogo publica esas determinaciones (ORD-011).
     const orderable = (await get('/exams').expect(200)).body as { items: { id: string; analytes: { code: string }[] }[] }; // prettier-ignore
-    expect(orderable.items.find((e) => e.id === exam.id)?.analytes.map((a) => a.code)).toEqual(['UREA', 'CREA']); // prettier-ignore
+    expect(orderable.items.find((e) => e.id === exam.id)?.analytes.map((a) => a.code)).toEqual(['UREA-SERICA', 'CREA']); // prettier-ignore
     // La determinación dice qué servicios la usan.
     const analyte = (await get('/exam-catalogue/analytes').expect(200)).body as { items: AdminAnalyte[] }; // prettier-ignore
-    expect(analyte.items.find((a) => a.code === 'UREA')?.usedBy.map((u) => u.code)).toEqual(['LAB-PERFIL-RENAL']); // prettier-ignore
+    expect(analyte.items.find((a) => a.code === 'UREA-SERICA')?.usedBy.map((u) => u.code)).toEqual(['LAB-PERFIL-RENAL']); // prettier-ignore
 
     // ORD-111, BI-290. La bitácora la nombra como extensión del servicio.
     const trail = await prisma.accessAudit.findMany({
@@ -352,7 +357,10 @@ describe('el catálogo de exámenes, administrado (E10)', () => {
     const body = {
       analytes: [{ analyteDefinitionId: hb.id, isReflex: false }],
     };
-    const chemistry = await examCoded('LAB-QUIMICA');
+    // AS-478: every seeded laboratory service is an exam now; one of its own.
+    const chemistry = await prisma.service.create({
+      data: { code: 'LAB-SIN-FICHA', name: 'Laboratorio sin ficha', kind: 'LAB_EXAM', taxRateId: (await examCoded('LAB-BH')).taxRateId }, // prettier-ignore
+    });
 
     const refused = await send('put', `/exam-catalogue/exams/${chemistry.id}/analytes`, body).expect(404); // prettier-ignore
     expect((refused.body as Problem).code).toBe('EXAM_DEFINITION_NOT_FOUND');

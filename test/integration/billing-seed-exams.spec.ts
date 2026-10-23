@@ -1,0 +1,105 @@
+import type { PrismaClient } from '@prisma/client';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  seedBilling,
+  seedExamCatalogue,
+  servicesWithoutExam,
+} from '../../prisma/seed-billing.mts';
+import { seedSpecialties } from '../../prisma/seed-specialties.mts';
+
+import { useDatabase } from './setup/database';
+
+/**
+ * AS-478. Every laboratory and imaging service the seed charges for is an
+ * exam the physician —and the assistant— can order; `db:seed:exams` adds
+ * only that, on a base that already has its services. Against the real
+ * seeds and the real base.
+ */
+const db = useDatabase();
+
+let prisma: PrismaClient;
+
+beforeEach(() => {
+  prisma = db();
+});
+
+const SEVEN = [
+  'LAB-TSH',
+  'LAB-HBA1C',
+  'LAB-PERFIL-LIPIDICO',
+  'LAB-QUIMICA',
+  'LAB-COPROPARASITARIO',
+  'IMG-RX-SIMPLE',
+  'IMG-ECO-OBSTETRICA',
+];
+
+const examsOf = (codes: readonly string[]) =>
+  prisma.serviceExam.findMany({
+    where: { service: { code: { in: [...codes] } } },
+    select: {
+      service: { select: { code: true } },
+      _count: { select: { analytes: true } },
+    },
+  });
+
+describe('AS-478 los exámenes que la semilla cobra, ordenables', () => {
+  it('AS-478 ningún servicio de laboratorio o imagen sembrado queda sin su examen', () => {
+    expect(servicesWithoutExam()).toEqual([]);
+  });
+
+  it('AS-478 la semilla completa deja los siete con su ficha y sus determinaciones', async () => {
+    await seedSpecialties(prisma);
+    await seedBilling(prisma);
+
+    const exams = await examsOf(SEVEN);
+    expect(exams.map((each) => each.service.code).sort()).toEqual([...SEVEN].sort()); // prettier-ignore
+    for (const exam of exams) {
+      expect(exam._count.analytes, exam.service.code).toBeGreaterThan(0);
+    }
+    // No invented reference range on the new analytes (AS-478).
+    const ranges = await prisma.analyteReferenceRange.count({
+      where: { analyteDefinition: { code: { in: ['TSH', 'HBA1C', 'COL-TOTAL', 'CREATININA'] } } }, // prettier-ignore
+    });
+    expect(ranges).toBe(0);
+  });
+
+  it('AS-478 db:seed:exams sólo crea las fichas que faltan: precios, servicios y fichas editadas quedan como estaban', async () => {
+    await seedSpecialties(prisma);
+    await seedBilling(prisma);
+    // A base from before: the TSH without its exam, and the clinic's own edits.
+    const tsh = await prisma.service.findUniqueOrThrow({ where: { code: 'LAB-TSH' } }); // prettier-ignore
+    await prisma.serviceExamAnalyte.deleteMany({
+      where: { serviceId: tsh.id },
+    });
+    await prisma.serviceExam.delete({ where: { serviceId: tsh.id } });
+    await prisma.serviceExam.update({
+      where: { serviceId: (await prisma.service.findUniqueOrThrow({ where: { code: 'LAB-BH' } })).id }, // prettier-ignore
+      data: { patientPreparation: 'La de la clínica.' },
+    });
+    const pricesBefore = await prisma.price.findMany({
+      orderBy: { id: 'asc' },
+    });
+    const servicesBefore = await prisma.service.findMany({ orderBy: { id: 'asc' } }); // prettier-ignore
+
+    await seedExamCatalogue(prisma);
+    await seedExamCatalogue(prisma);
+
+    expect((await examsOf(['LAB-TSH']))[0]?._count.analytes).toBe(1);
+    expect(
+      (await prisma.serviceExam.findFirstOrThrow({ where: { service: { code: 'LAB-BH' } } })).patientPreparation, // prettier-ignore
+    ).toBe('La de la clínica.');
+    expect(await prisma.price.findMany({ orderBy: { id: 'asc' } })).toEqual(pricesBefore); // prettier-ignore
+    expect(await prisma.service.findMany({ orderBy: { id: 'asc' } })).toEqual(servicesBefore); // prettier-ignore
+  });
+
+  it('AS-478 db:seed:exams no siembra nada si falta un servicio o la clínica lo renombró', async () => {
+    await seedSpecialties(prisma);
+    await seedBilling(prisma);
+    await prisma.service.update({ where: { code: 'LAB-TSH' }, data: { name: 'TSH ultrasensible' } }); // prettier-ignore
+    const before = await prisma.serviceExam.count();
+
+    await expect(seedExamCatalogue(prisma)).rejects.toThrow(/LAB-TSH/);
+    expect(await prisma.serviceExam.count()).toBe(before);
+  });
+});
