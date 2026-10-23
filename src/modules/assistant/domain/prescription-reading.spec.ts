@@ -827,3 +827,32 @@ describe('a line quoted with more than its sentence (AS-476)', () => {
     expect(kept).toEqual([]);
   });
 });
+
+describe('what is not advice: orders, certificates and the next visit (AS-484)', () => {
+  // From the validation with the guiones of the kit (23-10-2026).
+  const sentences = {
+    exams: 'Solicita examen de sangre de TCH de control.',
+    beforeVisit: 'Realizar el examen de TCH unos días antes de la cita.',
+    control: 'Control en 3 meses con el resultado de TCH.',
+    controlIf: 'Control médico si persiste la fiebre en 48 horas.',
+    controlIn: 'Control en dos semanas si no presenta mejoría.',
+    certificate: 'Certificado de reposo médico por 2 días.',
+    diet: 'Dieta sin azúcar ni harinas.',
+    selfCheck: 'Continuar el control de la presión arterial en casa y registrar los valores.', // prettier-ignore
+    warning: 'Acudir antes si presenta corazón acelerado o temblor.',
+  };
+  const plan = Object.values(sentences).join(' ');
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [] }); // prettier-ignore
+
+  it('AS-484 an exam asked for, a certificate or the next visit is never a recommendation; a measure the patient takes is', () => {
+    const [recommended] = advice({ warningSigns: [], recommendations: Object.values(sentences) }); // prettier-ignore
+    expect(recommended!.quotes.map((each) => each.quote)).toEqual([sentences.diet, sentences.selfCheck, sentences.warning]); // prettier-ignore
+  });
+
+  it('AS-484 a warning sign may say when to come back on a condition, never an order nor a date', () => {
+    const [warnings] = advice({ warningSigns: [sentences.exams, sentences.control, sentences.certificate, sentences.controlIf, sentences.controlIn, sentences.warning], recommendations: [] }); // prettier-ignore
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual([sentences.controlIf, sentences.controlIn, sentences.warning]); // prettier-ignore
+  });
+});

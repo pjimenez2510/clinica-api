@@ -4421,6 +4421,16 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > En la validación con los guiones (23-10-2026), L03, L04 y L10 dejaban en
   > ámbar la impresión que el médico dijo bien.
 
+- **AS-484** _(enmienda AS-466)_ — NO DEBERÁ proponerse en «Signos de
+  alarma» ni en «Recomendaciones no farmacológicas» una oración que pide un
+  examen («se solicita», «solicita», «examen», «laboratorio») o habla del
+  certificado: tienen su propio documento. Una oración que fija la próxima
+  visita («Control en 3 meses», «control con los resultados», «próxima
+  cita») NO DEBERÁ ser recomendación, y como signo de alarma solo si lo
+  condiciona («Control si persiste la fiebre a las 48 horas»). El control
+  que hace el propio paciente («control de la presión en casa») sigue
+  siendo recomendación.
+
 ---
 
 ## Códigos de error nuevos

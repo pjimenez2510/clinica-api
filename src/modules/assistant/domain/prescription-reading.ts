@@ -373,6 +373,10 @@ export function backedAdvice(input: {
           quote = own;
         }
         const sentence = foldText(quote);
+        // AS-484. An exam asked for or a certificate has its own document;
+        // the next visit is no advice, and a warning only on a condition.
+        if (ORDER_OR_PAPER.test(sentence)) return [];
+        if (NEXT_VISIT.test(sentence) && (field === 'recommendations' || !/\bsi\b/.test(sentence))) return []; // prettier-ignore
         if (seen.has(sentence)) return [];
         seen.add(sentence);
         return [{ quote, section: located.section }];
@@ -382,6 +386,13 @@ export function backedAdvice(input: {
     return [{ field, text, quotes }];
   });
 }
+
+/** AS-484. What has its own document: an exam asked for, a certificate. Folded. */
+const ORDER_OR_PAPER =
+  /\b(?:se solicita\p{L}*|solicit\p{L}*|examen(?:es)?|laboratorio|certificado)\b/u;
+/** AS-484. The next visit: «Control en 3 meses», «control con los resultados», «próxima cita». */
+const NEXT_VISIT =
+  /\bcontrol(?:\s+medico)?\s+(?:en|a\s+las?|a\s+los|dentro\s+de|con\s+(?:el|los|la|las)?\s*resultados?|si)\b|\b(?:proxim[oa]|siguiente)\s+(?:cita|control|consulta)\b/u;
 
 /**
  * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,
