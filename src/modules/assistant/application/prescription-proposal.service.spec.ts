@@ -723,6 +723,8 @@ describe('the warning signs and the advice of the receta (AS-466)', () => {
 
       expect(after.lines).toEqual([]);
       expect(after.advice.map((each) => each.text)).toEqual([WARNING]);
+      // Revisión clínica G4: a stale tab cannot confirm the line no longer shown.
+      await expect(second.service.confirm({ encounterId: 'enc-1', suggestionIds: [before.lines[0]!.id] }, requester())).rejects.toThrow(); // prettier-ignore
     } finally {
       vi.useRealTimers();
     }
