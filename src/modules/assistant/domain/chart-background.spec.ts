@@ -502,6 +502,10 @@ describe('AS-485 ronda 2: nothing but the physician’s own clarification betwee
     expect(read(['¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
   });
 
+  it('AS-485 a reaction named in the physician’s next question takes nothing back (guion L12)', () => {
+    expect(read(['¿Es alérgico a algún medicamento?', 'No.', '¿Tiene alguna enfermedad, como asma, diabetes o presión alta? ¿Lo han operado?'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+  });
+
   it('AS-485 a reaction said after the confirmation takes it back', () => {
     expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'Entonces no es alérgico a ningún medicamento. Aunque con la aspirina me dio asma.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
   });

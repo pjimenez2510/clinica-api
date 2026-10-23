@@ -168,7 +168,11 @@ function isGeneralAllergyQuestion(sentence: string): boolean {
  * allergy or a reaction named, «sí, a…», «a esa sí» — also after a question.
  */
 const TAKES_IT_BACK =
-  /alergi|alergic|ronchas?\b|hinch|picaz|brot[oa]|urticaria|\bsi,? a\b|a esa si|cae mal|asma\b|manchas?\b|reacci|\bme (?:dio|hizo|cayo|salieron|salio|cerro)\b|se me cerro/u;
+  /alergi|alergic|ronchas?\b|hinch|picaz|brot[oa]|urticaria|\bsi,? a\b|a esa si|cae mal/u;
+/** AS-485 (ronda 2). A reaction told, only in what is said, not in a question («¿…como asma…?»). */
+const REACTION_TOLD =
+  /asma\b|manchas?\b|reacci|\bme (?:dio|hizo|cayo|salieron|salio|cerro)\b|se me cerro/u;
+const takesItBack = (sentence: string) => TAKES_IT_BACK.test(sentence) || (!isQuestion(sentence) && REACTION_TOLD.test(sentence)); // prettier-ignore
 /** AS-262. An allergy stated: «soy alérgica a…», «alergia a…». */
 const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
 /** AS-262 (revisión clínica G-A). The clauses of a sentence: an allergy is denied in its own. */
@@ -331,7 +335,7 @@ function lastQuestion(sentences: readonly string[]): string | null {
   // («Se lo pregunto especialmente por la penicilina»): any answer between
   // —«Al diclofenaco.», «La sulfa, doctor.»— keeps «Sin alergias» out.
   const after = sentences.slice(at + 1);
-  if (after.some((each) => !/^(?:se lo|le|lo) pregunt\p{L}*/u.test(each) || TAKES_IT_BACK.test(each))) return null; // prettier-ignore
+  if (after.some((each) => !/^(?:se lo|le|lo) pregunt\p{L}*/u.test(each) || takesItBack(each))) return null; // prettier-ignore
   return sentences[at]!;
 }
 
@@ -348,7 +352,7 @@ function confirmsNone(sentence: string): boolean {
   const match = DENIES_EVERY_AGAIN.exec(sentence);
   if (!match) return false;
   const rest = sentence.slice(0, match.index) + sentence.slice(match.index + match[0].length); // prettier-ignore
-  return !NOT_EVERY.test(rest) && !TAKES_IT_BACK.test(rest);
+  return !NOT_EVERY.test(rest) && !takesItBack(rest);
 }
 
 /** AS-389. «No tengo alergias» said of every allergy: nothing after it narrows it. */
@@ -388,7 +392,7 @@ function noAllergyBacking(
     const answers = !says && NONE_ANSWER.test(sentence) && ((asked !== null && isGeneralAllergyQuestion(asked)) || (generalBefore !== null && isGeneralAllergyQuestion(generalBefore))); // prettier-ignore
     if (!says && !answers) continue;
     // AS-485. Saying again that there is none confirms it, never takes it back.
-    if ([...own.slice(at + 1), ...later].some((each) => TAKES_IT_BACK.test(each) && !confirmsNone(each))) return null; // prettier-ignore
+    if ([...own.slice(at + 1), ...later].some((each) => takesItBack(each) && !confirmsNone(each))) return null; // prettier-ignore
     if (says) return 'own';
     return at > 0 ? 'answer-here' : 'answer-before';
   }
