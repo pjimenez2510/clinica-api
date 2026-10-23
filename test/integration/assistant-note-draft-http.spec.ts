@@ -328,9 +328,9 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       expect(sent.find((each) => each.purpose === 'note-draft')!.prompt).toContain('Signos de la atención: presión arterial 118/76 mmHg'); // prettier-ignore
       const exam = overview.sections.find((each) => each.section === 'examenFisico')!; // prettier-ignore
       expect(exam.phrases).toEqual([
-        { text: 'PA 118/76 mmHg.', fromMs: null, toMs: null, unsaid: true },
+        { text: 'PA 118/76 mmHg.', fromMs: null, toMs: null, unsaid: true, heardIn: null },
         // Control positivo: the finding of the same line is said.
-        { text: 'Faringe eritematosa.', fromMs: 16_254, toMs: 24_018, unsaid: false }, // prettier-ignore
+        { text: 'Faringe eritematosa.', fromMs: 16_254, toMs: 24_018, unsaid: false, heardIn: null }, // prettier-ignore
       ]);
       expect(exam.text).toBe('Faringe eritematosa.');
       const kept = await prisma.aiSuggestion.findMany({
