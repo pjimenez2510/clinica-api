@@ -316,6 +316,31 @@ function sentencesIn(line: string): string[] {
 
 const isQuestion = (sentence: string) => sentence.includes('?') || sentence.startsWith('¿'); // prettier-ignore
 
+/** AS-485. An answer that says every one: «a ninguno», «ninguna», «a nada». */
+const EVERY_ONE = /\b(?:ningun[ao]?|nada)\b/;
+
+/** AS-485. The last question of a line, only with statements after it. */
+function lastQuestion(sentences: readonly string[]): string | null {
+  const at = sentences.findLastIndex(isQuestion);
+  return at < 0 ? null : sentences[at]!;
+}
+
+/** AS-485. «…y no es alérgico a ningún medicamento»: every allergy denied again, by anyone. */
+const DENIES_EVERY_AGAIN =
+  /\b(?:no|sin)\s+(?:es\s+|soy\s+|tiene\s+|tengo\s+)?alergi\p{L}*(?:\s+a)?\s+(?:ningun\p{L}*|nada)(?:\s+medicamento\p{L}*)?/u;
+
+/**
+ * AS-485. Saying again that there is no allergy confirms the answer, never
+ * takes it back — unless the sentence narrows it anywhere («…, solo a la
+ * penicilina», «pero…»): then it takes it back, as before.
+ */
+function confirmsNone(sentence: string): boolean {
+  const match = DENIES_EVERY_AGAIN.exec(sentence);
+  if (!match) return false;
+  const rest = sentence.slice(0, match.index) + sentence.slice(match.index + match[0].length); // prettier-ignore
+  return !NOT_EVERY.test(rest) && !TAKES_IT_BACK.test(rest);
+}
+
 /** AS-389. «No tengo alergias» said of every allergy: nothing after it narrows it. */
 function deniesEvery(sentence: string): boolean {
   const match = NO_ALLERGY.exec(sentence);
@@ -346,9 +371,14 @@ function noAllergyBacking(
     if (isQuestion(sentence)) continue;
     const says = deniesEvery(sentence);
     const asked = at > 0 ? own[at - 1]! : (before.at(-1) ?? null);
-    const answers = !says && NONE_ANSWER.test(sentence) && asked !== null && isGeneralAllergyQuestion(asked); // prettier-ignore
+    // AS-485. «No, a ninguno» says every one: it answers the general question
+    // even when the physician added which ones worry him, as long as no other
+    // question came after it.
+    const generalBefore = EVERY_ONE.test(sentence) && at === 0 ? lastQuestion(before) : null; // prettier-ignore
+    const answers = !says && NONE_ANSWER.test(sentence) && ((asked !== null && isGeneralAllergyQuestion(asked)) || (generalBefore !== null && isGeneralAllergyQuestion(generalBefore))); // prettier-ignore
     if (!says && !answers) continue;
-    if ([...own.slice(at + 1), ...later].some((each) => TAKES_IT_BACK.test(each))) return null; // prettier-ignore
+    // AS-485. Saying again that there is none confirms it, never takes it back.
+    if ([...own.slice(at + 1), ...later].some((each) => TAKES_IT_BACK.test(each) && !confirmsNone(each))) return null; // prettier-ignore
     if (says) return 'own';
     return at > 0 ? 'answer-here' : 'answer-before';
   }

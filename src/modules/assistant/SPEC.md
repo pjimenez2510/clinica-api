@@ -4431,6 +4431,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   que hace el propio paciente («control de la presión en casa») sigue
   siendo recomendación.
 
+- **AS-485** _(enmienda AS-389)_ — Una respuesta que dice «ninguno»,
+  «ninguna» o «nada» («No, a ninguno.») DEBERÁ respaldar «Sin alergias
+  conocidas» cuando la última pregunta de la línea anterior es la general
+  sobre alergias, aunque el médico añada después de ella, sin preguntar,
+  cuáles le preocupan («Se lo pregunto especialmente por la penicilina»); un
+  «No.» a secas tras eso sigue sin respaldarlo, y tampoco si después vino
+  otra pregunta. Y lo dicho después que vuelve a negar todas las alergias
+  («…y no es alérgico a ningún medicamento») NO DEBERÁ retirarla, salvo que
+  esa oración la acote o nombre una reacción («…, solo a la penicilina»,
+  «pero la amoxicilina le dio ronchas»).
+
+  > Guion L02 (23-10-2026): el resumen del médico retiraba el «No, a
+  > ninguno» del paciente.
+
 ---
 
 ## Códigos de error nuevos
