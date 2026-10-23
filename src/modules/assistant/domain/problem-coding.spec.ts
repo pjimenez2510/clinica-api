@@ -375,22 +375,15 @@ describe('followUpOccurrence — second review (AS-463)', () => {
 });
 
 describe('a problem quoted with more than its sentence (AS-476)', () => {
-  it('AS-476 a quote of two sentences is believed by the sentence that names the problem; none that names it, nothing', () => {
+  it('AS-476 (ronda 4) a copy of several sentences backs no problem, as on main', () => {
     const plan = [{ key: 'planTratamiento', text: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg, una tableta al día.' }]; // prettier-ignore
     const { kept } = backedProblems({
-      named: [
-        { problem: 'Hipotiroidismo', quote: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg, una tableta al día.', codes: [] }, // prettier-ignore
-        // Control: no sentence of the quote names the problem.
-        { problem: 'Diabetes', quote: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg, una tableta al día.', codes: [] }, // prettier-ignore
-      ],
+      named: [{ problem: 'Hipotiroidismo', quote: plan[0]!.text, codes: [] }],
       cleared: plan[0]!.text,
       sections: plan,
       restore: (text) => text,
     });
-
-    expect(kept).toEqual([
-      { problem: 'Hipotiroidismo', quote: 'Impresión diagnóstica: hipotiroidismo estable.', section: 'planTratamiento', codes: [] }, // prettier-ignore
-    ]);
+    expect(kept).toEqual([]);
   });
 });
 
@@ -442,6 +435,6 @@ describe('ronda 3: a problem ruled out anywhere in the copy, or after its name (
     ]) {
       expect(propose(text, name), text).toEqual([]);
     }
-    expect(propose('Neumonía adquirida en la comunidad. Inicia antibiótico.', name)).toHaveLength(1); // prettier-ignore
+    expect(propose('Neumonía adquirida en la comunidad.', name)).toHaveLength(1); // prettier-ignore
   });
 });

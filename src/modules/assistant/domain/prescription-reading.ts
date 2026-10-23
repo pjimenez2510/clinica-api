@@ -284,9 +284,14 @@ export function backedLines(input: {
     // AS-476. A quote of two sentences: the one that names the medicine.
     const head = headWord(drug);
     const denied = (sentence: string) => deniedBefore(sentence, [head], NOT_PRESCRIBED); // prettier-ignore
-    // Ronda 3 (G1, G2). Every other sentence of the copy says nothing
-    // negative —a withdrawal, a limit, «mejor», «ese no»—, or nothing backs it.
-    const located = locateHolding(input.restore(line.quote).trim(), input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED, (part) => saysAnythingNegative(part, [], NOT_PRESCRIBED)); // prettier-ignore
+    // Ronda 4. A copy of several sentences is believed only when every other
+    // one is a known way of taking it («Tratamiento continuo sin suspender.»,
+    // «Tomar con comida.») and nothing in the copy says anything negative;
+    // anything else backs nothing, as on main.
+    const quote = input.restore(line.quote).trim();
+    const multi = quote.split(/(?<=[;!?\n]|\.(?!\d))/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
+    const believable = multi.length < 2 || multi.every((part) => (hasWord(part, head) || HOW_IT_IS_TAKEN.test(foldText(part).replace(/^[^\p{L}]+/u, ''))) && !saysAnythingNegative(part, [], NOT_PRESCRIBED)); // prettier-ignore
+    const located = believable ? locateHolding(quote, input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED) : null; // prettier-ignore
     // Revisión clínica G2: a denial in the medicine's own clause, before or after it.
     if (!located || denied(located.sentence)) continue;
     const restored: ReadLine = {
@@ -304,6 +309,13 @@ export function backedLines(input: {
   }
   return { kept, dropped: input.read.length - kept.length };
 }
+
+/**
+ * AS-476 (ronda 4). The only sentences a copy may add to the medicine's own:
+ * how it is taken and that it goes on. A closed list, on purpose. Folded.
+ */
+const HOW_IT_IS_TAKEN =
+  /^(?:(?:tratamiento|uso|de uso|toma)\s+(?:continu[oa]|cronic[oa]|permanente|indefinid[oa]|diari[oa])|(?:sin suspender|no (?:la |lo )?suspenda|nunca (?:la |lo )?suspend\p{L}*|no se debe suspender|no (?:la |lo )?olvide|no olvidar|no (?:la |lo )?deje)|(?:tomar(?:la|lo|se)?|administrar(?:la|lo)?)\s+(?:con|en|antes|despues|sola|solo|junto|por la|por las|cada|todos|todas|diariamente)|(?:en ayunas|con (?:agua|alimentos|comida|las comidas)|todos los dias|una vez al dia))\b/u;
 
 /** AS-466. The two free fields of the receta (PR-038) the assistant proposes. */
 export type AdviceField = 'warningSigns' | 'recommendations';
@@ -385,13 +397,10 @@ export function backedAdvice(input: {
         const sentence = foldText(quote);
         // AS-484. An exam asked for or a certificate has its own document;
         // the next visit is no advice, and a warning only on a condition.
-        const notAdvice = ORDER_OR_PAPER.test(sentence) || NEXT_VISIT.test(sentence); // prettier-ignore
-        if (field === 'recommendations' && notAdvice) return [];
-        // Ronda 3 (G3): a warning sign is dropped only when it IS the order,
-        // the certificate or the visit —it starts with it— and says neither
-        // when nor to come.
-        const isTheVisit = /^(?:se solicita|solicito|certificado|control)\b/.test(sentence) || (ORDER_OR_PAPER.test(sentence) && !COME_NOW.test(sentence)); // prettier-ignore
-        if (field === 'warningSigns' && isTheVisit && !CONDITION.test(sentence) && !COME_NOW.test(sentence)) return []; // prettier-ignore
+        // AS-484. Never advice: an exam asked for, a certificate, the next
+        // visit. Warning signs are not filtered (rondas 3 y 4: every rule
+        // lost a real one).
+        if (field === 'recommendations' && (ORDER_OR_PAPER.test(sentence) || NEXT_VISIT.test(sentence))) return []; // prettier-ignore
         if (seen.has(sentence)) return [];
         seen.add(sentence);
         return [{ quote, section: located.section }];
@@ -416,12 +425,6 @@ const ORDER_OR_PAPER =
  */
 const NEXT_VISIT =
   /\bcontrol(?:\s+medico)?\s+(?:en\s+(?:\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|treinta)\s+(?:hora|dia|semana|mes)\p{L}*|a\s+l[ao]s\s+\d+|dentro\s+de|si|con\s+(?:el|los|la|las)?\s*resultados?)\b|(?<!esperar a |antes de )\b(?:la|el)\s+(?:proxim[oa]|siguiente)\s+(?:cita|control|consulta)\b/u;
-/** AS-484. A warning sign says when: «si…», «en caso de…», «ante…». */
-const CONDITION = /\b(?:si|en caso de|ante)\b/;
-/** AS-484 (ronda 2). A warning that says to come: «acudir», «regresar», «emergencia», «de inmediato». */
-const COME_NOW =
-  /\b(?:acud|regres|vuelv|volver|consult|emergencia|urgencia|inmediat)\p{L}*/u;
-
 /**
  * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,
  * or the forms it is taken in. Never advice, in any section.

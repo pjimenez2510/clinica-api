@@ -313,21 +313,16 @@ describe('an exam quoted with more than its sentence, and asked «previo a la ci
   const kept = (text: string, quote: string) =>
     backedExams({ read: [tsh(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
 
-  it('AS-476 a quote of two sentences is believed by the sentence that names the exam', () => {
+  it('AS-476 (ronda 4) a copy of several sentences backs no exam, as on main', () => {
     const text = 'Control en tres meses. Se solicita TSH de control.';
-    expect(kept(text, text).map((each) => each.quote)).toEqual(['Se solicita TSH de control.']); // prettier-ignore
-    // Control: no sentence of the quote names it.
-    expect(kept('Control en tres meses. Se solicita glucosa en ayunas.', 'Control en tres meses. Se solicita glucosa en ayunas.')).toEqual([]); // prettier-ignore
-    // Revisión de código M1: a generic word («control») names no exam.
-    const generic = 'Control de la presión en casa todos los días. TSH en el próximo control.'; // prettier-ignore
-    expect(backedExams({ read: [{ requested: 'TSH de control', quote: generic, candidates: [1] }], cleared: generic, sections: plan(generic), transcript: [], restore: (t) => t }).kept).toEqual([]); // prettier-ignore
+    expect(kept(text, text)).toEqual([]);
   });
 
   it('AS-477 an exam asked today to be done «previo a la cita» is kept; one done before is not', () => {
     // The plan of the test consultation of 22-10-2026.
     const text = 'Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.'; // prettier-ignore
     expect(kept(text, 'Se solicita examen de sangre TSH de control previo a la cita.')).toHaveLength(1); // prettier-ignore
-    expect(kept(text, text)).toHaveLength(1);
+    expect(kept(text, text)).toEqual([]); // ronda 4: two sentences, as on main
     expect(kept('TSH de control, realizarla previo al próximo control.', 'TSH de control')).toHaveLength(1); // prettier-ignore
     // Controls: a past exam, and one left for the visit itself.
     expect(kept('TSH previa normal.', 'TSH previa normal')).toEqual([]);

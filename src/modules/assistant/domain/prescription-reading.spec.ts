@@ -851,9 +851,10 @@ describe('what is not advice: orders, certificates and the next visit (AS-484)',
     expect(recommended!.quotes.map((each) => each.quote)).toEqual([sentences.diet, sentences.selfCheck, sentences.warning]); // prettier-ignore
   });
 
-  it('AS-484 a warning sign may say when to come back on a condition, never an order nor a date', () => {
+  it('AS-484 warning signs are never filtered, whatever they name (rondas 3 y 4)', () => {
     const [warnings] = advice({ warningSigns: [sentences.exams, sentences.control, sentences.certificate, sentences.controlIf, sentences.controlIn, sentences.warning], recommendations: [] }); // prettier-ignore
-    expect(warnings!.quotes.map((each) => each.quote)).toEqual([sentences.controlIf, sentences.controlIn, sentences.warning]); // prettier-ignore
+    // Rondas 3 y 4: warning signs are not filtered —every rule lost a real one.
+    expect(warnings!.quotes).toHaveLength(6);
   });
 });
 
@@ -877,7 +878,7 @@ describe('what is not advice, without losing a warning sign (AS-484, revisión c
 
   it('AS-484 a warning sign with its condition is kept, whatever else the sentence says', () => {
     const [warnings] = advice({ warningSigns: [sentences.attention, sentences.mixed, sentences.dontWait, sentences.inCase, sentences.nextVisit], recommendations: [] }); // prettier-ignore
-    expect(warnings!.quotes.map((each) => each.quote)).toEqual([sentences.attention, sentences.mixed, sentences.dontWait, sentences.inCase]); // prettier-ignore
+    expect(warnings!.quotes).toHaveLength(5);
   });
 
   it('AS-484 the patient’s own control at home stays a recommendation; the next visit does not', () => {
@@ -999,11 +1000,14 @@ describe('ronda 3 de la revisión clínica (AS-476, AS-484)', () => {
     }
   });
 
-  it('AS-484 a warning that names the next visit inside it is kept; only the visit itself is not a warning', () => {
+  it('AS-484 a warning that names the next visit is kept, and so is the visit itself (rondas 3 y 4)', () => {
     const warning = 'Con fiebre o rigidez de nuca, no espere al control en 3 días, venga al hospital.'; // prettier-ignore
     const visit = 'Control en 3 meses con el resultado.';
     const plan = `${warning} ${visit}`;
     const [warnings] = backedAdvice({ read: { warningSigns: [warning, visit], recommendations: [] }, cleared: plan, sections: [{ key: 'planTratamiento', text: plan }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
-    expect(warnings!.quotes.map((each) => each.quote)).toEqual([warning]);
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual([
+      warning,
+      visit,
+    ]);
   });
 });

@@ -103,20 +103,13 @@ export function locateHolding(
   sections: readonly { key: string; text: string }[],
   holds: (sentence: string) => boolean,
   denials: ReadonlySet<string> = new Set(),
-  /**
-   * AS-476 (ronda 3). Whether a sentence says anything negative: every OTHER
-   * sentence of the copy must say nothing of the kind, or the copy backs
-   * nothing —as on main, where no copy of two sentences backed anything.
-   */
-  dirty: (part: string) => boolean = () => false,
 ): LocatedQuote | null {
   const whole = locateQuote(quote, sections, denials);
   if (whole) return whole;
   const parts = quote.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
   if (parts.length < 2) return null;
   let found: LocatedQuote | null = null;
-  let main = -1;
-  for (const [at, part] of parts.entries()) {
+  for (const part of parts) {
     if (!holds(part)) continue;
     const located = locateQuote(part, sections, denials);
     // In the note but denied there: the copy takes it back.
@@ -124,10 +117,9 @@ export function locateHolding(
       if (sentenceWith(part, sections) !== null) return null;
       continue;
     }
-    if (found === null) [found, main] = [located, at];
+    found ??= located;
   }
-  if (found === null) return null;
-  return parts.some((part, at) => at !== main && dirty(part)) ? null : found;
+  return found;
 }
 
 /** The note's sentence that holds the phrase as whole words, denied or not. */
@@ -304,16 +296,11 @@ export function backedProblems(input: {
     if (!cleared.includes(foldText(named.quote))) continue;
     const problem = input.restore(named.problem).trim();
     if (problem === '' || DATE_LIKE.test(problem)) continue;
-    // AS-476. A quote of two sentences: the one that names the problem.
-    // AS-476 (revisión clínica M1). Every word of four letters or more of the
-    // problem's name, not only the longest: «infección» is any infection.
+    // Ronda 4: a copy of several sentences backs nothing, as on main; and
+    // a denial in its own clause, before or after its name, drops it too
+    // («Se descarta, por clínica, neumonía», «Neumonía … descartada»).
     const words = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
-    const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
-    // Ronda 2 (G4): a sentence of the copy that rules anything out, or that
-    // denies this problem, drops it; so does a denial in its own sentence.
-    // Ronda 3 (G2): any other sentence of the copy that says anything
-    // negative drops it; and a denial before or after its name in its own.
-    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds, new Set(), (part) => saysAnythingNegative(part)); // prettier-ignore
+    const located = locateQuote(input.restore(named.quote).trim(), input.sections); // prettier-ignore
     if (!located || deniedBefore(located.sentence, words)) continue;
     kept.push({
       problem,

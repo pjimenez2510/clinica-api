@@ -1,9 +1,4 @@
-import {
-  foldText,
-  locateHolding,
-  locateQuote,
-  saysAnythingNegative,
-} from './problem-coding';
+import { foldText, locateQuote } from './problem-coding';
 
 /**
  * AS-103 to AS-107, AS-109. The rules of «Proponer exámenes» that need no
@@ -197,28 +192,14 @@ export function deniedIn(
   return NOT_ASKED.some((pattern) => pattern.test(clause));
 }
 
-/** AS-476 (ronda 2). The exam called off: «mejor cancelamos», «ya se la hizo», «no hace falta». Folded. */
-const CANCELLED =
-  /\bcancel\p{L}*|\bmejor no\b|\bya se l[ao]s? (?:hizo|realizo|tomo)\b|\bno hace falta\b|\bya l[ao]s? trae\b/u;
-
-/** AS-476. Words of an exam's name that name no exam by themselves. Folded. */
-const GENERIC_EXAM_WORDS = new Set(['control', 'examen', 'examenes', 'sangre', 'orina', 'laboratorio', 'prueba', 'pruebas', 'del', 'los', 'las', 'para', 'con']); // prettier-ignore
-
 /** The note's sentence, or the conversation's, that holds the phrase and asks. */
 function locatedAsking(
   quote: string,
   sections: readonly { key: string; text: string }[],
   named?: string,
 ): ReturnType<typeof locateQuote> {
-  // AS-476. A quote of two sentences: the one that names the exam, by
-  // every word of its name but the generic ones («control», «examen»,
-  // «sangre»: revisión de código M1).
-  const words = foldText(named ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3 && !GENERIC_EXAM_WORDS.has(word)); // prettier-ignore
-  const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
-  // Ronda 3 (G5, M1): every other sentence of the copy says nothing
-  // negative —cancelled, done, not needed, «ya…»—, or nothing backs it.
-  const dirty = (part: string) => saysAnythingNegative(part, ['necesari', 'hicieron', 'hizo', 'trae', 'trajo']) || CANCELLED.test(foldText(part)) || /\bya\b/.test(foldText(part)); // prettier-ignore
-  const located = locateHolding(quote, sections, holds, new Set(), dirty);
+  // Ronda 4: a copy of several sentences backs nothing, as on main.
+  const located = locateQuote(quote, sections);
   return located && !deniedIn(located.sentence, quote, named) ? located : null;
 }
 

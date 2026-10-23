@@ -4334,30 +4334,38 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 > pedida y el motivo quedó vacío porque el reconocedor perdió la respuesta
 > de la paciente. Plan `fix/ia-consulta-completa`.
 
-- **AS-476** _(enmienda AS-063, AS-028 y AS-103; ampliado tras las revisiones)_ — SI la frase que el
-  modelo copió para una línea de la receta, un problema o un examen abarca
-  más de una oración de la nota y no está entera en ninguna, ENTONCES el
-  sistema DEBERÁ creerla por la oración de esa copia que nombra lo
-  propuesto —el medicamento por su palabra principal, el problema por la
-  suya, el examen por todas las palabras con que el modelo lo pidió salvo
-  las genéricas («control», «examen», «sangre»…)—, y cada campo
-  DEBERÁ respaldarlo esa oración (AS-063 G2). SIN una oración que lo nombre
-  y esté en la nota, NO DEBERÁ proponerse. «sin suspender», «no la
-  suspenda», «sin interrumpir» y «no deje de tomar» NO DEBERÁN contar como
-  negación de lo que sigue: dicen que se siga tomando, salvo que sigan con
-  «ni» («no suspenda ni tome…»); «suspender», «suspenda» y «no dar» solos
-  siguen negando. SI otra oración de la misma copia que lo nombra lo retira
-  («Mejor no, suspender el ibuprofeno») —sin cifra ni condición: «No
-  administrar paracetamol más seguido que cada 6 horas» es un límite y
-  «Suspender amoxicilina si presenta ronchas» una condición—, o SI en su propia oración una
-  negación va justo antes de su nombre («Se suspende ibuprofeno…», «Se
-  descarta infección de vías urinarias»), ENTONCES NO DEBERÁ proponerse. El
-  problema se reconoce por TODAS las palabras de cuatro letras o más de su
-  nombre (revisión clínica M1).
+- **AS-476** _(enmienda AS-063; reescrito tras cuatro rondas de revisión
+  clínica)_ — SI la frase que el modelo copió para una línea de la receta
+  abarca más de una oración de la nota, ENTONCES el sistema DEBERÁ creerla
+  por la oración que nombra el medicamento SOLO SI cada otra oración de la
+  copia es de una lista cerrada de cómo se toma o de que sigue («Tratamiento
+  continuo sin suspender.», «Tomar con comida.», «En ayunas.», «No la
+  suspenda.», «No olvidar la levotiroxina.») y ninguna oración de la copia
+  dice algo negativo (una negación, «suspend…», «retir…», «cancel…»,
+  «dej…», «descart…», «olvid…», «evit…», «mejor», «ese/esa», «nunca»,
+  «nada», o las de AS-063); si no, NO DEBERÁ proponerse, como antes. Cada
+  campo DEBERÁ respaldarlo esa oración (AS-063 G2). Una copia de varias
+  oraciones para un **problema** o un **examen** sigue sin respaldar nada.
+  «sin suspender», «no la suspenda», «sin interrumpir», «no deje de tomar»,
+  «no olvide», «nunca suspender», «no se debe suspender» y «sin falta» NO
+  DEBERÁN contar como negación (no si sigue «ni»: «no suspenda ni tome…»).
+  Además, en la oración del medicamento o del problema DEBERÁ contar la
+  negación de su cláusula, antes de su nombre o justo después de él (tras
+  cifras y unidades: «ibuprofeno 400 mg no», «neumonía … descartada»); una
+  coma corta la cláusula solo tras una subordinada («Si no mejora,
+  paracetamol…», «Por alergia a penicilina, azitromicina…») o tras una
+  negación que ya tiene su objeto; los dos puntos no la cortan («Suspender:
+  ibuprofeno…»), y una negación que quedó colgando la sigue gobernando («Se
+  descarta, por clínica, neumonía»). Esto solo puede quitar propuestas
+  respecto de la regla de AS-028/AS-063, nunca añadirlas.
 
   > En la consulta, el modelo copió «Levotiroxina 50 mcg tabletas, una
   > tableta al día … antes del desayuno. Tratamiento continuo sin
   > suspender.»: ninguna oración tenía las dos y la línea se perdía entera.
+  > Las revisiones mostraron que cualquier regla abierta («creer salvo que
+  > otra oración retire») dejaba pasar retiradas dichas de otro modo
+  > («Contraindicado por su gastritis», «Cambiamos a paracetamol»): por eso
+  > la lista es cerrada y falla hacia no proponer.
 
 - **AS-477** _(enmienda AS-465)_ — La barrera de AS-103 NO DEBERÁ tener por
   examen previo ni por «para después» el que la oración pide hoy para
@@ -4439,16 +4447,15 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > ámbar la impresión «no controlada» que el médico dijo bien. L10 queda
   > en ámbar, aceptado.
 
-- **AS-484** _(enmienda AS-466; corregido tras la revisión clínica G1)_ —
-  NO DEBERÁ proponerse como «Recomendaciones no farmacológicas» una oración
-  que pide un examen («se solicita», «solicito», «examen», «laboratorio»),
-  habla del certificado o fija la próxima visita («Control en 3 meses»,
-  «control a las 72 horas», «control con los resultados», «control si…»,
-  «la próxima cita»); y como «Signos de alarma» solo si además dice cuándo
-  acudir («si…», «en caso de…», «ante…»). «Solicitar atención médica»,
-  «no esperar a la próxima cita», «Acudir a control en caso de fiebre» y el
-  control que hace el propio paciente («control en casa de la presión»)
-  NO DEBERÁN descartarse por esta regla.
+- **AS-484** _(enmienda AS-466; acotado tras las revisiones)_ — NO DEBERÁ
+  proponerse como «Recomendaciones no farmacológicas» una oración que pide
+  un examen («se solicita», «solicito», «examen», «laboratorio»), habla del
+  certificado o fija la próxima visita («Control en 3 meses», «control a
+  las 72 horas», «control con los resultados», «control si…», «la próxima
+  cita»); el control que hace el propio paciente («control en casa de la
+  presión») sigue siendo recomendación. Los «Signos de alarma» NO DEBERÁN
+  filtrarse por esta regla: cada filtro probado perdía signos reales
+  («Con fiebre…, no espere al control en 3 días, venga al hospital»).
 
 - **AS-485** _(enmienda AS-389)_ — Una respuesta que dice «ninguno»,
   «ninguna» o «nada» («No, a ninguno.») DEBERÁ respaldar «Sin alergias
@@ -4464,34 +4471,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Guion L02 (23-10-2026): el resumen del médico retiraba el «No, a
   > ninguno» del paciente.
 
-- **Revisión clínica, rondas 2 y 3 (23-10-2026), sobre AS-476, AS-480,
-  AS-484 y AS-485** — DEBERÁ cumplirse además:
-  - AS-476, receta, problemas y exámenes: una copia de varias oraciones se
-    cree por la oración que nombra lo propuesto SOLO SI ninguna otra oración
-    de la copia dice algo negativo —una negación, «suspend…», «retir…»,
-    «cancel…», «dej…», «descart…», «olvid…», «evit…», «mejor», «ese/esa»,
-    «nunca», «nada»; en exámenes también «ya», «necesari…», «hizo/hicieron»,
-    «trae/trajo»—; si la dice, la copia no respalda nada, como en `main`
-    (también un límite de dosis: «No administrar paracetamol más seguido que
-    cada 6 horas»). «sin suspender», «no la suspenda», «no olvide», «no
-    deje», «nunca suspender», «no se debe suspender» y «sin falta» no
-    cuentan como negativos.
-  - AS-476, su propia oración: lo niega una negación justo después de su
-    nombre (tras cifras y unidades: «ibuprofeno 400 mg no», «neumonía …
-    descartada»), o antes de él en su cláusula; una coma corta la cláusula
-    solo tras una subordinada («Si no mejora, paracetamol…», «Por alergia a
-    penicilina, azitromicina…») o tras una negación que ya tiene su objeto
-    («Suspender ibuprofeno, paracetamol…»); los dos puntos nunca la cortan
-    («Suspender: ibuprofeno…»), y una negación que quedó colgando antes de
-    la coma la sigue gobernando («Se descarta, por clínica, neumonía»).
+- **Revisión clínica, rondas 2 a 4 (23-10-2026), sobre AS-480 y AS-485** —
+  DEBERÁ cumplirse además:
   - AS-480: el motivo oído en Signos se cree solo si cada palabra con
     contenido —también las cortas y las siglas: «HTA», «tos»— está en su
     línea («me duele» vale por «dolor»).
-  - AS-484: como signo de alarma solo se descarta la oración que ES el
-    pedido, el certificado o la visita —empieza por «se solicita»,
-    «certificado» o «control», o pide un examen sin decir que hay que
-    acudir— y no dice cuándo ni que hay que acudir («acudir», «venga»,
-    «regresar», «emergencia», «hospital», «de inmediato»).
   - AS-485: entre la pregunta general y «No, a ninguno» solo puede haber la
     aclaración del propio médico («Se lo pregunto…»); cualquier otra
     respuesta («Al diclofenaco.», «La sulfa, doctor.») la deja fuera, y una
