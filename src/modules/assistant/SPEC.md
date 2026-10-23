@@ -4397,8 +4397,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   que guardó alguno de ellos. Una lectura nueva reemplaza en pantalla lo no
   decidido de la anterior; lo anterior queda en la tabla (AS-036).
 
-- **AS-482** _(arnés, enmienda AS-330)_ — `pnpm eval -- --tareas libretos
---set-libretos guiones` DEBERÁ medir los nueve guiones de demostración de
+- **AS-482** _(arnés, enmienda AS-330)_ — La corrida de libretos con
+  `--set-libretos guiones` DEBERÁ medir los nueve guiones de demostración de
   `clinica-docs/evaluacion/kit/demo/` (L02, L03, L04, L08, L10, L11, L12,
   L13, L16), cada uno limpio —el diálogo del guion— y ruidoso —respuestas
   perdidas, frases partidas y palabras mal oídas («TCH», «legotiroxina»,
