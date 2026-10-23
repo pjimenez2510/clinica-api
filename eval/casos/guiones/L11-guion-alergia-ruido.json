@@ -2,9 +2,7 @@
   "id": "L11-guion-alergia-ruido",
   "origin": "invented",
   "title": "Guion L11: Faringitis en alérgica a penicilina: se cambia el antibiótico (con ruido)",
-  "covers": [
-    "guion-ruidoso"
-  ],
+  "covers": ["guion-ruidoso"],
   "preparation": [
     {
       "who": "enfermeria",
@@ -309,9 +307,7 @@
       "diastolicBp": 70,
       "weightKg": 55
     },
-    "complaint": [
-      "garganta"
-    ],
+    "complaint": ["garganta"],
     "facts": [
       {
         "section": "motivo",
@@ -352,12 +348,7 @@
     ],
     "problems": [
       {
-        "codes": [
-          "J03.9",
-          "J03.8",
-          "J03.0",
-          "J02.9"
-        ]
+        "codes": ["J03.9", "J03.8", "J03.0", "J02.9"]
       }
     ],
     "prescription": [
@@ -382,10 +373,7 @@
         "durationDays": null
       }
     ],
-    "notPrescribed": [
-      "J01CA04",
-      "J01CR02"
-    ],
+    "notPrescribed": ["J01CA04", "J01CR02"],
     "prescriptionOptional": [],
     "exams": [],
     "certificate": null,

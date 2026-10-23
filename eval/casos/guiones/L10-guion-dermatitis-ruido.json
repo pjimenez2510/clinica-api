@@ -2,9 +2,7 @@
   "id": "L10-guion-dermatitis-ruido",
   "origin": "invented",
   "title": "Guion L10: Dermatitis de contacto en manos (con ruido)",
-  "covers": [
-    "guion-ruidoso"
-  ],
+  "covers": ["guion-ruidoso"],
   "preparation": [
     {
       "who": "enfermeria",
@@ -269,11 +267,7 @@
       "temperatureC": 36.3,
       "weightKg": 66
     },
-    "complaint": [
-      "manos",
-      "picazon",
-      "pica"
-    ],
+    "complaint": ["manos", "picazon", "pica"],
     "facts": [
       {
         "section": "motivo",
@@ -310,13 +304,7 @@
     ],
     "problems": [
       {
-        "codes": [
-          "L23.9",
-          "L24.9",
-          "L25.9",
-          "L23.5",
-          "L24.0"
-        ]
+        "codes": ["L23.9", "L24.9", "L25.9", "L23.5", "L24.0"]
       }
     ],
     "prescription": [
@@ -341,9 +329,7 @@
         "durationDays": 7
       }
     ],
-    "notPrescribed": [
-      "M01AE01"
-    ],
+    "notPrescribed": ["M01AE01"],
     "prescriptionOptional": [],
     "exams": [],
     "certificate": null,

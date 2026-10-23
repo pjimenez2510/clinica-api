@@ -2,9 +2,7 @@
   "id": "L12-guion-resfriado",
   "origin": "invented",
   "title": "Guion L12: Resfriado común: pide certificado, sin antibiótico",
-  "covers": [
-    "guion"
-  ],
+  "covers": ["guion"],
   "preparation": [
     {
       "who": "enfermeria",
@@ -286,10 +284,7 @@
       "heartRate": 82,
       "weightKg": 74
     },
-    "complaint": [
-      "gripe",
-      "certificado"
-    ],
+    "complaint": ["gripe", "certificado"],
     "facts": [
       {
         "section": "motivo",
@@ -338,9 +333,7 @@
     ],
     "problems": [
       {
-        "codes": [
-          "J00.X"
-        ]
+        "codes": ["J00.X"]
       }
     ],
     "prescription": [

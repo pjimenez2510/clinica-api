@@ -2,9 +2,7 @@
   "id": "L08-guion-otitis",
   "origin": "invented",
   "title": "Guion L08: Otitis media en niño de 4 años, dosis por peso",
-  "covers": [
-    "guion"
-  ],
+  "covers": ["guion"],
   "preparation": [
     {
       "who": "enfermeria",
@@ -284,10 +282,7 @@
       "temperatureC": 38.2,
       "heartRate": 118
     },
-    "complaint": [
-      "oido",
-      "fiebre"
-    ],
+    "complaint": ["oido", "fiebre"],
     "facts": [
       {
         "section": "motivo",
@@ -328,10 +323,7 @@
     ],
     "problems": [
       {
-        "codes": [
-          "H66.9",
-          "H66.0"
-        ]
+        "codes": ["H66.9", "H66.0"]
       }
     ],
     "prescription": [

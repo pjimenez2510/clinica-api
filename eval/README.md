@@ -68,11 +68,11 @@ proveedor. El orden de los proveedores rota con cada caso. Un proveedor no
 disponible se reintenta hasta `--intentos` veces; todos los intentos cuentan
 en la tasa de error.
 
-| Tarea | Casos | Brazos | Métricas |
-|---|---|---|---|
-| CIE-10 por problema | `cie10-propios.json` + CodiEsp-X (frases de diagnóstico) | A, D | acierto@1, R@5, categoría@1, códigos inexistentes mostrados |
-| Receta dictada | `receta.json` | A, D | acierto y F1 por campo (principio activo, forma, concentración, dosis, vía, frecuencia, duración), fuera del CNMB |
-| Nota de la consulta | `nota.json` | una | secciones fuera de plantilla y frases sin línea (sin modelo); hechos omitidos y frases sin respaldo (juez) |
+| Tarea               | Casos                                                    | Brazos | Métricas                                                                                                          |
+| ------------------- | -------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| CIE-10 por problema | `cie10-propios.json` + CodiEsp-X (frases de diagnóstico) | A, D   | acierto@1, R@5, categoría@1, códigos inexistentes mostrados                                                       |
+| Receta dictada      | `receta.json`                                            | A, D   | acierto y F1 por campo (principio activo, forma, concentración, dosis, vía, frecuencia, duración), fuera del CNMB |
+| Nota de la consulta | `nota.json`                                              | una    | secciones fuera de plantilla y frases sin línea (sin modelo); hechos omitidos y frases sin respaldo (juez)        |
 
 - **A** — sin catálogo: el modelo escribe de memoria y nada lo comprueba.
 - **D** — se buscan candidatos en la CIE-10 OMS o en el CNMB del repositorio
@@ -201,9 +201,8 @@ Cada corrida escribe `resultados/<fecha>-<etiqueta>/` (EV-7):
 ## Fuentes
 
 - **CodiEsp** — Miranda-Escalada A., Gonzalez-Agirre A., Armengol-Estapé J.,
-  Krallinger M. *Overview of automatic clinical coding: annotations, guidelines,
-  and solutions for non-English clinical cases at CodiEsp track of CLEF eHealth
-  2020.* Corpus en Zenodo, registro 3837305, licencia **CC BY 4.0**. Se lee de
+  Krallinger M. _Overview of automatic clinical coding: annotations, guidelines,
+  and solutions for non-English clinical cases at CodiEsp track of CLEF eHealth 2020._ Corpus en Zenodo, registro 3837305, licencia **CC BY 4.0**. Se lee de
   su carpeta `train_dev` (`--codiesp`) y no se versiona aquí; los resultados
   guardan su SHA-256 y los códigos, no sus frases. El arnés sólo acepta
   los dos TSV de anotaciones de train+dev cuya SHA-256 está fijada en

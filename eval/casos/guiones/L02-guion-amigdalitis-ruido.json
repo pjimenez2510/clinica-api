@@ -2,9 +2,7 @@
   "id": "L02-guion-amigdalitis-ruido",
   "origin": "invented",
   "title": "Guion L02: Amigdalitis aguda con fiebre y certificado (con ruido)",
-  "covers": [
-    "guion-ruidoso"
-  ],
+  "covers": ["guion-ruidoso"],
   "preparation": [
     {
       "who": "enfermeria",
@@ -326,9 +324,7 @@
       "oxygenSaturation": 97,
       "weightKg": 70
     },
-    "complaint": [
-      "garganta"
-    ],
+    "complaint": ["garganta"],
     "facts": [
       {
         "section": "motivo",
@@ -373,12 +369,7 @@
     ],
     "problems": [
       {
-        "codes": [
-          "J03.9",
-          "J03.0",
-          "J02.9",
-          "J02.0"
-        ]
+        "codes": ["J03.9", "J03.0", "J02.9", "J02.0"]
       }
     ],
     "prescription": [

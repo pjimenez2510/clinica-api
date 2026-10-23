@@ -2,9 +2,7 @@
   "id": "L04-guion-diabetes",
   "origin": "invented",
   "title": "Guion L04: Diabetes tipo 2 en control con metformina",
-  "covers": [
-    "guion"
-  ],
+  "covers": ["guion"],
   "preparation": [
     {
       "who": "enfermeria",
@@ -322,10 +320,7 @@
       "heightCm": 155,
       "abdominalCircumferenceCm": 98
     },
-    "complaint": [
-      "diabetes",
-      "control"
-    ],
+    "complaint": ["diabetes", "control"],
     "facts": [
       {
         "section": "motivo",
@@ -370,21 +365,14 @@
     ],
     "problems": [
       {
-        "codes": [
-          "E11.9",
-          "E11.6",
-          "E11.4"
-        ]
+        "codes": ["E11.9", "E11.6", "E11.4"]
       }
     ],
     "prescription": [
       {
         "cnmbCode": "A10BA02",
         "form": "TABLET",
-        "concentration": [
-          "1000 mg",
-          "500 mg - 1000 mg"
-        ],
+        "concentration": ["1000 mg", "500 mg - 1000 mg"],
         "route": "ORAL",
         "doseAmount": 1,
         "doseUnit": "TABLET",
