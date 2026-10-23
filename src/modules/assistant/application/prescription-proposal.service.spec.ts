@@ -703,6 +703,31 @@ describe('the warning signs and the advice of the receta (AS-466)', () => {
     );
   });
 
+  it('AS-481 the lines and the advice shown are of one reading: a later one with only advice shows no line of the earlier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const store = suggestions();
+      const first = build({ reader: withAdvice(), llm: model({ recommendations: [ADVICE] }).client, store }); // prettier-ignore
+      const before = await first.service.read('enc-1', requester());
+      expect(before.lines).toHaveLength(2);
+      vi.setSystemTime(new Date(Date.now() + 60_000));
+      const again = model({ lines: [], warningSigns: [WARNING] });
+      // Each reading is its own attempt of the model.
+      const second = build({
+        reader: withAdvice(),
+        llm: { generate: (request) => again.client.generate(request).then((answer) => ({ ...answer, runId: 'run-second' })) }, // prettier-ignore
+        store,
+      });
+
+      const after = await second.service.read('enc-1', requester());
+
+      expect(after.lines).toEqual([]);
+      expect(after.advice.map((each) => each.text)).toEqual([WARNING]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('AS-466 the physician discards one', async () => {
     const { client } = model({ recommendations: [ADVICE] });
     const { service, store } = build({ reader: withAdvice(), llm: client });

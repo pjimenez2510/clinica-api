@@ -663,17 +663,18 @@ export class PrescriptionProposalService {
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     // Read with the sites where the requester reads the history (AS-076).
-    const stored = await this.suggestions.ofEncounter(
-      encounter.id,
-      { userId: requester.userId, sites: requester.readSites },
-      'prescription-item',
-    );
-    const shown = await this.shownOf(encounter, stored);
+    const scope = { userId: requester.userId, sites: requester.readSites };
+    const [items, advised] = await Promise.all([
+      this.suggestions.ofEncounter(encounter.id, scope, 'prescription-item'),
+      this.suggestions.ofEncounter(encounter.id, scope, 'prescription-advice'),
+    ]);
+    // AS-481. The lines and the free fields of ONE reading: the latest that
+    // kept any of them.
+    const latest = [...items, ...advised].reduce<SuggestionView | null>((last, each) => (last === null || each.proposedAt > last.proposedAt ? each : last), null); // prettier-ignore
+    const ofLatest = (stored: readonly SuggestionView[]) => stored.filter((each) => each.aiRunId === latest?.aiRunId); // prettier-ignore
+    const shown = await this.shownOf(encounter, ofLatest(items));
     const proposals = shown.map(proposalOf);
-    const advice = await this.shownAdviceOf(
-      encounter,
-      await this.suggestions.ofEncounter(encounter.id, { userId: requester.userId, sites: requester.readSites }, 'prescription-advice'), // prettier-ignore
-    );
+    const advice = await this.shownAdviceOf(encounter, ofLatest(advised));
     const check = await this.allergyCheckOf(
       encounter,
       proposals.flatMap((each) => (each.medicine ? [each.medicine.conceptId] : [])), // prettier-ignore
