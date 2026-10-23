@@ -4374,6 +4374,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   nada se sobreescribe), sin tocar impuestos, pagadores, prestaciones ni
   precios. Las determinaciones nuevas NO DEBERÁN llevar rangos de
   referencia ni código LOINC ni MSP inventados: los pone el laboratorio.
+  `db:seed:exams` NO DEBERÁ añadir determinaciones a un examen que ya
+  existía, ni reponer su código MSP, ni crear rangos (revisiones G5, M3,
+  M4); omite y nombra el servicio que la base no tiene o que la clínica
+  renombró.
 
 - **AS-479** _(solo interfaz; enmienda AS-107 y AS-465)_ — CUANDO una
   lectura de Exámenes no proponga ninguno nuevo, el aviso DEBERÁ decir lo

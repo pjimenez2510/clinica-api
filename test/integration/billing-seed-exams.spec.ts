@@ -96,6 +96,27 @@ describe('AS-478 los exámenes que la semilla cobra, ordenables', () => {
     expect(await prisma.service.findMany({ orderBy: { id: 'asc' } })).toEqual(servicesBefore); // prettier-ignore
   });
 
+  it('AS-478 (revisiones G5, M3, M4) db:seed:exams no recompone un examen que existía, ni repone su código MSP ni rangos', async () => {
+    await seedSpecialties(prisma);
+    await seedBilling(prisma);
+    const bh = await prisma.service.findUniqueOrThrow({ where: { code: 'LAB-BH' } }); // prettier-ignore
+    const hb = await prisma.analyteDefinition.findUniqueOrThrow({ where: { code: 'HB' } }); // prettier-ignore
+    const glucose = await prisma.analyteDefinition.findUniqueOrThrow({ where: { code: 'GLU' } }); // prettier-ignore
+    // Control positivo: the seed gives the glucose its ranges.
+    expect(await prisma.analyteReferenceRange.count({ where: { analyteDefinitionId: glucose.id } })).toBeGreaterThan(0); // prettier-ignore
+    // The clinic's own decisions.
+    await prisma.serviceExamAnalyte.delete({ where: { serviceId_analyteDefinitionId: { serviceId: bh.id, analyteDefinitionId: hb.id } } }); // prettier-ignore
+    await prisma.service.update({ where: { id: bh.id }, data: { mspCode: null } }); // prettier-ignore
+    const ranges = await prisma.analyteReferenceRange.count();
+
+    await seedExamCatalogue(prisma);
+
+    expect(await prisma.serviceExamAnalyte.count({ where: { serviceId: bh.id, analyteDefinitionId: hb.id } })).toBe(0); // prettier-ignore
+    expect((await prisma.service.findUniqueOrThrow({ where: { id: bh.id } })).mspCode).toBeNull(); // prettier-ignore
+    // Ranges keep their history (no DELETE): none is added either.
+    expect(await prisma.analyteReferenceRange.count()).toBe(ranges);
+  });
+
   it('AS-478 db:seed:exams omite, y lo dice, el servicio que la base no tiene o que la clínica renombró; el resto sí', async () => {
     await seedSpecialties(prisma);
     await seedBilling(prisma);

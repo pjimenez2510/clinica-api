@@ -1647,16 +1647,18 @@ async function ensureExam(
   tx: Client,
   exam: SeedExam,
   serviceId: string,
-): Promise<void> {
+  /** AS-478. `db:seed:exams` touches nothing of the service. */
+  touchService = true,
+): Promise<boolean> {
   // AS-478. A fixture without its MSP code touches nothing of the service.
-  if (exam.mspCode !== null) {
+  if (touchService && exam.mspCode !== null) {
     await tx.$executeRaw`
       UPDATE "service"
          SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
        WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
   }
 
-  await tx.$executeRaw`
+  const inserted = await tx.$executeRaw`
     INSERT INTO "service_exam"
       ("service_id", "form_010_section", "specimen_type", "patient_preparation",
        "requires_fasting", "fasting_hours", "turnaround_hours", "updated_at")
@@ -1664,6 +1666,7 @@ async function ensureExam(
             ${exam.patientPreparation}, ${exam.fastingHours !== null},
             ${exam.fastingHours}::smallint, ${exam.turnaroundHours}, CURRENT_TIMESTAMP)
     ON CONFLICT ("service_id") DO NOTHING`;
+  return inserted > 0;
 }
 
 /** Links an analyte to an ordered service at its print position; an existing link is left as it is. */
@@ -1702,6 +1705,8 @@ async function writeExams(
     analyteIdByCode.set(analyte.code, analyteId);
     counts.analytes += 1;
 
+    // AS-478 (revisión G5). `db:seed:exams` adds no range: the laboratory's.
+    if (only !== null) continue;
     for (const range of analyte.ranges) {
       await ensureRange(tx, analyteId, range);
       counts.ranges += 1;
@@ -1726,8 +1731,11 @@ async function writeExams(
       );
     }
 
-    await ensureExam(tx, exam, serviceId);
+    const created = await ensureExam(tx, exam, serviceId, only === null);
     counts.exams += 1;
+    // AS-478 (revisiones G5, M3). An exam that already existed keeps the
+    // composition the clinic gave it: `db:seed:exams` links only new ones.
+    if (only !== null && !created) continue;
 
     let position = 1;
     for (const analyteCode of exam.analyteCodes) {
