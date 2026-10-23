@@ -459,6 +459,10 @@ describe('AS-485 «sin alergias» as the guion L02 says it', () => {
     // Controls: a bare «No.» after penicillin named; and a question after the general one.
     expect(read([asked, 'No.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
     expect(read(['¿Es alérgico a algún medicamento? ¿Y a la penicilina?', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    // Revisión clínica C1: an allergy stated between the question and the answer.
+    expect(read(['¿Es alérgico a algún medicamento? Sí, a la penicilina.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgica a algún medicamento? La amoxicilina me dio ronchas.', 'Nada.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgica a algún medicamento? Sí.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
   });
 
   it('AS-485 the physician repeating that there is none confirms it; an allergy said after still takes it back', () => {

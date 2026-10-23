@@ -319,10 +319,17 @@ const isQuestion = (sentence: string) => sentence.includes('?') || sentence.star
 /** AS-485. An answer that says every one: «a ninguno», «ninguna», «a nada». */
 const EVERY_ONE = /\b(?:ningun[ao]?|nada)\b/;
 
-/** AS-485. The last question of a line, only with statements after it. */
+/**
+ * AS-485. The last question of a line, only with statements after it that
+ * neither state an allergy nor answer it (revisión clínica C1: «¿Es alérgico
+ * a algún medicamento? Sí, a la penicilina.» and then «No, a ninguno»).
+ */
 function lastQuestion(sentences: readonly string[]): string | null {
   const at = sentences.findLastIndex(isQuestion);
-  return at < 0 ? null : sentences[at]!;
+  if (at < 0) return null;
+  const after = sentences.slice(at + 1);
+  if (after.some((each) => TAKES_IT_BACK.test(each) || STATED_ALLERGY.test(each) || /^(?:si|claro|tengo)\b/.test(each))) return null; // prettier-ignore
+  return sentences[at]!;
 }
 
 /** AS-485. «…y no es alérgico a ningún medicamento»: every allergy denied again, by anyone. */

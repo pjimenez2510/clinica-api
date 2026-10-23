@@ -4411,25 +4411,25 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   seguido de «controlada» o «compensada» (y sus formas) NO DEBERÁ contar
   como negación: es el estado que la impresión nombra («hipertensión
   arterial no controlada»); cualquier otro «no» y las demás señales siguen
-  dudándola. Y el tramo DEBERÁ terminar en los dos puntos que siguen a la
-  impresión —lo que viene después la explica: «dermatitis de contacto: …
-  lo más probable es que sea el detergente»—, salvo que lo primero tras
-  ellos sea una señal de duda («Neumonía: probable»). Los dos puntos
-  ANTES de la impresión no reinician el tramo («Se descarta: neumonía»
-  sigue en ámbar).
+  dudándola. Los dos puntos NO DEBERÁN cortar el tramo: «Neumonía: hay que
+  descartarla» y «dermatitis de contacto: … lo más probable es que sea el
+  detergente» siguen en ámbar (revisiones del 23-10-2026: cortar en los dos
+  puntos dejaba pasar lo descartado).
 
-  > En la validación con los guiones (23-10-2026), L03, L04 y L10 dejaban en
-  > ámbar la impresión que el médico dijo bien.
+  > En la validación con los guiones (23-10-2026), L03 y L04 dejaban en
+  > ámbar la impresión «no controlada» que el médico dijo bien. L10 queda
+  > en ámbar, aceptado.
 
-- **AS-484** _(enmienda AS-466)_ — NO DEBERÁ proponerse en «Signos de
-  alarma» ni en «Recomendaciones no farmacológicas» una oración que pide un
-  examen («se solicita», «solicita», «examen», «laboratorio») o habla del
-  certificado: tienen su propio documento. Una oración que fija la próxima
-  visita («Control en 3 meses», «control con los resultados», «próxima
-  cita») NO DEBERÁ ser recomendación, y como signo de alarma solo si lo
-  condiciona («Control si persiste la fiebre a las 48 horas»). El control
-  que hace el propio paciente («control de la presión en casa») sigue
-  siendo recomendación.
+- **AS-484** _(enmienda AS-466; corregido tras la revisión clínica G1)_ —
+  NO DEBERÁ proponerse como «Recomendaciones no farmacológicas» una oración
+  que pide un examen («se solicita», «solicito», «examen», «laboratorio»),
+  habla del certificado o fija la próxima visita («Control en 3 meses»,
+  «control a las 72 horas», «control con los resultados», «control si…»,
+  «la próxima cita»); y como «Signos de alarma» solo si además dice cuándo
+  acudir («si…», «en caso de…», «ante…»). «Solicitar atención médica»,
+  «no esperar a la próxima cita», «Acudir a control en caso de fiebre» y el
+  control que hace el propio paciente («control en casa de la presión»)
+  NO DEBERÁN descartarse por esta regla.
 
 - **AS-485** _(enmienda AS-389)_ — Una respuesta que dice «ninguno»,
   «ninguna» o «nada» («No, a ninguno.») DEBERÁ respaldar «Sin alergias

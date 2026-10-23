@@ -187,10 +187,9 @@ function doubted(tokens: readonly string[], first: number): boolean {
   let from = first;
   while (from > 0 && !RESTARTS.has(tokens[from - 1]!)) from -= 1;
   let to = first;
-  // AS-483. A colon ends the stretch: what follows explains the impression
-  // («dermatitis de contacto: … lo más probable es que sea el detergente»),
-  // unless it starts with the doubt («Neumonía: probable»).
-  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!) && !(tokens[to] === ':' && !DOUBTS.has(tokens[to + 1] ?? ''))) to += 1; // prettier-ignore
+  // AS-483 (revisiones): a colon does NOT end it — «Neumonía: hay que
+  // descartarla» stays amber.
+  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!)) to += 1;
   const stretch = tokens.slice(from, to);
   return stretch.some(
     (word, at) =>

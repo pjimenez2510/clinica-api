@@ -856,3 +856,32 @@ describe('what is not advice: orders, certificates and the next visit (AS-484)',
     expect(warnings!.quotes.map((each) => each.quote)).toEqual([sentences.controlIf, sentences.controlIn, sentences.warning]); // prettier-ignore
   });
 });
+
+describe('what is not advice, without losing a warning sign (AS-484, revisión clínica G1)', () => {
+  const sentences = {
+    attention:
+      'Solicitar atención médica inmediata si presenta dificultad para respirar.',
+    mixed:
+      'Se solicita TSH y acudir a emergencia si presenta palpitaciones o dolor de pecho.',
+    dontWait:
+      'Ante sangrado abundante o desmayo acudir a emergencia, no esperar a la próxima cita.',
+    inCase:
+      'Acudir a control en caso de fiebre mayor a 39 grados o rigidez de nuca.',
+    atHome: 'Llevar un control en casa de la presión arterial cada mañana.',
+    nextVisit: 'Control en un mes con los resultados.',
+  };
+  const plan = Object.values(sentences).join(' ');
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [] }); // prettier-ignore
+
+  it('AS-484 a warning sign with its condition is kept, whatever else the sentence says', () => {
+    const [warnings] = advice({ warningSigns: [sentences.attention, sentences.mixed, sentences.dontWait, sentences.inCase, sentences.nextVisit], recommendations: [] }); // prettier-ignore
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual([sentences.attention, sentences.mixed, sentences.dontWait, sentences.inCase]); // prettier-ignore
+  });
+
+  it('AS-484 the patient’s own control at home stays a recommendation; the next visit does not', () => {
+    const [recommended] = advice({ warningSigns: [], recommendations: [sentences.atHome, sentences.nextVisit] }); // prettier-ignore
+    expect(recommended!.quotes.map((each) => each.quote)).toEqual([sentences.atHome]); // prettier-ignore
+  });
+});

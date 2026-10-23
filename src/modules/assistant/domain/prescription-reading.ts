@@ -375,8 +375,8 @@ export function backedAdvice(input: {
         const sentence = foldText(quote);
         // AS-484. An exam asked for or a certificate has its own document;
         // the next visit is no advice, and a warning only on a condition.
-        if (ORDER_OR_PAPER.test(sentence)) return [];
-        if (NEXT_VISIT.test(sentence) && (field === 'recommendations' || !/\bsi\b/.test(sentence))) return []; // prettier-ignore
+        const notAdvice = ORDER_OR_PAPER.test(sentence) || NEXT_VISIT.test(sentence); // prettier-ignore
+        if (notAdvice && (field === 'recommendations' || !CONDITION.test(sentence))) return []; // prettier-ignore
         if (seen.has(sentence)) return [];
         seen.add(sentence);
         return [{ quote, section: located.section }];
@@ -387,12 +387,22 @@ export function backedAdvice(input: {
   });
 }
 
-/** AS-484. What has its own document: an exam asked for, a certificate. Folded. */
+/**
+ * AS-484. What has its own document: an exam asked for («se solicita»,
+ * «solicito», an exam or the laboratory named), a certificate. Not
+ * «solicitar atención» (revisión clínica G1). Folded.
+ */
 const ORDER_OR_PAPER =
-  /\b(?:se solicita\p{L}*|solicit\p{L}*|examen(?:es)?|laboratorio|certificado)\b/u;
-/** AS-484. The next visit: «Control en 3 meses», «control con los resultados», «próxima cita». */
+  /\b(?:se solicita\p{L}*|solicito|examen(?:es)?|laboratorio|certificado)\b/u;
+/**
+ * AS-484. The next visit: «Control en 3 meses», «control a las 72 horas»,
+ * «control con los resultados», «la próxima cita» — never «control en casa»
+ * nor «no esperar a la próxima cita».
+ */
 const NEXT_VISIT =
-  /\bcontrol(?:\s+medico)?\s+(?:en|a\s+las?|a\s+los|dentro\s+de|con\s+(?:el|los|la|las)?\s*resultados?|si)\b|\b(?:proxim[oa]|siguiente)\s+(?:cita|control|consulta)\b/u;
+  /\bcontrol(?:\s+medico)?\s+(?:en\s+(?:\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|treinta)\s+(?:hora|dia|semana|mes)\p{L}*|a\s+l[ao]s\s+\d+|dentro\s+de|si|con\s+(?:el|los|la|las)?\s*resultados?)\b|(?<!esperar a |antes de )\b(?:la|el)\s+(?:proxim[oa]|siguiente)\s+(?:cita|control|consulta)\b/u;
+/** AS-484. A warning sign says when: «si…», «en caso de…», «ante…». */
+const CONDITION = /\b(?:si|en caso de|ante)\b/;
 
 /**
  * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,

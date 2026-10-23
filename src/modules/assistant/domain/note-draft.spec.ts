@@ -370,12 +370,23 @@ describe('readDraft — «no controlada» and the explanation after a colon (AS-
     expect(plan(['Probable hipertensión arterial no controlada.'], 'Impresión diagnóstica: hipertensión arterial no controlada.')).toBe(true); // prettier-ignore
   });
 
-  it('AS-483 the stretch ends at a colon: what explains the impression after it does not doubt it, unless it starts with the doubt', () => {
-    // L10: the «probable» is of the cause, after the colon.
-    expect(plan(['Lo que usted tiene es una dermatitis de contacto: la piel se irritó por algo que tocó, y lo más probable es que sea el detergente nuevo.'], 'Impresión diagnóstica: dermatitis de contacto.')).toBe(false); // prettier-ignore
-    // Controls: a doubt right after the colon, or before the impression.
-    expect(plan(['Neumonía: probable, hay que confirmarla.'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
-    expect(plan(['Tal vez es una dermatitis de contacto: la piel se irritó.'], 'Impresión diagnóstica: dermatitis de contacto.')).toBe(true); // prettier-ignore
+  it('AS-483 (revisiones) a colon does not end the stretch: what is ruled out after it stays amber', () => {
+    for (const [line, impression] of [
+      ['Neumonía: descartar.', 'neumonía'],
+      [
+        'Pienso en una neumonía: hay que descartarla con la radiografía.',
+        'neumonía',
+      ],
+      ['Es una apendicitis: a descartar con la ecografía.', 'apendicitis'],
+      ['Neumonía: probable, hay que confirmarla.', 'neumonía'],
+      // L10: amber too, accepted (the «probable» is of the cause, the rule cannot tell).
+      [
+        'Lo que usted tiene es una dermatitis de contacto: la piel se irritó por algo que tocó, y lo más probable es que sea el detergente nuevo.',
+        'dermatitis de contacto',
+      ],
+    ] as const) {
+      expect(plan([line], `Impresión diagnóstica: ${impression}.`), line).toBe(true); // prettier-ignore
+    }
   });
 });
 
