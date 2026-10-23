@@ -352,6 +352,21 @@ describe('ronda 2: an exam the copy cancels (AS-476, AS-103)', () => {
   });
 });
 
+describe('ronda 3: an exam called off in other words (AS-476)', () => {
+  it('AS-476 any negative or «ya…» word in another sentence of the copy drops the exam', () => {
+    for (const second of [
+      'Mejor la dejamos para después.',
+      'Ya tiene una de ayer.',
+      'No es necesaria por ahora.',
+      'Ya se la hicieron.',
+      'Olvidemos eso.',
+    ]) {
+      const text = `Se solicita biometría hemática. ${second}`;
+      expect(backedExams({ read: [{ requested: 'biometría hemática', quote: text, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept, text).toEqual([]); // prettier-ignore
+    }
+  });
+});
+
 describe('the candidates offered (AS-104)', () => {
   it('AS-104 keeps only the numbers it was offered, once each, at most five, in the model’s order', () => {
     expect(offeredCandidates([4, 9, 0, 4, 1, -2, 2.5], CATALOGUE).map((each) => each.code)).toEqual(['IMG-RX-TORAX', 'LAB-BH']); // prettier-ignore

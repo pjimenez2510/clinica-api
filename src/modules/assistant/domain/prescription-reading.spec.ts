@@ -903,9 +903,9 @@ describe('a medicine the same copy takes back (AS-476, revisión clínica G2)', 
     }
     // Control: the same line, prescribed.
     expect(kept('Ibuprofeno 400 mg, una tableta. Tomar con comida.', 'Ibuprofeno 400 mg, una tableta. Tomar con comida.')).toHaveLength(1); // prettier-ignore
-    // L08 con ruido: a dose limit or a conditional stop is no withdrawal.
-    expect(kept('Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.', 'Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.')).toHaveLength(1); // prettier-ignore
-    expect(kept('Ibuprofeno 400 mg, una tableta. Suspender ibuprofeno y acudir si presenta ronchas.', 'Ibuprofeno 400 mg, una tableta. Suspender ibuprofeno y acudir si presenta ronchas.')).toHaveLength(1); // prettier-ignore
+    // Ronda 3: any negative word in another sentence of the copy drops it, as
+    // main did with every copy of two sentences —also a dose limit.
+    expect(kept('Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.', 'Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.')).toEqual([]); // prettier-ignore
     // M2: «no suspenda ni tome» still denies what follows.
     expect(kept('No suspenda ni tome ibuprofeno 400 mg, una tableta.', 'ibuprofeno 400 mg, una tableta')).toEqual([]); // prettier-ignore
   });
@@ -927,8 +927,7 @@ describe('ronda 2 de la revisión clínica (AS-476, AS-484)', () => {
     ]) {
       expect(kept(text, 'Ibuprofeno'), text).toEqual([]);
     }
-    expect(kept('Ibuprofeno 400 mg cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
-    expect(kept('Ibuprofeno 400 mg cada 8 horas. Suspender ibuprofeno y acudir si presenta ronchas.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
+    expect(kept('Ibuprofeno 400 mg cada 8 horas. Tomar con comida.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
   });
 
   it('AS-476 a denial of another clause, a condition, or «no olvide», «no deje», «nunca suspender» do not drop the medicine of the sentence', () => {
@@ -968,5 +967,43 @@ describe('ronda 2 de la revisión clínica (AS-476, AS-484)', () => {
     const plan = sentences.join(' ');
     const [warnings] = backedAdvice({ read: { warningSigns: sentences, recommendations: [] }, cleared: plan, sections: [{ key: 'planTratamiento', text: plan }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
     expect(warnings!.quotes.map((each) => each.quote)).toEqual(sentences);
+  });
+});
+
+describe('ronda 3 de la revisión clínica (AS-476, AS-484)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const kept = (text: string, drug = 'Ibuprofeno') =>
+    backedLines({ read: [line(drug, text)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 withdrawn in its own sentence, before or right after its name, is not proposed', () => {
+    for (const text of [
+      'Suspender: ibuprofeno 400 mg cada 8 horas.',
+      'Vamos a suspender, eh, el ibuprofeno 400 mg cada 8 horas.',
+      'No, ibuprofeno no.',
+      'Por la gastritis no, ibuprofeno 400 mg no.',
+    ]) {
+      expect(kept(text), text).toEqual([]);
+    }
+  });
+
+  it('AS-476 any withdrawal word in another sentence of the copy drops it', () => {
+    for (const second of [
+      'Mejor dejamos el ibuprofeno.',
+      'Suspendemos el ibuprofeno porque si sigue así le daña el riñón.',
+      'Suspender el ibuprofeno, no más de 3 días con dolor.',
+      'Ese no, por la gastritis.',
+    ]) {
+      const text = `Ibuprofeno 400 mg cada 8 horas. ${second}`;
+      expect(kept(text), text).toEqual([]);
+    }
+  });
+
+  it('AS-484 a warning that names the next visit inside it is kept; only the visit itself is not a warning', () => {
+    const warning = 'Con fiebre o rigidez de nuca, no espere al control en 3 días, venga al hospital.'; // prettier-ignore
+    const visit = 'Control en 3 meses con el resultado.';
+    const plan = `${warning} ${visit}`;
+    const [warnings] = backedAdvice({ read: { warningSigns: [warning, visit], recommendations: [] }, cleared: plan, sections: [{ key: 'planTratamiento', text: plan }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual([warning]);
   });
 });

@@ -11,9 +11,6 @@
 /** The physician gets five per list (RF-F01 of SigmAI). More is a list nobody reads. */
 export const PROPOSED = 5;
 
-/** AS-476 (ronda 2). Words of a problem's name too common to tell one from another. Folded. */
-const GENERIC_PROBLEM_WORDS = new Set(['infeccion', 'enfermedad', 'sindrome', 'trastorno', 'aguda', 'agudo', 'cronica', 'cronico', 'dolor', 'problema']); // prettier-ignore
-
 /** What the model named, before anything is checked. */
 export interface NamedProblem {
   problem: string;
@@ -107,30 +104,30 @@ export function locateHolding(
   holds: (sentence: string) => boolean,
   denials: ReadonlySet<string> = new Set(),
   /**
-   * AS-476 (revisiones G2, ronda 2). Whether a sentence of a copy of several
-   * takes back what is proposed —told whether it names it—: one that does
-   * drops the whole copy.
+   * AS-476 (ronda 3). Whether a sentence says anything negative: every OTHER
+   * sentence of the copy must say nothing of the kind, or the copy backs
+   * nothing —as on main, where no copy of two sentences backed anything.
    */
-  withdraws: (part: string, named: boolean) => boolean = () => false,
+  dirty: (part: string) => boolean = () => false,
 ): LocatedQuote | null {
   const whole = locateQuote(quote, sections, denials);
   if (whole) return whole;
   const parts = quote.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
   if (parts.length < 2) return null;
-  if (parts.some((part) => withdraws(part, holds(part)))) return null;
   let found: LocatedQuote | null = null;
-  for (const part of parts) {
+  let main = -1;
+  for (const [at, part] of parts.entries()) {
     if (!holds(part)) continue;
-    const there = sentenceWith(part, sections);
     const located = locateQuote(part, sections, denials);
     // In the note but denied there: the copy takes it back.
     if (!located) {
-      if (there !== null) return null;
+      if (sentenceWith(part, sections) !== null) return null;
       continue;
     }
-    found ??= located;
+    if (found === null) [found, main] = [located, at];
   }
-  return found;
+  if (found === null) return null;
+  return parts.some((part, at) => at !== main && dirty(part)) ? null : found;
 }
 
 /** The note's sentence that holds the phrase as whole words, denied or not. */
@@ -162,15 +159,65 @@ export function deniedBefore(
 ): boolean {
   const plain = foldText(sentence).replace(KEEP_TAKING_IT, ' ');
   const tokens = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const at = tokens.findIndex((token) => words.some((word) => word !== '' && token.startsWith(word))); // prettier-ignore
-  if (at < 0) return false;
-  // Ronda 2 (G3): only its own clause —«Si no mejora, paracetamol…», «Por
-  // alergia a penicilina, azitromicina…» do not deny what follows the comma.
-  const head = tokens[at]!;
-  const clause = plain.slice(0, plain.search(new RegExp(`(^|[^\\p{L}\\p{N}])${head}`, 'u')) + 1); // prettier-ignore
-  const own = clause.slice(Math.max(...[',', ';', ':'].map((mark) => clause.lastIndexOf(mark))) + 1); // prettier-ignore
-  return own.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(-NEGATION_REACH).some((token) => NEGATIONS.has(token) || denials.has(token)); // prettier-ignore
+  const isName = (token: string) => words.some((word) => word !== '' && token.startsWith(word)); // prettier-ignore
+  const first = tokens.findIndex(isName);
+  if (first < 0) return false;
+  const denies = (token: string) => NEGATIONS.has(token) || denials.has(token) || /^descartad/.test(token); // prettier-ignore
+  // Ronda 3. Right after its name, past figures and units: «ibuprofeno no»,
+  // «ibuprofeno 400 mg no», «neumonía … descartada».
+  const last = tokens.findLastIndex(isName);
+  const next = tokens.slice(last + 1).find((token) => !/^\d/.test(token) && !UNITS.has(token)); // prettier-ignore
+  if (next !== undefined && denies(next)) return true;
+  // Before it, in its own clause. A comma cuts only after a subordinate
+  // clause («Si no mejora, paracetamol…», «Por alergia a penicilina,
+  // azitromicina…») or after a denial that already has its object
+  // («Suspender ibuprofeno, paracetamol…»); a colon never cuts.
+  const head = tokens[first]!;
+  const before = plain.slice(0, plain.search(new RegExp(`(^|[^\\p{L}\\p{N}])${head}`, 'u')) + 1); // prettier-ignore
+  const segments = before.split(/[,;]/);
+  let own = before;
+  for (let at = segments.length - 1; at >= 1; at -= 1) {
+    const previous = segments[at - 1]!.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const cut = SUBORDINATE.has(previous[0] ?? '') || previous.some((token, i) => denies(token) && previous.slice(i + 1).some((after) => after.length >= 4)); // prettier-ignore
+    if (cut) {
+      own = segments.slice(at).join(',');
+      break;
+    }
+  }
+  if (own.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(-NEGATION_REACH).some(denies)) return true; // prettier-ignore
+  // A denial left dangling before a cut —«Se descarta, por clínica,
+  // neumonía»— still governs it: nothing of its own came after it.
+  return segments.slice(0, -1).some((segment) => {
+    const words = segment.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const at = words.findLastIndex(denies);
+    return at >= 0 && !words.slice(at + 1).some((word) => word.length >= 4);
+  });
 }
+
+/** Ronda 3. What opens a subordinate clause. Folded. */
+const SUBORDINATE = new Set(['si', 'por', 'cuando', 'aunque', 'porque', 'para', 'ante', 'en', 'como', 'tras', 'segun']); // prettier-ignore
+/** Ronda 3. Units after a figure. Folded. */
+const UNITS = new Set(['mg', 'mcg', 'g', 'ml', 'ui', 'gotas', 'tableta', 'tabletas', 'capsula', 'capsulas', 'cada', 'horas', 'dias']); // prettier-ignore
+
+/**
+ * AS-476 (ronda 3). Whether a sentence says anything negative, of any kind:
+ * a negation, a withdrawal («suspend…», «retir…», «cancel…», «dej…»,
+ * «mejor», «ese no»), a ruling out («descart…», «ya no»). «sin suspender»
+ * and its kind do not count (AS-476). Folded.
+ */
+export function saysAnythingNegative(
+  part: string,
+  /** Beginnings of words that also count (the exam's «necesari…»). */
+  moreStems: readonly string[] = [],
+  /** Whole words that also count (the receta's denials, AS-063). */
+  moreWords: ReadonlySet<string> = new Set(),
+): boolean {
+  const plain = foldText(part).replace(KEEP_TAKING_IT, ' ');
+  const tokens = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return tokens.some((token) => NEGATIONS.has(token) || NOT_SAID_WORDS.has(token) || moreWords.has(token) || [...NEGATIVE_STEMS, ...moreStems].some((stem) => token.startsWith(stem))); // prettier-ignore
+}
+const NOT_SAID_WORDS = new Set(['nunca', 'tampoco', 'ninguno', 'ninguna', 'nada', 'mejor', 'ese', 'esa']); // prettier-ignore
+const NEGATIVE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'olvid', 'evit']; // prettier-ignore
 
 /**
  * AS-028. The sentence of the note that holds the phrase as whole words, or
@@ -264,15 +311,9 @@ export function backedProblems(input: {
     const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
     // Ronda 2 (G4): a sentence of the copy that rules anything out, or that
     // denies this problem, drops it; so does a denial in its own sentence.
-    const own = words.filter((word) => !GENERIC_PROBLEM_WORDS.has(word)).map((word) => word.slice(0, 5)); // prettier-ignore
-    const withdraws = (part: string, named: boolean) => {
-      const plain = foldText(part);
-      const tokens = plain.split(/[^\p{L}]+/u);
-      const discards = /\bdescart\p{L}*/u.test(plain);
-      // Ruled out by a word of its own name, or by a pronoun («la descartamos»).
-      return (discards && (tokens.some((token) => own.includes(token.slice(0, 5))) || /\b(?:lo|la|los|las) descart/u.test(plain))) || (named && deniedBefore(part, words)); // prettier-ignore
-    };
-    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds, new Set(), withdraws); // prettier-ignore
+    // Ronda 3 (G2): any other sentence of the copy that says anything
+    // negative drops it; and a denial before or after its name in its own.
+    const located = locateHolding(input.restore(named.quote).trim(), input.sections, holds, new Set(), (part) => saysAnythingNegative(part)); // prettier-ignore
     if (!located || deniedBefore(located.sentence, words)) continue;
     kept.push({
       problem,

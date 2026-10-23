@@ -4464,35 +4464,40 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Guion L02 (23-10-2026): el resumen del médico retiraba el «No, a
   > ninguno» del paciente.
 
-- **Revisión clínica, ronda 2 (23-10-2026), sobre AS-476, AS-480, AS-484
-  y AS-485** — DEBERÁ cumplirse además:
-  - AS-476, receta: otra oración de la copia lo retira si lo niega o dice
-    «suspender/retirar/cancelar», «mejor no» o «no se lo doy» —también sin
-    nombrarlo: «lo suspendemos»—, salvo un límite de dosis («más seguido que
-    cada 6 horas», «máximo») o una condición real («si» sin tilde, «en caso
-    de»); «sí» y «ante» no son condición. En su propia oración solo cuenta
-    la negación de su cláusula («Si no mejora, paracetamol…», «Por alergia a
-    penicilina, azitromicina…» se proponen), y «no olvide», «no deje»,
-    «nunca suspender», «no se debe suspender» y «sin falta» dicen que se
-    siga tomando.
-  - AS-476, problemas: una oración de la copia que descarta («descart…»)
-    por una palabra propia de su nombre (no «infección», «enfermedad»,
-    «aguda»…) o por pronombre («la descartamos») lo retira; también la
-    negación en su propia cláusula («Se descarta neumonía.»).
-  - AS-476, exámenes: una oración de la copia que lo cancela, dice que ya
-    se hizo o que no hace falta («mejor cancelamos», «ya se la hizo», «no
-    hace falta», «ya la trae») lo retira.
+- **Revisión clínica, rondas 2 y 3 (23-10-2026), sobre AS-476, AS-480,
+  AS-484 y AS-485** — DEBERÁ cumplirse además:
+  - AS-476, receta, problemas y exámenes: una copia de varias oraciones se
+    cree por la oración que nombra lo propuesto SOLO SI ninguna otra oración
+    de la copia dice algo negativo —una negación, «suspend…», «retir…»,
+    «cancel…», «dej…», «descart…», «olvid…», «evit…», «mejor», «ese/esa»,
+    «nunca», «nada»; en exámenes también «ya», «necesari…», «hizo/hicieron»,
+    «trae/trajo»—; si la dice, la copia no respalda nada, como en `main`
+    (también un límite de dosis: «No administrar paracetamol más seguido que
+    cada 6 horas»). «sin suspender», «no la suspenda», «no olvide», «no
+    deje», «nunca suspender», «no se debe suspender» y «sin falta» no
+    cuentan como negativos.
+  - AS-476, su propia oración: lo niega una negación justo después de su
+    nombre (tras cifras y unidades: «ibuprofeno 400 mg no», «neumonía …
+    descartada»), o antes de él en su cláusula; una coma corta la cláusula
+    solo tras una subordinada («Si no mejora, paracetamol…», «Por alergia a
+    penicilina, azitromicina…») o tras una negación que ya tiene su objeto
+    («Suspender ibuprofeno, paracetamol…»); los dos puntos nunca la cortan
+    («Suspender: ibuprofeno…»), y una negación que quedó colgando antes de
+    la coma la sigue gobernando («Se descarta, por clínica, neumonía»).
   - AS-480: el motivo oído en Signos se cree solo si cada palabra con
     contenido —también las cortas y las siglas: «HTA», «tos»— está en su
     línea («me duele» vale por «dolor»).
-  - AS-484: un signo de alarma que dice cuándo o que hay que acudir
-    («acudir», «regresar», «emergencia», «de inmediato») NO DEBERÁ
-    descartarse aunque nombre la próxima visita, un examen o el laboratorio.
+  - AS-484: como signo de alarma solo se descarta la oración que ES el
+    pedido, el certificado o la visita —empieza por «se solicita»,
+    «certificado» o «control», o pide un examen sin decir que hay que
+    acudir— y no dice cuándo ni que hay que acudir («acudir», «venga»,
+    «regresar», «emergencia», «hospital», «de inmediato»).
   - AS-485: entre la pregunta general y «No, a ninguno» solo puede haber la
     aclaración del propio médico («Se lo pregunto…»); cualquier otra
     respuesta («Al diclofenaco.», «La sulfa, doctor.») la deja fuera, y una
-    reacción dicha después («me dio asma», «me salieron manchas», «se me
-    cerró la garganta») la retira.
+    reacción dicha después —no en una pregunta— la retira («me dio asma»,
+    «me salieron manchas», «se me cerró la garganta», «me pica», «me pongo
+    rojo», «me hace mal», «A la penicilina sí»).
 
 ---
 

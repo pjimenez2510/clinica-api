@@ -1,4 +1,9 @@
-import { foldText, locateHolding, locateQuote } from './problem-coding';
+import {
+  foldText,
+  locateHolding,
+  locateQuote,
+  saysAnythingNegative,
+} from './problem-coding';
 
 /**
  * AS-103 to AS-107, AS-109. The rules of «Proponer exámenes» that need no
@@ -210,10 +215,10 @@ function locatedAsking(
   // «sangre»: revisión de código M1).
   const words = foldText(named ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3 && !GENERIC_EXAM_WORDS.has(word)); // prettier-ignore
   const holds = (sentence: string) => words.length > 0 && words.every((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${word}`, 'u').test(foldText(sentence))); // prettier-ignore
-  // Ronda 2 (G5): a sentence of the copy that cancels it, or says it is
-  // done or not needed, drops it; so does one that names it and denies it.
-  const withdraws = (part: string, named: boolean) => CANCELLED.test(foldText(part)) || (named && deniedIn(part, part)); // prettier-ignore
-  const located = locateHolding(quote, sections, holds, new Set(), withdraws);
+  // Ronda 3 (G5, M1): every other sentence of the copy says nothing
+  // negative —cancelled, done, not needed, «ya…»—, or nothing backs it.
+  const dirty = (part: string) => saysAnythingNegative(part, ['necesari', 'hicieron', 'hizo', 'trae', 'trajo']) || CANCELLED.test(foldText(part)) || /\bya\b/.test(foldText(part)); // prettier-ignore
+  const located = locateHolding(quote, sections, holds, new Set(), dirty);
   return located && !deniedIn(located.sentence, quote, named) ? located : null;
 }
 

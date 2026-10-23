@@ -510,3 +510,16 @@ describe('AS-485 ronda 2: nothing but the physician’s own clarification betwee
     expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'Entonces no es alérgico a ningún medicamento. Aunque con la aspirina me dio asma.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
   });
 });
+
+describe('AS-485 ronda 3: an allergy said after «No, a ninguno»', () => {
+  const read = (texts: string[], answered: Partial<ChartAnswer>) => reading(texts, answered).kept.map((each) => each.text); // prettier-ignore
+  it('AS-485 «A la penicilina sí», «me pongo rojo y me pica», «esa me hace mal» take it back', () => {
+    for (const after of [
+      '¿Ni a la penicilina? A la penicilina sí.',
+      'Con el diclofenaco me pongo rojo y me pica.',
+      '¿Y la penicilina? Ah, esa me hace mal.',
+    ]) {
+      expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', after], { noKnownAllergies: { source: 'L2' } }), after).toEqual([]); // prettier-ignore
+    }
+  });
+});

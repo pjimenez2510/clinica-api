@@ -408,8 +408,9 @@ describe('a problem the same copy rules out (AS-476, revisión clínica G2, M1)'
       restore: (text) => text,
     });
 
-    expect(kept.map((each) => each.problem)).toEqual(['Infección respiratoria alta']); // prettier-ignore
-    expect(kept[0]!.quote).toBe('Infección respiratoria alta.');
+    // Ronda 3: a copy with a sentence that rules anything out backs nothing,
+    // as on main; the physician codes the other by hand.
+    expect(kept).toEqual([]);
   });
 });
 
@@ -423,5 +424,24 @@ describe('ronda 2: a problem the copy or its own sentence rules out (AS-476)', (
     // Control: asserted.
     expect(propose('Neumonía adquirida en la comunidad.', 'Neumonía adquirida en la comunidad')).toHaveLength(1); // prettier-ignore
     expect(propose('Paciente sin fiebre, faringitis aguda.', 'Faringitis aguda')).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('ronda 3: a problem ruled out anywhere in the copy, or after its name (AS-476)', () => {
+  const propose = (text: string, problem: string) =>
+    backedProblems({ named: [{ problem, quote: text, codes: [] }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-476 a negative word in another sentence of the copy, or a denial after the name, drops it', () => {
+    const name = 'Neumonía adquirida en la comunidad';
+    for (const text of [
+      'Sospecha de neumonía adquirida en la comunidad. Radiografía normal, no hay neumonía.',
+      'Sospecha de neumonía adquirida en la comunidad. Se descartó con la radiografía.',
+      'Sospecha de neumonía adquirida en la comunidad. Ya no se piensa en eso, radiografía limpia.',
+      'Descartado: neumonía adquirida en la comunidad.',
+      'Se descarta, por clínica, neumonía adquirida en la comunidad.',
+      'Neumonía adquirida en la comunidad descartada por radiografía normal.',
+    ]) {
+      expect(propose(text, name), text).toEqual([]);
+    }
+    expect(propose('Neumonía adquirida en la comunidad. Inicia antibiótico.', name)).toHaveLength(1); // prettier-ignore
   });
 });

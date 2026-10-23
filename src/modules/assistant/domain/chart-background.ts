@@ -171,7 +171,7 @@ const TAKES_IT_BACK =
   /alergi|alergic|ronchas?\b|hinch|picaz|brot[oa]|urticaria|\bsi,? a\b|a esa si|cae mal/u;
 /** AS-485 (ronda 2). A reaction told, only in what is said, not in a question («¿…como asma…?»). */
 const REACTION_TOLD =
-  /asma\b|manchas?\b|reacci|\bme (?:dio|hizo|cayo|salieron|salio|cerro)\b|se me cerro/u;
+  /asma\b|manchas?\b|reacci|\bme (?:dio|hizo|hace|cayo|salieron|salio|cerro)\b|se me cerro|\bpica\b|\broj[oa]\b|hace mal|^si\b|\bsi\W*$/u;
 const takesItBack = (sentence: string) => TAKES_IT_BACK.test(sentence) || (!isQuestion(sentence) && REACTION_TOLD.test(sentence)); // prettier-ignore
 /** AS-262. An allergy stated: «soy alérgica a…», «alergia a…». */
 const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
