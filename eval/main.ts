@@ -29,6 +29,7 @@ import { FileAiRunStore, ledgerDirFrom } from './ledger.ts';
 import {
   ceilingFrom,
   clientFor,
+  replaying,
   EVAL_CEILING_CAP_USD,
   FAKE_PRICES,
   realProviders,
@@ -84,6 +85,7 @@ Opciones:
   --libretos L03-hta,L12-certificado  sólo esos libretos (AS-388); un id que no existe para la corrida antes de llamar
   --brazos A,D                 sólo esos brazos (por ejemplo, repetir la línea base A sin pagar otra vez la cadena D)
   --set-libretos <libretos|guiones>  guiones: los nueve guiones de demostración del kit, limpios y con ruido, contra el catálogo de exámenes de la semilla (AS-482)
+  --cache <carpeta>            fuera del repositorio: una respuesta ya pagada a la misma petición se lee de allí y no se vuelve a pagar (AS-482)
   --sin-juez                   no llama al juez: los hechos de la nota quedan sin puntuar (AS-482)
   --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano
 `;
@@ -95,15 +97,19 @@ type Env = Record<string, string | undefined>;
  * outside the repository, one JSON line per judged draft, never into the
  * result (EV-7).
  */
-function reviewWriter(dir: string | undefined) {
-  if (dir === undefined) return undefined;
+/** A folder for case text: never inside the repository (EV-7). */
+function outsideRepository(option: string, dir: string): string {
   const folder = resolve(dir);
   const inside = relative(process.cwd(), folder);
   if (!inside.startsWith('..') && !inside.startsWith('/')) {
-    throw new Error(
-      '--revision: la carpeta tiene que estar fuera del repositorio',
-    );
+    throw new Error(`${option}: la carpeta tiene que estar fuera del repositorio`); // prettier-ignore
   }
+  return folder;
+}
+
+function reviewWriter(dir: string | undefined) {
+  if (dir === undefined) return undefined;
+  const folder = outsideRepository('--revision', dir);
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'revision.jsonl');
   return (entry: object) => appendFileSync(file, `${JSON.stringify(entry)}\n`);
@@ -223,6 +229,7 @@ export async function runFromArgs(
       libretos: { type: 'string' },
       'set-libretos': { type: 'string', default: 'libretos' },
       'sin-juez': { type: 'boolean', default: false },
+      cache: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
     },
   });
@@ -511,7 +518,7 @@ export async function runFromArgs(
   const providers: MeasuredProvider[] = measured.map((provider) => ({
     name: provider.name,
     model: provider.modelFor('quality'),
-    client: clientFor(provider, optionsFor(provider.name)),
+    client: values.cache === undefined ? clientFor(provider, optionsFor(provider.name)) : replaying(clientFor(provider, optionsFor(provider.name)), provider.modelFor('quality'), outsideRepository('--cache', values.cache)), // prettier-ignore
   }));
   // AS-482. `--sin-juez`: the facts are left unscored, and no judge is paid.
   const judgeProvider = values['sin-juez']
