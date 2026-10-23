@@ -154,7 +154,7 @@ const folded = (text: string) =>
 function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const tokens: string[] = folded(said).match(/\p{L}+|[.;!?]/gu) ?? [];
+  const tokens: string[] = folded(said).match(/\p{L}+|[.;:!?]/gu) ?? [];
   const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
     .filter((word) => word.length >= 5);
@@ -180,15 +180,21 @@ const SENTENCE_END = new Set(['.', ';', '!', '?']);
 const DOUBTS = new Set(['no', 'ni', 'sin', 'nada', 'tampoco', 'nunca', 'parece', 'creo', 'impresiona', 'probable', 'posible', 'quiza', 'quizas']); // prettier-ignore
 const WARNING_VERBS = new Set(['espere', 'deje', 'olvide']);
 
+/** AS-483. «no controlada», «no compensada»: the state the impression names, not a doubt. */
+const NOT_A_DOUBT_AFTER_NO = /^(?:controlad|compensad)/;
+
 function doubted(tokens: readonly string[], first: number): boolean {
   let from = first;
   while (from > 0 && !RESTARTS.has(tokens[from - 1]!)) from -= 1;
   let to = first;
-  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!)) to += 1;
+  // AS-483. A colon ends the stretch: what follows explains the impression
+  // («dermatitis de contacto: … lo más probable es que sea el detergente»),
+  // unless it starts with the doubt («Neumonía: probable»).
+  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!) && !(tokens[to] === ':' && !DOUBTS.has(tokens[to + 1] ?? ''))) to += 1; // prettier-ignore
   const stretch = tokens.slice(from, to);
   return stretch.some(
     (word, at) =>
-      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? ''))) || // prettier-ignore
+      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? '')) && !(word === 'no' && NOT_A_DOUBT_AFTER_NO.test(stretch[at + 1] ?? ''))) || // prettier-ignore
       word.startsWith('descart') ||
       word.startsWith('sospech') ||
       (word === 'tal' && stretch[at + 1] === 'vez'),

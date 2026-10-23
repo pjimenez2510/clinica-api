@@ -4407,6 +4407,20 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (AS-480). `--sin-juez` DEBERÁ correr sin juez y dejar los hechos sin
   puntuar.
 
+- **AS-483** _(enmienda AS-462)_ — En el tramo de la impresión, «no»
+  seguido de «controlada» o «compensada» (y sus formas) NO DEBERÁ contar
+  como negación: es el estado que la impresión nombra («hipertensión
+  arterial no controlada»); cualquier otro «no» y las demás señales siguen
+  dudándola. Y el tramo DEBERÁ terminar en los dos puntos que siguen a la
+  impresión —lo que viene después la explica: «dermatitis de contacto: …
+  lo más probable es que sea el detergente»—, salvo que lo primero tras
+  ellos sea una señal de duda («Neumonía: probable»). Los dos puntos
+  ANTES de la impresión no reinician el tramo («Se descarta: neumonía»
+  sigue en ámbar).
+
+  > En la validación con los guiones (23-10-2026), L03, L04 y L10 dejaban en
+  > ámbar la impresión que el médico dijo bien.
+
 ---
 
 ## Códigos de error nuevos

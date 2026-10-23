@@ -348,6 +348,37 @@ describe('readDraft — the denied or doubted impression, a conservative rule (A
   });
 });
 
+describe('readDraft — «no controlada» and the explanation after a colon (AS-483)', () => {
+  const plan = (lines: string[], text: string) => {
+    const said = lines.map((line, at) => ({ startMs: at * 5_000, endMs: at * 5_000 + 4_000, text: line })); // prettier-ignore
+    return readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source: 'L1' }] }], // prettier-ignore
+      markers: conversationOf(said).markers,
+      template,
+      restore: same,
+      said: lines.join('\n'),
+    })[0]!.phrases[0]!.unsaid;
+  };
+
+  it('AS-483 «no controlada» and «no compensada» are the impression said, not a doubt of it', () => {
+    // The guiones of the kit (L03, L04).
+    expect(plan(['Le resumo: hipertensión arterial no controlada; sigue el losartán de 50, una al día.'], 'Impresión diagnóstica: hipertensión arterial no controlada.')).toBe(false); // prettier-ignore
+    expect(plan(['Le resumo: diabetes tipo 2 no controlada; sigue la metformina de 1000.'], 'Impresión diagnóstica: diabetes tipo 2 no controlada.')).toBe(false); // prettier-ignore
+    expect(plan(['Su diabetes está no compensada.'], 'Impresión diagnóstica: diabetes no compensada.')).toBe(false); // prettier-ignore
+    // Controls: «no» before anything else still doubts, and so does another doubt.
+    expect(plan(['No creo que sea hipertensión arterial no controlada.'], 'Impresión diagnóstica: hipertensión arterial no controlada.')).toBe(true); // prettier-ignore
+    expect(plan(['Probable hipertensión arterial no controlada.'], 'Impresión diagnóstica: hipertensión arterial no controlada.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-483 the stretch ends at a colon: what explains the impression after it does not doubt it, unless it starts with the doubt', () => {
+    // L10: the «probable» is of the cause, after the colon.
+    expect(plan(['Lo que usted tiene es una dermatitis de contacto: la piel se irritó por algo que tocó, y lo más probable es que sea el detergente nuevo.'], 'Impresión diagnóstica: dermatitis de contacto.')).toBe(false); // prettier-ignore
+    // Controls: a doubt right after the colon, or before the impression.
+    expect(plan(['Neumonía: probable, hay que confirmarla.'], 'Impresión diagnóstica: neumonía.')).toBe(true); // prettier-ignore
+    expect(plan(['Tal vez es una dermatitis de contacto: la piel se irritó.'], 'Impresión diagnóstica: dermatitis de contacto.')).toBe(true); // prettier-ignore
+  });
+});
+
 describe('readDraft — a scale said «N de M» counts only for its own phrase (AS-368)', () => {
   const said = [
     { startMs: 0, endMs: 4_000, text: 'Me duele como un peso, no es muy fuerte, como' },
