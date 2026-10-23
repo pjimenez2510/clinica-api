@@ -2,7 +2,9 @@
   "id": "L13-guion-tiroides-ruido",
   "origin": "invented",
   "title": "Guion L13-lucia-andrade: Hipotiroidismo: continúa la levotiroxina (con ruido)",
-  "covers": ["guion-ruidoso"],
+  "covers": [
+    "guion-ruidoso"
+  ],
   "preparation": [
     {
       "who": "enfermeria",
@@ -350,7 +352,10 @@
       "respiratoryRate": 16,
       "oxygenSaturation": 98
     },
-    "complaint": ["tiroides", "control"],
+    "complaint": [
+      "tiroides",
+      "control"
+    ],
     "facts": [
       {
         "section": "motivo",
@@ -387,14 +392,21 @@
     ],
     "problems": [
       {
-        "codes": ["E03.9", "E03.8", "E89.0"]
+        "codes": [
+          "E03.9",
+          "E03.8",
+          "E89.0"
+        ]
       }
     ],
     "prescription": [
       {
         "cnmbCode": "H03AA01",
         "form": "TABLET",
-        "concentration": ["50 mcg", "25 mcg - 200 mcg"],
+        "concentration": [
+          "50 mcg",
+          "25 mcg - 200 mcg"
+        ],
         "route": "ORAL",
         "doseAmount": 1,
         "doseUnit": "TABLET",
@@ -404,9 +416,15 @@
     ],
     "notPrescribed": [],
     "prescriptionOptional": [],
-    "exams": ["LAB-TSH"],
+    "exams": [
+      "LAB-TSH"
+    ],
     "certificate": null,
-    "chart": [],
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
     "chartOptional": [
       {
         "kind": "history",

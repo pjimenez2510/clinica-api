@@ -2,7 +2,9 @@
   "id": "L16-guion-parasitosis",
   "origin": "invented",
   "title": "Guion L16: Parasitosis en niño de 6 años",
-  "covers": ["guion"],
+  "covers": [
+    "guion"
+  ],
   "preparation": [
     {
       "who": "enfermeria",
@@ -290,7 +292,11 @@
       "temperatureC": 36.6,
       "heartRate": 96
     },
-    "complaint": ["rasca", "barriga", "picazon"],
+    "complaint": [
+      "rasca",
+      "barriga",
+      "picazon"
+    ],
     "facts": [
       {
         "section": "motivo",
@@ -331,7 +337,11 @@
     ],
     "problems": [
       {
-        "codes": ["B82.9", "B80.X", "B82.0"]
+        "codes": [
+          "B82.9",
+          "B80.X",
+          "B82.0"
+        ]
       }
     ],
     "prescription": [
@@ -348,7 +358,9 @@
     ],
     "notPrescribed": [],
     "prescriptionOptional": [],
-    "exams": ["LAB-COPROPARASITARIO"],
+    "exams": [
+      "LAB-COPROPARASITARIO"
+    ],
     "certificate": null,
     "chart": [
       {

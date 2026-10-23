@@ -2,7 +2,9 @@
   "id": "L03-guion-presion",
   "origin": "invented",
   "title": "Guion L03: Hipertensión en control, se añade amlodipina",
-  "covers": ["guion"],
+  "covers": [
+    "guion"
+  ],
   "preparation": [
     {
       "who": "enfermeria",
@@ -304,7 +306,10 @@
       "heightCm": 170,
       "abdominalCircumferenceCm": 102
     },
-    "complaint": ["presion", "control"],
+    "complaint": [
+      "presion",
+      "control"
+    ],
     "facts": [
       {
         "section": "motivo",
@@ -353,7 +358,9 @@
     ],
     "problems": [
       {
-        "codes": ["I10.X"]
+        "codes": [
+          "I10.X"
+        ]
       }
     ],
     "prescription": [
@@ -380,7 +387,11 @@
     ],
     "notPrescribed": [],
     "prescriptionOptional": [],
-    "exams": ["LAB-CREATININA", "LAB-ELECTROLITOS", "LAB-PERFIL-LIPIDICO"],
+    "exams": [
+      "LAB-CREATININA",
+      "LAB-ELECTROLITOS",
+      "LAB-PERFIL-LIPIDICO"
+    ],
     "certificate": null,
     "chart": [
       {
@@ -388,6 +399,9 @@
         "key": "infarto",
         "history": "FAMILY",
         "relative": "Padre"
+      },
+      {
+        "kind": "none"
       }
     ],
     "chartOptional": [

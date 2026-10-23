@@ -2,7 +2,9 @@
   "id": "L02-guion-amigdalitis",
   "origin": "invented",
   "title": "Guion L02: Amigdalitis aguda con fiebre y certificado",
-  "covers": ["guion"],
+  "covers": [
+    "guion"
+  ],
   "preparation": [
     {
       "who": "enfermeria",
@@ -308,7 +310,9 @@
       "oxygenSaturation": 97,
       "weightKg": 70
     },
-    "complaint": ["garganta"],
+    "complaint": [
+      "garganta"
+    ],
     "facts": [
       {
         "section": "motivo",
@@ -353,7 +357,12 @@
     ],
     "problems": [
       {
-        "codes": ["J03.9", "J03.0", "J02.9", "J02.0"]
+        "codes": [
+          "J03.9",
+          "J03.0",
+          "J02.9",
+          "J02.0"
+        ]
       }
     ],
     "prescription": [

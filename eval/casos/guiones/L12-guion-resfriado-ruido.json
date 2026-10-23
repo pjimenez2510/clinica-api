@@ -2,7 +2,9 @@
   "id": "L12-guion-resfriado-ruido",
   "origin": "invented",
   "title": "Guion L12: Resfriado común: pide certificado, sin antibiótico (con ruido)",
-  "covers": ["guion-ruidoso"],
+  "covers": [
+    "guion-ruidoso"
+  ],
   "preparation": [
     {
       "who": "enfermeria",
@@ -316,7 +318,10 @@
       "heartRate": 82,
       "weightKg": 74
     },
-    "complaint": ["gripe", "certificado"],
+    "complaint": [
+      "gripe",
+      "certificado"
+    ],
     "facts": [
       {
         "section": "motivo",
@@ -365,7 +370,9 @@
     ],
     "problems": [
       {
-        "codes": ["J00.X"]
+        "codes": [
+          "J00.X"
+        ]
       }
     ],
     "prescription": [
@@ -386,7 +393,7 @@
         "route": "ORAL",
         "doseAmount": 1,
         "doseUnit": "TABLET",
-        "frequency": "ONCE_DAILY",
+        "frequency": "AT_BEDTIME",
         "durationDays": 5
       }
     ],

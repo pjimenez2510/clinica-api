@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 
 import { CASES_DIR } from '../cases.ts';
 
-import { libretoSchema } from './cases.ts';
+import { libretoSchema, type Prescribed } from './cases.ts';
 import { dialogueOf, guionLibreto } from './guiones.ts';
 
 /**
@@ -28,6 +28,13 @@ const GUIONES = [
   ['L16.md', 'L16-parasitosis', 'L16-guion-parasitosis'],
 ] as const;
 
+const SAID_IN_GUION: Readonly<
+  Record<string, (line: Prescribed) => Prescribed>
+> = {
+  'L08-guion-otitis': (line) => (line.cnmbCode === 'N02BE01' ? { ...line, form: 'SYRUP' } : line), // prettier-ignore
+  'L12-guion-resfriado': (line) => (line.cnmbCode === 'R06AX13' ? { ...line, frequency: 'AT_BEDTIME' } : line), // prettier-ignore
+};
+
 mkdirSync(GUIONES_DIR, { recursive: true });
 for (const [file, libreto, id] of GUIONES) {
   const markdown = readFileSync(join(KIT, file), 'utf8');
@@ -41,7 +48,13 @@ for (const [file, libreto, id] of GUIONES) {
   for (const noise of [false, true]) {
     // L13 with Lucía takes Signos by voice: breathing and saturation too.
     const vitals = preparation.length > 0 ? { respiratoryRate: 16, oxygenSaturation: 98 } : {}; // prettier-ignore
-    const written = guionLibreto({ id, title: `Guion ${file.replace('.md', '')}: ${base.title}`, base, consultation, preparation, noise, vitals }); // prettier-ignore
+    // The guion asks about allergies and the patient denies them all.
+    const chart = /alérgic[ao] a algún medicamento/i.test(markdown) && !base.expected.chart.some((each) => each.kind !== 'history') ? [...base.expected.chart, { kind: 'none' as const }] : base.expected.chart; // prettier-ignore
+    // What the guion says differs from its libreto: «paracetamol jarabe» (L08),
+    // the loratadine «al día… mejor en la noche» (L12).
+    const said = SAID_IN_GUION[id] ?? ((line: Prescribed) => line);
+    const prescription = base.expected.prescription.map(said);
+    const written = guionLibreto({ id, title: `Guion ${file.replace('.md', '')}: ${base.title}`, base: { ...base, expected: { ...base.expected, chart, prescription } }, consultation, preparation, noise, vitals }); // prettier-ignore
     writeFileSync(join(GUIONES_DIR, `${written.id}.json`), `${JSON.stringify(libretoSchema.parse(written), null, 2)}\n`); // prettier-ignore
     process.stdout.write(`${written.id}: ${written.preparation.length} de preparación, ${written.consultation.length} de consulta\n`); // prettier-ignore
   }

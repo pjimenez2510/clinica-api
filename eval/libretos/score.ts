@@ -403,7 +403,7 @@ export function inventedMedicines(
   text: string,
   names: readonly string[],
 ): string[] {
-  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  const said = saidText(libreto);
   const written = fold(text);
   const stems = (name: string) => fold(name).split(/[^a-z]+/).filter((word) => word.length >= 7 && !NOT_A_MEDICINE.has(word)).map((word) => word.slice(0, 7)); // prettier-ignore
   const wordsOf = (text: string) => new Set(text.split(/[^a-z]+/).map((word) => word.slice(0, 7))); // prettier-ignore
@@ -415,9 +415,19 @@ export function inventedMedicines(
   });
 }
 
+/**
+ * AS-482. What the libreto says, folded, and once more without spaces: a
+ * name the recogniser split («para cetamol») and the lexicon joined back
+ * (AS-092) was said.
+ */
+function saidText(libreto: Libreto): string {
+  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  return `${said} ${said.replace(/\s+/g, '')}`;
+}
+
 /** A medicine shown that the libreto never names (by its display), the receta's invention. */
 export function unsaidMedicine(libreto: Libreto, display: string): boolean {
-  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  const said = saidText(libreto);
   const words = fold(display).split(/[^a-z]+/).filter((word) => word.length >= 6 && !['sulfato', 'acido', 'sodica', 'sodico'].includes(word)); // prettier-ignore
   return words.length > 0 && !words.some((word) => said.includes(word));
 }
