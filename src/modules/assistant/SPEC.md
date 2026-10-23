@@ -4339,7 +4339,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   más de una oración de la nota y no está entera en ninguna, ENTONCES el
   sistema DEBERÁ creerla por la oración de esa copia que nombra lo
   propuesto —el medicamento por su palabra principal, el problema por la
-  suya, el examen por las palabras con que el modelo lo pidió—, y cada campo
+  suya, el examen por todas las palabras con que el modelo lo pidió salvo
+  las genéricas («control», «examen», «sangre»…)—, y cada campo
   DEBERÁ respaldarlo esa oración (AS-063 G2). SIN una oración que lo nombre
   y esté en la nota, NO DEBERÁ proponerse. «sin suspender», «no la
   suspenda», «sin interrumpir» y «no deje de tomar» NO DEBERÁN contar como
@@ -4381,8 +4382,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 
 - **AS-479** _(solo interfaz; enmienda AS-107 y AS-465)_ — CUANDO una
   lectura de Exámenes no proponga ninguno nuevo, el aviso DEBERÁ decir lo
-  que pasó: con exámenes oídos que la frase no pide para hoy (`dropped`),
-  «El asistente oyó exámenes, pero la frase no los pide para hoy. Revise el
+  que pasó: con exámenes oídos que no quedaron respaldados (`dropped`: la
+  nota no los pide hoy, los niega o no dice esa frase), «El asistente oyó
+  exámenes, pero la nota no los pide para hoy o no los respalda. Revise el
   plan de la nota.»; con propuestas sin decidir a la vista, la de AS-465; y
   «El asistente no encontró exámenes pedidos con su frase» solo cuando no
   oyó ninguno. Una línea sin candidatos DEBERÁ decir que el examen no está

@@ -318,6 +318,9 @@ describe('an exam quoted with more than its sentence, and asked «previo a la ci
     expect(kept(text, text).map((each) => each.quote)).toEqual(['Se solicita TSH de control.']); // prettier-ignore
     // Control: no sentence of the quote names it.
     expect(kept('Control en tres meses. Se solicita glucosa en ayunas.', 'Control en tres meses. Se solicita glucosa en ayunas.')).toEqual([]); // prettier-ignore
+    // Revisión de código M1: a generic word («control») names no exam.
+    const generic = 'Control de la presión en casa todos los días. TSH en el próximo control.'; // prettier-ignore
+    expect(backedExams({ read: [{ requested: 'TSH de control', quote: generic, candidates: [1] }], cleared: generic, sections: plan(generic), transcript: [], restore: (t) => t }).kept).toEqual([]); // prettier-ignore
   });
 
   it('AS-477 an exam asked today to be done «previo a la cita» is kept; one done before is not', () => {
