@@ -457,6 +457,28 @@ describe('la receta propuesta por HTTP (AS-063 a AS-077)', () => {
     expect(Number(changed.distance)).toBeGreaterThan(0);
   });
 
+  it('AS-490 a line in ámbar is confirmed and linked only with its own tap, against PostgreSQL; without it nothing is decided', async () => {
+    encounterId = (await attentionWithNote(doctor.practitionerId, { motivoConsulta: 'Dolor de garganta', planTratamiento: 'Amoxicilina 500 mg, una tableta cada 8 horas por 7 días. Si hay diarrea, cambiamos de tratamiento.' })).id; // prettier-ignore
+    const [line] = await readLines();
+    expect(line).toMatchObject({ doubt: { reason: 'said-after', after: 'Si hay diarrea, cambiamos de tratamiento.' }, block: null }); // prettier-ignore
+
+    // Without its tap: refused, by line.
+    const refused = await post(encounterId, '/confirm', doctor.token, { suggestionIds: [line!.id] }).expect(422); // prettier-ignore
+    expect((refused.body as Problem).code).toBe('ASSISTANT_PRESCRIPTION_LINE_NOT_READY'); // prettier-ignore
+    // Positive control: with it, the line is ready.
+    const [item] = ((await post(encounterId, '/confirm', doctor.token, { suggestionIds: [line!.id], confirmed: [{ suggestionId: line!.id }] }).expect(200)).body as { items: Record<string, unknown>[] }).items; // prettier-ignore
+    const codes = Object.fromEntries(Object.entries(item!).filter(([key, value]) => key !== 'suggestionId' && value !== null)); // prettier-ignore
+    const composed = await request(app.getHttpServer()).post(`/api/v1/encounters/${encounterId}/prescriptions`).set('Authorization', `Bearer ${doctor.token}`).send({ items: [codes] }).expect(201); // prettier-ignore
+    const prescriptionId = (composed.body as { prescription: { id: string } }).prescription.id; // prettier-ignore
+
+    // Linking asks the same tap: without it, 422 and nothing decided.
+    const unlinked = await post(encounterId, '/link', doctor.token, { prescriptionId, lines: [{ suggestionId: line!.id, line: 1 }] }).expect(422); // prettier-ignore
+    expect((unlinked.body as Problem).code).toBe('SUGGESTION_INVALID');
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: line!.id } })).status).toBe('PROPOSED'); // prettier-ignore
+    await post(encounterId, '/link', doctor.token, { prescriptionId, lines: [{ suggestionId: line!.id, line: 1, confirmed: true }] }).expect(200); // prettier-ignore
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: line!.id } })).status).toBe('ACCEPTED'); // prettier-ignore
+  });
+
   it('AS-466 the warning signs the note writes are proposed with their phrase, written by the receta’s route and linked «tal cual»', async () => {
     const warning = 'Regresar si la fiebre dura más de tres días.';
     encounterId = (await attentionWithNote(doctor.practitionerId, { ...NOTE, planTratamiento: `${NOTE.planTratamiento} ${warning}` })).id; // prettier-ignore
