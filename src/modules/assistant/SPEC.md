@@ -4568,6 +4568,14 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   > silencio («metamizol» → «metimazol»): aquí nada se corrige en silencio;
   > un medicamento que el cuadro sí tiene tal cual nunca se busca a una
   > letra, y el candidato solo se receta con el toque del médico.
+  Revisión clínica del 24-10-2026 (C4, G4): un nombre de la lista de los
+  que se parecen a otro medicamento de uso muy distinto (`LOOK_ALIKE`:
+  metamizol/tiamazol (metimazol), tramadol, clonazepam/lorazepam,
+  prednisona/prednisolona…) NO DEBERÁ ofrecerse ni oírse por cercanía; con
+  más candidatos a una letra de los que se muestran (tres), NO DEBERÁ
+  ofrecerse ninguno; y al candidato NO DEBERÁ dársele concentración ni
+  presentación de una cifra dicha sin unidad. La lista la revisa un químico
+  farmacéutico (D-295).
 
 - **AS-487** _(enmienda AS-063, AS-291 y AS-476)_ — CUANDO la regla de
   AS-063/AS-476 no respalde una línea cuyo medicamento sí nombra una
@@ -4585,6 +4593,15 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   ibuprofeno», «Ibuprofeno 400 mg: no», «ya toma losartán», «alérgico a la
   penicilina»), ENTONCES DEBERÁ proponerse como **no para recetar**
   (`withdrawn: true`), con la oración, sin campos.
+  Revisión clínica del 24-10-2026 (C1 a C3, G3): «evitar» o «sin» seguidos
+  del medicamento o de lo que lo nombra («su uso», «ese medicamento»,
+  «AINES»), y «quitar», «borrar», «anular», «descontinuar»,
+  «interrumpir», «prohibido» en su cláusula, lo retiran; lo negativo de una
+  cláusula anterior a la suya («Mejor no, paracetamol…», «Es alérgica,
+  azitromicina…») o una retirada en una oración que nombra además otro
+  medicamento de la lectura lo dejan en ámbar, nunca retirado; y lo que se
+  usaba, se cambió, se recetó en otra parte, dio reacción, una alergia o un
+  embarazo dicho en su oración nunca lo dejan seguro.
 
 - **AS-488** _(D-293 §8)_ — CUANDO la oración que sigue, en la misma
   sección, a la de una línea de la receta nombre el mismo medicamento con
@@ -4596,6 +4613,13 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   oración siguiente que no la nombra y habla de otro medicamento de la misma
   lectura («Tomar el paracetamol con alimentos…» tras la loratadina) es de
   ese otro, no de esta línea (validación del 24-10-2026, L12).
+  Revisión clínica del 24-10-2026 (C1, C3): la oración siguiente que no la
+  nombra la deja en ámbar si dice cualquier cosa negativa, un cambio
+  («quítalo», «corrijo», «me equivoqué», «en lugar de»), una alergia o un
+  embarazo, también cuando nombra otro medicamento; solo la retira la que la
+  nombra, o un pronombre sin nada antes («Mejor no, lo suspendemos.»); y
+  la segunda oración siguiente cuenta cuando la nombra («… Mejor no la
+  warfarina.»).
 
 - **AS-489** _(enmienda AS-063; `d2-lines-6`)_ — La lectura de la receta
   DEBERÁ pedir al modelo también los medicamentos que la nota nombra sin
@@ -4612,6 +4636,9 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   llevar el medicamento y los campos del candidato elegido; enlazarla
   (AS-074) DEBERÁ aceptar una línea guardada de ese candidato. Una línea
   sin ámbar sigue como antes.
+  Enlazar (AS-074) DEBERÁ pedir lo mismo —`confirmed` y `option` por
+  línea— y la línea guardada DEBERÁ ser del candidato elegido; sin ello,
+  `SUGGESTION_INVALID` y nada se decide (revisión de código G1).
 
 - **AS-491** _(solo interfaz)_ — Receta DEBERÁ mostrar la línea en ámbar
   con el estilo ámbar de «Nadie lo dijo», la oración de la nota y el motivo
@@ -4636,6 +4663,13 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   necesidad de»), ENTONCES DEBERÁ proponerse como **no pedido**
   (`withdrawn: true`). La lectura DEBERÁ pedir al modelo también los
   exámenes solo mencionados, marcados `mentionedOnly`.
+  Revisión clínica del 24-10-2026 (G2): «no vamos a pedir», «no pido»,
+  «mejor no», «<examen> no», y «suspender», «cancelar», «evitar»,
+  «descartar» en su cláusula lo dejan **no pedido**; la oración siguiente
+  que puede retirarlo (una negación del examen, «mejor no», un cambio, un
+  embarazo, una alergia) lo deja en ámbar `said-after`, con esa oración en
+  `after` («Se dijo después: …»), o no pedido si lo nombra y lo niega.
+
 
 - **AS-493** _(enmienda AS-107)_ — Enlazar a la orden (AS-106) NO DEBERÁ
   aceptar un examen en ámbar que no venga en `confirmed`, ni NUNCA uno no
@@ -4661,6 +4695,12 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   problemas descartados, marcados `ruledOut`. Enlazar el diagnóstico registrado (AS-037) NO DEBERÁ
   aceptar un problema en ámbar sin `confirmed: true`, ni NUNCA uno
   descartado.
+  Revisión clínica del 24-10-2026 (G1): «se excluye», «no se trata de»,
+  «no es», «negativo/a», «no tiene», «no presenta» en su cláusula lo dejan
+  **descartado**, también lo que antes se creía seguro («VIH negativo»); y
+  «probable», «posible», «dudo», «sospecha», «a descartar» lo dejan en
+  ámbar con motivo `doubted` («La nota lo duda»), nunca seguro.
+
 
 - **AS-496** _(solo interfaz)_ — Diagnósticos DEBERÁ mostrar el problema en
   ámbar con su oración y su motivo, con «Confirmar y registrar» en vez de
