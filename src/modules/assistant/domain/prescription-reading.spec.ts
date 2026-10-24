@@ -459,6 +459,48 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     expect(proposedFields(backed({ drug: 'Ketorolaco', quote: ketorolac, durationDays: null, frequency: 'EVERY_8_HOURS' }), null, ketorolac, { atcCode: 'M01AB15' }).fields.continuousUse).toBe(false); // prettier-ignore
   });
 
+  it('AS-503 sixth clinical round: what follows in the note until the next medicine — a term beside the visit, a compact term, a withdrawal, a condition — wins', () => {
+    const own = 'Prednisona 20 mg en la mañana, de uso continuo.';
+    for (const after of [
+      'Por 5 días y control.',
+      'Por 5 días y luego acudir a control.',
+      'Por 7 días, luego regresar.',
+      'Hasta el control en 5 días.',
+      'Control en 5 días y suspender.',
+      'Por 72h.',
+      'Por 5d.',
+      'Por 7dias.',
+      'Por 8sem.',
+      'Tomar con alimentos. Por 5 días.',
+      'Luego retirar.',
+      'Al mejorar, dejar.',
+      'Descontinuar al mejorar.',
+      'Esquema descendente.',
+      'Luego bajar a 10 mg.',
+      'En caso de dolor.',
+      'PRN.',
+      'Por razones necesarias.',
+      'Mientras dure el dolor.',
+      'Solo por hoy.',
+      'Cinco dosis.',
+      'Tres tomas en total.',
+    ]) {
+      const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own} ${after}`, { atcCode: 'H02AB07' }).fields.continuousUse, after).toBe(false); // prettier-ignore
+    }
+    // «por un tiempo» is a term, not «tiempo indefinido».
+    const vague =
+      'Ibuprofeno 400 mg una tableta al día por un tiempo, de uso continuo.';
+    expect(proposedFields(backed({ drug: 'Ibuprofeno', quote: vague, durationDays: null, frequency: 'ONCE_DAILY' }), null, vague, { atcCode: 'M01AE01' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: L13 as Gemini wrote it, with what follows it in the plan.
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    const plan = `${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, plan, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+    // And a next medicine closes what is read after it.
+    const two = `${levo} Paracetamol 500 mg cada 8 horas por 3 días si hay dolor.`;
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, two, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
   it('AS-503 «de uso continuo, sin suspender» once a day still marks', () => {
     const quote = 'Losartán 50 mg al día, de uso continuo, sin suspender.';
     const line = backed({ drug: 'Losartán', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore

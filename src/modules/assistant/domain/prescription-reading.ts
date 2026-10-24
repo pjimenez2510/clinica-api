@@ -1385,27 +1385,66 @@ const AMBIGUOUS_CONTINUOUS =
  * marks «Uso continuo» in the receta. A list of what to exclude is never
  * complete; this one says what is allowed.
  */
-const CONTINUOUS_SENTENCE_WORDS = new Set([...POSOLOGY_WORDS, 'hora', 'horas', 'todos', 'dias', 'subcutanea', 'intramuscular', 'inhalada', 'uso', 'continuo', 'continua', 'por', 'vida', 'permanente', 'permanentemente', 'indefinido', 'indefinidamente', 'tiempo', 'cronico', 'g', 'ui', 'gramos', 'mililitros', 'microgramo', 'miligramo', 'mgs']); // prettier-ignore
+const CONTINUOUS_SENTENCE_WORDS = new Set([...POSOLOGY_WORDS, 'hora', 'horas', 'todos', 'dias', 'subcutanea', 'intramuscular', 'inhalada', 'por', 'g', 'ui', 'gramos', 'mililitros', 'microgramo', 'miligramo', 'mgs']); // prettier-ignore
 
 /** «una tableta», «media tableta», «2 cápsulas»: a dose said. */
 const DOSE_COUNT_SAID =
   /\b(?:una|un|uno|media|medio|dos|tres|cuatro|\d+(?:[.,]\d+)?)\s+(?:tabletas?|capsulas?|comprimidos?|gotas?|inhalacion(?:es)?)\b/gu;
 
+/** AS-503. A term written tight: «72h», «5d», «7dias», «8sem». */
+const COMPACT_TERM = /\d\s*(?:d|h|hrs?|sem|dias?|semanas?|mes(?:es)?|anos?)\b/u;
+
+/** AS-503. The follow-up visit, which is no term of the medicine: «Control en tres meses». */
+const VISIT_SAID =
+  /\b(?:control|cita|consulta)\s+(?:(?:en|dentro de|a los?|a las?)\s+)(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|treinta)\s*(?:dias?|semanas?|mes(?:es)?|anos?)\b/gu;
+
+/** AS-503 (sexta ronda clínica). A withdrawal, a tapering, a condition or a use on demand. */
+const ENDS_OR_DEPENDS =
+  /\b(?:si|mientras|caso|prn|hoy|dosis|tomas|luego|esquema|despues|al mejorar)\b|\b(?:retir|suspend|descontinu|dej|baj|reduc|descend|disminu|necesari|termin)\p{L}*/u;
+
+/** AS-503. A sentence that goes on with the same medicine's scheme. */
+const STEP_OF_SCHEME =
+  /^(?:luego|despues|bajar|baje|reducir|reduzca|disminuir|disminuya|subir|suba|aumentar|aumente|pasar|pase|seguir|siga|continuar|continue)\b/u;
+
+/** AS-503. A warning sign for the patient, not a condition of the medicine. */
+const PATIENT_WARNING =
+  /\b(?:acud\p{L}*|regres\p{L}*|consult\p{L}*|emergencia\p{L}*|alarma)\b.*\b(?:si|presenta|presentara)\b/u;
+
 /**
- * AS-503 (quinta ronda clínica). A term said in the next sentence of the note
- * («No más de 5 días.», «Hasta que ceda la fiebre.») is the medicine's: it
- * wins over the mark. The visit after it is not («Control en tres meses.»).
+ * AS-503 (quinta y sexta rondas clínicas). What the note says after the
+ * line, in its section, until the next medicine (a sentence with a dose or
+ * a strength): a term (also beside the visit, also written tight), a
+ * withdrawal, a tapering, a condition or a use on demand is the medicine's,
+ * and wins over the mark. The visit alone («Control en tres meses.») and a
+ * warning sign for the patient do not.
  */
-function termSaidNext(quote: string, note: string): boolean {
+function endsOrDependsAfter(quote: string, note: string): boolean {
   const own = sentencesIn(quote).at(-1);
   if (own === undefined) return false;
-  const sentences = sentencesIn(note);
-  const at = sentences.findIndex((each) => foldText(each) === foldText(own));
-  const next = at >= 0 ? sentences[at + 1] : undefined;
-  if (next === undefined) return false;
-  const folded = foldText(next);
-  if (/\b(?:control|cita|regres\p{L}*|vuelv\p{L}*|acud\p{L}*)\b/u.test(folded)) return false; // prettier-ignore
-  return TERM_SAID.test(folded.replace(HOW_OFTEN_SAID, ' ')) || /\b(?:maximo|no mas de|suspend\p{L}*)\b/u.test(folded); // prettier-ignore
+  const sentences = note.split('\n').flatMap((section) => {
+    const each = sentencesIn(section);
+    return each.map((sentence, at) => ({
+      sentence,
+      last: at === each.length - 1,
+    }));
+  });
+  const at = sentences.findIndex((each) => foldText(each.sentence) === foldText(own)); // prettier-ignore
+  if (at < 0 || sentences[at]!.last) return false;
+  for (const { sentence, last } of sentences.slice(at + 1)) {
+    const folded = foldText(sentence);
+    const dosed = STRENGTH_SAID.test(folded) || DOSE_COUNT_SAID.test(folded);
+    STRENGTH_SAID.lastIndex = 0;
+    DOSE_COUNT_SAID.lastIndex = 0;
+    // A dose that opens with a step of this one («Luego bajar a 10 mg.») is
+    // its scheme; any other dose is the next medicine, which closes the read.
+    if (dosed) return STEP_OF_SCHEME.test(folded);
+    const plain = folded.replace(VISIT_SAID, ' ').replace(HOW_OFTEN_SAID, ' ');
+    if (TERM_SAID.test(plain) || COMPACT_TERM.test(plain)) return true;
+    if (!PATIENT_WARNING.test(folded) && ENDS_OR_DEPENDS.test(plain))
+      return true;
+    if (last) return false;
+  }
+  return false;
 }
 
 /**
@@ -1424,7 +1463,7 @@ function continuousUseOf(
   note: string,
 ): boolean {
   if (line.frequency === 'SINGLE_DOSE' || line.durationDays !== null) return false; // prettier-ignore
-  if (termSaidNext(line.quote, note)) return false;
+  if (endsOrDependsAfter(line.quote, note)) return false;
   if (atcCode !== null && /^[JP]/i.test(atcCode)) return false;
   const folded = foldText(line.quote);
   const keepOn = KEEP_ON.test(folded);
@@ -1442,7 +1481,8 @@ function continuousUseOf(
     /^\d+(?:[.,]\d+)?(?:mg|mcg|ml|g|ui)?$/u.test(word) ||
     CONTINUOUS_SENTENCE_WORDS.has(word) ||
     own.some((name) => word.startsWith(name.slice(0, Math.max(4, name.length - 2)))); // prettier-ignore
-  if (!quote.split(/[^\p{L}\p{N}.,]+/u).map((word) => word.replace(/[.,]+$/u, '')).filter(Boolean).every(allowed)) return false; // prettier-ignore
+  const rest = quote.replace(CONTINUOUS_USE, ' ');
+  if (!rest.split(/[^\p{L}\p{N}.,]+/u).map((word) => word.replace(/[.,]+$/u, '')).filter(Boolean).every(allowed)) return false; // prettier-ignore
   for (const match of quote.matchAll(CONTINUOUS_USE)) {
     const end = match.index + match[0].length;
     let to = end;

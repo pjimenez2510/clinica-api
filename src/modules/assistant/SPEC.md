@@ -4817,16 +4817,28 @@ la cantidad a dispensar la escribe siempre el médico._
     no sea de una comida (una pauta: «20 mg al día, después media tableta»);
   - con «de forma continua», «de manera continua», «tratamiento continuo» o
     «sin suspender» si la frecuencia no es «Una vez al día» (D-296 §5);
+  - SI lo que sigue en su sección, hasta el siguiente medicamento (una
+    oración con dosis que no sea un paso de su pauta), dice un plazo —también
+    junto a la cita o escrito junto («72h», «8sem»)—, un retiro, una pauta
+    descendente, una condición o un uso a demanda («No más de 5 días.»,
+    «Por 5 días y control.», «Luego retirar.», «Luego bajar a 10 mg.», «En
+    caso de dolor.», «PRN.»): lo dicho gana. La cita sola («Control en tres
+    meses.») y un signo de alarma para el paciente («Acudir… si presenta…»)
+    no;
+  - con dos concentraciones o dos dosis en la oración, ni con «después» que
+    no sea de una comida (una pauta: «20 mg al día, después media tableta»);
+  - con «de forma continua», «de manera continua», «tratamiento continuo» o
+    «sin suspender» si la frecuencia no es «Una vez al día» (D-296 §5);
   - SI la oración siguiente de la nota dice un plazo del medicamento («No
     más de 5 días.», «Hasta que ceda la fiebre.», «Por 5 días y luego
     suspender.»): lo dicho gana; la cita de control («Control en tres
     meses.») no es plazo del medicamento;
   - para un antiinfeccioso o antiparasitario del cuadro (ATC J o P), aunque
     la nota lo diga (D-296 §6);
-  - por la oración siguiente de la nota, que nunca la pone (solo la quita, como arriba).
+  - por lo que sigue en la nota, que nunca la pone (solo la quita, como arriba).
   «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
 
-  > **Lo permitido, y no lo excluido** (cinco rondas de revisión clínica de
+  > **Lo permitido, y no lo excluido** (seis rondas de revisión clínica de
   > la rama): una lista de exclusiones nunca está completa. Una lista de
   > exclusiones nunca está completa: se exige la forma que afirma. «Continuar la amoxicilina tres días más» no es un tratamiento
   > crónico, y «dolor permanente» o «tos de continuo» no hablan del
@@ -4834,9 +4846,9 @@ la cantidad a dispensar la escribe siempre el médico._
   > continuo» en la receta. El prompt no cambia (`d2-lines-6`): la marca se
   > lee de la oración que respalda la línea, como cada campo (AS-066), y la
   > caché de lecturas sigue valiendo. En los 21 guiones del kit, desde la
-  > caché, solo L13 (levotiroxina) y L03 con ruido (amlodipino, «…una
-  > tableta una vez al día de uso continuo») llevan la marca; el losartán de
-  > L03 no («Continuar con…»). La lista la revisan un médico y un
+  > caché, solo L13 limpio (levotiroxina) lleva la marca; L03 con ruido
+  > («…de uso continuo» seguido de otras indicaciones) ya no, y el médico la
+  > marca en la receta. La lista la revisan un médico y un
   > químico farmacéutico (D-296 §3).
 
 - **AS-504** _(enmienda AS-072 a AS-074)_ — La línea confirmada (AS-073)
