@@ -105,12 +105,13 @@ describe('readDraft (AS-088, AS-089)', () => {
       title: 'Enfermedad o problema actual',
       text: 'Odinofagia de tres días de evolución. Fiebre nocturna.',
       phrases: [
-        { text: 'Odinofagia de tres días de evolución.', fromMs: 4_000, toMs: 9_500, unsaid: false }, // prettier-ignore
+        { text: 'Odinofagia de tres días de evolución.', fromMs: 4_000, toMs: 9_500, unsaid: false, doubt: null }, // prettier-ignore
         {
           text: 'Fiebre nocturna.',
           fromMs: 9_500,
           toMs: 14_000,
           unsaid: false,
+          doubt: null,
         },
       ],
       sources: [
@@ -137,8 +138,9 @@ describe('readDraft (AS-088, AS-089)', () => {
         fromMs: null,
         toMs: null,
         unsaid: true,
+        doubt: 'not-said',
       },
-      { text: 'Paracetamol 500 mg.', fromMs: null, toMs: null, unsaid: true },
+      { text: 'Paracetamol 500 mg.', fromMs: null, toMs: null, unsaid: true, doubt: 'not-said' }, // prettier-ignore
     ]);
     expect(section!.sources).toEqual([]);
     // AS-089. What «Aceptar» copies is only what somebody said.
@@ -463,21 +465,24 @@ describe('readDraft — the chart is context only (AS-472, segunda revisión cl�
   const phraseOf = (key: string, text: string, source: string, chart = facts) =>
     read(key, text, source, chart)[0]?.phrases[0];
 
-  it('AS-472 C1 a phrase that cites the chart is never written, whatever it says', () => {
+  it('AS-472 C1 (AS-499) a phrase that cites the chart is never written, whatever it says: amber, out of the text', () => {
     for (const written of [
       'Abdomen blando, depresible, no doloroso.',
       'Signos vitales dentro de parámetros normales.',
       'PA 112/74; abdomen doloroso en FID.',
       'FC 98 lpm, SatO2 64 %.',
     ]) {
-      expect(read('examenFisico', written, 'F1')).toEqual([]);
-      expect(read('examenFisico', written, '[F2]')).toEqual([]);
+      for (const source of ['F1', '[F2]']) {
+        expect(read('examenFisico', written, source)).toEqual([
+          { section: 'examenFisico', title: 'Examen físico regional', text: '', phrases: [{ text: written, fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }], sources: [] }, // prettier-ignore
+        ]);
+      }
     }
   });
 
   it('AS-472 G-b a finding with a vital the line does not say is «Nadie lo dijo» whole, never dropped', () => {
     expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3')).toEqual({
-      text: 'Dolor a la palpación en FID, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true,
+      text: 'Dolor a la palpación en FID, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only',
     }); // prettier-ignore
     // Control: the finding alone is said.
     expect(phraseOf('examenFisico', 'Dolor a la palpación en FID.', 'L3')).toMatchObject({ unsaid: false, fromMs: 8_000 }); // prettier-ignore
@@ -641,7 +646,7 @@ describe('readDraft — the reason heard in Signos (AS-480)', () => {
         section: 'motivoConsulta',
         title: 'Motivo de consulta',
         text: 'Control de la tiroides.',
-        phrases: [{ text: 'Control de la tiroides.', fromMs: null, toMs: null, unsaid: false, heardIn: 'preparation' }], // prettier-ignore
+        phrases: [{ text: 'Control de la tiroides.', fromMs: null, toMs: null, unsaid: false, heardIn: 'preparation', doubt: null }], // prettier-ignore
         sources: [],
       },
     ]);
@@ -662,8 +667,8 @@ describe('readDraft — the reason heard in Signos (AS-480)', () => {
     expect(readDraft({ sections: [{ section: 'motivoConsulta', segments: [{ text: 'Dolor de garganta.', source: 'P1' }] }], markers, preparation: throat.markers, template, restore: same, said: '' })[0]!.phrases[0]).toMatchObject({ unsaid: false }); // prettier-ignore
   });
 
-  it('AS-480 nothing else of Signos reaches the note: another section drops it, and a figure is «Nadie lo dijo»', () => {
-    expect(read('enfermedadActual', 'Refiere que ha seguido bien.', 'P2')).toEqual([]); // prettier-ignore
+  it('AS-480 (AS-499) nothing else of Signos reaches the note: another section has it in amber, and a figure is «Nadie lo dijo»', () => {
+    expect(read('enfermedadActual', 'Refiere que ha seguido bien.', 'P2')).toMatchObject([{ text: '', phrases: [{ unsaid: true, doubt: 'signos' }] }]); // prettier-ignore
     expect(read('motivoConsulta', 'Control de presión 112/74.', 'P3')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
     // Revisión clínica G3: vitals said in words, or the name of a vital, are not a reason.
     expect(read('motivoConsulta', 'Presión de ciento doce sobre setenta y cuatro.', 'P3')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
@@ -694,5 +699,111 @@ describe('readDraft — the reason heard in Signos is the patient’s own (AS-48
     expect(reason({ text: 'Buenos días, señora Lucía. ¿A qué viene hoy? Vengo al control de la tiroides. He seguido bien. Muy bien. Primero la presión.' }, 'Control de la tiroides.')).toMatchObject({ unsaid: false }); // prettier-ignore
     expect(reason({ text: 'Vengo al control de la tiroides.' }, 'Control de la tiroides.')).toMatchObject({ unsaid: false, heardIn: 'preparation' }); // prettier-ignore
     expect(reason({ text: 'Vengo al control de la tiroides.', speaker: 'PATIENT' }, 'Control de la tiroides.')).toMatchObject({ unsaid: false }); // prettier-ignore
+  });
+});
+
+describe('readDraft — every amber phrase says why (AS-499)', () => {
+  // Invented: the conversation of `lines`, a chart with one history and the
+  // nurse's taking before the consultation.
+  const { markers } = conversationOf(lines);
+  const history = chartMarkers(chartFacts({ ...EMPTY_CHART, history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }] })); // prettier-ignore
+  const signos = preparationOf([
+    { startMs: 0, endMs: 3_000, text: 'Buenos días, señora. ¿A qué viene hoy?' }, // prettier-ignore
+    { startMs: 3_000, endMs: 6_000, text: 'Vengo al control de la tiroides. He seguido bien.' }, // prettier-ignore
+    { startMs: 6_000, endMs: 9_000, text: 'La presión está en ciento doce sobre setenta y cuatro.' }, // prettier-ignore
+    { startMs: 9_000, endMs: 12_000, text: 'Vengo al control, señorita.' },
+  ]);
+  const read = (
+    section: string,
+    segments: { text: string; source: string | null }[],
+    chart = history,
+  ) =>
+    readDraft({
+      sections: [{ section, segments }],
+      markers,
+      chart,
+      preparation: signos.markers,
+      template,
+      restore: same,
+      said: lines.map((line) => line.text).join('\n'),
+    });
+  const doubtOf = (section: string, text: string, source: string | null, chart = history) => read(section, [{ text, source }], chart)[0]!.phrases[0]!; // prettier-ignore
+
+  it('AS-499 a phrase no line backs is amber because nobody said it; a said one carries no doubt', () => {
+    expect(doubtOf('planTratamiento', 'Control en una semana', null)).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    expect(doubtOf('planTratamiento', 'Paracetamol 500 mg', 'L9')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    // Control positivo: the line says it.
+    expect(doubtOf('enfermedadActual', 'Odinofagia de tres días de evolución', 'L2')).toEqual({ text: 'Odinofagia de tres días de evolución.', fromMs: 4_000, toMs: 9_500, unsaid: false, doubt: null }); // prettier-ignore
+  });
+
+  it('AS-499 a date nobody said is amber for the date', () => {
+    expect(doubtOf('enfermedadActual', 'Fiebre desde el 14 de marzo', 'L3')).toMatchObject({ unsaid: true, doubt: 'date' }); // prettier-ignore
+    expect(doubtOf('enfermedadActual', 'Fiebre desde el 15 de marzo', 'L3')).toMatchObject({ unsaid: false, doubt: null }); // prettier-ignore
+  });
+
+  it('AS-499 an impression not said as it is written is amber for the impression (AS-462, AS-483)', () => {
+    const said = [{ startMs: 0, endMs: 6_000, text: 'Bueno, tiene una cistitis aguda. Hay que descartar una pielonefritis.' }]; // prettier-ignore
+    const impression = (text: string) => readDraft({ sections: [{ section: 'planTratamiento', segments: [{ text, source: 'L1' }] }], markers: conversationOf(said).markers, template, restore: same, said: said[0]!.text })[0]!.phrases[0]!; // prettier-ignore
+    expect(impression('Impresión diagnóstica: pielonefritis.')).toMatchObject({ unsaid: true, doubt: 'impression' }); // prettier-ignore
+    expect(impression('Impresión diagnóstica: neumonía.')).toMatchObject({ unsaid: true, doubt: 'impression' }); // prettier-ignore
+    expect(impression('Impresión diagnóstica: cistitis aguda.')).toMatchObject({ unsaid: false, doubt: null }); // prettier-ignore
+  });
+
+  it('AS-499 what only the chart says, cited to a line, is amber for the chart', () => {
+    expect(doubtOf('enfermedadActual', 'Antecedente personal de hipotiroidismo.', 'L2')).toMatchObject({ unsaid: true, doubt: 'chart-only' }); // prettier-ignore
+    // Control: without the chart the same phrase is said.
+    expect(doubtOf('enfermedadActual', 'Antecedente personal de hipotiroidismo.', 'L2', new Map())).toMatchObject({ unsaid: false, doubt: null }); // prettier-ignore
+  });
+
+  it('AS-499 a phrase that cites the chart is proposed in amber for the chart, no longer dropped, and never in the text', () => {
+    const [section] = read('enfermedadActual', [
+      { text: 'Hipotiroidismo en control', source: 'F1' },
+      { text: 'Odinofagia', source: 'L2' },
+      { text: 'Antecedente de hipotiroidismo', source: '[f1]' },
+    ]);
+
+    expect(section).toEqual({
+      section: 'enfermedadActual',
+      title: 'Enfermedad o problema actual',
+      text: 'Odinofagia.',
+      phrases: [
+        { text: 'Hipotiroidismo en control.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
+        { text: 'Odinofagia.', fromMs: 4_000, toMs: 9_500, unsaid: false, doubt: null }, // prettier-ignore
+        { text: 'Antecedente de hipotiroidismo.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
+      ],
+      sources: [{ kind: 'transcript', fromMs: 4_000, toMs: 9_500 }],
+    });
+    // A section the chart alone writes is there, all amber, with nothing to accept.
+    const [alone] = read('planTratamiento', [{ text: 'Levotiroxina diaria', source: 'F1' }]); // prettier-ignore
+    expect(alone).toMatchObject({ text: '', sources: [], phrases: [{ unsaid: true, doubt: 'chart-only' }] }); // prettier-ignore
+    expect(inventedSection(alone!)).toBe(true);
+  });
+
+  it('AS-499 a phrase heard in Signos outside the reason is proposed in amber for Signos, with or without a figure, never said', () => {
+    const [section] = read('enfermedadActual', [
+      { text: 'Refiere que ha seguido bien', source: 'P2' },
+      { text: 'Presión de 112/74', source: '[P3]' },
+      { text: 'Fiebre nocturna', source: 'L3' },
+    ]);
+
+    expect(section!.phrases).toEqual([
+      { text: 'Refiere que ha seguido bien.', fromMs: null, toMs: null, unsaid: true, doubt: 'signos' }, // prettier-ignore
+      { text: 'Presión de 112/74.', fromMs: null, toMs: null, unsaid: true, doubt: 'signos' }, // prettier-ignore
+      { text: 'Fiebre nocturna.', fromMs: 9_500, toMs: 14_000, unsaid: false, doubt: null }, // prettier-ignore
+    ]);
+    expect(section!.text).toBe('Fiebre nocturna.');
+    expect(section!.sources).toEqual([{ kind: 'transcript', fromMs: 9_500, toMs: 14_000 }]); // prettier-ignore
+  });
+
+  it('AS-499 the reason from Signos that fails AS-480 is amber for Signos, or for the chart when only the chart says it; one that passes is said', () => {
+    // Control positivo: the patient's own reason, heard in Signos.
+    expect(doubtOf('motivoConsulta', 'Control de la tiroides.', 'P2')).toEqual({ text: 'Control de la tiroides.', fromMs: null, toMs: null, unsaid: false, heardIn: 'preparation', doubt: null }); // prettier-ignore
+    expect(doubtOf('motivoConsulta', 'Control de presión 112/74.', 'P3')).toMatchObject({ unsaid: true, doubt: 'signos' }); // prettier-ignore
+    expect(doubtOf('motivoConsulta', 'Presión de ciento doce sobre setenta y cuatro.', 'P3')).toMatchObject({ unsaid: true, doubt: 'signos' }); // prettier-ignore
+    expect(doubtOf('motivoConsulta', '¿A qué viene hoy?', 'P1')).toMatchObject({ unsaid: true, doubt: 'signos' }); // prettier-ignore
+    // The chart's history read into «vengo al control»: the chart's, more precise.
+    expect(doubtOf('motivoConsulta', 'Control de hipotiroidismo.', 'P4')).toMatchObject({ unsaid: true, doubt: 'chart-only' }); // prettier-ignore
+    // A Signos marker never sent backs nothing.
+    expect(doubtOf('motivoConsulta', 'Control de la tiroides.', 'P9')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
   });
 });

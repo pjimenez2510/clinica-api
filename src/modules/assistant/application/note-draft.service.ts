@@ -41,6 +41,7 @@ import {
 import { chartFacts } from '../domain/chart-context';
 import {
   asStoredSection,
+  type DraftDoubt,
   type DraftPhrase,
   draftDue,
   type NoteDraftStatus,
@@ -99,7 +100,7 @@ export interface DraftSectionView {
   section: string;
   title: string;
   text: string;
-  /** AS-480. `heardIn` always present on screen: null when heard in the consultation. */
+  /** AS-480, AS-499. `heardIn` and `doubt` always present on screen: null when heard in the consultation, null when said. */
   phrases: (Omit<DraftPhrase, 'heardIn'> & { heardIn: 'preparation' | null })[];
   status: SuggestionStatus;
   /** The text accepted earlier for this section: «Actualizar» swaps it instead of adding twice. */
@@ -132,7 +133,8 @@ interface SectionProposal {
   section: string;
   title: string;
   text: string;
-  phrases: DraftPhrase[];
+  /** AS-499. A proposal kept before the reason of the amber existed lacks `doubt`. */
+  phrases: (Omit<DraftPhrase, 'doubt'> & { doubt?: DraftDoubt | null })[];
   demo: boolean;
 }
 
@@ -740,7 +742,7 @@ function sectionView(
     section: proposal.section,
     title: proposal.title,
     text: proposal.text,
-    phrases: proposal.phrases.map((phrase) => ({ ...phrase, heardIn: phrase.heardIn ?? null })), // prettier-ignore
+    phrases: proposal.phrases.map((phrase) => ({ ...phrase, heardIn: phrase.heardIn ?? null, doubt: phrase.doubt ?? null })), // prettier-ignore
     status: view.status,
     acceptedBefore,
     demo: proposal.demo,

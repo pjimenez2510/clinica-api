@@ -133,9 +133,9 @@ describe('writeNoteDraft', () => {
     expect(runId).toBe('run-1');
     expect(sections).toHaveLength(1);
     expect(sections[0]!.phrases).toEqual([
-      { text: 'María refiere odinofagia desde el 15/03/2026.', fromMs: 0, toMs: 6_000, unsaid: false }, // prettier-ignore
-      { text: 'Tomó paracetamol 500 mg cada 8 horas.', fromMs: 6_000, toMs: 12_000, unsaid: false }, // prettier-ignore
-      { text: 'Sin fiebre.', fromMs: null, toMs: null, unsaid: true },
+      { text: 'María refiere odinofagia desde el 15/03/2026.', fromMs: 0, toMs: 6_000, unsaid: false, doubt: null }, // prettier-ignore
+      { text: 'Tomó paracetamol 500 mg cada 8 horas.', fromMs: 6_000, toMs: 12_000, unsaid: false, doubt: null }, // prettier-ignore
+      { text: 'Sin fiebre.', fromMs: null, toMs: null, unsaid: true, doubt: 'not-said' }, // prettier-ignore
     ]);
   });
 
@@ -251,7 +251,7 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     expect(prompt.indexOf('</ficha>')).toBeLessThan(prompt.indexOf('SECCIONES DE LA NOTA')); // prettier-ignore
   });
 
-  it('AS-472 a phrase that cites the chart is not written, and one that repeats it cited to a line is «Nadie lo dijo»', async () => {
+  it('AS-472 (AS-499) a phrase that cites the chart is proposed in amber, and one that repeats it cited to a line is «Nadie lo dijo», both for the chart', async () => {
     const llm = new ScriptedLlm({
       sections: [
         { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }, { text: 'FC 64 lpm.', source: 'L1' }] }, // prettier-ignore
@@ -264,8 +264,12 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     );
 
     expect(written.sections[0]!.phrases).toEqual([
-      { text: 'FC 64 lpm.', fromMs: null, toMs: null, unsaid: true },
+      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
+      { text: 'FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
     ]);
+    expect(written.sections[0]!.text).toBe('');
+    // The count of the log: the phrases that cite the chart, now amber.
+    expect(written.citedChart).toBe(1);
   });
 
   it('AS-475 without anything in the chart the text sent is the one sent before', async () => {

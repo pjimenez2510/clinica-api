@@ -58,7 +58,9 @@ describe('the demonstration script (AS-029)', () => {
       ),
     );
 
-    expect(answer.value.problems).toEqual([
+    expect(
+      answer.value.problems.map(({ problem, quote }) => ({ problem, quote })),
+    ).toEqual([
       { problem: 'FARINGITIS AGUDA', quote: 'Odinofagia de tres días' },
       {
         problem: 'HIPERTENSIÓN ARTERIAL SIN DIAGNÓSTICO PREVIO',
@@ -174,7 +176,9 @@ describe('the libreto in the demonstration (AS-278)', () => {
 
     const { value } = await new DemoLlmProvider().generate(ask(PROBLEMS_PURPOSE, note, problemsAnswer)); // prettier-ignore
 
-    expect(value.problems).toEqual([
+    expect(
+      value.problems.map(({ problem, quote }) => ({ problem, quote })),
+    ).toEqual([
       {
         problem: 'AMIGDALITIS AGUDA',
         quote: 'placas blancas en las amígdalas',

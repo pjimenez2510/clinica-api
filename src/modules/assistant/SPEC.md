@@ -844,8 +844,8 @@ una nota con «Legotiroxina de 50 gramos, una tableta al día» propone
 «¿Levotiroxina?» en ámbar sin concentración; «Se suspende el ibuprofeno» se
 ve como «No se receta» sin «Añadir»; un examen «previo» o fuera del
 catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
-**Cubre:** AS-486 a AS-496.
-**Solo interfaz:** AS-491, AS-494 y AS-496: la mitad visible de lo que el servidor ya marca.
+**Cubre:** AS-486 a AS-496, AS-499 y AS-500.
+**Solo interfaz:** AS-491, AS-494, AS-496 y AS-500: la mitad visible de lo que el servidor ya marca.
 
 ## Criterios de éxito
 
@@ -4123,6 +4123,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   palabras no se leen: la frase queda sin respaldo. El registro DEBERÁ
   contar, sin texto, las frases descartadas por citar la ficha
   (`assistant_draft_cited_chart`).
+  > Enmendado por AS-499 (D-293): la frase que cita la ficha ya no se
+  > descarta: se propone en ámbar, «Solo lo dice la ficha»; el registro la
+  > sigue contando.
 - **AS-473** — «Podría preguntar» (AS-119) DEBERÁ recibir lo registrado en la
   ficha como AS-470, seudonimizado con la conversación y la nota, y NO
   DEBERÁ preguntar lo que la ficha ya tiene (antecedentes, diagnósticos,
@@ -4452,7 +4455,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   dice otro, y que los signos de allí no se escriben. Una frase que cita un
   marcador `P` DEBERÁ conservarse solo en «Motivo de consulta»
   (`motivoConsulta`), marcada como oída en Signos (`heardIn: preparation`,
-  sin minuto de la conversación); en otra sección DEBERÁ descartarse; y
+  sin minuto de la conversación); en otra sección DEBERÁ descartarse
+  (enmendado por AS-499: en ámbar, «oída en Signos»); y
   DEBERÁ ser «Nadie lo dijo» si lleva una cifra —también en palabras:
   «ciento doce sobre setenta»—, si alguna de sus palabras de cinco letras o
   más (salvo «control», «consulta», «chequeo»…) no está en su línea, o si
@@ -4655,6 +4659,20 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
 - **AS-496** _(solo interfaz)_ — Diagnósticos DEBERÁ mostrar el problema en
   ámbar con su oración y su motivo, con «Confirmar y registrar» en vez de
   «Registrar»; y los descartados aparte, con su oración y sin registrar.
+
+- **AS-499** _(enmienda AS-089, AS-472 y AS-480)_ — Cada frase del borrador
+  en ámbar DEBERÁ llevar su motivo (`doubt`): `not-said` (ninguna línea la
+  respalda), `impression` (AS-462/AS-483), `chart-only` (solo lo dice la
+  ficha), `date` (una fecha que nadie dijo), `signos` (oída en Signos fuera
+  del motivo). Una frase que cita Signos fuera del motivo o que cita la
+  ficha DEBERÁ proponerse en ámbar con ese motivo en lugar de descartarse.
+  El texto que se acepta de una sección (`text`) sigue sin incluir el ámbar.
+
+- **AS-500** _(solo interfaz; enmienda AS-101)_ — En la propuesta de una
+  sección, cada frase en ámbar DEBERÁ poder incluirse con un toque (y
+  quitarse con otro), mostrando su motivo; «Aceptar» copia lo dicho más lo
+  incluido, y «Aceptar las N» NUNCA DEBERÁ incluir una frase en ámbar que no
+  se tocó. Una sección solo con ámbar se acepta tras incluir alguna.
 
 ---
 
