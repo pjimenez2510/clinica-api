@@ -844,7 +844,7 @@ una nota con «Legotiroxina de 50 gramos, una tableta al día» propone
 «¿Levotiroxina?» en ámbar sin concentración; «Se suspende el ibuprofeno» se
 ve como «No se receta» sin «Añadir»; un examen «previo» o fuera del
 catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
-**Cubre:** AS-486 a AS-500.
+**Cubre:** AS-486 a AS-501.
 **Solo interfaz:** AS-491, AS-494, AS-496, AS-498 y AS-500: la mitad visible de lo que el servidor ya marca.
 
 ## Criterios de éxito
@@ -4688,6 +4688,15 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
 - **AS-498** _(solo interfaz)_ — «De la conversación» (ficha) DEBERÁ
   mostrar el ámbar con su línea, su motivo y «Confirmar y registrar», y lo
   negado aparte, sin registrar.
+
+- **AS-501** _(arnés, enmienda AS-482)_ — La revisión de la corrida de
+  libretos (`--revision`) DEBERÁ registrar, por guion, las líneas de la
+  receta en ámbar (con motivo, palabra oída y candidatos) y las no para
+  recetar, los exámenes en ámbar y los no pedidos, y los problemas en ámbar
+  y descartados; y el conjunto `guiones` DEBERÁ traer casos nuevos que
+  ejerciten cada ámbar (medicamento mal oído, examen fuera del catálogo,
+  retirada en la oración siguiente, unidad imposible, examen nuevo del
+  catálogo).
 
 ---
 

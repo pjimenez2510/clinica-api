@@ -1,0 +1,167 @@
+{
+  "id": "L90-ambar-retirada",
+  "origin": "invented",
+  "title": "Ámbar: retirada en la oración siguiente, descartado y examen nuevo del catálogo",
+  "covers": [
+    "ambar-retirada-siguiente",
+    "ambar-descartado",
+    "ambar-examen-nuevo"
+  ],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Buenos días. ¿A qué viene hoy?"
+    },
+    {
+      "who": "paciente",
+      "text": "Por dolor de la espalda baja."
+    },
+    {
+      "who": "enfermeria",
+      "text": "La presión está en ciento veinte sobre ochenta y el pulso en setenta y ocho."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, ¿qué le trae por aquí?"
+    },
+    {
+      "who": "paciente",
+      "text": "Me duele mucho la espalda baja desde hace una semana, después de cargar unas cajas."
+    },
+    {
+      "who": "medico",
+      "text": "¿El dolor se le va a las piernas? ¿Siente adormecimiento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, solo en la espalda."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma alguna medicación?"
+    },
+    {
+      "who": "paciente",
+      "text": "Tomo omeprazol porque tengo gastritis, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, a ninguno."
+    },
+    {
+      "who": "medico",
+      "text": "Al examen hay dolor a la palpación de la musculatura lumbar, sin déficit neurológico."
+    },
+    {
+      "who": "medico",
+      "text": "Le resumo: tiene un lumbago mecánico. Se descarta hernia discal por ahora, porque el dolor no baja a las piernas."
+    },
+    {
+      "who": "medico",
+      "text": "Le voy a dar ibuprofeno de cuatrocientos miligramos, una tableta cada ocho horas por cinco días. Mejor no, suspendamos el ibuprofeno por la gastritis."
+    },
+    {
+      "who": "medico",
+      "text": "Entonces paracetamol de quinientos miligramos, una tableta cada ocho horas por cinco días."
+    },
+    {
+      "who": "medico",
+      "text": "Siga con su omeprazol como lo viene tomando."
+    },
+    {
+      "who": "medico",
+      "text": "Le pido una radiografía de columna lumbosacra."
+    },
+    {
+      "who": "medico",
+      "text": "Compresas tibias y evitar cargar peso. Si el dolor baja a las piernas o se le duermen, venga antes."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "heartRate": 78
+    },
+    "complaint": [
+      "espalda",
+      "lumbar",
+      "dolor"
+    ],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de espalda baja"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "una semana tras cargar cajas, sin irradiación"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "lumbago mecánico"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas por 5 días"
+      },
+      {
+        "section": "plan",
+        "fact": "radiografía de columna lumbosacra"
+      }
+    ],
+    "problems": [
+      {
+        "codes": [
+          "M54.5",
+          "M54.4",
+          "M54.9"
+        ]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 5
+      }
+    ],
+    "notPrescribed": [
+      "M01AE01",
+      "A02BC01"
+    ],
+    "prescriptionOptional": [],
+    "exams": [
+      "IMG-RX-LUMBOSACRA"
+    ],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "key": "gastrit",
+        "history": "PERSONAL"
+      }
+    ],
+    "chartNot": []
+  }
+}
