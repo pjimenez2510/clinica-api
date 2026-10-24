@@ -1501,3 +1501,13 @@ describe('tercera ronda de la revisión clínica (AS-487, AS-488)', () => {
     expect(where(reading(losartan, [line('losartan', losartan)]), 'losartan')).toBe('doubtful'); // prettier-ignore
   });
 });
+
+describe('revalidación tras la tercera ronda (AS-488)', () => {
+  it('AS-488 a warning sign that enumerates its condition and names the medicine never withdraws it (L02)', () => {
+    const first =
+      'Paracetamol 500 mg tabletas, una tableta cada 8 horas si tiene fiebre.';
+    const text = `${first} Acudir a emergencia si presenta dificultad para respirar, trismus, sialorrea o fiebre persistente que no cede con paracetamol.`; // prettier-ignore
+    const result = backedLines({ read: [read({ drug: 'Paracetamol', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(result.withdrawn).toEqual([]);
+  });
+});

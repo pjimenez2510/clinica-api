@@ -595,3 +595,11 @@ describe('tercera ronda de la revisión clínica (AS-492, G4)', () => {
     expect(run('Biometría hemática. Paracetamol 500 mg. Suspender ibuprofeno.').kept).toHaveLength(1); // prettier-ignore
   });
 });
+
+describe('revalidación tras la tercera ronda (AS-492)', () => {
+  it('AS-492 a control with the results, or on a condition, after the exam leaves it sure (L16)', () => {
+    const text = 'Se solicita examen coproparasitario. Control con resultados de coproparasitario o si persiste sin mejoría del apetito.'; // prettier-ignore
+    const result = backedExams({ read: [{ requested: 'coproparasitario', quote: 'Se solicita examen coproparasitario.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+    expect(result.kept).toHaveLength(1);
+  });
+});

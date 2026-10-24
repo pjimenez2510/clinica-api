@@ -557,7 +557,11 @@ function withdrawsInItsClause(
 function unconditionalPart(sentence: string): string {
   const clauses = foldText(sentence).split(/[,;]/);
   const opens = (clause: string | undefined) => clause !== undefined && /^\s*(?:si|en caso|ante|cuando)\b/u.test(clause); // prettier-ignore
-  return clauses.filter((clause, at) => !opens(clause) && !opens(clauses[at - 1]) && !/\b(?:si|en caso de|cuando)\b/u.test(clause)).join(','); // prettier-ignore
+  // Once a condition opens, what follows in the sentence is its enumeration
+  // («si presenta dificultad para respirar, trismus, … o fiebre que no cede
+  // con paracetamol», L02).
+  const from = clauses.findIndex((clause) => opens(clause) || /\b(?:si|en caso de|cuando)\b/u.test(clause)); // prettier-ignore
+  return (from < 0 ? clauses : clauses.slice(0, from)).join(',');
 }
 
 /** A warning sign: when to come back or go to the emergency. Folded. */

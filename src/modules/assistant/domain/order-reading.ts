@@ -368,7 +368,10 @@ function takesBack(sentence: string, requested: string): boolean {
   if (/^(?:se )?(?:cancel|omit|quit|borr|anul|suspend|elimin|sac)\p{L}*/u.test(folded)) return true; // prettier-ignore
   // Of the exam itself: named (its first word is enough), and negated or taken back.
   const first = foldText(requested).split(/\s+/)[0] ?? '';
-  return first.length >= 3 && new RegExp(`\\b${first}`, 'u').test(folded) && (saysAnythingNegative(sentence) || TAKEN_BACK.test(folded)); // prettier-ignore
+  // What is on a condition or «sin …» is no taking back («Control con
+  // resultados de coproparasitario o si persiste sin mejoría», L16).
+  const firm = folded.replace(/\b(?:si|cuando|en caso de)\b.*$/u, ' ').replace(/\bsin\b/gu, ' '); // prettier-ignore
+  return first.length >= 3 && new RegExp(`\\b${first}`, 'u').test(folded) && (saysAnythingNegative(firm) || TAKEN_BACK.test(firm)); // prettier-ignore
 }
 
 /**
