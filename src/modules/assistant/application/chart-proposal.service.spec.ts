@@ -16,6 +16,7 @@ import {
   AssistantNotEncounterOwnerError,
   PseudonymizerFailedError,
   SuggestionChartMismatchError,
+  SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -125,6 +126,7 @@ function build(
     records?: Record<string, ChartRecord>;
     allergies?: string[];
     encounter?: Partial<CodingEncounter>;
+    transcript?: TranscriptLine[];
   } = {},
 ) {
   const suggestions = store();
@@ -137,7 +139,7 @@ function build(
     survivorOf: (chartId) => Promise.resolve(chartId === 'pat-1' ? 'pat-survivor' : chartId), // prettier-ignore
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
-  const transcripts = { transcript: () => Promise.resolve(LINES) } as unknown as ListeningStore; // prettier-ignore
+  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningStore; // prettier-ignore
   const audits: unknown[] = [];
   const audit: AccessAuditRecorder = { record: (entry) => { audits.push(entry); return Promise.resolve(); } }; // prettier-ignore
   const prescribing = {
@@ -343,5 +345,80 @@ describe('ChartProposalService — a merged chart (D-169.2)', () => {
     await built.service.accept({ encounterId: 'enc-1', suggestionId: 'sug-1', recordId: 'survivor' }, doctor); // prettier-ignore
 
     expect(built.suggestions.raw.accept).toHaveBeenCalledWith({ suggestionId: 'sug-1', recordId: 'survivor' }, { userId: DOCTOR, sites: 'all' }); // prettier-ignore
+  });
+});
+
+describe('ChartProposalService — what is in ámbar and what is denied (AS-497)', () => {
+  const SAID: TranscriptLine[] = [
+    { startMs: 0, endMs: 4_000, text: '¿Es alérgica a algún medicamento? Sí, me salieron ronchas con la amoxi.' }, // prettier-ignore
+    { startMs: 5_000, endMs: 9_000, text: '¿Es alérgica a la penicilina? No.' },
+    { startMs: 10_000, endMs: 14_000, text: 'Mi primo es diabético.' },
+  ];
+  const ANSWERED = {
+    noKnownAllergies: null,
+    allergies: [
+      { substance: 'Amoxicilina', reaction: 'ronchas', source: 'L1' },
+      { substance: 'Penicilina', reaction: null, source: 'L2' },
+    ],
+    history: [{ kind: 'FAMILY', description: 'Diabetes mellitus', relative: 'Primo', source: 'L3' }], // prettier-ignore
+  };
+  const accept = (service: ChartProposalService, suggestionId: string, confirmed?: boolean) => service.accept({ encounterId: 'enc-1', suggestionId, recordId: 'mine', confirmed }, doctor); // prettier-ignore
+
+  async function readSaid(answer: unknown = ANSWERED, lines = SAID) {
+    const built = build({ llm: model(answer).client, transcript: lines, records: { mine: record() } }); // prettier-ignore
+    const count = await built.service.readFrom({ encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    return { ...built, count };
+  }
+
+  it('AS-497 stores what is in ámbar and what is denied as proposals too, with its doubt, and shows them with their line', async () => {
+    const { service, suggestions, count } = await readSaid();
+
+    expect(count).toBe(3);
+    expect(
+      suggestions.proposed.map((each) => [each.kind, each.proposal.text, each.proposal.doubt, each.proposal.withdrawn, each.proposal.substanceConceptId]), // prettier-ignore
+    ).toEqual([
+      ['chart-allergy', 'Amoxicilina · ronchas', 'renamed', undefined, 'c-amox'],
+      ['chart-history', 'Diabetes mellitus · Primo', 'relative-unknown', undefined, undefined], // prettier-ignore
+      ['chart-allergy', 'Penicilina', undefined, true, undefined],
+    ]); // prettier-ignore
+
+    const overview = await service.overview('enc-1', doctor);
+    expect(overview.proposals.map((each) => [each.id, each.quote, each.doubt, each.withdrawn, each.registrable])).toEqual([
+      ['sug-1', 'Sí, me salieron ronchas con la amoxi.', 'renamed', false, true],
+      ['sug-2', 'Mi primo es diabético.', 'relative-unknown', false, true],
+      ['sug-3', '¿Es alérgica a la penicilina? No.', null, true, false],
+    ]); // prettier-ignore
+  });
+
+  it('AS-497 one in ámbar is accepted only with the physician’s confirmation', async () => {
+    const { service, suggestions } = await readSaid();
+
+    for (const confirmed of [undefined, false]) {
+      await expect(accept(service, 'sug-1', confirmed)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    }
+    expect(suggestions.raw.accept).not.toHaveBeenCalled();
+
+    // Control: the same, confirmed.
+    await accept(service, 'sug-1', true);
+    expect(suggestions.raw.accept).toHaveBeenCalledWith({ suggestionId: 'sug-1', recordId: 'mine' }, { userId: DOCTOR, sites: 'all' }); // prettier-ignore
+  });
+
+  it('AS-497 a denied one, and «sin alergias» not backed, are never accepted, not even confirmed', async () => {
+    const denied = await readSaid();
+    await expect(accept(denied.service, 'sug-3', true)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+
+    const asked = '¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina.'; // prettier-ignore
+    const lines = [{ startMs: 0, endMs: 4_000, text: asked }, { startMs: 5_000, endMs: 9_000, text: 'No.' }]; // prettier-ignore
+    const none = await readSaid({ noKnownAllergies: { source: 'L2' }, allergies: [], history: [] }, lines); // prettier-ignore
+    expect(none.suggestions.proposed.map((each) => [each.kind, each.proposal.doubt, each.proposal.registrable])).toEqual([['chart-no-allergy', 'unbacked', false]]); // prettier-ignore
+    expect((await none.service.overview('enc-1', doctor)).proposals).toMatchObject([{ id: 'sug-1', doubt: 'unbacked', registrable: false }]); // prettier-ignore
+    await expect(accept(none.service, 'sug-1', true)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+
+    expect(denied.suggestions.raw.accept).not.toHaveBeenCalled();
+    expect(none.suggestions.raw.accept).not.toHaveBeenCalled();
+    // Control: what the rule backs is accepted with no confirmation, as before.
+    const sure = await readSaid(ANSWER, LINES);
+    await accept(sure.service, 'sug-1');
+    expect(sure.suggestions.raw.accept).toHaveBeenCalledOnce();
   });
 });

@@ -71,9 +71,39 @@ interface Stretch {
   toMs: number;
 }
 
+/**
+ * AS-497 (D-293). Why a proposal is in ámbar — what the rule did not back:
+ * - `not-stated`: the line names the substance, but not as an allergy stated
+ *   (only asked, or answered without saying it).
+ * - `renamed`: the line names it in other words — «la amoxi» for
+ *   «Amoxicilina», «infarto cerebral» for «Infarto agudo de miocardio».
+ * - `not-affirmed`: the line names the disease, but not as had (to look for,
+ *   a vaccine, only asked).
+ * - `relative-not-said`: a relative of the list, not said with the disease.
+ * - `relative-unknown`: a relative out of the list («Primo»), or none given.
+ * - `unbacked`: «sin alergias» the rule does not back; never recorded from
+ *   the proposal.
+ */
+export const CHART_DOUBTS = ['not-stated', 'renamed', 'not-affirmed', 'relative-not-said', 'relative-unknown', 'unbacked'] as const; // prettier-ignore
+export type ChartDoubt = (typeof CHART_DOUBTS)[number];
+
+/** AS-497. How sure the reading is; absent when the rule backs it, and in readings before AS-497. */
+interface Certainty {
+  /** In ámbar, and why: recorded only with the physician's own confirmation. */
+  doubt?: ChartDoubt;
+  /** Denied or ruled out in its line: seen, never recorded. */
+  withdrawn?: true;
+}
+
 /** AS-260. A proposal of the chart, as `ai_suggestion.proposal` keeps it. */
 export type ChartProposal =
-  | ({ kind: 'chart-no-allergy'; text: string } & Stretch)
+  | ({
+      kind: 'chart-no-allergy';
+      text: string;
+      /** AS-497. `false`: not backed; the physician asks and records it in the chart. */
+      registrable?: false;
+    } & Stretch &
+      Certainty)
   | ({
       kind: 'chart-allergy';
       text: string;
@@ -84,14 +114,17 @@ export type ChartProposal =
        * it the receta cannot check the allergy (PR-064). Null otherwise.
        */
       substanceConceptId?: string | null;
-    } & Stretch)
+    } & Stretch &
+      Certainty)
   | ({
       kind: 'chart-history';
       text: string;
       history: 'PERSONAL' | 'FAMILY';
       description: string;
-      relative: Relative | null;
-    } & Stretch);
+      /** A relative of `RELATIVES`; AS-497: in ámbar (`relative-unknown`), as the model wrote it. */
+      relative: string | null;
+    } & Stretch &
+      Certainty);
 
 /** The limits of the chart's own columns: what does not fit is no proposal. */
 const SUBSTANCE_LIMIT = 240;
@@ -399,6 +432,151 @@ function noAllergyBacking(
   return null;
 }
 
+/** AS-497. A bare «No.» to a question; «No sé», «No recuerdo» deny nothing. */
+const NO_ANSWERED = /^(?:no|nunca|tampoco)\b/u;
+const UNSURE_ANSWER = /^no\s+(?:se|sabe\p{L}*|recuerd\p{L}*|me acuerd\p{L}*|estoy segur\p{L}*)\b/u; // prettier-ignore
+/** AS-497. «No sé si…» inside a clause is doubt, not a denial. */
+const UNSURE = /\bno\s+(?:se|sabe\p{L}*|recuerd\p{L}*|me acuerd\p{L}*|estoy segur\p{L}*)\b/gu; // prettier-ignore
+/** AS-497. Ruled out, not to be looked for: «descartamos», «me descartaron»; never «vamos a descartar». */
+const RULED_OUT = /\b(?:descartamos|descartad[oa]s?|descartaron|descarto|se descarta)\b/u; // prettier-ignore
+/** AS-497. Someone who is no relative: their disease is no family history either. */
+const NOT_FAMILY = /\b(?:esposo|esposa|marido|vecin[oa]|amig[oa]|novi[oa]|pareja|companer\p{L}*|suegr[oa]|cunad[oa])s?\b/u; // prettier-ignore
+/** AS-497. The whole family denied: «nadie en mi familia…». */
+const WHOLE_FAMILY = /\b(?:familia|nadie)\b/u;
+
+/**
+ * AS-497. Where the question at `at` is answered «No»: in the line, or as
+ * the first sentence of the next one. `null`: not answered so.
+ */
+function answeredNo(
+  sentences: readonly string[],
+  at: number,
+  next: TranscriptLine | null,
+): 'here' | 'next' | null {
+  const here = sentences[at + 1];
+  const answer = here ?? (next ? sentencesIn(next.text)[0] : undefined);
+  if (answer === undefined || isQuestion(answer)) return null;
+  if (!NO_ANSWERED.test(answer) || UNSURE_ANSWER.test(answer) || takesItBack(answer)) return null; // prettier-ignore
+  return here !== undefined ? 'here' : 'next';
+}
+
+/**
+ * AS-497. An allergy the rule did not back, read again in its line: denied
+ * («¿Es alérgica a la penicilina? No.», «No soy alérgico a la penicilina»),
+ * named but not stated, or named in other words («la amoxi»). `null`: the
+ * line does not name it. In doubt between ámbar and denied, ámbar: an
+ * allergy recorded wrongly is the safe error.
+ */
+function allergyReading(
+  line: TranscriptLine,
+  next: TranscriptLine | null,
+  head: string,
+): { withdrawn: 'here' | 'next' } | { doubt: ChartDoubt } | null {
+  const sentences = sentencesIn(line.text);
+  if (sentences.some((sentence) => says(sentence, head))) {
+    for (let at = 0; at < sentences.length; at += 1) {
+      const sentence = sentences[at]!;
+      if (!says(sentence, head)) continue;
+      if (isQuestion(sentence)) {
+        const answered = answeredNo(sentences, at, next);
+        if (answered) return { withdrawn: answered };
+      } else if (
+        sentence
+          .split(ALLERGY_CLAUSES)
+          .some(
+            (clause) =>
+              says(clause, head) &&
+              DENIED_ALLERGY.test(clause.replace(UNSURE, ' ')),
+          )
+      ) {
+        // prettier-ignore
+        return { withdrawn: 'here' };
+      }
+    }
+    return { doubt: 'not-stated' };
+  }
+  return saysNearly(line.text, head) ? { doubt: 'renamed' } : null;
+}
+
+/** AS-497. A word of the text near the name: «amoxi» for «amoxicilina»; five letters at least, «para» is no «paracetamol». */
+function saysNearly(text: string, head: string): boolean {
+  return wordsOf(text).some((word) => word.length >= 5 && sameWord(head, word)); // prettier-ignore
+}
+
+/**
+ * AS-497. A history entry the rule did not back, read again in its line:
+ * denied or ruled out for its own person, in ámbar with why, or `null` —
+ * the line does not name the disease, or it is someone else's that is no
+ * family history («mi esposo es diabético»; a relative's, given as the
+ * patient's own): there is no record to propose for it.
+ */
+function historyReading(
+  line: TranscriptLine,
+  next: TranscriptLine | null,
+  entry: { kind: 'PERSONAL' | 'FAMILY'; description: string; relative: Relative | null; said: string | null }, // prettier-ignore
+):
+  | { withdrawn: 'here' | 'next' }
+  | { doubt: ChartDoubt; relative: string | null }
+  | null {
+  // prettier-ignore
+  const head = wordsOf(entry.description).find((word) => !LINKS.has(word) && !QUALIFIER.test(word)); // prettier-ignore
+  if (head === undefined) return null;
+  const sentences = sentencesIn(line.text);
+  const naming = sentences.flatMap((sentence, at) => (saidAt(sentence, head) >= 0 ? [at] : [])); // prettier-ignore
+  if (naming.length === 0) return null;
+  const without = (text: string) => text.replace(NAME_NOT_RELATIVE, ' ');
+  const denies = (text: string) => DENIAL.test(text.replace(LOOKED_AFTER, ' ').replace(UNSURE, ' ')); // prettier-ignore
+  const relativesIn = (text: string) => RELATIVES.filter((relative) => SAID_AS[relative].test(without(text))); // prettier-ignore
+  const clauseOf = (sentence: string) => diseaseClause(sentence, entry.description) ?? clausesOf(sentence).find((clause) => saidAt(clause, head) >= 0) ?? sentence; // prettier-ignore
+  const stated = naming.filter((at) => !isQuestion(sentences[at]!));
+  const clauses = stated.map((at) => clauseOf(sentences[at]!));
+
+  for (const at of naming) {
+    const sentence = sentences[at]!;
+    if (isQuestion(sentence)) {
+      const answered = answeredNo(sentences, at, next);
+      if (answered) return { withdrawn: answered };
+      continue;
+    }
+    const clause = clauseOf(sentence);
+    const plain = without(clause);
+    if (entry.kind === 'PERSONAL') {
+      // The patient's own: no one else in the clause.
+      const own = relativesIn(clause).length === 0 && !SOMEONE_ELSE.test(plain);
+      if (own && (RULED_OUT.test(clause) || denies(clause))) return { withdrawn: 'here' }; // prettier-ignore
+      continue;
+    }
+    const relative = entry.relative;
+    if (relative !== null) {
+      const relativeAt = plain.search(SAID_AS[relative]);
+      // In the disease's clause, denied from the relative or the disease on
+      // («Diabetes no tiene mi mamá»), as AS-390 reads it.
+      if (relativeAt >= 0 && (RULED_OUT.test(plain) || denies(plain.slice(Math.min(relativeAt, saidAt(plain, head)))))) return { withdrawn: 'here' }; // prettier-ignore
+      // Or a short clause of its own that only denies it: «…, mi mamá no».
+      if (clausesOf(sentence).some((each) => each !== clause && wordsOf(each).length <= 3 && SAID_AS[relative].test(without(each)) && denies(each))) return { withdrawn: 'here' }; // prettier-ignore
+    }
+    // The whole family denied: «Nadie en mi familia es diabético».
+    if (relativesIn(clause).length === 0 && WHOLE_FAMILY.test(clause) && denies(clause)) return { withdrawn: 'here' }; // prettier-ignore
+  }
+
+  const disease: ChartDoubt = naming.some((at) => diseaseClause(sentences[at]!, entry.description) !== null) ? 'not-affirmed' : 'renamed'; // prettier-ignore
+  if (entry.kind === 'PERSONAL') {
+    // Said only of someone else — a relative or anyone — it is not the patient's.
+    const others = clauses.length > 0 && clauses.every((clause) => relativesIn(clause).length > 0 || SOMEONE_ELSE.test(without(clause))); // prettier-ignore
+    return others ? null : { doubt: disease, relative: null };
+  }
+  const strangers = clauses.length > 0 && clauses.every((clause) => NOT_FAMILY.test(without(clause)) && relativesIn(clause).length === 0); // prettier-ignore
+  if (entry.relative === null) {
+    const said = entry.said?.trim() || null;
+    if (strangers || (said !== null && NOT_FAMILY.test(foldText(said)))) return null; // prettier-ignore
+    return { doubt: 'relative-unknown', relative: said };
+  }
+  if (strangers) return null;
+  const relative = entry.relative;
+  const withIt = clauses.some((clause) => SAID_AS[relative].test(without(clause))); // prettier-ignore
+  return { doubt: withIt ? disease : 'relative-not-said', relative };
+}
+
 /** AS-389. The line `offset` lines from the one cited: the question before it, the ones after. */
 function lineAt(
   source: string | null,
@@ -409,75 +587,130 @@ function lineAt(
   return at === undefined ? null : lineOf(`L${Number(at) + offset}`, markers);
 }
 
+/** The chart's column for a relative (`patient_history.relative`). */
+const RELATIVE_LIMIT = 80;
+
+/** AS-260, AS-262, AS-497. A reading of the chart, checked against its lines. */
+export interface BackedChart {
+  /** What the rule backs: proposed as it is. */
+  kept: ChartProposal[];
+  /** AS-497. Named in its line but not fully backed: in ámbar, each with its `doubt`. */
+  doubtful: ChartProposal[];
+  /** AS-497. Denied or ruled out in its line: seen, never recorded. */
+  withdrawn: ChartProposal[];
+  /** What is in none of them: a count, never the entries. */
+  dropped: number;
+}
+
 /**
  * AS-260, AS-262. The proposals the answer backs: each with a line the
  * model was given; an allergy whose substance that line names; a family
  * entry whose relative is of the list and said in that line; and no «sin
  * alergias» beside an allergy of the same reading. Restored (names, dates),
- * each once. `dropped` counts what had nothing behind it.
+ * each once.
+ *
+ * AS-497 (D-293). What that rule does not back but its line names is not
+ * lost: it is proposed in ámbar with why, or seen as denied when its line
+ * denies it. `dropped` counts only what has nothing to show: no line the
+ * model was given, nothing named, a text past the chart's columns, a line
+ * that does not name it, or someone else's that is no family history.
  */
 export function backedChart(input: {
   answer: ChartAnswer;
   markers: ReadonlyMap<string, TranscriptLine>;
   restore: (text: string) => string;
-}): { kept: ChartProposal[]; dropped: number } {
+}): BackedChart {
   const kept: ChartProposal[] = [];
   let dropped = 0;
   const seen = new Set<string>();
-  const keep = (proposal: ChartProposal) => {
+  const into = (to: ChartProposal[]) => (proposal: ChartProposal) => {
     // One allergy per substance, whatever reaction each mention gave it.
     const said =
       proposal.kind === 'chart-allergy' ? proposal.substance : proposal.text;
     const key = `${proposal.kind}\u0000${foldText(said)}`;
     if (seen.has(key)) return;
     seen.add(key);
-    kept.push(proposal);
+    to.push(proposal);
   };
+  const keep = into(kept);
   const restored = (text: string | null) =>
     text === null ? null : plain(input.restore(text)) || null;
+  // AS-497. Added after every sure one, so the sure one of a twice-said entry wins.
+  const doubtfulRead: ChartProposal[] = [];
+  const withdrawnRead: ChartProposal[] = [];
+  const reach = (line: TranscriptLine, next: TranscriptLine | null, where: 'here' | 'next') => ({ fromMs: line.startMs, toMs: where === 'next' && next ? next.endMs : line.endMs }); // prettier-ignore
 
   const allergies: ChartProposal[] = [];
+  let allergiesInDoubt = 0;
   for (const each of input.answer.allergies) {
     const line = lineOf(each.source, input.markers);
     const substance = restored(each.substance);
     const reaction = restored(each.reaction);
+    // Still dropped (AS-497): no line, no substance, or past the chart's
+    // columns — nothing to show, and nothing the chart could take.
     if (
       !line ||
       substance === null ||
       substance.length > SUBSTANCE_LIMIT ||
-      (reaction?.length ?? 0) > REACTION_LIMIT ||
+      (reaction?.length ?? 0) > REACTION_LIMIT
+    ) {
+      dropped += 1;
+      continue;
+    }
+    const proposal = {
+      kind: 'chart-allergy' as const,
+      text: chartRecordText({ kind: 'allergy', substance, reaction }),
+      substance,
+      reaction,
+      fromMs: line.startMs,
+      toMs: line.endMs,
+    };
+    if (
       // Stated, not asked and not denied: «¿Es alérgica a la penicilina?» —
       // «No» names the penicillin too (clinical review I2).
       // Revisión clínica G-A: denied in its own clause («No tengo alergias, solo a la penicilina»).
-      !statements(line.text).some(
+      statements(line.text).some(
         (sentence) =>
         sentence
           .split(ALLERGY_CLAUSES)
           .some((clause) => says(clause, headWord(substance)) && !DENIED_ALLERGY.test(clause)), // prettier-ignore
       )
     ) {
-      dropped += 1;
+      allergies.push(proposal);
       continue;
     }
-    allergies.push({
-      kind: 'chart-allergy',
-      text: chartRecordText({ kind: 'allergy', substance, reaction }),
-      substance,
-      reaction,
-      fromMs: line.startMs,
-      toMs: line.endMs,
-    });
+    const next = lineAt(each.source, 1, input.markers);
+    const read = allergyReading(line, next, headWord(substance));
+    // Still dropped (AS-497): the line does not name it, not even nearly.
+    if (read === null) dropped += 1;
+    else if ('withdrawn' in read)
+      withdrawnRead.push({ ...proposal, ...reach(line, next, read.withdrawn), withdrawn: true }); // prettier-ignore
+    else {
+      allergiesInDoubt += 1;
+      doubtfulRead.push({ ...proposal, doubt: read.doubt });
+    }
   }
 
   const none = input.answer.noKnownAllergies;
+  let noneInDoubt: ChartProposal | null = null;
   if (none) {
     const line = lineOf(none.source, input.markers);
     const question = line ? lineAt(none.source, -1, input.markers) : null;
     const backing = line ? noAllergyBacking(line, question, [lineAt(none.source, 1, input.markers), lineAt(none.source, 2, input.markers)]) : null; // prettier-ignore
-    if (!line || backing === null || allergies.length > 0) dropped += 1;
-    else {
+    if (line && backing !== null && allergies.length === 0) {
       // AS-389. A bare answer is read with its question: the quote shows both.
       keep({ kind: 'chart-no-allergy', text: NO_KNOWN_ALLERGIES, fromMs: backing === 'answer-before' ? question!.startMs : line.startMs, toMs: line.endMs }); // prettier-ignore
+    } else if (!line || allergies.length > 0 || allergiesInDoubt > 0) {
+      // Still dropped (AS-497): no line to show; or an allergy said in this
+      // reading, sure or in ámbar — «sin alergias» is never beside it.
+      dropped += 1;
+    } else {
+      // AS-497. Not backed: seen in ámbar, never recorded from here (the
+      // physician asks and records it in the chart): believing it wrongly
+      // lets the receta give what causes the allergy. A bare answer shows
+      // the line before it, where its question is.
+      const bare = question !== null && !sentencesIn(line.text).some(isQuestion); // prettier-ignore
+      noneInDoubt = { kind: 'chart-no-allergy', text: NO_KNOWN_ALLERGIES, fromMs: bare ? question.startMs : line.startMs, toMs: line.endMs, doubt: 'unbacked', registrable: false }; // prettier-ignore
     }
   }
   allergies.forEach(keep);
@@ -489,31 +722,51 @@ export function backedChart(input: {
       each.kind === 'FAMILY'
         ? (RELATIVES.find((known) => known === each.relative?.trim()) ?? null)
         : null;
+    // Still dropped (AS-497): no line, nothing said, or past the chart's column.
+    if (
+      line === null ||
+      description === null ||
+      description.length > DESCRIPTION_LIMIT
+    ) {
+      // prettier-ignore
+      dropped += 1;
+      continue;
+    }
     // The disease said, not denied, in a sentence that is no question; and a
     // family one with its relative in that same sentence (clinical review I2).
     const backed =
-      line !== null &&
-      description !== null &&
-      description.length <= DESCRIPTION_LIMIT &&
       (each.kind === 'PERSONAL' || relative !== null) &&
       statements(line.text).some((sentence) =>
         saysWhose(sentence, description, relative),
       );
-    if (!backed) {
-      dropped += 1;
-      continue;
-    }
-    keep({
-      kind: 'chart-history',
-      text: chartRecordText({ kind: 'history', description, relative }),
+    const entry = (who: string | null) => ({
+      kind: 'chart-history' as const,
+      text: chartRecordText({ kind: 'history', description, relative: who }),
       history: each.kind,
       description,
-      relative,
+      relative: who,
       fromMs: line.startMs,
       toMs: line.endMs,
     });
+    if (backed) {
+      keep(entry(relative));
+      continue;
+    }
+    const said = each.kind === 'FAMILY' ? restored(each.relative) : null;
+    const next = lineAt(each.source, 1, input.markers);
+    const read = historyReading(line, next, { kind: each.kind, description, relative, said: said !== null && said.length <= RELATIVE_LIMIT ? said : null }); // prettier-ignore
+    if (read === null) dropped += 1;
+    else if ('withdrawn' in read)
+      withdrawnRead.push({ ...entry(relative ?? said), ...reach(line, next, read.withdrawn), withdrawn: true }); // prettier-ignore
+    else doubtfulRead.push({ ...entry(read.relative), doubt: read.doubt });
   }
-  return { kept, dropped };
+
+  const doubtful: ChartProposal[] = [];
+  const withdrawn: ChartProposal[] = [];
+  // «Sin alergias» first, as among the sure ones; an entry in ámbar wins over the same one denied.
+  [...(noneInDoubt ? [noneInDoubt] : []), ...doubtfulRead].forEach(into(doubtful)); // prettier-ignore
+  withdrawnRead.forEach(into(withdrawn));
+  return { kept, doubtful, withdrawn, dropped };
 }
 
 /** A stored proposal of the chart, as this module reads it back. */
@@ -533,7 +786,12 @@ export interface ChartNow {
 }
 
 /** AS-263. A proposal of the chart on screen. */
-export type ChartProposalView = ChartProposal & {
+/** AS-497. A proposal less how sure it was stored, which the view says on every one. */
+type Unrated<P> = P extends unknown
+  ? Omit<P, 'doubt' | 'withdrawn' | 'registrable'>
+  : never;
+
+export type ChartProposalView = Unrated<ChartProposal> & {
   id: string;
   /** AS-263 (P2). Its line, read again from the transcript. */
   quote: string;
@@ -541,6 +799,12 @@ export type ChartProposalView = ChartProposal & {
   conflict: 'active-allergy' | null;
   /** AS-292. The chart's own words for it, when the chart has it said otherwise. */
   alreadyAs: string | null;
+  /** AS-497. In ámbar, and why; null when the rule backs it. */
+  doubt: ChartDoubt | null;
+  /** AS-497. Denied or ruled out in its line: seen, never recorded. */
+  withdrawn: boolean;
+  /** AS-497. Whether accepting may link it: never a denied one, nor «sin alergias» not backed. */
+  registrable: boolean;
 };
 
 const sameText = (left: string, right: string) =>
@@ -627,11 +891,16 @@ export function shownChart(
     const said = spokenIn(proposal, transcript);
     if (said === '') return [];
     const alreadyAs = proposal.kind === 'chart-history' ? chart.history.find((entry) => sameDisease(entry, proposal)) : undefined; // prettier-ignore
-    return [{ ...proposal, id: each.id, quote: sentenceOf(proposal, said), conflict, alreadyAs: alreadyAs ? chartRecordText({ kind: 'history', description: alreadyAs.description, relative: alreadyAs.relative }) : null }]; // prettier-ignore
+    // AS-497. Readings before it carry none of these: sure, and registrable.
+    const doubt = CHART_DOUBTS.find((known) => known === proposal.doubt) ?? null; // prettier-ignore
+    const withdrawn = proposal.withdrawn === true;
+    const registrable = !withdrawn && !(proposal.kind === 'chart-no-allergy' && proposal.registrable === false); // prettier-ignore
+    return [{ ...proposal, id: each.id, quote: sentenceOf(proposal, said), conflict, alreadyAs: alreadyAs ? chartRecordText({ kind: 'history', description: alreadyAs.description, relative: alreadyAs.relative }) : null, doubt, withdrawn, registrable }]; // prettier-ignore
   });
   // P5 (clinical review G1). An allergy said and not yet decided, of this
-  // reading or an earlier one, and «sin alergias» is never offered beside it.
-  return views.some((view) => view.kind === 'chart-allergy')
+  // reading or an earlier one, and «sin alergias» is never offered beside it;
+  // AS-497: one in ámbar counts, a denied one does not.
+  return views.some((view) => view.kind === 'chart-allergy' && !view.withdrawn)
     ? views.filter((view) => view.kind !== 'chart-no-allergy')
     : views;
 }
@@ -654,10 +923,13 @@ export function currentChartReading<
   );
   if (!latest) return [];
   const current = stored.filter((each) => each.aiRunId === latest.aiRunId);
+  // AS-497. An allergy the latest reading only saw denied does not hide an
+  // earlier one still undecided; an earlier denied one is not carried.
+  const said = (each: S) => each.proposal.withdrawn !== true;
   const substances = new Set(
     current.flatMap(
       (each) =>
-      typeof each.proposal.substance === 'string' ? [foldText(each.proposal.substance)] : [], // prettier-ignore
+      typeof each.proposal.substance === 'string' && said(each) ? [foldText(each.proposal.substance)] : [], // prettier-ignore
     ),
   );
   const earlier = stored.filter(
@@ -665,6 +937,7 @@ export function currentChartReading<
       each.aiRunId !== latest.aiRunId &&
       each.kind === 'chart-allergy' &&
       each.status === 'PROPOSED' &&
+      said(each) &&
       typeof each.proposal.substance === 'string' &&
       !substances.has(foldText(each.proposal.substance)),
   );
@@ -676,9 +949,14 @@ function saysIt(proposal: ChartProposal, folded: string): boolean {
   if (proposal.kind === 'chart-no-allergy') {
     return deniesEvery(folded) || NONE_ANSWER.test(folded) || /\b(?:ningun[ao]?|que yo sepa)/.test(folded); // prettier-ignore
   }
-  if (proposal.kind === 'chart-allergy') return says(folded, headWord(proposal.substance)); // prettier-ignore
-  if (proposal.relative !== null)
-    return SAID_AS[proposal.relative].test(folded);
+  if (proposal.kind === 'chart-allergy') {
+    const head = headWord(proposal.substance);
+    return says(folded, head) || (proposal.doubt === 'renamed' && saysNearly(folded, head)); // prettier-ignore
+  }
+  const relative = RELATIVES.find((known) => known === proposal.relative);
+  if (relative !== undefined) return SAID_AS[relative].test(folded);
+  // AS-497. A relative out of the list, in ámbar: its own word says it.
+  if (proposal.relative !== null) return says(folded, headWord(proposal.relative)); // prettier-ignore
   return saysDisease(folded, proposal.description);
 }
 
@@ -696,7 +974,9 @@ export function sentenceOf(proposal: ChartProposal, said: string): string {
   // allergy question, and shows it.
   const answer = proposal.kind === 'chart-no-allergy' ? sentences.findIndex((each, index) => index > 0 && NONE_ANSWER.test(foldText(each)) && isGeneralAllergyQuestion(foldText(sentences[index - 1]!))) : -1; // prettier-ignore
   const at = answer > 0 ? answer : sentences.findIndex((each) => saysIt(proposal, foldText(each))); // prettier-ignore
-  const sentence = at < 0 ? undefined : sentences[at];
+  // AS-497. A denied one shows the «No.» that answers its question.
+  const reply = proposal.withdrawn === true && at >= 0 && isQuestion(sentences[at]!) && sentences[at + 1] !== undefined ? ` ${sentences[at + 1]}` : ''; // prettier-ignore
+  const sentence = at < 0 ? undefined : `${sentences[at]}${reply}`;
   const asked = answer > 0 ? `${sentences[answer - 1]} ` : '';
   if (sentence !== undefined && sentence.split(/\s+/).length <= LONGEST_QUOTE) {
     return `${asked}${sentence}`;

@@ -77,7 +77,10 @@ describe('what the conversation said of the chart (AS-260, AS-262)', () => {
       restore: same,
     });
 
-    expect(dropped).toBe(4);
+    // AS-497. The father and the relative-less one, named in their line, are in ámbar now; the neighbour and the question stay dropped.
+    const { doubtful } = backedChart({ answer: answer({ history: [{ kind: 'FAMILY', description: 'Hipertensión arterial', relative: 'Padre', source: 'L4' }, { kind: 'FAMILY', description: 'Hipertensión arterial', relative: null, source: 'L4' }] }), markers, restore: same }); // prettier-ignore
+    expect(dropped).toBe(2);
+    expect(doubtful.map((each) => [each.text, each.doubt])).toEqual([['Hipertensión arterial · Padre', 'relative-not-said'], ['Hipertensión arterial', 'relative-unknown']]); // prettier-ignore
     expect(kept).toEqual([]);
   });
 
@@ -125,7 +128,8 @@ describe('what the conversation said of the chart (AS-260, AS-262)', () => {
     expect(both.dropped).toBe(1);
 
     const unbacked = backedChart({ answer: answer({ noKnownAllergies: { source: null } }), markers, restore: same }); // prettier-ignore
-    expect(unbacked).toEqual({ kept: [], dropped: 1 });
+    // AS-497. With no line, nothing to show: still dropped.
+    expect(unbacked).toEqual({ kept: [], doubtful: [], withdrawn: [], dropped: 1 }); // prettier-ignore
   });
 
   it('AS-262 the pseudonymizer’s markers are put back, and an entry said twice is proposed once', () => {
@@ -296,7 +300,8 @@ describe('AS-389 «sin alergias» answered with a bare «No.» to the question a
   });
 
   it('AS-389 a bare «No.» to another question backs nothing; nor one that also states an allergy', () => {
-    expect(reading(['¿Toma algún medicamento?', 'No.'], { noKnownAllergies: { source: 'L2' } })).toEqual({ kept: [], dropped: 1 }); // prettier-ignore
+    // AS-497. Not backed, it is seen in ámbar and never registrable.
+    expect(reading(['¿Toma algún medicamento?', 'No.'], { noKnownAllergies: { source: 'L2' } })).toMatchObject({ kept: [], doubtful: [{ doubt: 'unbacked', registrable: false }], dropped: 0 }); // prettier-ignore
     expect(reading(['¿Le duele al orinar?', 'Ninguna molestia.'], { noKnownAllergies: { source: 'L2' } }).kept).toEqual([]); // prettier-ignore
     expect(reading(['¿Alergias?', 'No. Bueno, soy alérgica a la penicilina.'], { noKnownAllergies: { source: 'L2' } }).kept).toEqual([]); // prettier-ignore
     // The question itself is no answer.
@@ -521,5 +526,150 @@ describe('AS-485 ronda 3: an allergy said after «No, a ninguno»', () => {
     ]) {
       expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', after], { noKnownAllergies: { source: 'L2' } }), after).toEqual([]); // prettier-ignore
     }
+  });
+});
+
+describe('AS-497 what the rule does not fully back is proposed in ámbar, and what is denied is seen as denied', () => {
+  const allergy = (substance: string, source = 'L1') => ({ allergies: [{ substance, reaction: null, source }] }); // prettier-ignore
+  const personal = (description: string, source = 'L1') => ({ history: [{ kind: 'PERSONAL' as const, description, relative: null, source }] }); // prettier-ignore
+  const family = (description: string, relative: string | null, source = 'L1') => ({ history: [{ kind: 'FAMILY' as const, description, relative, source }] }); // prettier-ignore
+
+  it('AS-497 «la amoxi» for the amoxicilina the model wrote is in ámbar, with its line', () => {
+    const read = reading(['¿Es alérgica a algún medicamento? Sí, me salieron ronchas con la amoxi.'], allergy('Amoxicilina')); // prettier-ignore
+
+    expect(read.kept).toEqual([]);
+    expect(read.withdrawn).toEqual([]);
+    expect(read.doubtful).toEqual([
+      { kind: 'chart-allergy', text: 'Amoxicilina', substance: 'Amoxicilina', reaction: null, fromMs: 0, toMs: 4_000, doubt: 'renamed' }, // prettier-ignore
+    ]);
+    expect(read.dropped).toBe(0);
+  });
+
+  it('AS-497 an allergy its line names only in a question, not denied, is in ámbar as not stated', () => {
+    const read = reading(['¿Es alérgica a la penicilina? Creo que sí, una vez.'], allergy('Penicilina')); // prettier-ignore
+
+    expect(read.doubtful.map((each) => [each.text, each.doubt])).toEqual([['Penicilina', 'not-stated']]); // prettier-ignore
+    expect(read.kept).toEqual([]);
+  });
+
+  it('AS-497 «¿Es alérgica a la penicilina? No.» is seen as denied, in one line or in two, and never in ámbar', () => {
+    const one = reading(['¿Es alérgica a la penicilina? No.'], allergy('Penicilina')); // prettier-ignore
+    expect(one.withdrawn).toEqual([
+      { kind: 'chart-allergy', text: 'Penicilina', substance: 'Penicilina', reaction: null, fromMs: 0, toMs: 4_000, withdrawn: true }, // prettier-ignore
+    ]);
+    expect([one.kept, one.doubtful, one.dropped]).toEqual([[], [], 0]);
+
+    // The answer on the next line: its stretch reaches the answer.
+    const two = reading(['¿Es alérgico a la penicilina?', 'No.'], allergy('Penicilina')); // prettier-ignore
+    expect(two.withdrawn.map((each) => [each.text, each.fromMs, each.toMs])).toEqual([['Penicilina', 0, 9_000]]); // prettier-ignore
+    expect(reading(['No soy alérgico a la penicilina.'], allergy('Penicilina')).withdrawn).toHaveLength(1); // prettier-ignore
+    // In doubt between ámbar and denied, an allergy is in ámbar: «No sé».
+    expect(reading(['¿Es alérgica a la penicilina? No sé.'], allergy('Penicilina')).doubtful).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-497 positive control: what the rule backs is kept as before, with no doubt and nothing in ámbar', () => {
+    const read = reading(['Soy alérgica a la amoxicilina, me da ronchas.', 'Mi mamá es hipertensa.'], { ...allergy('Amoxicilina'), ...family('Hipertensión arterial', 'Madre', 'L2') }); // prettier-ignore
+
+    expect(read.kept).toEqual([
+      { kind: 'chart-allergy', text: 'Amoxicilina', substance: 'Amoxicilina', reaction: null, fromMs: 0, toMs: 4_000 }, // prettier-ignore
+      { kind: 'chart-history', text: 'Hipertensión arterial · Madre', history: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre', fromMs: 5_000, toMs: 9_000 }, // prettier-ignore
+    ]);
+    expect([read.doubtful, read.withdrawn, read.dropped]).toEqual([[], [], 0]);
+    // The same substance said sure and in ámbar is proposed once, sure.
+    const twice = reading(['Soy alérgica a la amoxicilina.', 'La amoxi me dio ronchas.'], { allergies: [{ substance: 'Amoxicilina', reaction: null, source: 'L1' }, { substance: 'Amoxicilina', reaction: null, source: 'L2' }] }); // prettier-ignore
+    expect([twice.kept.length, twice.doubtful.length]).toEqual([1, 0]);
+  });
+
+  it('AS-497 «Descartamos diabetes por ahora.» and «Mi papá no es diabético.» are seen as denied, not recorded', () => {
+    const ruledOut = reading(['Descartamos diabetes por ahora.'], personal('Diabetes mellitus')); // prettier-ignore
+    expect(ruledOut.withdrawn).toEqual([
+      { kind: 'chart-history', text: 'Diabetes mellitus', history: 'PERSONAL', description: 'Diabetes mellitus', relative: null, fromMs: 0, toMs: 4_000, withdrawn: true }, // prettier-ignore
+    ]);
+    expect([ruledOut.kept, ruledOut.doubtful]).toEqual([[], []]);
+    expect(reading(['Mi papá no es diabético.'], family('Diabetes mellitus', 'Padre')).withdrawn).toHaveLength(1); // prettier-ignore
+    expect(reading(['Mi papá es hipertenso, mi mamá no.'], family('Hipertensión arterial', 'Madre')).withdrawn).toHaveLength(1); // prettier-ignore
+    expect(reading(['¿Es usted diabético?', 'No.'], personal('Diabetes mellitus')).withdrawn).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-497 a history its line names but the rule does not back is in ámbar, with why', () => {
+    const doubt = (texts: string[], answered: Partial<ChartAnswer>) => reading(texts, answered).doubtful.map((each) => [each.text, each.doubt]); // prettier-ignore
+
+    expect(doubt(['Vamos a descartar diabetes.'], personal('Diabetes mellitus'))).toEqual([['Diabetes mellitus', 'not-affirmed']]); // prettier-ignore
+    expect(doubt(['Mi primo es diabético.'], family('Diabetes mellitus', 'Primo'))).toEqual([['Diabetes mellitus · Primo', 'relative-unknown']]); // prettier-ignore
+    expect(doubt(['Mi mamá tiene diabetes y mi papá hipertensión.'], family('Hipertensión arterial', 'Madre'))).toEqual([['Hipertensión arterial · Madre', 'relative-not-said']]); // prettier-ignore
+    expect(doubt(['Mi papá tuvo un infarto cerebral.'], family('Infarto agudo de miocardio', 'Padre'))).toEqual([['Infarto agudo de miocardio · Padre', 'renamed']]); // prettier-ignore
+    expect(doubt(['Tuve un infarto cerebral.'], personal('Infarto agudo de miocardio'))).toEqual([['Infarto agudo de miocardio', 'renamed']]); // prettier-ignore
+  });
+
+  it('AS-497 still dropped: no line, nothing named, past the column, or someone else’s that is no family history', () => {
+    for (const [texts, answered] of [
+      [['Me duele la garganta.'], allergy('Penicilina', 'L9')],
+      [['Me duele la garganta.'], allergy('Penicilina')],
+      [['Soy alérgica a la penicilina.'], allergy('   ')],
+      [
+        ['Soy alérgica a la penicilina.'],
+        allergy(`Penicilina ${'x'.repeat(240)}`),
+      ],
+      [['Mi esposo es diabético.'], personal('Diabetes mellitus')],
+      [['Mi esposo es diabético.'], family('Diabetes mellitus', 'Esposo')],
+      [['Me duele la garganta.'], personal('Diabetes mellitus')],
+    ] as const) {
+      const read = reading([...texts], answered);
+      expect([read.kept, read.doubtful, read.withdrawn, read.dropped], texts[0]).toEqual([[], [], [], 1]); // prettier-ignore
+    }
+  });
+
+  it('AS-497 «sin alergias» the rule does not back is in ámbar and not registrable; beside an allergy said, not even that', () => {
+    const asked = '¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina.'; // prettier-ignore
+    const bare = reading([asked, 'No.'], {
+      noKnownAllergies: { source: 'L2' },
+    });
+
+    expect(bare.kept).toEqual([]);
+    expect(bare.doubtful).toEqual([
+      { kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 0, toMs: 9_000, doubt: 'unbacked', registrable: false }, // prettier-ignore
+    ]);
+    expect(bare.dropped).toBe(0);
+
+    const beside = reading(['¿Alergias?', 'No.', 'Bueno, la amoxi me dio ronchas.'], { noKnownAllergies: { source: 'L2' }, ...allergy('Amoxicilina', 'L3') }); // prettier-ignore
+    expect(beside.doubtful.map((each) => each.kind)).toEqual(['chart-allergy']);
+    expect(beside.dropped).toBe(1);
+    // A denied allergy is no allergy said: «sin alergias» is still seen, in ámbar.
+    const denied = reading(['¿Es alérgica a la penicilina? No.'], { noKnownAllergies: { source: 'L1' }, ...allergy('Penicilina') }); // prettier-ignore
+    expect(denied.doubtful.map((each) => each.kind)).toEqual([
+      'chart-no-allergy',
+    ]);
+    // Positive control: the backed one is kept, registrable, as before.
+    expect(reading(['¿Alergias?', 'No.'], { noKnownAllergies: { source: 'L2' } }).kept).toEqual([{ kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 0, toMs: 9_000 }]); // prettier-ignore
+  });
+
+  it('AS-497 Antecedentes shows them while their line is there: in ámbar, denied, and «sin alergias» not registrable', () => {
+    const stored = (id: string, proposal: Record<string, unknown>): StoredChartProposal => ({ id, status: 'PROPOSED', proposal }); // prettier-ignore
+    const said: TranscriptLine[] = [
+      { startMs: 0, endMs: 4_000, text: '¿Es alérgica a algún medicamento? Sí, me salieron ronchas con la amoxi.' }, // prettier-ignore
+      {
+        startMs: 5_000,
+        endMs: 9_000,
+        text: '¿Es alérgica a la penicilina? No.',
+      },
+      { startMs: 10_000, endMs: 14_000, text: 'Mi primo es diabético.' },
+      { startMs: 15_000, endMs: 19_000, text: 'No.' },
+    ];
+    const empty = { allergies: [], absence: false, history: [] };
+    const amoxi = stored('s-1', { kind: 'chart-allergy', text: 'Amoxicilina', substance: 'Amoxicilina', reaction: null, fromMs: 0, toMs: 4_000, doubt: 'renamed' }); // prettier-ignore
+    const penicillin = stored('s-2', { kind: 'chart-allergy', text: 'Penicilina', substance: 'Penicilina', reaction: null, fromMs: 5_000, toMs: 9_000, withdrawn: true }); // prettier-ignore
+    const cousin = stored('s-3', { kind: 'chart-history', text: 'Diabetes mellitus · Primo', history: 'FAMILY', description: 'Diabetes mellitus', relative: 'Primo', fromMs: 10_000, toMs: 14_000, doubt: 'relative-unknown' }); // prettier-ignore
+    const none = stored('s-4', { kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 15_000, toMs: 19_000, doubt: 'unbacked', registrable: false }); // prettier-ignore
+
+    const shown = shownChart([penicillin, cousin, none], [], empty, said);
+    expect(shown.map((each) => [each.id, each.quote, each.doubt, each.withdrawn, each.registrable])).toEqual([
+      ['s-2', '¿Es alérgica a la penicilina? No.', null, true, false],
+      ['s-3', 'Mi primo es diabético.', 'relative-unknown', false, true],
+      ['s-4', 'No.', 'unbacked', false, false],
+    ]); // prettier-ignore
+    // An allergy in ámbar, as a sure one, keeps «sin alergias» out; a denied one does not.
+    expect(shownChart([amoxi, penicillin, none], [], empty, said).map((each) => [each.id, each.doubt])).toEqual([['s-1', 'renamed'], ['s-2', null]]); // prettier-ignore
+    // Gone with its line, as any other.
+    expect(shownChart([amoxi, penicillin, cousin, none], [], empty, [])).toEqual([]); // prettier-ignore
   });
 });

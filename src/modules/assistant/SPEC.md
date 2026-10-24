@@ -844,8 +844,8 @@ una nota con «Legotiroxina de 50 gramos, una tableta al día» propone
 «¿Levotiroxina?» en ámbar sin concentración; «Se suspende el ibuprofeno» se
 ve como «No se receta» sin «Añadir»; un examen «previo» o fuera del
 catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
-**Cubre:** AS-486 a AS-496, AS-499 y AS-500.
-**Solo interfaz:** AS-491, AS-494, AS-496 y AS-500: la mitad visible de lo que el servidor ya marca.
+**Cubre:** AS-486 a AS-500.
+**Solo interfaz:** AS-491, AS-494, AS-496, AS-498 y AS-500: la mitad visible de lo que el servidor ya marca.
 
 ## Criterios de éxito
 
@@ -4673,6 +4673,21 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   quitarse con otro), mostrando su motivo; «Aceptar» copia lo dicho más lo
   incluido, y «Aceptar las N» NUNCA DEBERÁ incluir una frase en ámbar que no
   se tocó. Una sección solo con ámbar se acepta tras incluir alguna.
+
+- **AS-497** _(enmienda AS-260 a AS-263, AS-389 y AS-485)_ — CUANDO la
+  lectura de la ficha lea una alergia o un antecedente que la regla no
+  respalda del todo pero cuya línea existe y lo nombra, el sistema DEBERÁ
+  proponerlo en ámbar con la línea y su motivo, y aceptarlo (AS-264) SOLO
+  con `confirmed: true`. Una alergia o un antecedente negado o descartado en
+  su línea («¿Es alérgica a la penicilina? No.», «descartamos diabetes»)
+  DEBERÁ verse como **negado**, con su línea, sin registrar. «Sin alergias
+  conocidas» que la regla no respalda DEBERÁ verse en ámbar con su línea y
+  NO DEBERÁ poder registrarse desde la propuesta (el médico pregunta y lo
+  registra en la ficha): creerlo de más deja recetar lo que da alergia.
+
+- **AS-498** _(solo interfaz)_ — «De la conversación» (ficha) DEBERÁ
+  mostrar el ámbar con su línea, su motivo y «Confirmar y registrar», y lo
+  negado aparte, sin registrar.
 
 ---
 
