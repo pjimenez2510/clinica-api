@@ -8,7 +8,6 @@ import {
   backedFields,
   canonicalLine,
   choosePresentation,
-  continuousUseSaid,
   chosenIsWritten,
   cnmbSearchName,
   cuadroStrength,
@@ -237,7 +236,9 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
       'tratamiento crónico',
       'de uso crónico',
     ]) {
-      expect(continuousUseSaid(`Levotiroxina 50 mcg al día, ${said}.`), said).toBe(true); // prettier-ignore
+      const quote = `Levotiroxina 50 mcg al día, ${said}.`;
+      const line = backed({ drug: 'Levotiroxina', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote, { atcCode: 'H03AA01' }).fields.continuousUse, said).toBe(true); // prettier-ignore
     }
   });
 
@@ -260,7 +261,9 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
       'Salbutamol 100 mcg, dos inhalaciones, uso continuo del inhalador de rescate.',
       'Jarabe 5 ml cada 8 horas, tos de continuo.',
     ]) {
-      expect(continuousUseSaid(said), said).toBe(false);
+      const line = backed({ drug: said.split(' ')[0]!, quote: said, durationDays: null, frequency: 'EVERY_8_HOURS' }); // prettier-ignore
+      expect(proposedFields(line, null, said, { atcCode: 'M01AE01' }).fields.continuousUse, said).toBe(false); // prettier-ignore
+      expect(proposedFields({ ...line, frequency: 'ONCE_DAILY' }, null, said, { atcCode: 'M01AE01' }).fields.continuousUse, said).toBe(false); // prettier-ignore
     }
   });
 
@@ -413,6 +416,53 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     expect(proposedFields(line, null, quote, { atcCode: 'J01FA10' }).fields.continuousUse).toBe(false); // prettier-ignore
     // Positive control: the same sentence of a medicine of another group.
     expect(proposedFields({ ...line, drug: 'Levotiroxina', quote: quote.replace('Azitromicina', 'Levotiroxina') }, null, quote, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 fifth clinical round: «sin uso crónico» denies it, and a term in the next sentence of the note wins', () => {
+    for (const quote of [
+      'Ketorolaco 10 mg cada 8 horas, sin uso crónico.',
+      'Diclofenaco 50 mg cada 12 horas, sin uso continuo.',
+      'Prednisona 20 mg en la mañana, sin uso indefinido.',
+      'Omeprazol 20 mg al día, sin uso continuo.',
+    ]) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote, { atcCode: 'M01AB15' }).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+    for (const [own, next] of [
+      [
+        'Ketorolaco 10 mg una vez al día, de uso continuo.',
+        'No más de 5 días.',
+      ],
+      ['Ibuprofeno 400 mg una vez al día, de uso continuo.', 'Máximo 5 días.'],
+      [
+        'Paracetamol 500 mg una vez al día, de uso continuo.',
+        'Hasta que ceda la fiebre.',
+      ],
+      [
+        'Omeprazol 20 mg una vez al día en ayunas, de forma continua.',
+        'Tomar durante 4 semanas.',
+      ],
+      [
+        'Prednisona 20 mg en la mañana, de uso continuo.',
+        'Por 5 días y luego suspender.',
+      ],
+    ] as const) {
+      const line = backed({ drug: own.split(' ')[0]!, quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own} ${next}`, { atcCode: 'M01AE01' }).fields.continuousUse, next).toBe(false); // prettier-ignore
+    }
+    // Positive control: the visit after it is no term of the medicine (L13).
+    const levo = 'Levotiroxina 50 mcg una vez al día, de uso continuo.';
+    const line = backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, `${levo} Control en tres meses.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+    // And «tratamiento continuo» of a medicine every 8 hours is «pautado» (D-296 §5).
+    const ketorolac = 'Ketorolaco 10 mg cada 8 horas, tratamiento continuo.';
+    expect(proposedFields(backed({ drug: 'Ketorolaco', quote: ketorolac, durationDays: null, frequency: 'EVERY_8_HOURS' }), null, ketorolac, { atcCode: 'M01AB15' }).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 «de uso continuo, sin suspender» once a day still marks', () => {
+    const quote = 'Losartán 50 mg al día, de uso continuo, sin suspender.';
+    const line = backed({ drug: 'Losartán', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, quote, { atcCode: 'C09CA01' }).fields.continuousUse).toBe(true); // prettier-ignore
   });
 
   it('AS-503 the affirmative forms still mark: L13 and L03 as the notes wrote them', () => {

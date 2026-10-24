@@ -1346,41 +1346,9 @@ export interface ProposedFields {
 const CONTINUOUS_USE =
   /(?:^|[^\p{L}])(?:uso continuo|tratamiento continuo|de (?:forma|manera) continua|de por vida|(?:uso|tratamiento) permanente|de (?:forma|manera) permanente|permanentemente|(?:uso|tiempo|tratamiento) indefinido|indefinidamente|(?:uso|tratamiento) cronico)(?=$|[^\p{L}])/gu;
 
-/**
- * AS-503 (revisión clínica G2). What, anywhere in the expression's own
- * clause, says it is not prescribed so: denied («no indicado», «jamás»),
- * avoided, conditional or to be weighed («si…», «valorar»), of the past
- * («tomaba») or of a symptom («desde hace un mes»).
- */
-const NOT_CONTINUOUS_WORDS = new Set(['no', 'sin', 'ni', 'nunca', 'tampoco', 'jamas', 'si', 'valorar', 'valore', 'evaluar', 'evalue', 'considerar', 'considere', 'pasar', 'tomaba', 'desde', 'hace', 'tos', 'dolor']); // prettier-ignore
-const NOT_CONTINUOUS_STEMS = ['evit', 'suspend', 'retir', 'descart', 'interrump', 'dej', 'prohib', 'contraindic']; // prettier-ignore
 /** What, in that clause, says to keep on with it: «sin suspender», «no la suspenda». */
 const KEEP_ON =
   /\b(?:sin|no|nunca)\s+(?:la\s+|lo\s+)?(?:suspend\p{L}*|interrump\p{L}*|olvid\p{L}*|dej\p{L}*)/gu;
-
-/**
- * AS-503 (segunda ronda clínica). Only the affirmative form counts: the
- * expression CLOSES its clause —nothing after it but «sin suspender» or «no
- * la suspenda»— and nothing before it in that clause says it is not so. A
- * list of exclusions is never complete («uso crónico desaconsejado»).
- */
-export function continuousUseSaid(text: string): boolean {
-  const folded = foldText(text);
-  for (const match of folded.matchAll(CONTINUOUS_USE)) {
-    const at = match.index;
-    const end = at + match[0].length;
-    const cut = (char: string) => /[,;:.]/.test(char);
-    let from = at;
-    while (from > 0 && !cut(folded[from - 1]!)) from -= 1;
-    let to = end;
-    while (to < folded.length && !cut(folded[to]!)) to += 1;
-    if (folded.slice(end, to).replace(KEEP_ON, ' ').trim() !== '') continue;
-    const words = folded.slice(from, end).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // prettier-ignore
-    if (words.some((word) => NOT_CONTINUOUS_WORDS.has(word) || NOT_CONTINUOUS_STEMS.some((stem) => word.startsWith(stem)))) continue; // prettier-ignore
-    return true;
-  }
-  return false;
-}
 
 /** «50 mg», «500 microgramos»: a strength, the trace of one medicine. */
 const STRENGTH_SAID =
@@ -1406,7 +1374,8 @@ const TERM_SAID =
 const POSOLOGY_WORDS = new Set(['un', 'una', 'uno', 'dos', 'tres', 'cuatro', 'medio', 'media', 'tableta', 'tabletas', 'capsula', 'capsulas', 'comprimido', 'comprimidos', 'gota', 'gotas', 'inhalacion', 'inhalaciones', 'vez', 'veces', 'al', 'a', 'el', 'la', 'los', 'las', 'lo', 'dia', 'diario', 'diaria', 'cada', 'manana', 'noche', 'tarde', 'en', 'ayunas', 'por', 'via', 'oral', 'sublingual', 'con', 'agua', 'antes', 'despues', 'del', 'de', 'desayuno', 'almuerzo', 'cena', 'comida', 'comidas', 'alimentos', 'sola', 'solo', 'es', 'su', 'tratamiento', 'forma', 'manera', 'mg', 'mcg', 'microgramos', 'miligramos', 'ml', 'tomar', 'tome', 'tomarla', 'tomarlo', 'tomela', 'tomelo']); // prettier-ignore
 
 /** AS-503 (G4, D-296 §5). Ambiguous: «pautado» as often as «sin fin». */
-const AMBIGUOUS_CONTINUOUS = /^(?:\s|[^\p{L}])*de (?:forma|manera) continua$/u;
+const AMBIGUOUS_CONTINUOUS =
+  /^(?:\s|[^\p{L}])*(?:de (?:forma|manera) continua|tratamiento continuo)$/u;
 
 /**
  * AS-503 (cuarta ronda clínica). The only words the sentence may hold to be
@@ -1422,8 +1391,22 @@ const CONTINUOUS_SENTENCE_WORDS = new Set([...POSOLOGY_WORDS, 'hora', 'horas', '
 const DOSE_COUNT_SAID =
   /\b(?:una|un|uno|media|medio|dos|tres|cuatro|\d+(?:[.,]\d+)?)\s+(?:tabletas?|capsulas?|comprimidos?|gotas?|inhalacion(?:es)?)\b/gu;
 
-/** «sin suspender», «no la suspenda»: said of a chronic treatment only once a day. */
-const KEEP_ON_WORDS = new Set(['sin', 'no', 'nunca', 'la', 'lo', 'suspender', 'suspenda', 'suspendas', 'interrumpir', 'interrumpa', 'olvidar', 'olvide', 'dejar', 'deje']); // prettier-ignore
+/**
+ * AS-503 (quinta ronda clínica). A term said in the next sentence of the note
+ * («No más de 5 días.», «Hasta que ceda la fiebre.») is the medicine's: it
+ * wins over the mark. The visit after it is not («Control en tres meses.»).
+ */
+function termSaidNext(quote: string, note: string): boolean {
+  const own = sentencesIn(quote).at(-1);
+  if (own === undefined) return false;
+  const sentences = sentencesIn(note);
+  const at = sentences.findIndex((each) => foldText(each) === foldText(own));
+  const next = at >= 0 ? sentences[at + 1] : undefined;
+  if (next === undefined) return false;
+  const folded = foldText(next);
+  if (/\b(?:control|cita|regres\p{L}*|vuelv\p{L}*|acud\p{L}*)\b/u.test(folded)) return false; // prettier-ignore
+  return TERM_SAID.test(folded.replace(HOW_OFTEN_SAID, ' ')) || /\b(?:maximo|no mas de|suspend\p{L}*)\b/u.test(folded); // prettier-ignore
+}
 
 /**
  * AS-503 (cuatro rondas de revisión clínica). Only the line's own sentence,
@@ -1435,8 +1418,13 @@ const KEEP_ON_WORDS = new Set(['sin', 'no', 'nunca', 'la', 'lo', 'suspender', 's
  * (D-296 §5); and never for an anti-infective or antiparasitic (ATC J, P:
  * D-296 §6).
  */
-function continuousUseOf(line: BackedLine, atcCode: string | null): boolean {
+function continuousUseOf(
+  line: BackedLine,
+  atcCode: string | null,
+  note: string,
+): boolean {
   if (line.frequency === 'SINGLE_DOSE' || line.durationDays !== null) return false; // prettier-ignore
+  if (termSaidNext(line.quote, note)) return false;
   if (atcCode !== null && /^[JP]/i.test(atcCode)) return false;
   const folded = foldText(line.quote);
   const keepOn = KEEP_ON.test(folded);
@@ -1453,7 +1441,6 @@ function continuousUseOf(line: BackedLine, atcCode: string | null): boolean {
   const allowed = (word: string) =>
     /^\d+(?:[.,]\d+)?(?:mg|mcg|ml|g|ui)?$/u.test(word) ||
     CONTINUOUS_SENTENCE_WORDS.has(word) ||
-    KEEP_ON_WORDS.has(word) ||
     own.some((name) => word.startsWith(name.slice(0, Math.max(4, name.length - 2)))); // prettier-ignore
   if (!quote.split(/[^\p{L}\p{N}.,]+/u).map((word) => word.replace(/[.,]+$/u, '')).filter(Boolean).every(allowed)) return false; // prettier-ignore
   for (const match of quote.matchAll(CONTINUOUS_USE)) {
@@ -1562,7 +1549,7 @@ export function proposedFields(
 
   // AS-503. Of continuous use: no days, and the quantity to dispense is the
   // physician's to write — never counted, never taken from a figure.
-  const continuousUse = continuousUseOf(line, options.atcCode ?? null);
+  const continuousUse = continuousUseOf(line, options.atcCode ?? null, note);
   const quantity =
     doseByWeight || continuousUse
       ? null

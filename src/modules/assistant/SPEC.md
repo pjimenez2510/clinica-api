@@ -4815,14 +4815,18 @@ la cantidad a dispensar la escribe siempre el médico._
     dicho («72h», «8sem», «hasta…»): lo dicho gana y nada se descarta;
   - con dos concentraciones o dos dosis en la oración, ni con «después» que
     no sea de una comida (una pauta: «20 mg al día, después media tableta»);
-  - con «de forma continua», «de manera continua» o «sin suspender» si la
-    frecuencia no es «Una vez al día» (D-296 §5);
+  - con «de forma continua», «de manera continua», «tratamiento continuo» o
+    «sin suspender» si la frecuencia no es «Una vez al día» (D-296 §5);
+  - SI la oración siguiente de la nota dice un plazo del medicamento («No
+    más de 5 días.», «Hasta que ceda la fiebre.», «Por 5 días y luego
+    suspender.»): lo dicho gana; la cita de control («Control en tres
+    meses.») no es plazo del medicamento;
   - para un antiinfeccioso o antiparasitario del cuadro (ATC J o P), aunque
     la nota lo diga (D-296 §6);
-  - por la oración siguiente de la nota, que nunca cuenta.
-    «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
+  - por la oración siguiente de la nota, que nunca la pone (solo la quita, como arriba).
+  «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
 
-  > **Lo permitido, y no lo excluido** (cuatro rondas de revisión clínica de
+  > **Lo permitido, y no lo excluido** (cinco rondas de revisión clínica de
   > la rama): una lista de exclusiones nunca está completa. Una lista de
   > exclusiones nunca está completa: se exige la forma que afirma. «Continuar la amoxicilina tres días más» no es un tratamiento
   > crónico, y «dolor permanente» o «tos de continuo» no hablan del
