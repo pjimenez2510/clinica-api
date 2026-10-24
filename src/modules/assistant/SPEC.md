@@ -4443,7 +4443,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   una línea que la pantalla ya no muestra no se confirma (revisión G4).
   Lo ya decidido (aceptado, aceptado con cambios) de lecturas anteriores
   DEBERÁ seguir a la vista, y la lectura nueva NO DEBERÁ volver a proponer
-  ese medicamento ni ese campo (ronda final, M1).
+  ese medicamento —mientras siga en una receta viva— ni ese campo (ronda
+  final, M1).
 
 - **AS-482** _(arnés, enmienda AS-330)_ — La corrida de libretos con
   `--set-libretos guiones` DEBERÁ medir los nueve guiones de demostración de

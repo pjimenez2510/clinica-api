@@ -738,18 +738,21 @@ export class PrescriptionProposalService {
     ]);
     const latest = [...items, ...advised].reduce<SuggestionView | null>((last, each) => (last === null || each.proposedAt > last.proposedAt ? each : last), null); // prettier-ignore
     // Ronda final (M1). A newer reading replaces only what was undecided:
-    // what the physician decided stays, and is not proposed again.
+    // a line the physician accepted stays —while its medicine is still in a
+    // live receta— and is not proposed again; a decided field stays too.
+    const medicineOf = (each: SuggestionView) => (each.proposal as { medicine?: { code?: string } | null; text?: string }).medicine?.code ?? `text:${String((each.proposal as { text?: unknown }).text)}`; // prettier-ignore
+    const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
+    const prescribed = new Set(await this.prescribing.prescribedCodes(encounterId)); // prettier-ignore
+    const stillThere = (each: SuggestionView) => each.kind !== 'prescription-item' || prescribed.has(medicineOf(each)); // prettier-ignore
     const of = (
       stored: readonly SuggestionView[],
       same: (a: SuggestionView, b: SuggestionView) => boolean,
     ) => {
       // prettier-ignore
-      const decided = stored.filter((each) => each.aiRunId !== latest?.aiRunId && each.status !== 'PROPOSED' && each.status !== 'DISCARDED'); // prettier-ignore
+      const decided = stored.filter((each) => each.aiRunId !== latest?.aiRunId && each.status !== 'PROPOSED' && each.status !== 'DISCARDED' && stillThere(each)); // prettier-ignore
       const fresh = stored.filter((each) => each.aiRunId === latest?.aiRunId && !(each.status === 'PROPOSED' && decided.some((done) => same(done, each)))); // prettier-ignore
       return [...decided, ...fresh];
     };
-    const medicineOf = (each: SuggestionView) => (each.proposal as { medicine?: { code?: string } | null; text?: string }).medicine?.code ?? `text:${String((each.proposal as { text?: unknown }).text)}`; // prettier-ignore
-    const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
     return {
       items: of(items, (a, b) => medicineOf(a) === medicineOf(b)),
       advised: of(advised, (a, b) => fieldOf(a) === fieldOf(b)),
