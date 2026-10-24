@@ -65,8 +65,9 @@ describe('«Uso continuo» en lugar de días (D-293 §6)', () => {
     expect(result.data?.items[0]?.continuousUse).toBe(true);
   });
 
-  it('PR-123 sin la marca, la línea es de días: la marca ausente es «false»', () => {
-    expect(parse(line()).data?.items[0]?.continuousUse).toBe(false);
+  it('PR-123 sin la marca, la línea es de días y se compone como siempre', () => {
+    expect(parse(line()).success).toBe(true);
+    expect(parse(line()).data?.items[0]?.continuousUse).toBeUndefined();
   });
 
   it('PR-123 días y «Uso continuo» a la vez se rechazan nombrando el campo', () => {

@@ -138,7 +138,7 @@ export function toWrittenItem(
     frequency: (item.frequency ?? null) as Frequency | null,
     frequencyText: item.frequencyText ?? null,
     durationDays: item.durationDays ?? null,
-    continuousUse: item.continuousUse,
+    continuousUse: item.continuousUse ?? false,
     instructions: item.instructions ?? null,
     offFormularyJustification: item.offFormularyJustification ?? null,
   };

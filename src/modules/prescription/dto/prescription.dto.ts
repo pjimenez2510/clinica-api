@@ -141,9 +141,10 @@ const prescriptionItemSchema = z
       .optional(),
     /**
      * PR-123, PR-124 (D-293 §6). «Uso continuo» instead of days: a chronic
-     * treatment. The quantity to dispense stays mandatory (PR-030).
+     * treatment. Absent is a line of days. The quantity to dispense stays
+     * mandatory (PR-030).
      */
-    continuousUse: z.boolean().default(false),
+    continuousUse: z.boolean().optional(),
     /** PR-037. Art. 5.e.iii — indicaciones de esta línea, sin abreviaturas. */
     instructions: z
       .string()
