@@ -393,7 +393,7 @@ export function libretosTask(
           { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
         );
         const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
-        return [{ code: written.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
+        return [{ code: written.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays, continuousUse: fields.continuousUse }]; // prettier-ignore
       });
     };
 
