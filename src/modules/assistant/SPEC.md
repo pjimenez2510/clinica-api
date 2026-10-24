@@ -844,8 +844,8 @@ una nota con «Legotiroxina de 50 gramos, una tableta al día» propone
 «¿Levotiroxina?» en ámbar sin concentración; «Se suspende el ibuprofeno» se
 ve como «No se receta» sin «Añadir»; un examen «previo» o fuera del
 catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
-**Cubre:** AS-486 a AS-494.
-**Solo interfaz:** AS-491 y AS-494: la mitad visible de lo que el servidor ya marca.
+**Cubre:** AS-486 a AS-496.
+**Solo interfaz:** AS-491, AS-494 y AS-496: la mitad visible de lo que el servidor ya marca.
 
 ## Criterios de éxito
 
@@ -4638,6 +4638,23 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   nombre»); lo no pedido, aparte y sin «Aceptar». El aviso de AS-479 sobre
   lo oído y no respaldado DEBERÁ salir también cuando la lectura propone
   otros.
+
+- **AS-495** _(enmienda AS-028; `d1-problems-7`)_ — CUANDO la regla de
+  AS-028 no respalde un problema cuyas palabras sí están en una oración de
+  la nota, el sistema DEBERÁ proponerlo en ámbar con su motivo (`negation`,
+  `copied-with-more`, `short-quote`) y sus códigos; SI la oración lo
+  descarta o lo niega en su cláusula («Se descarta neumonía», «Neumonía
+  descartada», «niega diabetes»), ENTONCES DEBERÁ proponerse como
+  **descartado** (`withdrawn: true`), sin códigos. «no controlada», «no
+  compensada» y «no complicada» tras el nombre NO DEBERÁN hacerlo
+  descartado (AS-483): queda en ámbar. La lectura DEBERÁ pedir al modelo también los
+  problemas descartados, marcados `ruledOut`. Enlazar el diagnóstico registrado (AS-037) NO DEBERÁ
+  aceptar un problema en ámbar sin `confirmed: true`, ni NUNCA uno
+  descartado.
+
+- **AS-496** _(solo interfaz)_ — Diagnósticos DEBERÁ mostrar el problema en
+  ámbar con su oración y su motivo, con «Confirmar y registrar» en vez de
+  «Registrar»; y los descartados aparte, con su oración y sin registrar.
 
 ---
 

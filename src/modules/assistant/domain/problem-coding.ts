@@ -16,7 +16,21 @@ export interface NamedProblem {
   problem: string;
   quote: string;
   codes: readonly string[];
+  /**
+   * AS-495 (`d1-problems-7`). The model says the note rules it out. Absent
+   * on readings before D-293.
+   */
+  ruledOut?: boolean | null;
 }
+
+/** AS-495. Why a problem the note names is not sure. */
+export type ProblemDoubt =
+  /** A «no» near its name that does not rule it out («no controlada»). */
+  | 'negation'
+  /** The model copied more than its sentence. */
+  | 'copied-with-more'
+  /** The model copied one word: too little to back it alone. */
+  | 'short-quote';
 
 /** A problem whose phrase the note does contain, with the originals put back. */
 export interface BackedProblem {
@@ -25,6 +39,10 @@ export interface BackedProblem {
   /** The section of the note the phrase is in (P2: where it comes from). */
   section: string;
   codes: readonly string[];
+  /** AS-495. In ámbar, and why; absent when sure. */
+  doubt?: ProblemDoubt | null;
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn?: boolean;
 }
 
 /**
@@ -332,9 +350,18 @@ export function backedProblems(input: {
   cleared: string;
   sections: readonly { key: string; text: string }[];
   restore: (text: string) => string;
-}): { kept: BackedProblem[]; dropped: number } {
+}): {
+  kept: BackedProblem[];
+  /** AS-495. Named in the note, but not sure: ámbar, with why. */
+  doubtful: BackedProblem[];
+  /** AS-495. Ruled out or denied in the note: seen, never recorded. */
+  withdrawn: BackedProblem[];
+  dropped: number;
+} {
   const cleared = foldText(input.cleared);
   const kept: BackedProblem[] = [];
+  const doubtful: BackedProblem[] = [];
+  const withdrawn: BackedProblem[] = [];
 
   for (const named of input.named) {
     if (!cleared.includes(foldText(named.quote))) continue;
@@ -344,17 +371,47 @@ export function backedProblems(input: {
     // a denial in its own clause, before or after its name, drops it too
     // («Se descarta, por clínica, neumonía», «Neumonía … descartada»).
     const words = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
-    const located = locateQuote(input.restore(named.quote).trim(), input.sections); // prettier-ignore
-    if (!located || deniedBefore(located.sentence, words)) continue;
-    kept.push({
-      problem,
-      quote: located.sentence,
-      section: located.section,
-      codes: named.codes,
-    });
+    const quote = input.restore(named.quote).trim();
+    const located = locateQuote(quote, input.sections); // prettier-ignore
+    if (
+      named.ruledOut !== true &&
+      located &&
+      !deniedBefore(located.sentence, words)
+    ) {
+      // prettier-ignore
+      kept.push({ problem, quote: located.sentence, section: located.section, codes: named.codes }); // prettier-ignore
+      continue;
+    }
+    // AS-495. Not sure: by the sentence that names it, in ámbar or ruled out.
+    const parts = sentencesIn(quote);
+    const own = parts.find((part) => words.length > 0 && words.every((word) => namesWord(part, word))) ?? (parts.length === 1 ? parts[0] : undefined); // prettier-ignore
+    const where = own === undefined ? null : locateSentence(own, input.sections); // prettier-ignore
+    if (!where) continue;
+    const sentence = where.sentence;
+    // «no controlada», «no compensada», «no complicada»: a state, not a denial (AS-483).
+    const plain = foldText(sentence).replace(/\bno (?:controlad|compensad|complicad)\p{L}*/gu, ' '); // prettier-ignore
+    if (named.ruledOut === true || deniedBefore(plain, words)) {
+      withdrawn.push({ problem, quote: sentence, section: where.section, codes: [], withdrawn: true }); // prettier-ignore
+      continue;
+    }
+    const short = foldText(own!).length < SHORTEST_QUOTE || foldText(own!).split(' ').length < FEWEST_QUOTE_WORDS; // prettier-ignore
+    const doubt: ProblemDoubt = parts.length > 1 ? 'copied-with-more' : short ? 'short-quote' : 'negation'; // prettier-ignore
+    doubtful.push({ problem, quote: sentence, section: where.section, codes: named.codes, doubt }); // prettier-ignore
   }
 
-  return { kept, dropped: input.named.length - kept.length };
+  return {
+    kept,
+    doubtful,
+    withdrawn,
+    dropped: input.named.length - kept.length - doubtful.length - withdrawn.length, // prettier-ignore
+  };
+}
+
+/** AS-495. Whether a word of the text begins with `word` (folded). */
+function namesWord(text: string, word: string): boolean {
+  return foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((token) => token.startsWith(word));
 }
 
 /** A code of the catalogue as the screen offers it. */
@@ -418,6 +475,10 @@ export interface DiagnosisProposal {
   symptoms?: { problem: string; quote: string }[];
   /** AS-029. Written by the fake of the demonstration mode, not by a model. */
   demo: boolean;
+  /** AS-495. In ámbar, and why; absent or null when sure. */
+  doubt?: ProblemDoubt | null;
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn?: boolean;
 }
 
 /**

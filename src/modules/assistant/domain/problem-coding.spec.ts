@@ -438,3 +438,47 @@ describe('ronda 3: a problem ruled out anywhere in the copy, or after its name (
     expect(propose('Neumonía adquirida en la comunidad.', name)).toHaveLength(1); // prettier-ignore
   });
 });
+
+describe('lo que la regla no respalda se propone en ámbar, lo descartado se ve (AS-495, D-293)', () => {
+  const named = (problem: string, quote: string, ruledOut: boolean | null = null) => ({ problem, quote, codes: [], ruledOut }); // prettier-ignore
+  const reading = (text: string, problems: ReturnType<typeof named>[]) =>
+    backedProblems({ named: problems, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-495 a problem the rule did not back is in ámbar with why: a state said with «no», a copy of two sentences, one word', () => {
+    const cases: [string, string, string, string][] = [
+      ['Impresión diagnóstica: hipertensión arterial no controlada.', 'Hipertensión arterial', 'hipertensión arterial no controlada', 'negation'],
+      ['Amigdalitis aguda no complicada.', 'Amigdalitis aguda', 'Amigdalitis aguda no complicada', 'negation'],
+      ['Dolor de garganta de dos días. Faringitis aguda.', 'Faringitis aguda', 'Dolor de garganta de dos días. Faringitis aguda.', 'copied-with-more'],
+      ['Diagnóstico: faringitis.', 'Faringitis', 'faringitis', 'short-quote'],
+    ]; // prettier-ignore
+    for (const [text, problem, quote, doubt] of cases) {
+      const result = reading(text, [named(problem, quote)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toEqual([]);
+      expect(result.doubtful[0], text).toMatchObject({ problem, doubt, section: 'planTratamiento' }); // prettier-ignore
+    }
+  });
+
+  it('AS-495 what the note rules out or denies in its clause is seen as ruled out; a sure one stays sure', () => {
+    for (const [text, problem, quote] of [
+      ['Se descarta neumonía.', 'Neumonía', 'neumonía'],
+      [
+        'Neumonía descartada por la radiografía.',
+        'Neumonía',
+        'Neumonía descartada por la radiografía',
+      ],
+      ['Se descarta, por clínica, neumonía.', 'Neumonía', 'neumonía'],
+    ] as const) {
+      const result = reading(text, [named(problem, quote)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful, text).toEqual([]);
+      expect(result.withdrawn[0], text).toMatchObject({ problem, quote: text, withdrawn: true }); // prettier-ignore
+    }
+    // The model says it was ruled out: seen as such, though the rule would believe it.
+    const said = reading('No es apendicitis, es una gastroenteritis aguda.', [named('Apendicitis', 'No es apendicitis', true)]); // prettier-ignore
+    expect(said.withdrawn).toHaveLength(1);
+    // Control.
+    const sure = reading('Impresión diagnóstica: faringitis aguda.', [named('Faringitis aguda', 'faringitis aguda')]); // prettier-ignore
+    expect([sure.kept.length, sure.doubtful.length, sure.withdrawn.length, sure.dropped]).toEqual([1, 0, 0, 0]); // prettier-ignore
+  });
+});

@@ -23,6 +23,7 @@ import {
   AssistantReadingInProgressError,
   PseudonymizerFailedError,
   SuggestionDiagnosisMismatchError,
+  SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
 import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
@@ -32,10 +33,12 @@ import {
   carriesAnIdentifier,
   followUpOccurrence,
   locateQuote,
+  locateSentence,
   type BaselineCode,
   currentReading,
   type DiagnosisProposal,
   type OfferedCode,
+  type ProblemDoubt,
   PROPOSED,
   earlierFirst,
   namedFirst,
@@ -113,6 +116,10 @@ export interface ProblemView {
   /** The diagnosis it was accepted as, if it was. */
   diagnosisId: string | null;
   demo: boolean;
+  /** AS-495. In ámbar, and why; null when sure. */
+  doubt: ProblemDoubt | null;
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn: boolean;
 }
 
 export interface DiagnosisOverview {
@@ -276,8 +283,9 @@ export class DiagnosisProposalService {
       restore: (text) => restorePlaceholders(text, cleared.replacements),
     });
 
+    // AS-495. What is sure and what is in ámbar are coded alike.
     const coded = await Promise.all(
-      backed.kept.map(async (problem) => {
+      [...backed.kept, ...backed.doubtful].map(async (problem) => {
         try {
           const line = await clear(problemLine(problem.problem));
           const answer = await this.llm.generate({
@@ -306,26 +314,32 @@ export class DiagnosisProposalService {
     );
     let next = 0;
     // AS-267. No symptom coded apart from the diagnosis that explains it.
-    const proposals = withoutSymptoms(
-      coded.map(({ problem, written }) => {
-        // AS-369. The code the physician named by its title goes first.
-        const candidates = namedFirst(
-          // AS-474. In a follow-up, the code the chart already has.
-          earlierFirst(dedupe(written.map(() => resolved[next++]).filter(isEntry)), earlier, problem.problem), // prettier-ignore
-          // Revisión 6: what the physician said, never the model's label.
-          problem.quote,
-        ).slice(0, PROPOSED);
-        const proposal: DiagnosisProposal = {
-          problem: problem.problem,
-          quote: problem.quote,
-          section: problem.section,
-          codes: candidates.map(({ code }) => code),
-          candidates,
-          demo: this.demo,
-        };
-        return proposal;
-      }),
-    );
+    const all = coded.map(({ problem, written }) => {
+      // AS-369. The code the physician named by its title goes first.
+      const candidates = namedFirst(
+        // AS-474. In a follow-up, the code the chart already has.
+        earlierFirst(dedupe(written.map(() => resolved[next++]).filter(isEntry)), earlier, problem.problem), // prettier-ignore
+        // Revisión 6: what the physician said, never the model's label.
+        problem.quote,
+      ).slice(0, PROPOSED);
+      const proposal: DiagnosisProposal = {
+        problem: problem.problem,
+        quote: problem.quote,
+        section: problem.section,
+        codes: candidates.map(({ code }) => code),
+        candidates,
+        demo: this.demo,
+        doubt: problem.doubt ?? null,
+        withdrawn: false,
+      };
+      return proposal;
+    });
+    // AS-495. The ámbar is not folded into a diagnosis (AS-267): each is its own.
+    const proposals = [
+      ...withoutSymptoms(all.filter((each) => !each.doubt)),
+      ...all.filter((each) => each.doubt),
+      ...backed.withdrawn.map((problem): DiagnosisProposal => ({ problem: problem.problem, quote: problem.quote, section: problem.section, codes: [], candidates: [], demo: this.demo, doubt: null, withdrawn: true })), // prettier-ignore
+    ];
 
     // AS-039. Up to 90 s went by: the attention may have been signed or
     // closed meanwhile, in another tab. Nothing is kept on a closed one.
@@ -348,6 +362,8 @@ export class DiagnosisProposalService {
       {
         assistant_problems: proposals.length,
         assistant_problems_without_quote: backed.dropped,
+        assistant_problems_doubtful: backed.doubtful.length,
+        assistant_problems_ruled_out: backed.withdrawn.length,
         assistant_codes_written: coded.reduce((sum, each) => sum + each.written.length, 0), // prettier-ignore
         assistant_codes_shown: proposals.reduce((sum, each) => sum + each.codes.length, 0), // prettier-ignore
       },
@@ -368,11 +384,21 @@ export class DiagnosisProposalService {
    * doing, and two proposals on one diagnosis would count it twice.
    */
   async accept(
-    input: { encounterId: string; suggestionId: string; diagnosisId: string },
+    input: {
+      encounterId: string;
+      suggestionId: string;
+      diagnosisId: string;
+      /** AS-495. The physician's own tap on a problem in ámbar. */
+      confirmed?: boolean;
+    },
     requester: ProposalRequester,
   ): Promise<DiagnosisOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
     const proposal = await this.proposalOf(encounter.id, input.suggestionId, requester); // prettier-ignore
+    // AS-495. Ruled out: never; in ámbar: only with its own tap.
+    const read = proposal.proposal as unknown as DiagnosisProposal;
+    if (read.withdrawn === true) throw new SuggestionInvalidError('withdrawn');
+    if (read.doubt && input.confirmed !== true) throw new SuggestionInvalidError('confirmed'); // prettier-ignore
     const diagnosis = await this.context.diagnosisOf(
       encounter.id,
       input.diagnosisId,
@@ -439,8 +465,10 @@ export class DiagnosisProposalService {
     // whose sentence it no longer says is not shown.
     const sections = (await this.context.consultationNote(encounter.id))?.sections ?? []; // prettier-ignore
     const shown = currentReading(stored).filter((suggestion) => {
-      const { quote } = suggestion.proposal as { quote?: unknown };
-      return typeof quote === 'string' && locateQuote(quote, sections) !== null;
+      const { quote, doubt, withdrawn } = suggestion.proposal as { quote?: unknown; doubt?: unknown; withdrawn?: unknown }; // prettier-ignore
+      // AS-495. In ámbar or ruled out: shown while its sentence is there.
+      const sure = !doubt && withdrawn !== true;
+      return typeof quote === 'string' && (sure ? locateQuote(quote, sections) : locateSentence(quote, sections)) !== null; // prettier-ignore
     });
     const taken = new Set(recorded);
 
@@ -533,5 +561,7 @@ function problemView(
         ? suggestion.record.id
         : null,
     demo: proposal.demo,
+    doubt: proposal.doubt ?? null,
+    withdrawn: proposal.withdrawn === true,
   };
 }

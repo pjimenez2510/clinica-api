@@ -22,6 +22,10 @@ const baselineCodeSchema = offeredCodeSchema.extend({
 
 const problemSchema = z.object({
   id: z.uuid(),
+  /** AS-495. In ámbar, and why; null when sure. */
+  doubt: z.enum(['negation', 'copied-with-more', 'short-quote']).nullable(),
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn: z.boolean(),
   problem: z.string(),
   /** The phrase of the note that states it (P2). */
   quote: z.string(),
@@ -75,6 +79,8 @@ export class DiagnosisReadingDto extends createZodDto(diagnosisReadingSchema) {}
 export const acceptDiagnosisProposalSchema = z.object({
   /** The diagnosis the physician recorded from the proposal (EN-040). */
   diagnosisId: z.uuid({ message: 'Indique el diagnóstico registrado' }),
+  /** AS-495. The physician's own tap on a problem in ámbar. */
+  confirmed: z.boolean().optional(),
 });
 /** Body of POST …/assistant/diagnoses/:suggestionId/accept. */
 export class AcceptDiagnosisProposalDto extends createZodDto(

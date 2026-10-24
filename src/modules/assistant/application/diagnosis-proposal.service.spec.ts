@@ -24,6 +24,7 @@ import {
   LlmCallFailed,
   PseudonymizerFailedError,
   SuggestionDiagnosisMismatchError,
+  SuggestionInvalidError,
 } from '../domain/assistant.errors';
 import type { SuggestionView } from '../domain/suggestion';
 
@@ -617,7 +618,7 @@ describe('DiagnosisProposalService', () => {
 
 describe('DiagnosisProposalService — symptoms (AS-267)', () => {
   it('AS-267 the model is told a symptom of a diagnosis of the note is not a problem of its own (d1-problems-4)', () => {
-    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-6');
+    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-7');
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/no es un problema aparte/);
   });
 
@@ -761,7 +762,7 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
     await serviceWith(controlNote, client).read('enc-1', requester({ readSites: ['site-1'] })); // prettier-ignore
 
     const problems = sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!;
-    expect(problems.promptVersion).toBe('d1-problems-6');
+    expect(problems.promptVersion).toBe('d1-problems-7');
     expect(problems.prompt).toContain('</nota>\n\n<ficha>\n[F1] Diagnósticos anteriores: E03.9 Hipotiroidismo, no especificado (en 2 atenciones)\n</ficha>'); // prettier-ignore
     expect(sent.find((each) => each.purpose === CODES_PURPOSE)!.prompt).not.toContain('ficha'); // prettier-ignore
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/nómbralo con el nombre que tiene en la ficha/); // prettier-ignore
@@ -856,5 +857,46 @@ describe('DiagnosisProposalService — «Subsecuente» in a control (AS-463)', (
 
     const first = visit('Dolor de garganta.', 'Impresión diagnóstica: faringitis aguda. Control en 3 días.', 'FARINGITIS AGUDA', 'Impresión diagnóstica: faringitis aguda', 'J02.9'); // prettier-ignore
     expect((await first.service.read('enc-1', requester())).problems[0]).toMatchObject({ occurrence: null }); // prettier-ignore
+  });
+});
+
+describe('DiagnosisProposalService — lo que no es seguro, en ámbar (AS-495, D-293)', () => {
+  const PLAN = 'Impresión diagnóstica: hipertensión arterial no controlada. Se descarta neumonía.'; // prettier-ignore
+  const reader = () => context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text: PLAN }] }) }); // prettier-ignore
+  const answers = {
+    problems: [
+      { problem: 'HIPERTENSION ARTERIAL', quote: 'hipertensión arterial no controlada' }, // prettier-ignore
+      { problem: 'NEUMONIA', quote: 'Se descarta neumonía', ruledOut: true },
+    ],
+    codes: { 'HIPERTENSION ARTERIAL': ['I10.X'] },
+  };
+
+  it('AS-495 the problem the rule did not back is in ámbar with its codes; the one ruled out is seen, with no code and no call to code it', async () => {
+    const { client, sent } = model(answers);
+    const { service } = build({ reader: reader(), llm: client });
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.dropped).toBe(0);
+    expect(reading.problems.map((each) => [each.problem, each.doubt, each.withdrawn, each.candidates.map((c) => c.code)])).toEqual([
+      ['HIPERTENSION ARTERIAL', 'negation', false, ['I10.X']],
+      ['NEUMONIA', null, true, []],
+    ]); // prettier-ignore
+    expect(sent.filter((each) => each.purpose !== PROBLEMS_PURPOSE)).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-495 a problem in ámbar is linked only with its own tap; one ruled out never', async () => {
+    const { service, store } = build({ reader: reader(), llm: model(answers).client }); // prettier-ignore
+    const [doubtful, ruledOut] = (await service.read('enc-1', requester())).problems; // prettier-ignore
+
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: doubtful!.id, diagnosisId: 'diag-1' }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: ruledOut!.id, diagnosisId: 'diag-1', confirmed: true }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    expect(store.raw.accept).not.toHaveBeenCalled();
+    await service.accept({ encounterId: 'enc-1', suggestionId: doubtful!.id, diagnosisId: 'diag-1', confirmed: true }, requester()); // prettier-ignore
+    expect(store.raw.accept).toHaveBeenCalledWith({ suggestionId: doubtful!.id, recordId: 'diag-1' }, expect.anything()); // prettier-ignore
+  });
+
+  it('AS-495 the reading asks also for what the note rules out, marked (d1-problems-7)', () => {
+    expect(PROBLEMS_INSTRUCTIONS).toMatch(/descarta expresamente .* sí va, con "ruledOut": true/); // prettier-ignore
   });
 });
