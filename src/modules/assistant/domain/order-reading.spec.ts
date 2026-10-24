@@ -304,6 +304,78 @@ describe('the sentence that asks for an exam (AS-103)', () => {
   });
 });
 
+describe('an exam quoted with more than its sentence, and asked «previo a la cita» (AS-476, AS-477)', () => {
+  const tsh = (quote: string): ReadExam => ({
+    requested: 'TSH',
+    quote,
+    candidates: [1],
+  });
+  const kept = (text: string, quote: string) =>
+    backedExams({ read: [tsh(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 (ronda 4) a copy of several sentences backs no exam, as on main', () => {
+    const text = 'Control en tres meses. Se solicita TSH de control.';
+    expect(kept(text, text)).toEqual([]);
+  });
+
+  it('AS-477 an exam asked today to be done «previo a la cita» is kept; one done before is not', () => {
+    // The plan of the test consultation of 22-10-2026.
+    const text = 'Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.'; // prettier-ignore
+    expect(kept(text, 'Se solicita examen de sangre TSH de control previo a la cita.')).toHaveLength(1); // prettier-ignore
+    expect(kept(text, text)).toEqual([]); // ronda 4: two sentences, as on main
+    expect(kept('TSH de control, realizarla previo al próximo control.', 'TSH de control')).toHaveLength(1); // prettier-ignore
+    // Controls: a past exam, and one left for the visit itself.
+    expect(kept('TSH previa normal.', 'TSH previa normal')).toEqual([]);
+    expect(kept('Trae TSH previa a la consulta, normal.', 'TSH previa a la consulta')).toEqual([]); // prettier-ignore
+    expect(kept('TSH en la próxima cita.', 'TSH en la próxima cita')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('ronda 2: an exam the copy cancels (AS-476, AS-103)', () => {
+  it('AS-476 a sentence of the copy that cancels the exam, or says it is done, drops it', () => {
+    for (const text of [
+      'Se solicita TSH. Mejor cancelamos la TSH, la trajo la semana pasada.',
+      'Se solicita TSH. Ya se la hizo el lunes.',
+      'Se solicita TSH. Mejor no la pedimos.',
+      'Se solicita biometría hemática. La biometría hemática ya la trae de ayer, no hace falta.',
+    ]) {
+      const requested = text.includes('biometría')
+        ? 'biometría hemática'
+        : 'TSH';
+      expect(backedExams({ read: [{ requested, quote: text, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept, text).toEqual([]); // prettier-ignore
+    }
+  });
+});
+
+describe('ronda 3: an exam called off in other words (AS-476)', () => {
+  it('AS-476 any negative or «ya…» word in another sentence of the copy drops the exam', () => {
+    for (const second of [
+      'Mejor la dejamos para después.',
+      'Ya tiene una de ayer.',
+      'No es necesaria por ahora.',
+      'Ya se la hicieron.',
+      'Olvidemos eso.',
+    ]) {
+      const text = `Se solicita biometría hemática. ${second}`;
+      expect(backedExams({ read: [{ requested: 'biometría hemática', quote: text, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept, text).toEqual([]); // prettier-ignore
+    }
+  });
+});
+
+describe('ronda final: «previo a la cita» only for the exam asked in its own clause (AS-477, G3)', () => {
+  const ask = (text: string, requested: string, quote = requested) =>
+    backedExams({ read: [{ requested, quote, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-477 a past exam «previo a la cita» beside one asked, or in a clause with a negation or a result, is not asked', () => {
+    expect(ask('Se solicita TSH y no se repite la glucosa previa a la cita.', 'glucosa', 'la glucosa previa a la cita')).toEqual([]); // prettier-ignore
+    expect(ask('Solicito perfil lipídico, la TSH previa a la consulta salió alta.', 'TSH', 'la TSH previa a la consulta')).toEqual([]); // prettier-ignore
+    expect(ask('Solicito glucosa, el hemograma previo a la cita estaba normal.', 'hemograma', 'el hemograma previo a la cita')).toEqual([]); // prettier-ignore
+    // Controls: asked in its own clause, and the exam asked beside the result.
+    expect(ask('Se solicita examen de sangre TSH de control previo a la cita.', 'TSH', 'examen de sangre TSH')).toHaveLength(1); // prettier-ignore
+    expect(ask('Glucosa en ayunas, hacerla antes del próximo control.', 'Glucosa en ayunas')).toHaveLength(1); // prettier-ignore
+    expect(ask('Solicito perfil lipídico, la TSH previa a la consulta salió alta.', 'perfil lipídico')).toHaveLength(1); // prettier-ignore
+  });
+});
+
 describe('the candidates offered (AS-104)', () => {
   it('AS-104 keeps only the numbers it was offered, once each, at most five, in the model’s order', () => {
     expect(offeredCandidates([4, 9, 0, 4, 1, -2, 2.5], CATALOGUE).map((each) => each.code)).toEqual(['IMG-RX-TORAX', 'LAB-BH']); // prettier-ignore

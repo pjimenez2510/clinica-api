@@ -81,6 +81,137 @@ const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * AS-476. «sin suspender», «no la suspenda», «sin interrumpir», «no deje de
+ * tomar», «no olvide», «nunca suspender», «no se debe suspender», «sin
+ * falta»: the physician says to keep taking it —not when «ni» follows. Folded.
+ */
+const KEEP_TAKING_IT =
+  /\b(?:sin|no|nunca)(?:\s+(?:la|lo|las|los|le|se))?(?:\s+(?:se\s+)?debe)?\s+(?:suspend|interrump|olvid|dej)\p{L}*(?:\s+de\s+tomar\p{L}*)?(?![\p{L}])(?!\s+ni\b)|\bsin falta\b/gu;
+
+/** A sentence ends at «;», «!», «?», a line break or a point that is not a decimal. */
+const SENTENCE_BREAK = /(?<=[;!?\n]|\.(?!\d))/;
+
+/**
+ * AS-476. Where a phrase the model copied is in the note: the whole of it, as
+ * AS-028; and when it spans more than one sentence of the note, the sentence
+ * of it that `holds` what is proposed —the medicine, the problem, the exam—.
+ * A copy of two sentences never backs anything through the one that does not
+ * hold it.
+ */
+export function locateHolding(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+  holds: (sentence: string) => boolean,
+  denials: ReadonlySet<string> = new Set(),
+): LocatedQuote | null {
+  const whole = locateQuote(quote, sections, denials);
+  if (whole) return whole;
+  const parts = quote.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
+  if (parts.length < 2) return null;
+  let found: LocatedQuote | null = null;
+  for (const part of parts) {
+    if (!holds(part)) continue;
+    const located = locateQuote(part, sections, denials);
+    // In the note but denied there: the copy takes it back.
+    if (!located) {
+      if (sentenceWith(part, sections) !== null) return null;
+      continue;
+    }
+    found ??= located;
+  }
+  return found;
+}
+
+/** The note's sentence that holds the phrase as whole words, denied or not. */
+function sentenceWith(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+): string | null {
+  const folded = foldText(quote);
+  if (folded.length < SHORTEST_QUOTE) return null;
+  const whole = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(folded)}($|[^\\p{L}\\p{N}])`, 'u'); // prettier-ignore
+  for (const section of sections) {
+    for (const sentence of section.text.split(SENTENCE_BREAK)) {
+      if (whole.test(foldText(sentence))) return sentence.trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * AS-476 (revisión clínica G2). Whether, in its own sentence, a denial comes
+ * right before the first of `words` (a medicine's or a problem's): «Se
+ * suspende ibuprofeno», «No dar ibuprofeno», «Se descarta infección…».
+ * «sin suspender» and «no la suspenda» keep it (AS-476).
+ */
+export function deniedBefore(
+  sentence: string,
+  words: readonly string[],
+  denials: ReadonlySet<string> = new Set(),
+): boolean {
+  const plain = foldText(sentence).replace(KEEP_TAKING_IT, ' ');
+  const tokens = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const isName = (token: string) => words.some((word) => word !== '' && token.startsWith(word)); // prettier-ignore
+  const first = tokens.findIndex(isName);
+  if (first < 0) return false;
+  const denies = (token: string) => NEGATIONS.has(token) || denials.has(token) || /^descartad/.test(token); // prettier-ignore
+  // Ronda 3. Right after its name, past figures and units: «ibuprofeno no»,
+  // «ibuprofeno 400 mg no», «neumonía … descartada».
+  const last = tokens.findLastIndex(isName);
+  const next = tokens.slice(last + 1).find((token) => !/^\d/.test(token) && !UNITS.has(token)); // prettier-ignore
+  if (next !== undefined && denies(next)) return true;
+  // Before it, in its own clause. A comma cuts only after a subordinate
+  // clause («Si no mejora, paracetamol…», «Por alergia a penicilina,
+  // azitromicina…») or after a denial that already has its object
+  // («Suspender ibuprofeno, paracetamol…»); a colon never cuts.
+  const head = tokens[first]!;
+  const before = plain.slice(0, plain.search(new RegExp(`(^|[^\\p{L}\\p{N}])${head}`, 'u')) + 1); // prettier-ignore
+  const segments = before.split(/[,;]/);
+  let own = before;
+  for (let at = segments.length - 1; at >= 1; at -= 1) {
+    const previous = segments[at - 1]!.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const cut = SUBORDINATE.has(previous[0] ?? '') || previous.some((token, i) => denies(token) && previous.slice(i + 1).some((after) => after.length >= 4)); // prettier-ignore
+    if (cut) {
+      own = segments.slice(at).join(',');
+      break;
+    }
+  }
+  if (own.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(-NEGATION_REACH).some(denies)) return true; // prettier-ignore
+  // A denial left dangling before a cut —«Se descarta, por clínica,
+  // neumonía»— still governs it: nothing of its own came after it.
+  return segments.slice(0, -1).some((segment) => {
+    const words = segment.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const at = words.findLastIndex(denies);
+    return at >= 0 && !words.slice(at + 1).some((word) => word.length >= 4);
+  });
+}
+
+/** Ronda 3. What opens a subordinate clause. Folded. */
+const SUBORDINATE = new Set(['si', 'por', 'cuando', 'aunque', 'porque', 'para', 'ante', 'en', 'como', 'tras', 'segun']); // prettier-ignore
+/** Ronda 3. Units after a figure. Folded. */
+const UNITS = new Set(['mg', 'mcg', 'g', 'ml', 'ui', 'gotas', 'tableta', 'tabletas', 'capsula', 'capsulas', 'cada', 'horas', 'dias']); // prettier-ignore
+
+/**
+ * AS-476 (ronda 3). Whether a sentence says anything negative, of any kind:
+ * a negation, a withdrawal («suspend…», «retir…», «cancel…», «dej…»,
+ * «mejor», «ese no»), a ruling out («descart…», «ya no»). «sin suspender»
+ * and its kind do not count (AS-476). Folded.
+ */
+export function saysAnythingNegative(
+  part: string,
+  /** Beginnings of words that also count (the exam's «necesari…»). */
+  moreStems: readonly string[] = [],
+  /** Whole words that also count (the receta's denials, AS-063). */
+  moreWords: ReadonlySet<string> = new Set(),
+): boolean {
+  const plain = foldText(part).replace(KEEP_TAKING_IT, ' ');
+  const tokens = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return tokens.some((token) => NEGATIONS.has(token) || NOT_SAID_WORDS.has(token) || moreWords.has(token) || [...NEGATIVE_STEMS, ...moreStems].some((stem) => token.startsWith(stem))); // prettier-ignore
+}
+const NOT_SAID_WORDS = new Set(['nunca', 'tampoco', 'ninguno', 'ninguna', 'nada', 'mejor', 'ese', 'esa']); // prettier-ignore
+const NEGATIVE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'olvid', 'evit']; // prettier-ignore
+
+/**
  * AS-028. The sentence of the note that holds the phrase as whole words, or
  * null: not there, too short to mean anything, or right after a negation of
  * the same sentence.
@@ -104,12 +235,15 @@ export function locateQuote(
   );
   for (const section of sections) {
     // A point between figures is a decimal («2.5 mg»), not a sentence end.
-    for (const sentence of section.text.split(/(?<=[;!?\n]|\.(?!\d))/)) {
+    for (const sentence of section.text.split(SENTENCE_BREAK)) {
       const plain = foldText(sentence);
       const match = whole.exec(plain);
       if (!match) continue;
+      // AS-476. «sin suspender», «no la suspenda»: to keep taking it, not
+      // a denial of what follows.
       const before = plain
         .slice(0, match.index + match[1]!.length)
+        .replace(KEEP_TAKING_IT, ' ')
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean)
         .slice(-NEGATION_REACH);
@@ -162,8 +296,12 @@ export function backedProblems(input: {
     if (!cleared.includes(foldText(named.quote))) continue;
     const problem = input.restore(named.problem).trim();
     if (problem === '' || DATE_LIKE.test(problem)) continue;
+    // Ronda 4: a copy of several sentences backs nothing, as on main; and
+    // a denial in its own clause, before or after its name, drops it too
+    // («Se descarta, por clínica, neumonía», «Neumonía … descartada»).
+    const words = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
     const located = locateQuote(input.restore(named.quote).trim(), input.sections); // prettier-ignore
-    if (!located) continue;
+    if (!located || deniedBefore(located.sentence, words)) continue;
     kept.push({
       problem,
       quote: located.sentence,

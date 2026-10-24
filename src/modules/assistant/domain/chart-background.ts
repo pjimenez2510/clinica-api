@@ -169,6 +169,10 @@ function isGeneralAllergyQuestion(sentence: string): boolean {
  */
 const TAKES_IT_BACK =
   /alergi|alergic|ronchas?\b|hinch|picaz|brot[oa]|urticaria|\bsi,? a\b|a esa si|cae mal/u;
+/** AS-485 (ronda 2). A reaction told, only in what is said, not in a question («¿…como asma…?»). */
+const REACTION_TOLD =
+  /asma\b|manchas?\b|reacci|\bme (?:dio|hizo|hace|cayo|salieron|salio|cerro)\b|se me cerro|\bpica\b|\broj[oa]\b|hace mal|^si\b|\bsi\W*$/u;
+const takesItBack = (sentence: string) => TAKES_IT_BACK.test(sentence) || (!isQuestion(sentence) && REACTION_TOLD.test(sentence)); // prettier-ignore
 /** AS-262. An allergy stated: «soy alérgica a…», «alergia a…». */
 const STATED_ALLERGY = /\balergi(?:c[oa]s?|as?)\s+a\b/;
 /** AS-262 (revisión clínica G-A). The clauses of a sentence: an allergy is denied in its own. */
@@ -316,6 +320,41 @@ function sentencesIn(line: string): string[] {
 
 const isQuestion = (sentence: string) => sentence.includes('?') || sentence.startsWith('¿'); // prettier-ignore
 
+/** AS-485. An answer that says every one: «a ninguno», «ninguna», «a nada». */
+const EVERY_ONE = /\b(?:ningun[ao]?|nada)\b/;
+
+/**
+ * AS-485. The last question of a line, only with statements after it that
+ * neither state an allergy nor answer it (revisión clínica C1: «¿Es alérgico
+ * a algún medicamento? Sí, a la penicilina.» and then «No, a ninguno»).
+ */
+function lastQuestion(sentences: readonly string[]): string | null {
+  const at = sentences.findLastIndex(isQuestion);
+  if (at < 0) return null;
+  // Ronda 2: only the physician's own clarification may come after it
+  // («Se lo pregunto especialmente por la penicilina»): any answer between
+  // —«Al diclofenaco.», «La sulfa, doctor.»— keeps «Sin alergias» out.
+  const after = sentences.slice(at + 1);
+  if (after.some((each) => !/^(?:se lo|le|lo) pregunt\p{L}*/u.test(each) || takesItBack(each))) return null; // prettier-ignore
+  return sentences[at]!;
+}
+
+/** AS-485. «…y no es alérgico a ningún medicamento»: every allergy denied again, by anyone. */
+const DENIES_EVERY_AGAIN =
+  /\b(?:no|sin)\s+(?:es\s+|soy\s+|tiene\s+|tengo\s+)?alergi\p{L}*(?:\s+a)?\s+(?:ningun\p{L}*|nada)(?:\s+medicamento\p{L}*)?/u;
+
+/**
+ * AS-485. Saying again that there is no allergy confirms the answer, never
+ * takes it back — unless the sentence narrows it anywhere («…, solo a la
+ * penicilina», «pero…»): then it takes it back, as before.
+ */
+function confirmsNone(sentence: string): boolean {
+  const match = DENIES_EVERY_AGAIN.exec(sentence);
+  if (!match) return false;
+  const rest = sentence.slice(0, match.index) + sentence.slice(match.index + match[0].length); // prettier-ignore
+  return !NOT_EVERY.test(rest) && !takesItBack(rest);
+}
+
 /** AS-389. «No tengo alergias» said of every allergy: nothing after it narrows it. */
 function deniesEvery(sentence: string): boolean {
   const match = NO_ALLERGY.exec(sentence);
@@ -346,9 +385,14 @@ function noAllergyBacking(
     if (isQuestion(sentence)) continue;
     const says = deniesEvery(sentence);
     const asked = at > 0 ? own[at - 1]! : (before.at(-1) ?? null);
-    const answers = !says && NONE_ANSWER.test(sentence) && asked !== null && isGeneralAllergyQuestion(asked); // prettier-ignore
+    // AS-485. «No, a ninguno» says every one: it answers the general question
+    // even when the physician added which ones worry him, as long as no other
+    // question came after it.
+    const generalBefore = EVERY_ONE.test(sentence) && at === 0 ? lastQuestion(before) : null; // prettier-ignore
+    const answers = !says && NONE_ANSWER.test(sentence) && ((asked !== null && isGeneralAllergyQuestion(asked)) || (generalBefore !== null && isGeneralAllergyQuestion(generalBefore))); // prettier-ignore
     if (!says && !answers) continue;
-    if ([...own.slice(at + 1), ...later].some((each) => TAKES_IT_BACK.test(each))) return null; // prettier-ignore
+    // AS-485. Saying again that there is none confirms it, never takes it back.
+    if ([...own.slice(at + 1), ...later].some((each) => takesItBack(each) && !confirmsNone(each))) return null; // prettier-ignore
     if (says) return 'own';
     return at > 0 ? 'answer-here' : 'answer-before';
   }

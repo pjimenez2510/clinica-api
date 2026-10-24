@@ -1,0 +1,416 @@
+{
+  "id": "L13-guion-tiroides",
+  "origin": "invented",
+  "title": "Guion L13-lucia-andrade: Hipotiroidismo: continúa la levotiroxina",
+  "covers": ["guion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Buenos días, señora Lucía. Siéntese, por favor, le voy a tomar los signos antes de que pase con el doctor. ¿A qué viene hoy?"
+    },
+    {
+      "who": "paciente",
+      "text": "Vengo al control de la tiroides. He seguido bien."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Muy bien. Primero la presión… La presión está en ciento doce sobre setenta y cuatro."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Ahora el pulso… Frecuencia cardíaca sesenta y cuatro por minuto."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Frecuencia respiratoria dieciséis por minuto."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Le pongo el oxímetro en el dedo… Saturación de oxígeno noventa y ocho por ciento."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura treinta y seis punto dos grados."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Súbase a la balanza, por favor… Peso setenta y un kilos."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Ahora la talla, de pie, contra la pared… Talla ciento sesenta y dos centímetros, medida de pie."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Ya está, señora Lucía. Espere un momento que el doctor la llama."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, señora. Pase, siéntese, por favor. Antes de empezar: uso un asistente que escucha la consulta y me ayuda a escribir la nota. Yo la reviso y la firmo. ¿Me autoriza a grabar la conversación?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctor, no hay problema."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias. Para confirmar que tengo la historia correcta: ¿me dice su nombre completo y su edad?"
+    },
+    {
+      "who": "paciente",
+      "text": "Lucía Lucía Andrade. Tengo 62 años."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto, señora Lucía. Cuénteme, ¿qué le trae hoy por aquí?"
+    },
+    {
+      "who": "paciente",
+      "text": "Vengo al control de la tiroides, doctor. He seguido bien."
+    },
+    {
+      "who": "medico",
+      "text": "Qué bueno escuchar eso. Hoy la idea es revisar cómo se ha sentido, ver si la pastilla le está haciendo efecto, examinarla un momento y dejarle listo el plan para los próximos meses. ¿Le parece?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Desde la última consulta, ¿ha tenido que ir a emergencias, o ha estado enferma de alguna otra cosa?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Algún otro médico le ha cambiado algo, o le ha mandado algún tratamiento nuevo?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Empecemos por el tratamiento. ¿Qué medicación toma para la tiroides y cómo se la toma?"
+    },
+    {
+      "who": "paciente",
+      "text": "La levotiroxina de 50 microgramos, en ayunas, todos los días."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien, en ayunas, que es como funciona mejor. ¿Se le olvida alguna vez?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Excelente. Y en general, ¿cómo se ha sentido? ¿Cansancio?"
+    },
+    {
+      "who": "paciente",
+      "text": "Bien. Ya no tengo tanto cansancio."
+    },
+    {
+      "who": "medico",
+      "text": "O sea que el cansancio ha mejorado desde que toma la pastilla. Eso es lo que buscamos. ¿Y cómo está durmiendo, cómo está de ánimo?"
+    },
+    {
+      "who": "paciente",
+      "text": "Bien, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Puede hacer sus cosas de la casa, su trabajo, sin agotarse como antes?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, ya mejor."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Ahora le voy a preguntar unas cosas para asegurarme de que la dosis no le quede alta. ¿Ha sentido palpitaciones, el corazón acelerado, o nerviosismo?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Temblor en las manos, o que no pueda dormir?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha cambiado de peso?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, el peso igual."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Y al revés, por si la dosis le quedara baja: ¿mucho frío, estreñimiento, la piel muy seca?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha notado algún bulto o hinchazón en el cuello, o molestia al tragar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. ¿Toma algo más, alguna otra pastilla, vitaminas, algo natural?"
+    },
+    {
+      "who": "paciente",
+      "text": "Nada más."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgica a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, a ninguno."
+    },
+    {
+      "who": "medico",
+      "text": "Bien, lo anoto. Aparte de la tiroides, ¿tiene alguna otra enfermedad, presión alta, azúcar, alguna operación?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y en su familia, alguien con problemas de tiroides o alguna enfermedad importante?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "No se preocupe, no pasa nada."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fuma o toma alcohol?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Enfermería le tomó los signos: la presión está en 112 sobre 74, el pulso en 64, el peso en 71 kilos, la talla 1,62 y la temperatura 36,2. Todo eso está normal, y el pulso tranquilo también es una buena señal: cuando la dosis queda alta, el corazón suele ir más rápido. Ahora la voy a examinar un momento. Le voy a palpar el cuello, desde atrás, mientras usted traga; no duele. Por favor, levante un poco la barbilla."
+    },
+    {
+      "who": "medico",
+      "text": "Trague saliva, por favor... Otra vez... Muy bien. La tiroides no es palpable: no se siente agrandada ni con nódulos. La piel está normal. Ahora los reflejos... Reflejos normales. Puede bajar la barbilla."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor. ¿Está todo bien?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, todo bien. El cuello está normal, no encontré nada que me preocupe. Ahora le explico con calma lo que tiene y lo que vamos a hacer, y luego me pregunta lo que quiera."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno."
+    },
+    {
+      "who": "medico",
+      "text": "Le explico, señora Lucía. Usted tiene hipotiroidismo: la tiroides, que es una glándula del cuello, produce menos hormona de la que el cuerpo necesita, y por eso antes se sentía tan cansada. La levotiroxina le repone esa hormona. Hoy la veo bien: el cansancio mejoró, no tiene palpitaciones ni nervios, el peso está igual y el examen es normal. Su hipotiroidismo está estable."
+    },
+    {
+      "who": "paciente",
+      "text": "Qué bueno, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Sí, es una buena noticia. Esto es como una pieza que le falta al cuerpo y que la pastilla le pone cada día; mientras la tome bien, usted puede hacer su vida normal."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Tengo que seguir con la misma?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, con la misma. Siga con la levotiroxina de 50 microgramos, una tableta al día, en ayunas, todos los días, como lo viene haciendo. Tómela sola, con agua, antes del desayuno, y no la mezcle con otras cosas en ese momento. No es un tratamiento por unos días: es de continuo, no la suspenda por su cuenta aunque se sienta bien, porque justamente se siente bien gracias a ella. Le dejo la receta."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctor. Entonces la sigo igualito."
+    },
+    {
+      "who": "medico",
+      "text": "Igualito."
+    },
+    {
+      "who": "medico",
+      "text": "Además, le voy a pedir un examen de sangre que se llama TSH, de control. Es el que nos dice si la dosis le queda justa. Aunque usted se sienta bien, el examen es el que confirma que la cantidad de pastilla es la correcta; si saliera alto o bajo, ajustaríamos."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Cuándo vuelvo?"
+    },
+    {
+      "who": "medico",
+      "text": "En tres meses, con el resultado de la TSH. Hágase el examen unos días antes de la cita para traerlo listo. En la salida le dan la orden del laboratorio."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Y la pastilla me alcanza hasta entonces?"
+    },
+    {
+      "who": "medico",
+      "text": "La receta es de uso continuo, para que no se quede sin ella. Lo importante es que no la interrumpa ni un día."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Una cosa importante. Si antes de los tres meses siente el corazón muy acelerado, nervios o temblor que no tenía, si baja de peso sin explicación, o si vuelve el cansancio fuerte, no espere a la cita: venga antes."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno."
+    },
+    {
+      "who": "medico",
+      "text": "Le resumo, entonces: hipotiroidismo estable; seguimos con la levotiroxina de 50 microgramos, una al día en ayunas; TSH de control; y nos vemos en tres meses. Para estar seguro de que me expliqué bien, ¿me repite cómo va a tomar la pastilla y cuándo regresa?"
+    },
+    {
+      "who": "paciente",
+      "text": "La levotiroxina de 50, una al día, en ayunas. Me hago el examen de la tiroides y vuelvo en tres meses con el resultado."
+    },
+    {
+      "who": "medico",
+      "text": "Exacto, así mismo. ¿Tiene alguna otra pregunta?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctor, eso era. Gracias."
+    },
+    {
+      "who": "medico",
+      "text": "A usted, señora Lucía. Siga así. Espere un momento afuera, que le entregan la receta y la orden del examen. Que le vaya bien."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, hasta luego."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 112,
+      "diastolicBp": 74,
+      "heartRate": 64,
+      "weightKg": 71,
+      "heightCm": 162,
+      "temperatureC": 36.2,
+      "respiratoryRate": 16,
+      "oxygenSaturation": 98
+    },
+    "complaint": ["tiroides", "control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de tiroides"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "mejoría del cansancio, sin palpitaciones ni cambio de peso"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "hipotiroidismo en tratamiento con levotiroxina 50 mcg"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "tiroides no palpable"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "hipotiroidismo estable"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar levotiroxina 50 mcg al día en ayunas"
+      },
+      {
+        "section": "plan",
+        "fact": "TSH de control"
+      },
+      {
+        "section": "plan",
+        "fact": "control en tres meses"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["E03.9", "E03.8", "E89.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "H03AA01",
+        "form": "TABLET",
+        "concentration": ["50 mcg", "25 mcg - 200 mcg"],
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-TSH"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "key": "hipotiroid",
+        "history": "PERSONAL"
+      },
+      {
+        "kind": "history",
+        "key": "tiroid",
+        "history": "PERSONAL"
+      }
+    ],
+    "chartNot": []
+  }
+}

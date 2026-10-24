@@ -729,6 +729,30 @@ const SERVICES: SeedService[] = [
     taxSriCode: HEALTH_ZERO,
     selfPayAmount: '20.00',
   },
+  // AS-478. Los que piden los guiones de la evaluación (L03, L04) y la
+  // atención primaria de control: hasta hoy no existían. Precio de ejemplo,
+  // como los demás.
+  {
+    code: 'LAB-CREATININA',
+    name: 'Creatinina sérica',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '6.00',
+  },
+  {
+    code: 'LAB-ELECTROLITOS',
+    name: 'Electrolitos (sodio, potasio y cloro)',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '12.00',
+  },
+  {
+    code: 'LAB-MICROALBUMINURIA',
+    name: 'Microalbuminuria',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '15.00',
+  },
 
   // ── Imagen ───────────────────────────────────────────────────────────────
   {
@@ -1138,6 +1162,38 @@ const ANALYTES: SeedAnalyte[] = [
     allowedValues: null,
     ranges: [],
   },
+
+  // ── AS-478. Las determinaciones de los exámenes que ya se cobraban ──────
+  // FIXTURE DE DESARROLLO, sin fuente: el nombre y la unidad UCUM de cada
+  // una, y nada más. Sin rangos de referencia, sin LOINC: los pone el
+  // laboratorio de la clínica (un rango inventado marcaría resultados sanos
+  // como anormales).
+  ...(
+    [
+      ['TSH', 'TSH (hormona estimulante de la tiroides)', 'm[IU]/L', 2],
+      ['HBA1C', 'Hemoglobina glicosilada (HbA1c)', '%', 1],
+      ['COL-TOTAL', 'Colesterol total', 'mg/dL', 0],
+      ['COL-HDL', 'Colesterol HDL', 'mg/dL', 0],
+      ['COL-LDL', 'Colesterol LDL', 'mg/dL', 0],
+      ['TRIGLICERIDOS', 'Triglicéridos', 'mg/dL', 0],
+      ['UREA', 'Urea', 'mg/dL', 0],
+      ['CREATININA', 'Creatinina', 'mg/dL', 2],
+      ['ACIDO-URICO', 'Ácido úrico', 'mg/dL', 1],
+      ['SODIO', 'Sodio', 'mmol/L', 0],
+      ['POTASIO', 'Potasio', 'mmol/L', 1],
+      ['CLORO', 'Cloro', 'mmol/L', 0],
+      ['MICROALBUMINA', 'Microalbúmina en orina', 'mg/L', 1],
+    ] as const
+  ).map(([code, name, unit, decimals]): SeedAnalyte => ({
+    code,
+    name,
+    loincCode: null,
+    unit,
+    valueType: 'NUMERIC',
+    decimals,
+    allowedValues: null,
+    ranges: [],
+  })),
 ];
 
 /**
@@ -1164,7 +1220,7 @@ interface SeedExam {
    * opcional, sale en el RIDE, y no es condición para pedirlo. Se escribe en
    * el servicio sólo si no tiene ya uno.
    */
-  mspCode: string;
+  mspCode: string | null;
   /** En orden de impresión. */
   analyteCodes: string[];
 }
@@ -1182,6 +1238,11 @@ interface SeedExam {
  * nombre del laboratorio de referencia lo pone la clínica; inventarlo aquí
  * sería poner un dato falso con apariencia de configuración.
  */
+/** AS-478. The preparation the fixtures were first seeded with: a ficha that still says it was never edited. */
+const GENERIC_PREPARATION = 'Consulte la preparación con el laboratorio.';
+/** AS-478 (ronda final M3). Hours of fasting of the fixtures that need it. */
+const FIXTURE_FASTING: Readonly<Record<string, number>> = { 'LAB-PERFIL-LIPIDICO': 12, 'LAB-QUIMICA': 8 }; // prettier-ignore
+
 const EXAMS: SeedExam[] = [
   {
     name: 'Biometría hemática completa',
@@ -1267,6 +1328,104 @@ const EXAMS: SeedExam[] = [
     mspCode: '550123',
     analyteCodes: ['INFORME'],
   },
+  // AS-478. Los demás exámenes que la semilla ya cobraba, ahora ordenables:
+  // sin su ficha, el asistente oía «TSH» y no tenía qué ofrecer. FIXTURE DE
+  // DESARROLLO: sección del 010A, muestra y preparación genéricas, sin código
+  // MSP; la clínica los corrige en Servicios.
+  ...(
+    [
+      [
+        'LAB-TSH',
+        'TSH (hormona estimulante de la tiroides)',
+        'HORMONAS',
+        'Suero',
+        ['TSH'],
+      ],
+      [
+        'LAB-HBA1C',
+        'Hemoglobina glicosilada (HbA1c)',
+        'BIOQUÍMICA',
+        'Sangre total con EDTA',
+        ['HBA1C'],
+      ],
+      [
+        'LAB-PERFIL-LIPIDICO',
+        'Perfil lipídico',
+        'BIOQUÍMICA',
+        'Suero',
+        ['COL-TOTAL', 'COL-HDL', 'COL-LDL', 'TRIGLICERIDOS'],
+      ],
+      [
+        'LAB-QUIMICA',
+        'Química sanguínea (perfil básico)',
+        'BIOQUÍMICA',
+        'Suero',
+        ['GLU', 'UREA', 'CREATININA', 'ACIDO-URICO'],
+      ],
+      [
+        'LAB-COPROPARASITARIO',
+        'Coproparasitario',
+        'HECES',
+        'Heces',
+        ['INFORME'],
+      ],
+      [
+        'LAB-CREATININA',
+        'Creatinina sérica',
+        'BIOQUÍMICA',
+        'Suero',
+        ['CREATININA'],
+      ],
+      [
+        'LAB-ELECTROLITOS',
+        'Electrolitos (sodio, potasio y cloro)',
+        'BIOQUÍMICA',
+        'Suero',
+        ['SODIO', 'POTASIO', 'CLORO'],
+      ],
+      [
+        'LAB-MICROALBUMINURIA',
+        'Microalbuminuria',
+        'ORINA',
+        'Orina',
+        ['MICROALBUMINA'],
+      ],
+      [
+        'IMG-RX-SIMPLE',
+        'Radiografía simple (una proyección)',
+        'RAYOS X',
+        '',
+        ['INFORME'],
+      ],
+      [
+        'IMG-ECO-OBSTETRICA',
+        'Ecografía obstétrica',
+        'ECOGRAFÍA',
+        '',
+        ['INFORME'],
+      ],
+    ] as const
+  ).map(
+    ([
+      serviceCode,
+      name,
+      form010Section,
+      specimenType,
+      analyteCodes,
+    ]): SeedExam => ({
+      name,
+      form010Section,
+      specimenType,
+      // AS-478 (ronda final M3). FIXTURE DE DESARROLLO: el ayuno habitual
+      // del perfil lipídico (12 h) y de la química (8 h); la clínica lo corrige.
+      patientPreparation: FIXTURE_FASTING[serviceCode] ? `Ayuno de ${FIXTURE_FASTING[serviceCode]} horas. Puede beber agua. No suspenda su medicación sin indicación médica.` : GENERIC_PREPARATION, // prettier-ignore
+      turnaroundHours: 24,
+      fastingHours: FIXTURE_FASTING[serviceCode] ?? null,
+      serviceCode,
+      mspCode: null,
+      analyteCodes: [...analyteCodes],
+    }),
+  ),
 ];
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -1495,13 +1654,18 @@ async function ensureExam(
   tx: Client,
   exam: SeedExam,
   serviceId: string,
-): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE "service"
-       SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
-     WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
+  /** AS-478. `db:seed:exams` touches nothing of the service. */
+  touchService = true,
+): Promise<boolean> {
+  // AS-478. A fixture without its MSP code touches nothing of the service.
+  if (touchService && exam.mspCode !== null) {
+    await tx.$executeRaw`
+      UPDATE "service"
+         SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
+       WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
+  }
 
-  await tx.$executeRaw`
+  const inserted = await tx.$executeRaw`
     INSERT INTO "service_exam"
       ("service_id", "form_010_section", "specimen_type", "patient_preparation",
        "requires_fasting", "fasting_hours", "turnaround_hours", "updated_at")
@@ -1509,6 +1673,7 @@ async function ensureExam(
             ${exam.patientPreparation}, ${exam.fastingHours !== null},
             ${exam.fastingHours}::smallint, ${exam.turnaroundHours}, CURRENT_TIMESTAMP)
     ON CONFLICT ("service_id") DO NOTHING`;
+  return inserted > 0;
 }
 
 /** Links an analyte to an ordered service at its print position; an existing link is left as it is. */
@@ -1522,6 +1687,158 @@ async function ensureExamAnalyte(
     INSERT INTO "service_exam_analyte" ("service_id", "analyte_definition_id", "position")
     VALUES (${serviceId}::uuid, ${analyteId}::uuid, ${position})
     ON CONFLICT ("service_id", "analyte_definition_id") DO NOTHING`;
+}
+
+/**
+ * Analytes, their ranges, the exams and what each returns: created where
+ * missing, never overwritten. `seedBilling` calls it with the services it
+ * just made sure of; `seedExamCatalogue` (AS-478) with those already there.
+ */
+async function writeExams(
+  tx: Client,
+  serviceIdByCode: ReadonlyMap<string, string>,
+  /** AS-478. `db:seed:exams` leaves out what the base does not have; the whole seed never does. */
+  only: ReadonlySet<string> | null = null,
+): Promise<{
+  analytes: number;
+  ranges: number;
+  exams: number;
+  examAnalytes: number;
+}> {
+  const counts = { analytes: 0, ranges: 0, exams: 0, examAnalytes: 0 };
+  const analyteIdByCode = new Map<string, string>();
+  // AS-478 (ronda final M3). `db:seed:exams` creates only the analytes of
+  // the exams it creates now: nothing of an exam that exists is made again.
+  const existing = new Set((await tx.serviceExam.findMany({ where: { serviceId: { in: [...serviceIdByCode.values()] } }, select: { serviceId: true } })).map((row) => row.serviceId)); // prettier-ignore
+  const needed = new Set(EXAMS.filter((exam) => only?.has(exam.serviceCode) && !existing.has(serviceIdByCode.get(exam.serviceCode) ?? '')).flatMap((exam) => exam.analyteCodes)); // prettier-ignore
+  for (const analyte of ANALYTES) {
+    if (only !== null && !needed.has(analyte.code)) continue;
+    const analyteId = await ensureAnalyte(tx, analyte);
+    analyteIdByCode.set(analyte.code, analyteId);
+    counts.analytes += 1;
+
+    // AS-478 (revisión G5). `db:seed:exams` adds no range: the laboratory's.
+    if (only !== null) continue;
+    for (const range of analyte.ranges) {
+      await ensureRange(tx, analyteId, range);
+      counts.ranges += 1;
+    }
+  }
+
+  for (const exam of EXAMS) {
+    if (only !== null && !only.has(exam.serviceCode)) continue;
+    const serviceId = serviceIdByCode.get(exam.serviceCode);
+    if (!serviceId) {
+      throw new Error(
+        `El examen ${exam.serviceCode} no está en el catálogo de servicios`,
+      );
+    }
+
+    // ADR-013. The exam IS its service: a seed that drifted would give it
+    // another name than the one written here.
+    const seeded = SERVICES.find((each) => each.code === exam.serviceCode);
+    if (seeded?.name !== exam.name) {
+      throw new Error(
+        `El examen ${exam.serviceCode} se llama «${exam.name}» y su servicio «${seeded?.name}»`,
+      );
+    }
+
+    const created = await ensureExam(tx, exam, serviceId, only === null);
+    counts.exams += 1;
+    // AS-478 (ronda final M3). A fixture seeded before with no fast and the
+    // generic preparation —never edited— takes its fast, in its place.
+    if (!created && exam.fastingHours !== null) {
+      await tx.$executeRaw`
+        UPDATE "service_exam"
+           SET "requires_fasting" = true, "fasting_hours" = ${exam.fastingHours}::smallint,
+               "patient_preparation" = ${exam.patientPreparation}, "updated_at" = CURRENT_TIMESTAMP
+         WHERE "service_id" = ${serviceId}::uuid AND "requires_fasting" = false
+           AND "patient_preparation" = ${GENERIC_PREPARATION}`;
+    }
+    // AS-478 (revisiones G5, M3). An exam that already existed keeps the
+    // composition the clinic gave it: `db:seed:exams` links only new ones.
+    if (only !== null && !created) continue;
+
+    let position = 1;
+    for (const analyteCode of exam.analyteCodes) {
+      const analyteId = analyteIdByCode.get(analyteCode);
+      if (!analyteId) {
+        throw new Error(
+          `El examen ${exam.serviceCode} incluye el analito ${analyteCode}, que no se sembró`,
+        );
+      }
+      await ensureExamAnalyte(tx, serviceId, analyteId, position);
+      position += 1;
+      counts.examAnalytes += 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * AS-482. What the clinic's seed makes orderable to the assistant —its
+ * laboratory and imaging exams, as `orderableExams` reads them—, for the
+ * harness to measure the guiones against the catalogue the product has.
+ */
+export function seededOrderableExams(): {
+  code: string;
+  name: string;
+  category: 'LABORATORY' | 'IMAGING';
+}[] {
+  return EXAMS.flatMap((exam) => {
+    const kind = SERVICES.find((service) => service.code === exam.serviceCode)?.kind; // prettier-ignore
+    if (kind !== 'LAB_EXAM' && kind !== 'IMAGING') return [];
+    return [{ code: exam.serviceCode, name: exam.name, category: kind === 'LAB_EXAM' ? ('LABORATORY' as const) : ('IMAGING' as const) }]; // prettier-ignore
+  });
+}
+
+/**
+ * AS-478. The seeded services of laboratory and imaging that are not exams:
+ * empty, or the assistant hears one and has nothing to offer. For the test.
+ */
+export function servicesWithoutExam(): string[] {
+  const exams = new Set(EXAMS.map((exam) => exam.serviceCode));
+  return SERVICES.filter(
+    (service) =>
+      (service.kind === 'LAB_EXAM' || service.kind === 'IMAGING') &&
+      !exams.has(service.code),
+  ).map((service) => service.code);
+}
+
+/**
+ * AS-478. `pnpm db:seed:exams`: ONLY the analytes and the exams, on the
+ * services already in the base —no tax, payer, service nor price is
+ * touched—. Same rule as the whole seed: what is missing is created, nothing
+ * is overwritten. A seeded exam whose service the base does not have, or
+ * that the clinic renamed, is skipped and said.
+ */
+export async function seedExamCatalogue(prisma: PrismaClient): Promise<void> {
+  const codes = EXAMS.map((exam) => exam.serviceCode);
+  const before = await prisma.serviceExam.count();
+  const found = await prisma.service.findMany({
+    where: { code: { in: codes } },
+    select: { id: true, code: true, name: true },
+  });
+  // The clinic's own: a service it renamed is its own exam, never seeded over.
+  const usable = found.filter((row) => SERVICES.find((each) => each.code === row.code)?.name === row.name); // prettier-ignore
+  const left = codes.filter((code) => !usable.some((row) => row.code === code));
+  const counts = await prisma.$transaction(
+    (tx) =>
+      writeExams(
+        tx,
+        new Map(usable.map((row) => [row.code, row.id])),
+        new Set(usable.map((row) => row.code)),
+      ),
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+  const after = await prisma.serviceExam.count();
+  console.log(
+    `Catálogo de exámenes: ${counts.exams} exámenes y ${counts.analytes} determinaciones garantizados; ` +
+      `${after - before} fichas de examen nuevas. Nada más se tocó.` +
+      (left.length > 0
+        ? `\n  Sin sembrar, porque la base no tiene el servicio o la clínica lo renombró: ${left.join(', ')}.`
+        : ''),
+  );
 }
 
 /**
@@ -1646,51 +1963,7 @@ export async function seedBilling(prisma: PrismaClient): Promise<void> {
       }
 
       // 6. Analitos, rangos, exámenes y su composición.
-      const analyteIdByCode = new Map<string, string>();
-      for (const analyte of ANALYTES) {
-        const analyteId = await ensureAnalyte(tx, analyte);
-        analyteIdByCode.set(analyte.code, analyteId);
-        counts.analytes += 1;
-
-        for (const range of analyte.ranges) {
-          await ensureRange(tx, analyteId, range);
-          counts.ranges += 1;
-        }
-      }
-
-      for (const exam of EXAMS) {
-        const serviceId = serviceIdByCode.get(exam.serviceCode);
-        if (!serviceId) {
-          throw new Error(
-            `El examen ${exam.serviceCode} no está en el catálogo de servicios`,
-          );
-        }
-
-        // ADR-013. The exam IS its service: a seed that drifted would give it
-        // another name than the one written here.
-        const seeded = SERVICES.find((each) => each.code === exam.serviceCode);
-        if (seeded?.name !== exam.name) {
-          throw new Error(
-            `El examen ${exam.serviceCode} se llama «${exam.name}» y su servicio «${seeded?.name}»`,
-          );
-        }
-
-        await ensureExam(tx, exam, serviceId);
-        counts.exams += 1;
-
-        let position = 1;
-        for (const analyteCode of exam.analyteCodes) {
-          const analyteId = analyteIdByCode.get(analyteCode);
-          if (!analyteId) {
-            throw new Error(
-              `El examen ${exam.serviceCode} incluye el analito ${analyteCode}, que no se sembró`,
-            );
-          }
-          await ensureExamAnalyte(tx, serviceId, analyteId, position);
-          position += 1;
-          counts.examAnalytes += 1;
-        }
-      }
+      Object.assign(counts, await writeExams(tx, serviceIdByCode));
     },
     // Son ~200 sentencias pequeñas; los 5 s por defecto se quedan cortos en un
     // portátil cargado y la siembra abortaría a medias.
@@ -1744,5 +2017,16 @@ async function main(): Promise<void> {
 // Sólo cuando se invoca directamente, para que importar `seedBilling` desde
 // `seed.mts` o desde una prueba no siembre la base al cargar el módulo.
 if (process.argv[1]?.endsWith('seed-billing.mts')) {
-  await main();
+  if (process.argv.includes('--solo-examenes')) {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    });
+    try {
+      await seedExamCatalogue(prisma);
+    } finally {
+      await prisma.$disconnect();
+    }
+  } else {
+    await main();
+  }
 }

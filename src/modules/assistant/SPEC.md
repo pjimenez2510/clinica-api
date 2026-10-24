@@ -4327,6 +4327,190 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > ¿el teléfono se apaga?». Lo ya oído queda en el servidor; esto evita la
   > pausa y, si ocurre, dice qué hacer.
 
+### 73. La IA de la consulta, validada de punta a punta (23-10-2026, P1, P2, P5)
+
+> Dos consultas de prueba con Lucía Lucía Andrade (22-10-2026): la receta
+> salió sin la levotiroxina, Exámenes dijo «Sin exámenes nuevos» con la TSH
+> pedida y el motivo quedó vacío porque el reconocedor perdió la respuesta
+> de la paciente. Plan `fix/ia-consulta-completa`.
+
+- **AS-476** _(enmienda AS-063; reescrito tras cuatro rondas de revisión
+  clínica)_ — SI la frase que el modelo copió para una línea de la receta
+  abarca más de una oración de la nota, ENTONCES el sistema DEBERÁ creerla
+  por la oración que nombra el medicamento SOLO SI cada otra oración de la
+  copia es ENTERA una de una lista cerrada de cómo se toma o de que sigue
+  —sin cifra, sin otro medicamento, sin condición: «Tomar solo
+  paracetamol», «Tomar cada 12 horas» y «Tomar en caso de fiebre» no lo
+  son— («Tratamiento
+  continuo sin suspender.», «Tomar con comida.», «En ayunas.», «No la
+  suspenda.», «No olvidar la levotiroxina.») y ninguna oración de la copia
+  dice algo negativo (una negación, «suspend…», «retir…», «cancel…»,
+  «dej…», «descart…», «olvid…», «evit…», «mejor», «ese/esa», «nunca»,
+  «nada», o las de AS-063); si no, NO DEBERÁ proponerse, como antes. Cada
+  campo DEBERÁ respaldarlo esa oración (AS-063 G2). Una copia de varias
+  oraciones para un **problema** o un **examen** sigue sin respaldar nada.
+  «sin suspender», «no la suspenda», «sin interrumpir», «no deje de tomar»,
+  «no olvide», «nunca suspender», «no se debe suspender» y «sin falta» NO
+  DEBERÁN contar como negación (no si sigue «ni»: «no suspenda ni tome…»).
+  Además, en la oración del medicamento o del problema DEBERÁ contar la
+  negación de su cláusula, antes de su nombre o justo después de él (tras
+  cifras y unidades: «ibuprofeno 400 mg no», «neumonía … descartada»); una
+  coma corta la cláusula solo tras una subordinada («Si no mejora,
+  paracetamol…», «Por alergia a penicilina, azitromicina…») o tras una
+  negación que ya tiene su objeto; los dos puntos no la cortan («Suspender:
+  ibuprofeno…»), y una negación que quedó colgando la sigue gobernando («Se
+  descarta, por clínica, neumonía»). Esto solo puede quitar propuestas
+  respecto de la regla de AS-028/AS-063, nunca añadirlas. Y la receta NO
+  DEBERÁ proponer una línea cuya oración diga cualquier palabra de
+  retirada o negación («Ibuprofeno: se suspende.», «…, pero lo
+  suspendemos.», «…, contraindicado.», «Si no mejora, paracetamol…»),
+  aunque sea de otra cláusula: conservador, el médico la escribe (ronda
+  final).
+
+  > En la consulta, el modelo copió «Levotiroxina 50 mcg tabletas, una
+  > tableta al día … antes del desayuno. Tratamiento continuo sin
+  > suspender.»: ninguna oración tenía las dos y la línea se perdía entera.
+  > Las revisiones mostraron que cualquier regla abierta («creer salvo que
+  > otra oración retire») dejaba pasar retiradas dichas de otro modo
+  > («Contraindicado por su gastritis», «Cambiamos a paracetamol»): por eso
+  > la lista es cerrada y falla hacia no proponer.
+
+- **AS-477** _(enmienda AS-465)_ — La barrera de AS-103 NO DEBERÁ tener por
+  examen previo ni por «para después» el que la oración pide hoy para
+  hacerse **previo a** la cita, la consulta o el control («Se solicita
+  examen de sangre TSH de control previo a la cita»), como «antes de la
+  próxima cita»; «TSH previa normal», «trae TSH previa» y «en la próxima
+  cita» siguen descartándose. «previo a / antes de la cita» solo cuenta
+  como pedido de hoy en una cláusula que pide el examen y no tiene negación
+  ni resultado: «Se solicita TSH y no se repite la glucosa previa a la
+  cita», «…, la TSH previa a la consulta salió alta» y «…, el hemograma
+  previo a la cita estaba normal» no piden ese examen (ronda final, G3).
+
+- **AS-478** — La semilla de facturación DEBERÁ dar ficha de examen
+  (`service_exam`) y determinaciones a todo servicio de laboratorio o imagen
+  que siembra —también LAB-TSH, LAB-HBA1C, LAB-PERFIL-LIPIDICO, LAB-QUIMICA,
+  LAB-COPROPARASITARIO, IMG-RX-SIMPLE e IMG-ECO-OBSTETRICA—, de modo que
+  todos sean ordenables y el asistente pueda ofrecerlos. Una prueba DEBERÁ
+  fallar si un servicio de laboratorio o imagen sembrado no tiene su
+  examen. `pnpm db:seed:exams` DEBERÁ sembrar solo las determinaciones y las
+  fichas de examen, con la misma regla de la semilla (se crea lo que falta,
+  nada se sobreescribe), sin tocar impuestos, pagadores, prestaciones ni
+  precios. Las determinaciones nuevas NO DEBERÁN llevar rangos de
+  referencia ni código LOINC ni MSP inventados: los pone el laboratorio.
+  `db:seed:exams` NO DEBERÁ añadir determinaciones a un examen que ya
+  existía, ni reponer su código MSP, ni crear rangos (revisiones G5, M3,
+  M4); omite y nombra el servicio que la base no tiene o que la clínica
+  renombró; y solo crea las determinaciones de los exámenes que crea. El
+  perfil lipídico pide 12 h de ayuno y la química 8 h (fixture de
+  desarrollo); una ficha sembrada antes sin ayuno y con la preparación
+  genérica, nunca editada, se pone al día en su sitio (ronda final, M3).
+
+- **AS-479** _(solo interfaz; enmienda AS-107 y AS-465)_ — CUANDO una
+  lectura de Exámenes no proponga ninguno nuevo, el aviso DEBERÁ decir lo
+  que pasó: con exámenes oídos que no quedaron respaldados (`dropped`: la
+  nota no los pide hoy, los niega o no dice esa frase), «El asistente oyó
+  exámenes, pero la nota no los pide para hoy o no los respalda. Revise el
+  plan de la nota.»; con propuestas sin decidir a la vista, la de AS-465; y
+  «El asistente no encontró exámenes pedidos con su frase» solo cuando no
+  oyó ninguno. Y CUANDO la lectura proponga exámenes que el catálogo no
+  tiene, el aviso DEBERÁ decirlo aparte: «Se oyó «TSH», pero no está en el
+  catálogo de la clínica: pídalo usted si lo tiene con otro nombre.»
+  (ronda final, M4). Una línea sin candidatos DEBERÁ decir que el examen no está
+  en el catálogo de la sede.
+
+- **AS-480** _(enmienda AS-086, AS-470 y D-292 §1)_ — El borrador de la
+  nota DEBERÁ recibir, después de la conversación y antes de la ficha,
+  entre `<preparacion>` y `</preparacion>`, lo oído en la escucha de la
+  preparación (Signos) de la misma atención, cada línea con su marcador
+  (`[P1]`, `[P2]`…), seudonimizado con la conversación; sin escucha de la
+  preparación, el texto DEBERÁ ser el de antes. La instrucción
+  (`c2-draft-8`) DEBERÁ decir que eso solo sirve para el motivo de consulta
+  —en tercera persona, «Control de la tiroides»— cuando la conversación no
+  dice otro, y que los signos de allí no se escriben. Una frase que cita un
+  marcador `P` DEBERÁ conservarse solo en «Motivo de consulta»
+  (`motivoConsulta`), marcada como oída en Signos (`heardIn: preparation`,
+  sin minuto de la conversación); en otra sección DEBERÁ descartarse; y
+  DEBERÁ ser «Nadie lo dijo» si lleva una cifra —también en palabras:
+  «ciento doce sobre setenta»—, si alguna de sus palabras de cinco letras o
+  más (salvo «control», «consulta», «chequeo»…) no está en su línea, o si
+  dice algo que solo la ficha dice (AS-472) (revisiones del 23-10-2026).
+
+- **AS-481** _(enmienda AS-036 y AS-466)_ — Las líneas y los campos libres
+  de la receta que se muestran DEBERÁN ser de la misma lectura: la última
+  que guardó alguno de ellos. Una lectura nueva reemplaza en pantalla lo no
+  decidido de la anterior; lo anterior queda en la tabla (AS-036).
+  Confirmar, enlazar y guardar los campos DEBERÁN usar esa misma lectura:
+  una línea que la pantalla ya no muestra no se confirma (revisión G4).
+  Lo ya decidido (aceptado, aceptado con cambios) de lecturas anteriores
+  DEBERÁ seguir a la vista, y la lectura nueva NO DEBERÁ volver a proponer
+  ese medicamento ni ese campo mientras su receta siga viva (ronda
+  final, M1).
+
+- **AS-482** _(arnés, enmienda AS-330)_ — La corrida de libretos con
+  `--set-libretos guiones` DEBERÁ medir los nueve guiones de demostración de
+  `clinica-docs/evaluacion/kit/demo/` (L02, L03, L04, L08, L10, L11, L12,
+  L13, L16), cada uno limpio —el diálogo del guion— y ruidoso —respuestas
+  perdidas, frases partidas y palabras mal oídas («TCH», «legotiroxina»,
+  «50 gramos»)—, con lo esperado de su lista «Después de escuchar»; y el
+  borrador del arnés DEBERÁ recibir la preparación como el producto
+  (AS-480). `--sin-juez` DEBERÁ correr sin juez y dejar los hechos sin
+  puntuar.
+
+- **AS-483** _(enmienda AS-462)_ — En el tramo de la impresión, «no»
+  seguido de «controlada» o «compensada» (y sus formas) NO DEBERÁ contar
+  como negación: es el estado que la impresión nombra («hipertensión
+  arterial no controlada»); cualquier otro «no» y las demás señales siguen
+  dudándola. Los dos puntos NO DEBERÁN cortar el tramo: «Neumonía: hay que
+  descartarla» y «dermatitis de contacto: … lo más probable es que sea el
+  detergente» siguen en ámbar (revisiones del 23-10-2026: cortar en los dos
+  puntos dejaba pasar lo descartado).
+
+  > En la validación con los guiones (23-10-2026), L03 y L04 dejaban en
+  > ámbar la impresión «no controlada» que el médico dijo bien. L10 queda
+  > en ámbar, aceptado.
+
+- **AS-484** _(enmienda AS-466; acotado tras las revisiones)_ — NO DEBERÁ
+  proponerse como «Recomendaciones no farmacológicas» una oración que pide
+  un examen («se solicita», «solicito», «examen», «laboratorio»), habla del
+  certificado o fija la próxima visita («Control en 3 meses», «control a
+  las 72 horas», «control con los resultados», «control si…», «la próxima
+  cita»); el control que hace el propio paciente («control en casa de la
+  presión») sigue siendo recomendación. Los «Signos de alarma» NO DEBERÁN
+  filtrarse por esta regla: cada filtro probado perdía signos reales
+  («Con fiebre…, no espere al control en 3 días, venga al hospital»).
+
+- **AS-485** _(enmienda AS-389)_ — Una respuesta que dice «ninguno»,
+  «ninguna» o «nada» («No, a ninguno.») DEBERÁ respaldar «Sin alergias
+  conocidas» cuando la última pregunta de la línea anterior es la general
+  sobre alergias, aunque el médico añada después de ella, sin preguntar,
+  cuáles le preocupan («Se lo pregunto especialmente por la penicilina»); un
+  «No.» a secas tras eso sigue sin respaldarlo, y tampoco si después vino
+  otra pregunta. Y lo dicho después que vuelve a negar todas las alergias
+  («…y no es alérgico a ningún medicamento») NO DEBERÁ retirarla, salvo que
+  esa oración la acote o nombre una reacción («…, solo a la penicilina»,
+  «pero la amoxicilina le dio ronchas»).
+
+  > Guion L02 (23-10-2026): el resumen del médico retiraba el «No, a
+  > ninguno» del paciente.
+
+- **Revisión clínica, rondas 2 a 4 (23-10-2026), sobre AS-480 y AS-485** —
+  DEBERÁ cumplirse además:
+  - AS-480: el motivo oído en Signos se cree solo si cada palabra con
+    contenido —también las cortas y las siglas: «HTA», «tos»— está en su
+    línea («me duele» vale por «dolor»), y solo de una oración del propio
+    paciente: no una pregunta de enfermería («¿Tiene dolor de cabeza?»), no
+    negada («Fiebre no tengo»), no de otra persona («Mi hermana viene a
+    control de embarazo, yo la acompaño») y, con hablante etiquetado, del
+    paciente (ronda final, G4).
+  - AS-485: entre la pregunta general y «No, a ninguno» solo puede haber la
+    aclaración del propio médico («Se lo pregunto…»); cualquier otra
+    respuesta («Al diclofenaco.», «La sulfa, doctor.») la deja fuera, y una
+    reacción dicha después —no en una pregunta— la retira («me dio asma»,
+    «me salieron manchas», «se me cerró la garganta», «me pica», «me pongo
+    rojo», «me hace mal», «A la penicilina sí»).
+
+---
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |

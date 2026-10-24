@@ -68,11 +68,11 @@ proveedor. El orden de los proveedores rota con cada caso. Un proveedor no
 disponible se reintenta hasta `--intentos` veces; todos los intentos cuentan
 en la tasa de error.
 
-| Tarea | Casos | Brazos | Métricas |
-|---|---|---|---|
-| CIE-10 por problema | `cie10-propios.json` + CodiEsp-X (frases de diagnóstico) | A, D | acierto@1, R@5, categoría@1, códigos inexistentes mostrados |
-| Receta dictada | `receta.json` | A, D | acierto y F1 por campo (principio activo, forma, concentración, dosis, vía, frecuencia, duración), fuera del CNMB |
-| Nota de la consulta | `nota.json` | una | secciones fuera de plantilla y frases sin línea (sin modelo); hechos omitidos y frases sin respaldo (juez) |
+| Tarea               | Casos                                                    | Brazos | Métricas                                                                                                          |
+| ------------------- | -------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| CIE-10 por problema | `cie10-propios.json` + CodiEsp-X (frases de diagnóstico) | A, D   | acierto@1, R@5, categoría@1, códigos inexistentes mostrados                                                       |
+| Receta dictada      | `receta.json`                                            | A, D   | acierto y F1 por campo (principio activo, forma, concentración, dosis, vía, frecuencia, duración), fuera del CNMB |
+| Nota de la consulta | `nota.json`                                              | una    | secciones fuera de plantilla y frases sin línea (sin modelo); hechos omitidos y frases sin respaldo (juez)        |
 
 - **A** — sin catálogo: el modelo escribe de memoria y nada lo comprueba.
 - **D** — se buscan candidatos en la CIE-10 OMS o en el CNMB del repositorio
@@ -201,9 +201,8 @@ Cada corrida escribe `resultados/<fecha>-<etiqueta>/` (EV-7):
 ## Fuentes
 
 - **CodiEsp** — Miranda-Escalada A., Gonzalez-Agirre A., Armengol-Estapé J.,
-  Krallinger M. *Overview of automatic clinical coding: annotations, guidelines,
-  and solutions for non-English clinical cases at CodiEsp track of CLEF eHealth
-  2020.* Corpus en Zenodo, registro 3837305, licencia **CC BY 4.0**. Se lee de
+  Krallinger M. _Overview of automatic clinical coding: annotations, guidelines,
+  and solutions for non-English clinical cases at CodiEsp track of CLEF eHealth 2020._ Corpus en Zenodo, registro 3837305, licencia **CC BY 4.0**. Se lee de
   su carpeta `train_dev` (`--codiesp`) y no se versiona aquí; los resultados
   guardan su SHA-256 y los códigos, no sus frases. El arnés sólo acepta
   los dos TSV de anotaciones de train+dev cuya SHA-256 está fijada en
@@ -228,3 +227,24 @@ coloquialismos propuestos, los repetidos y las ideas dichas dos veces, los signo
 con verbo genérico, las emergencias perdidas y las frases en la sección
 equivocada. D-290 dio a Gemini 4,48 USD en total para una sola corrida
 (19 llamadas, 0,038 USD); desde entonces el arnés vuelve al tope de D-241.
+
+## Los guiones de demostración (AS-482)
+
+`eval/casos/guiones/` tiene los nueve guiones de `clinica-docs/evaluacion/kit/demo/`
+(L02, L03, L04, L08, L10, L11, L12, L13 con Lucía, L16) como libretos: el diálogo
+del guion con quién habla, y una copia **con ruido** (`-ruido`) que pierde la
+respuesta a «¿qué le trae?» y una de cada dos respuestas cortas, parte las
+líneas largas en una coma y oye mal «TSH», «levotiroxina», «microgramos» y los
+nombres de los medicamentos (`libretos/guiones.ts`). Lo esperado es el del
+libreto del mismo caso, con los códigos de examen de la semilla de la clínica,
+y se mide contra el catálogo de exámenes que la semilla deja ordenable. Se
+regeneran con `node --experimental-transform-types --import ./eval/register.mjs eval/libretos/write-guiones.ts`.
+
+```bash
+pnpm eval -- --tareas libretos --set-libretos guiones --proveedores gemini --brazos D --sin-juez --revision /tmp/guiones
+```
+
+`--sin-juez` no llama al juez (los hechos quedan sin puntuar) y `--revision`
+escribe, fuera del repositorio, la nota, la receta, los consejos, los exámenes
+oídos y lo demás de cada guion para compararlo a mano con su lista «Después de
+escuchar».

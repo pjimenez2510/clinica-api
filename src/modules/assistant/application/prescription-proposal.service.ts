@@ -71,11 +71,7 @@ import {
   type ProposedFields,
   type UnsaidField,
 } from '../domain/prescription-reading';
-import {
-  carriesAnIdentifier,
-  currentReading,
-  locateQuote,
-} from '../domain/problem-coding';
+import { carriesAnIdentifier, locateQuote } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
 import {
@@ -491,7 +487,7 @@ export class PrescriptionProposalService {
     requester: ProposalRequester,
   ): Promise<ConfirmedLine[]> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const { items: stored } = await this.latestReading(encounter.id, writer(requester)); // prettier-ignore
     const shown = await this.shownOf(encounter, stored);
     const wanted = [...new Set(input.suggestionIds)];
     const picked = wanted.map((id) => shown.find((each) => each.id === id));
@@ -566,7 +562,7 @@ export class PrescriptionProposalService {
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const { items: stored } = await this.latestReading(encounter.id, writer(requester)); // prettier-ignore
     const fields = await this.adviceSaved(encounter, input.prescriptionId, input.advice ?? [], requester); // prettier-ignore
     // Everything is checked before anything is written: one link that cannot
     // be made leaves none made (reviews of 12-10-2026).
@@ -623,7 +619,7 @@ export class PrescriptionProposalService {
   ): Promise<{ suggestionId: string; text: string }[]> {
     if (ids.length === 0) return [];
     if (new Set(ids).size !== ids.length) throw new SuggestionInvalidError('advice'); // prettier-ignore
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-advice'); // prettier-ignore
+    const { advised: stored } = await this.latestReading(encounter.id, writer(requester)); // prettier-ignore
     const shown = await this.shownAdviceOf(encounter, stored);
     const written = await this.prescribing.prescriptionAdvice(encounter.id, prescriptionId); // prettier-ignore
     return ids.map((suggestionId) => {
@@ -663,17 +659,10 @@ export class PrescriptionProposalService {
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     // Read with the sites where the requester reads the history (AS-076).
-    const stored = await this.suggestions.ofEncounter(
-      encounter.id,
-      { userId: requester.userId, sites: requester.readSites },
-      'prescription-item',
-    );
-    const shown = await this.shownOf(encounter, stored);
+    const { items, advised } = await this.latestReading(encounter.id, { userId: requester.userId, sites: requester.readSites }); // prettier-ignore
+    const shown = await this.shownOf(encounter, items);
     const proposals = shown.map(proposalOf);
-    const advice = await this.shownAdviceOf(
-      encounter,
-      await this.suggestions.ofEncounter(encounter.id, { userId: requester.userId, sites: requester.readSites }, 'prescription-advice'), // prettier-ignore
-    );
+    const advice = await this.shownAdviceOf(encounter, advised);
     const check = await this.allergyCheckOf(
       encounter,
       proposals.flatMap((each) => (each.medicine ? [each.medicine.conceptId] : [])), // prettier-ignore
@@ -735,6 +724,47 @@ export class PrescriptionProposalService {
   }
 
   /**
+   * AS-481. The lines and the free fields of ONE reading —the latest that
+   * kept any of them—, the same for the screen and for every route that acts
+   * on what it shows (revisión clínica G4).
+   */
+  private async latestReading(
+    encounterId: string,
+    scope: Parameters<SuggestionService['ofEncounter']>[1],
+  ): Promise<{ items: SuggestionView[]; advised: SuggestionView[] }> {
+    const [items, advised] = await Promise.all([
+      this.suggestions.ofEncounter(encounterId, scope, 'prescription-item'),
+      this.suggestions.ofEncounter(encounterId, scope, 'prescription-advice'),
+    ]);
+    const latest = [...items, ...advised].reduce<SuggestionView | null>((last, each) => (last === null || each.proposedAt > last.proposedAt ? each : last), null); // prettier-ignore
+    // Ronda final (M1). A newer reading replaces only what was undecided:
+    // what the physician accepted stays —while its own receta is live— and
+    // is not proposed again.
+    const medicineOf = (each: SuggestionView) => (each.proposal as { medicine?: { code?: string } | null; text?: string }).medicine?.code ?? `text:${String((each.proposal as { text?: unknown }).text)}`; // prettier-ignore
+    const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
+    // Its own receta still live (of this attention, not discarded).
+    const receta = new Map<string, boolean>();
+    for (const each of [...items, ...advised]) {
+      const id = each.record?.kind === 'prescription' ? each.record.id : null;
+      if (id !== null && !receta.has(id)) receta.set(id, (await this.prescribing.prescriptionAdvice(encounterId, id)) !== null); // prettier-ignore
+    }
+    const stillThere = (each: SuggestionView) => each.record?.kind === 'prescription' && receta.get(each.record.id) === true; // prettier-ignore
+    const of = (
+      stored: readonly SuggestionView[],
+      same: (a: SuggestionView, b: SuggestionView) => boolean,
+    ) => {
+      // prettier-ignore
+      const decided = stored.filter((each) => each.aiRunId !== latest?.aiRunId && each.status !== 'PROPOSED' && each.status !== 'DISCARDED' && stillThere(each)); // prettier-ignore
+      const fresh = stored.filter((each) => each.aiRunId === latest?.aiRunId && !(each.status === 'PROPOSED' && decided.some((done) => same(done, each)))); // prettier-ignore
+      return [...decided, ...fresh];
+    };
+    return {
+      items: of(items, (a, b) => medicineOf(a) === medicineOf(b)),
+      advised: of(advised, (a, b) => fieldOf(a) === fieldOf(b)),
+    };
+  }
+
+  /**
    * AS-466. The fields of the latest reading, less the discarded, whose
    * phrases the note still says — every one of them, as AS-072.
    */
@@ -744,10 +774,13 @@ export class PrescriptionProposalService {
   ): Promise<SuggestionView[]> {
     const sections: NoteSectionText[] =
       (await this.context.consultationNote(encounter.id))?.sections ?? [];
-    return currentReading(stored).filter((suggestion) => {
-      const { quotes } = adviceOf(suggestion);
-      return quotes.length > 0 && quotes.every(({ quote }) => locateQuote(quote, sections) !== null); // prettier-ignore
-    });
+    // `latestReading` already chose the reading (and kept what was decided).
+    return stored
+      .filter((each) => each.status !== 'DISCARDED')
+      .filter((suggestion) => {
+        const { quotes } = adviceOf(suggestion);
+        return quotes.length > 0 && quotes.every(({ quote }) => locateQuote(quote, sections) !== null); // prettier-ignore
+      });
   }
 
   /**
@@ -760,10 +793,14 @@ export class PrescriptionProposalService {
   ): Promise<SuggestionView[]> {
     const sections: NoteSectionText[] =
       (await this.context.consultationNote(encounter.id))?.sections ?? [];
-    return currentReading(stored).filter((suggestion) => {
-      const { quote } = suggestion.proposal as { quote?: unknown };
-      return typeof quote === 'string' && locateQuote(quote, sections) !== null;
-    });
+    return stored
+      .filter((each) => each.status !== 'DISCARDED')
+      .filter((suggestion) => {
+        const { quote } = suggestion.proposal as { quote?: unknown };
+        return (
+          typeof quote === 'string' && locateQuote(quote, sections) !== null
+        );
+      });
   }
 
   /**

@@ -112,12 +112,13 @@ const NOT_TODAY: readonly RegExp[] = [
 ];
 
 /**
- * AS-465. «…para realizarse unos días antes de la próxima cita»: asked today,
- * to be done before the next visit. Not the later visit of `NOT_TODAY`, which
+ * AS-465, AS-477. «…para realizarse unos días antes de la próxima cita»,
+ * «…de control previo a la cita»: asked today, to be done before the next
+ * visit. Not the later visit of `NOT_TODAY`, which
  * leaves the exam for then («en el próximo control»).
  */
 const BEFORE_NEXT_VISIT =
-  /\bantes (?:de la|del|de el) (?:proxima|proximo|siguiente) (?:consulta|cita|visita|control)\b/g;
+  /\b(?:antes (?:de la|del|de el)|previ[oa]s? (?:a la|al|a el)) (?:(?:proxima|proximo|siguiente) )?(?:consulta|cita|visita|control)\b/g;
 /**
  * AS-465 (revisión clínica). A maybe for later: «veremos si», «se valorará»,
  * «según evolución», «si reaparece». Only where the sentence does not ask
@@ -130,6 +131,9 @@ const MAYBE_LATER: readonly RegExp[] = [
   /\bsegun (?:evolucion|resultados?|respuesta)\b/,
   /\bsi reaparece\b/,
 ];
+/** AS-477 (ronda final). A result told: the exam is a past one. Folded. */
+const RESULT_SAID =
+  /\b(?:salio|estaba|esta|resulto|reporto|reporta|fue|dio|tuvo|trajo|trae|normal|alto|alta|bajo|baja)\b/;
 /** AS-465 (revisión clínica). The sentence asks for the exam today. */
 const ASKS_TODAY =
   /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
@@ -168,20 +172,32 @@ export function deniedIn(
   const folded = foldText(sentence);
   // AS-465. «antes de la próxima cita» is today's only when the sentence
   // asks for it.
-  const asks = ASKS_TODAY.test(folded);
-  const today = asks ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded;
+  // AS-465, AS-477 (ronda final, G3). «antes de / previo a la cita» is
+  // today's only in a clause that itself asks for it («…, hacerla antes del
+  // próximo control») and has no negation nor a result («no se repite la
+  // glucosa previa a la cita», «la TSH previa a la consulta salió alta»).
+  const today = folded
+    .split(/([,;:])/)
+    .map((clause) =>
+      ASKS_TODAY.test(clause) &&
+      !/\b(?:no|ni|sin|nunca)\b/.test(clause) &&
+      !RESULT_SAID.test(clause)
+        ? clause.replace(BEFORE_NEXT_VISIT, ' ')
+        : clause,
+    ) // prettier-ignore
+    .join('');
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
-    .find((words) => words.length >= 3 && folded.includes(words));
-  const at = focus ? folded.indexOf(focus) : -1;
+    .find((words) => words.length >= 3 && today.includes(words));
+  const at = focus ? today.indexOf(focus) : -1;
   const from = at < 0 ? 0 : at;
-  const to = at < 0 ? folded.length : at + focus!.length;
-  const start = Math.max(...[',', ':', ';'].map((mark) => folded.lastIndexOf(mark, from - 1))) + 1; // prettier-ignore
+  const to = at < 0 ? today.length : at + focus!.length;
+  const start = Math.max(...[',', ':', ';'].map((mark) => today.lastIndexOf(mark, from - 1))) + 1; // prettier-ignore
   const ends = [',', ':', ';']
-    .map((mark) => folded.indexOf(mark, to))
+    .map((mark) => today.indexOf(mark, to))
     .filter((index) => index >= 0);
-  const clause = folded.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
+  const clause = today.slice(start, ends.length > 0 ? Math.min(...ends) : undefined); // prettier-ignore
   // AS-465 (cuarta revisión). A maybe for later anywhere in the sentence
   // drops the exam, forgiven only when its own clause asks for it today:
   // «Se solicita urocultivo, se valorará con el resultado» keeps it;
@@ -196,6 +212,7 @@ function locatedAsking(
   sections: readonly { key: string; text: string }[],
   named?: string,
 ): ReturnType<typeof locateQuote> {
+  // Ronda 4: a copy of several sentences backs nothing, as on main.
   const located = locateQuote(quote, sections);
   return located && !deniedIn(located.sentence, quote, named) ? located : null;
 }

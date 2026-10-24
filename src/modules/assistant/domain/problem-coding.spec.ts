@@ -373,3 +373,68 @@ describe('followUpOccurrence — second review (AS-463)', () => {
     expect(occurrence('DIABETES MELLITUS', 'Diabetes mellitus.', 'Control de diabetes y dolor de garganta')).toBe('SUBSEQUENT'); // prettier-ignore
   });
 });
+
+describe('a problem quoted with more than its sentence (AS-476)', () => {
+  it('AS-476 (ronda 4) a copy of several sentences backs no problem, as on main', () => {
+    const plan = [{ key: 'planTratamiento', text: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg, una tableta al día.' }]; // prettier-ignore
+    const { kept } = backedProblems({
+      named: [{ problem: 'Hipotiroidismo', quote: plan[0]!.text, codes: [] }],
+      cleared: plan[0]!.text,
+      sections: plan,
+      restore: (text) => text,
+    });
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('a problem the same copy rules out (AS-476, revisión clínica G2, M1)', () => {
+  it('AS-476 a problem ruled out in a sentence of the copy is not proposed; the one asserted beside it is', () => {
+    const plan = [{ key: 'planTratamiento', text: 'Se descarta infección de vías urinarias. Infección respiratoria alta.' }]; // prettier-ignore
+    const quote = plan[0]!.text;
+    const { kept } = backedProblems({
+      named: [
+        { problem: 'Infección de vías urinarias', quote, codes: [] },
+        { problem: 'Infección respiratoria alta', quote, codes: [] },
+      ],
+      cleared: quote,
+      sections: plan,
+      restore: (text) => text,
+    });
+
+    // Ronda 3: a copy with a sentence that rules anything out backs nothing,
+    // as on main; the physician codes the other by hand.
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('ronda 2: a problem the copy or its own sentence rules out (AS-476)', () => {
+  const propose = (text: string, problem: string) =>
+    backedProblems({ named: [{ problem, quote: text, codes: [] }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-476 ruled out in another sentence (by any word or by the verb alone), or in its own, is not proposed', () => {
+    expect(propose('Probable infección de vías urinarias. Se descarta infección urinaria con el EMO.', 'Infección de vías urinarias')).toEqual([]); // prettier-ignore
+    expect(propose('Neumonía adquirida en la comunidad. Mejor la descartamos por la placa normal.', 'Neumonía adquirida en la comunidad')).toEqual([]); // prettier-ignore
+    expect(propose('Se descarta neumonía.', 'Neumonía')).toEqual([]);
+    // Control: asserted.
+    expect(propose('Neumonía adquirida en la comunidad.', 'Neumonía adquirida en la comunidad')).toHaveLength(1); // prettier-ignore
+    expect(propose('Paciente sin fiebre, faringitis aguda.', 'Faringitis aguda')).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('ronda 3: a problem ruled out anywhere in the copy, or after its name (AS-476)', () => {
+  const propose = (text: string, problem: string) =>
+    backedProblems({ named: [{ problem, quote: text, codes: [] }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-476 a negative word in another sentence of the copy, or a denial after the name, drops it', () => {
+    const name = 'Neumonía adquirida en la comunidad';
+    for (const text of [
+      'Sospecha de neumonía adquirida en la comunidad. Radiografía normal, no hay neumonía.',
+      'Sospecha de neumonía adquirida en la comunidad. Se descartó con la radiografía.',
+      'Sospecha de neumonía adquirida en la comunidad. Ya no se piensa en eso, radiografía limpia.',
+      'Descartado: neumonía adquirida en la comunidad.',
+      'Se descarta, por clínica, neumonía adquirida en la comunidad.',
+      'Neumonía adquirida en la comunidad descartada por radiografía normal.',
+    ]) {
+      expect(propose(text, name), text).toEqual([]);
+    }
+    expect(propose('Neumonía adquirida en la comunidad.', name)).toHaveLength(1); // prettier-ignore
+  });
+});

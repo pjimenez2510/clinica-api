@@ -1,0 +1,395 @@
+{
+  "id": "L02-guion-amigdalitis",
+  "origin": "invented",
+  "title": "Guion L02: Amigdalitis aguda con fiebre y certificado",
+  "covers": ["guion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Le tomo los signos. Temperatura 38.4."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión 120 sobre 80, frecuencia cardíaca 96, saturación 97 por ciento."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 70 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenas tardes, Andrés. Siéntese, por favor. Antes de nada, ¿me confirma su nombre completo y su edad?"
+    },
+    {
+      "who": "paciente",
+      "text": "Andrés Sebastián Pazmiño Jaramillo. 27 años."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias. Le veo decaído. Cuénteme, ¿qué le pasa?"
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, desde anteayer me duele mucho la garganta, no puedo ni tragar, y anoche tuve fiebre."
+    },
+    {
+      "who": "medico",
+      "text": "Ya. Entonces son dos días con dolor de garganta, que le duele al tragar, y fiebre desde anoche. Aquí veo que la enfermera le tomó 38.4, o sea que ahora mismo sigue con fiebre. ¿Cómo empezó? ¿De golpe o poco a poco?"
+    },
+    {
+      "who": "paciente",
+      "text": "De golpe. Anteayer amanecí ya con el dolor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y desde entonces ha ido empeorando?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, hoy está peor."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha podido comer?"
+    },
+    {
+      "who": "paciente",
+      "text": "Casi nada. Me duele mucho."
+    },
+    {
+      "who": "medico",
+      "text": "¿Sabe de alguien en la casa o en el trabajo con lo mismo?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. ¿Ha tenido tos?"
+    },
+    {
+      "who": "paciente",
+      "text": "Tos no."
+    },
+    {
+      "who": "medico",
+      "text": "¿Moco, la nariz tapada o con secreción?"
+    },
+    {
+      "who": "paciente",
+      "text": "Moco tampoco."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de oído u otra molestia?"
+    },
+    {
+      "who": "paciente",
+      "text": "Solo la garganta y el cuerpo cortado."
+    },
+    {
+      "who": "medico",
+      "text": "Entiendo, el cuerpo cortado por la fiebre. Le pregunto algunas cosas para descartar algo más serio. ¿Le cuesta respirar, siente que se le cierra la garganta?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Puede abrir bien la boca? ¿Se le cae la saliva porque no la puede tragar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, eso no."
+    },
+    {
+      "who": "medico",
+      "text": "¿Aunque duela, logra tomar líquidos?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, despacito."
+    },
+    {
+      "who": "medico",
+      "text": "Bien, eso es importante. ¿Ha tomado algo para el dolor o la fiebre?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma alguna medicina todos los días?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina."
+    },
+    {
+      "who": "paciente",
+      "text": "No, a ninguno."
+    },
+    {
+      "who": "medico",
+      "text": "¿Alguna enfermedad que tenga de antes, alguna operación?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le había pasado algo así antes?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "¿Fuma?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. Resumo: dolor de garganta de dos días que le impide tragar, con fiebre, sin tos y sin moco, y no es alérgico a ningún medicamento. Ahora le examino. Abra bien la boca, saque la lengua... diga «aaa»... Ahora le palpo el cuello, avíseme si le duele."
+    },
+    {
+      "who": "medico",
+      "text": "Andrés, tiene las amígdalas grandes, hipertróficas, con placas blanquecinas, como puntos de pus. Y los ganglios del cuello están aumentados y le duelen cuando los toco: adenopatías cervicales dolorosas."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es infección?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí. Es una amigdalitis aguda, una infección de las amígdalas. Por las placas, la fiebre, los ganglios y que no tiene tos, es probablemente bacteriana, así que esta vez sí le corresponde antibiótico. Muchas veces el dolor de garganta es por virus y ahí el antibiótico no sirve; pero con lo que acabo de ver, en usted sí hace falta."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es grave?"
+    },
+    {
+      "who": "medico",
+      "text": "No, si se trata bien. Con el antibiótico, en dos o tres días ya debería sentir que la fiebre baja y que puede tragar mejor. Por eso es importante tomarlo como le voy a indicar."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya."
+    },
+    {
+      "who": "medico",
+      "text": "Le voy a dar amoxicilina de 500 miligramos: una tableta cada 8 horas por 10 días. Por ejemplo a las seis de la mañana, a las dos de la tarde y a las diez de la noche. Y algo muy importante: son los 10 días completos, aunque al tercer día ya se sienta bien. Si la deja antes, la infección puede volver o complicarse."
+    },
+    {
+      "who": "paciente",
+      "text": "Los diez días."
+    },
+    {
+      "who": "medico",
+      "text": "Así es. Puede tomarla con comida o sin comida; si le cae pesada, mejor con algo en el estómago. A veces da un poquito de diarrea; si es leve, siga tomándola. Pero si le salen ronchas en la piel, picazón, o se le hinchan los labios o los ojos, déjela y venga enseguida, porque eso sería alergia."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora. ¿Y si se me olvida una?"
+    },
+    {
+      "who": "medico",
+      "text": "Tómela apenas se acuerde, y la siguiente a su hora. Lo que no debe hacer es tomar dos juntas para compensar."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya."
+    },
+    {
+      "who": "medico",
+      "text": "Eso. Además, paracetamol de 500 miligramos: una tableta cada 8 horas si tiene fiebre. Le baja la fiebre y le calma el dolor para que pueda tragar. Y tome abundantes líquidos: agua, jugos, sopas. Si come algo blandito le va a costar menos: sopas, colada, puré. Hacer gárgaras con agua tibia con un poquito de sal también alivia."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Contagio a mi familia?"
+    },
+    {
+      "who": "medico",
+      "text": "Puede contagiar, sí. Lávese bien las manos, no comparta vasos ni cubiertos, y use mascarilla en la casa los primeros días. Con el antibiótico, después de uno o dos días ya contagia mucho menos."
+    },
+    {
+      "who": "paciente",
+      "text": "Doctora, ¿me puede dar un certificado para el trabajo? Trabajo en una bodega."
+    },
+    {
+      "who": "medico",
+      "text": "Sí, claro. En la bodega es trabajo físico y con fiebre no conviene. Le doy un certificado de reposo por 2 días. Descanse en la casa y tome las medicinas como le dije. El certificado trae un código para que en la bodega puedan comprobar que es auténtico, y al emitirlo el sistema me dice hasta qué día lo puede validar en el IESS; se lo digo antes de que salga."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora, cuándo volver. Si en 3 días no mejora, regrese a control. Y venga antes, o vaya a emergencia, si le cuesta respirar, si no puede abrir la boca, si ya no logra tragar ni líquidos o se le cae la saliva, si se le hincha mucho un lado del cuello, o si la fiebre no baja con el paracetamol."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora. ¿Puedo tomar cosas frías? Dicen que hace daño."
+    },
+    {
+      "who": "medico",
+      "text": "No le hace daño; a muchas personas lo frío les calma el dolor. Tome lo que le resulte más fácil de tragar, frío o tibio. Lo importante es que no deje de tomar líquidos, porque con la fiebre el cuerpo pierde agua."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, gracias."
+    },
+    {
+      "who": "medico",
+      "text": "Para estar segura de que nos entendimos, ¿me cuenta cómo va a tomar las medicinas?"
+    },
+    {
+      "who": "paciente",
+      "text": "La amoxicilina de 500, una cada 8 horas, diez días, aunque me sienta bien. Y el paracetamol, uno cada 8 horas si tengo fiebre."
+    },
+    {
+      "who": "medico",
+      "text": "Exactamente. ¿Y cuándo vuelve?"
+    },
+    {
+      "who": "paciente",
+      "text": "Si en tres días no mejoro. O antes si me cuesta respirar o no puedo tragar ni el agua."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. ¿Alguna otra pregunta?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora reviso la nota, emito la receta y el certificado de 2 días, y le entrego una hoja con todas las indicaciones por escrito: las horas del antibiótico, el paracetamol y cuándo volver. Así no tiene que acordarse de memoria. Empiece la amoxicilina hoy mismo, apenas la compre; no espere a mañana."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora. Hoy mismo."
+    },
+    {
+      "who": "medico",
+      "text": "Cuídese mucho, Andrés, y que se mejore."
+    },
+    {
+      "who": "paciente",
+      "text": "Muchas gracias."
+    },
+    {
+      "who": "medico",
+      "text": "De nada. Hasta luego."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "temperatureC": 38.4,
+      "systolicBp": 120,
+      "diastolicBp": 80,
+      "heartRate": 96,
+      "oxygenSaturation": 97,
+      "weightKg": 70
+    },
+    "complaint": ["garganta"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de garganta"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "odinofagia de dos días con fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "sin tos ni rinorrea"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "niega alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "amígdalas hipertróficas con placas blanquecinas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "adenopatías cervicales dolorosas"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "amigdalitis aguda"
+      },
+      {
+        "section": "plan",
+        "fact": "amoxicilina 500 mg cada 8 horas por 10 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 500 mg cada 8 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "reposo 2 días con certificado"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["J03.9", "J03.0", "J02.9", "J02.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01CA04",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 10
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "TABLET",
+        "concentration": "500 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": {
+      "restDays": 2
+    },
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

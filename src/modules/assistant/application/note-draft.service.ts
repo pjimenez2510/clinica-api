@@ -52,7 +52,11 @@ import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 import { ChartContextService } from './chart-context.service';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_STORE,
+  type ListeningStore,
+  PREPARATION_LISTENING_STORE,
+} from './listening.store';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import {
   NOTE_DRAFT_STORE,
@@ -95,7 +99,8 @@ export interface DraftSectionView {
   section: string;
   title: string;
   text: string;
-  phrases: DraftPhrase[];
+  /** AS-480. `heardIn` always present on screen: null when heard in the consultation. */
+  phrases: (Omit<DraftPhrase, 'heardIn'> & { heardIn: 'preparation' | null })[];
   status: SuggestionStatus;
   /** The text accepted earlier for this section: «Actualizar» swaps it instead of adding twice. */
   acceptedBefore: string | null;
@@ -174,6 +179,8 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     private readonly recording: RecordingAuthorization,
     private readonly chart: ChartProposalService,
     private readonly charts: ChartContextService,
+    @Inject(PREPARATION_LISTENING_STORE)
+    private readonly preparation: ListeningStore,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -488,6 +495,14 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       // only: the draft is written in the professional's name, without their
       // sites (EN-121).
       const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
+      // AS-480. What was heard in Signos, as the source of the reason only.
+      // Unreadable, the draft is written as before: it costs nothing else.
+      const heardInSignos = await this.preparation
+        .transcript(encounter.id)
+        .catch((error: unknown) => {
+          this.logger.warn({ encounter_id: encounter.id, error_code: codeOf(error) }, 'assistant draft without the preparation'); // prettier-ignore
+          return [];
+        });
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
       await this.audit.record({
@@ -510,6 +525,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           lines,
           template: draftableSections(note.sections),
           chart,
+          preparation: heardInSignos,
           encounterId: encounter.id,
           signal: AbortSignal.any([AbortSignal.timeout(DRAFT_LIMIT_MS), stop.signal]), // prettier-ignore
         },
@@ -724,7 +740,7 @@ function sectionView(
     section: proposal.section,
     title: proposal.title,
     text: proposal.text,
-    phrases: proposal.phrases,
+    phrases: proposal.phrases.map((phrase) => ({ ...phrase, heardIn: phrase.heardIn ?? null })), // prettier-ignore
     status: view.status,
     acceptedBefore,
     demo: proposal.demo,

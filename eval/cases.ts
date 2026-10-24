@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import { seededOrderableExams } from '../prisma/seed-billing.mts';
+
 /**
  * EV-1. The cases the harness may send to a provider, and nothing else.
  *
@@ -322,6 +324,22 @@ export function loadExamCatalogue(dir = CASES_DIR) {
     sha256: sha256(content),
     // In the reader's order (by name): the numbers the model sees are the
     // product's (code review of 12-10-2026, 4).
+    exams: exams
+      .map((exam) => ({ serviceId: exam.code, ...exam }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.code.localeCompare(b.code)), // prettier-ignore
+  };
+}
+
+/**
+ * AS-482. The exams the clinic's seed makes orderable, in the reader's order
+ * (by name), with the same shape as the invented catalogue: the guiones are
+ * measured against what the product would offer.
+ */
+export function seededExamCatalogue() {
+  const exams = seededOrderableExams();
+  return {
+    file: 'prisma/seed-billing.mts',
+    sha256: sha256(JSON.stringify(exams)),
     exams: exams
       .map((exam) => ({ serviceId: exam.code, ...exam }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.code.localeCompare(b.code)), // prettier-ignore

@@ -448,3 +448,78 @@ describe('AS-389 AS-390 (revisión clínica, segunda ronda)', () => {
     expect(entry('No me controlo bien la diabetes.', 'Diabetes mellitus', 'PERSONAL', null)).toEqual(['Diabetes mellitus']); // prettier-ignore
   });
 });
+
+describe('AS-485 «sin alergias» as the guion L02 says it', () => {
+  const read = (texts: string[], answered: Partial<ChartAnswer>) => reading(texts, answered).kept.map((each) => each.text); // prettier-ignore
+  const asked = '¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina.'; // prettier-ignore
+
+  it('AS-485 «No, a ninguno» answers the general question even when the physician adds which ones worry him; a bare «No.» does not', () => {
+    expect(read([asked, 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+    expect(read([asked, 'No, ninguna, doctor.'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+    // Controls: a bare «No.» after penicillin named; and a question after the general one.
+    expect(read([asked, 'No.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgico a algún medicamento? ¿Y a la penicilina?', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    // Revisión clínica C1: an allergy stated between the question and the answer.
+    expect(read(['¿Es alérgico a algún medicamento? Sí, a la penicilina.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgica a algún medicamento? La amoxicilina me dio ronchas.', 'Nada.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgica a algún medicamento? Sí.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-485 the physician repeating that there is none confirms it; an allergy said after still takes it back', () => {
+    const summary = 'Perfecto. Resumo: dolor de garganta de dos días, sin tos y sin moco, y no es alérgico a ningún medicamento. Ahora le examino.'; // prettier-ignore
+    expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', summary], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+    expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', summary, 'Bueno, la penicilina me dio ronchas.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'Entonces no es alérgico a ningún medicamento, solo a la penicilina.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+    expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'No es alérgico a ningún medicamento, pero la amoxicilina le dio ronchas.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-485 ronda 2: nothing but the physician’s own clarification between the question and «No, a ninguno»', () => {
+  const read = (texts: string[], answered: Partial<ChartAnswer>) => reading(texts, answered).kept.map((each) => each.text); // prettier-ignore
+  it('AS-485 a medicine or a reaction said after the question keeps «Sin alergias» out', () => {
+    for (const [before, answer] of [
+      ['¿Es alérgico a algún medicamento? Al diclofenaco.', 'No, a ninguno.'],
+      [
+        '¿Es alérgico a algún medicamento? Eh, la sulfa, doctor.',
+        'No, a ninguno.',
+      ],
+      [
+        '¿Es alérgica a algún medicamento? Una vez con el ibuprofeno se me cerró la garganta.',
+        'Nada.',
+      ],
+      [
+        '¿Es alérgico a algún medicamento? Con la amoxicilina me salieron manchas en todo el cuerpo.',
+        'No, a ninguno.',
+      ],
+      [
+        '¿Es alérgico a algún medicamento? La penicilina me hizo daño una vez.',
+        'No, a ninguno.',
+      ],
+    ] as const) {
+      expect(read([before, answer], { noKnownAllergies: { source: 'L2' } }), before).toEqual([]); // prettier-ignore
+    }
+    // Control: the physician’s own «se lo pregunto por…» still lets it through.
+    expect(read(['¿Es alérgico a algún medicamento? Se lo pregunto especialmente por la penicilina y la amoxicilina.', 'No, a ninguno.'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+  });
+
+  it('AS-485 a reaction named in the physician’s next question takes nothing back (guion L12)', () => {
+    expect(read(['¿Es alérgico a algún medicamento?', 'No.', '¿Tiene alguna enfermedad, como asma, diabetes o presión alta? ¿Lo han operado?'], { noKnownAllergies: { source: 'L2' } })).toEqual(['Sin alergias conocidas']); // prettier-ignore
+  });
+
+  it('AS-485 a reaction said after the confirmation takes it back', () => {
+    expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', 'Entonces no es alérgico a ningún medicamento. Aunque con la aspirina me dio asma.'], { noKnownAllergies: { source: 'L2' } })).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-485 ronda 3: an allergy said after «No, a ninguno»', () => {
+  const read = (texts: string[], answered: Partial<ChartAnswer>) => reading(texts, answered).kept.map((each) => each.text); // prettier-ignore
+  it('AS-485 «A la penicilina sí», «me pongo rojo y me pica», «esa me hace mal» take it back', () => {
+    for (const after of [
+      '¿Ni a la penicilina? A la penicilina sí.',
+      'Con el diclofenaco me pongo rojo y me pica.',
+      '¿Y la penicilina? Ah, esa me hace mal.',
+    ]) {
+      expect(read(['¿Es alérgico a algún medicamento?', 'No, a ninguno.', after], { noKnownAllergies: { source: 'L2' } }), after).toEqual([]); // prettier-ignore
+    }
+  });
+});

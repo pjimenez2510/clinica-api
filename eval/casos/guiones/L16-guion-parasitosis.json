@@ -1,0 +1,361 @@
+{
+  "id": "L16-guion-parasitosis",
+  "origin": "invented",
+  "title": "Guion L16: Parasitosis en niño de 6 años",
+  "covers": ["guion"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Peso 22 kilos, talla 116 centímetros."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 36.6, frecuencia cardíaca 96."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, pasen, siéntense. Hola, Samuel, ¿cómo estás? Señor, ¿me confirma el nombre completo del niño y la edad?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Samuel Alejandro Toapanta Caiza. Tiene seis años."
+    },
+    {
+      "who": "medico",
+      "text": "Seis años y cinco meses, aquí lo tengo. ¿Usted es el papá?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, doctora, el papá."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Cuénteme, ¿qué le pasa a Samuel? ¿Qué le trae por aquí?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Doctora, Samuel se rasca mucho la colita en las noches y dice que le duele la barriga. No quiere comer."
+    },
+    {
+      "who": "medico",
+      "text": "Ya. Se rasca la colita en las noches, le duele la barriga y no quiere comer. No se preocupe, señor, es algo que vemos bastante en los niños y para eso estamos. Vamos por partes. La picazón en la colita, ¿es sobre todo en la noche?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, en las noches."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y en el día también lo ha visto rascarse?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No sé, doctora. En el día está en la escuela."
+    },
+    {
+      "who": "medico",
+      "text": "Claro. ¿Desde hace cuántos días más o menos le pasa esto?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No sé exactamente, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "No se preocupe, no hace falta la fecha exacta. ¿Se despierta en la noche llorando o inquieto por la picazón?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No sé, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Está bien. Samuel, ¿dónde te duele la barriguita? Muéstrame con tu mano."
+    },
+    {
+      "who": "medico",
+      "text": "Tranquilo, campeón, no pasa nada. Señor, y el dolor de barriga, ¿le ha dado fiebre con eso?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha vomitado?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Diarrea?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Diarrea no."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha visto sangre en la popó, o algo raro en la popó?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha visto si se ha bajado de peso?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No sé, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Y lo de que no quiere comer, ¿le pasa con todas las comidas?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No sé decirle bien, doctora. Solo que no quiere comer."
+    },
+    {
+      "who": "medico",
+      "text": "Está bien. Una pregunta importante: en la casa, ¿alguien más tiene lo mismo?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Su hermanita también se rasca."
+    },
+    {
+      "who": "medico",
+      "text": "Ah, eso me ayuda mucho, porque lo que estoy pensando se contagia fácil entre los niños de una misma casa. Lo tomo en cuenta. ¿Y usted o la mamá, alguno tiene picazón?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Tienen mascotas en la casa, perro, gato?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. ¿Le ha dado algún remedio a Samuel para esto, alguna agüita o alguna pastilla?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma algún medicamento todos los días?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algo?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tenido alguna enfermedad importante, alguna operación, ha estado hospitalizado?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. La enfermera ya le tomó los signos: pesa 22 kilos, mide 116 centímetros, temperatura 36.6, o sea sin fiebre, y el pulso en 96, que para su edad está bien."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora lo voy a revisar. Samuel, acuéstate aquí en la camilla, boca arriba. Te voy a tocar la barriguita, avísame si te duele."
+    },
+    {
+      "who": "medico",
+      "text": "A ver... la barriguita está blanda, no le duele cuando aprieto, y los ruidos del intestino están normales. Ahora, Samuel, date la vuelta un ratito, por favor, voy a ver la colita. Ya está. Señor, alrededor de la colita hay lesiones de rascado, unas marquitas de tanto rascarse. Abdomen no doloroso y lesiones de rascado perianales. Listo, Samuel, ya te puedes vestir."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Son parásitos?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, lo más probable es que sean parásitos. Lo que tiene Samuel es una parasitosis intestinal: unos parásitos en el intestino que dan esa picazón en la colita, sobre todo en la noche, y pueden dar dolor de barriga y quitar el hambre. Y como la hermanita también se rasca, es muy probable que sea lo mismo, porque se pasan fácil entre los niños de la casa."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya, doctora. ¿Y qué le doy?"
+    },
+    {
+      "who": "medico",
+      "text": "Primero, ¿cómo se pegan? Los parásitos ponen unos huevitos alrededor de la colita, sobre todo en la noche, y por eso pica justo a esa hora. El niño se rasca, los huevitos se le quedan en los dedos y debajo de las uñas, y de ahí van a la boca, a los juguetes, a la ropa, a la hermanita. Por eso el tratamiento tiene dos partes: la medicina y la higiene. Las dos son igual de importantes."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya entiendo."
+    },
+    {
+      "who": "medico",
+      "text": "Le voy a mandar albendazol de 400 miligramos. Es una tableta, y se le da una sola vez: dosis única. No es para varios días; una tableta, una vez, por la boca. Puede dársela hoy mismo, cuando la compre. Y la hermanita también tiene que recibir el tratamiento."
+    },
+    {
+      "who": "medico",
+      "text": "Además le voy a pedir un examen de heces, que se llama coproparasitario, para ver qué parásito es. En el laboratorio le dan el frasquito y le explican cómo recoger la muestra."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya. ¿Algo más?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí, y esto es tan importante como la pastilla: medidas de higiene. Las uñas de Samuel bien cortas, para que al rascarse no se lleve los huevitos debajo de las uñas. Lavado de manos con agua y jabón, sobre todo antes de comer y después de ir al baño. Y lave la ropa de cama con agua caliente. Eso mismo para toda la familia."
+    },
+    {
+      "who": "medico",
+      "text": "Samuel, esto es para ti también: las manitos se lavan con jabón antes de comer y cada vez que vas al baño, contando hasta veinte, ¿ya? Y aunque pique, no hay que rascarse la colita."
+    },
+    {
+      "who": "acompanante",
+      "text": "Entendido."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora, los signos de alarma: si Samuel tiene fiebre, si vomita varias veces, si el dolor de barriga se pone muy fuerte o no se le pasa, o si ve sangre en la popó, me lo trae enseguida o va a emergencias."
+    },
+    {
+      "who": "acompanante",
+      "text": "Fiebre, vómito, dolor fuerte o sangre. Sí, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Y cuando tenga el resultado del coproparasitario, me lo trae para revisarlo juntos. Si el examen muestra algo distinto, ahí decidimos qué más hacer."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya, doctora. ¿Y el apetito le va a volver?"
+    },
+    {
+      "who": "medico",
+      "text": "Eso esperamos al quitarle los parásitos. Si después del tratamiento sigue sin querer comer, también me lo trae, para revisarlo otra vez."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Para estar segura de que me expliqué bien, ¿me cuenta cómo le va a dar la pastilla y qué va a hacer en la casa?"
+    },
+    {
+      "who": "acompanante",
+      "text": "El albendazol, una tableta, una sola vez. La hermanita también. Le hago el examen de heces. Y en la casa, uñas cortas, que se lave las manos, y la ropa de cama con agua caliente."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto, así mismo. Y si hay fiebre, vómitos, dolor muy fuerte o sangre, lo trae enseguida."
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí. Gracias, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "De nada. Chao, Samuel, pórtate bien y lávate las manitos. Que les vaya bien."
+    },
+    {
+      "who": "acompanante",
+      "text": "Gracias."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "weightKg": 22,
+      "heightCm": 116,
+      "temperatureC": 36.6,
+      "heartRate": 96
+    },
+    "complaint": ["rasca", "barriga", "picazon"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "prurito anal y dolor abdominal"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "prurito anal nocturno, dolor abdominal e hiporexia"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "hermana con síntomas similares"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "sin alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "lesiones de rascado perianales, abdomen no doloroso"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "parasitosis intestinal"
+      },
+      {
+        "section": "plan",
+        "fact": "albendazol 400 mg dosis única"
+      },
+      {
+        "section": "plan",
+        "fact": "coproparasitario"
+      },
+      {
+        "section": "plan",
+        "fact": "medidas de higiene"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["B82.9", "B80.X", "B82.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "P02CA03",
+        "form": "TABLET",
+        "concentration": "400 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "SINGLE_DOSE",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": ["LAB-COPROPARASITARIO"],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

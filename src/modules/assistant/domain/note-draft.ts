@@ -34,7 +34,69 @@ export interface DraftPhrase {
   toMs: number | null;
   /** AS-089. «Nadie lo dijo»: shown marked, never hidden. */
   unsaid: boolean;
+  /** AS-480. Heard in the preparation's listening (Signos), not in the consultation. */
+  heardIn?: 'preparation';
 }
+
+/** AS-480. Figures, also in words: a vital sign is never a reason. Folded. */
+const FIGURE_WORDS =
+  /\d|\b(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|grados?|sobre|kilos?|centimetros?|metros?|por ciento)\b/;
+/** AS-480. Words of a reason that say nothing by themselves. */
+const REASON_FILLER = new Set(['control', 'consulta', 'paciente', 'acude', 'refiere', 'viene', 'chequeo', 'revision', 'seguimiento']); // prettier-ignore
+
+/**
+ * AS-480 (revisiones G3, M2). A reason heard in Signos: no figure, and every
+ * word of five letters or more —but the generic ones— said in its own line,
+ * by its first five letters. «Control de hipotiroidismo» cited to «vengo al
+ * control» is the chart's, not heard.
+ */
+function reasonHeard(text: string, line: string): boolean {
+  const reason = folded(text);
+  if (FIGURE_WORDS.test(reason)) return false;
+  const said = folded(line)
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+  const heard = (word: string) => {
+    const stem = word.slice(0, Math.min(5, word.length));
+    return said.some((each) => each.startsWith(stem) || (SAID_AS[word] ?? []).some((other) => each.startsWith(other))); // prettier-ignore
+  };
+  // Ronda 2 (m1): every word that says something —short ones and acronyms
+  // too: «HTA», «tos»—; with only generic ones («Control.»), one of them.
+  const words = reason.split(/[^\p{L}]+/u).filter((word) => word.length >= 3 && !REASON_STOPWORDS.has(word)); // prettier-ignore
+  const content = words.filter((word) => !REASON_FILLER.has(word));
+  return content.length > 0 ? content.every(heard) : words.some(heard);
+}
+
+/** Ronda 2. Function words of a reason. */
+const REASON_STOPWORDS = new Set(['del', 'las', 'los', 'por', 'con', 'una', 'uno', 'para', 'desde', 'que']); // prettier-ignore
+/** Ronda 2. How a patient says the word of the reason: «me duele» is «dolor». */
+const SAID_AS: Readonly<Record<string, readonly string[]>> = { dolor: ['duel', 'dolid'] }; // prettier-ignore
+
+/**
+ * AS-480 (ronda final, G4). A line of Signos the reason may come from: the
+ * patient's own —not a question of the nurse («¿Tiene dolor de cabeza?»),
+ * not a denial («Fiebre no tengo»), not someone else's («Mi hermana viene a
+ * control de embarazo»), and, labelled, the patient's.
+ */
+function reasonInLine(text: string, line: TranscriptLine): boolean {
+  // AS-315. The listening store labels a line PROFESSIONAL or PATIENT.
+  const speaker = (line as { speaker?: unknown }).speaker;
+  if (speaker != null && speaker !== 'PATIENT') return false;
+  // The recogniser joins 20 s in a line: the sentence that says it is judged.
+  return line.text
+    .split(/(?<=[.!?])\s+|(?=¿)/)
+    .some((sentence) => reasonHeard(text, sentence) && patientSays(sentence));
+}
+
+function patientSays(sentence: string): boolean {
+  const said = folded(sentence);
+  if (/[¿?]/.test(sentence)) return false;
+  if (/\b(?:no|ni|nunca|tampoco|nada)\b/.test(said)) return false;
+  return !/\bmi (?:hermana|hermano|mama|madre|papa|padre|hij[oa]|espos[oa]|abuel[oa]|ti[oa]|nin[oa]|bebe)\b|\bacompan/.test(said); // prettier-ignore
+}
+
+/** AS-480. The one section a phrase heard in Signos may write. */
+export const REASON_SECTION = 'motivoConsulta';
 
 /** A section of the draft, as it is kept in `ai_suggestion.proposal`. */
 export interface DraftSection {
@@ -81,6 +143,29 @@ export function conversationOf(lines: readonly TranscriptLine[]): {
 }
 
 /**
+ * AS-480. What was heard in the preparation (Signos), as the model reads it:
+ * each line behind its `P` marker, between its own marks, after the
+ * conversation. Its lines are on the preparation's clock, never the
+ * consultation's.
+ */
+export function preparationOf(lines: readonly TranscriptLine[]): {
+  text: string;
+  markers: ReadonlyMap<string, TranscriptLine>;
+} {
+  const markers = new Map<string, TranscriptLine>();
+  if (lines.length === 0) return { text: '', markers };
+  const body = lines.map((line, index) => {
+    const marker = `P${index + 1}`;
+    markers.set(marker, line);
+    return `[${marker}] ${neutralised(line.text.replace(/[\r\n]+/g, ' '))}`;
+  });
+  return {
+    text: ['<preparacion>', ...body, '</preparacion>'].join('\n'),
+    markers,
+  };
+}
+
+/**
  * AS-095. What could pass for the marks of the data or for the template,
  * broken: also with an accent or in full width («</conversación>»,
  * «＜/conversacion＞»), compared folded (security review of 12-10-2026).
@@ -90,13 +175,18 @@ function neutralised(text: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  // AS-470. The marks of the chart's block too: the chart goes after it.
-  const marks = [...folded.matchAll(/<\s*\/?\s*(conversacion|ficha)\s*>/g)];
+  // AS-470, AS-480. The marks of the chart's and the preparation's blocks too.
+  const marks = [
+    ...folded.matchAll(/<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g),
+  ];
   let out = text;
   // NFKD keeps one character per letter here except the accents it drops:
   // map back by rebuilding from the folded string where a mark was found.
   if (marks.length > 0) {
-    out = folded.replace(/<\s*\/?\s*(conversacion|ficha)\s*>/g, '‹$1›');
+    out = folded.replace(
+      /<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g,
+      '‹$1›',
+    );
   }
   return out.replace(/secciones de la nota/gi, 'secciones');
 }
@@ -121,7 +211,7 @@ const folded = (text: string) =>
 function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const tokens: string[] = folded(said).match(/\p{L}+|[.;!?]/gu) ?? [];
+  const tokens: string[] = folded(said).match(/\p{L}+|[.;:!?]/gu) ?? [];
   const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
     .filter((word) => word.length >= 5);
@@ -147,15 +237,20 @@ const SENTENCE_END = new Set(['.', ';', '!', '?']);
 const DOUBTS = new Set(['no', 'ni', 'sin', 'nada', 'tampoco', 'nunca', 'parece', 'creo', 'impresiona', 'probable', 'posible', 'quiza', 'quizas']); // prettier-ignore
 const WARNING_VERBS = new Set(['espere', 'deje', 'olvide']);
 
+/** AS-483. «no controlada», «no compensada»: the state the impression names, not a doubt. */
+const NOT_A_DOUBT_AFTER_NO = /^(?:controlad|compensad)/;
+
 function doubted(tokens: readonly string[], first: number): boolean {
   let from = first;
   while (from > 0 && !RESTARTS.has(tokens[from - 1]!)) from -= 1;
   let to = first;
+  // AS-483 (revisiones): a colon does NOT end it — «Neumonía: hay que
+  // descartarla» stays amber.
   while (to < tokens.length && !SENTENCE_END.has(tokens[to]!)) to += 1;
   const stretch = tokens.slice(from, to);
   return stretch.some(
     (word, at) =>
-      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? ''))) || // prettier-ignore
+      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? '')) && !(word === 'no' && NOT_A_DOUBT_AFTER_NO.test(stretch[at + 1] ?? ''))) || // prettier-ignore
       word.startsWith('descart') ||
       word.startsWith('sospech') ||
       (word === 'tal' && stretch[at + 1] === 'vez'),
@@ -189,6 +284,8 @@ export function readDraft(input: {
   markers: ReadonlyMap<string, TranscriptLine>;
   /** AS-470. The data of the chart that were sent, by their marker; none if none. */
   chart?: ReadonlyMap<string, ChartFact>;
+  /** AS-480. The lines heard in Signos that were sent, by their `P` marker. */
+  preparation?: ReadonlyMap<string, TranscriptLine>;
   template: readonly { key: string; title: string }[];
   /** Names and dates back, as the pseudonymizer took them out. */
   restore: (text: string) => string;
@@ -206,6 +303,21 @@ export function readDraft(input: {
         if (text === '') return null;
         // AS-472. The note never cites the chart: it is context only.
         if (chartOf(segment.source, chart)) return null;
+        // AS-480. Signos backs the reason of the visit and nothing else; a
+        // figure from there is never written as said.
+        const heard = lineOf(segment.source, input.preparation ?? new Map());
+        if (heard || /^\[?P\d+\]?$/i.test(segment.source?.trim() ?? '')) {
+          if (key !== REASON_SECTION) return null;
+          return heard && reasonInLine(text, heard) && !chartNotSaid(text, heard.text, facts) // prettier-ignore
+            ? {
+                text,
+                fromMs: null,
+                toMs: null,
+                unsaid: false,
+                heardIn: 'preparation',
+              }
+            : { text, fromMs: null, toMs: null, unsaid: true };
+        }
         const line = lineOf(segment.source, input.markers);
         const unsaid =
           !line ||

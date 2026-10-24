@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { Logger } from '@nestjs/common';
@@ -18,6 +18,7 @@ import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.
 import {
   CASES_DIR,
   loadExamCatalogue,
+  seededExamCatalogue,
   loadInventedCases,
   readCodiEsp,
   verifyCodiEsp,
@@ -28,6 +29,7 @@ import { FileAiRunStore, ledgerDirFrom } from './ledger.ts';
 import {
   ceilingFrom,
   clientFor,
+  replaying,
   EVAL_CEILING_CAP_USD,
   FAKE_PRICES,
   realProviders,
@@ -82,6 +84,9 @@ Opciones:
   --con-ficha                  el borrador recibe la ficha de cada caso, como en el producto (AS-470); sin la opción, la misma consulta sin ficha
   --libretos L03-hta,L12-certificado  sólo esos libretos (AS-388); un id que no existe para la corrida antes de llamar
   --brazos A,D                 sólo esos brazos (por ejemplo, repetir la línea base A sin pagar otra vez la cadena D)
+  --set-libretos <libretos|guiones>  guiones: los nueve guiones de demostración del kit, limpios y con ruido, contra el catálogo de exámenes de la semilla (AS-482)
+  --cache <carpeta>            fuera del repositorio: una respuesta ya pagada a la misma petición se lee de allí y no se vuelve a pagar (AS-482)
+  --sin-juez                   no llama al juez: los hechos de la nota quedan sin puntuar (AS-482)
   --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano
 `;
 
@@ -92,15 +97,34 @@ type Env = Record<string, string | undefined>;
  * outside the repository, one JSON line per judged draft, never into the
  * result (EV-7).
  */
-function reviewWriter(dir: string | undefined) {
-  if (dir === undefined) return undefined;
+/** Whether a folder, or the nearest one of it that exists, is in a git working tree. */
+function insideAnyRepository(folder: string): boolean {
+  let at = folder;
+  while (!existsSync(at) && dirname(at) !== at) at = dirname(at);
+  try {
+    execFileSync('git', ['-C', at, 'rev-parse', '--show-toplevel'], { stdio: 'ignore' }); // prettier-ignore
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A folder for case text: never inside the repository, nor any other (EV-7). */
+function outsideRepository(option: string, dir: string): string {
   const folder = resolve(dir);
   const inside = relative(process.cwd(), folder);
-  if (!inside.startsWith('..') && !inside.startsWith('/')) {
-    throw new Error(
-      '--revision: la carpeta tiene que estar fuera del repositorio',
-    );
+  if (
+    (!inside.startsWith('..') && !inside.startsWith('/')) ||
+    insideAnyRepository(folder)
+  ) {
+    throw new Error(`${option}: la carpeta tiene que estar fuera del repositorio`); // prettier-ignore
   }
+  return folder;
+}
+
+function reviewWriter(dir: string | undefined) {
+  if (dir === undefined) return undefined;
+  const folder = outsideRepository('--revision', dir);
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'revision.jsonl');
   return (entry: object) => appendFileSync(file, `${JSON.stringify(entry)}\n`);
@@ -218,6 +242,9 @@ export async function runFromArgs(
       revision: { type: 'string' },
       brazos: { type: 'string' },
       libretos: { type: 'string' },
+      'set-libretos': { type: 'string', default: 'libretos' },
+      'sin-juez': { type: 'boolean', default: false },
+      cache: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
     },
   });
@@ -431,8 +458,13 @@ export async function runFromArgs(
 
   // AS-331 to AS-337. The whole consultation on the libretos, against the baseline.
   if (wanted.includes('libretos')) {
-    const exams = loadExamCatalogue(CASES_DIR);
-    const set = loadLibretos(catalogues, exams.exams);
+    // AS-482. The guiones of the kit, against the catalogue the clinic's seed gives.
+    const guiones = values['set-libretos'] === 'guiones';
+    if (!guiones && values['set-libretos'] !== 'libretos') throw new Error('--set-libretos: libretos o guiones'); // prettier-ignore
+    const exams = guiones
+      ? seededExamCatalogue()
+      : loadExamCatalogue(CASES_DIR);
+    const set = loadLibretos(catalogues, exams.exams, guiones ? join(CASES_DIR, 'guiones') : undefined); // prettier-ignore
     // AS-388. Only the libretos asked for; an unknown one stops before any call.
     const only = values.libretos?.split(',').map((id) => id.trim()).filter(Boolean); // prettier-ignore
     const missing = only?.filter((id) => !set.libretos.some((each) => each.id === id)) ?? []; // prettier-ignore
@@ -440,9 +472,9 @@ export async function runFromArgs(
       throw new Error('--libretos: diga al menos un libreto (L03-hta,…)');
     if (missing.length > 0) throw new Error(`--libretos: no existe ${missing.join(', ')}`); // prettier-ignore
     const own = set.libretos.filter((each) => only === undefined || only.includes(each.id)).slice(0, limit); // prettier-ignore
-    add(libretosTask(catalogues, exams.exams), own);
-    casesMeta.push({ task: 'libretos', source: 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
-    casesMeta.push({ task: 'libretos', source: 'catalogo-examenes.json', sha256: exams.sha256, n: exams.exams.length }); // prettier-ignore
+    add(libretosTask(catalogues, exams.exams, { review: reviewWriter(values.revision) }), own); // prettier-ignore
+    casesMeta.push({ task: 'libretos', source: guiones ? 'guiones/' : 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
+    casesMeta.push({ task: 'libretos', source: guiones ? 'prisma/seed-billing.mts' : 'catalogo-examenes.json', sha256: exams.sha256, n: exams.exams.length }); // prettier-ignore
   }
 
   // Only the arms asked for: a task keeps its own order among them.
@@ -501,13 +533,19 @@ export async function runFromArgs(
   const providers: MeasuredProvider[] = measured.map((provider) => ({
     name: provider.name,
     model: provider.modelFor('quality'),
-    client: clientFor(provider, optionsFor(provider.name)),
+    client: values.cache === undefined ? clientFor(provider, optionsFor(provider.name)) : replaying(clientFor(provider, optionsFor(provider.name)), provider.modelFor('quality'), outsideRepository('--cache', values.cache)), // prettier-ignore
   }));
-  const judgeProvider = world
-    ? world.judge()
-    : built.measured.find((p) => p.name === values.juez);
+  // AS-482. `--sin-juez`: the facts are left unscored, and no judge is paid.
+  const judgeProvider = values['sin-juez']
+    ? undefined
+    : world
+      ? world.judge()
+      : built.measured.find((p) => p.name === values.juez);
   if (
-    (wanted.includes('nota') || wanted.includes('borrador') || wanted.includes('libretos')) && // prettier-ignore
+    !values['sin-juez'] &&
+    (wanted.includes('nota') ||
+      wanted.includes('borrador') ||
+      wanted.includes('libretos')) && // prettier-ignore
     !judgeProvider
   ) {
     throw new Error(

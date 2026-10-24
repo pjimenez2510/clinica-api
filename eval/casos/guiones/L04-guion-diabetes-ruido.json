@@ -1,0 +1,418 @@
+{
+  "id": "L04-guion-diabetes-ruido",
+  "origin": "invented",
+  "title": "Guion L04: Diabetes tipo 2 en control con metformina (con ruido)",
+  "covers": ["guion-ruidoso"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Señora Teresa, presión 128 sobre 78, frecuencia 80."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 76 kilos, talla 155, perímetro abdominal 98."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Glucosa capilar 182."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, señora. Siga, siéntese. Antes de empezar"
+    },
+    {
+      "who": "medico",
+      "text": "le cuento que uso un asistente que escucha la consulta y me ayuda a escribir la nota; yo la reviso y la firmo. ¿Me autoriza a grabar la conversación?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias. ¿Me dice su nombre completo y su edad, por favor?"
+    },
+    {
+      "who": "paciente",
+      "text": "Teresa de Jesús Villacís Paredes, 61 años."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien, señora Teresa. Cuénteme, ¿qué le trae hoy?"
+    },
+    {
+      "who": "medico",
+      "text": "Mucha sed y se levanta a orinar en la noche. Eso suele pasar cuando el azúcar está alto. ¿Cuántas veces se levanta en la noche"
+    },
+    {
+      "who": "medico",
+      "text": "más o menos?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctora, unas veces."
+    },
+    {
+      "who": "medico",
+      "text": "Está bien, no hace falta el número exacto. ¿Y la sed es durante todo el día?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Desde cuándo lo nota más?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctora. Ya un tiempo."
+    },
+    {
+      "who": "medico",
+      "text": "Está bien. ¿Se ha controlado el azúcar en la casa, con aparatito?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "No pasa nada, para eso le tomaron la glucosa aquí. Entiendo. ¿Ardor o dolor al orinar?"
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Desde la última consulta, ¿ha tenido que ir a emergencias, o ha estado enferma de otra cosa?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "¿Algún otro médico le ha cambiado el tratamiento?"
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Hablemos del tratamiento. ¿Cómo toma la met formina?"
+    },
+    {
+      "who": "paciente",
+      "text": "La de 1000, en el desayuno y en la merienda."
+    },
+    {
+      "who": "medico",
+      "text": "O sea, met formina de 1000 mili gramos dos veces al día, con las comidas. ¿Se le olvida alguna toma?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. ¿Toma alguna otra pastilla, o algo natural para el azúcar?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgica a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "Ahora le pregunto por cosas que la diabetes puede afectar con el tiempo. ¿Siente hormigueo en los pies?"
+    },
+    {
+      "who": "paciente",
+      "text": "Un poquito, en los pies, en las noches."
+    },
+    {
+      "who": "medico",
+      "text": "Hormigueo en los pies por las noches. ¿Le quita el sueño, o le duele?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora, solo un poquito."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. ¿Y visión borrosa?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, solo el hormigueo."
+    },
+    {
+      "who": "medico",
+      "text": "¿Tiene alguna herida o llaga en los pies que no se cure?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha bajado de peso sin querer?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Dolor de pecho, falta de aire?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Alguna otra enfermedad, presión alta, alguna operación?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y en su familia, alguien con diabetes?"
+    },
+    {
+      "who": "paciente",
+      "text": "Mi mamá era diabética, y mi hermana también."
+    },
+    {
+      "who": "medico",
+      "text": "Su mamá y su hermana con diabetes. Eso lo anotamos"
+    },
+    {
+      "who": "medico",
+      "text": "porque pesa bastante en la herencia. ¿Alguien más con problemas del corazón o del riñón?"
+    },
+    {
+      "who": "medico",
+      "text": "No se preocupe. ¿Fuma?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma alcohol?"
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Enfermería le tomó los signos: presión 128 sobre 78, frecuencia 80, peso 76 kilos, talla 1,55 y perímetro abdominal 98 centímetros. Y la glucosa en el dedo le salió 182. Está alta. Ahora la voy a examinar"
+    },
+    {
+      "who": "medico",
+      "text": "sobre todo los pies, que en la diabetes son muy importantes. Quítese los zapatos y las medias, por favor."
+    },
+    {
+      "who": "medico",
+      "text": "Le voy a tomar los pulsos en el pie... Pies con buena pulsación: pulsos pedios presentes. Ahora le toco con este hilito"
+    },
+    {
+      "who": "medico",
+      "text": "el monofilamento; dígame «sí» cada vez que lo sienta."
+    },
+    {
+      "who": "paciente",
+      "text": "Sí... sí... sí."
+    },
+    {
+      "who": "medico",
+      "text": "Sensibilidad conservada con el monofilamento. Y la piel, sin lesiones. Ya puede ponerse los zapatos."
+    },
+    {
+      "who": "medico",
+      "text": "De nada. Siéntese, que ahora le explico lo que encontré y lo que vamos a hacer."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Me va a subir la dosis?"
+    },
+    {
+      "who": "medico",
+      "text": "Le explico primero qué pasa, y le contesto. Usted tiene diabetes tipo 2: el cuerpo no aprovecha bien el azúcar y se queda en la sangre. La sed y las ganas de orinar en la noche, y la glucosa de 182 de hoy"
+    },
+    {
+      "who": "medico",
+      "text": "me dicen que su diabetes tipo 2 no está bien controlada. El hormigueo puede ser de los nervios por el azúcar alto, pero hoy los pulsos y la sensibilidad están bien, y eso es bueno: quiere decir que estamos a tiempo de cuidar esos pies."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya. Pero si me tomo la pastilla bien, ¿por qué no baja?"
+    },
+    {
+      "who": "medico",
+      "text": "Es una buena pregunta. La diabetes tipo 2 va cambiando con los años"
+    },
+    {
+      "who": "medico",
+      "text": "y a veces lo que funcionaba deja de alcanzar. No es culpa suya; usted la toma bien. Por eso necesito exámenes, para saber exactamente dónde estamos."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Y sobre la dosis: por ahora no se la subo. Siga con la met formina de 1000 mili gramos, una tableta cada 12 horas, en el desayuno y en la merienda, como la viene tomando. Antes de cambiar algo necesito ver los exámenes. Le pido hemoglobina glucosilada"
+    },
+    {
+      "who": "medico",
+      "text": "que nos dice cómo ha estado el azúcar en los últimos tres meses; glucosa en ayunas; creatinina, para el riñón; y micro albuminuria, que es un examen de orina, también para el riñón."
+    },
+    {
+      "who": "medico",
+      "text": "La glucosa sí es en ayunas; vaya al laboratorio sin desayunar y allí le indican el resto. Mientras tanto, dieta sin azúcar ni harinas: nada de gaseosas"
+    },
+    {
+      "who": "medico",
+      "text": "jugos con azúcar, pan, fideos ni dulces. Y regresa en dos semanas con los resultados, para ver si añadimos otro medicamento."
+    },
+    {
+      "who": "paciente",
+      "text": "Bueno, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Señales de alarma: si la sed se vuelve muy fuerte con mucho cansancio o confusión, si tiene vómito que no para"
+    },
+    {
+      "who": "medico",
+      "text": "o si le sale una herida en el pie que no se cura, venga antes o vaya a emergencias. Y revise sus pies todos los días."
+    },
+    {
+      "who": "medico",
+      "text": "Le resumo: diabetes tipo 2 no controlada; sigue la met formina de 1000, una cada 12 horas; hemoglobina glucosilada, glucosa en ayunas"
+    },
+    {
+      "who": "medico",
+      "text": "creatinina y micro albuminuria; dieta sin azúcar ni harinas; y control en dos semanas con los resultados. Para estar segura de que me entendió, ¿me repite cómo va a tomar la pastilla y qué tiene que hacer?"
+    },
+    {
+      "who": "paciente",
+      "text": "La met formina de 1000, una en el desayuno y otra en la merienda, cada 12 horas. Me hago los exámenes de sangre y de orina"
+    },
+    {
+      "who": "paciente",
+      "text": "sin azúcar ni harinas, y vuelvo en dos semanas con los resultados."
+    },
+    {
+      "who": "medico",
+      "text": "Exacto, señora Teresa. ¿Alguna otra pregunta?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora. Gracias."
+    },
+    {
+      "who": "medico",
+      "text": "A usted, señora Teresa. Lo está haciendo bien con la pastilla; ahora vamos a ver con los exámenes cómo ayudarla más. Espere afuera"
+    },
+    {
+      "who": "medico",
+      "text": "que le entregan la receta y las órdenes de los exámenes. Nos vemos en dos semanas. Que le vaya bien."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 128,
+      "diastolicBp": 78,
+      "heartRate": 80,
+      "weightKg": 76,
+      "heightCm": 155,
+      "abdominalCircumferenceCm": 98
+    },
+    "complaint": ["diabetes", "control"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de diabetes"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "polidipsia y nicturia"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "parestesias nocturnas en los pies"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "toma metformina 1000 mg dos veces al día"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "madre y hermana diabéticas"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "pulsos pedios presentes y sensibilidad conservada"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "diabetes mellitus tipo 2 no controlada"
+      },
+      {
+        "section": "plan",
+        "fact": "continuar metformina 1000 mg cada 12 horas"
+      },
+      {
+        "section": "plan",
+        "fact": "hemoglobina glicosilada, glucosa en ayunas, creatinina y microalbuminuria"
+      },
+      {
+        "section": "plan",
+        "fact": "control en dos semanas con resultados"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["E11.9", "E11.6", "E11.4"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "A10BA02",
+        "form": "TABLET",
+        "concentration": ["1000 mg", "500 mg - 1000 mg"],
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [
+      "LAB-HBA1C",
+      "LAB-GLUCOSA-AYUNAS",
+      "LAB-CREATININA",
+      "LAB-MICROALBUMINURIA"
+    ],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "history",
+        "key": "diabet",
+        "history": "FAMILY",
+        "relative": "Madre"
+      },
+      {
+        "kind": "history",
+        "key": "diabet",
+        "history": "FAMILY",
+        "relative": "Hermana"
+      },
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "key": "diabet",
+        "history": "PERSONAL"
+      }
+    ],
+    "chartNot": []
+  }
+}

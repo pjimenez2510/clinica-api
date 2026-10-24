@@ -30,7 +30,13 @@ import {
   type MedicationRoute,
 } from '../../../shared/clinical/prescription-vocabulary';
 
-import { foldText, locateQuote } from './problem-coding';
+import {
+  deniedBefore,
+  foldText,
+  locateHolding,
+  locateQuote,
+  saysAnythingNegative,
+} from './problem-coding';
 
 /** AS-063. A line as the model read it, every field as written or null. */
 export interface ReadLine {
@@ -275,8 +281,26 @@ export function backedLines(input: {
     if (!cleared.includes(foldText(line.quote))) continue;
     const drug = input.restore(line.drug).trim();
     if (drug === '') continue;
-    const located = locateQuote(input.restore(line.quote).trim(), input.sections, NOT_PRESCRIBED); // prettier-ignore
-    if (!located) continue;
+    // AS-476. A quote of two sentences: the one that names the medicine.
+    const head = headWord(drug);
+    const denied = (sentence: string) => deniedBefore(sentence, [head], NOT_PRESCRIBED); // prettier-ignore
+    // Ronda 4. A copy of several sentences is believed only when every other
+    // one is a known way of taking it («Tratamiento continuo sin suspender.»,
+    // «Tomar con comida.») and nothing in the copy says anything negative;
+    // anything else backs nothing, as on main.
+    const quote = input.restore(line.quote).trim();
+    const multi = quote.split(/(?<=[;!?\n]|\.(?!\d))/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
+    // Ronda final (G1): the medicine's own sentence first; every other one
+    // WHOLE one of the closed list, naming at most this medicine.
+    const own = multi.findIndex((part) => hasWord(part, head));
+    const believable = multi.length < 2 || (own >= 0 && multi.every((part, at) => at === own || isHowItIsTaken(part, head))); // prettier-ignore
+    const located = believable ? locateHolding(quote, input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED) : null; // prettier-ignore
+    // Revisión clínica G2 y ronda final: a denial in the medicine's own
+    // clause, before or after it, or ANY word of withdrawal or denial in its
+    // sentence («Ibuprofeno: se suspende.», «…, pero lo suspendemos.»,
+    // «…, contraindicado.»): conservative, the physician writes it.
+    if (located && saysAnythingNegative(located.sentence, ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
+    if (!located || denied(located.sentence)) continue;
     const restored: ReadLine = {
       ...line,
       drug,
@@ -291,6 +315,28 @@ export function backedLines(input: {
     kept.push({ ...fields, quote: located.sentence, section: located.section });
   }
   return { kept, dropped: input.read.length - kept.length };
+}
+
+/**
+ * AS-476 (ronda final, G1). The only sentences a copy may add to the
+ * medicine's own: how it is taken and that it goes on, each WHOLE as listed
+ * —no figure, no other medicine, no condition («Tomar en caso de fiebre» is
+ * not here)—, ending at most with this medicine («No olvidar la
+ * levotiroxina.»). A closed list, on purpose. Folded.
+ */
+const HOW_IT_IS_TAKEN =
+  /^(?:(?:tratamiento|uso|de uso) (?:continuo|cronico|permanente|indefinido)(?: sin suspender)?|sin suspender|no (?:la |lo )?suspenda|no suspender|nunca (?:la |lo )?suspend(?:a|er)|no se debe suspender|no (?:la |lo )?olvide|no olvidar|tomar(?:la|lo)? (?:en ayunas|con agua|con (?:los )?alimentos|con (?:la )?comida|con las comidas|antes del desayuno|sola con agua(?: antes del desayuno)?|todos los dias|a la misma hora)|en ayunas|con (?:los )?alimentos|con (?:la )?comida|todos los dias)$/u;
+
+function isHowItIsTaken(sentence: string, head: string): boolean {
+  const words = foldText(sentence)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  // «… la levotiroxina» at the end: this medicine only.
+  if (head !== '' && words.at(-1)?.startsWith(head)) {
+    words.pop();
+    if (['la', 'el', 'los', 'las'].includes(words.at(-1) ?? '')) words.pop();
+  }
+  return HOW_IT_IS_TAKEN.test(words.join(' '));
 }
 
 /** AS-466. The two free fields of the receta (PR-038) the assistant proposes. */
@@ -371,6 +417,12 @@ export function backedAdvice(input: {
           quote = own;
         }
         const sentence = foldText(quote);
+        // AS-484. An exam asked for or a certificate has its own document;
+        // the next visit is no advice, and a warning only on a condition.
+        // AS-484. Never advice: an exam asked for, a certificate, the next
+        // visit. Warning signs are not filtered (rondas 3 y 4: every rule
+        // lost a real one).
+        if (field === 'recommendations' && (ORDER_OR_PAPER.test(sentence) || NEXT_VISIT.test(sentence))) return []; // prettier-ignore
         if (seen.has(sentence)) return [];
         seen.add(sentence);
         return [{ quote, section: located.section }];
@@ -381,6 +433,20 @@ export function backedAdvice(input: {
   });
 }
 
+/**
+ * AS-484. What has its own document: an exam asked for («se solicita»,
+ * «solicito», an exam or the laboratory named), a certificate. Not
+ * «solicitar atención» (revisión clínica G1). Folded.
+ */
+const ORDER_OR_PAPER =
+  /\b(?:se solicita\p{L}*|solicito|examen(?:es)?|laboratorio|certificado)\b/u;
+/**
+ * AS-484. The next visit: «Control en 3 meses», «control a las 72 horas»,
+ * «control con los resultados», «la próxima cita» — never «control en casa»
+ * nor «no esperar a la próxima cita».
+ */
+const NEXT_VISIT =
+  /\bcontrol(?:\s+medico)?\s+(?:en\s+(?:\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|treinta)\s+(?:hora|dia|semana|mes)\p{L}*|a\s+l[ao]s\s+\d+|dentro\s+de|si|con\s+(?:el|los|la|las)?\s*resultados?)\b|(?<!esperar a |antes de )\b(?:la|el)\s+(?:proxim[oa]|siguiente)\s+(?:cita|control|consulta)\b/u;
 /**
  * AS-466 (cuarta revisión). How much of a medicine: a figure with its unit,
  * or the forms it is taken in. Never advice, in any section.

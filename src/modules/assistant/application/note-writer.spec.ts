@@ -177,7 +177,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-7');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-8');
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -203,7 +203,6 @@ describe('writeNoteDraft', () => {
 
 describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
   it('AS-471 the instructions keep the chart as context: nothing only in it is written, and the saved vitals are not repeated (c2-draft-7)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-7');
     expect(DRAFT_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/No escribas en la nota nada que solo esté en la ficha/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/Los signos guardados no se repiten en la nota/); // prettier-ignore
@@ -280,5 +279,43 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     expect(after.seen[0]!.text).toBe(before.seen[0]!.text);
     expect(before.seen[0]!.text).not.toContain('ficha');
     expect(llm.requests[1]!.prompt).toBe(llm.requests[0]!.prompt);
+  });
+});
+
+describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
+  const heardInSignos = [
+    { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },
+  ];
+
+  it('AS-480 the instructions take Signos only as the source of the reason, never its vitals (c2-draft-8)', () => {
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-8');
+    expect(DRAFT_INSTRUCTIONS).toMatch(/entre <preparacion> y <\/preparacion>/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/solo para el motivo de consulta/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/ni los signos/);
+  });
+
+  it('AS-480 sends the preparation after the conversation and before the chart, cleared with them in one call; without it the text is the one before', async () => {
+    const pseudonymizer = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [{ section: 'motivoConsulta', segments: [{ text: 'Control de la tiroides.', source: 'P1' }] }] }); // prettier-ignore
+    const facts = chartFacts({ ...EMPTY_CHART, history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }] }); // prettier-ignore
+
+    const written = await writeNoteDraft(
+      { pseudonymizer, llm, lexicon },
+      { ...people, lines, template: draftableSections(template), chart: facts, preparation: heardInSignos }, // prettier-ignore
+    );
+
+    expect(pseudonymizer.seen).toHaveLength(1);
+    const prompt = llm.requests[0]!.prompt;
+    expect(prompt).toContain('[P1] Vengo al control de la tiroides.');
+    expect(prompt.indexOf('</conversacion>')).toBeLessThan(prompt.indexOf('<preparacion>')); // prettier-ignore
+    expect(prompt.indexOf('</preparacion>')).toBeLessThan(prompt.indexOf('<ficha>')); // prettier-ignore
+    expect(written.sections[0]).toMatchObject({ section: 'motivoConsulta', text: 'Control de la tiroides.' }); // prettier-ignore
+
+    const without = new ShiftingPseudonymizer();
+    const withEmpty = new ShiftingPseudonymizer();
+    await writeNoteDraft({ pseudonymizer: without, llm, lexicon }, { ...people, lines, template: draftableSections(template) }); // prettier-ignore
+    await writeNoteDraft({ pseudonymizer: withEmpty, llm, lexicon }, { ...people, lines, template: draftableSections(template), preparation: [] }); // prettier-ignore
+    expect(withEmpty.seen[0]!.text).toBe(without.seen[0]!.text);
+    expect(without.seen[0]!.text).not.toContain('preparacion');
   });
 });

@@ -139,6 +139,13 @@ class World {
     find: () => Promise.resolve({ startedBy: this.listenedBy }),
   } as unknown as ListeningStore;
 
+  /** AS-480. What the preparation's listening heard (Signos). */
+  heardInSignos: { startMs: number; endMs: number; text: string }[] = [];
+  preparationFails = false;
+  preparation = {
+    transcript: () => (this.preparationFails ? Promise.reject(new Error('down')) : Promise.resolve(this.heardInSignos)), // prettier-ignore
+  } as unknown as ListeningStore;
+
   store: NoteDraftStore = {
     ofStretch: (e, upToMs) => Promise.resolve(this.drafts.find((d) => d.encounterId === e && d.upToMs === upToMs) ?? null), // prettier-ignore
     latest: (e) => Promise.resolve(this.drafts.filter((d) => d.encounterId === e).at(-1) ?? null), // prettier-ignore
@@ -323,6 +330,7 @@ class World {
       },
       this.chart,
       this.charts,
+      this.preparation,
     );
   }
 }
@@ -1034,6 +1042,35 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     expect(world.audits.filter((each) => each.action === 'EXPORT')).toHaveLength(1); // prettier-ignore
   });
 
+  it('AS-480 sends what was heard in Signos in the same request, and the reason taken from it is kept as heard there', async () => {
+    const world = new World();
+    world.heardInSignos = [{ startMs: 0, endMs: 3_000, text: 'Vengo al control de la tiroides.' }]; // prettier-ignore
+    world.answer = { sections: [{ section: 'motivoConsulta', segments: [{ text: 'Control de la tiroides.', source: 'P1' }] }] }; // prettier-ignore
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.prompts[0]).toContain('[P1] Vengo al control de la tiroides.');
+    expect(world.suggestions[0]!.proposal).toMatchObject({
+      section: 'motivoConsulta',
+      text: 'Control de la tiroides.',
+      phrases: [{ text: 'Control de la tiroides.', heardIn: 'preparation' }],
+    });
+    expect(world.audits.filter((each) => each.action === 'EXPORT')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-480 without Signos, or when it cannot be read, the draft is written from the conversation as before', async () => {
+    const world = new World();
+    world.preparationFails = true;
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.prompts).toHaveLength(1);
+    expect(world.prompts[0]).not.toContain('<preparacion>');
+    expect(world.drafts[0]!.status).toBe('DONE');
+  });
+
   it('AS-472 a phrase that cites the chart is not kept, and no section cites encounter_vitals', async () => {
     const world = new World();
     world.note!.sections.push({ key: 'examenFisico', title: 'Examen físico regional', help: '', kind: 'TEXT' }); // prettier-ignore
@@ -1052,7 +1089,13 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     expect(world.suggestions.flatMap((each) => each.sources).every((source) => source.kind === 'transcript')).toBe(true); // prettier-ignore
     const overview = await service.overview(ENCOUNTER, doctor);
     expect(overview.sections[0]!.phrases).toEqual([
-      { text: 'Dolor de garganta.', fromMs: 0, toMs: 6_000, unsaid: false },
+      {
+        text: 'Dolor de garganta.',
+        fromMs: 0,
+        toMs: 6_000,
+        unsaid: false,
+        heardIn: null,
+      },
     ]);
   });
 
