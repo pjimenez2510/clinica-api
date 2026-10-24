@@ -290,9 +290,16 @@ export function backedLines(input: {
     // anything else backs nothing, as on main.
     const quote = input.restore(line.quote).trim();
     const multi = quote.split(/(?<=[;!?\n]|\.(?!\d))/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
-    const believable = multi.length < 2 || multi.every((part) => (hasWord(part, head) || HOW_IT_IS_TAKEN.test(foldText(part).replace(/^[^\p{L}]+/u, ''))) && !saysAnythingNegative(part, [], NOT_PRESCRIBED)); // prettier-ignore
+    // Ronda final (G1): the medicine's own sentence first; every other one
+    // WHOLE one of the closed list, naming at most this medicine.
+    const own = multi.findIndex((part) => hasWord(part, head));
+    const believable = multi.length < 2 || (own >= 0 && multi.every((part, at) => at === own || isHowItIsTaken(part, head))); // prettier-ignore
     const located = believable ? locateHolding(quote, input.sections, (sentence) => hasWord(sentence, head), NOT_PRESCRIBED) : null; // prettier-ignore
-    // Revisión clínica G2: a denial in the medicine's own clause, before or after it.
+    // Revisión clínica G2 y ronda final: a denial in the medicine's own
+    // clause, before or after it, or ANY word of withdrawal or denial in its
+    // sentence («Ibuprofeno: se suspende.», «…, pero lo suspendemos.»,
+    // «…, contraindicado.»): conservative, the physician writes it.
+    if (located && saysAnythingNegative(located.sentence, ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
     if (!located || denied(located.sentence)) continue;
     const restored: ReadLine = {
       ...line,
@@ -311,11 +318,26 @@ export function backedLines(input: {
 }
 
 /**
- * AS-476 (ronda 4). The only sentences a copy may add to the medicine's own:
- * how it is taken and that it goes on. A closed list, on purpose. Folded.
+ * AS-476 (ronda final, G1). The only sentences a copy may add to the
+ * medicine's own: how it is taken and that it goes on, each WHOLE as listed
+ * —no figure, no other medicine, no condition («Tomar en caso de fiebre» is
+ * not here)—, ending at most with this medicine («No olvidar la
+ * levotiroxina.»). A closed list, on purpose. Folded.
  */
 const HOW_IT_IS_TAKEN =
-  /^(?:(?:tratamiento|uso|de uso|toma)\s+(?:continu[oa]|cronic[oa]|permanente|indefinid[oa]|diari[oa])|(?:sin suspender|no (?:la |lo )?suspenda|nunca (?:la |lo )?suspend\p{L}*|no se debe suspender|no (?:la |lo )?olvide|no olvidar|no (?:la |lo )?deje)|(?:tomar(?:la|lo|se)?|administrar(?:la|lo)?)\s+(?:con|en|antes|despues|sola|solo|junto|por la|por las|cada|todos|todas|diariamente)|(?:en ayunas|con (?:agua|alimentos|comida|las comidas)|todos los dias|una vez al dia))\b/u;
+  /^(?:(?:tratamiento|uso|de uso) (?:continuo|cronico|permanente|indefinido)(?: sin suspender)?|sin suspender|no (?:la |lo )?suspenda|no suspender|nunca (?:la |lo )?suspend(?:a|er)|no se debe suspender|no (?:la |lo )?olvide|no olvidar|tomar(?:la|lo)? (?:en ayunas|con agua|con (?:los )?alimentos|con (?:la )?comida|con las comidas|antes del desayuno|sola con agua(?: antes del desayuno)?|todos los dias|a la misma hora)|en ayunas|con (?:los )?alimentos|con (?:la )?comida|todos los dias)$/u;
+
+function isHowItIsTaken(sentence: string, head: string): boolean {
+  const words = foldText(sentence)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  // «… la levotiroxina» at the end: this medicine only.
+  if (head !== '' && words.at(-1)?.startsWith(head)) {
+    words.pop();
+    if (['la', 'el', 'los', 'las'].includes(words.at(-1) ?? '')) words.pop();
+  }
+  return HOW_IT_IS_TAKEN.test(words.join(' '));
+}
 
 /** AS-466. The two free fields of the receta (PR-038) the assistant proposes. */
 export type AdviceField = 'warningSigns' | 'recommendations';

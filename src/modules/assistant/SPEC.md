@@ -4338,7 +4338,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   clínica)_ — SI la frase que el modelo copió para una línea de la receta
   abarca más de una oración de la nota, ENTONCES el sistema DEBERÁ creerla
   por la oración que nombra el medicamento SOLO SI cada otra oración de la
-  copia es de una lista cerrada de cómo se toma o de que sigue («Tratamiento
+  copia es ENTERA una de una lista cerrada de cómo se toma o de que sigue
+  —sin cifra, sin otro medicamento, sin condición: «Tomar solo
+  paracetamol», «Tomar cada 12 horas» y «Tomar en caso de fiebre» no lo
+  son— («Tratamiento
   continuo sin suspender.», «Tomar con comida.», «En ayunas.», «No la
   suspenda.», «No olvidar la levotiroxina.») y ninguna oración de la copia
   dice algo negativo (una negación, «suspend…», «retir…», «cancel…»,
@@ -4357,7 +4360,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   negación que ya tiene su objeto; los dos puntos no la cortan («Suspender:
   ibuprofeno…»), y una negación que quedó colgando la sigue gobernando («Se
   descarta, por clínica, neumonía»). Esto solo puede quitar propuestas
-  respecto de la regla de AS-028/AS-063, nunca añadirlas.
+  respecto de la regla de AS-028/AS-063, nunca añadirlas. Y la receta NO
+  DEBERÁ proponer una línea cuya oración diga cualquier palabra de
+  retirada o negación («Ibuprofeno: se suspende.», «…, pero lo
+  suspendemos.», «…, contraindicado.», «Si no mejora, paracetamol…»),
+  aunque sea de otra cláusula: conservador, el médico la escribe (ronda
+  final).
 
   > En la consulta, el modelo copió «Levotiroxina 50 mcg tabletas, una
   > tableta al día … antes del desayuno. Tratamiento continuo sin

@@ -931,22 +931,28 @@ describe('ronda 2 de la revisión clínica (AS-476, AS-484)', () => {
     expect(kept('Ibuprofeno 400 mg cada 8 horas. Tomar con comida.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
   });
 
-  it('AS-476 a denial of another clause, a condition, or «no olvide», «no deje», «nunca suspender» do not drop the medicine of the sentence', () => {
+  it('AS-476 «no olvide», «no deje», «sin falta», «nunca suspender» keep the medicine; a denial of another clause drops it (ronda final)', () => {
     for (const [text, drug] of [
       [
         'No olvide tomar amoxicilina 500 mg cada 8 horas por 7 días.',
         'Amoxicilina',
       ],
+      ['No deje la metformina 850 mg cada 12 horas.', 'Metformina'],
+      ['Sin falta metformina 850 mg cada 12 horas.', 'Metformina'],
+    ] as const) {
+      expect(kept(text, drug), text).toHaveLength(1);
+    }
+    // Ronda final (G2): any word of denial in the sentence drops it, though it
+    // is of another clause —conservative: the physician writes these.
+    for (const [text, drug] of [
       ['Si no mejora, paracetamol 500 mg cada 8 horas.', 'Paracetamol'],
       ['Suspender ibuprofeno, paracetamol 500 mg cada 8 horas.', 'Paracetamol'],
       [
         'Por alergia a penicilina, azitromicina 500 mg al día por 3 días.',
         'Azitromicina',
       ],
-      ['No deje la metformina 850 mg cada 12 horas.', 'Metformina'],
-      ['Sin falta metformina 850 mg cada 12 horas.', 'Metformina'],
     ] as const) {
-      expect(kept(text, drug), text).toHaveLength(1);
+      expect(kept(text, drug), text).toEqual([]);
     }
     for (const second of [
       'Nunca suspender la levotiroxina.',
@@ -1009,5 +1015,55 @@ describe('ronda 3 de la revisión clínica (AS-476, AS-484)', () => {
       warning,
       visit,
     ]);
+  });
+});
+
+describe('ronda final de la revisión clínica (AS-476)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const kept = (text: string, drug: string) =>
+    backedLines({ read: [line(drug, text)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 G1 another sentence of the copy is believed only when it is WHOLE one of the closed list, with no other medicine, figure or condition', () => {
+    for (const [text, drug] of [
+      ['Ibuprofeno 400 mg cada 8 horas. Tomar solo paracetamol.', 'Ibuprofeno'],
+      [
+        'Ibuprofeno 400 mg cada 8 horas. Tomar con paracetamol en vez.',
+        'Ibuprofeno',
+      ],
+      ['Metformina 500 mg cada 8 horas. Tomar cada 12 horas.', 'Metformina'],
+      [
+        'Paracetamol 500 mg cada 8 horas. Tomar en caso de fiebre.',
+        'Paracetamol',
+      ],
+    ] as const) {
+      expect(kept(text, drug), text).toEqual([]);
+    }
+    for (const [text, drug] of [
+      [
+        'Levotiroxina 50 mcg tabletas, una tableta al día. Tratamiento continuo sin suspender.',
+        'Levotiroxina',
+      ],
+      ['Ibuprofeno 400 mg cada 8 horas. Tomar con comida.', 'Ibuprofeno'],
+      [
+        'Levotiroxina 50 mcg, una tableta al día. No olvidar la levotiroxina.',
+        'Levotiroxina',
+      ],
+    ] as const) {
+      expect(kept(text, drug), text).toHaveLength(1);
+    }
+  });
+
+  it('AS-476 G2 a line whose own sentence says anything of withdrawal or denial is not proposed', () => {
+    for (const text of [
+      'Ibuprofeno: se suspende.',
+      'Ibuprofeno 400 mg cada 8 horas, pero lo suspendemos.',
+      'Ibuprofeno 400 mg cada 8 horas, contraindicado.',
+      'Ibuprofeno 400 mg cada 8 horas, por la gastritis no.',
+    ]) {
+      expect(kept(text, 'Ibuprofeno'), text).toEqual([]);
+    }
+    // Control: «sin falta», «no la suspenda» keep it.
+    expect(kept('Metformina 850 mg cada 12 horas sin falta.', 'Metformina')).toHaveLength(1); // prettier-ignore
   });
 });
