@@ -349,10 +349,13 @@ export function backedExams(input: {
  */
 function takesBack(sentence: string, requested: string): boolean {
   const folded = foldText(sentence);
-  if (/\b(?:mejor no|ya no|embaraz\p{L}*|alergi\p{L}*|alergic\p{L}*|cambi\p{L}*|en vez|en lugar)\b/u.test(folded)) return true; // prettier-ignore
-  if (TAKEN_BACK.test(folded)) return true;
-  // A negation of the exam itself, not of something else said after it.
-  return foldText(requested).length >= 3 && folded.includes(foldText(requested)) && saysAnythingNegative(sentence); // prettier-ignore
+  // Said of the line before, with no object of its own: «Mejor no, está
+  // embarazada», «No, espera», «En lugar de eso…».
+  if (/^(?:ah |eh |pero )?(?:mejor no|ya no|no)\b(?! (?:requiere|amerita|es necesari|hace falta|olvide|deje))/u.test(folded) || /\b(?:mejor no|ya no|en vez|en lugar)\b/u.test(folded)) return true; // prettier-ignore
+  if (/\b(?:embaraz\p{L}*|alergi\p{L}*|alergic\p{L}*)\b/u.test(folded)) return true; // prettier-ignore
+  // Of the exam itself: named, and negated or taken back.
+  const named = foldText(requested);
+  return named.length >= 3 && folded.includes(named) && (saysAnythingNegative(sentence) || TAKEN_BACK.test(folded)); // prettier-ignore
 }
 
 /**

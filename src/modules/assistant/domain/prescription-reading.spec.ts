@@ -1326,3 +1326,13 @@ describe('nombres que se parecen a otro medicamento (AS-486, revisión clínica 
     expect(nearNames('legotiroxina', [{ display: 'Levotiroxina sódica' }])).toHaveLength(1); // prettier-ignore
   });
 });
+
+describe('validación tras la revisión clínica (AS-488, 24-10-2026)', () => {
+  it('AS-488 a sentence two after that avoids something else containing the medicine leaves it, at most, in ámbar (L12)', () => {
+    const text = 'Paracetamol 500 mg, una tableta cada 8 horas por 3 días. Loratadina 10 mg en la noche por 5 días. Evitar tomar antigripales combinados que contengan paracetamol.'; // prettier-ignore
+    const line = read({ drug: 'Paracetamol', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: 'Paracetamol 500 mg, una tableta cada 8 horas por 3 días.' }); // prettier-ignore
+    const result = backedLines({ read: [line], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(result.withdrawn).toEqual([]);
+    expect(result.kept.length + result.doubtful.length).toBe(1);
+  });
+});

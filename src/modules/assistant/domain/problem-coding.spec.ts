@@ -524,3 +524,11 @@ describe('revisión clínica del 24-10-2026 (AS-495, G1)', () => {
     }
   });
 });
+
+describe('validación tras la revisión clínica (AS-495, 24-10-2026)', () => {
+  it('AS-495 ruling out another thing in the sentence does not rule out the problem named (L11)', () => {
+    const text = 'Se descarta uso de amoxicilina por antecedente de alergia a la penicilina.'; // prettier-ignore
+    const result = backedProblems({ named: [{ problem: 'Alergia a la penicilina', quote: 'antecedente de alergia a la penicilina', codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(result.withdrawn).toEqual([]);
+  });
+});

@@ -45,11 +45,35 @@ const RULED_OUT =
 const DOUBTED =
   /\b(?:dudo|dudos\p{L}*|poco probable|improbable|probable|posible|sospech\p{L}*|descartar|a descartar|por descartar|versus|vs)\b/u;
 
-/** The clause of the sentence that names the problem by its first word. */
-function clauseOf(sentence: string, words: readonly string[]): string {
-  const folded = foldText(sentence);
-  const clauses = folded.split(/[,;]/);
-  return clauses.find((clause) => words.some((word) => clause.split(/[^\p{L}\p{N}]+/u).some((token) => token.startsWith(word)))) ?? folded; // prettier-ignore
+/** The words a problem is named by: the long ones, or all of a short name («VIH»). */
+function nameWords(
+  problem: string,
+  words: readonly string[],
+): readonly string[] {
+  return words.length > 0 ? words : foldText(problem).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // prettier-ignore
+}
+
+/**
+ * AS-495 (G1). Whether the problem is ruled out right where it is named: a
+ * ruling-out just before its words (four at most) or just after them
+ * («VIH negativo», «Neumonía descartada»). «Se descarta uso de amoxicilina
+ * por alergia a la penicilina» does not rule out the allergy (validación).
+ */
+function ruledOutWhereNamed(
+  sentence: string,
+  words: readonly string[],
+): boolean {
+  const tokens = foldText(sentence)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  const isName = (token: string) =>
+    words.some((word) => token.startsWith(word));
+  const first = tokens.findIndex(isName);
+  if (first < 0) return false;
+  const last = tokens.findLastIndex(isName);
+  const before = tokens.slice(Math.max(0, first - 5), first).join(' ');
+  const after = tokens.slice(last + 1, last + 3).join(' ');
+  return RULED_OUT.test(before) || /^(?:\S+ )?(?:negativ|descartad|excluid)/u.test(after); // prettier-ignore
 }
 
 /** A problem whose phrase the note does contain, with the originals put back. */
@@ -399,8 +423,7 @@ export function backedProblems(input: {
       !deniedBefore(located.sentence, words)
     ) {
       // Revisión clínica G1: ruled out or doubted in words AS-028 did not know.
-      const clause = clauseOf(located.sentence, words);
-      if (RULED_OUT.test(clause)) {
+      if (ruledOutWhereNamed(located.sentence, nameWords(problem, words))) {
         withdrawn.push({ problem, quote: located.sentence, section: located.section, codes: [], withdrawn: true }); // prettier-ignore
       } else if (DOUBTED.test(foldText(located.sentence))) {
         doubtful.push({ problem, quote: located.sentence, section: located.section, codes: named.codes, doubt: 'doubted' }); // prettier-ignore
@@ -420,7 +443,7 @@ export function backedProblems(input: {
     if (
       named.ruledOut === true ||
       deniedBefore(plain, words) ||
-      RULED_OUT.test(clauseOf(plain, words))
+      ruledOutWhereNamed(plain, nameWords(problem, words))
     ) {
       // prettier-ignore
       withdrawn.push({ problem, quote: sentence, section: where.section, codes: [], withdrawn: true }); // prettier-ignore

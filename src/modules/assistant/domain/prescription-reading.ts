@@ -515,6 +515,22 @@ function verdictOf(
   return null;
 }
 
+/**
+ * AS-488. A word that takes the medicine off in the clause that names it
+ * («Ibuprofeno contraindicado por la gastritis»), in a sentence that names
+ * no other medicine of the reading.
+ */
+function withdrawsInItsClause(
+  sentence: string,
+  word: string,
+  otherMedicines: readonly string[],
+): boolean {
+  // prettier-ignore
+  if (otherMedicines.some((head) => head !== '' && head !== word && hasWord(sentence, head))) return false; // prettier-ignore
+  const clause = withoutKeepTaking(sentence).split(/[,;]/).find((each) => each.split(/[^\p{L}\p{N}]+/u).some((token) => token.startsWith(word))) ?? ''; // prettier-ignore
+  return PRONOUN_WITHDRAWS.test(clause) || clause.split(/[^\p{L}]+/u).some((token) => WITHDRAWAL_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
+}
+
 /** Words that say nothing of their own before a pronoun: «Mejor no, lo suspendemos». */
 const BARE_WORDS = new Set(['mejor', 'no', 'ah', 'eh', 'bueno', 'pues', 'entonces', 'espera', 'perdon', 'si', 'ya', 'mm', 'este', 'doctor', 'doctora', 'mire', 'oiga']); // prettier-ignore
 
@@ -641,7 +657,12 @@ function doubtOf(
     const ofAnother = !names && otherMedicines.some((head) => head !== '' && head !== naming.word && hasWord(after, head)); // prettier-ignore
     // Withdrawn only by a sentence that names it, or stands for it with
     // nothing else named («Mejor no, lo suspendemos.»).
-    if ((names || (!ofAnother && pronounOnly(after))) && verdictOf(after, naming.word, otherMedicines) === 'withdrawn') return withdrawn(after); // prettier-ignore
+    // Withdrawn only by a direct denial of it («Mejor no la warfarina»,
+    // «Suspender el ibuprofeno»), or a pronoun with nothing before it; any
+    // other word against it there is ámbar: «Evitar antigripales que
+    // contengan paracetamol» is of the antigripales (validación, L12).
+    if (names && (deniedBefore(withoutHarmless(after, naming.word), [naming.word], AVOIDED) || withdrawsInItsClause(after, naming.word, otherMedicines))) return withdrawn(after); // prettier-ignore
+    if (!names && !ofAnother && pronounOnly(after) && verdictOf(after, naming.word, otherMedicines) === 'withdrawn') return withdrawn(after); // prettier-ignore
     if (!names && PRONOUN_WITHDRAWS.test(withoutKeepTaking(after)))
       saidAfter = after;
     if (names ? verdictOf(after, naming.word, otherMedicines) !== null || saysAnythingNegative(withoutAdvice(after, naming.word), ['contraindic'], NOT_PRESCRIBED) : changeSaid(after)) saidAfter = after; // prettier-ignore
