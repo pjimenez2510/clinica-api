@@ -1359,10 +1359,10 @@ const KEEP_ON =
   /\b(?:sin|no|nunca)\s+(?:la\s+|lo\s+)?(?:suspend\p{L}*|interrump\p{L}*|olvid\p{L}*|dej\p{L}*)/gu;
 
 /**
- * AS-503. Whether a text says the treatment is of continuous use, with an
- * expression of the closed list whose clause says nothing against it
- * (before or after) and that qualifies no other thing («uso continuo del
- * inhalador»).
+ * AS-503 (segunda ronda clínica). Only the affirmative form counts: the
+ * expression CLOSES its clause —nothing after it but «sin suspender» or «no
+ * la suspenda»— and nothing before it in that clause says it is not so. A
+ * list of exclusions is never complete («uso crónico desaconsejado»).
  */
 export function continuousUseSaid(text: string): boolean {
   const folded = foldText(text);
@@ -1374,9 +1374,8 @@ export function continuousUseSaid(text: string): boolean {
     while (from > 0 && !cut(folded[from - 1]!)) from -= 1;
     let to = end;
     while (to < folded.length && !cut(folded[to]!)) to += 1;
-    const clause = folded.slice(from, to).replace(KEEP_ON, ' ');
-    if (/^\s+(?:de|del)\s/.test(folded.slice(end, to))) continue;
-    const words = clause.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (folded.slice(end, to).replace(KEEP_ON, ' ').trim() !== '') continue;
+    const words = folded.slice(from, end).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // prettier-ignore
     if (words.some((word) => NOT_CONTINUOUS_WORDS.has(word) || NOT_CONTINUOUS_STEMS.some((stem) => word.startsWith(stem)))) continue; // prettier-ignore
     return true;
   }
@@ -1387,18 +1386,24 @@ export function continuousUseSaid(text: string): boolean {
 const STRENGTH_SAID =
   /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|ui|miligramos?|microgramos?|gramos?|mililitros?)(?![\p{L}])/gu;
 
+/** AS-503. Any term said: «por 3 meses», «durante 48 horas», «una quincena», «hasta…». */
+const TERM_SAID =
+  /\b(?:(?:por|durante|x)\s+(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince|treinta)\s+(?:dias?|semanas?|mes(?:es)?|horas?|quincenas?|anos?)|quincena|hasta)\b/u;
+
 /**
- * AS-503 (revisión clínica C1, C2, G1). Only the line's own sentence, with
- * what was copied with it, counts — never the next one of the note; never
- * with days the sentence backs (they win: nothing said is dropped); never in
- * a sentence of two medicines (two strengths); never with «Dosis única».
+ * AS-503 (revisión clínica C1, C2, G1; segunda ronda). Only the line's own
+ * sentence, with what was copied with it, counts — never the next one of the
+ * note — and only when nothing in it says otherwise: no «Dosis única», no
+ * days backed nor any term said (they win: nothing said is dropped), one
+ * strength, and no other medicine joined to it («… y losartán de uso
+ * continuo»).
  */
 function continuousUseOf(line: BackedLine): boolean {
   if (line.frequency === 'SINGLE_DOSE' || line.durationDays !== null) return false; // prettier-ignore
-  const strengths = new Set(
-    [...foldText(line.quote).matchAll(STRENGTH_SAID)].map(([each]) => each.replace(/\s+/g, '')), // prettier-ignore
-  );
-  if (strengths.size > 1) return false;
+  const quote = foldText(line.quote);
+  if (TERM_SAID.test(quote)) return false;
+  if ([...quote.matchAll(STRENGTH_SAID)].length > 1) return false;
+  if (/\s(?:y|e|mas|junto con)\s/u.test(quote)) return false;
   return continuousUseSaid(line.quote);
 }
 

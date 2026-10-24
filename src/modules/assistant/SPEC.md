@@ -4805,23 +4805,28 @@ la cantidad a dispensar la escribe siempre el médico._
   «indefinidamente», «uso crónico» o «tratamiento crónico»—, el sistema
   DEBERÁ proponer la línea con `continuousUse: true` y sin días, y NO DEBERÁ
   calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity`
-  DEBERÁ ser `null`. NO DEBERÁ marcarla:
+  DEBERÁ ser `null`. Solo cuenta la **forma afirmativa**: la expresión
+  cierra su cláusula —detrás, nada más que «sin suspender» o «no la
+  suspenda»— («…en ayunas, de forma continua.», «…una vez al día de uso
+  continuo.»). NO DEBERÁ marcarla:
   - con «Dosis única» (PR-124);
-  - SI la oración respalda días para la línea: los días se quedan, nada
-    dicho se descarta («Prednisona 20 mg al día por 5 días y luego 5 mg de
-    forma permanente»);
-  - SI la oración nombra dos concentraciones —dos medicamentos— («Amoxicilina
-    500 mg cada 8 horas y levotiroxina 50 mcg al día de uso continuo»);
-  - SI la cláusula de la expresión, antes o después de ella, la niega, la
-    evita, la condiciona o la deja por valorar («no indicado», «jamás»,
-    «evitar uso crónico», «si la TSH sale normal, pasar a…», «valorar…»),
-    habla del pasado («tomaba») o de un síntoma («dolor…», «tos…», «desde
-    hace un mes»); «sin suspender» y «no la suspenda» no niegan;
-  - SI la expresión califica otra cosa («uso continuo del inhalador»);
+  - SI la oración respalda días o dice cualquier plazo («por 3 días», «durante
+    3 meses», «por 48 horas», «una quincena», «hasta…»): lo dicho gana y nada
+    se descarta («Prednisona 20 mg al día por 5 días y luego 5 mg de forma
+    permanente»);
+  - SI la oración trae dos concentraciones o une otro medicamento («y», «e»,
+    «más», «junto con»: «Amoxicilina 500 mg cada 8 horas y losartán de uso
+    continuo»);
+  - SI algo sigue a la expresión en su cláusula («uso crónico desaconsejado»,
+    «de forma continua mientras haya fiebre», «uso continuo del inhalador»);
+  - SI lo que la precede en su cláusula la niega, la evita, la condiciona o
+    la deja por valorar («jamás», «evitar», «si…», «valorar»), habla del
+    pasado («tomaba») o de un síntoma («dolor…», «tos…», «desde…»);
   - por la oración siguiente de la nota, que nunca cuenta.
   «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
-  > **Lista cerrada, a propósito** (revisión clínica de la rama: C1, C2, G1,
-  > G2). «Continuar la amoxicilina tres días más» no es un tratamiento
+  > **Lista cerrada y forma afirmativa, a propósito** (dos rondas de revisión
+  > clínica de la rama: C1, C2, G1, G2 y la segunda ronda). Una lista de
+  > exclusiones nunca está completa: se exige la forma que afirma. «Continuar la amoxicilina tres días más» no es un tratamiento
   > crónico, y «dolor permanente» o «tos de continuo» no hablan del
   > medicamento. Lo que no se marca queda como siempre: el médico marca «Uso
   > continuo» en la receta. El prompt no cambia (`d2-lines-6`): la marca se

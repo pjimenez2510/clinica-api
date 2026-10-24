@@ -264,6 +264,43 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     }
   });
 
+  it('AS-503 second clinical round: another medicine, a term said in any unit, or anything after the expression never marks', () => {
+    for (const quote of [
+      'Amoxicilina 500 mg cada 8 horas y losartán de uso continuo.',
+      'Amoxicilina 500 mg cada 8 horas y metformina 500 mg de uso continuo.',
+      'Amoxicilina de 500 cada 8 horas y losartán de 50 de uso continuo.',
+      'Omeprazol 20 mg al día de forma continua durante 3 meses.',
+      'Omeprazol 20 mg al día por un mes, de forma continua.',
+      'Paracetamol 500 mg cada 8 horas de forma continua por 48 horas.',
+      'Ibuprofeno 400 mg cada 8 horas por una quincena de forma continua.',
+      'Paracetamol 500 mg cada 6 horas de manera continua hasta el control.',
+      'Paracetamol 500 mg de forma continua mientras haya fiebre.',
+      'Diclofenaco 50 mg cada 12 horas, uso crónico desaconsejado.',
+      'Diclofenaco 50 mg cada 12 horas, uso crónico peligroso por gastritis.',
+      'Prednisona 5 mg al día, uso crónico hasta nueva valoración.',
+    ]) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency: 'EVERY_8_HOURS' }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 the affirmative forms still mark: L13 and L03 as the notes wrote them', () => {
+    for (const [drug, quote] of [
+      [
+        'Levotiroxina',
+        'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.',
+      ],
+      [
+        'Amlodipina',
+        'Amlodipina 5 mg vía oral, una tableta una vez al día de uso continuo.',
+      ],
+      ['Losartán', 'Losartán 50 mg al día, de uso continuo sin suspender.'],
+    ] as const) {
+      const line = backed({ drug, quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(true); // prettier-ignore
+    }
+  });
+
   it('AS-503 only the line’s own sentence counts: the next one of the note never marks it (revisión clínica G1)', () => {
     const own = 'Amoxicilina 500 mg una tableta cada 8 horas.';
     for (const next of [
