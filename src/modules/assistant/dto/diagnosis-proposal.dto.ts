@@ -23,7 +23,9 @@ const baselineCodeSchema = offeredCodeSchema.extend({
 const problemSchema = z.object({
   id: z.uuid(),
   /** AS-495. In ámbar, and why; null when sure. */
-  doubt: z.enum(['negation', 'copied-with-more', 'short-quote']).nullable(),
+  doubt: z
+    .enum(['negation', 'copied-with-more', 'short-quote', 'doubted'])
+    .nullable(),
   /** AS-495. Ruled out in the note: seen, never recorded. */
   withdrawn: z.boolean(),
   problem: z.string(),

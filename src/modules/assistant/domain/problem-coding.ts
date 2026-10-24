@@ -30,7 +30,27 @@ export type ProblemDoubt =
   /** The model copied more than its sentence. */
   | 'copied-with-more'
   /** The model copied one word: too little to back it alone. */
-  | 'short-quote';
+  | 'short-quote'
+  /** The note doubts it: «probable», «posible», «a descartar», «dudo». */
+  | 'doubted';
+
+/**
+ * AS-495 (revisión clínica del 24-10-2026, G1). What rules a problem out in
+ * its own clause, besides AS-028's: «se excluye», «no se trata de», «no es
+ * una», «VIH negativo». Folded.
+ */
+const RULED_OUT =
+  /\b(?:excluy\p{L}*|excluid\p{L}*|no se trata de|no es|descartad\p{L}*|se descarta|descartamos|descarto|negativ\p{L}*|no tiene|no presenta)\b/u;
+/** AS-495 (G1). What doubts it: still to be confirmed. Folded. */
+const DOUBTED =
+  /\b(?:dudo|dudos\p{L}*|poco probable|improbable|probable|posible|sospech\p{L}*|descartar|a descartar|por descartar|versus|vs)\b/u;
+
+/** The clause of the sentence that names the problem by its first word. */
+function clauseOf(sentence: string, words: readonly string[]): string {
+  const folded = foldText(sentence);
+  const clauses = folded.split(/[,;]/);
+  return clauses.find((clause) => words.some((word) => clause.split(/[^\p{L}\p{N}]+/u).some((token) => token.startsWith(word)))) ?? folded; // prettier-ignore
+}
 
 /** A problem whose phrase the note does contain, with the originals put back. */
 export interface BackedProblem {
@@ -378,8 +398,15 @@ export function backedProblems(input: {
       located &&
       !deniedBefore(located.sentence, words)
     ) {
-      // prettier-ignore
-      kept.push({ problem, quote: located.sentence, section: located.section, codes: named.codes }); // prettier-ignore
+      // Revisión clínica G1: ruled out or doubted in words AS-028 did not know.
+      const clause = clauseOf(located.sentence, words);
+      if (RULED_OUT.test(clause)) {
+        withdrawn.push({ problem, quote: located.sentence, section: located.section, codes: [], withdrawn: true }); // prettier-ignore
+      } else if (DOUBTED.test(foldText(located.sentence))) {
+        doubtful.push({ problem, quote: located.sentence, section: located.section, codes: named.codes, doubt: 'doubted' }); // prettier-ignore
+      } else {
+        kept.push({ problem, quote: located.sentence, section: located.section, codes: named.codes }); // prettier-ignore
+      }
       continue;
     }
     // AS-495. Not sure: by the sentence that names it, in ámbar or ruled out.
@@ -390,12 +417,18 @@ export function backedProblems(input: {
     const sentence = where.sentence;
     // «no controlada», «no compensada», «no complicada»: a state, not a denial (AS-483).
     const plain = foldText(sentence).replace(/\bno (?:controlad|compensad|complicad)\p{L}*/gu, ' '); // prettier-ignore
-    if (named.ruledOut === true || deniedBefore(plain, words)) {
+    if (
+      named.ruledOut === true ||
+      deniedBefore(plain, words) ||
+      RULED_OUT.test(clauseOf(plain, words))
+    ) {
+      // prettier-ignore
       withdrawn.push({ problem, quote: sentence, section: where.section, codes: [], withdrawn: true }); // prettier-ignore
       continue;
     }
     const short = foldText(own!).length < SHORTEST_QUOTE || foldText(own!).split(' ').length < FEWEST_QUOTE_WORDS; // prettier-ignore
-    const doubt: ProblemDoubt = parts.length > 1 ? 'copied-with-more' : short ? 'short-quote' : 'negation'; // prettier-ignore
+    // A negation or a doubt says more than «said in passing» (G1).
+    const doubt: ProblemDoubt = parts.length > 1 ? 'copied-with-more' : DOUBTED.test(foldText(sentence)) ? 'doubted' : saysAnythingNegative(sentence) ? 'negation' : short ? 'short-quote' : 'negation'; // prettier-ignore
     doubtful.push({ problem, quote: sentence, section: where.section, codes: named.codes, doubt }); // prettier-ignore
   }
 

@@ -482,3 +482,45 @@ describe('lo que la regla no respalda se propone en ámbar, lo descartado se ve 
     expect([sure.kept.length, sure.doubtful.length, sure.withdrawn.length, sure.dropped]).toEqual([1, 0, 0, 0]); // prettier-ignore
   });
 });
+
+describe('revisión clínica del 24-10-2026 (AS-495, G1)', () => {
+  const named = (problem: string, quote: string) => ({ problem, quote, codes: [], ruledOut: null }); // prettier-ignore
+  const reading = (text: string, problem: string, quote = text) =>
+    backedProblems({ named: [named(problem, quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-495 G1 excluded, «no se trata de», «no es», negative: ruled out, never registrable', () => {
+    for (const [text, problem, quote] of [
+      ['No se trata de una neumonía.', 'Neumonía', 'neumonía'],
+      [
+        'Se excluye neumonía por la radiografía.',
+        'Neumonía',
+        'neumonía por la radiografía',
+      ],
+      ['VIH negativo.', 'VIH', 'VIH negativo'],
+      [
+        'Prueba de dengue negativa, cuadro viral inespecífico.',
+        'Dengue',
+        'Prueba de dengue negativa',
+      ],
+    ] as const) {
+      expect(reading(text, problem, quote).withdrawn, text).toHaveLength(1);
+    }
+  });
+
+  it('AS-495 G1 doubted («probable», «dudo», «a descartar») is ámbar with its own reason, never sure', () => {
+    for (const [text, problem, quote] of [
+      ['Neumonía poco probable.', 'Neumonía', 'Neumonía poco probable'],
+      ['Dudo que sea neumonía.', 'Neumonía', 'neumonía'],
+      ['Descartar dengue con NS1.', 'Dengue', 'dengue con NS1'],
+      [
+        'Impresión diagnóstica: probable faringitis aguda.',
+        'Faringitis aguda',
+        'probable faringitis aguda',
+      ],
+    ] as const) {
+      const result = reading(text, problem, quote);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful[0], text).toMatchObject({ doubt: 'doubted' });
+    }
+  });
+});
