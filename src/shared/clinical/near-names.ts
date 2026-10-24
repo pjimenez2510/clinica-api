@@ -51,10 +51,53 @@ export function nearNames<T extends { display: string }>(
   medicines: readonly T[],
 ): T[] {
   const word = fold(heard);
-  if (word.length < 5) return [];
-  return medicines.filter((medicine) =>
+  if (word.length < 5 || LOOK_ALIKE.has(word)) return [];
+  return medicines.filter(
+    (medicine) =>
     fold(medicine.display)
       .split(/[^\p{L}]+/u)
-      .some((each) => each.length >= 5 && oneLetterApart(each, word)),
+      .some((each) => each.length >= 5 && !LOOK_ALIKE.has(each) && oneLetterApart(each, word)), // prettier-ignore
   );
 }
+
+/**
+ * AS-486 (revisión clínica del 24-10-2026, C4). Names that look or sound
+ * like another medicine of a very different use: never offered —nor heard—
+ * by nearness, whatever letter is wrong. «metamazol» heard for the
+ * analgesic metamizol would offer the antithyroid tiamazol (metimazol), the
+ * confusion of the clinical review of 12-10-2026. A starting list from the
+ * well-known look-alike pairs; a químico farmacéutico reviews it (D-295).
+ * Folded.
+ */
+export const LOOK_ALIKE: ReadonlySet<string> = new Set([
+  'metamizol',
+  'metimazol',
+  'tiamazol',
+  'tramadol',
+  'clonazepam',
+  'lorazepam',
+  'alprazolam',
+  'prednisona',
+  'prednisolona',
+  'codeina',
+  'cafeina',
+  'nifedipino',
+  'nifedipina',
+  'nimodipino',
+  'nimodipina',
+  'ciclosporina',
+  'cicloserina',
+  'hidralazina',
+  'hidroxicina',
+  'carbamazepina',
+  'oxcarbazepina',
+  'risperidona',
+  'ropinirol',
+  'clorpromazina',
+  'clorpropamida',
+  'glibenclamida',
+  'glipizida',
+  'metformina',
+  'metronidazol',
+  'insulina',
+]);

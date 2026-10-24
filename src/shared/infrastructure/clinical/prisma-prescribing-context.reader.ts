@@ -77,8 +77,9 @@ export class PrismaPrescribingContextReader implements PrescribingContextReader 
   ): Promise<CnmbMedicine[]> {
     const term = fold(word);
     if (term.length < 5) return [];
-    // AS-486. The trigram index narrows the cuadro to the names that look
-    // like the word; the rule of one letter is the domain's (`nearNames`).
+    // AS-486. Trigram word similarity narrows the cuadro (a few hundred
+    // concepts: a scan) to the names that look like the word; the rule of
+    // one letter is the domain's (`nearNames`).
     const rows = await this.prisma.$queryRaw<
       { id: string; code: string; display: string; attributes: unknown }[]
     >`

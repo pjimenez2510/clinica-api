@@ -67,6 +67,7 @@ import {
   knownCodes,
   proposedFields,
   strengthIn,
+  writtenStrength,
   type AllergyVerdict,
   type LineBlock,
   type PrescriptionDoubt,
@@ -373,7 +374,8 @@ export class PrescriptionProposalService {
     const near = await Promise.all(
       said.map(
         ({ line, doubt }, at) =>
-        candidates[at]!.length > 0 ? Promise.resolve([]) : this.prescribing.nearCnmb(doubt?.heard ?? heardIn(line.quote, line.drug), encounter.clinicalDate, NEAR_CANDIDATES), // prettier-ignore
+        // One more than offered: more than NEAR_CANDIDATES is no choice to make (G4).
+        candidates[at]!.length > 0 ? Promise.resolve([]) : this.prescribing.nearCnmb(doubt?.heard ?? heardIn(line.quote, line.drug), encounter.clinicalDate, NEAR_CANDIDATES + 1), // prettier-ignore
       ),
     );
     const noteWords = noteText(note.sections);
@@ -388,7 +390,9 @@ export class PrescriptionProposalService {
       if (!medicine) {
         // AS-486. In ámbar: the candidates to choose from, or the word heard.
         const found = candidates[at]!.filter((each) => chosenIsWritten(each.display, line.quote)); // prettier-ignore
-        const pool = candidates[at]!.length > 0 ? found : near[at]!;
+        // Revisión clínica G4: more near ones than can be shown, none —the
+        // physician chooses in the cuadro—; never a cut list.
+        const pool = candidates[at]!.length > 0 ? found : near[at]!.length > NEAR_CANDIDATES ? [] : near[at]!; // prettier-ignore
         const options = pool.slice(0, NEAR_CANDIDATES).map((each) => optionFor(each, line, noteWords)); // prettier-ignore
         const reason = doubt?.reason ?? (options.length === 0 ? 'not-in-cnmb' : candidates[at]!.length > 0 ? 'choose' : 'misheard'); // prettier-ignore
         return {
@@ -632,7 +636,14 @@ export class PrescriptionProposalService {
     input: {
       encounterId: string;
       prescriptionId: string;
-      lines: readonly { suggestionId: string; line: number }[];
+      lines: readonly {
+        suggestionId: string;
+        line: number;
+        /** AS-490. The physician's own tap on a line in ámbar. */
+        confirmed?: boolean;
+        /** AS-490. The candidate chosen, 1-based. */
+        option?: number | null;
+      }[];
       /** AS-466. The proposed fields the draft was saved with. */
       advice?: readonly string[];
     },
@@ -653,25 +664,29 @@ export class PrescriptionProposalService {
     }
     const shown = await this.shownOf(encounter, stored);
     const saved = await Promise.all(
-      input.lines.map(async ({ suggestionId, line }) => {
+      input.lines.map(async ({ suggestionId, line, confirmed, option }) => {
         const suggestion = shown.find((each) => each.id === suggestionId);
         if (!suggestion) throw new SuggestionNotFoundError();
         if (suggestion.status !== 'PROPOSED') {
           throw new SuggestionAlreadyDecidedError();
         }
+        // AS-490 (revisión de código G1). The link asks what confirming
+        // asked: ámbar only with its tap, as the candidate chosen; never
+        // what is not for prescribing.
+        const asTapped = tapped(proposalOf(suggestion), confirmed === true ? { suggestionId, option: option ?? null } : undefined); // prettier-ignore
+        if (!asTapped) throw new SuggestionInvalidError('confirmed');
         const written = await this.prescribing.prescriptionLine(
           encounter.id,
           input.prescriptionId,
           line,
         );
-        // The line saved is of THIS proposal's medicine —or, in ámbar, of one
-        // of its candidates (AS-490)—: a line of another one is not the
+        // The line saved is of THIS proposal's medicine —in ámbar, of the
+        // candidate chosen (AS-490)—: a line of another one is not the
         // proposal's doing, and would spoil phase F.
-        const medicines = conceptsOf(proposalOf(suggestion));
         if (
           !written ||
           written.conceptId === null ||
-          !medicines.includes(written.conceptId)
+          written.conceptId !== asTapped.medicine?.conceptId
         ) {
           // prettier-ignore
           throw new SuggestionPrescriptionMismatchError();
@@ -836,8 +851,13 @@ export class PrescriptionProposalService {
     // Ronda final (M1). A newer reading replaces only what was undecided:
     // what the physician accepted stays —while its own receta is live— and
     // is not proposed again.
-    // A line with no medicine (ámbar, withdrawn) is the same line by its sentence.
-    const medicineOf = (each: SuggestionView) => (each.proposal as { medicine?: { code?: string } | null }).medicine?.code ?? `quote:${foldText(String((each.proposal as { quote?: unknown }).quote))}`; // prettier-ignore
+    // A line with no medicine (ámbar, withdrawn) is the same line by its
+    // sentence AND the word heard: two medicines of one sentence are two
+    // lines (revisión de código G3).
+    const medicineOf = (each: SuggestionView) => {
+      const proposal = each.proposal as { medicine?: { code?: string } | null; quote?: unknown; doubt?: { heard?: unknown } | null; withdrawn?: unknown }; // prettier-ignore
+      return proposal.medicine?.code ?? `quote:${foldText(String(proposal.quote))}|${foldText(String(proposal.doubt?.heard ?? ''))}|${proposal.withdrawn === true}`; // prettier-ignore
+    };
     const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
     // Its own receta still live (of this attention, not discarded).
     const receta = new Map<string, boolean>();
@@ -996,10 +1016,17 @@ function optionFor(
   line: BackedLine,
   note: string,
 ): PrescriptionOption {
-  const presentation = choosePresentation(medicine.presentations, undefined, {
-    form: line.form,
-    strength: line.strength ?? strengthIn(line.quote, line.drug),
-  });
+  // Revisión clínica C4: a bare figure of a medicine heard wrong is never
+  // read as the candidate's strength.
+  const said = line.strength ?? strengthIn(line.quote, line.drug);
+  const bare =
+    said !== null && /^\d+(?:[.,]\d+)?$/.test(writtenStrength(said) ?? '');
+  // Nor is a presentation chosen for it with no strength written with its
+  // unit: the physician chooses it in the receta.
+  const presentation =
+    said === null || bare
+      ? { chosen: null, strength: null, strengthDeduced: false, gap: null }
+      : choosePresentation(medicine.presentations, undefined, { form: line.form, strength: said }); // prettier-ignore
   const { fields, unsaid, doseByWeight } = proposedFields(
     { ...line, strength: presentation.strength },
     presentation.chosen,

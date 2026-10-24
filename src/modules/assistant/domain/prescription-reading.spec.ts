@@ -1089,7 +1089,8 @@ describe('lo que no es seguro se propone en ámbar, lo retirado se ve (AS-486 a 
     expect(nearNames('legotiroxina', cuadro)).toEqual([{ display: 'Levotiroxina sódica' }]); // prettier-ignore
     // «metamizol» is two letters from «metimazol» (revisión clínica del 12-10-2026).
     expect(nearNames('metamizol', cuadro)).toEqual([]);
-    expect(nearNames('Metimasol', cuadro)).toEqual([{ display: 'Metimazol' }]);
+    // A look-alike is never offered by nearness (revisión clínica C4).
+    expect(nearNames('Metimasol', cuadro)).toEqual([]);
     expect(nearNames('ibuprofeno', cuadro)).toEqual([]);
   });
 
@@ -1314,5 +1315,14 @@ describe('revisión clínica del 24-10-2026 (AS-487, AS-488)', () => {
   it('AS-488 G2 a pronoun after a line that names another medicine never withdraws this one', () => {
     const text = 'Ibuprofeno 400 mg cada 8 horas por 3 días. El paracetamol que tomaba, lo suspendemos.'; // prettier-ignore
     expect(where(reading(text, [line('ibuprofeno', 'Ibuprofeno 400 mg cada 8 horas por 3 días.')]), 'ibuprofeno')).toBe('doubtful'); // prettier-ignore
+  });
+});
+
+describe('nombres que se parecen a otro medicamento (AS-486, revisión clínica C4)', () => {
+  it('AS-486 C4 a look-alike is never offered by nearness, nor heard one letter from it', () => {
+    expect(nearNames('metamazol', [{ display: 'Tiamazol (metimazol)' }])).toEqual([]); // prettier-ignore
+    expect(nearNames('metimasol', [{ display: 'Tiamazol (metimazol)' }])).toEqual([]); // prettier-ignore
+    // Control: a medicine of no such pair is still offered.
+    expect(nearNames('legotiroxina', [{ display: 'Levotiroxina sódica' }])).toHaveLength(1); // prettier-ignore
   });
 });

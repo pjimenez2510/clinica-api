@@ -204,6 +204,10 @@ export const linkPrescriptionProposalSchema = z
           suggestionId: z.uuid(),
           /** 1-based, the receta's own order. */
           line: z.number().int().min(1).max(20),
+          /** AS-490. The physician's own tap on a line in ámbar. */
+          confirmed: z.boolean().optional(),
+          /** AS-490. The candidate chosen (1-based), when the line had them. */
+          option: z.number().int().positive().nullable().optional(),
         }),
       )
       .max(20),
