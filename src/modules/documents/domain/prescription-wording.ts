@@ -230,6 +230,8 @@ export function indicationsText(line: {
   doseText: string;
   frequencyText: string;
   durationDays: number | null;
+  /** PR-125. Absent on lines read before the mark: days. */
+  continuousUse?: boolean;
   instructions: string | null;
 }): string {
   const route = routeText(line.routeCode);
@@ -241,9 +243,12 @@ export function indicationsText(line: {
     line.frequencyText.charAt(0).toLocaleLowerCase('es') +
       line.frequencyText.slice(1),
     route === null ? null : `por ${route.toLowerCase()}`,
-    line.durationDays === null
-      ? null
-      : `durante ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`,
+    // PR-125. A chronic treatment says so, never a number of days.
+    line.continuousUse === true
+      ? 'de uso continuo'
+      : line.durationDays === null
+        ? null
+        : `durante ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`,
   ]
     .filter((part): part is string => part !== null && part.trim() !== '')
     .join(', ');

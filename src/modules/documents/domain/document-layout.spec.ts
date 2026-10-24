@@ -212,6 +212,7 @@ const prescription = (
         doseText: '1 tableta',
         frequencyText: 'cada 8 horas',
         durationDays: 7,
+        continuousUse: false,
         instructions: 'Tomar con alimentos',
         offFormulary: false,
         offFormularyJustification: null,
@@ -381,6 +382,7 @@ describe('DOC-072 la receta lleva los cinco bloques del art. 5', () => {
             doseText: '1 unidad',
             frequencyText: 'cada día',
             durationDays: null,
+            continuousUse: false,
             instructions: null,
             offFormulary: true,
             offFormularyJustification: 'No hay alternativa en el cuadro',
@@ -403,6 +405,7 @@ describe('DOC-072 la receta lleva los cinco bloques del art. 5', () => {
       doseText: '1 cápsula',
       frequencyText: 'cada día',
       durationDays: 3,
+      continuousUse: false,
       instructions: null,
       offFormularyJustification: null,
     };
@@ -434,6 +437,7 @@ describe('DOC-072 la receta lleva los cinco bloques del art. 5', () => {
             doseText: '1',
             frequencyText: 'cada día',
             durationDays: null,
+            continuousUse: false,
             instructions: null,
             offFormulary: false,
             offFormularyJustification: null,
@@ -496,6 +500,32 @@ describe('DOC-072 la tabla de la receta, como la plantilla aprobada (D-095)', ()
     expect(table.rows[0]?.[5]).toBe('1 tableta · cada 8 horas · por 1 día');
   });
 
+  it('PR-125 una línea de uso continuo dice «uso continuo» en la posología y en la banda, nunca días', () => {
+    const base = prescription() as Extract<DocumentSubject, { kind: 'PRESCRIPTION' }>; // prettier-ignore
+    const chronic = prescription({
+      lines: base.data.lines.map((line) => ({
+        ...line,
+        genericName: 'Levotiroxina sódica',
+        concentration: '50 mcg',
+        frequencyText: 'una vez al día',
+        durationDays: null,
+        continuousUse: true,
+        quantity: 90,
+        instructions: null,
+      })),
+    });
+    const layout = composeLayout(chronic, context, template);
+    const table = tableOf(layout);
+
+    expect(table.rows[0]?.[5]).toBe(
+      '1 tableta · una vez al día · uso continuo',
+    );
+    expect(textOf(layout.tearOff?.blocks ?? [])).toContain(
+      'Levotiroxina sódica 50 mcg: 1 tableta, una vez al día, por vía oral, de uso continuo',
+    );
+    expect(wholeText(layout)).not.toMatch(/por \d+ d[ií]as?|durante/);
+  });
+
   it('PR-105 con «Dosis única» la posología no dice duración', () => {
     const base = prescription() as Extract<DocumentSubject, { kind: 'PRESCRIPTION' }>; // prettier-ignore
     const single = prescription({
@@ -503,6 +533,7 @@ describe('DOC-072 la tabla de la receta, como la plantilla aprobada (D-095)', ()
         ...line,
         frequencyText: 'Dosis única',
         durationDays: null,
+        continuousUse: false,
       })),
     });
     const table = tableOf(composeLayout(single, context, template));
@@ -688,6 +719,7 @@ describe('DOC-073 la banda desprendible del art. 5.e', () => {
             doseText: '1',
             frequencyText: 'cada día',
             durationDays: null,
+            continuousUse: false,
             instructions: null,
             offFormulary: false,
             offFormularyJustification: null,
@@ -2263,6 +2295,7 @@ describe('DOC-111 el resumen de la atención', () => {
               doseText: '1 tableta',
               frequencyText: 'Cada 8 horas',
               durationDays: 3,
+              continuousUse: false,
               instructions: null,
               offFormulary: false,
               offFormularyJustification: null,

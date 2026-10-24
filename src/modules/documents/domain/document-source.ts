@@ -101,6 +101,8 @@ export interface PrescriptionLine {
   doseText: string;
   frequencyText: string;
   durationDays: number | null;
+  /** PR-125. «Uso continuo» instead of days: printed so, never as days. */
+  continuousUse: boolean;
   /** Art. 5.e.iii — what goes on the tear-off band. */
   instructions: string | null;
   /** PR-110, REQ-054. Outside the CNMB: printed whether or not a reason was given. */

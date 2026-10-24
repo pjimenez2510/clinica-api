@@ -78,6 +78,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
                 frequencyText: true,
                 routeCode: true,
                 durationDays: true,
+                continuousUse: true,
                 quantity: true,
                 instructions: true,
               },
