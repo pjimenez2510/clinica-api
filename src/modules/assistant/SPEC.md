@@ -4807,25 +4807,29 @@ la cantidad a dispensar la escribe siempre el médico._
   calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity`
   DEBERÁ ser `null`. Solo cuenta la **forma afirmativa**: la expresión
   cierra su cláusula —detrás, nada más que «sin suspender» o «no la
-  suspenda»— («…en ayunas, de forma continua.», «…una vez al día de uso
-  continuo.»). NO DEBERÁ marcarla:
+  suspenda»— y lo que la precede en esa cláusula es cómo se toma o el
+  nombre del propio medicamento («…en ayunas, de forma continua.», «…una
+  tableta una vez al día de uso continuo.»). «De forma continua» y «de
+  manera continua» solo cuentan con «Una vez al día» (D-296 §5). NO DEBERÁ
+  marcarla:
   - con «Dosis única» (PR-124);
-  - SI la oración respalda días o dice cualquier plazo («por 3 días», «durante
-    3 meses», «por 48 horas», «una quincena», «hasta…»): lo dicho gana y nada
-    se descarta («Prednisona 20 mg al día por 5 días y luego 5 mg de forma
-    permanente»);
+  - SI la oración respalda días o dice cualquier plazo, en cualquier forma
+    («por 3 días», «3 meses», «x3», «3 sem», «5-7 días», «doce meses»,
+    «hasta…», «durante el embarazo», «por ahora»): lo dicho gana y nada se
+    descarta;
+  - SI la oración dice una condición, un uso a demanda, una pauta
+    descendente, una negación, el pasado o un síntoma, en cualquier parte
+    («si…», «mientras…», «en caso de…», «a demanda», «luego descenso»,
+    «tomaba», «dolor», «fiebre»);
   - SI la oración trae dos concentraciones o une otro medicamento («y», «e»,
-    «más», «junto con»: «Amoxicilina 500 mg cada 8 horas y losartán de uso
-    continuo»);
+    «más», «+», o la cláusula nombra otro: «Clopidogrel 75 mg diario, AAS de
+    por vida»);
   - SI algo sigue a la expresión en su cláusula («uso crónico desaconsejado»,
-    «de forma continua mientras haya fiebre», «uso continuo del inhalador»);
-  - SI lo que la precede en su cláusula la niega, la evita, la condiciona o
-    la deja por valorar («jamás», «evitar», «si…», «valorar»), habla del
-    pasado («tomaba») o de un síntoma («dolor…», «tos…», «desde…»);
+    «uso continuo del inhalador»);
   - por la oración siguiente de la nota, que nunca cuenta.
   «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
-  > **Lista cerrada y forma afirmativa, a propósito** (dos rondas de revisión
-  > clínica de la rama: C1, C2, G1, G2 y la segunda ronda). Una lista de
+  > **Lista cerrada y forma afirmativa, a propósito** (tres rondas de
+  > revisión clínica de la rama). Una lista de
   > exclusiones nunca está completa: se exige la forma que afirma. «Continuar la amoxicilina tres días más» no es un tratamiento
   > crónico, y «dolor permanente» o «tos de continuo» no hablan del
   > medicamento. Lo que no se marca queda como siempre: el médico marca «Uso

@@ -284,6 +284,70 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     }
   });
 
+  it('AS-503 third clinical round: another medicine by comma, any term, a condition anywhere, or «de forma continua» off once a day never marks', () => {
+    for (const [quote, frequency] of [
+      ['Clopidogrel 75 mg diario, AAS de por vida.', 'ONCE_DAILY'],
+      [
+        'Clopidogrel 75 mg al día 12 meses, aspirina de por vida.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas, losartán de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas + losartán de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Amoxicilina de quinientos cada 8 horas, losartán de cincuenta de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día 3 meses, de forma continua.', 'ONCE_DAILY'],
+      ['Omeprazol 20 mg al día x3 meses de uso continuo.', 'ONCE_DAILY'],
+      ['Omeprazol 20 mg al día por 3 sem, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Omeprazol 20 mg al día por los próximos 3 meses de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Omeprazol 20 mg al día por 3 a 6 meses, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas por 5-7 días, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día por doce meses, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Si persiste el dolor, ibuprofeno 400 mg cada 8 horas de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Mientras dure la fiebre, paracetamol 500 mg cada 6 horas de uso continuo.',
+        'EVERY_6_HOURS',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas en caso de dolor, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Paracetamol 500 mg a demanda, de uso continuo.', 'EVERY_8_HOURS'],
+      [
+        'Prednisona 20 mg al día, luego descenso progresivo, uso crónico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ácido fólico 1 mg al día durante el embarazo, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      ['Por ahora, omeprazol 20 mg al día de uso continuo.', 'ONCE_DAILY'],
+      ['Ibuprofeno 400 mg cada 8 horas de forma continua.', 'EVERY_8_HOURS'],
+    ] as const) {
+      const line = backed({ drug: quote.replace(/^(Si persiste el dolor|Mientras dure la fiebre|Por ahora), /, '').split(' ')[0]!, quote, durationDays: null, frequency }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
   it('AS-503 the affirmative forms still mark: L13 and L03 as the notes wrote them', () => {
     for (const [drug, quote] of [
       [
