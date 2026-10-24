@@ -36,7 +36,17 @@ export interface DraftPhrase {
   unsaid: boolean;
   /** AS-480. Heard in the preparation's listening (Signos), not in the consultation. */
   heardIn?: 'preparation';
+  /** AS-499. Why a phrase is amber; null when somebody said it. */
+  doubt: DraftDoubt | null;
 }
+
+/**
+ * AS-499 (D-293). Why a phrase is proposed in amber: no line backs it, the
+ * impression is not said as written (AS-462, AS-483), only the chart says it
+ * (AS-472), a date nobody said, or heard in Signos outside the reason (AS-480).
+ */
+export const DRAFT_DOUBTS = ['not-said', 'impression', 'chart-only', 'date', 'signos'] as const; // prettier-ignore
+export type DraftDoubt = (typeof DRAFT_DOUBTS)[number];
 
 /** AS-480. Figures, also in words: a vital sign is never a reason. Folded. */
 const FIGURE_WORDS =
@@ -301,34 +311,35 @@ export function readDraft(input: {
       .map((segment): DraftPhrase | null => {
         const text = closed(withoutLabel(input.restore(segment.text), title));
         if (text === '') return null;
-        // AS-472. The note never cites the chart: it is context only.
-        if (chartOf(segment.source, chart)) return null;
-        // AS-480. Signos backs the reason of the visit and nothing else; a
-        // figure from there is never written as said.
+        const amber = (doubt: DraftDoubt): DraftPhrase => ({ text, fromMs: null, toMs: null, unsaid: true, doubt }); // prettier-ignore
+        // AS-472, AS-499. The note never cites the chart: proposed in amber.
+        if (chartOf(segment.source, chart)) return amber('chart-only');
+        // AS-480, AS-499. Signos backs the reason of the visit and nothing
+        // else; anything else of it, and a figure, is amber, never said.
         const heard = lineOf(segment.source, input.preparation ?? new Map());
         if (heard || /^\[?P\d+\]?$/i.test(segment.source?.trim() ?? '')) {
-          if (key !== REASON_SECTION) return null;
-          return heard && reasonInLine(text, heard) && !chartNotSaid(text, heard.text, facts) // prettier-ignore
-            ? {
-                text,
-                fromMs: null,
-                toMs: null,
-                unsaid: false,
-                heardIn: 'preparation',
-              }
-            : { text, fromMs: null, toMs: null, unsaid: true };
+          if (!heard) return amber('not-said');
+          if (key !== REASON_SECTION) return amber('signos');
+          // A figure is Signos' own reason for amber, whatever the chart has.
+          if (FIGURE_WORDS.test(folded(text))) return amber('signos');
+          if (chartNotSaid(text, heard.text, facts)) return amber('chart-only');
+          if (!reasonInLine(text, heard)) return amber('signos');
+          return {
+            text,
+            fromMs: null,
+            toMs: null,
+            unsaid: false,
+            heardIn: 'preparation',
+            doubt: null,
+          };
         }
         const line = lineOf(segment.source, input.markers);
-        const unsaid =
-          !line ||
-          datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
-            0 || // prettier-ignore
-          impressionNotSaid(text, cutLines(line, input.markers)) ||
-          // AS-472. What only the chart says is «Nadie lo dijo», whole.
-          chartNotSaid(text, cutLines(line, input.markers), facts);
-        return unsaid
-          ? { text, fromMs: null, toMs: null, unsaid: true }
-          : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
+        if (!line) return amber('not-said');
+        if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber('date'); // prettier-ignore
+        if (impressionNotSaid(text, cutLines(line, input.markers))) return amber('impression'); // prettier-ignore
+        // AS-472. What only the chart says is «Nadie lo dijo», whole.
+        if (chartNotSaid(text, cutLines(line, input.markers), facts)) return amber('chart-only'); // prettier-ignore
+        return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);
     if (phrases.length === 0) return [];

@@ -305,7 +305,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     ]);
   });
 
-  it('AS-470 AS-472 P2-3 with the vitals saved: they reach the provider as context; a phrase that repeats them is «Nadie lo dijo», one that cites the chart is dropped, and what was said stays said', async () => {
+  it('AS-470 AS-472 P2-3 with the vitals saved: they reach the provider as context; a phrase that repeats them is «Nadie lo dijo», one that cites the chart is amber (AS-499), and what was said stays said', async () => {
     await prisma.encounterVitals.create({
       data: { encounterId, systolicBp: 118, diastolicBp: 76, heartRate: 72, temperatureC: 37.9, recordedById: doctor.userId }, // prettier-ignore
     });
@@ -334,9 +334,12 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
           toMs: null,
           unsaid: true,
           heardIn: null,
+          doubt: 'chart-only',
         },
         // Control positivo: the finding of the same line is said.
-        { text: 'Faringe eritematosa.', fromMs: 16_254, toMs: 24_018, unsaid: false, heardIn: null }, // prettier-ignore
+        { text: 'Faringe eritematosa.', fromMs: 16_254, toMs: 24_018, unsaid: false, heardIn: null, doubt: null }, // prettier-ignore
+        // AS-499. Cited to the chart: proposed in amber, never in the text.
+        { text: 'FC 72 lpm.', fromMs: null, toMs: null, unsaid: true, heardIn: null, doubt: 'chart-only' }, // prettier-ignore
       ]);
       expect(exam.text).toBe('Faringe eritematosa.');
       const kept = await prisma.aiSuggestion.findMany({

@@ -226,6 +226,7 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
   interface Line {
     id: string;
     quote: string;
+    doubt: string | null;
     origin: { kind: string };
     candidates: Candidate[];
     status: string;
@@ -284,7 +285,9 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
       ['LAB-BH'], // the 999 of the script was not offered
       ['IMG-RX-TORAX'],
       [], // AS-105. Not in the catalogue: its sentence only
+      ['LAB-EMO'], // AS-492. What it brings: in ámbar, no longer lost
     ]);
+    expect(lines.map((each) => each.doubt)).toEqual([null, null, null, 'previous']); // prettier-ignore
     expect(lines[0]).toMatchObject({
       quote: 'Ana: se solicita biometría hemática y radiografía de tórax.',
       origin: { kind: 'note' },
@@ -293,7 +296,6 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
     });
     expect(lines[0]!.candidates[0]).toEqual({ serviceId: services['LAB-BH'], code: 'LAB-BH', name: 'Biometría hemática completa', category: 'LABORATORY', block: null }); // prettier-ignore
     expect(lines[2]!.quote).toBe('Perfil tiroideo también.');
-    expect(JSON.stringify(lines)).not.toContain('EMO');
     const kept = await prisma.aiSuggestion.findMany({ where: { encounterId }, include: { aiRun: true } }); // prettier-ignore
     expect(
       kept.map((each) => [
@@ -304,7 +306,7 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
       ]),
     ).toEqual(
       // prettier-ignore
-      Array(3).fill(['order-item', 'PROPOSED', 'order-exams', 'fake']),
+      Array(4).fill(['order-item', 'PROPOSED', 'order-exams', 'fake']),
     );
     // AS-113. The consultation left for a provider: its EXPORT is in the trail.
     expect(await prisma.accessAudit.count({ where: { resourceType: 'assistant_orders_reading', action: 'EXPORT' } })).toBe(1); // prettier-ignore
@@ -330,6 +332,19 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
     const again = await readLines();
     expect(again[0]!.candidates[0]).toMatchObject({ code: 'LAB-BH', block: 'in-order' }); // prettier-ignore
     expect(again[1]!.candidates[0]).toMatchObject({ code: 'IMG-RX-TORAX', block: 'in-order' }); // prettier-ignore
+  });
+
+  it('AS-493 an exam in ámbar links only with its own tap, against PostgreSQL; without it nothing is decided', async () => {
+    const lines = await readLines();
+    const brought = lines.find((each) => each.doubt === 'previous')!;
+    const orderId = await draftWith('LABORATORY', [services['LAB-EMO']!]);
+
+    const refused = await post(encounterId, '/link', doctor.token, { serviceOrderId: orderId, lines: [{ suggestionId: brought.id, serviceId: services['LAB-EMO'] }] }).expect(422); // prettier-ignore
+    expect((refused.body as Problem).code).toBe('SUGGESTION_INVALID');
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: brought.id } })).status).toBe('PROPOSED'); // prettier-ignore
+    // Positive control: with its tap, linked.
+    await post(encounterId, '/link', doctor.token, { serviceOrderId: orderId, lines: [{ suggestionId: brought.id, serviceId: services['LAB-EMO'], confirmed: true }] }).expect(200); // prettier-ignore
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: brought.id } })).status).toBe('ACCEPTED'); // prettier-ignore
   });
 
   it('AS-109 refuses, linking none: an order of another attention, an exam not on the order, an exam that was not proposed, a repeated line', async () => {
@@ -415,7 +430,7 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
       const closed = await post(encounterId, path, doctor.token).expect(409);
       expect((closed.body as Problem).code).toBe('ASSISTANT_ENCOUNTER_CLOSED');
     }
-    expect(await prisma.aiSuggestion.count({ where: { status: 'PROPOSED' } })).toBe(3); // prettier-ignore
+    expect(await prisma.aiSuggestion.count({ where: { status: 'PROPOSED' } })).toBe(4); // prettier-ignore
   });
 
   it('AS-103 AS-106 an exam asked for aloud carries its stretch of the conversation, and only its professional sees it', async () => {

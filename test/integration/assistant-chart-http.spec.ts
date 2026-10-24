@@ -75,7 +75,7 @@ const pseudonymizer: Pseudonymizer & { current: Pseudonymizer } = {
 };
 
 interface Chart {
-  proposals: { id: string; kind: string; text: string; quote: string; fromMs: number; relative: string | null; conflict: string | null; demo: boolean }[]; // prettier-ignore
+  proposals: { id: string; kind: string; text: string; quote: string; fromMs: number; relative: string | null; conflict: string | null; demo: boolean; doubt: string | null; withdrawn: boolean; registrable: boolean }[]; // prettier-ignore
   demo: boolean;
 }
 
@@ -243,6 +243,34 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
       { status: 'ACCEPTED', patientAllergyAbsenceId: (asserted.body as { id: string }).id, patientHistoryId: null }, // prettier-ignore
       { status: 'ACCEPTED', patientAllergyAbsenceId: null, patientHistoryId: (recorded.body as { id: string }).id }, // prettier-ignore
     ]);
+  });
+
+  it('AS-497 an allergy only asked about is proposed in ámbar, and links only with the physician’s confirmation', async () => {
+    await prisma.transcriptSegment.create({
+      data: { encounterId, startMs: 18_500, endMs: 21_000, text: '¿Es alérgica a la amoxicilina? Creo que sí.', createdAt: new Date() }, // prettier-ignore
+    });
+    const { proposals } = await proposed();
+    const amoxicillin = proposals.find((each) => each.kind === 'chart-allergy');
+    expect(amoxicillin).toMatchObject({ text: 'Amoxicilina · ronchas', quote: '¿Es alérgica a la amoxicilina?', doubt: 'not-stated', withdrawn: false, registrable: true }); // prettier-ignore
+
+    const recorded = await request(app.getHttpServer())
+      .post(`/api/v1/patients/${patientId}/allergies`)
+      .set(as(doctor.token))
+      .send({
+        substanceText: 'Amoxicilina',
+        reaction: 'ronchas',
+        criticality: 'UNABLE_TO_ASSESS',
+      }) // prettier-ignore
+      .expect(201);
+    const recordId = (recorded.body as { id: string }).id;
+
+    const refused = await decide(amoxicillin!.id, 'accept', { recordId }).expect(422); // prettier-ignore
+    expect((refused.body as { code: string }).code).toBe('SUGGESTION_INVALID');
+    expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: amoxicillin!.id }, select: { status: true } })).toEqual({ status: 'PROPOSED' }); // prettier-ignore
+
+    // Control: the same ✓, confirmed.
+    await decide(amoxicillin!.id, 'accept', { recordId, confirmed: true }).expect(200); // prettier-ignore
+    expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: amoxicillin!.id }, select: { status: true, patientAllergyId: true } })).toEqual({ status: 'ACCEPTED', patientAllergyId: recordId }); // prettier-ignore
   });
 
   it('AS-039 AS-265 only the attention’s professional reads or decides them; a discarded one is gone', async () => {

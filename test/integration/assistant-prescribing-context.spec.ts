@@ -153,6 +153,27 @@ describe('the cuadro the assistant searches (AS-064)', () => {
     expect((await reader.searchCnmb('amox', today, 5)).length).toBe(1);
   });
 
+  it('AS-486 offers what of the cuadro is one letter from a word heard wrong, never two letters away nor a retired one', async () => {
+    const prisma = db();
+    const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
+    const today = clinicalDateOf(new Date());
+    const levo = await medicine(prisma, 'H03AA01', 'Levotiroxina sódica', { substances: ['dci:levotiroxina sodica'] }); // prettier-ignore
+    await medicine(prisma, 'H03BB02', 'Tiamazol (metimazol)', { substances: ['dci:tiamazol'] }); // prettier-ignore
+    await medicine(prisma, 'R06AX13', 'Loratadina', { substances: ['dci:loratadina'] }, new Date(`${addDays(today, -10)}T00:00:00Z`)); // prettier-ignore
+
+    // Positive control: one letter away, in force.
+    const near = await reader.nearCnmb('Legotiroxina', today, 3);
+    expect(near.map((each) => each.conceptId)).toEqual([levo.id]);
+    // Two letters away, the word itself, a short word or a retired one: nothing.
+    expect(await reader.nearCnmb('legotiroxna', today, 3)).toEqual([]);
+    expect(await reader.nearCnmb('levotiroxina', today, 3)).toEqual([]);
+    expect(await reader.nearCnmb('tiam', today, 3)).toEqual([]);
+    // A look-alike is never offered by nearness (revisión clínica C4).
+    expect(await reader.nearCnmb('metamazol', today, 3)).toEqual([]);
+    expect(await reader.nearCnmb('loratadna', today, 3)).toEqual([]);
+    expect((await reader.nearCnmb('loratadna', addDays(today, -20), 3)).map((each) => each.code)).toEqual(['R06AX13']); // prettier-ignore
+  });
+
   it('AS-069 reads the substance keys the issue compares', async () => {
     const prisma = db();
     const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore

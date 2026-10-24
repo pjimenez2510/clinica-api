@@ -29,6 +29,18 @@ const fieldsSchema = z.object({
   quantity: z.number().nullable(),
 });
 
+/** AS-065, AS-071, AS-072, AS-487. Why it cannot go to the receta now. */
+const blockSchema = z
+  .enum([
+    'withdrawn',
+    'not-in-cnmb',
+    'controlled',
+    'already-prescribed',
+    'allergy-exact',
+    'allergy-check-failed',
+  ])
+  .nullable();
+
 const lineSchema = z.object({
   id: z.uuid(),
   /** The note's own sentence (P2). */
@@ -47,15 +59,7 @@ const lineSchema = z.object({
   /** AS-069. Null without a medicine; `failed` when it could not be checked. */
   allergy: z.enum(['exact', 'class', 'none', 'failed']).nullable(),
   /** AS-065, AS-071, AS-072. Why it cannot go to the receta now. */
-  block: z
-    .enum([
-      'not-in-cnmb',
-      'controlled',
-      'already-prescribed',
-      'allergy-exact',
-      'allergy-check-failed',
-    ])
-    .nullable(),
+  block: blockSchema,
   status: z.enum([
     'PROPOSED',
     'ACCEPTED',
@@ -69,6 +73,43 @@ const lineSchema = z.object({
   presentationGap: z.enum(['none', 'several']).nullable(),
   /** AS-029. Written by the demonstration script, not by a model. */
   demo: z.boolean(),
+  /**
+   * AS-486 to AS-488. Ámbar: why (null when the only doubt is which medicine
+   * of the cuadro), the word the note says, and what else was said with it.
+   */
+  doubt: z
+    .object({
+      reason: z
+        .enum([
+          'misheard',
+          'not-in-cnmb',
+          'choose',
+          'copied-with-more',
+          'negative-in-sentence',
+          'keep-taking',
+          'said-after',
+        ]) // prettier-ignore
+        .nullable(),
+      heard: z.string(),
+      after: z.string().nullable(),
+    })
+    .nullable(),
+  /** AS-486. The candidates of the cuadro to choose from, in order (1-based at confirming). */
+  options: z.array(
+    z.object({
+      medicine: z.object({ conceptId: z.uuid(), code: z.string(), display: z.string() }), // prettier-ignore
+      controlled: z.boolean(),
+      fields: fieldsSchema,
+      unsaid: z.array(z.enum(['presentation', 'route', 'dose', 'quantity'])),
+      doseByWeight: z.boolean(),
+      presentationGap: z.enum(['none', 'several']).nullable(),
+      text: z.string(),
+      allergy: z.enum(['exact', 'class', 'none', 'failed']),
+      block: blockSchema,
+    }),
+  ),
+  /** AS-487 to AS-489. Named in the note, not for prescribing: never confirmed. */
+  withdrawn: z.boolean(),
 });
 
 /** AS-466. A proposed «Signos de alarma» or «Recomendaciones no farmacológicas». */
@@ -118,6 +159,19 @@ export const confirmPrescriptionProposalSchema = z.object({
     .array(z.uuid())
     .min(1, 'Acepte al menos un medicamento')
     .max(20, 'Una receta no puede llevar más de 20 medicamentos'),
+  /**
+   * AS-490. The physician's own tap on each line in ámbar, with the
+   * candidate chosen (1-based) when it has them.
+   */
+  confirmed: z
+    .array(
+      z.object({
+        suggestionId: z.uuid(),
+        option: z.number().int().positive().nullable().optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 /** Body of POST …/assistant/prescription/confirm. */
 export class ConfirmPrescriptionProposalDto extends createZodDto(
@@ -150,6 +204,10 @@ export const linkPrescriptionProposalSchema = z
           suggestionId: z.uuid(),
           /** 1-based, the receta's own order. */
           line: z.number().int().min(1).max(20),
+          /** AS-490. The physician's own tap on a line in ámbar. */
+          confirmed: z.boolean().optional(),
+          /** AS-490. The candidate chosen (1-based), when the line had them. */
+          option: z.number().int().positive().nullable().optional(),
         }),
       )
       .max(20),

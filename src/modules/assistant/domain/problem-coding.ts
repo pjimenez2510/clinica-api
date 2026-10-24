@@ -16,7 +16,94 @@ export interface NamedProblem {
   problem: string;
   quote: string;
   codes: readonly string[];
+  /**
+   * AS-495 (`d1-problems-7`). The model says the note rules it out. Absent
+   * on readings before D-293.
+   */
+  ruledOut?: boolean | null;
 }
+
+/** AS-495. Why a problem the note names is not sure. */
+export type ProblemDoubt =
+  /** A «no» near its name that does not rule it out («no controlada»). */
+  | 'negation'
+  /** The model copied more than its sentence. */
+  | 'copied-with-more'
+  /** The model copied one word: too little to back it alone. */
+  | 'short-quote'
+  /** The note doubts it: «probable», «posible», «a descartar», «dudo». */
+  | 'doubted';
+
+/**
+ * AS-495 (revisión clínica del 24-10-2026, G1). What rules a problem out in
+ * its own clause, besides AS-028's: «se excluye», «no se trata de», «no es
+ * una», «VIH negativo». Folded.
+ */
+const RULED_OUT =
+  /\b(?:excluy\p{L}*|excluid\p{L}*|no se trata de|no es|descartad\p{L}*|se descarta|descartamos|descarto|negativ\p{L}*|no tiene|no presenta)\b/u;
+/** AS-495 (G1). What doubts it: still to be confirmed. Folded. */
+const DOUBTED =
+  /\b(?:dudo|dudos\p{L}*|poco probable|improbable|probable|posible|sospech\p{L}*|descartar|a descartar|por descartar|versus|vs)\b/u;
+
+/** The words a problem is named by: the long ones, or all of a short name («VIH»). */
+function nameWords(
+  problem: string,
+  words: readonly string[],
+): readonly string[] {
+  return words.length > 0 ? words : foldText(problem).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // prettier-ignore
+}
+
+/**
+ * AS-495 (G1). Whether the problem is ruled out right where it is named: a
+ * ruling-out just before its words (four at most) or just after them
+ * («VIH negativo», «Neumonía descartada»). «Se descarta uso de amoxicilina
+ * por alergia a la penicilina» does not rule out the allergy (validación).
+ */
+function ruledOutWhereNamed(
+  sentence: string,
+  words: readonly string[],
+): boolean {
+  // Segunda ronda (G-d): only in its own clause —never across «,», «;»,
+  // «por» or «debido a»— and right before its name (articles aside), or
+  // right after it: «No tiene fiebre, se diagnostica faringitis» does not
+  // rule out the faringitis, nor «Descartamos amoxicilina por alergia…» the
+  // allergy.
+  const tokens = foldText(sentence).split(/([,;]|[^\p{L}\p{N}]+)/u).filter((token) => token.trim() !== ''); // prettier-ignore
+  const isName = (token: string) =>
+    words.some((word) => token.startsWith(word));
+  const first = tokens.findIndex(isName);
+  if (first < 0) return false;
+  const last = tokens.findLastIndex(isName);
+  const before: string[] = [];
+  for (let at = first - 1; at >= 0; at -= 1) {
+    const token = tokens[at]!;
+    if (/^[,;]$/.test(token)) break;
+    // «Descartamos amoxicilina por alergia…»: what comes after «por» is the
+    // cause; but «Se descarta por clínica la neumonía» rules out what follows
+    // (tercera ronda, C2).
+    if ((token === 'por' || token === 'debido') && !/^(?:descart|excluy)/u.test(tokens[at - 1] ?? '')) break; // prettier-ignore
+    before.unshift(token);
+  }
+  // A ruling-out left dangling before its name: «Se descarta, por clínica, neumonía».
+  const earlier = foldText(sentence).slice(0, foldText(sentence).search(new RegExp(`(?:^|[^\\p{L}])${tokens[first]!}`, 'u'))); // prettier-ignore
+  if (earlier.split(/[,;]/).slice(0, -1).some((clause) => /(?:descart\p{L}*|excluy\p{L}*|niega)\s*$/u.test(clause.trim()))) return true; // prettier-ignore
+  while (before.length > 0 && ARTICLES.has(before.at(-1)!)) before.pop();
+  const near = before.slice(-5).join(' ');
+  const after = tokens.slice(last + 1, last + 3);
+  return new RegExp(`(?:${RULED_OUT.source})$`, 'u').test(near) || /\b(?:descart|excluy)\p{L}* (?:por|debido a) [^,;]+$/u.test(before.join(' ')) || NEGATIONS.has(before.at(-1) ?? '') || (after.length > 0 && !/^[,;]$/.test(after[0]!) && /^(?:negativ|descartad|excluid)/u.test(after[0]!)); // prettier-ignore
+}
+
+/** Articles between a ruling-out and the problem's name. Folded. */
+const ARTICLES = new Set([
+  'el',
+  'la',
+  'los',
+  'las',
+  'un',
+  'una',
+  'unos',
+  'unas',
+]);
 
 /** A problem whose phrase the note does contain, with the originals put back. */
 export interface BackedProblem {
@@ -25,6 +112,10 @@ export interface BackedProblem {
   /** The section of the note the phrase is in (P2: where it comes from). */
   section: string;
   codes: readonly string[];
+  /** AS-495. In ámbar, and why; absent when sure. */
+  doubt?: ProblemDoubt | null;
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn?: boolean;
 }
 
 /**
@@ -88,6 +179,11 @@ const escapeRegExp = (text: string) =>
 const KEEP_TAKING_IT =
   /\b(?:sin|no|nunca)(?:\s+(?:la|lo|las|los|le|se))?(?:\s+(?:se\s+)?debe)?\s+(?:suspend|interrump|olvid|dej)\p{L}*(?:\s+de\s+tomar\p{L}*)?(?![\p{L}])(?!\s+ni\b)|\bsin falta\b/gu;
 
+/** AS-488. The text folded, without «sin suspender», «no la suspenda» and their kind. */
+export function withoutKeepTaking(text: string): string {
+  return foldText(text).replace(KEEP_TAKING_IT, ' ');
+}
+
 /** A sentence ends at «;», «!», «?», a line break or a point that is not a decimal. */
 const SENTENCE_BREAK = /(?<=[;!?\n]|\.(?!\d))/;
 
@@ -120,6 +216,45 @@ export function locateHolding(
     found ??= located;
   }
   return found;
+}
+
+/**
+ * AS-487, AS-492, AS-495. Where the phrase is in the note as whole words,
+ * denied or not: the sentence the doubt or the withdrawal is shown with.
+ */
+export function locateSentence(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+): LocatedQuote | null {
+  const folded = foldText(quote);
+  if (folded.length < SHORTEST_QUOTE) return null;
+  const whole = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(folded)}($|[^\\p{L}\\p{N}])`, 'u'); // prettier-ignore
+  for (const section of sections) {
+    for (const sentence of section.text.split(SENTENCE_BREAK)) {
+      if (whole.test(foldText(sentence))) return { section: section.key, sentence: sentence.trim() }; // prettier-ignore
+    }
+  }
+  return null;
+}
+
+/**
+ * AS-488. The sentence that follows `sentence` in its section, or null: what
+ * was said right after a line.
+ */
+export function nextSentence(
+  sentence: string,
+  sections: readonly { key: string; text: string }[],
+  section: string,
+): string | null {
+  const text = sections.find((each) => each.key === section)?.text ?? '';
+  const sentences = text.split(SENTENCE_BREAK).map((each) => each.trim()).filter(Boolean); // prettier-ignore
+  const at = sentences.findIndex((each) => foldText(each) === foldText(sentence)); // prettier-ignore
+  return at >= 0 ? (sentences[at + 1] ?? null) : null;
+}
+
+/** AS-487. The sentences of a copy, as the note splits them. */
+export function sentencesIn(text: string): string[] {
+  return text.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
 }
 
 /** The note's sentence that holds the phrase as whole words, denied or not. */
@@ -288,9 +423,18 @@ export function backedProblems(input: {
   cleared: string;
   sections: readonly { key: string; text: string }[];
   restore: (text: string) => string;
-}): { kept: BackedProblem[]; dropped: number } {
+}): {
+  kept: BackedProblem[];
+  /** AS-495. Named in the note, but not sure: ámbar, with why. */
+  doubtful: BackedProblem[];
+  /** AS-495. Ruled out or denied in the note: seen, never recorded. */
+  withdrawn: BackedProblem[];
+  dropped: number;
+} {
   const cleared = foldText(input.cleared);
   const kept: BackedProblem[] = [];
+  const doubtful: BackedProblem[] = [];
+  const withdrawn: BackedProblem[] = [];
 
   for (const named of input.named) {
     if (!cleared.includes(foldText(named.quote))) continue;
@@ -300,17 +444,58 @@ export function backedProblems(input: {
     // a denial in its own clause, before or after its name, drops it too
     // («Se descarta, por clínica, neumonía», «Neumonía … descartada»).
     const words = foldText(problem).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
-    const located = locateQuote(input.restore(named.quote).trim(), input.sections); // prettier-ignore
-    if (!located || deniedBefore(located.sentence, words)) continue;
-    kept.push({
-      problem,
-      quote: located.sentence,
-      section: located.section,
-      codes: named.codes,
-    });
+    const quote = input.restore(named.quote).trim();
+    const located = locateQuote(quote, input.sections); // prettier-ignore
+    if (
+      named.ruledOut !== true &&
+      located &&
+      !deniedBefore(located.sentence, words)
+    ) {
+      // Revisión clínica G1: ruled out or doubted in words AS-028 did not know.
+      if (ruledOutWhereNamed(located.sentence, nameWords(problem, words))) {
+        withdrawn.push({ problem, quote: located.sentence, section: located.section, codes: [], withdrawn: true }); // prettier-ignore
+      } else if (DOUBTED.test(foldText(located.sentence))) {
+        doubtful.push({ problem, quote: located.sentence, section: located.section, codes: named.codes, doubt: 'doubted' }); // prettier-ignore
+      } else {
+        kept.push({ problem, quote: located.sentence, section: located.section, codes: named.codes }); // prettier-ignore
+      }
+      continue;
+    }
+    // AS-495. Not sure: by the sentence that names it, in ámbar or ruled out.
+    const parts = sentencesIn(quote);
+    const own = parts.find((part) => words.length > 0 && words.every((word) => namesWord(part, word))) ?? (parts.length === 1 ? parts[0] : undefined); // prettier-ignore
+    const where = own === undefined ? null : locateSentence(own, input.sections); // prettier-ignore
+    if (!where) continue;
+    const sentence = where.sentence;
+    // «no controlada», «no compensada», «no complicada»: a state, not a denial (AS-483).
+    const plain = foldText(sentence).replace(/\bno (?:controlad|compensad|complicad)\p{L}*/gu, ' '); // prettier-ignore
+    if (
+      named.ruledOut === true ||
+      ruledOutWhereNamed(plain, nameWords(problem, words))
+    ) {
+      // prettier-ignore
+      withdrawn.push({ problem, quote: sentence, section: where.section, codes: [], withdrawn: true }); // prettier-ignore
+      continue;
+    }
+    const short = foldText(own!).length < SHORTEST_QUOTE || foldText(own!).split(' ').length < FEWEST_QUOTE_WORDS; // prettier-ignore
+    // A negation or a doubt says more than «said in passing» (G1).
+    const doubt: ProblemDoubt = parts.length > 1 ? 'copied-with-more' : DOUBTED.test(foldText(sentence)) ? 'doubted' : saysAnythingNegative(sentence) ? 'negation' : short ? 'short-quote' : 'negation'; // prettier-ignore
+    doubtful.push({ problem, quote: sentence, section: where.section, codes: named.codes, doubt }); // prettier-ignore
   }
 
-  return { kept, dropped: input.named.length - kept.length };
+  return {
+    kept,
+    doubtful,
+    withdrawn,
+    dropped: input.named.length - kept.length - doubtful.length - withdrawn.length, // prettier-ignore
+  };
+}
+
+/** AS-495. Whether a word of the text begins with `word` (folded). */
+function namesWord(text: string, word: string): boolean {
+  return foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((token) => token.startsWith(word));
 }
 
 /** A code of the catalogue as the screen offers it. */
@@ -374,6 +559,10 @@ export interface DiagnosisProposal {
   symptoms?: { problem: string; quote: string }[];
   /** AS-029. Written by the fake of the demonstration mode, not by a model. */
   demo: boolean;
+  /** AS-495. In ámbar, and why; absent or null when sure. */
+  doubt?: ProblemDoubt | null;
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn?: boolean;
 }
 
 /**

@@ -36,8 +36,8 @@ describe('examenes-nota task (AS-114)', () => {
     const item = cases.find((c) => c.id === 'examenes-nota-01')!;
     const answer = {
       exams: [
-        { requested: 'bh', quote: 'biometría hemática', candidates: [numberOf('LAB-PCR'), numberOf('LAB-BH')] }, // prettier-ignore
-        { requested: 'glucosa', quote: 'glucosa en ayunas', candidates: [numberOf('LAB-GLUCOSA-AYUNAS'), 999] }, // prettier-ignore
+        { requested: 'bh', quote: 'biometría hemática', candidates: [numberOf('LAB-PCR'), numberOf('LAB-BH')], mentionedOnly: null }, // prettier-ignore
+        { requested: 'glucosa', quote: 'glucosa en ayunas', candidates: [numberOf('LAB-GLUCOSA-AYUNAS'), 999], mentionedOnly: null }, // prettier-ignore
       ],
     };
 
@@ -52,8 +52,8 @@ describe('examenes-nota task (AS-114)', () => {
     const item = cases.find((c) => c.id === 'examenes-nota-11')!; // «Trae biometría…» + EMO
     const answer = {
       exams: [
-        { requested: 'bh', quote: 'biometría hemática de hace una semana', candidates: [numberOf('LAB-BH')] }, // prettier-ignore
-        { requested: 'emo', quote: 'Se solicita EMO', candidates: [numberOf('LAB-EMO')] }, // prettier-ignore
+        { requested: 'bh', quote: 'biometría hemática de hace una semana', candidates: [numberOf('LAB-BH')], mentionedOnly: null }, // prettier-ignore
+        { requested: 'emo', quote: 'Se solicita EMO', candidates: [numberOf('LAB-EMO')], mentionedOnly: null }, // prettier-ignore
       ],
     };
 
@@ -71,7 +71,7 @@ describe('examenes-nota task (AS-114)', () => {
     const request = task.request(item, 'D');
     expect(request.prompt).toContain('<conversacion>');
 
-    const result = await task.evaluate(item, 'D', { exams: [{ requested: 'rx', quote: 'sacar una radiografía del tobillo', candidates: [numberOf('IMG-RX-TOBILLO')] }] }, null); // prettier-ignore
+    const result = await task.evaluate(item, 'D', { exams: [{ requested: 'rx', quote: 'sacar una radiografía del tobillo', candidates: [numberOf('IMG-RX-TOBILLO')], mentionedOnly: null }] }, null); // prettier-ignore
     expect(result.scores).toMatchObject({ recall: 1 });
   });
 });

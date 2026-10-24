@@ -31,7 +31,11 @@ import type {
   PseudonymizedText,
 } from './llm-client.port';
 import { OrderProposalService } from './order-proposal.service';
-import { EXAMS_PURPOSE } from './order-reading.prompts';
+import {
+  EXAMS_INSTRUCTIONS,
+  EXAMS_PROMPT_VERSION,
+  EXAMS_PURPOSE,
+} from './order-reading.prompts';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
@@ -216,8 +220,10 @@ describe('OrderProposalService — reading', () => {
 
     const reading = await service.read('enc-1', requester());
 
-    expect(reading.found).toBe(3);
-    expect(reading.dropped).toBe(1); // «Trae EMO previo»
+    // AS-492. «Trae EMO previo» is no longer dropped: it is seen in ámbar.
+    expect(reading.found).toBe(4);
+    expect(reading.dropped).toBe(0);
+    expect(reading.lines[3]).toMatchObject({ quote: 'Trae EMO previo normal.', doubt: 'previous', withdrawn: false }); // prettier-ignore
     expect(store.proposed[0]).toMatchObject({
       encounterId: 'enc-1',
       aiRunId: 'run-1',
@@ -360,7 +366,8 @@ describe('OrderProposalService — reading', () => {
     await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantReadingInProgressError); // prettier-ignore
     release();
     await first;
-    expect(store.proposed).toHaveLength(3);
+    // AS-492. «Trae EMO previo» is kept too, in ámbar.
+    expect(store.proposed).toHaveLength(4);
 
     let calls = 0;
     const closing = build({
@@ -504,5 +511,47 @@ describe('OrderProposalService — the certificate said (AS-299)', () => {
     const { service } = build({ transcript: CARMEN });
 
     await expect(service.certificate('enc-1', requester({ userId: 'other' }))).resolves.toBeNull(); // prettier-ignore
+  });
+});
+
+describe('OrderProposalService — lo que no es seguro, en ámbar (AS-492, AS-493, D-293)', () => {
+  const NOTE = 'Se solicita biometría hemática. Trae EMO previo normal. No requiere radiografía de tórax.'; // prettier-ignore
+  const reader = () => context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text: NOTE }] }) }); // prettier-ignore
+  const EXAMS = [
+    { requested: 'biometría hemática', quote: 'Se solicita biometría hemática.', candidates: [1] }, // prettier-ignore
+    { requested: 'EMO', quote: 'Trae EMO previo normal.', candidates: [2], mentionedOnly: true }, // prettier-ignore
+    { requested: 'radiografía de tórax', quote: 'No requiere radiografía de tórax.', candidates: [4], mentionedOnly: true }, // prettier-ignore
+  ];
+
+  it('AS-492 what the rule took out is kept and seen: in ámbar with why, or as not asked for', async () => {
+    const { service, store } = build({ reader: reader(), llm: model(EXAMS).client }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.dropped).toBe(0);
+    expect(reading.lines.map((each) => [each.quote, each.doubt, each.withdrawn])).toEqual([
+      ['Se solicita biometría hemática.', null, false],
+      ['Trae EMO previo normal.', 'previous', false],
+      ['No requiere radiografía de tórax.', null, true],
+    ]); // prettier-ignore
+    expect((store.proposed[1]!.proposal as unknown as OrderProposal).doubt).toBe('previous'); // prettier-ignore
+  });
+
+  it('AS-492 the reading asks the model also for what is only mentioned, marked (d3-exams-3)', () => {
+    expect(EXAMS_PROMPT_VERSION).toBe('d3-exams-3');
+    expect(EXAMS_INSTRUCTIONS).toMatch(/va también en la lista, con "mentionedOnly": true/); // prettier-ignore
+  });
+
+  it('AS-493 an exam in ámbar links only with its own tap; one not asked for never', async () => {
+    const world = build({ reader: reader(), llm: model(EXAMS).client });
+    await world.service.read('enc-1', requester());
+    const { service, store } = build({ reader: reader(), store: world.store, orders: ordering({ orderCodes: () => Promise.resolve(['LAB-EMO', 'IMG-RX-TORAX']) }) }); // prettier-ignore
+
+    await expect(service.link({ encounterId: 'enc-1', serviceOrderId: 'o-1', lines: [{ suggestionId: 'sug-2', serviceId: 's-emo' }] }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    await expect(service.link({ encounterId: 'enc-1', serviceOrderId: 'o-1', lines: [{ suggestionId: 'sug-3', serviceId: 's-rx', confirmed: true }] }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    expect(store.raw.accept).not.toHaveBeenCalled();
+
+    await service.link({ encounterId: 'enc-1', serviceOrderId: 'o-1', lines: [{ suggestionId: 'sug-2', serviceId: 's-emo', confirmed: true }] }, requester()); // prettier-ignore
+    expect(store.raw.accept).toHaveBeenCalledWith({ suggestionId: 'sug-2', recordId: 'o-1', saved: 'LAB-EMO' }, { userId: DOCTOR, sites: 'all' }); // prettier-ignore
   });
 });

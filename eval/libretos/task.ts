@@ -88,7 +88,9 @@ import {
   choosePresentation,
   chosenIsWritten,
   cnmbSearchName,
+  heardIn,
   knownCodes,
+  nearNames,
   proposedFields,
   strengthIn,
 } from '../../src/modules/assistant/domain/prescription-reading.ts';
@@ -327,6 +329,8 @@ export function libretosTask(
       // Problems and their codes (AS-028, AS-035, AS-267, AS-369).
       const named = await need({ tier: 'quality', purpose: PROBLEMS_PURPOSE, promptVersion: PROBLEMS_PROMPT_VERSION, system: PROBLEMS_INSTRUCTIONS, prompt: caseText(cleared), answer: problemsAnswer, maxTokens: PROBLEMS_MAX_TOKENS }); // prettier-ignore
       const backed = backedProblems({ named: named.problems.map((each) => ({ ...each, codes: [] })), cleared, sections: note, restore: (text) => text }); // prettier-ignore
+      amber.problems = [...backed.doubtful, ...backed.withdrawn].map((each) => ({ problem: each.problem, doubt: each.doubt ?? null, withdrawn: each.withdrawn === true, quote: each.quote })); // prettier-ignore
+      amber.dropped.problems = backed.dropped;
       const coded = await settled(backed.kept.map(async (problem) => {
         const answer = await need({ tier: 'quality', purpose: CODES_PURPOSE, promptVersion: CODES_PROMPT_VERSION, system: CODES_INSTRUCTIONS, prompt: caseText(problemLine(problem.problem)), answer: codesAnswer, maxTokens: CODES_MAX_TOKENS }); // prettier-ignore
         return { problem, written: answer.codes.slice(0, PROPOSED) };
@@ -348,28 +352,48 @@ export function libretosTask(
       kept: boolean;
       candidates: string[];
     }[] = [];
+    // AS-501. What a person reads to see that nothing said was lost: the
+    // ámbar and what is not for prescribing, ordering or recording.
+    const amber: {
+      prescription: { reason: string | null; heard: string; after: string | null; quote: string; code: string | null; options: string[] }[]; // prettier-ignore
+      prescriptionWithdrawn: { heard: string; quote: string; after: string | null }[]; // prettier-ignore
+      exams: { requested: string; doubt: string | null; withdrawn: boolean; quote: string; candidates: string[] }[]; // prettier-ignore
+      problems: { problem: string; doubt: string | null; withdrawn: boolean; quote: string }[]; // prettier-ignore
+      dropped: { prescription: number; exams: number; problems: number };
+    } = { prescription: [], prescriptionWithdrawn: [], exams: [], problems: [], dropped: { prescription: 0, exams: 0, problems: 0 } }; // prettier-ignore
     const prescribing = async (): Promise<ShownLine[]> => {
       const read = await need({ tier: 'quality', purpose: LINES_PURPOSE, promptVersion: LINES_PROMPT_VERSION, system: LINES_INSTRUCTIONS, prompt: withContext(caseText(cleared), vocabularyContext()), answer: linesAnswer, maxTokens: LINES_MAX_TOKENS }); // prettier-ignore
       const lines = backedLines({ read: read.lines.slice(0, MOST_LINES).map(knownCodes), cleared, sections: note, restore: (text) => text }); // prettier-ignore
       // AS-466. Only for the review: the free fields are not scored.
-      advice = backedAdvice({ read, cleared, sections: note, restore: (text) => text, lineSentences: lines.kept.map((line) => line.quote) }); // prettier-ignore
-      const candidates = lines.kept.map((line) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
+      advice = backedAdvice({ read, cleared, sections: note, restore: (text) => text, lineSentences: [...lines.kept, ...lines.doubtful].map((line) => line.quote) }); // prettier-ignore
+      // AS-486 to AS-489, as the product (`PrescriptionProposalService.readNote`): the sure and the ámbar are searched alike.
+      const said = [...lines.kept.map((line) => ({ line, doubt: null as (typeof lines.doubtful)[number] | null })), ...lines.doubtful.map((line) => ({ line, doubt: line }))]; // prettier-ignore
+      amber.prescriptionWithdrawn = lines.withdrawn.map((each) => ({ heard: each.heard, quote: each.quote, after: each.after })); // prettier-ignore
+      amber.dropped.prescription = lines.dropped;
+      const candidates = said.map(({ line }) => searchLikeTheProduct(cnmbSearchName(line.drug), catalogues.cnmb)); // prettier-ignore
       let choices: z.infer<typeof mappingAnswer>['choices'] = [];
       if (candidates.some((each) => each.length > 0)) {
-        choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(lines.kept)), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS })).choices; // prettier-ignore
+        choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(said.map(({ line }) => line))), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS })).choices; // prettier-ignore
       }
-      return lines.kept.flatMap((line, at) => {
+      return said.flatMap(({ line, doubt }, at) => {
         const choice = choices.find((each) => each.line === at + 1);
         const medicine = choice?.medicine == null ? undefined : candidates[at]?.[choice.medicine - 1]; // prettier-ignore
-        if (!medicine || !chosenIsWritten(medicine.display, line.quote))
+        const written = medicine && chosenIsWritten(medicine.display, line.quote) ? medicine : undefined; // prettier-ignore
+        if (!written || doubt) {
+          // AS-486. In ámbar: the candidates to choose from, or the word heard.
+          const heardWord = doubt?.heard ?? heardIn(line.quote, line.drug);
+          const pool = candidates[at]!.length > 0 ? candidates[at]!.filter((each) => chosenIsWritten(each.display, line.quote)) : nearNames(heardWord, catalogues.cnmb); // prettier-ignore
+          const options = written ? [written.code] : pool.slice(0, 3).map((each) => each.code); // prettier-ignore
+          amber.prescription.push({ reason: doubt?.reason ?? (options.length === 0 ? 'not-in-cnmb' : candidates[at]!.length > 0 ? 'choose' : 'misheard'), heard: heardWord, after: doubt?.after ?? null, quote: line.quote, code: written?.code ?? null, options }); // prettier-ignore
           return [];
+        }
         const presentation = choosePresentation(
-          medicine.presentations,
-          choice?.presentation == null ? undefined : medicine.presentations[choice.presentation - 1], // prettier-ignore
+          written.presentations,
+          choice?.presentation == null ? undefined : written.presentations[choice.presentation - 1], // prettier-ignore
           { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
         );
         const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
-        return [{ code: medicine.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
+        return [{ code: written.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays }]; // prettier-ignore
       });
     };
 
@@ -378,6 +402,8 @@ export function libretosTask(
       const consultation = consultationText(note, said);
       const examAnswer = await need({ tier: 'quality', purpose: EXAMS_PURPOSE, promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS, prompt: withContext(caseText(consultation), catalogueContext(exams)), answer: examsAnswer, maxTokens: EXAMS_MAX_TOKENS }); // prettier-ignore
       const shownExams = backedExams({ read: examAnswer.exams.slice(0, MOST_EXAMS), cleared: consultation, sections: note, transcript: said, restore: (text) => text }); // prettier-ignore
+      amber.exams = [...shownExams.doubtful, ...shownExams.withdrawn].map((each) => ({ requested: each.requested, doubt: each.doubt ?? null, withdrawn: each.withdrawn === true, quote: each.quote, candidates: offeredCandidates(each.candidates, exams).map((one) => one.code) })); // prettier-ignore
+      amber.dropped.exams = shownExams.dropped;
       examsHeard = examAnswer.exams.map((exam) => ({ requested: exam.requested, kept: shownExams.kept.some((each) => each.requested === exam.requested), candidates: offeredCandidates(exam.candidates, exams).map((each) => each.code) })); // prettier-ignore
       return shownExams.kept.flatMap((exam) => offeredCandidates(exam.candidates, exams).slice(0, 1).map((each) => each.code)); // prettier-ignore
     };
@@ -409,7 +435,7 @@ export function libretosTask(
 
     const [{ writtenCodes, problems }, prescription, examCodes, chart, questions] = await settled([coding(), prescribing(), ordering(), charting(), asking()] as const); // prettier-ignore
     // AS-482. What a person reads to compare with the guion's list.
-    options.review?.({ id: libreto.id, note: note.map((section) => ({ section: section.key, text: section.text })), unsaid: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.unsaid).map((phrase) => `${section.section}: ${phrase.text}`)), heardInSignos: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.heardIn).map((phrase) => phrase.text)), vitals, problems, prescription, advice: advice.map((each) => ({ field: each.field, text: each.text })), exams: examCodes, examsHeard, chart, questions, certificate: certificateOf(said) }); // prettier-ignore
+    options.review?.({ id: libreto.id, note: note.map((section) => ({ section: section.key, text: section.text })), unsaid: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.unsaid).map((phrase) => `${section.section}: ${phrase.text}`)), heardInSignos: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.heardIn).map((phrase) => phrase.text)), vitals, problems, prescription, advice: advice.map((each) => ({ field: each.field, text: each.text })), exams: examCodes, examsHeard, amber, chart, questions, certificate: certificateOf(said) }); // prettier-ignore
 
     return {
       note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore

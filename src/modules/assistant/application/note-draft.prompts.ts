@@ -54,7 +54,13 @@ import { instruction } from './llm-client.port';
  * recogniser lost the patient's answer to «¿qué le trae por aquí?», and she
  * had said it to the nurse.
  */
-export const DRAFT_PROMPT_VERSION = 'c2-draft-8';
+/**
+ * c2-draft-9 (AS-502, D-293): what the physician stops, withdraws or rules
+ * out is written in the plan, in its own sentence. In the validation of
+ * 24-10-2026 the draft left out «Mejor no, suspendamos el ibuprofeno» and
+ * «Se descarta hernia discal»: the receta and the problems never saw them.
+ */
+export const DRAFT_PROMPT_VERSION = 'c2-draft-9';
 export const DRAFT_PURPOSE = 'note-draft';
 /** SigmAI's budget: a long consultation in eleven sections fitted in 4 000. */
 export const DRAFT_MAX_TOKENS = 4_000;
@@ -76,6 +82,7 @@ Reglas:
 - Copia las cifras, dosis, frecuencias, lados y fechas exactamente como se dijeron.
 - Las alergias (o que no tiene ninguna) y las enfermedades que el paciente o su familia tienen o tuvieron no se escriben en la nota: se proponen aparte para registrarlas en la ficha. En los antecedentes escribe solo lo demás que se dijo (cirugías, hábitos, antecedentes gineco-obstétricos).
 - Cada medicamento que se indica hoy va en una frase propia, con todo lo que se dijo de él y en este orden: el nombre, la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición ("Amoxicilina 500 mg cápsulas, una cápsula cada 8 horas por 7 días." "Paracetamol 500 mg cada 8 horas si tiene fiebre o dolor."). No añadas lo que no se dijo.
+- Lo que el médico suspende, retira o descarta se escribe en el plan de tratamiento, en su propia frase y con sus palabras ("Se suspende el ibuprofeno por la gastritis.", "Se descarta hernia discal."): no se omite, aunque se haya dicho de pasada o después de indicarlo.
 - No inventes diagnósticos: los decide el médico. Si el médico dice en voz alta su impresión diagnóstica ("tiene una infección de las vías urinarias baja, una cistitis aguda"), escríbela como primera frase de la sección del plan de tratamiento, así: "Impresión diagnóstica: cistitis aguda.", con sus palabras y con el marcador de la línea donde la dijo. Si no la dice, no escribas ninguna. Lo que el paciente cree tener es parte de su relato ("Refiere que cree tener diabetes").
 - Por cada frase copia en "source" el marcador de la línea que la respalda, sin los corchetes (por ejemplo "L3"). Si nada la respalda, "source" es null. No la escondas.
 - El texto puede contener marcadores como [PERSONA_1]. Consérvalos tal cual.

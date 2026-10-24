@@ -112,7 +112,7 @@ export class AssistantPrescriptionController {
   ): Promise<ConfirmedPrescriptionLinesDto> {
     this.requireEnabled();
     const items = await this.proposals.confirm(
-      { encounterId, suggestionIds: dto.suggestionIds },
+      { encounterId, suggestionIds: dto.suggestionIds, confirmed: dto.confirmed }, // prettier-ignore
       await assistantRequester(
         this.currentUser,
         this.siteSwitch,

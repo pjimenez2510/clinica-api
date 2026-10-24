@@ -1,6 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
+import { CHART_DOUBTS } from '../domain/chart-background';
+
 /**
  * AS-263 to AS-265. The contract of the proposals of the chart in
  * Antecedentes. Responses are schemas so `clinica-web` types them from
@@ -28,6 +30,12 @@ const chartProposalSchema = z.object({
   conflict: z.enum(['active-allergy']).nullable(),
   /** AS-292. The chart already has it in these words: not recorded as new. */
   alreadyAs: z.string().nullable(),
+  /** AS-497. In ámbar, and why; null when the rule backs it. Accepting it asks `confirmed: true`. */
+  doubt: z.enum(CHART_DOUBTS).nullable(),
+  /** AS-497. Denied or ruled out in its line («¿…penicilina? No.»): seen, never accepted. */
+  withdrawn: z.boolean(),
+  /** AS-497. Whether it may be accepted: false for a denied one and for «sin alergias» not backed. */
+  registrable: z.boolean(),
   /** AS-029. Written by the demonstration script, not by a model. */
   demo: z.boolean(),
 });
@@ -44,6 +52,8 @@ export class ChartOverviewDto extends createZodDto(chartOverviewSchema) {}
 export const acceptChartProposalSchema = z
   .object({
     recordId: z.uuid({ message: 'Indique el registro de la ficha' }),
+    /** AS-497. The physician's own confirmation of a proposal in ámbar. */
+    confirmed: z.boolean().optional(),
   })
   .strict();
 export class AcceptChartProposalDto extends createZodDto(

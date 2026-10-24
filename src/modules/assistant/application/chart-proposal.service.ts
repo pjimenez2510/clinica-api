@@ -32,6 +32,7 @@ import {
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
   SuggestionChartMismatchError,
+  SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
 import {
@@ -132,10 +133,12 @@ export class ChartProposalService {
         signal: input.signal,
       },
     );
-    if (read.runId === null || read.kept.length === 0) return 0;
+    // AS-497. What is sure, what is in ámbar and what is denied: all seen.
+    const all = [...read.kept, ...read.doubtful, ...read.withdrawn];
+    if (read.runId === null || all.length === 0) return 0;
     const runId = read.runId;
     const kept = await Promise.all(
-      read.kept.map((proposal) => this.withConcept(proposal, input.encounter)),
+      all.map((proposal) => this.withConcept(proposal, input.encounter)),
     );
     await this.suggestions.propose(
       kept.map((proposal) => ({
@@ -152,11 +155,13 @@ export class ChartProposalService {
       {
         encounter_id: input.encounter.id,
         assistant_chart_proposed: read.kept.length,
+        assistant_chart_doubtful: read.doubtful.length,
+        assistant_chart_withdrawn: read.withdrawn.length,
         assistant_chart_dropped: read.dropped,
       },
       'assistant chart read',
     );
-    return read.kept.length;
+    return all.length;
   }
 
   /**
@@ -168,7 +173,8 @@ export class ChartProposalService {
     proposal: ChartProposal,
     encounter: CodingEncounter,
   ): Promise<ChartProposal> {
-    if (proposal.kind !== 'chart-allergy') return proposal;
+    if (proposal.kind !== 'chart-allergy' || proposal.withdrawn)
+      return proposal;
     try {
       const found = await this.prescribing.searchCnmb(proposal.substance, encounter.clinicalDate, 3); // prettier-ignore
       const same = found.find(
@@ -197,15 +203,28 @@ export class ChartProposalService {
    * the chart's own route: of this patient, of the proposal's class, by
    * whoever accepts and after it was proposed. The store compares what was
    * recorded with what was proposed (AS-022).
+   *
+   * AS-497. A denied one, or «sin alergias» not backed, is never linked; one
+   * in ámbar only with the physician's own confirmation.
    */
   async accept(
-    input: { encounterId: string; suggestionId: string; recordId: string },
+    input: {
+      encounterId: string;
+      suggestionId: string;
+      recordId: string;
+      /** AS-497. The physician's own tap on a proposal in ámbar. */
+      confirmed?: boolean;
+    },
     requester: ChartRequester,
   ): Promise<ChartOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
     // The record is made first, so the chart already has it: the proposal is
     // looked for among the undecided of the reading, not among those shown.
     const suggestion = await this.pendingOf(encounter, input.suggestionId, requester); // prettier-ignore
+    const proposal = suggestion.proposal as Partial<Record<'withdrawn' | 'registrable' | 'doubt', unknown>>; // prettier-ignore
+    if (proposal.withdrawn === true) throw new SuggestionInvalidError('withdrawn'); // prettier-ignore
+    if (proposal.registrable === false) throw new SuggestionInvalidError('not-registrable'); // prettier-ignore
+    if (typeof proposal.doubt === 'string' && input.confirmed !== true) throw new SuggestionInvalidError('confirmed'); // prettier-ignore
     // AS-264. «Sin alergias» never over an active allergy.
     if (
       suggestion.kind === 'chart-no-allergy' &&
@@ -263,8 +282,12 @@ export class ChartProposalService {
         this.transcripts.transcript(encounter.id),
       ],
     );
+    // AS-497. Setting aside a denied one says nothing of a later reading
+    // that hears it affirmed: that one is still offered.
     const discarded = stored.flatMap((each) =>
-      each.status === 'DISCARDED' && typeof each.proposal.text === 'string'
+      each.status === 'DISCARDED' &&
+      typeof each.proposal.text === 'string' &&
+      each.proposal.withdrawn !== true
         ? [each.proposal.text]
         : [],
     );

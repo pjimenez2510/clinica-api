@@ -35,10 +35,10 @@ describe('the demonstration script (AS-029)', () => {
     });
 
     expect(answer.value.exams).toEqual([
-      { requested: 'biometría hemática', quote: 'biometría hemática y radiografía de tórax', candidates: [3, 999] }, // prettier-ignore
-      { requested: 'radiografía de tórax', quote: 'radiografía de tórax', candidates: [2] }, // prettier-ignore
+      { requested: 'biometría hemática', quote: 'biometría hemática y radiografía de tórax', candidates: [3, 999], mentionedOnly: null }, // prettier-ignore
+      { requested: 'radiografía de tórax', quote: 'radiografía de tórax', candidates: [2], mentionedOnly: null }, // prettier-ignore
       // Not in the catalogue: no number, the barrier shows only its sentence.
-      { requested: 'perfil tiroideo', quote: 'Perfil tiroideo también', candidates: [] }, // prettier-ignore
+      { requested: 'perfil tiroideo', quote: 'Perfil tiroideo también', candidates: [], mentionedOnly: null }, // prettier-ignore
     ]);
   });
 });
@@ -55,6 +55,6 @@ describe('the demonstration script hears the TSH (AS-478, AS-479)', () => {
       answer: examsAnswer,
     });
 
-    expect(answer.value.exams).toEqual([{ requested: 'TSH', quote: 'TSH de control previo a la cita', candidates: [5] }]); // prettier-ignore
+    expect(answer.value.exams).toEqual([{ requested: 'TSH', quote: 'TSH de control previo a la cita', candidates: [5], mentionedOnly: null }]); // prettier-ignore
   });
 });

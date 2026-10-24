@@ -55,9 +55,31 @@ describe('AS-482 los guiones del kit como libretos', () => {
 
   it('AS-482 los dieciocho casos cargan contra el catálogo de exámenes de la semilla', () => {
     const files = readdirSync(join(CASES_DIR, 'guiones'));
-    expect(files.filter((name) => name.endsWith('.json'))).toHaveLength(18);
+    // AS-501. Besides the eighteen, the cases of each ámbar.
+    expect(files.filter((name) => name.endsWith('.json'))).toHaveLength(21);
     const { libretos } = loadLibretos(loadCatalogues(), seededExamCatalogue().exams, join(CASES_DIR, 'guiones')); // prettier-ignore
     expect(libretos.filter((each) => each.id.endsWith('-ruido'))).toHaveLength(9); // prettier-ignore
     expect(libretos.find((each) => each.id === 'L13-guion-tiroides')?.expected.exams).toEqual(['LAB-TSH']); // prettier-ignore
+  });
+});
+
+describe('AS-501 los casos de cada ámbar', () => {
+  it('AS-501 cargan contra el catálogo de la semilla y cubren el medicamento mal oído, el examen fuera del catálogo, la retirada en la oración siguiente, la unidad imposible y el examen nuevo', () => {
+    const { libretos } = loadLibretos(loadCatalogues(), seededExamCatalogue().exams, join(CASES_DIR, 'guiones')); // prettier-ignore
+    const amber = libretos.filter((each) => each.covers.some((cover) => cover.startsWith('ambar-'))); // prettier-ignore
+    expect(amber.map((each) => each.id).sort()).toEqual(['L90-ambar-retirada', 'L91-ambar-examenes', 'L92-ambar-mal-oido']); // prettier-ignore
+    const covered = new Set(amber.flatMap((each) => each.covers));
+    for (const kind of [
+      'ambar-medicamento-mal-oido',
+      'ambar-examen-fuera-catalogo',
+      'ambar-retirada-siguiente',
+      'ambar-unidad-imposible',
+      'ambar-examen-nuevo',
+    ]) {
+      // prettier-ignore
+      expect(covered, kind).toContain(kind);
+    }
+    // The new exams of the catalogue (BI-313) are the expected ones.
+    expect(amber.find((each) => each.id === 'L91-ambar-examenes')?.expected.exams).toEqual(['LAB-T4-LIBRE', 'LAB-TSH', 'IMG-ECO-TIROIDES']); // prettier-ignore
   });
 });

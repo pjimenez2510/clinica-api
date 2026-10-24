@@ -1,0 +1,145 @@
+{
+  "id": "L91-ambar-examenes",
+  "origin": "invented",
+  "title": "Ámbar: examen fuera del catálogo, examen previo, para después y exámenes nuevos del catálogo",
+  "covers": [
+    "ambar-examen-fuera-catalogo",
+    "ambar-examen-previo",
+    "ambar-examen-nuevo"
+  ],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Buenas tardes. ¿A qué viene?"
+    },
+    {
+      "who": "paciente",
+      "text": "Me notaron un bulto en el cuello."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Presión ciento diez sobre setenta, pulso setenta y dos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenas tardes, ¿qué le trae?"
+    },
+    {
+      "who": "paciente",
+      "text": "Me notaron un bulto en el cuello hace dos meses, no me duele."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha bajado de peso, tiene palpitaciones o le cuesta tragar?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, nada de eso."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgica a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, a ninguno."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se ha hecho exámenes?"
+    },
+    {
+      "who": "paciente",
+      "text": "Me hice una biometría hace un mes y salió normal."
+    },
+    {
+      "who": "medico",
+      "text": "Al examen palpo un nódulo en el lóbulo derecho de la tiroides, de un centímetro, móvil, no doloroso."
+    },
+    {
+      "who": "medico",
+      "text": "Le resumo: tiene un nódulo tiroideo."
+    },
+    {
+      "who": "medico",
+      "text": "Le pido T4 libre y TSH, y una ecografía tiroidea."
+    },
+    {
+      "who": "medico",
+      "text": "Le pido también anticuerpos antiperoxidasa tiroidea."
+    },
+    {
+      "who": "medico",
+      "text": "La biometría previa estaba normal, no la repetimos."
+    },
+    {
+      "who": "medico",
+      "text": "Si la TSH sale baja, haremos una gammagrafía más adelante."
+    },
+    {
+      "who": "medico",
+      "text": "Vuelva con los resultados."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 110,
+      "diastolicBp": 70,
+      "heartRate": 72
+    },
+    "complaint": [
+      "cuello",
+      "bulto",
+      "nodulo"
+    ],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "bulto en el cuello"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "nódulo tiroideo"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "nódulo tiroideo"
+      },
+      {
+        "section": "plan",
+        "fact": "T4 libre, TSH y ecografía tiroidea"
+      }
+    ],
+    "problems": [
+      {
+        "codes": [
+          "E04.1",
+          "E04.9",
+          "E04.2"
+        ]
+      }
+    ],
+    "prescription": [],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [
+      "LAB-T4-LIBRE",
+      "LAB-TSH",
+      "IMG-ECO-TIROIDES"
+    ],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

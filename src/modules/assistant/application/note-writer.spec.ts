@@ -133,9 +133,9 @@ describe('writeNoteDraft', () => {
     expect(runId).toBe('run-1');
     expect(sections).toHaveLength(1);
     expect(sections[0]!.phrases).toEqual([
-      { text: 'María refiere odinofagia desde el 15/03/2026.', fromMs: 0, toMs: 6_000, unsaid: false }, // prettier-ignore
-      { text: 'Tomó paracetamol 500 mg cada 8 horas.', fromMs: 6_000, toMs: 12_000, unsaid: false }, // prettier-ignore
-      { text: 'Sin fiebre.', fromMs: null, toMs: null, unsaid: true },
+      { text: 'María refiere odinofagia desde el 15/03/2026.', fromMs: 0, toMs: 6_000, unsaid: false, doubt: null }, // prettier-ignore
+      { text: 'Tomó paracetamol 500 mg cada 8 horas.', fromMs: 6_000, toMs: 12_000, unsaid: false, doubt: null }, // prettier-ignore
+      { text: 'Sin fiebre.', fromMs: null, toMs: null, unsaid: true, doubt: 'not-said' }, // prettier-ignore
     ]);
   });
 
@@ -177,7 +177,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-8');
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -251,7 +251,7 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     expect(prompt.indexOf('</ficha>')).toBeLessThan(prompt.indexOf('SECCIONES DE LA NOTA')); // prettier-ignore
   });
 
-  it('AS-472 a phrase that cites the chart is not written, and one that repeats it cited to a line is «Nadie lo dijo»', async () => {
+  it('AS-472 (AS-499) a phrase that cites the chart is proposed in amber, and one that repeats it cited to a line is «Nadie lo dijo», both for the chart', async () => {
     const llm = new ScriptedLlm({
       sections: [
         { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }, { text: 'FC 64 lpm.', source: 'L1' }] }, // prettier-ignore
@@ -264,8 +264,12 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
     );
 
     expect(written.sections[0]!.phrases).toEqual([
-      { text: 'FC 64 lpm.', fromMs: null, toMs: null, unsaid: true },
+      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
+      { text: 'FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
     ]);
+    expect(written.sections[0]!.text).toBe('');
+    // The count of the log: the phrases that cite the chart, now amber.
+    expect(written.citedChart).toBe(1);
   });
 
   it('AS-475 without anything in the chart the text sent is the one sent before', async () => {
@@ -288,7 +292,7 @@ describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
   ];
 
   it('AS-480 the instructions take Signos only as the source of the reason, never its vitals (c2-draft-8)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-8');
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/entre <preparacion> y <\/preparacion>/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/solo para el motivo de consulta/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/ni los signos/);
@@ -317,5 +321,12 @@ describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
     await writeNoteDraft({ pseudonymizer: withEmpty, llm, lexicon }, { ...people, lines, template: draftableSections(template), preparation: [] }); // prettier-ignore
     expect(withEmpty.seen[0]!.text).toBe(without.seen[0]!.text);
     expect(without.seen[0]!.text).not.toContain('preparacion');
+  });
+});
+
+describe('what the physician withdraws or rules out is written (AS-502, c2-draft-9)', () => {
+  it('AS-502 the instructions keep in the plan what is stopped, withdrawn or ruled out, each in its own sentence', () => {
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-9');
+    expect(DRAFT_INSTRUCTIONS).toMatch(/Lo que el médico suspende, retira o descarta .* no se omite/); // prettier-ignore
   });
 });

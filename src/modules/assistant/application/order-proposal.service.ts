@@ -39,6 +39,8 @@ import {
   shownText,
   spokenIn,
   stillAsked,
+  stillSaid,
+  type ExamDoubt,
   type CandidateBlock,
   type ExamCandidate,
   type ExamOrigin,
@@ -93,6 +95,12 @@ export interface ExamCandidateView extends ExamCandidate {
 
 export interface ExamLineView {
   id: string;
+  /** AS-492. In ámbar, and why; null when sure. */
+  doubt: ExamDoubt | null;
+  /** AS-492. Said not to be asked for: seen, never linked. */
+  withdrawn: boolean;
+  /** AS-492 (G2). What was said right after, when it makes it ámbar. */
+  after: string | null;
   quote: string;
   origin: ExamOrigin;
   /** AS-115. Where the physician named the exam in `quote`. */
@@ -243,7 +251,9 @@ export class OrderProposalService {
       restore: (part) => restorePlaceholders(part, cleared.replacements),
     });
 
-    const proposals = backed.kept.map((exam): OrderProposal => {
+    // AS-492. What is sure, what is in ámbar and what is not asked for.
+    const read = [...backed.kept, ...backed.doubtful, ...backed.withdrawn];
+    const proposals = read.map((exam): OrderProposal => {
       // AS-104. Only numbers offered; names are the catalogue's.
       const candidates = offeredCandidates(exam.candidates, catalogue).map(
         candidateOf,
@@ -258,6 +268,9 @@ export class OrderProposalService {
         codes,
         orderedAtReading: codes.filter((code) => ordered.includes(code)),
         demo: this.demo,
+        doubt: exam.doubt ?? null,
+        withdrawn: exam.withdrawn === true,
+        after: exam.after ?? null,
       };
     });
 
@@ -282,6 +295,8 @@ export class OrderProposalService {
         assistant_exams: proposals.length,
         assistant_exams_without_quote: backed.dropped,
         assistant_exams_without_candidates: proposals.filter((each) => each.candidates.length === 0).length, // prettier-ignore
+        assistant_exams_doubtful: backed.doubtful.length,
+        assistant_exams_withdrawn: backed.withdrawn.length,
       },
       'assistant exams read',
     );
@@ -303,7 +318,12 @@ export class OrderProposalService {
     input: {
       encounterId: string;
       serviceOrderId: string;
-      lines: readonly { suggestionId: string; serviceId: string }[];
+      lines: readonly {
+        suggestionId: string;
+        serviceId: string;
+        /** AS-493. The physician's own tap on an exam in ámbar. */
+        confirmed?: boolean;
+      }[];
     },
     requester: ProposalRequester,
   ): Promise<OrdersOverview> {
@@ -331,28 +351,33 @@ export class OrderProposalService {
       ),
     );
 
-    const accepted = input.lines.map(({ suggestionId, serviceId }) => {
-      const suggestion = shown.find((each) => each.id === suggestionId);
-      if (!suggestion) throw new SuggestionNotFoundError();
-      if (suggestion.status !== 'PROPOSED') {
-        throw new SuggestionAlreadyDecidedError();
-      }
-      const proposal = proposalOf(suggestion);
-      const candidate = proposal.candidates.find(
-        (each) => each.serviceId === serviceId,
-      );
-      // Review M2: an exam already ordered when it was read is the
-      // physician's doing, not the proposal's.
-      if (
-        !candidate ||
-        !saved.includes(candidate.code) ||
-        taken.has(candidate.code) ||
-        proposal.orderedAtReading.includes(candidate.code)
-      ) {
-        throw new SuggestionOrderMismatchError();
-      }
-      return { suggestionId, code: candidate.code };
-    });
+    const accepted = input.lines.map(
+      ({ suggestionId, serviceId, confirmed }) => {
+        const suggestion = shown.find((each) => each.id === suggestionId);
+        if (!suggestion) throw new SuggestionNotFoundError();
+        if (suggestion.status !== 'PROPOSED') {
+          throw new SuggestionAlreadyDecidedError();
+        }
+        const proposal = proposalOf(suggestion);
+        // AS-493. Not asked for: never; in ámbar: only with its own tap.
+        if (proposal.withdrawn === true) throw new SuggestionInvalidError('withdrawn'); // prettier-ignore
+        if (proposal.doubt && confirmed !== true) throw new SuggestionInvalidError('confirmed'); // prettier-ignore
+        const candidate = proposal.candidates.find(
+          (each) => each.serviceId === serviceId,
+        );
+        // Review M2: an exam already ordered when it was read is the
+        // physician's doing, not the proposal's.
+        if (
+          !candidate ||
+          !saved.includes(candidate.code) ||
+          taken.has(candidate.code) ||
+          proposal.orderedAtReading.includes(candidate.code)
+        ) {
+          throw new SuggestionOrderMismatchError();
+        }
+        return { suggestionId, code: candidate.code };
+      },
+    );
     for (const { suggestionId, code } of accepted) {
       await this.suggestions.accept(
         { suggestionId, recordId: input.serviceOrderId, saved: code },
@@ -421,6 +446,9 @@ export class OrderProposalService {
         });
         return {
           id: suggestion.id,
+          doubt: proposal.doubt ?? null,
+          withdrawn: proposal.withdrawn === true,
+          after: proposal.after ?? null,
           // AS-106. Said aloud: read back from its stretch, never stored.
           quote,
           named:
@@ -469,7 +497,9 @@ export class OrderProposalService {
         // AS-056: only its professional; and gone once the purge took it.
         return own && spokenIn(origin, transcript) !== '';
       }
-      return typeof quote === 'string' && stillAsked(quote, sections);
+      // AS-492. In ámbar or not asked for: shown while its sentence is there.
+      const sure = !(suggestion.proposal as Partial<OrderProposal>).doubt && (suggestion.proposal as Partial<OrderProposal>).withdrawn !== true; // prettier-ignore
+      return typeof quote === 'string' && (sure ? stillAsked(quote, sections) : stillSaid(quote, sections)); // prettier-ignore
     });
     return { shown, transcript };
   }

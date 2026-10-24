@@ -1,6 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
+import { DRAFT_DOUBTS } from '../domain/note-draft';
+
 /**
  * AS-086, AS-094, AS-096. The contract of the draft of the note. Responses
  * are schemas so `clinica-web` types them from OpenAPI.
@@ -15,6 +17,12 @@ const phraseSchema = z.object({
   unsaid: z.boolean(),
   /** AS-480. Heard in Signos (the preparation's listening), with no minute of the conversation. */
   heardIn: z.enum(['preparation']).nullable(),
+  /**
+   * AS-499. Why the phrase is amber: `not-said` (no line backs it),
+   * `impression`, `chart-only` (only the chart says it), `date` (a date nobody
+   * said), `signos` (heard in Signos outside the reason); null when said.
+   */
+  doubt: z.enum(DRAFT_DOUBTS).nullable(),
 });
 
 const sectionSchema = z.object({

@@ -1071,7 +1071,7 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     expect(world.drafts[0]!.status).toBe('DONE');
   });
 
-  it('AS-472 a phrase that cites the chart is not kept, and no section cites encounter_vitals', async () => {
+  it('AS-472 (AS-499) a phrase that cites the chart is kept only in amber, out of the text, and no section cites encounter_vitals', async () => {
     const world = new World();
     world.note!.sections.push({ key: 'examenFisico', title: 'Examen físico regional', help: '', kind: 'TEXT' }); // prettier-ignore
     world.chartRecords = { ...EMPTY_CHART, vitals: { encounterId: ENCOUNTER, values: VITALS_ROW } }; // prettier-ignore
@@ -1085,21 +1085,57 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     await service.request(ENCOUNTER, doctor);
     await service.settled();
 
-    expect(world.suggestions.map((each) => each.proposal.section)).toEqual(['motivoConsulta']); // prettier-ignore
+    expect(world.suggestions.map((each) => [each.proposal.section, each.proposal.text])).toEqual([['motivoConsulta', 'Dolor de garganta.'], ['examenFisico', '']]); // prettier-ignore
     expect(world.suggestions.flatMap((each) => each.sources).every((source) => source.kind === 'transcript')).toBe(true); // prettier-ignore
     const overview = await service.overview(ENCOUNTER, doctor);
-    expect(overview.sections[0]!.phrases).toEqual([
+    expect(overview.sections.find((each) => each.section === 'motivoConsulta')!.phrases).toEqual([
       {
         text: 'Dolor de garganta.',
         fromMs: 0,
         toMs: 6_000,
         unsaid: false,
         heardIn: null,
+        doubt: null,
       },
-    ]);
+    ]); // prettier-ignore
+    expect(overview.sections.find((each) => each.section === 'examenFisico')!.phrases).toEqual([
+      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, heardIn: null, doubt: 'chart-only' }, // prettier-ignore
+    ]); // prettier-ignore
   });
 
-  it('AS-472 P2-1 the log counts the phrases dropped for citing the chart, and only the count survives the allowlist', async () => {
+  it('AS-499 the reason of each amber phrase travels to the kept proposal and to the screen; a proposal kept before it reads null', async () => {
+    const world = new World();
+    world.answer = {
+      sections: [
+        {
+          section: 'enfermedadActual',
+          segments: [
+            { text: 'Odinofagia de tres días de evolución', source: 'L1' },
+            { text: 'Fiebre desde el 14 de marzo', source: 'L2' },
+            { text: 'Sin tos', source: null },
+          ],
+        },
+      ],
+    };
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    const kept = world.suggestions[0]!.proposal as { text: string; phrases: { doubt: unknown }[] }; // prettier-ignore
+    expect(kept.phrases.map((phrase) => phrase.doubt)).toEqual([null, 'date', 'not-said']); // prettier-ignore
+    expect(kept.text).toBe('Odinofagia de tres días de evolución.');
+    const shown = (await service.overview(ENCOUNTER, doctor)).sections[0]!;
+    expect(shown.phrases.map((phrase) => [phrase.unsaid, phrase.doubt])).toEqual([[false, null], [true, 'date'], [true, 'not-said']]); // prettier-ignore
+    expect(shown.text).toBe('Odinofagia de tres días de evolución.');
+
+    // A proposal of an older reading, kept without the reason.
+    for (const phrase of kept.phrases)
+      delete (phrase as { doubt?: unknown }).doubt;
+    const older = (await service.overview(ENCOUNTER, doctor)).sections[0]!;
+    expect(older.phrases.map((phrase) => [phrase.unsaid, phrase.doubt])).toEqual([[false, null], [true, null], [true, null]]); // prettier-ignore
+  });
+
+  it('AS-472 P2-1 (AS-499) the log counts the phrases that cite the chart, now amber, and only the count survives the allowlist', async () => {
     const lines: unknown[] = [];
     vi.spyOn(Logger.prototype, 'log').mockImplementation((...args: unknown[]) => void lines.push(args)); // prettier-ignore
     const world = new World();

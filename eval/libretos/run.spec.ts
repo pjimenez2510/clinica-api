@@ -86,6 +86,16 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(some('chartRecall')).toBe(true);
   });
 
+  it('AS-501 la revisión registra por libreto el ámbar y lo que no es para recetar, pedir ni registrar', async () => {
+    const review = scratch('revision');
+    await runFromArgs(['--falso', '--tareas', 'libretos', '--casos', '2', '--proveedores', 'gemini', '--sin-juez', '--salida', scratch('out'), '--revision', review], { env: {}, now: () => new Date(), print: () => {}, ledgerDir: scratch('ledger') }); // prettier-ignore
+    const entries = readFileSync(join(review, 'revision.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { amber?: Record<string, unknown> }); // prettier-ignore
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(Object.keys(entry.amber ?? {}).sort()).toEqual(['dropped', 'exams', 'prescription', 'prescriptionWithdrawn', 'problems']); // prettier-ignore
+    }
+  });
+
   it('EV-7 el resultado versionado no lleva ninguna línea de los libretos', async () => {
     const { result } = await fakeRun();
     const kept = JSON.stringify(result);
