@@ -4400,7 +4400,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   `db:seed:exams` NO DEBERÁ añadir determinaciones a un examen que ya
   existía, ni reponer su código MSP, ni crear rangos (revisiones G5, M3,
   M4); omite y nombra el servicio que la base no tiene o que la clínica
-  renombró.
+  renombró; y solo crea las determinaciones de los exámenes que crea. El
+  perfil lipídico pide 12 h de ayuno y la química 8 h (fixture de
+  desarrollo); una ficha sembrada antes sin ayuno y con la preparación
+  genérica, nunca editada, se pone al día en su sitio (ronda final, M3).
 
 - **AS-479** _(solo interfaz; enmienda AS-107 y AS-465)_ — CUANDO una
   lectura de Exámenes no proponga ninguno nuevo, el aviso DEBERÁ decir lo

@@ -117,6 +117,24 @@ describe('AS-478 los exámenes que la semilla cobra, ordenables', () => {
     expect(await prisma.analyteReferenceRange.count()).toBe(ranges);
   });
 
+  it('AS-478 (ronda final M3) el perfil lipídico pide 12 h de ayuno y la química 8 h; una ficha sembrada sin ayuno se pone al día, la editada por la clínica no', async () => {
+    await seedSpecialties(prisma);
+    await seedBilling(prisma);
+    const fasting = async (code: string) => prisma.serviceExam.findFirstOrThrow({ where: { service: { code } }, select: { requiresFasting: true, fastingHours: true, patientPreparation: true } }); // prettier-ignore
+    expect(await fasting('LAB-PERFIL-LIPIDICO')).toMatchObject({ requiresFasting: true, fastingHours: 12 }); // prettier-ignore
+    expect(await fasting('LAB-QUIMICA')).toMatchObject({ requiresFasting: true, fastingHours: 8 }); // prettier-ignore
+    // A base seeded before (the author's): the generic fixture, no fast; and one the clinic edited.
+    const lipid = await prisma.service.findUniqueOrThrow({ where: { code: 'LAB-PERFIL-LIPIDICO' } }); // prettier-ignore
+    const chemistry = await prisma.service.findUniqueOrThrow({ where: { code: 'LAB-QUIMICA' } }); // prettier-ignore
+    await prisma.serviceExam.update({ where: { serviceId: lipid.id }, data: { requiresFasting: false, fastingHours: null, patientPreparation: 'Consulte la preparación con el laboratorio.' } }); // prettier-ignore
+    await prisma.serviceExam.update({ where: { serviceId: chemistry.id }, data: { requiresFasting: false, fastingHours: null, patientPreparation: 'La de la clínica.' } }); // prettier-ignore
+
+    await seedExamCatalogue(prisma);
+
+    expect(await fasting('LAB-PERFIL-LIPIDICO')).toMatchObject({ requiresFasting: true, fastingHours: 12 }); // prettier-ignore
+    expect(await fasting('LAB-QUIMICA')).toMatchObject({ requiresFasting: false, patientPreparation: 'La de la clínica.' }); // prettier-ignore
+  });
+
   it('AS-478 db:seed:exams omite, y lo dice, el servicio que la base no tiene o que la clínica renombró; el resto sí', async () => {
     await seedSpecialties(prisma);
     await seedBilling(prisma);

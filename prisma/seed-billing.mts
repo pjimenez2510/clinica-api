@@ -1238,6 +1238,11 @@ interface SeedExam {
  * nombre del laboratorio de referencia lo pone la clínica; inventarlo aquí
  * sería poner un dato falso con apariencia de configuración.
  */
+/** AS-478. The preparation the fixtures were first seeded with: a ficha that still says it was never edited. */
+const GENERIC_PREPARATION = 'Consulte la preparación con el laboratorio.';
+/** AS-478 (ronda final M3). Hours of fasting of the fixtures that need it. */
+const FIXTURE_FASTING: Readonly<Record<string, number>> = { 'LAB-PERFIL-LIPIDICO': 12, 'LAB-QUIMICA': 8 }; // prettier-ignore
+
 const EXAMS: SeedExam[] = [
   {
     name: 'Biometría hemática completa',
@@ -1411,9 +1416,11 @@ const EXAMS: SeedExam[] = [
       name,
       form010Section,
       specimenType,
-      patientPreparation: 'Consulte la preparación con el laboratorio.',
+      // AS-478 (ronda final M3). FIXTURE DE DESARROLLO: el ayuno habitual
+      // del perfil lipídico (12 h) y de la química (8 h); la clínica lo corrige.
+      patientPreparation: FIXTURE_FASTING[serviceCode] ? `Ayuno de ${FIXTURE_FASTING[serviceCode]} horas. Puede beber agua. No suspenda su medicación sin indicación médica.` : GENERIC_PREPARATION, // prettier-ignore
       turnaroundHours: 24,
-      fastingHours: null,
+      fastingHours: FIXTURE_FASTING[serviceCode] ?? null,
       serviceCode,
       mspCode: null,
       analyteCodes: [...analyteCodes],
@@ -1700,7 +1707,12 @@ async function writeExams(
 }> {
   const counts = { analytes: 0, ranges: 0, exams: 0, examAnalytes: 0 };
   const analyteIdByCode = new Map<string, string>();
+  // AS-478 (ronda final M3). `db:seed:exams` creates only the analytes of
+  // the exams it creates now: nothing of an exam that exists is made again.
+  const existing = new Set((await tx.serviceExam.findMany({ where: { serviceId: { in: [...serviceIdByCode.values()] } }, select: { serviceId: true } })).map((row) => row.serviceId)); // prettier-ignore
+  const needed = new Set(EXAMS.filter((exam) => only?.has(exam.serviceCode) && !existing.has(serviceIdByCode.get(exam.serviceCode) ?? '')).flatMap((exam) => exam.analyteCodes)); // prettier-ignore
   for (const analyte of ANALYTES) {
+    if (only !== null && !needed.has(analyte.code)) continue;
     const analyteId = await ensureAnalyte(tx, analyte);
     analyteIdByCode.set(analyte.code, analyteId);
     counts.analytes += 1;
@@ -1733,6 +1745,16 @@ async function writeExams(
 
     const created = await ensureExam(tx, exam, serviceId, only === null);
     counts.exams += 1;
+    // AS-478 (ronda final M3). A fixture seeded before with no fast and the
+    // generic preparation —never edited— takes its fast, in its place.
+    if (!created && exam.fastingHours !== null) {
+      await tx.$executeRaw`
+        UPDATE "service_exam"
+           SET "requires_fasting" = true, "fasting_hours" = ${exam.fastingHours}::smallint,
+               "patient_preparation" = ${exam.patientPreparation}, "updated_at" = CURRENT_TIMESTAMP
+         WHERE "service_id" = ${serviceId}::uuid AND "requires_fasting" = false
+           AND "patient_preparation" = ${GENERIC_PREPARATION}`;
+    }
     // AS-478 (revisiones G5, M3). An exam that already existed keeps the
     // composition the clinic gave it: `db:seed:exams` links only new ones.
     if (only !== null && !created) continue;
