@@ -738,12 +738,17 @@ export class PrescriptionProposalService {
     ]);
     const latest = [...items, ...advised].reduce<SuggestionView | null>((last, each) => (last === null || each.proposedAt > last.proposedAt ? each : last), null); // prettier-ignore
     // Ronda final (M1). A newer reading replaces only what was undecided:
-    // a line the physician accepted stays —while its medicine is still in a
-    // live receta— and is not proposed again; a decided field stays too.
+    // what the physician accepted stays —while its own receta is live— and
+    // is not proposed again.
     const medicineOf = (each: SuggestionView) => (each.proposal as { medicine?: { code?: string } | null; text?: string }).medicine?.code ?? `text:${String((each.proposal as { text?: unknown }).text)}`; // prettier-ignore
     const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
-    const prescribed = new Set(await this.prescribing.prescribedCodes(encounterId)); // prettier-ignore
-    const stillThere = (each: SuggestionView) => each.kind !== 'prescription-item' || prescribed.has(medicineOf(each)); // prettier-ignore
+    // Its own receta still live (of this attention, not discarded).
+    const receta = new Map<string, boolean>();
+    for (const each of [...items, ...advised]) {
+      const id = each.record?.kind === 'prescription' ? each.record.id : null;
+      if (id !== null && !receta.has(id)) receta.set(id, (await this.prescribing.prescriptionAdvice(encounterId, id)) !== null); // prettier-ignore
+    }
+    const stillThere = (each: SuggestionView) => each.record?.kind === 'prescription' && receta.get(each.record.id) === true; // prettier-ignore
     const of = (
       stored: readonly SuggestionView[],
       same: (a: SuggestionView, b: SuggestionView) => boolean,

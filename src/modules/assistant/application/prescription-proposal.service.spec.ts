@@ -747,17 +747,17 @@ describe('the warning signs and the advice of the receta (AS-466)', () => {
       stored[at] = { ...stored[at]!, status: 'ACCEPTED', decidedBy: DOCTOR, decidedAt: new Date(), record: { kind: 'prescription', id: 'rx-1' } }; // prettier-ignore
       vi.setSystemTime(new Date(Date.now() + 60_000));
       const again = model({});
-      const reread = (prescribed: string[]) =>
-        build({ reader: withAdvice(), prescribingReader: prescribing({ prescribedCodes: () => Promise.resolve(prescribed) }), llm: { generate: (request) => again.client.generate(request).then((answer) => ({ ...answer, runId: `run-${prescribed.length}` })) }, store }).service.read('enc-1', requester()); // prettier-ignore
+      const reread = (live: boolean) =>
+        build({ reader: withAdvice(), prescribingReader: prescribing({ prescriptionAdvice: () => Promise.resolve(live ? { warningSigns: '', nonPharmacologicalAdvice: '' } : null) }), llm: { generate: (request) => again.client.generate(request).then((answer) => ({ ...answer, runId: `run-${String(live)}` })) }, store }).service.read('enc-1', requester()); // prettier-ignore
 
-      // In a live receta: it stays, and is not proposed again.
-      const after = await reread([AMOXICILLIN.code]);
+      // Its receta live: it stays, and is not proposed again.
+      const after = await reread(true);
       const amoxicillins = after.lines.filter((each) => each.medicine?.code === AMOXICILLIN.code); // prettier-ignore
       expect(amoxicillins.map((each) => [each.id, each.status])).toEqual([[amoxicillin.id, 'ACCEPTED']]); // prettier-ignore
 
       // Control: its receta was discarded since: proposed again.
       vi.setSystemTime(new Date(Date.now() + 60_000));
-      const discarded = await reread([]);
+      const discarded = await reread(false);
       expect(discarded.lines.filter((each) => each.medicine?.code === AMOXICILLIN.code).map((each) => each.status)).toEqual(['PROPOSED']); // prettier-ignore
     } finally {
       vi.useRealTimers();

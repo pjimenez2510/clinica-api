@@ -437,9 +437,14 @@ describe('la receta propuesta por HTTP (AS-063 a AS-077)', () => {
     expect([kept.status, Number(kept.distance), kept.prescriptionId]).toEqual(['ACCEPTED', 0, prescriptionId]); // prettier-ignore
     expect((await prisma.prescription.findUniqueOrThrow({ where: { id: prescriptionId } })).status).toBe('DRAFT'); // prettier-ignore
 
-    // A second reading, linked to the changed line: «con cambios», distance > 0.
-    const [again] = await readLines();
+    // AS-481 (ronda final M1): while that receta is live, a second reading
+    // keeps the accepted line and does not propose it again.
+    const [kept2] = await readLines();
+    expect([kept2!.id, kept2!.status]).toEqual([line!.id, 'ACCEPTED']);
+    // A second reading after the receta was discarded, linked to the changed
+    // line: «con cambios», distance > 0.
     await prisma.prescription.update({ where: { id: prescriptionId }, data: { status: 'DISCARDED', discardedAt: new Date(), discardedById: doctor.userId } }); // prettier-ignore
+    const [again] = await readLines();
     const other = await request(app.getHttpServer())
       .post(`/api/v1/encounters/${encounterId}/prescriptions`)
       .set('Authorization', `Bearer ${doctor.token}`)
