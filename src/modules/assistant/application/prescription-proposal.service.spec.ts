@@ -730,6 +730,34 @@ describe('the warning signs and the advice of the receta (AS-466)', () => {
     }
   });
 
+  it('AS-481 (ronda final M1) a newer reading replaces only what is undecided: an accepted line stays, and is not proposed again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const stored: SuggestionView[] = [];
+      const store = suggestions(stored);
+      const first = build({
+        reader: withAdvice(),
+        llm: model({}).client,
+        store,
+      });
+      const before = await first.service.read('enc-1', requester());
+      const amoxicillin = before.lines.find((each) => each.medicine?.code === AMOXICILLIN.code)!; // prettier-ignore
+      // The physician accepted it into the receta.
+      const at = stored.findIndex((each) => each.id === amoxicillin.id);
+      stored[at] = { ...stored[at]!, status: 'ACCEPTED', decidedBy: DOCTOR, decidedAt: new Date(), record: { kind: 'prescription', id: 'rx-1' } }; // prettier-ignore
+      vi.setSystemTime(new Date(Date.now() + 60_000));
+      const again = model({});
+      const second = build({ reader: withAdvice(), llm: { generate: (request) => again.client.generate(request).then((answer) => ({ ...answer, runId: 'run-second' })) }, store }); // prettier-ignore
+
+      const after = await second.service.read('enc-1', requester());
+
+      const amoxicillins = after.lines.filter((each) => each.medicine?.code === AMOXICILLIN.code); // prettier-ignore
+      expect(amoxicillins.map((each) => [each.id, each.status])).toEqual([[amoxicillin.id, 'ACCEPTED']]); // prettier-ignore
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('AS-466 the physician discards one', async () => {
     const { client } = model({ recommendations: [ADVICE] });
     const { service, store } = build({ reader: withAdvice(), llm: client });
