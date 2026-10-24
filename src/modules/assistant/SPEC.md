@@ -4412,7 +4412,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   exámenes, pero la nota no los pide para hoy o no los respalda. Revise el
   plan de la nota.»; con propuestas sin decidir a la vista, la de AS-465; y
   «El asistente no encontró exámenes pedidos con su frase» solo cuando no
-  oyó ninguno. Una línea sin candidatos DEBERÁ decir que el examen no está
+  oyó ninguno. Y CUANDO la lectura proponga exámenes que el catálogo no
+  tiene, el aviso DEBERÁ decirlo aparte: «Se oyó «TSH», pero no está en el
+  catálogo de la clínica: pídalo usted si lo tiene con otro nombre.»
+  (ronda final, M4). Una línea sin candidatos DEBERÁ decir que el examen no está
   en el catálogo de la sede.
 
 - **AS-480** _(enmienda AS-086, AS-470 y D-292 §1)_ — El borrador de la
