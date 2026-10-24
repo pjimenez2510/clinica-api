@@ -4487,7 +4487,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ cumplirse además:
   - AS-480: el motivo oído en Signos se cree solo si cada palabra con
     contenido —también las cortas y las siglas: «HTA», «tos»— está en su
-    línea («me duele» vale por «dolor»).
+    línea («me duele» vale por «dolor»), y solo de una oración del propio
+    paciente: no una pregunta de enfermería («¿Tiene dolor de cabeza?»), no
+    negada («Fiebre no tengo»), no de otra persona («Mi hermana viene a
+    control de embarazo, yo la acompaño») y, con hablante etiquetado, del
+    paciente (ronda final, G4).
   - AS-485: entre la pregunta general y «No, a ninguno» solo puede haber la
     aclaración del propio médico («Se lo pregunto…»); cualquier otra
     respuesta («Al diclofenaco.», «La sulfa, doctor.») la deja fuera, y una

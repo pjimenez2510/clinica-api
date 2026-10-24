@@ -672,3 +672,27 @@ describe('readDraft — the reason heard in Signos (AS-480)', () => {
     expect(read('motivoConsulta', 'Control de la tiroides.', 'P9')[0]!.phrases[0]).toMatchObject({ unsaid: true }); // prettier-ignore
   });
 });
+
+describe('readDraft — the reason heard in Signos is the patient’s own (AS-480, ronda final G4)', () => {
+  const { markers } = conversationOf(lines);
+  const reason = (
+    said: { text: string; speaker?: 'PROFESSIONAL' | 'PATIENT' | null },
+    text: string,
+  ) => {
+    const signos = preparationOf([{ startMs: 0, endMs: 3_000, ...said }]);
+    return readDraft({ sections: [{ section: 'motivoConsulta', segments: [{ text, source: 'P1' }] }], markers, preparation: signos.markers, template, restore: same, said: '' })[0]!.phrases[0]; // prettier-ignore
+  };
+
+  it('AS-480 a question of the nurse, a denial or someone else’s reason is «Nadie lo dijo»', () => {
+    expect(reason({ text: '¿Tiene dolor de cabeza?' }, 'Dolor de cabeza.')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(reason({ text: 'No, no tengo dolor de cabeza.' }, 'Dolor de cabeza.')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(reason({ text: 'Fiebre no tengo.' }, 'Fiebre.')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(reason({ text: 'Mi hermana viene a control de embarazo, yo la acompaño.' }, 'Control de embarazo.')).toMatchObject({ unsaid: true }); // prettier-ignore
+    expect(reason({ text: 'Viene al control de la tiroides.', speaker: 'PROFESSIONAL' }, 'Control de la tiroides.')).toMatchObject({ unsaid: true }); // prettier-ignore
+    // Controls: the patient's own words, labelled or not, also in a window
+    // of the recogniser that holds the nurse's question too (L13, 23-10-2026).
+    expect(reason({ text: 'Buenos días, señora Lucía. ¿A qué viene hoy? Vengo al control de la tiroides. He seguido bien. Muy bien. Primero la presión.' }, 'Control de la tiroides.')).toMatchObject({ unsaid: false }); // prettier-ignore
+    expect(reason({ text: 'Vengo al control de la tiroides.' }, 'Control de la tiroides.')).toMatchObject({ unsaid: false, heardIn: 'preparation' }); // prettier-ignore
+    expect(reason({ text: 'Vengo al control de la tiroides.', speaker: 'PATIENT' }, 'Control de la tiroides.')).toMatchObject({ unsaid: false }); // prettier-ignore
+  });
+});

@@ -72,6 +72,29 @@ const REASON_STOPWORDS = new Set(['del', 'las', 'los', 'por', 'con', 'una', 'uno
 /** Ronda 2. How a patient says the word of the reason: «me duele» is «dolor». */
 const SAID_AS: Readonly<Record<string, readonly string[]>> = { dolor: ['duel', 'dolid'] }; // prettier-ignore
 
+/**
+ * AS-480 (ronda final, G4). A line of Signos the reason may come from: the
+ * patient's own —not a question of the nurse («¿Tiene dolor de cabeza?»),
+ * not a denial («Fiebre no tengo»), not someone else's («Mi hermana viene a
+ * control de embarazo»), and, labelled, the patient's.
+ */
+function reasonInLine(text: string, line: TranscriptLine): boolean {
+  // AS-315. The listening store labels a line PROFESSIONAL or PATIENT.
+  const speaker = (line as { speaker?: unknown }).speaker;
+  if (speaker != null && speaker !== 'PATIENT') return false;
+  // The recogniser joins 20 s in a line: the sentence that says it is judged.
+  return line.text
+    .split(/(?<=[.!?])\s+|(?=¿)/)
+    .some((sentence) => reasonHeard(text, sentence) && patientSays(sentence));
+}
+
+function patientSays(sentence: string): boolean {
+  const said = folded(sentence);
+  if (/[¿?]/.test(sentence)) return false;
+  if (/\b(?:no|ni|nunca|tampoco|nada)\b/.test(said)) return false;
+  return !/\bmi (?:hermana|hermano|mama|madre|papa|padre|hij[oa]|espos[oa]|abuel[oa]|ti[oa]|nin[oa]|bebe)\b|\bacompan/.test(said); // prettier-ignore
+}
+
 /** AS-480. The one section a phrase heard in Signos may write. */
 export const REASON_SECTION = 'motivoConsulta';
 
@@ -285,7 +308,7 @@ export function readDraft(input: {
         const heard = lineOf(segment.source, input.preparation ?? new Map());
         if (heard || /^\[?P\d+\]?$/i.test(segment.source?.trim() ?? '')) {
           if (key !== REASON_SECTION) return null;
-          return heard && reasonHeard(text, heard.text) && !chartNotSaid(text, heard.text, facts) // prettier-ignore
+          return heard && reasonInLine(text, heard) && !chartNotSaid(text, heard.text, facts) // prettier-ignore
             ? {
                 text,
                 fromMs: null,
