@@ -586,3 +586,12 @@ describe('segunda ronda de la revisión clínica (AS-492, G-c, G-e)', () => {
     }
   });
 });
+
+describe('tercera ronda de la revisión clínica (AS-492, G4)', () => {
+  it('AS-492 G4 an exam taken back two sentences later is never sure; one not named later stays', () => {
+    const run = (text: string) =>
+      backedExams({ read: [{ requested: 'Biometría hemática', quote: 'Biometría hemática.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+    expect(run('Biometría hemática. Paracetamol 500 mg. Cancela la biometría.').kept).toEqual([]); // prettier-ignore
+    expect(run('Biometría hemática. Paracetamol 500 mg. Suspender ibuprofeno.').kept).toHaveLength(1); // prettier-ignore
+  });
+});

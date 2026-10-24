@@ -1164,7 +1164,6 @@ describe('lo que no es seguro se propone en ámbar, lo retirado se ve (AS-486 a 
     const only = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
     for (const second of [
       'Mejor no, suspender el ibuprofeno por la gastritis.',
-      'No dar el ibuprofeno si hay dolor de estómago.',
       'Ibuprofeno contraindicado por la gastritis.',
       'Mejor no, lo suspendemos.',
     ]) {
@@ -1176,6 +1175,8 @@ describe('lo que no es seguro se propone en ámbar, lo retirado se ve (AS-486 a 
     for (const second of [
       'Si hay dolor de estómago, cambiamos a paracetamol.',
       'Tome el ibuprofeno sin exceder los 3 días.',
+      // Tercera ronda (G1): a withdrawal on a condition is ámbar.
+      'No dar el ibuprofeno si hay dolor de estómago.',
     ]) {
       const result = reading(plan(second), [line('Ibuprofeno', only)]);
       expect(result.kept, second).toEqual([]);
@@ -1450,5 +1451,53 @@ describe('revalidación tras la segunda ronda (AS-488)', () => {
       const result = backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
       expect(result.withdrawn, text).toEqual([]);
     }
+  });
+});
+
+describe('tercera ronda de la revisión clínica (AS-487, AS-488)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+  const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+  const where = (result: ReturnType<typeof reading>, heard: string) =>
+    result.kept.some((each) => fold(each.drug) === heard) ? 'kept' : result.withdrawn.some((each) => fold(each.heard) === heard) ? 'withdrawn' : result.doubtful.some((each) => fold(each.heard) === heard) ? 'doubtful' : 'dropped'; // prettier-ignore
+  const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+
+  it('AS-488 C1 a withdrawal said with a warning sign is still a withdrawal, also later in the plan', () => {
+    for (const rest of [
+      'Paracetamol 500 mg cada 8 horas. Quitar el ibuprofeno y acudir a control en 7 días.',
+      'Dieta blanda. Ya no tome el ibuprofeno, vuelva si hay dolor.',
+      'Suspender el ibuprofeno y regresar a control en una semana.',
+    ]) {
+      // prettier-ignore
+      expect(where(reading(`${first} ${rest}`, [line('ibuprofeno', first)]), 'ibuprofeno'), rest).toBe('withdrawn'); // prettier-ignore
+    }
+    const forgot = `${first} Dieta blanda. Del ibuprofeno olvídate, acude si hay sangrado.`;
+    expect(where(reading(forgot, [line('ibuprofeno', first)]), 'ibuprofeno')).not.toBe('kept'); // prettier-ignore
+  });
+
+  it('AS-487 G1 a withdrawal on a condition, with commas or after, is ámbar, never not for prescribing', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg cada 8 horas, si presenta dolor de estómago, suspender.',
+      'Amoxicilina 500 mg cada 8 horas por 7 días, si aparecen ronchas, suspender y acudir.',
+      'Ibuprofeno 400 mg cada 8 horas, suspender si presenta dolor de estómago.',
+    ]) {
+      // prettier-ignore
+      const drug = text.startsWith('Ibu') ? 'ibuprofeno' : 'amoxicilina';
+      expect(where(reading(text, [line(drug, text)]), drug), text).toBe('doubtful'); // prettier-ignore
+    }
+  });
+
+  it('AS-487 G2 G3 «pausar», «ningún», «sácale» withdraw; a withdrawal of another medicine leaves this one in ámbar', () => {
+    for (const second of [
+      'Pausar el ibuprofeno.',
+      'Ningún ibuprofeno.',
+      'Sácale el ibuprofeno.',
+    ]) {
+      expect(where(reading(`${first} ${second}`, [line('ibuprofeno', first)]), 'ibuprofeno'), second).toBe('withdrawn'); // prettier-ignore
+    }
+    const losartan = 'Losartán 50 mg al día, suspender enalapril.';
+    expect(where(reading(losartan, [line('losartan', losartan)]), 'losartan')).toBe('doubtful'); // prettier-ignore
   });
 });

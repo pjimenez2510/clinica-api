@@ -577,3 +577,12 @@ describe('segunda ronda de la revisión clínica (AS-495, G-d)', () => {
     expect(reading('Niega diabetes.', 'Diabetes', 'diabetes').withdrawn).toHaveLength(1); // prettier-ignore
   });
 });
+
+describe('tercera ronda de la revisión clínica (AS-495, C2)', () => {
+  it('AS-495 C2 «Se descarta por clínica la neumonía» rules it out; the cause after «por» still does not', () => {
+    const reading = (text: string, problem: string, quote: string) =>
+      backedProblems({ named: [{ problem, quote, codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(reading('Se descarta por clínica la neumonía.', 'Neumonía', 'la neumonía').withdrawn).toHaveLength(1); // prettier-ignore
+    expect(reading('Descartamos amoxicilina por alergia a la penicilina.', 'Alergia a la penicilina', 'alergia a la penicilina').withdrawn).toEqual([]); // prettier-ignore
+  });
+});

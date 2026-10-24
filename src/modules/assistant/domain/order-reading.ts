@@ -320,8 +320,15 @@ export function backedExams(input: {
     const read = sure ?? doubtOf(exam, input, talk);
     if (!read) continue;
     // AS-492 (revisión clínica G2). What the note says right after.
-    const after = read.withdrawn || read.origin.kind !== 'note' ? null : nextSentence(read.quote, input.sections, read.origin.section); // prettier-ignore
-    if (after !== null && takesBack(after, read.requested)) {
+    // Tercera ronda (G4): and any later sentence of the section that names it
+    // («Biometría hemática. Paracetamol 500 mg. Cancela la biometría.»).
+    const following: string[] = [];
+    if (!read.withdrawn && read.origin.kind === 'note') {
+      for (let at = nextSentence(read.quote, input.sections, read.origin.section); at !== null && following.length < 20; at = nextSentence(at, input.sections, read.origin.section)) following.push(at); // prettier-ignore
+    }
+    const firstWord = foldText(read.requested).split(/\s+/)[0] ?? '';
+    const after = following.find((sentence, index) => (index === 0 ? takesBack(sentence, read.requested) : firstWord.length >= 3 && new RegExp(`\\b${firstWord}`, 'u').test(foldText(sentence)) && takesBack(sentence, read.requested))) ?? null; // prettier-ignore
+    if (after !== null) {
       if (
         foldText(after).includes(foldText(read.requested)) &&
         whyNotToday(after, read.requested, read.requested) === 'not-asked'

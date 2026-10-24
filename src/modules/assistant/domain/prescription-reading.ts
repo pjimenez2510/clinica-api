@@ -428,15 +428,15 @@ const STANDS_FOR_IT = /^\s*(?:su|sus|ese|esa|eso|este|esta|esto|dicho|dicha|aine
 
 /** AS-487. Denials of the receta besides AS-063's: «evitar el ibuprofeno». */
 // Revisión clínica, segunda ronda (G-a): «Nada de ibuprofeno», «Ibuprofeno tampoco».
-const AVOIDED = new Set([...NOT_PRESCRIBED, 'evitar', 'evite', 'evitarlo', 'evitarla', 'evitarse', 'nada', 'tampoco', 'ninguno', 'ninguna', 'omitir', 'omita', 'omite']); // prettier-ignore
+const AVOIDED = new Set([...NOT_PRESCRIBED, 'evitar', 'evite', 'evitarlo', 'evitarla', 'evitarse', 'nada', 'tampoco', 'ninguno', 'ninguna', 'ningun', 'omitir', 'omita', 'omite']); // prettier-ignore
 /**
  * AS-487 (revisión clínica del 24-10-2026, C3, G3). Words that take a
  * medicine off the receta, by their beginning. Folded. «sin interrumpir»
  * and its kind are taken out first (`withoutKeepTaking`).
  */
-const WITHDRAWAL_STEMS = ['suspend', 'retir', 'cancel', 'contraindic', 'descart', 'quit', 'borr', 'anul', 'descontinu', 'discontinu', 'interrump', 'prohib', 'omit', 'deten', 'elimin', 'ignor']; // prettier-ignore
+const WITHDRAWAL_STEMS = ['suspend', 'retir', 'cancel', 'contraindic', 'descart', 'quit', 'borr', 'anul', 'descontinu', 'discontinu', 'interrump', 'prohib', 'omit', 'deten', 'elimin', 'ignor', 'paus']; // prettier-ignore
 /** Revisión clínica, segunda ronda (K2). Phrases that take it off. Folded. */
-const WITHDRAWAL_PHRASES = /\b(?:sac(?:alo|ala|ar(?:lo|la)?)|par(?:e|ar|amos) (?:el|la|los|las|con)|queda fuera|fuera de la receta)\b/u; // prettier-ignore
+const WITHDRAWAL_PHRASES = /\b(?:sac(?:a|ale|alo|ala|ar|arle|arlo|arla)|par(?:e|ar|amos) (?:el|la|los|las|con)|queda fuera|fuera de la receta)\b/u; // prettier-ignore
 /** «… lo suspendemos», «la cambiamos»: a pronoun for the medicine, taken off. Folded. */
 const PRONOUN_WITHDRAWS = /\b(?:lo|la|los|las|le)\s+(?:suspend|retir|cancel|quit|cambi|dej|borr|anul)\p{L}*/u; // prettier-ignore
 /**
@@ -501,12 +501,13 @@ function verdictOf(
   const lead = at <= 0 ? '' : clauses.slice(0, at).join(',');
   const own = at < 0 ? rest : clauses.slice(Math.max(at, 0)).join(',');
   const another = otherMedicines.some((head) => head !== '' && head !== word && hasWord(sentence, head)); // prettier-ignore
-  if (deniedBefore(own, [word], AVOIDED)) return 'withdrawn';
+  if (deniedBefore(unconditionalPart(own) || own, [word], AVOIDED) && unconditionalPart(own).split(/[^\p{L}\p{N}]+/u).some((token) => token.startsWith(word))) return 'withdrawn'; // prettier-ignore
   // Segunda ronda (G-b): «Mejor paracetamol…» starts it; «rinitis alérgica»
   // is no allergy to it; a withdrawal on a condition («si aparecen ronchas,
   // suspender») is ámbar, never a withdrawal.
-  const conditional = own.split(/[,;]/).filter((clause) => /^\s*(?:si|en caso|ante|cuando)\b/u.test(clause)).join(','); // prettier-ignore
-  const unconditional = own.split(/[,;]/).filter((clause) => !/^\s*(?:si|en caso|ante|cuando)\b/u.test(clause)).join(',').replace(/\bmejor\b(?! no\b)/gu, ' ').replace(/\balergic[oa]s?\b(?! a\b)/gu, ' '); // prettier-ignore
+  // Tercera ronda (G1): also «si presenta dolor, suspender» and «suspender si…».
+  const unconditional = unconditionalPart(own).replace(/\bmejor\b(?! no\b)/gu, ' ').replace(/\balergic[oa]s?\b(?! a\b)/gu, ' '); // prettier-ignore
+  const conditional = foldText(own).length > unconditional.length ? own : '';
   if (clauses.slice(0, Math.max(at, 0)).some((clause) => DANGLING_WITHDRAWAL.test(clause.trim()))) return 'withdrawn'; // prettier-ignore
   const ownPlain = withoutKeepTaking(unconditional);
   const withdraws =
@@ -518,7 +519,11 @@ function verdictOf(
         WITHDRAWAL_STEMS.some((stem) => token.startsWith(stem)),
       ) || // prettier-ignore
     saysAnythingNegative(unconditional, ['contraindic'], NOT_PRESCRIBED);
-  if (withdraws) return another ? 'doubt' : 'withdrawn';
+  // Tercera ronda (G3): «Losartán 50 mg al día, suspender enalapril»: the
+  // withdrawal has an object of its own, not this medicine.
+  const objectOfIts = new RegExp(`\\b(?:${WITHDRAWAL_STEMS.join('|')})\\p{L}*\\s+(?:el |la |los |las |con |de )?(\\p{L}{4,})`, 'gu'); // prettier-ignore
+  const ofSomethingElse = [...ownPlain.matchAll(objectOfIts)].some((match) => !match[1]!.startsWith(word) && !STANDS_FOR_IT.test(match[1]!) && !['tratamiento', 'medicacion', 'medicamento', 'toma'].some((each) => match[1]!.startsWith(each))); // prettier-ignore
+  if (withdraws) return another || ofSomethingElse ? 'doubt' : 'withdrawn';
   if (conditional !== '' && saysAnythingNegative(conditional, ['contraindic'], NOT_PRESCRIBED)) return 'doubt'; // prettier-ignore
   if (lead !== '' && (saysAnythingNegative(lead, ['contraindic'], AVOIDED) || WORTH_A_LOOK.test(lead))) return 'doubt'; // prettier-ignore
   if (WORTH_A_LOOK.test(foldText(sentence))) return 'doubt';
@@ -538,7 +543,21 @@ function withdrawsInItsClause(
   // prettier-ignore
   if (otherMedicines.some((head) => head !== '' && head !== word && hasWord(sentence, head))) return false; // prettier-ignore
   const clause = withoutKeepTaking(sentence).split(/[,;]/).find((each) => each.split(/[^\p{L}\p{N}]+/u).some((token) => token.startsWith(word))) ?? ''; // prettier-ignore
-  return PRONOUN_WITHDRAWS.test(clause) || clause.split(/[^\p{L}]+/u).some((token) => WITHDRAWAL_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
+  return WITHDRAWAL_PHRASES.test(clause) || PRONOUN_WITHDRAWS.test(clause) || clause.split(/[^\p{L}]+/u).some((token) => WITHDRAWAL_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
+}
+
+/**
+ * AS-487, AS-488 (tercera ronda, C1 y G1). The part of a sentence that is no
+ * condition: clauses (between commas) that do not open with «si», «en caso
+ * de», «cuando» or «ante», are not the consequence of one («si presenta
+ * dolor, suspender») and do not end on one («suspender si presenta…»,
+ * «suspender y acudir si…»). A withdrawal there is a withdrawal; on a
+ * condition it is ámbar. Folded.
+ */
+function unconditionalPart(sentence: string): string {
+  const clauses = foldText(sentence).split(/[,;]/);
+  const opens = (clause: string | undefined) => clause !== undefined && /^\s*(?:si|en caso|ante|cuando)\b/u.test(clause); // prettier-ignore
+  return clauses.filter((clause, at) => !opens(clause) && !opens(clauses[at - 1]) && !/\b(?:si|en caso de|cuando)\b/u.test(clause)).join(','); // prettier-ignore
 }
 
 /** A warning sign: when to come back or go to the emergency. Folded. */
@@ -594,7 +613,7 @@ function changeSaid(sentence: string): boolean {
 }
 
 /** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
-const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib', 'reemplaz', 'sustitu', 'omit', 'deten', 'elimin', 'ignor']; // prettier-ignore
+const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib', 'reemplaz', 'sustitu', 'omit', 'deten', 'elimin', 'ignor', 'paus']; // prettier-ignore
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head
@@ -656,7 +675,7 @@ function doubtOf(
   if (ownVerdict === 'withdrawn') return withdrawn(null);
   // AS-487. Another sentence of the copy that names it against, or says anything negative.
   const others = parts.filter((_, at) => at !== own);
-  const takenBack = others.find((part) => (hasWord(part, naming.word) && against(part, naming.word, otherMedicines)) || (!isHowItIsTaken(part, naming.word) && saysAnythingNegative(withoutHarmless(part, naming.word), ['contraindic'], NOT_PRESCRIBED))); // prettier-ignore
+  const takenBack = others.find((part) => (hasWord(part, naming.word) && against(part, naming.word, otherMedicines)) || (!isHowItIsTaken(part, naming.word) && saysAnythingNegative(withoutHarmless(unconditionalPart(part), naming.word), ['contraindic'], NOT_PRESCRIBED))); // prettier-ignore
   if (takenBack) return withdrawn(takenBack);
   // AS-488 (revisión clínica C1, C3; segunda ronda K2). What was said right
   // after, and any later sentence of the section that names it.
@@ -667,21 +686,20 @@ function doubtOf(
     if (saidAfter !== null) break;
     const names = hasWord(after, naming.word);
     if (index > 0 && !names) continue;
-    // A warning sign that names it («Suspender amoxicilina y acudir si
-    // presenta ronchas», «fiebre que no cede con paracetamol») never
-    // withdraws it; right after the line it is ámbar, later it is nothing
-    // (revalidación de los guiones, L02 y L08).
-    const warning = WARNING_SAID.test(foldText(after));
-    if (warning && (index > 0 || !names)) continue;
-    if (warning) {
-      saidAfter = after;
-      continue;
-    }
     const others = otherMedicines.filter((head) => head !== '' && head !== naming.word && hasWord(after, head)); // prettier-ignore
     // Withdrawn only by a direct denial of it, a word that takes it off in its
     // clause, or a pronoun with nothing before it; any other word against it
     // is ámbar: «Evitar antigripales que contengan paracetamol» (L12).
-    if (names && (deniedBefore(withoutHarmless(after, naming.word), [naming.word], AVOIDED) || withdrawsInItsClause(after, naming.word, otherMedicines))) return withdrawn(after); // prettier-ignore
+    // Tercera ronda (C1): judged on what is no condition, before anything
+    // else —«Quitar el ibuprofeno y acudir a control» withdraws it—.
+    const firm = unconditionalPart(after);
+    if (names && firm !== '' && (deniedBefore(withoutHarmless(firm, naming.word), [naming.word], AVOIDED) || withdrawsInItsClause(firm, naming.word, otherMedicines))) return withdrawn(after); // prettier-ignore
+    // A warning sign that names it and says nothing against it outside its
+    // condition («fiebre que no cede con paracetamol») is no change; one
+    // that does («Suspender amoxicilina y acudir si presenta ronchas»), or
+    // anything said against it, is ámbar (L02, L08).
+    if (names && WARNING_SAID.test(foldText(after)) && !CHANGE_STEMS.some((stem) => withoutKeepTaking(after).split(/[^\p{L}]+/u).some((token) => token.startsWith(stem)))) continue; // prettier-ignore
+    if (!names && WARNING_SAID.test(foldText(after))) continue;
     if (!names && others.length === 0 && pronounOnly(after) && verdictOf(after, naming.word, otherMedicines) === 'withdrawn') return withdrawn(after); // prettier-ignore
     // A sentence that withdraws another medicine it names is of that one
     // («Quita el ibuprofeno» after the loratadina).

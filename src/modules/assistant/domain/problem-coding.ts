@@ -77,7 +77,11 @@ function ruledOutWhereNamed(
   const before: string[] = [];
   for (let at = first - 1; at >= 0; at -= 1) {
     const token = tokens[at]!;
-    if (/^[,;]$/.test(token) || token === 'por' || token === 'debido') break;
+    if (/^[,;]$/.test(token)) break;
+    // «Descartamos amoxicilina por alergia…»: what comes after «por» is the
+    // cause; but «Se descarta por clínica la neumonía» rules out what follows
+    // (tercera ronda, C2).
+    if ((token === 'por' || token === 'debido') && !/^(?:descart|excluy)/u.test(tokens[at - 1] ?? '')) break; // prettier-ignore
     before.unshift(token);
   }
   // A ruling-out left dangling before its name: «Se descarta, por clínica, neumonía».
@@ -86,7 +90,7 @@ function ruledOutWhereNamed(
   while (before.length > 0 && ARTICLES.has(before.at(-1)!)) before.pop();
   const near = before.slice(-5).join(' ');
   const after = tokens.slice(last + 1, last + 3);
-  return new RegExp(`(?:${RULED_OUT.source})$`, 'u').test(near) || NEGATIONS.has(before.at(-1) ?? '') || (after.length > 0 && !/^[,;]$/.test(after[0]!) && /^(?:negativ|descartad|excluid)/u.test(after[0]!)); // prettier-ignore
+  return new RegExp(`(?:${RULED_OUT.source})$`, 'u').test(near) || /\b(?:descart|excluy)\p{L}* (?:por|debido a) \S+(?: \S+)?$/u.test(near) || NEGATIONS.has(before.at(-1) ?? '') || (after.length > 0 && !/^[,;]$/.test(after[0]!) && /^(?:negativ|descartad|excluid)/u.test(after[0]!)); // prettier-ignore
 }
 
 /** Articles between a ruling-out and the problem's name. Folded. */
