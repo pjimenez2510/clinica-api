@@ -92,6 +92,7 @@ export function sampleSubject(
               doseText: '1 tableta',
               frequencyText: 'cada 24 horas',
               durationDays: 30,
+              continuousUse: false,
               instructions: 'Tome 1 tableta cada mañana. No la suspenda.',
               offFormulary: false,
               offFormularyJustification: null,

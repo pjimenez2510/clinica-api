@@ -47,6 +47,11 @@ export interface ItemContent {
   /** Art. 5.c.vi — duración del tratamiento, in days. */
   durationDays: number | null;
   /**
+   * PR-123. Art. 5.c.vi said as «Uso continuo»: no days to demand, and the
+   * quantity to dispense still is (PR-030).
+   */
+  continuousUse: boolean;
+  /**
    * PR-102, PR-105. The frequency's code when it came from the list, so a
    * single dose is not asked for a duration.
    */
@@ -118,8 +123,12 @@ function missingItemFields(
   const missing: { line: number; field: string }[] = [];
   for (const item of items) {
     for (const field of MANDATORY_ITEM_FIELDS) {
-      // PR-105. A single dose does not last: no duration to demand.
-      if (field === 'durationDays' && item.frequencyCode === SINGLE_DOSE)
+      // PR-105, PR-123. A single dose does not last, and a continuous use
+      // lasts with no days: no number of days to demand.
+      if (
+        field === 'durationDays' &&
+        (item.frequencyCode === SINGLE_DOSE || item.continuousUse)
+      )
         continue;
       if (isMissing(item[field])) missing.push({ line: item.line, field });
     }

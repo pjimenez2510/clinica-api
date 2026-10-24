@@ -847,6 +847,20 @@ catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
 **Cubre:** AS-486 a AS-502.
 **Solo interfaz:** AS-491, AS-494, AS-496, AS-498 y AS-500: la mitad visible de lo que el servidor ya marca.
 
+### E30 — «Uso continuo» en la receta propuesta _(D-293 §6, 24-10-2026)_
+
+La nota de L13 dice «levotiroxina … de uso continuo»: la propuesta trae
+«Uso continuo» y deja la cantidad a dispensar en ámbar para el médico, sin
+calcularla; Historia la cuenta como activa sin fin, y la hoja dice «De uso
+continuo».
+
+**Prueba independiente:** con el modo de demostración o un proveedor falso,
+una nota con «Levotiroxina 50 microgramos, una tableta al día, de uso
+continuo» propone la línea con `continuousUse: true` y `quantity: null`;
+«Continuar amoxicilina 500 mg cada 8 horas por 3 días» no.
+**Cubre:** AS-503 a AS-507.
+**Solo interfaz:** AS-505.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -4536,7 +4550,6 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
     «me salieron manchas», «se me cerró la garganta», «me pica», «me pongo
     rojo», «me hace mal», «A la penicilina sí»).
 
-
 ### Ámbar: lo que no es seguro se propone, lo retirado se ve (D-293, 24-10-2026)
 
 Regla general del autor (D-293): lo que el asistente oyó y no puede
@@ -4568,14 +4581,14 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   > silencio («metamizol» → «metimazol»): aquí nada se corrige en silencio;
   > un medicamento que el cuadro sí tiene tal cual nunca se busca a una
   > letra, y el candidato solo se receta con el toque del médico.
-  Revisión clínica del 24-10-2026 (C4, G4): un nombre de la lista de los
-  que se parecen a otro medicamento de uso muy distinto (`LOOK_ALIKE`:
-  metamizol/tiamazol (metimazol), tramadol, clonazepam/lorazepam,
-  prednisona/prednisolona…) NO DEBERÁ ofrecerse ni oírse por cercanía; con
-  más candidatos a una letra de los que se muestran (tres), NO DEBERÁ
-  ofrecerse ninguno; y al candidato NO DEBERÁ dársele concentración ni
-  presentación de una cifra dicha sin unidad. La lista la revisa un químico
-  farmacéutico (D-295).
+  > Revisión clínica del 24-10-2026 (C4, G4): un nombre de la lista de los
+  > que se parecen a otro medicamento de uso muy distinto (`LOOK_ALIKE`:
+  > metamizol/tiamazol (metimazol), tramadol, clonazepam/lorazepam,
+  > prednisona/prednisolona…) NO DEBERÁ ofrecerse ni oírse por cercanía; con
+  > más candidatos a una letra de los que se muestran (tres), NO DEBERÁ
+  > ofrecerse ninguno; y al candidato NO DEBERÁ dársele concentración ni
+  > presentación de una cifra dicha sin unidad. La lista la revisa un químico
+  > farmacéutico (D-295).
 
 - **AS-487** _(enmienda AS-063, AS-291 y AS-476)_ — CUANDO la regla de
   AS-063/AS-476 no respalde una línea cuyo medicamento sí nombra una
@@ -4691,7 +4704,6 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   embarazo, una alergia) lo deja en ámbar `said-after`, con esa oración en
   `after` («Se dijo después: …»), o no pedido si lo nombra y lo niega.
 
-
 - **AS-493** _(enmienda AS-107)_ — Enlazar a la orden (AS-106) NO DEBERÁ
   aceptar un examen en ámbar que no venga en `confirmed`, ni NUNCA uno no
   pedido.
@@ -4721,7 +4733,6 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   **descartado**, también lo que antes se creía seguro («VIH negativo»); y
   «probable», «posible», «dudo», «sospecha», «a descartar» lo dejan en
   ámbar con motivo `doubted` («La nota lo duda»), nunca seguro.
-
 
 - **AS-496** _(solo interfaz)_ — Diagnósticos DEBERÁ mostrar el problema en
   ámbar con su oración y su motivo, con «Confirmar y registrar» en vez de
@@ -4774,6 +4785,90 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
 
   > Validación del 24-10-2026 (caso L90): el borrador omitía «Mejor no,
   > suspendamos el ibuprofeno» y «Se descarta hernia discal».
+
+### 74. «Uso continuo» en la receta propuesta (D-293 §6, P1)
+
+_D-293 §6, decidida por el autor el 24-10-2026. La receta admite «Uso
+continuo» como duración (PR-123); la IA lo propone cuando la nota lo dice, y
+la cantidad a dispensar la escribe siempre el médico._
+
+- **AS-503** _(enmienda AS-066 y AS-067)_ — CUANDO la oración de una línea
+  propuesta (su frase de la nota, con lo que se copió con ella: AS-476) diga
+  que el tratamiento es continuo con una de estas expresiones —«uso
+  continuo», «tratamiento continuo», «de forma continua» o «de manera
+  continua», «de por vida», «uso permanente», «tratamiento permanente», «de
+  forma permanente» o «de manera permanente», «permanentemente», «uso
+  indefinido», «tiempo indefinido», «tratamiento indefinido»,
+  «indefinidamente», «uso crónico» o «tratamiento crónico»—, el sistema
+  DEBERÁ proponer la línea con `continuousUse: true` y sin días, y NO DEBERÁ
+  calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity`
+  DEBERÁ ser `null`. Solo cuenta una **oración que no diga nada más**: cada
+  palabra suya es cómo se toma (cantidad, forma, vía, momento, frecuencia),
+  la concentración, el nombre del propio medicamento o la expresión, y la
+  expresión cierra su cláusula («Levotiroxina 50 microgramos tabletas, una
+  tableta al día por vía oral en ayunas con agua antes del desayuno, de
+  forma continua.»). Cualquier otra palabra deja la línea como siempre, y el
+  médico marca «Uso continuo» en la receta. Además NO DEBERÁ marcarla:
+  - con «Dosis única» (PR-124), con días respaldados o con cualquier plazo
+    en la oración («72h», «8sem», «hasta…», «por un tiempo»): lo dicho gana
+    y nada se descarta;
+  - con dos concentraciones o dos dosis en la oración, ni con «después» que
+    no sea de una comida (una pauta);
+  - con «de forma continua», «de manera continua», «tratamiento continuo» o
+    «sin suspender» si la frecuencia no es «Una vez al día» (D-296 §5);
+  - para un antiinfeccioso o antiparasitario del cuadro (ATC J o P), aunque
+    la nota lo diga (D-296 §6);
+  - SI **todo lo que sigue** a la línea en la nota —en otros renglones,
+    secciones o medicamentos: el lado seguro—, o lo que la precede en su
+    sección («Tratamiento por 10 días:»), dice un plazo (también junto a la
+    cita o escrito junto), un retiro, una pauta, una condición o un uso a
+    demanda («Por 5 días y luego suspender.», «Regresar en 5 días para
+    retirar…», «Completar el tratamiento.», «En caso de dolor.», «SOS.»,
+    «P.R.N.»), o SI después se dice cualquier dosis (otra pauta u otro
+    medicamento). La cita sola («Control en tres meses.») y el tramo de un
+    signo de alarma desde su «si…» o «presenta…» no cuentan. Lo que rodea a
+    la línea solo puede quitar la marca, nunca ponerla.
+  «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
+  > **Lo permitido, y no lo excluido** (ocho rondas de revisión clínica de
+  > la rama): una lista de exclusiones nunca está completa, así que se exige
+  > la oración que solo dice cómo se toma, y se lee todo lo que sigue en el
+  > lado seguro. Lo que no se marca lo marca el médico. El prompt no cambia
+  > (`d2-lines-6`): la marca se lee de la nota, como cada campo (AS-066), y
+  > la caché de lecturas sigue valiendo. En los 21 guiones del kit, desde la
+  > caché, solo L13 limpio (levotiroxina) lleva la marca. La lista la revisan
+  > un médico y un químico farmacéutico (D-296 §3).
+
+- **AS-504** _(enmienda AS-072 a AS-074)_ — La línea confirmada (AS-073)
+  DEBERÁ llevar `continuousUse`, y el texto canónico con el que se compara
+  lo propuesto con lo guardado (AS-072, AS-074) DEBERÁ incluirlo: una línea
+  propuesta de uso continuo guardada con días se enlaza «con cambios».
+
+  > La cantidad a dispensar la escribe siempre el médico, así que una línea
+  > de uso continuo se enlaza «con cambios» aunque lo demás se guarde tal
+  > como se propuso, igual que la que no traía días (AS-274). La métrica de
+  > aceptación lo cuenta así.
+
+- **AS-505** _(solo interfaz)_ — La línea propuesta de uso continuo DEBERÁ
+  mostrar «Uso continuo» como una pieza más y, **en ámbar**, «Cantidad a
+  dispensar: escríbala usted». Su ✓ DEBERÁ pasarla al borrador con «Uso
+  continuo» marcado y la cantidad vacía, decirlo antes («Escriba la cantidad
+  a dispensar en la receta y guarde»), y NO DEBERÁ guardar el borrador hasta
+  que el médico la escriba.
+
+- **AS-506** _(enmienda AS-212)_ — En Historia → Medicamentos, un
+  medicamento cuya última receta lo da de uso continuo DEBERÁ estar entre
+  los activos, sin fecha de fin, y exponer `continuousUse: true` para que se
+  lea «de uso continuo»; uno recetado después con días vuelve a contarse
+  por sus días.
+
+  > **Sin ventana, de momento** (revisión clínica G4): una levotiroxina
+  > recetada hace dos años y no renovada sigue «activa», con «recetado el …»
+  > a la vista. Si debe dejar de contarse activa pasado un tiempo sin
+  > renovar lo decide el autor: D-296 §4.
+
+- **AS-507** _(enmienda AS-406)_ — La hoja de indicaciones DEBERÁ decir «De
+  uso continuo» en la línea de un medicamento de uso continuo, y NUNCA un
+  número de días (PR-125).
 
 ---
 

@@ -107,6 +107,22 @@ describe('medicationsOf (AS-203, AS-204)', () => {
     expect(medicine).toMatchObject({ status: 'NO_DURATION', endsOn: null });
   });
 
+  it('AS-506 a medicine whose last receta is of continuous use is active with no end, and says so', () => {
+    const [medicine] = medicationsOf(
+      [line(-200, { durationDays: 30 }), line(-120, { durationDays: null, continuousUse: true })], // prettier-ignore
+      TODAY,
+    );
+    expect(medicine).toMatchObject({ status: 'ACTIVE', endsOn: null, continuousUse: true }); // prettier-ignore
+  });
+
+  it('AS-506 prescribed again with days after a continuous use, it counts by its days', () => {
+    const [medicine] = medicationsOf(
+      [line(-200, { durationDays: null, continuousUse: true }), line(-40, { durationDays: 30 })], // prettier-ignore
+      TODAY,
+    );
+    expect(medicine).toMatchObject({ status: 'ENDED', continuousUse: false });
+  });
+
   it('AS-204 does not end a medicine because a later prescription leaves it out', () => {
     const enalapril = line(-20, { durationDays: 60 });
     const amoxicillin = line(-5, {

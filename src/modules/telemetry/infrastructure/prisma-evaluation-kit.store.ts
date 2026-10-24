@@ -316,7 +316,8 @@ export class PrismaEvaluationKitStore implements EvaluationKitStore {
     >`
       SELECT c.code,
              concat_ws(' ', i.generic_name, i.concentration, i.dose_text, i.frequency_text,
-                       CASE WHEN i.duration_days IS NULL THEN NULL ELSE i.duration_days || ' días' END) AS line,
+                       CASE WHEN i.continuous_use THEN 'uso continuo'
+                            WHEN i.duration_days IS NULL THEN NULL ELSE i.duration_days || ' días' END) AS line,
              concat_ws(' ', i.instructions, p.warning_signs, p.non_pharmacological_advice) AS extra
         FROM prescription p
         JOIN prescription_item i ON i.prescription_id = p.id

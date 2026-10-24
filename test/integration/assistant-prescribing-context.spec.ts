@@ -226,6 +226,7 @@ describe('what the attention already prescribes (AS-072, AS-074)', () => {
       frequencyCode: 'EVERY_8_HOURS',
       frequencyText: 'Cada 8 horas',
       durationDays: 7,
+      continuousUse: false,
       quantity: 42,
     });
     expect(await reader.prescriptionLine(encounter.id, draft.id, 3)).toBeNull();
@@ -235,6 +236,19 @@ describe('what the attention already prescribes (AS-072, AS-074)', () => {
     expect(await reader.prescriptionLine(other.id, draft.id, 2)).toBeNull();
     await prisma.prescription.update({ where: { id: draft.id }, data: { status: 'DISCARDED', ...(await discarded(prisma)) } }); // prettier-ignore
     expect(await reader.prescriptionLine(encounter.id, draft.id, 2)).toBeNull();
+  });
+
+  it('AS-504 reads the «Uso continuo» of a saved line, which the link compares with the proposal', async () => {
+    const prisma = db();
+    const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
+    const { site, practitioner, encounter } = await anAttention(prisma);
+    const amoxicillin = await medicine(prisma, 'J01CA04', 'Amoxicilina', AMOXICILLIN); // prettier-ignore
+    const base = { encounterId: encounter.id, siteId: site.id, prescriberId: practitioner.id }; // prettier-ignore
+    const draft = await prisma.prescription.create({
+      data: { ...base, items: { create: [line(amoxicillin.id, { durationDays: null, continuousUse: true, quantity: 90 })] } }, // prettier-ignore
+    });
+
+    expect(await reader.prescriptionLine(encounter.id, draft.id, 1)).toMatchObject({ durationDays: null, continuousUse: true, quantity: 90 }); // prettier-ignore
   });
 
   it('AS-466 reads the two free fields of a receta of the attention, and nothing of another attention or a discarded one', async () => {

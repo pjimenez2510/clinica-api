@@ -240,6 +240,8 @@ export interface ConfirmedLine {
   frequency: Frequency | null;
   frequencyText: string | null;
   durationDays: number | null;
+  /** AS-504. «Uso continuo»: the quantity is the physician's to write. */
+  continuousUse: boolean;
   quantity: number | null;
   instructions: string | null;
 }
@@ -415,7 +417,7 @@ export class PrescriptionProposalService {
             { ...line, strength: presentation?.strength ?? null },
             presentation?.chosen ?? null,
             noteText(note.sections),
-            { strengthDeduced: presentation?.strengthDeduced ?? false },
+            { strengthDeduced: presentation?.strengthDeduced ?? false, atcCode: medicine.code }, // prettier-ignore
           )
         : { fields: unchosen(), unsaid: [], doseByWeight: false };
       return {
@@ -621,6 +623,7 @@ export class PrescriptionProposalService {
         frequency: fields.frequency,
         frequencyText: fields.frequencyText,
         durationDays: fields.durationDays,
+        continuousUse: fields.continuousUse,
         quantity: fields.quantity,
         instructions: proposal.instructions,
       };
@@ -1003,7 +1006,16 @@ function adviceOf(suggestion: SuggestionView): AdviceProposal {
 }
 
 function proposalOf(suggestion: SuggestionView): PrescriptionProposal {
-  return suggestion.proposal as unknown as PrescriptionProposal;
+  const proposal = suggestion.proposal as unknown as PrescriptionProposal;
+  // AS-504. A reading stored before the mark carries none: it was of days.
+  const marked = (fields: ProposedFields): ProposedFields => ({ ...fields, continuousUse: fields.continuousUse ?? false }); // prettier-ignore
+  return {
+    ...proposal,
+    fields: marked(proposal.fields),
+    ...(proposal.options
+      ? { options: proposal.options.map((option) => ({ ...option, fields: marked(option.fields) })) } // prettier-ignore
+      : {}),
+  };
 }
 
 /**
@@ -1031,7 +1043,7 @@ function optionFor(
     { ...line, strength: presentation.strength },
     presentation.chosen,
     note,
-    { strengthDeduced: presentation.strengthDeduced },
+    { strengthDeduced: presentation.strengthDeduced, atcCode: medicine.code },
   );
   return {
     medicine: { conceptId: medicine.conceptId, code: medicine.code, display: medicine.display }, // prettier-ignore
@@ -1117,6 +1129,7 @@ function unchosen(): ProposedFields {
     frequency: null,
     frequencyText: null,
     durationDays: null,
+    continuousUse: false,
     quantity: null,
   };
 }
@@ -1141,6 +1154,7 @@ function savedText(line: PrescribedLine): string {
     frequency: line.frequencyCode as Frequency | null,
     frequencyText: line.frequencyCode === null ? line.frequencyText : null,
     durationDays: line.durationDays,
+    continuousUse: line.continuousUse,
     quantity: line.quantity,
   });
 }

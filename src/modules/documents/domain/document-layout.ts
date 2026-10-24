@@ -243,9 +243,12 @@ export function composePrescriptionLayout(
         [
           line.doseText,
           line.frequencyText,
-          line.durationDays === null
-            ? null
-            : `por ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`,
+          // PR-125. «uso continuo», never a number of days.
+          line.continuousUse
+            ? 'uso continuo'
+            : line.durationDays === null
+              ? null
+              : `por ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`,
         ]
           .filter(Boolean)
           .join(' · '),

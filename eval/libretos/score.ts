@@ -46,6 +46,8 @@ export interface ShownLine {
   doseUnit: string | null;
   frequency: string | null;
   durationDays: number | null;
+  /** AS-503. «Uso continuo» read from the line's sentence (arm D only). */
+  continuousUse?: boolean;
 }
 
 export type ShownChart =

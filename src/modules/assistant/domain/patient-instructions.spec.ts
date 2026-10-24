@@ -70,6 +70,24 @@ describe('AS-406 each medicine as the issued receta says it, never reworded', ()
     expect(JSON.stringify(medication)).not.toMatch(/\b0\b/);
   });
 
+  it('AS-507 a medicine of continuous use says «De uso continuo», never days, and its total as written', () => {
+    const medication = medicationOf(
+      line({
+        genericName: 'Levotiroxina sódica',
+        concentration: '50 mcg',
+        presentation: 'Tableta',
+        doseText: '1 tableta',
+        frequencyText: 'Una vez al día',
+        durationDays: null,
+        continuousUse: true,
+        quantity: 90,
+      }),
+    );
+
+    expect(medication.days).toBe('De uso continuo');
+    expect(medication.total).toBe('90 tabletas');
+  });
+
   it('AS-406 one day is a day, and a route this system cannot name is not printed raw', () => {
     const medication = medicationOf(
       line({ durationDays: 1, routeCode: 'XYZ' }),

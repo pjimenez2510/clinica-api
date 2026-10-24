@@ -23,6 +23,8 @@ export interface IssuedLine {
   frequencyText: string;
   routeCode: string | null;
   durationDays: number | null;
+  /** AS-507, PR-125. «Uso continuo» instead of days; absent is days. */
+  continuousUse?: boolean;
   quantity: number | null;
   instructions: string | null;
 }
@@ -130,8 +132,10 @@ function asWritten(text: string | null): string | null {
 
 /** AS-406. One issued line, part by part, as the receta says it. */
 export function medicationOf(line: IssuedLine): SheetMedication {
-  const days =
-    line.durationDays !== null && line.durationDays > 0
+  // AS-507. A chronic treatment says so, never a number of days.
+  const days = line.continuousUse
+    ? 'De uso continuo'
+    : line.durationDays !== null && line.durationDays > 0
       ? `Durante ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`
       : null;
   const measure =

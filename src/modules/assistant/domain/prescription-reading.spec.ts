@@ -157,6 +157,468 @@ describe('the presentation (AS-066)', () => {
   });
 });
 
+describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
+  const LEVO = {
+    form: 'TABLET',
+    forms: ['TABLET'],
+    concentration: '50 mcg',
+    route: 'O - Oral',
+  };
+  const levothyroxine = (quote: string, overrides: Partial<BackedLine> = {}) =>
+    backed({
+      drug: 'Levotiroxina',
+      strength: '50 mcg',
+      durationDays: null,
+      frequency: 'ONCE_DAILY',
+      quote,
+      ...overrides,
+    });
+  const L13 =
+    'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo.';
+
+  it('AS-503 the L13 sentence «… de uso continuo» proposes «Uso continuo», no days and no quantity: never counted', () => {
+    const chosen = presentationFor(LEVO, { form: 'TABLET', strength: '50 mcg' }); // prettier-ignore
+    const { fields, unsaid } = proposedFields(levothyroxine(L13), chosen, L13);
+
+    expect(fields).toMatchObject({
+      doseAmount: 1,
+      frequency: 'ONCE_DAILY',
+      durationDays: null,
+      continuousUse: true,
+      quantity: null,
+    });
+    expect(unsaid).not.toContain('quantity');
+  });
+
+  it('AS-503 days the sentence backs win: never dropped for a «uso continuo» said with them (revisión clínica C2)', () => {
+    for (const [quote, days] of [
+      [
+        'Prednisona 20 mg al día por 5 días y luego 5 mg de forma permanente.',
+        5,
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas por 3 días, evite el uso permanente.',
+        3,
+      ],
+      [
+        'Levotiroxina 50 mcg, una tableta al día, de uso continuo, receta para 90 días.',
+        90,
+      ],
+    ] as const) {
+      const { fields } = proposedFields(levothyroxine(quote, { durationDays: days }), null, quote); // prettier-ignore
+      expect(fields, quote).toMatchObject({ continuousUse: false, durationDays: days }); // prettier-ignore
+    }
+  });
+
+  it('AS-503 a sentence of two medicines marks neither (revisión clínica C1)', () => {
+    const quote = 'Amoxicilina 500 mg cada 8 horas y levotiroxina 50 mcg al día de uso continuo.'; // prettier-ignore
+    expect(proposedFields(levothyroxine(quote), null, quote).fields.continuousUse).toBe(false); // prettier-ignore
+    expect(proposedFields(backed({ quote, durationDays: null }), null, quote).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 the closed list: each expression said of the treatment counts', () => {
+    for (const said of [
+      'de uso continuo',
+      'Uso continuo, no suspender',
+      'de uso continuo sin suspender',
+      'en ayunas antes del desayuno de forma continua',
+      'tratamiento continuo',
+      'de forma continua',
+      'de manera continua',
+      'de por vida',
+      'uso permanente',
+      'tratamiento permanente',
+      'de forma permanente',
+      'permanentemente',
+      'uso indefinido',
+      'por tiempo indefinido',
+      'indefinidamente',
+      'tratamiento crónico',
+      'de uso crónico',
+    ]) {
+      const quote = `Levotiroxina 50 mcg al día, ${said}.`;
+      const line = backed({ drug: 'Levotiroxina', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote, { atcCode: 'H03AA01' }).fields.continuousUse, said).toBe(true); // prettier-ignore
+    }
+  });
+
+  it('AS-503 «continuar», «siga con», «mantener», a «dolor permanente» or a denied continuous use do not count', () => {
+    for (const said of [
+      'Continuar amoxicilina 500 mg cada 8 horas por 3 días más.',
+      'Siga con la levotiroxina de 50 microgramos, una tableta al día.',
+      'Mantener enalapril 10 mg al día.',
+      'Paracetamol 500 mg cada 8 horas si dolor permanente.',
+      'Ibuprofeno 400 mg cada 8 horas, no es de uso continuo.',
+      'Omeprazol 20 mg al día, sin uso continuo.',
+      'Ibuprofeno 400 mg, nunca de por vida.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar uso crónico.',
+      'Diclofenaco 50 mg, uso continuo no indicado.',
+      'Omeprazol 20 mg, jamás de uso continuo.',
+      'Si la TSH sale normal, pasar a uso continuo.',
+      'Metformina 500 mg, valorar uso continuo en el próximo control.',
+      'Ibuprofeno 400 mg por dolor lumbar de forma continua desde hace un mes.',
+      'Antes tomaba enalapril de por vida.',
+      'Salbutamol 100 mcg, dos inhalaciones, uso continuo del inhalador de rescate.',
+      'Jarabe 5 ml cada 8 horas, tos de continuo.',
+    ]) {
+      const line = backed({ drug: said.split(' ')[0]!, quote: said, durationDays: null, frequency: 'EVERY_8_HOURS' }); // prettier-ignore
+      expect(proposedFields(line, null, said, { atcCode: 'M01AE01' }).fields.continuousUse, said).toBe(false); // prettier-ignore
+      expect(proposedFields({ ...line, frequency: 'ONCE_DAILY' }, null, said, { atcCode: 'M01AE01' }).fields.continuousUse, said).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 second clinical round: another medicine, a term said in any unit, or anything after the expression never marks', () => {
+    for (const quote of [
+      'Amoxicilina 500 mg cada 8 horas y losartán de uso continuo.',
+      'Amoxicilina 500 mg cada 8 horas y metformina 500 mg de uso continuo.',
+      'Amoxicilina de 500 cada 8 horas y losartán de 50 de uso continuo.',
+      'Omeprazol 20 mg al día de forma continua durante 3 meses.',
+      'Omeprazol 20 mg al día por un mes, de forma continua.',
+      'Paracetamol 500 mg cada 8 horas de forma continua por 48 horas.',
+      'Ibuprofeno 400 mg cada 8 horas por una quincena de forma continua.',
+      'Paracetamol 500 mg cada 6 horas de manera continua hasta el control.',
+      'Paracetamol 500 mg de forma continua mientras haya fiebre.',
+      'Diclofenaco 50 mg cada 12 horas, uso crónico desaconsejado.',
+      'Diclofenaco 50 mg cada 12 horas, uso crónico peligroso por gastritis.',
+      'Prednisona 5 mg al día, uso crónico hasta nueva valoración.',
+    ]) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency: 'EVERY_8_HOURS' }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 third clinical round: another medicine by comma, any term, a condition anywhere, or «de forma continua» off once a day never marks', () => {
+    for (const [quote, frequency] of [
+      ['Clopidogrel 75 mg diario, AAS de por vida.', 'ONCE_DAILY'],
+      [
+        'Clopidogrel 75 mg al día 12 meses, aspirina de por vida.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas, losartán de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas + losartán de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Amoxicilina de quinientos cada 8 horas, losartán de cincuenta de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día 3 meses, de forma continua.', 'ONCE_DAILY'],
+      ['Omeprazol 20 mg al día x3 meses de uso continuo.', 'ONCE_DAILY'],
+      ['Omeprazol 20 mg al día por 3 sem, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Omeprazol 20 mg al día por los próximos 3 meses de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Omeprazol 20 mg al día por 3 a 6 meses, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas por 5-7 días, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día por doce meses, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Si persiste el dolor, ibuprofeno 400 mg cada 8 horas de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Mientras dure la fiebre, paracetamol 500 mg cada 6 horas de uso continuo.',
+        'EVERY_6_HOURS',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas en caso de dolor, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Paracetamol 500 mg a demanda, de uso continuo.', 'EVERY_8_HOURS'],
+      [
+        'Prednisona 20 mg al día, luego descenso progresivo, uso crónico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ácido fólico 1 mg al día durante el embarazo, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      ['Por ahora, omeprazol 20 mg al día de uso continuo.', 'ONCE_DAILY'],
+      ['Ibuprofeno 400 mg cada 8 horas de forma continua.', 'EVERY_8_HOURS'],
+    ] as const) {
+      const line = backed({ drug: quote.replace(/^(Si persiste el dolor|Mientras dure la fiebre|Por ahora), /, '').split(' ')[0]!, quote, durationDays: null, frequency }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 fourth clinical round: every word of the sentence must be how it is taken or the medicine itself', () => {
+    for (const [quote, frequency] of [
+      [
+        'Amoxicilina 500 mg cada 8 horas, tratamiento continuo sin suspender.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Ciprofloxacina 500 mg cada 12 horas, de uso continuo, no suspender aunque mejore.',
+        'EVERY_12_HOURS',
+      ],
+      [
+        'Enoxaparina 40 mg subcutánea al día, de uso continuo, completar esquema posquirúrgico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Omeprazol 20 mg en ayunas, de uso continuo, solo en la terapia de erradicación.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas, de uso continuo, máximo 7d.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Paracetamol 500 mg cada 8 horas por 72h, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día por 8sem, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Omeprazol 20 mg en ayunas por un trimestre, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      ['Ceftriaxona 1 g IM al día por 3 dosis, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Loratadina 10 mg al día según síntomas, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Paracetamol 500 mg cada 8 horas por razón necesaria, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Prednisona 20 mg al día en pauta descendente, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Prednisona 20 mg al día, después media tableta, de uso crónico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas, losartán al día, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Clopidogrel 75 mg al día, AAS al día, de por vida.', 'ONCE_DAILY'],
+    ] as const) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 an anti-infective (ATC J, P) is never of continuous use, even said so once a day', () => {
+    const quote = 'Azitromicina 500 mg una vez al día, de forma continua.';
+    const line = backed({ drug: 'Azitromicina', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, quote, { atcCode: 'J01FA10' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: the same sentence of a medicine of another group.
+    expect(proposedFields({ ...line, drug: 'Levotiroxina', quote: quote.replace('Azitromicina', 'Levotiroxina') }, null, quote.replace('Azitromicina', 'Levotiroxina'), { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 fifth clinical round: «sin uso crónico» denies it, and a term in the next sentence of the note wins', () => {
+    for (const quote of [
+      'Ketorolaco 10 mg cada 8 horas, sin uso crónico.',
+      'Diclofenaco 50 mg cada 12 horas, sin uso continuo.',
+      'Prednisona 20 mg en la mañana, sin uso indefinido.',
+      'Omeprazol 20 mg al día, sin uso continuo.',
+    ]) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote, { atcCode: 'M01AB15' }).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+    for (const [own, next] of [
+      [
+        'Ketorolaco 10 mg una vez al día, de uso continuo.',
+        'No más de 5 días.',
+      ],
+      ['Ibuprofeno 400 mg una vez al día, de uso continuo.', 'Máximo 5 días.'],
+      [
+        'Paracetamol 500 mg una vez al día, de uso continuo.',
+        'Hasta que ceda la fiebre.',
+      ],
+      [
+        'Omeprazol 20 mg una vez al día en ayunas, de forma continua.',
+        'Tomar durante 4 semanas.',
+      ],
+      [
+        'Prednisona 20 mg en la mañana, de uso continuo.',
+        'Por 5 días y luego suspender.',
+      ],
+    ] as const) {
+      const line = backed({ drug: own.split(' ')[0]!, quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own} ${next}`, { atcCode: 'M01AE01' }).fields.continuousUse, next).toBe(false); // prettier-ignore
+    }
+    // Positive control: the visit after it is no term of the medicine (L13).
+    const levo = 'Levotiroxina 50 mcg una vez al día, de uso continuo.';
+    const line = backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, `${levo} Control en tres meses.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+    // And «tratamiento continuo» of a medicine every 8 hours is «pautado» (D-296 §5).
+    const ketorolac = 'Ketorolaco 10 mg cada 8 horas, tratamiento continuo.';
+    expect(proposedFields(backed({ drug: 'Ketorolaco', quote: ketorolac, durationDays: null, frequency: 'EVERY_8_HOURS' }), null, ketorolac, { atcCode: 'M01AB15' }).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 sixth clinical round: what follows in the note until the next medicine — a term beside the visit, a compact term, a withdrawal, a condition — wins', () => {
+    const own = 'Prednisona 20 mg en la mañana, de uso continuo.';
+    for (const after of [
+      'Por 5 días y control.',
+      'Por 5 días y luego acudir a control.',
+      'Por 7 días, luego regresar.',
+      'Hasta el control en 5 días.',
+      'Control en 5 días y suspender.',
+      'Por 72h.',
+      'Por 5d.',
+      'Por 7dias.',
+      'Por 8sem.',
+      'Tomar con alimentos. Por 5 días.',
+      'Luego retirar.',
+      'Al mejorar, dejar.',
+      'Descontinuar al mejorar.',
+      'Esquema descendente.',
+      'Luego bajar a 10 mg.',
+      'En caso de dolor.',
+      'PRN.',
+      'Por razones necesarias.',
+      'Mientras dure el dolor.',
+      'Solo por hoy.',
+      'Cinco dosis.',
+      'Tres tomas en total.',
+    ]) {
+      const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own} ${after}`, { atcCode: 'H02AB07' }).fields.continuousUse, after).toBe(false); // prettier-ignore
+    }
+    // «por un tiempo» is a term, not «tiempo indefinido».
+    const vague =
+      'Ibuprofeno 400 mg una tableta al día por un tiempo, de uso continuo.';
+    expect(proposedFields(backed({ drug: 'Ibuprofeno', quote: vague, durationDays: null, frequency: 'ONCE_DAILY' }), null, vague, { atcCode: 'M01AE01' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: L13 as Gemini wrote it, with what follows it in the plan.
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    const plan = `${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, plan, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+    // A term said after it, even of another medicine, leaves it unmarked:
+    // the safe side (séptima ronda clínica).
+    const two = `${levo} Paracetamol 500 mg cada 8 horas por 3 días si hay dolor.`;
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, two, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 seventh clinical round: everything after the line in the note is read, across lines and other medicines', () => {
+    const own = 'Prednisona 20 mg una tableta en la mañana, de uso continuo.';
+    for (const after of [
+      '\nPor 5 días y luego suspender.',
+      '\n   Por 5 días.\n2. Control en una semana.',
+      '\r\nPor 5 días y suspender.',
+      ' Por 5 días, luego 10 mg por 5 días y suspender.',
+      ' Por 5 días (5 tabletas).',
+      ' Total: 10 tabletas por 10 días.',
+      ' Uso a demanda.',
+      ' SOS.',
+      ' P.R.N.',
+      ' Solo cuando tenga dolor.',
+      ' Solo en crisis.',
+      ' Ante dolor intenso.',
+      ' Suspender y acudir a emergencia si presenta sangrado.',
+      ' Consultar si no mejora y suspender.',
+      ' Un ciclo.',
+      ' Omeprazol 20 mg al día. Ambos por 5 días.',
+    ]) {
+      const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own}${after}`, { atcCode: 'H02AB07' }).fields.continuousUse, after).toBe(false); // prettier-ignore
+    }
+    // The same sentence again in another section, with a term after it there.
+    const twice = `## Plan\n${own}\n## Indicaciones\n${own} Por 5 días y luego suspender.`;
+    expect(proposedFields(backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }), null, twice, { atcCode: 'H02AB07' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: L13 with a line break before the visit.
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `${levo}\nControl en tres meses.\nAcudir antes de la cita si presenta palpitaciones, nerviosismo o temblor.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 eighth clinical round: a warning stretch never hides a withdrawal; what precedes it in its section and any dose after it count', () => {
+    const own = 'Prednisona 20 mg una tableta en la mañana, de uso continuo.';
+    const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    const marked = (note: string) => proposedFields(line, null, note, { atcCode: 'H02AB07' }).fields.continuousUse; // prettier-ignore
+    for (const after of [
+      'Regresar en 5 días para retirar el corticoide.',
+      'Regresar al completar el tratamiento de 5 días para valorar retiro.',
+      'Acudir a control al terminar los 7 días de tratamiento.',
+      'Posteriormente media tableta en la mañana.',
+      'Completar el tratamiento.',
+      'Fin del tratamiento con la endoscopia.',
+      'Por un trimestre.',
+      'Por 7 noches.',
+    ]) {
+      expect(marked(`## Plan\n${own} ${after}`), after).toBe(false);
+    }
+    for (const before of [
+      'Tratamiento por 10 días:',
+      'Corticoide oral por cinco días.',
+      'Por 5 días;',
+    ]) {
+      // prettier-ignore
+      expect(marked(`## Plan\n${before}\n${own}`), before).toBe(false);
+    }
+    // Positive control: what precedes it in another section does not count,
+    // and L13 keeps its mark with its own plan.
+    expect(marked(`## Enfermedad actual\nDolor desde hace 3 días.\n\n## Plan\n${own}`)).toBe(true); // prettier-ignore
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `## Plan\n${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 «de uso continuo, sin suspender» once a day still marks', () => {
+    const quote = 'Losartán 50 mg al día, de uso continuo, sin suspender.';
+    const line = backed({ drug: 'Losartán', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, quote, { atcCode: 'C09CA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 the affirmative forms still mark: L13 and L03 as the notes wrote them', () => {
+    for (const [drug, quote] of [
+      [
+        'Levotiroxina',
+        'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.',
+      ],
+      [
+        'Amlodipina',
+        'Amlodipina 5 mg vía oral, una tableta una vez al día de uso continuo.',
+      ],
+      ['Losartán', 'Losartán 50 mg al día, de uso continuo sin suspender.'],
+    ] as const) {
+      const line = backed({ drug, quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(true); // prettier-ignore
+    }
+  });
+
+  it('AS-503 only the line’s own sentence counts: the next one of the note never marks it (revisión clínica G1)', () => {
+    const own = 'Amoxicilina 500 mg una tableta cada 8 horas.';
+    for (const next of [
+      'Es de uso continuo.',
+      'Losartán de por vida.',
+      'El hipotiroidismo es de tratamiento crónico.',
+    ]) {
+      // prettier-ignore
+      const note = `${own} ${next}`;
+      expect(proposedFields(backed({ quote: own, durationDays: null }), null, note).fields.continuousUse, next).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 «Dosis única» is never of continuous use (PR-124)', () => {
+    const quote = 'Albendazol 400 mg dosis única, de uso continuo.';
+    const { fields } = proposedFields(
+      backed({ drug: 'Albendazol', strength: '400 mg', frequency: 'SINGLE_DOSE', durationDays: null, quote }), // prettier-ignore
+      null,
+      quote,
+    );
+
+    expect(fields.continuousUse).toBe(false);
+  });
+
+  it('AS-504 the canonical line carries the mark only when set: a line of days reads as before', () => {
+    const days = { form: 'TABLET', concentration: '500 mg', route: 'ORAL', doseAmount: 1, doseUnit: 'TABLET', frequency: 'EVERY_8_HOURS', frequencyText: null, durationDays: 7, continuousUse: false, quantity: 21 } as const; // prettier-ignore
+
+    expect(canonicalLine('c-1', days)).toBe('c-1 | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS | 7 | 21'); // prettier-ignore
+    expect(canonicalLine('c-1', { ...days, durationDays: null, continuousUse: true, quantity: 90 })).toBe('c-1 | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS |  | 90 | CONTINUOUS_USE'); // prettier-ignore
+  });
+});
+
 describe('what the system fills in, and marks (AS-067, AS-068)', () => {
   it('AS-067 amoxicillin 500 mg every 8 hours for 7 days: 21 tablets, the quantity and the route marked «Nadie lo dijo»', () => {
     const chosen = presentationFor(TABLET_500, { form: 'TABLET', strength: '500 mg' }); // prettier-ignore
@@ -171,6 +633,7 @@ describe('what the system fills in, and marks (AS-067, AS-068)', () => {
       frequency: 'EVERY_8_HOURS',
       frequencyText: null,
       durationDays: 7,
+      continuousUse: false,
       quantity: 21,
     });
     expect(unsaid).toEqual(['route', 'quantity']);
