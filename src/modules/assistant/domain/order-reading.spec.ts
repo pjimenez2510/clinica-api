@@ -362,6 +362,20 @@ describe('ronda 3: an exam called off in other words (AS-476)', () => {
   });
 });
 
+describe('ronda final: «previo a la cita» only for the exam asked in its own clause (AS-477, G3)', () => {
+  const ask = (text: string, requested: string, quote = requested) =>
+    backedExams({ read: [{ requested, quote, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-477 a past exam «previo a la cita» beside one asked, or in a clause with a negation or a result, is not asked', () => {
+    expect(ask('Se solicita TSH y no se repite la glucosa previa a la cita.', 'glucosa', 'la glucosa previa a la cita')).toEqual([]); // prettier-ignore
+    expect(ask('Solicito perfil lipídico, la TSH previa a la consulta salió alta.', 'TSH', 'la TSH previa a la consulta')).toEqual([]); // prettier-ignore
+    expect(ask('Solicito glucosa, el hemograma previo a la cita estaba normal.', 'hemograma', 'el hemograma previo a la cita')).toEqual([]); // prettier-ignore
+    // Controls: asked in its own clause, and the exam asked beside the result.
+    expect(ask('Se solicita examen de sangre TSH de control previo a la cita.', 'TSH', 'examen de sangre TSH')).toHaveLength(1); // prettier-ignore
+    expect(ask('Glucosa en ayunas, hacerla antes del próximo control.', 'Glucosa en ayunas')).toHaveLength(1); // prettier-ignore
+    expect(ask('Solicito perfil lipídico, la TSH previa a la consulta salió alta.', 'perfil lipídico')).toHaveLength(1); // prettier-ignore
+  });
+});
+
 describe('the candidates offered (AS-104)', () => {
   it('AS-104 keeps only the numbers it was offered, once each, at most five, in the model’s order', () => {
     expect(offeredCandidates([4, 9, 0, 4, 1, -2, 2.5], CATALOGUE).map((each) => each.code)).toEqual(['IMG-RX-TORAX', 'LAB-BH']); // prettier-ignore

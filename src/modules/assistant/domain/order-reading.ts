@@ -131,6 +131,9 @@ const MAYBE_LATER: readonly RegExp[] = [
   /\bsegun (?:evolucion|resultados?|respuesta)\b/,
   /\bsi reaparece\b/,
 ];
+/** AS-477 (ronda final). A result told: the exam is a past one. Folded. */
+const RESULT_SAID =
+  /\b(?:salio|estaba|esta|resulto|reporto|reporta|fue|dio|tuvo|trajo|trae|normal|alto|alta|bajo|baja)\b/;
 /** AS-465 (revisión clínica). The sentence asks for the exam today. */
 const ASKS_TODAY =
   /\b(?:se solicita|solicit\p{L}*|realizar\p{L}*|hacer\p{L}*)\b/u;
@@ -169,9 +172,20 @@ export function deniedIn(
   const folded = foldText(sentence);
   // AS-465. «antes de la próxima cita» is today's only when the sentence
   // asks for it.
-  const asks = ASKS_TODAY.test(folded);
-  // AS-477. Out of the clause too: «previo a la cita» is not a past exam.
-  const today = asks ? folded.replace(BEFORE_NEXT_VISIT, ' ') : folded;
+  // AS-465, AS-477 (ronda final, G3). «antes de / previo a la cita» is
+  // today's only in a clause that itself asks for it («…, hacerla antes del
+  // próximo control») and has no negation nor a result («no se repite la
+  // glucosa previa a la cita», «la TSH previa a la consulta salió alta»).
+  const today = folded
+    .split(/([,;:])/)
+    .map((clause) =>
+      ASKS_TODAY.test(clause) &&
+      !/\b(?:no|ni|sin|nunca)\b/.test(clause) &&
+      !RESULT_SAID.test(clause)
+        ? clause.replace(BEFORE_NEXT_VISIT, ' ')
+        : clause,
+    ) // prettier-ignore
+    .join('');
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))

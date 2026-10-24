@@ -4380,7 +4380,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   hacerse **previo a** la cita, la consulta o el control («Se solicita
   examen de sangre TSH de control previo a la cita»), como «antes de la
   próxima cita»; «TSH previa normal», «trae TSH previa» y «en la próxima
-  cita» siguen descartándose.
+  cita» siguen descartándose. «previo a / antes de la cita» solo cuenta
+  como pedido de hoy en una cláusula que pide el examen y no tiene negación
+  ni resultado: «Se solicita TSH y no se repite la glucosa previa a la
+  cita», «…, la TSH previa a la consulta salió alta» y «…, el hemograma
+  previo a la cita estaba normal» no piden ese examen (ronda final, G3).
 
 - **AS-478** — La semilla de facturación DEBERÁ dar ficha de examen
   (`service_exam`) y determinaciones a todo servicio de laboratorio o imagen
