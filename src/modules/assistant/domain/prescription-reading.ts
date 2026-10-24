@@ -1399,12 +1399,6 @@ const TERM_SAID =
   /\b(?:dias?|d|semanas?|sem|mes(?:es)?|anos?|horas?|h|hrs?|quincenas?|embarazo|lactancia|ahora|momento|hasta|durante|proximos?)\b|\bx\s*\d/u;
 
 /**
- * AS-503 (tercera ronda clínica). Anywhere in the sentence: a condition, a
- * use on demand, a tapering, a denial, the past or a symptom.
- */
-const NOT_CONTINUOUS_IN_SENTENCE = new Set(['no', 'sin', 'ni', 'nunca', 'tampoco', 'jamas', 'si', 'mientras', 'caso', 'demanda', 'prn', 'necesario', 'necesidad', 'luego', 'descenso', 'reducir', 'disminuir', 'valorar', 'valore', 'evaluar', 'evalue', 'considerar', 'considere', 'pasar', 'tomaba', 'desde', 'dolor', 'fiebre', 'tos']); // prettier-ignore
-
-/**
  * AS-503 (tercera ronda clínica). What may stand before the expression in its
  * clause besides the medicine's own name: how it is taken, nothing else. «AAS
  * de por vida» or «losartán de uso continuo» names another medicine.
@@ -1415,36 +1409,60 @@ const POSOLOGY_WORDS = new Set(['un', 'una', 'uno', 'dos', 'tres', 'cuatro', 'me
 const AMBIGUOUS_CONTINUOUS = /^(?:\s|[^\p{L}])*de (?:forma|manera) continua$/u;
 
 /**
- * AS-503 (tres rondas de revisión clínica). Only the line's own sentence,
- * with what was copied with it, counts — never the next one of the note —
- * and only when nothing in it could mean otherwise: no «Dosis única», no
- * days backed nor any term said (what was said wins), no condition, use on
- * demand, tapering or denial anywhere in it, one strength, no other medicine
- * joined to it; the expression closes its clause, and what precedes it there
- * is how it is taken or the medicine's own name. «De forma continua» counts
- * only once a day (D-296 §5).
+ * AS-503 (cuarta ronda clínica). The only words the sentence may hold to be
+ * read as a continuous use: how it is taken, how often, the route, the
+ * strength and the expression itself. Any other word —another medicine, a
+ * term, a condition, a scheme— leaves the line as it was: the physician
+ * marks «Uso continuo» in the receta. A list of what to exclude is never
+ * complete; this one says what is allowed.
  */
-function continuousUseOf(line: BackedLine): boolean {
+const CONTINUOUS_SENTENCE_WORDS = new Set([...POSOLOGY_WORDS, 'hora', 'horas', 'todos', 'dias', 'subcutanea', 'intramuscular', 'inhalada', 'uso', 'continuo', 'continua', 'por', 'vida', 'permanente', 'permanentemente', 'indefinido', 'indefinidamente', 'tiempo', 'cronico', 'g', 'ui', 'gramos', 'mililitros', 'microgramo', 'miligramo', 'mgs']); // prettier-ignore
+
+/** «una tableta», «media tableta», «2 cápsulas»: a dose said. */
+const DOSE_COUNT_SAID =
+  /\b(?:una|un|uno|media|medio|dos|tres|cuatro|\d+(?:[.,]\d+)?)\s+(?:tabletas?|capsulas?|comprimidos?|gotas?|inhalacion(?:es)?)\b/gu;
+
+/** «sin suspender», «no la suspenda»: said of a chronic treatment only once a day. */
+const KEEP_ON_WORDS = new Set(['sin', 'no', 'nunca', 'la', 'lo', 'suspender', 'suspenda', 'suspendas', 'interrumpir', 'interrumpa', 'olvidar', 'olvide', 'dejar', 'deje']); // prettier-ignore
+
+/**
+ * AS-503 (cuatro rondas de revisión clínica). Only the line's own sentence,
+ * with what was copied with it, counts — never the next one of the note —
+ * and only when every word of it is how it is taken, the strength, the
+ * route, the medicine's own name or the expression; when the expression
+ * closes its clause; with no days backed and no term said; one strength; no
+ * «Dosis única»; «de forma continua» and «sin suspender» only once a day
+ * (D-296 §5); and never for an anti-infective or antiparasitic (ATC J, P:
+ * D-296 §6).
+ */
+function continuousUseOf(line: BackedLine, atcCode: string | null): boolean {
   if (line.frequency === 'SINGLE_DOSE' || line.durationDays !== null) return false; // prettier-ignore
-  const quote = foldText(line.quote).replace(KEEP_ON, ' ');
+  if (atcCode !== null && /^[JP]/i.test(atcCode)) return false;
+  const folded = foldText(line.quote);
+  const keepOn = KEEP_ON.test(folded);
+  KEEP_ON.lastIndex = 0;
+  if (keepOn && line.frequency !== 'ONCE_DAILY') return false;
+  const quote = folded.replace(KEEP_ON, ' ');
   if (TERM_SAID.test(quote.replace(HOW_OFTEN_SAID, ' '))) return false;
-  const words = quote.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (words.some((word) => NOT_CONTINUOUS_IN_SENTENCE.has(word) || NOT_CONTINUOUS_STEMS.some((stem) => word.startsWith(stem)))) return false; // prettier-ignore
   if ([...quote.matchAll(STRENGTH_SAID)].length > 1) return false;
-  if (/\s(?:y|e|mas|junto con)\s|\+/u.test(quote)) return false;
-  const head = headWord(line.drug);
+  // Two doses said is a scheme; «después» not of a meal is a step of one
+  // («20 mg al día, después media tableta»).
+  if ([...quote.matchAll(DOSE_COUNT_SAID)].length > 1) return false;
+  if (/\bdespues\s+(?!del?\b)/u.test(quote)) return false;
+  const own = foldText(line.drug).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4); // prettier-ignore
+  const allowed = (word: string) =>
+    /^\d+(?:[.,]\d+)?(?:mg|mcg|ml|g|ui)?$/u.test(word) ||
+    CONTINUOUS_SENTENCE_WORDS.has(word) ||
+    KEEP_ON_WORDS.has(word) ||
+    own.some((name) => word.startsWith(name.slice(0, Math.max(4, name.length - 2)))); // prettier-ignore
+  if (!quote.split(/[^\p{L}\p{N}.,]+/u).map((word) => word.replace(/[.,]+$/u, '')).filter(Boolean).every(allowed)) return false; // prettier-ignore
   for (const match of quote.matchAll(CONTINUOUS_USE)) {
-    const at = match.index;
-    const end = at + match[0].length;
-    const cut = (char: string) => /[,;:.]/.test(char);
-    let from = at;
-    while (from > 0 && !cut(quote[from - 1]!)) from -= 1;
+    const end = match.index + match[0].length;
     let to = end;
-    while (to < quote.length && !cut(quote[to]!)) to += 1;
+    while (to < quote.length && !/[,;:.]/.test(quote[to]!)) to += 1;
     if (quote.slice(end, to).trim() !== '') continue;
     if (AMBIGUOUS_CONTINUOUS.test(match[0]) && line.frequency !== 'ONCE_DAILY') continue; // prettier-ignore
-    const before = quote.slice(from, at).split(/[^\p{L}\p{N}]+/u).filter(Boolean); // prettier-ignore
-    if (before.every((word) => /^\d/.test(word) || POSOLOGY_WORDS.has(word) || (head !== '' && word.startsWith(head)))) return true; // prettier-ignore
+    return true;
   }
   return false;
 }
@@ -1460,7 +1478,11 @@ export function proposedFields(
   /** The whole note: a dose by weight written elsewhere still counts (G1). */
   note = '',
   /** AS-269. The strength was read from a bare figure: the presentation is marked. */
-  options: { strengthDeduced?: boolean } = {},
+  options: {
+    strengthDeduced?: boolean;
+    /** AS-503. The cuadro's ATC code: an anti-infective is never continuous. */
+    atcCode?: string | null;
+  } = {},
 ): { fields: ProposedFields; unsaid: UnsaidField[]; doseByWeight: boolean } {
   const unsaid: UnsaidField[] = [];
   const doseByWeight =
@@ -1540,7 +1562,7 @@ export function proposedFields(
 
   // AS-503. Of continuous use: no days, and the quantity to dispense is the
   // physician's to write — never counted, never taken from a figure.
-  const continuousUse = continuousUseOf(line);
+  const continuousUse = continuousUseOf(line, options.atcCode ?? null);
   const quantity =
     doseByWeight || continuousUse
       ? null

@@ -417,7 +417,7 @@ export class PrescriptionProposalService {
             { ...line, strength: presentation?.strength ?? null },
             presentation?.chosen ?? null,
             noteText(note.sections),
-            { strengthDeduced: presentation?.strengthDeduced ?? false },
+            { strengthDeduced: presentation?.strengthDeduced ?? false, atcCode: medicine.code }, // prettier-ignore
           )
         : { fields: unchosen(), unsaid: [], doseByWeight: false };
       return {
@@ -1043,7 +1043,7 @@ function optionFor(
     { ...line, strength: presentation.strength },
     presentation.chosen,
     note,
-    { strengthDeduced: presentation.strengthDeduced },
+    { strengthDeduced: presentation.strengthDeduced, atcCode: medicine.code },
   );
   return {
     medicine: { conceptId: medicine.conceptId, code: medicine.code, display: medicine.display }, // prettier-ignore

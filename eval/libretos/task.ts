@@ -392,7 +392,7 @@ export function libretosTask(
           choice?.presentation == null ? undefined : written.presentations[choice.presentation - 1], // prettier-ignore
           { form: line.form, strength: line.strength ?? strengthIn(line.quote, line.drug) }, // prettier-ignore
         );
-        const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced }); // prettier-ignore
+        const { fields } = proposedFields({ ...line, strength: presentation.strength }, presentation.chosen, cleared, { strengthDeduced: presentation.strengthDeduced, atcCode: written.code }); // prettier-ignore
         return [{ code: written.code, form: fields.form, concentration: fields.concentration, route: fields.route, doseAmount: fields.doseAmount, doseUnit: fields.doseUnit, frequency: fields.frequency, durationDays: fields.durationDays, continuousUse: fields.continuousUse }]; // prettier-ignore
       });
     };

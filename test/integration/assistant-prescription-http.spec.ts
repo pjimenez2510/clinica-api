@@ -514,6 +514,12 @@ describe('la receta propuesta por HTTP (AS-063 a AS-077)', () => {
     expect(linked.status).toBe('ACCEPTED_WITH_CHANGES');
   });
 
+  it('AS-503 an anti-infective said «de uso continuo» is never proposed so: the cuadro’s ATC code reaches the reading', async () => {
+    encounterId = (await attentionWithNote(doctor.practitionerId, { motivoConsulta: 'Control', planTratamiento: 'Amoxicilina 500 mg, una tableta una vez al día, de uso continuo.' })).id; // prettier-ignore
+    const [line] = await readLines();
+    expect(line).toMatchObject({ medicine: { code: 'J01CA04' }, fields: { continuousUse: false } }); // prettier-ignore
+  });
+
   it('AS-466 the warning signs the note writes are proposed with their phrase, written by the receta’s route and linked «tal cual»', async () => {
     const warning = 'Regresar si la fiebre dura más de tres días.';
     encounterId = (await attentionWithNote(doctor.practitionerId, { ...NOTE, planTratamiento: `${NOTE.planTratamiento} ${warning}` })).id; // prettier-ignore

@@ -348,6 +348,73 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     }
   });
 
+  it('AS-503 fourth clinical round: every word of the sentence must be how it is taken or the medicine itself', () => {
+    for (const [quote, frequency] of [
+      [
+        'Amoxicilina 500 mg cada 8 horas, tratamiento continuo sin suspender.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Ciprofloxacina 500 mg cada 12 horas, de uso continuo, no suspender aunque mejore.',
+        'EVERY_12_HOURS',
+      ],
+      [
+        'Enoxaparina 40 mg subcutánea al día, de uso continuo, completar esquema posquirúrgico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Omeprazol 20 mg en ayunas, de uso continuo, solo en la terapia de erradicación.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas, de uso continuo, máximo 7d.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Paracetamol 500 mg cada 8 horas por 72h, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día por 8sem, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Omeprazol 20 mg en ayunas por un trimestre, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      ['Ceftriaxona 1 g IM al día por 3 dosis, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Loratadina 10 mg al día según síntomas, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Paracetamol 500 mg cada 8 horas por razón necesaria, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Prednisona 20 mg al día en pauta descendente, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Prednisona 20 mg al día, después media tableta, de uso crónico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas, losartán al día, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Clopidogrel 75 mg al día, AAS al día, de por vida.', 'ONCE_DAILY'],
+    ] as const) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 an anti-infective (ATC J, P) is never of continuous use, even said so once a day', () => {
+    const quote = 'Azitromicina 500 mg una vez al día, de forma continua.';
+    const line = backed({ drug: 'Azitromicina', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, quote, { atcCode: 'J01FA10' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: the same sentence of a medicine of another group.
+    expect(proposedFields({ ...line, drug: 'Levotiroxina', quote: quote.replace('Azitromicina', 'Levotiroxina') }, null, quote, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
   it('AS-503 the affirmative forms still mark: L13 and L03 as the notes wrote them', () => {
     for (const [drug, quote] of [
       [
