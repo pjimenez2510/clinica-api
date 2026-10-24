@@ -88,6 +88,11 @@ const escapeRegExp = (text: string) =>
 const KEEP_TAKING_IT =
   /\b(?:sin|no|nunca)(?:\s+(?:la|lo|las|los|le|se))?(?:\s+(?:se\s+)?debe)?\s+(?:suspend|interrump|olvid|dej)\p{L}*(?:\s+de\s+tomar\p{L}*)?(?![\p{L}])(?!\s+ni\b)|\bsin falta\b/gu;
 
+/** AS-488. The text folded, without «sin suspender», «no la suspenda» and their kind. */
+export function withoutKeepTaking(text: string): string {
+  return foldText(text).replace(KEEP_TAKING_IT, ' ');
+}
+
 /** A sentence ends at «;», «!», «?», a line break or a point that is not a decimal. */
 const SENTENCE_BREAK = /(?<=[;!?\n]|\.(?!\d))/;
 
@@ -120,6 +125,45 @@ export function locateHolding(
     found ??= located;
   }
   return found;
+}
+
+/**
+ * AS-487, AS-492, AS-495. Where the phrase is in the note as whole words,
+ * denied or not: the sentence the doubt or the withdrawal is shown with.
+ */
+export function locateSentence(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+): LocatedQuote | null {
+  const folded = foldText(quote);
+  if (folded.length < SHORTEST_QUOTE) return null;
+  const whole = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(folded)}($|[^\\p{L}\\p{N}])`, 'u'); // prettier-ignore
+  for (const section of sections) {
+    for (const sentence of section.text.split(SENTENCE_BREAK)) {
+      if (whole.test(foldText(sentence))) return { section: section.key, sentence: sentence.trim() }; // prettier-ignore
+    }
+  }
+  return null;
+}
+
+/**
+ * AS-488. The sentence that follows `sentence` in its section, or null: what
+ * was said right after a line.
+ */
+export function nextSentence(
+  sentence: string,
+  sections: readonly { key: string; text: string }[],
+  section: string,
+): string | null {
+  const text = sections.find((each) => each.key === section)?.text ?? '';
+  const sentences = text.split(SENTENCE_BREAK).map((each) => each.trim()).filter(Boolean); // prettier-ignore
+  const at = sentences.findIndex((each) => foldText(each) === foldText(sentence)); // prettier-ignore
+  return at >= 0 ? (sentences[at + 1] ?? null) : null;
+}
+
+/** AS-487. The sentences of a copy, as the note splits them. */
+export function sentencesIn(text: string): string[] {
+  return text.split(SENTENCE_BREAK).map((part) => part.trim()).filter(Boolean); // prettier-ignore
 }
 
 /** The note's sentence that holds the phrase as whole words, denied or not. */

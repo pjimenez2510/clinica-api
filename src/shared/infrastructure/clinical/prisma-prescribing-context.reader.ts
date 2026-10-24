@@ -7,9 +7,28 @@ import type {
   PrescribedLine,
   PrescribingContextReader,
 } from '../../clinical/prescribing-context.port';
+import { nearNames } from '../../clinical/near-names';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { substanceKeysIn } from './substance-keys';
+
+/** A row of the cuadro as the assistant reads it (AS-064). */
+function medicineOf(row: {
+  id: string;
+  code: string;
+  display: string;
+  attributes: unknown;
+}): CnmbMedicine {
+  const attributes = asRecord(row.attributes);
+  return {
+    conceptId: row.id,
+    code: row.code,
+    display: row.display,
+    presentations: presentationsOf(attributes.presentations),
+    // PR-070. The issue's own criterion (`->> 'controlled' = 'true'`).
+    controlled: String(attributes.controlled) === 'true',
+  };
+}
 
 /** A receta that still says what was prescribed: not discarded, not annulled. */
 const STANDING = ['DRAFT', 'ACTIVE', 'COMPLETED'] as const;
@@ -48,17 +67,30 @@ export class PrismaPrescribingContextReader implements PrescribingContextReader 
                 (c.search_display LIKE ${`${escapeLike(term)}%`}) DESC,
                 length(c.display), c.code
        LIMIT ${limit}`;
-    return rows.map((row) => {
-      const attributes = asRecord(row.attributes);
-      return {
-        conceptId: row.id,
-        code: row.code,
-        display: row.display,
-        presentations: presentationsOf(attributes.presentations),
-        // PR-070. The issue's own criterion (`->> 'controlled' = 'true'`).
-        controlled: String(attributes.controlled) === 'true',
-      };
-    });
+    return rows.map(medicineOf);
+  }
+
+  async nearCnmb(
+    word: string,
+    clinicalDate: string,
+    limit: number,
+  ): Promise<CnmbMedicine[]> {
+    const term = fold(word);
+    if (term.length < 5) return [];
+    // AS-486. The trigram index narrows the cuadro to the names that look
+    // like the word; the rule of one letter is the domain's (`nearNames`).
+    const rows = await this.prisma.$queryRaw<
+      { id: string; code: string; display: string; attributes: unknown }[]
+    >`
+      SELECT c.id::text AS id, c.code, c.display, c.attributes
+        FROM catalog_concept c
+        JOIN catalog_system s ON s.id = c.system_id AND s.code = 'CNMB'
+       WHERE c.valid_period @> ${clinicalDate}::date
+         AND word_similarity(${term}, c.search_display) >= 0.3
+       ORDER BY word_similarity(${term}, c.search_display) DESC,
+                length(c.display), c.code
+       LIMIT 50`;
+    return nearNames(term, rows.map(medicineOf)).slice(0, limit);
   }
 
   substanceKeys(conceptIds: readonly string[]): Promise<SubstanceKeys> {

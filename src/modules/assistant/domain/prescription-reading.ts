@@ -16,6 +16,7 @@ import {
   type KnownAllergy,
   type SubstanceKeys,
 } from '../../../shared/clinical/allergy-match';
+import { editDistance } from '../../../shared/clinical/near-names';
 import {
   amountOf,
   DOSAGE_FORMS,
@@ -35,8 +36,14 @@ import {
   foldText,
   locateHolding,
   locateQuote,
+  locateSentence,
+  nextSentence,
   saysAnythingNegative,
+  sentencesIn,
+  withoutKeepTaking,
 } from './problem-coding';
+
+export { nearNames, oneLetterApart } from '../../../shared/clinical/near-names';
 
 /** AS-063. A line as the model read it, every field as written or null. */
 export interface ReadLine {
@@ -53,6 +60,12 @@ export interface ReadLine {
   durationDays: number | null;
   instructions: string | null;
   quote: string;
+  /**
+   * AS-489. The model says the note names it without prescribing it today
+   * (stopped, withdrawn, ruled out, already taken, an allergy). Absent on
+   * readings before `d2-lines-6`.
+   */
+  mentionedOnly?: boolean | null;
 }
 
 /** A line as the model answered it: the codes still unchecked text. */
@@ -273,14 +286,52 @@ export function backedLines(input: {
   cleared: string;
   sections: readonly { key: string; text: string }[];
   restore: (text: string) => string;
-}): { kept: BackedLine[]; dropped: number } {
-  const cleared = foldText(input.cleared);
+}): {
+  kept: BackedLine[];
+  /** AS-486 to AS-488. Said, but not sure: proposed in ámbar with why. */
+  doubtful: DoubtfulLine[];
+  /** AS-487 to AS-489. Named, but not for prescribing: seen, never added. */
+  withdrawn: WithdrawnLine[];
+  dropped: number;
+} {
+  const sure = sureLines(input);
   const note = input.sections.map((section) => section.text).join('\n');
   const kept: BackedLine[] = [];
-  for (const line of input.read) {
-    if (!cleared.includes(foldText(line.quote))) continue;
+  const doubtful: DoubtfulLine[] = [];
+  const withdrawn: WithdrawnLine[] = [];
+  input.read.forEach((line, at) => {
+    const sureLine = sure[at];
+    const verdict = doubtOf(line, sureLine ?? null, input, note);
+    if (verdict === null) return;
+    if (verdict.kind === 'kept') kept.push(sureLine!);
+    else if (verdict.kind === 'doubtful') doubtful.push(verdict.line);
+    else withdrawn.push(verdict.line);
+  });
+  return {
+    kept,
+    doubtful,
+    withdrawn,
+    dropped: input.read.length - kept.length - doubtful.length - withdrawn.length, // prettier-ignore
+  };
+}
+
+/**
+ * AS-063, AS-476. The rule of the rondas de revisión, unchanged: the line it
+ * believes, or null. What it does not believe is judged by `doubtOf`.
+ */
+function sureLines(input: {
+  read: readonly ReadLine[];
+  cleared: string;
+  sections: readonly { key: string; text: string }[];
+  restore: (text: string) => string;
+}): (BackedLine | null)[] {
+  const cleared = foldText(input.cleared);
+  const note = input.sections.map((section) => section.text).join('\n');
+  return input.read.map((line) => {
+    if (line.mentionedOnly === true) return null;
+    if (!cleared.includes(foldText(line.quote))) return null;
     const drug = input.restore(line.drug).trim();
-    if (drug === '') continue;
+    if (drug === '') return null;
     // AS-476. A quote of two sentences: the one that names the medicine.
     const head = headWord(drug);
     const denied = (sentence: string) => deniedBefore(sentence, [head], NOT_PRESCRIBED); // prettier-ignore
@@ -299,8 +350,8 @@ export function backedLines(input: {
     // clause, before or after it, or ANY word of withdrawal or denial in its
     // sentence («Ibuprofeno: se suspende.», «…, pero lo suspendemos.»,
     // «…, contraindicado.»): conservative, the physician writes it.
-    if (located && saysAnythingNegative(located.sentence, ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
-    if (!located || denied(located.sentence)) continue;
+    if (located && saysAnythingNegative(located.sentence, ['contraindic'], NOT_PRESCRIBED)) return null; // prettier-ignore
+    if (!located || denied(located.sentence)) return null;
     const restored: ReadLine = {
       ...line,
       drug,
@@ -309,12 +360,174 @@ export function backedLines(input: {
       frequencyText:
         line.frequencyText === null ? null : input.restore(line.frequencyText),
     };
-    if (onlyKeepTaking(restored, located.sentence)) continue;
+    if (onlyKeepTaking(restored, located.sentence)) return null;
     const fields = backedFields(restored, located.sentence, note);
-    if (!fields) continue;
-    kept.push({ ...fields, quote: located.sentence, section: located.section });
-  }
-  return { kept, dropped: input.read.length - kept.length };
+    if (!fields) return null;
+    return { ...fields, quote: located.sentence, section: located.section };
+  });
+}
+
+/** AS-486 to AS-488. Why a line said is not sure. */
+export type LineDoubtReason =
+  /** The word of the note is not the cuadro's; candidates one letter away. */
+  | 'misheard'
+  /** The word of the note matches nothing of the cuadro. */
+  | 'not-in-cnmb'
+  /** The search found several of the cuadro and none was chosen. */
+  | 'choose'
+  /** The model copied other sentences that are not how it is taken. */
+  | 'copied-with-more'
+  /** Its sentence says something negative that is not about it. */
+  | 'negative-in-sentence'
+  /** The note only says to keep taking it. */
+  | 'keep-taking'
+  /** The next sentence names it, or a change, with something negative. */
+  | 'said-after';
+
+/** AS-486 to AS-488. A line said but not sure: its fields, its sentence, why. */
+export interface DoubtfulLine extends BackedLine {
+  reason: LineDoubtReason;
+  /** The medicine as the note writes it: what is searched and shown. */
+  heard: string;
+  /** What else was copied or said after it, shown with the doubt. */
+  after: string | null;
+}
+
+/** AS-487 to AS-489. Named in the note, not for prescribing today. */
+export interface WithdrawnLine {
+  drug: string;
+  heard: string;
+  quote: string;
+  section: string;
+  /** The sentence after it, or of the copy, that withdraws it. */
+  after: string | null;
+}
+
+/**
+ * AS-487. Negatives that are no word against the medicine: a condition
+ * («si no cede la fiebre»), a limit of the dose («no más de 4 al día», «sin
+ * exceder 3 días»), what to avoid besides it («evitar conducir»), «sin»
+ * something. A closed list: anything else negative withdraws. Folded.
+ */
+const HARMLESS_NEGATIVES =
+  /\bsi no\b|\b(?:no|sin) (?:mas de|exceder\p{L}*|superar\p{L}*|pasar de)\b|\bevit\p{L}* (?!(?:el|la|los|las|tomar\p{L}*|usar|dar)\b)\p{L}+|\bsin\b(?! (?:(?:la|lo|las|los|le|se) )?(?:suspend|interrump|olvid|dej|falta))/gu;
+
+/** AS-487. Denials of the receta besides AS-063's: «evitar el ibuprofeno». */
+const AVOIDED = new Set([...NOT_PRESCRIBED, 'evitar', 'evite', 'evitarlo', 'evitarla', 'evitarse']); // prettier-ignore
+
+/**
+ * AS-487, AS-488. A sentence against the medicine named by `word`: denied in
+ * its own clause (AS-476), or anything negative left once the harmless kinds
+ * are taken out —«…, pero lo suspendemos», «…, contraindicado», «…, no por
+ * ahora»—. Fails toward not prescribing: the physician writes it.
+ */
+function against(sentence: string, word: string): boolean {
+  const rest = foldText(sentence).replace(HARMLESS_NEGATIVES, ' ');
+  if (deniedBefore(rest, [word], AVOIDED)) return true;
+  return saysAnythingNegative(rest, ['contraindic'], NOT_PRESCRIBED);
+}
+
+/**
+ * AS-488. A sentence after a line that does not name it but changes the
+ * treatment («cambiamos a paracetamol», «mejor no»): the line goes to ámbar.
+ */
+function changeSaid(sentence: string): boolean {
+  if (isHowItIsTaken(sentence, '')) return false;
+  const folded = withoutKeepTaking(sentence);
+  if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b/.test(folded)) return true;
+  return folded.split(/[^\p{L}]+/u).some((token) => CHANGE_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
+}
+
+/** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
+const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'evit', 'contraindic', 'cambi']; // prettier-ignore
+
+/**
+ * AS-486. The word of `text` that names the medicine: the model's own head
+ * word when the text has it, else the word of the text nearest to it —two
+ * letters at most: the model «corrected» what the note says— as written.
+ */
+function namingWord(
+  text: string,
+  drug: string,
+): { word: string; written: string; renamed: boolean } | null {
+  // prettier-ignore
+  const head = headWord(drug);
+  if (head === '') return null;
+  const words = text.split(/[^\p{L}]+/u).filter((each) => each.length >= 4);
+  const same = words.find((each) => foldText(each).startsWith(head));
+  if (same && hasWord(text, head)) return { word: head, written: same, renamed: false }; // prettier-ignore
+  const near = words
+    .map((each) => ({ each, distance: editDistance(foldText(each), head, 2) }))
+    .filter(({ distance }) => distance <= 2)
+    .sort((a, b) => a.distance - b.distance)[0];
+  return near ? { word: foldText(near.each), written: near.each, renamed: true } : null; // prettier-ignore
+}
+
+/**
+ * AS-486 to AS-489. What a line read is: sure (`kept`, the rule of AS-476),
+ * said but not sure (ámbar), named but not for prescribing, or nothing the
+ * note says (null: counted as dropped).
+ */
+function doubtOf(
+  line: ReadLine,
+  sure: BackedLine | null,
+  input: {
+    cleared: string;
+    sections: readonly { key: string; text: string }[];
+    restore: (text: string) => string;
+  },
+  note: string,
+):
+  | { kind: 'kept' }
+  | { kind: 'doubtful'; line: DoubtfulLine }
+  | { kind: 'withdrawn'; line: WithdrawnLine }
+  | null {
+  if (!foldText(input.cleared).includes(foldText(line.quote))) return null;
+  const drug = input.restore(line.drug).trim();
+  const quote = input.restore(line.quote).trim();
+  const naming = namingWord(quote, drug);
+  if (drug === '' || !naming) return null;
+  const parts = sentencesIn(quote);
+  const own = parts.findIndex((part) => hasWord(part, naming.word));
+  const located = own < 0 ? null : (sure ? { sentence: sure.quote, section: sure.section } : locateSentence(parts[own]!, input.sections)); // prettier-ignore
+  if (!located) return null;
+  const { sentence, section } = located;
+  const withdrawn = (after: string | null) => ({ kind: 'withdrawn' as const, line: { drug, heard: naming.written, quote: sentence, section, after } }); // prettier-ignore
+
+  // AS-489, AS-487. Only mentioned, or withdrawn in its own sentence.
+  if (line.mentionedOnly === true || against(sentence, naming.word)) return withdrawn(null); // prettier-ignore
+  // AS-487. Another sentence of the copy that names it against, or says anything negative.
+  const others = parts.filter((_, at) => at !== own);
+  const takenBack = others.find((part) => (hasWord(part, naming.word) && against(part, naming.word)) || (!isHowItIsTaken(part, naming.word) && saysAnythingNegative(foldText(part).replace(HARMLESS_NEGATIVES, ' '), ['contraindic'], NOT_PRESCRIBED))); // prettier-ignore
+  if (takenBack) return withdrawn(takenBack);
+  // AS-488. What was said right after.
+  const next = nextSentence(sentence, input.sections, section);
+  const nextNames = next !== null && (hasWord(next, naming.word) || /\b(?:lo|la|los|las)\s+(?:suspend|retir|cancel|quit|cambi|dej)/.test(foldText(next))); // prettier-ignore
+  if (next !== null && nextNames && against(next, naming.word)) return withdrawn(next); // prettier-ignore
+  const saidAfter = next !== null && (nextNames ? saysAnythingNegative(next, ['contraindic'], NOT_PRESCRIBED) : changeSaid(next)); // prettier-ignore
+
+  if (sure && !saidAfter && !naming.renamed) return { kind: 'kept' };
+  const restored: ReadLine = {
+    ...line,
+    // AS-486. What the note says, never the model's correction.
+    drug: naming.renamed ? naming.written : drug,
+    instructions: line.instructions === null ? null : input.restore(line.instructions), // prettier-ignore
+    frequencyText: line.frequencyText === null ? null : input.restore(line.frequencyText), // prettier-ignore
+  };
+  const fields = backedFields(restored, sentence, note);
+  if (!fields) return null;
+  const otherSaid = others.filter((part) => !isHowItIsTaken(part, naming.word));
+  const reason: LineDoubtReason = naming.renamed
+    ? 'misheard'
+    : saidAfter
+      ? 'said-after'
+      : otherSaid.length > 0
+        ? 'copied-with-more'
+        : onlyKeepTaking(restored, sentence)
+          ? 'keep-taking'
+          : 'negative-in-sentence';
+  const after = reason === 'said-after' ? next : reason === 'copied-with-more' ? otherSaid.join(' ') : null; // prettier-ignore
+  return { kind: 'doubtful', line: { ...fields, quote: sentence, section, reason, heard: naming.written, after } }; // prettier-ignore
 }
 
 /**
@@ -1078,6 +1291,8 @@ export function allergyVerdictOf(
 
 /** AS-065, AS-071, AS-072, AS-073. Why a line cannot go to the receta. */
 export type LineBlock =
+  /** AS-487 to AS-489. Named in the note, not for prescribing. */
+  | 'withdrawn'
   | 'not-in-cnmb'
   | 'controlled'
   | 'already-prescribed'
@@ -1101,6 +1316,42 @@ export interface PrescriptionProposal {
   text: string;
   /** AS-029. Written by the fake of the demonstration mode. */
   demo: boolean;
+  /**
+   * AS-486 to AS-488. Said, but not sure: why, the word the note says, and
+   * what else was said with it. Absent on readings before D-293.
+   */
+  doubt?: PrescriptionDoubt | null;
+  /** AS-486. The candidates of the cuadro to choose from, each with its fields. */
+  options?: PrescriptionOption[];
+  /** AS-487 to AS-489. Named in the note, not for prescribing: never confirmed. */
+  withdrawn?: boolean;
+}
+
+/** AS-486 to AS-488. Why a line is in ámbar, and with what. */
+export interface PrescriptionDoubt {
+  /** Null when the only doubt is which medicine of the cuadro it is. */
+  reason: LineDoubtReason | null;
+  heard: string;
+  after: string | null;
+}
+
+/** AS-486. One candidate of the cuadro for a line heard wrong, with its fields. */
+export interface PrescriptionOption {
+  medicine: { conceptId: string; code: string; display: string };
+  controlled: boolean;
+  fields: ProposedFields;
+  unsaid: UnsaidField[];
+  doseByWeight: boolean;
+  presentationGap: PresentationGap | null;
+  text: string;
+}
+
+/**
+ * AS-486. The word of a sentence that names the medicine, as written —the
+ * model's own head word, or the nearest word to it—, or the medicine itself.
+ */
+export function heardIn(sentence: string, drug: string): string {
+  return namingWord(sentence, drug)?.written ?? drug;
 }
 
 /**
@@ -1112,6 +1363,9 @@ export function blockOf(
   proposal: PrescriptionProposal,
   now: { prescribed: ReadonlySet<string>; allergy: AllergyVerdict },
 ): LineBlock | null {
+  if (proposal.withdrawn === true) return 'withdrawn';
+  // AS-486. Which candidate is the physician's to choose, at confirming.
+  if (proposal.medicine === null && (proposal.options?.length ?? 0) > 0) return null; // prettier-ignore
   if (proposal.medicine === null) return 'not-in-cnmb';
   if (proposal.controlled) return 'controlled';
   if (now.allergy === 'failed') return 'allergy-check-failed';

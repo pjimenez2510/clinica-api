@@ -68,6 +68,19 @@ export interface PrescribingContextReader {
   ): Promise<CnmbMedicine[]>;
 
   /**
+   * AS-486 (D-293 §1). Up to `limit` medicines of the CNMB in force on
+   * `clinicalDate` a word of whose name is ONE letter from `word` (one
+   * substitution, insertion or deletion; no accents, no case): what a
+   * medicine heard wrong may have been. Never the word itself: that is
+   * `searchCnmb`'s.
+   */
+  nearCnmb(
+    word: string,
+    clinicalDate: string,
+    limit: number,
+  ): Promise<CnmbMedicine[]>;
+
+  /**
    * AS-069, PR-114. The keys of each concept named — code, codes replaced,
    * active substances — read exactly as the issue reads them.
    */
