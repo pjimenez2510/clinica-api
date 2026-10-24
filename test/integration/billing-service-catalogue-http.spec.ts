@@ -428,12 +428,12 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
       data: { taxReviewedAt: new Date(), taxReviewedById: reviewer.id },
     });
 
-    const page = await list('forTaxReview=true&pageSize=100');
+    const page = await list('forTaxReview=true&q=LAB-&pageSize=100');
     const codes = page.items.map((item) => item.code);
     // The reviewed one goes after every pending one.
     expect(codes.at(-1)).toBe('LAB-BH');
     // Control: without the flag it is in its kind's place, not last.
-    const plain = await list('pageSize=100');
+    const plain = await list('q=LAB-&pageSize=100');
     expect(plain.items.map((item) => item.code).at(-1)).not.toBe('LAB-BH');
   });
 
@@ -607,7 +607,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
         .set('Authorization', manager)
         .send({
           kind: 'LAB_EXAM',
-          name: 'Ferritina',
+          name: 'Ceruloplasmina',
           selfPayAmount: '12.00',
           exam: {
             specimenType: 'Suero',
@@ -645,7 +645,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
     it('BI-299 crear un examen, o corregir lo que su orden imprime, exige además catalog:manage; el precio y lo que no se pide no', async () => {
       const exam = {
         kind: 'LAB_EXAM',
-        name: 'Ferritina',
+        name: 'Ceruloplasmina',
         selfPayAmount: '9.00',
         exam: { specimenType: 'Suero' },
       };
@@ -769,7 +769,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
           .set('Authorization', manager)
           .send({
             kind: 'LAB_EXAM',
-            name: 'Ferritina',
+            name: 'Ceruloplasmina',
             selfPayAmount: '9.00',
             exam: {},
           }) // prettier-ignore
@@ -778,7 +778,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
       const path = `/api/v1/billing/services/${exam.id}`;
 
       for (const correction of [
-        { name: 'Ferritina en ayunas' },
+        { name: 'Ceruloplasmina en ayunas' },
         { code: 'LAB-FERRITINA-2' },
         { active: false },
       ]) {
@@ -792,12 +792,16 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
       // Refused before anything is written.
       expect(
         await prisma.service.findUniqueOrThrow({ where: { id: exam.id } }),
-      ).toMatchObject({ name: 'Ferritina', code: exam.code, active: true });
+      ).toMatchObject({
+        name: 'Ceruloplasmina',
+        code: exam.code,
+        active: true,
+      });
       // The form sends the name it shows: the same name is not a rename.
       await api()
         .patch(path)
         .set('Authorization', pricer)
-        .send({ name: 'Ferritina', active: true })
+        .send({ name: 'Ceruloplasmina', active: true })
         .expect(200);
 
       // Its price is still the price manager's.
@@ -827,7 +831,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
       const scoped = await api()
         .patch(path)
         .set('Authorization', await pricerWithCatalogueAtOneSite())
-        .send({ name: 'Ferritina en ayunas' });
+        .send({ name: 'Ceruloplasmina en ayunas' });
       expect(scoped.status).toBe(403);
       expect((scoped.body as Problem).code).toBe('SITE_SCOPE_DENIED');
 
@@ -836,7 +840,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
         .patch(path)
         .set('Authorization', manager)
         .send({
-          name: 'Ferritina sérica',
+          name: 'Ceruloplasmina sérica',
           code: 'LAB-FERRITINA-2',
           active: false,
         }) // prettier-ignore
@@ -845,7 +849,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
         where: { id: exam.id },
       });
       expect(stored).toMatchObject({
-        name: 'Ferritina sérica',
+        name: 'Ceruloplasmina sérica',
         code: 'LAB-FERRITINA-2',
         active: false,
       });
