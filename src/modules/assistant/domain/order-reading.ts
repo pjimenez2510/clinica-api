@@ -351,7 +351,7 @@ function takesBack(sentence: string, requested: string): boolean {
   const folded = foldText(sentence);
   // Said of the line before, with no object of its own: «Mejor no, está
   // embarazada», «No, espera», «En lugar de eso…».
-  if (/^(?:ah |eh |pero )?(?:mejor no|ya no|no)\b(?! (?:requiere|amerita|es necesari|hace falta|olvide|deje))/u.test(folded) || /\b(?:mejor no|ya no|en vez|en lugar)\b/u.test(folded)) return true; // prettier-ignore
+  if (/^(?:ah |eh |pero )?(?:mejor no|ya no|no)\s*(?:[,.;!]|$)/u.test(folded) || /\b(?:mejor no|ya no|en vez|en lugar)\b/u.test(folded)) return true; // prettier-ignore
   if (/\b(?:embaraz\p{L}*|alergi\p{L}*|alergic\p{L}*)\b/u.test(folded)) return true; // prettier-ignore
   // Of the exam itself: named, and negated or taken back.
   const named = foldText(requested);
