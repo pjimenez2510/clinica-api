@@ -1364,7 +1364,7 @@ const HOW_OFTEN_SAID =
  * «doce meses»), «hasta», «durante el embarazo», «por ahora».
  */
 const TERM_SAID =
-  /\b(?:dias?|d|semanas?|sem|mes(?:es)?|anos?|horas?|h|hrs?|quincenas?|embarazo|lactancia|ahora|momento|hasta|durante|proximos?)\b|\bx\s*\d/u;
+  /\b(?:dias?|d|semanas?|sem|mes(?:es)?|anos?|horas?|h|hrs?|quincenas?|embarazo|lactancia|ahora|momento|hasta|durante|proximos?|ciclos?)\b|\bx\s*\d/u;
 
 /**
  * AS-503 (tercera ronda clínica). What may stand before the expression in its
@@ -1400,51 +1400,37 @@ const VISIT_SAID =
 
 /** AS-503 (sexta ronda clínica). A withdrawal, a tapering, a condition or a use on demand. */
 const ENDS_OR_DEPENDS =
-  /\b(?:si|mientras|caso|prn|hoy|dosis|tomas|luego|esquema|despues|al mejorar)\b|\b(?:retir|suspend|descontinu|dej|baj|reduc|descend|disminu|necesari|termin)\p{L}*/u;
-
-/** AS-503. A sentence that goes on with the same medicine's scheme. */
-const STEP_OF_SCHEME =
-  /^(?:luego|despues|bajar|baje|reducir|reduzca|disminuir|disminuya|subir|suba|aumentar|aumente|pasar|pase|seguir|siga|continuar|continue)\b/u;
+  /\b(?:si|mientras|caso|prn|sos|demanda|cuando|crisis|ante|hoy|dosis|tomas|total|luego|esquema|despues|al mejorar|ambos)\b|\b(?:retir|suspend|descontinu|dej|baj|reduc|descend|disminu|necesari|termin)\p{L}*/u;
 
 /** AS-503. A warning sign for the patient, not a condition of the medicine. */
 const PATIENT_WARNING =
-  /\b(?:acud\p{L}*|regres\p{L}*|consult\p{L}*|emergencia\p{L}*|alarma)\b.*\b(?:si|presenta|presentara)\b/u;
+  /\b(?:acud|regres|consult|emergencia|alarma)\p{L}*[^,;.\n]*?(?=\s+y\s+|[,;.\n]|$)/gu;
 
 /**
- * AS-503 (quinta y sexta rondas clínicas). What the note says after the
- * line, in its section, until the next medicine (a sentence with a dose or
- * a strength): a term (also beside the visit, also written tight), a
- * withdrawal, a tapering, a condition or a use on demand is the medicine's,
- * and wins over the mark. The visit alone («Control en tres meses.») and a
- * warning sign for the patient do not.
+ * AS-503 (quinta a séptima rondas clínicas). Everything the note says after
+ * the line —across lines, sections and other medicines, the safe side— is
+ * read: a term (also beside the visit, also written tight), a withdrawal, a
+ * tapering, a condition or a use on demand wins over the mark. The visit
+ * alone («Control en tres meses.») and a warning sign for the patient
+ * («Acudir… si presenta…», only its own stretch) do not count.
  */
 function endsOrDependsAfter(quote: string, note: string): boolean {
   const own = sentencesIn(quote).at(-1);
-  if (own === undefined) return false;
-  const sentences = note.split('\n').flatMap((section) => {
-    const each = sentencesIn(section);
-    return each.map((sentence, at) => ({
-      sentence,
-      last: at === each.length - 1,
-    }));
-  });
-  const at = sentences.findIndex((each) => foldText(each.sentence) === foldText(own)); // prettier-ignore
-  if (at < 0 || sentences[at]!.last) return false;
-  for (const { sentence, last } of sentences.slice(at + 1)) {
-    const folded = foldText(sentence);
-    const dosed = STRENGTH_SAID.test(folded) || DOSE_COUNT_SAID.test(folded);
-    STRENGTH_SAID.lastIndex = 0;
-    DOSE_COUNT_SAID.lastIndex = 0;
-    // A dose that opens with a step of this one («Luego bajar a 10 mg.») is
-    // its scheme; any other dose is the next medicine, which closes the read.
-    if (dosed) return STEP_OF_SCHEME.test(folded);
-    const plain = folded.replace(VISIT_SAID, ' ').replace(HOW_OFTEN_SAID, ' ');
-    if (TERM_SAID.test(plain) || COMPACT_TERM.test(plain)) return true;
-    if (!PATIENT_WARNING.test(folded) && ENDS_OR_DEPENDS.test(plain))
-      return true;
-    if (last) return false;
-  }
-  return false;
+  if (own === undefined) return true;
+  // «P.R.N.», «S.O.S.»: the dots of an abbreviation are no sentence breaks.
+  const folded = foldText(note).replace(/\b(\p{L})\.(?=\p{L}\.)/gu, '$1').replace(/\b(\p{L}{2,4})\.(?=\s|$)/gu, (whole, word: string) => (word === word.toLowerCase() && /^(?:prn|sos)$/.test(word) ? word : whole)); // prettier-ignore
+  const at = folded.indexOf(foldText(own));
+  if (at < 0) return true;
+  const after = folded
+    .slice(at + foldText(own).length)
+    .replace(PATIENT_WARNING, ' ')
+    .replace(VISIT_SAID, ' ')
+    .replace(HOW_OFTEN_SAID, ' ');
+  return (
+    TERM_SAID.test(after) ||
+    COMPACT_TERM.test(after) ||
+    ENDS_OR_DEPENDS.test(after)
+  );
 }
 
 /**

@@ -4802,54 +4802,38 @@ la cantidad a dispensar la escribe siempre el médico._
   «indefinidamente», «uso crónico» o «tratamiento crónico»—, el sistema
   DEBERÁ proponer la línea con `continuousUse: true` y sin días, y NO DEBERÁ
   calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity`
-  DEBERÁ ser `null`. Solo cuenta una **oración que no diga nada más**:
-  cada palabra suya es cómo se toma (cantidad, forma, vía, momento,
-  frecuencia), la concentración, el nombre del propio medicamento o la
-  expresión, y la expresión cierra su cláusula («Levotiroxina 50 microgramos
-  tabletas, una tableta al día por vía oral en ayunas con agua antes del
-  desayuno, de forma continua.»). Cualquier otra palabra —otro medicamento,
-  un plazo, una condición, un esquema, un síntoma— deja la línea como
-  siempre, y el médico marca «Uso continuo» en la receta. Además NO DEBERÁ
-  marcarla:
+  DEBERÁ ser `null`. Solo cuenta una **oración que no diga nada más**: cada
+  palabra suya es cómo se toma (cantidad, forma, vía, momento, frecuencia),
+  la concentración, el nombre del propio medicamento o la expresión, y la
+  expresión cierra su cláusula («Levotiroxina 50 microgramos tabletas, una
+  tableta al día por vía oral en ayunas con agua antes del desayuno, de
+  forma continua.»). Cualquier otra palabra deja la línea como siempre, y el
+  médico marca «Uso continuo» en la receta. Además NO DEBERÁ marcarla:
   - con «Dosis única» (PR-124), con días respaldados o con cualquier plazo
-    dicho («72h», «8sem», «hasta…»): lo dicho gana y nada se descarta;
+    en la oración («72h», «8sem», «hasta…», «por un tiempo»): lo dicho gana
+    y nada se descarta;
   - con dos concentraciones o dos dosis en la oración, ni con «después» que
-    no sea de una comida (una pauta: «20 mg al día, después media tableta»);
+    no sea de una comida (una pauta);
   - con «de forma continua», «de manera continua», «tratamiento continuo» o
     «sin suspender» si la frecuencia no es «Una vez al día» (D-296 §5);
-  - SI lo que sigue en su sección, hasta el siguiente medicamento (una
-    oración con dosis que no sea un paso de su pauta), dice un plazo —también
-    junto a la cita o escrito junto («72h», «8sem»)—, un retiro, una pauta
-    descendente, una condición o un uso a demanda («No más de 5 días.»,
-    «Por 5 días y control.», «Luego retirar.», «Luego bajar a 10 mg.», «En
-    caso de dolor.», «PRN.»): lo dicho gana. La cita sola («Control en tres
-    meses.») y un signo de alarma para el paciente («Acudir… si presenta…»)
-    no;
-  - con dos concentraciones o dos dosis en la oración, ni con «después» que
-    no sea de una comida (una pauta: «20 mg al día, después media tableta»);
-  - con «de forma continua», «de manera continua», «tratamiento continuo» o
-    «sin suspender» si la frecuencia no es «Una vez al día» (D-296 §5);
-  - SI la oración siguiente de la nota dice un plazo del medicamento («No
-    más de 5 días.», «Hasta que ceda la fiebre.», «Por 5 días y luego
-    suspender.»): lo dicho gana; la cita de control («Control en tres
-    meses.») no es plazo del medicamento;
   - para un antiinfeccioso o antiparasitario del cuadro (ATC J o P), aunque
     la nota lo diga (D-296 §6);
-  - por lo que sigue en la nota, que nunca la pone (solo la quita, como arriba).
+  - SI **todo lo que sigue** a la línea en la nota —en otros renglones,
+    secciones o medicamentos: el lado seguro— dice un plazo (también junto a
+    la cita o escrito junto), un retiro, una pauta, una condición o un uso a
+    demanda («Por 5 días y luego suspender.», «Luego bajar a 10 mg.», «En
+    caso de dolor.», «SOS.», «P.R.N.»). La cita sola («Control en tres
+    meses.») y el tramo de un signo de alarma («Acudir… si presenta…») no
+    cuentan. Lo que sigue solo puede quitar la marca, nunca ponerla.
   «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
-
-  > **Lo permitido, y no lo excluido** (seis rondas de revisión clínica de
-  > la rama): una lista de exclusiones nunca está completa. Una lista de
-  > exclusiones nunca está completa: se exige la forma que afirma. «Continuar la amoxicilina tres días más» no es un tratamiento
-  > crónico, y «dolor permanente» o «tos de continuo» no hablan del
-  > medicamento. Lo que no se marca queda como siempre: el médico marca «Uso
-  > continuo» en la receta. El prompt no cambia (`d2-lines-6`): la marca se
-  > lee de la oración que respalda la línea, como cada campo (AS-066), y la
-  > caché de lecturas sigue valiendo. En los 21 guiones del kit, desde la
-  > caché, solo L13 limpio (levotiroxina) lleva la marca; L03 con ruido
-  > («…de uso continuo» seguido de otras indicaciones) ya no, y el médico la
-  > marca en la receta. La lista la revisan un médico y un
-  > químico farmacéutico (D-296 §3).
+  > **Lo permitido, y no lo excluido** (siete rondas de revisión clínica de
+  > la rama): una lista de exclusiones nunca está completa, así que se exige
+  > la oración que solo dice cómo se toma, y se lee todo lo que sigue en el
+  > lado seguro. Lo que no se marca lo marca el médico. El prompt no cambia
+  > (`d2-lines-6`): la marca se lee de la nota, como cada campo (AS-066), y
+  > la caché de lecturas sigue valiendo. En los 21 guiones del kit, desde la
+  > caché, solo L13 limpio (levotiroxina) lleva la marca. La lista la revisan
+  > un médico y un químico farmacéutico (D-296 §3).
 
 - **AS-504** _(enmienda AS-072 a AS-074)_ — La línea confirmada (AS-073)
   DEBERÁ llevar `continuousUse`, y el texto canónico con el que se compara
