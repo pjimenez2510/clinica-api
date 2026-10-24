@@ -847,6 +847,20 @@ catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
 **Cubre:** AS-486 a AS-502.
 **Solo interfaz:** AS-491, AS-494, AS-496, AS-498 y AS-500: la mitad visible de lo que el servidor ya marca.
 
+### E30 — «Uso continuo» en la receta propuesta _(D-293 §6, 24-10-2026)_
+
+La nota de L13 dice «levotiroxina … de uso continuo»: la propuesta trae
+«Uso continuo» y deja la cantidad a dispensar en ámbar para el médico, sin
+calcularla; Historia la cuenta como activa sin fin, y la hoja dice «De uso
+continuo».
+
+**Prueba independiente:** con el modo de demostración o un proveedor falso,
+una nota con «Levotiroxina 50 microgramos, una tableta al día, de uso
+continuo» propone la línea con `continuousUse: true` y `quantity: null`;
+«Continuar amoxicilina 500 mg cada 8 horas por 3 días» no.
+**Cubre:** AS-503 a AS-507.
+**Solo interfaz:** AS-505.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -4774,6 +4788,53 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
 
   > Validación del 24-10-2026 (caso L90): el borrador omitía «Mejor no,
   > suspendamos el ibuprofeno» y «Se descarta hernia discal».
+
+### 74. «Uso continuo» en la receta propuesta (D-293 §6, P1)
+
+_D-293 §6, decidida por el autor el 24-10-2026. La receta admite «Uso
+continuo» como duración (PR-123); la IA lo propone cuando la nota lo dice, y
+la cantidad a dispensar la escribe siempre el médico._
+
+- **AS-503** _(enmienda AS-066 y AS-067)_ — CUANDO la oración de una línea
+  propuesta (su frase de la nota, con lo que se copió con ella: AS-476) diga
+  que el tratamiento es continuo con una de estas expresiones —«uso
+  continuo», «de continuo», «tratamiento continuo», «de forma continua» o
+  «de manera continua», «de por vida», «uso permanente», «tratamiento
+  permanente», «de forma permanente» o «de manera permanente»,
+  «permanentemente», «uso indefinido», «tiempo indefinido», «tratamiento
+  indefinido», «indefinidamente», «uso crónico» o «tratamiento crónico»— y
+  la oración no la niegue («no es de uso continuo»), el sistema DEBERÁ
+  proponer la línea con `continuousUse: true` y sin días, y NO DEBERÁ
+  calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity` DEBERÁ
+  ser `null`. Con «Dosis única» NO DEBERÁ proponer «Uso continuo» (PR-124).
+  «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
+  > **Lista cerrada, a propósito.** «Continuar la amoxicilina tres días
+  > más» no es un tratamiento crónico, y «dolor permanente» no habla del
+  > medicamento: solo la expresión entera cuenta. El prompt no cambia
+  > (`d2-lines-6`): la marca se lee de la oración que respalda la línea,
+  > como cada campo (AS-066), y la caché de lecturas sigue valiendo.
+
+- **AS-504** _(enmienda AS-072 a AS-074)_ — La línea confirmada (AS-073)
+  DEBERÁ llevar `continuousUse`, y el texto canónico con el que se compara
+  lo propuesto con lo guardado (AS-072, AS-074) DEBERÁ incluirlo: una línea
+  propuesta de uso continuo guardada con días se enlaza «con cambios».
+
+- **AS-505** _(solo interfaz)_ — La línea propuesta de uso continuo DEBERÁ
+  mostrar «Uso continuo» como una pieza más y, **en ámbar**, «Cantidad a
+  dispensar: escríbala usted». Su ✓ DEBERÁ pasarla al borrador con «Uso
+  continuo» marcado y la cantidad vacía, decirlo antes («Escriba la cantidad
+  a dispensar en la receta y guarde»), y NO DEBERÁ guardar el borrador hasta
+  que el médico la escriba.
+
+- **AS-506** _(enmienda AS-212)_ — En Historia → Medicamentos, un
+  medicamento cuya última receta lo da de uso continuo DEBERÁ estar entre
+  los activos, sin fecha de fin, y exponer `continuousUse: true` para que se
+  lea «de uso continuo»; uno recetado después con días vuelve a contarse
+  por sus días.
+
+- **AS-507** _(enmienda AS-406)_ — La hoja de indicaciones DEBERÁ decir «De
+  uso continuo» en la línea de un medicamento de uso continuo, y NUNCA un
+  número de días (PR-125).
 
 ---
 

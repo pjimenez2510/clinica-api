@@ -30,6 +30,7 @@ const complete = (overrides: Partial<ItemContent> = {}): ItemContent => ({
   doseText: '1 cápsula',
   frequencyText: 'Cada 8 horas',
   durationDays: 7,
+  continuousUse: false,
   frequencyCode: 'EVERY_8_HOURS',
   conceptId: 'concept-1',
   offFormularyJustification: null,
@@ -92,6 +93,38 @@ describe('el contenido mínimo del art. 5', () => {
     expect(thrown).toBeInstanceOf(PrescriptionSingleDoseWithDurationError);
     expect(thrown?.fieldErrors?.map((error) => error.field)).toEqual([
       'items.1.durationDays',
+    ]);
+  });
+
+  it('PR-123 una línea de uso continuo se emite sin días', () => {
+    expect(() =>
+      assertItemsComplete([
+        complete({ continuousUse: true, durationDays: null, quantity: 90 }),
+      ]),
+    ).not.toThrow();
+  });
+
+  it('PR-123 sin la cantidad a dispensar, una línea de uso continuo no se emite y se nombra la cantidad', () => {
+    let thrown: PrescriptionItemIncompleteError | undefined;
+    try {
+      assertPrescriptionComplete({
+        warningSigns: 'Palpitaciones',
+        nonPharmacologicalAdvice: 'En ayunas',
+        items: [
+          complete({
+            line: 2,
+            continuousUse: true,
+            durationDays: null,
+            quantity: null,
+          }),
+        ],
+      });
+    } catch (error) {
+      thrown = error as PrescriptionItemIncompleteError;
+    }
+
+    expect(thrown?.fieldErrors?.map((error) => error.field)).toEqual([
+      'items.1.quantity',
     ]);
   });
 

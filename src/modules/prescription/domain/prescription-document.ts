@@ -54,6 +54,8 @@ export interface DocumentItem {
   doseText: string;
   frequencyText: string;
   durationDays: number | null;
+  /** PR-125. «Uso continuo»: printed so, never as a number of days. */
+  continuousUse: boolean;
   /** PR-037. Art. 5.e.iii — what the doctor added for this line, as typed. */
   instructions: string | null;
   /**
@@ -244,6 +246,7 @@ export function composeDocument(
       doseText: item.doseText,
       frequencyText: item.frequencyText,
       durationDays: item.durationDays,
+      continuousUse: item.continuousUse,
       instructions: item.instructions,
       indications: indicationsOf({
         genericName: item.genericName,
@@ -252,6 +255,7 @@ export function composeDocument(
         frequencyText: item.frequencyText,
         route: labelOf(item.routeCode),
         durationDays: item.durationDays,
+        continuousUse: item.continuousUse,
         instructions: item.instructions,
       }),
       offFormulary: item.offFormulary,
@@ -273,6 +277,7 @@ function indicationsOf(line: {
   frequencyText: string;
   route: string | null;
   durationDays: number | null;
+  continuousUse: boolean;
   instructions: string | null;
 }): string {
   const medicine = [line.genericName, line.concentration]
@@ -284,9 +289,12 @@ function indicationsOf(line: {
     line.frequencyText.charAt(0).toLocaleLowerCase('es') +
       line.frequencyText.slice(1),
     line.route === null ? null : `por ${line.route.toLowerCase()}`,
-    line.durationDays === null
-      ? null
-      : `durante ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`,
+    // PR-125. A chronic treatment says so, never a number of days.
+    line.continuousUse
+      ? 'de uso continuo'
+      : line.durationDays === null
+        ? null
+        : `durante ${line.durationDays} ${line.durationDays === 1 ? 'día' : 'días'}`,
   ]
     .filter((part): part is string => part !== null && part.trim() !== '')
     .join(', ');

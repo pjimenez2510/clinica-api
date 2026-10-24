@@ -87,6 +87,8 @@ const ITEM_SELECT = {
   doseText: true,
   frequencyText: true,
   durationDays: true,
+  // PR-123. «Uso continuo»; copied by PR-109 with every other column.
+  continuousUse: true,
   instructions: true,
   // PR-110. The mark, decided when the line was written.
   offFormulary: true,
@@ -1177,6 +1179,7 @@ function commonItemFields(item: NewPrescriptionItem) {
     doseText: item.doseText ?? '',
     frequencyText: item.frequencyText ?? '',
     durationDays: item.durationDays,
+    continuousUse: item.continuousUse ?? false,
     instructions: item.instructions,
     offFormularyJustification: item.offFormularyJustification,
   };
@@ -1222,6 +1225,7 @@ function toPrescriptionView(row: PrescriptionRow): PrescriptionView {
       doseText: item.doseText,
       frequencyText: item.frequencyText,
       durationDays: item.durationDays,
+      continuousUse: item.continuousUse,
       instructions: item.instructions,
       // PR-110. A line written before the mark existed carries `false` and
       // the justification that was the mark then; without concept it was
@@ -1251,6 +1255,7 @@ function toItemContent(item: PrescriptionView['items'][number]): ItemContent {
     doseText: item.doseText,
     frequencyText: item.frequencyText,
     durationDays: item.durationDays,
+    continuousUse: item.continuousUse,
     frequencyCode: item.frequencyCode,
     conceptId: item.conceptId,
     offFormularyJustification: item.offFormularyJustification,

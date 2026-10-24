@@ -3846,6 +3846,9 @@ model PrescriptionItem {
   routeCode     String?  @map("route_code") @db.VarChar(32)
   frequencyText String   @map("frequency_text") @db.VarChar(160)
   durationDays  Int?     @map("duration_days") @db.SmallInt
+  /// PR-123, PR-124 (D-293 §6). «Uso continuo» instead of days: never with
+  /// `durationDays` nor with «Dosis única» (enforced by CHECK).
+  continuousUse Boolean  @default(false) @map("continuous_use")
   quantity      Decimal? @db.Decimal(10, 2)
   instructions  String?  @db.Text
 

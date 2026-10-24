@@ -68,6 +68,7 @@ export function toPrescriptionResponse(
       doseText: item.doseText,
       frequencyText: item.frequencyText,
       durationDays: item.durationDays,
+      continuousUse: item.continuousUse,
       instructions: item.instructions,
       offFormulary: item.offFormulary,
       offFormularyJustification: item.offFormularyJustification,
@@ -137,6 +138,7 @@ export function toWrittenItem(
     frequency: (item.frequency ?? null) as Frequency | null,
     frequencyText: item.frequencyText ?? null,
     durationDays: item.durationDays ?? null,
+    continuousUse: item.continuousUse,
     instructions: item.instructions ?? null,
     offFormularyJustification: item.offFormularyJustification ?? null,
   };

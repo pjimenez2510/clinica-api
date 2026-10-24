@@ -139,6 +139,11 @@ const prescriptionItemSchema = z
       .min(1, 'La duración tiene que ser de al menos un día')
       .max(365, 'Una receta no puede durar más de un año')
       .optional(),
+    /**
+     * PR-123, PR-124 (D-293 §6). «Uso continuo» instead of days: a chronic
+     * treatment. The quantity to dispense stays mandatory (PR-030).
+     */
+    continuousUse: z.boolean().default(false),
     /** PR-037. Art. 5.e.iii — indicaciones de esta línea, sin abreviaturas. */
     instructions: z
       .string()
@@ -170,7 +175,8 @@ const prescriptionItemSchema = z
             : 'Elija la frecuencia de la lista o escríbala, no las dos',
       });
     }
-    // PR-031, PR-105. A single dose does not last; everything else does.
+    // PR-031, PR-105. A single dose does not last; everything else does,
+    // in days or — PR-123 — in continuous use, never both.
     const singleDose = item.frequency === 'SINGLE_DOSE';
     if (singleDose && item.durationDays !== undefined) {
       ctx.issues.push({
@@ -180,12 +186,30 @@ const prescriptionItemSchema = z
         message: 'Con «Dosis única» no se indica duración',
       });
     }
-    if (!singleDose && item.durationDays === undefined) {
+    // PR-124. Not in days, and not for ever either.
+    if (singleDose && item.continuousUse) {
+      ctx.issues.push({
+        code: 'custom',
+        input: item,
+        path: ['continuousUse'],
+        message: '«Dosis única» no es de uso continuo',
+      });
+    }
+    if (!singleDose && item.continuousUse && item.durationDays !== undefined) {
       ctx.issues.push({
         code: 'custom',
         input: item,
         path: ['durationDays'],
-        message: 'Indique cuántos días dura el tratamiento',
+        message: 'Con «Uso continuo» no se indican días',
+      });
+    }
+    if (!singleDose && !item.continuousUse && item.durationDays === undefined) {
+      ctx.issues.push({
+        code: 'custom',
+        input: item,
+        path: ['durationDays'],
+        message:
+          'Indique cuántos días dura el tratamiento, o marque «Uso continuo»',
       });
     }
     if (item.conceptId === undefined && item.genericName === undefined) {
@@ -389,6 +413,8 @@ export const prescriptionItemViewSchema = z.object({
   doseText: z.string(),
   frequencyText: z.string(),
   durationDays: z.number().int().nullable(),
+  /** PR-123, PR-125. «Uso continuo» instead of days. */
+  continuousUse: z.boolean(),
   instructions: z.string().nullable(),
   /** PR-110. Fuera del CNMB: sin concepto, o en una presentación que el cuadro no trae (PR-104). */
   offFormulary: z.boolean(),
@@ -590,6 +616,8 @@ export const prescriptionDocumentSchema = z.object({
       doseText: z.string(),
       frequencyText: z.string(),
       durationDays: z.number().int().nullable(),
+      /** PR-125. Printed «de uso continuo», never a number of days. */
+      continuousUse: z.boolean(),
       instructions: z.string().nullable(),
       /** PR-037. Composed from the fields, never typed: no abbreviation. */
       indications: z.string(),

@@ -55,6 +55,71 @@ describe('la duración de una línea de receta', () => {
   });
 });
 
+describe('«Uso continuo» en lugar de días (D-293 §6)', () => {
+  it('PR-123 una línea de uso continuo se admite sin días y viaja la marca', () => {
+    const result = parse(
+      line({ continuousUse: true, durationDays: undefined, quantity: 90 }),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data?.items[0]?.continuousUse).toBe(true);
+  });
+
+  it('PR-123 sin la marca, la línea es de días: la marca ausente es «false»', () => {
+    expect(parse(line()).data?.items[0]?.continuousUse).toBe(false);
+  });
+
+  it('PR-123 días y «Uso continuo» a la vez se rechazan nombrando el campo', () => {
+    const result = parse(line({ continuousUse: true, durationDays: 30 }));
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['items', 0, 'durationDays'],
+        message: 'Con «Uso continuo» no se indican días',
+      }),
+    ]);
+  });
+
+  it('PR-123 la cantidad a dispensar sigue siendo obligatoria con «Uso continuo»', () => {
+    expect(
+      failedPaths(
+        line({
+          continuousUse: true,
+          durationDays: undefined,
+          quantity: undefined,
+        }),
+      ),
+    ).toEqual(['items.0.quantity']);
+  });
+
+  it('PR-124 «Dosis única» y «Uso continuo» se rechazan nombrando el campo', () => {
+    const result = parse(
+      line({
+        frequency: 'SINGLE_DOSE',
+        continuousUse: true,
+        durationDays: undefined,
+      }),
+    );
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['items', 0, 'continuousUse'],
+        message: '«Dosis única» no es de uso continuo',
+      }),
+    ]);
+  });
+
+  it('PR-123 sin días ni «Uso continuo», el mensaje ofrece las dos salidas', () => {
+    expect(parse(line({ durationDays: undefined })).error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['items', 0, 'durationDays'],
+        message:
+          'Indique cuántos días dura el tratamiento, o marque «Uso continuo»',
+      }),
+    ]);
+  });
+});
+
 describe('recetar fuera del CNMB', () => {
   it('PR-110 una línea sin concepto del CNMB se admite sin justificación; si llega, viaja', () => {
     const outside = line({ conceptId: undefined, genericName: 'Amoxicilina' });
