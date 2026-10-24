@@ -441,7 +441,9 @@ function changeSaid(sentence: string): boolean {
 }
 
 /** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
-const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'evit', 'contraindic', 'cambi']; // prettier-ignore
+// Not «evit…»: «evitar el abrigo excesivo» is advice, no change of treatment
+// (validación del 24-10-2026, L08 y L10).
+const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi']; // prettier-ignore
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head

@@ -1206,6 +1206,9 @@ describe('lo que enseñó la validación con los guiones (AS-487, AS-488, 24-10-
     const text = 'Paracetamol 500 mg cada 8 horas por 3 días. Loratadina 10 mg, una tableta al día por 5 días. Tomar el paracetamol con alimentos y evitar productos antigripales de venta libre.'; // prettier-ignore
     const result = reading(text, [line('Paracetamol', 'Paracetamol 500 mg cada 8 horas por 3 días.'), line('Loratadina', 'Loratadina 10 mg, una tableta al día por 5 días.')]); // prettier-ignore
     expect(result.kept.map((each) => each.drug)).toEqual(['Paracetamol', 'Loratadina']); // prettier-ignore
+    // Advice to avoid something is no change of treatment (L08, L10).
+    const advice = 'Paracetamol 160 mg en 5 ml jarabe, 8 ml cada 6 horas si tiene fiebre. Se indica ingesta abundante de líquidos y evitar el abrigo excesivo durante la fiebre.'; // prettier-ignore
+    expect(reading(advice, [line('Paracetamol', 'Paracetamol 160 mg en 5 ml jarabe, 8 ml cada 6 horas si tiene fiebre.')]).kept).toHaveLength(1); // prettier-ignore
     // Control: a change said without naming another medicine still makes it ámbar.
     const alone = 'Loratadina 10 mg, una tableta al día por 5 días. Si no mejora, cambiamos de tratamiento.'; // prettier-ignore
     expect(reading(alone, [line('Loratadina', 'Loratadina 10 mg, una tableta al día por 5 días.')]).doubtful[0]).toMatchObject({ reason: 'said-after' }); // prettier-ignore
