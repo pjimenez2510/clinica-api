@@ -546,6 +546,7 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
         frequency: 'EVERY_8_HOURS',
         frequencyText: null,
         durationDays: 7,
+        continuousUse: false,
         quantity: 21,
         instructions: null,
       },
@@ -565,6 +566,7 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
       frequencyCode: 'EVERY_8_HOURS',
       frequencyText: 'Cada 8 horas',
       durationDays: 7,
+      continuousUse: false,
       quantity: 42,
     };
     const lookups: unknown[] = [];
@@ -614,7 +616,7 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
   });
 
   it('AS-074 nothing is linked unless every link can be: repeated ids or lines, or a line of another medicine', async () => {
-    const amoxicillinLine: PrescribedLine = { conceptId: 'c-amox', dosageFormCode: 'TABLET', concentration: '500 mg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'EVERY_8_HOURS', frequencyText: 'Cada 8 horas', durationDays: 7, quantity: 21 }; // prettier-ignore
+    const amoxicillinLine: PrescribedLine = { conceptId: 'c-amox', dosageFormCode: 'TABLET', concentration: '500 mg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'EVERY_8_HOURS', frequencyText: 'Cada 8 horas', durationDays: 7, continuousUse: false, quantity: 21 }; // prettier-ignore
     const { service, store } = await readWith({
       prescribingReader: prescribing({
         prescriptionLine: (_e, _p, line) =>
@@ -867,7 +869,7 @@ describe('PrescriptionProposalService — lo que no es seguro, en ámbar (AS-486
   });
 
   it('AS-490 a line in ámbar goes to the receta only with its own tap and the candidate chosen; the chosen one is what is linked', async () => {
-    const saved: PrescribedLine = { conceptId: 'c-levo', dosageFormCode: 'TABLET', concentration: '50 mcg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'ONCE_DAILY', frequencyText: '', durationDays: 30, quantity: 30 }; // prettier-ignore
+    const saved: PrescribedLine = { conceptId: 'c-levo', dosageFormCode: 'TABLET', concentration: '50 mcg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'ONCE_DAILY', frequencyText: '', durationDays: 30, continuousUse: false, quantity: 30 }; // prettier-ignore
     const reader = { ...cuadro(), prescriptionLine: () => Promise.resolve(saved), prescriptionAdvice: () => Promise.resolve({ warningSigns: '', nonPharmacologicalAdvice: '' }) }; // prettier-ignore
     const { service, store } = build({ reader: noisyNote(), prescribingReader: reader, llm: model({ lines: [MISHEARD], choices: [] }).client }); // prettier-ignore
     const [line] = (await service.read('enc-1', requester())).lines;

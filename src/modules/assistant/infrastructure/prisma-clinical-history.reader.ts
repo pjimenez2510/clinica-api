@@ -185,6 +185,8 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
             doseText: true,
             frequencyText: true,
             durationDays: true,
+            // AS-506. «Uso continuo»: running, with no end.
+            continuousUse: true,
           },
         },
       },

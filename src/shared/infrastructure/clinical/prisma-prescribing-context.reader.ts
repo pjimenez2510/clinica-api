@@ -138,6 +138,7 @@ export class PrismaPrescribingContextReader implements PrescribingContextReader 
       frequencyCode: item.frequencyCode,
       frequencyText: item.frequencyText,
       durationDays: item.durationDays,
+      continuousUse: item.continuousUse,
       quantity: item.quantity === null ? null : Number(item.quantity),
     };
   }

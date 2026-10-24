@@ -52,6 +52,8 @@ export interface PrescribedLine {
   frequencyCode: string | null;
   frequencyText: string;
   durationDays: number | null;
+  /** AS-504, PR-123. «Uso continuo» instead of days. */
+  continuousUse: boolean;
   quantity: number | null;
 }
 

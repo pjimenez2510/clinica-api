@@ -26,6 +26,8 @@ const fieldsSchema = z.object({
   frequency: code(FREQUENCY_CODES),
   frequencyText: z.string().nullable(),
   durationDays: z.number().int().nullable(),
+  /** AS-503, PR-123. «Uso continuo»: no days, and the quantity left to the physician. */
+  continuousUse: z.boolean(),
   quantity: z.number().nullable(),
 });
 

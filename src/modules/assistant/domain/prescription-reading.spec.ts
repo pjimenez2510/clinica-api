@@ -8,6 +8,7 @@ import {
   backedFields,
   canonicalLine,
   choosePresentation,
+  continuousUseSaid,
   chosenIsWritten,
   cnmbSearchName,
   cuadroStrength,
@@ -157,6 +158,120 @@ describe('the presentation (AS-066)', () => {
   });
 });
 
+describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
+  const LEVO = {
+    form: 'TABLET',
+    forms: ['TABLET'],
+    concentration: '50 mcg',
+    route: 'O - Oral',
+  };
+  const levothyroxine = (quote: string, overrides: Partial<BackedLine> = {}) =>
+    backed({
+      drug: 'Levotiroxina',
+      strength: '50 mcg',
+      durationDays: null,
+      frequency: 'ONCE_DAILY',
+      quote,
+      ...overrides,
+    });
+  const L13 =
+    'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo.';
+
+  it('AS-503 the L13 sentence «… de uso continuo» proposes «Uso continuo», no days and no quantity: never counted', () => {
+    const chosen = presentationFor(LEVO, { form: 'TABLET', strength: '50 mcg' }); // prettier-ignore
+    const { fields, unsaid } = proposedFields(levothyroxine(L13), chosen, L13);
+
+    expect(fields).toMatchObject({
+      doseAmount: 1,
+      frequency: 'ONCE_DAILY',
+      durationDays: null,
+      continuousUse: true,
+      quantity: null,
+    });
+    expect(unsaid).not.toContain('quantity');
+  });
+
+  it('AS-503 a figure of days said with «uso continuo» is neither the duration nor counted into a quantity', () => {
+    const quote = 'Levotiroxina 50 mcg, una tableta al día, de uso continuo, receta para 90 días.'; // prettier-ignore
+    const { fields } = proposedFields(levothyroxine(quote, { durationDays: 90 }), null, quote); // prettier-ignore
+
+    expect(fields).toMatchObject({ continuousUse: true, durationDays: null, quantity: null }); // prettier-ignore
+  });
+
+  it('AS-503 the closed list: each expression said of the treatment counts', () => {
+    for (const said of [
+      'de uso continuo',
+      'Uso continuo, no suspender',
+      'es de continuo',
+      'tratamiento continuo',
+      'de forma continua',
+      'de manera continua',
+      'de por vida',
+      'uso permanente',
+      'tratamiento permanente',
+      'de forma permanente',
+      'permanentemente',
+      'uso indefinido',
+      'por tiempo indefinido',
+      'indefinidamente',
+      'tratamiento crónico',
+      'de uso crónico',
+    ]) {
+      expect(continuousUseSaid(`Levotiroxina 50 mcg al día, ${said}.`), said).toBe(true); // prettier-ignore
+    }
+  });
+
+  it('AS-503 «continuar», «siga con», «mantener», a «dolor permanente» or a denied continuous use do not count', () => {
+    for (const said of [
+      'Continuar amoxicilina 500 mg cada 8 horas por 3 días más.',
+      'Siga con la levotiroxina de 50 microgramos, una tableta al día.',
+      'Mantener enalapril 10 mg al día.',
+      'Paracetamol 500 mg cada 8 horas si dolor permanente.',
+      'Ibuprofeno 400 mg cada 8 horas, no es de uso continuo.',
+      'Omeprazol 20 mg al día, sin uso continuo.',
+      'Ibuprofeno 400 mg, nunca de por vida.',
+    ]) {
+      expect(continuousUseSaid(said), said).toBe(false);
+    }
+  });
+
+  it('AS-503 L13 said aloud: «No es un tratamiento por unos días: es de continuo» counts', () => {
+    expect(continuousUseSaid('No es un tratamiento por unos días: es de continuo, no la suspenda.')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 the next sentence of the note says it of this medicine, or alone: it counts; of another, not', () => {
+    const own = 'Levotiroxina 50 mcg, una tableta al día en ayunas.';
+    const chosen = presentationFor(LEVO, { form: 'TABLET', strength: '50 mcg' }); // prettier-ignore
+    const marked = (next: string) =>
+      proposedFields(levothyroxine(own), chosen, `${own} ${next} Control en 3 meses.`).fields.continuousUse; // prettier-ignore
+
+    expect(marked('Es de uso continuo.')).toBe(true);
+    expect(marked('La levotiroxina es de uso continuo, no suspender.')).toBe(
+      true,
+    );
+    expect(marked('Enalapril 10 mg al día, de uso continuo.')).toBe(false);
+    expect(marked('Control en 3 meses.')).toBe(false);
+  });
+
+  it('AS-503 «Dosis única» is never of continuous use (PR-124)', () => {
+    const quote = 'Albendazol 400 mg dosis única, de uso continuo.';
+    const { fields } = proposedFields(
+      backed({ drug: 'Albendazol', strength: '400 mg', frequency: 'SINGLE_DOSE', durationDays: null, quote }), // prettier-ignore
+      null,
+      quote,
+    );
+
+    expect(fields.continuousUse).toBe(false);
+  });
+
+  it('AS-504 the canonical line carries the mark only when set: a line of days reads as before', () => {
+    const days = { form: 'TABLET', concentration: '500 mg', route: 'ORAL', doseAmount: 1, doseUnit: 'TABLET', frequency: 'EVERY_8_HOURS', frequencyText: null, durationDays: 7, continuousUse: false, quantity: 21 } as const; // prettier-ignore
+
+    expect(canonicalLine('c-1', days)).toBe('c-1 | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS | 7 | 21'); // prettier-ignore
+    expect(canonicalLine('c-1', { ...days, durationDays: null, continuousUse: true, quantity: 90 })).toBe('c-1 | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS |  | 90 | CONTINUOUS_USE'); // prettier-ignore
+  });
+});
+
 describe('what the system fills in, and marks (AS-067, AS-068)', () => {
   it('AS-067 amoxicillin 500 mg every 8 hours for 7 days: 21 tablets, the quantity and the route marked «Nadie lo dijo»', () => {
     const chosen = presentationFor(TABLET_500, { form: 'TABLET', strength: '500 mg' }); // prettier-ignore
@@ -171,6 +286,7 @@ describe('what the system fills in, and marks (AS-067, AS-068)', () => {
       frequency: 'EVERY_8_HOURS',
       frequencyText: null,
       durationDays: 7,
+      continuousUse: false,
       quantity: 21,
     });
     expect(unsaid).toEqual(['route', 'quantity']);

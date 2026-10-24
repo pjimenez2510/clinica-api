@@ -479,6 +479,41 @@ describe('la receta propuesta por HTTP (AS-063 a AS-077)', () => {
     expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: line!.id } })).status).toBe('ACCEPTED'); // prettier-ignore
   });
 
+  it('AS-503 AS-504 PR-123 «de uso continuo» is proposed with the mark, no days and no quantity; confirmed with it, and the receta takes the quantity the doctor writes', async () => {
+    await cnmb(
+      'H03AA01',
+      'Levotiroxina sódica',
+      ['dci:levotiroxina'],
+      [
+        { form: 'TABLET', forms: ['TABLET'], concentration: '50 mcg', label: 'Sólido oral', route: 'O - Oral' }, // prettier-ignore
+      ],
+    );
+    encounterId = (await attentionWithNote(doctor.practitionerId, { motivoConsulta: 'Control de tiroides', planTratamiento: 'Levotiroxina 50 mcg, una tableta una vez al día, de uso continuo. Control en tres meses.' })).id; // prettier-ignore
+
+    const [line] = await readLines();
+    expect(line).toMatchObject({
+      medicine: { code: 'H03AA01' },
+      fields: { concentration: '50 mcg', doseAmount: 1, frequency: 'ONCE_DAILY', durationDays: null, continuousUse: true, quantity: null }, // prettier-ignore
+    });
+    expect(line!.unsaid).not.toContain('quantity');
+
+    const [item] = ((await post(encounterId, '/confirm', doctor.token, { suggestionIds: [line!.id] }).expect(200)).body as { items: Record<string, unknown>[] }).items; // prettier-ignore
+    expect(item).toMatchObject({ continuousUse: true, durationDays: null, quantity: null }); // prettier-ignore
+    const codes = Object.fromEntries(Object.entries(item!).filter(([key, value]) => key !== 'suggestionId' && value !== null)); // prettier-ignore
+
+    // Without the quantity the receta refuses it (PR-030); the doctor writes 90.
+    const route = `/api/v1/encounters/${encounterId}/prescriptions`;
+    await request(app.getHttpServer()).post(route).set('Authorization', `Bearer ${doctor.token}`).send({ items: [codes] }).expect(422); // prettier-ignore
+    const composed = await request(app.getHttpServer()).post(route).set('Authorization', `Bearer ${doctor.token}`).send({ items: [{ ...codes, quantity: 90 }] }).expect(201); // prettier-ignore
+    const prescriptionId = (composed.body as { prescription: { id: string; items: { continuousUse: boolean }[] } }).prescription; // prettier-ignore
+    expect(prescriptionId.items[0]?.continuousUse).toBe(true);
+
+    // AS-504. The quantity was the doctor's: «con cambios», never «tal cual».
+    await post(encounterId, '/link', doctor.token, { prescriptionId: prescriptionId.id, lines: [{ suggestionId: line!.id, line: 1 }] }).expect(200); // prettier-ignore
+    const linked = await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: line!.id } }); // prettier-ignore
+    expect(linked.status).toBe('ACCEPTED_WITH_CHANGES');
+  });
+
   it('AS-466 the warning signs the note writes are proposed with their phrase, written by the receta’s route and linked «tal cual»', async () => {
     const warning = 'Regresar si la fiebre dura más de tres días.';
     encounterId = (await attentionWithNote(doctor.practitionerId, { ...NOTE, planTratamiento: `${NOTE.planTratamiento} ${warning}` })).id; // prettier-ignore

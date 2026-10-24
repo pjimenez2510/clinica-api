@@ -1332,7 +1332,55 @@ export interface ProposedFields {
   frequency: Frequency | null;
   frequencyText: string | null;
   durationDays: number | null;
+  /** AS-503, PR-123. «Uso continuo» instead of days; the quantity is never counted then. */
+  continuousUse: boolean;
   quantity: number | null;
+}
+
+/**
+ * AS-503. The expressions that say a treatment goes on with no end, whole
+ * (folded). A closed list, on purpose: «continuar la amoxicilina tres días
+ * más» is no chronic treatment, and «dolor permanente» does not speak of the
+ * medicine.
+ */
+const CONTINUOUS_USE =
+  /(?:^|[^\p{L}])(?:uso continuo|de continuo|tratamiento continuo|de (?:forma|manera) continua|de por vida|(?:uso|tratamiento) permanente|de (?:forma|manera) permanente|permanentemente|(?:uso|tiempo|tratamiento) indefinido|indefinidamente|(?:uso|tratamiento) cronico)(?=$|[^\p{L}])/gu;
+
+/** AS-503. Words that, earlier in the same clause, deny it: «no es de uso continuo». */
+const DENIES_CONTINUOUS = new Set(['no', 'sin', 'ni', 'nunca', 'tampoco']);
+
+/**
+ * AS-503. Whether a text says the treatment is of continuous use, with an
+ * expression of the closed list that nothing before it in its own clause
+ * denies. «No es un tratamiento por unos días: es de continuo» says it.
+ */
+export function continuousUseSaid(text: string): boolean {
+  const folded = foldText(text);
+  for (const match of folded.matchAll(CONTINUOUS_USE)) {
+    const before = folded.slice(0, match.index);
+    const clause = before.slice(Math.max(before.lastIndexOf(','), before.lastIndexOf(';'), before.lastIndexOf(':'), before.lastIndexOf('.')) + 1); // prettier-ignore
+    const words = clause.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!words.some((word) => DENIES_CONTINUOUS.has(word))) return true;
+  }
+  return false;
+}
+
+/**
+ * AS-503. The line's own sentence says it, or the next sentence of the note
+ * does — of this medicine, or of no medicine at all («Es de uso continuo.»).
+ */
+function continuousUseOf(line: BackedLine, note: string): boolean {
+  if (line.frequency === 'SINGLE_DOSE') return false;
+  if (continuousUseSaid(line.quote)) return true;
+  const own = sentencesIn(line.quote).at(-1);
+  if (own === undefined) return false;
+  const sentences = sentencesIn(note);
+  const at = sentences.findIndex((each) => foldText(each) === foldText(own));
+  const next = at >= 0 ? sentences[at + 1] : undefined;
+  if (next === undefined || !continuousUseSaid(next)) return false;
+  if (hasWord(next, headWord(line.drug))) return true;
+  // Alone: no figure and nothing but how it goes on (it names no medicine).
+  return !/\d/.test(next) && next.split(/\s+/).length <= 8;
 }
 
 /**
@@ -1424,9 +1472,13 @@ export function proposedFields(
     unsaid.push('dose');
   }
 
-  const quantity = doseByWeight
-    ? null
-    : totalOf(doseAmount, doseUnit, line.frequency, line.durationDays);
+  // AS-503. Of continuous use: no days, and the quantity to dispense is the
+  // physician's to write — never counted, never taken from a figure.
+  const continuousUse = continuousUseOf(line, note);
+  const quantity =
+    doseByWeight || continuousUse
+      ? null
+      : totalOf(doseAmount, doseUnit, line.frequency, line.durationDays);
   if (quantity !== null) unsaid.push('quantity');
 
   return {
@@ -1439,8 +1491,12 @@ export function proposedFields(
       frequency: line.frequency,
       // PR-102. A code or a text, never both.
       frequencyText: line.frequency === null ? line.frequencyText : null,
-      // PR-105. «Dosis única» does not last.
-      durationDays: line.frequency === 'SINGLE_DOSE' ? null : line.durationDays,
+      // PR-105. «Dosis única» does not last; PR-123, continuous use has no days.
+      durationDays:
+        line.frequency === 'SINGLE_DOSE' || continuousUse
+          ? null
+          : line.durationDays,
+      continuousUse,
       quantity,
     },
     unsaid,
@@ -1493,6 +1549,8 @@ export function canonicalLine(
     fields.frequency ?? (fields.frequencyText ?? '').trim(),
     figure(fields.durationDays),
     figure(fields.quantity),
+    // AS-504. Only when set, so a line of days reads as it always did.
+    ...(fields.continuousUse === true ? ['CONTINUOUS_USE'] : []),
   ].join(' | ');
 }
 
