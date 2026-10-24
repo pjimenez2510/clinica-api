@@ -2,6 +2,8 @@ import {
   foldText,
   locateQuote,
   locateSentence,
+  nextSentence,
+  saysAnythingNegative,
   sentencesIn,
 } from './problem-coding';
 
@@ -55,7 +57,9 @@ export type ExamDoubt =
   /** The model copied more than its sentence. */
   | 'copied-with-more'
   /** The model says it is only mentioned, and no rule says more. */
-  | 'mentioned';
+  | 'mentioned'
+  /** The next sentence of the note may take it back («Mejor no, está embarazada»). */
+  | 'said-after';
 
 /** P2. Where the sentence is: a section of the note, or a stretch of talk. */
 export type ExamOrigin =
@@ -72,6 +76,8 @@ export interface BackedExam extends ReadExam {
   doubt?: ExamDoubt | null;
   /** AS-492. Said not to be asked for: seen, never ordered from the proposal. */
   withdrawn?: boolean;
+  /** AS-492 (G2). What was said right after, when it makes it ámbar. */
+  after?: string | null;
 }
 
 /** AS-115. The words that name an exam, by place in the text shown: no text. */
@@ -139,7 +145,12 @@ const NOT_TODAY: readonly RegExp[] = [
 const NOT_REQUESTED: readonly RegExp[] = [
   /\bno (?:requiere|amerita|es necesari[oa]|hace falta|se (?:solicita|pide))\b/,
   /\bsin necesidad de\b/,
+  // Revisión clínica del 24-10-2026 (G2).
+  /\bno (?:vamos a |voy a |le voy a |se va a )?(?:pedir|pido|pedimos|solicitar|solicito|solicitamos|hacer|realizar)\b/,
+  /\bmejor no\b/,
 ];
+/** AS-492 (G2). Taken back in the exam's own clause. Folded stems. */
+const TAKEN_BACK = /\b(?:suspend|cancel|evit|descart|anul|quit)\p{L}*/u;
 
 /**
  * AS-465, AS-477. «…para realizarse unos días antes de la próxima cita»,
@@ -231,6 +242,9 @@ export function whyNotToday(
     ) // prettier-ignore
     .join('');
   if (NOT_REQUESTED.some((pattern) => pattern.test(today))) return 'not-asked';
+  // «Radiografía de tórax no, está embarazada»: its own words, then «no».
+  const name = foldText(named ?? quote);
+  if (name.length >= 3 && new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*,?\\s*no\\b`, 'u').test(folded)) return 'not-asked'; // prettier-ignore
   if (NOT_TODAY.some((pattern) => pattern.test(today))) return 'later';
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
@@ -247,6 +261,7 @@ export function whyNotToday(
   // drops the exam, forgiven only when its own clause asks for it today:
   // «Se solicita urocultivo, se valorará con el resultado» keeps it;
   // «Tomografía de tórax, se valorará según evolución» does not.
+  if (TAKEN_BACK.test(clause)) return 'not-asked';
   if (MAYBE_LATER.some((pattern) => pattern.test(folded)) && !ASKS_TODAY.test(clause)) return 'later'; // prettier-ignore
   return NOT_ASKED.some((pattern) => pattern.test(clause)) ? 'previous' : null;
 }
@@ -299,13 +314,25 @@ export function backedExams(input: {
   for (const exam of input.read) {
     if (!cleared.includes(foldText(exam.quote))) continue;
     const sure = exam.mentionedOnly === true ? null : sureExam(exam, input, talk); // prettier-ignore
-    if (sure) {
-      kept.push(sure);
+    const read = sure ?? doubtOf(exam, input, talk);
+    if (!read) continue;
+    // AS-492 (revisión clínica G2). What the note says right after.
+    const after = read.withdrawn || read.origin.kind !== 'note' ? null : nextSentence(read.quote, input.sections, read.origin.section); // prettier-ignore
+    if (after !== null && takesBack(after, read.requested)) {
+      if (
+        foldText(after).includes(foldText(read.requested)) &&
+        whyNotToday(after, read.requested, read.requested) === 'not-asked'
+      ) {
+        // prettier-ignore
+        withdrawn.push({ ...read, doubt: null, withdrawn: true, after });
+      } else {
+        doubtful.push({ ...read, doubt: 'said-after', after });
+      }
       continue;
     }
-    const doubt = doubtOf(exam, input, talk);
-    if (doubt?.withdrawn) withdrawn.push(doubt);
-    else if (doubt) doubtful.push(doubt);
+    if (read.withdrawn) withdrawn.push(read);
+    else if (sure) kept.push(sure);
+    else doubtful.push(read);
   }
 
   return {
@@ -314,6 +341,18 @@ export function backedExams(input: {
     withdrawn,
     dropped: input.read.length - kept.length - doubtful.length - withdrawn.length, // prettier-ignore
   };
+}
+
+/**
+ * AS-492 (revisión clínica G2). A sentence after an exam that may take it
+ * back: a negation, «mejor no», a change, a pregnancy. Folded.
+ */
+function takesBack(sentence: string, requested: string): boolean {
+  const folded = foldText(sentence);
+  if (/\b(?:mejor no|ya no|embaraz\p{L}*|alergi\p{L}*|alergic\p{L}*|cambi\p{L}*|en vez|en lugar)\b/u.test(folded)) return true; // prettier-ignore
+  if (TAKEN_BACK.test(folded)) return true;
+  // A negation of the exam itself, not of something else said after it.
+  return foldText(requested).length >= 3 && folded.includes(foldText(requested)) && saysAnythingNegative(sentence); // prettier-ignore
 }
 
 /**
@@ -501,6 +540,8 @@ export interface OrderProposal {
   doubt?: ExamDoubt | null;
   /** AS-492. Said not to be asked for: seen, never linked. */
   withdrawn?: boolean;
+  /** AS-492 (G2). The note's sentence right after, when it makes it ámbar. */
+  after?: string | null;
 }
 
 /**

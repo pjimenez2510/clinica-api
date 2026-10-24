@@ -32,8 +32,17 @@ const lineSchema = z.object({
   id: z.uuid(),
   /** AS-492. In ámbar, and why; null when sure. */
   doubt: z
-    .enum(['previous', 'later', 'negation', 'copied-with-more', 'mentioned'])
+    .enum([
+      'previous',
+      'later',
+      'negation',
+      'copied-with-more',
+      'mentioned',
+      'said-after',
+    ]) // prettier-ignore
     .nullable(),
+  /** AS-492 (revisión clínica G2). What was said right after, when it makes it ámbar. */
+  after: z.string().nullable(),
   /** AS-492. Said not to be asked for: seen, never linked. */
   withdrawn: z.boolean(),
   /** The note's or the conversation's own sentence (P2). */

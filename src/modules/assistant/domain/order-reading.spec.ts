@@ -499,3 +499,34 @@ describe('lo que la barrera quitaba se propone en ámbar, lo no pedido se ve (AS
     expect([control.doubtful.length, control.withdrawn.length, control.dropped]).toEqual([0, 0, 0]); // prettier-ignore
   });
 });
+
+describe('revisión clínica del 24-10-2026 (AS-492, G2)', () => {
+  const exam = (requested: string, quote: string) => ({ requested, quote, candidates: [1], mentionedOnly: null }); // prettier-ignore
+  const reading = (text: string, requested: string, quote = text) =>
+    backedExams({ read: [exam(requested, quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+
+  it('AS-492 G2 an exam cancelled, not to be asked or taken back in its clause is not ordered', () => {
+    for (const text of [
+      'No vamos a pedir radiografía de tórax por el embarazo.',
+      'Radiografía de tórax no, está embarazada.',
+      'Se suspende la radiografía de tórax.',
+      'Cancelar la radiografía de tórax.',
+      'Evitar radiografía de tórax por el embarazo.',
+      'No pido radiografía de tórax.',
+      'Mejor no pedir radiografía de tórax.',
+    ]) {
+      const result = reading(text, 'radiografía de tórax');
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toHaveLength(1);
+    }
+  });
+
+  it('AS-492 G2 the next sentence that may take it back makes it ámbar «Se dijo después»; a control stays sure', () => {
+    const text = 'Se solicita radiografía de tórax. Mejor no, está embarazada.';
+    const result = reading(text, 'radiografía de tórax', 'Se solicita radiografía de tórax.'); // prettier-ignore
+    expect(result.kept).toEqual([]);
+    expect(result.doubtful[0]).toMatchObject({ doubt: 'said-after', after: 'Mejor no, está embarazada.' }); // prettier-ignore
+    const control = 'Se solicita radiografía de tórax. Acudir en ayunas.';
+    expect(reading(control, 'radiografía de tórax', 'Se solicita radiografía de tórax.').kept).toHaveLength(1); // prettier-ignore
+  });
+});

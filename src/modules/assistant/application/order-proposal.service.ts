@@ -99,6 +99,8 @@ export interface ExamLineView {
   doubt: ExamDoubt | null;
   /** AS-492. Said not to be asked for: seen, never linked. */
   withdrawn: boolean;
+  /** AS-492 (G2). What was said right after, when it makes it ámbar. */
+  after: string | null;
   quote: string;
   origin: ExamOrigin;
   /** AS-115. Where the physician named the exam in `quote`. */
@@ -268,6 +270,7 @@ export class OrderProposalService {
         demo: this.demo,
         doubt: exam.doubt ?? null,
         withdrawn: exam.withdrawn === true,
+        after: exam.after ?? null,
       };
     });
 
@@ -445,6 +448,7 @@ export class OrderProposalService {
           id: suggestion.id,
           doubt: proposal.doubt ?? null,
           withdrawn: proposal.withdrawn === true,
+          after: proposal.after ?? null,
           // AS-106. Said aloud: read back from its stretch, never stored.
           quote,
           named:
