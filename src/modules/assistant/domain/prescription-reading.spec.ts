@@ -1429,3 +1429,26 @@ describe('segunda ronda de la revisión clínica (AS-487, AS-488, 24-10-2026)', 
     }
   });
 });
+
+describe('revalidación tras la segunda ronda (AS-488)', () => {
+  it('AS-488 a warning sign that names the medicine never withdraws it (L02, L08)', () => {
+    const line = (drug: string, quote: string) =>
+      read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+    for (const [first, rest, drug] of [
+      [
+        'Paracetamol 500 mg tabletas, una tableta cada 8 horas si tiene fiebre.',
+        'Dieta blanda. Acudir a emergencia si presenta fiebre persistente que no cede con paracetamol.',
+        'Paracetamol',
+      ],
+      [
+        'Amoxicilina 250 mg/5 ml suspensión, 7 ml cada 8 horas por 7 días.',
+        'Suspender amoxicilina y acudir enseguida si presenta signos de alergia como ronchas.',
+        'Amoxicilina',
+      ],
+    ] as const) {
+      const text = `${first} ${rest}`;
+      const result = backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+      expect(result.withdrawn, text).toEqual([]);
+    }
+  });
+});

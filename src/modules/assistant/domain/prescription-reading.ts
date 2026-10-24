@@ -541,6 +541,10 @@ function withdrawsInItsClause(
   return PRONOUN_WITHDRAWS.test(clause) || clause.split(/[^\p{L}]+/u).some((token) => WITHDRAWAL_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
 }
 
+/** A warning sign: when to come back or go to the emergency. Folded. */
+const WARNING_SAID =
+  /\b(?:acud\p{L}*|regres\p{L}*|vuelva|volver|emergencia\p{L}*|signos de alarma|si presenta|en caso de|consulte)\b/u;
+
 /** Words that say nothing of their own before a pronoun: «Mejor no, lo suspendemos». */
 const BARE_WORDS = new Set(['mejor', 'no', 'ah', 'eh', 'bueno', 'pues', 'entonces', 'espera', 'perdon', 'si', 'ya', 'mm', 'este', 'doctor', 'doctora', 'mire', 'oiga']); // prettier-ignore
 
@@ -663,6 +667,16 @@ function doubtOf(
     if (saidAfter !== null) break;
     const names = hasWord(after, naming.word);
     if (index > 0 && !names) continue;
+    // A warning sign that names it («Suspender amoxicilina y acudir si
+    // presenta ronchas», «fiebre que no cede con paracetamol») never
+    // withdraws it; right after the line it is ámbar, later it is nothing
+    // (revalidación de los guiones, L02 y L08).
+    const warning = WARNING_SAID.test(foldText(after));
+    if (warning && (index > 0 || !names)) continue;
+    if (warning) {
+      saidAfter = after;
+      continue;
+    }
     const others = otherMedicines.filter((head) => head !== '' && head !== naming.word && hasWord(after, head)); // prettier-ignore
     // Withdrawn only by a direct denial of it, a word that takes it off in its
     // clause, or a pronoun with nothing before it; any other word against it

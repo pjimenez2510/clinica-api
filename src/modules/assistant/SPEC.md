@@ -4621,6 +4621,17 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   la segunda oración siguiente cuenta cuando la nombra («… Mejor no la
   warfarina.»).
 
+  Segunda ronda (24-10-2026): cuentan también «reemplazar», «sustituir»,
+  «pasamos a», «omitir», «detener», «eliminar», «sácalo», «queda fuera»,
+  «ignora», «nada de» y «tampoco», y cualquier oración posterior de la
+  sección que nombre el medicamento; una que nombra y retira a OTRO
+  medicamento es de ese otro; un consejo con objeto propio («No consumir
+  café», «Niega alergias») no vuelve ámbar la línea; un signo de alarma que
+  nombra el medicamento («fiebre que no cede con paracetamol») nunca lo
+  retira: justo después lo deja en ámbar, más adelante no cuenta; y lo que
+  se inicia («Mejor paracetamol…», «rinitis alérgica», una suspensión en
+  una cláusula «si …») nunca queda retirado.
+
 - **AS-489** _(enmienda AS-063; `d2-lines-6`)_ — La lectura de la receta
   DEBERÁ pedir al modelo también los medicamentos que la nota nombra sin
   recetarlos hoy —suspendidos, retirados, descartados, que ya toma, a los
