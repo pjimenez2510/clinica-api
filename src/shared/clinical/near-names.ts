@@ -100,4 +100,6 @@ export const LOOK_ALIKE: ReadonlySet<string> = new Set([
   'metformina',
   'metronidazol',
   'insulina',
+  'rifamicina',
+  'rifampicina',
 ]);

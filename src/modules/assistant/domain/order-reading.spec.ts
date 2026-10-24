@@ -555,3 +555,34 @@ describe('pedir para descartar (AS-492)', () => {
     expect(result.kept).toHaveLength(1);
   });
 });
+
+describe('segunda ronda de la revisión clínica (AS-492, G-c, G-e)', () => {
+  const reading = (text: string) =>
+    backedExams({ read: [{ requested: 'radiografía de tórax', quote: 'Se solicita radiografía de tórax.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+
+  it('AS-492 G-c an exam taken back without its whole name, or replaced, is never sure', () => {
+    for (const second of [
+      'Cancela la radiografía.',
+      'Omitir la radiografía.',
+      'Quita la placa.',
+      'Bórrala.',
+      'Eso no, ya se la hizo la semana pasada.',
+      'Se cambia por resonancia magnética de cráneo.',
+      'Pensándolo bien, solo la biometría.',
+    ]) {
+      // prettier-ignore
+      expect(reading(`Se solicita radiografía de tórax. ${second}`).kept, second).toEqual([]); // prettier-ignore
+    }
+  });
+
+  it('AS-492 G-e what is said of the patient after it leaves it sure', () => {
+    for (const second of [
+      'Paciente no alérgica a medicamentos.',
+      'Embarazo de 10 semanas.',
+      'No consumir alimentos grasos.',
+    ]) {
+      // prettier-ignore
+      expect(reading(`Se solicita radiografía de tórax. ${second}`).kept, second).toHaveLength(1); // prettier-ignore
+    }
+  });
+});

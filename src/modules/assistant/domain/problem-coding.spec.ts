@@ -532,3 +532,48 @@ describe('validación tras la revisión clínica (AS-495, 24-10-2026)', () => {
     expect(result.withdrawn).toEqual([]);
   });
 });
+
+describe('segunda ronda de la revisión clínica (AS-495, G-d)', () => {
+  const reading = (text: string, problem: string, quote: string) =>
+    backedProblems({ named: [{ problem, quote, codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-495 G-d a ruling-out of another thing, across a comma or a «por», does not rule out the problem', () => {
+    for (const [text, problem, quote] of [
+      [
+        'No tiene fiebre, se diagnostica faringitis aguda.',
+        'Faringitis aguda',
+        'se diagnostica faringitis aguda',
+      ],
+      [
+        'No presenta disnea, impresiona bronquitis aguda.',
+        'Bronquitis aguda',
+        'impresiona bronquitis aguda',
+      ],
+      [
+        'Descartamos amoxicilina por alergia a la penicilina.',
+        'Alergia a la penicilina',
+        'alergia a la penicilina',
+      ],
+      [
+        'Se excluye amoxicilina por alergia a la penicilina.',
+        'Alergia a la penicilina',
+        'alergia a la penicilina',
+      ],
+      [
+        'Hipertensión arterial, no tiene adherencia al tratamiento.',
+        'Hipertensión arterial',
+        'Hipertensión arterial',
+      ],
+      [
+        'Dengue sin signos de alarma, NS1 positivo.',
+        'Dengue sin signos de alarma',
+        'Dengue sin signos de alarma',
+      ],
+    ] as const) {
+      expect(reading(text, problem, quote).withdrawn, text).toEqual([]);
+    }
+    // Control: ruled out where it is named.
+    expect(reading('No se trata de una neumonía.', 'Neumonía', 'neumonía').withdrawn).toHaveLength(1); // prettier-ignore
+    expect(reading('Niega diabetes.', 'Diabetes', 'diabetes').withdrawn).toHaveLength(1); // prettier-ignore
+  });
+});

@@ -63,18 +63,43 @@ function ruledOutWhereNamed(
   sentence: string,
   words: readonly string[],
 ): boolean {
-  const tokens = foldText(sentence)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
+  // Segunda ronda (G-d): only in its own clause —never across «,», «;»,
+  // «por» or «debido a»— and right before its name (articles aside), or
+  // right after it: «No tiene fiebre, se diagnostica faringitis» does not
+  // rule out the faringitis, nor «Descartamos amoxicilina por alergia…» the
+  // allergy.
+  const tokens = foldText(sentence).split(/([,;]|[^\p{L}\p{N}]+)/u).filter((token) => token.trim() !== ''); // prettier-ignore
   const isName = (token: string) =>
     words.some((word) => token.startsWith(word));
   const first = tokens.findIndex(isName);
   if (first < 0) return false;
   const last = tokens.findLastIndex(isName);
-  const before = tokens.slice(Math.max(0, first - 5), first).join(' ');
-  const after = tokens.slice(last + 1, last + 3).join(' ');
-  return RULED_OUT.test(before) || /^(?:\S+ )?(?:negativ|descartad|excluid)/u.test(after); // prettier-ignore
+  const before: string[] = [];
+  for (let at = first - 1; at >= 0; at -= 1) {
+    const token = tokens[at]!;
+    if (/^[,;]$/.test(token) || token === 'por' || token === 'debido') break;
+    before.unshift(token);
+  }
+  // A ruling-out left dangling before its name: «Se descarta, por clínica, neumonía».
+  const earlier = foldText(sentence).slice(0, foldText(sentence).search(new RegExp(`(?:^|[^\\p{L}])${tokens[first]!}`, 'u'))); // prettier-ignore
+  if (earlier.split(/[,;]/).slice(0, -1).some((clause) => /(?:descart\p{L}*|excluy\p{L}*|niega)\s*$/u.test(clause.trim()))) return true; // prettier-ignore
+  while (before.length > 0 && ARTICLES.has(before.at(-1)!)) before.pop();
+  const near = before.slice(-5).join(' ');
+  const after = tokens.slice(last + 1, last + 3);
+  return new RegExp(`(?:${RULED_OUT.source})$`, 'u').test(near) || NEGATIONS.has(before.at(-1) ?? '') || (after.length > 0 && !/^[,;]$/.test(after[0]!) && /^(?:negativ|descartad|excluid)/u.test(after[0]!)); // prettier-ignore
 }
+
+/** Articles between a ruling-out and the problem's name. Folded. */
+const ARTICLES = new Set([
+  'el',
+  'la',
+  'los',
+  'las',
+  'un',
+  'una',
+  'unos',
+  'unas',
+]);
 
 /** A problem whose phrase the note does contain, with the originals put back. */
 export interface BackedProblem {
@@ -442,7 +467,6 @@ export function backedProblems(input: {
     const plain = foldText(sentence).replace(/\bno (?:controlad|compensad|complicad)\p{L}*/gu, ' '); // prettier-ignore
     if (
       named.ruledOut === true ||
-      deniedBefore(plain, words) ||
       ruledOutWhereNamed(plain, nameWords(problem, words))
     ) {
       // prettier-ignore

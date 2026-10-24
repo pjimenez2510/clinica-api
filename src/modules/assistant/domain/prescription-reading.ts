@@ -427,13 +427,16 @@ const DOSE_LIMIT =
 const STANDS_FOR_IT = /^\s*(?:su|sus|ese|esa|eso|este|esta|esto|dicho|dicha|aine\p{L}*|antiinflamatori\p{L}*|analgesic\p{L}*|antibiotic\p{L}*|medicament\p{L}*)\b/u; // prettier-ignore
 
 /** AS-487. Denials of the receta besides AS-063's: «evitar el ibuprofeno». */
-const AVOIDED = new Set([...NOT_PRESCRIBED, 'evitar', 'evite', 'evitarlo', 'evitarla', 'evitarse']); // prettier-ignore
+// Revisión clínica, segunda ronda (G-a): «Nada de ibuprofeno», «Ibuprofeno tampoco».
+const AVOIDED = new Set([...NOT_PRESCRIBED, 'evitar', 'evite', 'evitarlo', 'evitarla', 'evitarse', 'nada', 'tampoco', 'ninguno', 'ninguna', 'omitir', 'omita', 'omite']); // prettier-ignore
 /**
  * AS-487 (revisión clínica del 24-10-2026, C3, G3). Words that take a
  * medicine off the receta, by their beginning. Folded. «sin interrumpir»
  * and its kind are taken out first (`withoutKeepTaking`).
  */
-const WITHDRAWAL_STEMS = ['suspend', 'retir', 'cancel', 'contraindic', 'descart', 'quit', 'borr', 'anul', 'descontinu', 'discontinu', 'interrump', 'prohib']; // prettier-ignore
+const WITHDRAWAL_STEMS = ['suspend', 'retir', 'cancel', 'contraindic', 'descart', 'quit', 'borr', 'anul', 'descontinu', 'discontinu', 'interrump', 'prohib', 'omit', 'deten', 'elimin', 'ignor']; // prettier-ignore
+/** Revisión clínica, segunda ronda (K2). Phrases that take it off. Folded. */
+const WITHDRAWAL_PHRASES = /\b(?:sac(?:alo|ala|ar(?:lo|la)?)|par(?:e|ar|amos) (?:el|la|los|las|con)|queda fuera|fuera de la receta)\b/u; // prettier-ignore
 /** «… lo suspendemos», «la cambiamos»: a pronoun for the medicine, taken off. Folded. */
 const PRONOUN_WITHDRAWS = /\b(?:lo|la|los|las|le)\s+(?:suspend|retir|cancel|quit|cambi|dej|borr|anul)\p{L}*/u; // prettier-ignore
 /**
@@ -442,7 +445,7 @@ const PRONOUN_WITHDRAWS = /\b(?:lo|la|los|las|le)\s+(?:suspend|retir|cancel|quit
  * allergy, a pregnancy. Never withdraws by itself: ámbar. Folded.
  */
 const WORTH_A_LOOK =
-  /\b(?:cambi\p{L}*|usaba|usaban|tomaba|tomaban|automedic\p{L}*|recetaron|receto otro|ronchas?|reaccion\p{L}*|alergi\p{L}*|alergic\p{L}*|embaraz\p{L}*|lactan\p{L}*|en lugar|en vez)\b/u; // prettier-ignore
+  /\b(?:cambi\p{L}*|reemplaz\p{L}*|sustitu\p{L}*|(?:pasamos|pasar|pasa|rotamos|rotar) a|en su (?:lugar|reemplazo)|mejor|usaba|usaban|tomaba|tomaban|automedic\p{L}*|recetaron|receto otro|ronchas?|reaccion\p{L}*|alergi\p{L}* a|alergic\p{L}* a|embarazada|lactan\p{L}*|en lugar|en vez)\b/u; // prettier-ignore
 /** A clause left dangling with a withdrawal and no object: «No dar, por la gastritis, ibuprofeno». */
 const DANGLING_WITHDRAWAL =
   /\b(?:no (?:dar|darle|tomar|usar|administrar|recetar|indicar)|suspend\p{L}*|retir\p{L}*|evit\p{L}*|descart\p{L}*|cancel\p{L}*|quit\p{L}*)\s*$/u; // prettier-ignore
@@ -499,17 +502,24 @@ function verdictOf(
   const own = at < 0 ? rest : clauses.slice(Math.max(at, 0)).join(',');
   const another = otherMedicines.some((head) => head !== '' && head !== word && hasWord(sentence, head)); // prettier-ignore
   if (deniedBefore(own, [word], AVOIDED)) return 'withdrawn';
+  // Segunda ronda (G-b): «Mejor paracetamol…» starts it; «rinitis alérgica»
+  // is no allergy to it; a withdrawal on a condition («si aparecen ronchas,
+  // suspender») is ámbar, never a withdrawal.
+  const conditional = own.split(/[,;]/).filter((clause) => /^\s*(?:si|en caso|ante|cuando)\b/u.test(clause)).join(','); // prettier-ignore
+  const unconditional = own.split(/[,;]/).filter((clause) => !/^\s*(?:si|en caso|ante|cuando)\b/u.test(clause)).join(',').replace(/\bmejor\b(?! no\b)/gu, ' ').replace(/\balergic[oa]s?\b(?! a\b)/gu, ' '); // prettier-ignore
   if (clauses.slice(0, Math.max(at, 0)).some((clause) => DANGLING_WITHDRAWAL.test(clause.trim()))) return 'withdrawn'; // prettier-ignore
-  const ownPlain = withoutKeepTaking(own);
+  const ownPlain = withoutKeepTaking(unconditional);
   const withdraws =
+    WITHDRAWAL_PHRASES.test(ownPlain) ||
     PRONOUN_WITHDRAWS.test(ownPlain) ||
     ownPlain
       .split(/[^\p{L}]+/u)
       .some((token) =>
         WITHDRAWAL_STEMS.some((stem) => token.startsWith(stem)),
       ) || // prettier-ignore
-    saysAnythingNegative(own, ['contraindic'], NOT_PRESCRIBED);
+    saysAnythingNegative(unconditional, ['contraindic'], NOT_PRESCRIBED);
   if (withdraws) return another ? 'doubt' : 'withdrawn';
+  if (conditional !== '' && saysAnythingNegative(conditional, ['contraindic'], NOT_PRESCRIBED)) return 'doubt'; // prettier-ignore
   if (lead !== '' && (saysAnythingNegative(lead, ['contraindic'], AVOIDED) || WORTH_A_LOOK.test(lead))) return 'doubt'; // prettier-ignore
   if (WORTH_A_LOOK.test(foldText(sentence))) return 'doubt';
   return null;
@@ -570,15 +580,17 @@ function changeSaid(sentence: string): boolean {
   // «No dar ibuprofeno por la gastritis»: a denial with its own object is
   // of that object, not of the line before.
   if (/^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?\p{L}{4,}/u.test(folded.replace(/^se /, ''))) return false; // prettier-ignore
-  if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b/.test(folded)) return true; // prettier-ignore
-  if (WORTH_A_LOOK.test(folded)) return true;
-  const advice = folded.replace(/\bevit\p{L}*/gu, ' ');
-  if (saysAnythingNegative(advice.replace(HARMLESS_NEGATIVES, ' '))) return true; // prettier-ignore
+  // A bare «no», said of what came before: «No, no, no.», «Ah no, espera».
+  if (/^(?:ah |eh |pero |bueno )?(?:mejor no|ya no|eso no|no)\s*(?:[,.;!]|$)/u.test(folded)) return true; // prettier-ignore
+  if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b|\bpensandolo bien\b|\b(?:es|son|soy|esta) alergic\p{L}*|\bembarazada\b/u.test(folded)) return true; // prettier-ignore
+  if (WORTH_A_LOOK.test(folded) || WITHDRAWAL_PHRASES.test(folded)) return true;
+  // Segunda ronda (G-e): a negation with an object of its own —«No consumir
+  // café», «Niega alergias», «No cargar peso»— is advice, not a change.
   return folded.split(/[^\p{L}]+/u).some((token) => CHANGE_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
 }
 
 /** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
-const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib']; // prettier-ignore
+const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib', 'reemplaz', 'sustitu', 'omit', 'deten', 'elimin', 'ignor']; // prettier-ignore
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head
@@ -642,30 +654,26 @@ function doubtOf(
   const others = parts.filter((_, at) => at !== own);
   const takenBack = others.find((part) => (hasWord(part, naming.word) && against(part, naming.word, otherMedicines)) || (!isHowItIsTaken(part, naming.word) && saysAnythingNegative(withoutHarmless(part, naming.word), ['contraindic'], NOT_PRESCRIBED))); // prettier-ignore
   if (takenBack) return withdrawn(takenBack);
-  // AS-488 (revisión clínica C1, C3). What was said right after —and the one
-  // after it, when that one names the medicine («… Mejor no la warfarina»).
-  const next = nextSentence(sentence, input.sections, section);
-  const later = next === null ? null : nextSentence(next, input.sections, section); // prettier-ignore
+  // AS-488 (revisión clínica C1, C3; segunda ronda K2). What was said right
+  // after, and any later sentence of the section that names it.
+  const following: string[] = [];
+  for (let at = nextSentence(sentence, input.sections, section); at !== null && following.length < 20; at = nextSentence(at, input.sections, section)) following.push(at); // prettier-ignore
   let saidAfter: string | null = null;
-  for (const [after, first] of [
-    [next, true],
-    [later, false],
-  ] as const) {
-    if (after === null || saidAfter !== null) continue;
+  for (const [index, after] of following.entries()) {
+    if (saidAfter !== null) break;
     const names = hasWord(after, naming.word);
-    if (!first && !names) continue;
-    const ofAnother = !names && otherMedicines.some((head) => head !== '' && head !== naming.word && hasWord(after, head)); // prettier-ignore
-    // Withdrawn only by a sentence that names it, or stands for it with
-    // nothing else named («Mejor no, lo suspendemos.»).
-    // Withdrawn only by a direct denial of it («Mejor no la warfarina»,
-    // «Suspender el ibuprofeno»), or a pronoun with nothing before it; any
-    // other word against it there is ámbar: «Evitar antigripales que
-    // contengan paracetamol» is of the antigripales (validación, L12).
+    if (index > 0 && !names) continue;
+    const others = otherMedicines.filter((head) => head !== '' && head !== naming.word && hasWord(after, head)); // prettier-ignore
+    // Withdrawn only by a direct denial of it, a word that takes it off in its
+    // clause, or a pronoun with nothing before it; any other word against it
+    // is ámbar: «Evitar antigripales que contengan paracetamol» (L12).
     if (names && (deniedBefore(withoutHarmless(after, naming.word), [naming.word], AVOIDED) || withdrawsInItsClause(after, naming.word, otherMedicines))) return withdrawn(after); // prettier-ignore
-    if (!names && !ofAnother && pronounOnly(after) && verdictOf(after, naming.word, otherMedicines) === 'withdrawn') return withdrawn(after); // prettier-ignore
-    if (!names && PRONOUN_WITHDRAWS.test(withoutKeepTaking(after)))
-      saidAfter = after;
-    if (names ? verdictOf(after, naming.word, otherMedicines) !== null || saysAnythingNegative(withoutAdvice(after, naming.word), ['contraindic'], NOT_PRESCRIBED) : changeSaid(after)) saidAfter = after; // prettier-ignore
+    if (!names && others.length === 0 && pronounOnly(after) && verdictOf(after, naming.word, otherMedicines) === 'withdrawn') return withdrawn(after); // prettier-ignore
+    // A sentence that withdraws another medicine it names is of that one
+    // («Quita el ibuprofeno» after the loratadina).
+    if (!names && others.some((head) => verdictOf(after, head, otherMedicines.filter((each) => each !== head)) === 'withdrawn')) continue; // prettier-ignore
+    if (!names && PRONOUN_WITHDRAWS.test(withoutKeepTaking(after))) saidAfter = after; // prettier-ignore
+    else if (names ? verdictOf(after, naming.word, otherMedicines) !== null || saysAnythingNegative(withoutAdvice(after, naming.word), ['contraindic'], NOT_PRESCRIBED) : changeSaid(after)) saidAfter = after; // prettier-ignore
   }
   const doubtInOwn = ownVerdict === 'doubt';
 

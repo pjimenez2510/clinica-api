@@ -353,12 +353,15 @@ export function backedExams(input: {
 function takesBack(sentence: string, requested: string): boolean {
   const folded = foldText(sentence);
   // Said of the line before, with no object of its own: «Mejor no, está
-  // embarazada», «No, espera», «En lugar de eso…».
-  if (/^(?:ah |eh |pero )?(?:mejor no|ya no|no)\s*(?:[,.;!]|$)/u.test(folded) || /\b(?:mejor no|ya no|en vez|en lugar)\b/u.test(folded)) return true; // prettier-ignore
-  if (/\b(?:embaraz\p{L}*|alergi\p{L}*|alergic\p{L}*)\b/u.test(folded)) return true; // prettier-ignore
-  // Of the exam itself: named, and negated or taken back.
-  const named = foldText(requested);
-  return named.length >= 3 && folded.includes(named) && (saysAnythingNegative(sentence) || TAKEN_BACK.test(folded)); // prettier-ignore
+  // embarazada», «No, espera», «Eso no, ya se la hizo», «En lugar de eso…».
+  if (/^(?:ah |eh |pero |bueno )?(?:mejor no|ya no|eso no|no)\s*(?:[,.;!]|$)/u.test(folded) || /\b(?:mejor no|ya no|eso no|en vez|en lugar|pensandolo bien|se cambia por|cambiamos por)\b/u.test(folded)) return true; // prettier-ignore
+  if (/\bembarazada\b|\b(?:es|son|esta) alergic\p{L}*/u.test(folded)) return true; // prettier-ignore
+  // Segunda ronda (G-c): a withdrawal said first, of it or of a pronoun —
+  // «Cancela la radiografía», «Quita la placa», «Bórrala», «Omitir…».
+  if (/^(?:se )?(?:cancel|omit|quit|borr|anul|suspend|elimin|sac)\p{L}*/u.test(folded)) return true; // prettier-ignore
+  // Of the exam itself: named (its first word is enough), and negated or taken back.
+  const first = foldText(requested).split(/\s+/)[0] ?? '';
+  return first.length >= 3 && new RegExp(`\\b${first}`, 'u').test(folded) && (saysAnythingNegative(sentence) || TAKEN_BACK.test(folded)); // prettier-ignore
 }
 
 /**

@@ -1336,3 +1336,96 @@ describe('validación tras la revisión clínica (AS-488, 24-10-2026)', () => {
     expect(result.kept.length + result.doubtful.length).toBe(1);
   });
 });
+
+describe('segunda ronda de la revisión clínica (AS-487, AS-488, 24-10-2026)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+  const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+  const where = (result: ReturnType<typeof reading>, heard: string) =>
+    result.kept.some((each) => fold(each.drug) === heard) ? 'kept' : result.withdrawn.some((each) => fold(each.heard) === heard) ? 'withdrawn' : result.doubtful.some((each) => fold(each.heard) === heard) ? 'doubtful' : 'dropped'; // prettier-ignore
+
+  it('AS-488 K1 a replacement said with any verb leaves neither in green', () => {
+    for (const second of [
+      'Reemplazar por losartán 50 mg al día.',
+      'Sustituir por losartán 50 mg al día.',
+      'Pasamos a losartán 50 mg al día.',
+      'Rotamos a losartán 50 mg al día.',
+      'Losartán 50 mg al día en su reemplazo.',
+    ]) {
+      // prettier-ignore
+      const first = 'Enalapril 10 mg al día.';
+      const text = `${first} ${second}`;
+      const result = reading(text, [
+        line('enalapril', first),
+        line('losartan', second),
+      ]);
+      expect(where(result, 'enalapril'), text).not.toBe('kept');
+      expect(where(result, 'losartan'), text).not.toBe('kept');
+    }
+  });
+
+  it('AS-487 AS-488 K2 «omitir», «detener», «eliminar», «sácalo», «queda fuera», «ignora», and a withdrawal at the end of the plan', () => {
+    for (const text of [
+      'Omitir ibuprofeno 400 mg cada 8 horas.',
+      'Se omite ibuprofeno 400 mg cada 8 horas.',
+    ]) {
+      expect(where(reading(text, [line('ibuprofeno', text)]), 'ibuprofeno'), text).toBe('withdrawn'); // prettier-ignore
+    }
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Pare el ibuprofeno.',
+      'Detener ibuprofeno.',
+      'Elimínalo de la receta.',
+      'Sácalo.',
+      'El ibuprofeno queda fuera.',
+      'Ignora lo anterior.',
+      'Omitir lo anterior.',
+    ]) {
+      // prettier-ignore
+      const text = `${first} ${second}`;
+      expect(where(reading(text, [line('ibuprofeno', first)]), 'ibuprofeno'), text).not.toBe('kept'); // prettier-ignore
+    }
+    const plan = 'Ibuprofeno 400 mg cada 8 horas por 3 días. Paracetamol 500 mg cada 8 horas. Loratadina 10 mg al día. Quita el ibuprofeno.'; // prettier-ignore
+    const result = reading(plan, [line('ibuprofeno', first), line('paracetamol', 'Paracetamol 500 mg cada 8 horas.'), line('loratadina', 'Loratadina 10 mg al día.')]); // prettier-ignore
+    expect(where(result, 'ibuprofeno')).not.toBe('kept');
+    expect(where(result, 'loratadina')).toBe('kept');
+  });
+
+  it('AS-487 G-a «Nada de ibuprofeno», «Ibuprofeno tampoco» withdraw it', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of ['Nada de ibuprofeno.', 'Ibuprofeno tampoco.']) {
+      expect(where(reading(`${first} ${second}`, [line('ibuprofeno', first)]), 'ibuprofeno'), second).toBe('withdrawn'); // prettier-ignore
+    }
+  });
+
+  it('AS-487 G-b what the physician starts is never «No se receta»: «Mejor paracetamol», «rinitis alérgica», a withdrawal on a condition', () => {
+    for (const [text, drug] of [
+      ['Mejor paracetamol 500 mg cada 8 horas.', 'paracetamol'],
+      ['Mejor losartán 50 mg al día por la tos.', 'losartan'],
+      ['Cetirizina 10 mg en la noche por rinitis alérgica.', 'cetirizina'],
+      [
+        'Amoxicilina 500 mg cada 8 horas por 7 días, si aparecen ronchas suspender y acudir.',
+        'amoxicilina',
+      ],
+    ] as const) {
+      expect(where(reading(text, [line(drug, text)]), drug), text).not.toBe('withdrawn'); // prettier-ignore
+    }
+  });
+
+  it('AS-488 G-e advice with its own object after a line leaves it green', () => {
+    const first = 'Omeprazol 20 mg en ayunas por 30 días.';
+    for (const second of [
+      'No consumir café, alcohol ni picantes.',
+      'No saltarse comidas.',
+      'Niega alergias.',
+      'No hay alergias conocidas.',
+      'No cargar peso.',
+      'Signos de alarma: fiebre que no cede.',
+    ]) {
+      // prettier-ignore
+      expect(where(reading(`${first} ${second}`, [line('omeprazol', first)]), 'omeprazol'), second).toBe('kept'); // prettier-ignore
+    }
+  });
+});
