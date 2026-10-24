@@ -2089,6 +2089,24 @@ export interface CatalogueRun {
  *
  * Nothing else is touched: no tax rate, payer, price list or other service.
  */
+/**
+ * BI-313. The seed's own laboratory and imaging services (creatinina,
+ * electrolitos, microalbuminuria…) with their ficha, as the catalogue
+ * writes them: a base seeded before them (the author's) gets them too, by
+ * the same create-only rule. One that exists by code is no news: not listed
+ * as skipped.
+ */
+export function baseExamsAsCatalogue(): CatalogueExam[] {
+  return SERVICES.filter(
+    (service) => service.kind === 'LAB_EXAM' || service.kind === 'IMAGING',
+  ).flatMap((service) => {
+    // prettier-ignore
+    const exam = EXAMS.find((each) => each.serviceCode === service.code);
+    if (!exam) return [];
+    return [{ code: service.code, name: service.name, kind: service.kind as 'LAB_EXAM' | 'IMAGING', taxSriCode: service.taxSriCode, selfPayAmount: service.selfPayAmount, form010Section: exam.form010Section, specimenType: exam.specimenType, patientPreparation: exam.patientPreparation, fastingHours: exam.fastingHours, turnaroundHours: exam.turnaroundHours, mspCode: exam.mspCode, analyteCodes: exam.analyteCodes }]; // prettier-ignore
+  });
+}
+
 async function writeCatalogue(
   tx: Client,
   priceListId: string,
@@ -2131,11 +2149,12 @@ async function writeCatalogue(
     return id;
   };
 
-  for (const exam of EXAM_CATALOGUE) {
+  const base = new Set(baseExamsAsCatalogue().map((exam) => exam.code));
+  for (const exam of [...baseExamsAsCatalogue(), ...EXAM_CATALOGUE]) {
     const byCode = await tx.$queryRaw<{ code: string }[]>`
       SELECT "code" FROM "service" WHERE "code" = ${exam.code}`;
     if (byCode[0]) {
-      run.skipped.push({ code: exam.code, reason: 'CODE', existing: byCode[0].code }); // prettier-ignore
+      if (!base.has(exam.code)) run.skipped.push({ code: exam.code, reason: 'CODE', existing: byCode[0].code }); // prettier-ignore
       continue;
     }
     // BI-278's own fold (`service_active_name_unique`), plus collapsed spaces,

@@ -388,6 +388,30 @@ describe('BI-313 db:seed:exam-catalogue solo crea lo que falta', () => {
     expect(await snapshot()).toEqual(after);
   });
 
+  it('BI-313 también crea los exámenes de la semilla que la base no tenía (creatinina, electrolitos, microalbuminuria), con su ficha', async () => {
+    await baseFromBefore();
+    const missing = [
+      'LAB-CREATININA',
+      'LAB-ELECTROLITOS',
+      'LAB-MICROALBUMINURIA',
+    ];
+    const ids = (await prisma.service.findMany({ where: { code: { in: missing } }, select: { id: true } })).map((row) => row.id); // prettier-ignore
+    await prisma.serviceExamAnalyte.deleteMany({ where: { serviceId: { in: ids } } }); // prettier-ignore
+    await prisma.serviceExam.deleteMany({ where: { serviceId: { in: ids } } });
+    await prisma.price.deleteMany({ where: { serviceId: { in: ids } } });
+    await prisma.service.deleteMany({ where: { id: { in: ids } } });
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    const run = await seedExamCatalogueOnly(prisma);
+
+    expect(run.created.services).toBe(EXAM_CATALOGUE.length + missing.length);
+    const electrolytes = await examOf('LAB-ELECTROLITOS');
+    expect(electrolytes!.analytes.map((link) => link.analyteDefinition.code)).toEqual(['SODIO', 'POTASIO', 'CLORO']); // prettier-ignore
+    expect(electrolytes!.service.prices).toHaveLength(1);
+    // Control: what the base had (the TSH) is not listed nor touched.
+    expect(run.skipped.map((each) => each.code)).not.toContain('LAB-TSH');
+  });
+
   it('BI-313 sin la lista PARTICULAR o sin el IVA 0% se detiene sin escribir nada', async () => {
     await expect(seedExamCatalogueOnly(prisma)).rejects.toThrow(
       /PARTICULAR|IVA 0/,
