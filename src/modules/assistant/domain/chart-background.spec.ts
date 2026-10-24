@@ -639,6 +639,9 @@ describe('AS-497 what the rule does not fully back is proposed in ámbar, and wh
     expect(denied.doubtful.map((each) => each.kind)).toEqual([
       'chart-no-allergy',
     ]);
+    // Revisión clínica: a backed «sin alergias» beside an allergy in ámbar is not sure either.
+    const besideAmber = reading(['¿Alergias?', 'No.', '¿Es alérgica a algún medicamento? Sí, me salieron ronchas con la amoxi.'], { noKnownAllergies: { source: 'L2' }, ...allergy('Amoxicilina', 'L3') }); // prettier-ignore
+    expect(besideAmber.kept).toEqual([]);
     // Positive control: the backed one is kept, registrable, as before.
     expect(reading(['¿Alergias?', 'No.'], { noKnownAllergies: { source: 'L2' } }).kept).toEqual([{ kind: 'chart-no-allergy', text: 'Sin alergias conocidas', fromMs: 0, toMs: 9_000 }]); // prettier-ignore
   });

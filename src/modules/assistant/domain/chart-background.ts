@@ -697,7 +697,13 @@ export function backedChart(input: {
     const line = lineOf(none.source, input.markers);
     const question = line ? lineAt(none.source, -1, input.markers) : null;
     const backing = line ? noAllergyBacking(line, question, [lineAt(none.source, 1, input.markers), lineAt(none.source, 2, input.markers)]) : null; // prettier-ignore
-    if (line && backing !== null && allergies.length === 0) {
+    // Revisión clínica: never sure beside an allergy in ámbar of the same reading.
+    if (
+      line &&
+      backing !== null &&
+      allergies.length === 0 &&
+      allergiesInDoubt === 0
+    ) {
       // AS-389. A bare answer is read with its question: the quote shows both.
       keep({ kind: 'chart-no-allergy', text: NO_KNOWN_ALLERGIES, fromMs: backing === 'answer-before' ? question!.startMs : line.startMs, toMs: line.endMs }); // prettier-ignore
     } else if (!line || allergies.length > 0 || allergiesInDoubt > 0) {
