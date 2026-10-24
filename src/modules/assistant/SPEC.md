@@ -844,7 +844,7 @@ una nota con «Legotiroxina de 50 gramos, una tableta al día» propone
 «¿Levotiroxina?» en ámbar sin concentración; «Se suspende el ibuprofeno» se
 ve como «No se receta» sin «Añadir»; un examen «previo» o fuera del
 catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
-**Cubre:** AS-486 a AS-501.
+**Cubre:** AS-486 a AS-502.
 **Solo interfaz:** AS-491, AS-494, AS-496, AS-498 y AS-500: la mitad visible de lo que el servidor ya marca.
 
 ## Criterios de éxito
@@ -4577,7 +4577,10 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   `doubt.after`), `negative-in-sentence` (la oración dice algo negativo
   fuera de la cláusula del medicamento: «Paracetamol 500 mg cada 8 horas si
   no cede la fiebre»), `keep-taking` (la nota solo dice que siga con él:
-  «Continuar con losartán 50 mg»). SI la negación o la retirada está en la
+  «Continuar con losartán 50 mg»); un límite de la dosis dicho del propio
+  medicamento («No administrar paracetamol más seguido que cada 6 horas»)
+  también es ámbar, no retirada (validación del 24-10-2026, L08 con ruido).
+  SI la negación o la retirada está en la
   cláusula del medicamento (AS-476: «Se suspende ibuprofeno», «No dar
   ibuprofeno», «Ibuprofeno 400 mg: no», «ya toma losartán», «alérgico a la
   penicilina»), ENTONCES DEBERÁ proponerse como **no para recetar**
@@ -4589,7 +4592,10 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   (`said-after`) con esa oración en `doubt.after` («Se dijo después: …»);
   SI esa oración lo niega o lo retira en su cláusula («Mejor no, suspender
   el ibuprofeno por la gastritis.»), ENTONCES la línea DEBERÁ ser **no para
-  recetar** (`withdrawn: true`), con las dos oraciones a la vista.
+  recetar** (`withdrawn: true`), con las dos oraciones a la vista. Una
+  oración siguiente que no la nombra y habla de otro medicamento de la misma
+  lectura («Tomar el paracetamol con alimentos…» tras la loratadina) es de
+  ese otro, no de esta línea (validación del 24-10-2026, L12).
 
 - **AS-489** _(enmienda AS-063; `d2-lines-6`)_ — La lectura de la receta
   DEBERÁ pedir al modelo también los medicamentos que la nota nombra sin
@@ -4697,6 +4703,16 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   ejerciten cada ámbar (medicamento mal oído, examen fuera del catálogo,
   retirada en la oración siguiente, unidad imposible, examen nuevo del
   catálogo).
+
+- **AS-502** _(enmienda AS-086; `c2-draft-9`)_ — La instrucción del
+  borrador DEBERÁ pedir que lo que el médico suspende, retira o descarta se
+  escriba en el plan de tratamiento, en su propia frase y con sus palabras
+  («Se suspende el ibuprofeno por la gastritis.», «Se descarta hernia
+  discal.»), aunque se haya dicho de pasada o después de indicarlo: sin eso,
+  la receta y los problemas no lo ven (AS-488, AS-489, AS-495).
+
+  > Validación del 24-10-2026 (caso L90): el borrador omitía «Mejor no,
+  > suspendamos el ibuprofeno» y «Se descarta hernia discal».
 
 ---
 

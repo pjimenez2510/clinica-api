@@ -299,9 +299,11 @@ export function backedLines(input: {
   const kept: BackedLine[] = [];
   const doubtful: DoubtfulLine[] = [];
   const withdrawn: WithdrawnLine[] = [];
+  // AS-488. The other medicines of the reading: a sentence of theirs is theirs.
+  const heads = input.read.map((line) => headWord(input.restore(line.drug)));
   input.read.forEach((line, at) => {
     const sureLine = sure[at];
-    const verdict = doubtOf(line, sureLine ?? null, input, note);
+    const verdict = doubtOf(line, sureLine ?? null, input, note, heads.filter((_, other) => other !== at)); // prettier-ignore
     if (verdict === null) return;
     if (verdict.kind === 'kept') kept.push(sureLine!);
     else if (verdict.kind === 'doubtful') doubtful.push(verdict.line);
@@ -410,7 +412,7 @@ export interface WithdrawnLine {
  * something. A closed list: anything else negative withdraws. Folded.
  */
 const HARMLESS_NEGATIVES =
-  /\bsi no\b|\b(?:no|sin) (?:mas de|exceder\p{L}*|superar\p{L}*|pasar de)\b|\bevit\p{L}* (?!(?:el|la|los|las|tomar\p{L}*|usar|dar)\b)\p{L}+|\bsin\b(?! (?:(?:la|lo|las|los|le|se) )?(?:suspend|interrump|olvid|dej|falta))/gu;
+  /\bno (?:administrar|dar|tomar|usar)\b[^.;]*?\bmas (?:seguido|frecuente\p{L}*) que\b|\bsi no\b|\b(?:no|sin) (?:mas de|exceder\p{L}*|superar\p{L}*|pasar de)\b|\bevit\p{L}* (?!(?:el|la|los|las|tomar\p{L}*|usar|dar)\b)\p{L}+|\bsin\b(?! (?:(?:la|lo|las|los|le|se) )?(?:suspend|interrump|olvid|dej|falta))/gu;
 
 /** AS-487. Denials of the receta besides AS-063's: «evitar el ibuprofeno». */
 const AVOIDED = new Set([...NOT_PRESCRIBED, 'evitar', 'evite', 'evitarlo', 'evitarla', 'evitarse']); // prettier-ignore
@@ -477,6 +479,8 @@ function doubtOf(
     restore: (text: string) => string;
   },
   note: string,
+  /** AS-488. The head words of the other medicines read. */
+  otherMedicines: readonly string[] = [],
 ):
   | { kind: 'kept' }
   | { kind: 'doubtful'; line: DoubtfulLine }
@@ -504,7 +508,8 @@ function doubtOf(
   const next = nextSentence(sentence, input.sections, section);
   const nextNames = next !== null && (hasWord(next, naming.word) || /\b(?:lo|la|los|las)\s+(?:suspend|retir|cancel|quit|cambi|dej)/.test(foldText(next))); // prettier-ignore
   if (next !== null && nextNames && against(next, naming.word)) return withdrawn(next); // prettier-ignore
-  const saidAfter = next !== null && (nextNames ? saysAnythingNegative(next, ['contraindic'], NOT_PRESCRIBED) : changeSaid(next)); // prettier-ignore
+  const ofAnother = next !== null && !nextNames && otherMedicines.some((head) => head !== naming.word && hasWord(next, head)); // prettier-ignore
+  const saidAfter = next !== null && !ofAnother && (nextNames ? saysAnythingNegative(next, ['contraindic'], NOT_PRESCRIBED) : changeSaid(next)); // prettier-ignore
 
   if (sure && !saidAfter && !naming.renamed) return { kind: 'kept' };
   const restored: ReadLine = {
