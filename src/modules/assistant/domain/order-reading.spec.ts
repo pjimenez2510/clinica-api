@@ -81,7 +81,9 @@ describe('the sentence that asks for an exam (AS-103)', () => {
       const note = plan(text);
       const backed = backedExams({ read: [read(quote)], cleared: text, sections: note, transcript: [], restore: (t) => t }); // prettier-ignore
       expect(backed.kept, text).toEqual([]);
-      expect(backed.dropped, text).toBe(1);
+      // AS-492. Not lost: seen in ámbar (or as not asked for), with its sentence.
+      expect(backed.dropped, text).toBe(0);
+      expect([...backed.doubtful, ...backed.withdrawn].map((each) => each.quote), text).toEqual([text]); // prettier-ignore
     }
     // Positive control: asked for, the same words back a line.
     const asked = 'Se pide radiografía de tórax de control.';
@@ -198,7 +200,9 @@ describe('the sentence that asks for an exam (AS-103)', () => {
         backed.kept.map((each) => each.quote),
         text,
       ).toHaveLength(1);
-      expect(backed.dropped, text).toBe(1);
+      // AS-492. The one left for later is seen in ámbar, not dropped.
+      expect(backed.dropped, text).toBe(0);
+      expect(backed.doubtful.map((each) => each.doubt), text).toEqual(['later']); // prettier-ignore
     }
   });
 
@@ -440,5 +444,58 @@ describe('the words that name each exam (AS-115)', () => {
       restore: (t) => t,
     });
     expect(backed.kept[0]!.named).toEqual({ start: 19, length: 19 });
+  });
+});
+
+describe('lo que la barrera quitaba se propone en ámbar, lo no pedido se ve (AS-492, D-293)', () => {
+  const exam = (requested: string, quote: string, mentionedOnly: boolean | null = null) => ({ requested, quote, candidates: [1], mentionedOnly }); // prettier-ignore
+  const reading = (text: string, exams: ReturnType<typeof exam>[]) =>
+    backedExams({ read: exams, cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+
+  it('AS-492 a past exam, one for later or on a condition, and one after a negation are proposed in ámbar with their reason', () => {
+    const cases: [string, string, string][] = [
+      ['Biometría hemática previa normal.', 'Biometría hemática', 'previous'],
+      ['Trae EMO normal de hace dos semanas.', 'EMO normal', 'previous'],
+      ['Se solicita TSH previo a la cita porque está cansada.', 'TSH', 'previous'],
+      ['Tomografía de tórax, se valorará según evolución.', 'Tomografía de tórax', 'later'],
+      ['Si persiste la fiebre, radiografía de tórax.', 'radiografía de tórax', 'later'],
+      ['Ecografía abdominal en el próximo control.', 'Ecografía abdominal', 'later'],
+    ]; // prettier-ignore
+    // The model copied only what follows the negation: «sin» governs it.
+    cases.push(['Sin fiebre, solicito biometría hemática.', 'biometría hemática', 'negation']); // prettier-ignore
+    for (const [text, requested, doubt] of cases) {
+      const quote = doubt === 'negation' ? 'solicito biometría hemática' : text;
+      const result = reading(text, [exam(requested, quote)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toEqual([]);
+      expect(result.doubtful[0], text).toMatchObject({ doubt, quote: text, origin: { kind: 'note', section: 'planTratamiento' } }); // prettier-ignore
+    }
+  });
+
+  it('AS-492 a copy of two sentences is in ámbar by the sentence that names the exam; one the model marks as only mentioned too', () => {
+    const copied = reading('Dolor lumbar de tres días. Se solicita EMO.', [exam('EMO', 'Dolor lumbar de tres días. Se solicita EMO.')]); // prettier-ignore
+    expect(copied.doubtful[0]).toMatchObject({ doubt: 'copied-with-more', quote: 'Se solicita EMO.' }); // prettier-ignore
+    const mentioned = reading('Se solicita EMO de control.', [exam('EMO', 'Se solicita EMO de control.', true)]); // prettier-ignore
+    expect(mentioned.kept).toEqual([]);
+    expect(mentioned.doubtful[0]).toMatchObject({ doubt: 'mentioned' });
+  });
+
+  it('AS-492 one the sentence says is not asked for is seen as not ordered; a control asked for today stays sure', () => {
+    for (const text of [
+      'No requiere radiografía de tórax.',
+      'No se solicita EMO por ahora.',
+      'Sin necesidad de ecografía abdominal.',
+    ]) {
+      const requested = /radiografía de tórax|EMO|ecografía abdominal/.exec(
+        text,
+      )![0];
+      const result = reading(text, [exam(requested, text)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful, text).toEqual([]);
+      expect(result.withdrawn[0], text).toMatchObject({ quote: text, withdrawn: true }); // prettier-ignore
+    }
+    const control = reading('Se solicita TSH de control.', [exam('TSH', 'Se solicita TSH de control.')]); // prettier-ignore
+    expect(control.kept).toHaveLength(1);
+    expect([control.doubtful.length, control.withdrawn.length, control.dropped]).toEqual([0, 0, 0]); // prettier-ignore
   });
 });

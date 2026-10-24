@@ -1,4 +1,9 @@
-import { foldText, locateQuote } from './problem-coding';
+import {
+  foldText,
+  locateQuote,
+  locateSentence,
+  sentencesIn,
+} from './problem-coding';
 
 /**
  * AS-103 to AS-107, AS-109. The rules of «Proponer exámenes» that need no
@@ -32,7 +37,25 @@ export interface ReadExam {
   quote: string;
   /** Numbers of the catalogue offered, 1-based. */
   candidates: readonly number[];
+  /**
+   * AS-492 (`d3-exams-3`). The model says the consultation only mentions it
+   * (a result brought, one done, one for later). Absent before D-293.
+   */
+  mentionedOnly?: boolean | null;
 }
+
+/** AS-492. Why an exam heard is not sure to be asked for today. */
+export type ExamDoubt =
+  /** A result told, or an exam already done or brought. */
+  | 'previous'
+  /** For later, on a condition, or «se valorará». */
+  | 'later'
+  /** A negation right before its words that does not say it is not asked. */
+  | 'negation'
+  /** The model copied more than its sentence. */
+  | 'copied-with-more'
+  /** The model says it is only mentioned, and no rule says more. */
+  | 'mentioned';
 
 /** P2. Where the sentence is: a section of the note, or a stretch of talk. */
 export type ExamOrigin =
@@ -45,6 +68,10 @@ export interface BackedExam extends ReadExam {
   origin: ExamOrigin;
   /** Where the words that name the exam are in the text shown (`shownText`). */
   named: NamedSpan | null;
+  /** AS-492. In ámbar, and why; absent when sure. */
+  doubt?: ExamDoubt | null;
+  /** AS-492. Said not to be asked for: seen, never ordered from the proposal. */
+  withdrawn?: boolean;
 }
 
 /** AS-115. The words that name an exam, by place in the text shown: no text. */
@@ -107,6 +134,9 @@ const NOT_TODAY: readonly RegExp[] = [
   /\b(?:proxima|proximo|siguiente) (?:consulta|cita|visita)\b/,
   /\bde ser necesario\b/,
   /\ben caso de\b/,
+];
+/** AS-103, AS-492. The sentence says the exam is not asked for. Folded. */
+const NOT_REQUESTED: readonly RegExp[] = [
   /\bno (?:requiere|amerita|es necesari[oa]|hace falta|se (?:solicita|pide))\b/,
   /\bsin necesidad de\b/,
 ];
@@ -169,6 +199,20 @@ export function deniedIn(
    */
   named?: string,
 ): boolean {
+  return whyNotToday(sentence, quote, named) !== null;
+}
+
+/**
+ * AS-103, AS-492. Why the sentence says the exam is not asked for today:
+ * it says so (`not-asked`), it leaves it for later or on a condition
+ * (`later`), or it tells a result or a past exam (`previous`); null when it
+ * asks for it today.
+ */
+export function whyNotToday(
+  sentence: string,
+  quote: string,
+  named?: string,
+): 'not-asked' | 'later' | 'previous' | null {
   const folded = foldText(sentence);
   // AS-465. «antes de la próxima cita» is today's only when the sentence
   // asks for it.
@@ -186,7 +230,8 @@ export function deniedIn(
         : clause,
     ) // prettier-ignore
     .join('');
-  if (NOT_TODAY.some((pattern) => pattern.test(today))) return true;
+  if (NOT_REQUESTED.some((pattern) => pattern.test(today))) return 'not-asked';
+  if (NOT_TODAY.some((pattern) => pattern.test(today))) return 'later';
   const focus = [named, quote]
     .map((words) => (words ? foldText(words) : ''))
     .find((words) => words.length >= 3 && today.includes(words));
@@ -202,8 +247,8 @@ export function deniedIn(
   // drops the exam, forgiven only when its own clause asks for it today:
   // «Se solicita urocultivo, se valorará con el resultado» keeps it;
   // «Tomografía de tórax, se valorará según evolución» does not.
-  if (MAYBE_LATER.some((pattern) => pattern.test(folded)) && !ASKS_TODAY.test(clause)) return true; // prettier-ignore
-  return NOT_ASKED.some((pattern) => pattern.test(clause));
+  if (MAYBE_LATER.some((pattern) => pattern.test(folded)) && !ASKS_TODAY.test(clause)) return 'later'; // prettier-ignore
+  return NOT_ASKED.some((pattern) => pattern.test(clause)) ? 'previous' : null;
 }
 
 /** The note's sentence, or the conversation's, that holds the phrase and asks. */
@@ -237,36 +282,129 @@ export function backedExams(input: {
   sections: readonly { key: string; text: string }[];
   transcript: readonly SpokenSegment[];
   restore: (text: string) => string;
-}): { kept: BackedExam[]; dropped: number } {
+}): {
+  kept: BackedExam[];
+  /** AS-492. Said, but not sure to be asked for today: ámbar, with why. */
+  doubtful: BackedExam[];
+  /** AS-492. Said not to be asked for: seen, never ordered. */
+  withdrawn: BackedExam[];
+  dropped: number;
+} {
   const cleared = foldText(input.cleared);
   const talk = talkOf(input.transcript);
   const kept: BackedExam[] = [];
+  const doubtful: BackedExam[] = [];
+  const withdrawn: BackedExam[] = [];
 
   for (const exam of input.read) {
     if (!cleared.includes(foldText(exam.quote))) continue;
+    const sure = exam.mentionedOnly === true ? null : sureExam(exam, input, talk); // prettier-ignore
+    if (sure) {
+      kept.push(sure);
+      continue;
+    }
+    const doubt = doubtOf(exam, input, talk);
+    if (doubt?.withdrawn) withdrawn.push(doubt);
+    else if (doubt) doubtful.push(doubt);
+  }
+
+  return {
+    kept,
+    doubtful,
+    withdrawn,
+    dropped: input.read.length - kept.length - doubtful.length - withdrawn.length, // prettier-ignore
+  };
+}
+
+/**
+ * AS-492. An exam the rule of AS-103 does not believe, judged by the
+ * sentence that names it —in the note first, then in the conversation—:
+ * not asked for (withdrawn), or in ámbar with why; null when no sentence
+ * names it (dropped, and counted).
+ */
+function doubtOf(
+  exam: ReadExam,
+  input: {
+    sections: readonly { key: string; text: string }[];
+    transcript: readonly SpokenSegment[];
+    restore: (text: string) => string;
+  },
+  talk: { key: string; text: string }[],
+): BackedExam | null {
+  const quote = input.restore(exam.quote).trim();
+  const requested = input.restore(exam.requested).trim();
+  const parts = sentencesIn(quote);
+  const own =
+    parts.find((part) => foldText(part).includes(foldText(requested))) ??
+    (parts.length === 1 ? parts[0] : undefined);
+  if (!own) return null;
+  const inNote = locateSentence(own, input.sections);
+  const located = inNote ?? locateSentence(own, talk);
+  if (!located) return null;
+  const origin: ExamOrigin | null = inNote
+    ? { kind: 'note', section: inNote.section }
+    : stretchOf(own, input.transcript);
+  if (!origin) return null;
+  const why = whyNotToday(located.sentence, own, requested);
+  const where = inNote ? input.sections : talk;
+  const doubt: ExamDoubt | null =
+    why === 'later' || why === 'previous'
+      ? why
+      : locateQuote(own, where) === null
+        ? 'negation'
+        : parts.length > 1
+          ? 'copied-with-more'
+          : exam.mentionedOnly === true
+            ? 'mentioned'
+            : null;
+  if (why !== 'not-asked' && doubt === null) return null;
+  const shown =
+    origin.kind === 'note'
+      ? located.sentence
+      : spokenIn(origin, input.transcript);
+  return {
+    requested,
+    quote: located.sentence,
+    candidates: exam.candidates,
+    origin,
+    named: spanIn(shown, requested),
+    doubt: why === 'not-asked' ? null : doubt,
+    withdrawn: why === 'not-asked',
+  };
+}
+
+/** AS-103. The exam as the rule believes it, or null. */
+function sureExam(
+  exam: ReadExam,
+  input: {
+    sections: readonly { key: string; text: string }[];
+    transcript: readonly SpokenSegment[];
+    restore: (text: string) => string;
+  },
+  talk: { key: string; text: string }[],
+): BackedExam | null {
+  {
     const quote = input.restore(exam.quote).trim();
     const requested = input.restore(exam.requested).trim();
     const inNote = locatedAsking(quote, input.sections, requested);
     const located = inNote ?? locatedAsking(quote, talk, requested);
-    if (!located) continue;
+    if (!located) return null;
     const origin: ExamOrigin | null = inNote
       ? { kind: 'note', section: inNote.section }
       : stretchOf(quote, input.transcript);
-    if (!origin) continue;
+    if (!origin) return null;
     const shown =
       origin.kind === 'note'
         ? located.sentence
         : spokenIn(origin, input.transcript);
-    kept.push({
+    return {
       requested,
       quote: located.sentence,
       candidates: exam.candidates,
       origin,
       named: spanIn(shown, requested),
-    });
+    };
   }
-
-  return { kept, dropped: input.read.length - kept.length };
 }
 
 /**
@@ -359,6 +497,10 @@ export interface OrderProposal {
   orderedAtReading: string[];
   /** AS-029. Written by the fake of the demonstration mode, not by a model. */
   demo: boolean;
+  /** AS-492. In ámbar, and why; absent or null when sure. */
+  doubt?: ExamDoubt | null;
+  /** AS-492. Said not to be asked for: seen, never linked. */
+  withdrawn?: boolean;
 }
 
 /**
@@ -387,4 +529,15 @@ export function stillAsked(
   sections: readonly { key: string; text: string }[],
 ): boolean {
   return locatedAsking(quote, sections) !== null;
+}
+
+/**
+ * AS-492. Whether the sentence of an exam in ámbar, or not asked for, is
+ * still in the note: it is shown with it, asked or not.
+ */
+export function stillSaid(
+  quote: string,
+  sections: readonly { key: string; text: string }[],
+): boolean {
+  return locateSentence(quote, sections) !== null;
 }

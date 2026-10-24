@@ -30,6 +30,7 @@ const line = (overrides: Record<string, unknown>) => ({
   durationDays: null,
   instructions: null,
   quote: '',
+  mentionedOnly: null,
   ...overrides,
 });
 

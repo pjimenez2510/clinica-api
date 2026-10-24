@@ -30,6 +30,12 @@ const originSchema = z.discriminatedUnion('kind', [
 
 const lineSchema = z.object({
   id: z.uuid(),
+  /** AS-492. In ámbar, and why; null when sure. */
+  doubt: z
+    .enum(['previous', 'later', 'negation', 'copied-with-more', 'mentioned'])
+    .nullable(),
+  /** AS-492. Said not to be asked for: seen, never linked. */
+  withdrawn: z.boolean(),
   /** The note's or the conversation's own sentence (P2). */
   quote: z.string(),
   origin: originSchema,
@@ -85,6 +91,8 @@ export const linkOrderProposalSchema = z.object({
         suggestionId: z.uuid(),
         /** The candidate the physician accepted. */
         serviceId: z.uuid(),
+        /** AS-493. The physician's own tap on an exam in ámbar. */
+        confirmed: z.boolean().optional(),
       }),
     )
     .min(1)

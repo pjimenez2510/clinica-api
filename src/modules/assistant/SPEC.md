@@ -844,8 +844,8 @@ una nota con «Legotiroxina de 50 gramos, una tableta al día» propone
 «¿Levotiroxina?» en ámbar sin concentración; «Se suspende el ibuprofeno» se
 ve como «No se receta» sin «Añadir»; un examen «previo» o fuera del
 catálogo se ve en ámbar; «Se descarta neumonía» se ve como descartada.
-**Cubre:** AS-486 a AS-491.
-**Solo interfaz:** AS-491: la mitad visible de lo que el servidor ya marca.
+**Cubre:** AS-486 a AS-494.
+**Solo interfaz:** AS-491 y AS-494: la mitad visible de lo que el servidor ya marca.
 
 ## Criterios de éxito
 
@@ -4612,6 +4612,32 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   bajo «Nombrados sin recetar», con su oración y sin «Añadir». El aviso de
   una lectura DEBERÁ decir cuántas líneas oídas no se pudieron mostrar
   (`dropped`), también cuando propone otras.
+
+- **AS-492** _(enmienda AS-103, AS-465 y AS-477; `d3-exams-3`)_ — CUANDO la
+  barrera de AS-103 quite un examen cuya oración está en la nota o en la
+  conversación, el sistema DEBERÁ proponerlo en ámbar con su motivo:
+  `previous` (un resultado o un examen ya hecho: «Biometría previa
+  normal»), `later` (para después, condicionado o «se valorará»), `negation`
+  (una negación antes de su nombre que no lo retira: «Paciente no mejora, se
+  solicita radiografía»), `copied-with-more` (copia de varias oraciones: se
+  cree por la que lo nombra), `mentioned` (el modelo lo marcó como solo
+  mencionado y ninguna regla dice más). SI la oración dice que no se pide
+  («no se solicita», «no requiere», «no amerita», «no es necesario», «sin
+  necesidad de»), ENTONCES DEBERÁ proponerse como **no pedido**
+  (`withdrawn: true`). La lectura DEBERÁ pedir al modelo también los
+  exámenes solo mencionados, marcados `mentionedOnly`.
+
+- **AS-493** _(enmienda AS-107)_ — Enlazar a la orden (AS-106) NO DEBERÁ
+  aceptar un examen en ámbar que no venga en `confirmed`, ni NUNCA uno no
+  pedido.
+
+- **AS-494** _(solo interfaz; enmienda AS-479)_ — Exámenes DEBERÁ mostrar en
+  ámbar el examen en duda con su motivo en una línea y «Confirmar y
+  pedir», y en ámbar, como texto libre, el que no está en el catálogo («No
+  está en el catálogo de la clínica: pídalo usted si lo tiene con otro
+  nombre»); lo no pedido, aparte y sin «Aceptar». El aviso de AS-479 sobre
+  lo oído y no respaldado DEBERÁ salir también cuando la lectura propone
+  otros.
 
 ---
 
