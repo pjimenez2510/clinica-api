@@ -1340,47 +1340,66 @@ export interface ProposedFields {
 /**
  * AS-503. The expressions that say a treatment goes on with no end, whole
  * (folded). A closed list, on purpose: «continuar la amoxicilina tres días
- * más» is no chronic treatment, and «dolor permanente» does not speak of the
- * medicine.
+ * más» is no chronic treatment, and «dolor permanente» or «tos de continuo»
+ * do not speak of the medicine (revisión clínica).
  */
 const CONTINUOUS_USE =
-  /(?:^|[^\p{L}])(?:uso continuo|de continuo|tratamiento continuo|de (?:forma|manera) continua|de por vida|(?:uso|tratamiento) permanente|de (?:forma|manera) permanente|permanentemente|(?:uso|tiempo|tratamiento) indefinido|indefinidamente|(?:uso|tratamiento) cronico)(?=$|[^\p{L}])/gu;
+  /(?:^|[^\p{L}])(?:uso continuo|tratamiento continuo|de (?:forma|manera) continua|de por vida|(?:uso|tratamiento) permanente|de (?:forma|manera) permanente|permanentemente|(?:uso|tiempo|tratamiento) indefinido|indefinidamente|(?:uso|tratamiento) cronico)(?=$|[^\p{L}])/gu;
 
-/** AS-503. Words that, earlier in the same clause, deny it: «no es de uso continuo». */
-const DENIES_CONTINUOUS = new Set(['no', 'sin', 'ni', 'nunca', 'tampoco']);
+/**
+ * AS-503 (revisión clínica G2). What, anywhere in the expression's own
+ * clause, says it is not prescribed so: denied («no indicado», «jamás»),
+ * avoided, conditional or to be weighed («si…», «valorar»), of the past
+ * («tomaba») or of a symptom («desde hace un mes»).
+ */
+const NOT_CONTINUOUS_WORDS = new Set(['no', 'sin', 'ni', 'nunca', 'tampoco', 'jamas', 'si', 'valorar', 'valore', 'evaluar', 'evalue', 'considerar', 'considere', 'pasar', 'tomaba', 'desde', 'hace', 'tos', 'dolor']); // prettier-ignore
+const NOT_CONTINUOUS_STEMS = ['evit', 'suspend', 'retir', 'descart', 'interrump', 'dej', 'prohib', 'contraindic']; // prettier-ignore
+/** What, in that clause, says to keep on with it: «sin suspender», «no la suspenda». */
+const KEEP_ON =
+  /\b(?:sin|no|nunca)\s+(?:la\s+|lo\s+)?(?:suspend\p{L}*|interrump\p{L}*|olvid\p{L}*|dej\p{L}*)/gu;
 
 /**
  * AS-503. Whether a text says the treatment is of continuous use, with an
- * expression of the closed list that nothing before it in its own clause
- * denies. «No es un tratamiento por unos días: es de continuo» says it.
+ * expression of the closed list whose clause says nothing against it
+ * (before or after) and that qualifies no other thing («uso continuo del
+ * inhalador»).
  */
 export function continuousUseSaid(text: string): boolean {
   const folded = foldText(text);
   for (const match of folded.matchAll(CONTINUOUS_USE)) {
-    const before = folded.slice(0, match.index);
-    const clause = before.slice(Math.max(before.lastIndexOf(','), before.lastIndexOf(';'), before.lastIndexOf(':'), before.lastIndexOf('.')) + 1); // prettier-ignore
+    const at = match.index;
+    const end = at + match[0].length;
+    const cut = (char: string) => /[,;:.]/.test(char);
+    let from = at;
+    while (from > 0 && !cut(folded[from - 1]!)) from -= 1;
+    let to = end;
+    while (to < folded.length && !cut(folded[to]!)) to += 1;
+    const clause = folded.slice(from, to).replace(KEEP_ON, ' ');
+    if (/^\s+(?:de|del)\s/.test(folded.slice(end, to))) continue;
     const words = clause.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    if (!words.some((word) => DENIES_CONTINUOUS.has(word))) return true;
+    if (words.some((word) => NOT_CONTINUOUS_WORDS.has(word) || NOT_CONTINUOUS_STEMS.some((stem) => word.startsWith(stem)))) continue; // prettier-ignore
+    return true;
   }
   return false;
 }
 
+/** «50 mg», «500 microgramos»: a strength, the trace of one medicine. */
+const STRENGTH_SAID =
+  /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|ui|miligramos?|microgramos?|gramos?|mililitros?)(?![\p{L}])/gu;
+
 /**
- * AS-503. The line's own sentence says it, or the next sentence of the note
- * does — of this medicine, or of no medicine at all («Es de uso continuo.»).
+ * AS-503 (revisión clínica C1, C2, G1). Only the line's own sentence, with
+ * what was copied with it, counts — never the next one of the note; never
+ * with days the sentence backs (they win: nothing said is dropped); never in
+ * a sentence of two medicines (two strengths); never with «Dosis única».
  */
-function continuousUseOf(line: BackedLine, note: string): boolean {
-  if (line.frequency === 'SINGLE_DOSE') return false;
-  if (continuousUseSaid(line.quote)) return true;
-  const own = sentencesIn(line.quote).at(-1);
-  if (own === undefined) return false;
-  const sentences = sentencesIn(note);
-  const at = sentences.findIndex((each) => foldText(each) === foldText(own));
-  const next = at >= 0 ? sentences[at + 1] : undefined;
-  if (next === undefined || !continuousUseSaid(next)) return false;
-  if (hasWord(next, headWord(line.drug))) return true;
-  // Alone: no figure and nothing but how it goes on (it names no medicine).
-  return !/\d/.test(next) && next.split(/\s+/).length <= 8;
+function continuousUseOf(line: BackedLine): boolean {
+  if (line.frequency === 'SINGLE_DOSE' || line.durationDays !== null) return false; // prettier-ignore
+  const strengths = new Set(
+    [...foldText(line.quote).matchAll(STRENGTH_SAID)].map(([each]) => each.replace(/\s+/g, '')), // prettier-ignore
+  );
+  if (strengths.size > 1) return false;
+  return continuousUseSaid(line.quote);
 }
 
 /**
@@ -1474,7 +1493,7 @@ export function proposedFields(
 
   // AS-503. Of continuous use: no days, and the quantity to dispense is the
   // physician's to write — never counted, never taken from a figure.
-  const continuousUse = continuousUseOf(line, note);
+  const continuousUse = continuousUseOf(line);
   const quantity =
     doseByWeight || continuousUse
       ? null

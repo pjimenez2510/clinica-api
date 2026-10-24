@@ -4798,26 +4798,47 @@ la cantidad a dispensar la escribe siempre el médico._
 - **AS-503** _(enmienda AS-066 y AS-067)_ — CUANDO la oración de una línea
   propuesta (su frase de la nota, con lo que se copió con ella: AS-476) diga
   que el tratamiento es continuo con una de estas expresiones —«uso
-  continuo», «de continuo», «tratamiento continuo», «de forma continua» o
-  «de manera continua», «de por vida», «uso permanente», «tratamiento
-  permanente», «de forma permanente» o «de manera permanente»,
-  «permanentemente», «uso indefinido», «tiempo indefinido», «tratamiento
-  indefinido», «indefinidamente», «uso crónico» o «tratamiento crónico»— y
-  la oración no la niegue («no es de uso continuo»), el sistema DEBERÁ
-  proponer la línea con `continuousUse: true` y sin días, y NO DEBERÁ
-  calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity` DEBERÁ
-  ser `null`. Con «Dosis única» NO DEBERÁ proponer «Uso continuo» (PR-124).
+  continuo», «tratamiento continuo», «de forma continua» o «de manera
+  continua», «de por vida», «uso permanente», «tratamiento permanente», «de
+  forma permanente» o «de manera permanente», «permanentemente», «uso
+  indefinido», «tiempo indefinido», «tratamiento indefinido»,
+  «indefinidamente», «uso crónico» o «tratamiento crónico»—, el sistema
+  DEBERÁ proponer la línea con `continuousUse: true` y sin días, y NO DEBERÁ
+  calcular la cantidad (AS-067) ni tomarla de ninguna cifra: `quantity`
+  DEBERÁ ser `null`. NO DEBERÁ marcarla:
+  - con «Dosis única» (PR-124);
+  - SI la oración respalda días para la línea: los días se quedan, nada
+    dicho se descarta («Prednisona 20 mg al día por 5 días y luego 5 mg de
+    forma permanente»);
+  - SI la oración nombra dos concentraciones —dos medicamentos— («Amoxicilina
+    500 mg cada 8 horas y levotiroxina 50 mcg al día de uso continuo»);
+  - SI la cláusula de la expresión, antes o después de ella, la niega, la
+    evita, la condiciona o la deja por valorar («no indicado», «jamás»,
+    «evitar uso crónico», «si la TSH sale normal, pasar a…», «valorar…»),
+    habla del pasado («tomaba») o de un síntoma («dolor…», «tos…», «desde
+    hace un mes»); «sin suspender» y «no la suspenda» no niegan;
+  - SI la expresión califica otra cosa («uso continuo del inhalador»);
+  - por la oración siguiente de la nota, que nunca cuenta.
   «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
-  > **Lista cerrada, a propósito.** «Continuar la amoxicilina tres días
-  > más» no es un tratamiento crónico, y «dolor permanente» no habla del
-  > medicamento: solo la expresión entera cuenta. El prompt no cambia
-  > (`d2-lines-6`): la marca se lee de la oración que respalda la línea,
-  > como cada campo (AS-066), y la caché de lecturas sigue valiendo.
+  > **Lista cerrada, a propósito** (revisión clínica de la rama: C1, C2, G1,
+  > G2). «Continuar la amoxicilina tres días más» no es un tratamiento
+  > crónico, y «dolor permanente» o «tos de continuo» no hablan del
+  > medicamento. Lo que no se marca queda como siempre: el médico marca «Uso
+  > continuo» en la receta. El prompt no cambia (`d2-lines-6`): la marca se
+  > lee de la oración que respalda la línea, como cada campo (AS-066), y la
+  > caché de lecturas sigue valiendo. En los 21 guiones del kit, desde la
+  > caché, solo L13 (levotiroxina) y L03 con ruido (losartán y amlodipino,
+  > «de uso continuo») llevan la marca. La lista la revisan un médico y un
+  > químico farmacéutico (D-296 §3).
 
 - **AS-504** _(enmienda AS-072 a AS-074)_ — La línea confirmada (AS-073)
   DEBERÁ llevar `continuousUse`, y el texto canónico con el que se compara
   lo propuesto con lo guardado (AS-072, AS-074) DEBERÁ incluirlo: una línea
   propuesta de uso continuo guardada con días se enlaza «con cambios».
+  > La cantidad a dispensar la escribe siempre el médico, así que una línea
+  > de uso continuo se enlaza «con cambios» aunque lo demás se guarde tal
+  > como se propuso, igual que la que no traía días (AS-274). La métrica de
+  > aceptación lo cuenta así.
 
 - **AS-505** _(solo interfaz)_ — La línea propuesta de uso continuo DEBERÁ
   mostrar «Uso continuo» como una pieza más y, **en ámbar**, «Cantidad a
@@ -4831,6 +4852,10 @@ la cantidad a dispensar la escribe siempre el médico._
   los activos, sin fecha de fin, y exponer `continuousUse: true` para que se
   lea «de uso continuo»; uno recetado después con días vuelve a contarse
   por sus días.
+  > **Sin ventana, de momento** (revisión clínica G4): una levotiroxina
+  > recetada hace dos años y no renovada sigue «activa», con «recetado el …»
+  > a la vista. Si debe dejar de contarse activa pasado un tiempo sin
+  > renovar lo decide el autor: D-296 §4.
 
 - **AS-507** _(enmienda AS-406)_ — La hoja de indicaciones DEBERÁ decir «De
   uso continuo» en la línea de un medicamento de uso continuo, y NUNCA un

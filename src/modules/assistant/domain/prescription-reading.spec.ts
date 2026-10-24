@@ -191,18 +191,38 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     expect(unsaid).not.toContain('quantity');
   });
 
-  it('AS-503 a figure of days said with «uso continuo» is neither the duration nor counted into a quantity', () => {
-    const quote = 'Levotiroxina 50 mcg, una tableta al día, de uso continuo, receta para 90 días.'; // prettier-ignore
-    const { fields } = proposedFields(levothyroxine(quote, { durationDays: 90 }), null, quote); // prettier-ignore
+  it('AS-503 days the sentence backs win: never dropped for a «uso continuo» said with them (revisión clínica C2)', () => {
+    for (const [quote, days] of [
+      [
+        'Prednisona 20 mg al día por 5 días y luego 5 mg de forma permanente.',
+        5,
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas por 3 días, evite el uso permanente.',
+        3,
+      ],
+      [
+        'Levotiroxina 50 mcg, una tableta al día, de uso continuo, receta para 90 días.',
+        90,
+      ],
+    ] as const) {
+      const { fields } = proposedFields(levothyroxine(quote, { durationDays: days }), null, quote); // prettier-ignore
+      expect(fields, quote).toMatchObject({ continuousUse: false, durationDays: days }); // prettier-ignore
+    }
+  });
 
-    expect(fields).toMatchObject({ continuousUse: true, durationDays: null, quantity: null }); // prettier-ignore
+  it('AS-503 a sentence of two medicines marks neither (revisión clínica C1)', () => {
+    const quote = 'Amoxicilina 500 mg cada 8 horas y levotiroxina 50 mcg al día de uso continuo.'; // prettier-ignore
+    expect(proposedFields(levothyroxine(quote), null, quote).fields.continuousUse).toBe(false); // prettier-ignore
+    expect(proposedFields(backed({ quote, durationDays: null }), null, quote).fields.continuousUse).toBe(false); // prettier-ignore
   });
 
   it('AS-503 the closed list: each expression said of the treatment counts', () => {
     for (const said of [
       'de uso continuo',
       'Uso continuo, no suspender',
-      'es de continuo',
+      'de uso continuo sin suspender',
+      'en ayunas antes del desayuno de forma continua',
       'tratamiento continuo',
       'de forma continua',
       'de manera continua',
@@ -230,27 +250,31 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
       'Ibuprofeno 400 mg cada 8 horas, no es de uso continuo.',
       'Omeprazol 20 mg al día, sin uso continuo.',
       'Ibuprofeno 400 mg, nunca de por vida.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar uso crónico.',
+      'Diclofenaco 50 mg, uso continuo no indicado.',
+      'Omeprazol 20 mg, jamás de uso continuo.',
+      'Si la TSH sale normal, pasar a uso continuo.',
+      'Metformina 500 mg, valorar uso continuo en el próximo control.',
+      'Ibuprofeno 400 mg por dolor lumbar de forma continua desde hace un mes.',
+      'Antes tomaba enalapril de por vida.',
+      'Salbutamol 100 mcg, dos inhalaciones, uso continuo del inhalador de rescate.',
+      'Jarabe 5 ml cada 8 horas, tos de continuo.',
     ]) {
       expect(continuousUseSaid(said), said).toBe(false);
     }
   });
 
-  it('AS-503 L13 said aloud: «No es un tratamiento por unos días: es de continuo» counts', () => {
-    expect(continuousUseSaid('No es un tratamiento por unos días: es de continuo, no la suspenda.')).toBe(true); // prettier-ignore
-  });
-
-  it('AS-503 the next sentence of the note says it of this medicine, or alone: it counts; of another, not', () => {
-    const own = 'Levotiroxina 50 mcg, una tableta al día en ayunas.';
-    const chosen = presentationFor(LEVO, { form: 'TABLET', strength: '50 mcg' }); // prettier-ignore
-    const marked = (next: string) =>
-      proposedFields(levothyroxine(own), chosen, `${own} ${next} Control en 3 meses.`).fields.continuousUse; // prettier-ignore
-
-    expect(marked('Es de uso continuo.')).toBe(true);
-    expect(marked('La levotiroxina es de uso continuo, no suspender.')).toBe(
-      true,
-    );
-    expect(marked('Enalapril 10 mg al día, de uso continuo.')).toBe(false);
-    expect(marked('Control en 3 meses.')).toBe(false);
+  it('AS-503 only the line’s own sentence counts: the next one of the note never marks it (revisión clínica G1)', () => {
+    const own = 'Amoxicilina 500 mg una tableta cada 8 horas.';
+    for (const next of [
+      'Es de uso continuo.',
+      'Losartán de por vida.',
+      'El hipotiroidismo es de tratamiento crónico.',
+    ]) {
+      // prettier-ignore
+      const note = `${own} ${next}`;
+      expect(proposedFields(backed({ quote: own, durationDays: null }), null, note).fields.continuousUse, next).toBe(false); // prettier-ignore
+    }
   });
 
   it('AS-503 «Dosis única» is never of continuous use (PR-124)', () => {
