@@ -90,7 +90,7 @@ function ruledOutWhereNamed(
   while (before.length > 0 && ARTICLES.has(before.at(-1)!)) before.pop();
   const near = before.slice(-5).join(' ');
   const after = tokens.slice(last + 1, last + 3);
-  return new RegExp(`(?:${RULED_OUT.source})$`, 'u').test(near) || /\b(?:descart|excluy)\p{L}* (?:por|debido a) \S+(?: \S+)?$/u.test(near) || NEGATIONS.has(before.at(-1) ?? '') || (after.length > 0 && !/^[,;]$/.test(after[0]!) && /^(?:negativ|descartad|excluid)/u.test(after[0]!)); // prettier-ignore
+  return new RegExp(`(?:${RULED_OUT.source})$`, 'u').test(near) || /\b(?:descart|excluy)\p{L}* (?:por|debido a) [^,;]+$/u.test(before.join(' ')) || NEGATIONS.has(before.at(-1) ?? '') || (after.length > 0 && !/^[,;]$/.test(after[0]!) && /^(?:negativ|descartad|excluid)/u.test(after[0]!)); // prettier-ignore
 }
 
 /** Articles between a ruling-out and the problem's name. Folded. */

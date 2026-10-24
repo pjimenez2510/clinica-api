@@ -4632,6 +4632,16 @@ frase, y NUNCA DEBERÁ poder registrarse ni recetarse desde la propuesta.
   se inicia («Mejor paracetamol…», «rinitis alérgica», una suspensión en
   una cláusula «si …») nunca queda retirado.
 
+  Rondas tercera y cuarta (24-10-2026): una retirada en lo que no es
+  condición retira, también si después viene un signo de alarma («Quitar el
+  ibuprofeno…» en una oración sin «si»); lo que sigue a un «si», «en caso
+  de» o «cuando» es condición hasta el fin de la oración, y una retirada en
+  la misma cláusula antes de la condición («Suspender amoxicilina y acudir
+  si presenta ronchas», «suspender si presenta dolor») es ámbar, nunca
+  verde ni retirada; «sí,» suelto no abre condición; retirar otro
+  medicamento con objeto propio («…, suspender enalapril») deja esta línea
+  en ámbar.
+
 - **AS-489** _(enmienda AS-063; `d2-lines-6`)_ — La lectura de la receta
   DEBERÁ pedir al modelo también los medicamentos que la nota nombra sin
   recetarlos hoy —suspendidos, retirados, descartados, que ya toma, a los

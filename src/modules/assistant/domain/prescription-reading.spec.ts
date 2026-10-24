@@ -1511,3 +1511,24 @@ describe('revalidación tras la tercera ronda (AS-488)', () => {
     expect(result.withdrawn).toEqual([]);
   });
 });
+
+describe('cuarta ronda de la revisión clínica (AS-488)', () => {
+  it('AS-488 K1 K2 a firm withdrawal followed by «y … si / en caso de», or «no tomar más» with a warning, is never green', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    const run = (second: string) => {
+      const text = `${first} ${second}`;
+      const result = backedLines({ read: [read({ drug: 'ibuprofeno', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+      return result.kept.length;
+    };
+    for (const second of [
+      'Quitar el ibuprofeno y volver en caso de dolor.',
+      'Quitar el ibuprofeno y volver si hay dolor.',
+      'Descontinuar el ibuprofeno y acudir a emergencia si hay sangrado digestivo.',
+      'No tomar más el ibuprofeno, regresar si el dolor aumenta.',
+      'Sí, suspender el ibuprofeno.',
+    ]) {
+      // prettier-ignore
+      expect(run(second), second).toBe(0);
+    }
+  });
+});

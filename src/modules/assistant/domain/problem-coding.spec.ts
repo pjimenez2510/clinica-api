@@ -586,3 +586,10 @@ describe('tercera ronda de la revisión clínica (AS-495, C2)', () => {
     expect(reading('Descartamos amoxicilina por alergia a la penicilina.', 'Alergia a la penicilina', 'alergia a la penicilina').withdrawn).toEqual([]); // prettier-ignore
   });
 });
+
+describe('cuarta ronda de la revisión clínica (AS-495)', () => {
+  it('AS-495 K3 a ruling-out with a long cause before the name still rules it out', () => {
+    const text = 'Se descarta por la clínica y rayos X la neumonía.';
+    expect(backedProblems({ named: [{ problem: 'Neumonía', quote: 'la neumonía', codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).withdrawn).toHaveLength(1); // prettier-ignore
+  });
+});

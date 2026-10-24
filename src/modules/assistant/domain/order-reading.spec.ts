@@ -603,3 +603,18 @@ describe('revalidación tras la tercera ronda (AS-492)', () => {
     expect(result.kept).toHaveLength(1);
   });
 });
+
+describe('cuarta ronda de la revisión clínica (AS-492)', () => {
+  it('AS-492 «Sí, cancela…» and a cancel on a condition never leave the exam green', () => {
+    for (const second of [
+      'Sí, cancela la biometría.',
+      'Si persiste fiebre, la biometría se suspende.',
+      'Si no mejora, cancelamos la biometría.',
+    ]) {
+      // prettier-ignore
+      const text = `Se solicita biometría hemática. ${second}`;
+      const result = backedExams({ read: [{ requested: 'biometría hemática', quote: 'Se solicita biometría hemática.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(result.kept, second).toEqual([]);
+    }
+  });
+});

@@ -556,11 +556,16 @@ function withdrawsInItsClause(
  */
 function unconditionalPart(sentence: string): string {
   const clauses = foldText(sentence).split(/[,;]/);
-  const opens = (clause: string | undefined) => clause !== undefined && /^\s*(?:si|en caso|ante|cuando)\b/u.test(clause); // prettier-ignore
+  // «Sí, suspender…»: a bare «sí» opens nothing (cuarta ronda).
+  const opens = (clause: string | undefined) => clause !== undefined && /^\s*(?:si|en caso|ante|cuando)\b\s+\S/u.test(clause); // prettier-ignore
+  const condition = /\b(?:si|en caso de|cuando)\b(?=\s+\S)/u;
   // Once a condition opens, what follows in the sentence is its enumeration
   // («si presenta dificultad para respirar, trismus, … o fiebre que no cede
-  // con paracetamol», L02).
-  const from = clauses.findIndex((clause) => opens(clause) || /\b(?:si|en caso de|cuando)\b/u.test(clause)); // prettier-ignore
+  // con paracetamol», L02). What came before it in its own clause may be
+  // governed by it or not («Suspender amoxicilina y acudir si presenta
+  // ronchas», «Quitar el ibuprofeno y volver si hay dolor»): neither firm nor
+  // conditional — a withdrawal there is ámbar, never green (cuarta ronda K1).
+  const from = clauses.findIndex((clause) => opens(clause) || condition.test(clause)); // prettier-ignore
   return (from < 0 ? clauses : clauses.slice(0, from)).join(',');
 }
 
@@ -702,7 +707,21 @@ function doubtOf(
     // condition («fiebre que no cede con paracetamol») is no change; one
     // that does («Suspender amoxicilina y acudir si presenta ronchas»), or
     // anything said against it, is ámbar (L02, L08).
-    if (names && WARNING_SAID.test(foldText(after)) && !CHANGE_STEMS.some((stem) => withoutKeepTaking(after).split(/[^\p{L}]+/u).some((token) => token.startsWith(stem)))) continue; // prettier-ignore
+    // Cuarta ronda (K2): only when its firm part says nothing against it.
+    if (names && WARNING_SAID.test(foldText(after)) && !CHANGE_STEMS.some((stem) => withoutKeepTaking(after).split(/[^\p{L}]+/u).some((token) => token.startsWith(stem))) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
+    // A change named with it, even on a condition, is never left green.
+    if (
+      names &&
+      CHANGE_STEMS.some((stem) =>
+        withoutKeepTaking(after)
+          .split(/[^\p{L}]+/u)
+          .some((token) => token.startsWith(stem)),
+      )
+    ) {
+      // prettier-ignore
+      saidAfter = after;
+      continue;
+    }
     if (!names && WARNING_SAID.test(foldText(after))) continue;
     if (!names && others.length === 0 && pronounOnly(after) && verdictOf(after, naming.word, otherMedicines) === 'withdrawn') return withdrawn(after); // prettier-ignore
     // A sentence that withdraws another medicine it names is of that one

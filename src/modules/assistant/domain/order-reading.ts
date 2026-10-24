@@ -365,13 +365,15 @@ function takesBack(sentence: string, requested: string): boolean {
   if (/\bembarazada\b|\b(?:es|son|esta) alergic\p{L}*/u.test(folded)) return true; // prettier-ignore
   // Segunda ronda (G-c): a withdrawal said first, of it or of a pronoun —
   // «Cancela la radiografía», «Quita la placa», «Bórrala», «Omitir…».
-  if (/^(?:se )?(?:cancel|omit|quit|borr|anul|suspend|elimin|sac)\p{L}*/u.test(folded)) return true; // prettier-ignore
+  if (/^(?:(?:si|bueno|ok|ya),\s*)?(?:se )?(?:cancel|omit|quit|borr|anul|suspend|elimin|sac)\p{L}*/u.test(folded)) return true; // prettier-ignore
   // Of the exam itself: named (its first word is enough), and negated or taken back.
   const first = foldText(requested).split(/\s+/)[0] ?? '';
   // What is on a condition or «sin …» is no taking back («Control con
   // resultados de coproparasitario o si persiste sin mejoría», L16).
   const firm = folded.replace(/\b(?:si|cuando|en caso de)\b.*$/u, ' ').replace(/\bsin\b/gu, ' '); // prettier-ignore
-  return first.length >= 3 && new RegExp(`\\b${first}`, 'u').test(folded) && (saysAnythingNegative(firm) || TAKEN_BACK.test(firm)); // prettier-ignore
+  // Taken back even on a condition («Si no mejora, cancelamos la biometría»):
+  // ámbar, never green (cuarta ronda).
+  return first.length >= 3 && new RegExp(`\\b${first}`, 'u').test(folded) && (saysAnythingNegative(firm) || TAKEN_BACK.test(folded)); // prettier-ignore
 }
 
 /**
