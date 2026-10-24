@@ -533,6 +533,37 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `${levo}\nControl en tres meses.\nAcudir antes de la cita si presenta palpitaciones, nerviosismo o temblor.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
   });
 
+  it('AS-503 eighth clinical round: a warning stretch never hides a withdrawal; what precedes it in its section and any dose after it count', () => {
+    const own = 'Prednisona 20 mg una tableta en la mañana, de uso continuo.';
+    const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    const marked = (note: string) => proposedFields(line, null, note, { atcCode: 'H02AB07' }).fields.continuousUse; // prettier-ignore
+    for (const after of [
+      'Regresar en 5 días para retirar el corticoide.',
+      'Regresar al completar el tratamiento de 5 días para valorar retiro.',
+      'Acudir a control al terminar los 7 días de tratamiento.',
+      'Posteriormente media tableta en la mañana.',
+      'Completar el tratamiento.',
+      'Fin del tratamiento con la endoscopia.',
+      'Por un trimestre.',
+      'Por 7 noches.',
+    ]) {
+      expect(marked(`## Plan\n${own} ${after}`), after).toBe(false);
+    }
+    for (const before of [
+      'Tratamiento por 10 días:',
+      'Corticoide oral por cinco días.',
+      'Por 5 días;',
+    ]) {
+      // prettier-ignore
+      expect(marked(`## Plan\n${before}\n${own}`), before).toBe(false);
+    }
+    // Positive control: what precedes it in another section does not count,
+    // and L13 keeps its mark with its own plan.
+    expect(marked(`## Enfermedad actual\nDolor desde hace 3 días.\n\n## Plan\n${own}`)).toBe(true); // prettier-ignore
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `## Plan\n${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
   it('AS-503 «de uso continuo, sin suspender» once a day still marks', () => {
     const quote = 'Losartán 50 mg al día, de uso continuo, sin suspender.';
     const line = backed({ drug: 'Losartán', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore

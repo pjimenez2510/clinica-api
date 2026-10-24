@@ -4819,14 +4819,17 @@ la cantidad a dispensar la escribe siempre el médico._
   - para un antiinfeccioso o antiparasitario del cuadro (ATC J o P), aunque
     la nota lo diga (D-296 §6);
   - SI **todo lo que sigue** a la línea en la nota —en otros renglones,
-    secciones o medicamentos: el lado seguro— dice un plazo (también junto a
-    la cita o escrito junto), un retiro, una pauta, una condición o un uso a
-    demanda («Por 5 días y luego suspender.», «Luego bajar a 10 mg.», «En
-    caso de dolor.», «SOS.», «P.R.N.»). La cita sola («Control en tres
-    meses.») y el tramo de un signo de alarma («Acudir… si presenta…») no
-    cuentan. Lo que sigue solo puede quitar la marca, nunca ponerla.
+    secciones o medicamentos: el lado seguro—, o lo que la precede en su
+    sección («Tratamiento por 10 días:»), dice un plazo (también junto a la
+    cita o escrito junto), un retiro, una pauta, una condición o un uso a
+    demanda («Por 5 días y luego suspender.», «Regresar en 5 días para
+    retirar…», «Completar el tratamiento.», «En caso de dolor.», «SOS.»,
+    «P.R.N.»), o SI después se dice cualquier dosis (otra pauta u otro
+    medicamento). La cita sola («Control en tres meses.») y el tramo de un
+    signo de alarma desde su «si…» o «presenta…» no cuentan. Lo que rodea a
+    la línea solo puede quitar la marca, nunca ponerla.
   «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
-  > **Lo permitido, y no lo excluido** (siete rondas de revisión clínica de
+  > **Lo permitido, y no lo excluido** (ocho rondas de revisión clínica de
   > la rama): una lista de exclusiones nunca está completa, así que se exige
   > la oración que solo dice cómo se toma, y se lee todo lo que sigue en el
   > lado seguro. Lo que no se marca lo marca el médico. El prompt no cambia

@@ -1364,7 +1364,7 @@ const HOW_OFTEN_SAID =
  * «doce meses»), «hasta», «durante el embarazo», «por ahora».
  */
 const TERM_SAID =
-  /\b(?:dias?|d|semanas?|sem|mes(?:es)?|anos?|horas?|h|hrs?|quincenas?|embarazo|lactancia|ahora|momento|hasta|durante|proximos?|ciclos?)\b|\bx\s*\d/u;
+  /\b(?:dias?|d|semanas?|sem|mes(?:es)?|anos?|horas?|h|hrs?|quincenas?|embarazo|lactancia|ahora|momento|hasta|durante|proximos?|ciclos?|trimestres?|semestres?|bimestres?|noches?)\b|\bx\s*\d/u;
 
 /**
  * AS-503 (tercera ronda clínica). What may stand before the expression in its
@@ -1400,11 +1400,11 @@ const VISIT_SAID =
 
 /** AS-503 (sexta ronda clínica). A withdrawal, a tapering, a condition or a use on demand. */
 const ENDS_OR_DEPENDS =
-  /\b(?:si|mientras|caso|prn|sos|demanda|cuando|crisis|ante|hoy|dosis|tomas|total|luego|esquema|despues|al mejorar|ambos)\b|\b(?:retir|suspend|descontinu|dej|baj|reduc|descend|disminu|necesari|termin)\p{L}*/u;
+  /\b(?:si|mientras|caso|prn|sos|demanda|cuando|crisis|ante|hoy|dosis|tomas|total|luego|esquema|despues|posteriormente|fin|al mejorar|ambos)\b|\b(?:retir|suspend|descontinu|dej|baj|reduc|descend|disminu|necesari|termin|complet)\p{L}*/u;
 
 /** AS-503. A warning sign for the patient, not a condition of the medicine. */
 const PATIENT_WARNING =
-  /\b(?:acud|regres|consult|emergencia|alarma)\p{L}*[^,;.\n]*?(?=\s+y\s+|[,;.\n]|$)/gu;
+  /\b(?:acud|regres|consult|emergencia|alarma)\p{L}*[^,;.:\n]*?\b(?:si|presenta|presentara)\b[^,;.:\n]*?(?=\s+y\s+|[,;.:\n]|$)/gu;
 
 /**
  * AS-503 (quinta a séptima rondas clínicas). Everything the note says after
@@ -1418,19 +1418,28 @@ function endsOrDependsAfter(quote: string, note: string): boolean {
   const own = sentencesIn(quote).at(-1);
   if (own === undefined) return true;
   // «P.R.N.», «S.O.S.»: the dots of an abbreviation are no sentence breaks.
-  const folded = foldText(note).replace(/\b(\p{L})\.(?=\p{L}\.)/gu, '$1').replace(/\b(\p{L}{2,4})\.(?=\s|$)/gu, (whole, word: string) => (word === word.toLowerCase() && /^(?:prn|sos)$/.test(word) ? word : whole)); // prettier-ignore
-  const at = folded.indexOf(foldText(own));
+  const folded = foldText(note).replace(/\b(\p{L})\.(?=\p{L}\.)/gu, '$1').replace(/\b(prn|sos)\./gu, '$1'); // prettier-ignore
+  const ownFolded = foldText(own);
+  const at = folded.indexOf(ownFolded);
   if (at < 0) return true;
-  const after = folded
-    .slice(at + foldText(own).length)
-    .replace(PATIENT_WARNING, ' ')
-    .replace(VISIT_SAID, ' ')
-    .replace(HOW_OFTEN_SAID, ' ');
-  return (
-    TERM_SAID.test(after) ||
-    COMPACT_TERM.test(after) ||
-    ENDS_OR_DEPENDS.test(after)
-  );
+  // What precedes it in its own section («Tratamiento por 10 días:»), and
+  // everything after it.
+  const sectionStart = folded.lastIndexOf('## ', at);
+  const heading = sectionStart < 0 ? 0 : folded.indexOf(' ', sectionStart + 3);
+  const before = folded.slice(sectionStart < 0 ? 0 : Math.max(heading, sectionStart), at); // prettier-ignore
+  const after = folded.slice(at + ownFolded.length);
+  const plain = (text: string) =>
+    text
+      .replace(PATIENT_WARNING, ' ')
+      .replace(VISIT_SAID, ' ')
+      .replace(HOW_OFTEN_SAID, ' ');
+  const says = (text: string) =>
+    TERM_SAID.test(text) || COMPACT_TERM.test(text) || ENDS_OR_DEPENDS.test(text); // prettier-ignore
+  // Any dose said after it is a scheme or another medicine: the safe side.
+  const dosed = STRENGTH_SAID.test(after) || DOSE_COUNT_SAID.test(after);
+  STRENGTH_SAID.lastIndex = 0;
+  DOSE_COUNT_SAID.lastIndex = 0;
+  return dosed || says(plain(after)) || says(plain(before));
 }
 
 /**
