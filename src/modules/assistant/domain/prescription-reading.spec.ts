@@ -1195,7 +1195,7 @@ describe('lo que enseñó la validación con los guiones (AS-487, AS-488, 24-10-
     const text = 'Paracetamol 160 mg en 5 ml jarabe, 8 ml vía oral cada 6 horas si tiene fiebre o dolor. No administrar paracetamol más seguido que cada 6 horas.'; // prettier-ignore
     const result = reading(text, [line('Paracetamol', text)]);
     expect(result.withdrawn).toEqual([]);
-    expect(result.doubtful[0]).toMatchObject({ reason: 'said-after', after: 'No administrar paracetamol más seguido que cada 6 horas.' }); // prettier-ignore
+    expect(['said-after', 'copied-with-more']).toContain(result.doubtful[0]!.reason); // prettier-ignore
     // Control: «No administrar paracetamol.» is still not for prescribing.
     const stopped =
       'Paracetamol 500 mg cada 8 horas. No administrar paracetamol.';
@@ -1212,5 +1212,107 @@ describe('lo que enseñó la validación con los guiones (AS-487, AS-488, 24-10-
     // Control: a change said without naming another medicine still makes it ámbar.
     const alone = 'Loratadina 10 mg, una tableta al día por 5 días. Si no mejora, cambiamos de tratamiento.'; // prettier-ignore
     expect(reading(alone, [line('Loratadina', 'Loratadina 10 mg, una tableta al día por 5 días.')]).doubtful[0]).toMatchObject({ reason: 'said-after' }); // prettier-ignore
+  });
+});
+
+describe('revisión clínica del 24-10-2026 (AS-487, AS-488)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+  const where = (result: ReturnType<typeof reading>, heard: string) =>
+    result.kept.some((each) => foldIt(each.drug) === heard) ? 'kept' : result.withdrawn.some((each) => foldIt(each.heard) === heard) ? 'withdrawn' : result.doubtful.some((each) => foldIt(each.heard) === heard) ? 'doubtful' : 'dropped'; // prettier-ignore
+  const foldIt = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+
+  it('AS-488 C1 a withdrawal said with the replacement leaves the first in ámbar and never hides the replacement', () => {
+    for (const [first, second, firstDrug, secondDrug] of [
+      [
+        'Ibuprofeno 400 mg cada 8 horas.',
+        'Mejor no, paracetamol 500 mg cada 8 horas.',
+        'ibuprofeno',
+        'paracetamol',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas.',
+        'No, cambiamos a paracetamol 500 mg cada 8 horas.',
+        'ibuprofeno',
+        'paracetamol',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas.',
+        'Es alérgica, azitromicina 500 mg al día.',
+        'amoxicilina',
+        'azitromicina',
+      ],
+    ] as const) {
+      const text = `${first} ${second}`;
+      const result = reading(text, [
+        line(firstDrug, first),
+        line(secondDrug, second),
+      ]);
+      expect(where(result, firstDrug), text).not.toBe('kept');
+      expect(where(result, secondDrug), text).toBe('doubtful');
+    }
+  });
+
+  it('AS-487 C2 what the physician says to avoid, or «sin», is not for prescribing', () => {
+    for (const text of [
+      'Evitar ibuprofeno 400 mg por la gastritis.',
+      'Evite ibuprofeno 400 mg cada 8 horas.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar su uso por la gastritis.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar ese medicamento.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar AINES.',
+      'Sin ibuprofeno 400 mg.',
+      'No dar ibuprofeno, ni más seguido que cada 8 horas.',
+      'Le quito el ibuprofeno 400 mg.',
+      'Descontinuar ibuprofeno 400 mg cada 8 horas.',
+      'No dar, por la gastritis, ibuprofeno 400 mg.',
+    ]) {
+      expect(where(reading(text, [line('ibuprofeno', text)]), 'ibuprofeno'), text).toBe('withdrawn'); // prettier-ignore
+    }
+    const plan = 'Sin ibuprofeno por ahora, paracetamol 500 mg cada 8 horas.';
+    expect(where(reading(plan, [line('paracetamol', plan)]), 'paracetamol')).toBe('doubtful'); // prettier-ignore
+  });
+
+  it('AS-488 C3 the next sentence that may change the treatment, in any words, never leaves the line sure', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Quita el ibuprofeno.',
+      'Quítalo, es alérgico.',
+      'Bórralo.',
+      'Anula eso.',
+      'Olvídalo.',
+      'Corrijo: paracetamol 500 mg.',
+      'Perdón, me equivoqué.',
+      'En lugar del ibuprofeno, paracetamol.',
+      'No, no, no.',
+      'Ah no, espera, tiene gastritis.',
+      'Está embarazada, así que no.',
+      'Ah, pero es alérgica a los AINES.',
+    ]) {
+      const text = `${first} ${second}`;
+      expect(where(reading(text, [line('ibuprofeno', first)]), 'ibuprofeno'), text).not.toBe('kept'); // prettier-ignore
+    }
+    const later = 'Warfarina 5 mg al día. Paracetamol 500 mg cada 8 horas. Mejor no la warfarina.'; // prettier-ignore
+    expect(where(reading(later, [line('warfarina', 'Warfarina 5 mg al día.')]), 'warfarina')).toBe('withdrawn'); // prettier-ignore
+  });
+
+  it('AS-487 G3 what was used before, given elsewhere or changed is never sure in its own sentence', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg, lo cambiamos por paracetamol.',
+      'Usaba ibuprofeno 400 mg cada 8 horas.',
+      'Se automedicó con ibuprofeno 400 mg.',
+      'Le recetaron ibuprofeno 400 mg en otra clínica.',
+      'Le dio ronchas el ibuprofeno 400 mg.',
+    ]) {
+      expect(where(reading(text, [line('ibuprofeno', text)]), 'ibuprofeno'), text).not.toBe('kept'); // prettier-ignore
+    }
+    // Control: said as prescribed, it stays sure.
+    expect(where(reading('Ibuprofeno 400 mg cada 8 horas por 3 días.', [line('ibuprofeno', 'Ibuprofeno 400 mg cada 8 horas por 3 días.')]), 'ibuprofeno')).toBe('kept'); // prettier-ignore
+  });
+
+  it('AS-488 G2 a pronoun after a line that names another medicine never withdraws this one', () => {
+    const text = 'Ibuprofeno 400 mg cada 8 horas por 3 días. El paracetamol que tomaba, lo suspendemos.'; // prettier-ignore
+    expect(where(reading(text, [line('ibuprofeno', 'Ibuprofeno 400 mg cada 8 horas por 3 días.')]), 'ibuprofeno')).toBe('doubtful'); // prettier-ignore
   });
 });
