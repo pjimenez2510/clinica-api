@@ -855,8 +855,8 @@ export class PrescriptionProposalService {
     // sentence AND the word heard: two medicines of one sentence are two
     // lines (revisión de código G3).
     const medicineOf = (each: SuggestionView) => {
-      const proposal = each.proposal as { medicine?: { code?: string } | null; quote?: unknown; doubt?: { heard?: unknown } | null; withdrawn?: unknown }; // prettier-ignore
-      return proposal.medicine?.code ?? `quote:${foldText(String(proposal.quote))}|${foldText(String(proposal.doubt?.heard ?? ''))}|${proposal.withdrawn === true}`; // prettier-ignore
+      const proposal = each.proposal as { medicine?: { code?: string } | null; quote?: string; doubt?: { heard?: string } | null; withdrawn?: unknown }; // prettier-ignore
+      return proposal.medicine?.code ?? `quote:${foldText(proposal.quote ?? '')}|${foldText(proposal.doubt?.heard ?? '')}|${proposal.withdrawn === true}`; // prettier-ignore
     };
     const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
     // Its own receta still live (of this attention, not discarded).
