@@ -150,7 +150,10 @@ const NOT_REQUESTED: readonly RegExp[] = [
   /\bmejor no\b/,
 ];
 /** AS-492 (G2). Taken back in the exam's own clause. Folded stems. */
-const TAKEN_BACK = /\b(?:suspend|cancel|evit|descart|anul|quit)\p{L}*/u;
+// Not «para descartar fractura»: ruling something out is why an exam is
+// asked for (eval examenes-nota-41).
+const TAKEN_BACK =
+  /\b(?:suspend|cancel|evit|anul|quit)\p{L}*|\bdescart\p{L}* (?:pedir|solicitar|hacer|realizar)\b/u;
 
 /**
  * AS-465, AS-477. «…para realizarse unos días antes de la próxima cita»,

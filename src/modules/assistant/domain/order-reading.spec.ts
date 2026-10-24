@@ -514,6 +514,7 @@ describe('revisión clínica del 24-10-2026 (AS-492, G2)', () => {
       'Evitar radiografía de tórax por el embarazo.',
       'No pido radiografía de tórax.',
       'Mejor no pedir radiografía de tórax.',
+      'Descartamos pedir radiografía de tórax.',
     ]) {
       const result = reading(text, 'radiografía de tórax');
       expect(result.kept, text).toEqual([]);
@@ -543,5 +544,14 @@ describe('validación tras la revisión clínica (AS-492, 24-10-2026)', () => {
       const result = backedExams({ read: [{ requested: 'radiografía de columna lumbosacra', quote: 'Se solicita radiografía de columna lumbosacra.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
       expect(result.kept, after).toHaveLength(1);
     }
+  });
+});
+
+describe('pedir para descartar (AS-492)', () => {
+  it('AS-492 an exam asked «para descartar» something is asked for today', () => {
+    const text =
+      'Vamos a sacar una radiografía del tobillo para descartar fractura.';
+    const result = backedExams({ read: [{ requested: 'radiografía del tobillo', quote: text, candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+    expect(result.kept).toHaveLength(1);
   });
 });
