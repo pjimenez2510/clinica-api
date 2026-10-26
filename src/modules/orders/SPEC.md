@@ -2778,8 +2778,11 @@ clínico**; lo construido se cambia sin tocar datos._
   (ORD-011, ORD-012) y su preparación **entera**, sin recortar.
   > **Solo interfaz.** Antes cada fila del catálogo traía muestra, entrega y
   > preparación en dos líneas más, y cien filas eran siete mil píxeles. La
-  > preparación se sigue viendo antes de emitir —es lo que evita una segunda
-  > extracción (E7)—, pero sólo la de lo pedido. **Sustituye** la preparación
+  > preparación se sigue viendo antes de emitir **desde el editor** —es lo
+  > que evita una segunda extracción (E7)—, pero sólo la de lo pedido.
+  > «Emitir» en la fila de un borrador guardado (`OrdersPanel`,
+  > `StaleDraftsPanel`) emite sin volver a enseñarla, como antes de esta
+  > entrega: queda fuera de ORD-185. **Sustituye** la preparación
   > bajo cada examen de la lista (`fix/movil-clinica`). La preparación no va
   > en lo fijo: con un alto máximo se escondía la del cuarto examen pedido
   > (revisión clínica de la rama, G1).
