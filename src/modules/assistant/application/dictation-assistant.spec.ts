@@ -267,7 +267,7 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it('AS-459 el motivo que dijo el paciente vuelve con la lectura del asistente', async () => {
+  it('AS-467 el motivo que el modelo aún dé no vuelve con la lectura del dictado (D-292 §1)', async () => {
     const said = 'Me duele la garganta desde ayer. Pulso setenta y dos.';
     const { reader } = assistant({
       generate: () =>
@@ -291,8 +291,7 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     );
     const read = await service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
     expect(read.signs).toEqual({ heartRate: 72 });
-    expect(read.complaint?.quote).toContain('Me duele la garganta');
-    expect(read.complaint?.text.length).toBeGreaterThan(0);
+    expect(read).not.toHaveProperty('complaint');
   });
 
   it('AS-457 (4.ª revisión) en una conversación, las reglas no leen lo que el paciente cuenta de la casa', async () => {

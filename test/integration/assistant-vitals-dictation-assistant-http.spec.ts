@@ -169,7 +169,7 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
   const exports = () =>
     prisma.accessAudit.count({ where: { resourceType: 'assistant_vitals_dictation', resourceId: encounterId, action: 'EXPORT', userId: nurse.userId } }); // prettier-ignore
 
-  it('AS-457 AS-458 con la autorización de grabar, el asistente lee lo que las reglas no y la salida queda en la bitácora', async () => {
+  it('AS-457 AS-458 AS-467 con la autorización de grabar, el asistente lee lo que las reglas no, sin el motivo, y la salida queda en la bitácora', async () => {
     await authorizeRecording(prisma, patientId, nurse.userId);
 
     const response = await dictate().expect(200);
@@ -177,12 +177,8 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
     expect(response.body).toEqual({
       heard: SAID,
       signs: { heartRate: 72, oxygenSaturation: 97 },
+      // AS-467. The reason the model still gives is not proposed.
       unclear: [],
-      // AS-459. The reason the patient said, with their sentence.
-      complaint: {
-        text: expect.any(String) as string,
-        quote: expect.stringContaining('Me duele la garganta') as string,
-      },
     });
     expect(generate).toHaveBeenCalledTimes(1);
     expect(await exports()).toBe(1);

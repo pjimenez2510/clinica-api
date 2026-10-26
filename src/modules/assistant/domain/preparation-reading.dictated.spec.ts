@@ -137,7 +137,7 @@ describe('AS-457 la barrera en modo dictado', () => {
     ).toBeUndefined();
   });
 
-  it('AS-459 AS-457 el «No, doctor» del paciente no anula lo que mide quien escucha, y «está respirando a veinte» vale', () => {
+  it('AS-457 el «No, doctor» del paciente no anula lo que mide quien escucha, y «está respirando a veinte» vale', () => {
     const said =
       'No, doctor, tengo tos desde ayer. Está respirando a veinte por minuto.';
     const values = [{ field: 'respiratoryRate', line: 'L2', quote: 'respirando a veinte por minuto', said: 20 }]; // prettier-ignore

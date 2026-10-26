@@ -795,7 +795,7 @@ caso contrario no». Lo transcrito pasa por el lector de la preparación
 **Prueba independiente:** con el proveedor falso, dictar «presión ciento
 veinte sobre ochenta y el pulso en setenta y dos» y recibir la propuesta del
 asistente; con el proveedor caído, recibir la de las reglas sin error.
-**Cubre:** AS-457, AS-458, AS-459.
+**Cubre:** AS-457, AS-458.
 
 ### E28 — Lo que enseñó la consulta de prueba del 20-10-2026 _(D-292, 20-10-2026)_
 
@@ -4069,7 +4069,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   lista cerrada («de máxima», «de mínima», «la alta», «la baja», «late»,
   «latidos», «pulsaciones», «fiebre», «grados», «oxigenación», «oxígeno»,
   «satura», «respira», «respiraciones») y de ningún otro, y nada después lo
-  retira en voz alta («no, perdón», «corrijo»). Las reglas de AS-181 DEBERÁN
+  retira en voz alta («no, perdón», «corrijo»); lo que dice el paciente nunca
+  corrige ni repite un signo de quien mide. Las reglas de AS-181 DEBERÁN
   completar sólo los signos que el modelo no mencionó; un signo que los dos
   leen con valores distintos, o que el modelo nombró sin proponer, DEBERÁ
   quedar para escribirlo a mano; la presión DEBERÁ salir entera de una sola
@@ -4084,13 +4085,6 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   cualquiera de ellos, DEBERÁN leer las reglas. El registro de la aplicación
   DEBERÁ decir quién leyó (asistente o reglas) y cuántos valores, nunca un
   valor ni una frase (AS-184).
-- **AS-459** — CUANDO el asistente lea lo oído con «Escuchar signos» y el
-  paciente haya dicho por qué viene, la respuesta DEBERÁ traer el motivo como
-  lo propone la preparación (AS-249: su redacción si la barrera la cree, si no
-  la frase del paciente), y la pantalla DEBERÁ ponerlo en «Motivo» de Signos
-  como propuesta, con su frase, que nada guarda sin «Guardar». Lo que dice el
-  paciente nunca cuenta para AS-457: sus frases no corrigen ni repiten un
-  signo de quien mide.
 
 ### 72. La ficha como contexto de la consulta (D-292 §4, P2, P5)
 
