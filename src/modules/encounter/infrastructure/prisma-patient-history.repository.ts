@@ -19,8 +19,10 @@ import type {
   PatientHistoryKind,
   PatientHistoryRepository,
   ReactivateHistory,
+  RecordedHistory,
   RefuteHistory,
 } from '../domain/patient-history.repository';
+import { sameHistoryEntry } from '../domain/same-history-entry';
 
 const AUTHOR_SELECT = { select: { id: true, firstName: true, lastName: true } };
 
@@ -51,20 +53,37 @@ type HistoryRow = Prisma.PatientHistoryGetPayload<{
 export class PrismaPatientHistoryRepository implements PatientHistoryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(entry: NewHistory): Promise<HistoryView> {
-    const row = await this.prisma.patientHistory.create({
-      data: {
-        patientId: entry.patientId,
-        kind: entry.kind,
-        description: entry.description,
-        relative: entry.relative,
-        recordedById: entry.recordedById,
-        // `recorded_at` is the column default: the history is said out loud
-        // and typed in the same breath, like an allergy.
-      },
-      select: HISTORY_SELECT,
+  /**
+   * EN-085, EN-288. Under a per-patient lock for the transaction, so two
+   * requests at once queue here and the second reads the first's row: a
+   * unique index cannot say «the same words», and charts with duplicates
+   * from before would refuse it.
+   */
+  async record(entry: NewHistory): Promise<RecordedHistory> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${historyLockKey(entry.patientId)}, 0))`; // prettier-ignore
+      const live = await tx.patientHistory.findMany({
+        where: { ...chartScope(entry.patientId), kind: entry.kind, refutedAt: null },
+        select: HISTORY_SELECT,
+        orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }],
+      }); // prettier-ignore
+      const same = live.find((row) => sameHistoryEntry(row, entry));
+      if (same) return { entry: toHistoryView(same), created: false };
+
+      const row = await tx.patientHistory.create({
+        data: {
+          patientId: entry.patientId,
+          kind: entry.kind,
+          description: entry.description,
+          relative: entry.relative,
+          recordedById: entry.recordedById,
+          // `recorded_at` is the column default: the history is said out loud
+          // and typed in the same breath, like an allergy.
+        },
+        select: HISTORY_SELECT,
+      });
+      return { entry: toHistoryView(row), created: true };
     });
-    return toHistoryView(row);
   }
 
   /**
@@ -348,6 +367,11 @@ async function lockHistory(
        AND patient_id IN ${chartScopeIds(chartId)}
        FOR UPDATE`;
   return row ?? null;
+}
+
+/** EN-288. The transaction lock every new entry of one patient takes. */
+export function historyLockKey(patientId: string): string {
+  return `patient_history:${patientId}`;
 }
 
 /** EN-210: a second change in the same millisecond moves past the first. */

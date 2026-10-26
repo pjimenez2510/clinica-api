@@ -82,7 +82,7 @@ async function anAllergy(prisma: PrismaClient, patientId: string) {
 
 async function aHistoryEntry(prisma: PrismaClient, patientId: string) {
   const author = await createUser(prisma);
-  const entry = await historyOf(prisma).record({
+  const { entry } = await historyOf(prisma).record({
     patientId,
     kind: 'PERSONAL',
     description: 'Hipertensoin',

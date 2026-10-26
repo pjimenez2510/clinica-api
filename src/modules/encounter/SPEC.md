@@ -646,6 +646,21 @@ llega ningún aviso.
 **Cubre:** EN-285 a EN-287. **Solo servidor:** EN-285, EN-286. **Solo
 interfaz:** EN-287.
 
+### H20 — Un antecedente aceptado una vez se guarda una vez _(P1, 26-10-2026)_
+
+`planes/fix-antecedentes-duplicados.md`. El autor dijo dos veces
+«hipertensión» en una consulta y Antecedentes quedó con nueve filas
+«Hipertensión arterial · Personal», en dos ráfagas de milisegundos: la
+pantalla, con la lectura de las propuestas frenada por el tope de peticiones
+(429), ofrecía una propuesta vieja; su ✓ guardaba el antecedente y el enlace
+fallaba (404), y cada nuevo intento guardaba otro.
+**Prueba independiente:** como médico, con «Hipertensión arterial» propuesta,
+pulsar ✓ varias veces seguidas, o desde dos pestañas a la vez → una sola fila
+en Antecedentes. «Registrar antecedente» con lo que ya consta, igual, no añade
+otra; con otra enfermedad, sí.
+
+**Cubre:** EN-288, EN-289. **Solo servidor:** EN-288. **Solo interfaz:** EN-289.
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5214,6 +5229,28 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > (AU-055), y lo pedido es lo de una atención, no la sede entera.
 
 ---
+
+## 35. Un antecedente se guarda una vez (H20)
+
+- **EN-288** — CUANDO se registre un antecedente (EN-085) y la ficha —o una
+  que absorbió (PA-055)— ya tenga uno vigente, sin refutar, del mismo tipo,
+  con la misma descripción y el mismo parentesco —sin distinguir mayúsculas,
+  tildes ni espacios de más—, el sistema NO DEBERÁ crear otra fila: DEBERÁ
+  devolver el que consta. Lo DEBERÁ garantizar también ante peticiones
+  simultáneas del mismo paciente, que se esperan una a otra en la base.
+  > El 26-10-2026 nueve filas iguales en dos ráfagas de milisegundos
+  > (`planes/fix-antecedentes-duplicados.md`). Un índice único no sirve: la
+  > base del autor ya tiene los duplicados y la migración no aplicaría; un
+  > bloqueo por paciente dentro de la transacción del alta sí, y no toca lo
+  > que ya hay. Uno refutado no cuenta: volver a registrarlo es un acto nuevo.
+  > «Hipertensión» y «Hipertensión arterial» son dos textos: para eso está
+  > «Ya consta como» (AS-292).
+- **EN-289** — MIENTRAS se esté guardando en la ficha una propuesta del
+  asistente, la pantalla NO DEBERÁ mandar otra petición para el mismo
+  antecedente o alergia del mismo paciente, aunque se pulse ✓ otra vez o lo
+  pida otro bloque de la misma pestaña: DEBERÁ esperar a la que va en camino.
+  > La API ya no duplica (EN-288); esto evita la carrera y el ruido de
+  > peticiones que acaban en 404.
 
 ## Códigos de error nuevos
 

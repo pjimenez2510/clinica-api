@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import { HistoryAlreadyRefutedError } from '../../src/modules/encounter/domain/encounter.errors';
 import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter.repository';
-import { PrismaPatientHistoryRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-history.repository';
+import {
+  PrismaPatientHistoryRepository,
+  historyLockKey,
+} from '../../src/modules/encounter/infrastructure/prisma-patient-history.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -27,7 +30,7 @@ const historyOf = (prisma: PrismaClient) =>
 
 async function aFamilyEntry(prisma: PrismaClient, patientId: string) {
   const author = await createUser(prisma);
-  const entry = await historyOf(prisma).record({
+  const { entry } = await historyOf(prisma).record({
     patientId,
     kind: 'FAMILY',
     description: 'Diabetes tipo 2',
@@ -224,4 +227,133 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
       ),
     ).rejects.toThrow(/cannot be modified/);
   });
+
+  describe('EN-288 un antecedente vigente igual no se registra dos veces', () => {
+    const hypertension = (patientId: string, recordedById: string) => ({
+      patientId,
+      kind: 'PERSONAL' as const,
+      description: 'Hipertensión arterial',
+      recordedById,
+    });
+
+    it('EN-288 ocho altas simultaneas de lo mismo dejan una fila, y todas devuelven esa', async () => {
+      const prisma = db();
+      const patient = await createPatient(prisma);
+      const author = await createUser(prisma);
+      const repository = historyOf(prisma);
+
+      const answers = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          repository.record(hypertension(patient.id, author.id)),
+        ),
+      );
+
+      await expect(
+        prisma.patientHistory.count({ where: { patientId: patient.id } }),
+      ).resolves.toBe(1);
+      expect(new Set(answers.map(({ entry }) => entry.id)).size).toBe(1);
+      expect(answers.filter(({ created }) => created)).toHaveLength(1);
+    });
+
+    it('EN-288 un alta espera en la base a la que va en camino y devuelve lo que esa escribio', async () => {
+      const prisma = db();
+      const patient = await createPatient(prisma);
+      const author = await createUser(prisma);
+      const repository = historyOf(prisma);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let written!: () => void;
+      const ready = new Promise<void>((resolve) => (written = resolve));
+
+      // Another request, mid-way: it holds the patient's lock and has written.
+      const other = prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${historyLockKey(patient.id)}, 0))`; // prettier-ignore
+        const row = await tx.patientHistory.create({
+          data: { patientId: patient.id, kind: 'PERSONAL', description: 'Hipertensión arterial', recordedById: author.id }, // prettier-ignore
+          select: { id: true },
+        });
+        written();
+        await held;
+        return row.id;
+      });
+      await ready;
+
+      const second = repository.record(hypertension(patient.id, author.id));
+      // It is queued on the lock, not done: the database says so.
+      await expect.poll(() => waitingOnAdvisoryLock(prisma), { timeout: 5_000 }).toBe(1); // prettier-ignore
+      release();
+      const firstId = await other;
+
+      await expect(second).resolves.toMatchObject({ entry: { id: firstId }, created: false }); // prettier-ignore
+      await expect(
+        prisma.patientHistory.count({ where: { patientId: patient.id } }),
+      ).resolves.toBe(1);
+    });
+
+    it('EN-288 lo mismo con otras mayusculas, tildes y espacios devuelve el que consta; otra enfermedad y otro familiar si se registran', async () => {
+      const prisma = db();
+      const patient = await createPatient(prisma);
+      const author = await createUser(prisma);
+      const repository = historyOf(prisma);
+      const { entry: first } = await repository.record(hypertension(patient.id, author.id)); // prettier-ignore
+
+      const again = await repository.record({
+        ...hypertension(patient.id, author.id),
+        description: '  hipertension   ARTERIAL ',
+      });
+      // Control positivo: por el mismo camino, lo distinto sí crea.
+      const other = await repository.record({ ...hypertension(patient.id, author.id), description: 'Asma' }); // prettier-ignore
+      const mother = await repository.record({ ...hypertension(patient.id, author.id), kind: 'FAMILY', relative: 'Madre' }); // prettier-ignore
+      const father = await repository.record({ ...hypertension(patient.id, author.id), kind: 'FAMILY', relative: 'Padre' }); // prettier-ignore
+
+      expect(again).toEqual({ entry: first, created: false });
+      expect([other, mother, father].map(({ created }) => created)).toEqual([true, true, true]); // prettier-ignore
+      await expect(
+        prisma.patientHistory.count({ where: { patientId: patient.id } }),
+      ).resolves.toBe(4);
+    });
+
+    it('EN-288 uno refutado no cuenta: registrarlo otra vez crea una fila nueva', async () => {
+      const prisma = db();
+      const patient = await createPatient(prisma);
+      const author = await createUser(prisma);
+      const repository = historyOf(prisma);
+      const { entry } = await repository.record(hypertension(patient.id, author.id)); // prettier-ignore
+      await repository.refute({ patientId: patient.id, historyId: entry.id, notes: null, now: new Date(), refutedById: author.id }); // prettier-ignore
+
+      const again = await repository.record(
+        hypertension(patient.id, author.id),
+      );
+
+      expect(again.created).toBe(true);
+      expect(again.entry.id).not.toBe(entry.id);
+    });
+
+    it('EN-288 lo que consta en una ficha absorbida tambien cuenta', async () => {
+      const prisma = db();
+      const survivor = await createPatient(prisma);
+      const absorbed = await createPatient(prisma);
+      const author = await createUser(prisma);
+      const repository = historyOf(prisma);
+      const { entry } = await repository.record(hypertension(absorbed.id, author.id)); // prettier-ignore
+      await prisma.patient.update({
+        where: { id: absorbed.id },
+        data: { mergedIntoId: survivor.id, mergedAt: new Date() },
+      });
+
+      const again = await repository.record(
+        hypertension(survivor.id, author.id),
+      );
+
+      expect(again).toEqual({ entry, created: false });
+    });
+  });
 });
+
+/** EN-288. Sessions queued on an advisory lock, right now. */
+async function waitingOnAdvisoryLock(prisma: PrismaClient): Promise<number> {
+  const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+    SELECT count(*) AS waiting FROM pg_locks
+     WHERE locktype = 'advisory' AND NOT granted`;
+  return Number(row!.waiting);
+}

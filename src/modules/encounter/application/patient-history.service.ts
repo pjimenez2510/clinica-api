@@ -73,6 +73,7 @@ export class PatientHistoryService {
   /**
    * EN-085, EN-164. Records one entry, authored by the session (EN-086).
    * Refused on a chart that was absorbed: new facts go on the survivor.
+   * EN-288. The same live entry is answered, never written twice.
    */
   async record(
     request: RecordHistoryRequest,
@@ -80,13 +81,15 @@ export class PatientHistoryService {
   ): Promise<HistoryView> {
     await this.requireOpenChart(request.patientId);
 
-    const entry = await this.history.record({
+    const { entry, created } = await this.history.record({
       patientId: request.patientId,
       kind: request.kind,
       description: request.description,
       relative: request.relative,
       recordedById: requester.userId,
     });
+    // EN-288. The chart already had it: nothing was created, nothing to log.
+    if (!created) return entry;
 
     await this.audit.record({
       userId: requester.userId,
