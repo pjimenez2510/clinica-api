@@ -25,6 +25,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 
+import { TranscriptErasureService } from './application/transcript-erasure.service';
 import {
   ListeningAccess,
   type ListeningRequester,
@@ -59,6 +60,7 @@ export class AssistantPreparationController {
     private readonly currentUser: CurrentUserService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
+    private readonly erasures: TranscriptErasureService,
   ) {}
 
   /** AS-240. A single-use ticket for the channel, alive for 30 s. */
@@ -98,9 +100,11 @@ export class AssistantPreparationController {
       encounterId,
       await this.requester(req),
     );
-    const [session, segments] = await Promise.all([
+    const [session, segments, erasedAt] = await Promise.all([
       this.listening.sessionOf(encounterId),
       this.listening.transcriptOf(encounterId),
+      // AS-525. «La transcripción se borró el …».
+      this.erasures.erasedAt(encounterId),
     ]);
     return {
       session: session && {
@@ -114,6 +118,7 @@ export class AssistantPreparationController {
       },
       segments,
       recordingAuthorized,
+      erasedAt: erasedAt?.toISOString() ?? null,
     };
   }
 

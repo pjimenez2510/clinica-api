@@ -27,6 +27,7 @@ import {
   LISTENING_PATH,
 } from '../../src/modules/assistant/infrastructure/listening.gateway';
 import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
+import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -471,6 +472,23 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       ).toBe(1);
 
       await request(app.getHttpServer()).get(url(encounterId)).set('Authorization', `Bearer ${secondDoctor.token}`).expect(403); // prettier-ignore
+    });
+
+    it('AS-525 after an erasure the listening says when, shows no phrase, and keeps what is heard afterwards', async () => {
+      const ch = await listening();
+      ch.speak(0, SENTENCES[1]!);
+      ch.send({ type: 'stop' });
+      await ch.next('stopped');
+      const read = () => request(app.getHttpServer()).get(url(encounterId)).set('Authorization', `Bearer ${doctor.token}`).expect(200); // prettier-ignore
+      // Positive control: before any erasure, the phrase and no date.
+      expect((await read()).body).toMatchObject({ erasedAt: null, segments: [{ startMs: 0 }] }); // prettier-ignore
+
+      const at = new Date();
+      await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
+
+      expect((await read()).body).toMatchObject({ erasedAt: at.toISOString(), segments: [] }); // prettier-ignore
+      await prisma.transcriptSegment.create({ data: { encounterId, startMs: 60_000, endMs: 61_000, text: 'Frase de después.', createdAt: new Date() } }); // prettier-ignore
+      expect((await read()).body).toMatchObject({ erasedAt: at.toISOString(), segments: [{ startMs: 60_000 }] }); // prettier-ignore
     });
 
     it('AU-061 AS-045 AS-056 neither the ticket nor what was heard stays in a cache', async () => {

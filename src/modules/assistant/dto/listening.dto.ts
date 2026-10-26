@@ -43,6 +43,8 @@ const listeningSchema = z.object({
   ),
   /** AS-167. The patient has the authorization to record standing. */
   recordingAuthorized: z.boolean(),
+  /** AS-525. When its transcript was last erased by hand; null if never. */
+  erasedAt: z.iso.datetime().nullable(),
 });
 
 /** AS-168. What registering the authorization from the attention answers. */

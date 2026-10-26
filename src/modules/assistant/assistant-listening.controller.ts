@@ -23,6 +23,7 @@ import {
 } from '../../shared/clinical/assistant-site-switch.port';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
+import { TranscriptErasureService } from './application/transcript-erasure.service';
 import {
   ListeningAccess,
   type ListeningRequester,
@@ -54,6 +55,7 @@ export class AssistantListeningController {
     private readonly currentUser: CurrentUserService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
+    private readonly erasures: TranscriptErasureService,
   ) {}
 
   /**
@@ -94,9 +96,11 @@ export class AssistantListeningController {
       encounterId,
       await this.requester(req),
     );
-    const [session, segments] = await Promise.all([
+    const [session, segments, erasedAt] = await Promise.all([
       this.listening.sessionOf(encounterId),
       this.listening.transcriptOf(encounterId),
+      // AS-525. «La transcripción se borró el …».
+      this.erasures.erasedAt(encounterId),
     ]);
     return {
       session: session && {
@@ -110,6 +114,7 @@ export class AssistantListeningController {
       },
       segments,
       recordingAuthorized,
+      erasedAt: erasedAt?.toISOString() ?? null,
     };
   }
 
