@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addDays,
+  addMonths,
   atWallClock,
   clinicalDateOf,
   type ClinicalDate,
@@ -9,6 +10,7 @@ import {
 } from '../../../shared/domain/clinic-time';
 
 import {
+  CONTINUOUS_USE_ACTIVE_MONTHS,
   medicationsOf,
   seriesKeyOf,
   timelineOf,
@@ -121,6 +123,82 @@ describe('medicationsOf (AS-203, AS-204)', () => {
       TODAY,
     );
     expect(medicine).toMatchObject({ status: 'ENDED', continuousUse: false });
+  });
+
+  describe('AS-508 a continuous use not renewed in six months', () => {
+    /** A continuous-use line issued on that clinic date, at ten. */
+    const continuousOn = (date: ClinicalDate, over: Partial<PrescribedLine> = {}): PrescribedLine => ({
+      ...line(0, { durationDays: null, continuousUse: true, ...over }),
+      issuedAt: atWallClock(date, WallClockTime.parse('10:00')),
+    }); // prettier-ignore
+    const issued = addDays(TODAY, -200);
+    const mark = addMonths(issued, CONTINUOUS_USE_ACTIVE_MONTHS);
+
+    it('AS-508 the six months are a named constant of D-296 §4', () => {
+      expect(CONTINUOUS_USE_ACTIVE_MONTHS).toBe(6);
+    });
+
+    it('AS-508 is still active the day before the same day six months on', () => {
+      const [medicine] = medicationsOf(
+        [continuousOn(issued)],
+        addDays(mark, -1),
+      );
+      expect(medicine).toMatchObject({ status: 'ACTIVE', continuousUse: true, endsOn: null }); // prettier-ignore
+    });
+
+    it('AS-508 is not renewed from that day, still of continuous use, with no end', () => {
+      for (const today of [mark, addDays(mark, 400)]) {
+        const [medicine] = medicationsOf([continuousOn(issued)], today);
+        expect(medicine).toMatchObject({ status: 'NOT_RENEWED', continuousUse: true, endsOn: null, lastPrescribedOn: issued }); // prettier-ignore
+      }
+    });
+
+    it('AS-508 counts the months on the calendar: the 31st reaches the last day of a shorter month', () => {
+      // The first 31st of the coming year whose six months on has no 31st.
+      const year = Number(TODAY.slice(0, 4)) + 1;
+      const thirtyFirst = Array.from({ length: 12 }, (_, m) =>
+        addDays(addMonths(`${year}-01-01` as ClinicalDate, m + 1), -1),
+      ).find((d) => d.endsWith('-31') && !addMonths(d, 6).endsWith('-31'))!;
+      const shortEnd = addMonths(thirtyFirst, 6);
+      expect(addDays(shortEnd, 1).endsWith('-01')).toBe(true);
+      expect(medicationsOf([continuousOn(thirtyFirst)], addDays(shortEnd, -1))[0]?.status).toBe('ACTIVE'); // prettier-ignore
+      expect(medicationsOf([continuousOn(thirtyFirst)], shortEnd)[0]?.status).toBe('NOT_RENEWED'); // prettier-ignore
+    });
+
+    it('AS-508 a new continuous-use receta makes it active again, counted from it', () => {
+      const renewed = addDays(mark, 10);
+      const [medicine] = medicationsOf(
+        [continuousOn(issued), continuousOn(renewed)],
+        addDays(mark, 20),
+      );
+      expect(medicine).toMatchObject({ status: 'ACTIVE', timesPrescribed: 2, lastPrescribedOn: renewed }); // prettier-ignore
+    });
+
+    it('AS-508 AS-506 prescribed with days after it, it counts by its days', () => {
+      const [medicine] = medicationsOf(
+        [continuousOn(issued), { ...line(-5, { durationDays: 30 }) }],
+        TODAY,
+      );
+      expect(medicine).toMatchObject({ status: 'ACTIVE', continuousUse: false }); // prettier-ignore
+    });
+
+    it('AS-508 goes after the active ones and before those with no days and the ended', () => {
+      const medicines = medicationsOf(
+        [
+          continuousOn(addDays(TODAY, -300), { conceptId: 'cnmb-H03AA01', genericName: 'Levotiroxina' }),
+          line(-5, { conceptId: 'cnmb-A', genericName: 'Activo', durationDays: 30 }),
+          line(-5, { conceptId: 'cnmb-B', genericName: 'Sin días', durationDays: null }),
+          line(-90, { conceptId: 'cnmb-C', genericName: 'Terminado', durationDays: 5 }),
+        ],
+        TODAY,
+      ); // prettier-ignore
+      expect(medicines.map((m) => [m.genericName, m.status])).toEqual([
+        ['Activo', 'ACTIVE'],
+        ['Levotiroxina', 'NOT_RENEWED'],
+        ['Sin días', 'NO_DURATION'],
+        ['Terminado', 'ENDED'],
+      ]);
+    });
   });
 
   it('AS-204 does not end a medicine because a later prescription leaves it out', () => {

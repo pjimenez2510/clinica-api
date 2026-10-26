@@ -1,5 +1,6 @@
 import {
   addDays,
+  addMonths,
   clinicalDateOf,
   type ClinicalDate,
 } from '../../../shared/domain/clinic-time';
@@ -83,8 +84,12 @@ export interface HistoryVisit {
   fromMergedChart: boolean;
 }
 
-/** AS-204. Active, ended, or impossible to tell. */
-export type MedicationStatus = 'ACTIVE' | 'ENDED' | 'NO_DURATION';
+/**
+ * AS-204. Active, ended, or impossible to tell; AS-508, of continuous use and
+ * not renewed in `CONTINUOUS_USE_ACTIVE_MONTHS`.
+ */
+export type MedicationStatus =
+  'ACTIVE' | 'NOT_RENEWED' | 'ENDED' | 'NO_DURATION';
 
 /** AS-203. A medicine, once, however many times it was prescribed. */
 export interface Medication {
@@ -103,7 +108,10 @@ export interface Medication {
   /** The last day any of its courses reaches; `null` with `NO_DURATION`. */
   endsOn: ClinicalDate | null;
   status: MedicationStatus;
-  /** AS-506. The last receta says «Uso continuo»: `ACTIVE`, with no end. */
+  /**
+   * AS-506. The last receta says «Uso continuo»: no end, `ACTIVE` or, past
+   * `CONTINUOUS_USE_ACTIVE_MONTHS`, `NOT_RENEWED` (AS-508).
+   */
   continuousUse: boolean;
   lastPrescriptionId: string;
   fromMergedChart: boolean;
@@ -155,10 +163,18 @@ const OUT_OF_RANGE: ReadonlySet<HistoryFlag> = new Set([
  */
 export const RENEWAL_GRACE_DAYS = 7;
 
+/**
+ * AS-508, D-296 §4. A medicine of continuous use counts as active for these
+ * calendar months after its last receta; from the same day of the month on,
+ * it is «not renewed» — never ended: nothing says it was stopped.
+ */
+export const CONTINUOUS_USE_ACTIVE_MONTHS = 6;
+
 const STATUS_ORDER: Record<MedicationStatus, number> = {
   ACTIVE: 0,
-  NO_DURATION: 1,
-  ENDED: 2,
+  NOT_RENEWED: 1,
+  NO_DURATION: 2,
+  ENDED: 3,
 };
 
 const normalised = (text: string | null): string =>
@@ -236,14 +252,18 @@ export function medicationsOf(
     const ends = group
       .map(lastDayOf)
       .filter((end): end is ClinicalDate => end !== null);
-    // AS-506. Of continuous use it goes on: active, with no end to show.
+    // AS-506. Of continuous use it goes on, with no end to show: active
+    // until AS-508's months pass without a new receta.
     const continuousUse = last.continuousUse === true;
+    const lastPrescribedOn = clinicalDateOf(last.issuedAt);
     const endsOn =
       continuousUse || lastDayOf(last) === null
         ? null
         : ends.reduce((a, b) => (a > b ? a : b));
     const status: MedicationStatus = continuousUse
-      ? 'ACTIVE'
+      ? today < addMonths(lastPrescribedOn, CONTINUOUS_USE_ACTIVE_MONTHS)
+        ? 'ACTIVE'
+        : 'NOT_RENEWED'
       : endsOn === null
         ? 'NO_DURATION'
         : today <= endsOn
@@ -263,7 +283,7 @@ export function medicationsOf(
         })),
       timesPrescribed: new Set(group.map((line) => line.prescriptionId)).size,
       firstPrescribedOn: clinicalDateOf(first.issuedAt),
-      lastPrescribedOn: clinicalDateOf(last.issuedAt),
+      lastPrescribedOn,
       endsOn,
       status,
       continuousUse,

@@ -54,8 +54,9 @@ export const historyMedicationSchema = z.object({
   lastPrescribedOn: clinicalDate,
   /** The last day it reaches; `null` when its last prescription states no days. */
   endsOn: clinicalDate.nullable(),
-  status: z.enum(['ACTIVE', 'ENDED', 'NO_DURATION']),
-  /** AS-506. Its last receta says «Uso continuo»: `ACTIVE`, with no end. */
+  /** AS-508. `NOT_RENEWED`: of continuous use, not renewed in six months. */
+  status: z.enum(['ACTIVE', 'NOT_RENEWED', 'ENDED', 'NO_DURATION']),
+  /** AS-506. Its last receta says «Uso continuo»: no end (`ACTIVE` or `NOT_RENEWED`). */
   continuousUse: z.boolean(),
   lastPrescriptionId: z.uuid(),
   fromMergedChart: z.boolean(),
