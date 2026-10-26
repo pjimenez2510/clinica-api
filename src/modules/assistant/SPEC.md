@@ -861,6 +861,18 @@ continuo» propone la línea con `continuousUse: true` y `quantity: null`;
 **Cubre:** AS-503 a AS-507.
 **Solo interfaz:** AS-505.
 
+### E31 — «Uso continuo sin renovar» en Historia _(D-296 §4, 25-10-2026)_
+
+Un medicamento de uso continuo cuenta activo seis meses de calendario desde
+su última receta; después va a «Uso continuo sin renovar», nunca a
+«Terminados».
+
+**Prueba independiente:** una levotiroxina de uso continuo emitida hace siete
+meses llega `NOT_RENEWED` en `GET /patients/:id/clinical-history` y se ve en
+«Uso continuo sin renovar» con «sin renovar desde el …»; otra emitida hace
+cinco meses sigue `ACTIVE`.
+**Cubre:** AS-508.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
