@@ -15,6 +15,7 @@ import {
   type Provenanced,
   type SaidUnit,
 } from './preparation-reading';
+import { referredBetween, referredStretches } from './referred-reading';
 import { foldText } from './problem-coding';
 import {
   ownersOf,
@@ -289,6 +290,20 @@ export function readConsultationAnswer(input: {
       .filter((line): line is TranscriptLine => line !== null)
       .map((line) => lines.indexOf(line as HeardLine)),
   );
+  // AS-514. Placed elsewhere by the next sentence of the same person.
+  const stretches = referredStretches(lines.map((each) => each.text), (a, b) => samePerson(lines, roles, a, b)); // prettier-ignore
+  const referred = stretches.map((each) => each.some((stretch) => stretch.referred)); // prettier-ignore
+  // AS-514. Whether what the model quoted is itself of before: a sentence
+  // can say now and before («Temperatura 37, en la casa tenía 39»).
+  // Matched word by word, folded, so a comma or an accent the model left
+  // out still finds it; said more than once, it is of before only if every
+  // time it is (sexta ronda).
+  const quotedBefore = (each: AnsweredValue, at: number) => {
+    const found = wordsAt(lines[at]!.text, each.quote);
+    // Of before only if every word of it is (séptima ronda): «Temperatura
+    // 37, en la casa…» quoted whole is still of now.
+    return found.length > 0 && found.every((spans) => spans.every(([from, to]) => referredBetween(stretches[at]!, from, to))); // prettier-ignore
+  };
   const out = lines.map((line, at) => {
     const role = roles[at] ?? null;
     return (
@@ -296,7 +311,8 @@ export function readConsultationAnswer(input: {
       !PROFESSIONALS.has(role) ||
       labelledPatient(line) ||
       notNow.has(at) ||
-      trapped(lines, at)
+      trapped(lines, at) ||
+      referred[at]!
     );
   });
   const next = saidNext(answer.values, lines, markers, roles, out);
@@ -328,13 +344,41 @@ export function readConsultationAnswer(input: {
   const leftOut = answer.values.flatMap((each) => {
     const line = lineOf(each.line, markers);
     const at = line ? lines.indexOf(line) : -1;
-    return each.kind === 'now' && at >= 0 && out[at] && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
+    // AS-514, AS-457: what is of before is no doubt on what is of now.
+    return each.kind === 'now' && at >= 0 && out[at] && !quotedBefore(each, at) && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
       ? [{ field: each.field, said: each.said }]
       : [];
   });
   const backed = given.filter((each) => each.kind === 'now' && !corrected.dropped.has(each)); // prettier-ignore
   const chosen = choicesBacked(read, backed, lines, markers);
-  return voiced(disputed(retracted(chosen, next.retracted), leftOut), lines, roles); // prettier-ignore
+  // AS-514. What the model copied from a sentence of before: to type, when
+  // nothing measured gives the sign.
+  const before = answer.values.filter((each) => each.kind === 'now' && referred[sentenceOf(each, lines, markers)] === true).map((each) => each.field); // prettier-ignore
+  return voiced(unclearIfEmpty(disputed(retracted(chosen, next.retracted), leftOut), before), lines, roles); // prettier-ignore
+}
+
+/** Each place the words of `quote` are said in `text`: their offsets in `text`, matched folded and without punctuation. */
+function wordsAt(text: string, quote: string): [number, number][][] {
+  const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((word) => ({ word: foldText(word[0].toLowerCase()), from: word.index, to: word.index + word[0].length })); // prettier-ignore
+  const wanted = [...quote.matchAll(/[\p{L}\p{N}]+/gu)].map((word) => foldText(word[0].toLowerCase())); // prettier-ignore
+  if (wanted.length === 0) return [];
+  const found: [number, number][][] = [];
+  for (let start = 0; start + wanted.length <= words.length; start++) {
+    if (wanted.every((word, at) => words[start + at]!.word === word)) found.push(words.slice(start, start + wanted.length).map((each): [number, number] => [each.from, each.to])); // prettier-ignore
+  }
+  return found;
+}
+
+/** AS-514. The signs, and a pressure's partner, with no value left: named, to type. */
+function unclearIfEmpty(
+  read: PreparationProposal,
+  fields: readonly DictatedVitalField[],
+): PreparationProposal {
+  // Not what is repeated (AS-434): «Usar N» already asks for it.
+  const repeated = new Set((read.repeated ?? []).map((each) => each.field));
+  const named = new Set(fields.flatMap((field) => [field, partnerOf(field)]).filter((field): field is DictatedVitalField => field !== null && read.values[field] === undefined && !repeated.has(field))); // prettier-ignore
+  if (named.size === 0) return read;
+  return { ...read, unclear: [...new Set([...read.unclear, ...named])], doubtful: read.doubtful.filter((each) => !named.has(each.field)) }; // prettier-ignore
 }
 
 type AnsweredValue = AnsweredConsultation['values'][number];
@@ -595,9 +639,16 @@ function widened(
 export function readConsultationByRules(
   lines: readonly HeardLine[],
 ): ConsultationVitalsProposal {
-  const read = lines.filter(
+  // AS-514. Placed elsewhere by the next sentence of the same voice.
+  const referred = referredStretches(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)).map((each) => each.some((stretch) => stretch.referred)); // prettier-ignore
+  // A sentence of the physician left out leaves a stop (`¶`) no reading
+  // crosses: the ones around it are never read together (segunda ronda,
+  // G-D). The patient's are only skipped: «Temperatura. | Ajá. | Treinta y
+  // siete.» is read, and so is a taking back across them (tercera ronda).
+  const left = (at: number) => trapped(lines, at) || takenBackNext(lines, at) || referred[at]; // prettier-ignore
+  const read = lines.flatMap(
     (line, at) =>
-      voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at), // prettier-ignore
+    voiceOf(line) !== 'PHYSICIAN' ? [] : left(at) ? [{ ...line, text: '¶' }] : [line], // prettier-ignore
   );
   const proposal = readPreparationByRules(read);
   return voiced(

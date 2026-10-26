@@ -730,3 +730,21 @@ describe('AS-509 a height said in metres with a word between: «1 con 40»', () 
     expect(proposal.values.heightCm).toEqual({ value: 140, startMs: 0, quote: 'talla 1 con 40' }); // prettier-ignore
   });
 });
+
+describe('AS-514 readPreparationByRules: lo dicho de otro momento o lugar', () => {
+  it('AS-514 no se propone ni cuenta como otro valor; lo medido sí', () => {
+    const lines = [
+      { startMs: 0, endMs: 1_000, text: 'Temperatura en la casa treinta y nueve.' },
+      { startMs: 1_000, endMs: 2_000, text: 'Pulso ochenta y dos.' },
+    ]; // prettier-ignore
+    const proposal = readPreparationByRules(lines);
+    expect(proposal.values).toEqual({ heartRate: { value: 82, startMs: 1_000, quote: 'Pulso ochenta y dos.' } }); // prettier-ignore
+    expect(proposal.unclear).toEqual(['temperatureC']);
+    const measuredToo = readPreparationByRules([
+      ...lines,
+      { startMs: 2_000, endMs: 3_000, text: 'Temperatura ahora treinta y seis y medio.' },
+    ]); // prettier-ignore
+    expect(measuredToo.values.temperatureC?.value).toBe(36.5);
+    expect(measuredToo.repeated).toEqual([]);
+  });
+});

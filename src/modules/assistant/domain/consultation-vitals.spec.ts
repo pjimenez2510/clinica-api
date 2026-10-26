@@ -994,3 +994,127 @@ describe('AS-509 the height said in metres with a word between, in the consultat
     },
   );
 });
+
+describe('AS-514 the next sentence of the same person places the reading elsewhere', () => {
+  const said = [
+    ['physician', 'Ya, la presión 150 sobre 95.', { voice: true }],
+    ['physician', 'Eso en la casa.', { voice: true }],
+    ['patient', 'Sí, doctor.'],
+  ] as const;
+
+  it('AS-514 «La presión 150 sobre 95. Eso en la casa.» proposes no pressure, with the model or by the rules', () => {
+    const values = [value('systolicBp', 'L1', 'la presión 150 sobre 95', 150), value('diastolicBp', 'L1', 'la presión 150 sobre 95', 95)]; // prettier-ignore
+    expect(readOf(said, values).values).toEqual({});
+    const lines = said.map(([, text, how], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker: how?.voice ? ('PROFESSIONAL' as const) : null, speakerSource: how?.voice ? ('MODEL' as const) : null })); // prettier-ignore
+    expect(readConsultationByRules(lines).values).toEqual({});
+  });
+
+  it('AS-514 control: the next sentence with its own number, or of another person, leaves the reading', () => {
+    const pulse = [value('heartRate', 'L1', 'Pulso 76', 76)];
+    expect(readOf([['physician', 'Pulso 76.', { voice: true }], ['physician', 'Ayer tuvo 39 de fiebre.', { voice: true }]], pulse).values.heartRate?.value).toBe(76); // prettier-ignore
+    expect(readOf([['physician', 'Pulso 76.', { voice: true }], ['patient', 'Eso fue anoche.']], pulse).values.heartRate?.value).toBe(76); // prettier-ignore
+  });
+});
+
+describe('AS-514 revisión: la frase que ubica con su hora, en la consulta', () => {
+  it('AS-514 «Temperatura treinta y nueve. Eso fue anoche a las diez.» del médico no propone la temperatura; control: «Tómesela también en la casa» no se lleva la presión', () => {
+    const temperature = [
+      value('temperatureC', 'L1', 'Temperatura treinta y nueve', 39),
+    ];
+    expect(readOf([['physician', 'Temperatura treinta y nueve.', { voice: true }], ['physician', 'Eso fue anoche a las diez.', { voice: true }]], temperature).values).toEqual({}); // prettier-ignore
+    const pressure = [value('systolicBp', 'L1', 'Presión ciento veinte sobre ochenta', 120), value('diastolicBp', 'L1', 'Presión ciento veinte sobre ochenta', 80)]; // prettier-ignore
+    expect(readOf([['physician', 'Presión ciento veinte sobre ochenta.', { voice: true }], ['physician', 'Tómesela también en la casa.', { voice: true }]], pressure).values).toMatchObject({ systolicBp: { value: 120 }, diastolicBp: { value: 80 } }); // prettier-ignore
+  });
+});
+
+describe('AS-514 G-D sin asistente, quitar una frase no junta las de los lados', () => {
+  it('AS-514 «Pulso. | En la casa le tomaron la temperatura, treinta y nueve. | Ahora treinta y ocho.» no da el pulso 38', () => {
+    const said = ['Pulso.', 'En la casa le tomaron la temperatura, treinta y nueve.', 'Ahora treinta y ocho.']; // prettier-ignore
+    const lines = said.map((text, at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker: 'PROFESSIONAL' as const, speakerSource: 'MODEL' as const })); // prettier-ignore
+    expect(readConsultationByRules(lines).values).toEqual({});
+  });
+});
+
+describe('AS-514 tercera ronda: el corte es solo de lo quitado por referido, no de lo que dice el paciente', () => {
+  const linesOf = (said: readonly [string, 'PROFESSIONAL' | 'PATIENT'][]) =>
+    said.map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker, speakerSource: 'MODEL' as const })); // prettier-ignore
+
+  it('AS-514 G1 «Temperatura treinta y nueve. | Ajá. | No, perdón, treinta y ocho.» no propone el 39 retirado', () => {
+    expect(readConsultationByRules(linesOf([['Temperatura treinta y nueve.', 'PROFESSIONAL'], ['Ajá.', 'PATIENT'], ['No, perdón, treinta y ocho.', 'PROFESSIONAL']])).values).not.toHaveProperty('temperatureC.value', 39); // prettier-ignore
+    expect(readConsultationByRules(linesOf([['Presión ciento veinte sobre ochenta.', 'PROFESSIONAL'], ['¿Está bien?', 'PATIENT'], ['Perdón, ciento treinta sobre ochenta.', 'PROFESSIONAL']])).values).not.toHaveProperty('systolicBp.value', 120); // prettier-ignore
+  });
+
+  it('AS-514 I2 control: el signo y su cifra con el paciente en medio se leen juntos', () => {
+    expect(readConsultationByRules(linesOf([['Temperatura.', 'PROFESSIONAL'], ['Ajá.', 'PATIENT'], ['Treinta y siete.', 'PROFESSIONAL']])).values).toMatchObject({ temperatureC: { value: 37 } }); // prettier-ignore
+  });
+});
+
+describe('AS-514 cuarta ronda, en la consulta', () => {
+  it('AS-514 P0-2 «Temperatura treinta y nueve. | Ajá. | Eso fue anoche.» no propone el 39 con el paciente en medio', () => {
+    const said = [['Temperatura treinta y nueve.', 'PROFESSIONAL'], ['Ajá.', 'PATIENT'], ['Eso fue anoche.', 'PROFESSIONAL']] as const; // prettier-ignore
+    const lines = said.map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker, speakerSource: 'MODEL' as const })); // prettier-ignore
+    expect(readConsultationByRules(lines).values).toEqual({});
+    const withModel = readOf([['physician', 'Temperatura treinta y nueve.', { voice: true }], ['patient', 'Ajá.'], ['physician', 'Eso fue anoche.', { voice: true }]], [value('temperatureC', 'L1', 'Temperatura treinta y nueve', 39)]); // prettier-ignore
+    expect(withModel.values).toEqual({});
+    expect(withModel.unclear).toContain('temperatureC');
+  });
+
+  it('AS-514 P0-2 control: una frase sin número que habla de otra cosa sí corta', () => {
+    expect(readConsultationByRules([['Pulso ochenta.', 'PROFESSIONAL'], ['Le dolía la cabeza.', 'PROFESSIONAL'], ['Eso fue ayer.', 'PROFESSIONAL']].map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text: text!, turn: at, speaker: speaker as 'PROFESSIONAL', speakerSource: 'MODEL' as const }))).values).toMatchObject({ heartRate: { value: 80 } }); // prettier-ignore
+  });
+
+  it('AS-514 P1 lo repetido no queda además en `unclear`', () => {
+    const proposal = readOf(
+      [['physician', 'Temperatura treinta y nueve.', { voice: true }], ['physician', 'Eso fue en la casa.', { voice: true }], ['nursing', 'Temperatura treinta y siete.'], ['physician', 'Temperatura treinta y siete y medio.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y nueve', 39), value('temperatureC', 'L3', 'Temperatura treinta y siete', 37), value('temperatureC', 'L4', 'Temperatura treinta y siete y medio', 37.5)], // prettier-ignore
+    );
+    expect(proposal.unclear).not.toContain('temperatureC');
+  });
+
+  it('AS-514 AS-457 lo copiado de una frase de antes no es duda sobre lo medido después', () => {
+    const proposal = readOf(
+      [['physician', 'Temperatura treinta y nueve.', { voice: true }], ['physician', 'Eso fue en la casa.', { voice: true }], ['physician', 'Temperatura treinta y siete.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y nueve', 39), value('temperatureC', 'L3', 'Temperatura treinta y siete', 37)], // prettier-ignore
+    );
+    expect(proposal.values).toMatchObject({ temperatureC: { value: 37 } });
+  });
+});
+
+describe('AS-514 quinta ronda, en la consulta', () => {
+  it('AS-514 AS-434 el valor de ahora de una frase con un tramo de antes sigue siendo duda frente al de otro profesional', () => {
+    const proposal = readOf(
+      [['nursing', 'Temperatura treinta y ocho.'], ['physician', 'Temperatura treinta y siete, en la casa tenía treinta y nueve.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y ocho', 38), value('temperatureC', 'L2', 'Temperatura treinta y siete', 37), value('temperatureC', 'L2', 'en la casa tenía treinta y nueve', 39, 'before')], // prettier-ignore
+    );
+    expect(proposal.values).not.toHaveProperty('temperatureC');
+  });
+
+  it('AS-514 sexta ronda: lo que ubica salta la pregunta y lo del paciente, aunque traiga su marca', () => {
+    const linesOf = (said: readonly [string, 'PROFESSIONAL' | 'PATIENT'][]) => said.map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker, speakerSource: 'MODEL' as const })); // prettier-ignore
+    expect(readConsultationByRules(linesOf([['Temperatura treinta y nueve.', 'PROFESSIONAL'], ['Anoche, doctor.', 'PATIENT'], ['Eso fue anoche.', 'PROFESSIONAL']])).values).toEqual({}); // prettier-ignore
+    expect(readConsultationByRules(linesOf([['Presión ciento sesenta sobre cien.', 'PROFESSIONAL'], ['¿Esa se la tomó usted?', 'PROFESSIONAL'], ['Sí, en la farmacia.', 'PROFESSIONAL']])).values).toEqual({}); // prettier-ignore
+  });
+
+  it('AS-514 AS-434 la cita del modelo sin la coma, o repetida, sigue sabiéndose de antes', () => {
+    const proposal = readOf(
+      [['nursing', 'Temperatura treinta y ocho.'], ['physician', 'Treinta y nueve, en la casa.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y ocho', 38), value('temperatureC', 'L2', 'Treinta y nueve en la casa', 39)], // prettier-ignore
+    );
+    expect(proposal.values).toMatchObject({ temperatureC: { value: 38 } });
+    const repeated = readOf(
+      [['nursing', 'Temperatura treinta y ocho.'], ['physician', 'En la casa treinta y siete, ahora temperatura treinta y siete.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y ocho', 38), value('temperatureC', 'L2', 'treinta y siete', 37)], // prettier-ignore
+    );
+    expect(repeated.values).not.toHaveProperty('temperatureC');
+  });
+});
+
+describe('AS-514 séptima ronda, en la consulta', () => {
+  it('AS-514 AS-434 una cita que pasa de lo de ahora a lo de antes sigue siendo duda', () => {
+    const proposal = readOf(
+      [['nursing', 'Temperatura treinta y ocho.'], ['physician', 'Temperatura treinta y siete, en la casa no tenía fiebre.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y ocho', 38), value('temperatureC', 'L2', 'Temperatura treinta y siete en la casa', 37)], // prettier-ignore
+    );
+    expect(proposal.values).not.toHaveProperty('temperatureC');
+  });
+});

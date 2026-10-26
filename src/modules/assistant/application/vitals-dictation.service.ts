@@ -158,7 +158,9 @@ export class VitalsDictationService {
       },
       'assistant dictation read',
     );
-    return { heard: text, ...read };
+    // AS-514. `referred` only tells the merge apart; the screen sees `unclear`.
+    const { signs, unclear, heightPosition } = read;
+    return { heard: text, signs, unclear, ...(heightPosition ? { heightPosition } : {}) }; // prettier-ignore
   }
 
   /**

@@ -1,0 +1,99 @@
+{
+  "label": "referidos-oido-desarrollo",
+  "set": "desarrollo",
+  "startedAt": "2026-10-26 08:16:40",
+  "commit": "ad5fe16f+cambios",
+  "casesSha256": "95869c8028ec64815ea744e5ff1f1154815a29c6b21894b8728b3af5935bec34",
+  "heardSha256": "037a3859f52ded4cf7af9f0f4a35fb0bc8e659b98d77e3f200c3634f57a5709a",
+  "voices": [
+    "Paulina",
+    "Eddy (Español (México))",
+    "Flo (Español (México))",
+    "Mónica"
+  ],
+  "cases": 65,
+  "verdict": {
+    "sc095": true,
+    "sc096": false
+  },
+  "texto": {
+    "expected": 145,
+    "correct": 145,
+    "wrong": 0,
+    "empty": 0,
+    "invented": 0,
+    "unsaid": 375,
+    "serious": 0,
+    "correctRate": {
+      "low": 0.9741909350380688,
+      "high": 1
+    },
+    "emptyRate": {
+      "low": 0,
+      "high": 0.025809064961931336
+    }
+  },
+  "oido": {
+    "expected": 1160,
+    "correct": 1088,
+    "wrong": 4,
+    "empty": 68,
+    "invented": 0,
+    "unsaid": 3000,
+    "serious": 4,
+    "correctRate": {
+      "low": 0.9225484718437909,
+      "high": 0.9504226637407724
+    },
+    "emptyRate": {
+      "low": 0.04650301427032929,
+      "high": 0.07365206167593744
+    }
+  },
+  "serious": [
+    {
+      "id": "C03",
+      "category": "completa-cifras",
+      "arm": "oido",
+      "voice": "Flo (Español (México))",
+      "field": "respiratoryRate",
+      "expected": 22,
+      "got": 20,
+      "outcome": "wrong",
+      "text": "presión 142 sobre 94, frecuencia 102, frecuencia respiratoria 20, saturación 91, temperatura 38,4, peso 88, talla 1,77."
+    },
+    {
+      "id": "C03",
+      "category": "completa-cifras",
+      "arm": "oido",
+      "voice": "Flo (Español (México)) · 220",
+      "field": "respiratoryRate",
+      "expected": 22,
+      "got": 20,
+      "outcome": "wrong",
+      "text": "Presión 142 sobre 94, frecuencia 102, frecuencia respiratoria 20, saturación 91, temperatura 38,4, peso 88, talla 1,77."
+    },
+    {
+      "id": "T03",
+      "category": "talla",
+      "arm": "oido",
+      "voice": "Eddy (Español (México))",
+      "field": "heightCm",
+      "expected": 180,
+      "got": 80,
+      "outcome": "wrong",
+      "text": "estatura en ochenta, peso ochenta y nueve."
+    },
+    {
+      "id": "R01",
+      "category": "fr-fc",
+      "arm": "oido",
+      "voice": "Flo (Español (México)) · 220",
+      "field": "heartRate",
+      "expected": 70,
+      "got": 60,
+      "outcome": "wrong",
+      "text": "Frecuencia respiratoria 16, frecuencia cardíaca 60."
+    }
+  ]
+}

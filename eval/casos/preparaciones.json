@@ -1197,6 +1197,175 @@
    "complaint": [
     1
    ]
+  },
+  {
+   "id": "P45",
+   "style": "referido-en-la-casa",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Temperatura en la casa treinta y nueve."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Pulso ochenta y dos."
+    }
+   ],
+   "expected": {
+    "heartRate": 82
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P46",
+   "style": "referido-en-la-frase-siguiente",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Temperatura treinta y nueve."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Eso fue anoche."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Temperatura ahora treinta y seis y medio."
+    }
+   ],
+   "expected": {
+    "temperatureC": 36.5
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P47",
+   "style": "referido-con-su-numero",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Pulso setenta y ocho."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Ayer tuvo fiebre de treinta y ocho y medio."
+    }
+   ],
+   "expected": {
+    "heartRate": 78
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P48",
+   "style": "pregunta-de-la-casa",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Temperatura treinta y seis y medio."
+    },
+    {
+     "speaker": "nursing",
+     "text": "¿Ha tenido fiebre en la casa?"
+    },
+    {
+     "speaker": "patient",
+     "text": "No, nada."
+    }
+   ],
+   "expected": {
+    "temperatureC": 36.5
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P49",
+   "style": "pista-sin-pegar",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Está respirando con dificultad, treinta y ocho."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Saturación noventa y tres."
+    }
+   ],
+   "expected": {
+    "oxygenSaturation": 93
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P50",
+   "style": "referido-de-la-farmacia",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Presión ciento treinta sobre ochenta y cinco."
+    },
+    {
+     "speaker": "nursing",
+     "text": "En la farmacia le tomaron ciento cincuenta sobre noventa."
+    }
+   ],
+   "expected": {
+    "systolicBp": 130,
+    "diastolicBp": 85
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P51",
+   "style": "referido-en-la-frase-de-antes",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Temperatura en la casa."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Treinta y nueve."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Pulso setenta y cuatro."
+    }
+   ],
+   "expected": {
+    "heartRate": 74
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P52",
+   "style": "sintoma-en-la-frase-siguiente",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Saturación noventa y cinco."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Viene del subcentro."
+    },
+    {
+     "speaker": "patient",
+     "text": "Sí, me mandaron."
+    }
+   ],
+   "expected": {
+    "oxygenSaturation": 95
+   },
+   "heightPosition": null,
+   "complaint": null
   }
  ]
 }

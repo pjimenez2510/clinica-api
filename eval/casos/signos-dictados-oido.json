@@ -1,7 +1,7 @@
 {
   "origin": "invented",
   "description": "Lo que clinica-ai oyó de cada frase inventada de signos-dictados.json dicha por voces sintéticas de macOS, sin ruido (AS-188). El audio no se guardó.",
-  "casesSha256": "dd430f79150086c9d1ccc96819f9c86a3b59f6110bd10cc82420dfc95ae5c8ce",
+  "casesSha256": "95869c8028ec64815ea744e5ff1f1154815a29c6b21894b8728b3af5935bec34",
   "heard": [
     {
       "id": "P01",
@@ -2018,6 +2018,1110 @@
       "voice": "Mónica",
       "rate": 220,
       "text": "Buenos días, vamos a tomar los signos. Pulso 88. Temperatura 37 y medio. Respire normal. Frecuencia respiratoria 19."
+    },
+    {
+      "id": "F01",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F01",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Pulso 80. Temperatura en la casa 39."
+    },
+    {
+      "id": "F02",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Temperatura en la casa 39, temperatura 36 y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Temperatura en la casa 39. Temperatura 36 y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Temperatura en la casa treinta y nueve. Temperatura treinta y seis y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Temperatura en la casa 39, temperatura 36 y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Temperatura en la casa treinta y nueve. Temperatura treinta y seis y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Temperatura en la casa treinta y nueve. Temperatura treinta y seis y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Temperatura en la casa 39. Temperatura 36 y medio."
+    },
+    {
+      "id": "F02",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Temperatura en la casa 39. Temperatura 36 y medio."
+    },
+    {
+      "id": "F03",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Presión 120,80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Presión 120 con 80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Presión 120 con 80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Presión 120 con 80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Presión 120,80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Presión 120,80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Presión 120 con 80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F03",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Presión 120,80. Ayer la presión estaba en 160 sobre 100."
+    },
+    {
+      "id": "F04",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Pulso 72. Temperatura 39. Eso fue anoche."
+    },
+    {
+      "id": "F04",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "pulso 72, temperatura 39, eso fue anoche."
+    },
+    {
+      "id": "F05",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "pulso 80, ayer tuvo fiebre de 39, saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F05",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Pulso 80. Ayer tuvo fiebre de 39. Saturación 96."
+    },
+    {
+      "id": "F06",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Temperatura treinta y seis y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F06",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Temperatura 36 y medio. ¿Ha tenido fiebre en la casa?"
+    },
+    {
+      "id": "F07",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Peso 70 kilos, la vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F07",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Peso 70 kilos. La vez pasada pesaba 74."
+    },
+    {
+      "id": "F08",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F08",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Saturación 95. En la farmacia le salió 92 de oxígeno."
+    },
+    {
+      "id": "F09",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Frecuencia cardíaca 84. La última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Frecuencia Cardiaca 84. La última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Frecuencia cardíaca 84, la última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Frecuencia cardíaca 84, la última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Frecuencia cardíaca 84, la última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Frecuencia cardíaca 84, la última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Frecuencia cardíaca 84. La última vez tenía 90."
+    },
+    {
+      "id": "F09",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Frecuencia cardíaca 84. La última vez tenía 90."
+    },
+    {
+      "id": "F10",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Temperatura 37. Hace dos días estuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F10",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Temperatura 37. Hace dos días tuvo 39."
+    },
+    {
+      "id": "F11",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F11",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Está respirando con dificultad, 38, pulso 100."
+    },
+    {
+      "id": "F12",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F12",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Respira 20, pulso 90."
+    },
+    {
+      "id": "F13",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "pulso. En la casa le tomaron la temperatura, 39. Ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "pulso. En la casa le tomaron la temperatura, 39, ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "pulso. En la casa le tomaron la temperatura, 39. Ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "pulso. En la casa le tomaron la temperatura, 39. Ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Pulso. En la casa le tomaron la temperatura, 39. Ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Pulso. En la casa le tomaron la temperatura, 39. Ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "pulso, en la casa le tomaron la temperatura, 39, ahora 38."
+    },
+    {
+      "id": "F13",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "pulso, en la casa le tomaron la temperatura, 39, ahora 38."
+    },
+    {
+      "id": "F14",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F14",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Temperatura 39. Eso fue anoche a las 10."
+    },
+    {
+      "id": "F15",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F15",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Temperatura 39. Fue en la casa, no aquí."
+    },
+    {
+      "id": "F16",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Temperatura en la casa. 39. Pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Temperatura en la casa. 39. Pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Temperatura en la casa, 39, pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Temperatura en la casa, 39, pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Temperatura en la casa, 39, pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Temperatura en la casa, 39, pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Temperatura en la casa, 39, pulso 90."
+    },
+    {
+      "id": "F16",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Temperatura en la casa, 39, pulso 90."
+    },
+    {
+      "id": "F17",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F17",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Hace como dos horas tuvo temperatura de 39, saturación 97."
+    },
+    {
+      "id": "F18",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F18",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Paciente refiere cefalea, temperatura 37, pulso 80."
+    },
+    {
+      "id": "F19",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F19",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Ayer tuvo fiebre, ahora temperatura 36 y medio."
+    },
+    {
+      "id": "F20",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Pulso 86. Refiere dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Pulso 86, refiere dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "pulso 86, refiere dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "pulso 86, refiere dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Pulso 86. Refiere dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Pulso 86. Refiero dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Pulso 86, refiere dolor de cabeza."
+    },
+    {
+      "id": "F20",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Pulso 86. Refiere dolor de cabeza."
+    },
+    {
+      "id": "F21",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F21",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Saturación 94 según el oxímetro."
+    },
+    {
+      "id": "F22",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Su mamá tiene la presión 160 sobre 100. Presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Su mamá tiene la presión 160 sobre 100. Presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Su mamá tiene la presión 160 sobre 100, presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Su mamá tiene la presión 160 sobre 100. Presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Su mamá tiene la presión 160 sobre 100, presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Su mamá tiene la presión 160 sobre 100. Presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Su mamá tiene la presión 160 sobre 100, presión 120 con 80."
+    },
+    {
+      "id": "F22",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Su mamá tiene la presión 160 sobre 100, presión 120 con 80."
+    },
+    {
+      "id": "F23",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Frecuencia cardíaca fetal 140. Pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
+    },
+    {
+      "id": "F23",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Frecuencia cardíaca fetal 140, pulso 82."
     }
   ]
 }

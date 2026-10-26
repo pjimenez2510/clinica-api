@@ -888,7 +888,6 @@ dos candidatos y se elige en su propia fila.
 **Cubre:** AS-509 a AS-513.
 **Solo interfaz:** AS-511 a AS-513.
 
-
 ### E33 — Borrar ahora las transcripciones de una sede _(D-294 §3, 26-10-2026)_
 
 El día que el autor cierra la evaluación con pacientes reales, administración
@@ -907,6 +906,21 @@ esas atenciones dice cuándo se borró; sin `assistant:erase-transcripts`, 403.
 **Cubre:** AS-520 a AS-528 y AS-530.
 **Solo interfaz:** AS-526 a AS-528. Su mitad del servidor es AS-520, AS-524 y
 AS-525.
+
+### E34 — Lo dicho «en la casa» o «anoche» no se propone _(D-298, 26-10-2026)_
+
+Un valor dicho con una marca de otro momento o de otro lugar —en su frase, o
+en la siguiente de la misma persona— deja la casilla vacía, con reglas y con
+asistente, en el dictado, la preparación y la consulta; y el número que se
+cree por una pista sin nombre de signo va pegado a ella.
+
+**Prueba independiente:** se dicta «Pulso ochenta. Temperatura en la casa
+treinta y nueve»: se propone el pulso 80 y la temperatura queda vacía, para
+escribirla; con «… Temperatura treinta y seis y medio» al final se propone
+36,5. «Tenía treinta y nueve. Eso fue anoche.» no propone nada, y «Está
+respirando con dificultad, treinta y ocho» no propone frecuencia
+respiratoria.
+**Cubre:** AS-514, AS-515.
 
 ## Criterios de éxito
 
@@ -2696,6 +2710,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   las reglas y que no leen igual en las frases de quien mide —sin las del
   paciente ni las que hablan de la casa, de antes o de otra persona— queda
   para escribirlo a mano; esas frases nunca proponen ni cambian un valor.
+  Lo dicho de otro momento o de otro lugar no se lee (AS-514).
 - **AS-182** — SI un signo nombrado no se puede leer con certeza —no se dijo
   un número, se dudó («no sé», «espera», «creo», puntos suspensivos), se
   dijeron dos valores distintos para él, está fuera de lo que una persona
@@ -4124,7 +4139,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   retira en voz alta («no, perdón», «corrijo»). Las reglas de AS-181 DEBERÁN
   completar sólo los signos que el modelo no mencionó; un signo que los dos
   leen con valores distintos, o que el modelo nombró sin proponer, DEBERÁ
-  quedar para escribirlo a mano; la presión DEBERÁ salir entera de una sola
+  quedar para escribirlo a mano; lo referido no se cree (AS-514) y el número
+  va pegado a su expresión (AS-515); la presión DEBERÁ salir entera de una sola
   fuente y con la sistólica por encima de la diastólica. SI el modelo falla,
   no responde dentro del plazo de AS-251 (o del que le quede a la ruta) o su
   respuesta no vale, ENTONCES DEBERÁN leer sólo las reglas, sin error para
@@ -4884,7 +4900,8 @@ la cantidad a dispensar la escribe siempre el médico._
     medicamento). La cita sola («Control en tres meses.») y el tramo de un
     signo de alarma desde su «si…» o «presenta…» no cuentan. Lo que rodea a
     la línea solo puede quitar la marca, nunca ponerla.
-  «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
+    «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
+
   > **Lo permitido, y no lo excluido** (ocho rondas de revisión clínica de
   > la rama): una lista de exclusiones nunca está completa, así que se exige
   > la oración que solo dice cómo se toma, y se lee todo lo que sigue en el
@@ -4999,6 +5016,91 @@ la cantidad a dispensar la escribe siempre el médico._
   La receta las comprueba todas en una sola llamada al servidor; las demás,
   una tras otra.
 
+- **AS-514** _(enmienda AS-181, AS-247, AS-430, AS-457; D-298 §1-2)_ — SI
+  un valor se dice en un tramo de la frase —lo que va entre comas, y desde
+  cada signo nombrado— que es de otro momento o de otro lugar, o de boca de
+  otro, ENTONCES el sistema NO DEBERÁ proponerlo ni contarlo como segundo
+  valor del signo, por las reglas (AS-181, AS-251, AS-432) ni por lo que el
+  modelo copia (AS-247, AS-429, AS-457), en el dictado, la preparación y la
+  consulta. Un tramo es de otro momento o lugar:
+  - cuando dice una marca de lugar o de tiempo —«en la casa», «domicilio»,
+    «farmacia», «centro de salud», «centro médico», «subcentro»,
+    «dispensario», «hospital», «el seguro», «IESS», «en emergencia»,
+    «en urgencias», «la de emergencia», «llegó a emergencia», «lo llevaron a urgencias», la presión «de» o «por emergencia», «otra clínica», «en el trabajo», «en el colegio», «en la
+    ambulancia», «médico particular», «anoche», «ayer», «antier»,
+    «madrugada», «esta mañana», «esta tarde», «en la noche», «hoy
+    temprano», «más temprano», un día de la semana, «en» un mes, «el fin de
+    semana», «la vez pasada», «la última vez», «la otra vez», «el otro día»,
+    la semana, el mes, la consulta o el control «pasado» o «anterior»,
+    «hace» un rato, un momento, poco, o unos minutos, días u horas («hace
+    cuarenta y cinco minutos», «hace dos o tres horas»), «antes de venir»,
+    la toma «anterior», «previa» o «habitual» de un signo, lo que
+    «normalmente tiene»—, o la dijo antes uno de su frase, hasta un tramo que
+    empieza diciendo ahora («ahora», «ahorita», «hoy», «aquí»). «Desde ayer»
+    y «desde hace tres días» dicen cuánto dura un síntoma, y no son marca; ni
+    «viene del trabajo», «viene de urgencias», «acude por emergencia», «llega
+    a urgencias», «previo reposo», «fontanela anterior», «medicación
+    habitual», «respira normalmente», «acude por la tarde» ni una fecha
+    («cinco de marzo»);
+  - cuando dice, solo en ese tramo, lo que otro cuenta («refiere», «reporta»,
+    «según», «dice que») —nunca lo que marca un aparato: «según el
+    oxímetro»—, un familiar («su mamá») o el feto («fetal», «FCF», «la
+    frecuencia cardíaca del bebé»);
+  - cuando lo sigue, de la misma persona, un tramo que solo lo ubica allí:
+    la marca, la hora («a las diez»), un «no» que la refuerza («no hoy») y
+    nada más que «eso», «fue», «es», «era», «lo tenía», «marcó», «cuando
+    estaba», «se la tomaron» y semejantes, aunque empiece con «no» o «perdón»
+    («No, esa es la de ayer»), sin preguntar («Tenía treinta y nueve. Eso fue
+    anoche.»). Dentro de su frase, pegado a un signo que lo sigue sin pausa,
+    dice dónde se tomó ese («Pulso ochenta, en la casa temperatura treinta y
+    nueve» deja el pulso); si no, ubica todo desde el último tramo que dice
+    un número («Temperatura treinta y nueve, en la casa, y ahora treinta y
+    siete» deja la temperatura a mano; «Pulso ochenta, en la casa,
+    temperatura treinta y nueve» deja los dos a mano). Al abrir la frase, si la
+    sigue un signo o un número antes de que nada diga ahora («ahora», «la de
+    ahora», «actual», «en consulta»), abre lo que sigue («Pulso ochenta. En
+    la casa, temperatura treinta y nueve» deja el pulso); si no, ubica la
+    frase anterior entera y solo esa, saltando un «Ajá.», una pregunta o lo del otro sin número ni signo que
+    haya en medio («Temperatura treinta y nueve,
+    presión ciento veinte sobre ochenta. Eso fue en la casa.» deja las dos a mano;
+    «Pulso ochenta. Tuvo fiebre. Eso fue anoche.» deja el pulso). En un dictado habla una sola persona, y en una
+    conversación un tramo de hablante que el modelo no supo poner (`other`)
+    puede ser de la misma;
+  - cuando solo dice un número, sin nombrar ningún signo, justo después de
+    uno que lo es («Temperatura en la casa. Treinta y nueve.»).
+
+  SI nada medido da ese signo, ENTONCES la casilla DEBERÁ quedar vacía y el
+  signo en `unclear`, para escribir lo medido: en el dictado, en la
+  preparación y en la consulta con lo que el modelo copió de ahí. En la
+  consulta, AS-430 sigue quitando la frase entera con «refiere». Lo que se
+  quita del médico no junta lo que queda, ni en el dictado ni en la
+  consulta: «Pulso. En la casa, treinta y nueve. Ahora treinta y ocho.» no
+  da el pulso 38. Lo que dice el paciente en medio no corta: «Temperatura. |
+  Ajá. | Treinta y siete.» propone 37. Y lo dicho solo de antes no es duda
+  sobre lo que el modelo lee de ahora (AS-457, AS-434), ni queda en
+  `unclear` un signo que ya está en `repeated`.
+
+  > La frase sigue a la vista en lo oído. «Temperatura en la casa treinta y
+  > nueve. Temperatura treinta y seis y medio» propone 36,5. «Pulso ochenta.
+  > Ayer tuvo treinta y nueve» deja el pulso: la segunda frase tiene su
+  > número. «Pulso ochenta. Refiere dolor de cabeza.» también: habla de otra
+  > cosa. «Paciente refiere cefalea, temperatura treinta y siete» propone 37.
+  > «Temperatura treinta y seis y medio. ¿Ha tenido fiebre en la casa?»
+  > también: pregunta. Sin puntuación, como a veces escribe el reconocedor,
+  > «Pulso ochenta temperatura en la casa treinta y nueve» deja el pulso y la
+  > temperatura a mano. Sigue valiendo D-286 §5: 0 mezclados.
+
+- **AS-515** _(enmienda AS-457; D-298 §3)_ — CUANDO un número sin nombre de
+  signo se crea por una expresión de la lista cerrada de AS-457, el sistema
+  DEBERÁ exigir que vaya pegado a ella, con a lo sumo tres de «a», «al»,
+  «de», «en», «la», «el», «por», «es», «está», «como», «unas», «unos»,
+  «alta», «muy» o «casi» entre los dos («le late como a setenta y dos»,
+  «ciento veinte de máxima», «fiebre alta de treinta y nueve»); y «late»,
+  «laten», «latiendo», «latidos» y «pulsaciones» NO DEBERÁN dar el pulso SI
+  el dictado habla de embarazo, gestación, el feto o «el bebé».
+
+  > «Está respirando con dificultad, treinta y ocho» no es frecuencia
+  > respiratoria: el 38 puede ser la fiebre.
 
 ### 75. Borrar ahora las transcripciones (D-294 §3, LOPDP art. 10)
 
@@ -5288,6 +5390,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-461 | Unitarias del servicio (cancelar y volver a escuchar: lo cancelado no vuelve; lo retenido se tira; una tanda pausada y reanudada se descarta entera; sin saber el comienzo no se borra nada); integración del almacén y del canal contra PostgreSQL (bitácora `DELETE`, la consulta no descarta) |
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
+| AS-514, AS-515 | Unitarias de la frase referida, de las reglas, de la lectura del asistente (dictado, preparación y consulta) y de la mezcla, con su control medido; integración de la ruta del dictado; arnés (`eval:dictado`, `eval:preparacion`, `eval:signos-consulta`) fuera del verify |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
 | AS-469 | Composable `useScreenAwake` con `navigator.wakeLock` simulado (pide al capturar, suelta al pausar o detener y al salir, repide al volver visible, sin soporte no falla); `useListening` con la página oculta; texto de la pausa |
 | AS-468 | Composable de la cabecera (dictado con la consulta iniciada, «Cancelar», control sin consulta); recorrido F-04 |
