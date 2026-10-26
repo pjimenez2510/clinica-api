@@ -1526,6 +1526,73 @@
         "diastolicBp": 82
       },
       "twice": []
+    },
+    {
+      "id": "D65",
+      "style": "referido en la frase siguiente",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Temperatura treinta y nueve."
+        },
+        {
+          "role": "physician",
+          "text": "Eso fue anoche, me dice."
+        },
+        {
+          "role": "physician",
+          "text": "Ahora está en treinta y seis y medio de temperatura."
+        }
+      ],
+      "expected": {
+        "temperatureC": 36.5
+      },
+      "twice": []
+    },
+    {
+      "id": "D66",
+      "style": "la casa en la frase siguiente, sin otra",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Ya, la presión 150 sobre 95."
+        },
+        {
+          "role": "physician",
+          "text": "Eso en la casa."
+        },
+        {
+          "role": "patient",
+          "text": "Sí, doctor."
+        }
+      ],
+      "expected": {},
+      "twice": []
+    },
+    {
+      "id": "D67",
+      "style": "control: la frase siguiente con su número",
+      "voiceprint": true,
+      "lines": [
+        {
+          "role": "physician",
+          "text": "Pulso 76."
+        },
+        {
+          "role": "physician",
+          "text": "Ayer tuvo 39 de fiebre."
+        },
+        {
+          "role": "patient",
+          "text": "Sí, en la noche."
+        }
+      ],
+      "expected": {
+        "heartRate": 76
+      },
+      "twice": []
     }
   ]
 }

@@ -4,6 +4,7 @@ import {
   type HeightPosition,
   type VitalField,
 } from './vitals-dictation';
+import { referredSentences } from './referred-reading';
 
 /**
  * AS-180. The readings of a taking a dictation can propose, by the name the
@@ -67,10 +68,50 @@ export const FIELD_OF: Readonly<Record<VitalField, DictatedVitalField>> = {
  */
 export const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+con\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b|cuatrocientos\b|quinientos\b|seiscientos\b|setecientos\b|ochocientos\b|novecientos\b))/iu; // prettier-ignore
 
+/** The sentences of a dictation, as `sentencesOf` cuts them. */
+const SENTENCE_END = /(?<=[.?!…])\s+|\s+(?=[¿¡])/u;
+
+/**
+ * AS-514. What a dictation says of now: without the sentences of another
+ * moment or place, nor the one the next places there. `text` may come
+ * already cut in sentences (the lines of a conversation).
+ */
+function ofNow(text: string | readonly string[]): {
+  now: string;
+  elsewhere: string;
+} {
+  const sentences = (typeof text === 'string' ? [text] : text).flatMap((each) =>
+    each.split(SENTENCE_END).filter((piece) => piece.trim() !== ''),
+  );
+  const referred = referredSentences(sentences);
+  if (!referred.includes(true)) return { now: sentences.join(' '), elsewhere: '' }; // prettier-ignore
+  const pick = (want: boolean) => sentences.filter((_, at) => referred[at] === want).join(' '); // prettier-ignore
+  return { now: pick(false), elsewhere: pick(true) };
+}
+
 export function readDictatedVitals(
-  text: string,
-  options: DictationOptions = {},
+  text: string | readonly string[],
+  options: DictationOptions & {
+    /** The demonstration model copies everything, as a careless model would. */
+    keepReferred?: boolean;
+  } = {},
 ): DictatedVitals {
+  const { now, elsewhere } = options.keepReferred
+    ? { now: typeof text === 'string' ? text : text.join(' '), elsewhere: '' }
+    : ofNow(text);
+  const read = readNow(now, options);
+  // AS-514. A sign said only of before or elsewhere: its box is typed by hand.
+  if (elsewhere !== '') {
+    const there = readNow(elsewhere, options);
+    const named = [...Object.keys(there.signs), ...there.unclear] as DictatedVitalField[]; // prettier-ignore
+    for (const field of named) {
+      if (read.signs[field] === undefined && !read.unclear.includes(field)) read.unclear.push(field); // prettier-ignore
+    }
+  }
+  return read;
+}
+
+function readNow(text: string, options: DictationOptions): DictatedVitals {
   // «Setenta y dos kilos con quinientos» is 72.5: the grams are its decimals
   // (read as 72 before, 18-10-2026).
   const read = interpretDictation(

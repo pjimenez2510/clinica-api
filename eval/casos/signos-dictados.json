@@ -413,6 +413,105 @@
         "temperatureC": 37.5,
         "respiratoryRate": 19
       }
+    },
+    {
+      "id": "F01",
+      "category": "referido",
+      "text": "Pulso ochenta. Temperatura en la casa treinta y nueve.",
+      "expected": {
+        "heartRate": 80
+      }
+    },
+    {
+      "id": "F02",
+      "category": "referido",
+      "text": "Temperatura en la casa treinta y nueve. Temperatura treinta y seis y medio.",
+      "expected": {
+        "temperatureC": 36.5
+      }
+    },
+    {
+      "id": "F03",
+      "category": "referido",
+      "text": "Presión ciento veinte con ochenta. Ayer la presión estaba en ciento sesenta sobre cien.",
+      "expected": {
+        "systolicBp": 120,
+        "diastolicBp": 80
+      }
+    },
+    {
+      "id": "F04",
+      "category": "referido",
+      "text": "Pulso setenta y dos. Temperatura treinta y nueve. Eso fue anoche.",
+      "expected": {
+        "heartRate": 72
+      }
+    },
+    {
+      "id": "F05",
+      "category": "referido",
+      "text": "Pulso ochenta. Ayer tuvo fiebre de treinta y nueve. Saturación noventa y seis.",
+      "expected": {
+        "heartRate": 80,
+        "oxygenSaturation": 96
+      }
+    },
+    {
+      "id": "F06",
+      "category": "referido",
+      "text": "Temperatura treinta y seis y medio. ¿Ha tenido fiebre en la casa?",
+      "expected": {
+        "temperatureC": 36.5
+      }
+    },
+    {
+      "id": "F07",
+      "category": "referido",
+      "text": "Peso setenta kilos. La vez pasada pesaba setenta y cuatro.",
+      "expected": {
+        "weightKg": 70
+      }
+    },
+    {
+      "id": "F08",
+      "category": "referido",
+      "text": "Saturación noventa y cinco. En la farmacia le salió noventa y dos de oxígeno.",
+      "expected": {
+        "oxygenSaturation": 95
+      }
+    },
+    {
+      "id": "F09",
+      "category": "referido",
+      "text": "Frecuencia cardíaca ochenta y cuatro. La última vez tenía noventa.",
+      "expected": {
+        "heartRate": 84
+      }
+    },
+    {
+      "id": "F10",
+      "category": "referido",
+      "text": "Temperatura treinta y siete. Hace dos días tuvo treinta y nueve.",
+      "expected": {
+        "temperatureC": 37
+      }
+    },
+    {
+      "id": "F11",
+      "category": "pegado",
+      "text": "Está respirando con dificultad, treinta y ocho. Pulso cien.",
+      "expected": {
+        "heartRate": 100
+      }
+    },
+    {
+      "id": "F12",
+      "category": "pegado",
+      "text": "Respira veinte, pulso noventa.",
+      "expected": {
+        "respiratoryRate": 20,
+        "heartRate": 90
+      }
     }
   ]
 }

@@ -297,8 +297,8 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
   it('AS-457 en una conversación, lo que el paciente cuenta de la casa no se completa con las reglas: queda a mano', async () => {
     const said =
       'Pulso noventa. Doctor, anoche tuve temperatura de treinta y nueve.';
-    // Control: the rules over the whole conversation take the home fever.
-    expect(readDictatedVitals(said).signs.temperatureC).toBe(39);
+    // AS-514: the rules alone no longer take the fever of last night either.
+    expect(readDictatedVitals(said).signs.temperatureC).toBeUndefined();
     const { reader } = assistant({
       generate: () =>
         Promise.resolve({

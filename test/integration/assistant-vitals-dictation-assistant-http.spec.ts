@@ -64,6 +64,7 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
   let registry: RolePermissionRegistry;
   const generate = vi.fn();
 
+  let heard = SAID;
   let nurse: { token: string; userId: string };
   let patientId: string;
   let encounterId: string;
@@ -71,6 +72,7 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
   beforeEach(async () => {
     enableBigIntSerialisation();
     prisma = db();
+    heard = SAID;
     generate.mockReset();
     generate.mockImplementation(() =>
       Promise.resolve({ value: ANSWER, runId: null }),
@@ -95,7 +97,7 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
         .useValue({ generate })
         .overrideProvider(DICTATION_TRANSCRIBER)
         .useValue({
-          transcribe: () => Promise.resolve({ text: SAID, seconds: 6 }),
+          transcribe: () => Promise.resolve({ text: heard, seconds: 6 }),
         })
         .compile();
       app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false }); // prettier-ignore
@@ -211,5 +213,55 @@ describe('los signos dictados, leídos por el asistente, por HTTP (AS-457, AS-45
       unclear: [],
     });
     expect(await exports()).toBe(1);
+  });
+
+  /** AS-514. The model copies a temperature: of the house, or measured now. */
+  const copied = (temperatureQuote: string) => ({
+    lines: [
+      { line: 'L1', speaker: 'nursing' },
+      { line: 'L2', speaker: 'nursing' },
+    ],
+    values: [
+      { field: 'heartRate', line: 'L1', quote: 'Pulso ochenta', said: 80, unit: 'none' }, // prettier-ignore
+      { field: 'temperatureC', line: 'L2', quote: temperatureQuote, said: 39, unit: 'none' }, // prettier-ignore
+    ],
+    heightPosition: null,
+    complaint: null,
+  });
+
+  it('AS-514 la temperatura «en la casa» que el modelo copia no se propone: queda para escribir lo medido', async () => {
+    await authorizeRecording(prisma, patientId, nurse.userId);
+    heard = 'Pulso ochenta. Temperatura en la casa treinta y nueve.';
+    generate.mockImplementation(
+      () =>
+      Promise.resolve({ value: copied('Temperatura en la casa treinta y nueve'), runId: null }), // prettier-ignore
+    );
+
+    const response = await dictate().expect(200);
+
+    expect(response.body).toEqual({
+      heard,
+      signs: { heartRate: 80 },
+      unclear: ['temperatureC'],
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('AS-514 control: la temperatura medida ahora, por el mismo camino, sí se propone', async () => {
+    await authorizeRecording(prisma, patientId, nurse.userId);
+    heard = 'Pulso ochenta. Temperatura treinta y nueve.';
+    generate.mockImplementation(
+      () =>
+      Promise.resolve({ value: copied('Temperatura treinta y nueve'), runId: null }), // prettier-ignore
+    );
+
+    const response = await dictate().expect(200);
+
+    expect(response.body).toEqual({
+      heard,
+      signs: { heartRate: 80, temperatureC: 39 },
+      unclear: [],
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 });

@@ -32,8 +32,11 @@ export function preparationOf(prompt: string): AnsweredPreparation {
     line,
     speaker: speakerOf(text, lines[at - 1]?.text),
   }));
+  // The demonstration copies what is said of before too: the barrier of
+  // AS-514 is what leaves it out, as with a careless model.
   const read = readDictatedVitals(lines.map((line) => line.text).join(' '), {
     endAtUnknownWord: true,
+    keepReferred: true,
   });
 
   const values = Object.entries(read.signs).flatMap(([field, value]) => {

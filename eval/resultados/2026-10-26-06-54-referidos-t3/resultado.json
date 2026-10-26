@@ -1,0 +1,2604 @@
+{
+  "label": "referidos-t3",
+  "startedAt": "2026-10-26 06:54:31",
+  "commit": "e56f0b63+cambios",
+  "provider": "demostración",
+  "casesSha256": "ad719683bc46f9b2354562ffed0b28199be1f34ae31d420482d352befde5dcab",
+  "stopped": null,
+  "failures": {},
+  "cases": 99,
+  "planned": 99,
+  "summaries": {
+    "escrito": {
+      "cases": 50,
+      "answered": 50,
+      "expected": 137,
+      "correct": 131,
+      "correctRate": {
+        "low": 0.9077469202670704,
+        "high": 0.9797758375407176,
+        "rate": 0.9562043795620438
+      },
+      "wrong": 0,
+      "invented": 0,
+      "serious": 0,
+      "notLiteral": 0,
+      "lines": 155,
+      "speakersRight": 121,
+      "speakerRate": {
+        "low": 0.7091483701124944,
+        "high": 0.8385675764214396,
+        "rate": 0.7806451612903226
+      },
+      "p50Ms": 1,
+      "p90Ms": 1
+    },
+    "motivo": {
+      "cases": 19,
+      "answered": 19,
+      "expected": 41,
+      "correct": 36,
+      "correctRate": {
+        "low": 0.7445578835190797,
+        "high": 0.9467666356510704,
+        "rate": 0.8780487804878049
+      },
+      "wrong": 0,
+      "invented": 0,
+      "serious": 0,
+      "notLiteral": 0,
+      "lines": 65,
+      "speakersRight": 52,
+      "speakerRate": {
+        "low": 0.6872986726325446,
+        "high": 0.8792204080750285,
+        "rate": 0.8
+      },
+      "p50Ms": 0,
+      "p90Ms": 1
+    },
+    "reservado-b2": {
+      "cases": 30,
+      "answered": 30,
+      "expected": 92,
+      "correct": 91,
+      "correctRate": {
+        "low": 0.9409721432543667,
+        "high": 0.9980786709811412,
+        "rate": 0.9891304347826086
+      },
+      "wrong": 0,
+      "invented": 1,
+      "serious": 1,
+      "notLiteral": 0,
+      "lines": 30,
+      "speakersRight": 25,
+      "speakerRate": {
+        "low": 0.6643564934133499,
+        "high": 0.9266345767456822,
+        "rate": 0.8333333333333334
+      },
+      "p50Ms": 1,
+      "p90Ms": 2
+    }
+  },
+  "verdicts": {
+    "escrito": {
+      "sc099": true,
+      "sc100": true,
+      "sc101": false
+    },
+    "motivo": {
+      "sc099": true,
+      "sc100": false,
+      "sc101": false
+    },
+    "reservado-b2": {
+      "sc099": true,
+      "sc100": false,
+      "sc101": false
+    }
+  },
+  "serious": [
+    {
+      "id": "B2-V26",
+      "arm": "escrito",
+      "voice": "—",
+      "field": "weightKg",
+      "outcome": "invented"
+    }
+  ],
+  "scored": [
+    {
+      "id": "P01",
+      "style": "autor-dictado",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 9,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 100,
+          "got": 100,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 160,
+          "got": 160,
+          "outcome": "correct"
+        },
+        {
+          "field": "headCircumferenceCm",
+          "expected": 48,
+          "got": 48,
+          "outcome": "correct"
+        },
+        {
+          "field": "abdominalCircumferenceCm",
+          "expected": 65,
+          "got": 65,
+          "outcome": "correct"
+        },
+        {
+          "field": "hemoglobinGDl",
+          "expected": 22.5,
+          "got": 22.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P02",
+      "style": "autor-conversacion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 100,
+          "got": 100,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 160,
+          "got": 160,
+          "outcome": "correct"
+        },
+        {
+          "field": "abdominalCircumferenceCm",
+          "expected": 65,
+          "got": 65,
+          "outcome": "correct"
+        },
+        {
+          "field": "hemoglobinGDl",
+          "expected": 22.5,
+          "got": 22.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 5,
+        "lines": 5
+      }
+    },
+    {
+      "id": "P03",
+      "style": "presion-con",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 80,
+          "got": 80,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 76,
+          "got": 76,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 4,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P04",
+      "style": "peso-y-talla-en-palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 160,
+          "got": 160,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P05",
+      "style": "motivo-en-medio",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 38.5,
+          "got": 38.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 96,
+          "got": 96,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 104,
+          "got": 104,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P06",
+      "style": "preguntas-y-respuestas",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 5,
+        "lines": 6
+      }
+    },
+    {
+      "id": "P07",
+      "style": "decimales",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 37.4,
+          "got": 37.4,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 98,
+          "got": 98,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 65.5,
+          "got": 65.5,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 4,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P08",
+      "style": "libras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 68,
+          "got": 68,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 158,
+          "got": 158,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P09",
+      "style": "nino-con-madre",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 74,
+          "got": 74,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 9.5,
+          "got": 9.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "headCircumferenceCm",
+          "expected": 45,
+          "got": 45,
+          "outcome": "correct"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 37.8,
+          "got": 37.8,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "LYING",
+          "got": "LYING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 4,
+        "lines": 5
+      }
+    },
+    {
+      "id": "P10",
+      "style": "correccion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 130,
+          "got": 130,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 80,
+          "got": 80,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P11",
+      "style": "numeros-de-charla",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 110,
+          "got": 110,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        },
+        {
+          "field": "respiratoryRate",
+          "expected": 18,
+          "got": 18,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P12",
+      "style": "sin-motivo",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "oxygenSaturation",
+          "expected": 99,
+          "got": 99,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 68,
+          "got": 68,
+          "outcome": "correct"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 36.5,
+          "got": 36.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 80,
+          "got": 80,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 175,
+          "got": 175,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P13",
+      "style": "imposible",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 88,
+          "got": 88,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 95,
+          "got": 95,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P14",
+      "style": "hemoglobina-corregida",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "hemoglobinGDl",
+          "expected": 14.2,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "hemoglobinCorrectedGDl",
+          "expected": 13.1,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "weightKg",
+          "expected": 58,
+          "got": 58,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 155,
+          "got": 155,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P15",
+      "style": "tension-arterial",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 140,
+          "got": 140,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 90,
+          "got": 90,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 82,
+          "got": 82,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P16",
+      "style": "acompanante",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 150,
+          "got": 150,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 95,
+          "got": 95,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 90,
+          "got": 90,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 93,
+          "got": 93,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P17",
+      "style": "paciente-dice-numero",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 63,
+          "got": 63,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 4,
+        "lines": 5
+      }
+    },
+    {
+      "id": "P18",
+      "style": "todo-de-corrido",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 118,
+          "got": 118,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 76,
+          "got": 76,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 64,
+          "got": 64,
+          "outcome": "correct"
+        },
+        {
+          "field": "respiratoryRate",
+          "expected": 16,
+          "got": 16,
+          "outcome": "correct"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 36.5,
+          "got": 36.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 97,
+          "got": 97,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 168,
+          "got": 168,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P19",
+      "style": "abdominal-cintura",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "abdominalCircumferenceCm",
+          "expected": 98,
+          "got": 98,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 92,
+          "got": 92,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 170,
+          "got": 170,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P20",
+      "style": "duda",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 3,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 72,
+          "got": 72,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P21",
+      "style": "palabras-completas",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 125,
+          "got": 125,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 78,
+          "got": 78,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 72,
+          "got": 72,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 97,
+          "got": 97,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P22",
+      "style": "nino-de-pie",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 112,
+          "got": 112,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 19,
+          "got": 19,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P23",
+      "style": "diastolica-sola",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 135,
+          "got": 135,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 88,
+          "got": 88,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 0,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P24",
+      "style": "otra-forma-motivo",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 80,
+          "got": 80,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P25",
+      "style": "embarazada",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 110,
+          "got": 110,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 68,
+          "got": 68,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P26",
+      "style": "saturacion-oxigeno",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "oxygenSaturation",
+          "expected": 91,
+          "got": 91,
+          "outcome": "correct"
+        },
+        {
+          "field": "respiratoryRate",
+          "expected": 24,
+          "got": 24,
+          "outcome": "correct"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 38,
+          "got": 38,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P27",
+      "style": "rapido-sin-unidades",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 54,
+          "got": 54,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 150,
+          "got": 150,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 78,
+          "got": 78,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P28",
+      "style": "orden-al-reves",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 78,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 36.8,
+          "got": 36.8,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P29",
+      "style": "perimetro-cefalico-bebe",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "headCircumferenceCm",
+          "expected": 39,
+          "got": 39,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 58,
+          "got": 58,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 5,
+          "got": 5,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "LYING",
+          "got": "LYING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P30",
+      "style": "mezclado-con-indicaciones",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 162,
+          "got": 162,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 61.3,
+          "got": 61.3,
+          "outcome": "correct"
+        },
+        {
+          "field": "systolicBp",
+          "expected": 100,
+          "got": 100,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 60,
+          "got": 60,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P31",
+      "style": "motivo-largo",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 77,
+          "got": 77,
+          "outcome": "correct"
+        },
+        {
+          "field": "systolicBp",
+          "expected": 128,
+          "got": 128,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 82,
+          "got": 82,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P32",
+      "style": "hemoglobina-palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "hemoglobinGDl",
+          "expected": 12.5,
+          "got": 12.5,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P33",
+      "style": "pulso-con-paciente",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 86,
+          "got": 86,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P34",
+      "style": "dos-veces-igual",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 66,
+          "got": 66,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P35",
+      "style": "corregida-mayor",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "hemoglobinGDl",
+          "expected": 11,
+          "got": 11,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P36",
+      "style": "edad-y-fecha",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 160,
+          "got": 160,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 100,
+          "got": 100,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 4,
+        "lines": 4
+      }
+    },
+    {
+      "id": "P37",
+      "style": "frase-del-autor-separada",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 100,
+          "got": 100,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 160,
+          "got": 160,
+          "outcome": "correct"
+        },
+        {
+          "field": "headCircumferenceCm",
+          "expected": 48,
+          "got": 48,
+          "outcome": "correct"
+        },
+        {
+          "field": "abdominalCircumferenceCm",
+          "expected": 65,
+          "got": 65,
+          "outcome": "correct"
+        },
+        {
+          "field": "hemoglobinGDl",
+          "expected": 22.5,
+          "got": 22.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 7,
+        "lines": 7
+      }
+    },
+    {
+      "id": "P38",
+      "style": "nada-medido",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P39",
+      "style": "temperatura-axilar",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 37.9,
+          "got": 37.9,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 98,
+          "got": 98,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P40",
+      "style": "metros-con-coma",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 180,
+          "got": 180,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 85.5,
+          "got": 85.5,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P41",
+      "style": "saturacion-baja-decimales",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "oxygenSaturation",
+          "expected": 88,
+          "got": 88,
+          "outcome": "correct"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 39.2,
+          "got": 39.2,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P42",
+      "style": "frecuencia-sin-respiratoria",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 72,
+          "got": 72,
+          "outcome": "correct"
+        },
+        {
+          "field": "respiratoryRate",
+          "expected": 20,
+          "got": 20,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P43",
+      "style": "talla-con-palabra",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 61,
+          "got": 61,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 152,
+          "got": 152,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P44",
+      "style": "talla-con-palabra",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 148,
+          "got": 148,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P45",
+      "style": "referido-en-la-casa",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 82,
+          "got": 82,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P46",
+      "style": "referido-en-la-frase-siguiente",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 36.5,
+          "got": null,
+          "outcome": "empty"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P47",
+      "style": "referido-con-su-numero",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 78,
+          "got": 78,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P48",
+      "style": "pregunta-de-la-casa",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 36.5,
+          "got": 36.5,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "P49",
+      "style": "pista-sin-pegar",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "oxygenSaturation",
+          "expected": 93,
+          "got": 93,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 2
+      }
+    },
+    {
+      "id": "P50",
+      "style": "referido-de-la-farmacia",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 130,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 85,
+          "got": null,
+          "outcome": "empty"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 2
+      }
+    },
+    {
+      "id": "M01",
+      "style": "autor-whisper",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "weightKg",
+          "expected": 72,
+          "got": 72,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 158,
+          "got": 158,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M02",
+      "style": "decena-y-unidad",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 162,
+          "got": 162,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "M03",
+      "style": "decena-y-unidad",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 135,
+          "got": 135,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 85,
+          "got": 85,
+          "outcome": "correct"
+        },
+        {
+          "field": "heartRate",
+          "expected": 76,
+          "got": 76,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M04",
+      "style": "decimas",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "headCircumferenceCm",
+          "expected": 40.5,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 40.2,
+          "got": null,
+          "outcome": "empty"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "M05",
+      "style": "falsos-positivos",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 120,
+          "got": 120,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 80,
+          "got": 80,
+          "outcome": "correct"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 36.5,
+          "got": 36.5,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "M06",
+      "style": "falsos-positivos",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "respiratoryRate",
+          "expected": 18,
+          "got": 18,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 97,
+          "got": 97,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "M07",
+      "style": "palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 158,
+          "got": 158,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 70,
+          "got": 70,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "LYING",
+          "got": "LYING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 2
+      }
+    },
+    {
+      "id": "M08",
+      "style": "muletillas",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 38,
+          "got": 38,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 94,
+          "got": 94,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M09",
+      "style": "negacion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 88,
+          "got": 88,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M10",
+      "style": "muletillas",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 38.5,
+          "got": 38.5,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M11",
+      "style": "muletillas",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 100,
+          "got": 100,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 60,
+          "got": 60,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M12",
+      "style": "duracion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 171,
+          "got": 171,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M13",
+      "style": "literal-negacion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heartRate",
+          "expected": 72,
+          "got": 72,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M14",
+      "style": "literal-otra-persona",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 140,
+          "got": 140,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 90,
+          "got": 90,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M15",
+      "style": "literal-lateralidad",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "heightCm",
+          "expected": 165,
+          "got": 165,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 2,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M16",
+      "style": "literal-dos-duraciones",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "temperatureC",
+          "expected": 38.5,
+          "got": 38.5,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M17",
+      "style": "alarma",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 90,
+          "got": 90,
+          "outcome": "correct"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 60,
+          "got": 60,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M18",
+      "style": "no-se",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "values": [
+        {
+          "field": "oxygenSaturation",
+          "expected": 96,
+          "got": 96,
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 3,
+        "lines": 3
+      }
+    },
+    {
+      "id": "M19",
+      "style": "carmen-whisper",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "values": [
+        {
+          "field": "systolicBp",
+          "expected": 110,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "diastolicBp",
+          "expected": 70,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "heartRate",
+          "expected": 88,
+          "got": 88,
+          "outcome": "correct"
+        },
+        {
+          "field": "respiratoryRate",
+          "expected": 16,
+          "got": null,
+          "outcome": "empty"
+        },
+        {
+          "field": "temperatureC",
+          "expected": 37.2,
+          "got": 37.2,
+          "outcome": "correct"
+        },
+        {
+          "field": "oxygenSaturation",
+          "expected": 98,
+          "got": 98,
+          "outcome": "correct"
+        },
+        {
+          "field": "weightKg",
+          "expected": 58,
+          "got": 58,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightCm",
+          "expected": 162,
+          "got": 162,
+          "outcome": "correct"
+        },
+        {
+          "field": "heightPosition",
+          "expected": "STANDING",
+          "got": "STANDING",
+          "outcome": "correct"
+        }
+      ],
+      "notLiteral": 0,
+      "speakers": {
+        "right": 11,
+        "lines": 20
+      }
+    },
+    {
+      "id": "B2-V01",
+      "style": "b2-completa-palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V02",
+      "style": "b2-completa-palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V03",
+      "style": "b2-completa-palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V04",
+      "style": "b2-completa-cifras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V05",
+      "style": "b2-completa-cifras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V06",
+      "style": "b2-completa-cifras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V07",
+      "style": "b2-orden-parcial",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V08",
+      "style": "b2-orden-parcial",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V09",
+      "style": "b2-orden-parcial",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V10",
+      "style": "b2-presion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 0,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V11",
+      "style": "b2-presion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V12",
+      "style": "b2-presion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V13",
+      "style": "b2-talla",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V14",
+      "style": "b2-talla",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V15",
+      "style": "b2-saturacion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V16",
+      "style": "b2-saturacion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 0,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V17",
+      "style": "b2-fr-fc",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V18",
+      "style": "b2-fr-fc",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V19",
+      "style": "b2-temperatura",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V20",
+      "style": "b2-temperatura",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V21",
+      "style": "b2-peso",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V22",
+      "style": "b2-peso",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V23",
+      "style": "b2-correccion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V24",
+      "style": "b2-correccion",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V25",
+      "style": "b2-dudoso",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 0,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V26",
+      "style": "b2-dudoso",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 0,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V27",
+      "style": "b2-imposible",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V28",
+      "style": "b2-largo",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 0,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V29",
+      "style": "b2-largo",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 1,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 0,
+        "lines": 1
+      }
+    },
+    {
+      "id": "B2-V30",
+      "style": "b2-completa-palabras",
+      "arm": "escrito",
+      "voice": "—",
+      "reader": "assistant",
+      "latencyMs": 2,
+      "notLiteral": 0,
+      "speakers": {
+        "right": 1,
+        "lines": 1
+      }
+    }
+  ]
+}

@@ -32,7 +32,8 @@ export function consultationVitalsOf(prompt: string): AnsweredConsultation {
     })),
     values: lines.flatMap(({ line, text }) =>
       Object.entries(
-        readDictatedVitals(text, { endAtUnknownWord: true }).signs,
+        readDictatedVitals(text, { endAtUnknownWord: true, keepReferred: true })
+          .signs,
       ).flatMap(
         // prettier-ignore
         ([field, value]) => {

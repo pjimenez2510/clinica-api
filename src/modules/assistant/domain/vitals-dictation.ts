@@ -457,6 +457,37 @@ function withCorrections(tokens: Token[]): Token[] {
   });
 }
 
+/** AS-515. What may stand between a number and the word it belongs to. */
+const GLUE = new Set(['a', 'al', 'de', 'en', 'la', 'el', 'por']);
+
+/**
+ * AS-515. `said` is said right next to a word `cue` accepts, before or after
+ * it, with at most two of `GLUE` between: «le late a setenta y dos», «ciento
+ * veinte de máxima»; never «respirando con dificultad, treinta y ocho».
+ */
+export function saidNextTo(
+  text: string,
+  said: number,
+  cue: (word: string) => boolean,
+): boolean {
+  const tokens = tokenize(text);
+  const next = (at: number, step: 1 | -1): boolean => {
+    for (let to = at + step, between = 0; to >= 0 && to < tokens.length; to += step) {
+      const word = wordAt(tokens, to);
+      if (word === null) return false;
+      if (cue(word)) return true;
+      if (!GLUE.has(word) || ++between > 2) return false;
+    }
+    return false;
+  }; // prettier-ignore
+  return tokens.some(
+    (token, at) =>
+      token.kind === 'number' &&
+      Math.abs(token.value - said) < 0.05 &&
+      (next(at, -1) || next(at, 1)),
+  );
+}
+
 function wordAt(tokens: Token[], at: number): string | null {
   const token = tokens[at];
   return token?.kind === 'word' ? token.text : null;

@@ -994,3 +994,24 @@ describe('AS-509 the height said in metres with a word between, in the consultat
     },
   );
 });
+
+describe('AS-514 the next sentence of the same person places the reading elsewhere', () => {
+  const said = [
+    ['physician', 'Ya, la presión 150 sobre 95.', { voice: true }],
+    ['physician', 'Eso en la casa.', { voice: true }],
+    ['patient', 'Sí, doctor.'],
+  ] as const;
+
+  it('AS-514 «La presión 150 sobre 95. Eso en la casa.» proposes no pressure, with the model or by the rules', () => {
+    const values = [value('systolicBp', 'L1', 'la presión 150 sobre 95', 150), value('diastolicBp', 'L1', 'la presión 150 sobre 95', 95)]; // prettier-ignore
+    expect(readOf(said, values).values).toEqual({});
+    const lines = said.map(([, text, how], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker: how?.voice ? ('PROFESSIONAL' as const) : null, speakerSource: how?.voice ? ('MODEL' as const) : null })); // prettier-ignore
+    expect(readConsultationByRules(lines).values).toEqual({});
+  });
+
+  it('AS-514 control: the next sentence with its own number, or of another person, leaves the reading', () => {
+    const pulse = [value('heartRate', 'L1', 'Pulso 76', 76)];
+    expect(readOf([['physician', 'Pulso 76.', { voice: true }], ['physician', 'Ayer tuvo 39 de fiebre.', { voice: true }]], pulse).values.heartRate?.value).toBe(76); // prettier-ignore
+    expect(readOf([['physician', 'Pulso 76.', { voice: true }], ['patient', 'Eso fue anoche.']], pulse).values.heartRate?.value).toBe(76); // prettier-ignore
+  });
+});

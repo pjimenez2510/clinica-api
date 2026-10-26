@@ -15,6 +15,7 @@ import {
   type Provenanced,
   type SaidUnit,
 } from './preparation-reading';
+import { referredSentences } from './referred-reading';
 import { foldText } from './problem-coding';
 import {
   ownersOf,
@@ -289,6 +290,8 @@ export function readConsultationAnswer(input: {
       .filter((line): line is TranscriptLine => line !== null)
       .map((line) => lines.indexOf(line as HeardLine)),
   );
+  // AS-514. Placed elsewhere by the next sentence of the same person.
+  const referred = referredSentences(lines.map((each) => each.text), (a, b) => samePerson(lines, roles, a, b)); // prettier-ignore
   const out = lines.map((line, at) => {
     const role = roles[at] ?? null;
     return (
@@ -296,7 +299,8 @@ export function readConsultationAnswer(input: {
       !PROFESSIONALS.has(role) ||
       labelledPatient(line) ||
       notNow.has(at) ||
-      trapped(lines, at)
+      trapped(lines, at) ||
+      referred[at]!
     );
   });
   const next = saidNext(answer.values, lines, markers, roles, out);
@@ -595,9 +599,11 @@ function widened(
 export function readConsultationByRules(
   lines: readonly HeardLine[],
 ): ConsultationVitalsProposal {
+  // AS-514. Placed elsewhere by the next sentence of the same voice.
+  const referred = referredSentences(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)); // prettier-ignore
   const read = lines.filter(
     (line, at) =>
-      voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at), // prettier-ignore
+      voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at) && !referred[at], // prettier-ignore
   );
   const proposal = readPreparationByRules(read);
   return voiced(

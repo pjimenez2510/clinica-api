@@ -888,6 +888,21 @@ dos candidatos y se elige en su propia fila.
 **Cubre:** AS-509 a AS-513.
 **Solo interfaz:** AS-511 a AS-513.
 
+### E34 — Lo dicho «en la casa» o «anoche» no se propone _(D-298, 26-10-2026)_
+
+Un valor dicho con una marca de otro momento o de otro lugar —en su frase, o
+en la siguiente de la misma persona— deja la casilla vacía, con reglas y con
+asistente, en el dictado, la preparación y la consulta; y el número que se
+cree por una pista sin nombre de signo va pegado a ella.
+
+**Prueba independiente:** se dicta «Pulso ochenta. Temperatura en la casa
+treinta y nueve»: se propone el pulso 80 y la temperatura queda vacía, para
+escribirla; con «… Temperatura treinta y seis y medio» al final se propone
+36,5. «Tenía treinta y nueve. Eso fue anoche.» no propone nada, y «Está
+respirando con dificultad, treinta y ocho» no propone frecuencia
+respiratoria.
+**Cubre:** AS-514, AS-515.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -2674,6 +2689,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   las reglas y que no leen igual en las frases de quien mide —sin las del
   paciente ni las que hablan de la casa, de antes o de otra persona— queda
   para escribirlo a mano; esas frases nunca proponen ni cambian un valor.
+  Lo dicho de otro momento o de otro lugar no se lee (AS-514).
 - **AS-182** — SI un signo nombrado no se puede leer con certeza —no se dijo
   un número, se dudó («no sé», «espera», «creo», puntos suspensivos), se
   dijeron dos valores distintos para él, está fuera de lo que una persona
@@ -4102,7 +4118,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   retira en voz alta («no, perdón», «corrijo»). Las reglas de AS-181 DEBERÁN
   completar sólo los signos que el modelo no mencionó; un signo que los dos
   leen con valores distintos, o que el modelo nombró sin proponer, DEBERÁ
-  quedar para escribirlo a mano; la presión DEBERÁ salir entera de una sola
+  quedar para escribirlo a mano; lo referido no se cree (AS-514) y el número
+  va pegado a su expresión (AS-515); la presión DEBERÁ salir entera de una sola
   fuente y con la sistólica por encima de la diastólica. SI el modelo falla,
   no responde dentro del plazo de AS-251 (o del que le quede a la ruta) o su
   respuesta no vale, ENTONCES DEBERÁN leer sólo las reglas, sin error para
@@ -4977,6 +4994,40 @@ la cantidad a dispensar la escribe siempre el médico._
   La receta las comprueba todas en una sola llamada al servidor; las demás,
   una tras otra.
 
+- **AS-514** _(enmienda AS-181, AS-247, AS-430, AS-457; D-298 §1-2)_ — SI
+  un valor se dice en una frase con una marca de otro momento o de otro
+  lugar —«en la casa», «domicilio», «en la farmacia», «centro de salud»,
+  «subcentro», «dispensario», «hospital», «anoche», «ayer», «antier»,
+  «anteayer», «madrugada», «la vez pasada», «la última vez», «la otra vez»,
+  «el otro día», la semana, el mes, la consulta o el control «pasado» o
+  «anterior», «hace» un rato o unos días u horas— o dicho por otro
+  («refiere», «reporta», «dice que», «según»), o en una frase a la que sigue
+  otra de la misma persona que lo ubica allí —con una de esas marcas, sin
+  número propio, sin preguntar y sin «no» («Tenía treinta y nueve. Eso fue
+  anoche.»)—, ENTONCES el sistema NO DEBERÁ proponerlo ni contarlo como
+  segundo valor del signo, por las reglas (AS-181, AS-251, AS-432) ni por lo
+  que el modelo copia (AS-247, AS-429, AS-457), en el dictado, la
+  preparación y la consulta. SI nada medido da ese signo, ENTONCES la casilla
+  DEBERÁ quedar vacía y, en el dictado y la preparación por reglas, el signo
+  en `unclear`, para escribir lo medido.
+
+  > La frase sigue a la vista en lo oído. «Temperatura en la casa treinta y
+  > nueve. Temperatura treinta y seis y medio» propone 36,5. «Pulso ochenta.
+  > Ayer tuvo treinta y nueve» deja el pulso: la segunda frase tiene su
+  > número. «Temperatura treinta y seis y medio. ¿Ha tenido fiebre en la
+  > casa?» también: pregunta. Sigue valiendo D-286 §5: 0 mezclados.
+
+- **AS-515** _(enmienda AS-457; D-298 §3)_ — CUANDO un número sin nombre de
+  signo se crea por una expresión de la lista cerrada de AS-457, el sistema
+  DEBERÁ exigir que vaya pegado a ella, con a lo sumo «a», «al», «de», «en»,
+  «la», «el» o «por» entre los dos («le late a setenta y dos», «ciento
+  veinte de máxima», «fiebre de treinta y ocho»); y «late», «laten»,
+  «latiendo», «latidos» y «pulsaciones» NO DEBERÁN dar el pulso SI el
+  dictado habla de embarazo, gestación, el feto o el bebé.
+
+  > «Está respirando con dificultad, treinta y ocho» no es frecuencia
+  > respiratoria: el 38 puede ser la fiebre.
+
 ---
 
 ## Códigos de error nuevos
@@ -5154,6 +5205,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-461 | Unitarias del servicio (cancelar y volver a escuchar: lo cancelado no vuelve; lo retenido se tira; una tanda pausada y reanudada se descarta entera; sin saber el comienzo no se borra nada); integración del almacén y del canal contra PostgreSQL (bitácora `DELETE`, la consulta no descarta) |
 | AS-460 | Unitarias: la afirmación de quien prepara aceptada (la transcripción de la prueba del autor), su pregunta rechazada, la de otra persona rechazada, el paciente sin cambio y las líneas seguidas de un solo hablante |
 | AS-457, AS-458 | Unitarias: la barrera en modo dictado (lista cerrada, campo equivocado, retirado en voz alta), la mezcla con las reglas (distintos, presión de una fuente) y la salida (interruptor, autorización, exportación); integración de la ruta del dictado; prueba con el proveedor real |
+| AS-514, AS-515 | Unitarias de la frase referida, de las reglas, de la lectura del asistente (dictado, preparación y consulta) y de la mezcla, con su control medido; integración de la ruta del dictado; arnés (`eval:dictado`, `eval:preparacion`, `eval:signos-consulta`) fuera del verify |
 | AS-462 | Unitario del dominio: la impresión partida en dos líneas, y la que va más allá de la siguiente |
 | AS-469 | Composable `useScreenAwake` con `navigator.wakeLock` simulado (pide al capturar, suelta al pausar o detener y al salir, repide al volver visible, sin soporte no falla); `useListening` con la página oculta; texto de la pausa |
 | AS-468 | Composable de la cabecera (dictado con la consulta iniciada, «Cancelar», control sin consulta); recorrido F-04 |
