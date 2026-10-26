@@ -818,6 +818,18 @@ function readTopic(topic: Topic, said: Token[]): number[] | null {
   }
 
   const corrected = afterLastCorrection(said);
+  // A correction corrects this sign only when nothing foreign stands between
+  // the sign and its number, nor between the correction and the new one:
+  // «pesa setenta kilos, la alta ciento veinte, la baja ochenta, perdón, la
+  // baja noventa» and «peso. La alta ciento veinte, perdón, ciento treinta»
+  // were a weight of 90 and 130 (18-10-2026). Then the sign is typed by hand.
+  if (
+    corrected.length !== said.length &&
+    (foreignIn(said.slice(0, said.length - corrected.length)) ||
+      foreignBeforeNumber(corrected))
+  ) {
+    return null;
+  }
   const body = TENS_AND_UNIT.has(topic) ? withTensAndUnit(corrected, leastTens(topic)) : corrected; // prettier-ignore
   const numbers = body.filter(
     (token): token is NumberToken => token.kind === 'number',
@@ -854,6 +866,34 @@ function hesitates(said: Token[]): boolean {
       phrase.every((word, offset) => wordAt(said, at + offset) === word),
     ),
   );
+}
+
+/**
+ * What whoever measures says around a reading without it being another one:
+ * where it was taken and to whom it is said («pulso radial», «en reposo»,
+ * «perdón, doctor»).
+ */
+const AROUND_A_READING = new Set(['o', 'bueno', 'eh', 'este', 'ya', 'radial', 'reposo', 'ambiente', 'aire', 'al', 'brazo', 'derecho', 'izquierdo', 'del', 'doctor', 'doctora', 'senora', 'senor', 'senorita', 'licenciada', 'licenciado']); // prettier-ignore
+
+function foreign(token: Token): boolean {
+  return token.kind === 'word' && !STAYS_IN_READING.has(token.text) && !AROUND_A_READING.has(token.text); // prettier-ignore
+}
+
+/**
+ * (Revisión, 4.ª ronda) Anything foreign before a correction: «pulso ochenta
+ * y ocho, ¿tiene fiebre? No, treinta y ocho» was a pulse of 38.
+ */
+function foreignIn(said: Token[]): boolean {
+  return said.some(foreign);
+}
+
+/** A word that belongs to no reading before the first number of `said`. */
+function foreignBeforeNumber(said: Token[]): boolean {
+  for (const token of said) {
+    if (token.kind === 'number') return false;
+    if (foreign(token)) return true;
+  }
+  return false;
 }
 
 /** «80, perdón, 84»: what counts is what comes after the last correction that says a number. */

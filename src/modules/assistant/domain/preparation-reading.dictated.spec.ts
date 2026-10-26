@@ -8,13 +8,15 @@ function read(
   said: string,
   values: { field: string; line: string; quote: string; said: number }[],
   dictated: boolean,
+  /** The lines the model says the patient said. */
+  patientLines: string[] = [],
 ) {
   // prettier-ignore
   const lines = sentencesOf([{ startMs: 0, endMs: 6000, text: said }]);
   const { markers } = conversationOf(lines);
   return readPreparationAnswer({
     answer: {
-      lines: lines.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })), // prettier-ignore
+      lines: lines.map((_, at) => ({ line: `L${at + 1}`, speaker: patientLines.includes(`L${at + 1}`) ? ('patient' as const) : ('nursing' as const) })), // prettier-ignore
       values: values.map((each) => ({ ...each, unit: 'none' as const })) as never, // prettier-ignore
       heightPosition: null,
     },
@@ -133,5 +135,20 @@ describe('AS-457 la barrera en modo dictado', () => {
     expect(
       read('En casa tuvo fiebre de treinta y nueve.', [{ field: 'temperatureC', line: 'L1', quote: 'fiebre de treinta y nueve', said: 39 }], true).values.temperatureC, // prettier-ignore
     ).toBeUndefined();
+  });
+
+  it('AS-457 «está respirando a veinte» nombra la respiración, y una corrección después la retira', () => {
+    const said = 'Está respirando a veinte por minuto.';
+    expect(read(said, [{ field: 'respiratoryRate', line: 'L1', quote: 'respirando a veinte por minuto', said: 20 }], true).values.respiratoryRate?.value).toBe(20); // prettier-ignore
+    // Control: a «No, perdón…» after the number takes it back.
+    const taken = 'Está respirando a veinte por minuto. No, perdón, veintidós.';
+    expect(read(taken, [{ field: 'respiratoryRate', line: 'L1', quote: 'respirando a veinte por minuto', said: 20 }], true).values.respiratoryRate).toBeUndefined(); // prettier-ignore
+  });
+
+  it('AS-457 (4.ª revisión) una corrección de quien mide que el modelo dio al paciente sigue retirando el número', () => {
+    const said =
+      'El corazón le late a setenta y dos. No, perdón, ochenta y dos.';
+    const values = [{ field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }]; // prettier-ignore
+    expect(read(said, values, true, ['L2']).values.heartRate).toBeUndefined();
   });
 });

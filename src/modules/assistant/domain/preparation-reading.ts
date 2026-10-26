@@ -493,10 +493,10 @@ function ownedBy(
 const UNNAMED_CUES: Partial<Record<DictatedVitalField, RegExp>> = {
   systolicBp: /\b(?:maxima|la alta)\b/u,
   diastolicBp: /\b(?:minima|la baja)\b/u,
-  heartRate: /\b(?:late|laten|latidos?|pulsaciones)\b/u,
+  heartRate: /\b(?:late|laten|latiendo|latidos?|pulsaciones)\b/u,
   temperatureC: /\b(?:fiebre|grados|febril)\b/u,
   oxygenSaturation: /\b(?:oxigenacion|oxigeno|satura|saturando)\b/u,
-  respiratoryRate: /\b(?:respira|respiraciones)\b/u,
+  respiratoryRate: /\b(?:respira|respirando|respiracion|respiraciones)\b/u,
 };
 
 /**
@@ -512,6 +512,26 @@ const ANY_CORRECTION = /\b(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor
  * another person or of the unborn: what is referred, not measured.
  */
 const NOT_MEASURED_HERE = /\b(?:fetal|fetales|feto|bebe|bebito|casa|domicilio|refiere|refirio|reporta|dice|dijo|segun|tuvo|tenia|estaba|ayer|anoche|antes|hace|anterior|pasado|pasada|mama|papa|esposo|esposa|hijo|hija|hermano|hermana)\b/u; // prettier-ignore
+
+/**
+ * AS-457 (revisión del 25-10-2026). What whoever measures said in a
+ * conversation, by the model's speakers: never the patient's sentences nor
+ * one that refers to home, before or another person. Only ever used to cast
+ * doubt on what the rules read of the whole recording, never to read anew.
+ */
+export function measuredText(
+  lines: readonly TranscriptLine[],
+  speakers: readonly (Speaker | null)[],
+): string {
+  return lines
+    .filter(
+      (each, at) =>
+        speakers[at] !== 'patient' &&
+        !NOT_MEASURED_HERE.test(bareWords(each.text)),
+    ) // prettier-ignore
+    .map((each) => each.text)
+    .join(' ');
+}
 
 /** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {

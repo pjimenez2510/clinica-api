@@ -2650,9 +2650,15 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   siguiente; números en cifras o en palabras («ciento cuarenta y cinco»),
   «y medio», «punto» y «coma», la presión «120 con 80», «120 sobre 80»,
   «120/80» y el «110,70» con que whisper escribe «con»; el peso en libras
-  pasado a kilos con un decimal; la talla en metros pasada a centímetros; y
-  ante «perdón», «no», «digo», «corrijo» o «mejor dicho» seguidos de un
-  número, lo que viene después.
+  pasado a kilos con un decimal; el peso con sus gramos («setenta y dos
+  kilos con quinientos» es 72,5); la talla en metros pasada a centímetros;
+  y ante «perdón», «no», «digo», «corrijo» o «mejor dicho» seguidos de un
+  número, lo que viene después, salvo que antes de la corrección, o entre ella
+  y su número, se diga algo ajeno a la lectura: entonces el signo queda para
+  escribirlo a mano. Leída con el asistente (AS-457), un signo que sólo leen
+  las reglas y que no leen igual en las frases de quien mide —sin las del
+  paciente ni las que hablan de la casa, de antes o de otra persona— queda
+  para escribirlo a mano; esas frases nunca proponen ni cambian un valor.
 - **AS-182** — SI un signo nombrado no se puede leer con certeza —no se dijo
   un número, se dudó («no sé», «espera», «creo», puntos suspensivos), se
   dijeron dos valores distintos para él, está fuera de lo que una persona
@@ -4075,8 +4081,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   diferencia: un número cuya frase no nombra ningún signo se cree del campo
   que da el modelo sólo si la frase dice una expresión de ese campo de una
   lista cerrada («de máxima», «de mínima», «la alta», «la baja», «late»,
-  «latidos», «pulsaciones», «fiebre», «grados», «oxigenación», «oxígeno»,
-  «satura», «respira», «respiraciones») y de ningún otro, y nada después lo
+  «latiendo», «latidos», «pulsaciones», «fiebre», «grados», «oxigenación»,
+  «oxígeno», «satura», «respira», «respirando», «respiración»,
+  «respiraciones») y de ningún otro, y nada después lo
   retira en voz alta («no, perdón», «corrijo»). Las reglas de AS-181 DEBERÁN
   completar sólo los signos que el modelo no mencionó; un signo que los dos
   leen con valores distintos, o que el modelo nombró sin proponer, DEBERÁ
