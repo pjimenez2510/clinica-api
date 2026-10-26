@@ -338,7 +338,19 @@ export function readConsultationAnswer(input: {
   });
   const backed = given.filter((each) => each.kind === 'now' && !corrected.dropped.has(each)); // prettier-ignore
   const chosen = choicesBacked(read, backed, lines, markers);
-  return voiced(disputed(retracted(chosen, next.retracted), leftOut), lines, roles); // prettier-ignore
+  // AS-514. What the model copied from a sentence of before: to type, when
+  // nothing measured gives the sign.
+  const before = answer.values.filter((each) => referred[sentenceOf(each, lines, markers)] === true).map((each) => each.field); // prettier-ignore
+  return voiced(unclearIfEmpty(disputed(retracted(chosen, next.retracted), leftOut), before), lines, roles); // prettier-ignore
+}
+
+/** AS-514. The signs, and a pressure's partner, with no value left: named, to type. */
+function unclearIfEmpty(
+  read: PreparationProposal,
+  fields: readonly DictatedVitalField[],
+): PreparationProposal {
+  const named = fields.flatMap((field) => [field, partnerOf(field)]).filter((field): field is DictatedVitalField => field !== null && read.values[field] === undefined); // prettier-ignore
+  return named.length === 0 ? read : { ...read, unclear: [...new Set([...read.unclear, ...named])] }; // prettier-ignore
 }
 
 type AnsweredValue = AnsweredConsultation['values'][number];
@@ -601,11 +613,14 @@ export function readConsultationByRules(
 ): ConsultationVitalsProposal {
   // AS-514. Placed elsewhere by the next sentence of the same voice.
   const referred = referredSentences(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)); // prettier-ignore
-  // A sentence left out leaves a stop (`¶`) no reading crosses: the ones
-  // around it are never read together (segunda ronda, G-D).
-  const kept = (line: (typeof lines)[number], at: number) => voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at) && !referred[at]; // prettier-ignore
-  const read = lines.map((line, at) =>
-    kept(line, at) ? line : { ...line, text: '¶' },
+  // A sentence of the physician left out leaves a stop (`¶`) no reading
+  // crosses: the ones around it are never read together (segunda ronda,
+  // G-D). The patient's are only skipped: «Temperatura. | Ajá. | Treinta y
+  // siete.» is read, and so is a taking back across them (tercera ronda).
+  const left = (at: number) => trapped(lines, at) || takenBackNext(lines, at) || referred[at]; // prettier-ignore
+  const read = lines.flatMap(
+    (line, at) =>
+    voiceOf(line) !== 'PHYSICIAN' ? [] : left(at) ? [{ ...line, text: '¶' }] : [line], // prettier-ignore
   );
   const proposal = readPreparationByRules(read);
   return voiced(

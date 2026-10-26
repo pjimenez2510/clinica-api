@@ -116,7 +116,7 @@ describe('AS-514 segunda ronda', () => {
     'Antes de venir temperatura treinta y nueve.',
     'Su presión habitual es ciento cuarenta sobre noventa.',
     'Peso anterior ochenta kilos.',
-    'Por la tarde temperatura treinta y nueve.',
+    'Esta tarde temperatura treinta y nueve.',
     'En el trabajo le tomaron la presión, ciento sesenta sobre cien.',
     'Hace un momento tenía temperatura treinta y nueve.',
   ])('AS-514 G-A G-C G-E I-A «%s» no propone el valor de fuera', (said) => {
@@ -131,5 +131,69 @@ describe('AS-514 segunda ronda', () => {
 
   it('AS-514 control: «En la casa,» al abrir la frase no se lleva la de antes', () => {
     expect(readDictatedVitals('Pulso ochenta. En la casa, temperatura treinta y nueve.').signs).toEqual({ heartRate: 80 }); // prettier-ignore
+  });
+});
+
+describe('AS-514 tercera ronda', () => {
+  it.each([
+    // G2: lo que ubica sigue, tras la coma, con lo de ahora.
+    'Temperatura treinta y nueve. Eso fue anoche, ahora pulso ochenta.',
+    'Temperatura treinta y nueve. Eso fue en la casa, aquí treinta y siete.',
+    // G3: más formas de ubicar.
+    'Temperatura treinta y nueve. Eso es de anoche.',
+    'Temperatura treinta y nueve. No, esa es la de ayer.',
+    'Temperatura treinta y nueve. Eso lo tenía anoche.',
+    'Temperatura treinta y nueve. Eso marcó en la casa.',
+    'Temperatura treinta y nueve. Eso fue cuando estaba en la casa.',
+    // G4: «eso» ubica la frase anterior entera.
+    'Temperatura treinta y nueve, presión ciento veinte sobre ochenta. Eso fue en la casa.',
+    // G5: más marcas de tiempo y lugar.
+    'Hace cuarenta y cinco minutos temperatura treinta y nueve.',
+    'Hace cuarenta minutos tenía temperatura treinta y nueve.',
+    'Hace dos o tres horas temperatura treinta y nueve.',
+    'Hoy temprano temperatura treinta y nueve.',
+  ])('AS-514 G2 G3 G4 G5 «%s» no propone la temperatura de fuera', (said) => {
+    expect(readDictatedVitals(said).signs).not.toHaveProperty('temperatureC');
+  });
+
+  it('AS-514 G4 G5 la presión de antes o de urgencias tampoco', () => {
+    expect(readDictatedVitals('Temperatura treinta y nueve, presión ciento veinte sobre ochenta. Eso fue en la casa.').signs).toEqual({}); // prettier-ignore
+    expect(readDictatedVitals('En urgencias le tomaron la presión, ciento sesenta sobre cien.').signs).toEqual({}); // prettier-ignore
+  });
+
+  it('AS-514 I1 control: «en la casa» dentro de la frase abre lo que sigue y deja el pulso', () => {
+    expect(readDictatedVitals('Pulso ochenta, en la casa temperatura treinta y nueve.')).toMatchObject({ signs: { heartRate: 80 }, unclear: ['temperatureC'] }); // prettier-ignore
+    expect(readDictatedVitals('Pulso ochenta, en la casa, temperatura treinta y nueve.')).toMatchObject({ signs: { heartRate: 80 }, unclear: ['temperatureC'] }); // prettier-ignore
+  });
+
+  it('AS-514 I3 control: lo que ubica no cruza una frase sin número que habla de otra cosa', () => {
+    expect(readDictatedVitals('Pulso ochenta. Tuvo fiebre. Eso fue anoche.').signs).toEqual({ heartRate: 80 }); // prettier-ignore
+    expect(readDictatedVitals('Presión ciento veinte sobre ochenta. Le dolía la cabeza. Eso fue ayer.').signs).toEqual({ systolicBp: 120, diastolicBp: 80 }); // prettier-ignore
+  });
+
+  it.each([
+    [
+      'Previo reposo de cinco minutos, presión ciento veinte sobre ochenta.',
+      { systolicBp: 120, diastolicBp: 80 },
+    ],
+    [
+      'Respira normalmente, saturación noventa y ocho.',
+      { oxygenSaturation: 98 },
+    ],
+    [
+      'Fecha de última menstruación cinco de marzo, presión ciento diez sobre setenta.',
+      { systolicBp: 110, diastolicBp: 70 },
+    ],
+    [
+      'Toma su medicación habitual, presión ciento treinta sobre ochenta.',
+      { systolicBp: 130, diastolicBp: 80 },
+    ],
+    [
+      'Viene del trabajo, presión ciento veinte sobre ochenta.',
+      { systolicBp: 120, diastolicBp: 80 },
+    ],
+    ['Acude por la tarde, temperatura treinta y siete.', { temperatureC: 37 }],
+  ])('AS-514 I4 control: «%s» es de ahora y se propone', (said, signs) => {
+    expect(readDictatedVitals(said).signs).toEqual(signs);
   });
 });

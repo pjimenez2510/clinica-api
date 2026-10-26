@@ -1034,3 +1034,17 @@ describe('AS-514 G-D sin asistente, quitar una frase no junta las de los lados',
     expect(readConsultationByRules(lines).values).toEqual({});
   });
 });
+
+describe('AS-514 tercera ronda: el corte es solo de lo quitado por referido, no de lo que dice el paciente', () => {
+  const linesOf = (said: readonly [string, 'PROFESSIONAL' | 'PATIENT'][]) =>
+    said.map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker, speakerSource: 'MODEL' as const })); // prettier-ignore
+
+  it('AS-514 G1 «Temperatura treinta y nueve. | Ajá. | No, perdón, treinta y ocho.» no propone el 39 retirado', () => {
+    expect(readConsultationByRules(linesOf([['Temperatura treinta y nueve.', 'PROFESSIONAL'], ['Ajá.', 'PATIENT'], ['No, perdón, treinta y ocho.', 'PROFESSIONAL']])).values).not.toHaveProperty('temperatureC.value', 39); // prettier-ignore
+    expect(readConsultationByRules(linesOf([['Presión ciento veinte sobre ochenta.', 'PROFESSIONAL'], ['¿Está bien?', 'PATIENT'], ['Perdón, ciento treinta sobre ochenta.', 'PROFESSIONAL']])).values).not.toHaveProperty('systolicBp.value', 120); // prettier-ignore
+  });
+
+  it('AS-514 I2 control: el signo y su cifra con el paciente en medio se leen juntos', () => {
+    expect(readConsultationByRules(linesOf([['Temperatura.', 'PROFESSIONAL'], ['Ajá.', 'PATIENT'], ['Treinta y siete.', 'PROFESSIONAL']])).values).toMatchObject({ temperatureC: { value: 37 } }); // prettier-ignore
+  });
+});

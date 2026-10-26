@@ -5004,40 +5004,54 @@ la cantidad a dispensar la escribe siempre el médico._
   consulta. Un tramo es de otro momento o lugar:
   - cuando dice una marca de lugar o de tiempo —«en la casa», «domicilio»,
     «farmacia», «centro de salud», «centro médico», «subcentro»,
-    «dispensario», «hospital», «seguro», «IESS», «emergencia», «otra
-    clínica», el trabajo, el colegio, la ambulancia, «particular», «anoche»,
-    «ayer», «antier», «madrugada», «esta mañana», «en la noche», «por la
-    tarde», un día de la semana, un mes, «el fin de semana», «la vez pasada», «la
-    última vez», «la otra vez», «el otro día», la semana, el mes, la consulta
-    o el control «pasado» o «anterior», «hace» un rato, un momento, poco, o
-    unos días u horas, «antes de venir», lo «anterior», «previo» o
-    «habitual»—, o la dijo antes uno de su frase, hasta un tramo que empieza
-    diciendo ahora («ahora», «ahorita», «hoy», «aquí»). «Desde ayer» y
-    «desde hace tres días» dicen cuánto dura un síntoma, y no son marca;
+    «dispensario», «hospital», «seguro», «IESS», «emergencia»,
+    «urgencias», «otra clínica», «en el trabajo», «en el colegio», «en la
+    ambulancia», «médico particular», «anoche», «ayer», «antier»,
+    «madrugada», «esta mañana», «esta tarde», «en la noche», «hoy
+    temprano», «más temprano», un día de la semana, «en» un mes, «el fin de
+    semana», «la vez pasada», «la última vez», «la otra vez», «el otro día»,
+    la semana, el mes, la consulta o el control «pasado» o «anterior»,
+    «hace» un rato, un momento, poco, o unos minutos, días u horas («hace
+    cuarenta y cinco minutos», «hace dos o tres horas»), «antes de venir»,
+    la toma «anterior», «previa» o «habitual» de un signo, lo que
+    «normalmente tiene»—, o la dijo antes uno de su frase, hasta un tramo que
+    empieza diciendo ahora («ahora», «ahorita», «hoy», «aquí»). «Desde ayer»
+    y «desde hace tres días» dicen cuánto dura un síntoma, y no son marca; ni
+    «viene del trabajo», «previo reposo», «fontanela anterior», «medicación
+    habitual», «respira normalmente», «acude por la tarde» ni una fecha
+    («cinco de marzo»);
   - cuando dice, solo en ese tramo, lo que otro cuenta («refiere», «reporta»,
     «según», «dice que») —nunca lo que marca un aparato: «según el
     oxímetro»—, un familiar («su mamá») o el feto («fetal», «FCF», «la
     frecuencia cardíaca del bebé»);
   - cuando lo sigue, de la misma persona, un tramo que solo lo ubica allí:
     la marca, la hora («a las diez»), un «no» que la refuerza («no hoy») y
-    nada más que «eso», «fue», «era», «se la tomaron» y semejantes, aunque
-    empiece con «no» o «perdón» («No, eso fue ayer»), sin preguntar («Tenía
-    treinta y nueve. Eso fue anoche.»). Ubica todo lo que hay desde el último
-    tramo que dice un número, también dentro de la frase («Temperatura
-    treinta y nueve, en la casa, ahora treinta y siete» no propone el 39 y
-    deja la temperatura a mano). En un
-    dictado habla una sola persona, y en una conversación un tramo de
-    hablante que el modelo no supo poner (`other`) puede ser de la misma;
+    nada más que «eso», «fue», «es», «era», «lo tenía», «marcó», «cuando
+    estaba», «se la tomaron» y semejantes, aunque empiece con «no» o «perdón»
+    («No, esa es la de ayer»), sin preguntar («Tenía treinta y nueve. Eso fue
+    anoche.»). Si tras él la frase sigue con un signo o un número antes de
+    decir ahora, abre lo que sigue y no ubica lo de antes («Pulso ochenta, en
+    la casa temperatura treinta y nueve» deja el pulso). Si no, dentro de su
+    frase ubica todo desde el último tramo que dice un número («Temperatura
+    treinta y nueve, en la casa, ahora treinta y siete» deja la temperatura a
+    mano); al abrir la frase, la frase anterior entera y solo esa
+    («Temperatura treinta y nueve, presión ciento veinte sobre ochenta. Eso
+    fue en la casa.» deja las dos; «Pulso ochenta. Tuvo fiebre. Eso fue
+    anoche.» deja el pulso). En un dictado habla una sola persona, y en una
+    conversación un tramo de hablante que el modelo no supo poner (`other`)
+    puede ser de la misma;
   - cuando solo dice un número, sin nombrar ningún signo, justo después de
     uno que lo es («Temperatura en la casa. Treinta y nueve.»).
 
-  SI nada medido da ese signo, ENTONCES la casilla DEBERÁ quedar vacía y,
-  en el dictado y la preparación, el signo en `unclear`, para escribir lo
-  medido; en la consulta queda fuera como lo de AS-430, que sigue quitando
-  la frase entera con «refiere». Lo que se quita no junta lo que queda, ni
-  en el dictado ni en la consulta: «Pulso. En la casa, treinta y nueve. Ahora treinta y
-  ocho.» no da el pulso 38. Y lo dicho solo de antes no es duda sobre lo que
-  el modelo lee de ahora (AS-457).
+  SI nada medido da ese signo, ENTONCES la casilla DEBERÁ quedar vacía y el
+  signo en `unclear`, para escribir lo medido: en el dictado, en la
+  preparación y en la consulta con lo que el modelo copió de ahí. En la
+  consulta, AS-430 sigue quitando la frase entera con «refiere». Lo que se
+  quita del médico no junta lo que queda, ni en el dictado ni en la
+  consulta: «Pulso. En la casa, treinta y nueve. Ahora treinta y ocho.» no
+  da el pulso 38. Lo que dice el paciente en medio no corta: «Temperatura. |
+  Ajá. | Treinta y siete.» propone 37. Y lo dicho solo de antes no es duda
+  sobre lo que el modelo lee de ahora (AS-457).
 
   > La frase sigue a la vista en lo oído. «Temperatura en la casa treinta y
   > nueve. Temperatura treinta y seis y medio» propone 36,5. «Pulso ochenta.
