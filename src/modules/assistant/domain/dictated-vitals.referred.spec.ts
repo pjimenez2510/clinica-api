@@ -102,3 +102,34 @@ describe('AS-514 revisión: lo que queda no se junta, y la marca vale en su tram
     expect(read.referred).toEqual(['temperatureC']);
   });
 });
+
+describe('AS-514 segunda ronda', () => {
+  it.each([
+    'Temperatura treinta y nueve, en la casa, ahora treinta y siete.',
+    'Presión ciento sesenta sobre cien, en el subcentro, ahora ciento treinta sobre ochenta.',
+    'Pulso ciento veinte, en la farmacia, ahora noventa.',
+    'Temperatura treinta y nueve, eso fue anoche, ahora treinta y siete.',
+    'Temperatura treinta y nueve. No, eso fue ayer.',
+    'Temperatura treinta y nueve. Perdón, eso fue anoche.',
+    'Temperatura treinta y nueve. No eso fue ayer.',
+    'Frecuencia cardiaca del bebé ciento cuarenta.',
+    'Antes de venir temperatura treinta y nueve.',
+    'Su presión habitual es ciento cuarenta sobre noventa.',
+    'Peso anterior ochenta kilos.',
+    'Por la tarde temperatura treinta y nueve.',
+    'En el trabajo le tomaron la presión, ciento sesenta sobre cien.',
+    'Hace un momento tenía temperatura treinta y nueve.',
+  ])('AS-514 G-A G-C G-E I-A «%s» no propone el valor de fuera', (said) => {
+    const read = readDictatedVitals(said);
+    expect(read.signs).not.toHaveProperty('temperatureC', 39);
+    expect(Object.values(read.signs)).not.toContain(39);
+    expect(Object.values(read.signs)).not.toContain(160);
+    expect(Object.values(read.signs)).not.toContain(140);
+    expect(Object.values(read.signs)).not.toContain(120);
+    expect(Object.values(read.signs)).not.toContain(80);
+  });
+
+  it('AS-514 control: «En la casa,» al abrir la frase no se lleva la de antes', () => {
+    expect(readDictatedVitals('Pulso ochenta. En la casa, temperatura treinta y nueve.').signs).toEqual({ heartRate: 80 }); // prettier-ignore
+  });
+});

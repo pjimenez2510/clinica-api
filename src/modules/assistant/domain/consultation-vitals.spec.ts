@@ -1026,3 +1026,11 @@ describe('AS-514 revisión: la frase que ubica con su hora, en la consulta', () 
     expect(readOf([['physician', 'Presión ciento veinte sobre ochenta.', { voice: true }], ['physician', 'Tómesela también en la casa.', { voice: true }]], pressure).values).toMatchObject({ systolicBp: { value: 120 }, diastolicBp: { value: 80 } }); // prettier-ignore
   });
 });
+
+describe('AS-514 G-D sin asistente, quitar una frase no junta las de los lados', () => {
+  it('AS-514 «Pulso. | En la casa le tomaron la temperatura, treinta y nueve. | Ahora treinta y ocho.» no da el pulso 38', () => {
+    const said = ['Pulso.', 'En la casa le tomaron la temperatura, treinta y nueve.', 'Ahora treinta y ocho.']; // prettier-ignore
+    const lines = said.map((text, at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker: 'PROFESSIONAL' as const, speakerSource: 'MODEL' as const })); // prettier-ignore
+    expect(readConsultationByRules(lines).values).toEqual({});
+  });
+});

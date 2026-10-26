@@ -601,9 +601,11 @@ export function readConsultationByRules(
 ): ConsultationVitalsProposal {
   // AS-514. Placed elsewhere by the next sentence of the same voice.
   const referred = referredSentences(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)); // prettier-ignore
-  const read = lines.filter(
-    (line, at) =>
-      voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at) && !referred[at], // prettier-ignore
+  // A sentence left out leaves a stop (`¶`) no reading crosses: the ones
+  // around it are never read together (segunda ronda, G-D).
+  const kept = (line: (typeof lines)[number], at: number) => voiceOf(line) === 'PHYSICIAN' && !trapped(lines, at) && !takenBackNext(lines, at) && !referred[at]; // prettier-ignore
+  const read = lines.map((line, at) =>
+    kept(line, at) ? line : { ...line, text: '¶' },
   );
   const proposal = readPreparationByRules(read);
   return voiced(

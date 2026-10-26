@@ -267,7 +267,10 @@ export function readPreparationAnswer(input: {
   const speakers = lines.map((_, at) => speakerOf.get(`L${at + 1}`) ?? 'other');
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
-  const stretches = referredStretches(lines.map((each) => each.text), (a, b) => speakers[a] === speakers[b]); // prettier-ignore
+  // A dictation has one voice; in a conversation, one the model could not
+  // tell (`other`) may be the same person (segunda ronda, G-B).
+  const samePerson = (a: number, b: number) => dictated === true || speakers[a] === speakers[b] || speakers[a] === 'other' || speakers[b] === 'other'; // prettier-ignore
+  const stretches = referredStretches(lines.map((each) => each.text), samePerson); // prettier-ignore
   const kept = stretches.map(nowOf);
   const elsewhere = new Set<DictatedVitalField>();
 

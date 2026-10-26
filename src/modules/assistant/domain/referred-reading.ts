@@ -19,11 +19,16 @@ const ELSEWHERE: readonly RegExp[] = [
   /\b(?:domicilio|farmacia|centro de salud|centro medico|subcentro|dispensario|hospital|seguro|iess|emergencia|emergencias|otra clinica)\b/,
   // «Desde ayer», like «desde hace 3 días», is how long a complaint lasts.
   /\b(?<!desde )(?<!desde la )(?:anoche|ayer|antier|anteayer|madrugada)\b/,
-  /\b(?:esta manana|en la manana|en la noche|por la noche|fin de semana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/,
+  /\b(?:esta manana|en la manana|en la noche|por la noche|esta tarde|en la tarde|por la tarde|de la tarde|fin de semana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/,
+  /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/,
+  /\b(?:en el|en la|del|de la) (?:trabajo|colegio|escuela|ambulancia|particular|oficina)\b/,
+  // Before: another taking, what is usual, before something else.
+  /\b(?:anterior|anteriores|previo|previa|habitual|habitualmente|normalmente|usualmente)\b/,
+  /\bantes (?:de venir|de llegar|de salir|del|de la|de tomar)\b/,
   /\b(?:la|el|su|mi) ultim[oa] (?:vez|control|consulta|cita|toma)\b/,
   /\b(?:vez|consulta|cita|control|semana|mes|ano) (?:pasad[oa]|anterior)\b/,
   /\b(?:la otra vez|el otro dia)\b/,
-  new RegExp(`\\b(?<!desde )hace (?:como |unos |unas |mas o menos |mas de |menos de )?(?:un rato|un ratito|rato|ratito|poco|${SMALL} ${UNIT}|${SMALL} ${SMALL} ${UNIT}|${UNIT})\\b`), // prettier-ignore
+  new RegExp(`\\b(?<!desde )hace (?:como |unos |unas |mas o menos |mas de |menos de )?(?:un rato|un ratito|rato|ratito|poco|un momento|un momentito|${SMALL} ${UNIT}|${SMALL} ${SMALL} ${UNIT}|${UNIT})\\b`), // prettier-ignore
 ];
 
 /**
@@ -36,7 +41,8 @@ const REPORTED: readonly RegExp[] = [
   /\b(?:dice|dijo|cuenta) que\b/,
   // Another person: a relative (D-286 §5), or the unborn.
   /\b(?:mi|su|tu|el|la|del) (?:mama|mami|papa|papi|madre|padre|esposo|esposa|marido|hijo|hija|hermano|hermana|abuelo|abuela|abuelito|abuelita|tio|tia|vecino|vecina)\b/,
-  /\b(?:fetal|fetales|feto)\b/,
+  /\b(?:fetal|fetales|feto|fcf|producto)\b/,
+  /\b(?:frecuencia cardiaca|latidos?|corazon) (?:del|de su|al) (?:bebe|bebito)\b/,
 ];
 
 const MARKS = [...ELSEWHERE, ...REPORTED];
@@ -103,7 +109,12 @@ function stretchesOf(sentence: string): { text: string; from: number; to: number
  */
 function placesTheOneBefore(stretch: string, asks: boolean): boolean {
   if (asks || !saysReferred(stretch)) return false;
-  const rest = [...MARKS, ...PLACING_EXTRAS].reduce((left, mark) => left.replace(new RegExp(mark.source, 'gu'), ' '), bare(stretch)); // prettier-ignore
+  // «No, eso fue ayer», «Perdón, eso fue anoche» (segunda ronda, G-C).
+  const opened = bare(stretch).replace(
+    /^ (?:no(?= (?:eso|esa|ese)\b)|(?:perdon|perdone|disculpe|disculpa)(?= (?:eso|esa|ese|fue|era)\b))/u,
+    ' ',
+  ); // «No fue en la casa» denies it // prettier-ignore
+  const rest = [...MARKS, ...PLACING_EXTRAS].reduce((left, mark) => left.replace(new RegExp(mark.source, 'gu'), ' '), opened); // prettier-ignore
   return rest.trim().split(' ').every((word) => word === '' || ONLY_PLACING.has(word)); // prettier-ignore
 }
 
@@ -141,13 +152,23 @@ export function referredStretches(
       return stretch;
     });
   });
+  const saysANumber = (at: number) => spokenNumberRuns(all[at]!.stretch.text).length > 0; // prettier-ignore
   for (let at = 1; at < all.length; at++) {
-    const [prior, here] = [all[at - 1]!, all[at]!];
-    const same = prior.sentence === here.sentence || samePerson(prior.sentence, here.sentence); // prettier-ignore
-    if (!same) continue;
-    // A lead-in («En la casa, temperatura 39») opens what follows it instead.
-    const leadIn = all.slice(at + 1).some((later) => later.sentence === here.sentence && (spokenNumberRuns(later.stretch.text).length > 0 || bare(later.stretch.text).split(' ').some((word) => SIGN_WORDS.has(word)))); // prettier-ignore
-    if (!leadIn && placesTheOneBefore(here.stretch.text, here.asks)) prior.stretch.referred = true; // prettier-ignore
+    const here = all[at]!;
+    if (!placesTheOneBefore(here.stretch.text, here.asks)) continue;
+    // What it places: back to the last stretch that says a number, over
+    // the ones that say none («Temperatura 39. No, eso fue ayer.»).
+    let back = at - 1;
+    while (back > 0 && !saysANumber(back)) back -= 1;
+    const prior = all[back]!;
+    if (prior.sentence !== here.sentence) {
+      if (!samePerson(prior.sentence, here.sentence)) continue;
+      // Opening its sentence with more after it («En la casa, temperatura
+      // 39»), it is a lead-in to what follows: the sentence before stays.
+      const leadIn = all.slice(at + 1).some((later) => later.sentence === here.sentence && (spokenNumberRuns(later.stretch.text).length > 0 || bare(later.stretch.text).split(' ').some((word) => SIGN_WORDS.has(word)))); // prettier-ignore
+      if (leadIn) continue;
+    }
+    for (let each = back; each < at; each++) all[each]!.stretch.referred = true;
   }
   // A number alone is read as the sign of the stretch before (`ownedBy`),
   // whoever says it: so it is of before as that stretch is.

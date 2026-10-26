@@ -270,3 +270,21 @@ describe('AS-515 revisión I3: lo que se dice entre la expresión y el número',
     expect(read('Refiere temperatura de treinta y siete.', [{ field: 'temperatureC', line: 'L1', quote: 'temperatura de treinta y siete', said: 37 }], true).values.temperatureC).toBeUndefined(); // prettier-ignore
   });
 });
+
+describe('AS-514 G-B en un dictado habla una sola persona', () => {
+  it('AS-514 «Eso fue anoche» etiquetada `other` por el modelo ubica igual la temperatura', () => {
+    const values = [{ field: 'temperatureC', line: 'L1', quote: 'Temperatura treinta y nueve', said: 39 }]; // prettier-ignore
+    const lines = sentencesOf([{ startMs: 0, endMs: 6000, text: 'Temperatura treinta y nueve. Eso fue anoche.' }]); // prettier-ignore
+    const { markers } = conversationOf(lines);
+    for (const dictated of [true, false]) {
+      const proposal = readPreparationAnswer({
+        answer: { lines: [{ line: 'L1', speaker: 'nursing' }, { line: 'L2', speaker: 'other' }], values: values.map((each) => ({ ...each, unit: 'none' as const })) as never, heightPosition: null }, // prettier-ignore
+        lines,
+        markers,
+        restore: (text) => text,
+        dictated,
+      });
+      expect(proposal.values.temperatureC).toBeUndefined();
+    }
+  });
+});
