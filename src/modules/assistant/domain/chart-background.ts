@@ -789,6 +789,8 @@ export interface ChartNow {
   /** A standing «sin alergias conocidas» (EN-087). */
   absence: boolean;
   history: readonly ChartHistoryEntry[];
+  /** AS-510. What was accepted in this attention, as it was proposed. */
+  accepted?: readonly ChartProposal[];
 }
 
 /** AS-263. A proposal of the chart on screen. */
@@ -856,6 +858,30 @@ function sameDisease(
 }
 
 /**
+ * AS-510 (AS-263). What a reading need not propose: what the chart has in
+ * the same words —the standing «sin alergias», the same allergy, the same
+ * entry of the same relative—, or a «sin alergias» or a history entry
+ * accepted in this attention as it was proposed, however it was then
+ * recorded. Only the same words: «Hepatitis C» is not the chart's
+ * «Hepatitis B» (revisión G1), and the same disease in other words is shown
+ * with «Ya consta como» (AS-292). An allergy is weighed against the chart
+ * alone: one recorded otherwise is not the one said (revisión clínica M1).
+ */
+export function heldAlready(proposal: ChartProposal, chart: ChartNow): boolean {
+  const accepted = (chart.accepted ?? []).filter((each) => each.kind === proposal.kind); // prettier-ignore
+  switch (proposal.kind) {
+    case 'chart-no-allergy':
+      return chart.absence || accepted.length > 0;
+    case 'chart-allergy':
+      return chart.allergies.some((substance) => sameText(substance, proposal.substance)); // prettier-ignore
+    case 'chart-history': {
+      const entries: ChartHistoryEntry[] = [...chart.history, ...accepted.map((each) => { const said = each as typeof proposal; return { kind: said.history, description: said.description, relative: said.relative }; })]; // prettier-ignore
+      return entries.some((entry) => entry.kind === proposal.history && sameText(entry.description, proposal.description) && sameText(entry.relative ?? '', proposal.relative ?? '')); // prettier-ignore
+    }
+  }
+}
+
+/**
  * AS-263, AS-264. What Antecedentes shows of the current reading: the
  * undecided proposals whose line the transcript still has, less what the
  * chart already has and what was discarded in this attention; «sin
@@ -872,28 +898,9 @@ export function shownChart(
     const proposal = each.proposal as unknown as ChartProposal;
     if (typeof proposal.text !== 'string') return [];
     if (discarded.some((text) => sameText(text, proposal.text))) return [];
-    let conflict: ChartProposalView['conflict'] = null;
-    if (proposal.kind === 'chart-no-allergy') {
-      if (chart.absence) return [];
-      if (chart.allergies.length > 0) conflict = 'active-allergy';
-    }
-    if (
-      proposal.kind === 'chart-allergy' &&
-      chart.allergies.some((substance) => sameText(substance, proposal.substance)) // prettier-ignore
-    ) {
-      return [];
-    }
-    if (
-      proposal.kind === 'chart-history' &&
-      chart.history.some(
-        (entry) =>
-          entry.kind === proposal.history &&
-          sameText(entry.description, proposal.description) &&
-          sameText(entry.relative ?? '', proposal.relative ?? ''),
-      )
-    ) {
-      return [];
-    }
+    if (heldAlready(proposal, chart)) return [];
+    const conflict: ChartProposalView['conflict'] =
+      proposal.kind === 'chart-no-allergy' && chart.allergies.length > 0 ? 'active-allergy' : null; // prettier-ignore
     const said = spokenIn(proposal, transcript);
     if (said === '') return [];
     const alreadyAs = proposal.kind === 'chart-history' ? chart.history.find((entry) => sameDisease(entry, proposal)) : undefined; // prettier-ignore

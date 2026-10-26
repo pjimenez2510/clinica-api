@@ -245,6 +245,39 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
     ]);
   });
 
+  it('AS-510 another draft writes nothing the chart has or this attention accepted; one said anew is written', async () => {
+    // A draft is of the stretch said so far (AS-086): each one, a sentence more.
+    let at = 18_500;
+    const say = (text: string) => prisma.transcriptSegment.create({ data: { encounterId, startMs: at, endMs: (at += 3_000) - 500, text, createdAt: new Date() } }); // prettier-ignore
+    const first = await proposed();
+    await say('Vamos a revisarla.');
+    await proposed();
+    await say('Abra la boca, por favor.');
+    const third = await proposed();
+    // Three drafts before deciding: still one of each on screen, of the latest reading.
+    expect(third.proposals.map((each) => each.text)).toEqual(['Sin alergias conocidas', 'Hipertensión arterial · Madre']); // prettier-ignore
+    expect(third.proposals.map((each) => each.id)).not.toEqual(first.proposals.map((each) => each.id)); // prettier-ignore
+
+    const asserted = await request(app.getHttpServer()).post(`/api/v1/patients/${patientId}/allergies/none-known`).set(as(doctor.token)).expect(201); // prettier-ignore
+    await decide(third.proposals[0]!.id, 'accept', { recordId: (asserted.body as { id: string }).id }).expect(200); // prettier-ignore
+    // Recorded with changes: the chart says it in other words than proposed.
+    const recorded = await request(app.getHttpServer()).post(`/api/v1/patients/${patientId}/history`).set(as(doctor.token)).send({ kind: 'FAMILY', description: 'HTA en control', relative: 'Madre' }).expect(201); // prettier-ignore
+    await decide(third.proposals[1]!.id, 'accept', { recordId: (recorded.body as { id: string }).id }).expect(200); // prettier-ignore
+
+    const heldRows = () => prisma.aiSuggestion.count({ where: { encounterId, kind: { startsWith: 'chart-' }, status: 'PROPOSED', proposal: { path: ['held'], equals: true } } }); // prettier-ignore
+    expect(await heldRows()).toBe(0);
+    await say('Tiene la garganta enrojecida.');
+    const again = await proposed();
+    expect(again.proposals).toEqual([]);
+    // Written, so this reading is the current one, and marked: never shown nor counted.
+    expect(await heldRows()).toBe(2);
+
+    // Positive control: what is said anew in the same attention is shown.
+    await say('Y yo soy diabética desde hace años.');
+    const said = await proposed();
+    expect(said.proposals.map((each) => each.text)).toEqual(['Diabetes mellitus']); // prettier-ignore
+  });
+
   it('AS-497 an allergy only asked about is proposed in ámbar, and links only with the physician’s confirmation', async () => {
     await prisma.transcriptSegment.create({
       data: { encounterId, startMs: 18_500, endMs: 21_000, text: '¿Es alérgica a la amoxicilina? Creo que sí.', createdAt: new Date() }, // prettier-ignore

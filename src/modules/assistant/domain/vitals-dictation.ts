@@ -358,6 +358,9 @@ export function ownersOf(text: string, said: number): SaidOwner[] {
       const next = body[at + 1];
       const values = [token.value];
       if (next?.kind === 'number') values.push(...joinedNumbers(token.value, next.value)); // prettier-ignore
+      // AS-509. «Talla 1 con 40», «un metro cuarenta»: a word between.
+      const centimetres = span.topic === 'heightCm' ? centimetresAfter(body, at) : undefined; // prettier-ignore
+      if (centimetres !== undefined) values.push(...joinedNumbers(token.value, centimetres).filter((joined) => joined < 3)); // prettier-ignore
       const pair = /^(\d{2,3})[.,](\d{2,3})$/.exec(token.raw);
       if (pair && span.topic === 'pressure') values.push(Number(pair[1]), Number(pair[2])); // prettier-ignore
       if (values.some(near)) last = at;
@@ -386,6 +389,28 @@ export function ownersOf(text: string, said: number): SaidOwner[] {
     const topic = topicAt(tokens, at + 2);
     return topic ? [{ fields: fieldsOf(topic.topic), superseded: false }] : [];
   });
+}
+
+/** AS-509. The words that may stand between the metres and their centimetres. */
+const METRES_JOINERS = new Set(['con', 'y', 'metro', 'metros', 'm']);
+
+/** AS-509. The centimetres said after a number of metres, across at most two joining words. */
+function centimetresAfter(
+  body: readonly Token[],
+  at: number,
+): number | undefined {
+  for (let next = at + 1; next <= at + 3; next++) {
+    const token = body[next];
+    if (token?.kind === 'number') {
+      // Two figures («1 con 5» is 1,05 or 1,5), and not another sign's («1 y 86 de cintura»).
+      const after = body[next + 1];
+      const anothers = after?.kind === 'word' && after.text === 'de';
+      return next > at + 1 && token.value >= 10 && !anothers ? token.value : undefined; // prettier-ignore
+    }
+    if (token?.kind !== 'word' || !METRES_JOINERS.has(token.text))
+      return undefined;
+  }
+  return undefined;
 }
 
 /**

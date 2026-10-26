@@ -650,3 +650,83 @@ describe('SC-109 the kilos without their grams (D-286 §9)', () => {
     expect(read(7.2).values.weightKg?.value).toBe(7.2);
   });
 });
+
+describe('AS-509 a height said in metres with a word between: «1 con 40»', () => {
+  // The sentence the recogniser wrote in a real preparation (25-10-2026).
+  const SAID: TranscriptLine[] = [
+    { startMs: 0, endMs: 5_000, text: 'Perfecto talla 1 con 40 ahora le voy a medir la cintura.' }, // prettier-ignore
+  ];
+
+  it('AS-509 saidIn joins metres and centimetres across «con», «y» or «metro», only for the height', () => {
+    expect(saidIn('talla 1 con 40', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla 1 y 40', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla un metro cuarenta', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla un metro con cuarenta', 'heightCm')).toContain(1.4);
+    // «1 con 5» is 1,05 or 1,5: neither is said for sure (revisión clínica I1).
+    expect(saidIn('mide 1 con 5', 'heightCm')).not.toContain(1.05);
+    expect(saidIn('mide 1 con 5', 'heightCm')).not.toContain(1.5);
+    expect(saidIn('talla 1,40', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla 1.40', 'heightCm')).toContain(1.4);
+    // Never for another reading, and never across other words.
+    expect(saidIn('desde hace 1 con fiebre de 38', 'temperatureC')).not.toContain(1.38); // prettier-ignore
+    expect(saidIn('hace 2 días con 40 de fiebre', 'heightCm')).not.toContain(2.4); // prettier-ignore
+    expect(saidIn('peso 1 con 40', 'weightKg')).not.toContain(1.4);
+  });
+
+  it('AS-509 proposes 140 by the rules from the real sentence', () => {
+    const proposal = readPreparationByRules(sentencesOf(SAID));
+    expect(proposal.values.heightCm?.value).toBe(140);
+    expect(proposal.unclear).not.toContain('heightCm');
+  });
+
+  it.each([
+    'Talla uno cuarenta.',
+    'Talla un metro cuarenta.',
+    'Talla 1 y 40.',
+    'Talla 1,40.',
+    'Talla 1.40.',
+  ])('AS-509 «%s» is 140 by the rules', (text) => {
+    const lines = [{ startMs: 0, endMs: 3_000, text }];
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(140); // prettier-ignore
+  });
+
+  it('AS-509 positive control: a height with another sign after it in its own words is still the height', () => {
+    const lines = [{ startMs: 0, endMs: 3_000, text: 'Talla 1 con 58, y pesa 60 kilos.' }]; // prettier-ignore
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(158); // prettier-ignore
+    expect(saidIn('Talla 1 con 58, perímetro de cintura 80', 'heightCm')).toContain(1.58); // prettier-ignore
+  });
+
+  it('AS-509 «1 con 5» is no height: 1,05 and 1,5 sound alike', () => {
+    const lines = [{ startMs: 0, endMs: 3_000, text: 'Talla 1 con 5.' }];
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm).toBeUndefined(); // prettier-ignore
+  });
+
+  it.each([
+    'El hermano mide 1 con 70.',
+    'Su papá mide un metro setenta.',
+    'La mamá mide 1 y 50, y ella pesa 56.',
+    'La talla de la mamá 1 con 50.',
+    'Su mamá mide uno cincuenta.',
+    'Talla 1 y 86 de cintura.',
+  ])(
+    'AS-509 D-286 §5 «%s» proposes no height: another person’s, or another sign’s number',
+    (text) => {
+      // prettier-ignore
+      const lines = [{ startMs: 0, endMs: 3_000, text }];
+      expect(readPreparationByRules(sentencesOf(lines)).values.heightCm).toBeUndefined(); // prettier-ignore
+    },
+  );
+
+  it('AS-509 the assistant quoting «talla 1 con 40» as 1.4 metres is backed', () => {
+    const proposal = readPreparationAnswer({
+      answer: answer({
+        lines: [{ line: 'L1', speaker: 'nursing' }],
+        values: [{ field: 'heightCm', line: 'L1', quote: 'talla 1 con 40', said: 1.4, unit: 'm' }], // prettier-ignore
+      }),
+      lines: SAID,
+      markers: conversationOf(SAID).markers,
+      restore: (text) => text,
+    });
+    expect(proposal.values.heightCm).toEqual({ value: 140, startMs: 0, quote: 'talla 1 con 40' }); // prettier-ignore
+  });
+});

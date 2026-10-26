@@ -7,6 +7,8 @@ import {
   shownChart,
   type ChartAnswer,
   type StoredChartProposal,
+  heldAlready,
+  type ChartProposal,
 } from './chart-background';
 import { conversationOf, type TranscriptLine } from './note-draft';
 
@@ -224,6 +226,33 @@ describe('what Antecedentes shows (AS-263, AS-264)', () => {
     ]);
   });
 
+  it('AS-510 what was accepted in this attention is not proposed again, though recorded with changes', () => {
+    const accepted = [
+      { kind: 'chart-no-allergy' as const, text: 'Sin alergias conocidas', fromMs: 0, toMs: 1 }, // prettier-ignore
+      { kind: 'chart-history' as const, text: 'Hipertensión arterial · Madre', history: 'FAMILY' as const, description: 'Hipertensión arterial', relative: 'Madre', fromMs: 0, toMs: 1 }, // prettier-ignore
+    ];
+    const chart = { ...empty, accepted };
+    // The chart says it otherwise («HTA»): the proposal is known by its own words.
+    expect(shownChart([proposals[0]!, proposals[2]!], [], chart, LINES)).toEqual([]); // prettier-ignore
+    // Positive control: another relative's is still offered.
+    const father = stored('s-10', { kind: 'chart-history', text: 'Hipertensión arterial · Padre', history: 'FAMILY', description: 'Hipertensión arterial', relative: 'Padre', fromMs: 11_500, toMs: 14_000 }); // prettier-ignore
+    expect(shownChart([father], [], chart, LINES).map((each) => each.id)).toEqual(['s-10']); // prettier-ignore
+  });
+
+  it('AS-510 heldAlready: what a reading should not write again', () => {
+    const allergy = proposals[1]!.proposal as unknown as ChartProposal;
+    const none = proposals[0]!.proposal as unknown as ChartProposal;
+    const history = proposals[2]!.proposal as unknown as ChartProposal;
+    expect(heldAlready(allergy, { ...empty, allergies: ['AMOXICILINA'] })).toBe(true); // prettier-ignore
+    expect(heldAlready(none, { ...empty, absence: true })).toBe(true);
+    expect(heldAlready(history, { ...empty, history: [{ kind: 'FAMILY', description: 'HIPERTENSIÓN ARTERIAL', relative: 'MADRE' }] })).toBe(true); // prettier-ignore
+    // An allergy is weighed against the chart alone (revisión clínica M1).
+    expect(heldAlready(allergy, { ...empty, accepted: [allergy] })).toBe(false);
+    expect(heldAlready(history, { ...empty, accepted: [history] })).toBe(true);
+    // Positive control: an empty chart holds none of them.
+    expect([allergy, none, history].map((each) => heldAlready(each, empty))).toEqual([false, false, false]); // prettier-ignore
+  });
+
   it('AS-292 another disease that only shares a root with the chart is offered to register (revisión G1)', () => {
     const entry = (kind: 'PERSONAL' | 'FAMILY', description: string, relative: string | null = null) => ({ kind, description, relative }); // prettier-ignore
     const chart = { ...empty, history: [entry('PERSONAL', 'Hipertensión arterial'), entry('FAMILY', 'Cáncer de pulmón', 'Madre'), entry('PERSONAL', 'Diabetes mellitus tipo 2')] }; // prettier-ignore
@@ -232,6 +261,27 @@ describe('what Antecedentes shows (AS-263, AS-264)', () => {
     const shown = shownChart([said('s-7', 'Hipertiroidismo', 'PERSONAL'), said('s-8', 'Cáncer de mama', 'FAMILY', 'Madre'), said('s-9', 'Diabetes gestacional', 'PERSONAL')], [], chart, LINES); // prettier-ignore
 
     expect(shown.map((each) => [each.id, each.alreadyAs])).toEqual([['s-7', null], ['s-8', null], ['s-9', null]]); // prettier-ignore
+  });
+
+  it('AS-510 (revisión G1) only the same words are held: another letter, number or qualifier is another disease', () => {
+    const said = (description: string, relative: string | null = null): ChartProposal => ({ kind: 'chart-history', text: description, history: relative ? 'FAMILY' : 'PERSONAL', description, relative, fromMs: 0, toMs: 1 }); // prettier-ignore
+    const entry = (description: string, relative: string | null = null) => ({ kind: relative ? ('FAMILY' as const) : ('PERSONAL' as const), description, relative }); // prettier-ignore
+    const pairs: [string, string, string | null][] = [
+      ['Hepatitis B', 'Hepatitis C', null],
+      ['Diabetes mellitus tipo 1', 'Diabetes mellitus tipo 2', 'Padre'],
+      ['Insuficiencia renal aguda', 'Insuficiencia renal crónica', null],
+      [
+        'Enfermedad renal crónica estadio 3',
+        'Enfermedad renal crónica estadio 5',
+        null,
+      ],
+    ];
+    for (const [recorded, spoken, relative] of pairs) {
+      expect(heldAlready(said(spoken, relative), { ...empty, history: [entry(recorded, relative)] })).toBe(false); // prettier-ignore
+      expect(heldAlready(said(spoken, relative), { ...empty, accepted: [said(recorded, relative)] })).toBe(false); // prettier-ignore
+      // Positive control: the same words are held.
+      expect(heldAlready(said(spoken, relative), { ...empty, history: [entry(spoken.toUpperCase(), relative)] })).toBe(true); // prettier-ignore
+    }
   });
 
   it('AS-264 with an active allergy on the chart, «sin alergias» shows its conflict and is never offered as is', () => {

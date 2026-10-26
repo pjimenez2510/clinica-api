@@ -971,3 +971,26 @@ describe('revisión 2: a correction that repeats the number, two voices the prin
     expect(proposal.values.systolicBp).toBeUndefined();
   });
 });
+
+describe('AS-509 the height said in metres with a word between, in the consultation', () => {
+  const physician = (text: string) =>
+    readConsultationByRules(
+      heardSentencesOf([{ startMs: 0, endMs: 3_000, text, speaker: 'PROFESSIONAL', speakerSource: 'MODEL' }]), // prettier-ignore
+    );
+
+  it('AS-509 «perfecto talla 1 con 40 ahora le voy a medir la cintura» is 140 cm', () => {
+    expect(physician('Perfecto talla 1 con 40 ahora le voy a medir la cintura.').values.heightCm).toMatchObject({ value: 140 }); // prettier-ignore
+  });
+
+  it.each([
+    'Hace 2 días con 40 de fiebre.',
+    'Su mamá mide 1 con 50.',
+    'Talla 1 y 86 de cintura.',
+  ])(
+    // prettier-ignore
+    'AS-509 «%s» is no height',
+    (text) => {
+      expect(physician(text).values.heightCm).toBeUndefined();
+    },
+  );
+});

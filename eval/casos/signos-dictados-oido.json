@@ -1,7 +1,7 @@
 {
   "origin": "invented",
   "description": "Lo que clinica-ai oyó de cada frase inventada de signos-dictados.json dicha por voces sintéticas de macOS, sin ruido (AS-188). El audio no se guardó.",
-  "casesSha256": "f76dfcf723b96dc095aa2baeacb86273f0ffb22f2251a41234dd9cce63d37b18",
+  "casesSha256": "dd430f79150086c9d1ccc96819f9c86a3b59f6110bd10cc82420dfc95ae5c8ce",
   "heard": [
     {
       "id": "P01",
@@ -914,6 +914,102 @@
       "voice": "Mónica",
       "rate": 220,
       "text": "Estatura 1.80, peso 89."
+    },
+    {
+      "id": "T04",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "talla 1,40, de pie."
+    },
+    {
+      "id": "T04",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "talla 1'40, de pie."
+    },
+    {
+      "id": "T04",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Talla 1 con 40 de pie."
+    },
+    {
+      "id": "T04",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Talla 1 con 40 de pie."
+    },
+    {
+      "id": "T04",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Seja uno con cuarenta de pies."
+    },
+    {
+      "id": "T04",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Deja uno con 40, de vez."
+    },
+    {
+      "id": "T04",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Talla 1'40, de pie."
+    },
+    {
+      "id": "T04",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "talla 1'40, de pie."
+    },
+    {
+      "id": "T05",
+      "voice": "Paulina",
+      "rate": null,
+      "text": "Peso 56 kilos. Talla 1 metro 42."
+    },
+    {
+      "id": "T05",
+      "voice": "Paulina",
+      "rate": 220,
+      "text": "Peso 56 kilos. Talla 1 metro 42."
+    },
+    {
+      "id": "T05",
+      "voice": "Eddy (Español (México))",
+      "rate": null,
+      "text": "Peso 56 kilos. Talla 1 metro 42."
+    },
+    {
+      "id": "T05",
+      "voice": "Eddy (Español (México))",
+      "rate": 220,
+      "text": "Peso 56 kilos. Talla un metro cuarenta y dos."
+    },
+    {
+      "id": "T05",
+      "voice": "Flo (Español (México))",
+      "rate": null,
+      "text": "Peso cincuenta y seis kilos, talla un metro cuarenta y dos."
+    },
+    {
+      "id": "T05",
+      "voice": "Flo (Español (México))",
+      "rate": 220,
+      "text": "Peso 56 kilos, talla 1 metro 42."
+    },
+    {
+      "id": "T05",
+      "voice": "Mónica",
+      "rate": null,
+      "text": "Peso 56 kilos. Talla 1 metro 42."
+    },
+    {
+      "id": "T05",
+      "voice": "Mónica",
+      "rate": 220,
+      "text": "Peso 56 kilos. Talla 1 metro 42."
     },
     {
       "id": "S01",

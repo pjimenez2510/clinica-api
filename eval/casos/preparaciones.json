@@ -1149,6 +1149,54 @@
    "complaint": [
     1
    ]
+  },
+  {
+   "id": "P43",
+   "style": "talla-con-palabra",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Vamos a pesarla. Peso 61 kilos."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Perfecto, talla 1 con 52, ahora le voy a medir la cintura."
+    },
+    {
+     "speaker": "patient",
+     "text": "Vengo por la presión."
+    }
+   ],
+   "expected": {
+    "weightKg": 61,
+    "heightCm": 152
+   },
+   "heightPosition": null,
+   "complaint": [
+    2
+   ]
+  },
+  {
+   "id": "P44",
+   "style": "talla-con-palabra",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Talla uno y cuarenta y ocho, pulso 70."
+    },
+    {
+     "speaker": "patient",
+     "text": "Me duele la rodilla."
+    }
+   ],
+   "expected": {
+    "heightCm": 148,
+    "heartRate": 70
+   },
+   "heightPosition": null,
+   "complaint": [
+    1
+   ]
   }
  ]
 }

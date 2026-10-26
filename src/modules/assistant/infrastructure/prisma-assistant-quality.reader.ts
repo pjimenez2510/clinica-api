@@ -73,6 +73,8 @@ const SHOWN = Prisma.sql`(
         AND (e.proposed_at, e.id) < (s.proposed_at, s.id)
     )
   ELSE
+    -- AS-510. What the chart already had, written only to keep the reading whole: never shown.
+    COALESCE(s.proposal ->> 'held', 'false') <> 'true' AND
     s.ai_run_id = (
       SELECT l.ai_run_id FROM ai_suggestion l
       WHERE l.encounter_id = s.encounter_id AND l.kind = s.kind

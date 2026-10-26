@@ -219,6 +219,23 @@
       }
     },
     {
+      "id": "T04",
+      "category": "talla",
+      "text": "Talla 1 con 40, de pie.",
+      "expected": {
+        "heightCm": 140
+      }
+    },
+    {
+      "id": "T05",
+      "category": "talla",
+      "text": "Peso cincuenta y seis kilos. Talla un metro cuarenta y dos.",
+      "expected": {
+        "weightKg": 56,
+        "heightCm": 142
+      }
+    },
+    {
       "id": "S01",
       "category": "saturacion",
       "text": "Saturando noventa y cuatro, pulso setenta y siete.",

@@ -1,7 +1,7 @@
 {
   "origin": "invented",
-  "description": "Lo que clinica-ai oyó de cada línea de preparaciones.json dicha por una voz sintética de macOS por persona (nursing: Paulina, patient: Eddy (Español (México)), other: Mónica), sin ruido (AS-255). El audio no se guardó. casesSha256 puesto al día el 13-10-2026: sólo cambió lo esperado de P06; las líneas son las mismas.",
-  "casesSha256": "ba6db0bcc29dd193432d80d2057c4de336f235b798304516460bebfdc8923bc5",
+  "description": "Lo que clinica-ai oyó de cada línea de preparaciones.json dicha por una voz sintética de macOS por persona (nursing: Paulina, patient: Eddy (Español (México)), other: Mónica), sin ruido (AS-255). El audio no se guardó.",
+  "casesSha256": "5bc0ee76e19b0bc553bdebb077cfd00a8c8525b22b29969b88fdef31facd254a",
   "heard": [
     {
       "id": "P01",
@@ -347,6 +347,21 @@
       "lines": [
         "Frecuencia 72, respiración 20.",
         "Vengo por un chequeo."
+      ]
+    },
+    {
+      "id": "P43",
+      "lines": [
+        "Vamos a pesarla. 61 pesos kilos.",
+        "Perfecto, talla 1 con 52, ahora le voy a medir la cintura.",
+        "Vengo por la presión."
+      ]
+    },
+    {
+      "id": "P44",
+      "lines": [
+        "Talla 1 y 48, pulso 70.",
+        "Me duele la rodilla."
       ]
     }
   ]
