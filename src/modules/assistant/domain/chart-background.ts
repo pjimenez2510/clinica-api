@@ -789,6 +789,8 @@ export interface ChartNow {
   /** A standing «sin alergias conocidas» (EN-087). */
   absence: boolean;
   history: readonly ChartHistoryEntry[];
+  /** AS-510. What was accepted in this attention, as it was proposed. */
+  accepted?: readonly ChartProposal[];
 }
 
 /** AS-263. A proposal of the chart on screen. */
@@ -803,8 +805,6 @@ export type ChartProposalView = Unrated<ChartProposal> & {
   quote: string;
   /** AS-264. Why it cannot be recorded as it is. */
   conflict: 'active-allergy' | null;
-  /** AS-292. The chart's own words for it, when the chart has it said otherwise. */
-  alreadyAs: string | null;
   /** AS-497. In ámbar, and why; null when the rule backs it. */
   doubt: ChartDoubt | null;
   /** AS-497. Denied or ruled out in its line: seen, never recorded. */
@@ -856,6 +856,26 @@ function sameDisease(
 }
 
 /**
+ * AS-510 (AS-263, AS-292). What a reading need not propose: the chart has it
+ * —the standing «sin alergias», the same allergy, the same entry or the same
+ * disease of the same relative— or it was accepted in this attention, known
+ * by the words it was proposed with, however it was then recorded.
+ */
+export function heldAlready(proposal: ChartProposal, chart: ChartNow): boolean {
+  const accepted = (chart.accepted ?? []).filter((each) => each.kind === proposal.kind); // prettier-ignore
+  switch (proposal.kind) {
+    case 'chart-no-allergy':
+      return chart.absence || accepted.length > 0;
+    case 'chart-allergy':
+      return [...chart.allergies, ...accepted.map((each) => (each as typeof proposal).substance)].some((substance) => sameText(substance, proposal.substance)); // prettier-ignore
+    case 'chart-history': {
+      const entries: ChartHistoryEntry[] = [...chart.history, ...accepted.map((each) => { const said = each as typeof proposal; return { kind: said.history, description: said.description, relative: said.relative }; })]; // prettier-ignore
+      return entries.some((entry) => (entry.kind === proposal.history && sameText(entry.description, proposal.description) && sameText(entry.relative ?? '', proposal.relative ?? '')) || sameDisease(entry, proposal)); // prettier-ignore
+    }
+  }
+}
+
+/**
  * AS-263, AS-264. What Antecedentes shows of the current reading: the
  * undecided proposals whose line the transcript still has, less what the
  * chart already has and what was discarded in this attention; «sin
@@ -872,36 +892,16 @@ export function shownChart(
     const proposal = each.proposal as unknown as ChartProposal;
     if (typeof proposal.text !== 'string') return [];
     if (discarded.some((text) => sameText(text, proposal.text))) return [];
-    let conflict: ChartProposalView['conflict'] = null;
-    if (proposal.kind === 'chart-no-allergy') {
-      if (chart.absence) return [];
-      if (chart.allergies.length > 0) conflict = 'active-allergy';
-    }
-    if (
-      proposal.kind === 'chart-allergy' &&
-      chart.allergies.some((substance) => sameText(substance, proposal.substance)) // prettier-ignore
-    ) {
-      return [];
-    }
-    if (
-      proposal.kind === 'chart-history' &&
-      chart.history.some(
-        (entry) =>
-          entry.kind === proposal.history &&
-          sameText(entry.description, proposal.description) &&
-          sameText(entry.relative ?? '', proposal.relative ?? ''),
-      )
-    ) {
-      return [];
-    }
+    if (heldAlready(proposal, chart)) return [];
+    const conflict: ChartProposalView['conflict'] =
+      proposal.kind === 'chart-no-allergy' && chart.allergies.length > 0 ? 'active-allergy' : null; // prettier-ignore
     const said = spokenIn(proposal, transcript);
     if (said === '') return [];
-    const alreadyAs = proposal.kind === 'chart-history' ? chart.history.find((entry) => sameDisease(entry, proposal)) : undefined; // prettier-ignore
     // AS-497. Readings before it carry none of these: sure, and registrable.
     const doubt = CHART_DOUBTS.find((known) => known === proposal.doubt) ?? null; // prettier-ignore
     const withdrawn = proposal.withdrawn === true;
     const registrable = !withdrawn && !(proposal.kind === 'chart-no-allergy' && proposal.registrable === false); // prettier-ignore
-    return [{ ...proposal, id: each.id, quote: sentenceOf(proposal, said), conflict, alreadyAs: alreadyAs ? chartRecordText({ kind: 'history', description: alreadyAs.description, relative: alreadyAs.relative }) : null, doubt, withdrawn, registrable }]; // prettier-ignore
+    return [{ ...proposal, id: each.id, quote: sentenceOf(proposal, said), conflict, doubt, withdrawn, registrable }]; // prettier-ignore
   });
   // P5 (clinical review G1). An allergy said and not yet decided, of this
   // reading or an earlier one, and «sin alergias» is never offered beside it;

@@ -7,6 +7,8 @@ import {
   shownChart,
   type ChartAnswer,
   type StoredChartProposal,
+  heldAlready,
+  type ChartProposal,
 } from './chart-background';
 import { conversationOf, type TranscriptLine } from './note-draft';
 
@@ -195,7 +197,7 @@ describe('what Antecedentes shows (AS-263, AS-264)', () => {
     expect(shownChart(proposals, [], { ...empty, absence: true }, LINES).map((each) => each.id)).toEqual(['s-2', 's-3']); // prettier-ignore
   });
 
-  it('AS-292 a history entry the chart has in other words shows what the chart says, not as new', () => {
+  it('AS-510 a history entry the chart has in other words is not proposed again', () => {
     const own = stored('s-5', { kind: 'chart-history', text: 'Hipertensión arterial', history: 'PERSONAL', description: 'Hipertensión arterial', relative: null, fromMs: 11_500, toMs: 14_000 }); // prettier-ignore
     const chart = {
       ...empty,
@@ -216,12 +218,33 @@ describe('what Antecedentes shows (AS-263, AS-264)', () => {
 
     const shown = shownChart([own, diabetes, proposals[2]!], [], chart, LINES);
 
-    expect(shown.map((each) => [each.id, each.alreadyAs])).toEqual([
-      ['s-5', 'HIPERTENSO'],
-      ['s-6', 'DIABETES 4 · MADRE'],
-      // Positive control: the mother's hypertension is not the patient's own.
-      ['s-3', null],
-    ]);
+    // Positive control: the mother's hypertension is not the patient's own.
+    expect(shown.map((each) => each.id)).toEqual(['s-3']);
+  });
+
+  it('AS-510 what was accepted in this attention is not proposed again, though recorded with changes', () => {
+    const accepted = [
+      { kind: 'chart-no-allergy' as const, text: 'Sin alergias conocidas', fromMs: 0, toMs: 1 }, // prettier-ignore
+      { kind: 'chart-history' as const, text: 'Hipertensión arterial · Madre', history: 'FAMILY' as const, description: 'Hipertensión arterial', relative: 'Madre', fromMs: 0, toMs: 1 }, // prettier-ignore
+    ];
+    const chart = { ...empty, accepted };
+    // The chart says it otherwise («HTA»): the proposal is known by its own words.
+    expect(shownChart([proposals[0]!, proposals[2]!], [], chart, LINES)).toEqual([]); // prettier-ignore
+    // Positive control: another relative's is still offered.
+    const father = stored('s-10', { kind: 'chart-history', text: 'Hipertensión arterial · Padre', history: 'FAMILY', description: 'Hipertensión arterial', relative: 'Padre', fromMs: 11_500, toMs: 14_000 }); // prettier-ignore
+    expect(shownChart([father], [], chart, LINES).map((each) => each.id)).toEqual(['s-10']); // prettier-ignore
+  });
+
+  it('AS-510 heldAlready: what a reading should not write again', () => {
+    const allergy = proposals[1]!.proposal as unknown as ChartProposal;
+    const none = proposals[0]!.proposal as unknown as ChartProposal;
+    const history = proposals[2]!.proposal as unknown as ChartProposal;
+    expect(heldAlready(allergy, { ...empty, allergies: ['AMOXICILINA'] })).toBe(true); // prettier-ignore
+    expect(heldAlready(none, { ...empty, absence: true })).toBe(true);
+    expect(heldAlready(history, { ...empty, history: [{ kind: 'FAMILY', description: 'HIPERTENSION', relative: 'MADRE' }] })).toBe(true); // prettier-ignore
+    expect(heldAlready(allergy, { ...empty, accepted: [allergy] })).toBe(true);
+    // Positive control: an empty chart holds none of them.
+    expect([allergy, none, history].map((each) => heldAlready(each, empty))).toEqual([false, false, false]); // prettier-ignore
   });
 
   it('AS-292 another disease that only shares a root with the chart is offered to register (revisión G1)', () => {
@@ -231,7 +254,7 @@ describe('what Antecedentes shows (AS-263, AS-264)', () => {
 
     const shown = shownChart([said('s-7', 'Hipertiroidismo', 'PERSONAL'), said('s-8', 'Cáncer de mama', 'FAMILY', 'Madre'), said('s-9', 'Diabetes gestacional', 'PERSONAL')], [], chart, LINES); // prettier-ignore
 
-    expect(shown.map((each) => [each.id, each.alreadyAs])).toEqual([['s-7', null], ['s-8', null], ['s-9', null]]); // prettier-ignore
+    expect(shown.map((each) => each.id)).toEqual(['s-7', 's-8', 's-9']);
   });
 
   it('AS-264 with an active allergy on the chart, «sin alergias» shows its conflict and is never offered as is', () => {

@@ -37,7 +37,9 @@ import {
 } from '../domain/assistant.errors';
 import {
   currentChartReading,
+  heldAlready,
   shownChart,
+  type ChartNow,
   type ChartProposal,
   type ChartProposalView,
 } from '../domain/chart-background';
@@ -137,8 +139,13 @@ export class ChartProposalService {
     const all = [...read.kept, ...read.doubtful, ...read.withdrawn];
     if (read.runId === null || all.length === 0) return 0;
     const runId = read.runId;
+    // AS-510. What the chart has, or this attention accepted, is not written again.
+    const stored = await this.suggestions.ofEncounter(input.encounter.id, { userId: input.requestedBy, sites: 'all' }); // prettier-ignore
+    const now = await this.chartNow(input.encounter, stored.filter((each) => isChartKind(each.kind))); // prettier-ignore
+    const fresh = all.filter((proposal) => !heldAlready(proposal, now));
+    if (fresh.length === 0) return 0;
     const kept = await Promise.all(
-      all.map((proposal) => this.withConcept(proposal, input.encounter)),
+      fresh.map((proposal) => this.withConcept(proposal, input.encounter)),
     );
     await this.suggestions.propose(
       kept.map((proposal) => ({
@@ -158,10 +165,11 @@ export class ChartProposalService {
         assistant_chart_doubtful: read.doubtful.length,
         assistant_chart_withdrawn: read.withdrawn.length,
         assistant_chart_dropped: read.dropped,
+        assistant_chart_held_already: all.length - fresh.length,
       },
       'assistant chart read',
     );
-    return all.length;
+    return fresh.length;
   }
 
   /**
@@ -272,16 +280,11 @@ export class ChartProposalService {
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const [stored, allergies, absence, history, transcript] = await Promise.all(
-      [
-        this.chartSuggestions(encounter, requester),
-        this.allergies.activeForSurvivorOf(encounter.patientId),
-        // D-169.2. What the screen shows and records: the surviving chart.
-        this.chart.survivorOf(encounter.patientId).then((chart) => this.absences.standingAbsenceFor(chart)), // prettier-ignore
-        this.chart.survivorOf(encounter.patientId).then((chart) => this.chart.activeHistory(chart)), // prettier-ignore
-        this.transcripts.transcript(encounter.id),
-      ],
-    );
+    const [stored, transcript] = await Promise.all([
+      this.chartSuggestions(encounter, requester),
+      this.transcripts.transcript(encounter.id),
+    ]);
+    const now = await this.chartNow(encounter, stored);
     // AS-497. Setting aside a denied one says nothing of a later reading
     // that hears it affirmed: that one is still offered.
     const discarded = stored.flatMap((each) =>
@@ -293,17 +296,34 @@ export class ChartProposalService {
     );
     const current = currentChartReading(stored);
     return {
-      proposals: shownChart(
-        current,
-        discarded,
-        {
-          allergies: allergies.map((each) => each.substanceText),
-          absence: absence !== null,
-          history,
-        },
-        transcript,
-      ),
+      proposals: shownChart(current, discarded, now, transcript),
       demo: this.demo,
+    };
+  }
+
+  /**
+   * AS-263, AS-510. The chart as it is now —the surviving one, D-169.2— and
+   * what this attention accepted, as it was proposed.
+   */
+  private async chartNow(
+    encounter: CodingEncounter,
+    stored: readonly SuggestionView[],
+  ): Promise<ChartNow> {
+    const chart = await this.chart.survivorOf(encounter.patientId);
+    const [allergies, absence, history] = await Promise.all([
+      this.allergies.activeForSurvivorOf(encounter.patientId),
+      this.absences.standingAbsenceFor(chart),
+      this.chart.activeHistory(chart),
+    ]);
+    return {
+      allergies: allergies.map((each) => each.substanceText),
+      absence: absence !== null,
+      history,
+      accepted: stored.flatMap((each) =>
+        each.status === 'ACCEPTED' || each.status === 'ACCEPTED_WITH_CHANGES'
+          ? [each.proposal as unknown as ChartProposal]
+          : [],
+      ),
     };
   }
 
