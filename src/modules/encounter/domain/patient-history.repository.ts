@@ -54,6 +54,15 @@ export interface NewHistory {
   recordedById: string;
 }
 
+/**
+ * EN-288. What `record` answers: the entry, and whether it was written now
+ * or the chart already had it, live and the same.
+ */
+export interface RecordedHistory {
+  entry: HistoryView;
+  created: boolean;
+}
+
 export interface RefuteHistory {
   patientId: string;
   historyId: string;
@@ -96,7 +105,12 @@ export interface HistoryVersionView {
 }
 
 export interface PatientHistoryRepository {
-  record(entry: NewHistory): Promise<HistoryView>;
+  /**
+   * EN-288. Writes the entry unless the chart —or one it absorbed— has a
+   * live one that is the same (`sameHistoryEntry`); then answers that one.
+   * Concurrent calls for one patient wait for each other.
+   */
+  record(entry: NewHistory): Promise<RecordedHistory>;
 
   /**
    * `null` when the entry is on neither this chart nor one it absorbed;
