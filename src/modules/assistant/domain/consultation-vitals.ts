@@ -15,7 +15,7 @@ import {
   type Provenanced,
   type SaidUnit,
 } from './preparation-reading';
-import { referredSentences } from './referred-reading';
+import { referredBetween, referredStretches } from './referred-reading';
 import { foldText } from './problem-coding';
 import {
   ownersOf,
@@ -291,7 +291,14 @@ export function readConsultationAnswer(input: {
       .map((line) => lines.indexOf(line as HeardLine)),
   );
   // AS-514. Placed elsewhere by the next sentence of the same person.
-  const referred = referredSentences(lines.map((each) => each.text), (a, b) => samePerson(lines, roles, a, b)); // prettier-ignore
+  const stretches = referredStretches(lines.map((each) => each.text), (a, b) => samePerson(lines, roles, a, b)); // prettier-ignore
+  const referred = stretches.map((each) => each.some((stretch) => stretch.referred)); // prettier-ignore
+  // AS-514. Whether what the model quoted is itself of before: a sentence
+  // can say now and before («Temperatura 37, en la casa tenía 39»).
+  const quotedBefore = (each: AnsweredValue, at: number) => {
+    const from = foldText(lines[at]!.text.toLowerCase()).indexOf(foldText(each.quote.toLowerCase())); // prettier-ignore
+    return from >= 0 && referredBetween(stretches[at]!, from, from + each.quote.length); // prettier-ignore
+  };
   const out = lines.map((line, at) => {
     const role = roles[at] ?? null;
     return (
@@ -333,7 +340,7 @@ export function readConsultationAnswer(input: {
     const line = lineOf(each.line, markers);
     const at = line ? lines.indexOf(line) : -1;
     // AS-514, AS-457: what is of before is no doubt on what is of now.
-    return each.kind === 'now' && at >= 0 && out[at] && !referred[at] && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
+    return each.kind === 'now' && at >= 0 && out[at] && !quotedBefore(each, at) && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
       ? [{ field: each.field, said: each.said }]
       : [];
   });
@@ -616,7 +623,7 @@ export function readConsultationByRules(
   lines: readonly HeardLine[],
 ): ConsultationVitalsProposal {
   // AS-514. Placed elsewhere by the next sentence of the same voice.
-  const referred = referredSentences(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)); // prettier-ignore
+  const referred = referredStretches(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)).map((each) => each.some((stretch) => stretch.referred)); // prettier-ignore
   // A sentence of the physician left out leaves a stop (`¶`) no reading
   // crosses: the ones around it are never read together (segunda ronda,
   // G-D). The patient's are only skipped: «Temperatura. | Ajá. | Treinta y

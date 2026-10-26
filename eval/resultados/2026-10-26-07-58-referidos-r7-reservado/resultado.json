@@ -1,8 +1,8 @@
 {
-  "label": "referidos-r6-reservado",
+  "label": "referidos-r7-reservado",
   "set": "reservado",
-  "startedAt": "2026-10-26 07:50:25",
-  "commit": "fe75b5ab+cambios",
+  "startedAt": "2026-10-26 07:58:08",
+  "commit": "26a1a070+cambios",
   "casesSha256": "7ebddcad4f8db5f8b212985c77d550fa02e586a3616d7555b759a1541c2f9e9e",
   "heardSha256": "5484a2db293cacf389a7731af45b5f7c1aefbe9a95cd640158b371b6a8d9df15",
   "voices": [

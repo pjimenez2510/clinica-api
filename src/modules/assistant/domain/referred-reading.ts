@@ -21,7 +21,8 @@ const ELSEWHERE: readonly RegExp[] = [
   /\b(?:domicilio|farmacia|centro de salud|centro medico|subcentro|dispensario|hospital|iess|otra clinica)\b/,
   // Taken there; «es de urgencias», «viene de urgencias» and «eso es seguro»
   // are of now (cuarta ronda).
-  /\ben (?:la |el )?(?:emergencia|emergencias|urgencia|urgencias)\b/,
+  /\b(?:en|a|por|la de|el de|era de|fue de) (?:la |el )?(?:emergencia|emergencias|urgencia|urgencias)\b/,
+  /\b(?:presion|tension|temperatura|pulso|saturacion|peso|glucosa|glicemia) de (?:emergencia|urgencias?)\b/,
   /\b(?:del|el|al|en el) seguro\b/,
   // «Desde ayer», like «desde hace 3 días», is how long a complaint lasts.
   /\b(?<!desde )(?<!desde la )(?:anoche|ayer|antier|anteayer|madrugada)\b/,
@@ -197,7 +198,10 @@ export function referredStretches(
     // fiebre. Eso fue anoche.» leaves the pulse. Over the other person's
     // without a number, and a «Ajá.» or a question, between them.
     let prior = here.sentence - 1;
-    const between = (sentence: number) => spokenNumberRuns(sentences[sentence]!).length === 0 && !bare(sentences[sentence]!).split(' ').some((word) => SIGN_WORDS.has(word)) && (!samePerson(sentence, here.sentence) || /[¿?]/u.test(sentences[sentence]!) || bare(sentences[sentence]!).trim().split(' ').length <= 2); // prettier-ignore
+    // What has its own mark is what it may place («Anoche me dolía la cabeza.»
+    // «Ya, eso fue anoche.»), and a question of the same person is what it
+    // answers: neither is skipped (quinta ronda).
+    const between = (sentence: number) => spokenNumberRuns(sentences[sentence]!).length === 0 && !bare(sentences[sentence]!).split(' ').some((word) => SIGN_WORDS.has(word)) && !saysReferred(sentences[sentence]!) && (!samePerson(sentence, here.sentence) || bare(sentences[sentence]!).trim().split(' ').length <= 2); // prettier-ignore
     while (prior >= 0 && between(prior)) prior -= 1;
     if (prior < 0 || !samePerson(prior, here.sentence)) continue;
     for (let each = 0; each < at; each++) if (all[each]!.sentence === prior) all[each]!.stretch.referred = true; // prettier-ignore

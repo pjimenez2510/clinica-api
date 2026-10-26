@@ -1,6 +1,6 @@
-# Signos dictados — referidos-r6-reservado
+# Signos dictados — referidos-r7-reservado
 
-- **Fecha:** 2026-10-26 07:50:25 (America/Guayaquil) · **Commit:** `fe75b5ab+cambios`
+- **Fecha:** 2026-10-26 07:58:08 (America/Guayaquil) · **Commit:** `26a1a070+cambios`
 - **Set:** reservado
 - **Casos:** 30 frases inventadas (`signos-dictados-reservado.json`, SHA-256 `7ebddcad4f8db5f8…`)
 - **Lo oído:** (SHA-256 `5484a2db293cacf3…`), voces sintéticas de macOS (Paulina, Eddy (Español (México)), Flo (Español (México)), Mónica), a su velocidad y a 220 palabras por minuto, sin ruido, transcritas por `clinica-ai` (whisper + VAD) en esta máquina.

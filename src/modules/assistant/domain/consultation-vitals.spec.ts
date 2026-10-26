@@ -1079,3 +1079,19 @@ describe('AS-514 cuarta ronda, en la consulta', () => {
     expect(proposal.values).toMatchObject({ temperatureC: { value: 37 } });
   });
 });
+
+describe('AS-514 quinta ronda, en la consulta', () => {
+  it('AS-514 AS-434 el valor de ahora de una frase con un tramo de antes sigue siendo duda frente al de otro profesional', () => {
+    const proposal = readOf(
+      [['nursing', 'Temperatura treinta y ocho.'], ['physician', 'Temperatura treinta y siete, en la casa tenía treinta y nueve.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y ocho', 38), value('temperatureC', 'L2', 'Temperatura treinta y siete', 37), value('temperatureC', 'L2', 'en la casa tenía treinta y nueve', 39, 'before')], // prettier-ignore
+    );
+    expect(proposal.values).not.toHaveProperty('temperatureC');
+  });
+
+  it('AS-514 control: lo que ubica no salta lo del otro que trae su propia marca, ni una pregunta del médico', () => {
+    const linesOf = (said: readonly [string, 'PROFESSIONAL' | 'PATIENT'][]) => said.map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker, speakerSource: 'MODEL' as const })); // prettier-ignore
+    expect(readConsultationByRules(linesOf([['Temperatura treinta y siete.', 'PROFESSIONAL'], ['Anoche me dolía mucho la cabeza.', 'PATIENT'], ['Ya, eso fue anoche.', 'PROFESSIONAL']])).values).toMatchObject({ temperatureC: { value: 37 } }); // prettier-ignore
+    expect(readConsultationByRules(linesOf([['Pulso ochenta.', 'PROFESSIONAL'], ['¿Cuándo empezó el dolor?', 'PROFESSIONAL'], ['Ayer.', 'PROFESSIONAL']])).values).toMatchObject({ heartRate: { value: 80 } }); // prettier-ignore
+  });
+});

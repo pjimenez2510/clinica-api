@@ -5005,7 +5005,8 @@ la cantidad a dispensar la escribe siempre el médico._
   - cuando dice una marca de lugar o de tiempo —«en la casa», «domicilio»,
     «farmacia», «centro de salud», «centro médico», «subcentro»,
     «dispensario», «hospital», «el seguro», «IESS», «en emergencia»,
-    «en urgencias», «otra clínica», «en el trabajo», «en el colegio», «en la
+    «en urgencias», «la de emergencia», «llegó a emergencia», la presión «de
+    emergencia», «otra clínica», «en el trabajo», «en el colegio», «en la
     ambulancia», «médico particular», «anoche», «ayer», «antier»,
     «madrugada», «esta mañana», «esta tarde», «en la noche», «hoy
     temprano», «más temprano», un día de la semana, «en» un mes, «el fin de
@@ -5038,8 +5039,8 @@ la cantidad a dispensar la escribe siempre el médico._
     sigue un signo o un número antes de que nada diga ahora («ahora», «la de
     ahora», «actual», «en consulta»), abre lo que sigue («Pulso ochenta. En
     la casa, temperatura treinta y nueve» deja el pulso); si no, ubica la
-    frase anterior entera y solo esa, saltando un «Ajá.», una pregunta o lo
-    del otro sin número que haya en medio («Temperatura treinta y nueve,
+    frase anterior entera y solo esa, saltando un «Ajá.» o lo del otro sin
+    número, signo ni marca que haya en medio («Temperatura treinta y nueve,
     presión ciento veinte sobre ochenta. Eso fue en la casa.» deja las dos a mano;
     «Pulso ochenta. Tuvo fiebre. Eso fue anoche.» deja el pulso). En un dictado habla una sola persona, y en una
     conversación un tramo de hablante que el modelo no supo poner (`other`)
