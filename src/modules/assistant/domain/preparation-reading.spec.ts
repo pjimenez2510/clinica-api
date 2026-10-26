@@ -753,3 +753,33 @@ describe('AS-514 readPreparationByRules: lo dicho de otro momento o lugar', () =
     expect(measuredToo.repeated).toEqual([]);
   });
 });
+
+describe('AS-247 the weight said with its kilos, after the scale', () => {
+  const SCALE: TranscriptLine[] = [
+    { startMs: 0, endMs: 2_000, text: 'Súbase a la balanza, por favor.' },
+    { startMs: 2_000, endMs: 3_000, text: '56 kilos.' },
+    { startMs: 3_000, endMs: 6_000, text: 'Ahora contra la pared, talla 146.' },
+  ];
+  const readScale = (values: AnsweredPreparation['values']) =>
+    readPreparationAnswer({
+      answer: {
+        lines: SCALE.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })), // prettier-ignore
+        values,
+        heightPosition: null,
+      },
+      lines: SCALE,
+      markers: conversationOf(SCALE).markers,
+      restore: (text) => text,
+    });
+
+  it('AS-247 «56 kilos.» with no «peso» is the weight the model placed', () => {
+    const proposal = readScale([{ field: 'weightKg', line: 'L2', quote: '56 kilos', said: 56, unit: 'kg' }]); // prettier-ignore
+    expect(proposal.values.weightKg).toEqual({ value: 56, startMs: 2_000, quote: '56 kilos' }); // prettier-ignore
+    expect(proposal.unclear).toEqual([]);
+  });
+
+  it('AS-247 kilos never make another sign: the model placing them as the pulse is not believed', () => {
+    const proposal = readScale([{ field: 'heartRate', line: 'L2', quote: '56 kilos', said: 56, unit: 'none' }]); // prettier-ignore
+    expect(proposal.values.heartRate).toBeUndefined();
+  });
+});

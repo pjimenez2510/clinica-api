@@ -295,7 +295,7 @@ export function readPreparationAnswer(input: {
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
         ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
-        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
+        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) || ownUnit(answered.field, answered.said, quote, line, lines[at - 1])) && // prettier-ignore
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
         : null;
@@ -609,6 +609,29 @@ function bareWords(text: string): string {
   return foldText(text)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
+}
+
+/**
+ * AS-247 (26-10-2026). A unit only one sign takes: «Súbase a la balanza. /
+ * 56 kilos.» is the weight although no line says «peso», and the model that
+ * placed it is believed, as it is with a cue (AS-457) — unless the phrase or
+ * the one before names another sign.
+ */
+const OWN_UNIT: Partial<Record<DictatedVitalField, RegExp>> = {
+  weightKg: /\b(?:kilos?|kilogramos?|kg|libras?)\b/u,
+};
+
+function ownUnit(
+  field: DictatedVitalField,
+  said: number,
+  quote: string,
+  line: TranscriptLine,
+  before: TranscriptLine | undefined,
+): boolean {
+  if (!OWN_UNIT[field]?.test(bareWords(quote))) return false;
+  const owner = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
+  if (owner?.superseded) return false;
+  return owner === undefined || owner.fields.some((each) => FIELD_OF[each] === field); // prettier-ignore
 }
 
 /**
