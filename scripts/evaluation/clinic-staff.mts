@@ -167,7 +167,8 @@ export async function ensureStaff(
     });
     // Medicina general: its consultation is priced in the starting catalogue
     // (D-161), so the visit reaches caja with something to charge.
-    if (specialty) {
+    if (!specialty) throw new Error('Falta la especialidad medicina-general en el catálogo.'); // prettier-ignore
+    {
       await prisma.practitionerSpecialty.upsert({
         where: { practitionerId_specialtyId: { practitionerId: practitioner.id, specialtyId: specialty.id } }, // prettier-ignore
         update: {},
@@ -208,11 +209,18 @@ async function ensureAccount(
 ): Promise<string> {
   const user = await prisma.user.upsert({
     where: { email: account.email },
+    // The previous clinic using this N is signed out and its second factor
+    // cleared, so the next one can sign in.
     update: {
       passwordHash,
       active: true,
       failedAttempts: 0,
       lockedUntil: null,
+      mfaEnabledAt: null,
+      mfaSecretEncrypted: null,
+      mfaPendingSecretEncrypted: null,
+      mfaLastStep: null,
+      sessionEpoch: { increment: 1 },
     },
     create: {
       email: account.email,
@@ -223,6 +231,8 @@ async function ensureAccount(
     },
     select: { id: true },
   });
+  await prisma.backupCode.deleteMany({ where: { userId: user.id } });
+  await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
   const role = await prisma.role.findUniqueOrThrow({
     where: { code: roleCode },
   });

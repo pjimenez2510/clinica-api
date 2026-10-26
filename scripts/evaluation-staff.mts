@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
+import { databaseOf } from './evaluation/reset-plan.mts';
 import {
   checkedPassword,
   clinicSite,
@@ -34,6 +35,16 @@ if (positionals.length !== 1 || !Number.isInteger(n) || n < 1) {
   fail('Uso: pnpm evaluacion:personal <N> [--clave=<clave inicial>]  (N = 2, 3, …)'); // prettier-ignore
 }
 
+// It deletes nothing, but it writes accounts: only into a clinic base here.
+const target = databaseOf(process.env.DATABASE_URL);
+if (
+  !target ||
+  !['localhost', '127.0.0.1', '::1'].includes(target.host) ||
+  !/^clinica(_[a-z0-9_]+)?$/.test(target.database)
+) {
+  fail('DATABASE_URL no es una base de la clínica en esta máquina.');
+}
+
 let password: string;
 try {
   let typed = values.clave ?? process.env.EVALUACION_CLAVE;
@@ -55,6 +66,7 @@ try {
   const accounts = await ensureStaff(prisma, n, siteId, await hashPassword(password), new Date()); // prettier-ignore
   console.log(`Personal ${n} listo en la misma sede (no se borró nada):`);
   for (const a of accounts) console.log(`  ${a.email.padEnd(26)} ${a.firstName} ${a.lastName}`); // prettier-ignore
+  console.log(`Falta, en Personal: el registro ACESS de Médico ${n}. Sin él no se emite receta.`); // prettier-ignore
 } catch (error) {
   fail((error as Error).message);
 } finally {

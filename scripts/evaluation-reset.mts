@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -42,6 +42,9 @@ import {
  *
  * Guide: clinica-docs/REINICIO-EVALUACION.md.
  */
+/** Set once the app was stopped, so a failure says how to switch it back on. */
+let stoppedApp = false;
+
 const { values } = (() => {
   try {
     return parseArgs({
@@ -96,23 +99,41 @@ if (refusal) fail(refusal);
 // base was just named, confirmed and backed up.
 const childEnv = { ...process.env, NODE_ENV: 'development' };
 
+// 0. The container that is backed up must be the server Prisma will wipe:
+// a tunnel or another PostgreSQL on 5432 would back up one base and erase
+// another.
+await assertSameServer();
+
 // 1. The backup, or nothing.
 log('Respaldo');
-const backup = await backUp();
+const exists = databaseExists();
+const empty = !exists || tableCount() === 0;
+const backup = empty ? null : await backUp();
 console.log(backup ? `  ${backup}` : '  La base no existe o está vacía: nada que respaldar.'); // prettier-ignore
 
-// 2. The app stops only when the base is the one it serves.
+// What this RUC already sent from point 001-001: the SRI keeps those numbers,
+// and the new base must not issue them again (error 45, SRI-109).
+const usedSequentials = empty ? new Map<string, number>() : lastSequentials();
+
+// 2. The app stops only when it was running and serves this base.
 const stopScript = join(LOCAL, 'apagar.sh');
-const stopped = target.database === 'clinica' && existsSync(stopScript);
-if (stopped) step('Apagar la clínica', [stopScript]);
+const wasRunning =
+  target.database === 'clinica' &&
+  existsSync(stopScript) &&
+  spawnSync('pgrep', ['-f', 'clinica-local/arrancar.sh']).status === 0;
+if (wasRunning) {
+  step('Apagar la clínica', [stopScript]);
+  stoppedApp = true;
+}
 
 // 3. Empty base with the migrations. Never `migrate dev` nor `db push`; a
-// base with no tables only needs `deploy`.
-const empty = tableCount() === 0;
+// base with no tables only needs `deploy`. The job queue lives outside
+// `public` and would keep retrying vouchers that no longer exist.
 step(
   'Base desde cero (migraciones)',
   ['pnpm', 'exec', 'prisma', 'migrate', ...(empty ? ['deploy'] : ['reset', '--force'])], // prettier-ignore
 );
+psql(target.database, 'DROP SCHEMA IF EXISTS pgboss CASCADE');
 
 // 4. Parametrisation only.
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); // prettier-ignore
@@ -146,6 +167,7 @@ try {
   const passwordHash = await hashPassword(password);
   await ensureAdmin(clinic, passwordHash);
   staff = await ensureStaff(clinic, 1, siteId, passwordHash, new Date());
+  await carrySequentials(clinic, siteId, usedSequentials);
 } finally {
   await clinic.$disconnect();
 }
@@ -156,16 +178,18 @@ step('Aviso de privacidad (texto de prueba)', ['node', '--experimental-strip-typ
 
 console.log(`
 Listo en ${Math.round((Date.now() - started) / 1000)} s. Base «${target.database}»:
-  ${CLINIC.name} · ${CLINIC.siteName} · RUC ${RESET_RUC} · SRI en pruebas · punto 001-001, secuenciales desde 1
+  ${CLINIC.name} · ${CLINIC.siteName} · RUC ${RESET_RUC} · SRI en pruebas · punto 001-001
+  Próxima factura: ${(usedSequentials.get('01') ?? 0) + 1} · próxima nota de crédito: ${(usedSequentials.get('04') ?? 0) + 1}${usedSequentials.size > 0 ? ' (continúa lo que esta base ya mandó al SRI)' : ''}
   Cuentas (todas con la clave que escribió):
     ${ADMIN_EMAIL.padEnd(26)} Administración
 ${staff.map((a) => `    ${a.email.padEnd(26)} ${a.firstName} ${a.lastName}`).join('\n')}
   Más personal para otra clínica:  pnpm evaluacion:personal 2
   Falta, en Administración: cargar el certificado de firma, declarar el perfil fiscal
   (contabilidad/RIMPE) y la razón social, y la dirección de la sede (dicen «${'COMPLETAR'}»).
+  Falta, en Personal: el registro ACESS de cada médico. Sin él no se emite receta.
   ${backup ? `Respaldo: ${backup}` : ''}`);
 
-if (stopped) {
+if (stoppedApp) {
   const startScript = join(LOCAL, 'arrancar.sh');
   if (existsSync(startScript)) {
     log('Encender la clínica (Ctrl+C la apaga)');
@@ -173,18 +197,82 @@ if (stopped) {
   }
 }
 
-/** Tables in the public schema; 0 also when the base does not exist yet. */
-function tableCount(): number {
-  const result = spawnSync('docker', ['exec', POSTGRES_CONTAINER, 'psql', '-U', dbUser, '-d', target!.database, '-tAc', "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"], { encoding: 'utf8' }); // prettier-ignore
-  return result.status === 0 ? Number(result.stdout.trim()) : 0;
+/** Runs one statement in the container; fails loudly instead of guessing. */
+function psql(database: string, sql: string): string {
+  const result = spawnSync('docker', ['exec', POSTGRES_CONTAINER, 'psql', '-U', dbUser, '-d', database, '-v', 'ON_ERROR_STOP=1', '-tAc', sql], { encoding: 'utf8' }); // prettier-ignore
+  if (result.status !== 0) fail(`PostgreSQL en ${POSTGRES_CONTAINER} respondió con error: ${result.stderr.trim()}`); // prettier-ignore
+  return result.stdout.trim();
 }
 
-/** `pg_dump` inside the PostgreSQL container, gzipped; null when the base does not exist or is empty. */
-async function backUp(): Promise<string | null> {
-  const exists = spawnSync('docker', ['exec', POSTGRES_CONTAINER, 'psql', '-U', dbUser, '-d', 'postgres', '-tAc', `SELECT 1 FROM pg_database WHERE datname = '${target!.database}'`], { encoding: 'utf8' }); // prettier-ignore
-  if (exists.status !== 0) fail(`No se pudo consultar PostgreSQL en el contenedor ${POSTGRES_CONTAINER}: ${exists.stderr}`); // prettier-ignore
-  if (exists.stdout.trim() !== '1' || tableCount() === 0) return null;
+function databaseExists(): boolean {
+  return psql('postgres', `SELECT 1 FROM pg_database WHERE datname = '${target!.database}'`) === '1'; // prettier-ignore
+}
 
+function tableCount(): number {
+  return Number(psql(target!.database, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")); // prettier-ignore
+}
+
+/** Same start time through the container and through DATABASE_URL, or stop. */
+async function assertSameServer(): Promise<void> {
+  const viaContainer = psql('postgres', 'SELECT pg_postmaster_start_time()::text'); // prettier-ignore
+  const server = new URL(url!);
+  server.pathname = '/postgres';
+  const probe = new PrismaClient({ adapter: new PrismaPg({ connectionString: server.toString() }) }); // prettier-ignore
+  try {
+    const [row] = await probe.$queryRawUnsafe<{ t: string }[]>('SELECT pg_postmaster_start_time()::text AS t'); // prettier-ignore
+    if (row?.t !== viaContainer) {
+      fail(`DATABASE_URL no apunta al PostgreSQL del contenedor ${POSTGRES_CONTAINER}: no se respalda una base para borrar otra.`); // prettier-ignore
+    }
+  } finally {
+    await probe.$disconnect();
+  }
+}
+
+/**
+ * The largest sequential per voucher type this RUC used from 001-001, read
+ * from the access keys (positions 11-23 RUC, 25-30 series, 31-39 sequential).
+ */
+function lastSequentials(): Map<string, number> {
+  const has = psql(target!.database, "SELECT to_regclass('public.electronic_voucher') IS NOT NULL"); // prettier-ignore
+  if (has !== 't') return new Map();
+  const rows = psql(target!.database, `SELECT document_type || '|' || max(substring(access_key, 31, 9)::int) FROM electronic_voucher WHERE substring(access_key, 11, 13) = '${RESET_RUC}' AND substring(access_key, 25, 6) = '001001' GROUP BY document_type`); // prettier-ignore
+  return new Map(
+    rows
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [type, last] = line.split('|');
+        return [type!, Number(last)] as const;
+      }),
+  );
+}
+
+/** BI-308, BI-309: the new point starts after what the SRI already holds. */
+async function carrySequentials(
+  db: PrismaClient,
+  siteId: string,
+  used: Map<string, number>,
+): Promise<void> {
+  if (used.size === 0) return;
+  const point = await db.emissionPoint.findUniqueOrThrow({ where: { siteId_code: { siteId, code: '001' } } }); // prettier-ignore
+  const admin = await db.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } }); // prettier-ignore
+  for (const [documentType, last] of used) {
+    await db.emissionPointNumbering.create({
+      data: {
+        emissionPointId: point.id,
+        documentType,
+        nextSequential: last + 1,
+        previousSystemLast: last,
+        reason: 'Reinicio de evaluación: continúa los secuenciales ya enviados al SRI de pruebas', // prettier-ignore
+        changedById: admin.id,
+        changedAt: new Date(),
+      },
+    });
+  }
+}
+
+/** `pg_dump` inside the PostgreSQL container, gzipped and checked whole. */
+async function backUp(): Promise<string> {
   mkdirSync(BACKUPS, { recursive: true });
   const file = join(BACKUPS, backupFileName(target!.database, new Date()));
   const dump = spawn('docker', ['exec', POSTGRES_CONTAINER, 'pg_dump', '-U', dbUser, '--clean', '--if-exists', '--no-owner', '-d', target!.database], { stdio: ['ignore', 'pipe', 'inherit'] }); // prettier-ignore
@@ -194,7 +282,14 @@ async function backUp(): Promise<string | null> {
     createGzip(),
     createWriteStream(file, { flags: 'wx' }),
   );
-  if ((await exited) !== 0 || statSync(file).size === 0) {
+  // A dump that stopped half way still gzips fine: its last line says so.
+  const tail = spawnSync('sh', ['-c', 'gzip -cd "$1" | tail -c 200', 'sh', file], { encoding: 'utf8' }); // prettier-ignore
+  if (
+    (await exited) !== 0 ||
+    tail.status !== 0 ||
+    !tail.stdout.includes('PostgreSQL database dump complete')
+  ) {
+    // prettier-ignore
     fail(`El respaldo falló (${file}): no se borró nada.`);
   }
   return file;
@@ -212,5 +307,6 @@ function log(label: string): void {
 
 function fail(message: string): never {
   console.error(message);
+  if (stoppedApp) console.error('La clínica quedó apagada: enciéndala con ~/clinica-local/arrancar.sh'); // prettier-ignore
   process.exit(1);
 }
