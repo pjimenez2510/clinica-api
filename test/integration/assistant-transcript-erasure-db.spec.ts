@@ -245,16 +245,27 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
     expect(stayed.measures).toHaveLength(1);
   });
 
-  it('AS-530 leaves the text of an attention still in progress at the same site, and counts it apart', async () => {
+  it('AS-530 leaves the text of the attentions still in progress (open and on hold) at the same site, and counts them apart, for one site and for every site', async () => {
     const prisma = db();
     const { north, adminId, evaluationId } = await twoSites(prisma);
     const open = await aHeardAttention(prisma, north.siteId, evaluationId, true); // prettier-ignore
+    // Out to the laboratory: still the attention of G1 (second review, I-2).
+    const held = await aHeardAttention(prisma, north.siteId, evaluationId, true); // prettier-ignore
+    await prisma.encounter.update({
+      where: { id: held.encounterId },
+      data: {
+        status: 'ON_HOLD',
+        holdReason: 'Va al laboratorio',
+        heldById: adminId,
+        heldAt: new Date(),
+      },
+    });
 
     expect(await store(prisma).stored(north.siteId)).toMatchObject({
       encounters: 1,
       segments: 2,
       exchanges: 1,
-      inProgress: 1,
+      inProgress: 2,
     });
 
     const erasure = await store(prisma).erase(north.siteId, new Date(), {
@@ -267,15 +278,26 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       segments: 0,
       exchanges: 0,
     });
-    expect(await textOf(prisma, open.encounterId)).toEqual({
-      segments: 2,
-      exchanges: 1,
-    });
+    for (const kept of [open, held]) {
+      expect(await textOf(prisma, kept.encounterId)).toEqual({
+        segments: 2,
+        exchanges: 1,
+      });
+    }
     expect(await store(prisma).stored(north.siteId)).toMatchObject({
       encounters: 0,
       segments: 0,
-      inProgress: 1,
+      inProgress: 2,
     });
+
+    // Every site (AS-521) keeps them too.
+    await store(prisma).erase(null, new Date(), { userId: adminId });
+    for (const kept of [open, held]) {
+      expect(await textOf(prisma, kept.encounterId)).toEqual({
+        segments: 2,
+        exchanges: 1,
+      });
+    }
   });
 
   it('AS-523 records who, when and how much, the attentions touched and an access_audit DELETE, without any text', async () => {

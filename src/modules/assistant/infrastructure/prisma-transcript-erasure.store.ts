@@ -147,7 +147,13 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         // Every site at once may be a long statement; the default 5 s would
         // roll the whole erasure back (security review).
       },
-      { timeout: 60_000, maxWait: 10_000 },
+      {
+        timeout: 60_000,
+        maxWait: 10_000,
+        // One snapshot for both deletions: an attention discharged between
+        // them would lose its exchanges and keep its phrases (second review).
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
     );
   }
 

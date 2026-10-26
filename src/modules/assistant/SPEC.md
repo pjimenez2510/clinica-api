@@ -5106,6 +5106,11 @@ la cantidad a dispensar la escribe siempre el médico._
   cuentan aparte (AS-524), y su texto lo borra la purga de AS-057 o un
   borrado posterior, cuando se cierren.
 
+  > Una atención con el alta (`DISCHARGED`) sí se borra, aunque todavía
+  > admite certificados y el certificado propuesto (AS-299) lee la escucha:
+  > tras borrar, la propuesta deja de ofrecerse y el certificado se escribe a
+  > mano. Si el alta debe esperar también es D-302 §5, del autor.
+
 ---
 
 ## Códigos de error nuevos
