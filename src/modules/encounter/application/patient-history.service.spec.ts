@@ -17,6 +17,7 @@ import type {
   NewHistory,
   PatientHistoryRepository,
   ReactivateHistory,
+  RecordedHistory,
   RefuteHistory,
 } from '../domain/patient-history.repository';
 
@@ -53,9 +54,12 @@ class FakeHistory implements PatientHistoryRepository {
   refutations: RefuteHistory[] = [];
   refuteAnswer: HistoryView | null = anEntry({ refutedAt: new Date(0) });
 
-  record(entry: NewHistory): Promise<HistoryView> {
+  /** EN-288. `false`: the chart already had it, live and the same. */
+  created = true;
+
+  record(entry: NewHistory): Promise<RecordedHistory> {
     this.written.push(entry);
-    return Promise.resolve(anEntry({ kind: entry.kind }));
+    return Promise.resolve({ entry: anEntry({ kind: entry.kind }), created: this.created }); // prettier-ignore
   }
 
   refute(refutation: RefuteHistory): Promise<HistoryView | null> {
@@ -140,6 +144,20 @@ describe('los antecedentes del paciente', () => {
         resourceType: 'patient_history',
         action: 'CREATE',
       }),
+    ]);
+  });
+
+  it('EN-288 lo que ya constaba se devuelve y la bitacora anota su lectura, no un alta que no hubo', async () => {
+    history.created = false;
+
+    const entry = await service.record(
+      { patientId: PATIENT, kind: 'PERSONAL', description: 'Hipertensión arterial' }, // prettier-ignore
+      requester,
+    );
+
+    expect(entry.kind).toBe('PERSONAL');
+    expect(entries).toEqual([
+      expect.objectContaining({ resourceType: 'patient_history', resourceId: entry.id, action: 'READ' }), // prettier-ignore
     ]);
   });
 
