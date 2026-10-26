@@ -476,12 +476,11 @@ describe('la historia sin modelo por HTTP', () => {
     });
     // Control positivo: la misma forma de receta, dentro de los seis meses.
     expect(status('Metformina')).toMatchObject({ status: 'ACTIVE', continuousUse: true }); // prettier-ignore
-    expect(body.medications.items.map((m) => m.status)).toEqual([
-      'ACTIVE',
-      'ACTIVE',
-      'NOT_RENEWED',
-      'ENDED',
-    ]);
+    // AS-508. After every active one, before the ended.
+    const statuses = body.medications.items.map((m) => m.status);
+    const levothyroxine = statuses.indexOf('NOT_RENEWED');
+    expect(statuses.lastIndexOf('ACTIVE')).toBeLessThan(levothyroxine);
+    expect(statuses.indexOf('ENDED')).toBeGreaterThan(levothyroxine);
     // Control positivo: la fila guardada es de uso continuo, sin días.
     await expect(
       prisma.prescriptionItem.findFirstOrThrow({ where: { prescriptionId: stale.id } }),
