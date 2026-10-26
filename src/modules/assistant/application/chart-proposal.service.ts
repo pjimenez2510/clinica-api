@@ -139,20 +139,22 @@ export class ChartProposalService {
     const all = [...read.kept, ...read.doubtful, ...read.withdrawn];
     if (read.runId === null || all.length === 0) return 0;
     const runId = read.runId;
-    // AS-510. What the chart has, or this attention accepted, is not written again.
+    // AS-510. What the chart has, or this attention accepted, is written
+    // marked `held`: never shown nor counted, and still this reading's, so
+    // the reading replaces the one before it (revisión clínica I3).
     const stored = await this.suggestions.ofEncounter(input.encounter.id, { userId: input.requestedBy, sites: 'all' }); // prettier-ignore
     const now = await this.chartNow(input.encounter, stored.filter((each) => isChartKind(each.kind))); // prettier-ignore
-    const fresh = all.filter((proposal) => !heldAlready(proposal, now));
-    if (fresh.length === 0) return 0;
+    const held = all.map((proposal) => heldAlready(proposal, now));
+    const fresh = held.filter((each) => !each).length;
     const kept = await Promise.all(
-      fresh.map((proposal) => this.withConcept(proposal, input.encounter)),
+      all.map((proposal) => this.withConcept(proposal, input.encounter)),
     );
     await this.suggestions.propose(
-      kept.map((proposal) => ({
+      kept.map((proposal, at) => ({
         encounterId: input.encounter.id,
         aiRunId: runId,
         kind: proposal.kind,
-        proposal: { ...proposal, demo: this.demo },
+        proposal: { ...proposal, demo: this.demo, ...(held[at] ? { held: true } : {}) }, // prettier-ignore
         sources: [{ kind: 'transcript' as const, fromMs: proposal.fromMs, toMs: proposal.toMs }], // prettier-ignore
       })),
       { userId: input.requestedBy, sites: 'all' },
@@ -165,11 +167,12 @@ export class ChartProposalService {
         assistant_chart_doubtful: read.doubtful.length,
         assistant_chart_withdrawn: read.withdrawn.length,
         assistant_chart_dropped: read.dropped,
-        assistant_chart_held_already: all.length - fresh.length,
+        assistant_chart_held_already: all.length - fresh,
       },
       'assistant chart read',
     );
-    return fresh.length;
+    // The screen reads again: this reading replaced the one before.
+    return all.length;
   }
 
   /**

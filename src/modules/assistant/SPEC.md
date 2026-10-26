@@ -880,10 +880,11 @@ vuelve a proponer lo que ya tiene o lo que ya se aceptó; y todas las
 propuestas se ven y se aceptan igual, con un «Aceptar los N».
 
 **Prueba independiente:** «perfecto talla 1 con 40 ahora le voy a medir la
-cintura» propone 140 cm; tres borradores con «sin alergias» y «padre:
-infarto» dejan una sola propuesta de cada una, y ninguna tras aceptarlas;
-la propuesta de «creatinina, electrolitos y perfil lipídico» se ve en tres
-filas con «Aceptar los 3».
+cintura» propone 140 cm, y «su mamá mide 1 con 50» no propone nada. Con tres
+borradores, «sin alergias» y «padre: infarto» se ven una sola vez cada uno, y
+ya no se ven después de aceptarlos. La propuesta de «creatinina, electrolitos
+y perfil lipídico» se ve en tres filas con «Aceptar los 2»: la creatinina tiene
+dos candidatos y se elige en su propia fila.
 **Cubre:** AS-509 a AS-513.
 **Solo interfaz:** AS-511 a AS-513.
 
@@ -3242,16 +3243,15 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «siga con», «como siempre», «de manera habitual») sin decir dosis,
   frecuencia ni duración NO DEBERÁ proponerse como línea de receta: no es una
   receta nueva. Con alguna de ellas dicha, se propone como hoy.
-- **AS-292** _(enmendado por AS-510, 25-10-2026)_ — Un antecedente
-  propuesto que la ficha ya tiene con otras palabras —del mismo tipo, con el
-  mismo parentesco y con todas sus palabras de enfermedad de la misma raíz
-  (las siete primeras letras: «HIPERTENSO» e «Hipertensión arterial»)— NO
-  DEBERÁ mostrarse en `GET …/assistant/chart`, igual que uno con las mismas
-  palabras (AS-263); otra enfermedad que solo comparte una raíz sí. La ficha
-  no DEBERÁ mandarse al modelo.
-- **AS-293** _(retirado por AS-510, 25-10-2026)_ — Un antecedente con
-  `alreadyAs` DEBERÁ decir «Ya consta como <texto de la ficha>» y NO DEBERÁ
-  tener ✓; sólo ✕.
+- **AS-292** — `GET …/assistant/chart` DEBERÁ decir de un antecedente
+  propuesto que la ficha ya tiene con otras palabras (`alreadyAs`, el texto de
+  la ficha): del mismo tipo, con el mismo parentesco y con una palabra de
+  enfermedad de la misma raíz (las seis primeras letras: «HIPERTENSO» e
+  «Hipertensión arterial», «DIABETES» y «Diabetes mellitus»). La ficha no
+  DEBERÁ mandarse al modelo; un antecedente igual al de la ficha sigue sin
+  mostrarse (AS-263).
+- **AS-293** _(solo interfaz)_ — Un antecedente con `alreadyAs` DEBERÁ decir
+  «Ya consta como <texto de la ficha>» y NO DEBERÁ tener ✓; sólo ✕.
 - **AS-294** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — El motivo de la preparación DEBERÁ poder citar **varias líneas
   seguidas** del paciente (`complaint.toLine`): su fuente es esas líneas
   unidas, hasta 500 caracteres, y SI entre ellas hay una que no dijo el
@@ -4920,45 +4920,62 @@ la cantidad a dispensar la escribe siempre el médico._
   > nombre. El asistente no lee esta lista: ninguna propuesta compara con lo
   > activo.
 
-- **AS-509** _(enmienda AS-247)_ — CUANDO la talla se dice en metros con
-  «con», «y» o «metro(s)» entre los metros y los centímetros («talla 1 con
-  40», «uno y cuarenta», «un metro cuarenta»), el sistema DEBERÁ leerla como
-  dicha en su frase —140 cm; «1 con 5», 105 cm— por las reglas y al
-  comprobar la cita del asistente, en la preparación, el dictado y la
-  consulta. Esas palabras NO DEBERÁN juntar números de otro signo ni números
-  con otras palabras en medio («hace 2 días con 40 de fiebre»).
+- **AS-509** _(enmienda AS-247)_ — CUANDO la talla del paciente se dice
+  en metros con «con», «y» o «metro(s)» entre los metros y unos
+  centímetros de dos cifras («talla 1 con 40», «uno y cuarenta», «un metro
+  cuarenta»), el sistema DEBERÁ leerla como dicha en su frase, 140 cm, por
+  las reglas y al comprobar la cita del asistente, en la preparación, el
+  dictado y la consulta. Esas palabras NO DEBERÁN juntar números de otro
+  signo («talla 1 y 86 de cintura»), ni números con otras palabras en medio
+  («hace 2 días con 40 de fiebre»), ni centímetros de una cifra («1 con 5»
+  es 1,05 o 1,5: la talla queda sin leer). NINGUNA talla en metros, con
+  palabra en medio o sin ella, DEBERÁ leerse de una frase que nombra a un
+  familiar («su mamá mide uno cincuenta»), porque es de otra persona
+  (D-286 §5).
 
-- **AS-510** _(enmienda AS-263 y AS-292)_ — CUANDO una lectura de la ficha
-  propone lo que la ficha ya tiene —«sin alergias» con la ausencia vigente,
-  la misma alergia, o el mismo antecedente o la misma enfermedad del mismo
-  familiar (AS-292)— o lo mismo que una propuesta ya aceptada en esta
-  atención, por su texto propuesto aunque se registrara con cambios, el
-  sistema NO DEBERÁ escribir esa propuesta, y `GET …/assistant/chart` NO
-  DEBERÁ mostrar una así de lecturas anteriores.
+- **AS-510** _(enmienda AS-263)_ — CUANDO una lectura de la ficha
+  propone lo que la ficha ya tiene con las mismas palabras —«sin
+  alergias» con la ausencia vigente, la misma alergia, el mismo antecedente
+  del mismo familiar— o un «sin alergias» o un antecedente igual a uno ya
+  aceptado en esta atención, por su texto propuesto aunque se registrara
+  con cambios, el sistema DEBERÁ guardarla marcada `held`, y
+  `GET …/assistant/chart` y la calidad del asistente NO DEBERÁN mostrarla
+  ni contarla. Se guarda para que esa lectura reemplace a la anterior
+  (AS-263). Una alergia se compara solo con la ficha.
 
-  > Antes, la misma enfermedad dicha con otras palabras se mostraba con
-  > «Ya consta como …» y sin ✓ (AS-292): una fila más que solo se podía
-  > descartar. Ahora no se ofrece. Lo que la ficha no tiene se sigue
-  > proponiendo en cada lectura.
+  > Solo las mismas palabras: «Hepatitis C» no es la «Hepatitis B» de la
+  > ficha, y la misma enfermedad dicha de otro modo sigue con «Ya consta
+  > como …» (AS-292).
 
 - **AS-511** _(solo interfaz)_ — Las propuestas de la nota, el CIE-10, la
-  receta, los exámenes, la ficha, los signos y la hoja DEBERÁN seguir un
-  mismo patrón: la frase de donde salió, arriba y en letra pequeña; una
-  fila por propuesta con ✓ «Aceptar» y ✕ en la misma columna, del mismo
-  tamaño; en ámbar lo dudoso, cuyo ✓ dice «Confirmar»; y lo aceptado y lo
-  descartado plegados en «N aceptados · Ver» y «N descartados · Ver».
+  receta, los exámenes, la ficha y los signos DEBERÁN seguir un mismo
+  patrón:
+  - la frase de donde salió, arriba y en letra pequeña;
+  - una fila por propuesta, con ✓ «Aceptar» y ✕ en la misma columna y del
+    mismo tamaño;
+  - en ámbar lo dudoso, cuyo ✓ dice «Confirmar»;
+  - lo ya aceptado, plegado en «N aceptados · Ver», salvo en la ficha, donde
+    pasa a su tabla.
 
 - **AS-512** _(solo interfaz; enmienda AS-115)_ — La propuesta de exámenes
   DEBERÁ mostrar una fila por examen nombrado, con el candidato más
-  probable ya elegido y los demás elegibles en la misma fila, sin repetir
-  el nombre cuando el examen nombrado y el candidato se llaman igual, y su
-  ✓ y su ✕ en esa fila.
+  probable que aún no está en una orden ya elegido y los demás elegibles en
+  la misma fila. NO DEBERÁ repetir el nombre cuando el examen nombrado y el
+  candidato se llaman igual. Su ✓ y su ✕ DEBERÁN ir en esa fila.
 
-- **AS-513** _(solo interfaz)_ — CUANDO hay dos o más propuestas sin duda
+- **AS-513** _(solo interfaz)_ — CUANDO hay dos o más propuestas seguras
   por decidir en el CIE-10, la receta, los exámenes o la ficha, la vista
-  DEBERÁ ofrecer arriba un solo principal «Aceptar los N», que acepta solo
-  esas, una tras otra, y se detiene en la primera que falle; las que están
-  en ámbar o piden elegir DEBERÁN quedar fuera.
+  DEBERÁ ofrecer arriba un solo principal, «Aceptar los N», que las acepta y
+  se detiene en la primera que falle. Una propuesta es segura si NO está en
+  ámbar, NO pide elegir y NO lleva un aviso que leer:
+  - en exámenes, NO tiene más de un candidato;
+  - en CIE-10, tiene un solo código y ninguno ya registrado;
+  - en la receta, NO tiene alergia de la familia ni presentación por
+    elegir, y NO le faltan días ni cantidad;
+  - en la ficha, NO es una alergia sin su medicamento del CNMB.
+
+  La receta las comprueba todas en una sola llamada al servidor; las demás,
+  una tras otra.
 
 ---
 

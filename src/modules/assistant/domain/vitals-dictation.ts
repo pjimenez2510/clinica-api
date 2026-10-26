@@ -401,8 +401,12 @@ function centimetresAfter(
 ): number | undefined {
   for (let next = at + 1; next <= at + 3; next++) {
     const token = body[next];
-    if (token?.kind === 'number')
-      return next > at + 1 ? token.value : undefined;
+    if (token?.kind === 'number') {
+      // Two figures («1 con 5» is 1,05 or 1,5), and not another sign's («1 y 86 de cintura»).
+      const after = body[next + 1];
+      const anothers = after?.kind === 'word' && after.text === 'de';
+      return next > at + 1 && token.value >= 10 && !anothers ? token.value : undefined; // prettier-ignore
+    }
     if (token?.kind !== 'word' || !METRES_JOINERS.has(token.text))
       return undefined;
   }

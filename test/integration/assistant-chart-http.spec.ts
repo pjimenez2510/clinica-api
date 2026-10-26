@@ -246,7 +246,6 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
   });
 
   it('AS-510 another draft writes nothing the chart has or this attention accepted; one said anew is written', async () => {
-    const chartRows = () => prisma.aiSuggestion.count({ where: { encounterId, kind: { startsWith: 'chart-' } } }); // prettier-ignore
     // A draft is of the stretch said so far (AS-086): each one, a sentence more.
     let at = 18_500;
     const say = (text: string) => prisma.transcriptSegment.create({ data: { encounterId, startMs: at, endMs: (at += 3_000) - 500, text, createdAt: new Date() } }); // prettier-ignore
@@ -265,17 +264,18 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
     const recorded = await request(app.getHttpServer()).post(`/api/v1/patients/${patientId}/history`).set(as(doctor.token)).send({ kind: 'FAMILY', description: 'HTA en control', relative: 'Madre' }).expect(201); // prettier-ignore
     await decide(third.proposals[1]!.id, 'accept', { recordId: (recorded.body as { id: string }).id }).expect(200); // prettier-ignore
 
-    const before = await chartRows();
+    const heldRows = () => prisma.aiSuggestion.count({ where: { encounterId, kind: { startsWith: 'chart-' }, status: 'PROPOSED', proposal: { path: ['held'], equals: true } } }); // prettier-ignore
+    expect(await heldRows()).toBe(0);
     await say('Tiene la garganta enrojecida.');
     const again = await proposed();
     expect(again.proposals).toEqual([]);
-    expect(await chartRows()).toBe(before);
+    // Written, so this reading is the current one, and marked: never shown nor counted.
+    expect(await heldRows()).toBe(2);
 
-    // Positive control: what is said anew in the same attention is written and shown.
+    // Positive control: what is said anew in the same attention is shown.
     await say('Y yo soy diabética desde hace años.');
     const said = await proposed();
     expect(said.proposals.map((each) => each.text)).toEqual(['Diabetes mellitus']); // prettier-ignore
-    expect(await chartRows()).toBe(before + 1);
   });
 
   it('AS-497 an allergy only asked about is proposed in ámbar, and links only with the physician’s confirmation', async () => {

@@ -144,7 +144,18 @@ const POSITION_WORDS: Readonly<Record<HeightPosition, RegExp>> = {
  * AS-509. A one or a two of metres, then «con», «y» or «metro(s)» before the
  * centimetres: «1 con 40», «uno y cuarenta», «un metro cuarenta».
  */
-const METRES_THEN = /(^|[^\p{L}\d])(1|2|uno|un|una|dos)\s+(?:(?:metros?|m)(?:\s+(?:con|y))?|con|y)\s+(?=\S)/iu; // prettier-ignore
+const METRES_THEN = /(^|[^\p{L}\d])(1|2|uno|un|una|dos)\s+(?:(?:metros?|m)(?:\s+(?:con|y))?|con|y)\s+(?=\d{2}(?!\d)|diez|once|doce|trece|catorce|quince|dieci|veint|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)/iu; // prettier-ignore
+
+/**
+ * AS-509 (revisión clínica G2, D-286 §5). Metres joined to their centimetres
+ * only for the patient's own height: never in a phrase that names a relative
+ * («su mamá mide uno cincuenta», the parents' height a paediatric preparation
+ * asks), nor where the centimetres are another sign's («1 y 86 de cintura»).
+ */
+const RELATIVE = /(^|[^\p{L}])(mam[aá]|pap[aá]|madre|padre|herman[oa]s?|abuel[oa]s?|t[ií][oa]s?|hij[oa]s?|espos[oa]|prim[oa]s?|pareja)($|[^\p{L}])/iu; // prettier-ignore
+const ANOTHER_SIGN = /(\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)\s+de\s+(cintura|cadera|per[ií]metro|abdom|cef[aá]lic|brazo|cuello)/iu; // prettier-ignore
+const ownHeight = (phrase: string) =>
+  !RELATIVE.test(phrase) && !ANOTHER_SIGN.test(phrase);
 
 /**
  * AS-247. The numbers a phrase says, and, for the field they are read for,
@@ -169,14 +180,17 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
       if (!next) return;
       for (const joined of joinedNumbers(number.value, next.value)) {
         const metres = joined < 3;
-        if (metres ? field === 'heightCm' : TENTHS.has(field))
+        if (
+          metres ? field === 'heightCm' && ownHeight(phrase) : TENTHS.has(field)
+        )
+          // prettier-ignore
           said.push(joined);
       }
     });
   }
   // AS-509. «Talla 1 con 40», «1 y 40», «un metro cuarenta»: the metres and
   // their centimetres with one of these words between, only for a height.
-  if (field === 'heightCm' && METRES_THEN.test(phrase)) {
+  if (field === 'heightCm' && METRES_THEN.test(phrase) && ownHeight(phrase)) {
     for (const run of spokenNumberRuns(
       phrase.replace(new RegExp(METRES_THEN, 'giu'), '$1$2 '),
     )) {

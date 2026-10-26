@@ -28,6 +28,8 @@ const chartProposalSchema = z.object({
   relative: z.string().nullable(),
   /** AS-264. «Sin alergias» with an active allergy on the chart: not recorded as is. */
   conflict: z.enum(['active-allergy']).nullable(),
+  /** AS-292. The chart already has it in these words: not recorded as new. */
+  alreadyAs: z.string().nullable(),
   /** AS-497. In ámbar, and why; null when the rule backs it. Accepting it asks `confirmed: true`. */
   doubt: z.enum(CHART_DOUBTS).nullable(),
   /** AS-497. Denied or ruled out in its line («¿…penicilina? No.»): seen, never accepted. */

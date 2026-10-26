@@ -662,7 +662,9 @@ describe('AS-509 a height said in metres with a word between: «1 con 40»', () 
     expect(saidIn('talla 1 y 40', 'heightCm')).toContain(1.4);
     expect(saidIn('talla un metro cuarenta', 'heightCm')).toContain(1.4);
     expect(saidIn('talla un metro con cuarenta', 'heightCm')).toContain(1.4);
-    expect(saidIn('mide 1 con 5', 'heightCm')).toContain(1.05);
+    // «1 con 5» is 1,05 or 1,5: neither is said for sure (revisión clínica I1).
+    expect(saidIn('mide 1 con 5', 'heightCm')).not.toContain(1.05);
+    expect(saidIn('mide 1 con 5', 'heightCm')).not.toContain(1.5);
     expect(saidIn('talla 1,40', 'heightCm')).toContain(1.4);
     expect(saidIn('talla 1.40', 'heightCm')).toContain(1.4);
     // Never for another reading, and never across other words.
@@ -688,10 +690,32 @@ describe('AS-509 a height said in metres with a word between: «1 con 40»', () 
     expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(140); // prettier-ignore
   });
 
-  it('AS-509 «1 con 5» is 105', () => {
-    const lines = [{ startMs: 0, endMs: 3_000, text: 'Talla 1 con 5.' }];
-    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(105); // prettier-ignore
+  it('AS-509 positive control: a height with another sign after it in its own words is still the height', () => {
+    const lines = [{ startMs: 0, endMs: 3_000, text: 'Talla 1 con 58, y pesa 60 kilos.' }]; // prettier-ignore
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(158); // prettier-ignore
+    expect(saidIn('Talla 1 con 58, perímetro de cintura 80', 'heightCm')).toContain(1.58); // prettier-ignore
   });
+
+  it('AS-509 «1 con 5» is no height: 1,05 and 1,5 sound alike', () => {
+    const lines = [{ startMs: 0, endMs: 3_000, text: 'Talla 1 con 5.' }];
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm).toBeUndefined(); // prettier-ignore
+  });
+
+  it.each([
+    'El hermano mide 1 con 70.',
+    'Su papá mide un metro setenta.',
+    'La mamá mide 1 y 50, y ella pesa 56.',
+    'La talla de la mamá 1 con 50.',
+    'Su mamá mide uno cincuenta.',
+    'Talla 1 y 86 de cintura.',
+  ])(
+    'AS-509 D-286 §5 «%s» proposes no height: another person’s, or another sign’s number',
+    (text) => {
+      // prettier-ignore
+      const lines = [{ startMs: 0, endMs: 3_000, text }];
+      expect(readPreparationByRules(sentencesOf(lines)).values.heightCm).toBeUndefined(); // prettier-ignore
+    },
+  );
 
   it('AS-509 the assistant quoting «talla 1 con 40» as 1.4 metres is backed', () => {
     const proposal = readPreparationAnswer({

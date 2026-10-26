@@ -422,3 +422,33 @@ describe('ChartProposalService — what is in ámbar and what is denied (AS-497)
     expect(sure.suggestions.raw.accept).toHaveBeenCalledOnce();
   });
 });
+
+describe('ChartProposalService — what the chart has or this attention accepted (AS-510)', () => {
+  /** Two readings: the first hears both; the second, only «sin alergias». */
+  function twoReadings(): LlmClient {
+    const answers = [
+      { value: ANSWER, runId: 'run-1' },
+      { value: { ...ANSWER, history: [] }, runId: 'run-2' },
+    ];
+    return {
+      generate<Shape extends z.ZodType>() {
+        const { value, runId } = answers.shift()!;
+        return Promise.resolve({ value, provider: 'fake', model: 'fake', requestId: 'r', runId } as LlmAnswer<z.infer<Shape>>); // prettier-ignore
+      },
+    };
+  }
+
+  it('AS-510 (revisión clínica I3) a reading that only brings what was accepted is written held, and still replaces the one before', async () => {
+    const { service, suggestions } = build({ llm: twoReadings(), records: { mine: record() } }); // prettier-ignore
+    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const accepted = await service.accept({ encounterId: 'enc-1', suggestionId: 'sug-1', recordId: 'mine' }, doctor); // prettier-ignore
+    // Control: the mother's hypertension is still offered.
+    expect(accepted.proposals.map((each) => each.text)).toEqual(['Hipertensión arterial · Madre']); // prettier-ignore
+
+    const count = await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+
+    expect(count).toBe(1);
+    expect(suggestions.proposed.at(-1)).toMatchObject({ aiRunId: 'run-2', kind: 'chart-no-allergy', proposal: expect.objectContaining({ held: true }) }); // prettier-ignore
+    expect((await service.overview('enc-1', doctor)).proposals).toEqual([]);
+  });
+});

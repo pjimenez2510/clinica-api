@@ -805,6 +805,8 @@ export type ChartProposalView = Unrated<ChartProposal> & {
   quote: string;
   /** AS-264. Why it cannot be recorded as it is. */
   conflict: 'active-allergy' | null;
+  /** AS-292. The chart's own words for it, when the chart has it said otherwise. */
+  alreadyAs: string | null;
   /** AS-497. In ámbar, and why; null when the rule backs it. */
   doubt: ChartDoubt | null;
   /** AS-497. Denied or ruled out in its line: seen, never recorded. */
@@ -856,10 +858,14 @@ function sameDisease(
 }
 
 /**
- * AS-510 (AS-263, AS-292). What a reading need not propose: the chart has it
- * —the standing «sin alergias», the same allergy, the same entry or the same
- * disease of the same relative— or it was accepted in this attention, known
- * by the words it was proposed with, however it was then recorded.
+ * AS-510 (AS-263). What a reading need not propose: what the chart has in
+ * the same words —the standing «sin alergias», the same allergy, the same
+ * entry of the same relative—, or a «sin alergias» or a history entry
+ * accepted in this attention as it was proposed, however it was then
+ * recorded. Only the same words: «Hepatitis C» is not the chart's
+ * «Hepatitis B» (revisión G1), and the same disease in other words is shown
+ * with «Ya consta como» (AS-292). An allergy is weighed against the chart
+ * alone: one recorded otherwise is not the one said (revisión clínica M1).
  */
 export function heldAlready(proposal: ChartProposal, chart: ChartNow): boolean {
   const accepted = (chart.accepted ?? []).filter((each) => each.kind === proposal.kind); // prettier-ignore
@@ -867,10 +873,10 @@ export function heldAlready(proposal: ChartProposal, chart: ChartNow): boolean {
     case 'chart-no-allergy':
       return chart.absence || accepted.length > 0;
     case 'chart-allergy':
-      return [...chart.allergies, ...accepted.map((each) => (each as typeof proposal).substance)].some((substance) => sameText(substance, proposal.substance)); // prettier-ignore
+      return chart.allergies.some((substance) => sameText(substance, proposal.substance)); // prettier-ignore
     case 'chart-history': {
       const entries: ChartHistoryEntry[] = [...chart.history, ...accepted.map((each) => { const said = each as typeof proposal; return { kind: said.history, description: said.description, relative: said.relative }; })]; // prettier-ignore
-      return entries.some((entry) => (entry.kind === proposal.history && sameText(entry.description, proposal.description) && sameText(entry.relative ?? '', proposal.relative ?? '')) || sameDisease(entry, proposal)); // prettier-ignore
+      return entries.some((entry) => entry.kind === proposal.history && sameText(entry.description, proposal.description) && sameText(entry.relative ?? '', proposal.relative ?? '')); // prettier-ignore
     }
   }
 }
@@ -897,11 +903,12 @@ export function shownChart(
       proposal.kind === 'chart-no-allergy' && chart.allergies.length > 0 ? 'active-allergy' : null; // prettier-ignore
     const said = spokenIn(proposal, transcript);
     if (said === '') return [];
+    const alreadyAs = proposal.kind === 'chart-history' ? chart.history.find((entry) => sameDisease(entry, proposal)) : undefined; // prettier-ignore
     // AS-497. Readings before it carry none of these: sure, and registrable.
     const doubt = CHART_DOUBTS.find((known) => known === proposal.doubt) ?? null; // prettier-ignore
     const withdrawn = proposal.withdrawn === true;
     const registrable = !withdrawn && !(proposal.kind === 'chart-no-allergy' && proposal.registrable === false); // prettier-ignore
-    return [{ ...proposal, id: each.id, quote: sentenceOf(proposal, said), conflict, doubt, withdrawn, registrable }]; // prettier-ignore
+    return [{ ...proposal, id: each.id, quote: sentenceOf(proposal, said), conflict, alreadyAs: alreadyAs ? chartRecordText({ kind: 'history', description: alreadyAs.description, relative: alreadyAs.relative }) : null, doubt, withdrawn, registrable }]; // prettier-ignore
   });
   // P5 (clinical review G1). An allergy said and not yet decided, of this
   // reading or an earlier one, and «sin alergias» is never offered beside it;
