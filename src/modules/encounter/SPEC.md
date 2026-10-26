@@ -661,6 +661,17 @@ otra; con otra enfermedad, sí.
 
 **Cubre:** EN-288, EN-289. **Solo servidor:** EN-288. **Solo interfaz:** EN-289.
 
+### H21 — La vista de atención según su especificación _(P1, 26-10-2026)_
+
+`planes/feat-atencion-ui-comun.md`, sobre `clinica-docs/diseno/vista-atencion.md`
+(§3 a §8 y §12). Solo cambia cómo se ve y cómo se usa: ninguna acción cambia lo
+que hace. **Prueba independiente:** con una atención abierta, cada pestaña
+tiene a lo sumo un botón principal; las propuestas del asistente se ven igual
+en Nota y Diagnósticos; la barra de cierre dice qué falta para firmar y lleva a
+cada pendiente; las pestañas van en cuatro grupos con su estado en palabras.
+
+**Cubre:** EN-290 a EN-298. **Solo interfaz:** EN-290 a EN-298.
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5252,6 +5263,59 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > La API ya no duplica (EN-288); esto evita la carrera y el ruido de
   > peticiones que acaban en 404.
 
+## 36. La vista de atención, según su especificación (diseno/vista-atencion.md)
+
+- **EN-290** — Todo estado de la vista de atención DEBERÁ mostrarse como una
+  insignia (`Badge`) sin cursor de mano ni acción al tocarla, con la variante
+  del tema que le corresponde: `success` (Emitida, Firmada, Aceptado), `info`
+  (Pedido, En proceso), `warning` (Borrador, Sin emitir, Falta), `secondary`
+  (contexto: alergias, antecedentes, «Con asistente») y `proposal` (Propuesta,
+  Sugerido: contorno del color de marca).
+- **EN-291** — MIENTRAS el asistente tenga propuestas por decidir en una
+  pestaña, la pestaña DEBERÁ mostrar arriba un resumen (`Alert`) con cuántas
+  propone y cuántas van aceptadas, un botón de contorno «Aceptar todas (n)»
+  —o «Aceptar las n»— cuyo número DEBERÁ coincidir con las propuestas que se
+  pueden aceptar tal cual, y cada propuesta DEBERÁ llevar la insignia
+  «Propuesta», un «Descartar» de texto (ghost) y un «Aceptar» de contorno; SI
+  no queda ninguna por decidir, el resumen DEBERÁ reducirse a una línea.
+  > La X roja para descartar y el relleno en «Aceptar las n» competían con la
+  > acción que cierra la pestaña (§3 de la especificación).
+- **EN-292** — La vista de atención NO DEBERÁ mostrar más de un botón de
+  variante `default` a la vez; «Terminar y firmar» DEBERÁ ser `default` solo en
+  las pestañas sin acción principal propia, y de contorno en Nota, Diagnósticos,
+  Receta y Exámenes.
+- **EN-293** — MIENTRAS la atención esté en curso y quien la ve pueda firmar, la
+  barra de cierre DEBERÁ quedar fija al pie y decir «Faltan N para firmar:» con
+  cada pendiente como enlace a su pestaña; los avisos que no bloquean (una orden
+  de exámenes en borrador sin emitir) DEBERÁN ir en una segunda línea con «Ir».
+- **EN-294** — Las pestañas de la atención DEBERÁN ir en cuatro grupos con su
+  rótulo —Antecedentes, Consulta, Indicaciones, Cierre— y cada pestaña con
+  algo que decir DEBERÁ llevar su estado en palabras en una insignia pequeña
+  (✓, Por aceptar, Falta, Borrador, Emitida…); NO DEBERÁ haber puntos de color
+  sin texto.
+- **EN-295** — El encabezado de la atención DEBERÁ reunir Suspender,
+  Interrumpir y Anular en un menú «Más acciones» (botón de solo icono con su
+  nombre accesible), cada opción con una línea que dice qué hace; Interrumpir y
+  Anular DEBERÁN ser opciones destructivas que piden confirmación con su
+  motivo. Cada antecedente DEBERÁ aparecer una sola vez en el encabezado.
+- **EN-296** — En la pestaña Nota, cada sección propuesta DEBERÁ llevar en su
+  fila de título la insignia «Propuesta» y, a la derecha, «Descartar» (ghost) y
+  «Aceptar» (contorno); el pie de la nota DEBERÁ decir «Para firmar la nota
+  falta:» con la lista de lo que falta, cada punto con su enlace, y «Firmar
+  nota» DEBERÁ ser el único botón principal de la pestaña, deshabilitado con
+  su porqué mientras falte algo.
+- **EN-297** — En la pestaña Diagnósticos, el tipo de atención DEBERÁ decirse
+  con sus rótulos («Tipo de atención: Morbilidad · Consulta: Subsecuente»);
+  SI falta el diagnóstico principal, DEBERÁ decirlo un aviso (`Alert`) de tono
+  `warning`; y la propuesta DEBERÁ ofrecer los códigos candidatos como opciones
+  excluyentes (`RadioGroup`) con el sugerido marcado «Sugerido».
+- **EN-298** — La pestaña Signos DEBERÁ agrupar los valores en «Signos
+  vitales» y «Antropometría», cada uno en una tarjeta pequeña con el rótulo
+  arriba y el valor con su unidad, y un valor fuera de rango DEBERÁ decir por
+  qué en palabras; la pestaña Evolución DEBERÁ abrir con todas las medidas
+  elegidas («Todas (n)»), y una medida con un solo punto DEBERÁ decir que la
+  línea aparece desde la segunda medición.
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -5648,6 +5712,7 @@ prueba o el CI falla**.
 | EN-157, EN-158 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna |
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
+| EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
 verificador calculado, y los diagnósticos de prueba son códigos CIE-10 reales
