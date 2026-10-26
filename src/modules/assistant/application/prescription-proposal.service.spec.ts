@@ -921,6 +921,19 @@ describe('PrescriptionProposalService — revisión clínica del 24-10-2026 (AS-
     expect(line!.options[0]).toMatchObject({ medicine: { conceptId: 'c-los' }, fields: { concentration: null }, presentationGap: null }); // prettier-ignore
   });
 
+  it('AS-486 «Amlodipino» found only inside a combination is still offered as «Amlodipina», one letter away', async () => {
+    const text =
+      'Amlodipino 5 mg, una tableta una vez al día de forma continua.';
+    const combination = tablet('c-telmi', 'Telmisartán + amlodipino');
+    const amlodipina = tablet('c-amlo', 'Amlodipina');
+    const { service } = build({ reader: plan(text), prescribingReader: prescribing({ searchCnmb: () => Promise.resolve([combination]), nearCnmb: (word) => Promise.resolve(/^amlodipino$/i.test(word) ? [amlodipina] : []) }), llm: model({ lines: [heardLine('Amlodipino', text)], choices: [] }).client }); // prettier-ignore
+
+    const [line] = (await service.read('enc-1', requester())).lines;
+
+    expect(line!.options.map((each) => each.medicine.conceptId)).toEqual(['c-amlo']); // prettier-ignore
+    expect(line!.doubt).toMatchObject({ heard: 'Amlodipino' });
+  });
+
   it('AS-486 G4 more candidates one letter away than can be shown: none, the physician chooses in the cuadro', async () => {
     const text = 'Insulna 10 unidades en la noche.';
     const many = ['a', 'b', 'c', 'd'].map((each) => tablet(`c-${each}`, `Candidato ${each}`)); // prettier-ignore
