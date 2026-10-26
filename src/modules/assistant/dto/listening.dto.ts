@@ -39,6 +39,14 @@ const listeningSchema = z.object({
       speaker: z.enum(['PROFESSIONAL', 'PATIENT']).nullable().optional(),
       /** AS-317. `PROFESSIONAL` once corrected by hand. */
       speakerSource: z.enum(['MODEL', 'PROFESSIONAL']).nullable().optional(),
+      /**
+       * AS-529. Who was listening when it was heard —whose voiceprint labels
+       * it «PROFESSIONAL»—, by name; null on lines kept before it was known.
+       */
+      heardBy: z
+        .object({ firstName: z.string(), lastName: z.string() })
+        .nullable()
+        .optional(),
     }),
   ),
   /** AS-167. The patient has the authorization to record standing. */

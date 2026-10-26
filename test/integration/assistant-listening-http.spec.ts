@@ -465,8 +465,10 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
         capturing: false,
       });
       expect(body.segments).toEqual([
-        { startMs: 0, endMs: SENTENCES[1], text: 'Frase que empieza en 0.', speaker: null, speakerSource: null }, // prettier-ignore
+        { startMs: 0, endMs: SENTENCES[1], text: 'Frase que empieza en 0.', speaker: null, speakerSource: null, heardBy: { firstName: 'Luis', lastName: 'Mora' } }, // prettier-ignore
       ]);
+      // AS-529. Kept, through the channel, as heard by the doctor listening.
+      expect(await prisma.transcriptSegment.findMany({ where: { encounterId }, select: { heardBy: true } })).toEqual([{ heardBy: doctor.userId }]); // prettier-ignore
       expect(
         await prisma.accessAudit.count({ where: { resourceType: 'assistant_listening', resourceId: encounterId, action: 'READ' } }), // prettier-ignore
       ).toBe(1);
@@ -653,6 +655,38 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       ).toEqual([{ speaker: 'PATIENT' }, { speaker: 'PATIENT' }]);
       const body = (await request(app.getHttpServer()).get(url(encounterId)).set('Authorization', `Bearer ${doctor.token}`).expect(200)).body as { segments: unknown[] }; // prettier-ignore
       expect(body.segments).toHaveLength(1);
+    });
+  });
+
+  describe('quién escuchaba cada línea (AS-529)', () => {
+    const read = (path: string, token: string) =>
+      request(app.getHttpServer())
+        .get(`/api/v1/encounters/${encounterId}/assistant/${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200)
+        .then((response) => (response.body as { segments: { text: string; heardBy?: unknown }[] }).segments.map((s) => [s.text, s.heardBy])); // prettier-ignore
+
+    it('AS-529 each line says who was listening when it was heard, never who reads it', async () => {
+      await prisma.user.update({ where: { id: doctor.userId }, data: { firstName: 'Pablo Andrés', lastName: 'Jiménez Pérez' } }); // prettier-ignore
+      const nurse = await prisma.user.update({ where: { email: 'enfermeria@clinica.ec' }, data: { firstName: 'Carmen', lastName: 'Vega Ruiz' } }); // prettier-ignore
+      const line = (scope: 'CONSULTATION' | 'PREPARATION', startMs: number, text: string, heardBy: string) =>
+        ({ encounterId, scope, startMs, endMs: startMs + 900, text, speaker: 'PROFESSIONAL', speakerSource: 'MODEL', heardBy, createdAt: new Date() }); // prettier-ignore
+      await prisma.transcriptSegment.createMany({
+        data: [
+          line('CONSULTATION', 0, '¿Desde cuándo?', doctor.userId),
+          // The preparation, begun by the nurse and taken over by the doctor.
+          line('PREPARATION', 0, 'Le tomo la presión.', nurse.id),
+          line('PREPARATION', 1_000, 'Ahora la talla.', doctor.userId),
+        ],
+      });
+
+      // Positive control: the doctor reads the line they heard, by their name.
+      expect(await read('listening', doctor.token)).toEqual([['¿Desde cuándo?', { firstName: 'Pablo Andrés', lastName: 'Jiménez Pérez' }]]); // prettier-ignore
+      // The nurse reads the preparation: each line its listener, not her.
+      expect(await read('preparation-listening', nurseToken)).toEqual([
+        ['Le tomo la presión.', { firstName: 'Carmen', lastName: 'Vega Ruiz' }],
+        ['Ahora la talla.', { firstName: 'Pablo Andrés', lastName: 'Jiménez Pérez' }], // prettier-ignore
+      ]);
     });
   });
 });

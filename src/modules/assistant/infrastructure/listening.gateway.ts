@@ -104,7 +104,7 @@ interface Connection {
  * Messages in: `hello {ticket}`, then `start {device}`, `pause`, `stop`, and
  * binary frames of a 4-byte offset (little endian) and PCM16 at 16 kHz. Out:
  * `ready {offsetMs, state}`, `listening {offsetMs}`, `paused {offsetMs,
- * reason?}`, `stopped {offsetMs}`, `segment {startMs, endMs, text}`,
+ * reason?}`, `stopped {offsetMs}`, `segment {startMs, endMs, text, speaker?, heardBy}`,
  * `taken-over`, and `error {code}`. Audio is binary and everything else short
  * JSON, which keeps the frames out of any text path that might log them; a
  * frame lives here for one function call (AS-053).

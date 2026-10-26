@@ -595,9 +595,9 @@ versión; la voz del paciente se compara en memoria en `clinica-ai` y no sale
 de allí. Sin huella o con el interruptor apagado, la escucha es la de hoy.
 **Prueba independiente:** con el modo de demostración, `medico@` graba «Mi
 voz» desde el audio de prueba, enciende el interruptor y en la escucha cada
-línea lleva «Profesional» o «Paciente»; con el interruptor apagado, las líneas
+línea lleva su nombre corto («A. Torres») o «Paciente»; con el interruptor apagado, las líneas
 salen como hoy; al borrar la voz, la fila no existe.
-**Cubre:** AS-310 a AS-323.
+**Cubre:** AS-310 a AS-323 y AS-529.
 **Solo servidor:** AS-312 (el borrado sin rastro), AS-316 (la base sólo deja
 cambiar la etiqueta), AS-319 (ningún vector de la escucha sale de `clinica-ai`)
 y AS-323 (la medición, fuera del verify). La pantalla los ve como AS-320 y
@@ -3499,12 +3499,26 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   AS-311 tal cual; y SI el servicio no puede distinguir voces, ENTONCES el
   motivo. Con la web de los recorridos (AS-061), graba el audio de prueba en
   lugar del micrófono.
-- **AS-321** _(solo interfaz)_ — En la escucha de la consulta y de la
-  preparación, cada línea con etiqueta DEBERÁ empezar con **«Profesional»** o
-  **«Paciente»**, cambiar cuando llegue una corrección y, con un toque,
-  cambiarse por AS-317; una línea sin etiqueta DEBERÁ verse como hoy; y el
-  motivo de AS-318 DEBERÁ decirse una vez («No se pudo distinguir las voces:
-  …»).
+- **AS-321** _(solo interfaz; enmendado por `fix/escucha-etiquetas-nombre`,
+  autor 26-10-2026)_ — En la escucha de la consulta y de la preparación —la
+  línea de lo último oído y la hoja «Ver todo»—, cada línea con etiqueta
+  DEBERÁ empezar con el **nombre corto de quien escuchaba cuando se oyó**
+  (AS-529: inicial del nombre y primer apellido, «P. Jiménez»; nunca el de
+  quien mira) o con **«Paciente»**, cada una con su color fijo (el
+  profesional en el de marca, el paciente en un neutro); DEBERÁ cambiar
+  cuando llegue una corrección y, con un toque, cambiarse por AS-317,
+  diciendo al lector «Pulse si esto lo dijo P. Jiménez» o «… el paciente».
+  SI la línea no sabe quién escuchaba (guardada antes de AS-529), ENTONCES
+  DEBERÁ decir «Profesional». Una línea sin etiqueta DEBERÁ verse como hoy; y
+  el motivo de AS-318 DEBERÁ decirse una vez («No se pudo distinguir las
+  voces: …»).
+- **AS-529** — CUANDO se guarde una línea de la escucha de la consulta o de
+  la preparación, DEBERÁ guardarse con la cuenta que escuchaba al oírla —la
+  de la huella que la etiqueta, AS-313—, también si otra persona tomó la
+  escucha después (AS-244), y NO DEBERÁ cambiarse nunca; CUANDO se lea
+  (AS-056, AS-243) o llegue por el canal, cada línea DEBERÁ traer su nombre y
+  apellidos (`heardBy`), nunca el identificador de la cuenta ni el de quien
+  la lee.
 - **AS-322** _(pendiente, tras `fix/ia-carmen`)_ — La lectura de la
   preparación (AS-250), el borrador (AS-086) y las preguntas (AS-119)
   DEBERÁN usar la etiqueta de la línea cuando exista, y deducir quién habla
