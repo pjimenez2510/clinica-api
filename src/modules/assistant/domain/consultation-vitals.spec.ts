@@ -1108,3 +1108,13 @@ describe('AS-514 quinta ronda, en la consulta', () => {
     expect(repeated.values).not.toHaveProperty('temperatureC');
   });
 });
+
+describe('AS-514 séptima ronda, en la consulta', () => {
+  it('AS-514 AS-434 una cita que pasa de lo de ahora a lo de antes sigue siendo duda', () => {
+    const proposal = readOf(
+      [['nursing', 'Temperatura treinta y ocho.'], ['physician', 'Temperatura treinta y siete, en la casa no tenía fiebre.', { voice: true }]], // prettier-ignore
+      [value('temperatureC', 'L1', 'Temperatura treinta y ocho', 38), value('temperatureC', 'L2', 'Temperatura treinta y siete en la casa', 37)], // prettier-ignore
+    );
+    expect(proposal.values).not.toHaveProperty('temperatureC');
+  });
+});

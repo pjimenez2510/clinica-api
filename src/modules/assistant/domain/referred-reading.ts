@@ -22,8 +22,8 @@ const ELSEWHERE: readonly RegExp[] = [
   // Taken there; «es de urgencias», «viene de urgencias» and «eso es seguro»
   // are of now (cuarta ronda).
   // «Acude por emergencia», «llega a urgencias» are how a visit of now opens.
-  /\b(?:en|la de|el de|era de|fue de|cuando llego a) (?:la |el )?(?:emergencia|emergencias|urgencia|urgencias)\b/,
-  /\b(?:presion|tension|temperatura|pulso|saturacion|peso|glucosa|glicemia) de (?:emergencia|urgencias?)\b/,
+  /\b(?:en|la de|el de|era de|fue de|llego a|al llegar a|lo llevaron a|la llevaron a) (?:la |el )?(?:emergencia|emergencias|urgencia|urgencias)\b/u,
+  /\b(?:presion|tension|temperatura|pulso|saturacion|peso|glucosa|glicemia) (?:de|por) (?:la )?(?:emergencia|urgencias?)\b/,
   /\b(?:del|el|al|en el) seguro\b/,
   // «Desde ayer», like «desde hace 3 días», is how long a complaint lasts.
   /\b(?<!desde )(?<!desde la )(?:anoche|ayer|antier|anteayer|madrugada)\b/,

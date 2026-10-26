@@ -5005,8 +5005,7 @@ la cantidad a dispensar la escribe siempre el médico._
   - cuando dice una marca de lugar o de tiempo —«en la casa», «domicilio»,
     «farmacia», «centro de salud», «centro médico», «subcentro»,
     «dispensario», «hospital», «el seguro», «IESS», «en emergencia»,
-    «en urgencias», «la de emergencia», «cuando llegó a emergencia», la presión «de
-    emergencia», «otra clínica», «en el trabajo», «en el colegio», «en la
+    «en urgencias», «la de emergencia», «llegó a emergencia», «lo llevaron a urgencias», la presión «de» o «por emergencia», «otra clínica», «en el trabajo», «en el colegio», «en la
     ambulancia», «médico particular», «anoche», «ayer», «antier»,
     «madrugada», «esta mañana», «esta tarde», «en la noche», «hoy
     temprano», «más temprano», un día de la semana, «en» un mes, «el fin de

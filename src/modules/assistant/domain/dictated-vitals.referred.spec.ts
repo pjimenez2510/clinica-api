@@ -278,3 +278,14 @@ describe('AS-514 sexta ronda', () => {
     expect(readDictatedVitals(said).signs).toEqual(signs);
   });
 });
+
+describe('AS-514 séptima ronda', () => {
+  it.each([
+    'Llegó a emergencia con presión ciento ochenta sobre cien.',
+    'Al llegar a emergencia tenía presión ciento ochenta sobre cien.',
+    'Lo llevaron a urgencias con temperatura de cuarenta.',
+    'Le tomaron la presión por emergencia, ciento ochenta sobre cien.',
+  ])('AS-514 «%s» no propone el valor de emergencia', (said) => {
+    expect(readDictatedVitals(said).signs).toEqual({});
+  });
+});

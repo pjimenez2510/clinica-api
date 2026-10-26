@@ -300,7 +300,9 @@ export function readConsultationAnswer(input: {
   // time it is (sexta ronda).
   const quotedBefore = (each: AnsweredValue, at: number) => {
     const found = wordsAt(lines[at]!.text, each.quote);
-    return found.length > 0 && found.every(([from, to]) => referredBetween(stretches[at]!, from, to)); // prettier-ignore
+    // Of before only if every word of it is (séptima ronda): «Temperatura
+    // 37, en la casa…» quoted whole is still of now.
+    return found.length > 0 && found.every((spans) => spans.every(([from, to]) => referredBetween(stretches[at]!, from, to))); // prettier-ignore
   };
   const out = lines.map((line, at) => {
     const role = roles[at] ?? null;
@@ -355,14 +357,14 @@ export function readConsultationAnswer(input: {
   return voiced(unclearIfEmpty(disputed(retracted(chosen, next.retracted), leftOut), before), lines, roles); // prettier-ignore
 }
 
-/** Where the words of `quote` are said in `text`, by offsets in `text`, folded and without punctuation. */
-function wordsAt(text: string, quote: string): [number, number][] {
+/** Each place the words of `quote` are said in `text`: their offsets in `text`, matched folded and without punctuation. */
+function wordsAt(text: string, quote: string): [number, number][][] {
   const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((word) => ({ word: foldText(word[0].toLowerCase()), from: word.index, to: word.index + word[0].length })); // prettier-ignore
   const wanted = [...quote.matchAll(/[\p{L}\p{N}]+/gu)].map((word) => foldText(word[0].toLowerCase())); // prettier-ignore
   if (wanted.length === 0) return [];
-  const found: [number, number][] = [];
+  const found: [number, number][][] = [];
   for (let start = 0; start + wanted.length <= words.length; start++) {
-    if (wanted.every((word, at) => words[start + at]!.word === word)) found.push([words[start]!.from, words[start + wanted.length - 1]!.to]); // prettier-ignore
+    if (wanted.every((word, at) => words[start + at]!.word === word)) found.push(words.slice(start, start + wanted.length).map((each): [number, number] => [each.from, each.to])); // prettier-ignore
   }
   return found;
 }
