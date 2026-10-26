@@ -59,6 +59,11 @@ describe('AS-247 saidIn: the numbers a phrase says', () => {
     );
   });
 
+  it('AS-247 reads «36 y media» in figures as 36.5, as it reads it in words', () => {
+    expect(saidIn('temperatura 36 y media', 'temperatureC')).toContain(36.5);
+    expect(saidIn('Y el termómetro, temperatura 36 y media.')).toContain(36.5);
+  });
+
   it('AS-247 says no number where there is none', () => {
     expect(saidIn('Me duele la espalda')).toEqual([]);
   });

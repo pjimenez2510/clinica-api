@@ -155,6 +155,7 @@ const STAYS_IN_READING = new Set([
   'esta',
   'son',
   'medio',
+  'media',
   'punto',
   'coma',
   'arterial',
@@ -627,7 +628,7 @@ function countsAfter(tokens: Token[], at: number): boolean {
   );
 }
 
-/** «36 y medio», «67 kilos y medio», «37 punto 4», «36 coma 8». */
+/** «36 y medio», «36 y media», «67 kilos y medio», «37 punto 4», «36 coma 8». */
 function withDecimals(tokens: Token[]): Token[] {
   const out: Token[] = [];
 
@@ -645,7 +646,8 @@ function withDecimals(tokens: Token[]): Token[] {
       : 0;
     if (
       wordAt(tokens, at + 1 + unit) === 'y' &&
-      wordAt(tokens, at + 2 + unit) === 'medio'
+      // «36 y media» is said of a temperature as often as «36 y medio».
+      /^medi[oa]$/.test(wordAt(tokens, at + 2 + unit) ?? '')
     ) {
       out.push({
         ...token,
