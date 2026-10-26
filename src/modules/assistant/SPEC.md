@@ -5055,9 +5055,9 @@ la cantidad a dispensar la escribe siempre el médico._
   funcionando después: lo que se oiga luego se guarda como siempre.
 
 - **AS-526** _(solo interfaz)_ — En Parámetros, el panel de cada sede DEBERÁ
-  mostrar a quien tiene `assistant:erase-transcripts` en ella cuántas
-  transcripciones guarda —«N atenciones · M frases»— y «Borrar ahora las
-  transcripciones». Pulsarlo DEBERÁ pedir confirmación diciendo cuántas
+  mostrar a quien tiene `assistant:erase-transcripts` en ella, en
+  «Transcripciones», cuántas guarda —«N atenciones · M frases»— y «Borrar
+  ahora». Pulsarlo DEBERÁ pedir confirmación diciendo cuántas
   frases de cuántas atenciones de esa sede se borran, que quedan la nota
   firmada, las propuestas y las cifras de la evaluación, y que no se puede
   deshacer; tras borrar, DEBERÁ decir cuánto se borró. Sin nada guardado, el
