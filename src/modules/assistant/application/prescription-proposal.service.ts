@@ -246,6 +246,14 @@ export interface ConfirmedLine {
   instructions: string | null;
 }
 
+/** AS-486. The candidates of the search that the sentence writes: the others are not what was said. */
+function written<T extends { display: string }>(
+  candidates: readonly T[],
+  quote: string,
+): T[] {
+  return candidates.filter((each) => chosenIsWritten(each.display, quote));
+}
+
 /**
  * AS-063 to AS-078. The receta the assistant proposes in Receta: the lines
  * the note prescribes, found in the CNMB, checked against the allergies with
@@ -377,7 +385,9 @@ export class PrescriptionProposalService {
       said.map(
         ({ line, doubt }, at) =>
         // One more than offered: more than NEAR_CANDIDATES is no choice to make (G4).
-        candidates[at]!.length > 0 ? Promise.resolve([]) : this.prescribing.nearCnmb(doubt?.heard ?? heardIn(line.quote, line.drug), encounter.clinicalDate, NEAR_CANDIDATES + 1), // prettier-ignore
+        // «Amlodipino» finds only «Telmisartán + amlodipino»: none of it is what was said, so
+        // what is one letter away («Amlodipina») is searched too (26-10-2026).
+        written(candidates[at]!, line.quote).length > 0 ? Promise.resolve([]) : this.prescribing.nearCnmb(doubt?.heard ?? heardIn(line.quote, line.drug), encounter.clinicalDate, NEAR_CANDIDATES + 1), // prettier-ignore
       ),
     );
     const noteWords = noteText(note.sections);
@@ -391,12 +401,12 @@ export class PrescriptionProposalService {
           : null;
       if (!medicine) {
         // AS-486. In ámbar: the candidates to choose from, or the word heard.
-        const found = candidates[at]!.filter((each) => chosenIsWritten(each.display, line.quote)); // prettier-ignore
+        const found = written(candidates[at]!, line.quote);
         // Revisión clínica G4: more near ones than can be shown, none —the
         // physician chooses in the cuadro—; never a cut list.
-        const pool = candidates[at]!.length > 0 ? found : near[at]!.length > NEAR_CANDIDATES ? [] : near[at]!; // prettier-ignore
+        const pool = found.length > 0 ? found : near[at]!.length > NEAR_CANDIDATES ? [] : near[at]!; // prettier-ignore
         const options = pool.slice(0, NEAR_CANDIDATES).map((each) => optionFor(each, line, noteWords)); // prettier-ignore
-        const reason = doubt?.reason ?? (options.length === 0 ? 'not-in-cnmb' : candidates[at]!.length > 0 ? 'choose' : 'misheard'); // prettier-ignore
+        const reason = doubt?.reason ?? (options.length === 0 ? 'not-in-cnmb' : found.length > 0 ? 'choose' : 'misheard'); // prettier-ignore
         return {
           ...unproposed(line, this.demo),
           doubt: { reason, heard: doubt?.heard ?? heardIn(line.quote, line.drug), after: doubt?.after ?? null }, // prettier-ignore
