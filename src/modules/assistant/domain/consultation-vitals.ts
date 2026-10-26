@@ -295,9 +295,12 @@ export function readConsultationAnswer(input: {
   const referred = stretches.map((each) => each.some((stretch) => stretch.referred)); // prettier-ignore
   // AS-514. Whether what the model quoted is itself of before: a sentence
   // can say now and before («Temperatura 37, en la casa tenía 39»).
+  // Matched word by word, folded, so a comma or an accent the model left
+  // out still finds it; said more than once, it is of before only if every
+  // time it is (sexta ronda).
   const quotedBefore = (each: AnsweredValue, at: number) => {
-    const from = foldText(lines[at]!.text.toLowerCase()).indexOf(foldText(each.quote.toLowerCase())); // prettier-ignore
-    return from >= 0 && referredBetween(stretches[at]!, from, from + each.quote.length); // prettier-ignore
+    const found = wordsAt(lines[at]!.text, each.quote);
+    return found.length > 0 && found.every(([from, to]) => referredBetween(stretches[at]!, from, to)); // prettier-ignore
   };
   const out = lines.map((line, at) => {
     const role = roles[at] ?? null;
@@ -350,6 +353,18 @@ export function readConsultationAnswer(input: {
   // nothing measured gives the sign.
   const before = answer.values.filter((each) => each.kind === 'now' && referred[sentenceOf(each, lines, markers)] === true).map((each) => each.field); // prettier-ignore
   return voiced(unclearIfEmpty(disputed(retracted(chosen, next.retracted), leftOut), before), lines, roles); // prettier-ignore
+}
+
+/** Where the words of `quote` are said in `text`, by offsets in `text`, folded and without punctuation. */
+function wordsAt(text: string, quote: string): [number, number][] {
+  const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((word) => ({ word: foldText(word[0].toLowerCase()), from: word.index, to: word.index + word[0].length })); // prettier-ignore
+  const wanted = [...quote.matchAll(/[\p{L}\p{N}]+/gu)].map((word) => foldText(word[0].toLowerCase())); // prettier-ignore
+  if (wanted.length === 0) return [];
+  const found: [number, number][] = [];
+  for (let start = 0; start + wanted.length <= words.length; start++) {
+    if (wanted.every((word, at) => words[start + at]!.word === word)) found.push([words[start]!.from, words[start + wanted.length - 1]!.to]); // prettier-ignore
+  }
+  return found;
 }
 
 /** AS-514. The signs, and a pressure's partner, with no value left: named, to type. */

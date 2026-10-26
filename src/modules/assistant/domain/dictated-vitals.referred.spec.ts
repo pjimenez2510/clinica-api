@@ -246,3 +246,35 @@ describe('AS-514 quinta ronda', () => {
     expect(readDictatedVitals(said).signs).toEqual({});
   });
 });
+
+describe('AS-514 sexta ronda', () => {
+  it.each([
+    'Temperatura treinta y nueve. ¿Dónde se la tomó? En la casa.',
+    'Temperatura treinta y nueve. ¿Se la tomaron hoy? No, eso fue ayer.',
+    'Presión ciento sesenta sobre cien. ¿A qué hora fue eso? Anoche.',
+    'Presión ciento sesenta sobre cien. ¿Esa se la tomó usted? Sí, en la farmacia.',
+  ])(
+    'AS-514 «%s»: lo que ubica salta la pregunta y no propone el valor de antes',
+    (said) => {
+      expect(readDictatedVitals(said).signs).toEqual({});
+    },
+  );
+
+  it.each([
+    [
+      'Paciente acude por emergencia, presión ciento sesenta sobre cien, pulso cien.',
+      { systolicBp: 160, diastolicBp: 100, heartRate: 100 },
+    ],
+    [
+      'Ingresa por emergencia, temperatura treinta y ocho.',
+      { temperatureC: 38 },
+    ],
+    ['Viene por urgencias, temperatura treinta y nueve.', { temperatureC: 39 }],
+    [
+      'Paciente llega a urgencias, saturación ochenta y ocho.',
+      { oxygenSaturation: 88 },
+    ],
+  ])('AS-514 control: «%s» es de ahora', (said, signs) => {
+    expect(readDictatedVitals(said).signs).toEqual(signs);
+  });
+});

@@ -1,7 +1,7 @@
 {
-  "label": "referidos-r7",
-  "startedAt": "2026-10-26 07:58:08",
-  "commit": "26a1a070+cambios",
+  "label": "referidos-r8",
+  "startedAt": "2026-10-26 08:05:39",
+  "commit": "131d8757+cambios",
   "provider": "demostración",
   "casesSha256": "f08f4c23d41993fc714d8c6b6e5cbccf225521e6e5328ff93d75954718f0004e",
   "stopped": null,
@@ -31,7 +31,7 @@
         "rate": 0.7701863354037267
       },
       "p50Ms": 1,
-      "p90Ms": 1
+      "p90Ms": 2
     },
     "motivo": {
       "cases": 19,
@@ -54,7 +54,7 @@
         "high": 0.8792204080750285,
         "rate": 0.8
       },
-      "p50Ms": 0,
+      "p50Ms": 1,
       "p90Ms": 1
     },
     "reservado-b2": {
@@ -79,7 +79,7 @@
         "rate": 0.8333333333333334
       },
       "p50Ms": 1,
-      "p90Ms": 1
+      "p90Ms": 2
     }
   },
   "verdicts": {
@@ -115,7 +115,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 22,
+      "latencyMs": 37,
       "values": [
         {
           "field": "systolicBp",
@@ -172,7 +172,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 3,
+      "latencyMs": 4,
       "values": [
         {
           "field": "systolicBp",
@@ -256,7 +256,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 6,
+      "latencyMs": 9,
       "values": [
         {
           "field": "weightKg",
@@ -283,7 +283,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "values": [
         {
           "field": "temperatureC",
@@ -330,7 +330,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "temperatureC",
@@ -390,7 +390,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "values": [
         {
           "field": "heightCm",
@@ -435,7 +435,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "systolicBp",
@@ -501,7 +501,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "values": [
         {
           "field": "oxygenSaturation",
@@ -552,7 +552,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heartRate",
@@ -651,7 +651,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 3,
       "values": [
         {
           "field": "systolicBp",
@@ -690,7 +690,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 2,
+      "latencyMs": 1,
       "values": [
         {
           "field": "weightKg",
@@ -711,7 +711,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "values": [
         {
           "field": "systolicBp",
@@ -774,7 +774,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "values": [
         {
           "field": "abdominalCircumferenceCm",
@@ -807,7 +807,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heartRate",
@@ -867,7 +867,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "heightCm",
@@ -900,7 +900,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "systolicBp",
@@ -960,7 +960,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "systolicBp",
@@ -1026,7 +1026,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "weightKg",
@@ -1059,7 +1059,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heartRate",
@@ -1164,7 +1164,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "weightKg",
@@ -1281,7 +1281,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "systolicBp",
@@ -1379,7 +1379,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "temperatureC",
@@ -1439,7 +1439,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "oxygenSaturation",
@@ -1472,7 +1472,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "heartRate",
@@ -1499,7 +1499,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "weightKg",
@@ -1526,7 +1526,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "heightCm",
@@ -1553,7 +1553,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heartRate",
@@ -1574,7 +1574,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "temperatureC",
@@ -1595,7 +1595,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "heartRate",
@@ -1616,7 +1616,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "temperatureC",
@@ -1637,7 +1637,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "oxygenSaturation",
@@ -1658,7 +1658,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "systolicBp",
@@ -1685,7 +1685,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heartRate",
@@ -1760,7 +1760,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heightCm",
@@ -1814,7 +1814,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "headCircumferenceCm",
@@ -1841,7 +1841,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "systolicBp",
@@ -1874,7 +1874,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "respiratoryRate",
@@ -1901,7 +1901,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heightCm",
@@ -1961,7 +1961,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heartRate",
@@ -1982,7 +1982,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "values": [
         {
           "field": "temperatureC",
@@ -2003,7 +2003,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "systolicBp",
@@ -2030,7 +2030,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "heightCm",
@@ -2141,7 +2141,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "values": [
         {
           "field": "systolicBp",
@@ -2189,7 +2189,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 3,
+      "latencyMs": 5,
       "values": [
         {
           "field": "systolicBp",
@@ -2271,7 +2271,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2284,7 +2284,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2336,7 +2336,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2388,7 +2388,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 2,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2401,7 +2401,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2414,7 +2414,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2453,7 +2453,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 0,
@@ -2479,7 +2479,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2492,7 +2492,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2518,7 +2518,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2544,7 +2544,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2583,7 +2583,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 0,
+      "latencyMs": 1,
       "notLiteral": 0,
       "speakers": {
         "right": 0,
@@ -2596,7 +2596,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
@@ -2609,7 +2609,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "notLiteral": 0,
       "speakers": {
         "right": 0,
@@ -2635,7 +2635,7 @@
       "arm": "escrito",
       "voice": "—",
       "reader": "assistant",
-      "latencyMs": 1,
+      "latencyMs": 2,
       "notLiteral": 0,
       "speakers": {
         "right": 1,
