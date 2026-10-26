@@ -512,6 +512,20 @@ informe de una orden pendiente desde otra sesión: la orden sale de la cola
 sin recargar y sin esperar al minuto.
 **Cubre:** ORD-183. **Solo interfaz:** ORD-183.
 
+### E24 — Pedir sin recorrer el catálogo _(P1, 26-10-2026)_
+
+Revisión del autor: «tengo que hacer demasiado scroll para ver los exámenes».
+«Nueva orden de exámenes» desplegaba el catálogo entero —unos cien exámenes,
+cada uno con muestra, entrega y preparación—. Se busca primero, los comunes
+están a un toque, las secciones van plegadas, cada examen ocupa una línea y lo
+pedido, con su preparación entera, queda arriba.
+**Prueba independiente:** abrir una orden nueva: el foco está en el buscador,
+ningún examen del catálogo se ve sin desplegar su sección, «Bioquímica · N»
+dice cuántos tiene; marcar «Glucosa en ayunas» desde los comunes y ver en «Lo
+pedido (1)» su muestra y «Ayuno…» entero; escribir «gluc» y ver sólo los que
+coinciden, cada uno en una línea.
+**Cubre:** ORD-184, ORD-185. **Solo interfaz:** ORD-184, ORD-185.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -2737,6 +2751,33 @@ clínico**; lo construido se cambia sin tocar datos._
 
 ---
 
+## 24. Pedir sin recorrer el catálogo (revisión del 26-10-2026)
+
+- **ORD-184** — CUANDO se abra una orden nueva o un borrador, la pantalla
+  DEBERÁ poner el foco en el buscador de exámenes; MIENTRAS el buscador esté
+  vacío, DEBERÁ enseñar los exámenes comunes del tipo activo como accesos de un
+  toque que marcan y desmarcan, y las secciones del tipo **plegadas**, cada una
+  con su nombre y su cuenta («Bioquímica · 31»), que se despliegan de una en
+  una; y MIENTRAS haya algo escrito, DEBERÁ enseñar sólo los exámenes que
+  coinciden, sin plegar.
+  > **Solo interfaz.** Los comunes son una lista fija por código
+  > (`COMMON_EXAM_CODES`, en `clinica-web/app/modules/encounter/orders.ts`):
+  > la API no publica lo más pedido. Un código que el catálogo no tiene no se
+  > enseña. Desplegar una sección pliega la que estaba abierta: dos abiertas
+  > vuelven a ser el catálogo entero.
+- **ORD-185** — Cada examen de la lista DEBERÁ ocupar **una línea**, con su
+  casilla y su nombre; y «Lo pedido (N)» DEBERÁ quedar arriba y a la vista al
+  desplazarse, con cada examen marcado, su muestra, su entrega, lo que
+  devuelve (ORD-011, ORD-012) y su preparación **entera**, sin recortar,
+  antes de guardar o emitir.
+  > **Solo interfaz.** Antes cada fila del catálogo traía muestra, entrega y
+  > preparación en dos líneas más, y cien filas eran siete mil píxeles. La
+  > preparación se sigue viendo antes de emitir —es lo que evita una segunda
+  > extracción (E7)—, pero sólo la de lo pedido. **Enmienda** la lista de
+  > ORD-101 tal como la pinta la pantalla.
+
+---
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -2919,6 +2960,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-170, ORD-177, ORD-179 | Integración | Las tres tienen garantía de la base —el disparador del analito repetido bajo el bloqueo de la orden, el read-back que exige la sede y la guardia de uno solo—: contra PostgreSQL, por `INSERT`/`UPDATE` directo y por el servicio, con control positivo. |
 | ORD-171 a ORD-174 | Unitario e integración | El cierre por tipo, la propuesta, la escalada y la contención son funciones puras; que la cola los aplique a filas reales, con el reloj inyectado, contra la base. |
 | ORD-175, ORD-176 | Integración | La cuenta de la sede y el sexo de la vigente salen de la base (`user_role`, `merged_into_id`). |
+| ORD-184, ORD-185 | Interfaz | Foco, comunes, secciones plegadas, filas de una línea y lo pedido con su preparación son de la pantalla: pruebas del componente y el recorrido `f05-ordenes-y-receta`. |
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |
 | Todos los códigos de error | Unitario | Contrato: `code`, categoría y mensaje. |
 
