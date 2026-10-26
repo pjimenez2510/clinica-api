@@ -22,6 +22,12 @@ export interface StoredListening {
   updatedAt: Date;
 }
 
+/** AS-529. Whose listening it is, as the account is named. */
+export interface ListeningOwner {
+  firstName: string;
+  lastName: string;
+}
+
 export interface TranscriptLine {
   startMs: number;
   endMs: number;
@@ -36,6 +42,8 @@ export type LabelOutcome = 'labelled' | 'not-found' | 'signed';
 
 export interface ListeningStore {
   find(encounterId: string): Promise<StoredListening | null>;
+  /** AS-529. The account that opened the listening last; null without one. */
+  ownerOf(encounterId: string): Promise<ListeningOwner | null>;
   /** Writes the listening down, replacing the one the attention had. */
   save(listening: StoredListening): Promise<void>;
   /**

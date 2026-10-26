@@ -18,6 +18,7 @@ import {
   LISTENING_STORE,
   type ListeningStore,
   type StoredListening,
+  type ListeningOwner,
   type TranscriptLine,
 } from './listening.store';
 import {
@@ -384,6 +385,11 @@ export class ListeningService {
           capturing: true,
         }
       : { ...stored, capturing: false };
+  }
+
+  /** AS-529. Whose listening it is: the account that opened it last. */
+  ownerOf(encounterId: string): Promise<ListeningOwner | null> {
+    return this.store.ownerOf(encounterId);
   }
 
   transcriptOf(encounterId: string): Promise<TranscriptLine[]> {

@@ -125,6 +125,10 @@ class MemoryStore implements ListeningStore {
     return Promise.resolve(this.session);
   }
 
+  ownerOf(): Promise<null> {
+    return Promise.resolve(null);
+  }
+
   save(listening: StoredListening): Promise<void> {
     if (this.refuseSave) return Promise.reject(new Error('database down'));
     this.session = listening;

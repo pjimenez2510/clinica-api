@@ -46,6 +46,7 @@ function transcripts(purge: () => Promise<number> = () => Promise.resolve(0)) {
   const purgeTranscripts = vi.fn(purge);
   const store: ListeningStore = {
     find: vi.fn(),
+    ownerOf: vi.fn(),
     save: vi.fn(),
     advance: vi.fn(),
     append: vi.fn(),

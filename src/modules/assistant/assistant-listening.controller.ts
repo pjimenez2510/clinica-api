@@ -94,8 +94,9 @@ export class AssistantListeningController {
       encounterId,
       await this.requester(req),
     );
-    const [session, segments] = await Promise.all([
+    const [session, owner, segments] = await Promise.all([
       this.listening.sessionOf(encounterId),
+      this.listening.ownerOf(encounterId),
       this.listening.transcriptOf(encounterId),
     ]);
     return {
@@ -107,6 +108,7 @@ export class AssistantListeningController {
         capturing: session.capturing,
         startedAt: session.startedAt.toISOString(),
         updatedAt: session.updatedAt.toISOString(),
+        owner,
       },
       segments,
       recordingAuthorized,

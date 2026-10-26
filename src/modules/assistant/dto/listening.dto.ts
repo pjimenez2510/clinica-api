@@ -26,6 +26,8 @@ const sessionSchema = z.object({
   capturing: z.boolean(),
   startedAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** AS-529. The account that opened it last, never the one reading. */
+  owner: z.object({ firstName: z.string(), lastName: z.string() }).nullable(),
 });
 
 const listeningSchema = z.object({

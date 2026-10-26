@@ -634,4 +634,34 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       expect(body.segments).toHaveLength(1);
     });
   });
+
+  describe('de quién es la escucha (AS-529)', () => {
+    async function session(
+      scope: 'CONSULTATION' | 'PREPARATION',
+      startedBy: string,
+    ) {
+      await prisma.listeningSession.create({ data: { encounterId, scope, state: 'STOPPED', offsetMs: 1_000, device: 'computador', startedBy, startedAt: new Date(), updatedAt: new Date() } }); // prettier-ignore
+    }
+    const read = (path: string, token: string) =>
+      request(app.getHttpServer())
+        .get(`/api/v1/encounters/${encounterId}/assistant/${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200)
+        .then((response) => (response.body as { session: { owner: unknown } }).session.owner); // prettier-ignore
+
+    it('AS-529 each listening says whose it is: the account that opened it, never the one reading', async () => {
+      await prisma.user.update({ where: { id: doctor.userId }, data: { firstName: 'Pablo Andrés', lastName: 'Jiménez Pérez' } }); // prettier-ignore
+      const nurse = await prisma.user.update({ where: { email: 'enfermeria@clinica.ec' }, data: { firstName: 'Carmen', lastName: 'Vega Ruiz' } }); // prettier-ignore
+
+      // Positive control: each reads its own listening, opened by itself.
+      await session('CONSULTATION', doctor.userId);
+      await session('PREPARATION', nurse.id);
+      expect(await read('listening', doctor.token)).toEqual({ firstName: 'Pablo Andrés', lastName: 'Jiménez Pérez' }); // prettier-ignore
+      expect(await read('preparation-listening', nurseToken)).toEqual({ firstName: 'Carmen', lastName: 'Vega Ruiz' }); // prettier-ignore
+
+      // The preparation opened by the doctor: the nurse reads the doctor's name.
+      await prisma.listeningSession.update({ where: { encounterId_scope: { encounterId, scope: 'PREPARATION' } }, data: { startedBy: doctor.userId } }); // prettier-ignore
+      expect(await read('preparation-listening', nurseToken)).toEqual({ firstName: 'Pablo Andrés', lastName: 'Jiménez Pérez' }); // prettier-ignore
+    });
+  });
 });

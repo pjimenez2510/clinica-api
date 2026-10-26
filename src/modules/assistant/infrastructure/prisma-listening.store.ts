@@ -1,6 +1,7 @@
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   LabelOutcome,
+  ListeningOwner,
   ListeningStore,
   StoredListening,
   TranscriptLine,
@@ -50,6 +51,14 @@ export class PrismaListeningStore implements ListeningStore {
       startedAt: row.startedAt,
       updatedAt: row.updatedAt,
     };
+  }
+
+  async ownerOf(encounterId: string): Promise<ListeningOwner | null> {
+    const row = await this.prisma.listeningSession.findUnique({
+      where: { encounterId_scope: { encounterId, scope: this.scope } },
+      select: { starter: { select: { firstName: true, lastName: true } } },
+    });
+    return row?.starter ?? null;
   }
 
   async save(listening: StoredListening): Promise<void> {
