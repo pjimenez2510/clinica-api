@@ -147,7 +147,7 @@ describe('los antecedentes del paciente', () => {
     ]);
   });
 
-  it('EN-288 lo que ya constaba se devuelve sin anotar en la bitacora un alta que no hubo', async () => {
+  it('EN-288 lo que ya constaba se devuelve y la bitacora anota su lectura, no un alta que no hubo', async () => {
     history.created = false;
 
     const entry = await service.record(
@@ -156,7 +156,9 @@ describe('los antecedentes del paciente', () => {
     );
 
     expect(entry.kind).toBe('PERSONAL');
-    expect(entries).toEqual([]);
+    expect(entries).toEqual([
+      expect.objectContaining({ resourceType: 'patient_history', resourceId: entry.id, action: 'READ' }), // prettier-ignore
+    ]);
   });
 
   it('EN-085 no registra sobre una ficha absorbida: lo nuevo va a la superviviente', async () => {

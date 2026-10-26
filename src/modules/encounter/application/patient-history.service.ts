@@ -88,17 +88,17 @@ export class PatientHistoryService {
       relative: request.relative,
       recordedById: requester.userId,
     });
-    // EN-288. The chart already had it: nothing was created, nothing to log.
-    if (!created) return entry;
-
+    // EN-288. The chart already had it: nothing was created, but the entry
+    // was handed back, and that is a read of the history.
     await this.audit.record({
       userId: requester.userId,
       resourceType: RESOURCE_TYPE,
       resourceId: entry.id,
-      action: 'CREATE',
+      action: created ? 'CREATE' : 'READ',
       ip: requester.ip,
       userAgent: requester.userAgent,
     });
+    if (!created) return entry;
     // EN-124. The fact and nothing else: no patient, no description.
     this.logger.info({ action: 'HISTORY_RECORDED' }, 'history recorded');
 

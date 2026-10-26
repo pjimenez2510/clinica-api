@@ -280,7 +280,7 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
 
       const second = repository.record(hypertension(patient.id, author.id));
       // It is queued on the lock, not done: the database says so.
-      await expect.poll(() => waitingOnAdvisoryLock(prisma), { timeout: 5_000 }).toBe(1); // prettier-ignore
+      await expect.poll(() => waitingOnHistoryLock(prisma, patient.id), { timeout: 5_000 }).toBe(1); // prettier-ignore
       release();
       const firstId = await other;
 
@@ -350,10 +350,17 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
   });
 });
 
-/** EN-288. Sessions queued on an advisory lock, right now. */
-async function waitingOnAdvisoryLock(prisma: PrismaClient): Promise<number> {
+/** EN-288. Sessions queued on this patient's history lock, right now. */
+async function waitingOnHistoryLock(
+  prisma: PrismaClient,
+  patientId: string,
+): Promise<number> {
+  // A bigint advisory lock is split in `classid` (high half) and `objid`.
   const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
-    SELECT count(*) AS waiting FROM pg_locks
-     WHERE locktype = 'advisory' AND NOT granted`;
+    WITH lock AS (SELECT hashtextextended(${historyLockKey(patientId)}, 0) AS key)
+    SELECT count(*) AS waiting FROM pg_locks, lock
+     WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
+       AND classid = ((key >> 32) & 4294967295)::bigint::oid
+       AND objid = (key & 4294967295)::bigint::oid`;
   return Number(row!.waiting);
 }
