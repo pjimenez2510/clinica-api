@@ -265,7 +265,7 @@ describe('what Antecedentes shows (AS-263, AS-264)', () => {
 
   it('AS-510 (revisión G1) only the same words are held: another letter, number or qualifier is another disease', () => {
     const said = (description: string, relative: string | null = null): ChartProposal => ({ kind: 'chart-history', text: description, history: relative ? 'FAMILY' : 'PERSONAL', description, relative, fromMs: 0, toMs: 1 }); // prettier-ignore
-    const entry = (description: string, relative: string | null = null) => ({ kind: (relative ? 'FAMILY' : 'PERSONAL'), description, relative }); // prettier-ignore
+    const entry = (description: string, relative: string | null = null) => ({ kind: relative ? ('FAMILY' as const) : ('PERSONAL' as const), description, relative }); // prettier-ignore
     const pairs: [string, string, string | null][] = [
       ['Hepatitis B', 'Hepatitis C', null],
       ['Diabetes mellitus tipo 1', 'Diabetes mellitus tipo 2', 'Padre'],
