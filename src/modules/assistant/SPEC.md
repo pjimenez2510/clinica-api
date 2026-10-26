@@ -861,6 +861,18 @@ continuo» propone la línea con `continuousUse: true` y `quantity: null`;
 **Cubre:** AS-503 a AS-507.
 **Solo interfaz:** AS-505.
 
+### E31 — «Uso continuo sin renovar» en Historia _(D-296 §4, 25-10-2026)_
+
+Un medicamento de uso continuo cuenta activo seis meses de calendario desde
+su última receta; después va a «Uso continuo sin renovar», nunca a
+«Terminados».
+
+**Prueba independiente:** una levotiroxina de uso continuo emitida hace siete
+meses llega `NOT_RENEWED` en `GET /patients/:id/clinical-history` y se ve en
+«Uso continuo sin renovar» con «sin renovar desde el …»; otra emitida hace
+cinco meses sigue `ACTIVE`.
+**Cubre:** AS-508.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -4861,14 +4873,30 @@ la cantidad a dispensar la escribe siempre el médico._
   lea «de uso continuo»; uno recetado después con días vuelve a contarse
   por sus días.
 
-  > **Sin ventana, de momento** (revisión clínica G4): una levotiroxina
-  > recetada hace dos años y no renovada sigue «activa», con «recetado el …»
-  > a la vista. Si debe dejar de contarse activa pasado un tiempo sin
-  > renovar lo decide el autor: D-296 §4.
+  > Activo solo durante seis meses desde esa última receta: después, AS-508
+  > (D-296 §4).
 
 - **AS-507** _(enmienda AS-406)_ — La hoja de indicaciones DEBERÁ decir «De
   uso continuo» en la línea de un medicamento de uso continuo, y NUNCA un
   número de días (PR-125).
+
+- **AS-508** _(enmienda AS-506 y AS-212)_ — CUANDO la última receta de un
+  medicamento lo da de uso continuo y, en el calendario de
+  `America/Guayaquil` y con el reloj de la aplicación, hoy es el mismo día
+  del mes seis meses después de esa receta o más tarde (el último día del
+  mes si ese no existe), el servidor DEBERÁ darlo `NOT_RENEWED`, con
+  `continuousUse: true` y sin fecha de fin, ordenado después de los activos;
+  antes de ese día DEBERÁ seguir activo (AS-506). Una receta nueva de uso
+  continuo DEBERÁ volver a contarlo activo desde ella. Historia →
+  Medicamentos DEBERÁ mostrarlo en un grupo propio, «Uso continuo sin
+  renovar», debajo de «Activos», cada uno con «sin renovar desde» y la fecha
+  de su última receta, y NO DEBERÁ darlo por terminado.
+
+  > Recetado el 25/04/2026, es activo hasta el 24/10/2026 y, desde el
+  > 25/10/2026, «sin renovar desde el 25/04/2026». Los seis meses son
+  > criterio clínico del autor (D-296 §4) y viven en una constante con
+  > nombre. El asistente no lee esta lista: ninguna propuesta compara con lo
+  > activo.
 
 ---
 
