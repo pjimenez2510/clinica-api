@@ -85,6 +85,13 @@ import {
 import { SUGGESTION_REVIEW_STORE } from './application/suggestion-review.store';
 import { PrismaSuggestionReviewStore } from './infrastructure/prisma-suggestion-review.store';
 import { AssistantSwitchMiddleware } from './assistant-switch.middleware';
+import { AssistantTranscriptsController } from './assistant-transcripts.controller';
+import { TRANSCRIPT_ERASURE_STORE } from './application/transcript-erasure.port';
+import {
+  TRANSCRIPT_ERASURE_CLOCK,
+  TranscriptErasureService,
+} from './application/transcript-erasure.service';
+import { PrismaTranscriptErasureStore } from './infrastructure/prisma-transcript-erasure.store';
 import { AssistantHistoryController } from './assistant-history.controller';
 import {
   CLINICAL_HISTORY_CLOCK,
@@ -243,8 +250,17 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // AS-405 to AS-410 (E22). Outside the switch: the sheet works without it.
     PatientInstructionsController,
     PatientInstructionsProposalController,
+    // AS-520 to AS-524 (E33). Outside the switch: what was kept is erased
+    // even when the assistant is no longer used (AS-522).
+    AssistantTranscriptsController,
   ],
   providers: [
+    {
+      provide: TRANSCRIPT_ERASURE_STORE,
+      useClass: PrismaTranscriptErasureStore,
+    },
+    { provide: TRANSCRIPT_ERASURE_CLOCK, useValue: () => new Date() },
+    TranscriptErasureService,
     { provide: AI_RUN_STORE, useClass: PrismaAiRunStore },
     // AS-020 to AS-024. The provenance of each proposal.
     { provide: SUGGESTION_STORE, useClass: PrismaSuggestionStore },

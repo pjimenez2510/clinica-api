@@ -43,6 +43,7 @@ import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import type { Env } from '../../src/shared/config/env.schema';
+import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -352,6 +353,29 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       expect(
         await prisma.accessAudit.count({ where: { resourceType: 'assistant_preparation_listening', resourceId: encounterId, action: 'READ' } }), // prettier-ignore
       ).toBe(1);
+    });
+
+    it('AS-525 after an erasure the preparation says when, and shows no phrase', async () => {
+      await authorizeRecording(prisma, patientId, doctor.userId);
+      const ch = await listen(await preparationTicket());
+      ch.speak(0, 3_000);
+      ch.send({ type: 'stop' });
+      await ch.next('stopped');
+      ch.socket.close();
+      // Positive control: before any erasure, the phrases and no date.
+      const before = await readAs(encounterId, nurse.token).expect(200);
+      expect(before.body).toMatchObject({ erasedAt: null });
+      expect((before.body as { segments: unknown[] }).segments).toHaveLength(3);
+
+      // AS-530: only an attention that no longer admits content is erased.
+      const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
+      await prisma.encounter.update({ where: { id: encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
+      const at = new Date();
+      await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
+
+      // Closed, only its professional reads it (AS-243).
+      const after = await readAs(encounterId, doctor.token).expect(200);
+      expect(after.body).toMatchObject({ erasedAt: at.toISOString(), segments: [] }); // prettier-ignore
     });
 
     it('AS-461 «Cancelar» over the channel deletes the cancelled run, keeps the earlier one, and trails a DELETE', async () => {
