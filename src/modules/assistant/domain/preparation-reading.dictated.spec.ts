@@ -137,14 +137,10 @@ describe('AS-457 la barrera en modo dictado', () => {
     ).toBeUndefined();
   });
 
-  it('AS-457 el «No, doctor» del paciente no anula lo que mide quien escucha, y «está respirando a veinte» vale', () => {
-    const said =
-      'No, doctor, tengo tos desde ayer. Está respirando a veinte por minuto.';
-    const values = [{ field: 'respiratoryRate', line: 'L2', quote: 'respirando a veinte por minuto', said: 20 }]; // prettier-ignore
-    expect(read(said, values, true, ['L1']).values.respiratoryRate?.value).toBe(
-      20,
-    );
-    // Control: a «No, perdón…» of whoever measures AFTER the number takes it back.
+  it('AS-457 «está respirando a veinte» nombra la respiración, y una corrección después la retira', () => {
+    const said = 'Está respirando a veinte por minuto.';
+    expect(read(said, [{ field: 'respiratoryRate', line: 'L1', quote: 'respirando a veinte por minuto', said: 20 }], true).values.respiratoryRate?.value).toBe(20); // prettier-ignore
+    // Control: a «No, perdón…» after the number takes it back.
     const taken = 'Está respirando a veinte por minuto. No, perdón, veintidós.';
     expect(read(taken, [{ field: 'respiratoryRate', line: 'L1', quote: 'respirando a veinte por minuto', said: 20 }], true).values.respiratoryRate).toBeUndefined(); // prettier-ignore
   });
@@ -154,19 +150,5 @@ describe('AS-457 la barrera en modo dictado', () => {
       'El corazón le late a setenta y dos. No, perdón, ochenta y dos.';
     const values = [{ field: 'heartRate', line: 'L1', quote: 'le late a setenta y dos', said: 72 }]; // prettier-ignore
     expect(read(said, values, true, ['L2']).values.heartRate).toBeUndefined();
-  });
-
-  it('AS-457 una frase con su propia expresión no la toma el signo de la frase anterior; una corrección del pulso no anula la respiración', () => {
-    const said = 'La presión ciento veinte sobre ochenta. Está respirando a veintidós por minuto. El pulso noventa, no, perdón, noventa y dos.'; // prettier-ignore
-    const values = [{ field: 'respiratoryRate', line: 'L2', quote: 'respirando a veintidós por minuto', said: 22 }]; // prettier-ignore
-    expect(read(said, values, true).values.respiratoryRate?.value).toBe(22);
-  });
-
-  it('AS-457 la expresión vale aunque el modelo copie sólo el número («[veintidós por minuto]»), y manda la más cercana', () => {
-    const said = 'Está respirando a veintidós por minuto.';
-    expect(read(said, [{ field: 'respiratoryRate', line: 'L1', quote: 'veintidós por minuto', said: 22 }], true).values.respiratoryRate?.value).toBe(22); // prettier-ignore
-    // Control: the nearest cue is the breathing's, not the oxygen's.
-    const both = 'La oxigenación en noventa y seis y respira dieciocho.';
-    expect(read(both, [{ field: 'oxygenSaturation', line: 'L1', quote: 'dieciocho', said: 18 }], true).values.oxygenSaturation).toBeUndefined(); // prettier-ignore
   });
 });

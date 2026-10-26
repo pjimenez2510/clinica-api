@@ -222,6 +222,7 @@ export function readPreparationAnswer(input: {
   dictated?: boolean;
 }): PreparationProposal {
   const { answer, markers, restore, lines, takenBack, dictated } = input;
+  const dictation = lines.map((each) => each.text).join(' ');
   const unclear = new Set<DictatedVitalField>();
   const found = new Map<DictatedVitalField, Provenanced<number>[]>();
   const doubts: Doubtful[] = [];
@@ -229,14 +230,6 @@ export function readPreparationAnswer(input: {
     answer.lines.map((each) => [each.line.trim().replace(/^\[|\]$/g, '').toUpperCase(), each.speaker]), // prettier-ignore
   );
   const speakers = lines.map((_, at) => speakerOf.get(`L${at + 1}`) ?? 'other');
-  // AS-457. What whoever measures said: a patient's «No, doctor…» corrects
-  // nothing of theirs, and a sign the patient names is not said twice.
-  const dictation = lines
-    .filter(
-      (each, at) => speakers[at] !== 'patient' || opensCorrecting(each.text),
-    ) // prettier-ignore
-    .map((each) => each.text)
-    .join(' ');
 
   for (const answered of answer.values) {
     const line = lineOf(answered.line, markers);
@@ -252,7 +245,7 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, speakers[at - 1] === 'patient' ? undefined : lines[at - 1], dictation, lines[at + 1] && (speakers[at + 1] !== 'patient' || opensCorrecting(lines[at + 1]!.text)) ? lines[at + 1] : undefined) // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
         : ownedBy(answered.field, answered.said, quote, line, lines[at - 1])) &&
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
@@ -521,20 +514,10 @@ const ANY_CORRECTION = /\b(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor
 const NOT_MEASURED_HERE = /\b(?:fetal|fetales|feto|bebe|bebito|casa|domicilio|refiere|refirio|reporta|dice|dijo|segun|tuvo|tenia|estaba|ayer|anoche|antes|hace|anterior|pasado|pasada|mama|papa|esposo|esposa|hijo|hija|hermano|hermana)\b/u; // prettier-ignore
 
 /**
- * (Revisión, 4.ª ronda) A sentence that opens taking a number back («No,
- * perdón, ochenta y dos») counts as a correction even when the model gave it
- * to the patient: a short «No…» is what it takes for the patient's.
- */
-const OPENS_CORRECTING = /^(?:ah |eh )?(?:no|perdon|perdone|corrijo|digo|mejor dicho)(?: [a-z]+){0,2} (?:\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinti\w*|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento)/u; // prettier-ignore
-
-function opensCorrecting(text: string): boolean {
-  return OPENS_CORRECTING.test(bareWords(text));
-}
-
-/**
- * AS-457 (revisión, 4.ª ronda). What the rules may read of a conversation:
- * whoever measures, never the patient (by the model's speakers), and nothing
- * referred (home, before, another person).
+ * AS-457 (revisión del 25-10-2026). What whoever measures said in a
+ * conversation, by the model's speakers: never the patient's sentences nor
+ * one that refers to home, before or another person. Only ever used to cast
+ * doubt on what the rules read of the whole recording, never to read anew.
  */
 export function measuredText(
   lines: readonly TranscriptLine[],
@@ -548,42 +531,6 @@ export function measuredText(
     ) // prettier-ignore
     .map((each) => each.text)
     .join(' ');
-}
-
-/** How many words after a number a cue still names it: «… de máxima». */
-const CUE_AFTER_WORDS = 3;
-
-/**
- * The field whose cue is nearest to the number, by words: the last one before
- * it (`before` ends where the number starts) or the first within
- * `CUE_AFTER_WORDS` after it.
- */
-function nearestCue(
-  before: string,
-  inside: string,
-  after: string,
-): DictatedVitalField | null {
-  // Said within the copied phrase: that one, unless two signs' are.
-  const within = Object.entries(UNNAMED_CUES).filter(([, cue]) => cue.test(inside)); // prettier-ignore
-  if (within.length === 1) return within[0]![0] as DictatedVitalField;
-  if (within.length > 1) return null;
-  let nearest: { field: DictatedVitalField; distance: number } | null = null;
-  const consider = (field: DictatedVitalField, distance: number) => {
-    if (!nearest || distance < nearest.distance) nearest = { field, distance };
-  };
-  const afterWords = after.split(' ').slice(0, CUE_AFTER_WORDS).join(' ');
-  for (const [field, cue] of Object.entries(UNNAMED_CUES)) {
-    for (const match of before.matchAll(new RegExp(cue.source, 'gu'))) {
-      const tail = before.slice(match.index + match[0].length).trim();
-      consider(field as DictatedVitalField, tail === '' ? 0 : tail.split(' ').length); // prettier-ignore
-    }
-    const first = new RegExp(cue.source, 'u').exec(afterWords);
-    if (first) {
-      const head = afterWords.slice(0, first.index).trim();
-      consider(field as DictatedVitalField, head === '' ? 0 : head.split(' ').length); // prettier-ignore
-    }
-  }
-  return (nearest as { field: DictatedVitalField } | null)?.field ?? null;
 }
 
 /** Folded, without punctuation, single-spaced. */
@@ -607,34 +554,18 @@ function unnamedOrOwnedBy(
   line: TranscriptLine,
   before: TranscriptLine | undefined,
   dictation: string,
-  after: TranscriptLine | undefined,
 ): boolean {
   const at = line.text.toLowerCase().indexOf(quote.toLowerCase());
   const upTo = at < 0 ? line.text : line.text.slice(0, at + quote.length);
-  const cue = UNNAMED_CUES[field];
-  // The cue may stand outside the phrase the model copied, before it («Está
-  // respirando a [veintidós por minuto]») or right after it («[ciento
-  // veinte] de máxima»): the nearest one, on either side, decides.
-  const rest = at < 0 ? '' : line.text.slice(at + quote.length);
-  const words = `${bareWords(upTo)} ${bareWords(rest).split(' ').slice(0, CUE_AFTER_WORDS).join(' ')}`; // prettier-ignore
-  // Its own sentence first: a sentence that names its sign by a cue
-  // («Está respirando a veintidós») is not owned by the sign the sentence
-  // before named («La presión ciento veinte sobre ochenta»).
-  const here = ownersOf(gramsAsDecimals(field, upTo), said).at(-1);
-  const cued = !here && cue?.test(words) === true;
-  const owner = cued ? undefined : ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
-  const whole = ownersOf(gramsAsDecimals(field, `${cued ? '' : (before?.text ?? '')} ${line.text}`), said).at(-1); // prettier-ignore
+  const owner = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${upTo}`), said).at(-1); // prettier-ignore
+  const whole = ownersOf(gramsAsDecimals(field, `${before?.text ?? ''} ${line.text}`), said).at(-1); // prettier-ignore
   if (owner?.superseded || whole?.superseded) return false;
   if (owner) return owner.fields.some((each) => FIELD_OF[each] === field);
-  const beforeNumber = at < 0 ? upTo : line.text.slice(0, at);
-  if (!cue?.test(words) || nearestCue(bareWords(beforeNumber), bareWords(quote), bareWords(rest)) !== field) return false; // prettier-ignore
-  // Taken back in its own sentence —the whole of it: the model may copy the
-  // phrase without its comma— or by the next one of whoever measures opening
-  // so. Not anywhere in the recording: in a conversation, a correction of the
-  // pulse said later does not touch the breathing said now.
-  if (ANY_CORRECTION.test(foldText(line.text))) return false;
-  if (after && opensCorrecting(after.text)) return false;
-  if (after && /^(?:ah |eh )?(?:no|perdon|perdone|corrijo|digo|mejor|me equivoque|espere|espera|o sea)\b/u.test(bareWords(after.text))) return false; // prettier-ignore
+  const cue = UNNAMED_CUES[field];
+  const words = bareWords(quote);
+  if (!cue?.test(words)) return false;
+  if (Object.entries(UNNAMED_CUES).some(([other, each]) => other !== field && each.test(words))) return false; // prettier-ignore
+  if (ANY_CORRECTION.test(foldText(dictation))) return false;
   if (NOT_MEASURED_HERE.test(bareWords(line.text))) return false;
   const everywhere = bareWords(dictation);
   const times = everywhere.match(new RegExp(cue.source, 'gu'))?.length ?? 0;

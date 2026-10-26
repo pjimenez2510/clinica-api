@@ -294,7 +294,7 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect(read).not.toHaveProperty('complaint');
   });
 
-  it('AS-457 (4.ª revisión) en una conversación, las reglas no leen lo que el paciente cuenta de la casa', async () => {
+  it('AS-457 en una conversación, lo que el paciente cuenta de la casa no se completa con las reglas: queda a mano', async () => {
     const said =
       'Pulso noventa. Doctor, anoche tuve temperatura de treinta y nueve.';
     // Control: the rules over the whole conversation take the home fever.
@@ -321,5 +321,79 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     );
     const read = await service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
     expect(read.signs).toEqual({ heartRate: 90 });
+    expect(read.unclear).toEqual(['temperatureC']);
+  });
+
+  /** What the route proposes for `said`, the model answering `lines` and `values`. */
+  async function route(
+    said: string,
+    lines: ('nursing' | 'patient')[],
+    values: { field: string; line: string; quote: string; said: number }[],
+  ) {
+    const { reader } = assistant({
+      generate: () =>
+        Promise.resolve({
+          value: {
+            lines: lines.map((speaker, at) => ({
+              line: `L${at + 1}`,
+              speaker,
+            })),
+            values: values.map((each) => ({ ...each, unit: 'none' })),
+            heightPosition: null,
+          },
+          runId: 'run-5',
+        }),
+    });
+    const service = new VitalsDictationService(
+      { encounter: () => Promise.resolve(ENCOUNTER) } as unknown as CodingContextReader, // prettier-ignore
+      { transcribe: () => Promise.resolve({ text: said, seconds: 6 }) },
+      reader,
+    );
+    return service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+  }
+
+  // Revisión del 25-10-2026: each of these proposed a value that was not the
+  // one taken; each is typed by hand, never proposed with another value.
+  it('AS-182 AS-457 la duda de las reglas sigue valiendo aunque el modelo dé el primer valor', async () => {
+    const cases: [string, string, string, number][] = [
+      ['Pulso ochenta u ochenta y cinco.', 'heartRate', 'Pulso ochenta', 80],
+      ['Pulso ochenta, creo.', 'heartRate', 'Pulso ochenta', 80],
+      ['Temperatura treinta y siete. Espera. Treinta y ocho.', 'temperatureC', 'Temperatura treinta y siete', 37], // prettier-ignore
+      ['Satura noventa y cuatro, espere, ochenta y nueve.', 'oxygenSaturation', 'Satura noventa y cuatro', 94], // prettier-ignore
+      ['Saturación noventa y cuatro. Perdón, era ochenta y nueve.', 'oxygenSaturation', 'Saturación noventa y cuatro', 94], // prettier-ignore
+    ];
+    for (const [said, field, quote, value] of cases) {
+      const read = await route(said, ['nursing', 'nursing', 'nursing'], [{ field, line: 'L1', quote, said: value }]); // prettier-ignore
+      expect(read.signs, said).not.toHaveProperty(field);
+      expect(read.unclear, said).toContain(field);
+    }
+  });
+
+  it('AS-181 AS-457 la corrección de quien mide que el modelo dio al paciente no deja el valor retirado', async () => {
+    for (const [said, field, quote, value] of [
+      ['Temperatura treinta y siete. No, perdón, treinta y ocho.', 'temperatureC', 'Temperatura treinta y siete', 37], // prettier-ignore
+      ['Pulso ochenta. No, perdón, noventa.', 'heartRate', 'Pulso ochenta', 80],
+    ] as const) {
+      const read = await route(said, ['nursing', 'patient'], [{ field, line: 'L1', quote, said: value }]); // prettier-ignore
+      expect(read.signs[field], said).not.toBe(value);
+    }
+  });
+
+  it('AS-457 una frase quitada en medio no empalma el número de la siguiente con el signo anterior', async () => {
+    const read = await route('Pulso. La saturación estaba igual que antes. Noventa y cuatro.', ['nursing', 'nursing', 'nursing'], [{ field: 'oxygenSaturation', line: 'L3', quote: 'Noventa y cuatro', said: 94 }]); // prettier-ignore
+    expect(read.signs.heartRate).toBeUndefined();
+  });
+
+  it('AS-457 un signo cambiado por otro en la frase copiada no se propone', async () => {
+    const read = await route(
+      'Satura ochenta y ocho, le late a ochenta.',
+      ['nursing'],
+      [
+        { field: 'oxygenSaturation', line: 'L1', quote: 'ochenta', said: 80 },
+        { field: 'heartRate', line: 'L1', quote: 'ochenta y ocho', said: 88 },
+      ],
+    );
+    expect(read.signs.oxygenSaturation).not.toBe(80);
+    expect(read.signs.heartRate).not.toBe(88);
   });
 });

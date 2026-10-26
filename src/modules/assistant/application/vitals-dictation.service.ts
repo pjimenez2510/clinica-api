@@ -12,12 +12,12 @@ import {
   DictationNotHeardError,
   DictationUnavailableError,
 } from '../domain/assistant.errors';
-import { measuredText, sentencesOf } from '../domain/preparation-reading';
 import {
   readDictatedVitals,
   type DictatedVitals,
 } from '../domain/dictated-vitals';
 import { mergeDictation } from '../domain/dictation-merge';
+import { measuredText, sentencesOf } from '../domain/preparation-reading';
 
 import {
   DictationAssistant,
@@ -134,11 +134,12 @@ export class VitalsDictationService {
       signal,
       DICTATION_ROUTE_BUDGET_MS - (Date.now() - startedAt),
     );
-    // A conversation: with the model's speakers, the rules read only what
-    // whoever measures said, never what the patient refers (revisión, 4.ª).
+    // AS-457. In a conversation, what the rules read only of whoever measures
+    // casts doubt on what they would complete; it never reads anew.
     const read = byAssistant
       ? mergeDictation(
           byAssistant,
+          rules,
           readDictatedVitals(
             measuredText(
               sentencesOf([{ startMs: 0, endMs: Math.round(heard.seconds * 1000), text }]), // prettier-ignore

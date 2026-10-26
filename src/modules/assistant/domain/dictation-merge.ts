@@ -12,12 +12,19 @@ const PRESSURE: readonly DictatedVitalField[] = ['systolicBp', 'diastolicBp'];
  *   naming another sign— is typed by hand too: «setenta y dos kilos con
  *   quinientos» left unclear by the model is 72 for the rules, and 72.5 was
  *   said (real provider, 18-10-2026);
- * - a sign the assistant did not mention at all is the rules';
+ * - a sign the assistant did not mention at all is the rules', unless the
+ *   rules read it otherwise —or not at all— in what whoever measures said
+ *   (`measured`): then it is typed by hand. «Pulso noventa. Doctor, anoche
+ *   tuve treinta y nueve de temperatura» never proposes a temperature of 39.
+ *   That reading only ever adds doubt: it never proposes nor changes a value
+ *   (revisión del 25-10-2026: read alone, spliced around what it left out,
+ *   it gave «Pulso. Antes, la temperatura. Treinta y ocho.» a pulse of 38);
  * - a pressure comes whole from one source, systolic above diastolic.
  */
 export function mergeDictation(
   assistant: PreparationProposal,
   rules: DictatedVitals,
+  measured?: DictatedVitals,
 ): DictatedVitals {
   const byModel: DictatedVitals['signs'] = {};
   for (const [field, proposed] of Object.entries(assistant.values)) {
@@ -27,15 +34,15 @@ export function mergeDictation(
     ...assistant.unclear,
     ...assistant.doubtful.map((each) => each.field),
     ...(assistant.repeated ?? []).map((each) => each.field),
-    // The rules' doubt only where the model gave nothing: a value it backs
-    // with its phrase is not undone by the rules getting lost in a
-    // conversation («presión 120 sobre 80. Está respirando a 22…»).
-    ...rules.unclear.filter((field) => byModel[field] === undefined),
+    // The rules' doubt always counts: a hesitation or a second value the
+    // model copied past is typed by hand (AS-182; revisión del 25-10-2026).
+    ...rules.unclear,
   ]);
   for (const [field, value] of Object.entries(rules.signs)) {
     const key = field as DictatedVitalField;
     const model = byModel[key];
     if (model !== undefined && value !== undefined && Math.abs(model - value) > 0.05) doubt.add(key); // prettier-ignore
+    if (model === undefined && value !== undefined && measured && measured.signs[key] !== value) doubt.add(key); // prettier-ignore
   }
   const signs: DictatedVitals['signs'] = {};
   for (const [field, value] of Object.entries(byModel)) {
