@@ -873,6 +873,20 @@ meses llega `NOT_RENEWED` en `GET /patients/:id/clinical-history` y se ve en
 cinco meses sigue `ACTIVE`.
 **Cubre:** AS-508.
 
+### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
+
+La talla dicha en metros con una palabra en medio se propone; la ficha no
+vuelve a proponer lo que ya tiene o lo que ya se aceptó; y todas las
+propuestas se ven y se aceptan igual, con un «Aceptar los N».
+
+**Prueba independiente:** «perfecto talla 1 con 40 ahora le voy a medir la
+cintura» propone 140 cm; tres borradores con «sin alergias» y «padre:
+infarto» dejan una sola propuesta de cada una, y ninguna tras aceptarlas;
+la propuesta de «creatinina, electrolitos y perfil lipídico» se ve en tres
+filas con «Aceptar los 3».
+**Cubre:** AS-509 a AS-513.
+**Solo interfaz:** AS-511 a AS-513.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3228,15 +3242,16 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   «siga con», «como siempre», «de manera habitual») sin decir dosis,
   frecuencia ni duración NO DEBERÁ proponerse como línea de receta: no es una
   receta nueva. Con alguna de ellas dicha, se propone como hoy.
-- **AS-292** — `GET …/assistant/chart` DEBERÁ decir de un antecedente
-  propuesto que la ficha ya tiene con otras palabras (`alreadyAs`, el texto de
-  la ficha): del mismo tipo, con el mismo parentesco y con una palabra de
-  enfermedad de la misma raíz (las seis primeras letras: «HIPERTENSO» e
-  «Hipertensión arterial», «DIABETES» y «Diabetes mellitus»). La ficha no
-  DEBERÁ mandarse al modelo; un antecedente igual al de la ficha sigue sin
-  mostrarse (AS-263).
-- **AS-293** _(solo interfaz)_ — Un antecedente con `alreadyAs` DEBERÁ decir
-  «Ya consta como <texto de la ficha>» y NO DEBERÁ tener ✓; sólo ✕.
+- **AS-292** _(enmendado por AS-510, 25-10-2026)_ — Un antecedente
+  propuesto que la ficha ya tiene con otras palabras —del mismo tipo, con el
+  mismo parentesco y con todas sus palabras de enfermedad de la misma raíz
+  (las siete primeras letras: «HIPERTENSO» e «Hipertensión arterial»)— NO
+  DEBERÁ mostrarse en `GET …/assistant/chart`, igual que uno con las mismas
+  palabras (AS-263); otra enfermedad que solo comparte una raíz sí. La ficha
+  no DEBERÁ mandarse al modelo.
+- **AS-293** _(retirado por AS-510, 25-10-2026)_ — Un antecedente con
+  `alreadyAs` DEBERÁ decir «Ya consta como <texto de la ficha>» y NO DEBERÁ
+  tener ✓; sólo ✕.
 - **AS-294** _(retirado por D-292 §1 y AS-467, 20-10-2026)_ — El motivo de la preparación DEBERÁ poder citar **varias líneas
   seguidas** del paciente (`complaint.toLine`): su fuente es esas líneas
   unidas, hasta 500 caracteres, y SI entre ellas hay una que no dijo el
@@ -4904,6 +4919,46 @@ la cantidad a dispensar la escribe siempre el médico._
   > criterio clínico del autor (D-296 §4) y viven en una constante con
   > nombre. El asistente no lee esta lista: ninguna propuesta compara con lo
   > activo.
+
+- **AS-509** _(enmienda AS-247)_ — CUANDO la talla se dice en metros con
+  «con», «y» o «metro(s)» entre los metros y los centímetros («talla 1 con
+  40», «uno y cuarenta», «un metro cuarenta»), el sistema DEBERÁ leerla como
+  dicha en su frase —140 cm; «1 con 5», 105 cm— por las reglas y al
+  comprobar la cita del asistente, en la preparación, el dictado y la
+  consulta. Esas palabras NO DEBERÁN juntar números de otro signo ni números
+  con otras palabras en medio («hace 2 días con 40 de fiebre»).
+
+- **AS-510** _(enmienda AS-263 y AS-292)_ — CUANDO una lectura de la ficha
+  propone lo que la ficha ya tiene —«sin alergias» con la ausencia vigente,
+  la misma alergia, o el mismo antecedente o la misma enfermedad del mismo
+  familiar (AS-292)— o lo mismo que una propuesta ya aceptada en esta
+  atención, por su texto propuesto aunque se registrara con cambios, el
+  sistema NO DEBERÁ escribir esa propuesta, y `GET …/assistant/chart` NO
+  DEBERÁ mostrar una así de lecturas anteriores.
+
+  > Antes, la misma enfermedad dicha con otras palabras se mostraba con
+  > «Ya consta como …» y sin ✓ (AS-292): una fila más que solo se podía
+  > descartar. Ahora no se ofrece. Lo que la ficha no tiene se sigue
+  > proponiendo en cada lectura.
+
+- **AS-511** _(solo interfaz)_ — Las propuestas de la nota, el CIE-10, la
+  receta, los exámenes, la ficha, los signos y la hoja DEBERÁN seguir un
+  mismo patrón: la frase de donde salió, arriba y en letra pequeña; una
+  fila por propuesta con ✓ «Aceptar» y ✕ en la misma columna, del mismo
+  tamaño; en ámbar lo dudoso, cuyo ✓ dice «Confirmar»; y lo aceptado y lo
+  descartado plegados en «N aceptados · Ver» y «N descartados · Ver».
+
+- **AS-512** _(solo interfaz; enmienda AS-115)_ — La propuesta de exámenes
+  DEBERÁ mostrar una fila por examen nombrado, con el candidato más
+  probable ya elegido y los demás elegibles en la misma fila, sin repetir
+  el nombre cuando el examen nombrado y el candidato se llaman igual, y su
+  ✓ y su ✕ en esa fila.
+
+- **AS-513** _(solo interfaz)_ — CUANDO hay dos o más propuestas sin duda
+  por decidir en el CIE-10, la receta, los exámenes o la ficha, la vista
+  DEBERÁ ofrecer arriba un solo principal «Aceptar los N», que acepta solo
+  esas, una tras otra, y se detiene en la primera que falle; las que están
+  en ámbar o piden elegir DEBERÁN quedar fuera.
 
 ---
 

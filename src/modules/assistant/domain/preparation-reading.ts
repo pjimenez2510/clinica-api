@@ -141,6 +141,12 @@ const POSITION_WORDS: Readonly<Record<HeightPosition, RegExp>> = {
 };
 
 /**
+ * AS-509. A one or a two of metres, then «con», «y» or «metro(s)» before the
+ * centimetres: «1 con 40», «uno y cuarenta», «un metro cuarenta».
+ */
+const METRES_THEN = /(^|[^\p{L}\d])(1|2|uno|un|una|dos)\s+(?:(?:metros?|m)(?:\s+(?:con|y))?|con|y)\s+(?=\S)/iu; // prettier-ignore
+
+/**
  * AS-247. The numbers a phrase says, and, for the field they are read for,
  * the readings two numbers said ONE RIGHT AFTER THE OTHER have: a height in
  * metres («uno sesenta» is 1.60), a tenth after its whole for a temperature
@@ -167,6 +173,19 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
           said.push(joined);
       }
     });
+  }
+  // AS-509. «Talla 1 con 40», «1 y 40», «un metro cuarenta»: the metres and
+  // their centimetres with one of these words between, only for a height.
+  if (field === 'heightCm' && METRES_THEN.test(phrase)) {
+    for (const run of spokenNumberRuns(
+      phrase.replace(new RegExp(METRES_THEN, 'giu'), '$1$2 '),
+    )) {
+      run.forEach((number, at) => {
+        const next = run[at + 1];
+        if (!next) return;
+        said.push(...joinedNumbers(number.value, next.value).filter((joined) => joined < 3)); // prettier-ignore
+      });
+    }
   }
   // «Siete kilos con doscientos», «70 kilos con 500 gramos»: the grams after
   // the kilos are its decimals (D-286 §9). Never «70 kilos y medio».

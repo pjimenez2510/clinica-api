@@ -650,3 +650,59 @@ describe('SC-109 the kilos without their grams (D-286 §9)', () => {
     expect(read(7.2).values.weightKg?.value).toBe(7.2);
   });
 });
+
+describe('AS-509 a height said in metres with a word between: «1 con 40»', () => {
+  // The sentence the recogniser wrote in a real preparation (25-10-2026).
+  const SAID: TranscriptLine[] = [
+    { startMs: 0, endMs: 5_000, text: 'Perfecto talla 1 con 40 ahora le voy a medir la cintura.' }, // prettier-ignore
+  ];
+
+  it('AS-509 saidIn joins metres and centimetres across «con», «y» or «metro», only for the height', () => {
+    expect(saidIn('talla 1 con 40', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla 1 y 40', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla un metro cuarenta', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla un metro con cuarenta', 'heightCm')).toContain(1.4);
+    expect(saidIn('mide 1 con 5', 'heightCm')).toContain(1.05);
+    expect(saidIn('talla 1,40', 'heightCm')).toContain(1.4);
+    expect(saidIn('talla 1.40', 'heightCm')).toContain(1.4);
+    // Never for another reading, and never across other words.
+    expect(saidIn('desde hace 1 con fiebre de 38', 'temperatureC')).not.toContain(1.38); // prettier-ignore
+    expect(saidIn('hace 2 días con 40 de fiebre', 'heightCm')).not.toContain(2.4); // prettier-ignore
+    expect(saidIn('peso 1 con 40', 'weightKg')).not.toContain(1.4);
+  });
+
+  it('AS-509 proposes 140 by the rules from the real sentence', () => {
+    const proposal = readPreparationByRules(sentencesOf(SAID));
+    expect(proposal.values.heightCm?.value).toBe(140);
+    expect(proposal.unclear).not.toContain('heightCm');
+  });
+
+  it.each([
+    'Talla uno cuarenta.',
+    'Talla un metro cuarenta.',
+    'Talla 1 y 40.',
+    'Talla 1,40.',
+    'Talla 1.40.',
+  ])('AS-509 «%s» is 140 by the rules', (text) => {
+    const lines = [{ startMs: 0, endMs: 3_000, text }];
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(140); // prettier-ignore
+  });
+
+  it('AS-509 «1 con 5» is 105', () => {
+    const lines = [{ startMs: 0, endMs: 3_000, text: 'Talla 1 con 5.' }];
+    expect(readPreparationByRules(sentencesOf(lines)).values.heightCm?.value).toBe(105); // prettier-ignore
+  });
+
+  it('AS-509 the assistant quoting «talla 1 con 40» as 1.4 metres is backed', () => {
+    const proposal = readPreparationAnswer({
+      answer: answer({
+        lines: [{ line: 'L1', speaker: 'nursing' }],
+        values: [{ field: 'heightCm', line: 'L1', quote: 'talla 1 con 40', said: 1.4, unit: 'm' }], // prettier-ignore
+      }),
+      lines: SAID,
+      markers: conversationOf(SAID).markers,
+      restore: (text) => text,
+    });
+    expect(proposal.values.heightCm).toEqual({ value: 140, startMs: 0, quote: 'talla 1 con 40' }); // prettier-ignore
+  });
+});
