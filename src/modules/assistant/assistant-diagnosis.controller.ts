@@ -121,7 +121,7 @@ export class AssistantDiagnosisController {
     this.requireEnabled();
     return toResponse(
       await this.proposals.accept(
-        { encounterId, suggestionId, diagnosisId: dto.diagnosisId },
+        { encounterId, suggestionId, diagnosisId: dto.diagnosisId, confirmed: dto.confirmed }, // prettier-ignore
         await this.requester(req),
       ),
     );

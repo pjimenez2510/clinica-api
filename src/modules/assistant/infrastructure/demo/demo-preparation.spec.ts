@@ -37,11 +37,6 @@ describe('AS-254 the demonstration reads a preparation without a network', () =>
       hemoglobinGDl: { value: 22.5 },
     });
     expect(proposal.heightPosition).toMatchObject({ value: 'STANDING' });
-    expect(proposal.complaint).toEqual({
-      text: 'Dolor en la espalda y el pecho desde ayer.',
-      quote: 'Me duele la espalda y el pecho desde ayer.',
-      startMs: 3_000,
-    });
     expect(proposal.speakers).toEqual(['nursing', 'patient', 'nursing', 'nursing', 'nursing', 'nursing', 'other']); // prettier-ignore
   });
 
@@ -57,24 +52,24 @@ describe('AS-254 the demonstration reads a preparation without a network', () =>
   });
 });
 
-describe('AS-283 the demonstration words the reason without a network', () => {
-  it('AS-283 drops the fillers and the «tengo» at the start, says «se siente», and the barrier believes it', () => {
+describe('AS-467 the demonstration proposes no reason for the visit (D-292 §1)', () => {
+  it('AS-467 the patient telling what brings them is not proposed as a reason: AS-283 is retired', () => {
     const lines = [
       { startMs: 0, endMs: 3_000, text: 'Buenos días, ¿qué le trae por aquí?' },
       { startMs: 3_000, endMs: 9_000, text: 'Ay, señorita, tengo un dolor de cabeza muy fuerte desde hace dos días y me siento mareada.' }, // prettier-ignore
     ];
     const { text, markers } = conversationOf(lines);
+    const answered = preparationOf(text);
     const proposal = readPreparationAnswer({
-      answer: preparationAnswer.parse(preparationOf(text)),
+      answer: preparationAnswer.parse(answered),
       lines,
       markers,
       restore: (phrase) => phrase,
     });
-    expect(proposal.complaint).toEqual({
-      text: 'Dolor de cabeza muy fuerte desde hace dos días y se siente mareada.',
-      quote: lines[1]!.text,
-      startMs: 3_000,
-    });
+    expect(answered).not.toHaveProperty('complaint');
+    expect(proposal).not.toHaveProperty('complaint');
+    // Control: who said each line is still read.
+    expect(proposal.speakers).toEqual(['nursing', 'patient']);
   });
 });
 

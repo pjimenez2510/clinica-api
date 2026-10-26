@@ -20,8 +20,10 @@ export interface WrittenItem {
   doseUnit: DoseUnit;
   frequency: Frequency | null;
   frequencyText: string | null;
-  /** PR-105. `null` exactly with «Dosis única». */
+  /** PR-105, PR-123. `null` with «Dosis única» and with «Uso continuo». */
   durationDays: number | null;
+  /** PR-123, PR-124. «Uso continuo» instead of days; absent is days. */
+  continuousUse?: boolean;
   instructions: string | null;
   offFormularyJustification: string | null;
 }
@@ -41,6 +43,7 @@ export function writeItem(item: WrittenItem): NewPrescriptionItem {
     doseText: doseText(item.doseAmount, item.doseUnit),
     frequencyText: frequencyText(item.frequency, item.frequencyText),
     durationDays: item.durationDays,
+    continuousUse: item.continuousUse ?? false,
     instructions: item.instructions,
     offFormularyJustification: item.offFormularyJustification,
     dosageFormCode: item.dosageForm,

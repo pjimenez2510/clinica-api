@@ -153,6 +153,27 @@ describe('the cuadro the assistant searches (AS-064)', () => {
     expect((await reader.searchCnmb('amox', today, 5)).length).toBe(1);
   });
 
+  it('AS-486 offers what of the cuadro is one letter from a word heard wrong, never two letters away nor a retired one', async () => {
+    const prisma = db();
+    const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
+    const today = clinicalDateOf(new Date());
+    const levo = await medicine(prisma, 'H03AA01', 'Levotiroxina sódica', { substances: ['dci:levotiroxina sodica'] }); // prettier-ignore
+    await medicine(prisma, 'H03BB02', 'Tiamazol (metimazol)', { substances: ['dci:tiamazol'] }); // prettier-ignore
+    await medicine(prisma, 'R06AX13', 'Loratadina', { substances: ['dci:loratadina'] }, new Date(`${addDays(today, -10)}T00:00:00Z`)); // prettier-ignore
+
+    // Positive control: one letter away, in force.
+    const near = await reader.nearCnmb('Legotiroxina', today, 3);
+    expect(near.map((each) => each.conceptId)).toEqual([levo.id]);
+    // Two letters away, the word itself, a short word or a retired one: nothing.
+    expect(await reader.nearCnmb('legotiroxna', today, 3)).toEqual([]);
+    expect(await reader.nearCnmb('levotiroxina', today, 3)).toEqual([]);
+    expect(await reader.nearCnmb('tiam', today, 3)).toEqual([]);
+    // A look-alike is never offered by nearness (revisión clínica C4).
+    expect(await reader.nearCnmb('metamazol', today, 3)).toEqual([]);
+    expect(await reader.nearCnmb('loratadna', today, 3)).toEqual([]);
+    expect((await reader.nearCnmb('loratadna', addDays(today, -20), 3)).map((each) => each.code)).toEqual(['R06AX13']); // prettier-ignore
+  });
+
   it('AS-069 reads the substance keys the issue compares', async () => {
     const prisma = db();
     const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
@@ -205,6 +226,7 @@ describe('what the attention already prescribes (AS-072, AS-074)', () => {
       frequencyCode: 'EVERY_8_HOURS',
       frequencyText: 'Cada 8 horas',
       durationDays: 7,
+      continuousUse: false,
       quantity: 42,
     });
     expect(await reader.prescriptionLine(encounter.id, draft.id, 3)).toBeNull();
@@ -214,5 +236,33 @@ describe('what the attention already prescribes (AS-072, AS-074)', () => {
     expect(await reader.prescriptionLine(other.id, draft.id, 2)).toBeNull();
     await prisma.prescription.update({ where: { id: draft.id }, data: { status: 'DISCARDED', ...(await discarded(prisma)) } }); // prettier-ignore
     expect(await reader.prescriptionLine(encounter.id, draft.id, 2)).toBeNull();
+  });
+
+  it('AS-504 reads the «Uso continuo» of a saved line, which the link compares with the proposal', async () => {
+    const prisma = db();
+    const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
+    const { site, practitioner, encounter } = await anAttention(prisma);
+    const amoxicillin = await medicine(prisma, 'J01CA04', 'Amoxicilina', AMOXICILLIN); // prettier-ignore
+    const base = { encounterId: encounter.id, siteId: site.id, prescriberId: practitioner.id }; // prettier-ignore
+    const draft = await prisma.prescription.create({
+      data: { ...base, items: { create: [line(amoxicillin.id, { durationDays: null, continuousUse: true, quantity: 90 })] } }, // prettier-ignore
+    });
+
+    expect(await reader.prescriptionLine(encounter.id, draft.id, 1)).toMatchObject({ durationDays: null, continuousUse: true, quantity: 90 }); // prettier-ignore
+  });
+
+  it('AS-466 reads the two free fields of a receta of the attention, and nothing of another attention or a discarded one', async () => {
+    const prisma = db();
+    const reader = new PrismaPrescribingContextReader(prisma as unknown as PrismaService); // prettier-ignore
+    const { site, practitioner, encounter, patient } = await anAttention(prisma); // prettier-ignore
+    const base = { encounterId: encounter.id, siteId: site.id, prescriberId: practitioner.id }; // prettier-ignore
+    const draft = await prisma.prescription.create({ data: { ...base, warningSigns: 'Regresar si hay fiebre.' } }); // prettier-ignore
+
+    expect(await reader.prescriptionAdvice(encounter.id, draft.id)).toEqual({ warningSigns: 'Regresar si hay fiebre.', nonPharmacologicalAdvice: '' }); // prettier-ignore
+
+    const other = await createEncounter(prisma, { siteId: site.id, practitionerId: practitioner.id, patientId: patient.id }); // prettier-ignore
+    expect(await reader.prescriptionAdvice(other.id, draft.id)).toBeNull();
+    await prisma.prescription.update({ where: { id: draft.id }, data: { status: 'DISCARDED', ...(await discarded(prisma)) } }); // prettier-ignore
+    expect(await reader.prescriptionAdvice(encounter.id, draft.id)).toBeNull();
   });
 });

@@ -40,6 +40,10 @@ export interface ChartReadingInput {
 
 export interface ChartReading {
   kept: ChartProposal[];
+  /** AS-497. Named in its line but not fully backed: in ámbar, with its `doubt`. */
+  doubtful: ChartProposal[];
+  /** AS-497. Denied or ruled out in its line: seen, never recorded. */
+  withdrawn: ChartProposal[];
   /** AS-262. How many had nothing behind them: a count, never the entries. */
   dropped: number;
   /** The attempt of `ai_run` that answered; null if it was not kept. */

@@ -6,8 +6,10 @@ import {
   baselineOf,
   currentReading,
   foldText,
+  followUpOccurrence,
   type OfferedCode,
   namedFirst,
+  earlierFirst,
   withoutSymptoms,
   type DiagnosisProposal,
 } from './problem-coding';
@@ -257,5 +259,337 @@ describe('AS-369 the code the physician named goes first', () => {
     expect(namedFirst([n390, n300], 'Disuria y polaquiuria de tres días.')).toEqual([n390, n300]); // prettier-ignore
     // Part of a title is not the title: «cistitis» alone does not name N30.0.
     expect(namedFirst([n390, n300], 'Una cistitis, probablemente.')).toEqual([n390, n300]); // prettier-ignore
+  });
+});
+
+describe('the code of an earlier attention first (AS-474)', () => {
+  const e039 = { conceptId: 'c-E03.9', code: 'E03.9', display: 'Hipotiroidismo, no especificado' }; // prettier-ignore
+  const e079 = { conceptId: 'c-E07.9', code: 'E07.9', display: 'Trastorno de la glándula tiroides, no especificado' }; // prettier-ignore
+  const r53 = { conceptId: 'c-R53.X', code: 'R53.X', display: 'Malestar y fatiga' }; // prettier-ignore
+
+  it('AS-474 the code already in the chart goes before the others the model gave', () => {
+    expect(earlierFirst([e079, e039, r53], [e039], 'TRASTORNO TIROIDEO').map(({ code }) => code)).toEqual(['E03.9', 'E07.9', 'R53.X']); // prettier-ignore
+  });
+
+  it('AS-474 a problem named as the earlier diagnosis gets its code even when the model did not give it', () => {
+    expect(earlierFirst([e079, r53], [e039], 'HIPOTIROIDISMO, NO ESPECIFICADO').map(({ code }) => code)).toEqual(['E03.9', 'E07.9', 'R53.X']); // prettier-ignore
+    // Control: a problem named otherwise does not get it added.
+    expect(earlierFirst([e079, r53], [e039], 'HIPOTIROIDISMO').map(({ code }) => code)).toEqual(['E07.9', 'R53.X']); // prettier-ignore
+    expect(earlierFirst([e079], [], 'HIPOTIROIDISMO, NO ESPECIFICADO')).toEqual([e079]); // prettier-ignore
+  });
+});
+
+describe('a more specific code is not pushed aside by the chart (AS-474, revisión clínica I4)', () => {
+  const e119 = { conceptId: 'c-E11.9', code: 'E11.9', display: 'Diabetes mellitus no insulinodependiente, sin mención de complicación' }; // prettier-ignore
+  const e111 = { conceptId: 'c-E11.1', code: 'E11.1', display: 'Diabetes mellitus no insulinodependiente, con cetoacidosis' }; // prettier-ignore
+  const e101 = { conceptId: 'c-E10.1', code: 'E10.1', display: 'Diabetes mellitus insulinodependiente, con cetoacidosis' }; // prettier-ignore
+
+  it('AS-474 I4 with a code of the same category among those offered, the earlier one goes neither first nor in', () => {
+    expect(earlierFirst([e111, e119], [e119], 'DIABETES TIPO 2 CON CETOACIDOSIS').map(({ code }) => code)).toEqual(['E11.1', 'E11.9']); // prettier-ignore
+    expect(earlierFirst([e111, e101], [e119], e119.display).map(({ code }) => code)).toEqual(['E11.1', 'E10.1']); // prettier-ignore
+    // Control: alone in its category, it still goes first.
+    expect(earlierFirst([e101, e119], [e119], 'DIABETES').map(({ code }) => code)).toEqual(['E11.9', 'E10.1']); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — a known disease seen again (AS-463)', () => {
+  const note = (motivo: string, plan: string) => [
+    { key: 'motivoConsulta', text: motivo },
+    { key: 'planTratamiento', text: plan },
+  ];
+
+  it('AS-463 a diagnosis whose phrase presents it as controlled or followed is proposed «Subsecuente»', () => {
+    const sections = note('Control.', 'Impresión diagnóstica: hipotiroidismo estable.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPOTIROIDISMO', quote: 'Impresión diagnóstica: hipotiroidismo estable.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPERTENSION ESENCIAL', quote: 'Sigue con hipertensión, bien controlada.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'DIABETES MELLITUS TIPO 2', quote: 'Seguimiento de diabetes tipo 2.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 a visit the reason presents as the control of that disease proposes it «Subsecuente»', () => {
+    const sections = note('Control de hipotiroidismo.', 'Impresión diagnóstica: hipotiroidismo.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'HIPOTIROIDISMO', quote: 'Impresión diagnóstica: hipotiroidismo.', sections })).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 a new problem in a control visit, or a plan that only books the next control, stays without proposal', () => {
+    // Per diagnosis (RDACAA): the cystitis found today is not the thyroid's control.
+    const control = note('Control de la tiroides.', 'Impresión diagnóstica: cistitis aguda.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'CISTITIS AGUDA', quote: 'Impresión diagnóstica: cistitis aguda.', sections: control })).toBeNull(); // prettier-ignore
+    // «Control en 3 días» books a visit; it does not say the disease is known.
+    const first = note('Dolor de garganta desde ayer.', 'Faringitis aguda. Control en 3 días.'); // prettier-ignore
+    expect(followUpOccurrence({ problem: 'FARINGITIS AGUDA', quote: 'Faringitis aguda.', sections: first })).toBeNull(); // prettier-ignore
+    // «inestable» is not «estable».
+    expect(followUpOccurrence({ problem: 'ANGINA INESTABLE', quote: 'Angina inestable.', sections: first })).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — what the clinical review found (AS-463)', () => {
+  const sections = (motivo: string, plan = '') => [
+    { key: 'motivoConsulta', text: motivo },
+    { key: 'planTratamiento', text: plan },
+  ];
+  const occurrence = (problem: string, quote: string, motivo = '', plan = '') =>
+    followUpOccurrence({ problem, quote, sections: sections(motivo, plan) });
+
+  it('AS-463 a generic word of the reason names no disease: «paciente», «embarazo», «presión»', () => {
+    expect(occurrence('CISTITIS AGUDA', 'Impresión diagnóstica: cistitis aguda.', 'Paciente acude a control')).toBeNull(); // prettier-ignore
+    expect(occurrence('INFECCION DE VIAS URINARIAS', 'Infección de vías urinarias.', 'Control de embarazo')).toBeNull(); // prettier-ignore
+    expect(occurrence('INSUFICIENCIA ARTERIAL PERIFERICA', 'Insuficiencia arterial periférica.', 'Control de presión arterial')).toBeNull(); // prettier-ignore
+  });
+
+  it('AS-463 a shared root is not the disease: a new thyroid nodule in a control of the thyroid', () => {
+    expect(occurrence('NODULO TIROIDEO', 'Nódulo tiroideo nuevo.', 'Control de la tiroides')).toBeNull(); // prettier-ignore
+    // Control: the reason that names the disease itself.
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo.', 'Control de hipotiroidismo')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 the qualifier counts only for the disease it is attached to', () => {
+    expect(occurrence('DIABETES MELLITUS', 'Impresión diagnóstica: hipotiroidismo, diabetes.', 'Control de hipotiroidismo')).toBeNull(); // prettier-ignore
+    expect(occurrence('CISTITIS AGUDA', 'Impresión diagnóstica: hipotiroidismo estable y cistitis aguda.')).toBeNull(); // prettier-ignore
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo estable y cistitis aguda.')).toBe('SUBSEQUENT'); // prettier-ignore
+    expect(occurrence('NEUMONIA', 'Neumonía adquirida en la comunidad, paciente estable.')).toBeNull(); // prettier-ignore
+  });
+
+  it('AS-463 «control del dolor», «seguimiento en 3 días» and a disease said new or uncontrolled-and-new are not a known disease', () => {
+    expect(occurrence('DOLOR LUMBAR', 'Analgesia para control del dolor lumbar.')).toBeNull(); // prettier-ignore
+    expect(occurrence('FARINGITIS AGUDA', 'Faringitis aguda, seguimiento en 3 días.')).toBeNull(); // prettier-ignore
+    expect(occurrence('DIABETES MELLITUS TIPO 2', 'Diabetes no controlada, recién diagnosticada.')).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('followUpOccurrence — second review (AS-463)', () => {
+  const occurrence = (problem: string, quote: string, motivo = '') =>
+    followUpOccurrence({ problem, quote, sections: [{ key: 'motivoConsulta', text: motivo }] }); // prettier-ignore
+
+  it('AS-463 an acute problem said stable or controlled is still first time: «aguda», «leve», «crisis»', () => {
+    expect(occurrence('BRONQUITIS AGUDA', 'Bronquitis aguda clínicamente estable.')).toBeNull(); // prettier-ignore
+    expect(occurrence('NEUMONIA', 'Impresión diagnóstica: neumonía leve estable.')).toBeNull(); // prettier-ignore
+    expect(occurrence('ASMA', 'Crisis asmática controlada con nebulización.')).toBeNull(); // prettier-ignore
+    // Control: a chronic disease said stable.
+    expect(occurrence('HIPOTIROIDISMO', 'Impresión diagnóstica: hipotiroidismo estable.')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+
+  it('AS-463 the control of the reason is of its first disease only: «Control de diabetes y dolor de garganta»', () => {
+    expect(occurrence('DOLOR DE GARGANTA', 'Dolor de garganta.', 'Control de diabetes y dolor de garganta')).toBeNull(); // prettier-ignore
+    expect(occurrence('DIABETES MELLITUS', 'Diabetes mellitus.', 'Control de diabetes y dolor de garganta')).toBe('SUBSEQUENT'); // prettier-ignore
+  });
+});
+
+describe('a problem quoted with more than its sentence (AS-476)', () => {
+  it('AS-476 (ronda 4) a copy of several sentences backs no problem, as on main', () => {
+    const plan = [{ key: 'planTratamiento', text: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg, una tableta al día.' }]; // prettier-ignore
+    const { kept } = backedProblems({
+      named: [{ problem: 'Hipotiroidismo', quote: plan[0]!.text, codes: [] }],
+      cleared: plan[0]!.text,
+      sections: plan,
+      restore: (text) => text,
+    });
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('a problem the same copy rules out (AS-476, revisión clínica G2, M1)', () => {
+  it('AS-476 a problem ruled out in a sentence of the copy is not proposed; the one asserted beside it is', () => {
+    const plan = [{ key: 'planTratamiento', text: 'Se descarta infección de vías urinarias. Infección respiratoria alta.' }]; // prettier-ignore
+    const quote = plan[0]!.text;
+    const { kept } = backedProblems({
+      named: [
+        { problem: 'Infección de vías urinarias', quote, codes: [] },
+        { problem: 'Infección respiratoria alta', quote, codes: [] },
+      ],
+      cleared: quote,
+      sections: plan,
+      restore: (text) => text,
+    });
+
+    // Ronda 3: a copy with a sentence that rules anything out backs nothing,
+    // as on main; the physician codes the other by hand.
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('ronda 2: a problem the copy or its own sentence rules out (AS-476)', () => {
+  const propose = (text: string, problem: string) =>
+    backedProblems({ named: [{ problem, quote: text, codes: [] }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-476 ruled out in another sentence (by any word or by the verb alone), or in its own, is not proposed', () => {
+    expect(propose('Probable infección de vías urinarias. Se descarta infección urinaria con el EMO.', 'Infección de vías urinarias')).toEqual([]); // prettier-ignore
+    expect(propose('Neumonía adquirida en la comunidad. Mejor la descartamos por la placa normal.', 'Neumonía adquirida en la comunidad')).toEqual([]); // prettier-ignore
+    expect(propose('Se descarta neumonía.', 'Neumonía')).toEqual([]);
+    // Control: asserted.
+    expect(propose('Neumonía adquirida en la comunidad.', 'Neumonía adquirida en la comunidad')).toHaveLength(1); // prettier-ignore
+    expect(propose('Paciente sin fiebre, faringitis aguda.', 'Faringitis aguda')).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('ronda 3: a problem ruled out anywhere in the copy, or after its name (AS-476)', () => {
+  const propose = (text: string, problem: string) =>
+    backedProblems({ named: [{ problem, quote: text, codes: [] }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-476 a negative word in another sentence of the copy, or a denial after the name, drops it', () => {
+    const name = 'Neumonía adquirida en la comunidad';
+    for (const text of [
+      'Sospecha de neumonía adquirida en la comunidad. Radiografía normal, no hay neumonía.',
+      'Sospecha de neumonía adquirida en la comunidad. Se descartó con la radiografía.',
+      'Sospecha de neumonía adquirida en la comunidad. Ya no se piensa en eso, radiografía limpia.',
+      'Descartado: neumonía adquirida en la comunidad.',
+      'Se descarta, por clínica, neumonía adquirida en la comunidad.',
+      'Neumonía adquirida en la comunidad descartada por radiografía normal.',
+    ]) {
+      expect(propose(text, name), text).toEqual([]);
+    }
+    expect(propose('Neumonía adquirida en la comunidad.', name)).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('lo que la regla no respalda se propone en ámbar, lo descartado se ve (AS-495, D-293)', () => {
+  const named = (problem: string, quote: string, ruledOut: boolean | null = null) => ({ problem, quote, codes: [], ruledOut }); // prettier-ignore
+  const reading = (text: string, problems: ReturnType<typeof named>[]) =>
+    backedProblems({ named: problems, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-495 a problem the rule did not back is in ámbar with why: a state said with «no», a copy of two sentences, one word', () => {
+    const cases: [string, string, string, string][] = [
+      ['Impresión diagnóstica: hipertensión arterial no controlada.', 'Hipertensión arterial', 'hipertensión arterial no controlada', 'negation'],
+      ['Amigdalitis aguda no complicada.', 'Amigdalitis aguda', 'Amigdalitis aguda no complicada', 'negation'],
+      ['Dolor de garganta de dos días. Faringitis aguda.', 'Faringitis aguda', 'Dolor de garganta de dos días. Faringitis aguda.', 'copied-with-more'],
+      ['Diagnóstico: faringitis.', 'Faringitis', 'faringitis', 'short-quote'],
+    ]; // prettier-ignore
+    for (const [text, problem, quote, doubt] of cases) {
+      const result = reading(text, [named(problem, quote)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toEqual([]);
+      expect(result.doubtful[0], text).toMatchObject({ problem, doubt, section: 'planTratamiento' }); // prettier-ignore
+    }
+  });
+
+  it('AS-495 what the note rules out or denies in its clause is seen as ruled out; a sure one stays sure', () => {
+    for (const [text, problem, quote] of [
+      ['Se descarta neumonía.', 'Neumonía', 'neumonía'],
+      [
+        'Neumonía descartada por la radiografía.',
+        'Neumonía',
+        'Neumonía descartada por la radiografía',
+      ],
+      ['Se descarta, por clínica, neumonía.', 'Neumonía', 'neumonía'],
+    ] as const) {
+      const result = reading(text, [named(problem, quote)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful, text).toEqual([]);
+      expect(result.withdrawn[0], text).toMatchObject({ problem, quote: text, withdrawn: true }); // prettier-ignore
+    }
+    // The model says it was ruled out: seen as such, though the rule would believe it.
+    const said = reading('No es apendicitis, es una gastroenteritis aguda.', [named('Apendicitis', 'No es apendicitis', true)]); // prettier-ignore
+    expect(said.withdrawn).toHaveLength(1);
+    // Control.
+    const sure = reading('Impresión diagnóstica: faringitis aguda.', [named('Faringitis aguda', 'faringitis aguda')]); // prettier-ignore
+    expect([sure.kept.length, sure.doubtful.length, sure.withdrawn.length, sure.dropped]).toEqual([1, 0, 0, 0]); // prettier-ignore
+  });
+});
+
+describe('revisión clínica del 24-10-2026 (AS-495, G1)', () => {
+  const named = (problem: string, quote: string) => ({ problem, quote, codes: [], ruledOut: null }); // prettier-ignore
+  const reading = (text: string, problem: string, quote = text) =>
+    backedProblems({ named: [named(problem, quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-495 G1 excluded, «no se trata de», «no es», negative: ruled out, never registrable', () => {
+    for (const [text, problem, quote] of [
+      ['No se trata de una neumonía.', 'Neumonía', 'neumonía'],
+      [
+        'Se excluye neumonía por la radiografía.',
+        'Neumonía',
+        'neumonía por la radiografía',
+      ],
+      ['VIH negativo.', 'VIH', 'VIH negativo'],
+      [
+        'Prueba de dengue negativa, cuadro viral inespecífico.',
+        'Dengue',
+        'Prueba de dengue negativa',
+      ],
+    ] as const) {
+      expect(reading(text, problem, quote).withdrawn, text).toHaveLength(1);
+    }
+  });
+
+  it('AS-495 G1 doubted («probable», «dudo», «a descartar») is ámbar with its own reason, never sure', () => {
+    for (const [text, problem, quote] of [
+      ['Neumonía poco probable.', 'Neumonía', 'Neumonía poco probable'],
+      ['Dudo que sea neumonía.', 'Neumonía', 'neumonía'],
+      ['Descartar dengue con NS1.', 'Dengue', 'dengue con NS1'],
+      [
+        'Impresión diagnóstica: probable faringitis aguda.',
+        'Faringitis aguda',
+        'probable faringitis aguda',
+      ],
+    ] as const) {
+      const result = reading(text, problem, quote);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful[0], text).toMatchObject({ doubt: 'doubted' });
+    }
+  });
+});
+
+describe('validación tras la revisión clínica (AS-495, 24-10-2026)', () => {
+  it('AS-495 ruling out another thing in the sentence does not rule out the problem named (L11)', () => {
+    const text = 'Se descarta uso de amoxicilina por antecedente de alergia a la penicilina.'; // prettier-ignore
+    const result = backedProblems({ named: [{ problem: 'Alergia a la penicilina', quote: 'antecedente de alergia a la penicilina', codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(result.withdrawn).toEqual([]);
+  });
+});
+
+describe('segunda ronda de la revisión clínica (AS-495, G-d)', () => {
+  const reading = (text: string, problem: string, quote: string) =>
+    backedProblems({ named: [{ problem, quote, codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-495 G-d a ruling-out of another thing, across a comma or a «por», does not rule out the problem', () => {
+    for (const [text, problem, quote] of [
+      [
+        'No tiene fiebre, se diagnostica faringitis aguda.',
+        'Faringitis aguda',
+        'se diagnostica faringitis aguda',
+      ],
+      [
+        'No presenta disnea, impresiona bronquitis aguda.',
+        'Bronquitis aguda',
+        'impresiona bronquitis aguda',
+      ],
+      [
+        'Descartamos amoxicilina por alergia a la penicilina.',
+        'Alergia a la penicilina',
+        'alergia a la penicilina',
+      ],
+      [
+        'Se excluye amoxicilina por alergia a la penicilina.',
+        'Alergia a la penicilina',
+        'alergia a la penicilina',
+      ],
+      [
+        'Hipertensión arterial, no tiene adherencia al tratamiento.',
+        'Hipertensión arterial',
+        'Hipertensión arterial',
+      ],
+      [
+        'Dengue sin signos de alarma, NS1 positivo.',
+        'Dengue sin signos de alarma',
+        'Dengue sin signos de alarma',
+      ],
+    ] as const) {
+      expect(reading(text, problem, quote).withdrawn, text).toEqual([]);
+    }
+    // Control: ruled out where it is named.
+    expect(reading('No se trata de una neumonía.', 'Neumonía', 'neumonía').withdrawn).toHaveLength(1); // prettier-ignore
+    expect(reading('Niega diabetes.', 'Diabetes', 'diabetes').withdrawn).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('tercera ronda de la revisión clínica (AS-495, C2)', () => {
+  it('AS-495 C2 «Se descarta por clínica la neumonía» rules it out; the cause after «por» still does not', () => {
+    const reading = (text: string, problem: string, quote: string) =>
+      backedProblems({ named: [{ problem, quote, codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(reading('Se descarta por clínica la neumonía.', 'Neumonía', 'la neumonía').withdrawn).toHaveLength(1); // prettier-ignore
+    expect(reading('Descartamos amoxicilina por alergia a la penicilina.', 'Alergia a la penicilina', 'alergia a la penicilina').withdrawn).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('cuarta ronda de la revisión clínica (AS-495)', () => {
+  it('AS-495 K3 a ruling-out with a long cause before the name still rules it out', () => {
+    const text = 'Se descarta por la clínica y rayos X la neumonía.';
+    expect(backedProblems({ named: [{ problem: 'Neumonía', quote: 'la neumonía', codes: [], ruledOut: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).withdrawn).toHaveLength(1); // prettier-ignore
   });
 });

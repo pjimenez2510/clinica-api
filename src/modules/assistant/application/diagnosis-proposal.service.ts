@@ -23,24 +23,32 @@ import {
   AssistantReadingInProgressError,
   PseudonymizerFailedError,
   SuggestionDiagnosisMismatchError,
+  SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
+import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
 import {
   backedProblems,
   baselineOf,
   carriesAnIdentifier,
+  followUpOccurrence,
   locateQuote,
+  locateSentence,
   type BaselineCode,
   currentReading,
   type DiagnosisProposal,
   type OfferedCode,
+  type ProblemDoubt,
   PROPOSED,
+  earlierFirst,
   namedFirst,
   withoutSymptoms,
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { earlierDiagnoses } from './earlier-diagnoses';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import { withChart } from './note-writer';
 import {
   CODES_INSTRUCTIONS,
   CODES_MAX_TOKENS,
@@ -99,10 +107,19 @@ export interface ProblemView {
   candidates: (OfferedCode & { recorded: boolean })[];
   /** AS-267. The symptoms this diagnosis explains: its phrases, not codes. */
   symptoms: { problem: string; quote: string }[];
+  /**
+   * AS-463. «Subsecuente» when the note presents it as a known disease;
+   * null leaves it to the chart (EN-184).
+   */
+  occurrence: 'SUBSEQUENT' | null;
   status: SuggestionStatus;
   /** The diagnosis it was accepted as, if it was. */
   diagnosisId: string | null;
   demo: boolean;
+  /** AS-495. In ámbar, and why; null when sure. */
+  doubt: ProblemDoubt | null;
+  /** AS-495. Ruled out in the note: seen, never recorded. */
+  withdrawn: boolean;
 }
 
 export interface DiagnosisOverview {
@@ -241,7 +258,11 @@ export class DiagnosisProposalService {
       return cleared;
     };
 
-    const cleared = await clear(noteText(note.sections));
+    // AS-474. The earlier diagnoses go after the note, marked as the chart's,
+    // within the sites the requester reads (the reach of the history, AS-027).
+    const earlier = await earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, requester.readSites); // prettier-ignore
+    const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier });
+    const cleared = await clear(withChart(noteText(note.sections), chart));
     const named = await this.llm.generate({
       tier: 'quality',
       purpose: PROBLEMS_PURPOSE,
@@ -262,8 +283,9 @@ export class DiagnosisProposalService {
       restore: (text) => restorePlaceholders(text, cleared.replacements),
     });
 
+    // AS-495. What is sure and what is in ámbar are coded alike.
     const coded = await Promise.all(
-      backed.kept.map(async (problem) => {
+      [...backed.kept, ...backed.doubtful].map(async (problem) => {
         try {
           const line = await clear(problemLine(problem.problem));
           const answer = await this.llm.generate({
@@ -292,25 +314,32 @@ export class DiagnosisProposalService {
     );
     let next = 0;
     // AS-267. No symptom coded apart from the diagnosis that explains it.
-    const proposals = withoutSymptoms(
-      coded.map(({ problem, written }) => {
-        // AS-369. The code the physician named by its title goes first.
-        const candidates = namedFirst(
-          dedupe(written.map(() => resolved[next++]).filter(isEntry)),
-          // Revisión 6: what the physician said, never the model's label.
-          problem.quote,
-        );
-        const proposal: DiagnosisProposal = {
-          problem: problem.problem,
-          quote: problem.quote,
-          section: problem.section,
-          codes: candidates.map(({ code }) => code),
-          candidates,
-          demo: this.demo,
-        };
-        return proposal;
-      }),
-    );
+    const all = coded.map(({ problem, written }) => {
+      // AS-369. The code the physician named by its title goes first.
+      const candidates = namedFirst(
+        // AS-474. In a follow-up, the code the chart already has.
+        earlierFirst(dedupe(written.map(() => resolved[next++]).filter(isEntry)), earlier, problem.problem), // prettier-ignore
+        // Revisión 6: what the physician said, never the model's label.
+        problem.quote,
+      ).slice(0, PROPOSED);
+      const proposal: DiagnosisProposal = {
+        problem: problem.problem,
+        quote: problem.quote,
+        section: problem.section,
+        codes: candidates.map(({ code }) => code),
+        candidates,
+        demo: this.demo,
+        doubt: problem.doubt ?? null,
+        withdrawn: false,
+      };
+      return proposal;
+    });
+    // AS-495. The ámbar is not folded into a diagnosis (AS-267): each is its own.
+    const proposals = [
+      ...withoutSymptoms(all.filter((each) => !each.doubt)),
+      ...all.filter((each) => each.doubt),
+      ...backed.withdrawn.map((problem): DiagnosisProposal => ({ problem: problem.problem, quote: problem.quote, section: problem.section, codes: [], candidates: [], demo: this.demo, doubt: null, withdrawn: true })), // prettier-ignore
+    ];
 
     // AS-039. Up to 90 s went by: the attention may have been signed or
     // closed meanwhile, in another tab. Nothing is kept on a closed one.
@@ -333,6 +362,8 @@ export class DiagnosisProposalService {
       {
         assistant_problems: proposals.length,
         assistant_problems_without_quote: backed.dropped,
+        assistant_problems_doubtful: backed.doubtful.length,
+        assistant_problems_ruled_out: backed.withdrawn.length,
         assistant_codes_written: coded.reduce((sum, each) => sum + each.written.length, 0), // prettier-ignore
         assistant_codes_shown: proposals.reduce((sum, each) => sum + each.codes.length, 0), // prettier-ignore
       },
@@ -353,11 +384,21 @@ export class DiagnosisProposalService {
    * doing, and two proposals on one diagnosis would count it twice.
    */
   async accept(
-    input: { encounterId: string; suggestionId: string; diagnosisId: string },
+    input: {
+      encounterId: string;
+      suggestionId: string;
+      diagnosisId: string;
+      /** AS-495. The physician's own tap on a problem in ámbar. */
+      confirmed?: boolean;
+    },
     requester: ProposalRequester,
   ): Promise<DiagnosisOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
     const proposal = await this.proposalOf(encounter.id, input.suggestionId, requester); // prettier-ignore
+    // AS-495. Ruled out: never; in ámbar: only with its own tap.
+    const read = proposal.proposal as unknown as DiagnosisProposal;
+    if (read.withdrawn === true) throw new SuggestionInvalidError('withdrawn');
+    if (read.doubt && input.confirmed !== true) throw new SuggestionInvalidError('confirmed'); // prettier-ignore
     const diagnosis = await this.context.diagnosisOf(
       encounter.id,
       input.diagnosisId,
@@ -424,14 +465,16 @@ export class DiagnosisProposalService {
     // whose sentence it no longer says is not shown.
     const sections = (await this.context.consultationNote(encounter.id))?.sections ?? []; // prettier-ignore
     const shown = currentReading(stored).filter((suggestion) => {
-      const { quote } = suggestion.proposal as { quote?: unknown };
-      return typeof quote === 'string' && locateQuote(quote, sections) !== null;
+      const { quote, doubt, withdrawn } = suggestion.proposal as { quote?: unknown; doubt?: unknown; withdrawn?: unknown }; // prettier-ignore
+      // AS-495. In ámbar or ruled out: shown while its sentence is there.
+      const sure = !doubt && withdrawn !== true;
+      return typeof quote === 'string' && (sure ? locateQuote(quote, sections) : locateSentence(quote, sections)) !== null; // prettier-ignore
     });
     const taken = new Set(recorded);
 
     return {
       baseline: baselineOf({ history, frequency, recorded, resolved }),
-      problems: shown.map((suggestion) => problemView(suggestion, taken)),
+      problems: shown.map((suggestion) => problemView(suggestion, taken, sections)), // prettier-ignore
       readAt: shown[0]?.proposedAt ?? null,
       demo: this.demo,
     };
@@ -498,6 +541,7 @@ function dedupe(entries: readonly OfferedCode[]): OfferedCode[] {
 function problemView(
   suggestion: SuggestionView,
   recorded: ReadonlySet<string>,
+  sections: readonly { key: string; text: string }[],
 ): ProblemView {
   const proposal = suggestion.proposal as unknown as DiagnosisProposal;
   return {
@@ -510,11 +554,14 @@ function problemView(
       recorded: recorded.has(candidate.code),
     })),
     symptoms: proposal.symptoms ?? [],
+    occurrence: followUpOccurrence({ problem: proposal.problem, quote: proposal.quote, sections }), // prettier-ignore
     status: suggestion.status,
     diagnosisId:
       suggestion.record?.kind === 'encounter_diagnosis'
         ? suggestion.record.id
         : null,
     demo: proposal.demo,
+    doubt: proposal.doubt ?? null,
+    withdrawn: proposal.withdrawn === true,
   };
 }

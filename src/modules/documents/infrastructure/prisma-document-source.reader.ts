@@ -423,6 +423,7 @@ const ENCOUNTER_SUMMARY_SELECT = {
           doseText: true,
           frequencyText: true,
           durationDays: true,
+          continuousUse: true,
           instructions: true,
           offFormulary: true,
           offFormularyJustification: true,
@@ -1121,6 +1122,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
             doseText: true,
             frequencyText: true,
             durationDays: true,
+            continuousUse: true,
             instructions: true,
             conceptId: true,
             offFormulary: true,
@@ -1197,6 +1199,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
           doseText: item.doseText,
           frequencyText: item.frequencyText,
           durationDays: item.durationDays,
+          continuousUse: item.continuousUse,
           instructions: item.instructions,
           // PR-110. Lines written before the mark carry `false` and the
           // justification that was the mark then.

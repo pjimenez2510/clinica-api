@@ -35,10 +35,26 @@ describe('the demonstration script (AS-029)', () => {
     });
 
     expect(answer.value.exams).toEqual([
-      { requested: 'biometría hemática', quote: 'biometría hemática y radiografía de tórax', candidates: [3, 999] }, // prettier-ignore
-      { requested: 'radiografía de tórax', quote: 'radiografía de tórax', candidates: [2] }, // prettier-ignore
+      { requested: 'biometría hemática', quote: 'biometría hemática y radiografía de tórax', candidates: [3, 999], mentionedOnly: null }, // prettier-ignore
+      { requested: 'radiografía de tórax', quote: 'radiografía de tórax', candidates: [2], mentionedOnly: null }, // prettier-ignore
       // Not in the catalogue: no number, the barrier shows only its sentence.
-      { requested: 'perfil tiroideo', quote: 'Perfil tiroideo también', candidates: [] }, // prettier-ignore
+      { requested: 'perfil tiroideo', quote: 'Perfil tiroideo también', candidates: [], mentionedOnly: null }, // prettier-ignore
     ]);
+  });
+});
+
+describe('the demonstration script hears the TSH (AS-478, AS-479)', () => {
+  it('AS-478 «TSH» is read with the catalogue’s TSH, so the walks can ask for it', async () => {
+    const provider = new DemoLlmProvider();
+    const answer = await provider.generate({
+      tier: 'quality',
+      purpose: EXAMS_PURPOSE,
+      promptVersion: 'v1',
+      system: instruction`demo`,
+      prompt: withContext('<nota>\n## Plan\nSe solicita TSH de control previo a la cita.\n</nota>' as PseudonymizedText, catalogueContext([...CATALOGUE, { serviceId: 's-5', code: 'LAB-TSH', name: 'TSH (hormona estimulante de la tiroides)', category: 'LABORATORY' as const }])), // prettier-ignore
+      answer: examsAnswer,
+    });
+
+    expect(answer.value.exams).toEqual([{ requested: 'TSH', quote: 'TSH de control previo a la cita', candidates: [5], mentionedOnly: null }]); // prettier-ignore
   });
 });

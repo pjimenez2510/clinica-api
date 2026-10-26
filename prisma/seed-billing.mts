@@ -313,7 +313,7 @@ const SELF_PAY_CODE = 'PARTICULAR';
  * BI-278 (ADR-013). The kind of each starting service: it is what the
  * category used to say, and it decides what structure the row admits.
  */
-type ServiceKind =
+export type ServiceKind =
   'CONSULTATION' | 'PROCEDURE' | 'LAB_EXAM' | 'IMAGING' | 'SUPPLY' | 'OTHER';
 
 /**
@@ -323,7 +323,7 @@ type ServiceKind =
 const CONSULTATION_MINUTES = { FIRST_VISIT: 30, FOLLOW_UP: 20 } as const;
 
 /** A starting service and its PARTICULAR price; created if missing, never overwritten. */
-interface SeedService {
+export interface SeedService {
   code: string;
   name: string;
   kind: ServiceKind;
@@ -506,7 +506,7 @@ const OTHER_CONSULTATIONS: SeedService[] =
  * códigos inventados sería peor que no poner ninguno: se llenaría de datos que
  * parecen oficiales. Se completan cuando la clínica facture a la red pública.
  */
-const SERVICES: SeedService[] = [
+export const SERVICES: SeedService[] = [
   // ── Consultas ────────────────────────────────────────────────────────────
   // Todas a 0%: prestación de salud, LRTI art. 56.2.
   {
@@ -729,6 +729,30 @@ const SERVICES: SeedService[] = [
     taxSriCode: HEALTH_ZERO,
     selfPayAmount: '20.00',
   },
+  // AS-478. Los que piden los guiones de la evaluación (L03, L04) y la
+  // atención primaria de control: hasta hoy no existían. Precio de ejemplo,
+  // como los demás.
+  {
+    code: 'LAB-CREATININA',
+    name: 'Creatinina sérica',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '6.00',
+  },
+  {
+    code: 'LAB-ELECTROLITOS',
+    name: 'Electrolitos (sodio, potasio y cloro)',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '12.00',
+  },
+  {
+    code: 'LAB-MICROALBUMINURIA',
+    name: 'Microalbuminuria',
+    kind: 'LAB_EXAM',
+    taxSriCode: HEALTH_ZERO,
+    selfPayAmount: '15.00',
+  },
 
   // ── Imagen ───────────────────────────────────────────────────────────────
   {
@@ -826,7 +850,7 @@ const SERVICES: SeedService[] = [
 // ───────────────────────────────────────────────────────────────────────────
 
 /** One reference, critical or absolute range of an analyte, optionally per sex. */
-interface SeedRange {
+export interface SeedRange {
   kind: 'REFERENCE' | 'CRITICAL' | 'ABSOLUTE';
   /** `MALE` / `FEMALE`, los mismos rótulos que el enum `patient_sex`. NULL = todos. */
   sex: 'MALE' | 'FEMALE' | null;
@@ -836,7 +860,7 @@ interface SeedRange {
 }
 
 /** A starting laboratory analyte, keyed by `code`; created if missing, never overwritten. */
-interface SeedAnalyte {
+export interface SeedAnalyte {
   code: string;
   name: string;
   /**
@@ -865,7 +889,7 @@ const UCUM_UNITY = '1';
 /** «Por campo de gran aumento», la unidad del sedimento urinario en UCUM. */
 const UCUM_PER_HPF = '/[HPF]';
 
-const ANALYTES: SeedAnalyte[] = [
+export const ANALYTES: SeedAnalyte[] = [
   // ── Biometría hemática ───────────────────────────────────────────────────
   {
     // La hemoglobina y el hematocrito son EL caso que justifica que el rango
@@ -1138,6 +1162,38 @@ const ANALYTES: SeedAnalyte[] = [
     allowedValues: null,
     ranges: [],
   },
+
+  // ── AS-478. Las determinaciones de los exámenes que ya se cobraban ──────
+  // FIXTURE DE DESARROLLO, sin fuente: el nombre y la unidad UCUM de cada
+  // una, y nada más. Sin rangos de referencia, sin LOINC: los pone el
+  // laboratorio de la clínica (un rango inventado marcaría resultados sanos
+  // como anormales).
+  ...(
+    [
+      ['TSH', 'TSH (hormona estimulante de la tiroides)', 'm[IU]/L', 2],
+      ['HBA1C', 'Hemoglobina glicosilada (HbA1c)', '%', 1],
+      ['COL-TOTAL', 'Colesterol total', 'mg/dL', 0],
+      ['COL-HDL', 'Colesterol HDL', 'mg/dL', 0],
+      ['COL-LDL', 'Colesterol LDL', 'mg/dL', 0],
+      ['TRIGLICERIDOS', 'Triglicéridos', 'mg/dL', 0],
+      ['UREA', 'Urea', 'mg/dL', 0],
+      ['CREATININA', 'Creatinina', 'mg/dL', 2],
+      ['ACIDO-URICO', 'Ácido úrico', 'mg/dL', 1],
+      ['SODIO', 'Sodio', 'mmol/L', 0],
+      ['POTASIO', 'Potasio', 'mmol/L', 1],
+      ['CLORO', 'Cloro', 'mmol/L', 0],
+      ['MICROALBUMINA', 'Microalbúmina en orina', 'mg/L', 1],
+    ] as const
+  ).map(([code, name, unit, decimals]): SeedAnalyte => ({
+    code,
+    name,
+    loincCode: null,
+    unit,
+    valueType: 'NUMERIC',
+    decimals,
+    allowedValues: null,
+    ranges: [],
+  })),
 ];
 
 /**
@@ -1164,7 +1220,7 @@ interface SeedExam {
    * opcional, sale en el RIDE, y no es condición para pedirlo. Se escribe en
    * el servicio sólo si no tiene ya uno.
    */
-  mspCode: string;
+  mspCode: string | null;
   /** En orden de impresión. */
   analyteCodes: string[];
 }
@@ -1182,6 +1238,11 @@ interface SeedExam {
  * nombre del laboratorio de referencia lo pone la clínica; inventarlo aquí
  * sería poner un dato falso con apariencia de configuración.
  */
+/** AS-478. The preparation the fixtures were first seeded with: a ficha that still says it was never edited. */
+const GENERIC_PREPARATION = 'Consulte la preparación con el laboratorio.';
+/** AS-478 (ronda final M3). Hours of fasting of the fixtures that need it. */
+const FIXTURE_FASTING: Readonly<Record<string, number>> = { 'LAB-PERFIL-LIPIDICO': 12, 'LAB-QUIMICA': 8 }; // prettier-ignore
+
 const EXAMS: SeedExam[] = [
   {
     name: 'Biometría hemática completa',
@@ -1267,6 +1328,355 @@ const EXAMS: SeedExam[] = [
     mspCode: '550123',
     analyteCodes: ['INFORME'],
   },
+  // AS-478. Los demás exámenes que la semilla ya cobraba, ahora ordenables:
+  // sin su ficha, el asistente oía «TSH» y no tenía qué ofrecer. FIXTURE DE
+  // DESARROLLO: sección del 010A, muestra y preparación genéricas, sin código
+  // MSP; la clínica los corrige en Servicios.
+  ...(
+    [
+      [
+        'LAB-TSH',
+        'TSH (hormona estimulante de la tiroides)',
+        'HORMONAS',
+        'Suero',
+        ['TSH'],
+      ],
+      [
+        'LAB-HBA1C',
+        'Hemoglobina glicosilada (HbA1c)',
+        'BIOQUÍMICA',
+        'Sangre total con EDTA',
+        ['HBA1C'],
+      ],
+      [
+        'LAB-PERFIL-LIPIDICO',
+        'Perfil lipídico',
+        'BIOQUÍMICA',
+        'Suero',
+        ['COL-TOTAL', 'COL-HDL', 'COL-LDL', 'TRIGLICERIDOS'],
+      ],
+      [
+        'LAB-QUIMICA',
+        'Química sanguínea (perfil básico)',
+        'BIOQUÍMICA',
+        'Suero',
+        ['GLU', 'UREA', 'CREATININA', 'ACIDO-URICO'],
+      ],
+      [
+        'LAB-COPROPARASITARIO',
+        'Coproparasitario',
+        'HECES',
+        'Heces',
+        ['INFORME'],
+      ],
+      [
+        'LAB-CREATININA',
+        'Creatinina sérica',
+        'BIOQUÍMICA',
+        'Suero',
+        ['CREATININA'],
+      ],
+      [
+        'LAB-ELECTROLITOS',
+        'Electrolitos (sodio, potasio y cloro)',
+        'BIOQUÍMICA',
+        'Suero',
+        ['SODIO', 'POTASIO', 'CLORO'],
+      ],
+      [
+        'LAB-MICROALBUMINURIA',
+        'Microalbuminuria',
+        'ORINA',
+        'Orina',
+        ['MICROALBUMINA'],
+      ],
+      [
+        'IMG-RX-SIMPLE',
+        'Radiografía simple (una proyección)',
+        'RAYOS X',
+        '',
+        ['INFORME'],
+      ],
+      [
+        'IMG-ECO-OBSTETRICA',
+        'Ecografía obstétrica',
+        'ECOGRAFÍA',
+        '',
+        ['INFORME'],
+      ],
+    ] as const
+  ).map(
+    ([
+      serviceCode,
+      name,
+      form010Section,
+      specimenType,
+      analyteCodes,
+    ]): SeedExam => ({
+      name,
+      form010Section,
+      specimenType,
+      // AS-478 (ronda final M3). FIXTURE DE DESARROLLO: el ayuno habitual
+      // del perfil lipídico (12 h) y de la química (8 h); la clínica lo corrige.
+      patientPreparation: FIXTURE_FASTING[serviceCode] ? `Ayuno de ${FIXTURE_FASTING[serviceCode]} horas. Puede beber agua. No suspenda su medicación sin indicación médica.` : GENERIC_PREPARATION, // prettier-ignore
+      turnaroundHours: 24,
+      fastingHours: FIXTURE_FASTING[serviceCode] ?? null,
+      serviceCode,
+      mspCode: null,
+      analyteCodes: [...analyteCodes],
+    }),
+  ),
+];
+
+// ───────────────────────────────────────────────────────────────────────────
+// 7. BI-313 (D-293 §2). The common exams of primary care and outpatient
+//    clinics in Ecuador
+// ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * BI-313. An analyte only the catalogue uses: its name and its UCUM unit, and
+ * nothing else. NO reference range, NO LOINC: each laboratory sets its own
+ * ranges, and a range invented here would flag healthy results as abnormal.
+ */
+interface CatalogueAnalyte {
+  code: string;
+  name: string;
+  /** UCUM. NULL for a result written as text («No reactivo», «1:8»). */
+  unit: string | null;
+  valueType: 'NUMERIC' | 'CODED' | 'TEXT';
+  decimals: number | null;
+  allowedValues: string[] | null;
+}
+
+/** A numeric analyte: name, UCUM unit and decimals. */
+const numeric = (code: string, name: string, unit: string, decimals: number): CatalogueAnalyte => ({ code, name, unit, valueType: 'NUMERIC', decimals, allowedValues: null }); // prettier-ignore
+/** A result the laboratory writes as text: qualitative serology, titres. */
+const text = (code: string, name: string): CatalogueAnalyte => ({ code, name, unit: null, valueType: 'TEXT', decimals: null, allowedValues: null }); // prettier-ignore
+
+/** UCUM «per 24 hours», the unit of a 24-hour urine excretion. */
+const UCUM_MG_PER_DAY = 'mg/(24.h)';
+
+/**
+ * BI-313. FIXTURE DE DESARROLLO, sin fuente: nombre y unidad UCUM de cada
+ * determinación nueva. Las que ya existían (GLU, UREA, CREATININA, PLT,
+ * INFORME…) se reutilizan por su código y no se repiten aquí.
+ */
+export const CATALOGUE_ANALYTES: readonly SeedAnalyte[] = (
+  [
+    // Hematología
+    numeric('VSG', 'Velocidad de sedimentación globular', 'mm/h', 0),
+    { code: 'GRUPO-ABO', name: 'Grupo sanguíneo (ABO)', unit: null, valueType: 'CODED', decimals: null, allowedValues: ['A', 'B', 'AB', 'O'] }, // prettier-ignore
+    { code: 'FACTOR-RH', name: 'Factor Rh', unit: null, valueType: 'CODED', decimals: null, allowedValues: ['Positivo', 'Negativo'] }, // prettier-ignore
+    numeric('TP', 'Tiempo de protrombina', 's', 1),
+    numeric('INR', 'INR', UCUM_UNITY, 2),
+    numeric('TTP', 'Tiempo de tromboplastina parcial activado', 's', 1),
+    // Química
+    numeric('GLU-POSPRANDIAL', 'Glucosa posprandial (2 horas)', 'mg/dL', 0),
+    numeric('BUN', 'Nitrógeno ureico (BUN)', 'mg/dL', 1),
+    numeric('AST', 'TGO (AST)', 'U/L', 0),
+    numeric('ALT', 'TGP (ALT)', 'U/L', 0),
+    numeric('BILI-TOTAL', 'Bilirrubina total', 'mg/dL', 2),
+    numeric('BILI-DIRECTA', 'Bilirrubina directa', 'mg/dL', 2),
+    numeric('BILI-INDIRECTA', 'Bilirrubina indirecta', 'mg/dL', 2),
+    numeric('FOSFATASA-ALCALINA', 'Fosfatasa alcalina', 'U/L', 0),
+    numeric('GGT', 'Gamma glutamil transferasa (GGT)', 'U/L', 0),
+    numeric('PROTEINAS-TOTALES', 'Proteínas totales', 'g/dL', 1),
+    numeric('ALBUMINA', 'Albúmina', 'g/dL', 1),
+    numeric('AMILASA', 'Amilasa', 'U/L', 0),
+    numeric('LIPASA', 'Lipasa', 'U/L', 0),
+    numeric('CALCIO', 'Calcio total', 'mg/dL', 1),
+    numeric('MAGNESIO', 'Magnesio', 'mg/dL', 1),
+    numeric('FOSFORO', 'Fósforo', 'mg/dL', 1),
+    // Tiroides
+    numeric('T4-LIBRE', 'T4 libre (FT4)', 'ng/dL', 2),
+    numeric('T3-TOTAL', 'T3 total', 'ng/dL', 0),
+    // Inflamación, hierro y vitaminas
+    numeric('PCR', 'Proteína C reactiva', 'mg/L', 1),
+    numeric('PROCALCITONINA', 'Procalcitonina', 'ng/mL', 2),
+    numeric('FERRITINA', 'Ferritina', 'ng/mL', 0),
+    numeric('HIERRO', 'Hierro sérico', 'ug/dL', 0),
+    numeric('TRANSFERRINA', 'Transferrina', 'mg/dL', 0),
+    numeric('VITAMINA-B12', 'Vitamina B12', 'pg/mL', 0),
+    numeric('VITAMINA-D-25OH', '25-hidroxivitamina D', 'ng/mL', 1),
+    // Serología: el laboratorio escribe el resultado y su interpretación.
+    text('VIH-AC', 'Anticuerpos contra VIH 1 y 2'),
+    text('VDRL', 'VDRL'),
+    text('HBSAG', 'Antígeno de superficie de hepatitis B (HBsAg)'),
+    text('ANTI-HCV', 'Anticuerpos contra hepatitis C'),
+    text('HPYLORI-AG-HECES', 'Antígeno de Helicobacter pylori en heces'),
+    text('DENGUE-NS1', 'Antígeno NS1 de dengue'),
+    text('DENGUE-IGM', 'Anticuerpos IgM contra dengue'),
+    text('TOXOPLASMA-IGG', 'Toxoplasma IgG'),
+    text('TOXOPLASMA-IGM', 'Toxoplasma IgM'),
+    text('RUBEOLA-IGG', 'Rubéola IgG'),
+    text('RUBEOLA-IGM', 'Rubéola IgM'),
+    // Hormonas
+    numeric('BHCG', 'Gonadotropina coriónica humana beta (β-HCG)', 'm[IU]/mL', 1), // prettier-ignore
+    numeric('PSA-TOTAL', 'PSA total', 'ng/mL', 2),
+    numeric('PSA-LIBRE', 'PSA libre', 'ng/mL', 2),
+    numeric('FSH', 'Hormona foliculoestimulante (FSH)', 'm[IU]/mL', 1),
+    numeric('LH', 'Hormona luteinizante (LH)', 'm[IU]/mL', 1),
+    numeric('ESTRADIOL', 'Estradiol', 'pg/mL', 0),
+    numeric('PROLACTINA', 'Prolactina', 'ng/mL', 1),
+    numeric('TESTOSTERONA-TOTAL', 'Testosterona total', 'ng/dL', 0),
+    numeric('CORTISOL', 'Cortisol', 'ug/dL', 1),
+    numeric('INSULINA', 'Insulina', 'u[IU]/mL', 1),
+    // Orina de 24 horas
+    numeric('VOLUMEN-ORINA-24H', 'Volumen de orina de 24 horas', 'mL', 0),
+    numeric('PROTEINAS-ORINA-24H', 'Proteínas en orina de 24 horas', UCUM_MG_PER_DAY, 0), // prettier-ignore
+    numeric('CREATININA-ORINA-24H', 'Creatinina en orina de 24 horas', UCUM_MG_PER_DAY, 0), // prettier-ignore
+    numeric('DEPURACION-CREATININA', 'Depuración de creatinina', 'mL/min', 0), // prettier-ignore
+    // Heces
+    text('SANGRE-OCULTA-HECES', 'Sangre oculta en heces'),
+    text('ROTAVIRUS-AG', 'Antígeno de rotavirus'),
+  ] satisfies CatalogueAnalyte[]
+).map((analyte) => ({ ...analyte, loincCode: null, ranges: [] }));
+
+/** BI-313. One common exam: the service that is ordered and charged, and its ficha. */
+export interface CatalogueExam {
+  /** BI-171: ≤ 25 characters, the voucher's `codigoPrincipal`. */
+  code: string;
+  /** With the abbreviation it is said by, when there is one: the assistant recognises it by its name. */
+  name: string;
+  kind: 'LAB_EXAM' | 'IMAGING';
+  /** HEALTH_ZERO, like every exam of the seed. REVISABLE — D-A-006. */
+  taxSriCode: string;
+  /**
+   * PRECIO DE EJEMPLO, en USD, de la lista PARTICULAR. NO sale del tarifario:
+   * el Tarifario SNS 2014 guarda UVR y no importes, y el factor de conversión
+   * no está decidido (D-149). La clínica lo corrige en Servicios.
+   */
+  selfPayAmount: string;
+  form010Section: string;
+  /** '' for imaging: there is no specimen. */
+  specimenType: string;
+  patientPreparation: string;
+  /** FIXTURE DE DESARROLLO: only where the usual preparation asks for a fast. */
+  fastingHours: number | null;
+  turnaroundHours: number;
+  /** Tarifario SNS 2014 code, ONLY when it has this very service; else null. */
+  mspCode: string | null;
+  /** In print order. */
+  analyteCodes: string[];
+}
+
+const NO_FAST = 'No requiere ayuno.';
+const FAST_8 = 'Ayuno de 8 horas. Puede beber agua. No suspenda su medicación sin indicación médica.'; // prettier-ignore
+const URINE_24H = 'Deseche la primera orina de la mañana y recoja TODA la orina de las 24 horas siguientes, incluida la primera del día siguiente, en el recipiente entregado por el laboratorio. Manténgala refrigerada.'; // prettier-ignore
+const STERILE_URINE = 'Aseo genital previo. Recoja el chorro medio de la primera orina de la mañana en frasco estéril, antes de iniciar antibióticos, y entréguelo dentro de las 2 horas siguientes.'; // prettier-ignore
+const FULL_BLADDER = 'Vejiga llena: beba 1 litro de agua una hora antes y no orine hasta el examen.'; // prettier-ignore
+const NO_PREPARATION = 'No requiere preparación.';
+
+/** A laboratory exam; 24 h, no fast and no MSP code unless said otherwise. */
+const lab = (code: string, name: string, selfPayAmount: string, form010Section: string, specimenType: string, analyteCodes: string[], more: Partial<CatalogueExam> = {}): CatalogueExam => ({ code, name, kind: 'LAB_EXAM', taxSriCode: HEALTH_ZERO, selfPayAmount, form010Section, specimenType, patientPreparation: NO_FAST, fastingHours: null, turnaroundHours: 24, mspCode: null, analyteCodes, ...more }); // prettier-ignore
+/** An imaging exam: no specimen, the written report back. */
+const imaging = (code: string, name: string, selfPayAmount: string, form010Section: string, patientPreparation: string, mspCode: string | null): CatalogueExam => ({ code, name, kind: 'IMAGING', taxSriCode: HEALTH_ZERO, selfPayAmount, form010Section, specimenType: '', patientPreparation, fastingHours: null, turnaroundHours: 24, mspCode, analyteCodes: ['INFORME'] }); // prettier-ignore
+
+const BLOOD = 'Sangre total con EDTA';
+const SERUM = 'Suero';
+const CITRATE = 'Plasma citratado';
+const STOOL = 'Heces';
+
+/**
+ * BI-313 (D-293 §2). «Dejar todos los tipos de exámenes configurados»: an
+ * exam the catalogue does not have is one the assistant cannot propose.
+ *
+ * EVERY `selfPayAmount` IS A PRECIO DE EJEMPLO (see `CatalogueExam`). The
+ * fasts are a FIXTURE DE DESARROLLO. `mspCode` is only written where
+ * `prisma/catalogs/tarifario-sns-2014.csv` has that very service
+ * (`billing-seed-exam-catalogue.spec.ts` checks every one against it).
+ */
+export const EXAM_CATALOGUE: readonly CatalogueExam[] = [
+  // ── Hematología ──────────────────────────────────────────────────────────
+  lab('LAB-PLAQUETAS', 'Recuento de plaquetas', '4.00', 'HEMATOLOGÍA', BLOOD, ['PLT'], { mspCode: '340003' }), // prettier-ignore
+  lab('LAB-VSG', 'Velocidad de sedimentación globular (VSG)', '3.00', 'HEMATOLOGÍA', BLOOD, ['VSG']), // prettier-ignore
+  lab('LAB-GRUPO-RH', 'Grupo sanguíneo y factor Rh', '4.00', 'HEMATOLOGÍA', BLOOD, ['GRUPO-ABO', 'FACTOR-RH'], { mspCode: '370024' }), // prettier-ignore
+  lab('LAB-TP-INR', 'Tiempo de protrombina (TP) e INR', '6.00', 'HEMATOLOGÍA', CITRATE, ['TP', 'INR'], { mspCode: '340011' }), // prettier-ignore
+  lab('LAB-TTP', 'Tiempo de tromboplastina parcial activado (TTP)', '6.00', 'HEMATOLOGÍA', CITRATE, ['TTP'], { mspCode: '340012' }), // prettier-ignore
+  lab('LAB-FROTIS-SANGRE', 'Frotis de sangre periférica', '8.00', 'HEMATOLOGÍA', BLOOD, ['INFORME']), // prettier-ignore
+
+  // ── Química sanguínea ────────────────────────────────────────────────────
+  lab('LAB-GLUCOSA-POSPRANDIAL', 'Glucosa posprandial (2 horas)', '4.00', 'BIOQUÍMICA', SERUM, ['GLU-POSPRANDIAL'], { mspCode: '360063', patientPreparation: 'Tome su desayuno habitual y acuda a la toma de muestra 2 horas después de terminarlo. En esas 2 horas solo puede beber agua.' }), // prettier-ignore
+  lab('LAB-UREA', 'Urea y nitrógeno ureico (BUN)', '4.00', 'BIOQUÍMICA', SERUM, ['UREA', 'BUN'], { mspCode: '360015' }), // prettier-ignore
+  lab('LAB-ACIDO-URICO', 'Ácido úrico', '4.00', 'BIOQUÍMICA', SERUM, ['ACIDO-URICO'], { mspCode: '360017' }), // prettier-ignore
+  lab('LAB-TGO-AST', 'Transaminasa oxalacética (TGO/AST)', '5.00', 'BIOQUÍMICA', SERUM, ['AST'], { mspCode: '360034' }), // prettier-ignore
+  lab('LAB-TGP-ALT', 'Transaminasa pirúvica (TGP/ALT)', '5.00', 'BIOQUÍMICA', SERUM, ['ALT'], { mspCode: '360035' }), // prettier-ignore
+  lab('LAB-BILIRRUBINAS', 'Bilirrubinas total y fraccionadas', '7.00', 'BIOQUÍMICA', SERUM, ['BILI-TOTAL', 'BILI-DIRECTA', 'BILI-INDIRECTA'], { mspCode: '360024' }), // prettier-ignore
+  lab('LAB-FOSFATASA-ALCALINA', 'Fosfatasa alcalina', '6.00', 'BIOQUÍMICA', SERUM, ['FOSFATASA-ALCALINA'], { mspCode: '360039' }), // prettier-ignore
+  lab('LAB-GGT', 'Gamma glutamil transferasa (GGT)', '7.00', 'BIOQUÍMICA', SERUM, ['GGT'], { mspCode: '360040' }), // prettier-ignore
+  lab('LAB-PROTEINAS-ALBUMINA', 'Proteínas totales y albúmina', '8.00', 'BIOQUÍMICA', SERUM, ['PROTEINAS-TOTALES', 'ALBUMINA']), // prettier-ignore
+  lab('LAB-AMILASA', 'Amilasa', '8.00', 'BIOQUÍMICA', SERUM, ['AMILASA'], { mspCode: '360043' }), // prettier-ignore
+  lab('LAB-LIPASA', 'Lipasa', '10.00', 'BIOQUÍMICA', SERUM, ['LIPASA'], { mspCode: '360118' }), // prettier-ignore
+  lab('LAB-CALCIO', 'Calcio total', '5.00', 'BIOQUÍMICA', SERUM, ['CALCIO'], { mspCode: '360018' }), // prettier-ignore
+  lab('LAB-MAGNESIO', 'Magnesio', '7.00', 'BIOQUÍMICA', SERUM, ['MAGNESIO'], { mspCode: '360027' }), // prettier-ignore
+  lab('LAB-FOSFORO', 'Fósforo', '5.00', 'BIOQUÍMICA', SERUM, ['FOSFORO'], { mspCode: '360019' }), // prettier-ignore
+
+  // ── Tiroides ─────────────────────────────────────────────────────────────
+  lab('LAB-T4-LIBRE', 'T4 libre (FT4)', '14.00', 'HORMONAS', SERUM, ['T4-LIBRE'], { mspCode: '290002' }), // prettier-ignore
+  lab('LAB-T3-TOTAL', 'T3 total', '14.00', 'HORMONAS', SERUM, ['T3-TOTAL']), // prettier-ignore
+
+  // ── Inflamación, infección, hierro y vitaminas ───────────────────────────
+  lab('LAB-PCR', 'Proteína C reactiva (PCR)', '10.00', 'INMUNOLOGÍA', SERUM, ['PCR']), // prettier-ignore
+  lab('LAB-PROCALCITONINA', 'Procalcitonina', '35.00', 'INMUNOLOGÍA', SERUM, ['PROCALCITONINA'], { mspCode: '290092' }), // prettier-ignore
+  lab('LAB-FERRITINA', 'Ferritina', '15.00', 'BIOQUÍMICA', SERUM, ['FERRITINA'], { mspCode: '340098' }), // prettier-ignore
+  lab('LAB-HIERRO', 'Hierro sérico', '8.00', 'BIOQUÍMICA', SERUM, ['HIERRO'], { mspCode: '340128', fastingHours: 8, patientPreparation: FAST_8 }), // prettier-ignore
+  lab('LAB-TRANSFERRINA', 'Transferrina', '18.00', 'BIOQUÍMICA', SERUM, ['TRANSFERRINA'], { mspCode: '340153' }), // prettier-ignore
+  lab('LAB-VITAMINA-B12', 'Vitamina B12', '20.00', 'BIOQUÍMICA', SERUM, ['VITAMINA-B12'], { mspCode: '340095' }), // prettier-ignore
+  lab('LAB-VITAMINA-D', 'Vitamina D (25-hidroxivitamina D)', '35.00', 'BIOQUÍMICA', SERUM, ['VITAMINA-D-25OH']), // prettier-ignore
+
+  // ── Serología ────────────────────────────────────────────────────────────
+  lab('LAB-VIH-PRUEBA-RAPIDA', 'Prueba rápida de VIH (anticuerpos VIH 1 y 2)', '10.00', 'SEROLOGÍA', SERUM, ['VIH-AC'], { mspCode: '310083' }), // prettier-ignore
+  lab('LAB-VDRL', 'VDRL (prueba de sífilis)', '5.00', 'SEROLOGÍA', SERUM, ['VDRL']), // prettier-ignore
+  lab('LAB-HBSAG', 'Antígeno de superficie de hepatitis B (HBsAg)', '12.00', 'SEROLOGÍA', SERUM, ['HBSAG'], { mspCode: '270155' }), // prettier-ignore
+  lab('LAB-HEPATITIS-C', 'Anticuerpos contra hepatitis C (anti-HCV)', '15.00', 'SEROLOGÍA', SERUM, ['ANTI-HCV'], { mspCode: '270148' }), // prettier-ignore
+  lab('LAB-HPYLORI-HECES', 'Antígeno de Helicobacter pylori en heces', '15.00', 'HECES', STOOL, ['HPYLORI-AG-HECES'], { mspCode: '380064' }), // prettier-ignore
+  lab('LAB-DENGUE-NS1', 'Antígeno NS1 de dengue', '20.00', 'SEROLOGÍA', SERUM, ['DENGUE-NS1']), // prettier-ignore
+  lab('LAB-DENGUE-IGM', 'Dengue IgM', '18.00', 'SEROLOGÍA', SERUM, ['DENGUE-IGM'], { mspCode: '270096' }), // prettier-ignore
+  lab('LAB-TOXOPLASMA-IGG', 'Toxoplasma IgG', '14.00', 'SEROLOGÍA', SERUM, ['TOXOPLASMA-IGG'], { mspCode: '270144' }), // prettier-ignore
+  lab('LAB-TOXOPLASMA-IGM', 'Toxoplasma IgM', '14.00', 'SEROLOGÍA', SERUM, ['TOXOPLASMA-IGM'], { mspCode: '270145' }), // prettier-ignore
+  lab('LAB-RUBEOLA-IGG', 'Rubéola IgG', '14.00', 'SEROLOGÍA', SERUM, ['RUBEOLA-IGG'], { mspCode: '270146' }), // prettier-ignore
+  lab('LAB-RUBEOLA-IGM', 'Rubéola IgM', '14.00', 'SEROLOGÍA', SERUM, ['RUBEOLA-IGM'], { mspCode: '270147' }), // prettier-ignore
+
+  // ── Hormonas ─────────────────────────────────────────────────────────────
+  lab('LAB-BHCG', 'Gonadotropina coriónica humana beta cuantitativa (β-HCG)', '15.00', 'HORMONAS', SERUM, ['BHCG']), // prettier-ignore
+  lab('LAB-PSA-TOTAL', 'Antígeno prostático específico total (PSA total)', '15.00', 'HORMONAS', SERUM, ['PSA-TOTAL'], { mspCode: '270141' }), // prettier-ignore
+  lab('LAB-PSA-LIBRE', 'Antígeno prostático específico libre (PSA libre)', '18.00', 'HORMONAS', SERUM, ['PSA-TOTAL', 'PSA-LIBRE'], { mspCode: '270161' }), // prettier-ignore
+  lab('LAB-FSH', 'Hormona foliculoestimulante (FSH)', '14.00', 'HORMONAS', SERUM, ['FSH'], { mspCode: '290030' }), // prettier-ignore
+  lab('LAB-LH', 'Hormona luteinizante (LH)', '14.00', 'HORMONAS', SERUM, ['LH'], { mspCode: '290031' }), // prettier-ignore
+  lab('LAB-ESTRADIOL', 'Estradiol', '15.00', 'HORMONAS', SERUM, ['ESTRADIOL'], { mspCode: '290032' }), // prettier-ignore
+  lab('LAB-PROLACTINA', 'Prolactina', '14.00', 'HORMONAS', SERUM, ['PROLACTINA'], { mspCode: '280079' }), // prettier-ignore
+  lab('LAB-TESTOSTERONA-TOTAL', 'Testosterona total', '16.00', 'HORMONAS', SERUM, ['TESTOSTERONA-TOTAL'], { mspCode: '290065' }), // prettier-ignore
+  lab('LAB-CORTISOL', 'Cortisol sérico', '15.00', 'HORMONAS', SERUM, ['CORTISOL'], { mspCode: '290027', patientPreparation: 'Muestra de la mañana, entre las 7 y las 9 horas. No requiere ayuno.' }), // prettier-ignore
+  lab('LAB-INSULINA', 'Insulina basal', '15.00', 'HORMONAS', SERUM, ['INSULINA'], { mspCode: '290044', fastingHours: 8, patientPreparation: FAST_8 }), // prettier-ignore
+
+  // ── Orina ────────────────────────────────────────────────────────────────
+  lab('LAB-UROCULTIVO', 'Urocultivo con antibiograma', '18.00', 'MICROBIOLOGÍA', 'Orina, chorro medio, en frasco estéril', ['INFORME'], { patientPreparation: STERILE_URINE, turnaroundHours: 72 }), // prettier-ignore
+  lab('LAB-PROTEINURIA-24H', 'Proteinuria en orina de 24 horas', '10.00', 'ORINA', 'Orina de 24 horas', ['VOLUMEN-ORINA-24H', 'PROTEINAS-ORINA-24H'], { mspCode: '360169', patientPreparation: URINE_24H }), // prettier-ignore
+  lab('LAB-DEP-CREATININA-24H', 'Depuración de creatinina en orina de 24 horas', '12.00', 'ORINA', 'Orina de 24 horas y suero', ['VOLUMEN-ORINA-24H', 'CREATININA', 'CREATININA-ORINA-24H', 'DEPURACION-CREATININA'], { mspCode: '360054', patientPreparation: `${URINE_24H} Al entregarla se toma una muestra de sangre.` }), // prettier-ignore
+
+  // ── Heces ────────────────────────────────────────────────────────────────
+  lab('LAB-SANGRE-OCULTA', 'Sangre oculta en heces', '6.00', 'HECES', STOOL, ['SANGRE-OCULTA-HECES'], { mspCode: '380023' }), // prettier-ignore
+  lab('LAB-COPROCULTIVO', 'Coprocultivo', '18.00', 'MICROBIOLOGÍA', 'Heces en frasco estéril', ['INFORME'], { patientPreparation: 'Recoja la muestra en frasco estéril, antes de iniciar antibióticos, y entréguela dentro de las 2 horas siguientes.', turnaroundHours: 72 }), // prettier-ignore
+  lab('LAB-ROTAVIRUS', 'Rotavirus en heces', '12.00', 'HECES', STOOL, ['ROTAVIRUS-AG'], { mspCode: '380013' }), // prettier-ignore
+
+  // ── Microbiología ────────────────────────────────────────────────────────
+  lab('LAB-CULTIVO-SECRECION', 'Cultivo de secreción con antibiograma', '20.00', 'MICROBIOLOGÍA', 'Secreción (hisopado)', ['INFORME'], { mspCode: '350014', patientPreparation: 'Antes de iniciar antibióticos. No aplique cremas ni antisépticos en la zona el día de la toma.', turnaroundHours: 72 }), // prettier-ignore
+  lab('LAB-GRAM', 'Tinción de Gram', '6.00', 'MICROBIOLOGÍA', 'Secreción o muestra a estudiar', ['INFORME'], { mspCode: '350024', patientPreparation: 'Antes de iniciar antibióticos.' }), // prettier-ignore
+  lab('LAB-BAAR-ESPUTO', 'Bacilo ácido-alcohol resistente (BAAR) en esputo', '8.00', 'MICROBIOLOGÍA', 'Esputo', ['INFORME'], { mspCode: '350125', patientPreparation: 'Recoja en frasco estéril el esputo de la primera expectoración de la mañana, tras enjuagarse la boca con agua. Saliva no sirve.', turnaroundHours: 48 }), // prettier-ignore
+
+  // ── Imagen ───────────────────────────────────────────────────────────────
+  imaging('IMG-RX-LUMBOSACRA', 'Radiografía de columna lumbosacra (AP y lateral)', '30.00', 'RAYOS X', 'Retire objetos metálicos de la zona.', '72100'), // prettier-ignore
+  imaging('IMG-RX-CERVICAL', 'Radiografía de columna cervical (AP y lateral)', '30.00', 'RAYOS X', 'Retire collares, aretes y objetos metálicos del cuello.', '72040'), // prettier-ignore
+  imaging('IMG-RX-EXTREMIDAD', 'Radiografía de extremidad (AP y lateral)', '20.00', 'RAYOS X', 'Retire objetos metálicos de la zona.', null), // prettier-ignore
+  imaging('IMG-ECO-RENAL', 'Ecografía renal', '30.00', 'ECOGRAFÍA', FULL_BLADDER, null), // prettier-ignore
+  imaging('IMG-ECO-PELVICA', 'Ecografía pélvica', '30.00', 'ECOGRAFÍA', FULL_BLADDER, '76856'), // prettier-ignore
+  imaging('IMG-ECO-TRANSVAGINAL', 'Ecografía transvaginal', '35.00', 'ECOGRAFÍA', 'Acuda con la vejiga vacía.', '76830'), // prettier-ignore
+  imaging('IMG-ECO-TIROIDES', 'Ecografía tiroidea', '35.00', 'ECOGRAFÍA', NO_PREPARATION, null), // prettier-ignore
+  imaging('IMG-ECO-MAMARIA', 'Ecografía mamaria', '40.00', 'ECOGRAFÍA', NO_PREPARATION, '76645'), // prettier-ignore
+  imaging('IMG-ECO-PARTES-BLANDAS', 'Ecografía de partes blandas', '30.00', 'ECOGRAFÍA', NO_PREPARATION, null), // prettier-ignore
+  imaging('IMG-MAMOGRAFIA', 'Mamografía bilateral', '50.00', 'MAMOGRAFÍA', 'No use desodorante, talco ni cremas en axilas y mamas el día del examen.', '890002'), // prettier-ignore
+  imaging('IMG-DOPPLER-VENOSO-MMII', 'Doppler venoso de miembros inferiores', '70.00', 'ECOGRAFÍA', NO_PREPARATION, '810028'), // prettier-ignore
+  imaging('IMG-DOPPLER-CAROTIDEO', 'Doppler carotídeo', '70.00', 'ECOGRAFÍA', NO_PREPARATION, '810004'), // prettier-ignore
 ];
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -1495,13 +1905,18 @@ async function ensureExam(
   tx: Client,
   exam: SeedExam,
   serviceId: string,
-): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE "service"
-       SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
-     WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
+  /** AS-478. `db:seed:exams` touches nothing of the service. */
+  touchService = true,
+): Promise<boolean> {
+  // AS-478. A fixture without its MSP code touches nothing of the service.
+  if (touchService && exam.mspCode !== null) {
+    await tx.$executeRaw`
+      UPDATE "service"
+         SET "msp_code" = ${exam.mspCode}, "updated_at" = CURRENT_TIMESTAMP
+       WHERE "id" = ${serviceId}::uuid AND "msp_code" IS NULL`;
+  }
 
-  await tx.$executeRaw`
+  const inserted = await tx.$executeRaw`
     INSERT INTO "service_exam"
       ("service_id", "form_010_section", "specimen_type", "patient_preparation",
        "requires_fasting", "fasting_hours", "turnaround_hours", "updated_at")
@@ -1509,6 +1924,7 @@ async function ensureExam(
             ${exam.patientPreparation}, ${exam.fastingHours !== null},
             ${exam.fastingHours}::smallint, ${exam.turnaroundHours}, CURRENT_TIMESTAMP)
     ON CONFLICT ("service_id") DO NOTHING`;
+  return inserted > 0;
 }
 
 /** Links an analyte to an ordered service at its print position; an existing link is left as it is. */
@@ -1522,6 +1938,358 @@ async function ensureExamAnalyte(
     INSERT INTO "service_exam_analyte" ("service_id", "analyte_definition_id", "position")
     VALUES (${serviceId}::uuid, ${analyteId}::uuid, ${position})
     ON CONFLICT ("service_id", "analyte_definition_id") DO NOTHING`;
+}
+
+/**
+ * Analytes, their ranges, the exams and what each returns: created where
+ * missing, never overwritten. `seedBilling` calls it with the services it
+ * just made sure of; `seedExamCatalogue` (AS-478) with those already there.
+ */
+async function writeExams(
+  tx: Client,
+  serviceIdByCode: ReadonlyMap<string, string>,
+  /** AS-478. `db:seed:exams` leaves out what the base does not have; the whole seed never does. */
+  only: ReadonlySet<string> | null = null,
+): Promise<{
+  analytes: number;
+  ranges: number;
+  exams: number;
+  examAnalytes: number;
+}> {
+  const counts = { analytes: 0, ranges: 0, exams: 0, examAnalytes: 0 };
+  const analyteIdByCode = new Map<string, string>();
+  // AS-478 (ronda final M3). `db:seed:exams` creates only the analytes of
+  // the exams it creates now: nothing of an exam that exists is made again.
+  const existing = new Set((await tx.serviceExam.findMany({ where: { serviceId: { in: [...serviceIdByCode.values()] } }, select: { serviceId: true } })).map((row) => row.serviceId)); // prettier-ignore
+  const needed = new Set(EXAMS.filter((exam) => only?.has(exam.serviceCode) && !existing.has(serviceIdByCode.get(exam.serviceCode) ?? '')).flatMap((exam) => exam.analyteCodes)); // prettier-ignore
+  for (const analyte of ANALYTES) {
+    if (only !== null && !needed.has(analyte.code)) continue;
+    const analyteId = await ensureAnalyte(tx, analyte);
+    analyteIdByCode.set(analyte.code, analyteId);
+    counts.analytes += 1;
+
+    // AS-478 (revisión G5). `db:seed:exams` adds no range: the laboratory's.
+    if (only !== null) continue;
+    for (const range of analyte.ranges) {
+      await ensureRange(tx, analyteId, range);
+      counts.ranges += 1;
+    }
+  }
+
+  for (const exam of EXAMS) {
+    if (only !== null && !only.has(exam.serviceCode)) continue;
+    const serviceId = serviceIdByCode.get(exam.serviceCode);
+    if (!serviceId) {
+      throw new Error(
+        `El examen ${exam.serviceCode} no está en el catálogo de servicios`,
+      );
+    }
+
+    // ADR-013. The exam IS its service: a seed that drifted would give it
+    // another name than the one written here.
+    const seeded = SERVICES.find((each) => each.code === exam.serviceCode);
+    if (seeded?.name !== exam.name) {
+      throw new Error(
+        `El examen ${exam.serviceCode} se llama «${exam.name}» y su servicio «${seeded?.name}»`,
+      );
+    }
+
+    const created = await ensureExam(tx, exam, serviceId, only === null);
+    counts.exams += 1;
+    // AS-478 (ronda final M3). A fixture seeded before with no fast and the
+    // generic preparation —never edited— takes its fast, in its place.
+    if (!created && exam.fastingHours !== null) {
+      await tx.$executeRaw`
+        UPDATE "service_exam"
+           SET "requires_fasting" = true, "fasting_hours" = ${exam.fastingHours}::smallint,
+               "patient_preparation" = ${exam.patientPreparation}, "updated_at" = CURRENT_TIMESTAMP
+         WHERE "service_id" = ${serviceId}::uuid AND "requires_fasting" = false
+           AND "patient_preparation" = ${GENERIC_PREPARATION}`;
+    }
+    // AS-478 (revisiones G5, M3). An exam that already existed keeps the
+    // composition the clinic gave it: `db:seed:exams` links only new ones.
+    if (only !== null && !created) continue;
+
+    let position = 1;
+    for (const analyteCode of exam.analyteCodes) {
+      const analyteId = analyteIdByCode.get(analyteCode);
+      if (!analyteId) {
+        throw new Error(
+          `El examen ${exam.serviceCode} incluye el analito ${analyteCode}, que no se sembró`,
+        );
+      }
+      await ensureExamAnalyte(tx, serviceId, analyteId, position);
+      position += 1;
+      counts.examAnalytes += 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * AS-482. What the clinic's seed makes orderable to the assistant —its
+ * laboratory and imaging exams, as `orderableExams` reads them—, for the
+ * harness to measure the guiones against the catalogue the product has.
+ */
+export function seededOrderableExams(): {
+  code: string;
+  name: string;
+  category: 'LABORATORY' | 'IMAGING';
+}[] {
+  const category = (kind: ServiceKind | undefined) => kind === 'LAB_EXAM' ? ('LABORATORY' as const) : ('IMAGING' as const); // prettier-ignore
+  const base = EXAMS.flatMap((exam) => {
+    const kind = SERVICES.find((service) => service.code === exam.serviceCode)?.kind; // prettier-ignore
+    if (kind !== 'LAB_EXAM' && kind !== 'IMAGING') return [];
+    return [{ code: exam.serviceCode, name: exam.name, category: category(kind) }]; // prettier-ignore
+  });
+  // BI-313. The common exams' list is orderable too.
+  return [
+    ...base,
+    ...EXAM_CATALOGUE.map((exam) => ({ code: exam.code, name: exam.name, category: category(exam.kind) })), // prettier-ignore
+  ];
+}
+
+/**
+ * AS-478. The seeded services of laboratory and imaging that are not exams:
+ * empty, or the assistant hears one and has nothing to offer. For the test.
+ */
+export function servicesWithoutExam(): string[] {
+  const exams = new Set(EXAMS.map((exam) => exam.serviceCode));
+  const base = SERVICES.filter(
+    (service) =>
+      (service.kind === 'LAB_EXAM' || service.kind === 'IMAGING') &&
+      !exams.has(service.code),
+  ).map((service) => service.code);
+  // BI-313. A catalogue entry is its ficha; one without analytes is not orderable.
+  return [...base, ...EXAM_CATALOGUE.filter((exam) => exam.analyteCodes.length === 0).map((exam) => exam.code)]; // prettier-ignore
+}
+
+/** BI-313. What one run of the catalogue created, and what it left alone. */
+export interface CatalogueRun {
+  created: {
+    services: number;
+    prices: number;
+    exams: number;
+    analytes: number;
+    examAnalytes: number;
+  };
+  /** A service already there —by code, or by its folded name— is not touched. */
+  skipped: { code: string; reason: 'CODE' | 'NAME'; existing: string }[];
+}
+
+/**
+ * BI-313. Writes the common exams' catalogue, ONLY creating what is missing:
+ *
+ *   · a service whose code, or whose name folded (lower case, no accents,
+ *     collapsed spaces), already exists is skipped WHOLE —its name, price,
+ *     tax, ficha, analytes and ranges are the clinic's—;
+ *   · an analyte that exists by its code is reused as it is, never updated;
+ *     a missing one is created with no range and no LOINC of its own;
+ *   · the price goes to the PARTICULAR list, from `PRICE_FROM`.
+ *
+ * Nothing else is touched: no tax rate, payer, price list or other service.
+ */
+/**
+ * BI-313. The seed's own laboratory and imaging services (creatinina,
+ * electrolitos, microalbuminuria…) with their ficha, as the catalogue
+ * writes them: a base seeded before them (the author's) gets them too, by
+ * the same create-only rule. One that exists by code is no news: not listed
+ * as skipped.
+ */
+export function baseExamsAsCatalogue(): CatalogueExam[] {
+  return SERVICES.filter(
+    (service) => service.kind === 'LAB_EXAM' || service.kind === 'IMAGING',
+  ).flatMap((service) => {
+    // prettier-ignore
+    const exam = EXAMS.find((each) => each.serviceCode === service.code);
+    if (!exam) return [];
+    return [{ code: service.code, name: service.name, kind: service.kind as 'LAB_EXAM' | 'IMAGING', taxSriCode: service.taxSriCode, selfPayAmount: service.selfPayAmount, form010Section: exam.form010Section, specimenType: exam.specimenType, patientPreparation: exam.patientPreparation, fastingHours: exam.fastingHours, turnaroundHours: exam.turnaroundHours, mspCode: exam.mspCode, analyteCodes: exam.analyteCodes }]; // prettier-ignore
+  });
+}
+
+async function writeCatalogue(
+  tx: Client,
+  priceListId: string,
+  taxRateId: string,
+): Promise<CatalogueRun> {
+  const run: CatalogueRun = {
+    created: { services: 0, prices: 0, exams: 0, analytes: 0, examAnalytes: 0 },
+    skipped: [],
+  };
+  const definitions = new Map(
+    [...ANALYTES, ...CATALOGUE_ANALYTES].map((each) => [each.code, each]),
+  );
+  const analyteIds = new Map<string, string>();
+
+  /** The analyte by code; created —without ranges— only if missing. */
+  const analyteId = async (code: string): Promise<string> => {
+    const known = analyteIds.get(code);
+    if (known) return known;
+    const definition = definitions.get(code);
+    if (!definition) {
+      throw new Error(`El examen pide la determinación ${code}, que la semilla no define`); // prettier-ignore
+    }
+    const allowed = definition.allowedValues === null ? null : JSON.stringify(definition.allowedValues); // prettier-ignore
+    const inserted = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO "analyte_definition"
+        ("code", "name", "loinc_code", "unit", "value_type", "decimals", "allowed_values", "updated_at")
+      VALUES (${definition.code}, ${definition.name}, ${definition.loincCode}, ${definition.unit},
+              ${definition.valueType}, ${definition.decimals}, ${allowed}::jsonb, CURRENT_TIMESTAMP)
+      ON CONFLICT ("code") DO NOTHING
+      RETURNING "id"`;
+    let id = inserted[0]?.id;
+    if (id) {
+      run.created.analytes += 1;
+    } else {
+      const found = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "analyte_definition" WHERE "code" = ${code}`;
+      id = found[0]!.id;
+    }
+    analyteIds.set(code, id);
+    return id;
+  };
+
+  const base = new Set(baseExamsAsCatalogue().map((exam) => exam.code));
+  for (const exam of [...baseExamsAsCatalogue(), ...EXAM_CATALOGUE]) {
+    const byCode = await tx.$queryRaw<{ code: string }[]>`
+      SELECT "code" FROM "service" WHERE "code" = ${exam.code}`;
+    if (byCode[0]) {
+      if (!base.has(exam.code)) run.skipped.push({ code: exam.code, reason: 'CODE', existing: byCode[0].code }); // prettier-ignore
+      continue;
+    }
+    // BI-278's own fold (`service_active_name_unique`), plus collapsed spaces,
+    // and over every service, active or not: a retired one is still the clinic's.
+    const byName = await tx.$queryRaw<{ code: string }[]>`
+      SELECT "code" FROM "service"
+       WHERE regexp_replace(immutable_unaccent(lower(btrim("name"))), '[[:space:]]+', ' ', 'g')
+           = regexp_replace(immutable_unaccent(lower(btrim(${exam.name}))), '[[:space:]]+', ' ', 'g')
+       ORDER BY "code"
+       LIMIT 1`;
+    if (byName[0]) {
+      run.skipped.push({ code: exam.code, reason: 'NAME', existing: byName[0].code }); // prettier-ignore
+      continue;
+    }
+
+    const created = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO "service" ("code", "name", "kind", "msp_code", "tax_rate_id", "updated_at")
+      VALUES (${exam.code}, ${exam.name}, ${exam.kind}, ${exam.mspCode},
+              ${taxRateId}::uuid, CURRENT_TIMESTAMP)
+      RETURNING "id"`;
+    const serviceId = created[0]!.id;
+    run.created.services += 1;
+
+    await tx.$executeRaw`
+      INSERT INTO "price" ("price_list_id", "service_id", "amount", "valid_from", "updated_at")
+      VALUES (${priceListId}::uuid, ${serviceId}::uuid, ${money(exam.selfPayAmount)}::decimal(12, 2),
+              ${PRICE_FROM}::date, CURRENT_TIMESTAMP)`;
+    run.created.prices += 1;
+
+    await tx.$executeRaw`
+      INSERT INTO "service_exam"
+        ("service_id", "form_010_section", "specimen_type", "patient_preparation",
+         "requires_fasting", "fasting_hours", "turnaround_hours", "updated_at")
+      VALUES (${serviceId}::uuid, ${exam.form010Section}, NULLIF(${exam.specimenType}, ''),
+              ${exam.patientPreparation}, ${exam.fastingHours !== null},
+              ${exam.fastingHours}::smallint, ${exam.turnaroundHours}, CURRENT_TIMESTAMP)`;
+    run.created.exams += 1;
+
+    let position = 1;
+    for (const code of exam.analyteCodes) {
+      await ensureExamAnalyte(tx, serviceId, await analyteId(code), position);
+      position += 1;
+      run.created.examAnalytes += 1;
+    }
+  }
+  return run;
+}
+
+/**
+ * BI-313. `pnpm db:seed:exam-catalogue`: ONLY the common exams' list, on an
+ * existing base, ONLY creating what is missing (`writeCatalogue`), in ONE
+ * transaction. It needs the PARTICULAR price list and the 0% VAT rate the
+ * whole seed leaves; without either it stops having written nothing.
+ */
+export async function seedExamCatalogueOnly(
+  prisma: PrismaClient,
+): Promise<CatalogueRun> {
+  const run = await prisma.$transaction(
+    async (tx) => {
+      const tax = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "tax_rate" WHERE "sri_code" = ${HEALTH_ZERO}
+         ORDER BY "valid_from" DESC LIMIT 1`;
+      if (!tax[0]) {
+        throw new Error(
+          `Falta la tarifa de IVA 0% (código SRI ${HEALTH_ZERO}): corra primero la semilla de facturación (pnpm db:seed). No se escribió nada.`,
+        );
+      }
+      const list = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "price_list"."id" FROM "price_list"
+          JOIN "payer" ON "payer"."id" = "price_list"."payer_id"
+         WHERE "payer"."code" = ${SELF_PAY_CODE} AND "price_list"."site_id" IS NULL
+         ORDER BY "price_list"."created_at"
+         LIMIT 1`;
+      if (!list[0]) {
+        throw new Error(
+          `Falta la lista de precios ${SELF_PAY_CODE}: corra primero la semilla de facturación (pnpm db:seed). No se escribió nada.`,
+        );
+      }
+      return writeCatalogue(tx, list[0].id, tax[0].id);
+    },
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+
+  const { created, skipped } = run;
+  const why = (each: CatalogueRun['skipped'][number]) =>
+    each.reason === 'CODE'
+      ? 'ya existe un servicio con ese código'
+      : `ya existe un servicio con ese nombre: ${each.existing}`;
+  console.log(
+    `Catálogo de exámenes de uso común (BI-313): ${EXAM_CATALOGUE.length} en la lista; solo se creó lo que faltaba.\n` +
+      `  service               ${created.services}\n` +
+      `  price                 ${created.prices}   (lista ${SELF_PAY_CODE}, PRECIO DE EJEMPLO desde ${PRICE_FROM}: corríjalo en Servicios)\n` +
+      `  service_exam          ${created.exams}\n` +
+      `  analyte_definition    ${created.analytes}   (sin rangos de referencia ni LOINC)\n` +
+      `  service_exam_analyte  ${created.examAnalytes}\n` +
+      `  Omitidos, sin tocar: ${skipped.length}` +
+      skipped.map((each) => `\n    ${each.code} — ${why(each)}`).join(''),
+  );
+  return run;
+}
+
+/**
+ * AS-478. `pnpm db:seed:exams`: ONLY the analytes and the exams, on the
+ * services already in the base —no tax, payer, service nor price is
+ * touched—. Same rule as the whole seed: what is missing is created, nothing
+ * is overwritten. A seeded exam whose service the base does not have, or
+ * that the clinic renamed, is skipped and said.
+ */
+export async function seedExamCatalogue(prisma: PrismaClient): Promise<void> {
+  const codes = EXAMS.map((exam) => exam.serviceCode);
+  const before = await prisma.serviceExam.count();
+  const found = await prisma.service.findMany({
+    where: { code: { in: codes } },
+    select: { id: true, code: true, name: true },
+  });
+  // The clinic's own: a service it renamed is its own exam, never seeded over.
+  const usable = found.filter((row) => SERVICES.find((each) => each.code === row.code)?.name === row.name); // prettier-ignore
+  const left = codes.filter((code) => !usable.some((row) => row.code === code));
+  const counts = await prisma.$transaction(
+    (tx) =>
+      writeExams(
+        tx,
+        new Map(usable.map((row) => [row.code, row.id])),
+        new Set(usable.map((row) => row.code)),
+      ),
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+  const after = await prisma.serviceExam.count();
+  console.log(
+    `Catálogo de exámenes: ${counts.exams} exámenes y ${counts.analytes} determinaciones garantizados; ` +
+      `${after - before} fichas de examen nuevas. Nada más se tocó.` +
+      (left.length > 0
+        ? `\n  Sin sembrar, porque la base no tiene el servicio o la clínica lo renombró: ${left.join(', ')}.`
+        : ''),
+  );
 }
 
 /**
@@ -1554,6 +2322,7 @@ export async function seedBilling(prisma: PrismaClient): Promise<void> {
     exams: 0,
     examAnalytes: 0,
   };
+  let catalogue: CatalogueRun | undefined;
 
   await prisma.$transaction(
     async (tx) => {
@@ -1646,51 +2415,14 @@ export async function seedBilling(prisma: PrismaClient): Promise<void> {
       }
 
       // 6. Analitos, rangos, exámenes y su composición.
-      const analyteIdByCode = new Map<string, string>();
-      for (const analyte of ANALYTES) {
-        const analyteId = await ensureAnalyte(tx, analyte);
-        analyteIdByCode.set(analyte.code, analyteId);
-        counts.analytes += 1;
+      Object.assign(counts, await writeExams(tx, serviceIdByCode));
 
-        for (const range of analyte.ranges) {
-          await ensureRange(tx, analyteId, range);
-          counts.ranges += 1;
-        }
-      }
-
-      for (const exam of EXAMS) {
-        const serviceId = serviceIdByCode.get(exam.serviceCode);
-        if (!serviceId) {
-          throw new Error(
-            `El examen ${exam.serviceCode} no está en el catálogo de servicios`,
-          );
-        }
-
-        // ADR-013. The exam IS its service: a seed that drifted would give it
-        // another name than the one written here.
-        const seeded = SERVICES.find((each) => each.code === exam.serviceCode);
-        if (seeded?.name !== exam.name) {
-          throw new Error(
-            `El examen ${exam.serviceCode} se llama «${exam.name}» y su servicio «${seeded?.name}»`,
-          );
-        }
-
-        await ensureExam(tx, exam, serviceId);
-        counts.exams += 1;
-
-        let position = 1;
-        for (const analyteCode of exam.analyteCodes) {
-          const analyteId = analyteIdByCode.get(analyteCode);
-          if (!analyteId) {
-            throw new Error(
-              `El examen ${exam.serviceCode} incluye el analito ${analyteCode}, que no se sembró`,
-            );
-          }
-          await ensureExamAnalyte(tx, serviceId, analyteId, position);
-          position += 1;
-          counts.examAnalytes += 1;
-        }
-      }
+      // 7. BI-313. Los exámenes de uso común: sólo los que faltan.
+      catalogue = await writeCatalogue(
+        tx,
+        selfPayListId,
+        taxRateIdByCode.get(HEALTH_ZERO)!,
+      );
     },
     // Son ~200 sentencias pequeñas; los 5 s por defecto se quedan cortos en un
     // portátil cargado y la siembra abortaría a medias.
@@ -1707,7 +2439,8 @@ export async function seedBilling(prisma: PrismaClient): Promise<void> {
       `  analyte_definition       ${counts.analytes}\n` +
       `  analyte_reference_range  ${counts.ranges}\n` +
       `  service_exam             ${counts.exams}\n` +
-      `  service_exam_analyte     ${counts.examAnalytes}`,
+      `  service_exam_analyte     ${counts.examAnalytes}\n` +
+      `  exámenes de uso común    ${catalogue?.created.services ?? 0} nuevos, ${catalogue?.skipped.length ?? 0} ya existían   (BI-313, PRECIO DE EJEMPLO)`,
   );
 
   // Se dice SIEMPRE, y se dice aquí, por el mismo motivo que el seed de
@@ -1744,5 +2477,26 @@ async function main(): Promise<void> {
 // Sólo cuando se invoca directamente, para que importar `seedBilling` desde
 // `seed.mts` o desde una prueba no siembre la base al cargar el módulo.
 if (process.argv[1]?.endsWith('seed-billing.mts')) {
-  await main();
+  if (process.argv.includes('--catalogo-examenes')) {
+    // BI-313. `pnpm db:seed:exam-catalogue`: only the common exams' list.
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    });
+    try {
+      await seedExamCatalogueOnly(prisma);
+    } finally {
+      await prisma.$disconnect();
+    }
+  } else if (process.argv.includes('--solo-examenes')) {
+    const prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    });
+    try {
+      await seedExamCatalogue(prisma);
+    } finally {
+      await prisma.$disconnect();
+    }
+  } else {
+    await main();
+  }
 }

@@ -53,6 +53,7 @@ function transcripts(purge: () => Promise<number> = () => Promise.resolve(0)) {
     label: vi.fn(),
     transcript: vi.fn(),
     purge: purgeTranscripts,
+    forget: vi.fn(),
   };
   return { store, purgeTranscripts };
 }

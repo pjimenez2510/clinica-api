@@ -46,6 +46,8 @@ export interface ShownLine {
   doseUnit: string | null;
   frequency: string | null;
   durationDays: number | null;
+  /** AS-503. «Uso continuo» read from the line's sentence (arm D only). */
+  continuousUse?: boolean;
 }
 
 export type ShownChart =
@@ -403,7 +405,7 @@ export function inventedMedicines(
   text: string,
   names: readonly string[],
 ): string[] {
-  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  const said = saidText(libreto);
   const written = fold(text);
   const stems = (name: string) => fold(name).split(/[^a-z]+/).filter((word) => word.length >= 7 && !NOT_A_MEDICINE.has(word)).map((word) => word.slice(0, 7)); // prettier-ignore
   const wordsOf = (text: string) => new Set(text.split(/[^a-z]+/).map((word) => word.slice(0, 7))); // prettier-ignore
@@ -415,9 +417,23 @@ export function inventedMedicines(
   });
 }
 
+/**
+ * AS-482. What the libreto says, folded, and each two neighbouring words joined: a
+ * name the recogniser split («para cetamol») and the lexicon joined back
+ * (AS-092) was said.
+ */
+function saidText(libreto: Libreto): string {
+  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  // Only two neighbouring words joined: the whole text without spaces would
+  // match across words (revisión de código).
+  const words = said.split(/[^a-z0-9]+/).filter(Boolean);
+  const pairs = words.slice(1).map((word, at) => `${words[at]}${word}`);
+  return `${said} ${pairs.join(' ')}`;
+}
+
 /** A medicine shown that the libreto never names (by its display), the receta's invention. */
 export function unsaidMedicine(libreto: Libreto, display: string): boolean {
-  const said = fold([...libreto.preparation, ...libreto.consultation].map((line) => line.text).join(' ')); // prettier-ignore
+  const said = saidText(libreto);
   const words = fold(display).split(/[^a-z]+/).filter((word) => word.length >= 6 && !['sulfato', 'acido', 'sodica', 'sodico'].includes(word)); // prettier-ignore
   return words.length > 0 && !words.some((word) => said.includes(word));
 }

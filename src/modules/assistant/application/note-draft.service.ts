@@ -38,8 +38,10 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
+import { chartFacts } from '../domain/chart-context';
 import {
   asStoredSection,
+  type DraftDoubt,
   type DraftPhrase,
   draftDue,
   type NoteDraftStatus,
@@ -48,9 +50,14 @@ import {
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { ChartContextService } from './chart-context.service';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_STORE,
+  type ListeningStore,
+  PREPARATION_LISTENING_STORE,
+} from './listening.store';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import {
   NOTE_DRAFT_STORE,
@@ -93,7 +100,8 @@ export interface DraftSectionView {
   section: string;
   title: string;
   text: string;
-  phrases: DraftPhrase[];
+  /** AS-480, AS-499. `heardIn` and `doubt` always present on screen: null when heard in the consultation, null when said. */
+  phrases: (Omit<DraftPhrase, 'heardIn'> & { heardIn: 'preparation' | null })[];
   status: SuggestionStatus;
   /** The text accepted earlier for this section: «Actualizar» swaps it instead of adding twice. */
   acceptedBefore: string | null;
@@ -125,7 +133,8 @@ interface SectionProposal {
   section: string;
   title: string;
   text: string;
-  phrases: DraftPhrase[];
+  /** AS-499. A proposal kept before the reason of the amber existed lacks `doubt`. */
+  phrases: (Omit<DraftPhrase, 'doubt'> & { doubt?: DraftDoubt | null })[];
   demo: boolean;
 }
 
@@ -171,6 +180,9 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
     private readonly chart: ChartProposalService,
+    private readonly charts: ChartContextService,
+    @Inject(PREPARATION_LISTENING_STORE)
+    private readonly preparation: ListeningStore,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -480,6 +492,19 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
       const people = await this.context.people(encounter.id);
+      // AS-470. What the chart records goes with it, as context only: the
+      // note never cites it (AS-472). The earlier diagnoses of this site
+      // only: the draft is written in the professional's name, without their
+      // sites (EN-121).
+      const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
+      // AS-480. What was heard in Signos, as the source of the reason only.
+      // Unreadable, the draft is written as before: it costs nothing else.
+      const heardInSignos = await this.preparation
+        .transcript(encounter.id)
+        .catch((error: unknown) => {
+          this.logger.warn({ encounter_id: encounter.id, error_code: codeOf(error) }, 'assistant draft without the preparation'); // prettier-ignore
+          return [];
+        });
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
       await this.audit.record({
@@ -501,6 +526,8 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           staff: people.staff,
           lines,
           template: draftableSections(note.sections),
+          chart,
+          preparation: heardInSignos,
           encounterId: encounter.id,
           signal: AbortSignal.any([AbortSignal.timeout(DRAFT_LIMIT_MS), stop.signal]), // prettier-ignore
         },
@@ -559,6 +586,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           assistant_draft_sections: written.sections.length,
           assistant_draft_unsaid: written.sections.reduce((sum, section) => sum + section.phrases.filter((phrase) => phrase.unsaid).length, 0), // prettier-ignore
           assistant_draft_corrected: written.corrected,
+          assistant_draft_cited_chart: written.citedChart,
           duration_ms: this.clock().getTime() - draft.requestedAt.getTime(),
         },
         'assistant note draft written',
@@ -714,7 +742,7 @@ function sectionView(
     section: proposal.section,
     title: proposal.title,
     text: proposal.text,
-    phrases: proposal.phrases,
+    phrases: proposal.phrases.map((phrase) => ({ ...phrase, heardIn: phrase.heardIn ?? null, doubt: phrase.doubt ?? null })), // prettier-ignore
     status: view.status,
     acceptedBefore,
     demo: proposal.demo,

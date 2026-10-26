@@ -100,6 +100,11 @@
       "phrase": "perfil tiroideo",
       "requested": "perfil tiroideo",
       "names": ["Perfil tiroideo (TSH, T4 libre)"]
+    },
+    {
+      "phrase": "tsh",
+      "requested": "TSH",
+      "names": ["TSH (hormona estimulante de la tiroides)"]
     }
   ],
   "medicines": [
@@ -122,6 +127,10 @@
     {
       "phrase": "losartan",
       "drug": "losartán"
+    },
+    {
+      "phrase": "levotiroxina",
+      "drug": "levotiroxina"
     },
     {
       "phrase": "jarabe de miel",

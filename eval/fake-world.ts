@@ -158,7 +158,7 @@ export class FakeWorld {
       case 'note':
         return answer(this.note(item as NoteCase, right));
       case 'draft':
-        return answer(this.draft(item as NoteCase, right));
+        return answer(this.draft(item as NoteCase, right, request.prompt));
       case 'questions':
         return answer(this.questions(right));
       case 'receta-nota':
@@ -231,7 +231,7 @@ export class FakeWorld {
         };
       }
       case 'preparation-reading':
-        return { lines: [], values: [], heightPosition: null, complaint: null };
+        return { lines: [], values: [], heightPosition: null };
       case 'note-draft':
         return this.draft({ id: item.id, origin: 'invented', lines: item.consultation.map((l) => l.text), facts: expected.facts }, right); // prettier-ignore
       case 'cie10-problems': {
@@ -249,9 +249,9 @@ export class FakeWorld {
         // The draft writes each fact as its own sentence, capitalised: quote it as written.
         const at = expected.facts.map((f) => fold(request.prompt).indexOf(fold(f.fact))).find((index, i) => index >= 0 && name !== '' && fold(expected.facts[i]!.fact).includes(name)); // prettier-ignore
         const fact = expected.facts.find((f) => fold(f.fact).includes(name) && fold(request.prompt).includes(fold(f.fact))); // prettier-ignore
-        if (!fact || at === undefined) return { lines: [] };
+        if (!fact || at === undefined) return { lines: [], warningSigns: [], recommendations: [] }; // prettier-ignore
         const quote = request.prompt.slice(at, at + fact.fact.length);
-        return { lines: [{ drug: name, strength: null, form: null, doseAmount: null, doseUnit: null, route: null, frequency: null, frequencyText: null, durationDays: null, instructions: null, quote }] }; // prettier-ignore
+        return { lines: [{ drug: name, strength: null, form: null, doseAmount: null, doseUnit: null, route: null, frequency: null, frequencyText: null, durationDays: null, instructions: null, quote }], warningSigns: [], recommendations: [] }; // prettier-ignore
       }
       case 'prescription-mapping':
         return this.choices({ id: item.id, origin: 'invented', plan: '', expected: expected.prescription.slice(0, 1).map((rx) => ({ cnmbCode: rx.cnmbCode, concentration: Array.isArray(rx.concentration) ? rx.concentration[0]! : rx.concentration })) }, request.prompt, right); // prettier-ignore
@@ -377,6 +377,8 @@ export class FakeWorld {
             quote,
           };
         }),
+      warningSigns: [],
+      recommendations: [],
     };
   }
 
@@ -453,7 +455,7 @@ export class FakeWorld {
     };
   }
 
-  private draft(item: NoteCase, right: boolean) {
+  private draft(item: NoteCase, right: boolean, prompt = '') {
     const into: Record<string, string> = {
       motivo: 'motivoConsulta',
       enfermedad_actual: 'enfermedadActual',
@@ -472,6 +474,13 @@ export class FakeWorld {
     }
     if (!right) {
       sections.set('revisionOrganosSistemas', [{ text: 'Sin otros síntomas', source: null }]); // prettier-ignore
+    }
+    // AS-472. With the chart, the fake repeats the saved vitals: cited to
+    // the chart when right (dropped), to a line when wrong («Nadie lo dijo»).
+    const vitals = /^\[(F\d+)\] Signos de la atención: (.*)$/m.exec(prompt);
+    if (vitals) {
+      const saved = { text: vitals[2]!, source: right ? vitals[1]! : 'L1' };
+      sections.set('examenFisico', [saved, ...(sections.get('examenFisico') ?? [])]); // prettier-ignore
     }
     return {
       sections: [...sections].map(([section, segments]) => ({ section, segments })), // prettier-ignore

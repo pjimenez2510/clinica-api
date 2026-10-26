@@ -269,6 +269,19 @@ una alergia y leerla a ella, sin la afirmación.
 
 **Cubre:** PR-117.
 
+### H8 — «Uso continuo» con la cantidad a dispensar _(P1, D-293 §6)_
+
+Un tratamiento crónico se receta sin un número de días inventado: la línea
+dice «Uso continuo» y el médico escribe la cantidad que se dispensa.
+
+**Prueba independiente:** componer una levotiroxina 50 mcg, una tableta al
+día, de uso continuo y con cantidad 90; emitirla y leer en el documento
+«… de uso continuo» y «90 (noventa)», sin días; la misma línea con días, o
+con «Dosis única», se rechaza nombrando el campo.
+
+**Cubre:** PR-123 a PR-126.
+**Solo interfaz:** PR-126.
+
 ### Fuera de las cinco
 
 La **dispensación**, la **interacción medicamento–medicamento**, la **duplicidad
@@ -646,6 +659,9 @@ documento existe y es lo único que la ACESS puede inspeccionar.
 - **PR-031** — Cada línea de una receta emitida DEBERÁ llevar **dosis o
   posología**, **frecuencia de administración** y **duración del tratamiento**,
   salvo la duración cuando la frecuencia es «Dosis única» (PR-105).
+  > **Enmendado por PR-123 (D-293 §6):** la duración puede ser «Uso
+  > continuo» en lugar de días; entonces no se piden días y la cantidad a
+  > dispensar sigue siendo obligatoria.
 
 - **PR-032** — SI al emitir falta cualquiera de los campos de PR-028 a PR-031,
   ENTONCES el sistema DEBERÁ rechazar la emisión con
@@ -1465,6 +1481,66 @@ expone lo que hace falta._
   > Las líneas se reescriben enteras (PR-100) en la misma transacción que el
   > `UPDATE` de la receta, y es ése el que sube la revisión.
 
+## 15. «Uso continuo»: la duración de un tratamiento crónico (D-293 §6)
+
+_D-293 §6, decidida por el autor el 24-10-2026: «me parece bien las
+recomendaciones». La levotiroxina «de uso continuo» (guion L13) no se emitía
+sin un número de días (PR-031), y el médico tecleaba uno inventado. La receta
+admite «Uso continuo» como duración, y el médico escribe la cantidad a
+dispensar (para 30 o 90 días, por ejemplo)._
+
+- **PR-123** _(enmienda PR-031 y PR-032)_ — Una línea DEBERÁ poder llevar
+  como duración **«Uso continuo»** (`continuousUse: true`) en lugar de un
+  número de días. MIENTRAS una línea sea de uso continuo, el sistema NO
+  DEBERÁ exigir días al componer ni al emitir, y la **cantidad a dispensar**
+  (PR-030, en números y con su forma en letras derivada) DEBERÁ seguir
+  siendo obligatoria: SI falta al emitir, ENTONCES
+  `PRESCRIPTION_ITEM_INCOMPLETE` DEBERÁ nombrarla con su línea (PR-032). SI
+  una línea trae días y «Uso continuo» a la vez, ENTONCES el sistema DEBERÁ
+  rechazarla al componer nombrando el campo y la línea. Sin «Uso continuo»,
+  la duración en días sigue siendo obligatoria salvo con «Dosis única»
+  (PR-031, PR-105).
+  > **Por qué una marca y no un número grande de días:** «365 días» impreso
+  > en una levotiroxina dice algo que nadie decidió, y es justo lo que
+  > D-293 §6 quería quitar. La cantidad es lo que la farmacia dispensa; los
+  > días, lo que el tratamiento dura: con «Uso continuo» no hay segundo
+  > dato del que derivar el primero, y por eso lo escribe el médico.
+  >
+  > **Garantía de la base** (`prescription_item.continuous_use`,
+  > `prescription_item_continuous_use_without_days`): una línea de uso
+  > continuo no tiene `duration_days`. Las líneas guardadas antes llevan
+  > `false` y no cambian; las de una receta emitida siguen congeladas por
+  > `prescription_item_frozen`.
+
+- **PR-124** _(enmienda PR-105)_ — SI una línea trae «Dosis única»
+  (`SINGLE_DOSE`) y «Uso continuo», ENTONCES el sistema DEBERÁ rechazarla
+  al componer nombrando el campo y la línea: una dosis única no dura, ni
+  unos días ni siempre.
+  > **Garantía de la base**
+  > (`prescription_item_continuous_use_not_single_dose`).
+
+- **PR-125** — Cada línea DEBERÁ exponer `continuousUse` en la respuesta,
+  la lista y el documento de la receta, y las indicaciones de una línea de
+  uso continuo (PR-037) DEBERÁN decir «de uso continuo» donde las demás
+  dicen «durante N días». NINGÚN papel ni pantalla que nazca de la receta
+  —el documento, el PDF (DOC-072), la hoja de indicaciones (AS-507)—
+  DEBERÁ imprimir para ella un número de días.
+
+- **PR-126** _(solo interfaz)_ — En el editor de la receta, cada línea con
+  una frecuencia distinta de «Dosis única» DEBERÁ ofrecer «Uso continuo»
+  junto a la duración. Marcarla DEBERÁ vaciar y ocultar los días y rotular
+  la cantidad como **«Cantidad a dispensar»**; elegir «Dosis única» DEBERÁ
+  desmarcarla y ocultarla, como oculta la duración (PR-111). Un borrador
+  guardado de uso continuo DEBERÁ reabrirse con la marca puesta.
+  > **Solo interfaz:** el servidor ya rechaza días con «Uso continuo» y
+  > «Uso continuo» con «Dosis única» (PR-123, PR-124).
+
+> **Fuera de esta regla, y no decidido:** un tope de cantidad por
+> medicamento o por tipo de receta (los psicotrópicos y estupefacientes,
+> cuya receta no emite este sistema: §5). La cantidad la escribe el médico
+> y la receta la imprime tal cual. Lo que diga un químico farmacéutico sobre
+> la regla queda en D-296.
+
 ---
 
 ## Códigos de error nuevos
@@ -1537,6 +1613,7 @@ Ninguna es una migración correctiva: la base está en fase `development`
 | ✅ construida — **Constancia de firma sin certificado**, en el papel y en la pantalla. **Falta** el modo de firma y la serie del certificado, que nacen con su custodia (D-177.1) | `prescription` | PR-036 |
 | ✅ construido — Motivo, autor e instante de la **anulación** (**art. 70**): **`cancelled_at`, `cancelled_by_id`, `cancel_reason`** (`20261005060200`, PR-108). **Falta** el estado «notificada» | `prescription` | PR-010, PR-073, PR-108 |
 | **Número de línea** en la receta, hoy derivado del orden de `uuidv7()` | `prescription_item` | PR-032 |
+| ✅ construido — **«Uso continuo»** como duración (D-293 §6). Columna: **`continuous_use`**, con `prescription_item_continuous_use_without_days` y `prescription_item_continuous_use_not_single_dose` | `prescription_item` | PR-123, PR-124 |
 | Marca de **antimicrobiano** (código ATC del CNMB) | `catalog_concept.attributes` | PR-052 |
 | **Modalidad de dispensación** (ambulatorio, emergencia, hospitalización) | `encounter` o `prescription` | PR-051 |
 | ✅ construido — **Clase terapéutica**: el CNMB oficial guarda cada medicamento bajo su código ATC (`catalog_concept.code`, PR-114), y la clase es su nivel 3 | `catalog_concept` | PR-065 |
@@ -1631,6 +1708,9 @@ prueba o el CI falla**.
 | --- | --- |
 | PR-003, PR-005, PR-009, PR-110 | **Integración contra PostgreSQL real**, atacando la base directamente: `prescription_issued_coherence` y `prescription_item_off_formulary` son `CHECK`, y un doble que devuelve lo que le pedimos no demuestra que existan |
 | PR-105 | Unitaria del contenido y del DTO: con `SINGLE_DOSE` sin duración se emite y con duración se rechaza; con otra frecuencia sin duración se rechaza. HTTP: el documento emitido no dice «durante» ni «por N día» |
+| PR-123, PR-124 | **Integración contra PostgreSQL real, atacando la base directamente**: `prescription_item_continuous_use_without_days` rechaza uso continuo con días y `prescription_item_continuous_use_not_single_dose` con «Dosis única», con control positivo (la línea de uso continuo sin días se inserta). Unitaria del DTO (las tres combinaciones) y del contenido (se emite sin días; sin cantidad se nombra `quantity`). HTTP: componer y emitir una de uso continuo |
+| PR-125 | Unitaria del documento, del PDF (`documents`) y de la hoja: «de uso continuo», ni «durante» ni «por N día». HTTP: el documento emitido expone `continuousUse` |
+| PR-126 | Interfaz: marcar «Uso continuo» vacía y oculta los días y rotula «Cantidad a dispensar»; «Dosis única» la desmarca; el borrador reabre con la marca |
 | PR-106 | Interfaz: la línea nueva arranca sin vía y emitir sin elegirla se señala en el campo |
 | PR-110 | **Integración contra PostgreSQL real**: la base admite la línea sin concepto marcada y sin justificación y rechaza la que no lleva la marca, con control positivo; una línea anterior a la marca, con justificación, se lee marcada. HTTP: sin concepto y con una presentación no declarada se compone 201 con `offFormulary: true`; la declarada, `false`. Unitaria del DTO, del contenido, del documento y del papel (DOC-072) |
 | PR-111 | Interfaz: elegir «Dosis única» vacía y oculta la duración; un borrador antiguo reabierto con «Dosis única» no la trae |

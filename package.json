@@ -57,6 +57,8 @@
     "db:seed:agenda": "node --env-file=.env --experimental-strip-types prisma/seed-agenda.mts",
     "db:seed:assistant-quality": "node --env-file=.env --experimental-strip-types prisma/seed-assistant-quality.mts",
     "db:seed:privacy": "node --env-file=.env --experimental-strip-types prisma/seed-privacy.mts",
+    "db:seed:exams": "node --env-file=.env --experimental-strip-types prisma/seed-billing.mts --solo-examenes",
+    "db:seed:exam-catalogue": "node --env-file=.env --experimental-strip-types prisma/seed-billing.mts --catalogo-examenes",
     "db:seed:specialties": "node --env-file=.env --experimental-strip-types prisma/seed-specialties.mts && node --env-file=.env --experimental-strip-types prisma/seed-billing.mts",
     "db:seed:organization": "node --env-file=.env --experimental-strip-types prisma/seed-organization.mts",
     "db:seed:staff": "node --env-file=.env --experimental-strip-types prisma/seed-staff.mts",

@@ -119,6 +119,8 @@ export const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   'assistant_lines',
   'assistant_lines_without_quote',
   'assistant_lines_in_cnmb',
+  // AS-472: phrases of a draft dropped for citing the chart. A count only.
+  'assistant_draft_cited_chart',
 
   // Errors
   'type',

@@ -86,7 +86,7 @@ export class AssistantChartController {
     this.requireEnabled();
     return toResponse(
       await this.chart.accept(
-        { encounterId, suggestionId, recordId: dto.recordId },
+        { encounterId, suggestionId, recordId: dto.recordId, confirmed: dto.confirmed }, // prettier-ignore
         await this.requester(req),
       ),
     );
@@ -148,6 +148,9 @@ function toResponse(overview: ChartOverview): ChartOverviewDto {
       relative: each.kind === 'chart-history' ? each.relative : null,
       conflict: each.conflict,
       alreadyAs: each.alreadyAs,
+      doubt: each.doubt,
+      withdrawn: each.withdrawn,
+      registrable: each.registrable,
       demo: (each as { demo?: unknown }).demo === true,
     })),
   };

@@ -48,6 +48,7 @@ const source = (
         doseText: '1 cápsula',
         frequencyText: 'Cada 8 horas',
         durationDays: 7,
+        continuousUse: false,
         instructions: 'Tomar con alimentos',
         offFormulary: false,
         offFormularyJustification: null,
@@ -327,6 +328,41 @@ describe('la receta como documento', () => {
     expect(document.items[0]?.indications).toBe(
       'Amoxicilina 500 mg: 1 cápsula, cada 8 horas, por vía oral, durante 7 días. Tomar con alimentos',
     );
+  });
+
+  it('PR-125 una línea de uso continuo dice «de uso continuo» y la cantidad en letras, nunca días', () => {
+    const base = source();
+    const document = composeDocument(
+      {
+        ...base,
+        prescription: {
+          ...base.prescription,
+          items: [
+            {
+              ...base.prescription.items[0]!,
+              genericName: 'Levotiroxina sódica',
+              concentration: '50 mcg',
+              doseText: '1 tableta',
+              frequencyText: 'Una vez al día',
+              durationDays: null,
+              continuousUse: true,
+              quantity: 90,
+              instructions: null,
+            },
+          ],
+        },
+      },
+      { context: 'AMBULATORY' },
+    );
+
+    const [line] = document.items;
+    expect(line?.continuousUse).toBe(true);
+    expect(line?.durationDays).toBeNull();
+    expect(line?.quantityInWords).toBe('noventa');
+    expect(line?.indications).toBe(
+      'Levotiroxina sódica 50 mcg: 1 tableta, una vez al día, por vía oral, de uso continuo',
+    );
+    expect(line?.indications).not.toMatch(/durante|\d+\s*d[ií]as?/);
   });
 
   it('PR-037 una vía que el sistema no sabe nombrar no se imprime como sigla en las indicaciones', () => {

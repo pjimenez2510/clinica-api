@@ -58,7 +58,9 @@ describe('the demonstration script (AS-029)', () => {
       ),
     );
 
-    expect(answer.value.problems).toEqual([
+    expect(
+      answer.value.problems.map(({ problem, quote }) => ({ problem, quote })),
+    ).toEqual([
       { problem: 'FARINGITIS AGUDA', quote: 'Odinofagia de tres días' },
       {
         problem: 'HIPERTENSIÓN ARTERIAL SIN DIAGNÓSTICO PREVIO',
@@ -125,6 +127,16 @@ describe('the demonstration script (AS-029)', () => {
     ]);
   });
 
+  it('AS-029 AS-466 copies the warning signs and the advice the plan writes, each as its sentence', async () => {
+    const provider = new DemoLlmProvider();
+    const note = '<nota>\n## Plan\nParacetamol 500 mg, una tableta cada 8 horas por 3 días. Abundantes líquidos y reposo. Regresar si la fiebre dura más de tres días.\n</nota>'; // prettier-ignore
+
+    const { value } = await provider.generate(ask(LINES_PURPOSE, `${note}\n\n${vocabularyContext()}`, linesAnswer)); // prettier-ignore
+
+    expect(value.warningSigns).toEqual(['Regresar si la fiebre dura más de tres días.']); // prettier-ignore
+    expect(value.recommendations).toEqual(['Abundantes líquidos y reposo.']);
+  });
+
   it('AS-029 AS-064 chooses the first candidate in the written strength, and none without candidates', async () => {
     const provider = new DemoLlmProvider();
     const prompt = `${writtenLines([
@@ -164,7 +176,9 @@ describe('the libreto in the demonstration (AS-278)', () => {
 
     const { value } = await new DemoLlmProvider().generate(ask(PROBLEMS_PURPOSE, note, problemsAnswer)); // prettier-ignore
 
-    expect(value.problems).toEqual([
+    expect(
+      value.problems.map(({ problem, quote }) => ({ problem, quote })),
+    ).toEqual([
       {
         problem: 'AMIGDALITIS AGUDA',
         quote: 'placas blancas en las amígdalas',

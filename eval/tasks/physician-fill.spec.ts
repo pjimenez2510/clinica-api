@@ -30,6 +30,7 @@ const line = (overrides: Record<string, unknown>) => ({
   durationDays: null,
   instructions: null,
   quote: '',
+  mentionedOnly: null,
   ...overrides,
 });
 
@@ -93,8 +94,8 @@ describe('sintomas (AS-277, SC-103)', () => {
       'D',
       {
         problems: [
-          { problem: 'AMIGDALITIS AGUDA', quote: 'placas blancas en las amígdalas' }, // prettier-ignore
-          { problem: 'FIEBRE', quote: 'con fiebre desde ayer de hasta 38,5 °C' }, // prettier-ignore
+          { problem: 'AMIGDALITIS AGUDA', quote: 'placas blancas en las amígdalas', ruledOut: null }, // prettier-ignore
+          { problem: 'FIEBRE', quote: 'con fiebre desde ayer de hasta 38,5 °C', ruledOut: null }, // prettier-ignore
         ],
       },
       null,

@@ -354,6 +354,43 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       ).toBe(1);
     });
 
+    it('AS-461 «Cancelar» over the channel deletes the cancelled run, keeps the earlier one, and trails a DELETE', async () => {
+      await authorizeRecording(prisma, patientId, doctor.userId);
+      const first = await listen(await preparationTicket());
+      first.speak(0, 2_000);
+      first.send({ type: 'stop' });
+      await first.next('stopped');
+      first.socket.close();
+
+      const cancelled = await listen(await preparationTicket());
+      cancelled.speak(2_000, 2_000);
+      await expect.poll(async () => prisma.transcriptSegment.count({ where: { encounterId, scope: 'PREPARATION' } })).toBeGreaterThan(2); // prettier-ignore
+      cancelled.send({ type: 'discard' });
+      expect(await cancelled.next('stopped')).toMatchObject({ discarded: true }); // prettier-ignore
+      cancelled.socket.close();
+
+      const read = await readAs(encounterId, nurse.token).expect(200);
+      expect((read.body as { segments: { startMs: number }[] }).segments.map((s) => s.startMs)).toEqual([0, 1_000]); // prettier-ignore
+      expect(
+        await prisma.accessAudit.count({ where: { resourceType: 'assistant_preparation_listening', resourceId: encounterId, action: 'DELETE', userId: nurse.userId } }), // prettier-ignore
+      ).toBe(1);
+    });
+
+    it('AS-461 the consultation’s channel never discards: it answers ASSISTANT_LISTENING_NOT_OPEN and keeps what it heard', async () => {
+      await authorizeRecording(prisma, patientId, doctor.userId);
+      const ticket = (await request(app.getHttpServer()).post(url(encounterId, 'listening/ticket')).set('Authorization', `Bearer ${doctor.token}`).expect(200)).body as { ticket: string }; // prettier-ignore
+      const ch = await listen(ticket.ticket);
+      ch.speak(0, 2_000);
+      ch.send({ type: 'discard' });
+      expect(await ch.next('error')).toMatchObject({ code: 'ASSISTANT_LISTENING_NOT_OPEN' }); // prettier-ignore
+      // Control: the same channel still stops, and what it heard is kept.
+      ch.send({ type: 'stop' });
+      await ch.next('stopped');
+      ch.socket.close();
+      expect(await prisma.transcriptSegment.count({ where: { encounterId, scope: 'CONSULTATION' } })).toBe(2); // prettier-ignore
+      expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, action: 'DELETE' } })).toBe(0); // prettier-ignore
+    });
+
     it('AS-242 the consultation does not see the preparation, nor its listening continues it, nor a draft is asked for', async () => {
       await authorizeRecording(prisma, patientId, doctor.userId);
       const prep = await listen(await preparationTicket());
@@ -428,7 +465,7 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
     const readFor = (id: string, token: string) =>
       request(app.getHttpServer()).post(url(id, 'preparation-reading')).set('Authorization', `Bearer ${token}`); // prettier-ignore
 
-    it('AS-245 AS-252 proposes each value with its phrase and who said it, writes nothing in the taking, keeps nothing, and trails the export', async () => {
+    it('AS-245 AS-252 AS-467 proposes each value with its phrase and who said it, and no reason for the visit; writes nothing in the taking, keeps nothing, and trails the export', async () => {
       await authorizeRecording(prisma, patientId, doctor.userId);
       await heard();
 
@@ -445,8 +482,9 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
           heightCm: { value: 160, startMs: 9_000 },
         },
         heightPosition: { value: 'STANDING', startMs: 9_000 },
-        complaint: { text: 'Dolor en la espalda y el pecho desde ayer.', quote: 'Me duele la espalda y el pecho desde ayer.', startMs: 3_000 }, // prettier-ignore
       });
+      // AS-467 (D-292 §1): the patient said why they came; the reading does not propose it.
+      expect(response.body).not.toHaveProperty('complaint');
       const body = response.body as { lines: { speaker: string }[] };
       expect(body.lines.map((line) => line.speaker)).toEqual(['nursing', 'nursing', 'patient', 'nursing', 'nursing']); // prettier-ignore
       expect(await prisma.encounterVitals.findUnique({ where: { encounterId } })).toBeNull(); // prettier-ignore
@@ -471,7 +509,6 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
         reader: 'rules',
         demo: false,
         values: { systolicBp: { value: 120 }, diastolicBp: { value: 100 }, heightCm: { value: 160 } }, // prettier-ignore
-        complaint: null,
       });
     });
 

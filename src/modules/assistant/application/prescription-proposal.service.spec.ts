@@ -147,8 +147,10 @@ function prescribing(
           ]),
         ),
       ),
+    nearCnmb: () => Promise.resolve([]),
     prescribedCodes: () => Promise.resolve([]),
     prescriptionLine: () => Promise.resolve(null),
+    prescriptionAdvice: () => Promise.resolve(null),
     ...overrides,
   };
 }
@@ -209,6 +211,8 @@ const NOT_IN_CUADRO = {
 function model(answers: {
   lines?: object[];
   choices?: { line: number; medicine: number | null; presentation: number | null }[]; // prettier-ignore
+  warningSigns?: string[];
+  recommendations?: string[];
 }) {
   const sent: LlmRequest<z.ZodType>[] = [];
   const client: LlmClient = {
@@ -216,7 +220,7 @@ function model(answers: {
       sent.push(request);
       const value =
         request.purpose === LINES_PURPOSE
-          ? { lines: answers.lines ?? [LINE, NOT_IN_CUADRO] }
+          ? { lines: answers.lines ?? [LINE, NOT_IN_CUADRO], warningSigns: answers.warningSigns ?? [], recommendations: answers.recommendations ?? [] } // prettier-ignore
           : { choices: answers.choices ?? [{ line: 1, medicine: 1, presentation: 2 }] }; // prettier-ignore
       return Promise.resolve({
         value: request.answer.parse(value),
@@ -255,7 +259,10 @@ function suggestions(stored: SuggestionView[] = []) {
     }),
     accept: vi.fn(() => Promise.resolve(stored[0]!)),
     discard: vi.fn(() => Promise.resolve(stored[0]!)),
-    ofEncounter: vi.fn(() => Promise.resolve(stored)),
+    ofEncounter: vi.fn(
+      (_encounterId: string, _requester: unknown, kind?: string) =>
+      Promise.resolve(kind ? stored.filter((each) => each.kind === kind) : stored), // prettier-ignore
+    ),
   };
   return { service: service as unknown as SuggestionService, proposed, raw: service }; // prettier-ignore
 }
@@ -539,6 +546,7 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
         frequency: 'EVERY_8_HOURS',
         frequencyText: null,
         durationDays: 7,
+        continuousUse: false,
         quantity: 21,
         instructions: null,
       },
@@ -558,6 +566,7 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
       frequencyCode: 'EVERY_8_HOURS',
       frequencyText: 'Cada 8 horas',
       durationDays: 7,
+      continuousUse: false,
       quantity: 42,
     };
     const lookups: unknown[] = [];
@@ -607,7 +616,7 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
   });
 
   it('AS-074 nothing is linked unless every link can be: repeated ids or lines, or a line of another medicine', async () => {
-    const amoxicillinLine: PrescribedLine = { conceptId: 'c-amox', dosageFormCode: 'TABLET', concentration: '500 mg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'EVERY_8_HOURS', frequencyText: 'Cada 8 horas', durationDays: 7, quantity: 21 }; // prettier-ignore
+    const amoxicillinLine: PrescribedLine = { conceptId: 'c-amox', dosageFormCode: 'TABLET', concentration: '500 mg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'EVERY_8_HOURS', frequencyText: 'Cada 8 horas', durationDays: 7, continuousUse: false, quantity: 21 }; // prettier-ignore
     const { service, store } = await readWith({
       prescribingReader: prescribing({
         prescriptionLine: (_e, _p, line) =>
@@ -627,9 +636,322 @@ describe('PrescriptionProposalService — allergies, confirm and link', () => {
 });
 
 describe('the instructions of the receta reading (AS-272, AS-291)', () => {
-  it('AS-291 a medicine the physician says to keep taking is a line only when the note says how (d2-lines-3)', () => {
-    expect(LINES_PROMPT_VERSION).toBe('d2-lines-3');
+  it('AS-291 a medicine the physician says to keep taking is a line only when the note says how', () => {
     expect(LINES_INSTRUCTIONS).toMatch(/«siga con su losartán».*tampoco es una línea/); // prettier-ignore
     expect(LINES_INSTRUCTIONS).toMatch(/Solo si la nota dice cómo tomarlo.*es una línea/); // prettier-ignore
+  });
+});
+
+describe('what the note only names (AS-489, d2-lines-6)', () => {
+  it('AS-489 the reading asks also for what the note names without prescribing it, marked, so it is seen', () => {
+    expect(LINES_PROMPT_VERSION).toBe('d2-lines-6');
+    expect(LINES_INSTRUCTIONS).toMatch(/se suspende, se retira o se descarta\) no es una línea para recetar: va también en la lista, con "mentionedOnly": true/); // prettier-ignore
+    expect(LINES_INSTRUCTIONS).toMatch(/«siga con su losartán».*va con "mentionedOnly": true/); // prettier-ignore
+  });
+});
+
+describe('the warning signs and the advice of the receta (AS-466)', () => {
+  const WARNING = 'Regresar antes si la fiebre dura más de tres días.';
+  const ADVICE = 'Abundantes líquidos y reposo en casa.';
+  const withAdvice = () =>
+    context({
+      consultationNote: () =>
+        Promise.resolve({
+          id: 'note-1',
+          sections: [{ key: 'planTratamiento', label: 'Plan', text: `${PLAN} ${WARNING} ${ADVICE}` }], // prettier-ignore
+        }),
+    });
+
+  it('AS-466 the reading asks for them as phrases copied from the note, never how to take a medicine its line says (since d2-lines-5)', () => {
+    expect(LINES_PROMPT_VERSION).toMatch(/^d2-lines-[56]$/);
+    expect(LINES_INSTRUCTIONS).toMatch(
+      /Cómo tomar un medicamento .* no es una recomendación/,
+    );
+    expect(LINES_INSTRUCTIONS).toMatch(/"warningSigns"/);
+    expect(LINES_INSTRUCTIONS).toMatch(/"recommendations"/);
+    expect(LINES_INSTRUCTIONS).toMatch(/COPIADAS LITERALMENTE/);
+  });
+
+  it('AS-466 proposes each field with its phrase, kept as a proposal of its own; a phrase the note lacks proposes nothing', async () => {
+    const { client } = model({ warningSigns: [WARNING, 'Acudir si tiene convulsiones.'], recommendations: [ADVICE] }); // prettier-ignore
+    const { service, store } = build({ reader: withAdvice(), llm: client });
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.advice).toEqual([
+      expect.objectContaining({ field: 'warningSigns', text: WARNING, quotes: [{ quote: WARNING, section: 'planTratamiento' }], status: 'PROPOSED', prescriptionId: null }), // prettier-ignore
+      expect.objectContaining({ field: 'recommendations', text: ADVICE, status: 'PROPOSED' }), // prettier-ignore
+    ]);
+    const kept = store.proposed.filter((each) => each.kind === 'prescription-advice'); // prettier-ignore
+    expect(kept).toHaveLength(2);
+    expect(kept[0]).toMatchObject({ aiRunId: `run-${LINES_PURPOSE}`, sources: [{ kind: 'chart', table: 'clinical_note', id: 'note-1' }] }); // prettier-ignore
+    // The lines are as before.
+    expect(reading.lines).toHaveLength(2);
+
+    // Control: nothing said, nothing proposed: the fields stay empty.
+    const none = build({ reader: withAdvice() });
+    expect((await none.service.read('enc-1', requester())).advice).toEqual([]);
+  });
+
+  it('AS-466 accepted with what the saved receta says in that field, «con cambios» by the system; an empty field links nothing', async () => {
+    const { client } = model({ warningSigns: [WARNING] });
+    const saved = { warningSigns: `${WARNING} O si aparece dificultad para respirar.`, nonPharmacologicalAdvice: '' }; // prettier-ignore
+    const { service, store } = build({
+      reader: withAdvice(),
+      llm: client,
+      prescribingReader: prescribing({ prescriptionAdvice: (_e, id) => Promise.resolve(id === 'rx-1' ? saved : null) }), // prettier-ignore
+    });
+    const reading = await service.read('enc-1', requester());
+    const advice = reading.advice[0]!.id;
+
+    await expect(service.link({ encounterId: 'enc-1', prescriptionId: 'rx-2', lines: [], advice: [advice] }, requester())).rejects.toBeInstanceOf(SuggestionPrescriptionMismatchError); // prettier-ignore
+    expect(store.raw.accept).not.toHaveBeenCalled();
+
+    await service.link({ encounterId: 'enc-1', prescriptionId: 'rx-1', lines: [], advice: [advice] }, requester()); // prettier-ignore
+    expect(store.raw.accept).toHaveBeenCalledWith(
+      { suggestionId: advice, recordId: 'rx-1', saved: saved.warningSigns },
+      { userId: DOCTOR, sites: 'all' },
+    );
+  });
+
+  it('AS-481 the lines and the advice shown are of one reading: a later one with only advice shows no line of the earlier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const store = suggestions();
+      const first = build({ reader: withAdvice(), llm: model({ recommendations: [ADVICE] }).client, store }); // prettier-ignore
+      const before = await first.service.read('enc-1', requester());
+      expect(before.lines).toHaveLength(2);
+      vi.setSystemTime(new Date(Date.now() + 60_000));
+      const again = model({ lines: [], warningSigns: [WARNING] });
+      // Each reading is its own attempt of the model.
+      const second = build({
+        reader: withAdvice(),
+        llm: { generate: (request) => again.client.generate(request).then((answer) => ({ ...answer, runId: 'run-second' })) }, // prettier-ignore
+        store,
+      });
+
+      const after = await second.service.read('enc-1', requester());
+
+      expect(after.lines).toEqual([]);
+      expect(after.advice.map((each) => each.text)).toEqual([WARNING]);
+      // Revisión clínica G4: a stale tab cannot confirm the line no longer shown.
+      await expect(second.service.confirm({ encounterId: 'enc-1', suggestionIds: [before.lines[0]!.id] }, requester())).rejects.toThrow(); // prettier-ignore
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('AS-481 (ronda final M1) a newer reading replaces only what is undecided: an accepted line stays, and is not proposed again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const stored: SuggestionView[] = [];
+      const store = suggestions(stored);
+      const first = build({
+        reader: withAdvice(),
+        llm: model({}).client,
+        store,
+      });
+      const before = await first.service.read('enc-1', requester());
+      const amoxicillin = before.lines.find((each) => each.medicine?.code === AMOXICILLIN.code)!; // prettier-ignore
+      // The physician accepted it into the receta.
+      const at = stored.findIndex((each) => each.id === amoxicillin.id);
+      stored[at] = { ...stored[at]!, status: 'ACCEPTED', decidedBy: DOCTOR, decidedAt: new Date(), record: { kind: 'prescription', id: 'rx-1' } }; // prettier-ignore
+      vi.setSystemTime(new Date(Date.now() + 60_000));
+      const again = model({});
+      const reread = (live: boolean) =>
+        build({ reader: withAdvice(), prescribingReader: prescribing({ prescriptionAdvice: () => Promise.resolve(live ? { warningSigns: '', nonPharmacologicalAdvice: '' } : null) }), llm: { generate: (request) => again.client.generate(request).then((answer) => ({ ...answer, runId: `run-${String(live)}` })) }, store }).service.read('enc-1', requester()); // prettier-ignore
+
+      // Its receta live: it stays, and is not proposed again.
+      const after = await reread(true);
+      const amoxicillins = after.lines.filter((each) => each.medicine?.code === AMOXICILLIN.code); // prettier-ignore
+      expect(amoxicillins.map((each) => [each.id, each.status])).toEqual([[amoxicillin.id, 'ACCEPTED']]); // prettier-ignore
+
+      // Control: its receta was discarded since: proposed again.
+      vi.setSystemTime(new Date(Date.now() + 60_000));
+      const discarded = await reread(false);
+      expect(discarded.lines.filter((each) => each.medicine?.code === AMOXICILLIN.code).map((each) => each.status)).toEqual(['PROPOSED']); // prettier-ignore
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('AS-466 the physician discards one', async () => {
+    const { client } = model({ recommendations: [ADVICE] });
+    const { service, store } = build({ reader: withAdvice(), llm: client });
+    const reading = await service.read('enc-1', requester());
+
+    await service.discard({ encounterId: 'enc-1', suggestionId: reading.advice[0]!.id }, requester()); // prettier-ignore
+
+    expect(store.raw.discard).toHaveBeenCalledWith(reading.advice[0]!.id, { userId: DOCTOR, sites: 'all' }); // prettier-ignore
+  });
+});
+
+describe('PrescriptionProposalService — lo que no es seguro, en ámbar (AS-486 a AS-490, D-293)', () => {
+  // The noisy consultation of 23-10-2026, invented patient.
+  const NOISY_PLAN =
+    'Impresión diagnóstica: hipotiroidismo estable. Legotiroxina de 50 gramos, una tableta al día, en ayunas, todos los días de forma continua, tomada sola con agua antes del desayuno. Se suspende el ibuprofeno por la gastritis.'; // prettier-ignore
+  const LEVOTHYROXINE: CnmbMedicine = {
+    conceptId: 'c-levo',
+    code: 'H03AA01',
+    display: 'Levotiroxina sódica',
+    presentations: [
+      { form: 'TABLET', concentration: '50 mcg', route: 'O - Oral' },
+      { form: 'TABLET', concentration: '100 mcg', route: 'O - Oral' },
+    ],
+    controlled: false,
+  };
+  const noisyNote = () =>
+    context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text: NOISY_PLAN }] }) }); // prettier-ignore
+  const MISHEARD = {
+    ...LINE,
+    drug: 'Levotiroxina',
+    strength: '50 gramos',
+    doseAmount: 1,
+    doseUnit: 'TABLET',
+    frequency: 'ONCE_DAILY',
+    durationDays: null,
+    quote: 'Legotiroxina de 50 gramos, una tableta al día, en ayunas, todos los días de forma continua, tomada sola con agua antes del desayuno.', // prettier-ignore
+  };
+  const WITHDRAWN = { ...LINE, drug: 'ibuprofeno', strength: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, quote: 'Se suspende el ibuprofeno por la gastritis.', mentionedOnly: true }; // prettier-ignore
+  const searched: string[] = [];
+  const cuadro = () =>
+    prescribing({
+      searchCnmb: (name) => {
+        searched.push(name);
+        return Promise.resolve(/^levotiroxina/i.test(name) ? [LEVOTHYROXINE] : []); // prettier-ignore
+      },
+      nearCnmb: (word) => Promise.resolve(/^legotiroxina$/i.test(word) ? [LEVOTHYROXINE] : []), // prettier-ignore
+    });
+
+  it('AS-486 the word the note says is searched, not the model’s correction; one letter away it is proposed in ámbar with the candidate, the units left as said', async () => {
+    searched.length = 0;
+    const { service, store } = build({ reader: noisyNote(), prescribingReader: cuadro(), llm: model({ lines: [MISHEARD, WITHDRAWN], choices: [] }).client }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(searched).toEqual(['Legotiroxina']);
+    const [line] = reading.lines.filter((each) => !each.withdrawn);
+    expect(line).toMatchObject({
+      medicine: null,
+      doubt: { reason: 'misheard', heard: 'Legotiroxina', after: null },
+      block: null,
+      withdrawn: false,
+    });
+    expect(line!.options).toHaveLength(1);
+    expect(line!.options[0]).toMatchObject({
+      medicine: { conceptId: 'c-levo', display: 'Levotiroxina sódica' },
+      // «50 gramos» is no presentation of the cuadro: never turned into mcg.
+      fields: { concentration: null, doseAmount: 1, doseUnit: 'TABLET', frequency: 'ONCE_DAILY' }, // prettier-ignore
+      presentationGap: 'none',
+      allergy: 'none',
+      block: null,
+    });
+    expect((store.proposed.find((each) => (each.proposal as { withdrawn?: boolean }).withdrawn !== true)!.proposal as unknown as PrescriptionProposal).doubt).toEqual({ reason: 'misheard', heard: 'Legotiroxina', after: null }); // prettier-ignore
+  });
+
+  it('AS-486 a word nothing of the cuadro is near is proposed in ámbar with the word heard and nothing filled', async () => {
+    const { service } = build({ prescribingReader: prescribing({ nearCnmb: () => Promise.resolve([]) }) }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    const honey = reading.lines.find((each) => each.medicine === null)!;
+    expect(honey).toMatchObject({ doubt: { reason: 'not-in-cnmb', heard: 'Jarabe' }, options: [], block: 'not-in-cnmb' }); // prettier-ignore
+  });
+
+  it('AS-489 AS-487 what the note only mentions is seen, not for prescribing, and never confirmed', async () => {
+    const { service } = build({ reader: noisyNote(), prescribingReader: cuadro(), llm: model({ lines: [MISHEARD, WITHDRAWN], choices: [] }).client }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    const stopped = reading.lines.find((each) => each.withdrawn)!;
+    expect(stopped).toMatchObject({ quote: 'Se suspende el ibuprofeno por la gastritis.', medicine: null, block: 'withdrawn', options: [] }); // prettier-ignore
+    await expect(service.confirm({ encounterId: 'enc-1', suggestionIds: [stopped.id], confirmed: [{ suggestionId: stopped.id }] }, requester())).rejects.toBeInstanceOf(AssistantPrescriptionLineNotReadyError); // prettier-ignore
+  });
+
+  it('AS-490 a line in ámbar goes to the receta only with its own tap and the candidate chosen; the chosen one is what is linked', async () => {
+    const saved: PrescribedLine = { conceptId: 'c-levo', dosageFormCode: 'TABLET', concentration: '50 mcg', routeCode: 'ORAL', doseAmount: 1, doseUnitCode: 'TABLET', frequencyCode: 'ONCE_DAILY', frequencyText: '', durationDays: 30, continuousUse: false, quantity: 30 }; // prettier-ignore
+    const reader = { ...cuadro(), prescriptionLine: () => Promise.resolve(saved), prescriptionAdvice: () => Promise.resolve({ warningSigns: '', nonPharmacologicalAdvice: '' }) }; // prettier-ignore
+    const { service, store } = build({ reader: noisyNote(), prescribingReader: reader, llm: model({ lines: [MISHEARD], choices: [] }).client }); // prettier-ignore
+    const [line] = (await service.read('enc-1', requester())).lines;
+
+    // Without its tap, or without choosing, or choosing what was not offered.
+    for (const confirmed of [
+      undefined,
+      [{ suggestionId: line!.id }],
+      [{ suggestionId: line!.id, option: 2 }],
+    ]) {
+      await expect(service.confirm({ encounterId: 'enc-1', suggestionIds: [line!.id], confirmed }, requester()), JSON.stringify(confirmed)).rejects.toBeInstanceOf(AssistantPrescriptionLineNotReadyError); // prettier-ignore
+    }
+    const [ready] = await service.confirm({ encounterId: 'enc-1', suggestionIds: [line!.id], confirmed: [{ suggestionId: line!.id, option: 1 }] }, requester()); // prettier-ignore
+    expect(ready).toMatchObject({ suggestionId: line!.id, conceptId: 'c-levo', concentration: null, doseAmount: 1, doseUnit: 'TABLET', frequency: 'ONCE_DAILY' }); // prettier-ignore
+
+    // Revisión de código G1: the link asks the same tap and the same candidate.
+    await expect(service.link({ encounterId: 'enc-1', prescriptionId: 'rx-1', lines: [{ suggestionId: line!.id, line: 1 }] }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    await expect(service.link({ encounterId: 'enc-1', prescriptionId: 'rx-1', lines: [{ suggestionId: line!.id, line: 1, confirmed: true, option: 2 }] }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    expect(store.raw.accept).not.toHaveBeenCalled();
+    await service.link({ encounterId: 'enc-1', prescriptionId: 'rx-1', lines: [{ suggestionId: line!.id, line: 1, confirmed: true, option: 1 }] }, requester()); // prettier-ignore
+    expect(store.raw.accept).toHaveBeenCalledWith(expect.objectContaining({ suggestionId: line!.id, recordId: 'rx-1' }), expect.anything()); // prettier-ignore
+  });
+
+  it('AS-490 a doubt without candidates to choose (said after) needs only its tap', async () => {
+    const plan = 'Amoxicilina 500 mg, una tableta cada 8 horas por 7 días. Si hay diarrea, cambiamos a azitromicina.'; // prettier-ignore
+    const reader = context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text: plan }] }) }); // prettier-ignore
+    const { service } = build({ reader, llm: model({ lines: [{ ...LINE, quote: 'Amoxicilina 500 mg, una tableta cada 8 horas por 7 días.' }] }).client }); // prettier-ignore
+    const [line] = (await service.read('enc-1', requester())).lines;
+    expect(line).toMatchObject({ medicine: { conceptId: 'c-amox' }, doubt: { reason: 'said-after', after: 'Si hay diarrea, cambiamos a azitromicina.' }, block: null }); // prettier-ignore
+
+    await expect(service.confirm({ encounterId: 'enc-1', suggestionIds: [line!.id] }, requester())).rejects.toBeInstanceOf(AssistantPrescriptionLineNotReadyError); // prettier-ignore
+    const [ready] = await service.confirm({ encounterId: 'enc-1', suggestionIds: [line!.id], confirmed: [{ suggestionId: line!.id }] }, requester()); // prettier-ignore
+    expect(ready).toMatchObject({ conceptId: 'c-amox', quantity: 21 });
+  });
+});
+
+describe('PrescriptionProposalService — revisión clínica del 24-10-2026 (AS-486)', () => {
+  const plan = (text: string) => context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text }] }) }); // prettier-ignore
+  const tablet = (id: string, display: string): CnmbMedicine => ({ conceptId: id, code: id.toUpperCase(), display, presentations: [{ form: 'TABLET', concentration: '10 mg', route: 'O - Oral' }], controlled: false }); // prettier-ignore
+  const heardLine = (drug: string, quote: string) => ({ ...LINE, drug, strength: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, quote }); // prettier-ignore
+
+  it('AS-486 C4 a figure with no unit of a medicine heard wrong is never read as the candidate’s strength, nor a presentation chosen', async () => {
+    const text = 'Lozartán de 10, una tableta al día.';
+    const near = tablet('c-los', 'Losartán');
+    const { service } = build({ reader: plan(text), prescribingReader: prescribing({ nearCnmb: () => Promise.resolve([near]) }), llm: model({ lines: [heardLine('Lozartán', text)], choices: [] }).client }); // prettier-ignore
+
+    const [line] = (await service.read('enc-1', requester())).lines;
+
+    expect(line!.options[0]).toMatchObject({ medicine: { conceptId: 'c-los' }, fields: { concentration: null }, presentationGap: null }); // prettier-ignore
+  });
+
+  it('AS-486 G4 more candidates one letter away than can be shown: none, the physician chooses in the cuadro', async () => {
+    const text = 'Insulna 10 unidades en la noche.';
+    const many = ['a', 'b', 'c', 'd'].map((each) => tablet(`c-${each}`, `Candidato ${each}`)); // prettier-ignore
+    const { service } = build({ reader: plan(text), prescribingReader: prescribing({ nearCnmb: () => Promise.resolve(many) }), llm: model({ lines: [heardLine('Insulna', text)], choices: [] }).client }); // prettier-ignore
+
+    const [line] = (await service.read('enc-1', requester())).lines;
+
+    expect(line).toMatchObject({ options: [], doubt: { reason: 'not-in-cnmb' }, block: 'not-in-cnmb' }); // prettier-ignore
+  });
+});
+
+describe('PrescriptionProposalService — dos líneas de una oración (AS-481, revisión de código G3)', () => {
+  it('AS-481 a newer reading never hides an undecided line of the same sentence because another one of it was decided', async () => {
+    const text = 'Legotiroxina 50 mcg y metformna 500 mg cada 12 horas.';
+    const reader = context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text }] }) }); // prettier-ignore
+    const levo: CnmbMedicine = { conceptId: 'c-levo', code: 'H03AA01', display: 'Levotiroxina sódica', presentations: [], controlled: false }; // prettier-ignore
+    const met: CnmbMedicine = { conceptId: 'c-met', code: 'A10BA02', display: 'Metformina oral', presentations: [], controlled: false }; // prettier-ignore
+    const near = prescribing({ nearCnmb: (word) => Promise.resolve(/legotiroxina/i.test(word) ? [levo] : /metformna/i.test(word) ? [met] : []) }); // prettier-ignore
+    const lines = [{ ...LINE, drug: 'Legotiroxina', strength: '50 mcg', doseAmount: null, doseUnit: null, frequency: null, durationDays: null, quote: text }, { ...LINE, drug: 'metformna', strength: '500 mg', doseAmount: null, doseUnit: null, frequency: 'EVERY_12_HOURS', durationDays: null, quote: text }]; // prettier-ignore
+    const store = suggestions();
+    const first = build({ reader, prescribingReader: near, store, llm: model({ lines, choices: [] }).client }); // prettier-ignore
+    const read = await first.service.read('enc-1', requester());
+    expect(read.lines).toHaveLength(2);
+    // The levotiroxina of that reading was taken (accepted into a live receta).
+    const decided = (await store.service.ofEncounter('enc-1', { userId: DOCTOR, sites: 'all' }, 'prescription-item')).find((each) => (each.proposal as { doubt?: { heard?: string } }).doubt?.heard === 'Legotiroxina')!; // prettier-ignore
+    for (const each of await store.service.ofEncounter('enc-1', { userId: DOCTOR, sites: 'all' }, 'prescription-item')) Object.assign(each, { aiRunId: 'run-earlier', proposedAt: new Date(each.proposedAt.getTime() - 60_000), status: each === decided ? 'ACCEPTED' : 'DISCARDED' }); // prettier-ignore
+    Object.assign(decided, { record: { kind: 'prescription', id: 'rx-1' } });
+    const again = build({ reader, prescribingReader: { ...near, prescriptionAdvice: () => Promise.resolve({ warningSigns: '', nonPharmacologicalAdvice: '' }) }, store, llm: model({ lines, choices: [] }).client }); // prettier-ignore
+
+    const next = await again.service.read('enc-1', requester());
+
+    expect(next.lines.filter((each) => each.status === 'PROPOSED').map((each) => each.doubt?.heard)).toEqual(['metformna']); // prettier-ignore
   });
 });

@@ -52,6 +52,8 @@ export interface PrescribedLine {
   frequencyCode: string | null;
   frequencyText: string;
   durationDays: number | null;
+  /** AS-504, PR-123. «Uso continuo» instead of days. */
+  continuousUse: boolean;
   quantity: number | null;
 }
 
@@ -63,6 +65,19 @@ export interface PrescribingContextReader {
    */
   searchCnmb(
     name: string,
+    clinicalDate: string,
+    limit: number,
+  ): Promise<CnmbMedicine[]>;
+
+  /**
+   * AS-486 (D-293 §1). Up to `limit` medicines of the CNMB in force on
+   * `clinicalDate` a word of whose name is ONE letter from `word` (one
+   * substitution, insertion or deletion; no accents, no case): what a
+   * medicine heard wrong may have been. Never the word itself: that is
+   * `searchCnmb`'s.
+   */
+  nearCnmb(
+    word: string,
     clinicalDate: string,
     limit: number,
   ): Promise<CnmbMedicine[]>;
@@ -89,6 +104,16 @@ export interface PrescribingContextReader {
     prescriptionId: string,
     line: number,
   ): Promise<PrescribedLine | null>;
+
+  /**
+   * AS-466. The two free fields (PR-038) of `prescriptionId` when that receta
+   * is of THIS attention and not discarded; null otherwise. Empty for a field
+   * nobody wrote.
+   */
+  prescriptionAdvice(
+    encounterId: string,
+    prescriptionId: string,
+  ): Promise<{ warningSigns: string; nonPharmacologicalAdvice: string } | null>;
 }
 
 export const PRESCRIBING_CONTEXT_READER = Symbol('PRESCRIBING_CONTEXT_READER');

@@ -28,6 +28,7 @@ const line = (drug: string, strength: string | null, quote: string) => ({
   durationDays: null,
   instructions: null,
   quote,
+  mentionedOnly: null,
 });
 
 /** The provider asked again, answering what the test says. */

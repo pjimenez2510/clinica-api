@@ -66,6 +66,8 @@ export interface PrescribedLine {
   doseText: string;
   frequencyText: string;
   durationDays: number | null;
+  /** AS-506, PR-123. «Uso continuo»: running, with no end. Absent is days. */
+  continuousUse?: boolean;
   fromMergedChart: boolean;
 }
 
@@ -101,6 +103,8 @@ export interface Medication {
   /** The last day any of its courses reaches; `null` with `NO_DURATION`. */
   endsOn: ClinicalDate | null;
   status: MedicationStatus;
+  /** AS-506. The last receta says «Uso continuo»: `ACTIVE`, with no end. */
+  continuousUse: boolean;
   lastPrescriptionId: string;
   fromMergedChart: boolean;
 }
@@ -232,10 +236,19 @@ export function medicationsOf(
     const ends = group
       .map(lastDayOf)
       .filter((end): end is ClinicalDate => end !== null);
+    // AS-506. Of continuous use it goes on: active, with no end to show.
+    const continuousUse = last.continuousUse === true;
     const endsOn =
-      lastDayOf(last) === null ? null : ends.reduce((a, b) => (a > b ? a : b));
-    const status: MedicationStatus =
-      endsOn === null ? 'NO_DURATION' : today <= endsOn ? 'ACTIVE' : 'ENDED';
+      continuousUse || lastDayOf(last) === null
+        ? null
+        : ends.reduce((a, b) => (a > b ? a : b));
+    const status: MedicationStatus = continuousUse
+      ? 'ACTIVE'
+      : endsOn === null
+        ? 'NO_DURATION'
+        : today <= endsOn
+          ? 'ACTIVE'
+          : 'ENDED';
 
     medicines.push({
       key,
@@ -253,6 +266,7 @@ export function medicationsOf(
       lastPrescribedOn: clinicalDateOf(last.issuedAt),
       endsOn,
       status,
+      continuousUse,
       lastPrescriptionId: last.prescriptionId,
       fromMergedChart: group.some((line) => line.fromMergedChart),
     });

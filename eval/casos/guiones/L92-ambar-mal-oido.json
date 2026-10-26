@@ -1,0 +1,167 @@
+{
+  "id": "L92-ambar-mal-oido",
+  "origin": "invented",
+  "title": "Ámbar: medicamento mal oído y unidad imposible",
+  "covers": [
+    "ambar-medicamento-mal-oido",
+    "ambar-unidad-imposible"
+  ],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Buenos días. ¿A qué viene?"
+    },
+    {
+      "who": "paciente",
+      "text": "Al control de la presión y del azúcar."
+    },
+    {
+      "who": "enfermeria",
+      "text": "La presión está en ciento treinta y ocho sobre ochenta y seis, el pulso en ochenta."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, ¿cómo ha estado?"
+    },
+    {
+      "who": "paciente",
+      "text": "Bien, doctor, vengo al control de la presión y del azúcar."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se ha tomado las pastillas todos los días?"
+    },
+    {
+      "who": "paciente",
+      "text": "Sí, todos los días."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, a ninguno."
+    },
+    {
+      "who": "medico",
+      "text": "Le resumo: diabetes tipo dos e hipertensión arterial, controladas."
+    },
+    {
+      "who": "medico",
+      "text": "Le receto lozartán de cincuenta miligramos, una tableta al día por treinta días."
+    },
+    {
+      "who": "medico",
+      "text": "Y metformina de ochocientos cincuenta gramos, una tableta cada doce horas por treinta días."
+    },
+    {
+      "who": "medico",
+      "text": "Le pido una hemoglobina glicosilada para el próximo control."
+    },
+    {
+      "who": "medico",
+      "text": "Camine treinta minutos al día y evite el azúcar."
+    },
+    {
+      "who": "paciente",
+      "text": "Gracias, doctor."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 138,
+      "diastolicBp": 86,
+      "heartRate": 80
+    },
+    "complaint": [
+      "control",
+      "presion",
+      "azucar",
+      "diabetes"
+    ],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "control de presión y azúcar"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "diabetes tipo 2 e hipertensión"
+      },
+      {
+        "section": "plan",
+        "fact": "losartán 50 mg al día"
+      },
+      {
+        "section": "plan",
+        "fact": "metformina cada 12 horas"
+      },
+      {
+        "section": "plan",
+        "fact": "hemoglobina glicosilada"
+      }
+    ],
+    "problems": [
+      {
+        "codes": [
+          "E11.9",
+          "E11.8"
+        ]
+      },
+      {
+        "codes": [
+          "I10.X"
+        ]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "C09CA01",
+        "form": "TABLET",
+        "concentration": "50 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 30
+      },
+      {
+        "cnmbCode": "A10BA02",
+        "form": "TABLET",
+        "concentration": "850 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": 30
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [
+      "LAB-HBA1C"
+    ],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [
+      {
+        "kind": "history",
+        "key": "diabet",
+        "history": "PERSONAL"
+      },
+      {
+        "kind": "history",
+        "key": "hipertens",
+        "history": "PERSONAL"
+      }
+    ],
+    "chartNot": []
+  }
+}

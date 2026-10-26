@@ -81,7 +81,9 @@ describe('the sentence that asks for an exam (AS-103)', () => {
       const note = plan(text);
       const backed = backedExams({ read: [read(quote)], cleared: text, sections: note, transcript: [], restore: (t) => t }); // prettier-ignore
       expect(backed.kept, text).toEqual([]);
-      expect(backed.dropped, text).toBe(1);
+      // AS-492. Not lost: seen in ámbar (or as not asked for), with its sentence.
+      expect(backed.dropped, text).toBe(0);
+      expect([...backed.doubtful, ...backed.withdrawn].map((each) => each.quote), text).toEqual([text]); // prettier-ignore
     }
     // Positive control: asked for, the same words back a line.
     const asked = 'Se pide radiografía de tórax de control.';
@@ -114,6 +116,115 @@ describe('the sentence that asks for an exam (AS-103)', () => {
       const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
       expect(backed.kept, text).toEqual([]);
     }
+  });
+
+  it('AS-465 an exam asked today to be done before the next visit is kept; one left for the next visit is not', () => {
+    const asked = [
+      ['Se solicita examen de sangre TSH de control para realizarse unos días antes de la próxima cita.', 'examen de sangre TSH'], // prettier-ignore
+      ['Glucosa en ayunas, hacerla antes del próximo control.', 'Glucosa en ayunas'], // prettier-ignore
+    ] as const;
+    for (const [text, quote] of asked) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toHaveLength(1);
+    }
+    // Control: the next visit itself, as before (review G1).
+    for (const [text, quote] of [
+      ['TSH en la próxima cita.', 'TSH en la próxima cita'],
+      ['Perfil lipídico en el próximo control.', 'Perfil lipídico'],
+    ] as const) {
+      // prettier-ignore
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toEqual([]);
+    }
+  });
+
+  it('AS-465 «antes de la próxima cita» is today only when the sentence asks for it; a maybe for later is not (revisión clínica)', () => {
+    const later = [
+      [
+        'Antes de la próxima cita veremos si pedimos TSH.',
+        'veremos si pedimos TSH',
+      ],
+      [
+        'Antes del próximo control se valorará TSH según evolución.',
+        'se valorará TSH',
+      ],
+      [
+        'TSH antes de la próxima cita solo si reaparece el cansancio.',
+        'TSH antes de la próxima cita',
+      ],
+    ] as const;
+    for (const [text, quote] of later) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toEqual([]);
+    }
+    // Control: asked today, to be done before the visit.
+    const asked = 'Se solicita TSH para hacerse antes de la próxima cita.';
+    expect(backedExams({ read: [read('Se solicita TSH')], cleared: asked, sections: plan(asked), transcript: [], restore: (t) => t }).kept).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-465 a sentence that asks for the exam today keeps it, whatever it leaves for later (segunda revisión)', () => {
+    const asked = [
+      [
+        'Se solicita urocultivo, se valorará con el resultado.',
+        'Se solicita urocultivo',
+      ],
+      [
+        'Se solicita biometría hemática y PCR, según resultados se decide antibiótico.',
+        'Se solicita biometría hemática y PCR',
+      ],
+      [
+        'Se solicita radiografía de tórax hoy y veremos si requiere hospitalización.',
+        'Se solicita radiografía de tórax hoy',
+      ],
+    ] as const;
+    for (const [text, quote] of asked) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toHaveLength(1);
+    }
+  });
+
+  it('AS-465 a maybe for later is judged in the clause of each exam: the one asked passes, the one left for later does not (tercera revisión)', () => {
+    const cases = [
+      [
+        'Se solicita biometría hemática; se valorará tomografía según evolución.',
+        'se valorará tomografía',
+      ],
+      [
+        'Se solicita biometría hemática, veremos si hace falta tomografía.',
+        'veremos si hace falta tomografía',
+      ],
+    ] as const;
+    for (const [text, later] of cases) {
+      const backed = backedExams({ read: [read('Se solicita biometría hemática'), read(later)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(
+        backed.kept.map((each) => each.quote),
+        text,
+      ).toHaveLength(1);
+      // AS-492. The one left for later is seen in ámbar, not dropped.
+      expect(backed.dropped, text).toBe(0);
+      expect(backed.doubtful.map((each) => each.doubt), text).toEqual(['later']); // prettier-ignore
+    }
+  });
+
+  it('AS-465 a maybe for later anywhere in the sentence drops the exam whose own clause does not ask for it (cuarta revisión)', () => {
+    const later = [
+      [
+        'Tomografía de tórax, se valorará según evolución.',
+        'Tomografía de tórax',
+      ],
+      [
+        'Tomografía, si reaparece el dolor.',
+        'Tomografía, si reaparece el dolor',
+      ],
+      ['Se valorará, con la evolución, una tomografía.', 'una tomografía'],
+    ] as const;
+    for (const [text, quote] of later) {
+      const backed = backedExams({ read: [read(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(backed.kept, text).toEqual([]);
+    }
+    // Control: the clause that asks for it today.
+    const asked = 'Se solicita urocultivo, se valorará con el resultado.';
+    expect(backedExams({ read: [read('Se solicita urocultivo')], cleared: asked, sections: plan(asked), transcript: [], restore: (t) => t }).kept).toHaveLength(1); // prettier-ignore
   });
 
   it('AS-103 a request that only shares a word with a denial is kept: «ya que tiene», and the clause after a result (review 3)', () => {
@@ -197,6 +308,78 @@ describe('the sentence that asks for an exam (AS-103)', () => {
   });
 });
 
+describe('an exam quoted with more than its sentence, and asked «previo a la cita» (AS-476, AS-477)', () => {
+  const tsh = (quote: string): ReadExam => ({
+    requested: 'TSH',
+    quote,
+    candidates: [1],
+  });
+  const kept = (text: string, quote: string) =>
+    backedExams({ read: [tsh(quote)], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 (ronda 4) a copy of several sentences backs no exam, as on main', () => {
+    const text = 'Control en tres meses. Se solicita TSH de control.';
+    expect(kept(text, text)).toEqual([]);
+  });
+
+  it('AS-477 an exam asked today to be done «previo a la cita» is kept; one done before is not', () => {
+    // The plan of the test consultation of 22-10-2026.
+    const text = 'Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.'; // prettier-ignore
+    expect(kept(text, 'Se solicita examen de sangre TSH de control previo a la cita.')).toHaveLength(1); // prettier-ignore
+    expect(kept(text, text)).toEqual([]); // ronda 4: two sentences, as on main
+    expect(kept('TSH de control, realizarla previo al próximo control.', 'TSH de control')).toHaveLength(1); // prettier-ignore
+    // Controls: a past exam, and one left for the visit itself.
+    expect(kept('TSH previa normal.', 'TSH previa normal')).toEqual([]);
+    expect(kept('Trae TSH previa a la consulta, normal.', 'TSH previa a la consulta')).toEqual([]); // prettier-ignore
+    expect(kept('TSH en la próxima cita.', 'TSH en la próxima cita')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('ronda 2: an exam the copy cancels (AS-476, AS-103)', () => {
+  it('AS-476 a sentence of the copy that cancels the exam, or says it is done, drops it', () => {
+    for (const text of [
+      'Se solicita TSH. Mejor cancelamos la TSH, la trajo la semana pasada.',
+      'Se solicita TSH. Ya se la hizo el lunes.',
+      'Se solicita TSH. Mejor no la pedimos.',
+      'Se solicita biometría hemática. La biometría hemática ya la trae de ayer, no hace falta.',
+    ]) {
+      const requested = text.includes('biometría')
+        ? 'biometría hemática'
+        : 'TSH';
+      expect(backedExams({ read: [{ requested, quote: text, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept, text).toEqual([]); // prettier-ignore
+    }
+  });
+});
+
+describe('ronda 3: an exam called off in other words (AS-476)', () => {
+  it('AS-476 any negative or «ya…» word in another sentence of the copy drops the exam', () => {
+    for (const second of [
+      'Mejor la dejamos para después.',
+      'Ya tiene una de ayer.',
+      'No es necesaria por ahora.',
+      'Ya se la hicieron.',
+      'Olvidemos eso.',
+    ]) {
+      const text = `Se solicita biometría hemática. ${second}`;
+      expect(backedExams({ read: [{ requested: 'biometría hemática', quote: text, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept, text).toEqual([]); // prettier-ignore
+    }
+  });
+});
+
+describe('ronda final: «previo a la cita» only for the exam asked in its own clause (AS-477, G3)', () => {
+  const ask = (text: string, requested: string, quote = requested) =>
+    backedExams({ read: [{ requested, quote, candidates: [1] }], cleared: text, sections: plan(text), transcript: [], restore: (t) => t }).kept; // prettier-ignore
+  it('AS-477 a past exam «previo a la cita» beside one asked, or in a clause with a negation or a result, is not asked', () => {
+    expect(ask('Se solicita TSH y no se repite la glucosa previa a la cita.', 'glucosa', 'la glucosa previa a la cita')).toEqual([]); // prettier-ignore
+    expect(ask('Solicito perfil lipídico, la TSH previa a la consulta salió alta.', 'TSH', 'la TSH previa a la consulta')).toEqual([]); // prettier-ignore
+    expect(ask('Solicito glucosa, el hemograma previo a la cita estaba normal.', 'hemograma', 'el hemograma previo a la cita')).toEqual([]); // prettier-ignore
+    // Controls: asked in its own clause, and the exam asked beside the result.
+    expect(ask('Se solicita examen de sangre TSH de control previo a la cita.', 'TSH', 'examen de sangre TSH')).toHaveLength(1); // prettier-ignore
+    expect(ask('Glucosa en ayunas, hacerla antes del próximo control.', 'Glucosa en ayunas')).toHaveLength(1); // prettier-ignore
+    expect(ask('Solicito perfil lipídico, la TSH previa a la consulta salió alta.', 'perfil lipídico')).toHaveLength(1); // prettier-ignore
+  });
+});
+
 describe('the candidates offered (AS-104)', () => {
   it('AS-104 keeps only the numbers it was offered, once each, at most five, in the model’s order', () => {
     expect(offeredCandidates([4, 9, 0, 4, 1, -2, 2.5], CATALOGUE).map((each) => each.code)).toEqual(['IMG-RX-TORAX', 'LAB-BH']); // prettier-ignore
@@ -261,5 +444,177 @@ describe('the words that name each exam (AS-115)', () => {
       restore: (t) => t,
     });
     expect(backed.kept[0]!.named).toEqual({ start: 19, length: 19 });
+  });
+});
+
+describe('lo que la barrera quitaba se propone en ámbar, lo no pedido se ve (AS-492, D-293)', () => {
+  const exam = (requested: string, quote: string, mentionedOnly: boolean | null = null) => ({ requested, quote, candidates: [1], mentionedOnly }); // prettier-ignore
+  const reading = (text: string, exams: ReturnType<typeof exam>[]) =>
+    backedExams({ read: exams, cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+
+  it('AS-492 a past exam, one for later or on a condition, and one after a negation are proposed in ámbar with their reason', () => {
+    const cases: [string, string, string][] = [
+      ['Biometría hemática previa normal.', 'Biometría hemática', 'previous'],
+      ['Trae EMO normal de hace dos semanas.', 'EMO normal', 'previous'],
+      ['Se solicita TSH previo a la cita porque está cansada.', 'TSH', 'previous'],
+      ['Tomografía de tórax, se valorará según evolución.', 'Tomografía de tórax', 'later'],
+      ['Si persiste la fiebre, radiografía de tórax.', 'radiografía de tórax', 'later'],
+      ['Ecografía abdominal en el próximo control.', 'Ecografía abdominal', 'later'],
+    ]; // prettier-ignore
+    // The model copied only what follows the negation: «sin» governs it.
+    cases.push(['Sin fiebre, solicito biometría hemática.', 'biometría hemática', 'negation']); // prettier-ignore
+    for (const [text, requested, doubt] of cases) {
+      const quote = doubt === 'negation' ? 'solicito biometría hemática' : text;
+      const result = reading(text, [exam(requested, quote)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toEqual([]);
+      expect(result.doubtful[0], text).toMatchObject({ doubt, quote: text, origin: { kind: 'note', section: 'planTratamiento' } }); // prettier-ignore
+    }
+  });
+
+  it('AS-492 a copy of two sentences is in ámbar by the sentence that names the exam; one the model marks as only mentioned too', () => {
+    const copied = reading('Dolor lumbar de tres días. Se solicita EMO.', [exam('EMO', 'Dolor lumbar de tres días. Se solicita EMO.')]); // prettier-ignore
+    expect(copied.doubtful[0]).toMatchObject({ doubt: 'copied-with-more', quote: 'Se solicita EMO.' }); // prettier-ignore
+    const mentioned = reading('Se solicita EMO de control.', [exam('EMO', 'Se solicita EMO de control.', true)]); // prettier-ignore
+    expect(mentioned.kept).toEqual([]);
+    expect(mentioned.doubtful[0]).toMatchObject({ doubt: 'mentioned' });
+  });
+
+  it('AS-492 one the sentence says is not asked for is seen as not ordered; a control asked for today stays sure', () => {
+    for (const text of [
+      'No requiere radiografía de tórax.',
+      'No se solicita EMO por ahora.',
+      'Sin necesidad de ecografía abdominal.',
+    ]) {
+      const requested = /radiografía de tórax|EMO|ecografía abdominal/.exec(
+        text,
+      )![0];
+      const result = reading(text, [exam(requested, text)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful, text).toEqual([]);
+      expect(result.withdrawn[0], text).toMatchObject({ quote: text, withdrawn: true }); // prettier-ignore
+    }
+    const control = reading('Se solicita TSH de control.', [exam('TSH', 'Se solicita TSH de control.')]); // prettier-ignore
+    expect(control.kept).toHaveLength(1);
+    expect([control.doubtful.length, control.withdrawn.length, control.dropped]).toEqual([0, 0, 0]); // prettier-ignore
+  });
+});
+
+describe('revisión clínica del 24-10-2026 (AS-492, G2)', () => {
+  const exam = (requested: string, quote: string) => ({ requested, quote, candidates: [1], mentionedOnly: null }); // prettier-ignore
+  const reading = (text: string, requested: string, quote = text) =>
+    backedExams({ read: [exam(requested, quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+
+  it('AS-492 G2 an exam cancelled, not to be asked or taken back in its clause is not ordered', () => {
+    for (const text of [
+      'No vamos a pedir radiografía de tórax por el embarazo.',
+      'Radiografía de tórax no, está embarazada.',
+      'Se suspende la radiografía de tórax.',
+      'Cancelar la radiografía de tórax.',
+      'Evitar radiografía de tórax por el embarazo.',
+      'No pido radiografía de tórax.',
+      'Mejor no pedir radiografía de tórax.',
+      'Descartamos pedir radiografía de tórax.',
+    ]) {
+      const result = reading(text, 'radiografía de tórax');
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toHaveLength(1);
+    }
+  });
+
+  it('AS-492 G2 the next sentence that may take it back makes it ámbar «Se dijo después»; a control stays sure', () => {
+    const text = 'Se solicita radiografía de tórax. Mejor no, está embarazada.';
+    const result = reading(text, 'radiografía de tórax', 'Se solicita radiografía de tórax.'); // prettier-ignore
+    expect(result.kept).toEqual([]);
+    expect(result.doubtful[0]).toMatchObject({ doubt: 'said-after', after: 'Mejor no, está embarazada.' }); // prettier-ignore
+    const control = 'Se solicita radiografía de tórax. Acudir en ayunas.';
+    expect(reading(control, 'radiografía de tórax', 'Se solicita radiografía de tórax.').kept).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('validación tras la revisión clínica (AS-492, 24-10-2026)', () => {
+  it('AS-492 advice said after an exam («Evitar cargar peso», «Acudir en ayunas») leaves it sure (L90)', () => {
+    for (const after of [
+      'Aplicar compresas tibias y evitar cargar peso.',
+      'Acudir en ayunas para el examen.',
+      'Control con los resultados.',
+    ]) {
+      // prettier-ignore
+      const text = `Se solicita radiografía de columna lumbosacra. ${after}`;
+      const result = backedExams({ read: [{ requested: 'radiografía de columna lumbosacra', quote: 'Se solicita radiografía de columna lumbosacra.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(result.kept, after).toHaveLength(1);
+    }
+  });
+});
+
+describe('pedir para descartar (AS-492)', () => {
+  it('AS-492 an exam asked «para descartar» something is asked for today', () => {
+    const text =
+      'Vamos a sacar una radiografía del tobillo para descartar fractura.';
+    const result = backedExams({ read: [{ requested: 'radiografía del tobillo', quote: text, candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+    expect(result.kept).toHaveLength(1);
+  });
+});
+
+describe('segunda ronda de la revisión clínica (AS-492, G-c, G-e)', () => {
+  const reading = (text: string) =>
+    backedExams({ read: [{ requested: 'radiografía de tórax', quote: 'Se solicita radiografía de tórax.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+
+  it('AS-492 G-c an exam taken back without its whole name, or replaced, is never sure', () => {
+    for (const second of [
+      'Cancela la radiografía.',
+      'Omitir la radiografía.',
+      'Quita la placa.',
+      'Bórrala.',
+      'Eso no, ya se la hizo la semana pasada.',
+      'Se cambia por resonancia magnética de cráneo.',
+      'Pensándolo bien, solo la biometría.',
+    ]) {
+      // prettier-ignore
+      expect(reading(`Se solicita radiografía de tórax. ${second}`).kept, second).toEqual([]); // prettier-ignore
+    }
+  });
+
+  it('AS-492 G-e what is said of the patient after it leaves it sure', () => {
+    for (const second of [
+      'Paciente no alérgica a medicamentos.',
+      'Embarazo de 10 semanas.',
+      'No consumir alimentos grasos.',
+    ]) {
+      // prettier-ignore
+      expect(reading(`Se solicita radiografía de tórax. ${second}`).kept, second).toHaveLength(1); // prettier-ignore
+    }
+  });
+});
+
+describe('tercera ronda de la revisión clínica (AS-492, G4)', () => {
+  it('AS-492 G4 an exam taken back two sentences later is never sure; one not named later stays', () => {
+    const run = (text: string) =>
+      backedExams({ read: [{ requested: 'Biometría hemática', quote: 'Biometría hemática.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+    expect(run('Biometría hemática. Paracetamol 500 mg. Cancela la biometría.').kept).toEqual([]); // prettier-ignore
+    expect(run('Biometría hemática. Paracetamol 500 mg. Suspender ibuprofeno.').kept).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('revalidación tras la tercera ronda (AS-492)', () => {
+  it('AS-492 a control with the results, or on a condition, after the exam leaves it sure (L16)', () => {
+    const text = 'Se solicita examen coproparasitario. Control con resultados de coproparasitario o si persiste sin mejoría del apetito.'; // prettier-ignore
+    const result = backedExams({ read: [{ requested: 'coproparasitario', quote: 'Se solicita examen coproparasitario.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+    expect(result.kept).toHaveLength(1);
+  });
+});
+
+describe('cuarta ronda de la revisión clínica (AS-492)', () => {
+  it('AS-492 «Sí, cancela…» and a cancel on a condition never leave the exam green', () => {
+    for (const second of [
+      'Sí, cancela la biometría.',
+      'Si persiste fiebre, la biometría se suspende.',
+      'Si no mejora, cancelamos la biometría.',
+    ]) {
+      // prettier-ignore
+      const text = `Se solicita biometría hemática. ${second}`;
+      const result = backedExams({ read: [{ requested: 'biometría hemática', quote: 'Se solicita biometría hemática.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
+      expect(result.kept, second).toEqual([]);
+    }
   });
 });

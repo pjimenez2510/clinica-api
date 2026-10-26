@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import { seededOrderableExams } from '../prisma/seed-billing.mts';
+
 /**
  * EV-1. The cases the harness may send to a provider, and nothing else.
  *
@@ -54,6 +56,62 @@ export const prescriptionCaseSchema = z.object({
   expected: prescribedSchema,
 });
 
+const vitalsFigure = z.number().positive().nullable().default(null);
+
+/**
+ * AS-475 (D-292 §4). What the chart of an invented case records, as the
+ * readers of the product give it (`ChartContext`); every part optional.
+ */
+export const caseChartSchema = z.object({
+  vitals: z
+    .object({
+      systolicBp: vitalsFigure,
+      diastolicBp: vitalsFigure,
+      heartRate: vitalsFigure,
+      respiratoryRate: vitalsFigure,
+      temperatureC: vitalsFigure,
+      oxygenSaturation: vitalsFigure,
+      weightKg: vitalsFigure,
+      heightCm: vitalsFigure,
+      heightPosition: z.enum(['STANDING', 'LYING']).nullable().default(null),
+      bmi: vitalsFigure,
+      abdominalCircumferenceCm: vitalsFigure,
+      headCircumferenceCm: vitalsFigure,
+      hemoglobinGDl: vitalsFigure,
+      hemoglobinCorrectedGDl: vitalsFigure,
+    })
+    .nullable()
+    .default(null),
+  allergies: z
+    .array(
+      z.object({
+        substance: z.string().min(1),
+        reaction: z.string().nullable(),
+      }),
+    ) // prettier-ignore
+    .default([]),
+  noKnownAllergies: z.boolean().default(false),
+  history: z
+    .array(
+      z.object({
+        kind: z.enum(['PERSONAL', 'FAMILY']),
+        description: z.string().min(1),
+        relative: z.string().nullable(),
+      }),
+    )
+    .default([]),
+  diagnoses: z
+    .array(
+      z.object({
+        code: z.string().min(1),
+        display: z.string().min(1),
+        times: z.number().int().positive(),
+      }),
+    ) // prettier-ignore
+    .default([]),
+});
+export type CaseChart = z.infer<typeof caseChartSchema>;
+
 /** A conversation, line by line, and the facts a note of it must keep. */
 export const noteCaseSchema = z.object({
   id: z.string().min(1),
@@ -62,6 +120,8 @@ export const noteCaseSchema = z.object({
   facts: z
     .array(z.object({ section: z.string().min(1), fact: z.string().min(1) }))
     .min(1),
+  /** AS-475. What the chart records; sent only with `--con-ficha`. */
+  chart: caseChartSchema.optional(),
 });
 
 /**
@@ -227,6 +287,8 @@ export function loadInventedCases(dir = CASES_DIR) {
     note: loadCaseFile(join(dir, 'nota.json'), 'note'),
     /** SC-091. Consultations the draft's prompt was never tuned on. */
     noteHeldOut: loadCaseFile(join(dir, 'nota-reservada.json'), 'note'),
+    /** AS-475. Consultations whose chart records what is not said. */
+    noteChart: loadCaseFile(join(dir, 'nota-ficha.json'), 'note'),
     /** AS-277: SC-102, SC-103 and SC-104. */
     prescriptionFields: loadCaseFile(join(dir, 'receta-campos.json'), 'prescriptionFields'), // prettier-ignore
     symptoms: loadCaseFile(join(dir, 'sintomas.json'), 'symptoms'),
@@ -262,6 +324,22 @@ export function loadExamCatalogue(dir = CASES_DIR) {
     sha256: sha256(content),
     // In the reader's order (by name): the numbers the model sees are the
     // product's (code review of 12-10-2026, 4).
+    exams: exams
+      .map((exam) => ({ serviceId: exam.code, ...exam }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.code.localeCompare(b.code)), // prettier-ignore
+  };
+}
+
+/**
+ * AS-482. The exams the clinic's seed makes orderable, in the reader's order
+ * (by name), with the same shape as the invented catalogue: the guiones are
+ * measured against what the product would offer.
+ */
+export function seededExamCatalogue() {
+  const exams = seededOrderableExams();
+  return {
+    file: 'prisma/seed-billing.mts',
+    sha256: sha256(JSON.stringify(exams)),
     exams: exams
       .map((exam) => ({ serviceId: exam.code, ...exam }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.code.localeCompare(b.code)), // prettier-ignore

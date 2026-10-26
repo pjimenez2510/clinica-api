@@ -34,7 +34,6 @@ function answer(values: { field: string; quote: string; said: number }[]) {
     lines: [{ line: 'L1', speaker: 'nursing' }],
     values: values.map((each) => ({ ...each, line: 'L1', unit: 'none' })),
     heightPosition: null,
-    complaint: null,
   };
 }
 
@@ -120,7 +119,6 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
               { field: 'temperatureC', line: 'L3', quote: 'treinta y ocho de fiebre', said: 38, unit: 'none' }, // prettier-ignore
             ],
             heightPosition: null,
-            complaint: null,
           },
           runId: 'run-2',
         }),
@@ -192,7 +190,6 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
           ],
         },
       ],
-      complaint: null,
       speakers: [],
     };
     const merged = mergeDictation(proposal, {
@@ -214,7 +211,6 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
         unclear: ['weightKg'],
         doubtful: [],
         repeated: [],
-        complaint: null,
         speakers: [],
       },
       readDictatedVitals(said),
@@ -229,7 +225,6 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     unclear: [],
     doubtful: [],
     repeated: [],
-    complaint: null,
     speakers: [],
   };
   const at = (value: number) => ({ value, startMs: 0, quote: '' });

@@ -1,3 +1,4 @@
+import { type ChartFact, chartNotSaid } from './chart-context';
 import { datesNotSaid } from './date-restore';
 import type {
   SuggestionSource,
@@ -33,7 +34,79 @@ export interface DraftPhrase {
   toMs: number | null;
   /** AS-089. «Nadie lo dijo»: shown marked, never hidden. */
   unsaid: boolean;
+  /** AS-480. Heard in the preparation's listening (Signos), not in the consultation. */
+  heardIn?: 'preparation';
+  /** AS-499. Why a phrase is amber; null when somebody said it. */
+  doubt: DraftDoubt | null;
 }
+
+/**
+ * AS-499 (D-293). Why a phrase is proposed in amber: no line backs it, the
+ * impression is not said as written (AS-462, AS-483), only the chart says it
+ * (AS-472), a date nobody said, or heard in Signos outside the reason (AS-480).
+ */
+export const DRAFT_DOUBTS = ['not-said', 'impression', 'chart-only', 'date', 'signos'] as const; // prettier-ignore
+export type DraftDoubt = (typeof DRAFT_DOUBTS)[number];
+
+/** AS-480. Figures, also in words: a vital sign is never a reason. Folded. */
+const FIGURE_WORDS =
+  /\d|\b(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|doscientos|trescientos|grados?|sobre|kilos?|centimetros?|metros?|por ciento)\b/;
+/** AS-480. Words of a reason that say nothing by themselves. */
+const REASON_FILLER = new Set(['control', 'consulta', 'paciente', 'acude', 'refiere', 'viene', 'chequeo', 'revision', 'seguimiento']); // prettier-ignore
+
+/**
+ * AS-480 (revisiones G3, M2). A reason heard in Signos: no figure, and every
+ * word of five letters or more —but the generic ones— said in its own line,
+ * by its first five letters. «Control de hipotiroidismo» cited to «vengo al
+ * control» is the chart's, not heard.
+ */
+function reasonHeard(text: string, line: string): boolean {
+  const reason = folded(text);
+  if (FIGURE_WORDS.test(reason)) return false;
+  const said = folded(line)
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+  const heard = (word: string) => {
+    const stem = word.slice(0, Math.min(5, word.length));
+    return said.some((each) => each.startsWith(stem) || (SAID_AS[word] ?? []).some((other) => each.startsWith(other))); // prettier-ignore
+  };
+  // Ronda 2 (m1): every word that says something —short ones and acronyms
+  // too: «HTA», «tos»—; with only generic ones («Control.»), one of them.
+  const words = reason.split(/[^\p{L}]+/u).filter((word) => word.length >= 3 && !REASON_STOPWORDS.has(word)); // prettier-ignore
+  const content = words.filter((word) => !REASON_FILLER.has(word));
+  return content.length > 0 ? content.every(heard) : words.some(heard);
+}
+
+/** Ronda 2. Function words of a reason. */
+const REASON_STOPWORDS = new Set(['del', 'las', 'los', 'por', 'con', 'una', 'uno', 'para', 'desde', 'que']); // prettier-ignore
+/** Ronda 2. How a patient says the word of the reason: «me duele» is «dolor». */
+const SAID_AS: Readonly<Record<string, readonly string[]>> = { dolor: ['duel', 'dolid'] }; // prettier-ignore
+
+/**
+ * AS-480 (ronda final, G4). A line of Signos the reason may come from: the
+ * patient's own —not a question of the nurse («¿Tiene dolor de cabeza?»),
+ * not a denial («Fiebre no tengo»), not someone else's («Mi hermana viene a
+ * control de embarazo»), and, labelled, the patient's.
+ */
+function reasonInLine(text: string, line: TranscriptLine): boolean {
+  // AS-315. The listening store labels a line PROFESSIONAL or PATIENT.
+  const speaker = (line as { speaker?: unknown }).speaker;
+  if (speaker != null && speaker !== 'PATIENT') return false;
+  // The recogniser joins 20 s in a line: the sentence that says it is judged.
+  return line.text
+    .split(/(?<=[.!?])\s+|(?=¿)/)
+    .some((sentence) => reasonHeard(text, sentence) && patientSays(sentence));
+}
+
+function patientSays(sentence: string): boolean {
+  const said = folded(sentence);
+  if (/[¿?]/.test(sentence)) return false;
+  if (/\b(?:no|ni|nunca|tampoco|nada)\b/.test(said)) return false;
+  return !/\bmi (?:hermana|hermano|mama|madre|papa|padre|hij[oa]|espos[oa]|abuel[oa]|ti[oa]|nin[oa]|bebe)\b|\bacompan/.test(said); // prettier-ignore
+}
+
+/** AS-480. The one section a phrase heard in Signos may write. */
+export const REASON_SECTION = 'motivoConsulta';
 
 /** A section of the draft, as it is kept in `ai_suggestion.proposal`. */
 export interface DraftSection {
@@ -80,6 +153,29 @@ export function conversationOf(lines: readonly TranscriptLine[]): {
 }
 
 /**
+ * AS-480. What was heard in the preparation (Signos), as the model reads it:
+ * each line behind its `P` marker, between its own marks, after the
+ * conversation. Its lines are on the preparation's clock, never the
+ * consultation's.
+ */
+export function preparationOf(lines: readonly TranscriptLine[]): {
+  text: string;
+  markers: ReadonlyMap<string, TranscriptLine>;
+} {
+  const markers = new Map<string, TranscriptLine>();
+  if (lines.length === 0) return { text: '', markers };
+  const body = lines.map((line, index) => {
+    const marker = `P${index + 1}`;
+    markers.set(marker, line);
+    return `[${marker}] ${neutralised(line.text.replace(/[\r\n]+/g, ' '))}`;
+  });
+  return {
+    text: ['<preparacion>', ...body, '</preparacion>'].join('\n'),
+    markers,
+  };
+}
+
+/**
  * AS-095. What could pass for the marks of the data or for the template,
  * broken: also with an accent or in full width («</conversación>»,
  * «＜/conversacion＞»), compared folded (security review of 12-10-2026).
@@ -89,12 +185,18 @@ function neutralised(text: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  const marks = [...folded.matchAll(/<\s*\/?\s*conversacion\s*>/g)];
+  // AS-470, AS-480. The marks of the chart's and the preparation's blocks too.
+  const marks = [
+    ...folded.matchAll(/<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g),
+  ];
   let out = text;
   // NFKD keeps one character per letter here except the accents it drops:
   // map back by rebuilding from the folded string where a mark was found.
   if (marks.length > 0) {
-    out = folded.replace(/<\s*\/?\s*conversacion\s*>/g, '‹conversacion›');
+    out = folded.replace(
+      /<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g,
+      '‹$1›',
+    );
   }
   return out.replace(/secciones de la nota/gi, 'secciones');
 }
@@ -109,19 +211,76 @@ const folded = (text: string) =>
     .toLowerCase();
 
 /**
- * AS-297 (revisión M2). An impression is believed only when every word of it
- * that names something —five letters or more— is in the line it cites: one
- * the model completed is «Nadie lo dijo». Who said it, the transcript does
- * not tell (D-249 §2).
+ * AS-297 (revisión M2), AS-462. An impression is believed only when every word
+ * of it that names something —five letters or more— is a WHOLE word of the
+ * line it cites («inestable» is not «estable»), or of the next one when the
+ * recogniser cut the sentence there (`cutLines`), never further; and nothing
+ * in its stretch denies or doubts it (`doubted`). Else it is «Nadie lo
+ * dijo». Who said it, the transcript does not tell (D-249 §2).
  */
-function impressionNotSaid(text: string, cited: string): boolean {
+function impressionNotSaid(text: string, said: string): boolean {
   const impression = IMPRESSION.exec(text.trim())?.[1];
   if (!impression) return false;
-  const line = folded(cited);
-  return folded(impression)
+  const tokens: string[] = folded(said).match(/\p{L}+|[.;:!?]/gu) ?? [];
+  const wanted = folded(impression)
     .split(/[^\p{L}]+/u)
-    .filter((word) => word.length >= 5)
-    .some((word) => !line.includes(word));
+    .filter((word) => word.length >= 5);
+  if (wanted.length === 0) return false;
+  if (wanted.some((word) => !tokens.includes(word))) return true;
+  const first = Math.min(...wanted.map((word) => tokens.indexOf(word)));
+  return doubted(tokens, first);
+}
+
+/**
+ * AS-462 (cuarta revisión). A CONSERVATIVE rule, on purpose: it fails towards
+ * amber —the physician confirms— and never towards believing. The stretch of
+ * the impression runs from the last restart of the summary before its first
+ * word («le resumo», «en resumen», «entonces», «impresión», «diagnóstico», a
+ * «.» or a «;») to the end of the sentence; any sign of denial or doubt in
+ * it («no», «ni», «sin», «descart…», «nada», «tampoco», «nunca», «parece»,
+ * «creo», «impresiona», «probable», «posible», «sospech…», «quizá», «tal
+ * vez») doubts it. Only the «no espere», «no deje», «no olvide» of a warning
+ * sign do not.
+ */
+const RESTARTS = new Set(['.', ';', 'resumo', 'resumen', 'entonces', 'impresion', 'diagnostico']); // prettier-ignore
+const SENTENCE_END = new Set(['.', ';', '!', '?']);
+const DOUBTS = new Set(['no', 'ni', 'sin', 'nada', 'tampoco', 'nunca', 'parece', 'creo', 'impresiona', 'probable', 'posible', 'quiza', 'quizas']); // prettier-ignore
+const WARNING_VERBS = new Set(['espere', 'deje', 'olvide']);
+
+/** AS-483. «no controlada», «no compensada»: the state the impression names, not a doubt. */
+const NOT_A_DOUBT_AFTER_NO = /^(?:controlad|compensad)/;
+
+function doubted(tokens: readonly string[], first: number): boolean {
+  let from = first;
+  while (from > 0 && !RESTARTS.has(tokens[from - 1]!)) from -= 1;
+  let to = first;
+  // AS-483 (revisiones): a colon does NOT end it — «Neumonía: hay que
+  // descartarla» stays amber.
+  while (to < tokens.length && !SENTENCE_END.has(tokens[to]!)) to += 1;
+  const stretch = tokens.slice(from, to);
+  return stretch.some(
+    (word, at) =>
+      (DOUBTS.has(word) && !(word === 'no' && WARNING_VERBS.has(stretch[at + 1] ?? '')) && !(word === 'no' && NOT_A_DOUBT_AFTER_NO.test(stretch[at + 1] ?? ''))) || // prettier-ignore
+      word.startsWith('descart') ||
+      word.startsWith('sospech') ||
+      (word === 'tal' && stretch[at + 1] === 'vez'),
+  );
+}
+
+/**
+ * AS-462 (revisión clínica), AS-472. The cited line, and the next one only when the
+ * recogniser cut a sentence in two: the cited line ends without closing it
+ * and the next begins in lower case («…le resumo entonces hipotiroidismo» /
+ * «estable»). A closed line and a new one are two things said.
+ */
+export function cutLines(
+  line: TranscriptLine,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): string {
+  const lines = [...markers.values()];
+  const next = lines[lines.indexOf(line) + 1]?.text.trim() ?? '';
+  const cut = !/[.!?…]$/.test(line.text.trim()) && /^\p{Ll}/u.test(next);
+  return cut ? `${line.text} ${next}` : line.text;
 }
 
 /**
@@ -133,12 +292,18 @@ function impressionNotSaid(text: string, cited: string): boolean {
 export function readDraft(input: {
   sections: readonly AnsweredSection[];
   markers: ReadonlyMap<string, TranscriptLine>;
+  /** AS-470. The data of the chart that were sent, by their marker; none if none. */
+  chart?: ReadonlyMap<string, ChartFact>;
+  /** AS-480. The lines heard in Signos that were sent, by their `P` marker. */
+  preparation?: ReadonlyMap<string, TranscriptLine>;
   template: readonly { key: string; title: string }[];
   /** Names and dates back, as the pseudonymizer took them out. */
   restore: (text: string) => string;
   /** What was said, to check the dates of each phrase against. */
   said: string;
 }): DraftSection[] {
+  const chart = input.chart ?? new Map<string, ChartFact>();
+  const facts = [...chart.values()];
   return input.template.flatMap(({ key, title }) => {
     const phrases = input.sections
       .filter((answered) => answered.section === key)
@@ -146,15 +311,35 @@ export function readDraft(input: {
       .map((segment): DraftPhrase | null => {
         const text = closed(withoutLabel(input.restore(segment.text), title));
         if (text === '') return null;
+        const amber = (doubt: DraftDoubt): DraftPhrase => ({ text, fromMs: null, toMs: null, unsaid: true, doubt }); // prettier-ignore
+        // AS-472, AS-499. The note never cites the chart: proposed in amber.
+        if (chartOf(segment.source, chart)) return amber('chart-only');
+        // AS-480, AS-499. Signos backs the reason of the visit and nothing
+        // else; anything else of it, and a figure, is amber, never said.
+        const heard = lineOf(segment.source, input.preparation ?? new Map());
+        if (heard || /^\[?P\d+\]?$/i.test(segment.source?.trim() ?? '')) {
+          if (!heard) return amber('not-said');
+          if (key !== REASON_SECTION) return amber('signos');
+          // A figure is Signos' own reason for amber, whatever the chart has.
+          if (FIGURE_WORDS.test(folded(text))) return amber('signos');
+          if (chartNotSaid(text, heard.text, facts)) return amber('chart-only');
+          if (!reasonInLine(text, heard)) return amber('signos');
+          return {
+            text,
+            fromMs: null,
+            toMs: null,
+            unsaid: false,
+            heardIn: 'preparation',
+            doubt: null,
+          };
+        }
         const line = lineOf(segment.source, input.markers);
-        const unsaid =
-          !line ||
-          datesNotSaid(text, input.said, ownLines(line, input.markers)).length >
-            0 || // prettier-ignore
-          impressionNotSaid(text, line.text);
-        return unsaid
-          ? { text, fromMs: null, toMs: null, unsaid: true }
-          : { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false };
+        if (!line) return amber('not-said');
+        if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber('date'); // prettier-ignore
+        if (impressionNotSaid(text, cutLines(line, input.markers))) return amber('impression'); // prettier-ignore
+        // AS-472. What only the chart says is «Nadie lo dijo», whole.
+        if (chartNotSaid(text, cutLines(line, input.markers), facts)) return amber('chart-only'); // prettier-ignore
+        return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);
     if (phrases.length === 0) return [];
@@ -171,6 +356,19 @@ export function readDraft(input: {
       },
     ];
   });
+}
+
+/** AS-470. A marker of the chart that was sent, or null: `F1`, `[F1]`. */
+function chartOf(
+  source: string | null,
+  chart: ReadonlyMap<string, ChartFact>,
+): ChartFact | null {
+  if (source === null) return null;
+  const marker = source
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toUpperCase();
+  return chart.get(marker) ?? null;
 }
 
 /** SC-091. A section none of whose phrases anybody said. */

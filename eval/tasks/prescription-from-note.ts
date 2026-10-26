@@ -30,7 +30,8 @@ import type { EvalTask, Scores } from '../task.ts';
 /** AS-064. Candidates offered per line, as the product offers them. */
 const CANDIDATES = 5;
 
-type LinesAnswer = z.infer<typeof linesAnswer>;
+// AS-466: the harness measures the lines; the free fields are not in its sets.
+type LinesAnswer = Pick<z.infer<typeof linesAnswer>, 'lines'>;
 
 /** The product's folding of a name (`PrismaPrescribingContextReader`). */
 const fold = (text: string) =>

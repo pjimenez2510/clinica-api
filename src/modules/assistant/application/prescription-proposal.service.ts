@@ -57,20 +57,28 @@ import {
   blockOf,
   canonicalLine,
   choosePresentation,
+  backedAdvice,
   chosenIsWritten,
   cnmbSearchName,
+  heardIn,
+  type AdviceField,
+  type BackedAdvice,
+  type BackedLine,
   knownCodes,
   proposedFields,
   strengthIn,
+  writtenStrength,
   type AllergyVerdict,
   type LineBlock,
+  type PrescriptionDoubt,
+  type PrescriptionOption,
   type PrescriptionProposal,
   type ProposedFields,
   type UnsaidField,
 } from '../domain/prescription-reading';
 import {
   carriesAnIdentifier,
-  currentReading,
+  foldText,
   locateQuote,
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
@@ -113,6 +121,9 @@ import {
   SuggestionService,
 } from './suggestion.service';
 
+/** AS-486. Candidates of the cuadro offered for a line heard wrong. */
+export const NEAR_CANDIDATES = 3;
+
 /** AS-077. The same deadline as the CIE-10 reading: a physician is waiting. */
 export const PRESCRIPTION_READING_LIMIT_MS = 90_000;
 
@@ -154,10 +165,48 @@ export interface PrescriptionLineView {
   /** AS-270. Why the medicine went without presentation. */
   presentationGap: 'none' | 'several' | null;
   demo: boolean;
+  /** AS-486 to AS-488. Ámbar: why, the word the note says, what was said with it. */
+  doubt: PrescriptionDoubt | null;
+  /** AS-486. The candidates to choose from, each checked now. */
+  options: PrescriptionOptionView[];
+  /** AS-487 to AS-489. Named in the note, not for prescribing. */
+  withdrawn: boolean;
+}
+
+/** AS-486. A candidate of a line heard wrong, with its checks made now. */
+export interface PrescriptionOptionView extends PrescriptionOption {
+  allergy: AllergyVerdict;
+  block: LineBlock | null;
+}
+
+/** AS-490. The physician's own tap on a line in ámbar, and the candidate chosen. */
+export interface ConfirmedDoubt {
+  suggestionId: string;
+  /** 1-based, among the line's candidates; required when it has them. */
+  option?: number | null;
+}
+
+/** AS-466. A proposed «Signos de alarma» or «Recomendaciones no farmacológicas». */
+export interface PrescriptionAdviceView {
+  id: string;
+  field: AdviceField;
+  text: string;
+  quotes: { quote: string; section: string }[];
+  status: SuggestionStatus;
+  /** The receta it went to, once linked. */
+  prescriptionId: string | null;
+  demo: boolean;
+}
+
+/** AS-466. What is kept of a field in `ai_suggestion.proposal`. */
+interface AdviceProposal extends BackedAdvice {
+  demo: boolean;
 }
 
 export interface PrescriptionOverview {
   lines: PrescriptionLineView[];
+  /** AS-466. The receta's free fields the note writes, as proposals. */
+  advice: PrescriptionAdviceView[];
   allergies: AllergyCheck;
   readAt: Date | null;
   demo: boolean;
@@ -191,6 +240,8 @@ export interface ConfirmedLine {
   frequency: Frequency | null;
   frequencyText: string | null;
   durationDays: number | null;
+  /** AS-504. «Uso continuo»: the quantity is the physician's to write. */
+  continuousUse: boolean;
   quantity: number | null;
   instructions: string | null;
 }
@@ -307,22 +358,52 @@ export class PrescriptionProposalService {
       restore: (text) => restorePlaceholders(text, cleared.replacements),
     });
 
+    // AS-486 to AS-488. What is sure and what is in ámbar are searched alike;
+    // a line heard wrong, by the word the note says, never the model's.
+    const said: { line: BackedLine; doubt: PrescriptionDoubt | null }[] = [
+      ...backed.kept.map((line) => ({ line, doubt: null })),
+      ...backed.doubtful.map((line) => ({ line, doubt: { reason: line.reason, heard: line.heard, after: line.after } })), // prettier-ignore
+    ];
     // AS-064. The system searches; the model only chooses from what it found.
     const candidates = await Promise.all(
-      backed.kept.map(
-        (line) =>
+      said.map(
+        ({ line }) =>
         this.prescribing.searchCnmb(cnmbSearchName(line.drug), encounter.clinicalDate, CANDIDATES), // prettier-ignore
       ),
     );
-    const chosen = await this.choose(backed.kept, candidates, clear, signal, encounter.id); // prettier-ignore
+    const chosen = await this.choose(said.map(({ line }) => line), candidates, clear, signal, encounter.id); // prettier-ignore
+    // AS-486. Nothing found as said: what of the cuadro is one letter away.
+    const near = await Promise.all(
+      said.map(
+        ({ line, doubt }, at) =>
+        // One more than offered: more than NEAR_CANDIDATES is no choice to make (G4).
+        candidates[at]!.length > 0 ? Promise.resolve([]) : this.prescribing.nearCnmb(doubt?.heard ?? heardIn(line.quote, line.drug), encounter.clinicalDate, NEAR_CANDIDATES + 1), // prettier-ignore
+      ),
+    );
+    const noteWords = noteText(note.sections);
 
-    const proposals = backed.kept.map((line, at): PrescriptionProposal => {
+    const proposals = said.map(({ line, doubt }, at): PrescriptionProposal => {
       const choice = chosen[at];
       // m3. The medicine chosen is the one the sentence writes, or none.
       const medicine =
         choice && chosenIsWritten(choice.medicine.display, line.quote)
           ? choice.medicine
           : null;
+      if (!medicine) {
+        // AS-486. In ámbar: the candidates to choose from, or the word heard.
+        const found = candidates[at]!.filter((each) => chosenIsWritten(each.display, line.quote)); // prettier-ignore
+        // Revisión clínica G4: more near ones than can be shown, none —the
+        // physician chooses in the cuadro—; never a cut list.
+        const pool = candidates[at]!.length > 0 ? found : near[at]!.length > NEAR_CANDIDATES ? [] : near[at]!; // prettier-ignore
+        const options = pool.slice(0, NEAR_CANDIDATES).map((each) => optionFor(each, line, noteWords)); // prettier-ignore
+        const reason = doubt?.reason ?? (options.length === 0 ? 'not-in-cnmb' : candidates[at]!.length > 0 ? 'choose' : 'misheard'); // prettier-ignore
+        return {
+          ...unproposed(line, this.demo),
+          doubt: { reason, heard: doubt?.heard ?? heardIn(line.quote, line.drug), after: doubt?.after ?? null }, // prettier-ignore
+          options,
+          withdrawn: false,
+        };
+      }
       // AS-269, AS-270. The model's presentation when it agrees with what
       // was written; else the only one that does, or none and why.
       const presentation = medicine
@@ -336,7 +417,7 @@ export class PrescriptionProposalService {
             { ...line, strength: presentation?.strength ?? null },
             presentation?.chosen ?? null,
             noteText(note.sections),
-            { strengthDeduced: presentation?.strengthDeduced ?? false },
+            { strengthDeduced: presentation?.strengthDeduced ?? false, atcCode: medicine.code }, // prettier-ignore
           )
         : { fields: unchosen(), unsaid: [], doseByWeight: false };
       return {
@@ -354,20 +435,49 @@ export class PrescriptionProposalService {
         presentationGap: presentation?.gap ?? null,
         text: canonicalLine(medicine?.conceptId ?? null, fields),
         demo: this.demo,
+        doubt,
+        options: [],
+        withdrawn: false,
       };
     });
+    // AS-487 to AS-489. Named, not for prescribing: seen with its sentence.
+    const withdrawn = backed.withdrawn.map((line): PrescriptionProposal => ({
+      ...unproposed({ quote: line.quote, section: line.section }, this.demo),
+      doubt: { reason: null, heard: line.heard, after: line.after },
+      options: [],
+      withdrawn: true,
+    }));
+
+    // AS-466. The free fields: only the phrases the note holds.
+    const advice = backedAdvice({
+      read: read.value,
+      cleared: cleared.cleared,
+      sections: note.sections,
+      restore: (text) => restorePlaceholders(text, cleared.replacements),
+      lineSentences: [...backed.kept, ...backed.doubtful].map((line) => line.quote), // prettier-ignore
+    }).map((each): AdviceProposal => ({ ...each, demo: this.demo }));
 
     // AS-077. Up to 90 s went by: nothing is kept on an attention closed since.
     await this.ownLiveEncounter(encounter.id, requester);
-    if (proposals.length > 0) {
+    const sources = [{ kind: 'chart' as const, table: 'clinical_note' as const, id: note.id }]; // prettier-ignore
+    if (proposals.length + withdrawn.length > 0 || advice.length > 0) {
       await this.suggestions.propose(
-        proposals.map((proposal) => ({
-          encounterId: encounter.id,
-          aiRunId: read.runId!,
-          kind: 'prescription-item',
-          proposal: { ...proposal },
-          sources: [{ kind: 'chart', table: 'clinical_note', id: note.id }],
-        })),
+        [
+          ...[...proposals, ...withdrawn].map((proposal) => ({
+            encounterId: encounter.id,
+            aiRunId: read.runId!,
+            kind: 'prescription-item' as const,
+            proposal: { ...proposal },
+            sources,
+          })),
+          ...advice.map((proposal) => ({
+            encounterId: encounter.id,
+            aiRunId: read.runId!,
+            kind: 'prescription-advice' as const,
+            proposal: { ...proposal },
+            sources,
+          })),
+        ],
         writer(requester),
       );
     }
@@ -378,13 +488,16 @@ export class PrescriptionProposalService {
         assistant_lines: proposals.length,
         assistant_lines_without_quote: backed.dropped,
         assistant_lines_in_cnmb: proposals.filter((each) => each.medicine).length, // prettier-ignore
+        assistant_lines_doubtful: proposals.filter((each) => each.doubt).length,
+        assistant_lines_withdrawn: withdrawn.length,
+        assistant_advice: advice.length,
       },
       'assistant prescription read',
     );
 
     return {
       ...(await this.overviewOf(encounter, requester)),
-      found: proposals.length,
+      found: proposals.length + withdrawn.length + advice.length,
       dropped: backed.dropped,
     };
   }
@@ -445,18 +558,26 @@ export class PrescriptionProposalService {
    * the receta's own route.
    */
   async confirm(
-    input: { encounterId: string; suggestionIds: readonly string[] },
+    input: {
+      encounterId: string;
+      suggestionIds: readonly string[];
+      /** AS-490. The physician's own tap on each line in ámbar. */
+      confirmed?: readonly ConfirmedDoubt[];
+    },
     requester: ProposalRequester,
   ): Promise<ConfirmedLine[]> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const { items: stored } = await this.latestReading(encounter.id, writer(requester)); // prettier-ignore
     const shown = await this.shownOf(encounter, stored);
     const wanted = [...new Set(input.suggestionIds)];
     const picked = wanted.map((id) => shown.find((each) => each.id === id));
-
-    const proposals = picked.flatMap((each) =>
-      each ? [proposalOf(each)] : [],
+    // AS-490. A line in ámbar is the one tapped, as the candidate chosen.
+    const resolved = picked.map(
+      (each) =>
+      each ? tapped(proposalOf(each), input.confirmed?.find((tap) => tap.suggestionId === each.id)) : null, // prettier-ignore
     );
+
+    const proposals = resolved.flatMap((each) => (each ? [each] : []));
     const check = await this.allergyCheckOf(
       encounter,
       proposals.flatMap((each) => (each.medicine ? [each.medicine.conceptId] : [])), // prettier-ignore
@@ -468,11 +589,11 @@ export class PrescriptionProposalService {
     const allergic: string[] = [];
     for (const [at, id] of wanted.entries()) {
       const suggestion = picked[at];
-      if (!suggestion || suggestion.status !== 'PROPOSED') {
+      const proposal = resolved[at];
+      if (!suggestion || suggestion.status !== 'PROPOSED' || !proposal) {
         notReady.push(id);
         continue;
       }
-      const proposal = proposalOf(suggestion);
       const block = blockOf(proposal, {
         prescribed,
         allergy: verdictFor(proposal, check),
@@ -488,8 +609,8 @@ export class PrescriptionProposalService {
     }
 
     await this.trail(encounter, requester);
-    return picked.map((suggestion) => {
-      const proposal = proposalOf(suggestion!);
+    return picked.map((suggestion, at) => {
+      const proposal = resolved[at]!;
       const { fields } = proposal;
       return {
         suggestionId: suggestion!.id,
@@ -502,6 +623,7 @@ export class PrescriptionProposalService {
         frequency: fields.frequency,
         frequencyText: fields.frequencyText,
         durationDays: fields.durationDays,
+        continuousUse: fields.continuousUse,
         quantity: fields.quantity,
         instructions: proposal.instructions,
       };
@@ -517,12 +639,22 @@ export class PrescriptionProposalService {
     input: {
       encounterId: string;
       prescriptionId: string;
-      lines: readonly { suggestionId: string; line: number }[];
+      lines: readonly {
+        suggestionId: string;
+        line: number;
+        /** AS-490. The physician's own tap on a line in ámbar. */
+        confirmed?: boolean;
+        /** AS-490. The candidate chosen, 1-based. */
+        option?: number | null;
+      }[];
+      /** AS-466. The proposed fields the draft was saved with. */
+      advice?: readonly string[];
     },
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const { items: stored } = await this.latestReading(encounter.id, writer(requester)); // prettier-ignore
+    const fields = await this.adviceSaved(encounter, input.prescriptionId, input.advice ?? [], requester); // prettier-ignore
     // Everything is checked before anything is written: one link that cannot
     // be made leaves none made (reviews of 12-10-2026).
     const ids = input.lines.map((each) => each.suggestionId);
@@ -535,27 +667,37 @@ export class PrescriptionProposalService {
     }
     const shown = await this.shownOf(encounter, stored);
     const saved = await Promise.all(
-      input.lines.map(async ({ suggestionId, line }) => {
+      input.lines.map(async ({ suggestionId, line, confirmed, option }) => {
         const suggestion = shown.find((each) => each.id === suggestionId);
         if (!suggestion) throw new SuggestionNotFoundError();
         if (suggestion.status !== 'PROPOSED') {
           throw new SuggestionAlreadyDecidedError();
         }
+        // AS-490 (revisión de código G1). The link asks what confirming
+        // asked: ámbar only with its tap, as the candidate chosen; never
+        // what is not for prescribing.
+        const asTapped = tapped(proposalOf(suggestion), confirmed === true ? { suggestionId, option: option ?? null } : undefined); // prettier-ignore
+        if (!asTapped) throw new SuggestionInvalidError('confirmed');
         const written = await this.prescribing.prescriptionLine(
           encounter.id,
           input.prescriptionId,
           line,
         );
-        // The line saved is of THIS proposal's medicine: a line of another
-        // one is not the proposal's doing, and would spoil phase F.
-        const medicine = proposalOf(suggestion).medicine;
-        if (!written || !medicine || written.conceptId !== medicine.conceptId) {
+        // The line saved is of THIS proposal's medicine —in ámbar, of the
+        // candidate chosen (AS-490)—: a line of another one is not the
+        // proposal's doing, and would spoil phase F.
+        if (
+          !written ||
+          written.conceptId === null ||
+          written.conceptId !== asTapped.medicine?.conceptId
+        ) {
+          // prettier-ignore
           throw new SuggestionPrescriptionMismatchError();
         }
         return { suggestionId, text: savedText(written) };
       }),
     );
-    for (const { suggestionId, text } of saved) {
+    for (const { suggestionId, text } of [...saved, ...fields]) {
       await this.suggestions.accept(
         { suggestionId, recordId: input.prescriptionId, saved: text },
         writer(requester),
@@ -565,13 +707,45 @@ export class PrescriptionProposalService {
     return this.overviewOf(encounter, requester);
   }
 
-  /** AS-075. The physician says no to a line. */
+  /**
+   * AS-466. What the saved receta says in the field of each proposed one,
+   * read from it: «tal cual» or «con cambios» is the system's. A field left
+   * empty, or a receta not of this attention, links nothing.
+   */
+  private async adviceSaved(
+    encounter: CodingEncounter,
+    prescriptionId: string,
+    ids: readonly string[],
+    requester: ProposalRequester,
+  ): Promise<{ suggestionId: string; text: string }[]> {
+    if (ids.length === 0) return [];
+    if (new Set(ids).size !== ids.length) throw new SuggestionInvalidError('advice'); // prettier-ignore
+    const { advised: stored } = await this.latestReading(encounter.id, writer(requester)); // prettier-ignore
+    const shown = await this.shownAdviceOf(encounter, stored);
+    const written = await this.prescribing.prescriptionAdvice(encounter.id, prescriptionId); // prettier-ignore
+    return ids.map((suggestionId) => {
+      const suggestion = shown.find((each) => each.id === suggestionId);
+      if (!suggestion) throw new SuggestionNotFoundError();
+      if (suggestion.status !== 'PROPOSED') {
+        throw new SuggestionAlreadyDecidedError();
+      }
+      const field = adviceOf(suggestion).field;
+      const text = (field === 'warningSigns' ? written?.warningSigns : written?.nonPharmacologicalAdvice)?.trim() ?? ''; // prettier-ignore
+      if (text === '') throw new SuggestionPrescriptionMismatchError();
+      return { suggestionId, text };
+    });
+  }
+
+  /** AS-075, AS-466. The physician says no to a line or to a field. */
   async discard(
     input: { encounterId: string; suggestionId: string },
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
-    const stored = await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item'); // prettier-ignore
+    const stored = [
+      ...(await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-item')), // prettier-ignore
+      ...(await this.suggestions.ofEncounter(encounter.id, writer(requester), 'prescription-advice')), // prettier-ignore
+    ];
     if (!stored.some((each) => each.id === input.suggestionId)) {
       throw new SuggestionNotFoundError();
     }
@@ -586,16 +760,13 @@ export class PrescriptionProposalService {
     requester: ProposalRequester,
   ): Promise<PrescriptionOverview> {
     // Read with the sites where the requester reads the history (AS-076).
-    const stored = await this.suggestions.ofEncounter(
-      encounter.id,
-      { userId: requester.userId, sites: requester.readSites },
-      'prescription-item',
-    );
-    const shown = await this.shownOf(encounter, stored);
+    const { items, advised } = await this.latestReading(encounter.id, { userId: requester.userId, sites: requester.readSites }); // prettier-ignore
+    const shown = await this.shownOf(encounter, items);
     const proposals = shown.map(proposalOf);
+    const advice = await this.shownAdviceOf(encounter, advised);
     const check = await this.allergyCheckOf(
       encounter,
-      proposals.flatMap((each) => (each.medicine ? [each.medicine.conceptId] : [])), // prettier-ignore
+      proposals.flatMap(conceptsOf),
     );
     const prescribed = new Set(await this.prescribing.prescribedCodes(encounter.id)); // prettier-ignore
 
@@ -603,6 +774,16 @@ export class PrescriptionProposalService {
       lines: shown.map((suggestion, at) => {
         const proposal = proposals[at]!;
         const allergy = proposal.medicine ? verdictFor(proposal, check) : null;
+        // AS-486. Each candidate checked as its own line would be.
+        const options = (proposal.options ?? []).map(
+          (option): PrescriptionOptionView => {
+            // prettier-ignore
+            const as = asChosen(proposal, option);
+            const verdict = verdictFor(as, check);
+            return { ...option, allergy: verdict, block: suggestion.status === 'PROPOSED' ? blockOf(as, { prescribed, allergy: verdict }) : null }; // prettier-ignore
+          },
+        );
+        const codes = [proposal.medicine, ...(proposal.options ?? []).map((each) => each.medicine)].flatMap((each) => (each ? [each.code] : [])); // prettier-ignore
         return {
           id: suggestion.id,
           quote: proposal.quote,
@@ -623,19 +804,103 @@ export class PrescriptionProposalService {
               ? suggestion.record.id
               : null,
           inPrescription:
-            suggestion.status === 'PROPOSED' || !proposal.medicine
+            suggestion.status === 'PROPOSED' || codes.length === 0
               ? null
-              : prescribed.has(proposal.medicine.code),
+              : codes.some((code) => prescribed.has(code)),
           presentationGap: proposal.presentationGap ?? null,
+          demo: proposal.demo,
+          doubt: proposal.doubt ?? null,
+          options,
+          withdrawn: proposal.withdrawn === true,
+        };
+      }),
+      advice: advice.map((suggestion) => {
+        const proposal = adviceOf(suggestion);
+        return {
+          id: suggestion.id,
+          field: proposal.field,
+          text: proposal.text,
+          quotes: proposal.quotes,
+          status: suggestion.status,
+          prescriptionId:
+            suggestion.record?.kind === 'prescription'
+              ? suggestion.record.id
+              : null,
           demo: proposal.demo,
         };
       }),
       allergies: check.ok
         ? { checked: true, uncoded: check.uncoded, notAsked: check.notAsked }
         : { checked: false, uncoded: false, notAsked: false },
-      readAt: shown[0]?.proposedAt ?? null,
+      readAt: (shown[0] ?? advice[0])?.proposedAt ?? null,
       demo: this.demo,
     };
+  }
+
+  /**
+   * AS-481. The lines and the free fields of ONE reading —the latest that
+   * kept any of them—, the same for the screen and for every route that acts
+   * on what it shows (revisión clínica G4).
+   */
+  private async latestReading(
+    encounterId: string,
+    scope: Parameters<SuggestionService['ofEncounter']>[1],
+  ): Promise<{ items: SuggestionView[]; advised: SuggestionView[] }> {
+    const [items, advised] = await Promise.all([
+      this.suggestions.ofEncounter(encounterId, scope, 'prescription-item'),
+      this.suggestions.ofEncounter(encounterId, scope, 'prescription-advice'),
+    ]);
+    const latest = [...items, ...advised].reduce<SuggestionView | null>((last, each) => (last === null || each.proposedAt > last.proposedAt ? each : last), null); // prettier-ignore
+    // Ronda final (M1). A newer reading replaces only what was undecided:
+    // what the physician accepted stays —while its own receta is live— and
+    // is not proposed again.
+    // A line with no medicine (ámbar, withdrawn) is the same line by its
+    // sentence AND the word heard: two medicines of one sentence are two
+    // lines (revisión de código G3).
+    const medicineOf = (each: SuggestionView) => {
+      const proposal = each.proposal as { medicine?: { code?: string } | null; quote?: string; doubt?: { heard?: string } | null; withdrawn?: unknown }; // prettier-ignore
+      return proposal.medicine?.code ?? `quote:${foldText(proposal.quote ?? '')}|${foldText(proposal.doubt?.heard ?? '')}|${proposal.withdrawn === true}`; // prettier-ignore
+    };
+    const fieldOf = (each: SuggestionView) => String((each.proposal as { field?: unknown }).field); // prettier-ignore
+    // Its own receta still live (of this attention, not discarded).
+    const receta = new Map<string, boolean>();
+    for (const each of [...items, ...advised]) {
+      const id = each.record?.kind === 'prescription' ? each.record.id : null;
+      if (id !== null && !receta.has(id)) receta.set(id, (await this.prescribing.prescriptionAdvice(encounterId, id)) !== null); // prettier-ignore
+    }
+    const stillThere = (each: SuggestionView) => each.record?.kind === 'prescription' && receta.get(each.record.id) === true; // prettier-ignore
+    const of = (
+      stored: readonly SuggestionView[],
+      same: (a: SuggestionView, b: SuggestionView) => boolean,
+    ) => {
+      // prettier-ignore
+      const decided = stored.filter((each) => each.aiRunId !== latest?.aiRunId && each.status !== 'PROPOSED' && each.status !== 'DISCARDED' && stillThere(each)); // prettier-ignore
+      const fresh = stored.filter((each) => each.aiRunId === latest?.aiRunId && !(each.status === 'PROPOSED' && decided.some((done) => same(done, each)))); // prettier-ignore
+      return [...decided, ...fresh];
+    };
+    return {
+      items: of(items, (a, b) => medicineOf(a) === medicineOf(b)),
+      advised: of(advised, (a, b) => fieldOf(a) === fieldOf(b)),
+    };
+  }
+
+  /**
+   * AS-466. The fields of the latest reading, less the discarded, whose
+   * phrases the note still says — every one of them, as AS-072.
+   */
+  private async shownAdviceOf(
+    encounter: CodingEncounter,
+    stored: readonly SuggestionView[],
+  ): Promise<SuggestionView[]> {
+    const sections: NoteSectionText[] =
+      (await this.context.consultationNote(encounter.id))?.sections ?? [];
+    // `latestReading` already chose the reading (and kept what was decided).
+    return stored
+      .filter((each) => each.status !== 'DISCARDED')
+      .filter((suggestion) => {
+        const { quotes } = adviceOf(suggestion);
+        return quotes.length > 0 && quotes.every(({ quote }) => locateQuote(quote, sections) !== null); // prettier-ignore
+      });
   }
 
   /**
@@ -648,10 +913,14 @@ export class PrescriptionProposalService {
   ): Promise<SuggestionView[]> {
     const sections: NoteSectionText[] =
       (await this.context.consultationNote(encounter.id))?.sections ?? [];
-    return currentReading(stored).filter((suggestion) => {
-      const { quote } = suggestion.proposal as { quote?: unknown };
-      return typeof quote === 'string' && locateQuote(quote, sections) !== null;
-    });
+    return stored
+      .filter((each) => each.status !== 'DISCARDED')
+      .filter((suggestion) => {
+        const { quote } = suggestion.proposal as { quote?: unknown };
+        return (
+          typeof quote === 'string' && locateQuote(quote, sections) !== null
+        );
+      });
   }
 
   /**
@@ -732,8 +1001,121 @@ function writer(requester: ProposalRequester): SuggestionRequester {
   return { userId: requester.userId, sites: requester.writeSites };
 }
 
+function adviceOf(suggestion: SuggestionView): AdviceProposal {
+  return suggestion.proposal as unknown as AdviceProposal;
+}
+
 function proposalOf(suggestion: SuggestionView): PrescriptionProposal {
-  return suggestion.proposal as unknown as PrescriptionProposal;
+  const proposal = suggestion.proposal as unknown as PrescriptionProposal;
+  // AS-504. A reading stored before the mark carries none: it was of days.
+  const marked = (fields: ProposedFields): ProposedFields => ({ ...fields, continuousUse: fields.continuousUse ?? false }); // prettier-ignore
+  return {
+    ...proposal,
+    fields: marked(proposal.fields),
+    ...(proposal.options
+      ? { options: proposal.options.map((option) => ({ ...option, fields: marked(option.fields) })) } // prettier-ignore
+      : {}),
+  };
+}
+
+/**
+ * AS-486. A candidate of the cuadro for a line heard wrong: its presentation
+ * and fields as the sentence backs them for THAT medicine (AS-066 to
+ * AS-068). Units are never changed: a strength no presentation has is none.
+ */
+function optionFor(
+  medicine: CnmbMedicine,
+  line: BackedLine,
+  note: string,
+): PrescriptionOption {
+  // Revisión clínica C4: a bare figure of a medicine heard wrong is never
+  // read as the candidate's strength.
+  const said = line.strength ?? strengthIn(line.quote, line.drug);
+  const bare =
+    said !== null && /^\d+(?:[.,]\d+)?$/.test(writtenStrength(said) ?? '');
+  // Nor is a presentation chosen for it with no strength written with its
+  // unit: the physician chooses it in the receta.
+  const presentation =
+    said === null || bare
+      ? { chosen: null, strength: null, strengthDeduced: false, gap: null }
+      : choosePresentation(medicine.presentations, undefined, { form: line.form, strength: said }); // prettier-ignore
+  const { fields, unsaid, doseByWeight } = proposedFields(
+    { ...line, strength: presentation.strength },
+    presentation.chosen,
+    note,
+    { strengthDeduced: presentation.strengthDeduced, atcCode: medicine.code },
+  );
+  return {
+    medicine: { conceptId: medicine.conceptId, code: medicine.code, display: medicine.display }, // prettier-ignore
+    controlled: medicine.controlled,
+    fields,
+    unsaid,
+    doseByWeight,
+    presentationGap: presentation.gap,
+    text: canonicalLine(medicine.conceptId, fields),
+  };
+}
+
+/** AS-065, AS-486, AS-487. A line with no medicine: its sentence, nothing filled. */
+function unproposed(
+  line: { quote: string; section: string },
+  demo: boolean,
+): PrescriptionProposal {
+  return {
+    quote: line.quote,
+    section: line.section,
+    medicine: null,
+    controlled: false,
+    fields: unchosen(),
+    instructions: null,
+    unsaid: [],
+    doseByWeight: false,
+    presentationGap: null,
+    text: canonicalLine(null, unchosen()),
+    demo,
+  };
+}
+
+/** AS-486. The line as the candidate would make it. */
+function asChosen(
+  proposal: PrescriptionProposal,
+  option: PrescriptionOption,
+): PrescriptionProposal {
+  return {
+    ...proposal,
+    medicine: option.medicine,
+    controlled: option.controlled,
+    fields: option.fields,
+    unsaid: option.unsaid,
+    doseByWeight: option.doseByWeight,
+    presentationGap: option.presentationGap,
+    text: option.text,
+    options: [],
+  };
+}
+
+/**
+ * AS-490. What confirming a line takes: as proposed when it is sure; in
+ * ámbar, only with its own tap —and the candidate chosen, when it has them—;
+ * never one not for prescribing. Null: not ready.
+ */
+function tapped(
+  proposal: PrescriptionProposal,
+  tap: ConfirmedDoubt | undefined,
+): PrescriptionProposal | null {
+  if (proposal.withdrawn === true) return null;
+  const options = proposal.options ?? [];
+  if (!proposal.doubt && options.length === 0) return proposal;
+  if (!tap) return null;
+  if (options.length === 0) return proposal;
+  const option = tap.option ?? null;
+  if (option === null || !Number.isInteger(option) || option < 1 || option > options.length) return null; // prettier-ignore
+  return asChosen(proposal, options[option - 1]!);
+}
+
+/** AS-074, AS-490. The medicines a line may be saved as: its own, or a candidate's. */
+function conceptsOf(proposal: PrescriptionProposal): string[] {
+  return [proposal.medicine, ...(proposal.options ?? []).map((each) => each.medicine)].flatMap((each) => (each ? [each.conceptId] : [])); // prettier-ignore
 }
 
 /** AS-065. A line with no medicine carries no field: the physician writes it. */
@@ -747,6 +1129,7 @@ function unchosen(): ProposedFields {
     frequency: null,
     frequencyText: null,
     durationDays: null,
+    continuousUse: false,
     quantity: null,
   };
 }
@@ -771,6 +1154,7 @@ function savedText(line: PrescribedLine): string {
     frequency: line.frequencyCode as Frequency | null,
     frequencyText: line.frequencyCode === null ? line.frequencyText : null,
     durationDays: line.durationDays,
+    continuousUse: line.continuousUse,
     quantity: line.quantity,
   });
 }

@@ -667,6 +667,19 @@ PostgreSQL: dos emisiones a la vez con el número fijado no comparten número, y
 la base rechaza por SQL directo un próximo número por debajo del usado.
 **Cubre:** BI-306 a BI-311. **Solo servidor:** BI-308. **Solo interfaz:** BI-310, BI-311.
 
+### B24 — El catálogo de exámenes de uso común _(P1, 24-10-2026)_
+
+D-293 §2 (el autor, 24-10-2026): «dejar todos los tipos de exámenes
+configurados dentro de mi base»; hará pruebas con pacientes de distintas
+clínicas, y un examen que el catálogo no tiene es uno que el asistente no
+puede proponer (plan `fix-ia-ambar-y-examenes`).
+**Prueba independiente:** con `admin@`, en Servicios, ver los exámenes de
+laboratorio e imagen de la lista con su precio y su ficha; con `medico@`,
+pedir «T4 libre» o «Ecografía tiroidea» desde Exámenes. Contra PostgreSQL:
+la semilla crea solo lo que falta y una segunda corrida no cambia nada; un
+servicio que ya existía —por código o por nombre— no se toca.
+**Cubre:** BI-313. **Solo servidor:** BI-313.
+
 > **Sustituye** —retirados en su sitio, con su sustituto dicho—: BI-185 a
 > BI-188, BI-257, BI-275 a BI-277, y SP-020, SP-026, SP-030, SP-031, ORD-103,
 > ORD-108, ORD-109, ORD-162, ORD-163 y ORD-169 en sus módulos.
@@ -3367,6 +3380,45 @@ lo ve._
 - **BI-311** — La puesta en marcha DEBERÁ recordar, en el paso de las sedes,
   que si la clínica ya facturaba con otro sistema fije el «Próximo número» de
   cada punto antes de la primera factura.
+
+## 30. El catálogo de exámenes de uso común (D-293 §2)
+
+- **BI-313** — La semilla de facturación DEBERÁ sembrar, como servicios
+  `LAB_EXAM` o `IMAGING` (o `PROCEDURE` el electrocardiograma) con su ficha de
+  examen (`service_exam`) y sus determinaciones en orden de impresión, los
+  exámenes de uso común en atención primaria y consulta externa del Ecuador:
+  hematología, química, tiroides, inflamación e infección, serología,
+  hormonas, orina, heces, microbiología e imagen (la lista está en
+  `prisma/seed-billing.mts`, `EXAM_CATALOGUE`). Cada uno DEBERÁ llevar:
+  - su nombre con la sigla con que se dice cuando la hay («Biometría hemática
+    completa (BH)», «Tiempo de protrombina (TP) e INR»), porque el asistente
+    los reconoce por el nombre;
+  - tipo de muestra, sección del formulario 010A y la preparación; el ayuno
+    solo donde la preparación habitual lo pide (FIXTURE DE DESARROLLO: la
+    clínica lo corrige en Servicios);
+  - el código del Tarifario de Prestaciones del SNS 2014
+    (`prisma/catalogs/tarifario-sns-2014.csv`) SOLO cuando el tarifario tiene
+    esa prestación con ese nombre; si no, ninguno;
+  - un **precio particular de ejemplo**, marcado así en la semilla: el
+    tarifario guarda UVR y no importes, y su factor de conversión no está
+    decidido (D-149);
+  - determinaciones SIN rangos de referencia, SIN LOINC y SIN código MSP
+    inventados (los fija cada laboratorio); un examen de imagen o de informe
+    devuelve la determinación `INFORME`.
+
+  `pnpm db:seed:exam-catalogue` DEBERÁ aplicar a una base existente SOLO esta
+  lista y SOLO creando lo que falta: un servicio cuyo código o cuyo nombre
+  (sin mayúsculas ni tildes) ya existe NO DEBERÁ tocarse —ni su nombre, ni
+  su precio, ni su impuesto, ni su ficha, ni sus determinaciones, ni sus
+  rangos—, y una determinación que ya existe por su código NO DEBERÁ
+  cambiarse; NO DEBERÁ crear ni tocar impuestos, pagadores, listas de
+  precios, consultas ni otros servicios; y DEBERÁ informar, al terminar,
+  cuántos servicios, precios, fichas, determinaciones y enlaces creó y qué
+  servicios omitió por existir ya. Una segunda corrida NO DEBERÁ cambiar
+  nada.
+
+  > Se aplica a la base del autor con su autorización del 24-10-2026, con
+  > conteos antes y después (plan `fix-ia-ambar-y-examenes`, Registro).
 
 ---
 

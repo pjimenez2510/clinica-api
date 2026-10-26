@@ -1,0 +1,387 @@
+{
+  "id": "L08-guion-otitis-ruido",
+  "origin": "invented",
+  "title": "Guion L08: Otitis media en niño de 4 años, dosis por peso (con ruido)",
+  "covers": ["guion-ruidoso"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "A ver, campeón, súbete a la balanza. Peso 18 kilos."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Talla 104 centímetros."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Temperatura 38.2, frecuencia cardíaca 118."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Hola, buenos días. Pasen, siéntense. Hola, campeón. Señora, ¿me confirma el nombre completo del niño y su edad?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Mateo Josué Quishpe Llumiquinga. Tiene cuatro años y dos meses."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias. ¿Y usted es la mamá?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, doctor, la mamá."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Cuénteme, ¿qué le pasa a Mateo?"
+    },
+    {
+      "who": "medico",
+      "text": "Ya. Dolor del oído derecho y fiebre, desde anoche. Aquí veo que la enfermera le tomó 38.2 de temperatura"
+    },
+    {
+      "who": "medico",
+      "text": "así que sigue con fiebre. ¿El dolor es solo del lado derecho?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, del derecho."
+    },
+    {
+      "who": "medico",
+      "text": "¿Cómo pasó la noche?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Mal, doctor. Lloraba y casi no durmió."
+    },
+    {
+      "who": "medico",
+      "text": "Me imagino; el dolor de oído molesta más acostado. ¿Va a la escuelita o a algún centro infantil?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, va al inicial."
+    },
+    {
+      "who": "medico",
+      "text": "Ya. ¿Ha estado enfermo antes de esto?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Tuvo gripe la semana pasada."
+    },
+    {
+      "who": "medico",
+      "text": "Eso es muy común: después de una gripe"
+    },
+    {
+      "who": "medico",
+      "text": "el moco tapa el conducto que comunica la nariz con el oído y ahí se infecta. ¿Le sale algo del oído, líquido, pus o sangre?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No le sale nada."
+    },
+    {
+      "who": "medico",
+      "text": "Bien. Ahora unas preguntas para descartar algo más serio. ¿Ha vomitado?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Lo ha visto muy dormido, decaído, que no reacciona como siempre?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se queja del cuello, que no lo puede mover? ¿Se le ha hinchado o puesto rojo detrás de la oreja?"
+    },
+    {
+      "who": "acompanante",
+      "text": "No, nada de eso."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tenido convulsiones, algún temblor con la fiebre?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Está tomando líquidos?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Sí, toma."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. ¿Le ha dado alguna medicina en la casa?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgico a algo, a algún medicamento?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Alergias no tiene."
+    },
+    {
+      "who": "medico",
+      "text": "¿Tiene alguna enfermedad de antes, lo han hospitalizado alguna vez?"
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Entonces: dolor de oído derecho y fiebre desde anoche, después de una gripe la semana pasada, sin secreción del oído y sin alergias. Ahora le voy a ver los oídos. Señora"
+    },
+    {
+      "who": "medico",
+      "text": "¿me ayuda a sentarlo en sus piernas y le sostiene la cabecita? Mateo, te voy a ver con esta lucecita, no duele... primero el oído bueno... ahora el otro... ya está, campeón. Abre la boca grandota... muy bien."
+    },
+    {
+      "who": "medico",
+      "text": "Señora, en el oído derecho la membrana del tímpano está abombada y enrojecida: membrana timpánica derecha abombada y eritematosa. El oído izquierdo está normal. La garganta está un poquito roja"
+    },
+    {
+      "who": "medico",
+      "text": "levemente congestiva, de la gripe."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Es infección?"
+    },
+    {
+      "who": "medico",
+      "text": "Sí. Es una otitis media aguda del oído derecho, una infección detrás del tímpano. Por eso el dolor y la fiebre. Como le decía, es frecuente después de una gripe"
+    },
+    {
+      "who": "medico",
+      "text": "sobre todo a esta edad, porque el conducto que une la nariz con el oído es cortito y se tapa fácil. No es por algo que usted haya hecho mal. Le vamos a dar antibiótico."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Es contagioso? Tiene una primita en la casa."
+    },
+    {
+      "who": "medico",
+      "text": "La infección del oído en sí no se contagia. La gripe sí, así que lavado de manos y no compartir vasos ni cucharas."
+    },
+    {
+      "who": "medico",
+      "text": "Mateo pesa 18 kilos, y con ese peso calculo la dosis. Le voy a recetar amoxi cilina en suspensión de 250 mili gramos en 5 mililitros. Le da 7 mililitros cada 8 horas por 7 días. Por ejemplo a las seis de la mañana"
+    },
+    {
+      "who": "medico",
+      "text": "a las dos de la tarde y a las diez de la noche."
+    },
+    {
+      "who": "acompanante",
+      "text": "Siete mililitros, cada ocho horas."
+    },
+    {
+      "who": "medico",
+      "text": "Eso, por 7 días completos, aunque al segundo o tercer día ya lo vea bien. El frasco viene en polvo: en la farmacia o en la etiqueta le indican cómo prepararlo. Mídalo con una jeringuita de las que traen medida"
+    },
+    {
+      "who": "medico",
+      "text": "no con cuchara de la casa, para que sea exacto. Guárdelo como diga la etiqueta y agítelo antes de cada toma."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Y si se me olvida una dosis?"
+    },
+    {
+      "who": "medico",
+      "text": "Désela apenas se acuerde y la siguiente a su hora. No le dé dos juntas. Y si le salen ronchas en la piel, se hincha la carita o le cuesta respirar"
+    },
+    {
+      "who": "medico",
+      "text": "deje la amoxi cilina y tráigalo enseguida, porque eso sería alergia. Un poquito de diarrea puede pasar; si es leve, siga con el tratamiento."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Y para la fiebre?"
+    },
+    {
+      "who": "medico",
+      "text": "Para la fiebre, para cetamol jarabe de 160 mili gramos en 5 mililitros: 8 mililitros cada 6 horas, si tiene fiebre o dolor. Si no tiene fiebre ni dolor"
+    },
+    {
+      "who": "medico",
+      "text": "no hace falta dárselo, y no se lo dé más seguido que cada 6 horas. Que tome bastante líquido, y no lo abrigue demasiado cuando tenga fiebre: ropa ligera ayuda a que baje."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Le puedo poner unas gotitas en el oído, o algo calientito? Mi mamá dice que es bueno."
+    },
+    {
+      "who": "medico",
+      "text": "Mejor no, señora. No le ponga gotas, aceite ni algodón"
+    },
+    {
+      "who": "medico",
+      "text": "ni le meta hisopos. Con el antibiótico y el para cetamol es suficiente; lo de afuera no llega a donde está la infección."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya. ¿Puede ir al inicial?"
+    },
+    {
+      "who": "medico",
+      "text": "Mejor que se quede en la casa mientras tenga fiebre. Cuando pase la fiebre y esté animado, puede volver."
+    },
+    {
+      "who": "acompanante",
+      "text": "¿Y cuándo lo traigo?"
+    },
+    {
+      "who": "medico",
+      "text": "Si sigue con fiebre en 48 horas, me lo trae, porque puede necesitar que revisemos el tratamiento. Y tráigalo antes, o vaya directo a emergencia"
+    },
+    {
+      "who": "medico",
+      "text": "si vomita todo y no retiene la medicina, si lo ve muy decaído o muy dormido, si se queja del cuello, si se le hincha o se le pone rojo detrás de la oreja, o si convulsiona."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "Para asegurarme de que me entendió, ¿me repite cómo le va a dar las medicinas?"
+    },
+    {
+      "who": "acompanante",
+      "text": "La amoxi cilina, 7 mililitros cada 8 horas, por 7 días aunque esté bien. Y el para cetamol"
+    },
+    {
+      "who": "acompanante",
+      "text": "8 mililitros cada 6 horas si tiene fiebre o dolor."
+    },
+    {
+      "who": "medico",
+      "text": "Exacto. ¿Y cuándo me lo trae?"
+    },
+    {
+      "who": "acompanante",
+      "text": "Si a las 48 horas sigue con fiebre. O antes si vomita, si está muy dormido o se le hincha detrás de la oreja."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto. ¿Alguna otra duda?"
+    },
+    {
+      "who": "medico",
+      "text": "Ahora reviso la nota, emito la receta y le entrego una hoja con las indicaciones por escrito: cuántos mililitros de cada medicina"
+    },
+    {
+      "who": "medico",
+      "text": "cada cuántas horas y cuándo traerlo. Póngala en la refrigeradora o en un lugar a la vista, así el papá o quien lo cuide también sabe qué darle. Empiece la amoxi cilina hoy mismo."
+    },
+    {
+      "who": "acompanante",
+      "text": "Ya, doctor, hoy mismo."
+    },
+    {
+      "who": "medico",
+      "text": "Chao, Mateo, pórtate bien y tómate la medicina."
+    },
+    {
+      "who": "acompanante",
+      "text": "Gracias, doctor."
+    },
+    {
+      "who": "medico",
+      "text": "De nada, señora. Que se mejore."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "weightKg": 18,
+      "heightCm": 104,
+      "temperatureC": 38.2,
+      "heartRate": 118
+    },
+    "complaint": ["oido", "fiebre"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "dolor de oído y fiebre"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "otalgia derecha y fiebre desde anoche"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "cuadro gripal la semana previa"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "sin alergias"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "membrana timpánica derecha abombada y eritematosa"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "otitis media aguda derecha"
+      },
+      {
+        "section": "plan",
+        "fact": "amoxicilina suspensión 250 mg/5 mL, 7 mL cada 8 horas por 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "paracetamol 160 mg/5 mL, 8 mL cada 6 horas si fiebre"
+      },
+      {
+        "section": "plan",
+        "fact": "control si fiebre a las 48 horas"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["H66.9", "H66.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "J01CA04",
+        "form": "POWDER_FOR_ORAL_SUSPENSION",
+        "concentration": "250 mg/5 mL",
+        "route": "ORAL",
+        "doseAmount": 7,
+        "doseUnit": "MILLILITRE",
+        "frequency": "EVERY_8_HOURS",
+        "durationDays": 7
+      },
+      {
+        "cnmbCode": "N02BE01",
+        "form": "SYRUP",
+        "concentration": "160 mg/5 mL",
+        "route": "ORAL",
+        "doseAmount": 8,
+        "doseUnit": "MILLILITRE",
+        "frequency": "EVERY_6_HOURS",
+        "durationDays": null
+      }
+    ],
+    "notPrescribed": [],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "none"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}

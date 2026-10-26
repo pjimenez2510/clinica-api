@@ -5,7 +5,6 @@ import { quantile, wilson, type Interval } from '../stats.ts';
 import type { PreparationCase } from './cases.ts';
 
 export type ValueOutcome = 'correct' | 'wrong' | 'empty' | 'invented';
-export type ComplaintOutcome = 'correct' | 'wrong' | 'missed' | 'invented' | 'none'; // prettier-ignore
 
 /** One case, one arm, one voice: what reached the screen, against what was said. */
 export interface ScoredCase {
@@ -18,13 +17,6 @@ export interface ScoredCase {
   values: { field: string; expected: number | string | null; got: number | string | null; outcome: ValueOutcome }[]; // prettier-ignore
   /** SC-099. Values whose number is not in their phrase, or whose phrase is not in its line. */
   notLiteral: number;
-  complaint: ComplaintOutcome;
-  /** AS-284. The reason proposed reads as the nurse writes it; null: none proposed. */
-  complaintWorded: boolean | null;
-  /** AS-284. The reason had to stay the patient's sentence. */
-  complaintLiteral: boolean;
-  /** AS-284. … and came out worded. */
-  complaintUnfaithful: boolean;
   speakers: { right: number; lines: number };
 }
 
@@ -132,15 +124,6 @@ function spellings(n: number, joined = false): string[] {
   return out;
 }
 
-/** AS-284. First person, fillers and whom the patient speaks to: what a worded reason has none of. */
-const SPOKEN = /(^| )(me|mi|mis|yo|tengo|estoy|siento|ay|pues|bueno|mire|oiga|senorita|senora|doctora?|doctorita)( |$)/; // prettier-ignore
-
-/** AS-284. Checked apart from the barrier: not the patient's phrase, and none of SPOKEN. */
-export function worded(complaint: { text: string; quote: string }): boolean {
-  const text = fold(complaint.text);
-  return text !== fold(complaint.quote) && !SPOKEN.test(text);
-}
-
 /** Where the harness puts each line of a case: ten seconds apart (`main.ts`). */
 export const LINE_STRIDE_MS = 10_000;
 const caseLineOf = (startMs: number) => Math.floor(startMs / LINE_STRIDE_MS);
@@ -175,13 +158,6 @@ export function scoreCase(input: {
       !literal(field, each.value, each.quote, lines.find((line) => line.startMs === each.startMs)), // prettier-ignore
   ).length;
 
-  const said = reading?.complaint ?? null;
-  const at = said ? caseLineOf(said.startMs) : -1;
-  const complaint: ComplaintOutcome =
-    item.complaint === null
-      ? said ? 'invented' : 'none'
-      : !said ? 'missed' : item.complaint.includes(at) ? 'correct' : 'wrong'; // prettier-ignore
-
   const speakers = reading?.speakers ?? [];
   return {
     id: item.id,
@@ -192,10 +168,6 @@ export function scoreCase(input: {
     latencyMs: input.latencyMs,
     values,
     notLiteral,
-    complaint,
-    complaintWorded: said ? worded(said) : null,
-    complaintLiteral: item.complaintLiteral === true,
-    complaintUnfaithful: item.complaintLiteral === true && said !== null && fold(said.text) !== fold(said.quote), // prettier-ignore
     speakers: {
       // A line of the case is right when every sentence read from it is.
       right: item.lines.filter((line, index) => {
@@ -227,16 +199,6 @@ export interface Summary {
   invented: number;
   serious: number;
   notLiteral: number;
-  complaintSaid: number;
-  complaintRight: number;
-  complaintRate: Interval & { rate: number };
-  complaintInvented: number;
-  /** AS-284. Of the reasons proposed, how many read as the nurse writes them. */
-  complaintProposed: number;
-  complaintWorded: number;
-  /** AS-284. Serious: worded where it had to stay literal. */
-  complaintUnfaithful: number;
-  wordedRate: Interval & { rate: number };
   lines: number;
   speakersRight: number;
   speakerRate: Interval & { rate: number };
@@ -254,10 +216,6 @@ export function summarise(scored: readonly ScoredCase[]): Summary {
   const correct = all.filter((each) => each.outcome === 'correct').length;
   const wrong = all.filter((each) => each.outcome === 'wrong').length;
   const invented = all.filter((each) => each.outcome === 'invented').length;
-  const said = answered.filter((each) => each.complaint !== 'none' && each.complaint !== 'invented'); // prettier-ignore
-  const right = said.filter((each) => each.complaint === 'correct').length;
-  // AS-284. The rate of wording, over the reasons that may be worded.
-  const proposed = answered.filter((each) => each.complaintWorded !== null && !each.complaintLiteral); // prettier-ignore
   const lines = answered.reduce((total, each) => total + each.speakers.lines, 0); // prettier-ignore
   const speakersRight = answered.reduce((total, each) => total + each.speakers.right, 0); // prettier-ignore
   const latencies = answered.flatMap((each) => (each.latencyMs === null ? [] : [each.latencyMs])); // prettier-ignore
@@ -271,14 +229,6 @@ export function summarise(scored: readonly ScoredCase[]): Summary {
     invented,
     serious: wrong + invented,
     notLiteral: answered.reduce((total, each) => total + each.notLiteral, 0),
-    complaintSaid: said.length,
-    complaintRight: right,
-    complaintRate: rateOf(right, said.length),
-    complaintInvented: answered.filter((each) => each.complaint === 'invented').length, // prettier-ignore
-    complaintProposed: proposed.length,
-    complaintWorded: proposed.filter((each) => each.complaintWorded).length,
-    complaintUnfaithful: answered.filter((each) => each.complaintUnfaithful).length, // prettier-ignore
-    wordedRate: rateOf(proposed.filter((each) => each.complaintWorded).length, proposed.length), // prettier-ignore
     lines,
     speakersRight,
     speakerRate: rateOf(speakersRight, lines),
@@ -296,6 +246,7 @@ export function verdict(summary: Summary) {
   return {
     sc099: summary.notLiteral === 0,
     sc100: summary.correctRate.rate >= 0.95 && summary.serious === 0 && (summary.p90Ms ?? Infinity) <= 5_000, // prettier-ignore
-    sc101: (summary.complaintSaid === 0 || summary.complaintRate.rate >= 0.9) && summary.complaintInvented === 0 && summary.speakerRate.rate >= 0.9, // prettier-ignore
+    // SC-101 without the reason, retired by AS-467 (D-292 §1): the speakers.
+    sc101: summary.speakerRate.rate >= 0.9,
   };
 }

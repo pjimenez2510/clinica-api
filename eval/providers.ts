@@ -1,7 +1,16 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { z } from 'zod';
 
 import type { AiRunStore } from '../src/modules/assistant/application/ai-run.store.ts';
-import type { LlmProvider } from '../src/modules/assistant/application/llm-client.port.ts';
+import type {
+  LlmAnswer,
+  LlmClient,
+  LlmProvider,
+  LlmRequest,
+} from '../src/modules/assistant/application/llm-client.port.ts';
 import { RoutingLlmClient } from '../src/modules/assistant/application/routing-llm.client.ts';
 import type { ModelPrice } from '../src/modules/assistant/domain/pricing.ts';
 import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.ts';
@@ -101,4 +110,50 @@ export function clientFor(provider: LlmProvider, options: ClientOptions) {
     clock: options.clock,
     newRequestId: randomUUID,
   });
+}
+
+/**
+ * AS-482. `--cache <carpeta>`: an answer already paid for the very same
+ * request (model, purpose, prompt version, instructions, text and budget)
+ * is read back instead of asked again, so a fix that changes no request is
+ * measured again for free. It is case text: the folder is outside the
+ * repository, and a hit spends nothing and leaves nothing in the ledger.
+ */
+export function replaying(
+  client: LlmClient,
+  model: string,
+  dir: string,
+): LlmClient {
+  mkdirSync(dir, { recursive: true });
+  return {
+    async generate<Shape extends z.ZodType>(
+      request: LlmRequest<Shape>,
+    ): Promise<LlmAnswer<z.infer<Shape>>> {
+      const key = createHash('sha256')
+        .update(
+          JSON.stringify([
+            model,
+            // The tier only when it is not the measured one: the answers
+            // kept so far were all `quality`.
+            ...(request.tier === 'quality' ? [] : [request.tier]),
+            request.purpose,
+            request.promptVersion,
+            request.system,
+            request.prompt,
+            request.maxTokens ?? null,
+          ]),
+        ) // prettier-ignore
+        .digest('hex');
+      const file = join(dir, `${key}.json`);
+      if (existsSync(file)) {
+        const kept = JSON.parse(readFileSync(file, 'utf8')) as { value: unknown; provider: string; model: string }; // prettier-ignore
+        // An answer kept before the schema changed is asked again.
+        const parsed = request.answer.safeParse(kept.value);
+        if (parsed.success) return { value: parsed.data, provider: kept.provider, model: kept.model, requestId: 'cache', runId: null } as LlmAnswer<z.infer<Shape>>; // prettier-ignore
+      }
+      const answer = await client.generate(request);
+      writeFileSync(file, JSON.stringify({ value: answer.value, provider: answer.provider, model: answer.model })); // prettier-ignore
+      return answer;
+    },
+  };
 }

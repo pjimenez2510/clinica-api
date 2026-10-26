@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
 import { buildLexicon } from '../domain/lexicon';
 
 import type {
@@ -132,9 +133,9 @@ describe('writeNoteDraft', () => {
     expect(runId).toBe('run-1');
     expect(sections).toHaveLength(1);
     expect(sections[0]!.phrases).toEqual([
-      { text: 'María refiere odinofagia desde el 15/03/2026.', fromMs: 0, toMs: 6_000, unsaid: false }, // prettier-ignore
-      { text: 'Tomó paracetamol 500 mg cada 8 horas.', fromMs: 6_000, toMs: 12_000, unsaid: false }, // prettier-ignore
-      { text: 'Sin fiebre.', fromMs: null, toMs: null, unsaid: true },
+      { text: 'María refiere odinofagia desde el 15/03/2026.', fromMs: 0, toMs: 6_000, unsaid: false, doubt: null }, // prettier-ignore
+      { text: 'Tomó paracetamol 500 mg cada 8 horas.', fromMs: 6_000, toMs: 12_000, unsaid: false, doubt: null }, // prettier-ignore
+      { text: 'Sin fiebre.', fromMs: null, toMs: null, unsaid: true, doubt: 'not-said' }, // prettier-ignore
     ]);
   });
 
@@ -176,7 +177,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-5');
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -197,5 +198,135 @@ describe('writeNoteDraft', () => {
       ),
     ).rejects.toBeInstanceOf(PseudonymizerFailedError);
     expect(llm.requests).toHaveLength(0);
+  });
+});
+
+describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
+  it('AS-471 the instructions keep the chart as context: nothing only in it is written, and the saved vitals are not repeated (c2-draft-7)', () => {
+    expect(DRAFT_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/No escribas en la nota nada que solo esté en la ficha/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/Los signos guardados no se repiten en la nota/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).toMatch(/nunca cites un marcador de la ficha/);
+    expect(DRAFT_INSTRUCTIONS).not.toMatch(/la primera frase del examen físico son los signos guardados/); // prettier-ignore
+  });
+
+  const facts = chartFacts({
+    ...EMPTY_CHART,
+    vitals: {
+      encounterId: '019a0000-0000-7000-8000-0000000000bb',
+      values: {
+        systolicBp: 112, diastolicBp: 74, heartRate: 64, respiratoryRate: null,
+        temperatureC: null, oxygenSaturation: null, weightKg: null, heightCm: null,
+        heightPosition: null, bmi: null, abdominalCircumferenceCm: null,
+        headCircumferenceCm: null, hemoglobinGDl: null, hemoglobinCorrectedGDl: null,
+      },
+    }, // prettier-ignore
+    history: [{ kind: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre' }], // prettier-ignore
+  });
+  const examTemplate = [
+    ...draftableSections(template),
+    {
+      key: 'examenFisico',
+      title: 'Examen físico regional',
+      help: 'Hallazgos.',
+    },
+  ];
+
+  it('AS-470 sends the chart after the conversation and before the template, cleared with it in one call', async () => {
+    const pseudonymizer = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [] });
+
+    await writeNoteDraft(
+      { pseudonymizer, llm, lexicon },
+      { ...people, lines, template: examTemplate, chart: facts },
+    );
+
+    expect(pseudonymizer.seen).toHaveLength(1);
+    expect(pseudonymizer.seen[0]!.text).toContain(
+      '[F1] Signos de la atención: presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm',
+    );
+    expect(pseudonymizer.seen[0]!.text).toContain('[F2] Antecedentes: familiar: Hipertensión arterial (Madre)'); // prettier-ignore
+    const prompt = llm.requests[0]!.prompt;
+    expect(prompt.indexOf('</conversacion>')).toBeLessThan(prompt.indexOf('<ficha>')); // prettier-ignore
+    expect(prompt.indexOf('</ficha>')).toBeLessThan(prompt.indexOf('SECCIONES DE LA NOTA')); // prettier-ignore
+  });
+
+  it('AS-472 (AS-499) a phrase that cites the chart is proposed in amber, and one that repeats it cited to a line is «Nadie lo dijo», both for the chart', async () => {
+    const llm = new ScriptedLlm({
+      sections: [
+        { section: 'examenFisico', segments: [{ text: 'PA 112/74 mmHg, FC 64 lpm.', source: 'F1' }, { text: 'FC 64 lpm.', source: 'L1' }] }, // prettier-ignore
+      ],
+    });
+
+    const written = await writeNoteDraft(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      { ...people, lines, template: examTemplate, chart: facts },
+    );
+
+    expect(written.sections[0]!.phrases).toEqual([
+      { text: 'PA 112/74 mmHg, FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
+      { text: 'FC 64 lpm.', fromMs: null, toMs: null, unsaid: true, doubt: 'chart-only' }, // prettier-ignore
+    ]);
+    expect(written.sections[0]!.text).toBe('');
+    // The count of the log: the phrases that cite the chart, now amber.
+    expect(written.citedChart).toBe(1);
+  });
+
+  it('AS-475 without anything in the chart the text sent is the one sent before', async () => {
+    const before = new ShiftingPseudonymizer();
+    const after = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [] });
+
+    await writeNoteDraft({ pseudonymizer: before, llm, lexicon }, { ...people, lines, template: examTemplate }); // prettier-ignore
+    await writeNoteDraft({ pseudonymizer: after, llm, lexicon }, { ...people, lines, template: examTemplate, chart: [] }); // prettier-ignore
+
+    expect(after.seen[0]!.text).toBe(before.seen[0]!.text);
+    expect(before.seen[0]!.text).not.toContain('ficha');
+    expect(llm.requests[1]!.prompt).toBe(llm.requests[0]!.prompt);
+  });
+});
+
+describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
+  const heardInSignos = [
+    { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },
+  ];
+
+  it('AS-480 the instructions take Signos only as the source of the reason, never its vitals (c2-draft-8)', () => {
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9)$/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/entre <preparacion> y <\/preparacion>/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/solo para el motivo de consulta/);
+    expect(DRAFT_INSTRUCTIONS).toMatch(/ni los signos/);
+  });
+
+  it('AS-480 sends the preparation after the conversation and before the chart, cleared with them in one call; without it the text is the one before', async () => {
+    const pseudonymizer = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [{ section: 'motivoConsulta', segments: [{ text: 'Control de la tiroides.', source: 'P1' }] }] }); // prettier-ignore
+    const facts = chartFacts({ ...EMPTY_CHART, history: [{ kind: 'PERSONAL', description: 'Hipotiroidismo', relative: null }] }); // prettier-ignore
+
+    const written = await writeNoteDraft(
+      { pseudonymizer, llm, lexicon },
+      { ...people, lines, template: draftableSections(template), chart: facts, preparation: heardInSignos }, // prettier-ignore
+    );
+
+    expect(pseudonymizer.seen).toHaveLength(1);
+    const prompt = llm.requests[0]!.prompt;
+    expect(prompt).toContain('[P1] Vengo al control de la tiroides.');
+    expect(prompt.indexOf('</conversacion>')).toBeLessThan(prompt.indexOf('<preparacion>')); // prettier-ignore
+    expect(prompt.indexOf('</preparacion>')).toBeLessThan(prompt.indexOf('<ficha>')); // prettier-ignore
+    expect(written.sections[0]).toMatchObject({ section: 'motivoConsulta', text: 'Control de la tiroides.' }); // prettier-ignore
+
+    const without = new ShiftingPseudonymizer();
+    const withEmpty = new ShiftingPseudonymizer();
+    await writeNoteDraft({ pseudonymizer: without, llm, lexicon }, { ...people, lines, template: draftableSections(template) }); // prettier-ignore
+    await writeNoteDraft({ pseudonymizer: withEmpty, llm, lexicon }, { ...people, lines, template: draftableSections(template), preparation: [] }); // prettier-ignore
+    expect(withEmpty.seen[0]!.text).toBe(without.seen[0]!.text);
+    expect(without.seen[0]!.text).not.toContain('preparacion');
+  });
+});
+
+describe('what the physician withdraws or rules out is written (AS-502, c2-draft-9)', () => {
+  it('AS-502 the instructions keep in the plan what is stopped, withdrawn or ruled out, each in its own sentence', () => {
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-9');
+    expect(DRAFT_INSTRUCTIONS).toMatch(/Lo que el médico suspende, retira o descarta .* no se omite/); // prettier-ignore
   });
 });

@@ -31,7 +31,7 @@ export interface ChartRecord {
 export type ChartRecordKind = 'allergy' | 'absence' | 'history';
 
 export interface ChartBackgroundReader {
-  /** EN-085. The chart's unrefuted history entries. */
+  /** EN-085. The chart's unrefuted history entries, oldest first (`recordedAt`, `id`). */
   activeHistory(chartId: string): Promise<readonly ChartHistoryEntry[]>;
   /**
    * D-169.2. The chart a record of this one is written on: the one that

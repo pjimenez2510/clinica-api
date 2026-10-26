@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  backedAdvice,
   allergyVerdictOf,
   backedLines,
   blockOf,
@@ -11,6 +12,8 @@ import {
   cnmbSearchName,
   cuadroStrength,
   knownCodes,
+  nearNames,
+  oneLetterApart,
   presentationFor,
   proposedFields,
   strengthIn,
@@ -101,7 +104,7 @@ describe('the phrase of each line (AS-063)', () => {
   });
 
   it('AS-063 drops a line whose phrase is not in the note, or that the note denies', () => {
-    const { kept, dropped } = backedLines({
+    const { kept, dropped, withdrawn } = backedLines({
       read: [
         read({ quote: 'Azitromicina 500 mg una vez al día' }),
         read({ drug: 'Ibuprofeno', quote: 'dar ibuprofeno por la gastritis' }),
@@ -112,7 +115,10 @@ describe('the phrase of each line (AS-063)', () => {
       restore: sameText,
     });
 
-    expect(dropped).toBe(2);
+    // AS-487. The denied one is seen as not for prescribing; only the one
+    // the note does not say is dropped.
+    expect(dropped).toBe(1);
+    expect(withdrawn.map((line) => line.heard)).toEqual(['ibuprofeno']);
     expect(kept.map((line) => line.drug)).toEqual(['Amoxicilina']);
   });
 
@@ -151,6 +157,468 @@ describe('the presentation (AS-066)', () => {
   });
 });
 
+describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
+  const LEVO = {
+    form: 'TABLET',
+    forms: ['TABLET'],
+    concentration: '50 mcg',
+    route: 'O - Oral',
+  };
+  const levothyroxine = (quote: string, overrides: Partial<BackedLine> = {}) =>
+    backed({
+      drug: 'Levotiroxina',
+      strength: '50 mcg',
+      durationDays: null,
+      frequency: 'ONCE_DAILY',
+      quote,
+      ...overrides,
+    });
+  const L13 =
+    'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo.';
+
+  it('AS-503 the L13 sentence «… de uso continuo» proposes «Uso continuo», no days and no quantity: never counted', () => {
+    const chosen = presentationFor(LEVO, { form: 'TABLET', strength: '50 mcg' }); // prettier-ignore
+    const { fields, unsaid } = proposedFields(levothyroxine(L13), chosen, L13);
+
+    expect(fields).toMatchObject({
+      doseAmount: 1,
+      frequency: 'ONCE_DAILY',
+      durationDays: null,
+      continuousUse: true,
+      quantity: null,
+    });
+    expect(unsaid).not.toContain('quantity');
+  });
+
+  it('AS-503 days the sentence backs win: never dropped for a «uso continuo» said with them (revisión clínica C2)', () => {
+    for (const [quote, days] of [
+      [
+        'Prednisona 20 mg al día por 5 días y luego 5 mg de forma permanente.',
+        5,
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas por 3 días, evite el uso permanente.',
+        3,
+      ],
+      [
+        'Levotiroxina 50 mcg, una tableta al día, de uso continuo, receta para 90 días.',
+        90,
+      ],
+    ] as const) {
+      const { fields } = proposedFields(levothyroxine(quote, { durationDays: days }), null, quote); // prettier-ignore
+      expect(fields, quote).toMatchObject({ continuousUse: false, durationDays: days }); // prettier-ignore
+    }
+  });
+
+  it('AS-503 a sentence of two medicines marks neither (revisión clínica C1)', () => {
+    const quote = 'Amoxicilina 500 mg cada 8 horas y levotiroxina 50 mcg al día de uso continuo.'; // prettier-ignore
+    expect(proposedFields(levothyroxine(quote), null, quote).fields.continuousUse).toBe(false); // prettier-ignore
+    expect(proposedFields(backed({ quote, durationDays: null }), null, quote).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 the closed list: each expression said of the treatment counts', () => {
+    for (const said of [
+      'de uso continuo',
+      'Uso continuo, no suspender',
+      'de uso continuo sin suspender',
+      'en ayunas antes del desayuno de forma continua',
+      'tratamiento continuo',
+      'de forma continua',
+      'de manera continua',
+      'de por vida',
+      'uso permanente',
+      'tratamiento permanente',
+      'de forma permanente',
+      'permanentemente',
+      'uso indefinido',
+      'por tiempo indefinido',
+      'indefinidamente',
+      'tratamiento crónico',
+      'de uso crónico',
+    ]) {
+      const quote = `Levotiroxina 50 mcg al día, ${said}.`;
+      const line = backed({ drug: 'Levotiroxina', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote, { atcCode: 'H03AA01' }).fields.continuousUse, said).toBe(true); // prettier-ignore
+    }
+  });
+
+  it('AS-503 «continuar», «siga con», «mantener», a «dolor permanente» or a denied continuous use do not count', () => {
+    for (const said of [
+      'Continuar amoxicilina 500 mg cada 8 horas por 3 días más.',
+      'Siga con la levotiroxina de 50 microgramos, una tableta al día.',
+      'Mantener enalapril 10 mg al día.',
+      'Paracetamol 500 mg cada 8 horas si dolor permanente.',
+      'Ibuprofeno 400 mg cada 8 horas, no es de uso continuo.',
+      'Omeprazol 20 mg al día, sin uso continuo.',
+      'Ibuprofeno 400 mg, nunca de por vida.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar uso crónico.',
+      'Diclofenaco 50 mg, uso continuo no indicado.',
+      'Omeprazol 20 mg, jamás de uso continuo.',
+      'Si la TSH sale normal, pasar a uso continuo.',
+      'Metformina 500 mg, valorar uso continuo en el próximo control.',
+      'Ibuprofeno 400 mg por dolor lumbar de forma continua desde hace un mes.',
+      'Antes tomaba enalapril de por vida.',
+      'Salbutamol 100 mcg, dos inhalaciones, uso continuo del inhalador de rescate.',
+      'Jarabe 5 ml cada 8 horas, tos de continuo.',
+    ]) {
+      const line = backed({ drug: said.split(' ')[0]!, quote: said, durationDays: null, frequency: 'EVERY_8_HOURS' }); // prettier-ignore
+      expect(proposedFields(line, null, said, { atcCode: 'M01AE01' }).fields.continuousUse, said).toBe(false); // prettier-ignore
+      expect(proposedFields({ ...line, frequency: 'ONCE_DAILY' }, null, said, { atcCode: 'M01AE01' }).fields.continuousUse, said).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 second clinical round: another medicine, a term said in any unit, or anything after the expression never marks', () => {
+    for (const quote of [
+      'Amoxicilina 500 mg cada 8 horas y losartán de uso continuo.',
+      'Amoxicilina 500 mg cada 8 horas y metformina 500 mg de uso continuo.',
+      'Amoxicilina de 500 cada 8 horas y losartán de 50 de uso continuo.',
+      'Omeprazol 20 mg al día de forma continua durante 3 meses.',
+      'Omeprazol 20 mg al día por un mes, de forma continua.',
+      'Paracetamol 500 mg cada 8 horas de forma continua por 48 horas.',
+      'Ibuprofeno 400 mg cada 8 horas por una quincena de forma continua.',
+      'Paracetamol 500 mg cada 6 horas de manera continua hasta el control.',
+      'Paracetamol 500 mg de forma continua mientras haya fiebre.',
+      'Diclofenaco 50 mg cada 12 horas, uso crónico desaconsejado.',
+      'Diclofenaco 50 mg cada 12 horas, uso crónico peligroso por gastritis.',
+      'Prednisona 5 mg al día, uso crónico hasta nueva valoración.',
+    ]) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency: 'EVERY_8_HOURS' }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 third clinical round: another medicine by comma, any term, a condition anywhere, or «de forma continua» off once a day never marks', () => {
+    for (const [quote, frequency] of [
+      ['Clopidogrel 75 mg diario, AAS de por vida.', 'ONCE_DAILY'],
+      [
+        'Clopidogrel 75 mg al día 12 meses, aspirina de por vida.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas, losartán de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas + losartán de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Amoxicilina de quinientos cada 8 horas, losartán de cincuenta de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día 3 meses, de forma continua.', 'ONCE_DAILY'],
+      ['Omeprazol 20 mg al día x3 meses de uso continuo.', 'ONCE_DAILY'],
+      ['Omeprazol 20 mg al día por 3 sem, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Omeprazol 20 mg al día por los próximos 3 meses de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Omeprazol 20 mg al día por 3 a 6 meses, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas por 5-7 días, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día por doce meses, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Si persiste el dolor, ibuprofeno 400 mg cada 8 horas de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Mientras dure la fiebre, paracetamol 500 mg cada 6 horas de uso continuo.',
+        'EVERY_6_HOURS',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas en caso de dolor, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Paracetamol 500 mg a demanda, de uso continuo.', 'EVERY_8_HOURS'],
+      [
+        'Prednisona 20 mg al día, luego descenso progresivo, uso crónico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ácido fólico 1 mg al día durante el embarazo, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      ['Por ahora, omeprazol 20 mg al día de uso continuo.', 'ONCE_DAILY'],
+      ['Ibuprofeno 400 mg cada 8 horas de forma continua.', 'EVERY_8_HOURS'],
+    ] as const) {
+      const line = backed({ drug: quote.replace(/^(Si persiste el dolor|Mientras dure la fiebre|Por ahora), /, '').split(' ')[0]!, quote, durationDays: null, frequency }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 fourth clinical round: every word of the sentence must be how it is taken or the medicine itself', () => {
+    for (const [quote, frequency] of [
+      [
+        'Amoxicilina 500 mg cada 8 horas, tratamiento continuo sin suspender.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Ciprofloxacina 500 mg cada 12 horas, de uso continuo, no suspender aunque mejore.',
+        'EVERY_12_HOURS',
+      ],
+      [
+        'Enoxaparina 40 mg subcutánea al día, de uso continuo, completar esquema posquirúrgico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Omeprazol 20 mg en ayunas, de uso continuo, solo en la terapia de erradicación.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas, de uso continuo, máximo 7d.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Paracetamol 500 mg cada 8 horas por 72h, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Omeprazol 20 mg al día por 8sem, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Omeprazol 20 mg en ayunas por un trimestre, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      ['Ceftriaxona 1 g IM al día por 3 dosis, de uso continuo.', 'ONCE_DAILY'],
+      [
+        'Loratadina 10 mg al día según síntomas, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Paracetamol 500 mg cada 8 horas por razón necesaria, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      [
+        'Prednisona 20 mg al día en pauta descendente, de uso continuo.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Prednisona 20 mg al día, después media tableta, de uso crónico.',
+        'ONCE_DAILY',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas, losartán al día, de uso continuo.',
+        'EVERY_8_HOURS',
+      ],
+      ['Clopidogrel 75 mg al día, AAS al día, de por vida.', 'ONCE_DAILY'],
+    ] as const) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 an anti-infective (ATC J, P) is never of continuous use, even said so once a day', () => {
+    const quote = 'Azitromicina 500 mg una vez al día, de forma continua.';
+    const line = backed({ drug: 'Azitromicina', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, quote, { atcCode: 'J01FA10' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: the same sentence of a medicine of another group.
+    expect(proposedFields({ ...line, drug: 'Levotiroxina', quote: quote.replace('Azitromicina', 'Levotiroxina') }, null, quote.replace('Azitromicina', 'Levotiroxina'), { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 fifth clinical round: «sin uso crónico» denies it, and a term in the next sentence of the note wins', () => {
+    for (const quote of [
+      'Ketorolaco 10 mg cada 8 horas, sin uso crónico.',
+      'Diclofenaco 50 mg cada 12 horas, sin uso continuo.',
+      'Prednisona 20 mg en la mañana, sin uso indefinido.',
+      'Omeprazol 20 mg al día, sin uso continuo.',
+    ]) {
+      const line = backed({ drug: quote.split(' ')[0]!, quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote, { atcCode: 'M01AB15' }).fields.continuousUse, quote).toBe(false); // prettier-ignore
+    }
+    for (const [own, next] of [
+      [
+        'Ketorolaco 10 mg una vez al día, de uso continuo.',
+        'No más de 5 días.',
+      ],
+      ['Ibuprofeno 400 mg una vez al día, de uso continuo.', 'Máximo 5 días.'],
+      [
+        'Paracetamol 500 mg una vez al día, de uso continuo.',
+        'Hasta que ceda la fiebre.',
+      ],
+      [
+        'Omeprazol 20 mg una vez al día en ayunas, de forma continua.',
+        'Tomar durante 4 semanas.',
+      ],
+      [
+        'Prednisona 20 mg en la mañana, de uso continuo.',
+        'Por 5 días y luego suspender.',
+      ],
+    ] as const) {
+      const line = backed({ drug: own.split(' ')[0]!, quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own} ${next}`, { atcCode: 'M01AE01' }).fields.continuousUse, next).toBe(false); // prettier-ignore
+    }
+    // Positive control: the visit after it is no term of the medicine (L13).
+    const levo = 'Levotiroxina 50 mcg una vez al día, de uso continuo.';
+    const line = backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, `${levo} Control en tres meses.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+    // And «tratamiento continuo» of a medicine every 8 hours is «pautado» (D-296 §5).
+    const ketorolac = 'Ketorolaco 10 mg cada 8 horas, tratamiento continuo.';
+    expect(proposedFields(backed({ drug: 'Ketorolaco', quote: ketorolac, durationDays: null, frequency: 'EVERY_8_HOURS' }), null, ketorolac, { atcCode: 'M01AB15' }).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 sixth clinical round: what follows in the note until the next medicine — a term beside the visit, a compact term, a withdrawal, a condition — wins', () => {
+    const own = 'Prednisona 20 mg en la mañana, de uso continuo.';
+    for (const after of [
+      'Por 5 días y control.',
+      'Por 5 días y luego acudir a control.',
+      'Por 7 días, luego regresar.',
+      'Hasta el control en 5 días.',
+      'Control en 5 días y suspender.',
+      'Por 72h.',
+      'Por 5d.',
+      'Por 7dias.',
+      'Por 8sem.',
+      'Tomar con alimentos. Por 5 días.',
+      'Luego retirar.',
+      'Al mejorar, dejar.',
+      'Descontinuar al mejorar.',
+      'Esquema descendente.',
+      'Luego bajar a 10 mg.',
+      'En caso de dolor.',
+      'PRN.',
+      'Por razones necesarias.',
+      'Mientras dure el dolor.',
+      'Solo por hoy.',
+      'Cinco dosis.',
+      'Tres tomas en total.',
+    ]) {
+      const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own} ${after}`, { atcCode: 'H02AB07' }).fields.continuousUse, after).toBe(false); // prettier-ignore
+    }
+    // «por un tiempo» is a term, not «tiempo indefinido».
+    const vague =
+      'Ibuprofeno 400 mg una tableta al día por un tiempo, de uso continuo.';
+    expect(proposedFields(backed({ drug: 'Ibuprofeno', quote: vague, durationDays: null, frequency: 'ONCE_DAILY' }), null, vague, { atcCode: 'M01AE01' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: L13 as Gemini wrote it, with what follows it in the plan.
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    const plan = `${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, plan, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+    // A term said after it, even of another medicine, leaves it unmarked:
+    // the safe side (séptima ronda clínica).
+    const two = `${levo} Paracetamol 500 mg cada 8 horas por 3 días si hay dolor.`;
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, two, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(false); // prettier-ignore
+  });
+
+  it('AS-503 seventh clinical round: everything after the line in the note is read, across lines and other medicines', () => {
+    const own = 'Prednisona 20 mg una tableta en la mañana, de uso continuo.';
+    for (const after of [
+      '\nPor 5 días y luego suspender.',
+      '\n   Por 5 días.\n2. Control en una semana.',
+      '\r\nPor 5 días y suspender.',
+      ' Por 5 días, luego 10 mg por 5 días y suspender.',
+      ' Por 5 días (5 tabletas).',
+      ' Total: 10 tabletas por 10 días.',
+      ' Uso a demanda.',
+      ' SOS.',
+      ' P.R.N.',
+      ' Solo cuando tenga dolor.',
+      ' Solo en crisis.',
+      ' Ante dolor intenso.',
+      ' Suspender y acudir a emergencia si presenta sangrado.',
+      ' Consultar si no mejora y suspender.',
+      ' Un ciclo.',
+      ' Omeprazol 20 mg al día. Ambos por 5 días.',
+    ]) {
+      const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, `${own}${after}`, { atcCode: 'H02AB07' }).fields.continuousUse, after).toBe(false); // prettier-ignore
+    }
+    // The same sentence again in another section, with a term after it there.
+    const twice = `## Plan\n${own}\n## Indicaciones\n${own} Por 5 días y luego suspender.`;
+    expect(proposedFields(backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }), null, twice, { atcCode: 'H02AB07' }).fields.continuousUse).toBe(false); // prettier-ignore
+    // Positive control: L13 with a line break before the visit.
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `${levo}\nControl en tres meses.\nAcudir antes de la cita si presenta palpitaciones, nerviosismo o temblor.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 eighth clinical round: a warning stretch never hides a withdrawal; what precedes it in its section and any dose after it count', () => {
+    const own = 'Prednisona 20 mg una tableta en la mañana, de uso continuo.';
+    const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    const marked = (note: string) => proposedFields(line, null, note, { atcCode: 'H02AB07' }).fields.continuousUse; // prettier-ignore
+    for (const after of [
+      'Regresar en 5 días para retirar el corticoide.',
+      'Regresar al completar el tratamiento de 5 días para valorar retiro.',
+      'Acudir a control al terminar los 7 días de tratamiento.',
+      'Posteriormente media tableta en la mañana.',
+      'Completar el tratamiento.',
+      'Fin del tratamiento con la endoscopia.',
+      'Por un trimestre.',
+      'Por 7 noches.',
+    ]) {
+      expect(marked(`## Plan\n${own} ${after}`), after).toBe(false);
+    }
+    for (const before of [
+      'Tratamiento por 10 días:',
+      'Corticoide oral por cinco días.',
+      'Por 5 días;',
+    ]) {
+      // prettier-ignore
+      expect(marked(`## Plan\n${before}\n${own}`), before).toBe(false);
+    }
+    // Positive control: what precedes it in another section does not count,
+    // and L13 keeps its mark with its own plan.
+    expect(marked(`## Enfermedad actual\nDolor desde hace 3 días.\n\n## Plan\n${own}`)).toBe(true); // prettier-ignore
+    const levo = 'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.'; // prettier-ignore
+    expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `## Plan\n${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 «de uso continuo, sin suspender» once a day still marks', () => {
+    const quote = 'Losartán 50 mg al día, de uso continuo, sin suspender.';
+    const line = backed({ drug: 'Losartán', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    expect(proposedFields(line, null, quote, { atcCode: 'C09CA01' }).fields.continuousUse).toBe(true); // prettier-ignore
+  });
+
+  it('AS-503 the affirmative forms still mark: L13 and L03 as the notes wrote them', () => {
+    for (const [drug, quote] of [
+      [
+        'Levotiroxina',
+        'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas con agua antes del desayuno, de forma continua.',
+      ],
+      [
+        'Amlodipina',
+        'Amlodipina 5 mg vía oral, una tableta una vez al día de uso continuo.',
+      ],
+      ['Losartán', 'Losartán 50 mg al día, de uso continuo sin suspender.'],
+    ] as const) {
+      const line = backed({ drug, quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+      expect(proposedFields(line, null, quote).fields.continuousUse, quote).toBe(true); // prettier-ignore
+    }
+  });
+
+  it('AS-503 only the line’s own sentence counts: the next one of the note never marks it (revisión clínica G1)', () => {
+    const own = 'Amoxicilina 500 mg una tableta cada 8 horas.';
+    for (const next of [
+      'Es de uso continuo.',
+      'Losartán de por vida.',
+      'El hipotiroidismo es de tratamiento crónico.',
+    ]) {
+      // prettier-ignore
+      const note = `${own} ${next}`;
+      expect(proposedFields(backed({ quote: own, durationDays: null }), null, note).fields.continuousUse, next).toBe(false); // prettier-ignore
+    }
+  });
+
+  it('AS-503 «Dosis única» is never of continuous use (PR-124)', () => {
+    const quote = 'Albendazol 400 mg dosis única, de uso continuo.';
+    const { fields } = proposedFields(
+      backed({ drug: 'Albendazol', strength: '400 mg', frequency: 'SINGLE_DOSE', durationDays: null, quote }), // prettier-ignore
+      null,
+      quote,
+    );
+
+    expect(fields.continuousUse).toBe(false);
+  });
+
+  it('AS-504 the canonical line carries the mark only when set: a line of days reads as before', () => {
+    const days = { form: 'TABLET', concentration: '500 mg', route: 'ORAL', doseAmount: 1, doseUnit: 'TABLET', frequency: 'EVERY_8_HOURS', frequencyText: null, durationDays: 7, continuousUse: false, quantity: 21 } as const; // prettier-ignore
+
+    expect(canonicalLine('c-1', days)).toBe('c-1 | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS | 7 | 21'); // prettier-ignore
+    expect(canonicalLine('c-1', { ...days, durationDays: null, continuousUse: true, quantity: 90 })).toBe('c-1 | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS |  | 90 | CONTINUOUS_USE'); // prettier-ignore
+  });
+});
+
 describe('what the system fills in, and marks (AS-067, AS-068)', () => {
   it('AS-067 amoxicillin 500 mg every 8 hours for 7 days: 21 tablets, the quantity and the route marked «Nadie lo dijo»', () => {
     const chosen = presentationFor(TABLET_500, { form: 'TABLET', strength: '500 mg' }); // prettier-ignore
@@ -165,6 +633,7 @@ describe('what the system fills in, and marks (AS-067, AS-068)', () => {
       frequency: 'EVERY_8_HOURS',
       frequencyText: null,
       durationDays: 7,
+      continuousUse: false,
       quantity: 21,
     });
     expect(unsaid).toEqual(['route', 'quantity']);
@@ -396,7 +865,7 @@ describe('every field backed by its sentence (AS-063 — clinical review G2)', (
 
   it('AS-063 what the note suspends, already gives or is allergic to is no line', () => {
     const note = [{ key: 'plan', text: 'Se suspende el ibuprofeno 400 mg cada 8 horas. Ya toma metformina 850 mg cada 12 horas. Alérgico a amoxicilina 500 mg.' }]; // prettier-ignore
-    const { kept, dropped } = backedLines({
+    const { kept, dropped, withdrawn, doubtful } = backedLines({
       read: [
         read({ drug: 'ibuprofeno', strength: '400 mg', quote: 'ibuprofeno 400 mg cada 8 horas' }), // prettier-ignore
         read({ drug: 'metformina', strength: '850 mg', quote: 'metformina 850 mg cada 12 horas' }), // prettier-ignore
@@ -406,7 +875,8 @@ describe('every field backed by its sentence (AS-063 — clinical review G2)', (
       sections: note,
       restore: (text) => text,
     });
-    expect([kept.length, dropped]).toEqual([0, 3]);
+    // AS-487. None is a line to add; each is seen as not for prescribing.
+    expect([kept.length, doubtful.length, withdrawn.length, dropped]).toEqual([0, 0, 3, 0]); // prettier-ignore
   });
 
   it('AS-063 a decimal written with a point does not cut the sentence', () => {
@@ -634,5 +1104,894 @@ describe('what was said, matched to the cuadro (AS-393 to AS-395)', () => {
     // A fraction is no strength per volume; nor a «mcg» the unit was not said of.
     expect(choosePresentation(syrups, undefined, { form: 'SYRUP', strength: '160/5' }).strengthDeduced).toBe(false); // prettier-ignore
     expect(choosePresentation([{ form: 'ORAL_SUSPENSION', forms: ['ORAL_SUSPENSION', 'SYRUP'], concentration: '160 mcg/5 mL', route: 'O - Oral' }], undefined, { form: 'SYRUP', strength: '160 en 5' }).strength).toBeNull(); // prettier-ignore
+  });
+});
+
+describe('the warning signs and the advice the note writes (AS-466)', () => {
+  // A synthetic control visit: the plan as the draft writes it.
+  const drug =
+    'Levotiroxina 50 microgramos tabletas, una tableta al día por vía oral en ayunas, sola con agua antes del desayuno, de uso continuo.';
+  const warning =
+    'Acudir antes de la cita si presenta corazón acelerado, nerviosismo, temblor, pérdida de peso inexplicable o reaparición de cansancio fuerte.';
+  const diet = 'Mantener una dieta balanceada.';
+  const plan = `${drug} Control en 3 meses. ${warning} ${diet}`;
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [drug] }); // prettier-ignore
+
+  it('AS-466 proposes the warning signs and the advice as the whole sentences of the note they come from', () => {
+    const proposed = advice({
+      warningSigns: [warning],
+      recommendations: [diet],
+    });
+    expect(proposed).toEqual([
+      { field: 'warningSigns', text: warning, quotes: [{ quote: warning, section: 'planTratamiento' }] }, // prettier-ignore
+      { field: 'recommendations', text: diet, quotes: [{ quote: diet, section: 'planTratamiento' }] }, // prettier-ignore
+    ]);
+  });
+
+  it('AS-466 a warning sign the model cut short is proposed whole: never «…corazón acelerado» alone (revisión clínica)', () => {
+    const [proposed] = advice({ warningSigns: ['Acudir antes de la cita si presenta corazón acelerado'], recommendations: [] }); // prettier-ignore
+    expect(proposed!.text).toBe(warning);
+    expect(proposed!.quotes).toEqual([{ quote: warning, section: 'planTratamiento' }]); // prettier-ignore
+  });
+
+  it('AS-466 how to take the medicine, already in its line, is not advice (revisión clínica, duda 1)', () => {
+    expect(advice({ warningSigns: [], recommendations: ['sola con agua antes del desayuno'] })).toEqual([]); // prettier-ignore
+    // Control: the same phrase with no line that says it is advice.
+    const alone = backedAdvice({ read: { warningSigns: [], recommendations: ['Mantener una dieta balanceada'] }, cleared: plan, sections, restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(alone.map((each) => each.text)).toEqual([diet]);
+  });
+
+  it('AS-466 a phrase the note does not write, or nothing at all, proposes nothing: the field stays empty', () => {
+    expect(advice({ warningSigns: ['Acudir a emergencias si tiene dolor de pecho.'], recommendations: ['Caminar 30 minutos al día.'] })).toEqual([]); // prettier-ignore
+    expect(advice({ warningSigns: [], recommendations: [] })).toEqual([]);
+    const mixed = advice({ warningSigns: [], recommendations: ['Caminar 30 minutos al día.', diet] }); // prettier-ignore
+    expect(mixed.map((each) => each.text)).toEqual([diet]);
+  });
+
+  it('AS-466 the same sentence is not proposed twice, nor as advice when it is already a warning sign', () => {
+    const cut = 'Acudir antes de la cita si presenta corazón acelerado';
+    const proposed = advice({ warningSigns: [cut, warning], recommendations: [cut] }); // prettier-ignore
+    expect(proposed).toHaveLength(1);
+    expect(proposed[0]!.field).toBe('warningSigns');
+    expect(proposed[0]!.quotes).toHaveLength(1);
+  });
+});
+
+describe('the warning signs and the advice, second review (AS-466)', () => {
+  const read = (sections: { key: string; text: string }[], warningSigns: string[], recommendations: string[], lineSentences: string[] = []) => // prettier-ignore
+    backedAdvice({ read: { warningSigns, recommendations }, cleared: sections.map((each) => each.text).join('\n'), sections, restore: (t) => t, lineSentences }); // prettier-ignore
+
+  it('AS-466 the sentence is the plan’s, never the history’s that says the same words first', () => {
+    const plan =
+      'Acudir a emergencias si presenta fiebre de 39 grados que no cede con paracetamol.';
+    const [proposed] = read(
+      [
+        {
+          key: 'enfermedadActual',
+          text: 'Presenta fiebre de 39 grados desde ayer, con tos seca.',
+        },
+        { key: 'planTratamiento', text: plan },
+      ],
+      ['fiebre de 39 grados'],
+      [],
+    );
+    expect(proposed).toEqual({ field: 'warningSigns', text: plan, quotes: [{ quote: plan, section: 'planTratamiento' }] }); // prettier-ignore
+  });
+
+  it('AS-466 advice said in the sentence of a medicine is not lost: its own stretch is proposed; how to take it is not', () => {
+    const drug =
+      'Paracetamol 500 mg, una tableta cada 8 horas por 3 días, en ayunas, reposo relativo y abundantes líquidos.';
+    const sections = [{ key: 'planTratamiento', text: drug }];
+    const [proposed] = read(
+      sections,
+      [],
+      ['reposo relativo y abundantes líquidos'],
+      [drug],
+    );
+    expect(proposed).toMatchObject({ field: 'recommendations', text: 'Reposo relativo y abundantes líquidos.' }); // prettier-ignore
+    expect(read(sections, [], ['en ayunas'], [drug])).toEqual([]);
+  });
+
+  it('AS-466 warning signs copied as a block of sentences propose each sentence of the plan', () => {
+    const first = 'Acudir si la fiebre dura más de tres días.';
+    const second = 'Acudir si aparece dificultad para respirar.';
+    const [proposed] = read([{ key: 'planTratamiento', text: `Reposo. ${first} ${second}` }], [`${first} ${second}`], []); // prettier-ignore
+    expect(proposed!.quotes.map((each) => each.quote)).toEqual([first, second]);
+    expect(proposed!.text).toBe(`${first} ${second}`);
+  });
+});
+
+describe('the advice said with a medicine, third review (AS-466)', () => {
+  const advice = (sentence: string, phrase: string) =>
+    backedAdvice({ read: { warningSigns: [], recommendations: [phrase] }, cleared: sentence, sections: [{ key: 'planTratamiento', text: sentence }], restore: (t) => t, lineSentences: [sentence] }); // prettier-ignore
+
+  it('AS-466 the stretch is the advice’s own clause, never the medicine’s nor a dose', () => {
+    expect(advice('Naproxeno 550 mg cada 12 horas por 5 días, no cargar peso.', 'no cargar peso')[0]?.text).toBe('No cargar peso.'); // prettier-ignore
+    expect(advice('Loratadina 10 mg cada día para evitar la picazón, evitar el polvo y los ácaros', 'evitar el polvo y los ácaros')[0]?.text).toBe('Evitar el polvo y los ácaros.'); // prettier-ignore
+    // Control: the advice that only lives in the medicine's clause is not proposed.
+    expect(advice('Loratadina 10 mg cada día para evitar la picazón.', 'evitar la picazón')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('the template’s own sections of indications (AS-466)', () => {
+  it('AS-466 an extra section titled «Signos de alarma» or «Recomendaciones» is read; another extra section is not', () => {
+    const warning = 'Acudir si la fiebre dura más de tres días.';
+    const read = (label: string) =>
+      backedAdvice({ read: { warningSigns: [warning], recommendations: [] }, cleared: warning, sections: [{ key: 'extra1', label, text: warning }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(read('Signos de alarma')).toHaveLength(1);
+    expect(read('Recomendaciones al alta')).toHaveLength(1);
+    expect(read('Indicaciones')).toHaveLength(1);
+    // Control: an extra section of history is not where the receta reads.
+    expect(read('Antecedentes gineco-obstétricos')).toEqual([]);
+  });
+});
+
+describe('a dose is not advice, in any section (AS-466, cuarta revisión)', () => {
+  it('AS-466 «Tomar 20 gotas de paracetamol» is not proposed as advice; «reposo por 3 días» is', () => {
+    const read = (text: string, label = 'Plan') =>
+      backedAdvice({ read: { warningSigns: [], recommendations: [text] }, cleared: text, sections: [{ key: 'extra1', label, text }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(read('Tomar 20 gotas de paracetamol.')).toEqual([]);
+    expect(read('Dar una cucharada de jarabe en la noche.', 'Indicaciones')).toEqual([]); // prettier-ignore
+    // Control: a duration of rest is advice.
+    expect(read('Reposo por 3 días.')).toHaveLength(1);
+  });
+});
+
+describe('a line quoted with more than its sentence (AS-476)', () => {
+  // The plan of the test consultation of 22-10-2026, invented patient.
+  const PLAN = [
+    {
+      key: 'planTratamiento',
+      text: 'Impresión diagnóstica: hipotiroidismo estable. Levotiroxina 50 mcg tabletas, una tableta al día por vía oral en ayunas, tomada sola con agua antes del desayuno. Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.',
+    },
+  ];
+  const levothyroxine = (quote: string, overrides: Partial<ReadLine> = {}) =>
+    read({ drug: 'Levotiroxina', strength: '50 mcg', form: 'TABLET', doseAmount: 1, doseUnit: 'TABLET', route: 'ORAL', frequency: 'ONCE_DAILY', durationDays: null, instructions: null, quote, ...overrides }); // prettier-ignore
+
+  it('AS-476 a quote of two sentences is believed by the sentence that names the medicine, every field backed by it', () => {
+    const { kept, dropped } = backedLines({
+      read: [levothyroxine('Levotiroxina 50 mcg tabletas, una tableta al día por vía oral en ayunas, tomada sola con agua antes del desayuno. Tratamiento continuo sin suspender.')], // prettier-ignore
+      cleared: PLAN[0]!.text,
+      sections: PLAN,
+      restore: (text) => text,
+    });
+
+    expect(dropped).toBe(0);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      drug: 'Levotiroxina',
+      strength: '50 mcg',
+      doseAmount: 1,
+      frequency: 'ONCE_DAILY',
+      quote: 'Levotiroxina 50 mcg tabletas, una tableta al día por vía oral en ayunas, tomada sola con agua antes del desayuno.', // prettier-ignore
+      section: 'planTratamiento',
+    });
+  });
+
+  it('AS-476 «sin suspender» and «no la suspenda» say to keep taking it, not that it is stopped; «suspender» alone still denies', () => {
+    const plan = (text: string) => [{ key: 'planTratamiento', text }];
+    const kept = (text: string, quote: string) =>
+      backedLines({ read: [levothyroxine(quote)], cleared: text, sections: plan(text), restore: (t) => t }).kept; // prettier-ignore
+
+    expect(kept('Continuar sin suspender levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toHaveLength(1); // prettier-ignore
+    expect(kept('No la suspenda: levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toHaveLength(1); // prettier-ignore
+    // Controls: stopped, or not given, is still no line.
+    expect(kept('Suspender levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toEqual([]); // prettier-ignore
+    expect(kept('No dar levotiroxina 50 mcg, una tableta al día.', 'levotiroxina 50 mcg, una tableta al día')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-476 a quote whose sentences none names the medicine, or that are not in the note, backs nothing', () => {
+    const { kept } = backedLines({
+      read: [
+        levothyroxine('Tratamiento continuo sin suspender. Se solicita examen de sangre TSH de control previo a la cita.'), // prettier-ignore
+        levothyroxine('Levotiroxina 25 mcg al día. Tratamiento continuo sin suspender.'), // prettier-ignore
+      ],
+      cleared: `${PLAN[0]!.text} Levotiroxina 25 mcg al día. Tratamiento continuo sin suspender.`,
+      sections: PLAN,
+      restore: (text) => text,
+    });
+
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('what is not advice: orders, certificates and the next visit (AS-484)', () => {
+  // From the validation with the guiones of the kit (23-10-2026).
+  const sentences = {
+    exams: 'Solicita examen de sangre de TCH de control.',
+    beforeVisit: 'Realizar el examen de TCH unos días antes de la cita.',
+    control: 'Control en 3 meses con el resultado de TCH.',
+    controlIf: 'Control médico si persiste la fiebre en 48 horas.',
+    controlIn: 'Control en dos semanas si no presenta mejoría.',
+    certificate: 'Certificado de reposo médico por 2 días.',
+    diet: 'Dieta sin azúcar ni harinas.',
+    selfCheck: 'Continuar el control de la presión arterial en casa y registrar los valores.', // prettier-ignore
+    warning: 'Acudir antes si presenta corazón acelerado o temblor.',
+  };
+  const plan = Object.values(sentences).join(' ');
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [] }); // prettier-ignore
+
+  it('AS-484 an exam asked for, a certificate or the next visit is never a recommendation; a measure the patient takes is', () => {
+    const [recommended] = advice({ warningSigns: [], recommendations: Object.values(sentences) }); // prettier-ignore
+    expect(recommended!.quotes.map((each) => each.quote)).toEqual([sentences.diet, sentences.selfCheck, sentences.warning]); // prettier-ignore
+  });
+
+  it('AS-484 warning signs are never filtered, whatever they name (rondas 3 y 4)', () => {
+    const [warnings] = advice({ warningSigns: [sentences.exams, sentences.control, sentences.certificate, sentences.controlIf, sentences.controlIn, sentences.warning], recommendations: [] }); // prettier-ignore
+    // Rondas 3 y 4: warning signs are not filtered —every rule lost a real one.
+    expect(warnings!.quotes).toHaveLength(6);
+  });
+});
+
+describe('what is not advice, without losing a warning sign (AS-484, revisión clínica G1)', () => {
+  const sentences = {
+    attention:
+      'Solicitar atención médica inmediata si presenta dificultad para respirar.',
+    mixed:
+      'Se solicita TSH y acudir a emergencia si presenta palpitaciones o dolor de pecho.',
+    dontWait:
+      'Ante sangrado abundante o desmayo acudir a emergencia, no esperar a la próxima cita.',
+    inCase:
+      'Acudir a control en caso de fiebre mayor a 39 grados o rigidez de nuca.',
+    atHome: 'Llevar un control en casa de la presión arterial cada mañana.',
+    nextVisit: 'Control en un mes con los resultados.',
+  };
+  const plan = Object.values(sentences).join(' ');
+  const sections = [{ key: 'planTratamiento', text: plan }];
+  const advice = (read: { warningSigns: string[]; recommendations: string[] }) =>
+    backedAdvice({ read, cleared: plan, sections, restore: (t) => t, lineSentences: [] }); // prettier-ignore
+
+  it('AS-484 a warning sign with its condition is kept, whatever else the sentence says', () => {
+    const [warnings] = advice({ warningSigns: [sentences.attention, sentences.mixed, sentences.dontWait, sentences.inCase, sentences.nextVisit], recommendations: [] }); // prettier-ignore
+    expect(warnings!.quotes).toHaveLength(5);
+  });
+
+  it('AS-484 the patient’s own control at home stays a recommendation; the next visit does not', () => {
+    const [recommended] = advice({ warningSigns: [], recommendations: [sentences.atHome, sentences.nextVisit] }); // prettier-ignore
+    expect(recommended!.quotes.map((each) => each.quote)).toEqual([sentences.atHome]); // prettier-ignore
+  });
+});
+
+describe('a medicine the same copy takes back (AS-476, revisión clínica G2)', () => {
+  const ibuprofen = (quote: string) =>
+    read({ drug: 'Ibuprofeno', strength: '400 mg', form: 'TABLET', doseAmount: 1, doseUnit: 'TABLET', frequency: null, durationDays: null, quote }); // prettier-ignore
+  const kept = (text: string, quote: string) =>
+    backedLines({ read: [ibuprofen(quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 a sentence of the copy that withdraws the medicine drops it, and so does a denial inside its own sentence', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg, una tableta. Mejor no, suspender el ibuprofeno por la gastritis.',
+      'Ibuprofeno 400 mg, una tableta. No, el ibuprofeno no se lo doy por la gastritis.',
+      'Se suspende ibuprofeno 400 mg, una tableta, por la gastritis.',
+      'No dar ibuprofeno 400 mg, una tableta.',
+    ]) {
+      expect(kept(text, text), text).toEqual([]);
+    }
+    // Control: the same line, prescribed.
+    expect(kept('Ibuprofeno 400 mg, una tableta. Tomar con comida.', 'Ibuprofeno 400 mg, una tableta. Tomar con comida.')).toHaveLength(1); // prettier-ignore
+    // Ronda 3: any negative word in another sentence of the copy drops it, as
+    // main did with every copy of two sentences —also a dose limit.
+    expect(kept('Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.', 'Ibuprofeno 400 mg, una tableta cada 8 horas si hay dolor. No administrar ibuprofeno más seguido que cada 8 horas.')).toEqual([]); // prettier-ignore
+    // M2: «no suspenda ni tome» still denies what follows.
+    expect(kept('No suspenda ni tome ibuprofeno 400 mg, una tableta.', 'ibuprofeno 400 mg, una tableta')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('ronda 2 de la revisión clínica (AS-476, AS-484)', () => {
+  const line = (drug: string, quote: string, overrides: Partial<ReadLine> = {}) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote, ...overrides }); // prettier-ignore
+  const kept = (text: string, drug: string, quote = text) =>
+    backedLines({ read: [line(drug, quote)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 a withdrawal in the copy drops the line, with a figure, «sí», «ante» or only a pronoun; a dose limit and a real condition do not', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg cada 8 horas. Suspender el ibuprofeno de 400 mg.',
+      'Ibuprofeno 400 mg cada 8 horas. Suspender el ibuprofeno desde hoy, tiene gastritis hace 2 semanas.',
+      'Ibuprofeno 400 mg cada 8 horas. Mejor no, suspender el ibuprofeno, sí, por la gastritis.',
+      'Ibuprofeno 400 mg cada 8 horas. No dar ibuprofeno ante la gastritis.',
+      'Ibuprofeno 400 mg cada 8 horas. Mejor no, lo suspendemos por la gastritis.',
+    ]) {
+      expect(kept(text, 'Ibuprofeno'), text).toEqual([]);
+    }
+    expect(kept('Ibuprofeno 400 mg cada 8 horas. Tomar con comida.', 'Ibuprofeno')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-476 «no olvide», «no deje», «sin falta», «nunca suspender» keep the medicine; a denial of another clause drops it (ronda final)', () => {
+    for (const [text, drug] of [
+      [
+        'No olvide tomar amoxicilina 500 mg cada 8 horas por 7 días.',
+        'Amoxicilina',
+      ],
+      ['No deje la metformina 850 mg cada 12 horas.', 'Metformina'],
+      ['Sin falta metformina 850 mg cada 12 horas.', 'Metformina'],
+    ] as const) {
+      expect(kept(text, drug), text).toHaveLength(1);
+    }
+    // Ronda final (G2): any word of denial in the sentence drops it, though it
+    // is of another clause —conservative: the physician writes these.
+    for (const [text, drug] of [
+      ['Si no mejora, paracetamol 500 mg cada 8 horas.', 'Paracetamol'],
+      ['Suspender ibuprofeno, paracetamol 500 mg cada 8 horas.', 'Paracetamol'],
+      [
+        'Por alergia a penicilina, azitromicina 500 mg al día por 3 días.',
+        'Azitromicina',
+      ],
+    ] as const) {
+      expect(kept(text, drug), text).toEqual([]);
+    }
+    for (const second of [
+      'Nunca suspender la levotiroxina.',
+      'No se debe suspender la levotiroxina.',
+      'No olvidar la levotiroxina.',
+    ]) {
+      const text = `Levotiroxina 50 mcg, una tableta al día. ${second}`;
+      expect(kept(text, 'Levotiroxina'), text).toHaveLength(1);
+    }
+  });
+
+  it('AS-484 a warning that says to come or go to the emergency is kept, whatever visit or exam it names', () => {
+    const sentences = [
+      'Acudir de inmediato por dificultad para respirar, no espere hasta la próxima cita.',
+      'Acudir a emergencia por sangrado abundante, sin esperar el control en 3 días.',
+      'Acudir a emergencia con fiebre mayor a 39 grados o rigidez de nuca, no esperar al control en 3 días.',
+      'Acudir al laboratorio de emergencia del hospital con dolor de pecho.',
+    ];
+    const plan = sentences.join(' ');
+    const [warnings] = backedAdvice({ read: { warningSigns: sentences, recommendations: [] }, cleared: plan, sections: [{ key: 'planTratamiento', text: plan }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual(sentences);
+  });
+});
+
+describe('ronda 3 de la revisión clínica (AS-476, AS-484)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const kept = (text: string, drug = 'Ibuprofeno') =>
+    backedLines({ read: [line(drug, text)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 withdrawn in its own sentence, before or right after its name, is not proposed', () => {
+    for (const text of [
+      'Suspender: ibuprofeno 400 mg cada 8 horas.',
+      'Vamos a suspender, eh, el ibuprofeno 400 mg cada 8 horas.',
+      'No, ibuprofeno no.',
+      'Por la gastritis no, ibuprofeno 400 mg no.',
+    ]) {
+      expect(kept(text), text).toEqual([]);
+    }
+  });
+
+  it('AS-476 any withdrawal word in another sentence of the copy drops it', () => {
+    for (const second of [
+      'Mejor dejamos el ibuprofeno.',
+      'Suspendemos el ibuprofeno porque si sigue así le daña el riñón.',
+      'Suspender el ibuprofeno, no más de 3 días con dolor.',
+      'Ese no, por la gastritis.',
+    ]) {
+      const text = `Ibuprofeno 400 mg cada 8 horas. ${second}`;
+      expect(kept(text), text).toEqual([]);
+    }
+  });
+
+  it('AS-484 a warning that names the next visit is kept, and so is the visit itself (rondas 3 y 4)', () => {
+    const warning = 'Con fiebre o rigidez de nuca, no espere al control en 3 días, venga al hospital.'; // prettier-ignore
+    const visit = 'Control en 3 meses con el resultado.';
+    const plan = `${warning} ${visit}`;
+    const [warnings] = backedAdvice({ read: { warningSigns: [warning, visit], recommendations: [] }, cleared: plan, sections: [{ key: 'planTratamiento', text: plan }], restore: (t) => t, lineSentences: [] }); // prettier-ignore
+    expect(warnings!.quotes.map((each) => each.quote)).toEqual([
+      warning,
+      visit,
+    ]);
+  });
+});
+
+describe('ronda final de la revisión clínica (AS-476)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const kept = (text: string, drug: string) =>
+    backedLines({ read: [line(drug, text)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept; // prettier-ignore
+
+  it('AS-476 G1 another sentence of the copy is believed only when it is WHOLE one of the closed list, with no other medicine, figure or condition', () => {
+    for (const [text, drug] of [
+      ['Ibuprofeno 400 mg cada 8 horas. Tomar solo paracetamol.', 'Ibuprofeno'],
+      [
+        'Ibuprofeno 400 mg cada 8 horas. Tomar con paracetamol en vez.',
+        'Ibuprofeno',
+      ],
+      ['Metformina 500 mg cada 8 horas. Tomar cada 12 horas.', 'Metformina'],
+      [
+        'Paracetamol 500 mg cada 8 horas. Tomar en caso de fiebre.',
+        'Paracetamol',
+      ],
+    ] as const) {
+      expect(kept(text, drug), text).toEqual([]);
+    }
+    for (const [text, drug] of [
+      [
+        'Levotiroxina 50 mcg tabletas, una tableta al día. Tratamiento continuo sin suspender.',
+        'Levotiroxina',
+      ],
+      ['Ibuprofeno 400 mg cada 8 horas. Tomar con comida.', 'Ibuprofeno'],
+      [
+        'Levotiroxina 50 mcg, una tableta al día. No olvidar la levotiroxina.',
+        'Levotiroxina',
+      ],
+    ] as const) {
+      expect(kept(text, drug), text).toHaveLength(1);
+    }
+  });
+
+  it('AS-476 G2 a line whose own sentence says anything of withdrawal or denial is not proposed', () => {
+    for (const text of [
+      'Ibuprofeno: se suspende.',
+      'Ibuprofeno 400 mg cada 8 horas, pero lo suspendemos.',
+      'Ibuprofeno 400 mg cada 8 horas, contraindicado.',
+      'Ibuprofeno 400 mg cada 8 horas, por la gastritis no.',
+    ]) {
+      expect(kept(text, 'Ibuprofeno'), text).toEqual([]);
+    }
+    // Control: «sin falta», «no la suspenda» keep it.
+    expect(kept('Metformina 850 mg cada 12 horas sin falta.', 'Metformina')).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('lo que no es seguro se propone en ámbar, lo retirado se ve (AS-486 a AS-489, D-293)', () => {
+  const line = (drug: string, quote: string, overrides: Partial<ReadLine> = {}) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote, ...overrides }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-486 a word one letter from a medicine of the cuadro is near it; a medicine said right, or two letters away, is not', () => {
+    expect(oneLetterApart('legotiroxina', 'levotiroxina')).toBe(true);
+    expect(oneLetterApart('Amoxicilna', 'amoxicilina')).toBe(true);
+    expect(oneLetterApart('paracetamol', 'paracetamol')).toBe(false);
+    expect(oneLetterApart('legotiroxna', 'levotiroxina')).toBe(false);
+    const cuadro = [{ display: 'Levotiroxina sódica' }, { display: 'Liotironina' }, { display: 'Metimazol' }]; // prettier-ignore
+    expect(nearNames('legotiroxina', cuadro)).toEqual([{ display: 'Levotiroxina sódica' }]); // prettier-ignore
+    // «metamizol» is two letters from «metimazol» (revisión clínica del 12-10-2026).
+    expect(nearNames('metamizol', cuadro)).toEqual([]);
+    // A look-alike is never offered by nearness (revisión clínica C4).
+    expect(nearNames('Metimasol', cuadro)).toEqual([]);
+    expect(nearNames('ibuprofeno', cuadro)).toEqual([]);
+  });
+
+  it('AS-486 the model that «corrects» the word of the note is read by the word the note says, in ámbar, every field backed by the sentence and the units left as said', () => {
+    const text = 'Impresión diagnóstica: hipotiroidismo estable. Legotiroxina de 50 gramos, una tableta al día, en ayunas, todos los días de forma continua, tomada sola con agua antes del desayuno.'; // prettier-ignore
+    const quote = 'Legotiroxina de 50 gramos, una tableta al día, en ayunas, todos los días de forma continua, tomada sola con agua antes del desayuno.'; // prettier-ignore
+    const fields = { strength: '50 gramos', doseAmount: 1, doseUnit: 'TABLET', frequency: 'ONCE_DAILY' } as const; // prettier-ignore
+    // As the note says it: the line is the rule's; the cuadro decides (service).
+    const asSaid = reading(text, [line('Legotiroxina', quote, fields)]);
+    expect(asSaid.kept[0]).toMatchObject({ ...fields, drug: 'Legotiroxina', quote }); // prettier-ignore
+    // The model's own name is not the note's: never believed as said.
+    const renamed = reading(text, [line('Levotiroxina', quote, fields)]);
+    expect(renamed.kept).toEqual([]);
+    expect(renamed.withdrawn).toEqual([]);
+    expect(renamed.dropped).toBe(0);
+    expect(renamed.doubtful[0]).toMatchObject({ ...fields, drug: 'Legotiroxina', quote, reason: 'misheard', heard: 'Legotiroxina' }); // prettier-ignore
+  });
+
+  it('AS-487 a line the conservative rule refused is proposed in ámbar with its reason, by the sentence that names it', () => {
+    const cases: [string, string, string, string | null][] = [
+      ['Paracetamol 500 mg cada 8 horas si no cede la fiebre.', 'Paracetamol', 'negative-in-sentence', null],
+      ['Si no mejora, paracetamol 500 mg cada 8 horas.', 'Paracetamol', 'negative-in-sentence', null],
+      ['Paracetamol 500 mg cada 8 horas, no más de 4 tabletas al día.', 'Paracetamol', 'negative-in-sentence', null],
+      ['Loratadina 10 mg en la noche, evitar conducir.', 'Loratadina', 'negative-in-sentence', null],
+      ['Continuar con losartán 50 mg.', 'Losartán', 'keep-taking', null],
+      ['Levotiroxina 50 mcg en ayunas. Control de TSH en 6 semanas.', 'Levotiroxina', 'copied-with-more', 'Control de TSH en 6 semanas.'],
+    ]; // prettier-ignore
+    for (const [text, drug, reason, after] of cases) {
+      const result = reading(text, [line(drug, text)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.withdrawn, text).toEqual([]);
+      expect(result.doubtful, text).toHaveLength(1);
+      expect(result.doubtful[0], text).toMatchObject({ reason, after, section: 'planTratamiento' }); // prettier-ignore
+    }
+  });
+
+  it('AS-487 what the note withdraws, denies or only mentions is not for prescribing: never a line to add, always seen with its sentence', () => {
+    for (const text of [
+      'Se suspende ibuprofeno 400 mg, una tableta, por la gastritis.',
+      'No dar ibuprofeno 400 mg, una tableta.',
+      'Suspender: ibuprofeno 400 mg cada 8 horas.',
+      'No, ibuprofeno no.',
+      'Ibuprofeno: se suspende.',
+      'Ibuprofeno 400 mg cada 8 horas, pero lo suspendemos.',
+      'Ibuprofeno 400 mg cada 8 horas, contraindicado.',
+      'Ibuprofeno 400 mg cada 8 horas, por la gastritis no.',
+      'Ibuprofeno 400 mg cada 8 horas, no por ahora.',
+      'Evitar el ibuprofeno 400 mg por la gastritis.',
+      'Paciente toma ibuprofeno 400 mg cada 8 horas.',
+      'Ibuprofeno 400 mg cada 8 horas. Mejor no, lo suspendemos por la gastritis.',
+      'Ibuprofeno 400 mg, una tableta. No, el ibuprofeno no se lo doy por la gastritis.',
+      'Suspender ibuprofeno, paracetamol 500 mg cada 8 horas.',
+    ]) {
+      const result = reading(text, [line('Ibuprofeno', text)]);
+      expect(result.kept, text).toEqual([]);
+      expect(result.doubtful, text).toEqual([]);
+      expect(result.withdrawn, text).toHaveLength(1);
+      expect(result.withdrawn[0]!.heard.toLowerCase(), text).toBe('ibuprofeno');
+    }
+    // A medicine the model says the note only mentions, though no rule sees why.
+    const mentioned = reading('Antecedentes de hipertensión con losartán 50 mg al día.', [line('Losartán', 'losartán 50 mg al día', { mentionedOnly: true })]); // prettier-ignore
+    expect(mentioned.withdrawn).toHaveLength(1);
+    expect(mentioned.kept).toEqual([]);
+    // Control: the same medicine prescribed, kept.
+    expect(reading('Ibuprofeno 400 mg cada 8 horas por 3 días.', [line('Ibuprofeno', 'Ibuprofeno 400 mg cada 8 horas por 3 días.')]).kept).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-488 the next sentence that names the medicine with something negative makes it ámbar «Se dijo después»; one that withdraws it makes it not for prescribing', () => {
+    const plan = (second: string) =>
+      `Ibuprofeno 400 mg cada 8 horas por 3 días. ${second}`;
+    const only = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Mejor no, suspender el ibuprofeno por la gastritis.',
+      'Ibuprofeno contraindicado por la gastritis.',
+      'Mejor no, lo suspendemos.',
+    ]) {
+      const result = reading(plan(second), [line('Ibuprofeno', only)]);
+      expect(result.kept, second).toEqual([]);
+      expect(result.doubtful, second).toEqual([]);
+      expect(result.withdrawn[0], second).toMatchObject({ quote: only, after: second }); // prettier-ignore
+    }
+    for (const second of [
+      'Si hay dolor de estómago, cambiamos a paracetamol.',
+      'Tome el ibuprofeno sin exceder los 3 días.',
+      // Tercera ronda (G1): a withdrawal on a condition is ámbar.
+      'No dar el ibuprofeno si hay dolor de estómago.',
+    ]) {
+      const result = reading(plan(second), [line('Ibuprofeno', only)]);
+      expect(result.kept, second).toEqual([]);
+      expect(result.doubtful[0], second).toMatchObject({ reason: 'said-after', quote: only, after: second }); // prettier-ignore
+    }
+    // Control: a next sentence of something else leaves it as it was.
+    expect(reading(plan('Tomar abundantes líquidos.'), [line('Ibuprofeno', only)]).kept).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('lo que enseñó la validación con los guiones (AS-487, AS-488, 24-10-2026)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+
+  it('AS-487 a dose limit said of the medicine («no administrar … más seguido que cada 6 horas») is ámbar, never not for prescribing (L08 con ruido)', () => {
+    const text = 'Paracetamol 160 mg en 5 ml jarabe, 8 ml vía oral cada 6 horas si tiene fiebre o dolor. No administrar paracetamol más seguido que cada 6 horas.'; // prettier-ignore
+    const result = reading(text, [line('Paracetamol', text)]);
+    expect(result.withdrawn).toEqual([]);
+    expect(['said-after', 'copied-with-more']).toContain(result.doubtful[0]!.reason); // prettier-ignore
+    // Control: «No administrar paracetamol.» is still not for prescribing.
+    const stopped =
+      'Paracetamol 500 mg cada 8 horas. No administrar paracetamol.';
+    expect(reading(stopped, [line('Paracetamol', stopped)]).withdrawn).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-488 the next sentence that speaks of another medicine of the reading is not said of this one (L12)', () => {
+    const text = 'Paracetamol 500 mg cada 8 horas por 3 días. Loratadina 10 mg, una tableta al día por 5 días. Tomar el paracetamol con alimentos y evitar productos antigripales de venta libre.'; // prettier-ignore
+    const result = reading(text, [line('Paracetamol', 'Paracetamol 500 mg cada 8 horas por 3 días.'), line('Loratadina', 'Loratadina 10 mg, una tableta al día por 5 días.')]); // prettier-ignore
+    expect(result.kept.map((each) => each.drug)).toEqual(['Paracetamol', 'Loratadina']); // prettier-ignore
+    // Advice to avoid something is no change of treatment (L08, L10).
+    const advice = 'Paracetamol 160 mg en 5 ml jarabe, 8 ml cada 6 horas si tiene fiebre. Se indica ingesta abundante de líquidos y evitar el abrigo excesivo durante la fiebre.'; // prettier-ignore
+    expect(reading(advice, [line('Paracetamol', 'Paracetamol 160 mg en 5 ml jarabe, 8 ml cada 6 horas si tiene fiebre.')]).kept).toHaveLength(1); // prettier-ignore
+    // Control: a change said without naming another medicine still makes it ámbar.
+    const alone = 'Loratadina 10 mg, una tableta al día por 5 días. Si no mejora, cambiamos de tratamiento.'; // prettier-ignore
+    expect(reading(alone, [line('Loratadina', 'Loratadina 10 mg, una tableta al día por 5 días.')]).doubtful[0]).toMatchObject({ reason: 'said-after' }); // prettier-ignore
+  });
+});
+
+describe('revisión clínica del 24-10-2026 (AS-487, AS-488)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+  const where = (result: ReturnType<typeof reading>, heard: string) =>
+    result.kept.some((each) => foldIt(each.drug) === heard) ? 'kept' : result.withdrawn.some((each) => foldIt(each.heard) === heard) ? 'withdrawn' : result.doubtful.some((each) => foldIt(each.heard) === heard) ? 'doubtful' : 'dropped'; // prettier-ignore
+  const foldIt = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+
+  it('AS-488 C1 a withdrawal said with the replacement leaves the first in ámbar and never hides the replacement', () => {
+    for (const [first, second, firstDrug, secondDrug] of [
+      [
+        'Ibuprofeno 400 mg cada 8 horas.',
+        'Mejor no, paracetamol 500 mg cada 8 horas.',
+        'ibuprofeno',
+        'paracetamol',
+      ],
+      [
+        'Ibuprofeno 400 mg cada 8 horas.',
+        'No, cambiamos a paracetamol 500 mg cada 8 horas.',
+        'ibuprofeno',
+        'paracetamol',
+      ],
+      [
+        'Amoxicilina 500 mg cada 8 horas.',
+        'Es alérgica, azitromicina 500 mg al día.',
+        'amoxicilina',
+        'azitromicina',
+      ],
+    ] as const) {
+      const text = `${first} ${second}`;
+      const result = reading(text, [
+        line(firstDrug, first),
+        line(secondDrug, second),
+      ]);
+      expect(where(result, firstDrug), text).not.toBe('kept');
+      expect(where(result, secondDrug), text).toBe('doubtful');
+    }
+  });
+
+  it('AS-487 C2 what the physician says to avoid, or «sin», is not for prescribing', () => {
+    for (const text of [
+      'Evitar ibuprofeno 400 mg por la gastritis.',
+      'Evite ibuprofeno 400 mg cada 8 horas.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar su uso por la gastritis.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar ese medicamento.',
+      'Ibuprofeno 400 mg cada 8 horas, evitar AINES.',
+      'Sin ibuprofeno 400 mg.',
+      'No dar ibuprofeno, ni más seguido que cada 8 horas.',
+      'Le quito el ibuprofeno 400 mg.',
+      'Descontinuar ibuprofeno 400 mg cada 8 horas.',
+      'No dar, por la gastritis, ibuprofeno 400 mg.',
+    ]) {
+      expect(where(reading(text, [line('ibuprofeno', text)]), 'ibuprofeno'), text).toBe('withdrawn'); // prettier-ignore
+    }
+    const plan = 'Sin ibuprofeno por ahora, paracetamol 500 mg cada 8 horas.';
+    expect(where(reading(plan, [line('paracetamol', plan)]), 'paracetamol')).toBe('doubtful'); // prettier-ignore
+  });
+
+  it('AS-488 C3 the next sentence that may change the treatment, in any words, never leaves the line sure', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Quita el ibuprofeno.',
+      'Quítalo, es alérgico.',
+      'Bórralo.',
+      'Anula eso.',
+      'Olvídalo.',
+      'Corrijo: paracetamol 500 mg.',
+      'Perdón, me equivoqué.',
+      'En lugar del ibuprofeno, paracetamol.',
+      'No, no, no.',
+      'Ah no, espera, tiene gastritis.',
+      'Está embarazada, así que no.',
+      'Ah, pero es alérgica a los AINES.',
+    ]) {
+      const text = `${first} ${second}`;
+      expect(where(reading(text, [line('ibuprofeno', first)]), 'ibuprofeno'), text).not.toBe('kept'); // prettier-ignore
+    }
+    const later = 'Warfarina 5 mg al día. Paracetamol 500 mg cada 8 horas. Mejor no la warfarina.'; // prettier-ignore
+    expect(where(reading(later, [line('warfarina', 'Warfarina 5 mg al día.')]), 'warfarina')).toBe('withdrawn'); // prettier-ignore
+  });
+
+  it('AS-487 G3 what was used before, given elsewhere or changed is never sure in its own sentence', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg, lo cambiamos por paracetamol.',
+      'Usaba ibuprofeno 400 mg cada 8 horas.',
+      'Se automedicó con ibuprofeno 400 mg.',
+      'Le recetaron ibuprofeno 400 mg en otra clínica.',
+      'Le dio ronchas el ibuprofeno 400 mg.',
+    ]) {
+      expect(where(reading(text, [line('ibuprofeno', text)]), 'ibuprofeno'), text).not.toBe('kept'); // prettier-ignore
+    }
+    // Control: said as prescribed, it stays sure.
+    expect(where(reading('Ibuprofeno 400 mg cada 8 horas por 3 días.', [line('ibuprofeno', 'Ibuprofeno 400 mg cada 8 horas por 3 días.')]), 'ibuprofeno')).toBe('kept'); // prettier-ignore
+  });
+
+  it('AS-488 G2 a pronoun after a line that names another medicine never withdraws this one', () => {
+    const text = 'Ibuprofeno 400 mg cada 8 horas por 3 días. El paracetamol que tomaba, lo suspendemos.'; // prettier-ignore
+    expect(where(reading(text, [line('ibuprofeno', 'Ibuprofeno 400 mg cada 8 horas por 3 días.')]), 'ibuprofeno')).toBe('doubtful'); // prettier-ignore
+  });
+});
+
+describe('nombres que se parecen a otro medicamento (AS-486, revisión clínica C4)', () => {
+  it('AS-486 C4 a look-alike is never offered by nearness, nor heard one letter from it', () => {
+    expect(nearNames('metamazol', [{ display: 'Tiamazol (metimazol)' }])).toEqual([]); // prettier-ignore
+    expect(nearNames('metimasol', [{ display: 'Tiamazol (metimazol)' }])).toEqual([]); // prettier-ignore
+    // Control: a medicine of no such pair is still offered.
+    expect(nearNames('legotiroxina', [{ display: 'Levotiroxina sódica' }])).toHaveLength(1); // prettier-ignore
+  });
+});
+
+describe('validación tras la revisión clínica (AS-488, 24-10-2026)', () => {
+  it('AS-488 a sentence two after that avoids something else containing the medicine leaves it, at most, in ámbar (L12)', () => {
+    const text = 'Paracetamol 500 mg, una tableta cada 8 horas por 3 días. Loratadina 10 mg en la noche por 5 días. Evitar tomar antigripales combinados que contengan paracetamol.'; // prettier-ignore
+    const line = read({ drug: 'Paracetamol', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: 'Paracetamol 500 mg, una tableta cada 8 horas por 3 días.' }); // prettier-ignore
+    const result = backedLines({ read: [line], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(result.withdrawn).toEqual([]);
+    expect(result.kept.length + result.doubtful.length).toBe(1);
+  });
+});
+
+describe('segunda ronda de la revisión clínica (AS-487, AS-488, 24-10-2026)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+  const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+  const where = (result: ReturnType<typeof reading>, heard: string) =>
+    result.kept.some((each) => fold(each.drug) === heard) ? 'kept' : result.withdrawn.some((each) => fold(each.heard) === heard) ? 'withdrawn' : result.doubtful.some((each) => fold(each.heard) === heard) ? 'doubtful' : 'dropped'; // prettier-ignore
+
+  it('AS-488 K1 a replacement said with any verb leaves neither in green', () => {
+    for (const second of [
+      'Reemplazar por losartán 50 mg al día.',
+      'Sustituir por losartán 50 mg al día.',
+      'Pasamos a losartán 50 mg al día.',
+      'Rotamos a losartán 50 mg al día.',
+      'Losartán 50 mg al día en su reemplazo.',
+    ]) {
+      // prettier-ignore
+      const first = 'Enalapril 10 mg al día.';
+      const text = `${first} ${second}`;
+      const result = reading(text, [
+        line('enalapril', first),
+        line('losartan', second),
+      ]);
+      expect(where(result, 'enalapril'), text).not.toBe('kept');
+      expect(where(result, 'losartan'), text).not.toBe('kept');
+    }
+  });
+
+  it('AS-487 AS-488 K2 «omitir», «detener», «eliminar», «sácalo», «queda fuera», «ignora», and a withdrawal at the end of the plan', () => {
+    for (const text of [
+      'Omitir ibuprofeno 400 mg cada 8 horas.',
+      'Se omite ibuprofeno 400 mg cada 8 horas.',
+    ]) {
+      expect(where(reading(text, [line('ibuprofeno', text)]), 'ibuprofeno'), text).toBe('withdrawn'); // prettier-ignore
+    }
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Pare el ibuprofeno.',
+      'Detener ibuprofeno.',
+      'Elimínalo de la receta.',
+      'Sácalo.',
+      'El ibuprofeno queda fuera.',
+      'Ignora lo anterior.',
+      'Omitir lo anterior.',
+    ]) {
+      // prettier-ignore
+      const text = `${first} ${second}`;
+      expect(where(reading(text, [line('ibuprofeno', first)]), 'ibuprofeno'), text).not.toBe('kept'); // prettier-ignore
+    }
+    const plan = 'Ibuprofeno 400 mg cada 8 horas por 3 días. Paracetamol 500 mg cada 8 horas. Loratadina 10 mg al día. Quita el ibuprofeno.'; // prettier-ignore
+    const result = reading(plan, [line('ibuprofeno', first), line('paracetamol', 'Paracetamol 500 mg cada 8 horas.'), line('loratadina', 'Loratadina 10 mg al día.')]); // prettier-ignore
+    expect(where(result, 'ibuprofeno')).not.toBe('kept');
+    expect(where(result, 'loratadina')).toBe('kept');
+  });
+
+  it('AS-487 G-a «Nada de ibuprofeno», «Ibuprofeno tampoco» withdraw it', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of ['Nada de ibuprofeno.', 'Ibuprofeno tampoco.']) {
+      expect(where(reading(`${first} ${second}`, [line('ibuprofeno', first)]), 'ibuprofeno'), second).toBe('withdrawn'); // prettier-ignore
+    }
+  });
+
+  it('AS-487 G-b what the physician starts is never «No se receta»: «Mejor paracetamol», «rinitis alérgica», a withdrawal on a condition', () => {
+    for (const [text, drug] of [
+      ['Mejor paracetamol 500 mg cada 8 horas.', 'paracetamol'],
+      ['Mejor losartán 50 mg al día por la tos.', 'losartan'],
+      ['Cetirizina 10 mg en la noche por rinitis alérgica.', 'cetirizina'],
+      [
+        'Amoxicilina 500 mg cada 8 horas por 7 días, si aparecen ronchas suspender y acudir.',
+        'amoxicilina',
+      ],
+    ] as const) {
+      expect(where(reading(text, [line(drug, text)]), drug), text).not.toBe('withdrawn'); // prettier-ignore
+    }
+  });
+
+  it('AS-488 G-e advice with its own object after a line leaves it green', () => {
+    const first = 'Omeprazol 20 mg en ayunas por 30 días.';
+    for (const second of [
+      'No consumir café, alcohol ni picantes.',
+      'No saltarse comidas.',
+      'Niega alergias.',
+      'No hay alergias conocidas.',
+      'No cargar peso.',
+      'Signos de alarma: fiebre que no cede.',
+    ]) {
+      // prettier-ignore
+      expect(where(reading(`${first} ${second}`, [line('omeprazol', first)]), 'omeprazol'), second).toBe('kept'); // prettier-ignore
+    }
+  });
+});
+
+describe('revalidación tras la segunda ronda (AS-488)', () => {
+  it('AS-488 a warning sign that names the medicine never withdraws it (L02, L08)', () => {
+    const line = (drug: string, quote: string) =>
+      read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+    for (const [first, rest, drug] of [
+      [
+        'Paracetamol 500 mg tabletas, una tableta cada 8 horas si tiene fiebre.',
+        'Dieta blanda. Acudir a emergencia si presenta fiebre persistente que no cede con paracetamol.',
+        'Paracetamol',
+      ],
+      [
+        'Amoxicilina 250 mg/5 ml suspensión, 7 ml cada 8 horas por 7 días.',
+        'Suspender amoxicilina y acudir enseguida si presenta signos de alergia como ronchas.',
+        'Amoxicilina',
+      ],
+    ] as const) {
+      const text = `${first} ${rest}`;
+      const result = backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+      expect(result.withdrawn, text).toEqual([]);
+    }
+  });
+});
+
+describe('tercera ronda de la revisión clínica (AS-487, AS-488)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reading = (text: string, lines: ReadLine[]) =>
+    backedLines({ read: lines, cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+  const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+  const where = (result: ReturnType<typeof reading>, heard: string) =>
+    result.kept.some((each) => fold(each.drug) === heard) ? 'kept' : result.withdrawn.some((each) => fold(each.heard) === heard) ? 'withdrawn' : result.doubtful.some((each) => fold(each.heard) === heard) ? 'doubtful' : 'dropped'; // prettier-ignore
+  const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+
+  it('AS-488 C1 a withdrawal said with a warning sign is still a withdrawal, also later in the plan', () => {
+    for (const rest of [
+      'Paracetamol 500 mg cada 8 horas. Quitar el ibuprofeno y acudir a control en 7 días.',
+      'Dieta blanda. Ya no tome el ibuprofeno, vuelva si hay dolor.',
+      'Suspender el ibuprofeno y regresar a control en una semana.',
+    ]) {
+      // prettier-ignore
+      expect(where(reading(`${first} ${rest}`, [line('ibuprofeno', first)]), 'ibuprofeno'), rest).toBe('withdrawn'); // prettier-ignore
+    }
+    const forgot = `${first} Dieta blanda. Del ibuprofeno olvídate, acude si hay sangrado.`;
+    expect(where(reading(forgot, [line('ibuprofeno', first)]), 'ibuprofeno')).not.toBe('kept'); // prettier-ignore
+  });
+
+  it('AS-487 G1 a withdrawal on a condition, with commas or after, is ámbar, never not for prescribing', () => {
+    for (const text of [
+      'Ibuprofeno 400 mg cada 8 horas, si presenta dolor de estómago, suspender.',
+      'Amoxicilina 500 mg cada 8 horas por 7 días, si aparecen ronchas, suspender y acudir.',
+      'Ibuprofeno 400 mg cada 8 horas, suspender si presenta dolor de estómago.',
+    ]) {
+      // prettier-ignore
+      const drug = text.startsWith('Ibu') ? 'ibuprofeno' : 'amoxicilina';
+      expect(where(reading(text, [line(drug, text)]), drug), text).toBe('doubtful'); // prettier-ignore
+    }
+  });
+
+  it('AS-487 G2 G3 «pausar», «ningún», «sácale» withdraw; a withdrawal of another medicine leaves this one in ámbar', () => {
+    for (const second of [
+      'Pausar el ibuprofeno.',
+      'Ningún ibuprofeno.',
+      'Sácale el ibuprofeno.',
+    ]) {
+      expect(where(reading(`${first} ${second}`, [line('ibuprofeno', first)]), 'ibuprofeno'), second).toBe('withdrawn'); // prettier-ignore
+    }
+    const losartan = 'Losartán 50 mg al día, suspender enalapril.';
+    expect(where(reading(losartan, [line('losartan', losartan)]), 'losartan')).toBe('doubtful'); // prettier-ignore
+  });
+});
+
+describe('revalidación tras la tercera ronda (AS-488)', () => {
+  it('AS-488 a warning sign that enumerates its condition and names the medicine never withdraws it (L02)', () => {
+    const first =
+      'Paracetamol 500 mg tabletas, una tableta cada 8 horas si tiene fiebre.';
+    const text = `${first} Acudir a emergencia si presenta dificultad para respirar, trismus, sialorrea o fiebre persistente que no cede con paracetamol.`; // prettier-ignore
+    const result = backedLines({ read: [read({ drug: 'Paracetamol', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    expect(result.withdrawn).toEqual([]);
+  });
+});
+
+describe('cuarta ronda de la revisión clínica (AS-488)', () => {
+  it('AS-488 K1 K2 a firm withdrawal followed by «y … si / en caso de», or «no tomar más» with a warning, is never green', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    const run = (second: string) => {
+      const text = `${first} ${second}`;
+      const result = backedLines({ read: [read({ drug: 'ibuprofeno', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+      return result.kept.length;
+    };
+    for (const second of [
+      'Quitar el ibuprofeno y volver en caso de dolor.',
+      'Quitar el ibuprofeno y volver si hay dolor.',
+      'Descontinuar el ibuprofeno y acudir a emergencia si hay sangrado digestivo.',
+      'No tomar más el ibuprofeno, regresar si el dolor aumenta.',
+      'Sí, suspender el ibuprofeno.',
+    ]) {
+      // prettier-ignore
+      expect(run(second), second).toBe(0);
+    }
   });
 });

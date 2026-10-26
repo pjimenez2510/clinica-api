@@ -455,6 +455,79 @@ describe('la receta por HTTP', () => {
     expect(item.indications).not.toMatch(/durante|día/);
   });
 
+  it('PR-123 PR-125 una línea de uso continuo se compone sin días, se emite y el documento dice «de uso continuo» y la cantidad en letras', async () => {
+    const composed = await composeAsDoctor([
+      aLine({ continuousUse: true, durationDays: undefined, quantity: 90 }),
+    ]);
+    const written = composed.prescription.items[0] as unknown as { continuousUse: boolean; durationDays: number | null }; // prettier-ignore
+    expect(written.continuousUse).toBe(true);
+    expect(written.durationDays).toBeNull();
+
+    await post(`/prescriptions/${composed.prescription.id}/issue`, doctorToken).expect(200); // prettier-ignore
+
+    const document = (
+      await get(`/prescriptions/${composed.prescription.id}`, doctorToken).expect(200)
+    ).body as DocumentBody; // prettier-ignore
+    const item = document.items[0] as unknown as { continuousUse: boolean; durationDays: number | null; quantityInWords: string; indications: string }; // prettier-ignore
+    expect(item.continuousUse).toBe(true);
+    expect(item.durationDays).toBeNull();
+    expect(item.quantityInWords).toBe('noventa');
+    expect(item.indications).toContain('de uso continuo');
+    expect(item.indications).not.toMatch(/durante|\d+\s*d[ií]as?/);
+
+    // PR-109. Correcting it copies the mark with every other column.
+    const corrected = await post(`/prescriptions/${composed.prescription.id}/correct`, doctorToken, { reason: 'Error de prescripción' }); // prettier-ignore
+    expect(corrected.status).toBe(200);
+    const draft = (corrected.body as { draft: { items: { continuousUse: boolean; durationDays: number | null }[] } }).draft; // prettier-ignore
+    expect(draft.items[0]).toMatchObject({ continuousUse: true, durationDays: null }); // prettier-ignore
+  });
+
+  it('PR-123 PR-124 días con «Uso continuo», o «Dosis única» con «Uso continuo», se rechazan nombrando el campo', async () => {
+    const path = `/encounters/${encounterId}/prescriptions`;
+    const fields = (body: unknown) => (body as Problem).errors?.map((e) => e.field); // prettier-ignore
+
+    const withDays = await post(path, doctorToken, { items: [aLine({ continuousUse: true, durationDays: 30 })] }).expect(422); // prettier-ignore
+    expect(fields(withDays.body)).toEqual(['items[0].durationDays']);
+
+    const singleDose = await post(path, doctorToken, { items: [aLine({ continuousUse: true, frequency: 'SINGLE_DOSE', durationDays: undefined })] }).expect(422); // prettier-ignore
+    expect(fields(singleDose.body)).toEqual(['items[0].continuousUse']);
+
+    // Positive control: the same line with continuous use and no days is composed.
+    await post(path, doctorToken, { items: [aLine({ continuousUse: true, durationDays: undefined })] }).expect(201); // prettier-ignore
+  });
+
+  it('PR-123 PR-124 la BASE rechaza uso continuo con días y con «Dosis única»', async () => {
+    const composed = await composeAsDoctor([
+      aLine({ continuousUse: true, durationDays: undefined }),
+    ]);
+    const id = composed.prescription.items[0]!.id;
+
+    await expect(
+      prisma.$executeRaw`UPDATE prescription_item SET duration_days = 30 WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/prescription_item_continuous_use_without_days/);
+    await expect(
+      prisma.$executeRaw`UPDATE prescription_item SET frequency_code = 'SINGLE_DOSE' WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/prescription_item_continuous_use_not_single_dose/);
+    // Positive control: the same line, back to days, takes them.
+    await expect(
+      prisma.$executeRaw`UPDATE prescription_item SET continuous_use = false, duration_days = 30 WHERE id = ${id}::uuid`,
+    ).resolves.toBe(1);
+  });
+
+  it('PR-123 PR-032 sin la cantidad a dispensar, la receta de uso continuo no se emite y se nombra la cantidad', async () => {
+    const composed = await composeAsDoctor([
+      aLine({ continuousUse: true, durationDays: undefined }),
+    ]);
+    // Only a writer outside the contract can leave it blank: the issue still
+    // demands it (art. 5.c.v).
+    await prisma.$executeRaw`UPDATE prescription_item SET quantity = NULL WHERE id = ${composed.prescription.items[0]!.id}::uuid`;
+
+    const refused = await post(`/prescriptions/${composed.prescription.id}/issue`, doctorToken).expect(422); // prettier-ignore
+
+    expect((refused.body as Problem).code).toBe('PRESCRIPTION_ITEM_INCOMPLETE');
+    expect((refused.body as Problem).errors?.map((e) => e.field)).toEqual(['items.0.quantity']); // prettier-ignore
+  });
+
   it('PR-005 rechaza emitir dos veces, diciendo en qué estado está', async () => {
     const composed = await composeAsDoctor();
     await post(

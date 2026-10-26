@@ -105,6 +105,8 @@ export interface NewPrescriptionItem {
   doseText: string | null;
   frequencyText: string | null;
   durationDays: number | null;
+  /** PR-123, PR-124. «Uso continuo» instead of days; absent is days. */
+  continuousUse?: boolean;
   instructions: string | null;
   offFormularyJustification: string | null;
   /**
@@ -159,6 +161,8 @@ export interface PrescriptionItemView {
   doseText: string;
   frequencyText: string;
   durationDays: number | null;
+  /** PR-123, PR-125. «Uso continuo» instead of days. */
+  continuousUse: boolean;
   instructions: string | null;
   /**
    * PR-110. Outside the CNMB: no concept, or a presentation the cuadro does

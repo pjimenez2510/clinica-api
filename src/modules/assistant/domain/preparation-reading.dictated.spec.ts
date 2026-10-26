@@ -19,7 +19,6 @@ function read(
       lines: lines.map((_, at) => ({ line: `L${at + 1}`, speaker: patientLines.includes(`L${at + 1}`) ? ('patient' as const) : ('nursing' as const) })), // prettier-ignore
       values: values.map((each) => ({ ...each, unit: 'none' as const })) as never, // prettier-ignore
       heightPosition: null,
-      complaint: null,
     },
     lines,
     markers,

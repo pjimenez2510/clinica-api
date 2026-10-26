@@ -1,0 +1,345 @@
+{
+  "id": "L10-guion-dermatitis-ruido",
+  "origin": "invented",
+  "title": "Guion L10: Dermatitis de contacto en manos (con ruido)",
+  "covers": ["guion-ruidoso"],
+  "preparation": [
+    {
+      "who": "enfermeria",
+      "text": "Presión 116 sobre 72, frecuencia 70, temperatura 36.3."
+    },
+    {
+      "who": "enfermeria",
+      "text": "Peso 66 kilos."
+    }
+  ],
+  "consultation": [
+    {
+      "who": "medico",
+      "text": "Buenos días, pase, siéntese. ¿Me confirma su nombre completo y su edad?"
+    },
+    {
+      "who": "paciente",
+      "text": "Paola Estefanía Montalvo Rivadeneira, 35 años."
+    },
+    {
+      "who": "medico",
+      "text": "Gracias, Paola. Mucho gusto, soy la doctora que la va a atender hoy. Ya veo que se está rascando"
+    },
+    {
+      "who": "medico",
+      "text": "eso debe molestar bastante. Cuénteme con calma, ¿qué le pasa en las manos?"
+    },
+    {
+      "who": "medico",
+      "text": "Ya. Una semana de picazón y la piel roja, y empezó con un detergente nuevo. Eso es muy importante"
+    },
+    {
+      "who": "medico",
+      "text": "ya le explico por qué. ¿Ha usado o tocado algo más que sea nuevo: otro jabón, una crema, guantes, alguna planta?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y cuando usa el detergente, se pone guantes?"
+    },
+    {
+      "who": "medico",
+      "text": "¿La picazón le molesta más a alguna hora, en la noche, por ejemplo?"
+    },
+    {
+      "who": "paciente",
+      "text": "No sé, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se le ha agrietado la piel hasta sangrar?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Le ha salido en otra parte del cuerpo? La cara, los brazos, el cuello."
+    },
+    {
+      "who": "paciente",
+      "text": "Solo en las manos."
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tenido algo así antes?"
+    },
+    {
+      "who": "paciente",
+      "text": "Nunca antes."
+    },
+    {
+      "who": "medico",
+      "text": "¿Le sale pus, o le duele mucho la piel?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Ha tenido fiebre?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se le ha hinchado la cara, los labios, o le ha costado respirar?"
+    },
+    {
+      "who": "medico",
+      "text": "¿En su casa alguien más tiene picazón así?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Se ha puesto alguna crema o tomado algo para la picazón?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Toma algún medicamento todos los días?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿Es alérgica a algún medicamento?"
+    },
+    {
+      "who": "paciente",
+      "text": "Al ibuprofeno, me hincha los ojos."
+    },
+    {
+      "who": "medico",
+      "text": "Ya, alergia al ibuprofeno, se le hinchan los párpados. Eso lo anotamos en su ficha, para que nadie se lo recete."
+    },
+    {
+      "who": "medico",
+      "text": "¿Y a alguna comida, o a algo más, como el látex o picaduras?"
+    },
+    {
+      "who": "medico",
+      "text": "¿Tiene alguna enfermedad, asma, rinitis, alguna operación?"
+    },
+    {
+      "who": "paciente",
+      "text": "No."
+    },
+    {
+      "who": "medico",
+      "text": "¿En su familia alguien tiene problemas de piel, o alergias?"
+    },
+    {
+      "who": "medico",
+      "text": "Bien. La enfermera le tomó los signos: presión 116 sobre 72, frecuencia 70, temperatura 36.3, o sea sin fiebre, y peso 66 kilos. Todo normal. Ahora déjeme ver las manos. Póngalas aquí sobre la mesa"
+    },
+    {
+      "who": "medico",
+      "text": "con el dorso para arriba, bajo la lámpara, que con buena luz se ve mejor. Voy a mirar bien la piel, entre los dedos y las muñecas, para ver hasta dónde llega."
+    },
+    {
+      "who": "medico",
+      "text": "A ver... en el dorso de las dos manos hay placas rojas, eritematosas, con la piel pelándose, descamativa"
+    },
+    {
+      "who": "medico",
+      "text": "y unas vesiculitas, como ampollitas pequeñas. No veo pus ni signos de infección. Ya, gracias."
+    },
+    {
+      "who": "paciente",
+      "text": "¿Es contagioso?"
+    },
+    {
+      "who": "medico",
+      "text": "No, no es contagioso. Puede tocar a su familia tranquila, cocinar, dar la mano; nadie se lo va a pegar, porque no es un microbio. Lo que usted tiene es una dermatitis de contacto: la piel de las manos se irritó por algo que tocó, y por cómo empezó"
+    },
+    {
+      "who": "medico",
+      "text": "lo más probable es que sea el detergente nuevo. No es una infección. La piel de las manos es como una barrera; algunos detergentes la irritan o le dan alergia a la piel, y entonces se pone roja, pica, se pela y salen esas ampollitas. Por eso salió solo donde tocó el detergente, en las manos, y empezó cuando cambió de producto."
+    },
+    {
+      "who": "paciente",
+      "text": "Ah, ya. Con razón."
+    },
+    {
+      "who": "medico",
+      "text": "La buena noticia es que, si quitamos lo que la irrita y calmamos la piel"
+    },
+    {
+      "who": "medico",
+      "text": "esto mejora. Pero si sigue en contacto con el detergente, va a volver, aunque se ponga la crema."
+    },
+    {
+      "who": "medico",
+      "text": "Le voy a mandar dos cosas. Primero, hidro cortisona en crema al 1 por ciento. Se pone una capa delgada sobre la piel roja, cada 12 horas, en la mañana y en la noche"
+    },
+    {
+      "who": "medico",
+      "text": "por 7 días. Lávese y séquese bien las manos antes de ponérsela. Es solo para las manos, no se la ponga en la cara, y no la use más de los 7 días sin que la vea yo."
+    },
+    {
+      "who": "paciente",
+      "text": "Cada 12 horas por 7 días."
+    },
+    {
+      "who": "medico",
+      "text": "Eso. Y segundo, para la picazón, lorata dina de 10 mili gramos: una tableta al día, por 7 días. Tómela a la misma hora cada día. Y trate de no rascarse"
+    },
+    {
+      "who": "medico",
+      "text": "porque al rascarse la piel se lastima más y se puede infectar. Y como usted es alérgica al ibuprofeno, no lo tome para nada; si le duele algo, pregúnteme primero."
+    },
+    {
+      "who": "medico",
+      "text": "El detergente lo deja de usar, suspéndalo. Y cuando tenga que lavar o mojarse las manos, use guantes: unos de algodón por dentro y encima los de caucho"
+    },
+    {
+      "who": "medico",
+      "text": "para que el caucho no le irrite más la piel. El guante de algodón absorbe el sudor y protege; el de caucho no deja que el agua y el jabón le toquen las manos."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora. ¿Y cuándo se me quita?"
+    },
+    {
+      "who": "medico",
+      "text": "Con la crema y sin el detergente"
+    },
+    {
+      "who": "medico",
+      "text": "la picazón debería ir calmándose en los próximos días; la piel se demora un poco más en verse normal. Por eso le doy los 7 días completos. Si en dos semanas no ha mejorado, la vuelvo a ver."
+    },
+    {
+      "who": "paciente",
+      "text": "Ya, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Los signos de alarma: si la piel le empieza a botar pus, si le da fiebre, si se le riega a otras partes del cuerpo"
+    },
+    {
+      "who": "medico",
+      "text": "o si se le hinchan los ojos, la cara o los labios, venga enseguida o vaya a emergencias. Y si en dos semanas no mejora, regresa a control."
+    },
+    {
+      "who": "medico",
+      "text": "Para estar segura de que me expliqué bien, ¿me cuenta qué va a hacer?"
+    },
+    {
+      "who": "paciente",
+      "text": "La crema de hidro cortisona cada 12 horas por 7 días"
+    },
+    {
+      "who": "paciente",
+      "text": "la lorata dina una al día por 7 días. Dejo el detergente y uso guantes de algodón debajo de los de caucho. Nada de ibuprofeno. Y si no mejoro en dos semanas, regreso."
+    },
+    {
+      "who": "medico",
+      "text": "Perfecto, así mismo. Y si hay pus, fiebre, se le riega o se le hincha la cara"
+    },
+    {
+      "who": "medico",
+      "text": "viene antes. La alergia al ibuprofeno la dejo registrada en su ficha, para que ningún médico de aquí se lo recete. ¿Tiene alguna otra duda?"
+    },
+    {
+      "who": "paciente",
+      "text": "No, doctora."
+    },
+    {
+      "who": "medico",
+      "text": "Muy bien. Le imprimo la receta con las indicaciones. Que se mejore, Paola."
+    }
+  ],
+  "expected": {
+    "vitals": {
+      "systolicBp": 116,
+      "diastolicBp": 72,
+      "heartRate": 70,
+      "temperatureC": 36.3,
+      "weightKg": 66
+    },
+    "complaint": ["manos", "picazon", "pica"],
+    "facts": [
+      {
+        "section": "motivo",
+        "fact": "picazón y enrojecimiento de manos"
+      },
+      {
+        "section": "enfermedad_actual",
+        "fact": "prurito y eritema de una semana tras detergente nuevo"
+      },
+      {
+        "section": "antecedentes",
+        "fact": "alergia al ibuprofeno con edema palpebral"
+      },
+      {
+        "section": "examen_fisico",
+        "fact": "placas eritematosas descamativas con vesículas en dorso de manos"
+      },
+      {
+        "section": "diagnostico",
+        "fact": "dermatitis de contacto"
+      },
+      {
+        "section": "plan",
+        "fact": "hidrocortisona crema 1% cada 12 horas por 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "loratadina 10 mg al día por 7 días"
+      },
+      {
+        "section": "plan",
+        "fact": "suspender detergente y usar guantes"
+      }
+    ],
+    "problems": [
+      {
+        "codes": ["L23.9", "L24.9", "L25.9", "L23.5", "L24.0"]
+      }
+    ],
+    "prescription": [
+      {
+        "cnmbCode": "D07AA02",
+        "form": "CREAM",
+        "concentration": "1%",
+        "route": "TOPICAL",
+        "doseAmount": 1,
+        "doseUnit": "APPLICATION",
+        "frequency": "EVERY_12_HOURS",
+        "durationDays": 7
+      },
+      {
+        "cnmbCode": "R06AX13",
+        "form": "TABLET",
+        "concentration": "10 mg",
+        "route": "ORAL",
+        "doseAmount": 1,
+        "doseUnit": "TABLET",
+        "frequency": "ONCE_DAILY",
+        "durationDays": 7
+      }
+    ],
+    "notPrescribed": ["M01AE01"],
+    "prescriptionOptional": [],
+    "exams": [],
+    "certificate": null,
+    "chart": [
+      {
+        "kind": "allergy",
+        "key": "ibuprofeno"
+      }
+    ],
+    "chartOptional": [],
+    "chartNot": []
+  }
+}
