@@ -253,6 +253,7 @@ model User {
 
   aiSuggestionsDecided         AiSuggestion[]          @relation("AiSuggestionDecidedBy")
   listeningsStarted            ListeningSession[]
+  transcriptErasures           TranscriptErasure[]
   noteDraftsRequested          NoteDraft[]
   noteQuestionChecks           NoteQuestionCheck[]     @relation("NoteQuestionCheckRequestedBy")
   voiceprint                   ProfessionalVoiceprint?
@@ -1312,6 +1313,9 @@ model Site {
   /// B6. The money received here, and its daily closes.
   payments     Payment[]
   cashSessions CashSession[]
+
+  /// AS-523. The erasures of this site's transcripts.
+  transcriptErasures TranscriptErasure[]
 
   @@map("site")
 }
@@ -2858,6 +2862,7 @@ model Encounter {
   aiSuggestions       AiSuggestion[]
   listeningSessions   ListeningSession[]
   transcriptSegments  TranscriptSegment[]
+  transcriptErasures  TranscriptErasureEncounter[]
   noteDrafts          NoteDraft[]
   noteQuestionChecks  NoteQuestionCheck[]
   patientInstructions PatientInstructions?
@@ -6476,6 +6481,40 @@ model TranscriptSegment {
   @@unique([encounterId, scope, startMs], map: "transcript_segment_once")
   @@index([createdAt])
   @@map("transcript_segment")
+}
+
+/// AS-520 to AS-525 (D-294 §3). One «Borrar ahora las transcripciones»: who,
+/// when, the site (null = every site, AS-521) and how much. Numbers only, no
+/// text of the conversation; a trigger refuses UPDATE, DELETE and TRUNCATE
+/// (`transcript_erasure_is_kept`), which live in SQL only.
+model TranscriptErasure {
+  id         String                       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  siteId     String?                      @map("site_id") @db.Uuid
+  site       Site?                        @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  erasedBy   String                       @map("erased_by") @db.Uuid
+  eraser     User                         @relation(fields: [erasedBy], references: [id], onDelete: Restrict)
+  /// The application's clock, never `now()`.
+  erasedAt   DateTime                     @map("erased_at") @db.Timestamptz(6)
+  encounters Int
+  segments   Int
+  exchanges  Int
+  touched    TranscriptErasureEncounter[]
+
+  @@index([siteId, erasedAt(sort: Desc)])
+  @@map("transcript_erasure")
+}
+
+/// AS-525. The attentions an erasure touched, for «La transcripción se borró
+/// el …». Kept like its erasure.
+model TranscriptErasureEncounter {
+  erasureId   String            @map("erasure_id") @db.Uuid
+  erasure     TranscriptErasure @relation(fields: [erasureId], references: [id], onDelete: Restrict)
+  encounterId String            @map("encounter_id") @db.Uuid
+  encounter   Encounter         @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+
+  @@id([erasureId, encounterId])
+  @@index([encounterId])
+  @@map("transcript_erasure_encounter")
 }
 
 /// E17 (AS-310 to AS-313, D-265 §1, LOPDP art. 26). The professional's
