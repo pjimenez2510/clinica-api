@@ -22,10 +22,20 @@ export interface StoredListening {
   updatedAt: Date;
 }
 
-/** AS-529. Whose listening it is, as the account is named. */
-export interface ListeningOwner {
+/** AS-529. An account as the transcript names it. */
+export interface PersonName {
   firstName: string;
   lastName: string;
+}
+
+/** AS-529. Who is listening: whose voiceprint labels what is heard. */
+export interface Listener extends PersonName {
+  userId: string;
+}
+
+/** AS-529. A segment as it is kept: with who was listening when it was heard. */
+export interface HeardSegment extends RecognizedSegment {
+  heardBy?: Listener | null;
 }
 
 export interface TranscriptLine {
@@ -35,6 +45,8 @@ export interface TranscriptLine {
   /** AS-315. Null, or absent, on a line heard without the voiceprint. */
   speaker?: Speaker | null;
   speakerSource?: SpeakerSource | null;
+  /** AS-529. Who was listening when it was heard; null on older lines. */
+  heardBy?: PersonName | null;
 }
 
 /** AS-317, AS-424. What came of labelling a line by hand. */
@@ -42,8 +54,8 @@ export type LabelOutcome = 'labelled' | 'not-found' | 'signed';
 
 export interface ListeningStore {
   find(encounterId: string): Promise<StoredListening | null>;
-  /** AS-529. The account that opened the listening last; null without one. */
-  ownerOf(encounterId: string): Promise<ListeningOwner | null>;
+  /** AS-529. The account listening, as it is named; null if it is not there. */
+  listener(userId: string): Promise<Listener | null>;
   /** Writes the listening down, replacing the one the attention had. */
   save(listening: StoredListening): Promise<void>;
   /**
@@ -57,7 +69,7 @@ export interface ListeningStore {
    */
   append(
     encounterId: string,
-    segments: readonly RecognizedSegment[],
+    segments: readonly HeardSegment[],
     at: Date,
   ): Promise<void>;
   /**

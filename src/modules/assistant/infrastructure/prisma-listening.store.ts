@@ -1,15 +1,13 @@
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
+  HeardSegment,
   LabelOutcome,
-  ListeningOwner,
+  Listener,
   ListeningStore,
   StoredListening,
   TranscriptLine,
 } from '../application/listening.store';
-import type {
-  RecognizedSegment,
-  SpeakerChange,
-} from '../application/speech-recognizer.port';
+import type { SpeakerChange } from '../application/speech-recognizer.port';
 import type {
   ListeningScope,
   ListeningState,
@@ -53,12 +51,14 @@ export class PrismaListeningStore implements ListeningStore {
     };
   }
 
-  async ownerOf(encounterId: string): Promise<ListeningOwner | null> {
-    const row = await this.prisma.listeningSession.findUnique({
-      where: { encounterId_scope: { encounterId, scope: this.scope } },
-      select: { starter: { select: { firstName: true, lastName: true } } },
+  async listener(userId: string): Promise<Listener | null> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, firstName: true, lastName: true },
     });
-    return row?.starter ?? null;
+    return row
+      ? { userId: row.id, firstName: row.firstName, lastName: row.lastName }
+      : null;
   }
 
   async save(listening: StoredListening): Promise<void> {
@@ -89,7 +89,7 @@ export class PrismaListeningStore implements ListeningStore {
   /** AS-052. A start already kept is left as it was: never twice. */
   async append(
     encounterId: string,
-    segments: readonly RecognizedSegment[],
+    segments: readonly HeardSegment[],
     at: Date,
   ): Promise<void> {
     if (segments.length === 0) return;
@@ -104,6 +104,7 @@ export class PrismaListeningStore implements ListeningStore {
         // and could not decide keeps its source with no label.
         speaker: segment.speaker ?? null,
         speakerSource: segment.speaker === undefined ? null : 'MODEL',
+        heardBy: segment.heardBy?.userId ?? null,
         createdAt: at,
       })),
       skipDuplicates: true,
@@ -181,12 +182,14 @@ export class PrismaListeningStore implements ListeningStore {
         text: true,
         speaker: true,
         speakerSource: true,
+        listener: { select: { firstName: true, lastName: true } },
       },
     });
-    return rows.map((row) => ({
+    return rows.map(({ listener, ...row }) => ({
       ...row,
       speaker: row.speaker as Speaker | null,
       speakerSource: row.speakerSource as SpeakerSource | null,
+      heardBy: listener,
     }));
   }
 

@@ -17,8 +17,10 @@ import {
 import {
   LISTENING_STORE,
   type ListeningStore,
+  type HeardSegment,
+  type Listener,
+  type PersonName,
   type StoredListening,
-  type ListeningOwner,
   type TranscriptLine,
 } from './listening.store';
 import {
@@ -44,8 +46,11 @@ import {
  * end of a socket. Its identity is what tells two devices apart (AS-054).
  */
 export interface ListeningChannel {
-  /** A segment, after it was kept (AS-052). */
-  onSegment(segment: RecognizedSegment): void;
+  /**
+   * A segment, after it was kept (AS-052), with who was listening by name
+   * (AS-529): never their account's id.
+   */
+  onSegment(segment: RecognizedSegment & { heardBy: PersonName | null }): void;
   /** AS-051, AS-055. The listening paused itself, and this is why. */
   onPaused(reason: PauseReason, offsetMs: number): void;
   /** AS-054. Another channel of the same professional took the capture. */
@@ -100,7 +105,7 @@ interface Live {
   /** What was handed to the store, in order: ending waits for the last line. */
   keeping: Promise<void>;
   /** Segments the store refused, in order, to go with the next that lands. */
-  unstored: RecognizedSegment[];
+  unstored: HeardSegment[];
   /** AS-055. A recognition being reopened after `clinica-ai`'s own limits. */
   reopening: Promise<void> | null;
   /** AS-318. The reason was said already: a reopening does not repeat it. */
@@ -387,11 +392,6 @@ export class ListeningService {
       : { ...stored, capturing: false };
   }
 
-  /** AS-529. Whose listening it is: the account that opened it last. */
-  ownerOf(encounterId: string): Promise<ListeningOwner | null> {
-    return this.store.ownerOf(encounterId);
-  }
-
   transcriptOf(encounterId: string): Promise<TranscriptLine[]> {
     return this.store.transcript(encounterId);
   }
@@ -547,6 +547,9 @@ export class ListeningService {
    */
   private async open(live: Live): Promise<RecognitionSession> {
     let voiceprint: ListeningVoiceprint | null = null;
+    // AS-529. Whose voiceprint this recognition uses: every line it hears is
+    // kept as heard by them, though another takes the capture meanwhile.
+    const listener = await this.listenerOf(live);
     try {
       voiceprint = (await this.voiceprints?.forListening(live.userId)) ?? null;
     } catch {
@@ -555,15 +558,29 @@ export class ListeningService {
         'the voiceprint could not be read; listening without it',
       );
     }
-    const events = this.eventsOf(live);
+    const events = this.eventsOf(live, listener);
     return voiceprint
       ? this.recognizer.open(events, { voiceprint })
       : this.recognizer.open(events);
   }
 
-  private eventsOf(live: Live) {
+  /** AS-529. Not knowing their name is not a reason not to listen. */
+  private async listenerOf(live: Live): Promise<Listener | null> {
+    try {
+      return await this.store.listener(live.userId);
+    } catch {
+      this.logger.warn(
+        { encounter_id: live.encounterId, error_code: 'listener-read' },
+        'who is listening could not be read; the lines go without it',
+      );
+      return null;
+    }
+  }
+
+  private eventsOf(live: Live, heardBy: Listener | null) {
     return {
-      onSegment: (segment: RecognizedSegment) => this.keep(live, segment),
+      onSegment: (segment: RecognizedSegment) =>
+        this.keep(live, { ...segment, heardBy }),
       onEnded: (how: RecognitionEnd) => this.recognitionEnded(live, how),
       onSpeakers: (changes: readonly SpeakerChange[]) =>
         this.relabel(live, changes),
@@ -623,7 +640,7 @@ export class ListeningService {
    * confirmed; the channel hears a line only once it is kept. What the store
    * refused goes first with the next one; three refusals in a row pause.
    */
-  private keep(live: Live, segment: RecognizedSegment): void {
+  private keep(live: Live, segment: HeardSegment): void {
     live.unstored.push(segment);
     live.keeping = live.keeping.then(async () => {
       if (live.unstored.length === 0) return;
@@ -655,7 +672,9 @@ export class ListeningService {
       return false;
     }
     live.unstored = live.unstored.slice(pending.length);
-    for (const kept of pending) live.channel.onSegment(kept);
+    for (const { heardBy, ...kept } of pending) {
+      live.channel.onSegment({ ...kept, heardBy: heardBy ? { firstName: heardBy.firstName, lastName: heardBy.lastName } : null }); // prettier-ignore
+    }
     const upToMs = Math.max(...pending.map((kept) => kept.endMs));
     if (pending.length > 0) this.observer?.transcriptGrew(live.encounterId, upToMs); // prettier-ignore
     return true;

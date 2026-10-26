@@ -7,7 +7,10 @@ import { BYTES_PER_MS, type PauseReason } from '../domain/listening';
 import type { ListeningChannel } from './listening.service';
 import { ListeningService } from './listening.service';
 import type {
+  HeardSegment,
+  Listener,
   ListeningStore,
+  PersonName,
   StoredListening,
   TranscriptLine,
 } from './listening.store';
@@ -125,8 +128,13 @@ class MemoryStore implements ListeningStore {
     return Promise.resolve(this.session);
   }
 
-  ownerOf(): Promise<null> {
-    return Promise.resolve(null);
+  /** AS-529. The accounts by name; one that is not here reads as null. */
+  readonly accounts = new Map<string, Listener>();
+  /** AS-529. Who was listening, by the start of each line kept. */
+  readonly heardBy = new Map<number, string | null>();
+
+  listener(userId: string): Promise<Listener | null> {
+    return Promise.resolve(this.accounts.get(userId) ?? null);
   }
 
   save(listening: StoredListening): Promise<void> {
@@ -136,14 +144,15 @@ class MemoryStore implements ListeningStore {
     return Promise.resolve();
   }
 
-  append(_e: string, segments: readonly RecognizedSegment[]): Promise<void> {
+  append(_e: string, segments: readonly HeardSegment[]): Promise<void> {
     if (this.refuse > 0) {
       this.refuse -= 1;
       return Promise.reject(new Error('database down'));
     }
     // AS-052: the database keeps one segment per start.
-    for (const segment of segments) {
+    for (const { heardBy, ...segment } of segments) {
       if (!this.segments.some((s) => s.startMs === segment.startMs)) {
+        this.heardBy.set(segment.startMs, heardBy?.userId ?? null);
         this.segments.push(
           segment.speaker !== undefined
             ? { ...segment, speakerSource: 'MODEL' }
@@ -199,12 +208,17 @@ class MemoryStore implements ListeningStore {
 
 function channel() {
   const heard: RecognizedSegment[] = [];
+  /** AS-529. Who was listening, as the channel was told, line by line. */
+  const heardBy: (PersonName | null)[] = [];
   const paused: PauseReason[] = [];
   const corrected: SpeakerChange[][] = [];
   const unattributed: string[] = [];
   let takenOver = 0;
   const events: ListeningChannel = {
-    onSegment: (segment) => heard.push(segment),
+    onSegment: ({ heardBy: listener, ...segment }) => {
+      heard.push(segment);
+      heardBy.push(listener);
+    },
     onPaused: (reason) => paused.push(reason),
     onTakenOver: () => {
       takenOver += 1;
@@ -215,6 +229,7 @@ function channel() {
   return {
     events,
     heard,
+    heardBy,
     paused,
     corrected,
     unattributed,
@@ -867,6 +882,42 @@ describe('ListeningService: who said each line (E17)', () => {
 
     expect(recognizer.voiceprints).toEqual([PRINT, null]);
     expect(recognizer.sessions[0]?.closed).toBe(true);
+  });
+
+  it('AS-529 each line is kept as heard by whoever was listening, also after another person takes it over', async () => {
+    const { service, store, recognizer } = setup();
+    store.accounts.set(USER, { userId: USER, firstName: 'Carmen', lastName: 'Vega Ruiz' }); // prettier-ignore
+    store.accounts.set('otra-persona', { userId: 'otra-persona', firstName: 'Ana', lastName: 'Torres' }); // prettier-ignore
+    const first = channel();
+    const second = channel();
+    await service.start(ENCOUNTER, USER, 'computador', first.events);
+    await speak(service, first.events, 0, 1_000);
+    recognizer.current.confirm('¿Le duele?', 'PROFESSIONAL');
+    await flush();
+
+    await service.start(ENCOUNTER, 'otra-persona', 'teléfono', second.events);
+    await speak(service, second.events, 1_000, 1_000);
+    recognizer.current.confirm('Le tomo la presión.', 'PROFESSIONAL');
+    await flush();
+
+    // Kept with the account's id; told to the channel by name, never the id.
+    expect([...store.heardBy]).toEqual([[0, USER], [1_000, 'otra-persona']]); // prettier-ignore
+    expect(first.heardBy).toEqual([{ firstName: 'Carmen', lastName: 'Vega Ruiz' }]); // prettier-ignore
+    expect(second.heardBy).toEqual([{ firstName: 'Ana', lastName: 'Torres' }]); // prettier-ignore
+  });
+
+  it('AS-529 not knowing who is listening is no reason not to listen: the line goes without it', async () => {
+    const { service, store, recognizer } = setup();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    store.listener = () => Promise.reject(new Error('database down'));
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    recognizer.current.confirm('¿Le duele?');
+    await flush();
+
+    expect(store.segments.map((s) => s.text)).toEqual(['¿Le duele?']);
+    expect(ch.heardBy).toEqual([null]);
   });
 
   it('AS-317 a line that is not there is ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND', async () => {

@@ -253,6 +253,7 @@ model User {
 
   aiSuggestionsDecided         AiSuggestion[]          @relation("AiSuggestionDecidedBy")
   listeningsStarted            ListeningSession[]
+  transcriptSegmentsHeard      TranscriptSegment[]
   noteDraftsRequested          NoteDraft[]
   noteQuestionChecks           NoteQuestionCheck[]     @relation("NoteQuestionCheckRequestedBy")
   voiceprint                   ProfessionalVoiceprint?
@@ -6471,6 +6472,9 @@ model TranscriptSegment {
   speaker       String?   @db.VarChar(16)
   /// AS-316, AS-317. `MODEL`, or `PROFESSIONAL` once corrected by hand.
   speakerSource String?   @map("speaker_source") @db.VarChar(16)
+  /// AS-321, AS-529. Who was listening —whose voiceprint labelled it—; null before it was kept.
+  heardBy       String?   @map("heard_by") @db.Uuid
+  listener      User?     @relation(fields: [heardBy], references: [id], onDelete: Restrict)
   createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([encounterId, scope, startMs], map: "transcript_segment_once")

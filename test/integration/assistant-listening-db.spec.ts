@@ -813,3 +813,56 @@ describe('the label closes with the signature (AS-424) and a doubtful line (AS-4
     ]);
   });
 });
+
+describe('who was listening, line by line (AS-529)', () => {
+  it('AS-529 each line keeps who was listening when it was heard, and reads it by name', async () => {
+    const prisma = db();
+    const { encounter, userId } = await anAttention(prisma);
+    const nurse = await createUser(prisma);
+    const store = new PrismaListeningStore(prisma as never, 'PREPARATION');
+    const doctor = await store.listener(userId);
+    const other = await store.listener(nurse.id);
+    expect(doctor).toEqual({ userId, firstName: 'Ana', lastName: 'Villacís' });
+
+    // The nurse listens, the doctor takes it over: each line, its listener.
+    await store.append(
+      encounter.id,
+      [
+        { startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL', heardBy: other }, // prettier-ignore
+        { startMs: 900, endMs: 1_500, text: 'Sí.', speaker: 'PATIENT', heardBy: doctor }, // prettier-ignore
+        { startMs: 1_500, endMs: 2_000, text: 'Sin saber quién.' },
+      ],
+      new Date(),
+    );
+
+    expect(
+      (await store.transcript(encounter.id)).map((l) => l.heardBy),
+    ).toEqual([
+      { firstName: 'Carmen', lastName: 'Salazar' },
+      { firstName: 'Ana', lastName: 'Villacís' },
+      null,
+    ]);
+  });
+
+  it('AS-529 who was listening is kept as heard: the label changes, the listener never', async () => {
+    const prisma = db();
+    const { encounter, userId } = await anAttention(prisma);
+    const nurse = await createUser(prisma);
+    const stored = await prisma.transcriptSegment.create({
+      data: { ...segment(encounter.id), speaker: 'PATIENT', speakerSource: 'MODEL', heardBy: userId }, // prettier-ignore
+    });
+
+    // Positive control: on the same row, the label changes.
+    await prisma.transcriptSegment.update({
+      where: { id: stored.id },
+      data: { speaker: 'PROFESSIONAL', speakerSource: 'PROFESSIONAL' },
+    });
+
+    await expect(
+      prisma.transcriptSegment.update({ where: { id: stored.id }, data: { heardBy: nurse.id } }), // prettier-ignore
+    ).rejects.toThrow(/transcript_segment_is_kept_as_heard/);
+    await expect(
+      prisma.transcriptSegment.update({ where: { id: stored.id }, data: { heardBy: null } }), // prettier-ignore
+    ).rejects.toThrow(/transcript_segment_is_kept_as_heard/);
+  });
+});
