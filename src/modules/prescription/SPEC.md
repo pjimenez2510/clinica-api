@@ -282,6 +282,16 @@ con «Dosis única», se rechaza nombrando el campo.
 **Cubre:** PR-123 a PR-126.
 **Solo interfaz:** PR-126.
 
+### H9 — La receta según la especificación de la vista _(P1, 26-10-2026)_
+
+Especificación de la vista de atención (autor, 26-10-2026), §9: la duración es
+una sola pregunta, los errores salen al emitir y lo que no está en el cuadro se
+corrige en un clic.
+**Prueba independiente:** con «Amlodipino 5 mg» oído, la propuesta ofrece «Usar
+Amlodipina 5 mg» y la línea llega al borrador; elegir «Uso continuo (crónico)»
+en la duración, «Emitir receta» y leerla emitida.
+**Cubre:** PR-127, PR-128. **Solo interfaz:** PR-127, PR-128.
+
 ### Fuera de las cinco
 
 La **dispensación**, la **interacción medicamento–medicamento**, la **duplicidad
@@ -1534,6 +1544,25 @@ dispensar (para 30 o 90 días, por ejemplo)._
   guardado de uso continuo DEBERÁ reabrirse con la marca puesta.
   > **Solo interfaz:** el servidor ya rechaza días con «Uso continuo» y
   > «Uso continuo» con «Dosis única» (PR-123, PR-124).
+
+- **PR-127** _(solo interfaz)_ — En el editor de la receta, la duración de
+  cada línea con frecuencia distinta de «Dosis única» DEBERÁ ser una sola
+  pregunta de opción única: «Uso continuo (crónico)» o «Por N días», con los
+  días junto a la segunda; los errores de los campos NO DEBERÁN verse antes de
+  pulsar «Emitir receta» o «Guardar borrador»; el botón de soltar un borrador
+  DEBERÁ rotularse «Descartar borrador», como en la orden, y «Emitir receta»
+  NO DEBERÁ llevar icono de impresora.
+  > **Solo interfaz:** sustituye la casilla «Uso continuo» de PR-126; el
+  > comportamiento de PR-126 (días vacíos, «Cantidad a dispensar») se conserva.
+
+- **PR-128** _(solo interfaz)_ — CUANDO una propuesta del asistente traiga un
+  medicamento oído que no está en el CNMB con **una sola** opción del cuadro,
+  la propuesta DEBERÁ decirlo en una frase —«Se oyó «…», que no está en el
+  cuadro nacional (CNMB). ¿Quiso decir …?»— y ofrecer «Usar <opción>» que la
+  confirma en un clic, sin repetir el aviso en otra línea. Una propuesta ya en
+  el borrador DEBERÁ marcarse con un estado «En el borrador, sin emitir», que
+  no parezca un botón.
+  > **Solo interfaz:** «Usar» es la confirmación de opción de AS-491.
 
 > **Fuera de esta regla, y no decidido:** un tope de cantidad por
 > medicamento o por tipo de receta (los psicotrópicos y estupefacientes,

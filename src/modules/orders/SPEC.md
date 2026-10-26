@@ -526,6 +526,19 @@ pedido (1)» fijo al bajar y, junto a «Emitir», su muestra y «Ayuno…» ente
 escribir «gluc» y ver sólo los que coinciden, cada uno en una línea.
 **Cubre:** ORD-184, ORD-185. **Solo interfaz:** ORD-184, ORD-185.
 
+### E25 — Una sola lista de exámenes _(P1, 26-10-2026)_
+
+Especificación de la vista de atención (autor, 26-10-2026), §10: la misma
+selección salía en las píldoras de comunes, en «Lo pedido (N)», en las casillas
+del catálogo y en «Lo pedido y su preparación», y lo sugerido seguro iba en otra
+caja con su propio «Aceptar los N». Ahora se busca en un desplegable con grupos,
+el catálogo entero se abre aparte y lo sugerido y lo pedido viven en una tabla.
+**Prueba independiente:** con una transcripción que pide creatinina, abrir
+Exámenes: la tabla trae «Creatinina sérica» como «Sugerido»; aceptarla la deja
+como pedida, una vez; buscar «gluc» en el desplegable, marcar «Glucosa en
+ayunas» y leer su ayuno en «Preparación para la paciente»; «Emitir orden».
+**Cubre:** ORD-186, ORD-187. **Solo interfaz:** ORD-186, ORD-187.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -2787,6 +2800,35 @@ clínico**; lo construido se cambia sin tocar datos._
   > en lo fijo: con un alto máximo se escondía la del cuarto examen pedido
   > (revisión clínica de la rama, G1).
 
+
+- **ORD-186** _(solo interfaz)_ — El editor de la orden DEBERÁ buscar los
+  exámenes en un desplegable a todo el ancho que, MIENTRAS no haya nada escrito,
+  agrupe primero los sugeridos por la nota todavía sin decidir, luego los
+  frecuentes del tipo y luego cada sección del catálogo; cada examen DEBERÁ
+  mostrar su nombre, su código y una ✓ si ya está en la orden, y elegirlo
+  —clic o Intro— DEBERÁ ponerlo o quitarlo. El catálogo completo DEBERÁ abrirse
+  sólo desde «Ver catálogo», en un panel lateral con su buscador, sus secciones
+  plegables y una casilla por examen. El tipo de la orden DEBERÁ elegirse con un
+  grupo de botones de selección única. La página NO DEBERÁ enseñar los
+  frecuentes como píldoras ni las secciones del catálogo.
+  > **Solo interfaz.** **Sustituye** a ORD-184 en lo de los comunes y las
+  > secciones plegadas en la página; el foco inicial en el buscador se conserva.
+
+- **ORD-187** _(solo interfaz)_ — El editor DEBERÁ enseñar lo de la orden en
+  **una sola tabla** «Exámenes de la orden (N)» con examen y código, muestra,
+  entrega, preparación y acciones; las propuestas seguras del asistente del tipo
+  activo —sin duda, con un solo examen del catálogo que no esté ya en una
+  orden— DEBERÁN ser filas de esa tabla con «Sugerido», su frase al pasar, y
+  «Descartar» y «Aceptar», y CUANDO haya alguna, encima, «N sugeridos por la
+  nota» con «Aceptar los N»; esas mismas NO DEBERÁN repetirse en el bloque de
+  propuesta. Bajo la tabla, un aviso «Preparación para la paciente» DEBERÁ
+  juntar la preparación entera de cada examen pedido. «Emitir orden» DEBERÁ
+  estar deshabilitado, diciendo por qué, MIENTRAS la tabla no tenga ningún
+  examen pedido; «Descartar borrador» DEBERÁ rotularse igual que en la receta.
+  > **Solo interfaz.** **Sustituye** a ORD-185 en «Lo pedido (N)» fijo y «Lo
+  > pedido y su preparación»: la preparación entera sigue a la vista antes de
+  > emitir (E7), ahora en el aviso. Aceptar sigue la ruta de AS-115.
+
 ---
 
 ## Códigos de error nuevos
@@ -2971,6 +3013,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-170, ORD-177, ORD-179 | Integración | Las tres tienen garantía de la base —el disparador del analito repetido bajo el bloqueo de la orden, el read-back que exige la sede y la guardia de uno solo—: contra PostgreSQL, por `INSERT`/`UPDATE` directo y por el servicio, con control positivo. |
 | ORD-171 a ORD-174 | Unitario e integración | El cierre por tipo, la propuesta, la escalada y la contención son funciones puras; que la cola los aplique a filas reales, con el reloj inyectado, contra la base. |
 | ORD-175, ORD-176 | Integración | La cuenta de la sede y el sexo de la vigente salen de la base (`user_role`, `merged_into_id`). |
+| ORD-186, ORD-187 | Interfaz | Desplegable con grupos, catálogo en panel lateral, una sola tabla con sugeridos y pedidos, aviso de preparación y «Emitir orden» con su porqué: pruebas del componente y el recorrido `f05-ordenes-y-receta`. |
 | ORD-184, ORD-185 | Interfaz | Foco, comunes, secciones plegadas, Intro, filas de una línea, lo pedido fijo y la preparación junto a «Emitir» son de la pantalla: pruebas del componente y el recorrido `f05-ordenes-y-receta`, que mide lo fijo bajo la banda y la preparación entera a la vista al emitir. |
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |
 | Todos los códigos de error | Unitario | Contrato: `code`, categoría y mensaje. |
