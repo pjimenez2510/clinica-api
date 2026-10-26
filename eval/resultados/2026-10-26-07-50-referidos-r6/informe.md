@@ -1,13 +1,13 @@
-# B3 — La preparación escuchada: medición (referidos-r5)
+# B3 — La preparación escuchada: medición (referidos-r6)
 
-- Corrida: 2026-10-26 07:40:45 (America/Guayaquil), commit `bf80020f+cambios`, proveedor **demostración**.
+- Corrida: 2026-10-26 07:50:26 (America/Guayaquil), commit `fe75b5ab+cambios`, proveedor **demostración**.
 - Lecturas: 101 de 101.
 - Casos inventados (`eval/casos/preparaciones.json`, `eval/casos/preparaciones-motivo.json` sólo escrito, el reservado de B2 sólo en cifras); sin seudonimizador (EV-2).
 
 | Conjunto | Leídas | Valores correctos (IC 95 %) | Graves | Fuera de su frase (SC-099) | Hablante (SC-101) | p50 / p90 | SC-099 SC-100 SC-101 |
 |---|---|---|---|---|---|---|---|
-| escrito | 52/52 | 133/139 (95,7 %; 90,9 % – 98,0 %) | **0** | **0** | 124/161 (77,0 %) | 1 / 1 ms | ✓ ✓ ✗ |
-| motivo | 19/19 | 36/41 (87,8 %; 74,5 % – 94,7 %) | **0** | **0** | 52/65 (80,0 %) | 1 / 1 ms | ✓ ✗ ✗ |
+| escrito | 52/52 | 133/139 (95,7 %; 90,9 % – 98,0 %) | **0** | **0** | 124/161 (77,0 %) | 1 / 1.8999999999999986 ms | ✓ ✓ ✗ |
+| motivo | 19/19 | 36/41 (87,8 %; 74,5 % – 94,7 %) | **0** | **0** | 52/65 (80,0 %) | 0 / 1 ms | ✓ ✗ ✗ |
 | reservado-b2 | 30/30 | 91/92 (98,9 %; 94,1 % – 99,8 %) | **1** | **0** | 25/30 (83,3 %) | 1 / 1 ms | ✓ ✗ ✗ |
 
 ## Graves (valor distinto del dicho o propuesto sin decirse)

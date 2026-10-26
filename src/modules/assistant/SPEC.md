@@ -5004,8 +5004,8 @@ la cantidad a dispensar la escribe siempre el médico._
   consulta. Un tramo es de otro momento o lugar:
   - cuando dice una marca de lugar o de tiempo —«en la casa», «domicilio»,
     «farmacia», «centro de salud», «centro médico», «subcentro»,
-    «dispensario», «hospital», «seguro», «IESS», «emergencia»,
-    «urgencias», «otra clínica», «en el trabajo», «en el colegio», «en la
+    «dispensario», «hospital», «el seguro», «IESS», «en emergencia»,
+    «en urgencias», «otra clínica», «en el trabajo», «en el colegio», «en la
     ambulancia», «médico particular», «anoche», «ayer», «antier»,
     «madrugada», «esta mañana», «esta tarde», «en la noche», «hoy
     temprano», «más temprano», un día de la semana, «en» un mes, «el fin de
@@ -5029,15 +5029,19 @@ la cantidad a dispensar la escribe siempre el médico._
     nada más que «eso», «fue», «es», «era», «lo tenía», «marcó», «cuando
     estaba», «se la tomaron» y semejantes, aunque empiece con «no» o «perdón»
     («No, esa es la de ayer»), sin preguntar («Tenía treinta y nueve. Eso fue
-    anoche.»). Si tras él la frase sigue con un signo o un número antes de
-    decir ahora, abre lo que sigue y no ubica lo de antes («Pulso ochenta, en
-    la casa temperatura treinta y nueve» deja el pulso). Si no, dentro de su
-    frase ubica todo desde el último tramo que dice un número («Temperatura
-    treinta y nueve, en la casa, ahora treinta y siete» deja la temperatura a
-    mano); al abrir la frase, la frase anterior entera y solo esa
-    («Temperatura treinta y nueve, presión ciento veinte sobre ochenta. Eso
-    fue en la casa.» deja las dos; «Pulso ochenta. Tuvo fiebre. Eso fue
-    anoche.» deja el pulso). En un dictado habla una sola persona, y en una
+    anoche.»). Dentro de su frase, pegado a un signo que lo sigue sin pausa,
+    dice dónde se tomó ese («Pulso ochenta, en la casa temperatura treinta y
+    nueve» deja el pulso); si no, ubica todo desde el último tramo que dice
+    un número («Temperatura treinta y nueve, en la casa, y ahora treinta y
+    siete» deja la temperatura a mano; «Pulso ochenta, en la casa,
+    temperatura treinta y nueve» deja los dos a mano). Al abrir la frase, si la
+    sigue un signo o un número antes de que nada diga ahora («ahora», «la de
+    ahora», «actual», «en consulta»), abre lo que sigue («Pulso ochenta. En
+    la casa, temperatura treinta y nueve» deja el pulso); si no, ubica la
+    frase anterior entera y solo esa, saltando un «Ajá.», una pregunta o lo
+    del otro sin número que haya en medio («Temperatura treinta y nueve,
+    presión ciento veinte sobre ochenta. Eso fue en la casa.» deja las dos a mano;
+    «Pulso ochenta. Tuvo fiebre. Eso fue anoche.» deja el pulso). En un dictado habla una sola persona, y en una
     conversación un tramo de hablante que el modelo no supo poner (`other`)
     puede ser de la misma;
   - cuando solo dice un número, sin nombrar ningún signo, justo después de
@@ -5051,7 +5055,8 @@ la cantidad a dispensar la escribe siempre el médico._
   consulta: «Pulso. En la casa, treinta y nueve. Ahora treinta y ocho.» no
   da el pulso 38. Lo que dice el paciente en medio no corta: «Temperatura. |
   Ajá. | Treinta y siete.» propone 37. Y lo dicho solo de antes no es duda
-  sobre lo que el modelo lee de ahora (AS-457).
+  sobre lo que el modelo lee de ahora (AS-457, AS-434), ni queda en
+  `unclear` un signo que ya está en `repeated`.
 
   > La frase sigue a la vista en lo oído. «Temperatura en la casa treinta y
   > nueve. Temperatura treinta y seis y medio» propone 36,5. «Pulso ochenta.

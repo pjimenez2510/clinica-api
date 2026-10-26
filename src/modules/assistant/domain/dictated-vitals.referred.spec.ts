@@ -163,7 +163,8 @@ describe('AS-514 tercera ronda', () => {
 
   it('AS-514 I1 control: «en la casa» dentro de la frase abre lo que sigue y deja el pulso', () => {
     expect(readDictatedVitals('Pulso ochenta, en la casa temperatura treinta y nueve.')).toMatchObject({ signs: { heartRate: 80 }, unclear: ['temperatureC'] }); // prettier-ignore
-    expect(readDictatedVitals('Pulso ochenta, en la casa, temperatura treinta y nueve.')).toMatchObject({ signs: { heartRate: 80 }, unclear: ['temperatureC'] }); // prettier-ignore
+    // With a pause after it, it can be of either: neither is proposed (cuarta ronda).
+    expect(readDictatedVitals('Pulso ochenta, en la casa, temperatura treinta y nueve.').signs).toEqual({}); // prettier-ignore
   });
 
   it('AS-514 I3 control: lo que ubica no cruza una frase sin número que habla de otra cosa', () => {
@@ -194,6 +195,41 @@ describe('AS-514 tercera ronda', () => {
     ],
     ['Acude por la tarde, temperatura treinta y siete.', { temperatureC: 37 }],
   ])('AS-514 I4 control: «%s» es de ahora y se propone', (said, signs) => {
+    expect(readDictatedVitals(said).signs).toEqual(signs);
+  });
+});
+
+describe('AS-514 cuarta ronda', () => {
+  it.each([
+    'Temperatura treinta y nueve, en la casa, y ahora treinta y siete.',
+    'Temperatura treinta y nueve, en la casa, pero ahora treinta y siete.',
+    'Temperatura treinta y nueve, en la casa, temperatura actual treinta y siete.',
+    'Temperatura treinta y nueve, eso fue en la casa, la de ahora treinta y siete.',
+    'Temperatura treinta y nueve, anoche, y en consulta treinta y siete.',
+    'Temperatura treinta y nueve, en la casa, presión ciento veinte sobre ochenta.',
+    'Temperatura treinta y nueve. Eso fue anoche, y ahora pulso ochenta.',
+  ])('AS-514 P0-1 «%s» no propone el 39 de antes', (said) => {
+    expect(readDictatedVitals(said).signs).not.toHaveProperty(
+      'temperatureC',
+      39,
+    );
+  });
+
+  it.each([
+    ['Pulso ciento veinte. Esto es de emergencia.', { heartRate: 120 }],
+    [
+      'Presión doscientos sobre ciento veinte, es de urgencias.',
+      { systolicBp: 200, diastolicBp: 120 },
+    ],
+    [
+      'Presión ciento veinte sobre ochenta. Eso es seguro.',
+      { systolicBp: 120, diastolicBp: 80 },
+    ],
+    [
+      'Viene de urgencias, presión ciento veinte sobre ochenta.',
+      { systolicBp: 120, diastolicBp: 80 },
+    ],
+  ])('AS-514 P2 control: «%s» es de ahora y se propone', (said, signs) => {
     expect(readDictatedVitals(said).signs).toEqual(signs);
   });
 });

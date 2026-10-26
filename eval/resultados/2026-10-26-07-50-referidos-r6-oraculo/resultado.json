@@ -1,27 +1,25 @@
 {
-  "label": "referidos-r5-repeticion",
-  "provider": "repetición",
+  "label": "referidos-r6-oraculo",
+  "provider": "oráculo",
   "shas": {
     "desarrollo": "edbefe3bb90740edec1e15f5d5c9171b38326fca7cc862e35278c55a586636bb"
   },
   "stopped": null,
-  "failures": {
-    "Error": 15
-  },
+  "failures": {},
   "summaries": {
     "desarrollo": {
       "cases": 67,
-      "failed": 15,
+      "failed": 0,
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 79,
+      "proposed": 98,
       "expected": 108,
       "recall": {
-        "low": 0.6410104206659232,
-        "high": 0.8060509866165765
+        "low": 0.8379014068848865,
+        "high": 0.9489266699323128
       },
-      "twiceShown": 6,
+      "twiceShown": 7,
       "twice": 9,
       "correctedRight": 3,
       "corrected": 5,
@@ -42,7 +40,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 26,
+      "latencyMs": 34,
       "failed": false,
       "detail": []
     },
@@ -58,7 +56,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -90,7 +88,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -122,7 +120,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 1,
+      "latencyMs": 3,
       "failed": false,
       "detail": []
     },
@@ -138,7 +136,7 @@
       "twice": 1,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "failed": false,
       "detail": []
     },
@@ -172,7 +170,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 4,
+      "latencyMs": 2,
       "failed": false,
       "detail": []
     },
@@ -188,7 +186,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -252,7 +250,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -268,7 +266,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -284,7 +282,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -294,7 +292,7 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 3,
       "expected": 3,
       "twiceShown": 0,
       "twice": 0,
@@ -302,11 +300,7 @@
       "corrected": 0,
       "latencyMs": 0,
       "failed": false,
-      "detail": [
-        "perdido systolicBp=150",
-        "perdido diastolicBp=85",
-        "perdido heartRate=90"
-      ]
+      "detail": []
     },
     {
       "set": "desarrollo",
@@ -352,7 +346,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 2,
+      "latencyMs": 3,
       "failed": false,
       "detail": []
     },
@@ -384,7 +378,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -466,7 +460,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "failed": false,
       "detail": []
     },
@@ -562,7 +556,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -578,7 +572,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "failed": false,
       "detail": []
     },
@@ -610,7 +604,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 1,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": [
         "perdido heartRate=88"
@@ -692,7 +686,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -708,7 +702,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 1,
+      "latencyMs": 4,
       "failed": false,
       "detail": []
     },
@@ -740,7 +734,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -774,7 +768,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -806,7 +800,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 1,
+      "latencyMs": 0,
       "failed": false,
       "detail": []
     },
@@ -841,7 +835,7 @@
       "twice": 1,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -873,7 +867,7 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": 0,
+      "latencyMs": 1,
       "failed": false,
       "detail": []
     },
@@ -883,14 +877,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 2,
       "expected": 2,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -899,14 +893,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 2,
       "expected": 2,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -915,14 +909,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 1,
       "expected": 1,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 1,
+      "failed": false,
       "detail": []
     },
     {
@@ -931,14 +925,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 2,
       "expected": 2,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -947,14 +941,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 2,
       "expected": 2,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -963,14 +957,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 2,
       "expected": 2,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -985,9 +979,11 @@
       "twice": 1,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
-      "detail": []
+      "latencyMs": 0,
+      "failed": false,
+      "detail": [
+        "perdido diastolicBp=90"
+      ]
     },
     {
       "set": "desarrollo",
@@ -1001,9 +997,12 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 1,
-      "latencyMs": null,
-      "failed": true,
-      "detail": []
+      "latencyMs": 1,
+      "failed": false,
+      "detail": [
+        "perdido systolicBp=130",
+        "perdido diastolicBp=80"
+      ]
     },
     {
       "set": "desarrollo",
@@ -1011,14 +1010,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 1,
       "expected": 1,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -1029,12 +1028,12 @@
       "wrongVoice": 0,
       "proposed": 0,
       "expected": 0,
-      "twiceShown": 0,
+      "twiceShown": 1,
       "twice": 1,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -1049,9 +1048,11 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
-      "detail": []
+      "latencyMs": 0,
+      "failed": false,
+      "detail": [
+        "perdido temperatureC=36.8"
+      ]
     },
     {
       "set": "desarrollo",
@@ -1059,14 +1060,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 2,
       "expected": 2,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -1075,14 +1076,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 1,
       "expected": 1,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     },
     {
@@ -1097,8 +1098,8 @@
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 1,
+      "failed": false,
       "detail": []
     },
     {
@@ -1107,14 +1108,14 @@
       "mixed": 0,
       "mixedChoices": 0,
       "wrongVoice": 0,
-      "proposed": 0,
+      "proposed": 1,
       "expected": 1,
       "twiceShown": 0,
       "twice": 0,
       "correctedRight": 0,
       "corrected": 0,
-      "latencyMs": null,
-      "failed": true,
+      "latencyMs": 0,
+      "failed": false,
       "detail": []
     }
   ]

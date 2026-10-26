@@ -18,7 +18,11 @@ const UNIT = '(?:minutos?|horas?|dias?|semanas?|meses|mes|anos?)';
  */
 const ELSEWHERE: readonly RegExp[] = [
   /\b(?<!ama de )(?:casa)\b/,
-  /\b(?:domicilio|farmacia|centro de salud|centro medico|subcentro|dispensario|hospital|seguro|iess|emergencia|emergencias|urgencias|otra clinica)\b/,
+  /\b(?:domicilio|farmacia|centro de salud|centro medico|subcentro|dispensario|hospital|iess|otra clinica)\b/,
+  // Taken there; «es de urgencias», «viene de urgencias» and «eso es seguro»
+  // are of now (cuarta ronda).
+  /\ben (?:la |el )?(?:emergencia|emergencias|urgencia|urgencias)\b/,
+  /\b(?:del|el|al|en el) seguro\b/,
   // «Desde ayer», like «desde hace 3 días», is how long a complaint lasts.
   /\b(?<!desde )(?<!desde la )(?:anoche|ayer|antier|anteayer|madrugada)\b/,
   /\b(?:esta manana|en la manana|en la noche|por la noche|esta tarde|en la tarde|fin de semana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/,
@@ -54,6 +58,10 @@ const REPORTED: readonly RegExp[] = [
 ];
 
 const MARKS = [...ELSEWHERE, ...REPORTED];
+
+/** What says now, anywhere in a stretch: «y ahora», «la de ahora», «temperatura actual». */
+const NOW_ANYWHERE =
+  /\b(?:ahora|ahorita|hoy|actual|actualmente|aqui|aca|en consulta|en este momento)\b/u;
 
 /** What says now, at the start of a stretch: it ends a mark of before. */
 const NOW = /^ (?:ahora|ahorita|hoy|actualmente|en este momento|aqui|aca)\b/u;
@@ -143,7 +151,7 @@ export function referredStretches(
   sentences: readonly string[],
   samePerson: (a: number, b: number) => boolean = () => true,
 ): Stretch[][] {
-  const all: { sentence: number; asks: boolean; stretch: Stretch }[] = [];
+  const all: { sentence: number; asks: boolean; afterPause: boolean; stretch: Stretch }[] = []; // prettier-ignore
   const bySentence = sentences.map((sentence, index) => {
     const asks = /[¿?]/u.test(sentence);
     let before = false;
@@ -154,7 +162,7 @@ export function referredStretches(
       if (says(ELSEWHERE, text)) before = true;
       if (says(REPORTED, text)) reported = true;
       const stretch: Stretch = { text, from, to, referred: before || reported };
-      all.push({ sentence: index, asks, stretch });
+      all.push({ sentence: index, asks, afterPause, stretch });
       return stretch;
     });
   });
@@ -163,33 +171,36 @@ export function referredStretches(
   for (let at = 1; at < all.length; at++) {
     const here = all[at]!;
     if (!placesTheOneBefore(here.stretch.text, here.asks)) continue;
-    // With a reading after it in its sentence, before anything says now
-    // («Pulso 80, en la casa temperatura 39»), it opens what follows.
-    let leadIn = false;
-    for (
-      let later = at + 1;
-      later < all.length && all[later]!.sentence === here.sentence;
-      later++
-    ) {
-      if (NOW.test(bare(all[later]!.stretch.text))) break;
-      if (saysANumber(later) || namesASign(later)) { leadIn = true; break; } // prettier-ignore
-    }
-    if (leadIn) continue;
+    const inSentence = (each: number) => each >= 0 && each < all.length && all[each]!.sentence === here.sentence; // prettier-ignore
     // What it places: back, in its sentence, to the last stretch that says
     // a number («Temperatura 39, en la casa, ahora 37»).
     let back = at - 1;
-    while (back >= 0 && all[back]!.sentence === here.sentence && !saysANumber(back)) back -= 1; // prettier-ignore
-    if (back >= 0 && all[back]!.sentence === here.sentence) {
+    while (inSentence(back) && !saysANumber(back)) back -= 1;
+    if (inSentence(back)) {
+      // Glued to a sign after it, it says where that one was taken («Pulso
+      // 80, en la casa temperatura 39»). With a pause, it can be of either,
+      // and both are typed (cuarta ronda).
+      if (inSentence(at + 1) && !all[at + 1]!.afterPause && namesASign(at + 1)) continue; // prettier-ignore
       for (let each = back; each < at; each++)
         all[each]!.stretch.referred = true;
       continue;
     }
-    // Opening its sentence («No, eso fue ayer»), the whole sentence before,
-    // and only that one: «Pulso 80. Tuvo fiebre. Eso fue anoche.» leaves the
-    // pulse.
-    const prior = here.sentence - 1;
+    // Opening its sentence with a reading after it, before anything says
+    // now («En la casa, temperatura 39»), it is a lead-in to what follows.
+    let leadIn = false;
+    for (let later = at + 1; inSentence(later); later++) {
+      if (NOW_ANYWHERE.test(bare(all[later]!.stretch.text))) break;
+      if (saysANumber(later) || namesASign(later)) { leadIn = true; break; } // prettier-ignore
+    }
+    if (leadIn) continue;
+    // Else the sentence before, whole, and only that one: «Pulso 80. Tuvo
+    // fiebre. Eso fue anoche.» leaves the pulse. Over the other person's
+    // without a number, and a «Ajá.» or a question, between them.
+    let prior = here.sentence - 1;
+    const between = (sentence: number) => spokenNumberRuns(sentences[sentence]!).length === 0 && !bare(sentences[sentence]!).split(' ').some((word) => SIGN_WORDS.has(word)) && (!samePerson(sentence, here.sentence) || /[¿?]/u.test(sentences[sentence]!) || bare(sentences[sentence]!).trim().split(' ').length <= 2); // prettier-ignore
+    while (prior >= 0 && between(prior)) prior -= 1;
     if (prior < 0 || !samePerson(prior, here.sentence)) continue;
-    for (let each = 0; each < at; each++) if (all[each]!.sentence >= prior) all[each]!.stretch.referred = true; // prettier-ignore
+    for (let each = 0; each < at; each++) if (all[each]!.sentence === prior) all[each]!.stretch.referred = true; // prettier-ignore
   }
   // A number alone is read as the sign of the stretch before (`ownedBy`),
   // whoever says it: so it is of before as that stretch is.

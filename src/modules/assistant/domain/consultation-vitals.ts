@@ -332,7 +332,8 @@ export function readConsultationAnswer(input: {
   const leftOut = answer.values.flatMap((each) => {
     const line = lineOf(each.line, markers);
     const at = line ? lines.indexOf(line) : -1;
-    return each.kind === 'now' && at >= 0 && out[at] && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
+    // AS-514, AS-457: what is of before is no doubt on what is of now.
+    return each.kind === 'now' && at >= 0 && out[at] && !referred[at] && PROFESSIONALS.has(roles[at] ?? 'patient') && !labelledPatient(lines[at]!) // prettier-ignore
       ? [{ field: each.field, said: each.said }]
       : [];
   });
@@ -340,7 +341,7 @@ export function readConsultationAnswer(input: {
   const chosen = choicesBacked(read, backed, lines, markers);
   // AS-514. What the model copied from a sentence of before: to type, when
   // nothing measured gives the sign.
-  const before = answer.values.filter((each) => referred[sentenceOf(each, lines, markers)] === true).map((each) => each.field); // prettier-ignore
+  const before = answer.values.filter((each) => each.kind === 'now' && referred[sentenceOf(each, lines, markers)] === true).map((each) => each.field); // prettier-ignore
   return voiced(unclearIfEmpty(disputed(retracted(chosen, next.retracted), leftOut), before), lines, roles); // prettier-ignore
 }
 
@@ -349,8 +350,11 @@ function unclearIfEmpty(
   read: PreparationProposal,
   fields: readonly DictatedVitalField[],
 ): PreparationProposal {
-  const named = fields.flatMap((field) => [field, partnerOf(field)]).filter((field): field is DictatedVitalField => field !== null && read.values[field] === undefined); // prettier-ignore
-  return named.length === 0 ? read : { ...read, unclear: [...new Set([...read.unclear, ...named])] }; // prettier-ignore
+  // Not what is repeated (AS-434): «Usar N» already asks for it.
+  const repeated = new Set((read.repeated ?? []).map((each) => each.field));
+  const named = new Set(fields.flatMap((field) => [field, partnerOf(field)]).filter((field): field is DictatedVitalField => field !== null && read.values[field] === undefined && !repeated.has(field))); // prettier-ignore
+  if (named.size === 0) return read;
+  return { ...read, unclear: [...new Set([...read.unclear, ...named])], doubtful: read.doubtful.filter((each) => !named.has(each.field)) }; // prettier-ignore
 }
 
 type AnsweredValue = AnsweredConsultation['values'][number];
