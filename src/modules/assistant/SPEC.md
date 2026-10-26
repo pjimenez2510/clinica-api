@@ -5067,20 +5067,25 @@ la cantidad a dispensar la escribe siempre el médico._
 
 - **AS-526** _(solo interfaz)_ — En Parámetros, el panel de cada sede DEBERÁ
   mostrar a quien tiene `assistant:erase-transcripts` en ella, en
-  «Transcripciones», cuántas guarda —«N atenciones · M frases»— y «Borrar
-  ahora». Pulsarlo DEBERÁ pedir confirmación diciendo cuántas
-  frases de cuántas atenciones de esa sede se borran, cuántas atenciones en
-  curso no se borran ahora, que quedan la nota firmada, las propuestas y
-  las cifras de la evaluación, y que no se puede deshacer; tras borrar, DEBERÁ decir cuánto se borró. Sin nada guardado, el
-  botón NO DEBERÁ ofrecerse y DEBERÁ decir «No hay transcripciones guardadas»,
-  con la fecha del último borrado si lo hubo.
+  «Transcripciones», cuántas guarda —«N atenciones · M frases», o los
+  intercambios si no hay frases, y «· K atenciones en curso» si las hay
+  (AS-530)— y «Borrar ahora». Pulsarlo DEBERÁ pedir confirmación diciendo
+  cuántas frases de cuántas atenciones de esa sede se borran, que las
+  atenciones en curso no se borran ahora, que quedan la nota firmada, las
+  propuestas y las cifras de la evaluación, y que no se puede deshacer; tras
+  borrar, DEBERÁ decir cuánto se borró. Sin nada que borrar, el botón NO
+  DEBERÁ ofrecerse y DEBERÁ decir «No hay transcripciones guardadas» —o
+  «Nada que borrar ahora» si quedan atenciones en curso—, con la fecha del
+  último borrado si lo hubo.
 
 - **AS-527** _(solo interfaz)_ — CUANDO quien cierra la evaluación (TM-030)
   tenga `assistant:erase-transcripts` en todas las sedes, la confirmación del
   cierre DEBERÁ ofrecer, sin marcar, «Borrar también ahora las
   transcripciones de todas las sedes», con cuántas frases de cuántas
-  atenciones; marcada, el cierre DEBERÁ borrarlas (AS-521) en el mismo paso, y
-  SI el borrado falla, ENTONCES DEBERÁ decirlo sin deshacer el cierre.
+  atenciones; marcada, el cierre DEBERÁ borrarlas (AS-521) en el mismo paso,
+  después de cerrar, y SI el borrado falla, ENTONCES DEBERÁ decirlo sin
+  deshacer el cierre. Mientras no se sepa cuánto hay, «Cerrar evaluación»
+  NO DEBERÁ poder pulsarse: cerraría sin haber ofrecido el borrado.
 
 - **AS-528** _(solo interfaz)_ — MIENTRAS la atención tenga `erasedAt`
   (AS-525), la consulta y la preparación DEBERÁN decir «La transcripción se
@@ -5296,7 +5301,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-354, AS-355, AS-356 | Componente; recorrido F-08 (`f08-calidad-asistente`) |
 | AS-520, AS-521, AS-523, AS-525, AS-530 | Integración contra PostgreSQL con dos sedes y control positivo (lo de la otra sede, lo de una atención en curso y lo que no es texto queda; la fila del borrado no se cambia ni se borra; sin bitácora no se borra) |
 | AS-522, AS-524 | Integración HTTP: 403 sin permiso, `SITE_SCOPE_DENIED` fuera de la sede o sin sede sin tenerlas todas; unitario del servicio |
-| AS-526, AS-527, AS-528 | Componente en la web; recorrido F-08 (`f08-borrar-transcripciones`) |
+| AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
 
 ## Preguntas abiertas
 
