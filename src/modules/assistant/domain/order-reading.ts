@@ -519,6 +519,21 @@ export function offeredCandidates<T>(
   return chosen;
 }
 
+/**
+ * AS-104 (26-10-2026). «Exámenes de sangre: creatinina» is the serum one: an
+ * exam of urine is not what was asked for, and is not offered. When nothing
+ * else would be left, the candidates stay as they were.
+ */
+export function ofTheSpecimenSaid<T extends { name: string }>(
+  candidates: readonly T[],
+  quote: string | null,
+): T[] {
+  const said = (quote ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase(); // prettier-ignore
+  if (!/\b(?:sangre|sericos?|serica)\b/u.test(said) || /\borina\b/u.test(said)) return [...candidates]; // prettier-ignore
+  const kept = candidates.filter((each) => !/\borina\b/iu.test(each.name.normalize('NFD').replace(/\p{Diacritic}/gu, ''))); // prettier-ignore
+  return kept.length > 0 ? kept : [...candidates];
+}
+
 /** AS-106. Why a candidate cannot go to an order now. */
 export type CandidateBlock = 'in-order';
 

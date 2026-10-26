@@ -4,6 +4,7 @@ import {
   backedExams,
   blockOf,
   offeredCandidates,
+  ofTheSpecimenSaid,
   spanIn,
   type ReadExam,
 } from './order-reading';
@@ -616,5 +617,20 @@ describe('cuarta ronda de la revisión clínica (AS-492)', () => {
       const result = backedExams({ read: [{ requested: 'biometría hemática', quote: 'Se solicita biometría hemática.', candidates: [1], mentionedOnly: null }], cleared: text, sections: [{ key: 'planTratamiento', text }], transcript: [], restore: (t) => t }); // prettier-ignore
       expect(result.kept, second).toEqual([]);
     }
+  });
+});
+
+describe('the specimen said (AS-104, consulta del 26-10-2026)', () => {
+  const serum = { name: 'Creatinina sérica' };
+  const urine = { name: 'Depuración de creatinina en orina de 24 horas' };
+
+  it('AS-104 «exámenes de sangre: creatinina» offers the serum one, not the urine one', () => {
+    expect(ofTheSpecimenSaid([serum, urine], 'Se solicitan exámenes de sangre: creatinina, electrolitos y perfil lipídico en ayunas.')).toEqual([serum]); // prettier-ignore
+  });
+
+  it('AS-104 with no specimen said, or urine said too, every candidate stays', () => {
+    expect(ofTheSpecimenSaid([serum, urine], 'Se solicita creatinina.')).toEqual([serum, urine]); // prettier-ignore
+    expect(ofTheSpecimenSaid([serum, urine], 'Exámenes de sangre y orina: creatinina.')).toEqual([serum, urine]); // prettier-ignore
+    expect(ofTheSpecimenSaid([urine], 'Exámenes de sangre: creatinina.')).toEqual([urine]); // prettier-ignore
   });
 });

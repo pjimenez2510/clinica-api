@@ -564,6 +564,27 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     expect(proposedFields(backed({ drug: 'Levotiroxina', quote: levo, durationDays: null, frequency: 'ONCE_DAILY' }), null, `## Plan\n${levo} Se solicita examen de TSH de control. Control en tres meses. Acudir antes de la cita si presenta palpitaciones, nerviosismo, temblor, pérdida inexplicable de peso o reaparición de cansancio fuerte.`, { atcCode: 'H03AA01' }).fields.continuousUse).toBe(true); // prettier-ignore
   });
 
+  it('AS-503 another medicine’s line after it is no scheme of this one: both keep their mark (consulta del 26-10-2026)', () => {
+    const losartan =
+      'Losartán 50 mg, una tableta al día en la mañana de forma continua.';
+    const amlodipine =
+      'Amlodipino 5 mg, una tableta una vez al día de forma continua.';
+    const note = `## Plan\nImpresión diagnóstica: hipertensión arterial. ${losartan} ${amlodipine} Se solicitan exámenes de sangre. Control en un mes.`; // prettier-ignore
+    const mark = (drug: string, quote: string, atc: string) => proposedFields(backed({ drug, quote, durationDays: null, frequency: 'ONCE_DAILY' }), null, note, { atcCode: atc }).fields.continuousUse; // prettier-ignore
+    expect(mark('Losartán', losartan, 'C09CA01')).toBe(true);
+    expect(mark('Amlodipino', amlodipine, 'C08CA01')).toBe(true);
+    // A later dose of the same medicine, or one with no medicine named, still takes it away.
+    const own = 'Prednisona 20 mg una tableta en la mañana, de uso continuo.';
+    const line = backed({ drug: 'Prednisona', quote: own, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
+    for (const after of [
+      'Luego 10 mg en la mañana.',
+      'Prednisona 10 mg desde el lunes.',
+      'Después media tableta.',
+    ]) {
+      expect(proposedFields(line, null, `## Plan\n${own} ${after}`, { atcCode: 'H02AB07' }).fields.continuousUse, after).toBe(false); // prettier-ignore
+    }
+  });
+
   it('AS-503 «de uso continuo, sin suspender» once a day still marks', () => {
     const quote = 'Losartán 50 mg al día, de uso continuo, sin suspender.';
     const line = backed({ drug: 'Losartán', quote, durationDays: null, frequency: 'ONCE_DAILY' }); // prettier-ignore
