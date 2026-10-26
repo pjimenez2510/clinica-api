@@ -46,9 +46,13 @@ export function literal(
   }
   // A pressure written as one number: «120/80», and «130,80», how the
   // recogniser writes «130 con 80» (AS-181).
+  // AS-509. A height in metres with a word before its centimetres: «1 con
+  // 40», «uno y cuarenta», «un metro cuarenta».
   const phrases = PRESSURE.has(field)
     ? [phrase, phrase.replace(/(\d{2,3})[,./](\d{2,3})/g, '$1 $2')]
-    : [phrase];
+    : field === 'heightCm'
+      ? [phrase, phrase.replace(/(^|\s)([12])\s+(?:metros?\s+(?:con\s+|y\s+)?|con\s+|y\s+)(\d{1,2})(?!\d)/g, (_, space: string, metres: string, cm: string) => `${space}${metres},${cm.padStart(2, '0')}`).replace(/(^|\s)(uno|un|dos)\s+(?:metros?\s+(?:con\s+|y\s+)?|con\s+|y\s+)/g, (_, space: string, metres: string) => `${space}${metres === 'un' ? 'uno' : metres} `)] // prettier-ignore
+      : [phrase];
   return said.some((number) =>
     spellings(number, JOINED.has(field)).some((written) =>
       phrases.some((each) => ` ${each} `.includes(` ${written} `)),
