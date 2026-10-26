@@ -16,6 +16,12 @@ import { DiagnosticReportService } from '../../src/modules/orders/application/di
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { PatientMergeService } from '../../src/modules/patients/application/patient-merge.service';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
+import {
+  addMonths,
+  atWallClock,
+  clinicalDateOf,
+  WallClockTime,
+} from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import {
@@ -324,6 +330,8 @@ describe('la historia sin modelo por HTTP', () => {
 
     return {
       survivor,
+      firstEncounterId: first.id,
+      base,
       duplicate,
       corrected,
       withdrawn,
@@ -421,6 +429,63 @@ describe('la historia sin modelo por HTTP', () => {
     await expect(
       prisma.prescriptionItem.count({ where: { prescriptionId: scene.cancelledRx.id } }),
     ).resolves.toBe(1); // prettier-ignore
+  });
+
+  it('AS-508 un medicamento de uso continuo sin receta en seis meses llega sin renovar; el renovado hace cinco, activo', async () => {
+    const scene = await theScene();
+    // Months on the app's clock and the Ecuadorian calendar, never by hand.
+    const monthsAgo = (months: number): Date =>
+      atWallClock(
+        addMonths(clinicalDateOf(new Date()), -months),
+        WallClockTime.parse('10:00'),
+      );
+    const continuous = (genericName: string) => ({
+      genericName,
+      concentration: '100 mcg',
+      presentation: 'Tableta',
+      doseText: '1 tableta',
+      frequencyText: 'Una vez al día',
+      durationDays: null,
+      continuousUse: true,
+      quantity: 90,
+      offFormulary: true,
+    });
+    const stale = await createIssuedPrescription(prisma, {
+      ...scene.base,
+      encounterId: scene.firstEncounterId,
+      issuedAt: monthsAgo(7),
+      items: { create: [continuous('Levotiroxina')] },
+    });
+    await createIssuedPrescription(prisma, {
+      ...scene.base,
+      encounterId: scene.firstEncounterId,
+      issuedAt: monthsAgo(5),
+      items: { create: [continuous('Metformina')] },
+    });
+
+    const body = (await historyOf(scene.survivor.id).expect(200))
+      .body as HistoryBody;
+    const status = (name: string) =>
+      body.medications.items.find((m) => m.genericName === name);
+
+    expect(status('Levotiroxina')).toMatchObject({
+      status: 'NOT_RENEWED',
+      continuousUse: true,
+      endsOn: null,
+      lastPrescribedOn: clinicalDateOf(stale.issuedAt!),
+    });
+    // Control positivo: la misma forma de receta, dentro de los seis meses.
+    expect(status('Metformina')).toMatchObject({ status: 'ACTIVE', continuousUse: true }); // prettier-ignore
+    expect(body.medications.items.map((m) => m.status)).toEqual([
+      'ACTIVE',
+      'ACTIVE',
+      'NOT_RENEWED',
+      'ENDED',
+    ]);
+    // Control positivo: la fila guardada es de uso continuo, sin días.
+    await expect(
+      prisma.prescriptionItem.findFirstOrThrow({ where: { prescriptionId: stale.id } }),
+    ).resolves.toMatchObject({ continuousUse: true, durationDays: null }); // prettier-ignore
   });
 
   it('AS-205 escribe en la línea de tiempo las visitas y el resultado fuera de rango, no el normal', async () => {
