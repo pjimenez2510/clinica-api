@@ -295,7 +295,8 @@ export function readPreparationAnswer(input: {
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
         ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
-        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) || ownUnit(answered.field, answered.said, quote, line, lines[at - 1])) && // prettier-ignore
+        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) ||
+          ownUnit(answered.field, answered.said, quote, line, lines[at - 1])) && // prettier-ignore
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
         : null;
