@@ -116,13 +116,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
             segments: segments.length,
             exchanges: exchanges.length,
           },
-          select: {
-            id: true,
-            erasedAt: true,
-            encounters: true,
-            segments: true,
-            exchanges: true,
-          },
+          select: { id: true },
         });
         if (touched.length > 0) {
           await tx.transcriptErasureEncounter.createMany({
@@ -143,7 +137,13 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
             userAgent: trail.userAgent?.slice(0, 512),
           },
         });
-        return erasure;
+        return {
+          id: erasure.id,
+          erasedAt: at,
+          encounters: touched.length,
+          segments: segments.length,
+          exchanges: exchanges.length,
+        };
         // Every site at once may be a long statement; the default 5 s would
         // roll the whole erasure back (security review).
       },
