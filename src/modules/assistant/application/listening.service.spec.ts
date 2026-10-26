@@ -906,6 +906,43 @@ describe('ListeningService: who said each line (E17)', () => {
     expect(second.heardBy).toEqual([{ firstName: 'Ana', lastName: 'Torres' }]); // prettier-ignore
   });
 
+  it("AS-529 a takeover while the recognition reopens never splits one account's voiceprint from another's name", async () => {
+    const { service, store, recognizer, voiceprints } = setup();
+    voiceprints.on.add(USER);
+    store.accounts.set(USER, { userId: USER, firstName: 'Carmen', lastName: 'Vega Ruiz' }); // prettier-ignore
+    store.accounts.set('otra-persona', { userId: 'otra-persona', firstName: 'Ana', lastName: 'Torres' }); // prettier-ignore
+    const first = channel();
+    const second = channel();
+    await service.start(ENCOUNTER, USER, 'computador', first.events);
+    await speak(service, first.events, 0, 300);
+    // clinica-ai closes it for its own limits; the next frame reopens it, and
+    // the name is read slowly: another person takes over meanwhile.
+    recognizer.current.endByItself('expired');
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const read = store.listener.bind(store);
+    store.listener = async (userId) => {
+      await slow;
+      return read(userId);
+    };
+    const reopening = service.receive(ENCOUNTER, first.events, frame(300));
+    await flush();
+    await service.start(ENCOUNTER, 'otra-persona', 'teléfono', second.events);
+    release();
+    await reopening.catch(() => undefined);
+    await flush();
+    store.listener = read;
+
+    const opened = recognizer.voiceprints.length - 1;
+    recognizer.current.confirm('Le tomo la presión.', 'PROFESSIONAL');
+    await flush();
+
+    // The recognition reopened with Carmen's voiceprint keeps Carmen's name:
+    // never Carmen's voiceprint with Ana's name, nor the other way round.
+    const name = second.heardBy.at(-1) ?? first.heardBy.at(-1);
+    expect([recognizer.voiceprints[opened], name]).toEqual([PRINT, { firstName: 'Carmen', lastName: 'Vega Ruiz' }]); // prettier-ignore
+  });
+
   it('AS-529 not knowing who is listening is no reason not to listen: the line goes without it', async () => {
     const { service, store, recognizer } = setup();
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

@@ -549,9 +549,12 @@ export class ListeningService {
     let voiceprint: ListeningVoiceprint | null = null;
     // AS-529. Whose voiceprint this recognition uses: every line it hears is
     // kept as heard by them, though another takes the capture meanwhile.
-    const listener = await this.listenerOf(live);
+    // Read once: a takeover while this awaits must not split the voiceprint
+    // of one account from the name of another (review).
+    const { userId } = live;
+    const listener = await this.listenerOf(live, userId);
     try {
-      voiceprint = (await this.voiceprints?.forListening(live.userId)) ?? null;
+      voiceprint = (await this.voiceprints?.forListening(userId)) ?? null;
     } catch {
       this.logger.warn(
         { encounter_id: live.encounterId, error_code: 'voiceprint-read' },
@@ -565,9 +568,12 @@ export class ListeningService {
   }
 
   /** AS-529. Not knowing their name is not a reason not to listen. */
-  private async listenerOf(live: Live): Promise<Listener | null> {
+  private async listenerOf(
+    live: Live,
+    userId: string,
+  ): Promise<Listener | null> {
     try {
-      return await this.store.listener(live.userId);
+      return await this.store.listener(userId);
     } catch {
       this.logger.warn(
         { encounter_id: live.encounterId, error_code: 'listener-read' },
