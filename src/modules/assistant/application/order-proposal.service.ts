@@ -36,6 +36,7 @@ import {
   backedExams,
   blockOf,
   offeredCandidates,
+  ofTheSpecimenSaid,
   shownText,
   spokenIn,
   stillAsked,
@@ -255,8 +256,9 @@ export class OrderProposalService {
     const read = [...backed.kept, ...backed.doubtful, ...backed.withdrawn];
     const proposals = read.map((exam): OrderProposal => {
       // AS-104. Only numbers offered; names are the catalogue's.
-      const candidates = offeredCandidates(exam.candidates, catalogue).map(
-        candidateOf,
+      const candidates = ofTheSpecimenSaid(
+        offeredCandidates(exam.candidates, catalogue).map(candidateOf),
+        exam.quote,
       );
       const codes = candidates.map((each) => each.code);
       return {

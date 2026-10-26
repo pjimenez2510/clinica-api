@@ -1414,7 +1414,11 @@ const PATIENT_WARNING =
  * alone («Control en tres meses.») and a warning sign for the patient
  * («Acudir… si presenta…», only its own stretch) do not count.
  */
-function endsOrDependsAfter(quote: string, note: string): boolean {
+function endsOrDependsAfter(
+  quote: string,
+  note: string,
+  drug: string,
+): boolean {
   const own = sentencesIn(quote).at(-1);
   if (own === undefined) return true;
   // «P.R.N.», «S.O.S.»: the dots of an abbreviation are no sentence breaks.
@@ -1435,11 +1439,28 @@ function endsOrDependsAfter(quote: string, note: string): boolean {
       .replace(HOW_OFTEN_SAID, ' ');
   const says = (text: string) =>
     TERM_SAID.test(text) || COMPACT_TERM.test(text) || ENDS_OR_DEPENDS.test(text); // prettier-ignore
-  // Any dose said after it is a scheme or another medicine: the safe side.
-  const dosed = STRENGTH_SAID.test(after) || DOSE_COUNT_SAID.test(after);
+  // Any dose said after it is a scheme: the safe side. Except the line of
+  // another medicine («Amlodipino 5 mg, …» after «Losartán 50 mg, …»), which
+  // is its own prescription, not a step of this one (26-10-2026).
+  const dosedText = sentencesIn(after).filter((sentence) => !anotherMedicineLine(sentence, drug)).join(' '); // prettier-ignore
+  const dosed = STRENGTH_SAID.test(dosedText) || DOSE_COUNT_SAID.test(dosedText); // prettier-ignore
   STRENGTH_SAID.lastIndex = 0;
   DOSE_COUNT_SAID.lastIndex = 0;
   return dosed || says(plain(after)) || says(plain(before));
+}
+
+/** Words that open a step of the same scheme, never a medicine's name. */
+const SCHEME_OPENERS = new Set(['luego', 'despues', 'ahora', 'entonces', 'posteriormente', 'tomar', 'tome', 'subir', 'bajar', 'aumentar', 'reducir', 'disminuir', 'pasar', 'cambiar', 'seguir', 'continuar', 'iniciar', 'empezar', 'dosis', 'maximo', 'maxima', 'manana', 'noche', 'desde', 'hasta']); // prettier-ignore
+
+/**
+ * A sentence that is another medicine's line: it opens with a name that is
+ * not this line's, followed right away by its strength («amlodipino 5 mg»).
+ */
+function anotherMedicineLine(sentence: string, drug: string): boolean {
+  const opening = /^\s*(\p{L}{5,})\s+\d/u.exec(sentence);
+  if (!opening || SCHEME_OPENERS.has(opening[1]!)) return false;
+  const own = foldText(drug).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
+  return !own.some((name) => opening[1]!.startsWith(name.slice(0, Math.max(4, name.length - 2)))); // prettier-ignore
 }
 
 /**
@@ -1458,7 +1479,7 @@ function continuousUseOf(
   note: string,
 ): boolean {
   if (line.frequency === 'SINGLE_DOSE' || line.durationDays !== null) return false; // prettier-ignore
-  if (endsOrDependsAfter(line.quote, note)) return false;
+  if (endsOrDependsAfter(line.quote, note, line.drug)) return false;
   if (atcCode !== null && /^[JP]/i.test(atcCode)) return false;
   const folded = foldText(line.quote);
   const keepOn = KEEP_ON.test(folded);
