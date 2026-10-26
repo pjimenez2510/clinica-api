@@ -16,6 +16,7 @@ function store() {
       encounters: 1,
       segments: 3,
       exchanges: 1,
+      inProgress: 0,
       lastErasedAt: null,
     }),
     erase: vi.fn().mockResolvedValue({

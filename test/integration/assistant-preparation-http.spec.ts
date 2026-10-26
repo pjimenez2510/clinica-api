@@ -367,10 +367,14 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       expect(before.body).toMatchObject({ erasedAt: null });
       expect((before.body as { segments: unknown[] }).segments).toHaveLength(3);
 
+      // AS-530: only an attention that no longer admits content is erased.
+      const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
+      await prisma.encounter.update({ where: { id: encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
       const at = new Date();
       await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
 
-      const after = await readAs(encounterId, nurse.token).expect(200);
+      // Closed, only its professional reads it (AS-243).
+      const after = await readAs(encounterId, doctor.token).expect(200);
       expect(after.body).toMatchObject({ erasedAt: at.toISOString(), segments: [] }); // prettier-ignore
     });
 

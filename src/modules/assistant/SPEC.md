@@ -904,7 +904,7 @@ mismos de antes en B (control positivo); la nota firmada, las propuestas, los
 `ai_run` y la telemetría de A siguen iguales; queda una fila del borrado con
 quién, cuándo y cuánto, que la base no deja cambiar ni borrar; la escucha de
 esas atenciones dice cuándo se borró; sin `assistant:erase-transcripts`, 403.
-**Cubre:** AS-520 a AS-528.
+**Cubre:** AS-520 a AS-528 y AS-530.
 **Solo interfaz:** AS-526 a AS-528. Su mitad del servidor es AS-520, AS-524 y
 AS-525.
 
@@ -5006,10 +5006,11 @@ la cantidad a dispensar la escribe siempre el médico._
   `assistant:erase-transcripts` en una sede pida borrar ahora las
   transcripciones de esa sede, el sistema DEBERÁ, en una sola transacción:
   - borrar todos los `transcript_segment` —de la consulta y de la
-    preparación— de las atenciones de esa sede;
-  - borrar todos los `ai_exchange` cuyo intento sea de una atención de esa
-    sede;
-  - registrar el borrado (AS-523).
+    preparación— de las atenciones de esa sede que ya no admiten contenido
+    (AS-530);
+  - borrar todos los `ai_exchange` cuyo intento sea de una de esas
+    atenciones;
+  - registrar el borrado (AS-523), salvo que no hubiera nada que borrar.
 
   NO DEBERÁ borrar ni cambiar ninguna otra fila: ni la nota, ni los
   diagnósticos, recetas, órdenes o certificados, ni `ai_suggestion`, ni
@@ -5017,19 +5018,27 @@ la cantidad a dispensar la escribe siempre el médico._
 
   > «Borrar audio y transcripciones al cerrar la evaluación, dejando solo lo
   > medido» (D-294 §3). El audio nunca se guarda (AS-047). Las propuestas no
-  > llevan frases de la conversación (AS-058, AS-107), y las aceptadas son
-  > parte de la historia.
+  > guardan frases literales de la conversación (AS-058, AS-107), pero sí el
+  > texto que el modelo redactó con ellas —la anamnesis propuesta, una
+  > pregunta, un antecedente—, también las descartadas y su copia en
+  > `record_version` (AS-024). Si eso se borra también es D-302 §1, del
+  > autor.
 
-- **AS-521** — CUANDO lo pida sin sede alguien con
-  `assistant:erase-transcripts` en todas las sedes, el sistema DEBERÁ borrar
+- **AS-521** — CUANDO lo pida para todas las sedes —`siteId: null`, dicho
+  así— alguien con `assistant:erase-transcripts` en todas las sedes, el sistema DEBERÁ borrar
   lo de AS-520 en todas las sedes y, además, los `ai_exchange` de intentos sin
-  atención. SI quien lo pide sin sede no tiene el permiso en todas las sedes,
-  ENTONCES DEBERÁ rechazarlo con `SITE_SCOPE_DENIED` sin borrar nada.
+  atención. SI quien lo pide para todas no tiene el permiso en todas las
+  sedes, ENTONCES DEBERÁ rechazarlo con `SITE_SCOPE_DENIED` sin borrar nada;
+  y SI la petición no dice la sede —cuerpo vacío o una clave que no es
+  `siteId`—, ENTONCES DEBERÁ rechazarla con 422 sin borrar nada: lo más
+  ancho nunca es lo que pasa por omisión.
 
 - **AS-522** — SI quien pide borrar o contar (AS-524) no tiene
   `assistant:erase-transcripts`, ENTONCES el sistema DEBERÁ responder 403 sin
   borrar nada; y SI la sede pedida no está en su alcance de ese permiso,
-  ENTONCES DEBERÁ rechazarlo con `SITE_SCOPE_DENIED`. Las rutas NO DEBERÁN
+  ENTONCES DEBERÁ rechazarlo con `SITE_SCOPE_DENIED`. Borrar DEBERÁ admitir
+  como mucho 5 peticiones por minuto: cada una deja filas que no se borran.
+  Las rutas NO DEBERÁN
   depender de que el asistente esté encendido en la instalación ni en la
   sede: lo guardado se borra aunque ya no se use.
 
@@ -5044,9 +5053,11 @@ la cantidad a dispensar la escribe siempre el médico._
 
 - **AS-524** — CUANDO alguien con `assistant:erase-transcripts` pida cuánto
   hay guardado en una sede (o, con el permiso en todas, en todas), el sistema
-  DEBERÁ responder cuántas atenciones tienen frases o intercambios, cuántas
-  frases y cuántos intercambios hay, y el último borrado de esa sede con su
-  fecha, sin ningún texto.
+  DEBERÁ responder, sin ningún texto, lo que un borrado se llevaría
+  —cuántas atenciones tienen frases o intercambios, cuántas frases y cuántos
+  intercambios—, cuántas atenciones en curso guardan texto que no se borra
+  (AS-530), y el último borrado que alcanzó esa sede (para todas, el último
+  de todas) con su fecha.
 
 - **AS-525** — MIENTRAS una atención tenga un borrado registrado, la lectura
   de su escucha de la consulta (`GET …/assistant/listening`) y de la
@@ -5058,9 +5069,9 @@ la cantidad a dispensar la escribe siempre el médico._
   mostrar a quien tiene `assistant:erase-transcripts` en ella, en
   «Transcripciones», cuántas guarda —«N atenciones · M frases»— y «Borrar
   ahora». Pulsarlo DEBERÁ pedir confirmación diciendo cuántas
-  frases de cuántas atenciones de esa sede se borran, que quedan la nota
-  firmada, las propuestas y las cifras de la evaluación, y que no se puede
-  deshacer; tras borrar, DEBERÁ decir cuánto se borró. Sin nada guardado, el
+  frases de cuántas atenciones de esa sede se borran, cuántas atenciones en
+  curso no se borran ahora, que quedan la nota firmada, las propuestas y
+  las cifras de la evaluación, y que no se puede deshacer; tras borrar, DEBERÁ decir cuánto se borró. Sin nada guardado, el
   botón NO DEBERÁ ofrecerse y DEBERÁ decir «No hay transcripciones guardadas»,
   con la fecha del último borrado si lo hubo.
 
@@ -5075,6 +5086,20 @@ la cantidad a dispensar la escribe siempre el médico._
   (AS-525), la consulta y la preparación DEBERÁN decir «La transcripción se
   borró el dd/MM/yyyy.», con el día en `America/Guayaquil`, donde hoy dicen
   «El audio no se guardó.»; lo que se oiga después se muestra como siempre.
+
+  > Con AS-530 el borrado sólo alcanza atenciones que ya no admiten
+  > contenido, y la consulta no muestra la escucha de una atención cerrada:
+  > hoy el aviso no llega a verse. Si debe verse en la atención cerrada es
+  > D-302 §2, del autor.
+
+- **AS-530** _(enmienda AS-520; revisión clínica G1)_ — El borrado NO
+  DEBERÁ alcanzar las frases ni los intercambios de una atención que todavía
+  admite contenido (`OPEN`, `ON_HOLD`): de ellos leen sus propuestas sin
+  decidir —una alergia dicha, los exámenes oídos—, sus preguntas y su
+  próximo borrador, y borrarlos dejaría al médico con una anamnesis truncada
+  y sin el aviso de lo que el paciente dijo antes. Esas atenciones se
+  cuentan aparte (AS-524), y su texto lo borra la purga de AS-057 o un
+  borrado posterior, cuando se cierren.
 
 ---
 
@@ -5269,7 +5294,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-348 (la semana y las tasas), AS-352 (el CSV), AS-353 | Unitario del dominio con reloj inyectado |
 | AS-345 a AS-351, AS-352 (la ruta), AS-353 (la ruta) | Integración HTTP contra PostgreSQL, con control positivo |
 | AS-354, AS-355, AS-356 | Componente; recorrido F-08 (`f08-calidad-asistente`) |
-| AS-520, AS-521, AS-523, AS-525 | Integración contra PostgreSQL con dos sedes y control positivo (lo de la otra sede y lo que no es texto queda; la fila del borrado no se cambia ni se borra) |
+| AS-520, AS-521, AS-523, AS-525, AS-530 | Integración contra PostgreSQL con dos sedes y control positivo (lo de la otra sede, lo de una atención en curso y lo que no es texto queda; la fila del borrado no se cambia ni se borra; sin bitácora no se borra) |
 | AS-522, AS-524 | Integración HTTP: 403 sin permiso, `SITE_SCOPE_DENIED` fuera de la sede o sin sede sin tenerlas todas; unitario del servicio |
 | AS-526, AS-527, AS-528 | Componente en la web; recorrido F-08 (`f08-borrar-transcripciones`) |
 

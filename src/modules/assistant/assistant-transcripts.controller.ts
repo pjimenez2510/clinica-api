@@ -10,6 +10,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
@@ -49,7 +50,7 @@ export class AssistantTranscriptsController {
     @Query() query: StoredTranscriptsQueryDto,
   ): Promise<StoredTranscriptsDto> {
     const stored = await this.erasures.stored(
-      query.siteId ?? null,
+      query.siteId === 'todas' ? null : query.siteId,
       this.currentUser.requirePrincipal(),
     );
     return {
@@ -61,6 +62,8 @@ export class AssistantTranscriptsController {
   /** AS-520, AS-521, AS-523. */
   @Post('erase')
   @HttpCode(HttpStatus.OK)
+  // Each one writes rows nobody can delete: a loop would only fill the trail.
+  @Throttle({ long: { ttl: 60_000, limit: 5 } })
   @Header('Cache-Control', 'no-store')
   @RequirePermission('assistant:erase-transcripts', 'query')
   @ApiOperation({
@@ -72,11 +75,17 @@ export class AssistantTranscriptsController {
     @Body() body: EraseTranscriptsDto,
     @Req() req: Request,
   ): Promise<TranscriptErasureDto> {
-    const erasure = await this.erasures.erase(body.siteId ?? null, {
+    const erasure = await this.erasures.erase(body.siteId, {
       principal: this.currentUser.requirePrincipal(),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     });
-    return { ...erasure, erasedAt: erasure.erasedAt.toISOString() };
+    return {
+      id: erasure.id,
+      erasedAt: erasure.erasedAt.toISOString(),
+      encounters: erasure.encounters,
+      segments: erasure.segments,
+      exchanges: erasure.exchanges,
+    };
   }
 }

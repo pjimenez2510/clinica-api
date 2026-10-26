@@ -1,11 +1,19 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
-/** AS-524. Absent: every site (AS-521). */
-const storedQuerySchema = z.object({ siteId: z.uuid().optional() });
+/**
+ * AS-524. `todas` for every site (AS-521), said on purpose: a missing or
+ * misspelt site is a 422, never «every site» (review).
+ */
+const storedQuerySchema = z.object({
+  siteId: z.union([z.uuid(), z.literal('todas')]),
+});
 
-/** AS-520, AS-521. Absent: every site. */
-const eraseSchema = z.object({ siteId: z.uuid().optional() });
+/**
+ * AS-520, AS-521. `null` is every site, and it has to be written: an empty
+ * body or an unknown key is a 422, never the widest erasure (review).
+ */
+const eraseSchema = z.strictObject({ siteId: z.uuid().nullable() });
 
 /** AS-524. Numbers only: no text of the conversation. */
 const storedSchema = z.object({
@@ -15,13 +23,16 @@ const storedSchema = z.object({
   segments: z.number().int(),
   /** What the assistant sent and received. */
   exchanges: z.number().int(),
+  /** AS-530. Attentions in progress: their text is not erased now. */
+  inProgress: z.number().int(),
   /** The last erasure that reached this site, or null. */
   lastErasedAt: z.iso.datetime().nullable(),
 });
 
 /** AS-523. What was erased. */
 const erasureSchema = z.object({
-  id: z.uuid(),
+  /** Null when there was nothing to erase: then nothing is recorded. */
+  id: z.uuid().nullable(),
   erasedAt: z.iso.datetime(),
   encounters: z.number().int(),
   segments: z.number().int(),

@@ -483,6 +483,9 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       // Positive control: before any erasure, the phrase and no date.
       expect((await read()).body).toMatchObject({ erasedAt: null, segments: [{ startMs: 0 }] }); // prettier-ignore
 
+      // AS-530: only an attention that no longer admits content is erased.
+      const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
+      await prisma.encounter.update({ where: { id: encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
       const at = new Date();
       await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
 

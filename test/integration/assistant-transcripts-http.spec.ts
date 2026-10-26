@@ -127,19 +127,29 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
         createdAt: new Date(),
       },
     });
+    // AS-530: only an attention that no longer admits content is erased.
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        status: 'DISCHARGED',
+        endedAt: new Date(encounter.startedAt.getTime() + 3_600_000),
+        dischargeCondition: 'ALIVE',
+      },
+    });
   }
 
   const URL = '/api/v1/assistant/transcripts';
-  const count = (token: string, siteId?: string) =>
+  /** `todas` / `null`: every site, said on purpose (AS-521). */
+  const count = (token: string, siteId: string = 'todas') =>
     request(app.getHttpServer())
       .get(URL)
-      .query(siteId ? { siteId } : {})
+      .query({ siteId })
       .set('Authorization', `Bearer ${token}`);
-  const erase = (token: string, siteId?: string) =>
+  const erase = (token: string, siteId: string | null = null) =>
     request(app.getHttpServer())
       .post(`${URL}/erase`)
       .set('Authorization', `Bearer ${token}`)
-      .send(siteId ? { siteId } : {});
+      .send({ siteId });
   const phrasesAt = (siteId: string) =>
     prisma.transcriptSegment.count({ where: { encounter: { siteId } } });
 
@@ -150,6 +160,7 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
       encounters: 1,
       segments: 1,
       exchanges: 0,
+      inProgress: 0,
       lastErasedAt: null,
     });
 
@@ -198,8 +209,21 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
     expect(await phrasesAt(south)).toBe(0);
   });
 
-  it('AS-520 refuses a site that is not an identifier, before anything is erased', async () => {
+  it('AS-521 never takes a missing or misspelt site for every site: 422, and nothing is erased', async () => {
+    const post = (body: object) =>
+      request(app.getHttpServer())
+        .post(`${URL}/erase`)
+        .set('Authorization', `Bearer ${clinicAdmin}`)
+        .send(body);
+    await post({}).expect(422);
+    await post({ site_id: north }).expect(422);
+    await post({ siteId: north, extra: true }).expect(422);
     await erase(clinicAdmin, 'norte').expect(422);
+    await request(app.getHttpServer()).get(URL).set('Authorization', `Bearer ${clinicAdmin}`).expect(422); // prettier-ignore
     expect(await phrasesAt(north)).toBe(1);
+    expect(await phrasesAt(south)).toBe(1);
+    // Positive control: the same administrator, the site said, erases it.
+    await post({ siteId: north }).expect(200);
+    expect(await phrasesAt(north)).toBe(0);
   });
 });

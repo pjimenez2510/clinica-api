@@ -6,7 +6,10 @@
  * exchanges of attempts without an attention.
  */
 
-/** AS-524. What a site keeps, in numbers only. */
+/**
+ * AS-524. What a site keeps that an erasure would take, in numbers only:
+ * the attentions in progress apart (AS-530).
+ */
 export interface StoredTranscripts {
   /** Attentions with phrases or exchanges. */
   encounters: number;
@@ -14,13 +17,19 @@ export interface StoredTranscripts {
   segments: number;
   /** `ai_exchange` rows: what the assistant sent and received. */
   exchanges: number;
+  /** AS-530. Attentions still in progress, whose text is not erased now. */
+  inProgress: number;
   /** The last erasure of this site (or of every site), if any. */
   lastErasedAt: Date | null;
 }
 
-/** AS-523. One erasure, as the trail keeps it. */
+/**
+ * AS-523. One erasure, as the trail keeps it. `id: null` when there was
+ * nothing to erase: no row is written then (review: a site with nothing
+ * would otherwise keep a RESTRICT row it never needed).
+ */
 export interface TranscriptErasure {
-  id: string;
+  id: string | null;
   erasedAt: Date;
   encounters: number;
   segments: number;
