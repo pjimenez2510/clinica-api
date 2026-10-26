@@ -1320,6 +1320,52 @@
    },
    "heightPosition": null,
    "complaint": null
+  },
+  {
+   "id": "P51",
+   "style": "referido-en-la-frase-de-antes",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Temperatura en la casa."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Treinta y nueve."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Pulso setenta y cuatro."
+    }
+   ],
+   "expected": {
+    "heartRate": 74
+   },
+   "heightPosition": null,
+   "complaint": null
+  },
+  {
+   "id": "P52",
+   "style": "sintoma-en-la-frase-siguiente",
+   "lines": [
+    {
+     "speaker": "nursing",
+     "text": "Saturación noventa y cinco."
+    },
+    {
+     "speaker": "nursing",
+     "text": "Viene del subcentro."
+    },
+    {
+     "speaker": "patient",
+     "text": "Sí, me mandaron."
+    }
+   ],
+   "expected": {
+    "oxygenSaturation": 95
+   },
+   "heightPosition": null,
+   "complaint": null
   }
  ]
 }

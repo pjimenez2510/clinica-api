@@ -204,3 +204,69 @@ describe('AS-515 el número va pegado a su expresión', () => {
     expect(read('Paciente tranquila. El corazón latiendo a ciento cuarenta.', values, true).values.heartRate?.value).toBe(140); // prettier-ignore
   });
 });
+
+describe('AS-514 revisión clínica: la marca en la frase de antes, y la casilla marcada', () => {
+  it('AS-514 G1 «Temperatura en la casa. Treinta y nueve.» con el modelo en 39: vacía y para escribir a mano', () => {
+    const values = [{ field: 'temperatureC', line: 'L2', quote: 'Treinta y nueve', said: 39 }]; // prettier-ignore
+    for (const dictated of [true, false]) {
+      const proposal = read('Temperatura en la casa. Treinta y nueve.', values, dictated); // prettier-ignore
+      expect(proposal.values.temperatureC).toBeUndefined();
+      expect(proposal.unclear).toContain('temperatureC');
+    }
+  });
+
+  it('AS-514 control: lo medido sigue proponiéndose aunque otra frase lo diga de la casa', () => {
+    const proposal = read(
+      'Temperatura en la casa treinta y nueve. Temperatura treinta y seis y medio.',
+      [
+        { field: 'temperatureC', line: 'L1', quote: 'Temperatura en la casa treinta y nueve', said: 39 }, // prettier-ignore
+        { field: 'temperatureC', line: 'L2', quote: 'Temperatura treinta y seis y medio', said: 36.5 }, // prettier-ignore
+      ],
+      false,
+    );
+    expect(proposal.values.temperatureC?.value).toBe(36.5);
+    expect(proposal.unclear).not.toContain('temperatureC');
+  });
+
+  it('AS-515 M2 «bebe» el verbo no es un embarazo', () => {
+    const values = [{ field: 'heartRate', line: 'L2', quote: 'le late a noventa', said: 90 }]; // prettier-ignore
+    expect(read('Bebe poca agua. Le late a noventa.', values, true).values.heartRate?.value).toBe(90); // prettier-ignore
+  });
+});
+
+describe('AS-515 revisión I3: lo que se dice entre la expresión y el número', () => {
+  it.each([
+    [
+      'La máxima es de ciento veinte.',
+      'systolicBp',
+      'La máxima es de ciento veinte',
+      120,
+    ],
+    [
+      'Tiene fiebre alta de treinta y nueve.',
+      'temperatureC',
+      'fiebre alta de treinta y nueve',
+      39,
+    ],
+    [
+      'Respira unas veinte veces por minuto.',
+      'respiratoryRate',
+      'Respira unas veinte veces por minuto',
+      20,
+    ],
+    [
+      'Le late como a setenta y dos.',
+      'heartRate',
+      'Le late como a setenta y dos',
+      72,
+    ],
+  ] as const)('AS-515 «%s» se cree', (said, field, quote, value) => {
+    expect(read(said, [{ field, line: 'L1', quote, said: value }], true).values[field]?.value).toBe(value); // prettier-ignore
+  });
+
+  it('AS-514 en la misma frase, sólo el tramo de la marca: «Paciente refiere cefalea, temperatura treinta y siete»', () => {
+    const values = [{ field: 'temperatureC', line: 'L1', quote: 'temperatura treinta y siete', said: 37 }]; // prettier-ignore
+    expect(read('Paciente refiere cefalea, temperatura treinta y siete.', values, true).values.temperatureC?.value).toBe(37); // prettier-ignore
+    expect(read('Refiere temperatura de treinta y siete.', [{ field: 'temperatureC', line: 'L1', quote: 'temperatura de treinta y siete', said: 37 }], true).values.temperatureC).toBeUndefined(); // prettier-ignore
+  });
+});

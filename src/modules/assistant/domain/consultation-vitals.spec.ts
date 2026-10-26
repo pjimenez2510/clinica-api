@@ -1015,3 +1015,14 @@ describe('AS-514 the next sentence of the same person places the reading elsewhe
     expect(readOf([['physician', 'Pulso 76.', { voice: true }], ['patient', 'Eso fue anoche.']], pulse).values.heartRate?.value).toBe(76); // prettier-ignore
   });
 });
+
+describe('AS-514 revisión: la frase que ubica con su hora, en la consulta', () => {
+  it('AS-514 «Temperatura treinta y nueve. Eso fue anoche a las diez.» del médico no propone la temperatura; control: «Tómesela también en la casa» no se lleva la presión', () => {
+    const temperature = [
+      value('temperatureC', 'L1', 'Temperatura treinta y nueve', 39),
+    ];
+    expect(readOf([['physician', 'Temperatura treinta y nueve.', { voice: true }], ['physician', 'Eso fue anoche a las diez.', { voice: true }]], temperature).values).toEqual({}); // prettier-ignore
+    const pressure = [value('systolicBp', 'L1', 'Presión ciento veinte sobre ochenta', 120), value('diastolicBp', 'L1', 'Presión ciento veinte sobre ochenta', 80)]; // prettier-ignore
+    expect(readOf([['physician', 'Presión ciento veinte sobre ochenta.', { voice: true }], ['physician', 'Tómesela también en la casa.', { voice: true }]], pressure).values).toMatchObject({ systolicBp: { value: 120 }, diastolicBp: { value: 80 } }); // prettier-ignore
+  });
+});

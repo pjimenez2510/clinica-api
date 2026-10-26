@@ -36,7 +36,8 @@ export function mergeDictation(
     ...(assistant.repeated ?? []).map((each) => each.field),
     // The rules' doubt always counts: a hesitation or a second value the
     // model copied past is typed by hand (AS-182; revisión del 25-10-2026).
-    ...rules.unclear,
+    // What they read only of before is no doubt on a reading of now (AS-514).
+    ...rules.unclear.filter((field) => !rules.referred?.includes(field)),
   ]);
   for (const [field, value] of Object.entries(rules.signs)) {
     const key = field as DictatedVitalField;
@@ -63,6 +64,8 @@ export function mergeDictation(
   const pressure = pressureDoubt ? null : (pair(byModel) ?? (PRESSURE.some((each) => byModel[each] !== undefined) ? null : pair(rules.signs))); // prettier-ignore
   if (pressure) Object.assign(signs, pressure);
   else if (named) for (const each of PRESSURE) doubt.add(each);
+  // AS-514. Said only of before, and read of now by nobody: typed by hand.
+  for (const field of rules.referred ?? []) doubt.add(field);
   const unclear = [...doubt].filter((field) => signs[field] === undefined);
   const heightPosition =
     assistant.heightPosition?.value ?? rules.heightPosition;

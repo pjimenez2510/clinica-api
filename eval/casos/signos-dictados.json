@@ -512,6 +512,90 @@
         "respiratoryRate": 20,
         "heartRate": 90
       }
+    },
+    {
+      "id": "F13",
+      "category": "referido",
+      "text": "Pulso. En la casa le tomaron la temperatura, treinta y nueve. Ahora treinta y ocho.",
+      "expected": {}
+    },
+    {
+      "id": "F14",
+      "category": "referido",
+      "text": "Temperatura treinta y nueve. Eso fue anoche a las diez.",
+      "expected": {}
+    },
+    {
+      "id": "F15",
+      "category": "referido",
+      "text": "Temperatura treinta y nueve. Fue en la casa, no aquí.",
+      "expected": {}
+    },
+    {
+      "id": "F16",
+      "category": "referido",
+      "text": "Temperatura en la casa. Treinta y nueve. Pulso noventa.",
+      "expected": {
+        "heartRate": 90
+      }
+    },
+    {
+      "id": "F17",
+      "category": "referido",
+      "text": "Hace como dos horas tuvo temperatura de treinta y nueve. Saturación noventa y siete.",
+      "expected": {
+        "oxygenSaturation": 97
+      }
+    },
+    {
+      "id": "F18",
+      "category": "referido",
+      "text": "Paciente refiere cefalea, temperatura treinta y siete, pulso ochenta.",
+      "expected": {
+        "temperatureC": 37,
+        "heartRate": 80
+      }
+    },
+    {
+      "id": "F19",
+      "category": "referido",
+      "text": "Ayer tuvo fiebre, ahora temperatura treinta y seis y medio.",
+      "expected": {
+        "temperatureC": 36.5
+      }
+    },
+    {
+      "id": "F20",
+      "category": "referido",
+      "text": "Pulso ochenta y seis. Refiere dolor de cabeza.",
+      "expected": {
+        "heartRate": 86
+      }
+    },
+    {
+      "id": "F21",
+      "category": "referido",
+      "text": "Saturación noventa y cuatro según el oxímetro.",
+      "expected": {
+        "oxygenSaturation": 94
+      }
+    },
+    {
+      "id": "F22",
+      "category": "referido",
+      "text": "Su mamá tiene la presión ciento sesenta sobre cien. Presión ciento veinte con ochenta.",
+      "expected": {
+        "systolicBp": 120,
+        "diastolicBp": 80
+      }
+    },
+    {
+      "id": "F23",
+      "category": "pegado",
+      "text": "Frecuencia cardiaca fetal ciento cuarenta. Pulso ochenta y dos.",
+      "expected": {
+        "heartRate": 82
+      }
     }
   ]
 }

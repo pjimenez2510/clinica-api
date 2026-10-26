@@ -4,7 +4,11 @@ import {
   type HeightPosition,
   type VitalField,
 } from './vitals-dictation';
-import { referredSentences } from './referred-reading';
+import {
+  referredStretches,
+  SENTENCE_END,
+  type Stretch,
+} from './referred-reading';
 
 /**
  * AS-180. The readings of a taking a dictation can propose, by the name the
@@ -32,6 +36,8 @@ export interface DictatedVitals {
   unclear: DictatedVitalField[];
   /** AS-253. How the height was taken, when a height was named and one way said. */
   heightPosition?: HeightPosition;
+  /** AS-514. Of `unclear`, the signs said only of another moment or place. */
+  referred?: DictatedVitalField[];
 }
 
 /**
@@ -68,13 +74,13 @@ export const FIELD_OF: Readonly<Record<VitalField, DictatedVitalField>> = {
  */
 export const GRAMS_AFTER = /\s*\b(?:kilos?|kg|kilogramos?)\s+con\s+(?=(?:\d|cien\b|ciento\b|doscientos\b|trescientos\b|cuatrocientos\b|quinientos\b|seiscientos\b|setecientos\b|ochocientos\b|novecientos\b))/iu; // prettier-ignore
 
-/** The sentences of a dictation, as `sentencesOf` cuts them. */
-const SENTENCE_END = /(?<=[.?!…])\s+|\s+(?=[¿¡])/u;
-
 /**
- * AS-514. What a dictation says of now: without the sentences of another
- * moment or place, nor the one the next places there. `text` may come
- * already cut in sentences (the lines of a conversation).
+ * AS-514. What a dictation says of now and of before, each read apart: a
+ * stretch taken out leaves a stop (`¶`) that no reading crosses, so «Pulso.
+ * En la casa, treinta y nueve. Ahora treinta y ocho.» never gives the pulse
+ * the 38 (revisión G1). `text` may come already cut in sentences (the lines
+ * of a conversation). A question measures nothing: what it names is not
+ * marked (revisión M3).
  */
 function ofNow(text: string | readonly string[]): {
   now: string;
@@ -83,10 +89,17 @@ function ofNow(text: string | readonly string[]): {
   const sentences = (typeof text === 'string' ? [text] : text).flatMap((each) =>
     each.split(SENTENCE_END).filter((piece) => piece.trim() !== ''),
   );
-  const referred = referredSentences(sentences);
-  if (!referred.includes(true)) return { now: sentences.join(' '), elsewhere: '' }; // prettier-ignore
-  const pick = (want: boolean) => sentences.filter((_, at) => referred[at] === want).join(' '); // prettier-ignore
-  return { now: pick(false), elsewhere: pick(true) };
+  const stretches = referredStretches(sentences);
+  if (!stretches.flat().some((each) => each.referred)) return { now: sentences.join(' '), elsewhere: '' }; // prettier-ignore
+  const joined = (want: (stretch: Stretch, sentence: number) => boolean) =>
+    stretches
+      .flatMap((each, sentence) => each.map((stretch) => (want(stretch, sentence) ? stretch.text : '¶')))
+      .join(' ')
+      .replace(/¶(?:\s*¶)+/gu, '¶'); // prettier-ignore
+  return {
+    now: joined((stretch) => !stretch.referred),
+    elsewhere: joined((stretch, sentence) => stretch.referred && !/[¿?]/u.test(sentences[sentence]!)), // prettier-ignore
+  };
 }
 
 export function readDictatedVitals(
@@ -100,12 +113,16 @@ export function readDictatedVitals(
     ? { now: typeof text === 'string' ? text : text.join(' '), elsewhere: '' }
     : ofNow(text);
   const read = readNow(now, options);
-  // AS-514. A sign said only of before or elsewhere: its box is typed by hand.
-  if (elsewhere !== '') {
+  // AS-514. A sign said only of before or elsewhere: its box is typed by
+  // hand. Named apart in `referred` too, so it never counts as a doubt on
+  // what someone else read of now (revisión I4).
+  if (elsewhere.replace(/¶/gu, '').trim() !== '') {
     const there = readNow(elsewhere, options);
     const named = [...Object.keys(there.signs), ...there.unclear] as DictatedVitalField[]; // prettier-ignore
-    for (const field of named) {
-      if (read.signs[field] === undefined && !read.unclear.includes(field)) read.unclear.push(field); // prettier-ignore
+    const referred = [...new Set(named)].filter((field) => read.signs[field] === undefined && !read.unclear.includes(field)); // prettier-ignore
+    if (referred.length > 0) {
+      read.unclear.push(...referred);
+      read.referred = referred;
     }
   }
   return read;

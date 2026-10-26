@@ -66,3 +66,53 @@ describe('AS-514 a reading of another moment or another place', () => {
     ).toEqual([false, true]);
   });
 });
+
+describe('AS-514 revisión clínica', () => {
+  it.each([
+    'Hace rato tenía temperatura treinta y nueve.',
+    'Hace como dos horas tuvo temperatura de treinta y nueve.',
+    'Hace unas dos horas tuvo temperatura de treinta y nueve.',
+    'Hace media hora tuvo temperatura de treinta y nueve.',
+    'Esta mañana tenía treinta y nueve.',
+    'El lunes le salió ciento sesenta.',
+    'En el seguro le tomaron ciento cincuenta.',
+    'En emergencia le salió treinta y nueve.',
+    'Frecuencia cardiaca fetal ciento cuarenta.',
+  ])('AS-514 G2 «%s» says another moment, place or person', (sentence) => {
+    expect(saysReferred(sentence)).toBe(true);
+  });
+
+  it.each([
+    'Saturación noventa y cuatro según el oxímetro.',
+    'El monitor reporta saturación de noventa y cuatro.',
+  ])('AS-514 I2 control: «%s» is what the instrument says now', (sentence) => {
+    expect(saysReferred(sentence)).toBe(false);
+  });
+
+  it('AS-514 G1 a number alone after a sentence of the house is of the house: «Temperatura en la casa. Treinta y nueve.»', () => {
+    expect(referredSentences(['Temperatura en la casa.', 'Treinta y nueve.'])).toEqual([true, true]); // prettier-ignore
+    expect(referredSentences(['En la casa le tomaron la temperatura.', 'Treinta y nueve.'])).toEqual([true, true]); // prettier-ignore
+    // Whoever says it: the number alone is read as the sentence before's.
+    expect(referredSentences(['Temperatura en la casa.', 'Treinta y nueve.'], () => false)).toEqual([true, true]); // prettier-ignore
+    // Control: a sentence naming its sign stands on its own.
+    expect(referredSentences(['En la casa tuvo fiebre.', 'Temperatura treinta y seis y medio.'])).toEqual([true, false]); // prettier-ignore
+  });
+
+  it.each([
+    ['Presión ciento veinte sobre ochenta.', 'Refiere dolor de cabeza.'],
+    ['Temperatura treinta y seis y medio.', 'Ayer tuvo fiebre alta.'],
+    ['Saturación noventa y cinco.', 'Viene del subcentro.'],
+  ])(
+    'AS-514 I1 control: «%s» stays; «%s» speaks of something else',
+    (measured, next) => {
+      expect(referredSentences([measured, next])).toEqual([false, true]);
+    },
+  );
+
+  it.each(['Eso fue anoche.', 'Fue en la casa.', 'En la casa.', 'Anoche.', 'Eso fue anoche, me dice.', 'Se la tomaron en la farmacia.'])(
+    'AS-514 «%s» only places the sentence before it',
+    (next) => {
+      expect(referredSentences(['Temperatura treinta y nueve.', next])).toEqual([true, true]);
+    },
+  ); // prettier-ignore
+});

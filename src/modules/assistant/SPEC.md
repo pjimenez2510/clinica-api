@@ -4995,35 +4995,57 @@ la cantidad a dispensar la escribe siempre el médico._
   una tras otra.
 
 - **AS-514** _(enmienda AS-181, AS-247, AS-430, AS-457; D-298 §1-2)_ — SI
-  un valor se dice en una frase con una marca de otro momento o de otro
-  lugar —«en la casa», «domicilio», «en la farmacia», «centro de salud»,
-  «subcentro», «dispensario», «hospital», «anoche», «ayer», «antier»,
-  «anteayer», «madrugada», «la vez pasada», «la última vez», «la otra vez»,
-  «el otro día», la semana, el mes, la consulta o el control «pasado» o
-  «anterior», «hace» un rato o unos días u horas— o dicho por otro
-  («refiere», «reporta», «dice que», «según»), o en una frase a la que sigue
-  otra de la misma persona que lo ubica allí —con una de esas marcas, sin
-  número propio, sin preguntar y sin «no» («Tenía treinta y nueve. Eso fue
-  anoche.»)—, ENTONCES el sistema NO DEBERÁ proponerlo ni contarlo como
-  segundo valor del signo, por las reglas (AS-181, AS-251, AS-432) ni por lo
-  que el modelo copia (AS-247, AS-429, AS-457), en el dictado, la
-  preparación y la consulta. SI nada medido da ese signo, ENTONCES la casilla
-  DEBERÁ quedar vacía y, en el dictado y la preparación por reglas, el signo
-  en `unclear`, para escribir lo medido.
+  un valor se dice en un tramo de la frase —lo que va entre comas, y desde
+  cada signo nombrado— que es de otro momento o de otro lugar, o de boca de
+  otro, ENTONCES el sistema NO DEBERÁ proponerlo ni contarlo como segundo
+  valor del signo, por las reglas (AS-181, AS-251, AS-432) ni por lo que el
+  modelo copia (AS-247, AS-429, AS-457), en el dictado, la preparación y la
+  consulta. Un tramo es de otro momento o lugar:
+  - cuando dice una marca de lugar o de tiempo —«en la casa», «domicilio»,
+    «farmacia», «centro de salud», «centro médico», «subcentro»,
+    «dispensario», «hospital», «seguro», «IESS», «emergencia», «otra
+    clínica», «anoche», «ayer», «antier», «madrugada», «esta mañana», «en la
+    noche», un día de la semana, «el fin de semana», «la vez pasada», «la
+    última vez», «la otra vez», «el otro día», la semana, el mes, la consulta
+    o el control «pasado» o «anterior», «hace» un rato, poco, o unos días u
+    horas—, o la dijo antes uno de su frase, hasta un tramo que empieza
+    diciendo ahora («ahora», «ahorita», «hoy», «aquí»). «Desde ayer» y
+    «desde hace tres días» dicen cuánto dura un síntoma, y no son marca;
+  - cuando dice, solo en ese tramo, lo que otro cuenta («refiere», «reporta»,
+    «según», «dice que») —nunca lo que marca un aparato: «según el
+    oxímetro»—, un familiar («su mamá») o el feto («fetal»);
+  - cuando lo sigue, de la misma persona, un tramo que solo lo ubica allí:
+    la marca, la hora («a las diez»), un «no» que la refuerza («no hoy») y
+    nada más que «eso», «fue», «era», «se la tomaron» y semejantes, sin
+    preguntar («Tenía treinta y nueve. Eso fue anoche.»);
+  - cuando solo dice un número, sin nombrar ningún signo, justo después de
+    uno que lo es («Temperatura en la casa. Treinta y nueve.»).
+
+  SI nada medido da ese signo, ENTONCES la casilla DEBERÁ quedar vacía y,
+  en el dictado y la preparación, el signo en `unclear`, para escribir lo
+  medido; en la consulta queda fuera como lo de AS-430. Lo que se quita no
+  junta lo que queda: «Pulso. En la casa, treinta y nueve. Ahora treinta y
+  ocho.» no da el pulso 38. Y lo dicho solo de antes no es duda sobre lo que
+  el modelo lee de ahora (AS-457).
 
   > La frase sigue a la vista en lo oído. «Temperatura en la casa treinta y
   > nueve. Temperatura treinta y seis y medio» propone 36,5. «Pulso ochenta.
   > Ayer tuvo treinta y nueve» deja el pulso: la segunda frase tiene su
-  > número. «Temperatura treinta y seis y medio. ¿Ha tenido fiebre en la
-  > casa?» también: pregunta. Sigue valiendo D-286 §5: 0 mezclados.
+  > número. «Pulso ochenta. Refiere dolor de cabeza.» también: habla de otra
+  > cosa. «Paciente refiere cefalea, temperatura treinta y siete» propone 37.
+  > «Temperatura treinta y seis y medio. ¿Ha tenido fiebre en la casa?»
+  > también: pregunta. Sin puntuación, como a veces escribe el reconocedor,
+  > «Pulso ochenta temperatura en la casa treinta y nueve» deja el pulso y la
+  > temperatura a mano. Sigue valiendo D-286 §5: 0 mezclados.
 
 - **AS-515** _(enmienda AS-457; D-298 §3)_ — CUANDO un número sin nombre de
   signo se crea por una expresión de la lista cerrada de AS-457, el sistema
-  DEBERÁ exigir que vaya pegado a ella, con a lo sumo «a», «al», «de», «en»,
-  «la», «el» o «por» entre los dos («le late a setenta y dos», «ciento
-  veinte de máxima», «fiebre de treinta y ocho»); y «late», «laten»,
-  «latiendo», «latidos» y «pulsaciones» NO DEBERÁN dar el pulso SI el
-  dictado habla de embarazo, gestación, el feto o el bebé.
+  DEBERÁ exigir que vaya pegado a ella, con a lo sumo tres de «a», «al»,
+  «de», «en», «la», «el», «por», «es», «está», «como», «unas», «unos»,
+  «alta», «muy» o «casi» entre los dos («le late como a setenta y dos»,
+  «ciento veinte de máxima», «fiebre alta de treinta y nueve»); y «late»,
+  «laten», «latiendo», «latidos» y «pulsaciones» NO DEBERÁN dar el pulso SI
+  el dictado habla de embarazo, gestación, el feto o «el bebé».
 
   > «Está respirando con dificultad, treinta y ocho» no es frecuencia
   > respiratoria: el 38 puede ser la fiebre.

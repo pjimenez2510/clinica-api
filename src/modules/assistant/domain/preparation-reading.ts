@@ -6,7 +6,7 @@ import {
 } from './dictated-vitals';
 import { lineOf, type TranscriptLine } from './note-draft';
 import { foldText } from './problem-coding';
-import { referredSentences } from './referred-reading';
+import { nowOf, referredBetween, referredStretches } from './referred-reading';
 import {
   HEIGHT_LEAST_TENS,
   joinedNumbers,
@@ -267,7 +267,9 @@ export function readPreparationAnswer(input: {
   const speakers = lines.map((_, at) => speakerOf.get(`L${at + 1}`) ?? 'other');
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
-  const referred = referredSentences(lines.map((each) => each.text), (a, b) => speakers[a] === speakers[b]); // prettier-ignore
+  const stretches = referredStretches(lines.map((each) => each.text), (a, b) => speakers[a] === speakers[b]); // prettier-ignore
+  const kept = stretches.map(nowOf);
+  const elsewhere = new Set<DictatedVitalField>();
 
   for (const answered of answer.values) {
     const line = lineOf(answered.line, markers);
@@ -277,7 +279,12 @@ export function readPreparationAnswer(input: {
     // «peso como setenta») is not the taking: left out, so it neither fills a
     // box nor casts doubt on what whoever prepares measured and said.
     if (line !== null && speakers[at] === 'patient') continue;
-    if (line !== null && referred[at]) continue;
+    const from = line === null ? -1 : line.text.toLowerCase().indexOf(quote.toLowerCase()); // prettier-ignore
+    const elsewhereSaid = line !== null && (from < 0 ? stretches[at]!.some((each) => each.referred) : referredBetween(stretches[at]!, from, from + quote.length)); // prettier-ignore
+    if (elsewhereSaid) {
+      elsewhere.add(answered.field);
+      continue;
+    }
     const value =
       line !== null &&
       holds(line.text, quote) &&
@@ -314,12 +321,15 @@ export function readPreparationAnswer(input: {
     ]);
   }
 
+  // AS-514 (revisión I1). Said only of another moment or place: typed by hand.
+  for (const field of elsewhere) if (!found.has(field)) unclear.add(field);
+
   // AS-365. Two values the model gave for one field in two lines are shown,
   // not dropped; two in one line («pulso 80, no, 84») stay unclear (AS-248).
   const twice = [...found].filter(([field, proposed]) => !unclear.has(field) && new Set(proposed.map((each) => each.value)).size === proposed.length && proposed.length > 1 && new Set(proposed.map((each) => each.startMs)).size === proposed.length); // prettier-ignore
   for (const [field] of twice) found.delete(field);
   const values = settled(found, unclear);
-  const repeated = repeatedIn(values, lines, speakers, twice, takenBack, referred); // prettier-ignore
+  const repeated = repeatedIn(values, lines, speakers, twice, takenBack, kept); // prettier-ignore
   const heightPosition = positionOf(answer, values, markers, restore);
   // AS-295. One doubt per field, and none where a value is believed or unclear.
   const doubtful = doubts.filter(
@@ -351,18 +361,17 @@ export function readPreparationByRules(
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
   const texts = lines.map((line) => line.text);
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
-  // AS-514. A sentence of another moment or place neither says nor repeats a value.
-  const referred = referredSentences(texts);
+  // AS-514. What a sentence says of another moment or place neither says
+  // nor repeats a value: only what it says of now counts.
+  const kept = referredStretches(texts).map(nowOf);
   const values: PreparationProposal['values'] = {};
   const unclear = new Set(read.unclear);
   for (const [field, value] of Object.entries(read.signs) as [
     DictatedVitalField,
     number,
   ][]) {
-    const saying = lines.filter(
-      (line, at) =>
-        !referred[at] &&
-        saidIn(line.text, field).some((said) => sameAsSaid(field, value, said)),
+    const saying = lines.filter((_, at) =>
+      saidIn(kept[at]!, field).some((said) => sameAsSaid(field, value, said)),
     );
     // REQ-187 (revisión M3): every value cites its phrase; one no single
     // sentence holds is typed by hand.
@@ -378,14 +387,13 @@ export function readPreparationByRules(
     lines.map(() => 'other'),
     [],
     undefined,
-    referred,
+    kept,
   );
   // AS-365 (revisión). What the whole reading left unclear may be a reading
   // said twice: each line alone, two values or more in two lines or more.
   for (const field of [...unclear]) {
     const said = lines.flatMap((line, at) => {
-      if (referred[at]) return [];
-      const value = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      const value = readDictatedVitals(kept[at]!, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
       return value === undefined ? [] : [{ value, startMs: line.startMs, quote: line.text }]; // prettier-ignore
     });
     if (new Set(said.map((each) => each.value)).size < 2) continue;
@@ -416,8 +424,8 @@ function repeatedIn(
   speakers: readonly (Speaker | null)[],
   twice: readonly [DictatedVitalField, Provenanced<number>[]][],
   takenBack: ReadonlyMap<DictatedVitalField, ReadonlySet<number>> | undefined,
-  /** AS-514. By line, of another moment or place. */
-  referred: readonly boolean[],
+  /** AS-514. By line, what it says of now. */
+  kept: readonly string[],
 ): Repeated[] {
   const repeated: Repeated[] = twice.map(([field, proposed]) => ({
     field,
@@ -440,14 +448,15 @@ function repeatedIn(
     // systolic 110 and never 70, which owning by the topic would (revisión
     // en pantalla).
     const others = lines.flatMap((line, at) => {
-      if (speakers[at] === 'patient' || referred[at] || line.startMs === believed.startMs || takenBack?.get(field)?.has(line.startMs)) return []; // prettier-ignore
-      const alone = readDictatedVitals(line.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+      if (speakers[at] === 'patient' || kept[at] === '' || line.startMs === believed.startMs || takenBack?.get(field)?.has(line.startMs)) return []; // prettier-ignore
+      const now = { ...line, text: kept[at]! };
+      const alone = readDictatedVitals(now.text, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
       // Revisión G1: a line that says only the number («64 centímetros»)
       // after one that names the sign («El perímetro abdominal…») is a reading
       // too, owned as `ownedBy` owns it — but never for a pressure, whose topic
       // owns both of its numbers.
-      const values = alone !== undefined ? [alone] : [...new Set(saidIn(line.text, field))]
-        .filter((said) => singleOwner(field, said, line, lines[at - 1]))
+      const values = alone !== undefined ? [alone] : [...new Set(saidIn(now.text, field))]
+        .filter((said) => singleOwner(field, said, now, lines[at - 1]))
         .map((said) => measured(field, said, 'none'))
         .filter((value): value is number => value !== null); // prettier-ignore
       return values
@@ -556,7 +565,7 @@ const CUE_WORDS: Partial<Record<DictatedVitalField, RegExp>> = {
 };
 
 /** AS-515. A beat in a dictation that speaks of a pregnancy may be the baby's. */
-const PREGNANCY = /\b(?:embarazo|embarazada|gestacion|gestante|fetal|fetales|feto|bebe|bebito|doppler)\b/u; // prettier-ignore
+const PREGNANCY = /\b(?:embarazo|embarazada|gestacion|gestante|fetal|fetales|feto|el bebe|del bebe|bebito|doppler)\b/u; // prettier-ignore
 
 /**
  * AS-457 (revisión clínica G2, segunda ronda). Anything that sounds like a

@@ -352,6 +352,36 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     return service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
   }
 
+  it('AS-514 I4 lo dicho de otro momento no es duda sobre lo que el modelo lee de ahora', async () => {
+    const said = 'Anoche la temperatura fue treinta y nueve. Ahora tiene fiebre de treinta y ocho.'; // prettier-ignore
+    const read = await route(said, ['nursing', 'nursing'], [{ field: 'temperatureC', line: 'L2', quote: 'tiene fiebre de treinta y ocho', said: 38 }]); // prettier-ignore
+    expect(read).toEqual({
+      heard: said,
+      signs: { temperatureC: 38 },
+      unclear: [],
+    });
+  });
+
+  it('AS-514 I4 control: lo que sólo se dijo de antes, con el modelo copiándolo, queda vacío y marcado, sin `referred` en la respuesta', async () => {
+    const said = 'Pulso ochenta. Temperatura en la casa. Treinta y nueve.';
+    const read = await route(said, ['nursing', 'nursing', 'nursing'], [
+      { field: 'heartRate', line: 'L1', quote: 'Pulso ochenta', said: 80 },
+      { field: 'temperatureC', line: 'L3', quote: 'Treinta y nueve', said: 39 },
+    ]); // prettier-ignore
+    expect(read).toEqual({ heard: said, signs: { heartRate: 80 }, unclear: ['temperatureC'] }); // prettier-ignore
+  });
+
+  it('AS-514 sin asistente, la respuesta tampoco lleva `referred`', async () => {
+    const said = 'Pulso ochenta. Temperatura en la casa treinta y nueve.';
+    const service = new VitalsDictationService(
+      { encounter: () => Promise.resolve(ENCOUNTER) } as unknown as CodingContextReader, // prettier-ignore
+      { transcribe: () => Promise.resolve({ text: said, seconds: 6 }) },
+      { read: () => Promise.resolve(null) } as unknown as DictationAssistant,
+    );
+    const read = await service.dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+    expect(read).toEqual({ heard: said, signs: { heartRate: 80 }, unclear: ['temperatureC'] }); // prettier-ignore
+  });
+
   // Revisión del 25-10-2026: each of these proposed a value that was not the
   // one taken; each is typed by hand, never proposed with another value.
   it('AS-182 AS-457 la duda de las reglas sigue valiendo aunque el modelo dé el primer valor', async () => {

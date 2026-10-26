@@ -1,61 +1,186 @@
 import { foldText } from './problem-coding';
 import { spokenNumberRuns } from './vitals-dictation';
 
+/** The sentences of a transcript, as `sentencesOf` cuts them. */
+export const SENTENCE_END = /(?<=[.?!…])\s+|\s+(?=[¿¡])/u;
+
+const SMALL = '(?:\\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|media|medio|varios|varias|algunos|algunas)'; // prettier-ignore
+const UNIT = '(?:minutos?|horas?|dias?|semanas?|meses|mes|anos?)';
+
 /**
  * AS-514 (D-298 §1). What places a reading at another moment or another
- * place, or in someone else's mouth, matched as whole words on the folded
- * sentence. A closed list: a reading lost to it is typed by hand, a value of
- * before proposed is a value mixed (D-286 §5).
+ * place, matched as whole words on the folded text. It holds from where it
+ * is said to the end of the sentence, or until something says now («Ayer
+ * tuvo fiebre, ahora temperatura…»). A closed list: a reading lost to it is
+ * typed by hand, a value of before proposed is a value mixed (D-286 §5).
  */
-const REFERRED: readonly RegExp[] = [
-  /\b(?:casa|domicilio|farmacia|centro de salud|subcentro|dispensario|hospital)\b/,
+const ELSEWHERE: readonly RegExp[] = [
+  /\b(?<!ama de )(?:casa)\b/,
+  /\b(?:domicilio|farmacia|centro de salud|centro medico|subcentro|dispensario|hospital|seguro|iess|emergencia|emergencias|otra clinica)\b/,
   // «Desde ayer», like «desde hace 3 días», is how long a complaint lasts.
-  /\b(?<!desde )(?:anoche|ayer|antier|anteayer|madrugada)\b/,
+  /\b(?<!desde )(?<!desde la )(?:anoche|ayer|antier|anteayer|madrugada)\b/,
+  /\b(?:esta manana|en la manana|en la noche|por la noche|fin de semana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/,
   /\b(?:la|el|su|mi) ultim[oa] (?:vez|control|consulta|cita|toma)\b/,
   /\b(?:vez|consulta|cita|control|semana|mes|ano) (?:pasad[oa]|anterior)\b/,
   /\b(?:la otra vez|el otro dia)\b/,
-  /\b(?<!desde )hace (?:un rato|un ratito|poco|(?:un|una|unos|unas|\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta) (?:minutos?|horas?|dias?|semanas?|meses|mes|anos?))\b/,
-  /\b(?:refiere|refirio|reporta|reporto|segun)\b/,
-  /\b(?:dice|dijo|cuenta) que\b/,
+  new RegExp(`\\b(?<!desde )hace (?:como |unos |unas |mas o menos |mas de |menos de )?(?:un rato|un ratito|rato|ratito|poco|${SMALL} ${UNIT}|${SMALL} ${SMALL} ${UNIT}|${UNIT})\\b`), // prettier-ignore
 ];
+
+/**
+ * AS-514. What someone else says, or of someone else: it holds for its own
+ * stretch, up to the next comma —«Paciente refiere cefalea, temperatura 37»
+ * is measured—. Never what an instrument reads now (revisión I2).
+ */
+const REPORTED: readonly RegExp[] = [
+  /\b(?<!(?:monitor|oximetro|pulsioximetro|equipo|aparato) )(?:refiere|refirio|reporta|reporto|segun)\b(?! (?:el |la )?(?:monitor|oximetro|pulsioximetro|equipo|aparato|tensiometro|termometro|balanza)\b)/, // prettier-ignore
+  /\b(?:dice|dijo|cuenta) que\b/,
+  // Another person: a relative (D-286 §5), or the unborn.
+  /\b(?:mi|su|tu|el|la|del) (?:mama|mami|papa|papi|madre|padre|esposo|esposa|marido|hijo|hija|hermano|hermana|abuelo|abuela|abuelito|abuelita|tio|tia|vecino|vecina)\b/,
+  /\b(?:fetal|fetales|feto)\b/,
+];
+
+const MARKS = [...ELSEWHERE, ...REPORTED];
+
+/** What says now, at the start of a stretch: it ends a mark of before. */
+const NOW = /^ (?:ahora|ahorita|hoy|actualmente|en este momento|aqui|aca)\b/u;
+
+/**
+ * AS-514 (D-298 §2). Besides its marks, the hour it gives and a «no» that
+ * stresses it («anoche, no hoy»), the only words of a stretch that does
+ * nothing but place the one before it: «Eso fue anoche», «En la casa», «Se
+ * la tomaron en la farmacia». «Ayer tuvo fiebre alta» or «Refiere dolor de
+ * cabeza» speak of something else, and leave the reading before them.
+ */
+const ONLY_PLACING = new Set(['eso', 'esa', 'ese', 'esto', 'fue', 'era', 'lo', 'la', 'le', 'se', 'me', 'en', 'de', 'el', 'y', 'pero', 'asi', 'ah', 'si', 'ya', 'tomo', 'tome', 'tomaron', 'midio', 'midieron', 'salio', 'dio', 'dice', 'dijo', 'doctor', 'doctora']); // prettier-ignore
+const PLACING_EXTRAS = [
+  /\b(?:como |mas o menos )?a la(?:s)? (?:\d+|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?: y (?:media|cuarto))?(?: de la (?:manana|tarde|noche))?\b/, // prettier-ignore
+  /\bno (?:hoy|aqui|aca|ahora)\b/,
+];
+
+/** The words that name a sign, or say its cue: a new stretch starts at each. */
+const SIGN_WORDS = new Set(['presion', 'tension', 'pa', 'pulso', 'fc', 'frecuencia', 'temperatura', 'temp', 'fiebre', 'saturacion', 'satura', 'saturando', 'sat', 'oxigeno', 'oxigenacion', 'peso', 'pesa', 'talla', 'estatura', 'mide', 'perimetro', 'cintura', 'hemoglobina', 'respiracion', 'respira', 'fr', 'late', 'latidos', 'latido']); // prettier-ignore
+
+/** A stretch of a sentence, by its offsets in it, and whether it is of now. */
+export interface Stretch {
+  text: string;
+  from: number;
+  to: number;
+  referred: boolean;
+}
 
 /** Folded, without punctuation, single-spaced, with a space at each end. */
 function bare(text: string): string {
   return ` ${foldText(text.toLowerCase()).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `; // prettier-ignore
 }
 
-/** AS-514. The sentence says a mark of another moment, another place or another mouth. */
-export function saysReferred(sentence: string): boolean {
-  const words = bare(sentence);
-  return REFERRED.some((mark) => mark.test(words));
+const says = (marks: readonly RegExp[], text: string) => {
+  const words = bare(text);
+  return marks.some((mark) => mark.test(words));
+};
+
+/** AS-514. The text says a mark of another moment, another place or another mouth. */
+export function saysReferred(text: string): boolean {
+  return says(MARKS, text);
+}
+
+/** A sentence cut at each comma, semicolon or colon, and before each sign named. */
+function stretchesOf(sentence: string): { text: string; from: number; to: number; afterPause: boolean }[] {
+  const cuts = new Map<number, boolean>([[0, true]]);
+  for (const pause of sentence.matchAll(/[,;:]\s+/gu)) cuts.set(pause.index + pause[0].length, true); // prettier-ignore
+  for (const word of sentence.matchAll(/[\p{L}\p{N}]+/gu)) {
+    if (word.index > 0 && SIGN_WORDS.has(foldText(word[0].toLowerCase())) && !cuts.has(word.index)) cuts.set(word.index, false); // prettier-ignore
+  }
+  const starts = [...cuts.keys()].sort((a, b) => a - b);
+  return starts
+    .map((from, at) => ({ from, to: starts[at + 1] ?? sentence.length, afterPause: cuts.get(from)! })) // prettier-ignore
+    .map((each) => ({ ...each, text: sentence.slice(each.from, each.to) }))
+    .filter((each) => each.text.trim() !== '');
+} // prettier-ignore
+
+/**
+ * AS-514 (D-298 §2). A stretch that places the one before it elsewhere:
+ * a mark and nothing but `ONLY_PLACING`, and no question.
+ */
+function placesTheOneBefore(stretch: string, asks: boolean): boolean {
+  if (asks || !saysReferred(stretch)) return false;
+  const rest = [...MARKS, ...PLACING_EXTRAS].reduce((left, mark) => left.replace(new RegExp(mark.source, 'gu'), ' '), bare(stretch)); // prettier-ignore
+  return rest.trim().split(' ').every((word) => word === '' || ONLY_PLACING.has(word)); // prettier-ignore
 }
 
 /**
- * AS-514 (D-298 §2). A sentence that places the one before it elsewhere:
- * it says a mark, no number of its own besides the mark's («hace dos días»),
- * it does not ask and it says no «no» («Eso fue anoche», «En la casa»).
+ * AS-514 (revisión G1). A number said alone, naming no sign, after a stretch
+ * of another moment or place: «Temperatura en la casa. Treinta y nueve.»
  */
-function placesTheOneBefore(sentence: string): boolean {
-  if (/[¿?]/u.test(sentence)) return false;
-  const words = bare(sentence);
-  if (/ no /u.test(words) || !REFERRED.some((mark) => mark.test(words))) return false; // prettier-ignore
-  const rest = REFERRED.reduce((left, mark) => left.replace(new RegExp(mark.source, 'gu'), ' '), words); // prettier-ignore
-  return spokenNumberRuns(rest).length === 0;
+function goesOnWith(stretch: string): boolean {
+  const words = bare(stretch);
+  return spokenNumberRuns(stretch).length > 0 && !NOW.test(words) && !words.split(' ').some((word) => SIGN_WORDS.has(word)); // prettier-ignore
 }
 
 /**
- * AS-514. By sentence, whether what it says is of another moment or place:
- * it says a mark itself, or the next one —of the same person— places it there.
+ * AS-514. By sentence, its stretches and whether each is of another moment,
+ * place or mouth: it says a mark, or one of before still holds; the next
+ * stretch —of the same person— places it there; or it only says a number
+ * after one that is.
  */
-export function referredSentences(
+export function referredStretches(
   sentences: readonly string[],
   samePerson: (a: number, b: number) => boolean = () => true,
+): Stretch[][] {
+  const all: { sentence: number; asks: boolean; stretch: Stretch }[] = [];
+  const bySentence = sentences.map((sentence, index) => {
+    const asks = /[¿?]/u.test(sentence);
+    let before = false;
+    let reported = false;
+    return stretchesOf(sentence).map(({ text, from, to, afterPause }) => {
+      if (afterPause || NOW.test(bare(text))) reported = false;
+      if (NOW.test(bare(text))) before = false;
+      if (says(ELSEWHERE, text)) before = true;
+      if (says(REPORTED, text)) reported = true;
+      const stretch: Stretch = { text, from, to, referred: before || reported };
+      all.push({ sentence: index, asks, stretch });
+      return stretch;
+    });
+  });
+  for (let at = 1; at < all.length; at++) {
+    const [prior, here] = [all[at - 1]!, all[at]!];
+    const same = prior.sentence === here.sentence || samePerson(prior.sentence, here.sentence); // prettier-ignore
+    if (!same) continue;
+    // A lead-in («En la casa, temperatura 39») opens what follows it instead.
+    const leadIn = all.slice(at + 1).some((later) => later.sentence === here.sentence && (spokenNumberRuns(later.stretch.text).length > 0 || bare(later.stretch.text).split(' ').some((word) => SIGN_WORDS.has(word)))); // prettier-ignore
+    if (!leadIn && placesTheOneBefore(here.stretch.text, here.asks)) prior.stretch.referred = true; // prettier-ignore
+  }
+  // A number alone is read as the sign of the stretch before (`ownedBy`),
+  // whoever says it: so it is of before as that stretch is.
+  for (let at = 1; at < all.length; at++) {
+    const [prior, here] = [all[at - 1]!, all[at]!];
+    if (prior.stretch.referred && !here.stretch.referred && goesOnWith(here.stretch.text)) here.stretch.referred = true; // prettier-ignore
+  }
+  return bySentence;
+}
+
+/** AS-514. By sentence, whether any of it is of another moment, place or mouth. */
+export function referredSentences(
+  sentences: readonly string[],
+  samePerson?: (a: number, b: number) => boolean,
 ): boolean[] {
-  return sentences.map(
-    (sentence, at) =>
-      saysReferred(sentence) ||
-      (at + 1 < sentences.length &&
-        samePerson(at, at + 1) &&
-        placesTheOneBefore(sentences[at + 1]!)),
+  return referredStretches(sentences, samePerson).map((stretches) =>
+    stretches.some((each) => each.referred),
   );
+}
+
+/** AS-514. What a sentence says of now: its stretches of before taken out. */
+export function nowOf(stretches: readonly Stretch[]): string {
+  return stretches
+    .filter((each) => !each.referred)
+    .map((each) => each.text)
+    .join(' ');
+}
+
+/** AS-514. Whether the part of `sentence` from `from` to `to` is of before. */
+export function referredBetween(
+  stretches: readonly Stretch[],
+  from: number,
+  to: number,
+): boolean {
+  return stretches.some((each) => each.referred && each.from < to && each.to > from); // prettier-ignore
 }

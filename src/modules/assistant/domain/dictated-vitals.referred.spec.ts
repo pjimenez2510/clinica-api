@@ -40,3 +40,65 @@ describe('AS-514 lo dicho de otro momento o lugar no se lee', () => {
     expect(read.signs).toEqual({ heartRate: 82 });
   });
 });
+
+describe('AS-514 revisión: lo que queda no se junta, y la marca vale en su tramo', () => {
+  it('AS-514 G1 quitar lo referido no junta un signo con la cifra de otro: «Pulso. … Ahora treinta y ocho.»', () => {
+    const read = readDictatedVitals('Pulso. En la casa le tomaron la temperatura, treinta y nueve. Ahora treinta y ocho.'); // prettier-ignore
+    expect(read.signs).toEqual({});
+    expect(read.unclear).toEqual(expect.arrayContaining(['heartRate', 'temperatureC'])); // prettier-ignore
+  });
+
+  it.each([
+    'Temperatura treinta y nueve. Eso fue anoche a las diez.',
+    'Temperatura treinta y nueve. Fue anoche como a las once.',
+    'Temperatura treinta y nueve. Eso fue anoche, no hoy.',
+    'Temperatura treinta y nueve. Fue en la casa, no aquí.',
+    'Temperatura treinta y nueve, eso fue anoche.',
+    'En la casa, temperatura treinta y nueve.',
+    'Refiere temperatura de treinta y nueve.',
+    'Su mamá tiene la presión ciento sesenta sobre cien.',
+    'Frecuencia cardiaca fetal ciento cuarenta.',
+    'Hace varios días la presión estaba en ciento sesenta sobre cien.',
+  ])('AS-514 G2 G3 «%s» no propone nada', (said) => {
+    expect(readDictatedVitals(said).signs).toEqual({});
+  });
+
+  it.each([
+    [
+      'Paciente refiere cefalea, temperatura treinta y siete, pulso ochenta.',
+      { temperatureC: 37, heartRate: 80 },
+    ],
+    [
+      'Paciente ama de casa, pulso ochenta, temperatura treinta y siete.',
+      { heartRate: 80, temperatureC: 37 },
+    ],
+    [
+      'Ayer tuvo fiebre, ahora temperatura treinta y seis y medio.',
+      { temperatureC: 36.5 },
+    ],
+    ['Pulso ochenta temperatura en la casa treinta y nueve', { heartRate: 80 }],
+    ['Pulso ochenta. Refiere dolor de cabeza.', { heartRate: 80 }],
+    [
+      'Presión ciento veinte sobre ochenta. Dice que se siente mareado.',
+      { systolicBp: 120, diastolicBp: 80 },
+    ],
+    ['Pulso ochenta. Tiene fiebre desde la madrugada.', { heartRate: 80 }],
+    [
+      'Saturación noventa y cuatro según el oxímetro.',
+      { oxygenSaturation: 94 },
+    ],
+  ] as const)('AS-514 I1 I2 control: «%s» propone lo medido', (said, signs) => {
+    expect(readDictatedVitals(said).signs).toEqual(signs);
+  });
+
+  it('AS-514 M3 una pregunta sobre otro signo no lo marca', () => {
+    expect(readDictatedVitals('Pulso ochenta. ¿Le han tomado la presión en la casa?')).toEqual({ signs: { heartRate: 80 }, unclear: [] }); // prettier-ignore
+  });
+
+  it('AS-514 I4 lo que sólo se dijo de otro momento va también en `referred`, aparte de la duda', () => {
+    const read = readDictatedVitals('Anoche la temperatura fue treinta y nueve. Pulso ochenta.'); // prettier-ignore
+    expect(read.signs).toEqual({ heartRate: 80 });
+    expect(read.unclear).toEqual(['temperatureC']);
+    expect(read.referred).toEqual(['temperatureC']);
+  });
+});

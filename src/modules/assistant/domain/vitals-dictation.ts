@@ -55,7 +55,12 @@ interface NumberToken {
   raw: string;
 }
 
-type Token = NumberToken | { kind: 'word'; text: string } | { kind: 'pause' };
+type Token =
+  | NumberToken
+  | { kind: 'word'; text: string }
+  | { kind: 'pause' }
+  /** AS-514. Where a stretch of before was taken out: no reading crosses it. */
+  | { kind: 'stop' };
 
 const POUND_KG = 0.45359237;
 
@@ -427,7 +432,8 @@ function fold(text: string): string {
 }
 
 function tokenize(text: string): Token[] {
-  const raw = fold(text).match(/\d+(?:[.,]\d+)?|[a-zñ]+\d*|\.{2,}|…|\//g) ?? [];
+  const raw =
+    fold(text).match(/\d+(?:[.,]\d+)?|[a-zñ]+\d*|\.{2,}|…|\/|¶/g) ?? [];
   const words: Token[] = raw.map((piece) => {
     if (/^\d/.test(piece)) {
       return {
@@ -436,6 +442,7 @@ function tokenize(text: string): Token[] {
         raw: piece,
       };
     }
+    if (piece === '¶') return { kind: 'stop' };
     if (piece === '…' || piece.startsWith('..')) {
       return { kind: 'pause' };
     }
@@ -458,7 +465,7 @@ function withCorrections(tokens: Token[]): Token[] {
 }
 
 /** AS-515. What may stand between a number and the word it belongs to. */
-const GLUE = new Set(['a', 'al', 'de', 'en', 'la', 'el', 'por']);
+const GLUE = new Set(['a', 'al', 'de', 'en', 'la', 'el', 'por', 'es', 'esta', 'como', 'unas', 'unos', 'alta', 'muy', 'casi']); // prettier-ignore
 
 /**
  * AS-515. `said` is said right next to a word `cue` accepts, before or after
@@ -476,7 +483,7 @@ export function saidNextTo(
       const word = wordAt(tokens, to);
       if (word === null) return false;
       if (cue(word)) return true;
-      if (!GLUE.has(word) || ++between > 2) return false;
+      if (!GLUE.has(word) || ++between > 3) return false;
     }
     return false;
   }; // prettier-ignore
@@ -699,6 +706,11 @@ function topicsIn(tokens: Token[], endAtUnknownWord: boolean): TopicSpan[] {
   let ended: { span: TopicSpan; words: number } | null = null;
 
   for (let at = 0; at < tokens.length; at++) {
+    if (tokens[at]!.kind === 'stop') {
+      open = null;
+      ended = null;
+      continue;
+    }
     const match = topicAt(tokens, at);
     if (match === null) {
       const token = tokens[at]!;
