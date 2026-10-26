@@ -101,3 +101,23 @@ describe('AS-310 quién registra su voz de fábrica', () => {
     }
   });
 });
+
+describe('AS-520 quién borra las transcripciones de fábrica', () => {
+  it('AS-520 administración trae assistant:erase-transcripts', () => {
+    expect(permissionsOf('ADMIN')).toContain('assistant:erase-transcripts');
+  });
+
+  it('AS-520 control: ningún otro rol de fábrica lo trae', () => {
+    for (const code of [
+      'MEDICO',
+      'ENFERMERIA',
+      'RECEPCION',
+      'CAJA',
+      'AUDITOR',
+      'DIRECCION_MEDICA',
+      'PANTALLA_SALA',
+    ]) {
+      expect(permissionsOf(code)).not.toContain('assistant:erase-transcripts');
+    }
+  });
+});

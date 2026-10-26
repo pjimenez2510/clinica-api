@@ -323,6 +323,17 @@ export const PERMISSION_CATALOGUE = [
     description:
       'Registrar la propia huella de voz para que la escucha distinga su voz de la del paciente. Opcional y borrable',
   },
+  // AS-520 to AS-524, D-294 §3. «Borrar ahora las transcripciones» of a
+  // site, the day the evaluation with real patients closes. Its own code: it
+  // deletes what was kept of the conversation, and neither `settings:manage`
+  // nor `assistant:use` should bring that along. It erases text only; the
+  // note, the proposals and the figures stay, and every erasure is recorded.
+  {
+    code: 'assistant:erase-transcripts',
+    resource: 'record',
+    description:
+      'Borrar ahora las transcripciones y los textos del asistente de una sede. Quedan la nota, las propuestas y las cifras; no se deshace',
+  },
   // EN-072, REQ-115. The second key of the record: block F of form 002, the
   // violence screening. `record:read` opens the attention; this opens what the
   // attention says about violence, and is ALSO what lets somebody record it.

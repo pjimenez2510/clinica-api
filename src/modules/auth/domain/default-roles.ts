@@ -120,6 +120,10 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       // que eso implica y la alternativa recomendada están en D-098 §6.
       'privacy:notice',
       'patient:data-requests',
+      // AS-520 (D-294 §3, 26-10-2026). Administration closes the evaluation
+      // and erases what was kept of the conversation, by site. Text only:
+      // it opens nothing of the history.
+      'assistant:erase-transcripts',
     ],
   },
   {
