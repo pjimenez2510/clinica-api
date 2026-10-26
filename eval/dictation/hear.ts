@@ -53,20 +53,31 @@ export async function hearAll(
   transcriber: DictationTranscriber,
   say: typeof speak = speak,
   progress: (done: number, total: number) => void = () => undefined,
+  pauseMs = 5_000,
 ): Promise<Heard[]> {
+  // clinica-ai is shared by every session on the machine: under load a clip
+  // can go unanswered. The same clip is heard again, up to three times.
+  const hear = async (
+    recording: ReturnType<typeof speak>,
+    tries = 3,
+  ): Promise<{ text: string }> => {
+    try {
+      return await transcriber.transcribe(recording);
+    } catch (error) {
+      if ((error as { code?: string }).code === 'ASSISTANT_DICTATION_NOT_HEARD') return { text: '' }; // prettier-ignore
+      if (tries <= 1 || (error as { reason?: string }).reason !== 'unreachable') throw error; // prettier-ignore
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+      return hear(recording, tries - 1);
+    }
+  };
   const heard: Heard[] = [];
   const total = cases.length * VOICES.length * RATES.length;
   for (const item of cases) {
     for (const voice of VOICES) {
       for (const rate of RATES) {
         const recording = say(item.text, voice, rate);
-        const { text } = await transcriber
-          .transcribe(recording)
-          // A clip the recogniser found no voice in is heard as nothing.
-          .catch((error: unknown) => {
-            if ((error as { code?: string }).code === 'ASSISTANT_DICTATION_NOT_HEARD') return { text: '' }; // prettier-ignore
-            throw error;
-          });
+        // A clip the recogniser found no voice in is heard as nothing.
+        const { text } = await hear(recording);
         heard.push({ id: item.id, voice, rate, text }); // prettier-ignore
         progress(heard.length, total);
       }
