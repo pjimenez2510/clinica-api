@@ -5351,13 +5351,15 @@ del sexo y del embarazo y no se clasifican en esta entrega.
   frecuencia cardiaca, frecuencia respiratoria, temperatura y saturación de
   oxígeno, en ámbar si está fuera de lo habitual y en rojo si es crítico, y
   ninguna etiqueta si está en lo habitual.
-- **EN-301** — SI el paciente tiene menos de 18 años o su edad no se conoce, el
+- **EN-301** — SI el paciente tenía menos de 18 años en la fecha de la atención
+  (la edad que la atención congeló, no la de hoy) o esa edad no se conoce, el
   sistema NO DEBERÁ mostrar ninguna categoría: el IMC infantil necesita las
   curvas OMS por edad y sexo, y los rangos de signos pediátricos no están
   decididos.
-- **EN-302** — La categoría DEBERÁ decirse en palabras (no solo con color) y
-  como clasificación de la medida, no como diagnóstico; NO DEBERÁ impedir ni
-  alterar el guardado de la toma.
+- **EN-302** — La categoría DEBERÁ decirse en palabras (no solo con color),
+  también su gravedad —la roja no repite las palabras de la ámbar del mismo
+  signo—, y como clasificación de la medida, no como diagnóstico, dicho a la
+  vista; NO DEBERÁ impedir ni alterar el guardado de la toma.
 
 ## Códigos de error nuevos
 
@@ -5756,7 +5758,7 @@ prueba o el CI falla**.
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
-| EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta + componente `VitalsCard` (texto y tono) + recorrido F-04 con captura |
+| EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
 verificador calculado, y los diagnósticos de prueba son códigos CIE-10 reales
