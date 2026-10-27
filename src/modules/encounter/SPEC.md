@@ -672,6 +672,21 @@ cada pendiente; las pestañas van en cuatro grupos con su estado en palabras.
 
 **Cubre:** EN-290 a EN-298. **Solo interfaz:** EN-290 a EN-298.
 
+### H22 — Los signos que salen de lo habitual se ven sin leer la cifra _(P2, 26-10-2026)_
+
+Pedido del autor del 26-10-2026: «los signos de alarma puedes ir colocando un
+color o algo por el estilo, por ejemplo en imc, indicar sobrepeso».
+`planes/feat-signos-colores-alerta.md`. Cada valor de la toma de un adulto
+lleva, junto a la cifra, una etiqueta corta con color —ámbar fuera de lo
+habitual, rojo crítico— con la categoría de la fuente; los umbrales son los de
+D-305, pendientes de confirmación clínica. **Prueba independiente:** como
+médico, abrir la atención de un adulto con IMC 27,4 y TA 152/96: «Sobrepeso» e
+«Hipertensión grado 1» en ámbar junto a sus valores; con SatO2 90, «Hipoxemia»
+en rojo; con un menor de 18 años, ninguna etiqueta.
+
+**Cubre:** EN-300 a EN-302. **Solo interfaz:** EN-300 a EN-302 (leen la toma y
+la edad que ya llegan; no hay ruta ni columna nueva).
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5316,6 +5331,34 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   elegidas («Todas (n)»), y una medida con un solo punto DEBERÁ decir que la
   línea aparece desde la segunda medición.
 
+## 37. Los signos que salen de lo habitual (H22)
+
+Una etiqueta que **informa y no decide**: no bloquea el guardado, no cambia lo
+registrado y no es un diagnóstico —una toma aislada no diagnostica
+hipertensión ni obesidad—. Los umbrales son una decisión clínica pendiente
+(D-305); se construyen con la recomendación de la fuente. Fuentes: IMC, OMS
+(*Body mass index — BMI*, clasificación de adultos); presión arterial, ESH 2023
+(*2023 ESH Guidelines for the management of arterial hypertension*, clasificación
+en consultorio) con el umbral de hipotensión de NEWS2; frecuencia cardiaca,
+frecuencia respiratoria, temperatura y saturación, NEWS2 (Royal College of
+Physicians, 2017; un parámetro con 3 puntos es la «puntuación roja»). La glucosa
+capilar no existe en la toma; el perímetro abdominal y la hemoglobina dependen
+del sexo y del embarazo y no se clasifican en esta entrega.
+
+- **EN-300** — CUANDO se muestre un valor de la toma de signos de un paciente
+  de 18 años o más, el sistema DEBERÁ mostrar junto al valor la categoría que le
+  corresponde según los umbrales de D-305 para IMC, presión arterial,
+  frecuencia cardiaca, frecuencia respiratoria, temperatura y saturación de
+  oxígeno, en ámbar si está fuera de lo habitual y en rojo si es crítico, y
+  ninguna etiqueta si está en lo habitual.
+- **EN-301** — SI el paciente tiene menos de 18 años o su edad no se conoce, el
+  sistema NO DEBERÁ mostrar ninguna categoría: el IMC infantil necesita las
+  curvas OMS por edad y sexo, y los rangos de signos pediátricos no están
+  decididos.
+- **EN-302** — La categoría DEBERÁ decirse en palabras (no solo con color) y
+  como clasificación de la medida, no como diagnóstico; NO DEBERÁ impedir ni
+  alterar el guardado de la toma.
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -5713,6 +5756,7 @@ prueba o el CI falla**.
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
+| EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta + componente `VitalsCard` (texto y tono) + recorrido F-04 con captura |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
 verificador calculado, y los diagnósticos de prueba son códigos CIE-10 reales
