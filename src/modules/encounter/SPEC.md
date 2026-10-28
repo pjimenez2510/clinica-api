@@ -4123,8 +4123,18 @@ D-117._
   > casilla marcada. Y la diferencia **se cobra** (BI-158), así que una
   > propuesta equivocada no es inocua.
   >
-  > Sin cita, o con una cita sin tipo de servicio, no hay especialidad que
-  > comparar y no se propone. Deja una fila de bitácora, como EN-184.
+  > Deja una fila de bitácora, como EN-184.
+  >
+  > **Enmendado por EN-313 (28-10-2026).** Una llegada sin cita, o una cita
+  > sin tipo de servicio o con un servicio sin especialidad, no tiene
+  > especialidad que comparar, y por la regla de arriba toda atención que no
+  > se sabe de otra especialidad «puede ser del servicio»: sin especialidad
+  > cuentan todas. El sistema DEBERÁ proponer «primera vez» sólo si el
+  > paciente no tiene ninguna atención no anulada **en ninguna sede** —sin
+  > contar la de la propia llegada— y, si tiene alguna, NO DEBERÁ proponer
+  > nada ni devolver cuál es ni si está fuera del alcance (`specialtyKnown`
+  > falso, `last` nulo, `elsewhere` falso). Antes no se proponía nada, y la
+  > llegada sin cita —el caso del referido— llegaba a la firma sin propuesta.
 - **EN-186** — El sistema DEBERÁ servir con cada diagnóstico su clasificación
   **prevención** o **morbilidad** derivada del código (EN-046), y la pantalla
   DEBERÁ mostrarla con su porqué sin preguntarla.
