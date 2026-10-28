@@ -703,6 +703,13 @@ export class PrismaEncounterRepository implements EncounterRepository {
         data: true,
         changedAt: true,
         changedBy: { select: { id: true, firstName: true, lastName: true } },
+        testMark: {
+          select: {
+            markedAt: true,
+            reason: true,
+            markedBy: { select: { id: true, firstName: true, lastName: true } },
+          },
+        },
       },
     });
     if (versions.length === 0) return [];
@@ -732,6 +739,14 @@ export class PrismaEncounterRepository implements EncounterRepository {
           authors,
         ),
       ),
+      testMark:
+        version.testMark === null
+          ? null
+          : {
+              by: personOf(version.testMark.markedBy)!,
+              at: version.testMark.markedAt,
+              reason: version.testMark.reason,
+            },
     }));
   }
 

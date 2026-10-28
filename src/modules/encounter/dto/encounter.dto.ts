@@ -556,6 +556,17 @@ export const vitalsVersionSchema = z.object({
   replacedBy: z.object({ id: z.uuid(), name: z.string() }),
   replacedAt: z.iso.datetime(),
   taking: vitalSignsSchema,
+  /**
+   * EN-306. The correction that replaced this taking was a test (EN-305): it
+   * stays in the history and counts in no figure. `null` on a real one.
+   */
+  testMark: z
+    .object({
+      by: z.object({ id: z.uuid(), name: z.string() }),
+      at: z.iso.datetime(),
+      reason: z.string(),
+    })
+    .nullable(),
 });
 export const vitalsVersionListSchema = z.object({
   items: z.array(vitalsVersionSchema),

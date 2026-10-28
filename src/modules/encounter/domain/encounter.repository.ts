@@ -286,6 +286,15 @@ export interface VitalsVersionView {
   replacedBy: { id: string; name: string };
   replacedAt: Date;
   taking: VitalSignsView;
+  /**
+   * EN-305, EN-306. The correction that replaced this taking was a test, and
+   * counts in no figure. `null` for every real correction.
+   */
+  testMark: {
+    by: { id: string; name: string };
+    at: Date;
+    reason: string;
+  } | null;
 }
 
 /**

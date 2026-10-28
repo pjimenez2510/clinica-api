@@ -361,9 +361,11 @@ tiene nada que hacer en el sistema.
 calculado** y que enviarlo en la petición no lo cambia; y que un peso de 750 kg
 —el dedo que tecleó 750 en vez de 75— se rechaza por la base y no por el DTO.
 **Cubre:** EN-060 a EN-068, EN-163, EN-165, **EN-210 y EN-211** —la toma
-corregida queda como versión anterior y se ve (D-127, `fix/menos-preguntas`)—.
+corregida queda como versión anterior y se ve (D-127, `fix/menos-preguntas`)—,
+y **EN-305 y EN-306** —la corrección de prueba, apartada y sin contar (D-306
+§8, `fix/receta-dos-hojas`)—.
 
-**Solo servidor:** EN-061, EN-062, EN-210. El IMC lo escribe un disparador, el
+**Solo servidor:** EN-061, EN-062, EN-210, EN-305. El IMC lo escribe un disparador, el
 rango lo impone un `CHECK` y la versión la archiva otro disparador: un doble que
 devuelve lo que le pedimos no demuestra ninguna de las tres.
 
@@ -686,6 +688,19 @@ en rojo; con un menor de 18 años, ninguna etiqueta.
 
 **Cubre:** EN-300 a EN-302. **Solo interfaz:** EN-300 a EN-302 (leen la toma y
 la edad que ya llegan; no hay ruta ni columna nueva).
+
+### H23 — El IMC al escribir y las tomas marcadas en la evolución _(P2, 27-10-2026)_
+
+Evaluación del autor del 27-10-2026: el IMC aparecía solo después de guardar, y
+la gráfica de tensión dibujaba un 146/89 igual que un 120/80.
+`planes/fix-atencion-ux-ajustes.md`. **Prueba independiente:** como
+enfermería, escribir peso 80 y talla 165 en la toma de un adulto: «29.38 ·
+Sobrepeso» antes de guardar; como médico, abrir Evolución de un adulto con una
+toma de 146/89: la sistólica marcada en ámbar con «Hipertensión grado 1» en su
+globo y la leyenda bajo la gráfica.
+
+**Cubre:** EN-303, EN-304. **Solo interfaz:** EN-303, EN-304 (leen lo que se
+teclea y la serie que ya llega; el IMC guardado sigue siendo el del disparador).
 
 ### H24 — La saturación según la altura de la sede y la presión baja en ámbar _(D-308, 27-10-2026)_
 
@@ -1844,6 +1859,40 @@ requisitos que cambian.
   > pide no hay versiones, igual que no hay toma (EN-121). Cada versión se lee
   > con el MISMO mapeo que la toma vigente, para que una cifra sustituida y la
   > que la sustituyó no se puedan pintar distinto.
+- **EN-305** — El sistema DEBERÁ permitir marcar una versión archivada de los
+  signos de una atención (`record_version` de `encounter_vitals`) como
+  **corrección de prueba**, con quién la marcó, cuándo y un motivo con texto,
+  sin modificar ni borrar la versión. La marca califica la corrección que
+  **sustituyó** esa versión (de la versión n a la n+1). Una marca NO DEBERÁ
+  modificarse ni borrarse, una versión NO DEBERÁ tener más de una, y la base
+  NO DEBERÁ admitir la marca sobre otro recurso. La orden que la pone NO
+  DEBERÁ marcar pasos de una misma toma que no sean seguidos o que no vuelvan
+  a los valores de los que partió el primero.
+  > D-306 §8. El autor probó los colores de los signos (D-305) corrigiendo el
+  > peso cinco veces en la atención que acababa de evaluar con una doctora, y
+  > esas correcciones no son parte de la evaluación. La versión es la historia
+  > clínica y se queda (EN-210, `trg_record_version_insert_only`); lo que se
+  > añade es un dato **al lado**, en `record_version_test_mark`, que la base
+  > tampoco deja cambiar. No hay ruta HTTP: la marca se pone con
+  > `pnpm evaluacion:marcar-prueba`, que enseña antes las filas y solo escribe
+  > con `--aplicar`, tras un respaldo. Es una herramienta del autor para su
+  > base de evaluación, no una función de la clínica.
+  >
+  > Marcar solo la ida (59,9 → 90) dejaría la vuelta (90 → 59,9) como
+  > corrección real, y al revés. Por eso la orden exige el tramo entero (lo
+  > vio la revisión clínica de la rama). Quién puede marcar, si queda en la
+  > bitácora y si la marca se limita a una base de evaluación están en D-310.
+- **EN-306** — CUANDO una versión de los signos de una atención esté marcada
+  como corrección de prueba (EN-305), el sistema DEBERÁ devolverla en
+  `GET /encounters/:id/vitals/versions` con su marca (quién, cuándo, motivo),
+  y la pantalla de signos DEBERÁ mostrarla aparte, rotulada «Corrección de
+  prueba — no cuenta», y NO DEBERÁ contarla en el número de versiones
+  anteriores.
+  > Sigue en el historial, porque el historial no se borra (D-306 §8). Pero no
+  > se mezcla con las correcciones de verdad ni entra en ninguna cifra. Hoy
+  > ningún informe de la evaluación (`telemetry`) lee las correcciones de
+  > signos. El que llegue a contarlas DEBERÁ dejar fuera las marcadas, y lo
+  > dice este requisito.
 - **EN-068** — El sistema DEBERÁ exponer, junto a los signos vitales de una
   atención, los de las atenciones anteriores del mismo paciente en orden
   cronológico.
@@ -5376,6 +5425,22 @@ del sexo y del embarazo y no se clasifican en esta entrega.
   también su gravedad —la roja no repite las palabras de la ámbar del mismo
   signo—, y como clasificación de la medida, no como diagnóstico, dicho a la
   vista; NO DEBERÁ impedir ni alterar el guardado de la toma.
+- **EN-303** — MIENTRAS se escriben el peso y la talla de la toma de signos, el
+  sistema DEBERÁ mostrar el IMC que resultará de guardarlos, calculado como el
+  disparador de EN-061 (peso / talla² redondeado a dos decimales), con la
+  categoría de EN-300 a EN-302 y su aclaración a la vista. Es una vista previa:
+  lo que se guarda y se lee después es el IMC de la base, y NO DEBERÁ enviarse
+  en la petición. Un resultado que la columna no puede guardar (por encima de
+  999,99) no se muestra.
+- **EN-304** — CUANDO se muestre la evolución de un signo que D-305 clasifica,
+  el sistema DEBERÁ marcar cada toma fuera de lo habitual con un triángulo ámbar
+  y cada toma crítica con uno rojo —en la tensión, cada valor por separado—,
+  con el rojo mayor que el ámbar, decir la categoría en palabras en el globo y
+  en la tabla accesible de la toma, y poner bajo la gráfica una leyenda con lo
+  que significa cada marca y que no es un diagnóstico (la fuente no se recita
+  en pantalla, ESTANDAR-UI §10). SI el paciente tenía
+  menos de 18 años en la fecha de esa toma o no se conoce, ENTONCES esa toma NO
+  DEBERÁ marcarse (EN-301).
 
 ## 38. La saturación según la altura de la sede y la presión baja (H24)
 
@@ -5419,11 +5484,13 @@ Lo que no decide la fuente queda en D-309.
   NEWS2 (EN-300: ámbar 92–93 %, rojo ≤ 91 %). La nota a la vista (EN-302)
   DEBERÁ decir con qué cortes se clasificó: los de altura con la altitud de
   la sede, los de nivel del mar, o los de nivel del mar porque la sede no
-  tiene altitud registrada.
-- **EN-311** _(enmienda EN-300)_ — CUANDO la sistólica de un adulto sea de 81
-  a 90 mmHg, el sistema DEBERÁ mostrar «Presión baja» en ámbar; solo con 80 o
-  menos, «Hipotensión» en rojo. Una diastólica alta en la misma toma DEBERÁ
-  seguir clasificándose por ESH 2023 cuando la sistólica no esté baja.
+  tiene altitud registrada. Las marcas de la evolución (EN-304) DEBERÁN
+  usar los mismos cortes, cada toma con la altitud de la sede de su atención.
+- **EN-311** _(enmienda EN-300 y EN-304)_ — CUANDO la sistólica de un adulto
+  sea de 81 a 90 mmHg, el sistema DEBERÁ mostrar «Presión baja» en ámbar; solo
+  con 80 o menos, «Hipotensión» en rojo, en la tarjeta de signos y en la marca
+  de la evolución. Una diastólica alta en la misma toma DEBERÁ seguir
+  clasificándose por ESH 2023 cuando la sistólica no esté baja.
 - **EN-312** — La atención (`GET /encounters/:id`) y cada toma de la
   evolución de signos DEBERÁN exponer `siteAltitudeMeters`, la altitud que
   tiene hoy la sede de esa atención, o `null` si la sede no la tiene: una sede
