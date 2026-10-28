@@ -5,6 +5,10 @@ import {
   type AllergyAbsenceReader,
 } from '../../../shared/clinical/allergy-absence.port';
 import {
+  ARRIVAL_REFERRAL_READER,
+  type ArrivalReferralReader,
+} from '../../../shared/clinical/arrival-referral.port';
+import {
   CHART_BACKGROUND_READER,
   type ChartBackgroundReader,
 } from '../../../shared/clinical/chart-background.port';
@@ -49,6 +53,7 @@ export class ChartContextService {
     @Inject(CHART_BACKGROUND_READER) private readonly chart: ChartBackgroundReader, // prettier-ignore
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(CIE10_LOOKUP) private readonly catalogue: Cie10Lookup,
+    @Inject(ARRIVAL_REFERRAL_READER) private readonly referrals: ArrivalReferralReader, // prettier-ignore
   ) {}
 
   /** AS-470. Everything the chart records; `sites` bound the earlier diagnoses (EN-121). */
@@ -57,13 +62,16 @@ export class ChartContextService {
     sites: 'all' | readonly string[],
   ): Promise<ChartContext> {
     const survivor = await this.chart.survivorOf(encounter.patientId);
-    const [vitals, allergies, absence, history, diagnoses] = await Promise.all([
-      this.vitals.savedFor(encounter.id),
-      this.allergies.activeForSurvivorOf(encounter.patientId),
-      this.absences.standingAbsenceFor(survivor),
-      this.chart.activeHistory(survivor),
-      this.diagnoses(encounter, sites),
-    ]);
+    const [vitals, allergies, absence, history, diagnoses, referral] =
+      await Promise.all([
+        this.vitals.savedFor(encounter.id),
+        this.allergies.activeForSurvivorOf(encounter.patientId),
+        this.absences.standingAbsenceFor(survivor),
+        this.chart.activeHistory(survivor),
+        this.diagnoses(encounter, sites),
+        // AS-536. The referral of the arrival the attention was born from.
+        this.referrals.referralOfEncounter(encounter.id),
+      ]);
     return {
       vitals: vitals && { encounterId: encounter.id, values: vitals },
       allergies: allergies.map((each) => ({
@@ -74,6 +82,12 @@ export class ChartContextService {
       // M2. The most recent ones: the reader gives them oldest first (M1).
       history: history.slice(-HISTORY_SENT).map(({ kind, description, relative }) => ({ kind, description, relative })), // prettier-ignore
       diagnoses,
+      // AS-536. The origin and the reason, field by field: whatever else a
+      // reader handed over —never the sheet— stays here.
+      arrivalReferral: referral && {
+        origin: referral.origin,
+        reason: referral.reason,
+      },
     };
   }
 

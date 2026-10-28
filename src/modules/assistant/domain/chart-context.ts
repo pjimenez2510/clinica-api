@@ -9,8 +9,14 @@
  * Pure: the readers are the application's; this only words what they read.
  */
 
-/** The four things the chart says, in the order they are sent. */
-export type ChartFactKind = 'vitals' | 'allergies' | 'history' | 'diagnoses';
+/**
+ * The things the chart says, in the order they are sent. `referral` is not
+ * the chart's but the arrival's (AS-536): it goes last, behind its own
+ * marker and label, so it can never pass for something said in the
+ * consultation.
+ */
+export type ChartFactKind =
+  'vitals' | 'allergies' | 'history' | 'diagnoses' | 'referral';
 
 /** AS-470. How each datum is named in the block the model reads. */
 export const CHART_LABELS: Readonly<Record<ChartFactKind, string>> = {
@@ -18,6 +24,7 @@ export const CHART_LABELS: Readonly<Record<ChartFactKind, string>> = {
   allergies: 'Alergias',
   history: 'Antecedentes',
   diagnoses: 'Diagnósticos anteriores',
+  referral: 'Referencia de la llegada',
 };
 
 /** The values of `encounter_vitals`, as numbers; null where nothing was measured. */
@@ -53,6 +60,13 @@ export interface ChartContext {
   }[];
   /** Codes of earlier attentions, most used first, named by the catalogue. */
   diagnoses: readonly { code: string; display: string; times: number }[];
+  /**
+   * AS-536. The referral of the arrival the attention was born from (AG-201):
+   * the origin and the reason written at the counter. NEVER the sheet, nor
+   * its name, nor its type (D-307 §8). A field of its own; absent reads as
+   * none.
+   */
+  arrivalReferral?: { origin: string; reason: string | null } | null;
 }
 
 export const EMPTY_CHART: ChartContext = {
@@ -61,7 +75,22 @@ export const EMPTY_CHART: ChartContext = {
   noKnownAllergies: false,
   history: [],
   diagnoses: [],
+  arrivalReferral: null,
 };
+
+/**
+ * AS-536. How the referral says itself: a fact of the arrival, said so in its
+ * own words, and not of the consultation.
+ */
+const REFERRAL_SOURCE = '(registrado en la llegada, no dicho en la consulta)';
+
+/**
+ * AS-536, AS-472. The words a phrase may only say if its line says them:
+ * «referido» and «referencia». Not «refiere», which is how a note says what
+ * the patient tells. The origin and the reason are not terms: «salud» or
+ * «dolor» would mark half the phrases of a consultation.
+ */
+const REFERRAL_WORDS = ['referid', 'referenc'];
 
 /** One datum of the chart as the model reads it, behind its marker. */
 export interface ChartFact {
@@ -122,6 +151,17 @@ export function chartFacts(context: ChartContext): ChartFact[] {
   );
   if (diagnoses.length > 0) {
     worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), terms: coded }); // prettier-ignore
+  }
+  // AS-536. Last, and only when the attention was born from a referral.
+  const referral = context.arrivalReferral;
+  const origin = referral ? flat(referral.origin) : '';
+  if (referral && origin !== '') {
+    const reason = referral.reason ? flat(referral.reason) : '';
+    worded.push({
+      kind: 'referral',
+      text: `viene referido de ${origin}${reason === '' ? '' : `; motivo: ${reason}`} ${REFERRAL_SOURCE}`, // prettier-ignore
+      terms: [...REFERRAL_WORDS],
+    });
   }
   return worded.map((each, index) => ({
     marker: `F${index + 1}`,

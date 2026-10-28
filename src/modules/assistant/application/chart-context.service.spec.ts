@@ -5,6 +5,7 @@ import type { Cie10Entry, Cie10Lookup } from '../../../shared/clinical/cie10-loo
 import type { ChartBackgroundReader } from '../../../shared/clinical/chart-background.port'; // prettier-ignore
 import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-absence.port'; // prettier-ignore
 import type { SurvivingChartAllergyReader } from '../../../shared/clinical/patient-allergy.port'; // prettier-ignore
+import type { ArrivalReferralReader, EncounterArrivalReferral } from '../../../shared/clinical/arrival-referral.port'; // prettier-ignore
 import { EMPTY_CHART, type SavedVitals } from '../domain/chart-context';
 
 import { ChartContextService, HISTORY_SENT } from './chart-context.service';
@@ -36,9 +37,10 @@ function service(
     history?: { kind: 'PERSONAL' | 'FAMILY'; description: string; relative: string | null }[]; // prettier-ignore
     codes?: CodeUse[];
     catalogue?: Record<string, string>;
+    referral?: EncounterArrivalReferral | null;
   } = {},
 ) {
-  const asked: { history: unknown[]; absence: string[]; background: string[] } = { history: [], absence: [], background: [] }; // prettier-ignore
+  const asked: { history: unknown[]; absence: string[]; background: string[]; referral: string[] } = { history: [], absence: [], background: [], referral: [] }; // prettier-ignore
   const vitals: EncounterVitalsReader = { savedFor: () => Promise.resolve(over.vitals ?? null) }; // prettier-ignore
   const allergies = {
     activeForSurvivorOf: (chart: string) => Promise.resolve(chart === 'chart-absorbed' ? (over.allergies ?? []).map((each, index) => ({ id: `a${index}`, patientId: 'chart-survivor', substanceConceptId: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...each })) : []), // prettier-ignore
@@ -66,7 +68,13 @@ function service(
     resolveWritten: (codes: readonly string[]) =>
       Promise.resolve(codes.map((code): Cie10Entry | null => over.catalogue?.[code] ? { conceptId: `c-${code}`, code, display: over.catalogue[code] } : null)), // prettier-ignore
   } as unknown as Cie10Lookup;
-  return { charts: new ChartContextService(vitals, allergies, absences, background, context, catalogue), asked }; // prettier-ignore
+  const referrals: ArrivalReferralReader = {
+    referralOfEncounter: (encounterId) => {
+      asked.referral.push(encounterId);
+      return Promise.resolve(over.referral ?? null);
+    },
+  };
+  return { charts: new ChartContextService(vitals, allergies, absences, background, context, catalogue, referrals), asked }; // prettier-ignore
 }
 
 describe('ChartContextService (AS-470, AS-474)', () => {
@@ -120,5 +128,38 @@ describe('ChartContextService (AS-470, AS-474)', () => {
 
     expect(read.history.map((each) => each.description)).toEqual(history.slice(5).map((each) => each.description)); // prettier-ignore
     expect(HISTORY_SENT).toBe(15);
+  });
+
+  it('AS-536 reads the referral of the arrival the attention was born from: the origin and the reason', async () => {
+    const { charts, asked } = service({
+      referral: { origin: 'Centro de Salud Tipo C', reason: 'Valoración por cardiología' }, // prettier-ignore
+    });
+
+    const read = await charts.read(encounter, ['site-1']);
+
+    expect(read.arrivalReferral).toEqual({
+      origin: 'Centro de Salud Tipo C',
+      reason: 'Valoración por cardiología',
+    });
+    expect(asked.referral).toEqual(['enc-1']);
+  });
+
+  it('AS-536 carries nothing of the sheet, even if a reader ever handed it over', async () => {
+    const { charts } = service({
+      referral: {
+        origin: 'Centro de Salud Tipo C',
+        reason: null,
+        attachment: { fileName: 'hoja.pdf', mimeType: 'application/pdf' },
+      } as EncounterArrivalReferral,
+    });
+
+    const read = await charts.read(encounter, ['site-1']);
+
+    expect(read.arrivalReferral).toEqual({ origin: 'Centro de Salud Tipo C', reason: null }); // prettier-ignore
+    expect(JSON.stringify(read)).not.toMatch(/hoja|pdf/i);
+  });
+
+  it('AS-536 an attention not born from a referred arrival has no referral', async () => {
+    expect((await service().charts.read(encounter, ['site-1'])).arrivalReferral).toBeNull(); // prettier-ignore
   });
 });

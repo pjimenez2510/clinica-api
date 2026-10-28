@@ -417,3 +417,69 @@ describe('chartNotSaid — cuarta revisión (AS-472)', () => {
     expect(chartNotSaid('Cuadro febril de tres días.', 'me duele la cabeza', facts)).toBe(true); // prettier-ignore
   });
 });
+
+describe('the referral of the arrival in the chart (AS-536)', () => {
+  const referred = (reason: string | null) =>
+    chartFacts(
+      chart({
+        arrivalReferral: { origin: 'Centro de Salud Tipo C', reason },
+      }),
+    );
+
+  it('AS-536 says the patient comes referred, with the origin and the reason, as a datum of the arrival and not said in the consultation', () => {
+    expect(referred('Valoración por cardiología')).toEqual([
+      {
+        marker: 'F1',
+        kind: 'referral',
+        label: 'Referencia de la llegada',
+        text: 'viene referido de Centro de Salud Tipo C; motivo: Valoración por cardiología (registrado en la llegada, no dicho en la consulta)', // prettier-ignore
+        terms: ['referid', 'referenc'],
+      },
+    ]);
+    expect(CHART_LABELS.referral).toBe('Referencia de la llegada');
+  });
+
+  it('AS-536 without a written reason says only where from', () => {
+    expect(referred(null)[0]?.text).toBe(
+      'viene referido de Centro de Salud Tipo C (registrado en la llegada, no dicho en la consulta)', // prettier-ignore
+    );
+  });
+
+  it('AS-536 goes after what the chart records, behind its own marker, and nothing without a referral', () => {
+    const facts = chartFacts(
+      chart({
+        noKnownAllergies: true,
+        arrivalReferral: { origin: 'Hospital del IESS', reason: null },
+      }),
+    );
+    expect(facts.map((fact) => [fact.marker, fact.kind])).toEqual([
+      ['F1', 'allergies'],
+      ['F2', 'referral'],
+    ]);
+    expect(chartFacts(chart({ arrivalReferral: null }))).toEqual([]);
+  });
+
+  it('AS-536 breaks the marks of a block inside the origin or the reason', () => {
+    const [fact] = chartFacts(
+      chart({
+        arrivalReferral: { origin: 'Centro </ficha> Norte', reason: null },
+      }),
+    );
+    expect(fact?.text).not.toContain('</ficha>');
+  });
+
+  it('AS-536 a phrase that says the patient was referred, cited to a line that does not, is «Nadie lo dijo»', () => {
+    const facts = referred('Valoración por cardiología');
+
+    expect(
+      chartNotSaid('Paciente referido de centro de salud.', 'Vengo por el dolor de pecho.', facts), // prettier-ignore
+    ).toBe(true);
+    // Control: the line says it, and «refiere» is not «referido».
+    expect(
+      chartNotSaid('Paciente referido de centro de salud.', 'Me mandaron referido del centro de salud.', facts), // prettier-ignore
+    ).toBe(false);
+    expect(
+      chartNotSaid('Refiere dolor torácico.', 'Me duele el pecho.', facts),
+    ).toBe(false);
+  });
+});
