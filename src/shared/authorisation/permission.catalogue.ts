@@ -269,6 +269,15 @@ export const PERMISSION_CATALOGUE = [
     description:
       'Ver la pantalla de la sala de espera: quién está hoy en la clínica, con su primer nombre y la inicial del apellido. No da acceso a la agenda',
   },
+  // AG-204 (D-312 §3). Registering who arrives —with an appointment, without
+  // one, in an emergency— and the art. 10 call, without `agenda:write`: nursing
+  // at night registers the patient and cannot book, move or annul.
+  {
+    code: 'agenda:arrival',
+    resource: 'agenda',
+    description:
+      'Registrar la llegada de un paciente, con cita o sin ella, y calificar la emergencia. No permite reservar, mover ni anular citas',
+  },
   // AG-193 (D-306 §1, D-307 §3). The Manchester colour of a waiting
   // patient. Not `agenda:write`: nursing classifies and neither books nor
   // cancels — the MSP gives triage to nursing or «personal capacitado».

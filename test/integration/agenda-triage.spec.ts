@@ -295,13 +295,71 @@ describe('la sala de espera con prioridad (E14)', () => {
       ).toBe(0);
     });
 
-    it('AG-190 enfermería sin agenda:write no registra llegadas', async () => {
+    it('AG-204 enfermería registra la llegada sin cita con agenda:arrival', async () => {
       const patient = await createPatient(prisma);
       await post(`/agenda/sites/${siteId}/walk-ins`, nurseToken, {
         patientId: patient.id,
         practitionerId,
         emergency: false,
-      }).expect(403);
+      }).expect(201);
+    });
+
+    it('AG-204 enfermería registra la llegada de una cita, y no puede anularla', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      const booked = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'PHONE',
+        },
+      });
+
+      // Control positivo: la llegada entra por su ruta, con la calificación.
+      const arrived = await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        nurseToken,
+        { emergency: false, triageLevel: 'YELLOW' },
+      ).expect(200);
+      expect(arrived.body).toMatchObject({
+        status: 'CHECKED_IN',
+        triageLevel: 'YELLOW',
+      });
+
+      // Y nada más: anular sigue pidiendo agenda:write.
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/status`,
+        nurseToken,
+        { to: 'CANCELLED' },
+      ).expect(403);
+    });
+
+    it('AG-204 AG-128 la ruta de la llegada exige la calificación de emergencia', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      const booked = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'PHONE',
+        },
+      });
+      const refused = await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        {},
+      ).expect(422);
+      expect((refused.body as Problem).code).toBe(
+        'EMERGENCY_ASSESSMENT_REQUIRED',
+      );
     });
   });
 

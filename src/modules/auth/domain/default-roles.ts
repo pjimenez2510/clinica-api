@@ -221,6 +221,8 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       'agenda:board:note',
       // AG-193 (D-306 §1). The Manchester colour of whoever waits.
       'agenda:triage',
+      // AG-204 (D-312 §3). Registers arrivals without booking or annulling.
+      'agenda:arrival',
       'record:read',
       'vitals:write',
       // AS-187, D-255 §1. Dictating the vitals while taking them (B2): its
@@ -272,6 +274,8 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       'agenda:board:note',
       // AG-193 (D-306 §1). The Manchester colour of whoever waits.
       'agenda:triage',
+      // AG-204 (D-312 §3). Registers arrivals without booking or annulling.
+      'agenda:arrival',
       // D-A-003. A.M. 00115-2021 art. 11: «La apertura de la historia clínica
       // única … la realizará el personal de Gestión de Admisiones». That is
       // this role. Note the description above still holds: opening a chart is

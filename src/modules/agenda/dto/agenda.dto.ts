@@ -445,6 +445,30 @@ export const transitionStatusSchema = z
 export class TransitionStatusDto extends createZodDto(transitionStatusSchema) {}
 
 /**
+ * AG-204. The arrival of an appointment through its own route: the art. 10
+ * call (required, with its own code, by the service), the coverage that is
+ * never a condition, and the colour.
+ */
+export const arrivalSchema = z.object({
+  emergency: z.boolean().optional(),
+  emergencyNote: z
+    .string()
+    .trim()
+    .max(500, 'La nota no puede superar 500 caracteres')
+    .optional(),
+  coverageCheckSkippedReason: z
+    .string()
+    .trim()
+    .max(500, 'El motivo no puede superar 500 caracteres')
+    .optional(),
+  triageLevel: z
+    .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
+    .optional(),
+});
+/** Body of POST /agenda/sites/:siteId/entries/:entryId/arrival. */
+export class ArrivalDto extends createZodDto(arrivalSchema) {}
+
+/**
  * AG-190. «Llegó sin cita»: who, why and with whom, and the art. 10 call.
  *
  * NO HOUR, NO ROOM, NO CHANNEL, NO PAYER (D-306 §2–§3): the patient is here,

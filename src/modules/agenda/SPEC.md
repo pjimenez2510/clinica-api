@@ -3386,6 +3386,10 @@ aún no está validado.
 | `GET`    | `/agenda/sites/{siteId}/board/public`                           | `agenda:board:public` | `param:siteId` | AG-136, AG-137, AG-139         |
 | `GET`    | `/agenda/board/public/sites`                                    | `agenda:board:public` | `query`   | AG-136                           |
 | `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/board-note`           | `agenda:board:note` | `param:siteId` | AG-176                       |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/arrival`              | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-128, AG-193, AG-204 |
+| `POST`   | `/agenda/sites/{siteId}/walk-ins`                               | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-190, AG-203, AG-204 |
+| `GET`    | `/agenda/sites/{siteId}/walk-ins/on-duty`                       | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-192           |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/triage`               | `agenda:triage`  | `param:siteId`  | AG-193, AG-194, AG-199 |
 | `GET`    | `/agenda/board-views`                                           | `user:read`      | `global`        | AG-138                           |
 | `PUT`    | `/agenda/board-views/{roleId}`                                  | `user:manage`    | `global`        | AG-138                           |
 | `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}`                      | `agenda:write`   | `param:siteId`  | AG-050 a AG-052, AG-115, AG-162, AG-168 |

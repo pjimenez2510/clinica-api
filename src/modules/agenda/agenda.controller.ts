@@ -46,6 +46,7 @@ import {
   EditEntryDto,
   TransitionOutcomeDto,
   TransitionStatusDto,
+  ArrivalDto,
   TriageDto,
   WalkInDto,
   WalkInPractitionersDto,
@@ -64,6 +65,12 @@ import {
  * AG-175 enmendado (D-170 §6). The targets after which the patient is no
  * longer in the waiting room or with a professional.
  */
+/**
+ * AG-204. Who registers an arrival: whoever holds `agenda:arrival` —reception
+ * and nursing out of the box— or `agenda:write`, which already did.
+ */
+const ARRIVAL_PERMISSIONS = ['agenda:arrival', 'agenda:write'] as const;
+
 const LEAVES_THE_BUILDING: ReadonlySet<string> = new Set([
   'FULFILLED',
   'CANCELLED',
@@ -122,7 +129,7 @@ export class AgendaController {
    * when only one is on duty. Names and ids, nothing about any patient.
    */
   @Get('walk-ins/on-duty')
-  @RequirePermission('agenda:write', 'param:siteId')
+  @RequirePermission(ARRIVAL_PERMISSIONS, 'param:siteId')
   @ApiOperation({
     summary:
       'Profesionales con horario ahora en la sede, para una llegada sin cita',
@@ -139,7 +146,7 @@ export class AgendaController {
    * arrived, in one step. The same permission as any arrival.
    */
   @Post('walk-ins')
-  @RequirePermission('agenda:write', 'param:siteId')
+  @RequirePermission(ARRIVAL_PERMISSIONS, 'param:siteId')
   @ApiOperation({ summary: 'Registrar la llegada de un paciente sin cita' })
   @ApiCreatedResponse({ type: AgendaEntryDto })
   async registerWalkIn(
@@ -522,6 +529,26 @@ export class AgendaController {
 
     // AG-118, AG-119: the delay is on the entry and the warning beside it.
     return { ...toEntryResponse(outcome.entry), warnings: outcome.warnings };
+  }
+
+  /**
+   * AG-204 (D-312 §3). The arrival of an appointment, alone: who holds
+   * `agenda:arrival` —nursing at night— registers it and the art. 10 call
+   * without being able to book, move or annul. The SAME transition as
+   * `entries/:entryId/status` with `CHECKED_IN`, so the arrival has one
+   * behaviour whichever door it comes through.
+   */
+  @Post('entries/:entryId/arrival')
+  @RequirePermission(ARRIVAL_PERMISSIONS, 'param:siteId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Registrar la llegada de una cita' })
+  @ApiOkResponse({ type: TransitionOutcomeDto })
+  registerArrival(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Param('entryId', ParseUUIDPipe) entryId: string,
+    @Body() dto: ArrivalDto,
+  ): Promise<TransitionOutcomeResponse> {
+    return this.transition(siteId, entryId, { ...dto, to: 'CHECKED_IN' });
   }
 
   /**
