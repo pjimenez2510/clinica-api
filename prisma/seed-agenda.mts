@@ -343,6 +343,11 @@ async function main() {
           ...(item.status === 'CHECKED_IN' || item.status === 'FULFILLED'
             ? { checkedInAt: startsAt }
             : {}),
+          // AG-121, AG-195: in the room, as a real arrival leaves it — without
+          // the patient's axis the board cannot say it waits, nor order it.
+          ...(item.status === 'CHECKED_IN'
+            ? { subjectStatus: 'ARRIVED' as const, subjectStatusAt: startsAt }
+            : {}),
         },
       });
     }
