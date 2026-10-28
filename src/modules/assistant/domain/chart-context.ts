@@ -9,8 +9,25 @@
  * Pure: the readers are the application's; this only words what they read.
  */
 
-/** The four things the chart says, in the order they are sent. */
-export type ChartFactKind = 'vitals' | 'allergies' | 'history' | 'diagnoses';
+import type {
+  HistorySummary,
+  SummaryMedication,
+  SummaryResult,
+  SummaryVisit,
+} from './history-summary';
+
+/**
+ * The four things the chart says, in the order they are sent; then the
+ * three of the history summary (AS-538 to AS-540), only when it goes.
+ */
+export type ChartFactKind =
+  | 'vitals'
+  | 'allergies'
+  | 'history'
+  | 'diagnoses'
+  | 'medications'
+  | 'attentions'
+  | 'results';
 
 /** AS-470. How each datum is named in the block the model reads. */
 export const CHART_LABELS: Readonly<Record<ChartFactKind, string>> = {
@@ -18,7 +35,13 @@ export const CHART_LABELS: Readonly<Record<ChartFactKind, string>> = {
   allergies: 'Alergias',
   history: 'Antecedentes',
   diagnoses: 'Diagnósticos anteriores',
+  medications: 'Medicamentos activos según las recetas',
+  attentions: 'Consultas anteriores firmadas',
+  results: 'Resultados alterados (último de cada examen)',
 };
+
+/** AS-541. The characters of the three blocks of the summary together. */
+export const SUMMARY_CHARACTERS = 1500;
 
 /** The values of `encounter_vitals`, as numbers; null where nothing was measured. */
 export interface SavedVitals {
@@ -53,6 +76,11 @@ export interface ChartContext {
   }[];
   /** Codes of earlier attentions, most used first, named by the catalogue. */
   diagnoses: readonly { code: string; display: string; times: number }[];
+  /**
+   * AS-537 to AS-540. The history summary, only where the site has it on;
+   * absent, null or empty, the chart is the one of AS-470 to the byte.
+   */
+  summary?: HistorySummary | null;
 }
 
 export const EMPTY_CHART: ChartContext = {
@@ -123,6 +151,7 @@ export function chartFacts(context: ChartContext): ChartFact[] {
   if (diagnoses.length > 0) {
     worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), terms: coded }); // prettier-ignore
   }
+  if (context.summary) worded.push(...summaryFacts(context.summary));
   return worded.map((each, index) => ({
     marker: `F${index + 1}`,
     kind: each.kind,
@@ -439,4 +468,113 @@ function close(sign: VitalSign, heard: string, written: string): boolean {
     : sign === 'talla'
       ? gap <= 0.5
       : gap === 0;
+}
+
+/** AS-540. How the flag the report froze is said. */
+const FLAG_WORDS: Readonly<Record<SummaryResult['flag'], string>> = {
+  LOW: 'bajo',
+  HIGH: 'alto',
+  CRITICAL_LOW: 'crítico bajo',
+  CRITICAL_HIGH: 'crítico alto',
+};
+
+/**
+ * AS-544. Words of a medicine's or a test's name that name nothing on their
+ * own: «ácido» is no aspirin, «orina» is no glucose.
+ */
+const NAME_EMPTY_WORDS = new Set(
+  (
+    'acido sodico sodica potasico potasica clorhidrato calcico calcica ' +
+    'magnesico magnesica tableta tabletas capsula capsulas jarabe solucion ' +
+    'suspension crema ampolla gotas total serico serica suero sangre orina ' +
+    'plasma plasmatico plasmatica nivel niveles recuento conteo ayunas ' +
+    'directa indirecta libre examen valor'
+  ).split(' '),
+);
+
+/** AS-544. The roots of the words of a name that name something. */
+const named = (text: string) =>
+  readWords(text)
+    .filter(
+      (word) =>
+        word.length >= 4 &&
+        !EMPTY_WORDS.has(word) &&
+        !NAME_EMPTY_WORDS.has(word),
+    ) // prettier-ignore
+    .map(rootOf);
+
+const ago = (days: number) => (days === 0 ? 'hoy' : `hace ${days} ${days === 1 ? 'día' : 'días'}`); // prettier-ignore
+
+const medicationText = (each: SummaryMedication) =>
+  `${[each.name, each.concentration, each.presentation].map((part) => flat(part ?? '')).filter(Boolean).join(' ')}` + // prettier-ignore
+  `${each.doses.length > 0 ? `, ${each.doses.map(flat).join(' y ')}` : ''} (última receta ${ago(each.daysAgo)})`; // prettier-ignore
+
+function visitText(each: SummaryVisit): string {
+  const parts = [`${ago(each.daysAgo)} — motivo: ${each.reason ? flat(each.reason) : 'no consta'}`]; // prettier-ignore
+  if (each.diagnoses.length > 0) {
+    parts.push(`diagnósticos: ${each.diagnoses.map(({ code, display }) => `${flat(code)} ${flat(display)}`).join(', ')}`); // prettier-ignore
+  }
+  if (each.plan) parts.push(`plan: ${flat(each.plan)}`);
+  return parts.join('; ');
+}
+
+const resultText = (each: SummaryResult) =>
+  `${flat(each.analyte)} ${flat(each.value)}${each.unit ? ` ${flat(each.unit)}` : ''} ` + // prettier-ignore
+  `(${each.range ? `referencia ${flat(each.range)}; ` : ''}${FLAG_WORDS[each.flag]}; ${ago(each.daysAgo)})`; // prettier-ignore
+
+/**
+ * AS-538 to AS-541, AS-544. The three blocks of the summary, worded, with
+ * the terms the barrier holds; together within `SUMMARY_CHARACTERS`, cut
+ * from the oldest result, then the oldest attention, then the oldest
+ * medicine, each cut block saying «y N más».
+ */
+function summaryFacts(
+  summary: HistorySummary,
+): { kind: ChartFactKind; text: string; terms: string[] }[] {
+  const blocks = [
+    {
+      kind: 'medications' as const,
+      items: summary.medications.map((each) => ({ text: medicationText(each), terms: named(each.name) })), // prettier-ignore
+      separator: '; ',
+    },
+    {
+      kind: 'attentions' as const,
+      items: summary.attentions.map((each) => ({
+        text: visitText(each),
+        terms: [
+          ...each.diagnoses.flatMap(({ code, display }) => [codeTerm(code), ...meaningful(display)]), // prettier-ignore
+          ...each.medicines.flatMap(named),
+        ],
+      })),
+      separator: ' | ',
+    },
+    {
+      kind: 'results' as const,
+      items: summary.results.map((each) => ({ text: resultText(each), terms: named(each.analyte) })), // prettier-ignore
+      separator: '; ',
+    },
+  ].map((block) => ({ ...block, cut: 0 }));
+
+  const textOf = (block: (typeof blocks)[number]) => {
+    const shown = block.items.map((item) => item.text);
+    if (block.cut > 0) shown.push(`y ${block.cut} más`);
+    return shown.join(block.separator);
+  };
+  const length = () => blocks.reduce((sum, block) => sum + textOf(block).length, 0); // prettier-ignore
+  // Items are newest first: the last is the oldest.
+  for (const kind of ['results', 'attentions', 'medications'] as const) {
+    const block = blocks.find((each) => each.kind === kind)!;
+    while (length() > SUMMARY_CHARACTERS && block.items.length > 0) {
+      block.items.pop();
+      block.cut += 1;
+    }
+  }
+
+  return blocks
+    .filter((block) => block.items.length > 0 || block.cut > 0)
+    .map((block) => ({
+      kind: block.kind,
+      text: textOf(block),
+      terms: block.items.flatMap((item) => item.terms),
+    }));
 }
