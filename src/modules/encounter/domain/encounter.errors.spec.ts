@@ -20,6 +20,7 @@ import {
   AnthropometryPendingError,
   ScreeningLockedAfterDischargeError,
   ScreeningPendingError,
+  VisitClassificationRequiredError,
   ReferralAlreadyCancelledError,
   ReferralNotFoundError,
   ReferralRequiredOnDischargeError,
@@ -102,6 +103,7 @@ const EVERY_ERROR: readonly DomainError[] = [
   new AppointmentNotAttendableError(),
   new EncounterAlreadyClosedError('DISCHARGED'),
   new DischargeConditionRequiredError(),
+  new VisitClassificationRequiredError(['visitSequence', 'careModality']),
   new InvalidEncounterTransitionError('COMPLETED', 'OPEN'),
   new EncounterCloserNotAuthorError(),
   new SubstituteClosureReasonRequiredError(),
@@ -431,6 +433,48 @@ describe('el contrato de errores de la atención', () => {
         message: 'Responda el tamizaje: sin signos, no se aplicó o con signos',
       },
     ]);
+  });
+
+  it('EN-313 pide confirmar primera vez y modalidad al firmar el alta: 422, un error por campo que falta', () => {
+    const both = new VisitClassificationRequiredError([
+      'visitSequence',
+      'careModality',
+    ]);
+
+    expect(both.code).toBe('VISIT_CLASSIFICATION_REQUIRED');
+    expect(both).toBeInstanceOf(ValidationError); // 422
+    expect(DOMAIN_ERROR_CODES).toContain(both.code);
+    expect(both.userTitle).toBe(
+      'Confirme si es primera vez o subsecuente y si es prevención o morbilidad para firmar el alta',
+    );
+    expect(both.fieldErrors).toEqual([
+      {
+        field: 'visitSequence',
+        code: 'VISIT_CLASSIFICATION_REQUIRED',
+        message: 'Confirme si es primera vez o subsecuente',
+      },
+      {
+        field: 'careModality',
+        code: 'VISIT_CLASSIFICATION_REQUIRED',
+        message: 'Confirme si es prevención o morbilidad',
+      },
+    ]);
+  });
+
+  it('EN-313 con una sola que falta, el título y el campo nombran sólo esa', () => {
+    const modality = new VisitClassificationRequiredError(['careModality']);
+
+    expect(modality.userTitle).toBe(
+      'Confirme si es prevención o morbilidad para firmar el alta',
+    );
+    expect(modality.fieldErrors?.map((error) => error.field)).toEqual([
+      'careModality',
+    ]);
+
+    const sequence = new VisitClassificationRequiredError(['visitSequence']);
+    expect(sequence.userTitle).toBe(
+      'Confirme si es primera vez o subsecuente para firmar el alta',
+    );
   });
 
   it('EN-242 tras el alta sólo se completa la notificación: 409, sin repetir nada del tamizaje', () => {
