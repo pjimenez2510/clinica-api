@@ -5035,8 +5035,8 @@ la cantidad a dispensar la escribe siempre el médico._
   — CUANDO el médico pulse «Aceptar los N» en Diagnósticos y la atención NO
   tenga diagnóstico principal, la vista DEBERÁ preguntar antes cuál de los N
   es el principal, con los N como opciones de una sola elección y marcado el
-  sugerido —el primero de los N cuyo «Tipo» no se cambió a «Secundario»; si
-  todos se cambiaron, el primero—, sin registrar nada hasta que lo confirme.
+  sugerido —el primero de los N, el que la nota nombra primero—, sin
+  registrar nada hasta que lo confirme.
   Al confirmar DEBERÁ registrar primero el elegido como principal y después
   los demás como secundarios, deteniéndose en el primero que falle (AS-513);
   «Cancelar» NO DEBERÁ registrar ninguno. CUANDO ya haya principal, «Aceptar
