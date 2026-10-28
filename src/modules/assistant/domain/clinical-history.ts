@@ -113,6 +113,12 @@ export interface Medication {
    * `CONTINUOUS_USE_ACTIVE_MONTHS`, `NOT_RENEWED` (AS-508).
    */
   continuousUse: boolean;
+  /**
+   * AS-535 (D-297 §1). It would be `NOT_RENEWED`, but another presentation of
+   * its principle is active with a receta written after its last one: it is
+   * `ENDED`, replaced by that one (`key`) on the day of that receta (`on`).
+   */
+  supersededBy: { key: string; on: ClinicalDate } | null;
   lastPrescriptionId: string;
   fromMergedChart: boolean;
 }
@@ -246,7 +252,8 @@ export function medicationsOf(
   today: ClinicalDate,
 ): Medication[] {
   const medicines: Medication[] = [];
-  for (const [key, group] of groupLines(lines)) {
+  const groups = groupLines(lines);
+  for (const [key, group] of groups) {
     const first = group[0]!;
     const last = group[group.length - 1]!;
     const ends = group
@@ -287,9 +294,16 @@ export function medicationsOf(
       endsOn,
       status,
       continuousUse,
+      supersededBy: null,
       lastPrescriptionId: last.prescriptionId,
       fromMergedChart: group.some((line) => line.fromMergedChart),
     });
+  }
+
+  for (const medicine of medicines) {
+    const supersededBy = replacementOf(medicine, medicines, groups);
+    if (supersededBy)
+      Object.assign(medicine, { status: 'ENDED', supersededBy });
   }
 
   return medicines.sort(
@@ -298,6 +312,40 @@ export function medicationsOf(
       b.lastPrescribedOn.localeCompare(a.lastPrescribedOn) ||
       a.genericName.localeCompare(b.genericName),
   );
+}
+
+/**
+ * AS-535, D-297 §1, D-309 §4. Only what would be «not renewed», and only by an
+ * ACTIVE presentation of the same CNMB concept with a receta issued after its
+ * last one: two active at once may be a tapering, a name typed by hand does
+ * not say it is the same principle, and another principle (enalapril →
+ * losartán) is not a dose change (D-297 §2). Of several, the earliest.
+ */
+function replacementOf(
+  medicine: Medication,
+  medicines: readonly Medication[],
+  groups: ReadonlyMap<string, readonly PrescribedLine[]>,
+): Medication['supersededBy'] {
+  if (medicine.status !== 'NOT_RENEWED') return null;
+  const conceptId = groups.get(medicine.key)![0]!.conceptId;
+  if (conceptId === null) return null;
+  const lastIssuedAt = groups.get(medicine.key)!.at(-1)!.issuedAt.getTime();
+
+  let found: { key: string; issuedAt: Date } | null = null;
+  for (const other of medicines) {
+    if (other.key === medicine.key || other.status !== 'ACTIVE') continue;
+    const later = groups
+      .get(other.key)!
+      .find(
+        (line) =>
+          line.conceptId === conceptId &&
+          line.issuedAt.getTime() > lastIssuedAt,
+      );
+    if (later && (!found || later.issuedAt < found.issuedAt)) {
+      found = { key: other.key, issuedAt: later.issuedAt };
+    }
+  }
+  return found && { key: found.key, on: clinicalDateOf(found.issuedAt) };
 }
 
 const nameOf = (line: PrescribedLine): string =>

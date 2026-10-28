@@ -78,7 +78,14 @@ interface HistoryBody {
   patientId: string;
   results: { items: ResultBody[]; total: number; limit: number; since: string | null }; // prettier-ignore
   medications: {
-    items: { genericName: string; status: string; endsOn: string | null }[];
+    items: {
+      key: string;
+      genericName: string;
+      concentration: string | null;
+      status: string;
+      endsOn: string | null;
+      supersededBy: { key: string; on: string } | null;
+    }[];
     prescriptions: { total: number; limit: number; since: string | null };
   };
   visits: { total: number; limit: number; since: string | null };
@@ -485,6 +492,70 @@ describe('la historia sin modelo por HTTP', () => {
     await expect(
       prisma.prescriptionItem.findFirstOrThrow({ where: { prescriptionId: stale.id } }),
     ).resolves.toMatchObject({ continuousUse: true, durationDays: null }); // prettier-ignore
+  });
+
+  it('AS-535 la presentación sin renovar que otra del mismo principio reemplazó llega terminada, con cuál y desde cuándo', async () => {
+    const scene = await theScene();
+    const monthsAgo = (months: number): Date =>
+      atWallClock(
+        addMonths(clinicalDateOf(new Date()), -months),
+        WallClockTime.parse('10:00'),
+      );
+    const system = await prisma.catalogSystem.upsert({
+      where: { code: 'CNMB' },
+      create: { code: 'CNMB', name: 'CNMB', hierarchical: false },
+      update: {},
+    });
+    const levothyroxine = await prisma.catalogConcept.create({
+      data: {
+        systemId: system.id,
+        code: 'H03AA01',
+        display: 'Levotiroxina',
+        attributes: { substances: ['dci:levotiroxina'], presentations: [] },
+        validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
+      },
+    });
+    const continuous = (concentration: string, conceptId: string | null) => ({
+      conceptId,
+      genericName: conceptId ? 'Levotiroxina' : 'Enalapril',
+      concentration,
+      presentation: 'Tableta',
+      doseText: '1 tableta',
+      frequencyText: 'Una vez al día',
+      durationDays: null,
+      continuousUse: true,
+      quantity: 90,
+      offFormulary: conceptId === null,
+    });
+    const prescribe = (months: number, item: ReturnType<typeof continuous>) =>
+      createIssuedPrescription(prisma, {
+        ...scene.base,
+        encounterId: scene.firstEncounterId,
+        issuedAt: monthsAgo(months),
+        items: { create: [item] },
+      });
+    await prescribe(9, continuous('100 mcg', levothyroxine.id));
+    const replacing = await prescribe(
+      5,
+      continuous('112 mcg', levothyroxine.id),
+    );
+    // Control positivo: sin renovar y sin otra activa de su principio, sigue así.
+    await prescribe(8, continuous('10 mg', null));
+
+    const body = (await historyOf(scene.survivor.id).expect(200))
+      .body as HistoryBody;
+    const of = (concentration: string) =>
+      body.medications.items.find((m) => m.concentration === concentration);
+
+    expect(of('112 mcg')).toMatchObject({ status: 'ACTIVE', supersededBy: null }); // prettier-ignore
+    expect(of('100 mcg')).toMatchObject({
+      status: 'ENDED',
+      supersededBy: {
+        key: of('112 mcg')!.key,
+        on: clinicalDateOf(replacing.issuedAt!),
+      },
+    });
+    expect(of('10 mg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
   });
 
   it('AS-205 escribe en la línea de tiempo las visitas y el resultado fuera de rango, no el normal', async () => {

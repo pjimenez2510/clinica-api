@@ -494,3 +494,111 @@ describe('seriesKeyOf (AS-206)', () => {
     ).toBeNull();
   });
 });
+
+describe('AS-535 a presentation replaced by another of the same principle', () => {
+  const LEVO = { conceptId: 'cnmb-H03AA01', genericName: 'Levotiroxina' };
+  /** A continuous-use line of levothyroxine issued `offset` days from today. */
+  const levo = (offset: number, concentration: string, over: Partial<PrescribedLine> = {}): PrescribedLine =>
+    line(offset, { ...LEVO, concentration, durationDays: null, continuousUse: true, ...over }); // prettier-ignore
+  const byConcentration = (medicines: ReturnType<typeof medicationsOf>) =>
+    new Map(medicines.map((m) => [m.concentration, m]));
+
+  it('AS-535 the one not renewed goes to ended, replaced by the active one from its first later receta', () => {
+    const replacement = levo(-150, '112 mcg');
+    const medicines = byConcentration(
+      medicationsOf(
+        [levo(-280, '100 mcg'), replacement, levo(-30, '112 mcg')],
+        TODAY,
+      ),
+    );
+
+    const active = medicines.get('112 mcg')!;
+    expect(active).toMatchObject({ status: 'ACTIVE', supersededBy: null });
+    expect(medicines.get('100 mcg')).toMatchObject({
+      status: 'ENDED',
+      continuousUse: true,
+      endsOn: null,
+      supersededBy: {
+        key: active.key,
+        on: clinicalDateOf(replacement.issuedAt),
+      },
+    });
+  });
+
+  it('AS-535 is ordered with the ended ones, after those with no days', () => {
+    const medicines = medicationsOf(
+      [
+        levo(-280, '100 mcg'),
+        levo(-30, '112 mcg'),
+        line(-5, { conceptId: 'cnmb-B', genericName: 'Sin días', durationDays: null }),
+      ],
+      TODAY,
+    ); // prettier-ignore
+    expect(medicines.map((m) => [m.concentration, m.status])).toEqual([
+      ['112 mcg', 'ACTIVE'],
+      ['10 mg', 'NO_DURATION'],
+      ['100 mcg', 'ENDED'],
+    ]);
+  });
+
+  it('AS-535 without an active one of the same principle it stays not renewed (D-297 §2)', () => {
+    const medicines = byConcentration(
+      medicationsOf(
+        [
+          levo(-280, '100 mcg'),
+          // Another principle, active: enalapril does not replace levothyroxine.
+          line(-5, { durationDays: 30 }),
+          // Its own principle, but ended: nothing active replaces it.
+          levo(-100, '125 mcg', { continuousUse: false, durationDays: 10 }),
+        ],
+        TODAY,
+      ),
+    );
+    expect(medicines.get('100 mcg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
+    expect(medicines.get('10 mg')).toMatchObject({ status: 'ACTIVE', supersededBy: null }); // prettier-ignore
+  });
+
+  it('AS-535 without a CNMB concept the name does not say it is the same principle', () => {
+    const medicines = byConcentration(
+      medicationsOf(
+        [
+          levo(-280, '100 mcg', { conceptId: null }),
+          levo(-30, '112 mcg', { conceptId: null }),
+        ],
+        TODAY,
+      ),
+    );
+    expect(medicines.get('100 mcg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
+  });
+
+  it('AS-535 an active one whose recetas are all earlier does not replace it', () => {
+    // 112 mcg of 300 days written before the last 100 mcg receta: the doctor
+    // went back to 100 mcg; nothing written after replaced it.
+    const medicines = byConcentration(
+      medicationsOf(
+        [
+          levo(-250, '112 mcg', { continuousUse: false, durationDays: 300 }),
+          levo(-200, '100 mcg'),
+        ],
+        TODAY,
+      ),
+    );
+    expect(medicines.get('112 mcg')?.status).toBe('ACTIVE');
+    expect(medicines.get('100 mcg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
+  });
+
+  it('AS-535 two active presentations stay active, and one with no days stays in its group (D-309 §4)', () => {
+    const medicines = byConcentration(
+      medicationsOf(
+        [
+          levo(-20, '100 mcg', { continuousUse: false, durationDays: 30 }),
+          levo(-1, '112 mcg'),
+          levo(-60, '50 mcg', { continuousUse: false, durationDays: null }),
+        ],
+        TODAY,
+      ),
+    );
+    expect(medicines.get('100 mcg')).toMatchObject({ status: 'ACTIVE', supersededBy: null }); // prettier-ignore
+    expect(medicines.get('50 mcg')).toMatchObject({ status: 'NO_DURATION', supersededBy: null }); // prettier-ignore
+  });
+});
