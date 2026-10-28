@@ -158,7 +158,32 @@ describe('NoticesService.list — priority', () => {
     ]);
   });
 
-  it('AV-014 the front desk, without record:write, is not told and the reader is not asked', async () => {
+  it('AV-014 nursing, with nursing:write and not record:write, is told', async () => {
+    const { store, service, now } = setup();
+    store.priority.push(priorityRow(now));
+    const nurse = new Principal(ME, [
+      grant(HERE, ['record:read', 'nursing:write']),
+    ]);
+
+    const { notices } = await service.list(nurse, ME, HERE);
+
+    expect(notices.map((n) => n.noticeClass)).toEqual(['priority']);
+  });
+
+  it('AV-014 nursing:write at another site does not tell here', async () => {
+    const { store, service, now } = setup();
+    store.priority.push(priorityRow(now));
+    const elsewhere = new Principal(ME, [
+      grant(HERE, ['record:read']),
+      grant(THERE, ['record:read', 'nursing:write', 'record:write']),
+    ]);
+
+    const { notices } = await service.list(elsewhere, ME, HERE);
+
+    expect(notices).toEqual([]);
+  });
+
+  it('AV-014 the front desk, without record:write nor nursing:write, is not told and the reader is not asked', async () => {
     const { store, service, principal, now } = setup();
     store.priority.push(priorityRow(now));
 

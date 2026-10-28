@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 import {
   ALL_SITES,
   type Principal,
@@ -63,6 +64,12 @@ export interface NoticeList {
   queueReadKeys: string[];
 }
 
+/** AV-014, D-311 §2. Who is told about a red or orange patient. */
+export const PRIORITY_AUDIENCE = [
+  'record:write',
+  'nursing:write',
+] as const satisfies readonly Permission[];
+
 /**
  * REQ-195, D-311. What each person is told by the bell.
  *
@@ -89,9 +96,12 @@ export class NoticesService {
     const scope = principal.sitesFor('record:read');
     const draftSites = scope === ALL_SITES ? 'all' : scope;
 
-    // AV-014. Whoever can act on the patient at this site: nursing and the
-    // doctors, not the front desk.
-    const tellsPriority = principal.canAtSite('record:write', siteId);
+    // AV-014, D-311 §2. Whoever cares for the patient at this site: the
+    // doctors (`record:write`) and nursing (`nursing:write`, which is kept
+    // apart from `record:write` on purpose). Not the front desk.
+    const tellsPriority = PRIORITY_AUDIENCE.some((permission) =>
+      principal.canAtSite(permission, siteId),
+    );
 
     const [priority, ready, drafts, queueReadKeys] = await Promise.all([
       tellsPriority ? this.store.priorityAt(siteId) : Promise.resolve([]),

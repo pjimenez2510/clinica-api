@@ -22,7 +22,7 @@ contador.
 
 | Clase                      | Mientras                                         | A quién                                              | Interrumpe           |
 | -------------------------- | ------------------------------------------------ | ---------------------------------------------------- | -------------------- |
-| Prioritario en sala        | el paciente en rojo o naranja no pasó a consulta | `record:write` en la sede, menos quien puso el color | Sí (aviso emergente) |
+| Prioritario en sala        | el paciente en rojo o naranja no pasó a consulta | `record:write` o `nursing:write` en la sede, menos quien puso el color | Sí (aviso emergente) |
 | Resultado crítico          | el valor sigue sin aviso registrado (ORD-062)    | los de la cola de hoy (ORD-167)                      | No: ya tiene el suyo |
 | Listo para consulta        | el paciente está «listo» y su consulta no empezó | el profesional de la atención                        | No                   |
 | Nota sin firmar            | el borrador sigue sin firmar                     | su autor                                             | No                   |
@@ -78,9 +78,9 @@ Enfermería y los médicos de la sede se enteran, con un aviso emergente, de que
 llegó un paciente en rojo o naranja, aunque no tengan la sala abierta.
 
 **Prueba independiente:** contra PostgreSQL, un paciente pasa a naranja: lo
-recibe quien tiene `record:write` en la sede, no quien puso el color ni
-recepción; bajarlo a amarillo o abrir su consulta lo apaga; volver a subirlo
-vuelve a contar.
+recibe quien tiene `record:write` o `nursing:write` en la sede, no quien
+puso el color ni recepción; bajarlo a amarillo o abrir su consulta lo apaga;
+volver a subirlo vuelve a contar.
 **Cubre:** AV-014 a AV-017.
 **Solo interfaz:** AV-017. Su mitad del servidor es AV-014.
 
@@ -170,8 +170,8 @@ vuelve a contar.
 
 - **AV-014** — MIENTRAS un paciente de la sede esté en sala, en preparación o
   listo con color rojo o naranja, el sistema DEBERÁ servir el aviso
-  `priority` a quien tiene `record:write` en esa sede, salvo a quien le puso
-  el color. La clave DEBERÁ llevar el instante en que pasó a rojo o naranja
+  `priority` a quien tiene `record:write` o `nursing:write` en esa sede
+  (médicos y enfermería, D-311 §2), salvo a quien le puso el color. La clave DEBERÁ llevar el instante en que pasó a rojo o naranja
   desde otro color o desde ninguno.
 - **AV-015** — Pasar de rojo a naranja o de naranja a rojo NO DEBERÁ cambiar la
   clave (como AG-199, no vuelve a avisar); bajar a amarillo o menos, o abrir
