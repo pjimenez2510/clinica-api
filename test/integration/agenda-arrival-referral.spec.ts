@@ -458,7 +458,11 @@ describe('la llegada referida por HTTP (E15)', () => {
     return `${base}${(10 - (sum % 10)) % 10}`;
   }
 
-  async function signIn(roleCode: string, email: string): Promise<string> {
+  async function signIn(
+    roleCode: string,
+    email: string,
+    grantedAt: string = siteId,
+  ): Promise<string> {
     const user = await prisma.user.create({
       data: {
         email,
@@ -477,7 +481,7 @@ describe('la llegada referida por HTTP (E15)', () => {
       where: { code: roleCode },
     });
     await prisma.userRoleGrant.create({
-      data: { userId: user.id, roleId: role.id, siteId },
+      data: { userId: user.id, roleId: role.id, siteId: grantedAt },
     });
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -584,8 +588,14 @@ describe('la llegada referida por HTTP (E15)', () => {
         `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
         receptionToken,
         { emergency: false, referral: REFERRAL },
+      ).expect(409);
+      expect(refused.headers['content-type']).toMatch(
+        /application\/problem\+json/,
       );
-      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(refused.body).toMatchObject({
+        code: 'ARRIVAL_REFERRAL_ALREADY_RECORDED',
+        errors: [{ field: 'referral' }],
+      });
 
       const entry = await prisma.agendaEntry.findUniqueOrThrow({
         where: { id: booked.id },
@@ -831,6 +841,82 @@ describe('la llegada referida por HTTP (E15)', () => {
       );
     });
 
+    it('AG-202 una referencia sin hoja responde REFERRAL_ATTACHMENT_NOT_FOUND al descargarla, sin fila de bitácora', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`;
+      const sheetReads = () =>
+        prisma.accessAudit.count({
+          where: { resourceType: 'arrival_referral_attachment' },
+        });
+
+      const refused = await get(path, doctorToken).expect(404);
+      expect(refused.headers['content-type']).toMatch(
+        /application\/problem\+json/,
+      );
+      expect((refused.body as { code: string }).code).toBe(
+        'REFERRAL_ATTACHMENT_NOT_FOUND',
+      );
+      expect(await sheetReads()).toBe(0);
+
+      // Control positivo: la misma ruta, con la hoja ya subida, la sirve.
+      await put(path, receptionToken, PDF, 'application/pdf').expect(200);
+      await get(path, doctorToken).expect(200);
+      expect(await sheetReads()).toBe(1);
+    });
+
+    it('AG-202 un cuerpo JSON no es una hoja: REFERRAL_ATTACHMENT_INVALID y nada guardado', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`;
+
+      const refused = await request(app.getHttpServer())
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${receptionToken}`)
+        .set('Content-Type', 'application/json')
+        .send(JSON.stringify({ file: PDF.toString('base64') }))
+        .expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'REFERRAL_ATTACHMENT_INVALID',
+        errors: [{ field: 'attachment' }],
+      });
+      expect(
+        await prisma.arrivalReferralAttachment.count({
+          where: { referral: { agendaEntryId: entryId } },
+        }),
+      ).toBe(0);
+
+      // Control positivo: la misma ruta, con los bytes, la guarda.
+      await put(path, receptionToken, PDF, 'application/pdf').expect(200);
+    });
+
+    it('AG-202 un cuerpo de más de 11 MB lo corta el socket con 413 y forma de problema', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`;
+      const overSocket = Buffer.alloc(11 * 1024 * 1024 + 1, 0x20);
+      PDF.copy(overSocket, 0, 0, 5);
+
+      const refused = await put(
+        path,
+        receptionToken,
+        overSocket,
+        'application/pdf',
+      ).expect(413);
+      expect(refused.headers['content-type']).toMatch(
+        /application\/problem\+json/,
+      );
+      expect(refused.body).toMatchObject({
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+      });
+      expect(
+        await prisma.arrivalReferralAttachment.count({
+          where: { referral: { agendaEntryId: entryId } },
+        }),
+      ).toBe(0);
+
+      // Control positivo: la misma ruta, con una hoja pequeña, la guarda.
+      await put(path, receptionToken, PDF, 'application/pdf').expect(200);
+    });
+
     it('AG-202 una cita sin referencia no admite hoja: ARRIVAL_REFERRAL_NOT_FOUND', async () => {
       const booked = await bookedToday();
       await post(
@@ -848,6 +934,95 @@ describe('la llegada referida por HTTP (E15)', () => {
       expect((refused.body as { code: string }).code).toBe(
         'ARRIVAL_REFERRAL_NOT_FOUND',
       );
+    });
+  });
+  describe('AG-201 AG-202 la referencia es de la sede de la cita', () => {
+    const put = (path: string, token: string, bytes: Buffer, type: string) =>
+      request(app.getHttpServer())
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Content-Type', type)
+        .send(bytes);
+
+    /** A referral with its sheet at site A (`siteId`), and the people of site B. */
+    async function referralAtAAndPeopleOfB() {
+      const entryId = await referredWalkIn();
+      await put(
+        `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`,
+        receptionToken,
+        PDF,
+        'application/pdf',
+      ).expect(200);
+      const siteB = (await createSite(prisma)).id;
+      const doctorB = await signIn('MEDICO', 'medico.b@clinica.ec', siteB);
+      const receptionB = await signIn(
+        'RECEPCION',
+        'recepcion.b@clinica.ec',
+        siteB,
+      );
+      const doctorBId = (
+        await prisma.user.findUniqueOrThrow({
+          where: { email: 'medico.b@clinica.ec' },
+        })
+      ).id;
+      return { entryId, siteB, doctorB, receptionB, doctorBId };
+    }
+
+    const sheets = (entryId: string) =>
+      prisma.arrivalReferralAttachment.count({
+        where: { referral: { agendaEntryId: entryId } },
+      });
+
+    it('AG-201 AG-202 quien sólo tiene la sede B y pide la sede A recibe SITE_SCOPE_DENIED, sin fila de bitácora', async () => {
+      const { entryId, doctorB, receptionB, doctorBId } =
+        await referralAtAAndPeopleOfB();
+      const referral = `/agenda/sites/${siteId}/entries/${entryId}/referral`;
+
+      // Control positivo: el médico de la sede A lee las dos por las mismas rutas.
+      await get(referral, doctorToken).expect(200);
+      await get(`${referral}/attachment`, doctorToken).expect(200);
+
+      for (const refused of [
+        await get(referral, doctorB),
+        await get(`${referral}/attachment`, doctorB),
+        await put(`${referral}/attachment`, receptionB, PDF, 'application/pdf'),
+      ]) {
+        expect(refused.status).toBe(403);
+        expect((refused.body as { code: string }).code).toBe(
+          'SITE_SCOPE_DENIED',
+        );
+      }
+      expect(
+        await prisma.accessAudit.count({ where: { userId: doctorBId } }),
+      ).toBe(0);
+      expect(await sheets(entryId)).toBe(1);
+    });
+
+    it('AG-201 AG-202 la cita de la sede A pedida bajo la sede B responde ARRIVAL_REFERRAL_NOT_FOUND, sin fila de bitácora ni hoja', async () => {
+      const { entryId, siteB, doctorB, receptionB, doctorBId } =
+        await referralAtAAndPeopleOfB();
+      const underB = `/agenda/sites/${siteB}/entries/${entryId}/referral`;
+
+      // Control positivo: la misma cita, bajo su sede, se lee.
+      await get(
+        `/agenda/sites/${siteId}/entries/${entryId}/referral`,
+        doctorToken,
+      ).expect(200);
+
+      for (const refused of [
+        await get(underB, doctorB),
+        await get(`${underB}/attachment`, doctorB),
+        await put(`${underB}/attachment`, receptionB, PDF, 'application/pdf'),
+      ]) {
+        expect(refused.status).toBe(404);
+        expect((refused.body as { code: string }).code).toBe(
+          'ARRIVAL_REFERRAL_NOT_FOUND',
+        );
+      }
+      expect(
+        await prisma.accessAudit.count({ where: { userId: doctorBId } }),
+      ).toBe(0);
+      expect(await sheets(entryId)).toBe(1);
     });
   });
 });

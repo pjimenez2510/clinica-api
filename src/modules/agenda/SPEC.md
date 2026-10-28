@@ -3413,15 +3413,17 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 Estos **no** entran, porque los produce el mapeo de errores de PostgreSQL en
 `shared/http/database-problem.ts`, que tiene su propia tabla:
 
-| Código                           | Estado | Constraint                               | Requisito |
-| -------------------------------- | ------ | ---------------------------------------- | --------- |
-| `PRACTITIONER_SLOT_TAKEN`        | 409    | `agenda_entry_no_practitioner_overlap`   | AG-023    |
-| `ROOM_SLOT_TAKEN`                | 409    | `agenda_entry_no_room_overlap`           | AG-024    |
-| `PATIENT_DOUBLE_BOOKED`          | 409    | `agenda_entry_no_patient_overlap`        | AG-030    |
-| `INVALID_STATUS_FOR_KIND`        | 422    | `agenda_entry_kind_status_coherence`     | AG-046    |
-| `BOOKING_CHANNEL_REQUIRED`       | 422    | `agenda_entry_booking_channel_coherence` | AG-029    |
-| `INVALID_PREFERRED_RANGE`        | 422    | `waitlist_entry_preferred_range_valid`   | AG-060    |
-| `WAITLIST_CONVERSION_INCOMPLETE` | 422    | `waitlist_entry_conversion_complete`     | AG-063    |
+| Código                                  | Estado | Constraint                               | Requisito |
+| --------------------------------------- | ------ | ---------------------------------------- | --------- |
+| `PRACTITIONER_SLOT_TAKEN`               | 409    | `agenda_entry_no_practitioner_overlap`   | AG-023    |
+| `ROOM_SLOT_TAKEN`                       | 409    | `agenda_entry_no_room_overlap`           | AG-024    |
+| `PATIENT_DOUBLE_BOOKED`                 | 409    | `agenda_entry_no_patient_overlap`        | AG-030    |
+| `INVALID_STATUS_FOR_KIND`               | 422    | `agenda_entry_kind_status_coherence`     | AG-046    |
+| `BOOKING_CHANNEL_REQUIRED`              | 422    | `agenda_entry_booking_channel_coherence` | AG-029    |
+| `INVALID_PREFERRED_RANGE`               | 422    | `waitlist_entry_preferred_range_valid`   | AG-060    |
+| `WAITLIST_CONVERSION_INCOMPLETE`        | 422    | `waitlist_entry_conversion_complete`     | AG-063    |
+| `ARRIVAL_REFERRAL_ALREADY_RECORDED`     | 409    | `arrival_referral_one_per_entry`         | AG-201    |
+| `VALIDATION_FAILED` (`referral.origin`) | 422    | `arrival_referral_origin_not_blank`      | AG-201    |
 
 `PATIENT_DOUBLE_BOOKED` estaba arriba hasta que AG-030 pasó a ser un `EXCLUDE`.
 Se mueve por la regla de esta misma sección: un código que nace de un constraint
