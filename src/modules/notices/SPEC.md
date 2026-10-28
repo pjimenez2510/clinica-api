@@ -20,13 +20,13 @@ contexto (D-306 §5). Las reglas son las de D-311, aceptada por el autor el
 su causa se resuelve; «leído» es por persona, se guarda, y solo apaga el
 contador.
 
-| Clase | Mientras | A quién | Interrumpe |
-|---|---|---|---|
-| Prioritario en sala | el paciente en rojo o naranja no pasó a consulta | `record:write` en la sede, menos quien puso el color | Sí (aviso emergente) |
-| Resultado crítico | el valor sigue sin aviso registrado (ORD-062) | los de la cola de hoy (ORD-167) | No: ya tiene el suyo |
-| Listo para consulta | el paciente está «listo» y su consulta no empezó | el profesional de la atención | No |
-| Nota sin firmar | el borrador sigue sin firmar | su autor | No |
-| Receta u orden en borrador | el borrador sigue sin emitir ni descartar | quien la prescribe o pide | No |
+| Clase                      | Mientras                                         | A quién                                              | Interrumpe           |
+| -------------------------- | ------------------------------------------------ | ---------------------------------------------------- | -------------------- |
+| Prioritario en sala        | el paciente en rojo o naranja no pasó a consulta | `record:write` en la sede, menos quien puso el color | Sí (aviso emergente) |
+| Resultado crítico          | el valor sigue sin aviso registrado (ORD-062)    | los de la cola de hoy (ORD-167)                      | No: ya tiene el suyo |
+| Listo para consulta        | el paciente está «listo» y su consulta no empezó | el profesional de la atención                        | No                   |
+| Nota sin firmar            | el borrador sigue sin firmar                     | su autor                                             | No                   |
+| Receta u orden en borrador | el borrador sigue sin emitir ni descartar        | quien la prescribe o pide                            | No                   |
 
 Los signos críticos no tienen aviso propio (D-311 §4): van marcados dentro de
 «listo para consulta».
@@ -48,13 +48,13 @@ referencias (D-311 §6); los suplentes de bandeja.
 
 ## Vocabulario
 
-| Término | Significado exacto en este módulo |
-|---|---|
-| **Aviso** | Un hecho que pide algo a una persona, calculado del estado en el instante de la lectura |
-| **Clase** | `priority`, `ready`, `note`, `prescription` (de este módulo); `critical`, `order` (de la cola de `orders`) |
-| **Clave** | `<clase>:<uuid>` o `<clase>:<uuid>:<milisegundos>`: identifica un aviso y cambia cuando el hecho vuelve a ocurrir |
-| **Leído** | La persona abrió la campana con ese aviso a la vista. No resuelve nada |
-| **Prioritario** | Paciente de la sala con color rojo o naranja (D-306 §1, D-307) |
+| Término         | Significado exacto en este módulo                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Aviso**       | Un hecho que pide algo a una persona, calculado del estado en el instante de la lectura                           |
+| **Clase**       | `priority`, `ready`, `note`, `prescription` (de este módulo); `critical`, `order` (de la cola de `orders`)        |
+| **Clave**       | `<clase>:<uuid>` o `<clase>:<uuid>:<milisegundos>`: identifica un aviso y cambia cuando el hecho vuelve a ocurrir |
+| **Leído**       | La persona abrió la campana con ese aviso a la vista. No resuelve nada                                            |
+| **Prioritario** | Paciente de la sala con color rojo o naranja (D-306 §1, D-307)                                                    |
 
 ## Entregas priorizadas
 

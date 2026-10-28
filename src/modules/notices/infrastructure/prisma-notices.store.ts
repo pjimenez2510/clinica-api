@@ -4,10 +4,11 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import type {
   DraftRow,
   NoticesStore,
+  PriorityRow,
   ReadyRow,
   ReadyVitals,
 } from '../application/notices.store';
-import { QUEUE_CLASSES } from '../domain/notice';
+import { PRIORITY_COLOURS, QUEUE_CLASSES } from '../domain/notice';
 
 const patientSelect = { familyName: true, givenName: true } as const;
 const nameOf = (patient: { familyName: string; givenName: string }): string =>
@@ -26,6 +27,55 @@ const toNumber = (value: { toNumber(): number } | null): number | null =>
 @Injectable()
 export class PrismaNoticesStore implements NoticesStore {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * AV-014, AV-015. The same «still waiting» the triage trigger demands to
+   * take a colour: once the doctor opens the consultation the patient is
+   * `RECEIVING_CARE` and the notice goes out.
+   */
+  async priorityAt(siteId: string): Promise<PriorityRow[]> {
+    const rows = await this.prisma.agendaEntry.findMany({
+      where: {
+        siteId,
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: { in: ['ARRIVED', 'IN_PREPARATION', 'READY'] },
+        triageLevel: { in: [...PRIORITY_COLOURS] },
+        patientId: { not: null },
+      },
+      select: {
+        id: true,
+        siteId: true,
+        triageLevel: true,
+        site: { select: { name: true } },
+        patient: { select: patientSelect },
+        triageAssignments: {
+          select: { level: true, previousLevel: true, assignedAt: true, assignedById: true }, // prettier-ignore
+          orderBy: { assignedAt: 'asc' },
+        },
+      },
+    });
+    return rows.flatMap((row) => {
+      const current = row.triageAssignments.at(-1);
+      if (!row.patient || !row.triageLevel || !current) return [];
+      return [
+        {
+          agendaEntryId: row.id,
+          siteId: row.siteId,
+          siteName: row.site.name,
+          patientName: nameOf(row.patient),
+          level: row.triageLevel,
+          levelSetById: current.assignedById,
+          trail: row.triageAssignments.map((step) => ({
+            level: step.level,
+            previousLevel: step.previousLevel,
+            assignedAt: step.assignedAt,
+          })),
+        },
+      ];
+    });
+  }
 
   /** AV-006, AV-007. */
   async readyFor(userId: string, siteId: string): Promise<ReadyRow[]> {

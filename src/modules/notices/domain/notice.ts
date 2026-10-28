@@ -56,3 +56,44 @@ export function noticeKey(
 export function isQueueKey(key: string): boolean {
   return QUEUE_CLASSES.some((queueClass) => key.startsWith(`${queueClass}:`));
 }
+
+/** AG-193. The Manchester colours, most urgent first (the database's enum). */
+export type TriageColour = 'RED' | 'ORANGE' | 'YELLOW' | 'GREEN' | 'BLUE';
+
+/** AV-014. The colours the bell tells about. */
+export const PRIORITY_COLOURS = ['RED', 'ORANGE'] as const satisfies readonly TriageColour[]; // prettier-ignore
+export type PriorityColour = (typeof PRIORITY_COLOURS)[number];
+
+export const isPriority = (
+  level: TriageColour | null,
+): level is PriorityColour =>
+  level !== null && (PRIORITY_COLOURS as readonly string[]).includes(level);
+
+/** One colour given, as `agenda_triage_assignment` keeps it. */
+export interface TriageStep {
+  level: TriageColour;
+  /** Set by the database from the entry, locked: the colour it replaced. */
+  previousLevel: TriageColour | null;
+  assignedAt: Date;
+}
+
+/**
+ * AV-014 to AV-016. The instant the patient entered red or orange from
+ * another colour or from none, or `null` when the current colour is neither.
+ *
+ * Red ↔ orange is the same fact and keeps its instant (AV-015, like AG-199:
+ * it does not warn again); lowered and raised again is a new fact with a new
+ * instant, so its key is new and unread (AV-016).
+ */
+export function priorityRaisedAt(trail: readonly TriageStep[]): Date | null {
+  let raisedAt: Date | null = null;
+  const inOrder = [...trail].sort(
+    (a, b) => a.assignedAt.getTime() - b.assignedAt.getTime(),
+  );
+  for (const step of inOrder) {
+    if (!isPriority(step.level)) raisedAt = null;
+    else if (!isPriority(step.previousLevel) || raisedAt === null)
+      raisedAt = step.assignedAt;
+  }
+  return raisedAt;
+}

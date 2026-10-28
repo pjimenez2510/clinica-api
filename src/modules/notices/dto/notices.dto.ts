@@ -31,16 +31,23 @@ const base = {
   siteName: z.string(),
   at: z.iso.datetime(),
   patientName: z.string(),
-  encounterId: z.uuid(),
   read: z.boolean(),
 };
 
 const nullableNumber = z.number().nullable();
 
 export const noticeSchema = z.discriminatedUnion('noticeClass', [
+  /** AV-014. Opens the waiting room; the colour and nothing clinical else. */
+  z.object({
+    ...base,
+    noticeClass: z.literal('priority'),
+    agendaEntryId: z.uuid(),
+    triageLevel: z.enum(['RED', 'ORANGE']),
+  }),
   z.object({
     ...base,
     noticeClass: z.literal('ready'),
+    encounterId: z.uuid(),
     ageYears: z.number().int().nullable(),
     siteAltitudeMeters: z.number().int().nullable(),
     careSetting: z.enum(['INTRAMURAL', 'EXTRAMURAL']),
@@ -56,7 +63,11 @@ export const noticeSchema = z.discriminatedUnion('noticeClass', [
       })
       .nullable(),
   }),
-  z.object({ ...base, noticeClass: z.enum(['note', 'prescription']) }),
+  z.object({
+    ...base,
+    noticeClass: z.enum(['note', 'prescription']),
+    encounterId: z.uuid(),
+  }),
 ]);
 
 export const noticeListSchema = z.object({

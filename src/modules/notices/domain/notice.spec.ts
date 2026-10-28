@@ -6,6 +6,9 @@ import {
   NOTICE_KEY_PATTERN,
   isQueueKey,
   noticeKey,
+  priorityRaisedAt,
+  type TriageColour,
+  type TriageStep,
 } from './notice';
 
 describe('notice keys', () => {
@@ -47,5 +50,55 @@ describe('notice keys', () => {
     expect(isQueueKey(noticeKey('order', id))).toBe(true);
     expect(isQueueKey(noticeKey('note', id))).toBe(false);
     expect(isQueueKey(noticeKey('ready', id, new Date()))).toBe(false);
+  });
+});
+
+describe('priority raised at', () => {
+  const start = Date.now();
+  const at = (minutes: number): Date => new Date(start + minutes * 60_000);
+  const step = (
+    level: TriageColour,
+    previousLevel: TriageColour | null,
+    minutes: number,
+  ): TriageStep => ({ level, previousLevel, assignedAt: at(minutes) });
+
+  it('AV-014 dates the notice from the raise into red or orange from no colour', () => {
+    expect(priorityRaisedAt([step('ORANGE', null, 0)])).toEqual(at(0));
+  });
+
+  it('AV-014 dates it from the raise out of a lower colour', () => {
+    const trail = [step('YELLOW', null, 0), step('RED', 'YELLOW', 5)];
+    expect(priorityRaisedAt(trail)).toEqual(at(5));
+  });
+
+  it('AV-015 red to orange and back keeps the instant of the first raise', () => {
+    const trail = [
+      step('ORANGE', null, 0),
+      step('RED', 'ORANGE', 3),
+      step('ORANGE', 'RED', 8),
+    ];
+    expect(priorityRaisedAt(trail)).toEqual(at(0));
+  });
+
+  it('AV-015 lowered to yellow or below there is no notice', () => {
+    expect(
+      priorityRaisedAt([step('RED', null, 0), step('YELLOW', 'RED', 4)]),
+    ).toBeNull();
+    expect(priorityRaisedAt([step('GREEN', null, 0)])).toBeNull();
+    expect(priorityRaisedAt([])).toBeNull();
+  });
+
+  it('AV-016 raised again after lowering, it takes the new instant', () => {
+    const trail = [
+      step('RED', null, 0),
+      step('YELLOW', 'RED', 4),
+      step('ORANGE', 'YELLOW', 9),
+    ];
+    expect(priorityRaisedAt(trail)).toEqual(at(9));
+  });
+
+  it('AV-015 reads the trail in order, whatever order it arrives in', () => {
+    const trail = [step('RED', 'ORANGE', 3), step('ORANGE', null, 0)];
+    expect(priorityRaisedAt(trail)).toEqual(at(0));
   });
 });

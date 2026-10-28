@@ -7,6 +7,8 @@ export const NOTICES_STORE = Symbol('NOTICES_STORE');
 export const NOTICES_CLOCK = Symbol('NOTICES_CLOCK');
 export type NoticesClock = () => Date;
 
+import type { TriageColour, TriageStep } from '../domain/notice';
+
 /** The site of a notice, by name: the bell says where when it is not here. */
 interface Placed {
   siteId: string;
@@ -42,7 +44,26 @@ export interface DraftRow extends Placed {
   createdAt: Date;
 }
 
+/** AV-014. A waiting patient whose current colour is red or orange. */
+export interface PriorityRow {
+  agendaEntryId: string;
+  siteId: string;
+  siteName: string;
+  patientName: string;
+  level: TriageColour;
+  /** Who gave the current colour: they already know (AV-014). */
+  levelSetById: string;
+  /** The colours given to this entry, as the database keeps them. */
+  trail: TriageStep[];
+}
+
 export interface NoticesStore {
+  /**
+   * AV-014, AV-015. Patients of the site still waiting for the doctor (in
+   * the room, in preparation or ready, appointment not released) whose
+   * current colour is red or orange.
+   */
+  priorityAt(siteId: string): Promise<PriorityRow[]>;
   /** AV-006. Ready patients of the attentions of this user's practitioner. */
   readyFor(userId: string, siteId: string): Promise<ReadyRow[]>;
   /**

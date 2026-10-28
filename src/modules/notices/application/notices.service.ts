@@ -5,13 +5,19 @@ import {
   type Principal,
 } from '../../../shared/authorisation/principal';
 import { assertSiteInScope } from '../../../shared/authorisation/site-scope';
-import { noticeKey } from '../domain/notice';
+import {
+  isPriority,
+  noticeKey,
+  priorityRaisedAt,
+  type PriorityColour,
+} from '../domain/notice';
 
 import {
   NOTICES_CLOCK,
   NOTICES_STORE,
   type NoticesClock,
   type NoticesStore,
+  type PriorityRow,
   type ReadyVitals,
 } from './notices.store';
 
@@ -22,19 +28,34 @@ interface NoticeBase {
   /** The instant of the fact: ready since, draft since. */
   at: Date;
   patientName: string;
-  encounterId: string;
   read: boolean;
 }
 
 export type Notice =
   | (NoticeBase & {
+      /** AV-014. Its context is the waiting room, not an attention. */
+      noticeClass: 'priority';
+      agendaEntryId: string;
+      triageLevel: PriorityColour;
+    })
+  | (NoticeBase & {
       noticeClass: 'ready';
+      encounterId: string;
       ageYears: number | null;
       siteAltitudeMeters: number | null;
       careSetting: 'INTRAMURAL' | 'EXTRAMURAL';
       vitals: ReadyVitals | null;
     })
-  | (NoticeBase & { noticeClass: 'note' | 'prescription' });
+  | (NoticeBase & {
+      noticeClass: 'note' | 'prescription';
+      encounterId: string;
+    });
+
+type Unread = Notice extends infer N
+  ? N extends Notice
+    ? Omit<N, 'read'>
+    : never
+  : never;
 
 export interface NoticeList {
   notices: Notice[];
@@ -68,13 +89,19 @@ export class NoticesService {
     const scope = principal.sitesFor('record:read');
     const draftSites = scope === ALL_SITES ? 'all' : scope;
 
-    const [ready, drafts, queueReadKeys] = await Promise.all([
+    // AV-014. Whoever can act on the patient at this site: nursing and the
+    // doctors, not the front desk.
+    const tellsPriority = principal.canAtSite('record:write', siteId);
+
+    const [priority, ready, drafts, queueReadKeys] = await Promise.all([
+      tellsPriority ? this.store.priorityAt(siteId) : Promise.resolve([]),
       this.store.readyFor(userId, siteId),
       this.store.draftsFor(userId, draftSites),
       this.store.queueKeysReadBy(userId),
     ]);
 
-    const unread: Omit<Notice, 'read'>[] = [
+    const unread: Unread[] = [
+      ...priority.flatMap((row) => priorityNotice(row, userId)),
       ...ready.map((row) => ({
         noticeClass: 'ready' as const,
         key: noticeKey('ready', row.encounterId, row.readyAt),
@@ -103,9 +130,15 @@ export class NoticesService {
       unread.map((notice) => notice.key),
     );
     const notices = unread
-      .map((notice) => ({ ...notice, read: read.has(notice.key) }) as Notice)
-      // Newest first: what just happened is what the bell is for.
-      .sort((a, b) => b.at.getTime() - a.at.getTime());
+      .map((notice): Notice => ({ ...notice, read: read.has(notice.key) }))
+      // The priority first (AV-011), then newest first: what just happened
+      // is what the bell is for.
+      .sort(
+        (a, b) =>
+          Number(b.noticeClass === 'priority') -
+            Number(a.noticeClass === 'priority') ||
+          b.at.getTime() - a.at.getTime(),
+      );
     return { notices, queueReadKeys };
   }
 
@@ -115,4 +148,27 @@ export class NoticesService {
     if (unique.length === 0) return;
     await this.store.markRead(userId, unique, this.clock());
   }
+}
+
+/**
+ * AV-014 to AV-016. The notice of one red or orange patient, unless this
+ * person gave the current colour. The key carries the instant of the raise,
+ * so red ↔ orange keeps it and lowered-and-raised gets a new one.
+ */
+function priorityNotice(row: PriorityRow, userId: string): Unread[] {
+  if (row.levelSetById === userId || !isPriority(row.level)) return [];
+  const raisedAt = priorityRaisedAt(row.trail);
+  if (!raisedAt) return [];
+  return [
+    {
+      noticeClass: 'priority',
+      key: noticeKey('priority', row.agendaEntryId, raisedAt),
+      siteId: row.siteId,
+      siteName: row.siteName,
+      at: raisedAt,
+      patientName: row.patientName,
+      agendaEntryId: row.agendaEntryId,
+      triageLevel: row.level,
+    },
+  ];
 }

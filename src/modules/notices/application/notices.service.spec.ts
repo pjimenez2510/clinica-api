@@ -11,7 +11,12 @@ import { SiteScopeDeniedError } from '../../../shared/authorisation/site-scope';
 import { noticeKey } from '../domain/notice';
 
 import { NoticesService } from './notices.service';
-import type { DraftRow, NoticesStore, ReadyRow } from './notices.store';
+import type {
+  DraftRow,
+  NoticesStore,
+  PriorityRow,
+  ReadyRow,
+} from './notices.store';
 
 const HERE = randomUUID();
 const THERE = randomUUID();
@@ -27,11 +32,19 @@ const grant = (
 });
 
 class FakeStore implements NoticesStore {
+  priority: PriorityRow[] = [];
+  prioritySitesAsked: string[] = [];
   ready: ReadyRow[] = [];
   drafts: DraftRow[] = [];
   read = new Map<string, Map<string, Date>>();
   draftSitesAsked: (string[] | 'all')[] = [];
 
+  priorityAt(siteId: string) {
+    this.prioritySitesAsked.push(siteId);
+    return Promise.resolve(
+      this.priority.filter((row) => row.siteId === siteId),
+    );
+  }
   readyFor(_userId: string, siteId: string) {
     return Promise.resolve(this.ready.filter((row) => row.siteId === siteId));
   }
@@ -100,6 +113,127 @@ function draftRow(now: Date, overrides: Partial<DraftRow> = {}): DraftRow {
     ...overrides,
   };
 }
+
+const NURSE = randomUUID();
+
+function priorityRow(
+  now: Date,
+  overrides: Partial<PriorityRow> = {},
+): PriorityRow {
+  const raisedAt = minutesBefore(now, 10);
+  return {
+    agendaEntryId: randomUUID(),
+    siteId: HERE,
+    siteName: 'Matriz',
+    patientName: 'Prueba, Paciente',
+    level: 'ORANGE',
+    levelSetById: NURSE,
+    trail: [{ level: 'ORANGE', previousLevel: null, assignedAt: raisedAt }],
+    ...overrides,
+  };
+}
+
+describe('NoticesService.list — priority', () => {
+  const writer = () => [grant(HERE, ['record:read', 'record:write'])];
+
+  it('AV-014 serves red or orange to whoever writes the record at the site, keyed with the raise', async () => {
+    const { store, service, now } = setup();
+    const raisedAt = minutesBefore(now, 10);
+    const row = priorityRow(now, {
+      trail: [{ level: 'ORANGE', previousLevel: null, assignedAt: raisedAt }],
+    });
+    store.priority.push(row);
+
+    const { notices } = await service.list(new Principal(ME, writer()), ME, HERE); // prettier-ignore
+
+    expect(notices).toEqual([
+      expect.objectContaining({
+        noticeClass: 'priority',
+        key: noticeKey('priority', row.agendaEntryId, raisedAt),
+        agendaEntryId: row.agendaEntryId,
+        triageLevel: 'ORANGE',
+        at: raisedAt,
+        read: false,
+      }),
+    ]);
+  });
+
+  it('AV-014 the front desk, without record:write, is not told and the reader is not asked', async () => {
+    const { store, service, principal, now } = setup();
+    store.priority.push(priorityRow(now));
+
+    const { notices } = await service.list(principal, ME, HERE);
+
+    expect(notices).toEqual([]);
+    expect(store.prioritySitesAsked).toEqual([]);
+  });
+
+  it('AV-014 whoever gave the current colour is not told; a colleague is', async () => {
+    const { store, service, now } = setup();
+    store.priority.push(priorityRow(now, { levelSetById: ME }));
+
+    const mine = await service.list(new Principal(ME, writer()), ME, HERE);
+    const theirs = await service.list(new Principal(NURSE, writer()), NURSE, HERE); // prettier-ignore
+
+    expect(mine.notices).toEqual([]);
+    expect(theirs.notices).toHaveLength(1);
+  });
+
+  it('AV-015 red to orange keeps the key, so what was read stays read', async () => {
+    const { store, service, now } = setup();
+    const raisedAt = minutesBefore(now, 10);
+    const row = priorityRow(now, {
+      level: 'RED',
+      trail: [
+        { level: 'ORANGE', previousLevel: null, assignedAt: raisedAt },
+        { level: 'RED', previousLevel: 'ORANGE', assignedAt: minutesBefore(now, 2) }, // prettier-ignore
+      ],
+    });
+    store.priority.push(row);
+    await service.markRead(ME, [noticeKey('priority', row.agendaEntryId, raisedAt)]); // prettier-ignore
+
+    const { notices } = await service.list(new Principal(ME, writer()), ME, HERE); // prettier-ignore
+
+    expect(notices).toEqual([
+      expect.objectContaining({ triageLevel: 'RED', read: true }),
+    ]);
+  });
+
+  it('AV-016 lowered and raised again is a new key, unread', async () => {
+    const { store, service, now } = setup();
+    const first = minutesBefore(now, 30);
+    const again = minutesBefore(now, 3);
+    const row = priorityRow(now, {
+      trail: [
+        { level: 'RED', previousLevel: null, assignedAt: first },
+        { level: 'YELLOW', previousLevel: 'RED', assignedAt: minutesBefore(now, 20) }, // prettier-ignore
+        { level: 'ORANGE', previousLevel: 'YELLOW', assignedAt: again },
+      ],
+    });
+    store.priority.push(row);
+    await service.markRead(ME, [noticeKey('priority', row.agendaEntryId, first)]); // prettier-ignore
+
+    const { notices } = await service.list(new Principal(ME, writer()), ME, HERE); // prettier-ignore
+
+    expect(notices).toEqual([
+      expect.objectContaining({
+        key: noticeKey('priority', row.agendaEntryId, again),
+        read: false,
+      }),
+    ]);
+  });
+
+  it('AV-011 the priority comes before a newer notice of another class', async () => {
+    const { store, service, now } = setup();
+    const row = priorityRow(now);
+    store.priority.push(row);
+    store.ready.push(readyRow(now, { readyAt: minutesBefore(now, 1) }));
+
+    const { notices } = await service.list(new Principal(ME, writer()), ME, HERE); // prettier-ignore
+
+    expect(notices.map((n) => n.noticeClass)).toEqual(['priority', 'ready']);
+  });
+});
 
 describe('NoticesService.list', () => {
   it('AV-006 serves the ready patient with the key of the instant it became ready', async () => {
@@ -209,9 +343,9 @@ describe('NoticesService.list', () => {
 
     const { notices } = await service.list(principal, ME, HERE);
 
-    expect(notices.map((n) => n.encounterId)).toEqual([
-      newer.encounterId,
-      older.encounterId,
+    expect(notices.map((n) => n.key)).toEqual([
+      noticeKey('ready', newer.encounterId, newer.readyAt),
+      noticeKey('note', older.id),
     ]);
   });
 });

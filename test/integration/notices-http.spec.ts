@@ -77,7 +77,7 @@ interface SignedIn {
   grantIds: string[];
 }
 
-describe('REQ-195 la campana de avisos, servidor V1', () => {
+describe('notices: la campana de avisos, servidor V1', () => {
   const db = useDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
