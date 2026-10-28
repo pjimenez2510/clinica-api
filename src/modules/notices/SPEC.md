@@ -122,7 +122,11 @@ volver a subirlo vuelve a contar.
   nada, y la forma DEBERÁ garantizarla también la base (`CHECK`).
 - **AV-004** — La respuesta de AV-001 DEBERÁ incluir las claves de las clases
   `critical` y `order` que esa persona ya leyó, para que la interfaz marque
-  como leídos los avisos que toma de la cola de `orders`.
+  como leídos los avisos que toma de la cola de `orders`. Las claves de esas
+  dos clases las forma la interfaz: `order:<orden>` y
+  `critical:<informe>:<resultado>`, donde el último tramo es el identificador
+  numérico del resultado y no un instante (un informe puede traer dos valores
+  críticos, y leer uno no DEBERÁ apagar el otro).
 - **AV-005** — La ruta de AV-001 DEBERÁ exigir `record:read` en la sede pedida,
   y SI la sede no está en el alcance de quien pide, ENTONCES DEBERÁ
   rechazarla como cualquier ruta fuera de su sede, sin decir si hay avisos.

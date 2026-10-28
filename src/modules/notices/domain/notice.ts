@@ -29,7 +29,9 @@ export const QUEUE_CLASSES = ['critical', 'order'] as const satisfies readonly N
 export type QueueClass = (typeof QUEUE_CLASSES)[number];
 
 /**
- * AV-003. The shape of a key: `<class>:<uuid>` or `<class>:<uuid>:<ms>`. The
+ * AV-003. The shape of a key: `<class>:<uuid>` or `<class>:<uuid>:<number>`.
+ * The number is the instant of the fact in milliseconds, except in
+ * `critical:<report>:<result>`, where it is the result's id (AV-004). The
  * same pattern is the database's `notice_read_key_shape`, so nothing but the
  * vocabulary can be stored, whoever writes.
  */
