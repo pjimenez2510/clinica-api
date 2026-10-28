@@ -60,10 +60,33 @@ export interface ArrivalReferralRepository {
     query: ReferralQuery,
     sheet: NewReferralAttachment,
   ): Promise<ReferralAttachmentSummary | null>;
-  /** AG-202. The last sheet uploaded, with its bytes, or `null`. */
-  currentAttachment(
-    query: ReferralQuery,
-  ): Promise<StoredReferralAttachment | null>;
+  /**
+   * AG-202. In ONE read, whether the appointment has a referral at that site
+   * and its last sheet with the bytes: `null` without referral, `sheet: null`
+   * with a referral and no sheet.
+   */
+  sheetOf(query: ReferralQuery): Promise<{
+    sheet: StoredReferralAttachment | null;
+  } | null>;
+  /**
+   * AG-201, AG-202. Writes the access row of one read, and THROWS when it
+   * cannot: the caller serves nothing then (fail closed).
+   *
+   * NOT `ACCESS_AUDIT_RECORDER`: that port never throws by contract, and
+   * says itself that a read which must not happen unrecorded writes its own
+   * row (`access-audit.port.ts`). The referral's reason is health data and
+   * the sheet is a FILE that leaves, as the documents' PRINT (DOC-091).
+   */
+  recordRead(read: ReferralRead): Promise<void>;
+}
+
+/** AG-201, AG-202. One read of a referral or of its sheet: who, what, from where. */
+export interface ReferralRead {
+  userId: string;
+  resourceType: 'arrival_referral' | 'arrival_referral_attachment';
+  resourceId: string;
+  ip?: string;
+  userAgent?: string;
 }
 
 export const ARRIVAL_REFERRAL_REPOSITORY = Symbol('ArrivalReferralRepository');

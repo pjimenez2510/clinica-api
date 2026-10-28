@@ -2,19 +2,17 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import type {
-  AccessAuditEntry,
-  AccessAuditRecorder,
-} from '../../../shared/audit/access-audit.port';
 import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
 import {
   ArrivalReferralNotFoundError,
   ReferralAttachmentInvalidError,
+  ReferralAttachmentNotFoundError,
 } from '../domain/agenda.errors';
 import type {
   ArrivalReferralRepository,
   NewReferralAttachment,
   ReferralQuery,
+  ReferralRead,
   StoredArrivalReferral,
   StoredReferralAttachment,
 } from '../domain/arrival-referral.repository';
@@ -56,9 +54,11 @@ function serviceWith(
   options: {
     referral?: StoredArrivalReferral | null;
     sheet?: StoredReferralAttachment | null;
+    /** The trail cannot be written: the table is unreachable, a constraint. */
+    trailFails?: boolean;
   } = {},
 ) {
-  const audited: AccessAuditEntry[] = [];
+  const audited: ReferralRead[] = [];
   const attached: { query: ReferralQuery; sheet: NewReferralAttachment }[] = [];
   const referral =
     options.referral === undefined ? aReferral() : options.referral;
@@ -74,16 +74,20 @@ function serviceWith(
         uploadedAt: sheet.uploadedAt,
       });
     },
-    currentAttachment: () => Promise.resolve(options.sheet ?? null),
-  };
-  const audit: AccessAuditRecorder = {
-    record: (entry) => {
-      audited.push(entry);
+    sheetOf: () =>
+      Promise.resolve(
+        referral === null ? null : { sheet: options.sheet ?? null },
+      ),
+    recordRead: (read) => {
+      if (options.trailFails) {
+        return Promise.reject(new Error('access_audit unreachable'));
+      }
+      audited.push(read);
       return Promise.resolve();
     },
   };
   return {
-    service: new ArrivalReferralService(repository, audit),
+    service: new ArrivalReferralService(repository),
     audited,
     attached,
   };
@@ -123,11 +127,18 @@ describe('reading the referral of an arrival (AG-201)', () => {
         userId: USER,
         resourceType: 'arrival_referral',
         resourceId: 'referral-1',
-        action: 'READ',
         ip: '10.0.0.7',
         userAgent: 'vitest',
       },
     ]);
+  });
+
+  it('AG-201 fails closed: if the access row cannot be written, the read fails and returns nothing', async () => {
+    const { service } = serviceWith({ trailFails: true });
+
+    await expect(service.read(QUERY, VIEWER)).rejects.toThrow(
+      'access_audit unreachable',
+    );
   });
 
   it('AG-201 answers ARRIVAL_REFERRAL_NOT_FOUND, and audits nothing, when the appointment has none or is of another site', async () => {
@@ -203,25 +214,44 @@ describe('the referral sheet (AG-202)', () => {
         userId: USER,
         resourceType: 'arrival_referral_attachment',
         resourceId: 'sheet-2',
-        action: 'READ',
         ip: '10.0.0.7',
         userAgent: 'vitest',
       },
     ]);
   });
 
-  it('AG-202 answers no sheet, and audits nothing, when the referral has none', async () => {
+  it('AG-202 fails closed: if the access row cannot be written, the download fails and no byte leaves', async () => {
+    const { service } = serviceWith({
+      trailFails: true,
+      sheet: {
+        id: 'sheet-2',
+        mimeType: 'application/pdf',
+        byteSize: PDF.length,
+        uploadedAt: new Date(),
+        bytes: PDF,
+      },
+    });
+
+    await expect(service.sheet(QUERY, VIEWER)).rejects.toThrow(
+      'access_audit unreachable',
+    );
+  });
+
+  it('AG-202 answers REFERRAL_ATTACHMENT_NOT_FOUND, and audits nothing, when the referral has no sheet', async () => {
     const { service, audited } = serviceWith({ sheet: null });
 
-    expect(await service.sheet(QUERY, VIEWER)).toBeNull();
+    await expect(service.sheet(QUERY, VIEWER)).rejects.toBeInstanceOf(
+      ReferralAttachmentNotFoundError,
+    );
     expect(audited).toEqual([]);
   });
 
-  it('AG-202 answers ARRIVAL_REFERRAL_NOT_FOUND for the sheet of an appointment without referral', async () => {
-    const { service } = serviceWith({ referral: null });
+  it('AG-202 answers ARRIVAL_REFERRAL_NOT_FOUND, and audits nothing, for the sheet of an appointment without referral', async () => {
+    const { service, audited } = serviceWith({ referral: null });
 
     await expect(service.sheet(QUERY, VIEWER)).rejects.toBeInstanceOf(
       ArrivalReferralNotFoundError,
     );
+    expect(audited).toEqual([]);
   });
 });

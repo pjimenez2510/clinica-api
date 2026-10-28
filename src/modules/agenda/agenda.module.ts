@@ -43,12 +43,14 @@ import { WaitlistController } from './waitlist.controller';
  * `shared/authorisation` because every module needs to know who is asking. It
  * reads `ClsService`, which is global, so providing it twice costs nothing.
  *
- * THE ACCESS AUDIT RECORDER IS FOR THE BOARD AND THE REFERRAL (AG-139,
- * AG-201, AG-202). Nothing else this module serves is clinical content and
- * none of it is audited (AG-072, SC-004); `BoardService` writes ONE row per
- * consultation of the board —never one per listed row—, and
- * `ArrivalReferralService` one per read of a referral or of its sheet, whose
- * reason is health data read with `record:read`.
+ * THE ACCESS AUDIT RECORDER IS FOR THE BOARD ONLY (AG-139). Nothing else
+ * this module serves is clinical content and none of it is audited (AG-072,
+ * SC-004) except the referral of an arrival and its sheet (AG-201, AG-202):
+ * `BoardService` writes ONE row per consultation of the board —never one per
+ * listed row— through the recorder, and `ArrivalReferralService` one per
+ * read of a referral or of its sheet through ITS REPOSITORY, which throws
+ * when it cannot write it: a reason that is health data and a file that
+ * leaves are not served unrecorded (fail closed).
  */
 @Module({
   controllers: [
@@ -74,7 +76,7 @@ import { WaitlistController } from './waitlist.controller';
     // own reasons to change (D-176), and the module's only audited reader.
     BoardService,
     // E15. The referral of an arrival and its sheet: clinical content read
-    // with `record:read` and audited per read (AG-201, AG-202).
+    // with `record:read` and audited per read, fail closed (AG-201, AG-202).
     ArrivalReferralService,
     CurrentUserService,
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },

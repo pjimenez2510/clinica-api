@@ -1,7 +1,6 @@
 import {
   Controller,
   Get,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Put,
@@ -25,6 +24,7 @@ import {
   ArrivalReferralService,
   type ReferralViewer,
 } from './application/arrival-referral.service';
+import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 import { ReferralAttachmentInvalidError } from './domain/agenda.errors';
 import { referralAttachmentFileName } from './domain/referral-attachment';
 import {
@@ -33,13 +33,6 @@ import {
   type ArrivalReferralViewResponse,
   type ReferralAttachmentSummaryResponse,
 } from './dto/agenda.dto';
-
-/**
- * AG-204, AG-202. Who attaches the sheet: whoever registers the arrival —
- * `agenda:arrival` or `agenda:write`—, as `ARRIVAL_PERMISSIONS` in
- * `agenda.controller.ts`. Reading it is `record:read`.
- */
-const ARRIVAL_PERMISSIONS = ['agenda:arrival', 'agenda:write'] as const;
 
 /**
  * AG-201, AG-202. «Viene referido»: the referral recorded with an arrival,
@@ -106,6 +99,7 @@ export class ArrivalReferralController {
    * leaves the arrival exactly as it was recorded.
    */
   @Put('attachment')
+  // AG-204: whoever registers the arrival attaches its sheet; reading is `record:read`.
   @RequirePermission(ARRIVAL_PERMISSIONS, 'param:siteId')
   @ApiConsumes('application/pdf', 'image/jpeg', 'image/png')
   @ApiBody({ schema: { type: 'string', format: 'binary' } })
@@ -132,7 +126,8 @@ export class ArrivalReferralController {
    * AG-202. The current sheet, as a DOWNLOAD and never for the browser to
    * interpret: `Content-Disposition: attachment` with a name of ours,
    * `nosniff` and the type the bytes said. `no-store`: a sheet with health
-   * data does not stay in a shared cache. One audit row per read.
+   * data does not stay in a shared cache. One audit row per read, and no
+   * byte without it. `REFERRAL_ATTACHMENT_NOT_FOUND` when there is none.
    */
   @Get('attachment')
   @RequirePermission('record:read', 'param:siteId')
@@ -148,8 +143,6 @@ export class ArrivalReferralController {
       { siteId, entryId },
       this.viewerOf(req),
     );
-    // The referral exists and has no sheet: the status says it, as any 404.
-    if (!sheet) throw new NotFoundException();
     res
       .status(200)
       .setHeader('Content-Type', sheet.mimeType)

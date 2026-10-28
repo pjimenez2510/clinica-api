@@ -57,6 +57,7 @@ import {
   PatientHasAppointmentTodayError,
   ArrivalReferralNotFoundError,
   ReferralAttachmentInvalidError,
+  ReferralAttachmentNotFoundError,
   ReferralDateInFutureError,
 } from './agenda.errors';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
@@ -839,5 +840,15 @@ describe('the referral sheet error (E15)', () => {
     ]);
     expect(error.params).toEqual({});
     expect(DOMAIN_ERROR_CODES).toContain('REFERRAL_ATTACHMENT_INVALID');
+  });
+
+  it('AG-202 answers REFERRAL_ATTACHMENT_NOT_FOUND as a 404 when the referral exists and has no sheet', () => {
+    const error = new ReferralAttachmentNotFoundError();
+
+    expect(error.code).toBe('REFERRAL_ATTACHMENT_NOT_FOUND');
+    expect(error).toBeInstanceOf(NotFoundError); // 404
+    expect(error.params).toEqual({});
+    expect(error.userTitle).toBe('Esta referencia no tiene hoja adjunta');
+    expect(DOMAIN_ERROR_CODES).toContain('REFERRAL_ATTACHMENT_NOT_FOUND');
   });
 });

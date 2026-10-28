@@ -186,6 +186,9 @@ export const DOMAIN_ERROR_CODES = [
   //     por sus bytes, está vacía o pasa de 10 MB; sólo se rechaza el
   //     adjunto, la llegada queda (AG-202).
   'REFERRAL_ATTACHMENT_INVALID',
+  //   * `REFERRAL_ATTACHMENT_NOT_FOUND` (404) — la referencia existe y no
+  //     tiene hoja; la descarga no deja fila de bitácora (AG-202).
+  'REFERRAL_ATTACHMENT_NOT_FOUND',
   // Agenda, AG-026: PostgreSQL abortó la reserva por serialización y se
   // agotaron los reintentos. NO es un conflicto de cupo: un `40001` no dice
   // nada del horario, así que responder «ese cupo está ocupado» movería la

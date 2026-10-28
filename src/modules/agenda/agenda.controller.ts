@@ -60,17 +60,12 @@ import {
   type AgendaEntryVersionsResponse,
   type EditedAppointmentResponse,
 } from './dto/agenda.dto';
+import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 
 /**
  * AG-175 enmendado (D-170 §6). The targets after which the patient is no
  * longer in the waiting room or with a professional.
  */
-/**
- * AG-204. Who registers an arrival: whoever holds `agenda:arrival` —reception
- * and nursing out of the box— or `agenda:write`, which already did.
- */
-const ARRIVAL_PERMISSIONS = ['agenda:arrival', 'agenda:write'] as const;
-
 const LEAVES_THE_BUILDING: ReadonlySet<string> = new Set([
   'FULFILLED',
   'CANCELLED',

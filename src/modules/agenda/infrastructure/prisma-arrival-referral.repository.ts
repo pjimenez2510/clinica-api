@@ -7,6 +7,7 @@ import type {
   NewReferralAttachment,
   ReferralAttachmentSummary,
   ReferralQuery,
+  ReferralRead,
   StoredArrivalReferral,
   StoredReferralAttachment,
 } from '../domain/arrival-referral.repository';
@@ -93,21 +94,46 @@ export class PrismaArrivalReferralRepository implements ArrivalReferralRepositor
     return toSummary(row);
   }
 
-  async currentAttachment(
-    query: ReferralQuery,
-  ): Promise<StoredReferralAttachment | null> {
-    const row = await this.prisma.arrivalReferralAttachment.findFirst({
+  async sheetOf(query: ReferralQuery): Promise<{
+    sheet: StoredReferralAttachment | null;
+  } | null> {
+    const row = await this.prisma.arrivalReferral.findFirst({
       where: {
-        referral: {
-          agendaEntryId: query.entryId,
-          agendaEntry: { siteId: query.siteId },
+        agendaEntryId: query.entryId,
+        agendaEntry: { siteId: query.siteId },
+      },
+      select: {
+        attachments: {
+          select: { ...SUMMARY, bytes: true },
+          orderBy: [...LAST_FIRST],
+          take: 1,
         },
       },
-      orderBy: [...LAST_FIRST],
-      select: { ...SUMMARY, bytes: true },
     });
     if (!row) return null;
-    return { ...toSummary(row), bytes: Buffer.from(row.bytes) };
+    const [sheet] = row.attachments;
+    return {
+      sheet: sheet
+        ? { ...toSummary(sheet), bytes: Buffer.from(sheet.bytes) }
+        : null,
+    };
+  }
+
+  /**
+   * Straight into `access_audit`, and NOT caught: a row that cannot be
+   * written fails the read (fail closed), as the documents' PRINT does.
+   */
+  async recordRead(read: ReferralRead): Promise<void> {
+    await this.prisma.accessAudit.create({
+      data: {
+        userId: read.userId,
+        resourceType: read.resourceType,
+        resourceId: read.resourceId,
+        action: 'READ',
+        ip: read.ip,
+        userAgent: read.userAgent?.slice(0, 512),
+      },
+    });
   }
 }
 

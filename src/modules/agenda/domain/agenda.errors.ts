@@ -1299,3 +1299,18 @@ export class ReferralAttachmentInvalidError extends ValidationError {
     super('Referral sheet is not a PDF, JPEG or PNG of up to 10 MB');
   }
 }
+
+/**
+ * AG-202. The referral exists, at this site, and has no sheet. Its own code
+ * and not `ARRIVAL_REFERRAL_NOT_FOUND`: the screen has a referral to show and
+ * only the download is missing, and telling it apart says nothing a reader
+ * of the referral does not already see (`attachment: null`).
+ */
+export class ReferralAttachmentNotFoundError extends NotFoundError {
+  readonly code = 'REFERRAL_ATTACHMENT_NOT_FOUND';
+  override readonly userTitle = 'Esta referencia no tiene hoja adjunta';
+
+  constructor() {
+    super('The arrival referral has no sheet');
+  }
+}
