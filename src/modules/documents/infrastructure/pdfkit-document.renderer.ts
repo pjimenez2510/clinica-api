@@ -1670,12 +1670,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     /** Under the title and the patient of the current page. */
     let bodyTop = 0;
     const opening = (caption: string): void => {
-      doc
-        .font(SANS_BOLD)
-        .fontSize(SIZE.label)
-        .fillColor(LABEL)
-        .text(caption, left, cursor.y, { width, align: 'center' });
-      cursor.y = doc.y + mm(1.5);
+      // The receta's own section style: the patient reads it as a title.
+      const title: Block = { kind: 'heading', text: caption };
+      this.paintBlock(doc, title, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
       this.paintBlock(doc, identification, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
       bodyTop = cursor.y;
     };
