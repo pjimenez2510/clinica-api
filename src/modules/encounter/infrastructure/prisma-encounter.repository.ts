@@ -70,6 +70,8 @@ export const ENCOUNTER_SELECT = {
   ageYears: true,
   ageMonths: true,
   ageDays: true,
+  // EN-312. The site's altitude as it stands today: a site does not move.
+  site: { select: { altitudeMeters: true } },
   dischargeCondition: true,
   closedById: true,
   closedAt: true,
@@ -841,6 +843,7 @@ export function toEncounterView(row: EncounterRow): EncounterView {
     ageYears: row.ageYears,
     ageMonths: row.ageMonths,
     ageDays: row.ageDays,
+    siteAltitudeMeters: row.site.altitudeMeters,
     dischargeCondition: row.dischargeCondition,
     closedById: row.closedById,
     closedAt: row.closedAt,

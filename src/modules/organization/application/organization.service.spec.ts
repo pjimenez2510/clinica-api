@@ -64,6 +64,7 @@ const SITE: SiteView = {
   parishConceptId: null,
   addressLine: 'Av. de los Granados',
   phone: '02 000 0000',
+  altitudeMeters: 2850,
   active: true,
 };
 
@@ -482,7 +483,7 @@ describe('OrganizationService', () => {
       const { service, calls } = build();
 
       await service.createSite(
-        { mspUnicode: 'MSP-0001-S', name: 'Sede Sur' },
+        { mspUnicode: 'MSP-0001-S', name: 'Sede Sur', altitudeMeters: 2850 },
         REQUESTER,
       );
 
@@ -491,6 +492,7 @@ describe('OrganizationService', () => {
         establishmentId: ESTABLISHMENT.id,
         name: 'Sede Sur',
         parishConceptId: null,
+        altitudeMeters: 2850,
       });
     });
 
@@ -500,7 +502,7 @@ describe('OrganizationService', () => {
 
       await expect(
         service.createSite(
-          { mspUnicode: 'MSP-0001-S', name: 'Sede Sur' },
+          { mspUnicode: 'MSP-0001-S', name: 'Sede Sur', altitudeMeters: 2850 },
           REQUESTER,
         ),
       ).rejects.toMatchObject({ code: 'SITE_ESTABLISHMENT_REQUIRED' });
@@ -634,16 +636,30 @@ describe('OrganizationService', () => {
         addressLine: 'Av. de los Granados',
         phone: '02 000 0000',
         sriEstablishmentCode: '001',
+        // OR-058, OR-005: the altitude it had, for whoever corrects it.
+        altitudeMeters: 2850,
         active: true,
       });
       expect(entries[0]?.after).toMatchObject({ name: 'Sede Quito Norte' });
+    });
+
+    it('OR-058 corrects the altitude and records the one it had', async () => {
+      answers.updateSite = { ...SITE, altitudeMeters: 2560 };
+      const { service, calls } = build();
+
+      await service.updateSite(SITE.id, { altitudeMeters: 2560 }, REQUESTER);
+
+      const update = calls.find((c) => c.method === 'updateSite');
+      expect(update?.args[1]).toMatchObject({ altitudeMeters: 2560 });
+      expect(entries[0]?.before).toMatchObject({ altitudeMeters: 2850 });
+      expect(entries[0]?.after).toMatchObject({ altitudeMeters: 2560 });
     });
 
     it('OR-033 a new site carries only the after half', async () => {
       const { service } = build();
 
       await service.createSite(
-        { mspUnicode: 'MSP-0002', name: 'Sede Sur' },
+        { mspUnicode: 'MSP-0002', name: 'Sede Sur', altitudeMeters: 2850 },
         REQUESTER,
       );
 

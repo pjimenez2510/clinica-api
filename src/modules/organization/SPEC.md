@@ -140,6 +140,16 @@ selector con buscador, escribir y ver lo escrito.
 
 **Solo interfaz:** OR-053 a OR-055.
 
+### O8 — La altitud de la sede _(P1, 27-10-2026)_
+
+D-308: la saturación se clasifica según la altura de la sede (EN-310), y cada
+sede lleva su altitud. `planes/fix-signos-altitud-sustituidos.md`.
+
+**Prueba independiente:** como administración, crear una sede sin altitud y
+ver el campo pedido; con 2 850, verla en la ficha; en la puesta en marcha, ver
+cuántas sedes activas no la tienen.
+**Cubre:** OR-058.
+
 ---
 
 ## Requisitos
@@ -493,6 +503,19 @@ selector con buscador, escribir y ver lo escrito.
 - **OR-055** — MIENTRAS la ventana mida menos de 768 px, un selector con
   buscador DEBERÁ abrirse en un cajón con el buscador arriba, de modo que el
   buscador y lo escrito sigan a la vista con el teclado del teléfono abierto.
+
+### La altitud de la sede (O8; D-308)
+
+- **OR-058** — El sistema DEBERÁ guardar la **altitud** de cada sede en metros
+  sobre el nivel del mar, un entero de 0 a 5 000, con la garantía en la base;
+  DEBERÁ pedirla al crear una sede y rechazar el alta sin ella con
+  `VALIDATION_FAILED` sobre el campo; al editar DEBERÁ dejar corregirla y NO
+  DEBERÁ dejar borrarla. Una sede creada antes de este requisito DEBERÁ poder
+  quedar sin altitud, y la puesta en marcha DEBERÁ decir cuántas sedes activas
+  no la tienen.
+  > La saturación de oxígeno se clasifica con ella (EN-310); la hemoglobina
+  > corregida por altitud la necesitará también (D-062 §3). No hay valor por
+  > provincia: en Pichincha hay cantones a 600 m y a 2 850 m.
 
 ## Códigos de error
 

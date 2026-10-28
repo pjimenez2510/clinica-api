@@ -32,6 +32,8 @@ const aTaking = (): VitalsTaking => ({
   ageYears: 40,
   ageMonths: 2,
   ageDays: 3,
+  siteAltitudeMeters: 2850,
+  careSetting: 'INTRAMURAL',
   weightKg: 72.5,
   heightCm: 170,
   heightPosition: 'STANDING',

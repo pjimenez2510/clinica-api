@@ -43,6 +43,8 @@ const RECEPCION_EMAIL = 'recepcion@clinica.ec';
 /** RUCs with REAL check digits, computed with the SRI's three algorithms. */
 const VALID_RUC = '1790001563001'; // private company
 const VALID_PUBLIC_RUC = '1760001550001'; // public sector
+/** OR-058. Every new site carries its altitude; Quito's will do. */
+const QUITO_METERS = 2850;
 
 interface Problem {
   type: string;
@@ -209,6 +211,7 @@ describe('la organización por HTTP', () => {
     const response = await post('/sites', {
       mspUnicode: nextMspCode(),
       name: `Sede ${nextMspCode()}`,
+      altitudeMeters: QUITO_METERS, // OR-058
       ...overrides,
     }).expect(201);
     return response.body as { id: string; mspUnicode: string };
@@ -515,12 +518,86 @@ describe('la organización por HTTP', () => {
       });
     });
 
+    it('OR-058 pide la altitud al crear una sede, y la devuelve', async () => {
+      await establishmentId(prisma); // OR-032
+      const without = await post('/sites', {
+        mspUnicode: nextMspCode(),
+        name: 'Sede sin altitud',
+      }).expect(400);
+      expect((without.body as Problem).errors?.map((e) => e.field)).toEqual([
+        'altitudeMeters',
+      ]);
+
+      // Control: the same body with the altitude goes through.
+      const site = await createSite({ altitudeMeters: QUITO_METERS });
+      const response = await get(`/sites/${site.id}`).expect(200);
+      expect(response.body).toMatchObject({ altitudeMeters: QUITO_METERS });
+    });
+
+    it('OR-058 rechaza una altitud fuera de 0 a 5 000 m o con decimales', async () => {
+      await establishmentId(prisma); // OR-032
+      for (const altitudeMeters of [-1, 5001, 2850.5]) {
+        const response = await post('/sites', {
+          mspUnicode: nextMspCode(),
+          name: 'Sede con altitud imposible',
+          altitudeMeters,
+        }).expect(400);
+        expect((response.body as Problem).errors?.[0]?.field).toBe(
+          'altitudeMeters',
+        );
+      }
+    });
+
+    it('OR-058 la altitud se corrige al editar pero no se borra', async () => {
+      const site = await createSite();
+
+      await patch(`/sites/${site.id}`, { altitudeMeters: 2560 }).expect(200);
+      expect(
+        await prisma.site.findUniqueOrThrow({
+          where: { id: site.id },
+          select: { altitudeMeters: true },
+        }),
+      ).toEqual({ altitudeMeters: 2560 });
+
+      const cleared = await patch(`/sites/${site.id}`, {
+        altitudeMeters: null,
+      }).expect(400);
+      expect((cleared.body as Problem).errors?.[0]?.field).toBe(
+        'altitudeMeters',
+      );
+      expect(
+        await prisma.site.findUniqueOrThrow({
+          where: { id: site.id },
+          select: { altitudeMeters: true },
+        }),
+      ).toEqual({ altitudeMeters: 2560 });
+    });
+
+    it('OR-058 la base admite de 0 a 5 000 m o ninguna, y rechaza lo demás', async () => {
+      const site = await createSite();
+
+      // Control: the edges and NULL (a site created before the column) pass.
+      for (const allowed of [0, 5000, null]) {
+        await expect(
+          prisma.$executeRaw`
+            UPDATE "site" SET "altitude_meters" = ${allowed}::integer WHERE "id" = ${site.id}::uuid`,
+        ).resolves.toBe(1);
+      }
+      for (const refused of [-1, 5001]) {
+        await expect(
+          prisma.$executeRaw`
+            UPDATE "site" SET "altitude_meters" = ${refused}::integer WHERE "id" = ${site.id}::uuid`,
+        ).rejects.toThrow(/site_altitude_meters_range/);
+      }
+    });
+
     it('OR-002 rechaza con MSP_UNICODE_DUPLICATE una sede con un código del MSP ya usado', async () => {
       const first = await createSite();
 
       const response = await post('/sites', {
         mspUnicode: first.mspUnicode,
         name: 'Sede repetida',
+        altitudeMeters: QUITO_METERS,
       }).expect(409);
 
       const problem = response.body as Problem;
@@ -534,6 +611,7 @@ describe('la organización por HTTP', () => {
         mspUnicode: nextMspCode(),
         name: 'Sede de sociedad nueva',
         ruc: '1793189906001',
+        altitudeMeters: QUITO_METERS,
       }).expect(201);
 
       expect(
@@ -549,6 +627,7 @@ describe('la organización por HTTP', () => {
         mspUnicode: nextMspCode(),
         name: 'Sede con RUC malo',
         ruc: '1234567890123',
+        altitudeMeters: QUITO_METERS,
       }).expect(422);
 
       expect((response.body as Problem).code).toBe('INVALID_RUC');
@@ -879,7 +958,11 @@ describe('la organización por HTTP', () => {
 
       const response = await post(
         '/sites',
-        { mspUnicode: nextMspCode(), name: 'Sede clandestina' },
+        {
+          mspUnicode: nextMspCode(),
+          name: 'Sede clandestina',
+          altitudeMeters: QUITO_METERS,
+        },
         recepcion,
       ).expect(403);
 

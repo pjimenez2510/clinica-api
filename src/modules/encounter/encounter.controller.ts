@@ -549,6 +549,7 @@ export function toEncounterResponse(
     ageYears: encounter.ageYears,
     ageMonths: encounter.ageMonths,
     ageDays: encounter.ageDays,
+    siteAltitudeMeters: encounter.siteAltitudeMeters,
     dischargeCondition: encounter.dischargeCondition,
     closedById: encounter.closedById,
     closedAt: encounter.closedAt?.toISOString() ?? null,

@@ -184,6 +184,19 @@ const phoneSchema = z
   .trim()
   .max(32, 'El teléfono no puede superar 32 caracteres');
 
+/**
+ * OR-058. Whole metres above sea level. Ecuador has no inhabited place below
+ * the sea or above 5 000 m (`site_altitude_meters_range`).
+ */
+const altitudeMetersSchema = z
+  .number({ error: 'Indique la altitud de la sede en metros' })
+  .int('La altitud va en metros enteros')
+  .min(0, 'La altitud de la sede va de 0 a 5 000 metros sobre el nivel del mar')
+  .max(
+    5000,
+    'La altitud de la sede va de 0 a 5 000 metros sobre el nivel del mar',
+  );
+
 export const createSiteSchema = z.object({
   mspUnicode: mspUnicodeSchema,
   name: siteNameSchema,
@@ -193,6 +206,8 @@ export const createSiteSchema = z.object({
   addressLine: addressLineSchema.nullish(),
   phone: phoneSchema.nullish(),
   sriEstablishmentCode: sriEstablishmentCodeSchema.nullish(),
+  /** OR-058. Required: the saturation of its takings is read with it (EN-310). */
+  altitudeMeters: altitudeMetersSchema,
 });
 /** Body of POST /organization/sites. */
 export class CreateSiteDto extends createZodDto(createSiteSchema) {}
@@ -211,6 +226,8 @@ export const updateSiteSchema = z
     addressLine: addressLineSchema.nullish(),
     phone: phoneSchema.nullish(),
     sriEstablishmentCode: sriEstablishmentCodeSchema.nullish(),
+    /** OR-058. Correctable; `null` is refused: once written it is never cleared. */
+    altitudeMeters: altitudeMetersSchema.optional(),
     active: z.boolean({ error: 'Indique si la sede está activa' }).optional(),
   })
   .refine((value) => Object.values(value).some((v) => v !== undefined), {
@@ -247,6 +264,8 @@ export const siteSchema = z.object({
   phone: z.string().nullable(),
   /** OR-027. The SRI's establishment code; `null` while nobody typed it. */
   sriEstablishmentCode: z.string().nullable(),
+  /** OR-058. Metres above sea level; `null` on a site created before it. */
+  altitudeMeters: z.number().int().nullable(),
   /** OR-007: `false` means it is not offered for new appointments. */
   active: z.boolean(),
   /**

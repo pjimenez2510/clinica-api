@@ -17,6 +17,10 @@ export const vitalsTakingSchema = z.object({
   ageYears: z.number().int().nullable(),
   ageMonths: z.number().int().nullable(),
   ageDays: z.number().int().nullable(),
+  /** EN-312. The altitude of its site, today; `null` while it has none. */
+  siteAltitudeMeters: z.number().int().nullable(),
+  /** EN-310. Outside the site, the saturation reads at sea level. */
+  careSetting: z.enum(['INTRAMURAL', 'EXTRAMURAL']),
   weightKg: z.number().nullable(),
   heightCm: z.number().nullable(),
   heightPosition: z.enum(['STANDING', 'LYING']).nullable(),
