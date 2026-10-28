@@ -5276,11 +5276,17 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > así el aviso de otro equipo que llega a la vez que el eco se lee igual.
   > El borrador de la nota, que se guarda cada segundo y medio y no anuncia
   > (EN-285), no descuenta nada: con un descuento por tiempo, mientras el
-  > médico escribe nunca le llegarían los signos de enfermería. Lo que se
-  > pierde, a sabiendas: si un guardado propio no llega a publicar (la
-  > búsqueda de su sede falla, AU-058) y otro equipo guarda en esos 3 s, ese
+  > médico escribe nunca le llegarían los signos de enfermería. El aviso se
+  > publica cuando la respuesta ya salió (EN-307), y aun así, si el eco llega
+  > antes que su respuesta, la pantalla lo empareja con ella: un aviso de la
+  > sede que ya releyó sin descuento en los 3 s anteriores cuenta como el eco
+  > de la respuesta que llega después, y esa respuesta no deja descuento. Lo
+  > que se pierde, a sabiendas: si un guardado propio no llega a publicar en
+  > la sede de la pantalla (la búsqueda de su sede falla, AU-058, o la ficha
+  > no está hoy en ninguna sede, EN-286) y otro equipo guarda en esos 3 s, ese
   > aviso se toma por el eco y se ve al volver a la ventana o con el aviso
-  > siguiente.
+  > siguiente. Los guardados que publican desde su servicio y no por la ruta
+  > —los signos, la firma— no llevan la cabecera: siguen releyendo su eco.
 
 ---
 
@@ -5785,8 +5791,8 @@ prueba o el CI falla**.
 | EN-157, EN-158 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna |
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
-| EN-307 | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; `exposedHeaders` la incluye |
-| EN-308 | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta) + recorrido `f04-completar-nota` (una sola revisión al detener) |
+| EN-307 | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye |
+| EN-308 | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener) |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
 | EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta |
 

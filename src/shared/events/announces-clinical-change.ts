@@ -133,14 +133,24 @@ export class AnnounceClinicalChangeInterceptor implements NestInterceptor {
     // `tap` on the value: the write committed. The lookup is NOT awaited by
     // the response —announcing is a convenience over the truth in the
     // database (AU-058)— and it never throws.
-    const response = context
-      .switchToHttp()
-      .getResponse<{ setHeader(name: string, value: string): void }>();
+    const response = context.switchToHttp().getResponse<{
+      setHeader(name: string, value: string): void;
+      once(event: 'close', listener: () => void): unknown;
+    }>();
     return next.handle().pipe(
       tap(() => {
         // Set while the value passes, before the body is written.
         response.setHeader(LIVE_ANNOUNCES_HEADER, KINDS[target.subject].join(', ')); // prettier-ignore
-        void this.announce(target.subject, id!);
+        // EN-308 (revisión C1). Published once the response is out, not when
+        // the value passes: a measured route holds the response up to a
+        // second (`TaskTimingInterceptor`), and an echo that overtook the
+        // response announcing it found the screen with nothing to pair it
+        // with —it read again, and the next event of another computer was
+        // taken for the echo—. `close` also fires when the client went away:
+        // the write committed all the same, and other screens must hear it.
+        response.once('close', () => {
+          void this.announce(target.subject, id!);
+        });
       }),
     );
   }

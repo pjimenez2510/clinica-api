@@ -32,16 +32,30 @@ class FakeSites extends ClinicalChangeSites {
 /** The response headers the interceptor set, by name. */
 type Headers = Record<string, string>;
 
+/**
+ * EN-308 (revisión C1). The response closes on its own a moment later unless
+ * the test holds it, to say when it was sent.
+ */
+interface Held {
+  close?: () => void;
+}
+
 function contextFor(
   target: ClinicalChangeTarget | null,
   request: { method: string; params: Record<string, string> },
   headers: Headers = {},
+  held?: Held,
 ): ExecutionContext {
   const handler = () => undefined;
   Reflect.defineMetadata(ANNOUNCES_CLINICAL_CHANGE_KEY, target, handler);
   const response = {
     setHeader: (name: string, value: string) => {
       headers[name] = value;
+    },
+    once: (event: string, listener: () => void) => {
+      if (event !== 'close') return;
+      if (held) held.close = listener;
+      else queueMicrotask(listener);
     },
   };
   return {
@@ -219,5 +233,26 @@ describe('AnnouncesClinicalChange', () => {
     ).rejects.toThrow('ENCOUNTER_CLOSED');
 
     expect(headers).toEqual({});
+  });
+
+  it('EN-307, EN-308: publica cuando la respuesta ya salió, no antes: el eco nunca adelanta a la respuesta que lo anuncia', async () => {
+    const { interceptor, heard, sites } = setUp();
+    const held: Held = {};
+    const context = contextFor(
+      { subject: 'encounter', param: 'encounterId' },
+      { method: 'PUT', params: { encounterId: ID } },
+      {},
+      held,
+    );
+
+    // The value passed (a measured route may still hold the response).
+    await lastValueFrom(interceptor.intercept(context, answers({})));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(sites.asked).toEqual([]);
+    expect(heard).toEqual([]);
+
+    // Control positivo: once it is sent, the event goes.
+    held.close!();
+    await vi.waitFor(() => expect(heard).toEqual([{ kind: 'encounter', siteId: SITE_A }])); // prettier-ignore
   });
 });

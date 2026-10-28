@@ -176,7 +176,8 @@ emitirla, y comprobar que una tercera línea después de emitir se rechaza.
 **Cubre:** PR-001 a PR-011, PR-080, PR-081, PR-090 a PR-094, y **PR-100 a
 PR-109**: el borrador que se reescribe, la línea escrita con catálogos, la
 dosis única sin duración, la vía sin preseleccionar, el borrador que se
-descarta de un clic y se recupera con «Deshacer», la anulación con su registro
+descarta sin motivo —con confirmación desde PR-129— y se recupera con
+«Deshacer», la anulación con su registro
 del art. 70 y el «Corregir» de la receta emitida.
 **Solo interfaz:** PR-106.
 **Solo servidor:** PR-001, PR-004, PR-081, PR-090 a PR-093. Son la atención en el alcance de quien compone, el prescriptor que sale de la sesión y nunca de la petición, el permiso declarado en cada
@@ -493,7 +494,8 @@ sistemas propios y ninguna es obligación de una clínica sin farmacia.
   > preguntar: la restricción pasa a ser
   > `prescription_discard_states_who_and_when`
   > (`20261005060000_prescription_discard_reason_optional`) y la pantalla
-  > descarta de un clic con «Deshacer» (PR-107). Ningún motivo ya guardado se
+  > descarta sin motivo y con «Deshacer» (PR-107; con confirmación desde
+  > PR-129). Ningún motivo ya guardado se
   > borra. Lo que sigue de esta nota explica el estado y por qué es otro acto
   > que anular; lo que dice del motivo obligatorio queda como historia.
 
@@ -1222,11 +1224,12 @@ admite una lista sale de una lista._
   > por defecto que nadie cambia, el mismo argumento de PR-103. **Solo
   > interfaz:** el servidor ya exige la vía (PR-101).
 
-## 9. Descartar sin preguntar, y deshacer (D-126)
+## 9. Descartar sin motivo, y deshacer (D-126; confirmación desde D-308)
 
 _Revisión de usabilidad del autor del 04-10-2026: «¿es necesario pedir tantas
-cosas para hacer algo?». Lo que no ha salido de la consulta se quita de un clic,
-y el error se arregla con «Deshacer», no con un diálogo antes._
+cosas para hacer algo?». Lo que no ha salido de la consulta se quita sin
+motivo, y el error se arregla con «Deshacer». Desde D-308 (27-10-2026) la
+pantalla pide además una confirmación antes (PR-129); el servidor no cambia._
 
 - **PR-107** — CUANDO el prescriptor descarte una receta en `DRAFT`, el sistema
   NO DEBERÁ exigir motivo ni confirmación; SI quien la descarta **no es su
