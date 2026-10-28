@@ -212,4 +212,12 @@ CREATE TRIGGER "trg_agenda_entry_triage_level_from_assignment"
   FOR EACH ROW
   EXECUTE FUNCTION agenda_entry_triage_level_from_assignment();
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 3. D-307 §9. El interruptor del triaje se retira
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+-- El triaje como capacidad que se encendía por sede (EN-148, EN-149) se
+-- sustituye por el color de quien espera, en todas las sedes (AG-193).
+ALTER TABLE "site_parameter" DROP COLUMN IF EXISTS "triage_enabled";
+
 COMMIT;

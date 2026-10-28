@@ -198,7 +198,7 @@ EN-005 y EN-016.
 | **Estado de avance** | Dónde está el paciente dentro de la atención: llegó · en preparación · listo · en atención · alta clínica · cerrada. **Se deriva de lo que se documenta** (EN-134) y no se teclea |
 | **Alta clínica** | `DISCHARGED`: el médico firmó la nota y clínicamente el paciente puede irse. **Queda lo administrativo** —cobro, factura, entrega de órdenes, próxima cita—. Es el tramo entre que el médico firma y el paciente sale por la puerta |
 | **Cerrada** | `COMPLETED`: no queda nada, ni clínico ni administrativo, y tiene condición de egreso (EN-009) |
-| **Preparación** | *«Conjunto de actividades de enfermería realizadas antes de la consulta, para la atención de salud necesaria. La información se registra en la HCU»* — art. 3 del A.M. 00115-2021, literal. Es el nombre del paso de enfermería cuando la capacidad de triaje está apagada, que es el valor por defecto (EN-149) |
+| **Preparación** | *«Conjunto de actividades de enfermería realizadas antes de la consulta, para la atención de salud necesaria. La información se registra en la HCU»* — art. 3 del A.M. 00115-2021, literal. Es el nombre del paso de enfermería; el color de Manchester de quien espera vive en `agenda` (AG-193, D-307 §9) |
 | **Riesgo mayor / riesgo mínimo** | La distinción del A.M. 5316. **Riesgo mínimo** es *«cuando la posibilidad de daño no es mayor de lo que se presenta durante un examen físico de rutina»* y **no exige consentimiento suscrito**; el riesgo mayor sí, con el formulario **024** (EN-151, EN-152) |
 
 ---
@@ -704,8 +704,10 @@ teclea y la serie que ya llega; el IMC guardado sigue siendo el del disparador).
 
 ### Fuera de las nueve
 
-**EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
-motivo: son una **capacidad opcional apagada por defecto** (D-A-001). Una
+**EN-150** —la emergencia que la atención conserva— tampoco pertenece a ninguna
+entrega. EN-148 y EN-149, el triaje como capacidad opcional, se retiraron el
+28-10-2026: el color de Manchester vive en `agenda` (AG-193, D-307 §9). Lo que
+sigue es el porqué que tenían: eran una **capacidad opcional apagada por defecto** (D-A-001). Una
 instalación que nunca la encienda no construye nada de eso y no le falta nada;
 por eso se escriben con el patrón `DONDE` y no con `CUANDO`. Encenderla es una
 fila de configuración, no un despliegue.
@@ -3369,7 +3371,7 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
 - **EN-135** — CUANDO se abra la toma de signos vitales de una atención, el
   sistema DEBERÁ registrar que el paciente está **en preparación** (`IN_PREPARATION`).
   > Es el paso que el art. 3 del A.M. 00115-2021 llama **«Preparación»**
-  > (EN-149), y quien lo abre es enfermería con `nursing:write` (EN-142).
+  > (A.M. 00115-2021, art. 3), y quien lo abre es enfermería con `nursing:write` (EN-142).
 - **EN-136** — CUANDO se guarden los signos vitales de una atención, el sistema
   DEBERÁ registrar que el paciente está **listo** (`READY`).
   > «Listo» no es lo mismo que «llegó», y ésa es toda la utilidad del estado: el
@@ -3523,7 +3525,7 @@ instalación**, no un flujo del sistema. Ninguna norma exige triaje a un
 establecimiento ambulatorio y no existe escala validada para consulta externa
 programada._
 
-- **EN-148** — DONDE la sede tenga habilitada la capacidad de **triaje**, el
+- ~~EN-148~~ — DONDE la sede tenga habilitada la capacidad de **triaje**, el
   sistema DEBERÁ registrar el nivel asignado en la escala **Manchester
   Modificado**, con quién lo asignó y cuándo.
   > **Falta esquema.** El interruptor ya existe —`site_parameter.triage_enabled`,
@@ -3537,7 +3539,11 @@ programada._
   > herramienta *«para el triaje del servicio de urgencias»* y por debajo del nivel
   > 2 clasifica por **número de recursos previstos**, que en consulta externa
   > predice ocupación de agenda y no riesgo.
-- **EN-149** — DONDE la sede **no** tenga habilitada la capacidad de triaje —que
+  > **Sustituido el 28-10-2026 por AG-193 a AG-196 (D-306 §1, D-307 §9).** El
+  > triaje Manchester deja de ser una capacidad opcional de la atención: es el
+  > color de quien espera, en `agenda`, en todas las sedes, con su historial
+  > (`agenda_triage_assignment`). `site_parameter.triage_enabled` se retira.
+- ~~EN-149~~ — DONDE la sede **no** tenga habilitada la capacidad de triaje —que
   es el valor por defecto—, el sistema NO DEBERÁ exponer ningún nivel de triaje
   en ninguna respuesta, y el paso de enfermería DEBERÁ llamarse
   **«Preparación»**.
@@ -3551,6 +3557,9 @@ programada._
   > asigna niveles «tranquilizadores» con un instrumento fuera de su ámbito
   > validado, lo que puede retrasar a quien sí lo necesitaba, sin evidencia detrás
   > ni defensa documental.
+  > **Retirado el 28-10-2026 (D-307 §9):** el color de Manchester se ve en el
+  > tablero de todas las sedes (AG-193). El paso de enfermería se sigue
+  > llamando «Preparación» (A.M. 00115-2021, art. 3).
 - **EN-150** — CUANDO una atención nazca de una llegada calificada como
   **situación de emergencia**, el sistema DEBERÁ conservar esa calificación en la
   atención, **con independencia de que la capacidad de triaje esté habilitada**.
@@ -5493,7 +5502,7 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `ENCOUNTER_CLOSER_NOT_AUTHOR` | 403 | Cierra alguien que no la abrió y no lleva `record:sign`. Con `record:sign` **no falla**: cierra dejando constancia de la sustitución | EN-144, EN-147 |
 | `NURSING_SCOPE_DENIED` | 403 | Se intentó registrar diagnóstico, procedimiento o receta con `nursing:write`. **Distinto de un 403 genérico de permiso**: dice que el acto está fuera del ámbito del título, no que falte una casilla en el rol | EN-142 |
 | `CERTIFIED_SIGNATURE_REQUIRED` | 422 | Firmar sin certificado vigente con `requireCertifiedSignature` habilitado. **No es 403**: el profesional tiene permiso para firmar; lo que falta es el certificado | EN-155 |
-| `TRIAGE_NOT_ENABLED` | 404 | Se llamó a una ruta de triaje en una sede sin la capacidad habilitada. **404 y no 403**: en esa instalación la ruta no existe, y un 403 diría que existe y está cerrada | EN-148, EN-149 |
+| `TRIAGE_NOT_ENABLED` | — | **Retirado (D-307 §9)**: el triaje ya no es una capacidad que se enciende; vive en `agenda` (AG-193) | ~~EN-148~~, ~~EN-149~~ |
 | *(no expuesto)* | — | Ninguna ruta escribe el plazo: lo rechaza la base (`site_parameter_retention_minimum`) | EN-157 |
 | `PATIENT_ALLERGY_NOT_FOUND` | 404 | Se refutó una alergia que no existe en esa ficha ni en las que absorbió. **El mismo para «no existe» y «es de otra ficha»**, por lo mismo que `ENCOUNTER_NOT_FOUND` | EN-082 |
 | `ALLERGY_ALREADY_REFUTED` | 409 | Se refutó una alergia ya refutada. **No es idempotencia**: la segunda refutación reescribiría la fecha y el motivo de la primera, y quién la descartó y por qué es información clínica por derecho propio. También al **editar** una descartada: primero se reactiva (EN-225) | EN-082, EN-225 |
@@ -5588,7 +5597,7 @@ una.
 | Motivo, autor e instante de la **suspensión** (`ON_HOLD`) | `encounter` | EN-128 |
 | Motivo, autor e **origen** de la interrupción —paciente o establecimiento— | `encounter` | EN-129 |
 | **Historial de estados** con el hecho que disparó cada cambio | tabla nueva | EN-133 |
-| **Nivel de triaje** asignado, con autor e instante | tabla nueva | EN-148 |
+| **Nivel de triaje** asignado, con autor e instante | `agenda_triage_assignment`, en `agenda` | AG-193 *(sustituye a ~~EN-148~~)* |
 | Calificación de emergencia en la **atención espontánea**, la que no tiene fila de agenda | `encounter` | EN-150 |
 | **Consentimiento informado**: clasificación de riesgo de la prestación, formulario 024 atado al procedimiento, negativa y revocación | catálogo de prestaciones, tabla nueva | EN-152, EN-153 |
 | Firma electrónica en la nota y **constancia de firma sin certificado** | `clinical_note` | EN-155, EN-156 |
@@ -5600,9 +5609,9 @@ nota: `encounter.status` con `encounter_status_matches_ended_at` y
 `agenda_entry.subject_status` con sus dos `CHECK` (EN-134), `closed_by_id`,
 `closed_at` y `encounter_substitute_closure_states_reason` (EN-131, EN-147), el
 índice `encounter_still_open_by_practitioner` (EN-146), la calificación de
-emergencia en la llegada (EN-150), y los tres parámetros de sede
-`triage_enabled`, `require_certified_signature` y `record_retention_years`
-(EN-148, EN-155, EN-157).
+emergencia en la llegada (EN-150), y los parámetros de sede
+`require_certified_signature` y `record_retention_years` (EN-155, EN-157);
+`triage_enabled` se retiró con D-307 §9.
 
 **Lo que NO falta y conviene no volver a descubrir:**
 
@@ -5659,7 +5668,7 @@ que es global: una atención ocurre en un sitio.
 | `POST` | `/encounters/:id/vitals/start` | `vitals:write` | EN-135 |
 | `POST` | `/encounters/:id/nursing-notes` | `nursing:write` | EN-142 *(formulario 120)* |
 | `POST` | `/encounters/:id/medication-administrations` | `nursing:write` | EN-142 *(formulario 022)* |
-| `PUT` | `/encounters/:id/triage` | `nursing:write` | EN-148, EN-149 *(sólo DONDE la capacidad esté habilitada)* |
+| ~~`PUT`~~ | ~~`/encounters/:id/triage`~~ | — | Retirada (D-307 §9): `POST /agenda/sites/:siteId/entries/:entryId/triage`, `agenda:triage` (AG-193) |
 | `POST` | `/encounters/:id/diagnoses` | `record:write` *(tras el alta, además `record:sign`)* | EN-040 a EN-049, **EN-215** |
 | `GET` | `/encounters/:id/diagnoses` | `record:read` | EN-043, EN-046, EN-047 |
 | `POST` | `/encounters/:id/procedures` | `record:write` *(tras el alta, además `record:sign`)* | EN-050, EN-151, **EN-152** *(con su consentimiento o su excepción)*, **EN-247**, EN-248 |
@@ -5812,7 +5821,7 @@ prueba o el CI falla**.
 | EN-085 | **Integración contra PostgreSQL real**: el antecedente reaparece en la atención siguiente y desde la ficha que absorbió la suya; refutarlo no borra (contar filas); `DELETE`, `TRUNCATE` y reescribir la descripción fallan atacando la base |
 | EN-163, EN-164 | Contrato HTTP con sesión real: enfermería guarda el motivo con los signos y registra alergia, afirmación y antecedente; **falla** al refutar |
 | EN-144, EN-145, EN-147 | Integración y **observación**: cierra quien abrió; otro con `record:sign` cierra dejando la constancia de sustitución; otro sin él falla; y una atención abierta hace cuarenta días **sigue abierta**, porque no existe ningún proceso que la cierre |
-| EN-148, EN-149 | Contrato HTTP con la capacidad **apagada** —que es el defecto—: la ruta de triaje responde `TRIAGE_NOT_ENABLED` y **ninguna respuesta del módulo lleva nivel de triaje**, afirmado sobre el cuerpo. Con la capacidad encendida, el nivel se registra con su autor |
+| ~~EN-148~~, ~~EN-149~~ | Retirados (D-307 §9). Era: contrato HTTP con la capacidad **apagada** —que es el defecto—: la ruta de triaje responde `TRIAGE_NOT_ENABLED` y **ninguna respuesta del módulo lleva nivel de triaje**, afirmado sobre el cuerpo. Con la capacidad encendida, el nivel se registra con su autor |
 | EN-235 | **Integración contra PostgreSQL real, con control positivo**: un asterisco y una causa externa no entran como rango 1 ni por `INSERT` ni por `UPDATE` de rango o de concepto, y como rango 2 sí; un código `PRINCIPAL` sí; un concepto sin `use` sí. HTTP: registrar, editar el código y marcar principal responden `DIAGNOSIS_PRINCIPAL_USE_INVALID` con la frase, y deshacer devuelve el asterisco detrás |
 | EN-236 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza firmar la 002 que da el alta con diagnósticos y ninguno de rango 1, y la firma con el principal; también con un rango 1 que el catálogo reclasificó como asterisco o causa externa, y la firma vuelto a `PRINCIPAL`; firmar los borradores de una interrupción no lo exige. HTTP: `NOTE_CONTENT_INCOMPLETE` en `principalDiagnosis`, sin firmar |
 | EN-240, EN-241, EN-242 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza firmar la 002 que da el alta sin tamizaje y la firma con «No se aplicó», e interrumpir no lo pide; el relleno de D-186 cierra la atención de alta con cuenta facturada y liquidada —autor e instante de la cuenta, paciente fuera, fila del historial— y no toca la de cuenta abierta, en cero sin motivo ni con orden en borrador; tras el alta la base admite sólo completar la notificación —archivada la anterior, con quién y cuándo— y rechaza cambiar el resultado, quitarla o un tamizaje nuevo. HTTP: las dos llaves y `SCREENING_LOCKED_AFTER_DISCHARGE` |

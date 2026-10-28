@@ -1484,10 +1484,8 @@ describe('la configuración por HTTP', () => {
         //
         // Y una que NO está aquí y es deliberado: la calificación de emergencia
         // del art. 10 de la Ley 77 no es configurable. Vive en `agenda_entry`,
-        // se hace en toda llegada, y no depende de que el triaje esté
-        // encendido. Un parámetro que la apagara sería exactamente el
+        // se hace en toda llegada. Un parámetro que la apagara sería exactamente el
         // interruptor que este requisito prohíbe.
-        'triageEnabled',
         'requireCertifiedSignature',
         // AS-160 (A3, D-254). Apaga lo que el asistente PROPONE, ninguna
         // garantía: la nota, la receta y la orden se escriben igual a mano.
@@ -1593,12 +1591,6 @@ describe('la configuración por HTTP', () => {
         //     sistema informático mediante el registro con usuario y clave».
         //     Apagada queda constancia explícita de que la firma no lleva
         //     certificado: no se disimula.
-        //   * `triage_enabled` ENCIENDE una capacidad y viene apagada: ninguna
-        //     norma exige triaje a un establecimiento ambulatorio (A.M.
-        //     00030-2020 art. 27 no lo incluye en la cartera del centro de
-        //     especialidades). Lo que NO es opcional, y por eso no está aquí,
-        //     es la calificación de emergencia del art. 10 de la Ley 77: esa
-        //     vive en `agenda_entry` y se hace siempre.
         'late_arrival_grace_minutes',
         // AG-120. Hermana de `overbooking_permission`, y pasa su misma prueba:
         // elegir QUIÉN autoriza una excepción no configura la excepción. Por
@@ -1627,7 +1619,6 @@ describe('la configuración por HTTP', () => {
         // fallar por configuración, porque toda duración se guarda como
         // múltiplo suyo.
         'slot_atom_minutes',
-        'triage_enabled',
         // ORD-046 (D-050 §4). Quién responde de los resultados sin orden y en
         // cuántas horas. Tampoco apaga nada: el resultado no sale de la cola
         // hasta que una persona lo empareja (ORD-041, ORD-043).

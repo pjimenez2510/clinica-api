@@ -1505,14 +1505,6 @@ model SiteParameter {
   /// makes a wrong default cost a screen instead of a migration.
   waitlistMaxContactAttempts Int @default(3) @map("waitlist_max_contact_attempts")
 
-  /// D-A-001. OFF by default: no norm requires triage of an outpatient
-  /// establishment — A.M. 00030-2020 art. 27 lists no emergency service in the
-  /// «centro de especialidades» portfolio — and no validated scale exists for
-  /// scheduled outpatient care. Switched on, the scale is Manchester, the
-  /// vocabulary the Ecuadorian typology itself uses, never ESI, which defines
-  /// itself as an emergency-department tool.
-  triageEnabled Boolean @default(false) @map("triage_enabled")
-
   /// D-A-005. ON by default because this clinic's doctors do hold
   /// certificates. A PARAMETER and not a constant so a clinic without them is
   /// not left unable to work: for the electronic prescription,
