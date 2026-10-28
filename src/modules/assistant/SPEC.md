@@ -885,6 +885,14 @@ mcg el …»; un enalapril sin renovar junto a un losartán activo sigue «sin
 renovar».
 **Cubre:** AS-535.
 
+### E37 — El asistente sabe que el paciente viene referido _(D-306 §4, 27-10-2026)_
+
+`planes/feat-llegada-referido-inicio.md`. **Prueba independiente:** abrir la
+atención de una llegada referida de «Centro de Salud Tipo C» y comprobar que
+el contexto que se manda al proveedor lo dice como dato de la llegada, y que
+no lleva la hoja.
+**Cubre:** AS-536.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5006,6 +5014,15 @@ la cantidad a dispensar la escribe siempre el médico._
   > continuo el 12/05/2026: hoy, 27/10/2026, la de 100 mcg está en
   > «Terminados» con «sustituido por Levotiroxina 112 mcg el 12/05/2026».
 
+
+- **AS-536** _(D-306 §4, D-307 §8)_ — CUANDO la atención nazca de una llegada
+  referida (AG-201), el contexto que recibe el asistente DEBERÁ decir que el
+  paciente viene referido, con el establecimiento de origen y el motivo
+  escrito, marcado como dato de la llegada y no como dicho en la consulta, y
+  NO DEBERÁ incluir la hoja adjunta.
+  > No hay lector de documentos (D-307 §8): la hoja no viaja nunca, ni su
+  > nombre ni su tipo. El origen y el motivo pasan por el seudonimizador como
+  > el resto del contexto (AS-470).
 - **AS-509** _(enmienda AS-247)_ — CUANDO la talla del paciente se dice
   en metros con «con», «y» o «metro(s)» entre los metros y unos
   centímetros de dos cifras («talla 1 con 40», «uno y cuarenta», «un metro

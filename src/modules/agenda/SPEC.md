@@ -563,6 +563,20 @@ el tablero la sirve primero.
 **Solo servidor:** AG-199.
 **Solo interfaz:** AG-197, AG-198, AG-206.
 
+### E15 — La llegada sin cobertura y con su referencia _(P1, 28-10-2026)_
+
+D-306 §3–§4 con D-307 §8 y §11: la llegada, con cita o sin ella, ya no pide
+cobertura, y admite «Viene referido» con el establecimiento de origen y,
+opcional, la fecha, el motivo y la hoja de referencia en PDF o imagen.
+
+**Prueba independiente:** como recepción, registrar la llegada sin cita de un
+paciente referido de «Centro de Salud Tipo C» con su hoja en PDF y otra con un
+archivo de texto renombrado a `.pdf`: la primera queda con su hoja y la
+segunda queda registrada sin ella, con `REFERRAL_ATTACHMENT_INVALID`;
+comprobar contra la base el origen, quién y cuándo, y la fila de bitácora al
+abrir la hoja.
+**Cubre:** AG-191, AG-201, AG-202.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -1986,6 +2000,12 @@ reclame, esa fila es la diferencia entre un incidente y una imputación penal.
   > `agenda_entry.coverage_check_skipped_reason`, y su propio comentario cita el
   > art. 9. Lo que falta no es columna: es que las dos capas dejen de exigir el
   > dato, que es donde el requisito se incumple de verdad.
+  >
+  > **Enmendado el 28-10-2026 (D-306 §3, D-307 §11, AG-191).** La llegada ya
+  > no pregunta la cobertura ni su motivo de omisión: el pagador se elige en
+  > el cobro. Lo que sigue en pie es la segunda mitad —NO DEBERÁ condicionar
+  > la llegada, la calificación ni el paso a `IN_PROGRESS` al pago—, que
+  > ahora se cumple porque no hay nada que preguntar.
 - **AG-132** — CUANDO se corrija la calificación de emergencia ya registrada,
   el sistema DEBERÁ guardar la calificación anterior en `record_version`, con
   quién y cuándo, y NO DEBERÁ admitir que se borre ni que se corrija sin ese
@@ -2370,6 +2390,14 @@ decide un agente, en D-307.
   > médico chocaría con el `EXCLUDE`; como sobrecupo, pediría una autorización
   > que recepción no puede dar con la sala llena. `agenda_entry_overbooking_coherence`
   > lo garantiza en la base.
+- **AG-191** — El registro de la llegada, con cita o sin ella, NO DEBERÁ pedir
+  ni admitir pagador, cobertura, primera vez o subsecuente, hora ni
+  consultorio.
+  > **Retira de la llegada «cobertura verificada» (AG-131):** el pagador se
+  > elige en el cobro (D-306 §3, D-307 §11). La mitad legal de AG-131 —nada de
+  > la llegada depende del pago, Ley 77 art. 9— sigue y ahora es más fuerte.
+  > `coverage_check_skipped_reason` se queda en la base para lo ya guardado;
+  > el servidor ya no lo admite en las rutas de la llegada.
 - **AG-192** — CUANDO se vaya a registrar una llegada sin cita y a esa hora un
   solo profesional tenga horario en la sede, el sistema DEBERÁ proponerlo; y
   MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
@@ -2433,6 +2461,27 @@ decide un agente, en D-307.
   > no vuelve a avisar.
 - **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
   color ni ningún dato que lo deduzca, salvo el orden.
+- **AG-201** — El sistema DEBERÁ admitir en la llegada, con cita o sin ella,
+  «Viene referido» con el establecimiento de origen —obligatorio si se
+  marca— y, opcional, la fecha y el motivo de la referencia, con quién y
+  cuándo lo registró.
+  > D-306 §4, D-307 §8. El origen es texto libre, sin catálogo de
+  > establecimientos; la fecha no puede ser posterior al día clínico de la
+  > llegada (`America/Guayaquil`). Se lee —origen, fecha, motivo y si hay
+  > hoja— con el permiso de leer la historia (`record:read`) y su fila de
+  > bitácora, como la atención: el motivo es dato de salud.
+- **AG-202** — CUANDO se adjunte la hoja de referencia, el sistema DEBERÁ
+  admitir un solo archivo PDF, JPEG o PNG de hasta 10 MB, reconocido por su
+  contenido y no por su nombre, y SI no lo es, ENTONCES DEBERÁ rechazar sólo
+  el adjunto con `REFERRAL_ATTACHMENT_INVALID`, sin perder la llegada.
+  > En la base, como las imágenes de los documentos (D-A-015): la clínica no
+  > tiene almacén de objetos en uso y uno nuevo es infraestructura (D-307 §8).
+  > Se sirve sólo a quien puede leer la historia, con su fila de bitácora,
+  > como descarga (`Content-Disposition: attachment`) y nunca para que el
+  > navegador la interprete. Se sube en una petición aparte, después de la
+  > llegada: por eso un adjunto malo no la deshace. Subir otra hoja la
+  > sustituye y la anterior queda guardada (sólo inserción), como las
+  > imágenes de DOC-058.
 - **AG-204** — El sistema DEBERÁ admitir el registro de una llegada —con cita,
   sin cita y en emergencia— y la corrección de su calificación de emergencia
   (AG-132) a quien tenga `agenda:arrival` o `agenda:write` en la sede, y
@@ -3270,6 +3319,8 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `LATE_ARRIVAL_NOT_AUTHORISED`          | 403    | AG-120         |
 | `EMERGENCY_QUALIFICATION_REQUIRED`     | 422    | AG-128         |
 | `COVERAGE_SKIP_REASON_REQUIRED`        | 422    | AG-131         |
+| `REFERRAL_ATTACHMENT_INVALID`          | 422    | AG-202         |
+| `REFERRAL_NOT_FOUND`                   | 404    | AG-201, AG-202 |
 
 > **Los cuatro de E8, y por qué ninguno reutiliza a un vecino.**
 > `ENTERED_IN_ERROR_REASON_REQUIRED` no es `CANCELLATION_REASON_REQUIRED`: son
@@ -3389,6 +3440,9 @@ aún no está validado.
 | `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/board-note`           | `agenda:board:note` | `param:siteId` | AG-176                       |
 | `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/arrival`              | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-128, AG-193, AG-204 |
 | `POST`   | `/agenda/sites/{siteId}/walk-ins`                               | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-190, AG-203, AG-204 |
+| `GET`    | `/agenda/sites/{siteId}/entries/{entryId}/referral`             | `record:read`    | `param:siteId`  | AG-201           |
+| `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/referral/attachment`  | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-202 |
+| `GET`    | `/agenda/sites/{siteId}/entries/{entryId}/referral/attachment`  | `record:read`    | `param:siteId`  | AG-202           |
 | `GET`    | `/agenda/sites/{siteId}/walk-ins/on-duty`                       | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-192           |
 | `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/triage`               | `agenda:triage`  | `param:siteId`  | AG-193, AG-194, AG-199 |
 | `GET`    | `/agenda/board-views`                                           | `user:read`      | `global`        | AG-138                           |

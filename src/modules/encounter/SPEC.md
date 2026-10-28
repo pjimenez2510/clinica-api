@@ -719,6 +719,18 @@ rojo; TA 88/58 se ve «Presión baja» en ámbar y 78/50 «Hipotensión» en roj
 EN-310 y EN-311 (la categoría se calcula en la pantalla con la altitud que
 llega, como la edad).
 
+### H25 — La atención que llega de la sala con prioridad _(P1, 27-10-2026)_
+
+D-306 §3 y §4, con D-307 §10: abrir la atención no pregunta primera vez ni
+modalidad —el médico las confirma, propuestas, al firmar— y la referencia de
+origen se ve arriba. `planes/feat-llegada-referido-inicio.md`. **Prueba
+independiente:** como enfermería, abrir la atención de una llegada sin cita
+sin contestar nada; como médico, intentar firmar sin confirmar primera vez y
+ver que se pide con la propuesta; en una llegada referida, ver el origen y la
+hoja en la cabecera.
+
+**Cubre:** EN-313, EN-314. **Solo interfaz:** EN-314.
+
 ### Fuera de las nueve
 
 **EN-150** —la emergencia que la atención conserva— tampoco pertenece a ninguna
@@ -5548,6 +5560,28 @@ Lo que no decide la fuente queda en D-309.
   corrige también cómo se leen sus tomas pasadas (D-309 §8 pregunta si
   congelarla).
 
+- **EN-313** — CUANDO se abra una atención, el sistema NO DEBERÁ exigir primera
+  vez o subsecuente (EN-007) ni prevención o morbilidad; y CUANDO se firme la
+  nota que da el alta, DEBERÁ exigir las dos y, SI falta alguna, ENTONCES
+  DEBERÁ rechazar la firma con `VISIT_CLASSIFICATION_REQUIRED`, por campo;
+  la pantalla las DEBERÁ proponer como dice EN-185 y, la modalidad, por el
+  diagnóstico principal (EN-186).
+  > D-306 §3, D-307 §10: enfermería abre la atención para preparar sin
+  > contestar preguntas que son del médico. **EN-007 no cambia**: el sistema
+  > propone lo cierto y el médico confirma; sólo cambia **cuándo** se
+  > pregunta. Hasta la firma quedan vacías (`encounter.visitSequence` y
+  > `careModality` admiten `NULL`), y `encounter_discharge_is_classified`
+  > las exige en la base a toda atención `DISCHARGED` o `COMPLETED`. La nota
+  > que interrumpe (EN-138) no da el alta y no las pide. Se confirman en la
+  > misma firma —el cuerpo la lleva— o antes con `PATCH /encounters/:id`
+  > (EN-215). Caja no las lee para el precio (BI-158).
+- **EN-314** — CUANDO la atención nazca de una llegada referida (AG-201), la
+  pantalla DEBERÁ mostrar arriba de la atención el establecimiento de origen,
+  el motivo si lo hay y la hoja adjunta si la hay.
+  > Lo lee de `GET /agenda/sites/{siteId}/entries/{entryId}/referral`
+  > (AG-201), con `record:read` y su fila de bitácora; la hoja se abre con
+  > `…/referral/attachment` (AG-202).
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -5568,6 +5602,7 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `SCREENING_PENDING` | 422 | Se firma la nota que da el alta con el tamizaje de violencia sin responder. No dice nada del paciente: toda atención tiene uno | EN-240 |
 | `SCREENING_LOCKED_AFTER_DISCHARGE` | 409 | Con el alta dada se pide cambiar algo del tamizaje que no es la notificación a la autoridad, quitarla, o notificar sin tamizaje con signos. No repite ningún valor | EN-242 |
 | `REFERRAL_REQUIRED_ON_DISCHARGE` | 422 | Egreso `REFERRED` sin referencia emitida; o anular la última referencia de una atención que salió «referida» | EN-105 |
+| `VISIT_CLASSIFICATION_REQUIRED` | 422 | Se firma la nota que da el alta sin primera vez o subsecuente, o sin prevención o morbilidad, ni en la atención ni en la firma. Por campo (`visitSequence`, `careModality`) | EN-313 |
 | `REFERRAL_NOT_FOUND` | 404 | La referencia o la interconsulta no existe, no es de esa atención o es de otra sede | EN-107 |
 | `REFERRAL_ALREADY_CANCELLED` | 409 | Anular lo que ya está anulado | EN-107 |
 | `NOTE_ALREADY_SIGNED` | 409 | Editar una nota firmada. **Traducido por el servicio**, no por el mapa de constraints: el disparador levanta `insufficient_privilege`, que a secas saldría como 403 y diría al médico que no tiene permisos cuando lo que pasa es que la nota está firmada | EN-023 |
