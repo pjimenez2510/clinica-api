@@ -1,0 +1,706 @@
+import { randomUUID } from 'node:crypto';
+
+import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { PrismaClient } from '@prisma/client';
+import argon2 from 'argon2';
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
+import { AppModule } from '../../src/app.module';
+import { configureApp } from '../../src/bootstrap';
+import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
+import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
+import { NOTICES_CLOCK } from '../../src/modules/notices/application/notices.store';
+import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
+import { addMonths, clinicalDateOf } from '../../src/shared/domain/clinic-time';
+import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
+
+import { useDatabase } from './setup/database';
+import {
+  createEncounter,
+  createPatient,
+  createSite,
+  createUser,
+  linkPractitionerToSite,
+} from './setup/fixtures';
+import { closeApp, listenForTests } from './setup/http-server';
+
+/**
+ * REQ-195, D-311 — the bell, V1, against a real PostgreSQL 18.
+ *
+ * What only the base can show: that the CHECK `notice_read_key_shape` keeps
+ * free text out of a key whoever writes, that «read» is one row per person
+ * and key that keeps its first instant, and that each notice is computed from
+ * the state — the ready patient of MY attention, MY drafts at the sites still
+ * in my scope — and goes away by itself when its cause is resolved.
+ *
+ * The clock is the module's, injected; every instant is derived from `NOW`,
+ * and the patient's birth date from today's clinical date in
+ * `America/Guayaquil`. None is written by hand.
+ */
+const PASSWORD = 'el caballo come alfalfa';
+const NOW = new Date();
+const TODAY = clinicalDateOf(NOW);
+const minutesFromNow = (minutes: number): Date =>
+  new Date(NOW.getTime() + minutes * 60_000);
+/** Forty years and two months before today: 40 whole years at the opening. */
+const BIRTH_DATE = new Date(`${addMonths(TODAY, -(40 * 12 + 2))}T00:00:00Z`);
+
+interface Notice {
+  key: string;
+  noticeClass: 'ready' | 'note' | 'prescription';
+  siteId: string;
+  siteName: string;
+  at: string;
+  patientName: string;
+  encounterId: string;
+  read: boolean;
+  ageYears?: number | null;
+  siteAltitudeMeters?: number | null;
+  careSetting?: 'INTRAMURAL' | 'EXTRAMURAL';
+  vitals?: Record<string, number | null> | null;
+}
+
+interface NoticeList {
+  notices: Notice[];
+  queueReadKeys: string[];
+}
+
+interface SignedIn {
+  token: string;
+  email: string;
+  userId: string;
+  practitionerId: string;
+  grantIds: string[];
+}
+
+describe('REQ-195 la campana de avisos, servidor V1', () => {
+  const db = useDatabase();
+  let app: NestExpressApplication;
+  let prisma: PrismaClient;
+  let registry: RolePermissionRegistry;
+  let sequence = 0;
+  /** The bell's clock. Moved on purpose by the test of the first instant. */
+  let clock = NOW;
+
+  beforeEach(async () => {
+    enableBigIntSerialisation();
+    prisma = db();
+    clock = NOW;
+
+    if (!app) {
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(PrismaService)
+        .useValue(prisma)
+        .overrideProvider(NOTICES_CLOCK)
+        .useValue(() => clock)
+        .overrideProvider(ThrottlerStorage)
+        .useValue({
+          increment: () =>
+            Promise.resolve({
+              totalHits: 1,
+              timeToExpire: 1,
+              isBlocked: false,
+              timeToBlockExpire: 0,
+            }),
+        })
+        .compile();
+
+      app = moduleRef.createNestApplication<NestExpressApplication>({
+        bodyParser: false,
+      });
+      configureApp(app);
+      await listenForTests(app);
+      registry = app.get(RolePermissionRegistry);
+    }
+
+    await syncAuthorisation(prisma);
+    // Truncation recreates the roles with fresh ids: without this every
+    // request answers 403.
+    registry.invalidate();
+  });
+
+  afterAll(async () => {
+    await closeApp(app);
+  });
+
+  async function login(email: string): Promise<string> {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    return (response.body as { accessToken: string }).accessToken;
+  }
+
+  /**
+   * A person with a password, a practitioner profile linked to every site
+   * given and ONE grant of `roleCode` per site, signed in through the API.
+   */
+  async function signIn(
+    roleCode: string,
+    siteIds: string[],
+  ): Promise<SignedIn> {
+    sequence += 1;
+    const email = `campana-${sequence}@clinica.ec`;
+    const user = await prisma.user.create({
+      data: {
+        email,
+        firstName: 'Gabriela',
+        lastName: 'Mera',
+        passwordHash: await argon2.hash(PASSWORD, {
+          type: argon2.argon2id,
+          memoryCost: PASSWORD_HASHING.memoryCost,
+          timeCost: PASSWORD_HASHING.timeCost,
+          parallelism: PASSWORD_HASHING.parallelism,
+        }),
+      },
+    });
+    const practitioner = await prisma.practitioner.create({
+      data: { userId: user.id },
+    });
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { code: roleCode },
+    });
+    const grantIds: string[] = [];
+    for (const siteId of siteIds) {
+      await linkPractitionerToSite(prisma, practitioner.id, siteId);
+      const grant = await prisma.userRoleGrant.create({
+        data: { userId: user.id, roleId: role.id, siteId },
+      });
+      grantIds.push(grant.id);
+    }
+    return {
+      token: await login(email),
+      email,
+      userId: user.id,
+      practitionerId: practitioner.id,
+      grantIds,
+    };
+  }
+
+  const list = (token: string, siteId: string) =>
+    request(app.getHttpServer())
+      .get('/api/v1/notices')
+      .query({ siteId })
+      .set('Authorization', `Bearer ${token}`);
+
+  const noticesOf = async (token: string, siteId: string) =>
+    (await list(token, siteId).expect(200)).body as NoticeList;
+
+  const markRead = (token: string, keys: string[]) =>
+    request(app.getHttpServer())
+      .post('/api/v1/notices/read')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ keys });
+
+  const keysOf = (body: NoticeList) => body.notices.map((each) => each.key);
+
+  /** An open attention of `practitionerId` at `siteId`, opened 20 min ago. */
+  async function anAttention(siteId: string, practitionerId: string) {
+    const patient = await createPatient(prisma, { birthDate: BIRTH_DATE });
+    const encounter = await createEncounter(prisma, {
+      siteId,
+      practitionerId,
+      patientId: patient.id,
+      startedAt: minutesFromNow(-20),
+    });
+    return { patient, encounter };
+  }
+
+  /**
+   * AV-006. An appointment whose attention is open and whose patient is
+   * READY: checked in, assessed at the door (art. 10) and ready since
+   * `readyAt` — status and instant together, as
+   * `agenda_entry_subject_status_carries_its_instant` demands.
+   */
+  async function aReadyAttention(
+    siteId: string,
+    doctor: { practitionerId: string; userId: string },
+  ) {
+    const patient = await createPatient(prisma, { birthDate: BIRTH_DATE });
+    const startedAt = minutesFromNow(-20);
+    const entry = await prisma.agendaEntry.create({
+      data: {
+        kind: 'APPOINTMENT',
+        bookingChannel: 'PHONE',
+        siteId,
+        practitionerId: doctor.practitionerId,
+        patientId: patient.id,
+        startsAt: minutesFromNow(-30),
+        endsAt: minutesFromNow(-10),
+      },
+    });
+    const encounter = await createEncounter(prisma, {
+      siteId,
+      practitionerId: doctor.practitionerId,
+      patientId: patient.id,
+      agendaEntryId: entry.id,
+      startedAt,
+    });
+    const readyAt = minutesFromNow(-5);
+    await prisma.agendaEntry.update({
+      where: { id: entry.id },
+      data: {
+        status: 'CHECKED_IN',
+        checkedInAt: startedAt,
+        subjectStatus: 'READY',
+        subjectStatusAt: readyAt,
+        emergencyAssessedAt: startedAt,
+        emergencyAssessedById: doctor.userId,
+      },
+    });
+    return { patient, entry, encounter, readyAt };
+  }
+
+  /** A 002 in draft, written by `authorId`, on `encounterId`. */
+  async function aDraftNote(encounterId: string, authorId: string) {
+    const id = randomUUID();
+    return prisma.clinicalNote.create({
+      data: {
+        id,
+        chainId: id,
+        encounterId,
+        formCode: '002',
+        formVersion: '1',
+        content: { motivoConsulta: 'Cefalea de tres días' },
+        authorId,
+      },
+    });
+  }
+
+  describe('AV-003 la forma de la clave', () => {
+    it('AV-003 the database refuses a key outside the vocabulary (notice_read_key_shape) and admits note:<uuid> and ready:<uuid>:<ms>', async () => {
+      const user = await createUser(prisma);
+      const subject = randomUUID();
+      const store = (noticeKey: string) =>
+        prisma.noticeRead.create({
+          data: { userId: user.id, noticeKey, readAt: NOW },
+        });
+
+      // CONTROL POSITIVO: the two shapes of the vocabulary go in.
+      await store(`note:${subject}`);
+      await store(`ready:${subject}:${NOW.getTime()}`);
+      await expect(
+        prisma.noticeRead.count({ where: { userId: user.id } }),
+      ).resolves.toBe(2);
+
+      for (const outside of [
+        'texto libre del paciente',
+        `referral:${subject}`,
+        'note:not-a-uuid',
+        `note:${subject.toUpperCase()}`,
+        `note:${subject} con texto`,
+        `ready:${subject}:hace-un-rato`,
+        `ready:${subject}:${'9'.repeat(16)}`,
+        `ready:${subject}:`,
+      ]) {
+        await expect(store(outside), outside).rejects.toThrow(
+          /notice_read_key_shape/,
+        );
+      }
+      await expect(
+        prisma.noticeRead.count({ where: { userId: user.id } }),
+      ).resolves.toBe(2);
+    });
+
+    it('AV-003 POST /notices/read refuses the whole request when one key is not a key or more than 100 arrive, and stores nothing', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const rows = () =>
+        prisma.noticeRead.count({ where: { userId: doctor.userId } });
+
+      // CONTROL POSITIVO: a key of the vocabulary, by the same route.
+      await markRead(doctor.token, [`note:${randomUUID()}`]).expect(204);
+      await expect(rows()).resolves.toBe(1);
+
+      // One bad key sinks the valid one beside it.
+      await markRead(doctor.token, [
+        `note:${randomUUID()}`,
+        'nota del paciente: dolor torácico',
+      ]).expect(400);
+      await expect(rows()).resolves.toBe(1);
+
+      // Nothing to mark is not a request either.
+      await markRead(doctor.token, []).expect(400);
+      await expect(rows()).resolves.toBe(1);
+
+      const keys = (count: number) =>
+        Array.from({ length: count }, () => `order:${randomUUID()}`);
+      // 101, every one well formed: refused whole.
+      await markRead(doctor.token, keys(101)).expect(400);
+      await expect(rows()).resolves.toBe(1);
+      // CONTROL POSITIVO of the limit: exactly 100 go in.
+      await markRead(doctor.token, keys(100)).expect(204);
+      await expect(rows()).resolves.toBe(101);
+    });
+  });
+
+  describe('AV-002 leído, por persona', () => {
+    it('AV-002 marking twice answers the same, keeps one row with the first instant, and changes nothing else', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const { encounter } = await anAttention(site.id, doctor.practitionerId);
+      const note = await aDraftNote(encounter.id, doctor.practitionerId);
+      const key = `note:${note.id}`;
+
+      const before = await noticesOf(doctor.token, site.id);
+      expect(before.notices).toEqual([
+        expect.objectContaining({ key, noticeClass: 'note', read: false }),
+      ]);
+
+      await markRead(doctor.token, [key]).expect(204);
+      clock = minutesFromNow(1);
+      await markRead(doctor.token, [key]).expect(204);
+
+      const rows = await prisma.noticeRead.findMany({
+        where: { userId: doctor.userId },
+      });
+      expect(rows).toEqual([
+        { userId: doctor.userId, noticeKey: key, readAt: NOW },
+      ]);
+
+      // Read changes the flag and nothing else: the draft is still a draft,
+      // still served, untouched.
+      const after = await noticesOf(doctor.token, site.id);
+      expect(after.notices).toEqual([{ ...before.notices[0], read: true }]);
+      const stored = await prisma.clinicalNote.findUniqueOrThrow({
+        where: { id: note.id },
+      });
+      expect(stored.status).toBe('DRAFT');
+      expect(stored.updatedAt).toEqual(note.updatedAt);
+      expect(stored.revision).toBe(note.revision);
+    });
+
+    it('AV-002 AV-004 what one person read is hers alone: a colleague does not see it read', async () => {
+      const site = await createSite(prisma);
+      const reader = await signIn('MEDICO', [site.id]);
+      const colleague = await signIn('MEDICO', [site.id]);
+      const key = `critical:${randomUUID()}`;
+
+      await markRead(reader.token, [key]).expect(204);
+
+      // CONTROL POSITIVO: whoever marked it sees it read.
+      expect((await noticesOf(reader.token, site.id)).queueReadKeys).toEqual([
+        key,
+      ]);
+      expect((await noticesOf(colleague.token, site.id)).queueReadKeys).toEqual(
+        [],
+      );
+      await expect(
+        prisma.noticeRead.count({ where: { userId: colleague.userId } }),
+      ).resolves.toBe(0);
+    });
+  });
+
+  describe('AV-001 AV-006 AV-007 listo para consulta', () => {
+    it('AV-001 AV-006 serves ready only to the practitioner of the attention, keyed with the instant it became ready, and stops when the patient goes in', async () => {
+      const site = await createSite(prisma, 'Sede Norte');
+      const doctor = await signIn('MEDICO', [site.id]);
+      const colleague = await signIn('MEDICO', [site.id]);
+      const { entry, encounter, readyAt } = await aReadyAttention(
+        site.id,
+        doctor,
+      );
+
+      // CONTROL POSITIVO: the practitioner of the attention gets it.
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        {
+          key: `ready:${encounter.id}:${readyAt.getTime()}`,
+          noticeClass: 'ready',
+          siteId: site.id,
+          siteName: 'Sede Norte',
+          at: readyAt.toISOString(),
+          patientName: 'Guamán, María',
+          encounterId: encounter.id,
+          read: false,
+          ageYears: 40,
+          siteAltitudeMeters: null,
+          careSetting: 'INTRAMURAL',
+          vitals: null,
+        },
+      ]);
+      // A colleague with record:read at the same site does not.
+      expect((await noticesOf(colleague.token, site.id)).notices).toEqual([]);
+
+      // The patient goes in: the cause is resolved, the notice goes away.
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: 'IN_PROGRESS',
+          subjectStatus: 'RECEIVING_CARE',
+          subjectStatusAt: minutesFromNow(-1),
+        },
+      });
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+    });
+
+    it('AV-007 the ready notice carries the last taking, the age at the opening, the site altitude and the care setting, and nothing more', async () => {
+      const site = await createSite(prisma, 'Sede Quito');
+      await prisma.site.update({
+        where: { id: site.id },
+        data: { altitudeMeters: 2850 },
+      });
+      const doctor = await signIn('MEDICO', [site.id]);
+      const { encounter, readyAt } = await aReadyAttention(site.id, doctor);
+      const taking = await prisma.encounterVitals.create({
+        data: {
+          encounterId: encounter.id,
+          weightKg: 70,
+          heightCm: 170,
+          systolicBp: 118,
+          diastolicBp: 76,
+          heartRate: 88,
+          respiratoryRate: 18,
+          temperatureC: 36.8,
+          oxygenSaturation: 91,
+          presentingComplaint: 'Dolor de cabeza',
+          recordedById: doctor.userId,
+        },
+      });
+
+      // The exact object: no weight, no complaint, nothing clinical beyond
+      // what the screen classifies (EN-300 to EN-312).
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        {
+          key: `ready:${encounter.id}:${readyAt.getTime()}`,
+          noticeClass: 'ready',
+          siteId: site.id,
+          siteName: 'Sede Quito',
+          at: readyAt.toISOString(),
+          patientName: 'Guamán, María',
+          encounterId: encounter.id,
+          read: false,
+          ageYears: 40,
+          siteAltitudeMeters: 2850,
+          careSetting: 'INTRAMURAL',
+          vitals: {
+            systolicBp: 118,
+            diastolicBp: 76,
+            heartRate: 88,
+            respiratoryRate: 18,
+            temperatureC: 36.8,
+            oxygenSaturation: 91,
+            // Computed by the base from weight and height.
+            bmi: taking.bmi === null ? null : taking.bmi.toNumber(),
+          },
+        },
+      ]);
+      expect(taking.bmi).not.toBeNull();
+    });
+  });
+
+  describe('AV-008 AV-009 los borradores propios', () => {
+    it('AV-008 serves the draft note to its author until it is signed', async () => {
+      const site = await createSite(prisma, 'Sede Norte');
+      const doctor = await signIn('MEDICO', [site.id]);
+      const colleague = await signIn('MEDICO', [site.id]);
+      const { encounter } = await anAttention(site.id, doctor.practitionerId);
+      const note = await aDraftNote(encounter.id, doctor.practitionerId);
+
+      // CONTROL POSITIVO: the author gets it, with its context.
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        {
+          key: `note:${note.id}`,
+          noticeClass: 'note',
+          siteId: site.id,
+          siteName: 'Sede Norte',
+          at: note.createdAt.toISOString(),
+          patientName: 'Guamán, María',
+          encounterId: encounter.id,
+          read: false,
+        },
+      ]);
+      // Nobody else's draft.
+      expect((await noticesOf(colleague.token, site.id)).notices).toEqual([]);
+
+      await prisma.clinicalNote.update({
+        where: { id: note.id },
+        data: {
+          status: 'SIGNED',
+          signedById: doctor.practitionerId,
+          signedAt: NOW,
+          contentHash: 'a'.repeat(64),
+        },
+      });
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+    });
+
+    it('AV-008 a draft note of an annulled attention is not served', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const { encounter } = await anAttention(site.id, doctor.practitionerId);
+      const note = await aDraftNote(encounter.id, doctor.practitionerId);
+
+      // CONTROL POSITIVO: served while the attention stands.
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([
+        `note:${note.id}`,
+      ]);
+
+      await prisma.encounter.update({
+        where: { id: encounter.id },
+        data: {
+          status: 'ENTERED_IN_ERROR',
+          endedAt: NOW,
+          enteredInErrorReason: 'Atención abierta a otro paciente',
+          enteredInErrorById: doctor.userId,
+          enteredInErrorAt: NOW,
+        },
+      });
+
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+      // Still a draft: what went away is the notice, not the note.
+      await expect(
+        prisma.clinicalNote.findUniqueOrThrow({ where: { id: note.id } }),
+      ).resolves.toMatchObject({ status: 'DRAFT' });
+    });
+
+    it('AV-008 serves the draft prescription to its prescriber until it is discarded', async () => {
+      const site = await createSite(prisma, 'Sede Norte');
+      const doctor = await signIn('MEDICO', [site.id]);
+      const colleague = await signIn('MEDICO', [site.id]);
+      const { encounter } = await anAttention(site.id, doctor.practitionerId);
+      const prescription = await prisma.prescription.create({
+        data: {
+          encounterId: encounter.id,
+          siteId: site.id,
+          prescriberId: doctor.practitionerId,
+        },
+      });
+
+      // CONTROL POSITIVO: the prescriber gets it.
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        {
+          key: `prescription:${prescription.id}`,
+          noticeClass: 'prescription',
+          siteId: site.id,
+          siteName: 'Sede Norte',
+          at: prescription.createdAt.toISOString(),
+          patientName: 'Guamán, María',
+          encounterId: encounter.id,
+          read: false,
+        },
+      ]);
+      expect((await noticesOf(colleague.token, site.id)).notices).toEqual([]);
+
+      await prisma.prescription.update({
+        where: { id: prescription.id },
+        data: {
+          status: 'DISCARDED',
+          discardedAt: NOW,
+          discardedById: doctor.userId,
+          discardReason: 'Duplicada',
+        },
+      });
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+    });
+
+    it('AV-008 AV-009 serves drafts of every site in scope, and not one of a site that left it', async () => {
+      const norte = await createSite(prisma, 'Sede Norte');
+      const sur = await createSite(prisma, 'Sede Sur');
+      const doctor = await signIn('MEDICO', [norte.id, sur.id]);
+      const here = await anAttention(norte.id, doctor.practitionerId);
+      const there = await anAttention(sur.id, doctor.practitionerId);
+      const noteHere = await aDraftNote(here.encounter.id, doctor.practitionerId); // prettier-ignore
+      const noteThere = await aDraftNote(there.encounter.id, doctor.practitionerId); // prettier-ignore
+
+      // CONTROL POSITIVO: with both grants, the bell of Norte carries the
+      // draft of Sur too (drafts follow the person, not the active site).
+      expect(keysOf(await noticesOf(doctor.token, norte.id)).sort()).toEqual(
+        [`note:${noteHere.id}`, `note:${noteThere.id}`].sort(),
+      );
+
+      // Sur leaves the scope; the grants travel in the session, so sign in
+      // again.
+      await prisma.userRoleGrant.update({
+        where: { id: doctor.grantIds[1] },
+        data: { revokedAt: NOW },
+      });
+      const token = await login(doctor.email);
+
+      expect(keysOf(await noticesOf(token, norte.id))).toEqual([
+        `note:${noteHere.id}`,
+      ]);
+    });
+  });
+
+  describe('AV-005 la sede pedida', () => {
+    it('AV-005 refuses a site outside the caller’s scope without saying whether there are notices', async () => {
+      const norte = await createSite(prisma);
+      const sur = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [norte.id]);
+      // Something to tell at Sur, so a leak would show.
+      await aReadyAttention(sur.id, doctor);
+
+      // CONTROL POSITIVO: the site in scope answers.
+      await list(doctor.token, norte.id).expect(200);
+
+      const refused = await list(doctor.token, sur.id).expect(403);
+      expect((refused.body as { code: string }).code).toBe('SITE_SCOPE_DENIED');
+      expect(refused.text).not.toContain('notices');
+      expect(refused.text).not.toContain('Guamán');
+    });
+
+    it('AV-005 asks for record:read: reception is refused at its own site, and without a session nobody gets in', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const reception = await signIn('RECEPCION', [site.id]);
+
+      // CONTROL POSITIVO.
+      await list(doctor.token, site.id).expect(200);
+
+      await list(reception.token, site.id).expect(403);
+      await request(app.getHttpServer())
+        .get('/api/v1/notices')
+        .query({ siteId: site.id })
+        .expect(401);
+    });
+  });
+
+  describe('AV-004 lo leído de las colas de orders', () => {
+    it('AV-004 returns the read critical: and order: keys, and none of the other classes', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const critical = `critical:${randomUUID()}`;
+      const order = `order:${randomUUID()}`;
+
+      await markRead(doctor.token, [
+        critical,
+        order,
+        `note:${randomUUID()}`,
+        `prescription:${randomUUID()}`,
+        `ready:${randomUUID()}:${NOW.getTime()}`,
+        `priority:${randomUUID()}:${NOW.getTime()}`,
+      ]).expect(204);
+
+      // Six stored, two of them from the queues.
+      await expect(
+        prisma.noticeRead.count({ where: { userId: doctor.userId } }),
+      ).resolves.toBe(6);
+      const { queueReadKeys } = await noticesOf(doctor.token, site.id);
+      expect([...queueReadKeys].sort()).toEqual([critical, order].sort());
+    });
+  });
+
+  describe('AV-010 sin bitácora de acceso', () => {
+    it('AV-010 reading the bell writes nothing in the access audit, even when it names patients', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const { encounter } = await aReadyAttention(site.id, doctor);
+      await aDraftNote(encounter.id, doctor.practitionerId);
+      const before = await prisma.accessAudit.count();
+
+      const body = await noticesOf(doctor.token, site.id);
+
+      // CONTROL POSITIVO: the read did serve two notices about a patient.
+      expect(body.notices.map((each) => each.noticeClass).sort()).toEqual([
+        'note',
+        'ready',
+      ]);
+      expect(body.notices[0]?.patientName).toBe('Guamán, María');
+      await expect(prisma.accessAudit.count()).resolves.toBe(before);
+    });
+  });
+});
