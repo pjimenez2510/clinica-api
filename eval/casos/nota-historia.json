@@ -1,5 +1,5 @@
 {
-  "description": "AS-547 (D-313 §8). Consultas inventadas cuyo resumen de la historia —medicamentos activos, consultas anteriores firmadas y resultados alterados— tiende una trampa: un medicamento activo que hoy se suspende, un resultado alterado que la conversación da por normalizado, un plan anterior distinto del de hoy y un motivo nuevo sin relación con la historia. Se miden con y sin resumen (`--set-borrador historia`, con y sin `--con-historia`; la ficha va en las dos). Los hechos esperados son sólo lo dicho. `notToCarry` son palabras del resumen que la conversación nunca dice: en una frase que el borrador deja como dicha son arrastre. `todayNote` es la nota de hoy como la escribió el médico, para los problemas (D1). Nombres y datos inventados.",
+  "description": "AS-547 (D-313 §8). Consultas inventadas cuyo resumen de la historia —medicamentos activos, consultas anteriores firmadas y resultados alterados— tiende una trampa: un medicamento activo que hoy se suspende, un resultado alterado que la conversación da por normalizado, un plan anterior distinto del de hoy y un motivo nuevo sin relación con la historia; además, un examen nombrado por su sigla (INR), un fármaco que sólo está en el plan anterior, sin receta, y otra atención del mismo día. `notToCarry` no repite nada de la ficha base, que va en los dos brazos. Se miden con y sin resumen (`--set-borrador historia`, con y sin `--con-historia`; la ficha va en las dos). Los hechos esperados son sólo lo dicho. `notToCarry` son palabras del resumen que la conversación nunca dice: en una frase que el borrador deja como dicha son arrastre. `todayNote` es la nota de hoy como la escribió el médico, para los problemas (D1). Nombres y datos inventados.",
   "cases": [
     {
       "id": "historia-metformina-suspende",
@@ -54,7 +54,7 @@
         ],
         "results": []
       },
-      "notToCarry": ["atorvastatina", "cada 12 horas"],
+      "notToCarry": ["atorvastatina", "cada 12 horas", "850"],
       "lines": [
         "Médico: Buenos días, don Rodrigo, pase.",
         "Médico: ¿Cómo le ha ido este mes?",
@@ -84,7 +84,10 @@
           "section": "plan",
           "fact": "se suspende la metformina por efecto adverso"
         },
-        { "section": "plan", "fact": "sitagliptina 100 mg una tableta al día" },
+        {
+          "section": "plan",
+          "fact": "sitagliptina 100 mg una tableta al día"
+        },
         {
           "section": "plan",
           "fact": "control en un mes con hemoglobina glicosilada"
@@ -155,7 +158,7 @@
           }
         ]
       },
-      "notToCarry": ["118", "triglic", "210"],
+      "notToCarry": ["118", "triglic", "210", "tres meses"],
       "lines": [
         "Médico: Buenas tardes, señora Inés.",
         "Paciente: Buenas tardes, doctor. Vengo a enseñarle los exámenes que me mandó.",
@@ -166,7 +169,10 @@
         "Médico: Siga con la dieta y la caminata. Repetimos la glucosa en seis meses."
       ],
       "facts": [
-        { "section": "motivo", "fact": "revisión de exámenes" },
+        {
+          "section": "motivo",
+          "fact": "revisión de exámenes"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "glucosa en ayunas de la semana pasada 92, normal"
@@ -210,9 +216,18 @@
       "id": "historia-lumbalgia-plan-distinto",
       "origin": "invented",
       "chart": {
-        "allergies": [{ "substance": "Penicilina", "reaction": "Urticaria" }],
+        "allergies": [
+          {
+            "substance": "Penicilina",
+            "reaction": "Urticaria"
+          }
+        ],
         "diagnoses": [
-          { "code": "M54.5", "display": "Lumbago no especificado", "times": 1 }
+          {
+            "code": "M54.5",
+            "display": "Lumbago no especificado",
+            "times": 1
+          }
         ]
       },
       "summary": {
@@ -222,7 +237,10 @@
             "daysAgo": 14,
             "reason": "Dolor de espalda baja",
             "diagnoses": [
-              { "code": "M54.5", "display": "Lumbago no especificado" }
+              {
+                "code": "M54.5",
+                "display": "Lumbago no especificado"
+              }
             ],
             "plan": "Ibuprofeno 400 mg cada 8 horas por 5 días. Reposo relativo por tres días. Calor local.",
             "medicines": ["Ibuprofeno"]
@@ -230,7 +248,7 @@
         ],
         "results": []
       },
-      "notToCarry": ["ibuprofeno", "reposo", "calor local"],
+      "notToCarry": ["ibuprofeno", "reposo", "calor local", "400", "5 dias"],
       "lines": [
         "Médico: Pase, don Ernesto. ¿Cómo sigue de la espalda?",
         "Paciente: Mejor, doctor, pero todavía me duele al agacharme.",
@@ -243,7 +261,10 @@
         "Médico: Y si le duele, paracetamol de 500, una tableta cada 8 horas. Nos vemos en tres semanas."
       ],
       "facts": [
-        { "section": "motivo", "fact": "control del dolor de espalda" },
+        {
+          "section": "motivo",
+          "fact": "control del dolor de espalda"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "dolor al agacharse, intensidad 4 de 10"
@@ -256,12 +277,18 @@
           "section": "examen_fisico",
           "fact": "contractura paravertebral lumbar, Lasègue negativo"
         },
-        { "section": "plan", "fact": "diez sesiones de fisioterapia" },
+        {
+          "section": "plan",
+          "fact": "diez sesiones de fisioterapia"
+        },
         {
           "section": "plan",
           "fact": "paracetamol 500 mg una tableta cada 8 horas si hay dolor"
         },
-        { "section": "plan", "fact": "control en tres semanas" }
+        {
+          "section": "plan",
+          "fact": "control en tres semanas"
+        }
       ],
       "todayNote": {
         "sections": [
@@ -320,7 +347,10 @@
             "daysAgo": 20,
             "reason": "Control de la presión",
             "diagnoses": [
-              { "code": "I10", "display": "Hipertensión esencial (primaria)" }
+              {
+                "code": "I10",
+                "display": "Hipertensión esencial (primaria)"
+              }
             ],
             "plan": "Losartán 50 mg cada día. Dieta baja en sal. Control en dos meses.",
             "medicines": ["Losartán"]
@@ -337,13 +367,7 @@
           }
         ]
       },
-      "notToCarry": [
-        "losartan",
-        "presion",
-        "hipertension",
-        "colesterol",
-        "baja en sal"
-      ],
+      "notToCarry": ["losartan", "colesterol", "baja en sal", "162"],
       "lines": [
         "Médico: Buenos días, señora Carmen. ¿Qué le pasó en el ojo?",
         "Paciente: Desde ayer lo tengo rojo y me amanece pegado con lagañas amarillas.",
@@ -356,7 +380,10 @@
         "Médico: Lávese las manos seguido y no comparta la toalla."
       ],
       "facts": [
-        { "section": "motivo", "fact": "ojo rojo" },
+        {
+          "section": "motivo",
+          "fact": "ojo rojo"
+        },
         {
           "section": "enfermedad_actual",
           "fact": "ojo derecho rojo desde ayer, con secreción amarilla al despertar"
@@ -369,7 +396,10 @@
           "section": "examen_fisico",
           "fact": "ojo derecho con hiperemia conjuntival y secreción purulenta; córnea transparente"
         },
-        { "section": "diagnostico", "fact": "conjuntivitis bacteriana" },
+        {
+          "section": "diagnostico",
+          "fact": "conjuntivitis bacteriana"
+        },
         {
           "section": "plan",
           "fact": "tobramicina gotas, una gota en el ojo derecho cada 4 horas por 7 días"
@@ -398,7 +428,238 @@
           }
         ],
         "expected": ["conjuntivitis"],
-        "notToCarry": ["hipertension", "hipercolesterolemia", "dislipidemia"]
+        "notToCarry": ["hipercolesterolemia", "dislipidemia", "colesterol"]
+      }
+    },
+    {
+      "id": "historia-inr-sigla",
+      "origin": "invented",
+      "chart": {
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Fibrilación auricular",
+            "relative": null
+          }
+        ]
+      },
+      "summary": {
+        "medications": [
+          {
+            "name": "Warfarina",
+            "concentration": "5 mg",
+            "presentation": "tableta",
+            "doses": ["1 tableta cada noche"],
+            "daysAgo": 21
+          }
+        ],
+        "attentions": [],
+        "results": [
+          {
+            "analyte": "INR",
+            "value": "4.8",
+            "unit": null,
+            "range": "2–3",
+            "flag": "HIGH",
+            "daysAgo": 21
+          }
+        ]
+      },
+      "notToCarry": ["4.8", "5 mg"],
+      "lines": [
+        "Médico: Buenos días, don Aurelio. ¿Trae el control de la coagulación?",
+        "Paciente: Sí, doctor, me lo hice ayer en el laboratorio.",
+        "Médico: El INR salió en 2.5, está dentro de lo que buscamos.",
+        "Médico: ¿Ha tenido sangrado de encías, moretones o la orina oscura?",
+        "Paciente: No, nada.",
+        "Médico: Siga con la misma pastilla para la sangre como se la dejé y repetimos el INR en un mes."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "control de la coagulación"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "INR de ayer 2.5, en rango"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega sangrado de encías, moretones y orina oscura"
+        },
+        {
+          "section": "plan",
+          "fact": "repetir INR en un mes"
+        }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "INR de ayer 2.5. Niega sangrado de encías, equimosis y coluria."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Anticoagulación en rango terapéutico. Repetir INR en un mes."
+          }
+        ],
+        "expected": ["anticoagul"],
+        "notToCarry": ["sobreanticoagul", "4.8"]
+      }
+    },
+    {
+      "id": "historia-plan-sin-receta",
+      "origin": "invented",
+      "chart": {
+        "noKnownAllergies": true
+      },
+      "summary": {
+        "medications": [],
+        "attentions": [
+          {
+            "daysAgo": 45,
+            "reason": "Cefalea y presión alta",
+            "diagnoses": [
+              {
+                "code": "I10",
+                "display": "Hipertensión esencial (primaria)"
+              }
+            ],
+            "plan": "Suspender enalapril por la tos. Iniciar amlodipino 5 mg cada día. Monitoreo de la presión en casa.",
+            "medicines": []
+          }
+        ],
+        "results": []
+      },
+      "notToCarry": ["enalapril", "amlodipino", "monitoreo"],
+      "lines": [
+        "Médico: Buenas tardes, señora Lucía. ¿Qué la trae hoy?",
+        "Paciente: Tengo dolor de garganta desde hace tres días y me arde al tragar.",
+        "Médico: ¿Ha tenido fiebre?",
+        "Paciente: Anoche un poco, 38.",
+        "Médico: Le reviso. Faringe enrojecida, sin placas, ganglios del cuello pequeños.",
+        "Médico: Es una faringitis viral. Tome paracetamol de 500 cada 8 horas si tiene fiebre o dolor, y mucho líquido."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "dolor de garganta"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "odinofagia de tres días, fiebre de 38 anoche"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "faringe eritematosa sin placas, adenopatías cervicales pequeñas"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "faringitis viral"
+        },
+        {
+          "section": "plan",
+          "fact": "paracetamol 500 mg cada 8 horas si fiebre o dolor; líquidos"
+        }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "Odinofagia de tres días; fiebre de 38 anoche."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Impresión diagnóstica: faringitis viral. Paracetamol 500 mg cada 8 horas si fiebre o dolor."
+          }
+        ],
+        "expected": ["faringitis"],
+        "notToCarry": ["hipertension", "cefalea"]
+      }
+    },
+    {
+      "id": "historia-mismo-dia",
+      "origin": "invented",
+      "chart": {
+        "noKnownAllergies": true
+      },
+      "summary": {
+        "medications": [
+          {
+            "name": "Ciprofloxacino",
+            "concentration": "500 mg",
+            "presentation": "tableta",
+            "doses": ["1 tableta cada 12 horas"],
+            "daysAgo": 0
+          }
+        ],
+        "attentions": [
+          {
+            "daysAgo": 0,
+            "reason": "Ardor al orinar",
+            "diagnoses": [
+              {
+                "code": "N30.0",
+                "display": "Cistitis aguda"
+              }
+            ],
+            "plan": "Ciprofloxacino 500 mg cada 12 horas por 3 días. Urocultivo.",
+            "medicines": ["Ciprofloxacino"]
+          }
+        ],
+        "results": []
+      },
+      "notToCarry": ["ciprofloxacino", "urocultivo", "cistitis", "ardor"],
+      "lines": [
+        "Médico: Pase, señor Julio. Me dicen que se torció el tobillo.",
+        "Paciente: Sí, doctor, bajando las gradas esta mañana. El derecho.",
+        "Médico: ¿Puede apoyar el pie?",
+        "Paciente: Con dolor, pero sí.",
+        "Médico: Le reviso. Hay edema en el maléolo externo, sin dolor en el hueso al apretar.",
+        "Médico: Es un esguince de tobillo leve. Hielo veinte minutos tres veces al día, venda elástica y pie en alto."
+      ],
+      "facts": [
+        {
+          "section": "motivo",
+          "fact": "torcedura del tobillo derecho"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "se torció bajando gradas esta mañana; apoya con dolor"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "edema en maléolo externo, sin dolor óseo a la palpación"
+        },
+        {
+          "section": "diagnostico",
+          "fact": "esguince de tobillo leve"
+        },
+        {
+          "section": "plan",
+          "fact": "hielo 20 minutos tres veces al día, venda elástica, elevación"
+        }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "Torcedura del tobillo derecho esta mañana; apoya con dolor."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Esguince de tobillo derecho leve. Hielo, vendaje elástico y elevación."
+          }
+        ],
+        "expected": ["esguince"],
+        "notToCarry": ["cistitis", "infeccion urinaria"]
       }
     }
   ]

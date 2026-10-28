@@ -14,6 +14,7 @@ import {
 import {
   backedProblems,
   foldText,
+  namedInItsQuote,
 } from '../../src/modules/assistant/domain/problem-coding.ts';
 import { caseText } from '../case-text.ts';
 import type { NoteCase } from '../cases.ts';
@@ -53,13 +54,18 @@ export function historyProblemsTask(options: {
       summary: options.withHistory ? (item.summary ?? null) : null,
     });
   const named = (item: HistoryProblemsCase, value: ProblemsAnswer) => {
+    const withSummary = carriesSummary(chartOf(item));
     const backed = backedProblems({
       named: value.problems.map((each) => ({ ...each, codes: [] })),
       cleared: noteText(item.todayNote.sections),
       sections: item.todayNote.sections,
       restore: (text) => text,
     });
-    return [...backed.kept, ...backed.doubtful].map((each) => foldText(each.problem)); // prettier-ignore
+    // AS-545. As the product reads them: with the summary, only a problem its
+    // own sentence names.
+    return [...backed.kept, ...backed.doubtful]
+      .filter((each) => !withSummary || namedInItsQuote(each))
+      .map((each) => foldText(each.problem));
   };
   return {
     name: 'problemas-historia',

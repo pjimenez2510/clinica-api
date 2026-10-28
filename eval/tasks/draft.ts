@@ -121,7 +121,9 @@ export function draftTask(
         : [];
     // AS-547. What only the summary says, worded as the product words it,
     // so the carry-over is counted alike whether it was sent or not.
-    const summary = item.summary ? chartFacts({ ...EMPTY_CHART, summary: item.summary }) : []; // prettier-ignore
+    // What the base chart already says is no carry-over: it goes in both arms.
+    const baseTerms = new Set(chartFacts(base).flatMap((fact) => fact.terms));
+    const summary = (item.summary ? chartFacts({ ...EMPTY_CHART, summary: item.summary }) : []).map((fact) => ({ ...fact, terms: fact.terms.filter((term) => !baseTerms.has(term)) })); // prettier-ignore
     return { said, corrected, conversation: conversationOf(heard), chart, summary }; // prettier-ignore
   };
   const charted = options.withChart === true || options.history !== undefined;

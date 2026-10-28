@@ -56,7 +56,7 @@ describe('cases of the harness', () => {
     const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // prettier-ignore
     const { cases } = loadInventedCases().noteHistory;
 
-    expect(cases.length).toBeGreaterThanOrEqual(4);
+    expect(cases.length).toBeGreaterThanOrEqual(7);
     for (const each of cases) {
       expect(each.summary).toBeDefined();
       const said = fold(each.lines.join(' '));
@@ -64,6 +64,10 @@ describe('cases of the harness', () => {
       // Positive control: what the note raises is in it.
       expect(each.todayNote!.expected.every((word) => written.includes(fold(word)))).toBe(true); // prettier-ignore
       expect(each.notToCarry!.filter((word) => said.includes(fold(word)))).toEqual([]); // prettier-ignore
+      // Nor in the base chart, which goes in both arms: it would not be the summary's.
+      const charted = fold(JSON.stringify(each.chart ?? {}));
+      expect(each.notToCarry!.filter((word) => charted.includes(fold(word)))).toEqual([]); // prettier-ignore
+      expect(each.todayNote!.notToCarry.filter((word) => charted.includes(fold(word)))).toEqual([]); // prettier-ignore
       expect(each.todayNote!.notToCarry.filter((word) => written.includes(fold(word)))).toEqual([]); // prettier-ignore
     }
   });

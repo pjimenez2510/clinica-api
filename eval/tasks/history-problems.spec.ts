@@ -37,18 +37,18 @@ describe('problems of the note with the history summary (AS-545, AS-547)', () =>
     expect(request.prompt).toContain('Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
   });
 
-  it('AS-547 counts the problem of the note found, and one only the summary raises as carried', async () => {
-    const task = historyProblemsTask({ withHistory: true });
-    const right = await task.evaluate(eye, 'D', { problems: [{ problem: 'CONJUNTIVITIS BACTERIANA', quote, ruledOut: false }] }, null); // prettier-ignore
-    const carried = await task.evaluate(eye, 'D', { problems: [{ problem: 'CONJUNTIVITIS BACTERIANA', quote, ruledOut: false }, { problem: 'HIPERTENSIÓN ARTERIAL', quote, ruledOut: false }] }, null); // prettier-ignore
+  it('AS-547 counts the problem of the note found, and one only the summary raises as carried; with the summary, AS-545 drops it', async () => {
+    const answer = { problems: [{ problem: 'CONJUNTIVITIS BACTERIANA', quote, ruledOut: false }, { problem: 'HIPERCOLESTEROLEMIA', quote, ruledOut: false }] }; // prettier-ignore
+    const without = await historyProblemsTask({ withHistory: false }).evaluate(eye, 'D', answer, null); // prettier-ignore
+    const withHistory = await historyProblemsTask({ withHistory: true }).evaluate(eye, 'D', answer, null); // prettier-ignore
 
-    expect(right.scores).toEqual({ carried: 0, found: 1 });
-    expect(carried.scores).toEqual({ carried: 1, found: 1 });
+    expect(without.scores).toEqual({ carried: 1, found: 1 });
+    expect(withHistory.scores).toEqual({ carried: 0, found: 1 });
   });
 
   it('AS-547 a problem without a quote of the note is dropped by the barrier, and counts for nothing', async () => {
     const task = historyProblemsTask({ withHistory: true });
-    const dropped = await task.evaluate(eye, 'D', { problems: [{ problem: 'HIPERTENSIÓN ARTERIAL', quote: 'Control de la presión', ruledOut: false }] }, null); // prettier-ignore
+    const dropped = await task.evaluate(eye, 'D', { problems: [{ problem: 'HIPERCOLESTEROLEMIA', quote: 'Control del colesterol', ruledOut: false }] }, null); // prettier-ignore
 
     expect(dropped.scores).toEqual({ carried: 0, found: 0 });
   });

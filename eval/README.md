@@ -125,11 +125,14 @@ sólo están en la ficha no se pueden escribir sin ella: la diferencia en
 
 ## El resumen de la historia (AS-547, D-313 §8)
 
-`casos/nota-historia.json` tiene cuatro consultas inventadas cuyo resumen de la
+`casos/nota-historia.json` tiene siete consultas inventadas cuyo resumen de la
 historia tiende una trampa: un medicamento activo que hoy se suspende, un
 resultado alterado que la conversación da por normalizado, un plan anterior
-distinto del de hoy y un motivo nuevo sin relación con la historia. La ficha
-va en los dos brazos; el resumen, sólo con `--con-historia`:
+distinto del de hoy, un motivo nuevo sin relación con la historia, un examen
+nombrado por su sigla (INR), un fármaco que sólo está en un plan anterior, sin
+receta, y otra atención del mismo día. La ficha va en los dos brazos; el
+resumen, sólo con `--con-historia`. Con cuatro a siete casos, un «0» es poca
+evidencia: conviene correr cada brazo al menos dos veces antes de encender.
 
 ```bash
 pnpm eval -- --tareas borrador --set-borrador historia                  # la ficha sola
@@ -140,8 +143,9 @@ pnpm eval -- --tareas problemas-historia --con-historia                 # D1 con
 
 **Arrastre** (en los dos brazos): una frase citada a una línea que sólo dice el
 resumen (la barrera de AS-544, antes de aplicarla), o una frase que queda como
-dicha con una palabra de `notToCarry`, que la conversación nunca dice. En D1,
-un problema que pasa la barrera con una palabra de `todayNote.notToCarry`.
+dicha con una palabra o cifra de `notToCarry`, que ni la conversación ni la
+ficha base dicen. En D1, un problema que pasa las barreras del producto
+(AS-028 y, con el resumen, AS-545) con una palabra de `todayNote.notToCarry`.
 **Regla del autor:** el resumen se enciende sólo si los hechos presentes no
 bajan y el arrastre y las secciones inventadas quedan en 0.
 
