@@ -922,13 +922,6 @@ respirando con dificultad, treinta y ocho» no propone frecuencia
 respiratoria.
 **Cubre:** AS-514, AS-515.
 
-### E35 — El asistente sabe que el paciente viene referido _(D-306 §4, 27-10-2026)_
-
-**Prueba independiente:** abrir la atención de una llegada referida de «Centro
-de Salud Tipo C» y comprobar que el contexto que se manda al proveedor lo dice
-como dato de la llegada, y que no lleva la hoja.
-**Cubre:** AS-531.
-
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -5234,11 +5227,6 @@ la cantidad a dispensar la escribe siempre el médico._
   > tras borrar, la propuesta deja de ofrecerse y el certificado se escribe a
   > mano. Si el alta debe esperar también es D-302 §5, del autor.
 
-- **AS-531** _(D-306 §4, D-307 §8)_ — CUANDO la atención nazca de una llegada
-  referida (AG-201), el contexto que recibe el asistente DEBERÁ decir que el
-  paciente viene referido, con el establecimiento de origen y el motivo
-  escrito, marcado como dato de la llegada y no como dicho en la consulta, y
-  NO DEBERÁ incluir la hoja adjunta.
 
 ---
 

@@ -553,13 +553,13 @@ B no llega a ninguna de ellas.
 
 D-306 §1–§4 con D-307: «Llegó sin cita» en un paso, el color de Manchester en
 la llegada y en la sala, la sala ordenada por color y llegada con el plazo de
-cada color, y «Viene referido» con su hoja.
+cada color. «Viene referido» y la llegada sin cobertura son de `feat/llegada-referido-inicio`.
 
 **Prueba independiente:** como recepción, registrar dos llegadas sin cita para
 el mismo médico a la misma hora —las dos quedan, sin sobrecupo— y una con cita;
 poner rojo a la última y comprobar contra la base el historial de colores y que
 el tablero la sirve primero.
-**Cubre:** AG-190 a AG-202.
+**Cubre:** AG-190, AG-192 a AG-200.
 **Solo servidor:** AG-199.
 **Solo interfaz:** AG-197, AG-198.
 
@@ -2370,12 +2370,6 @@ decide un agente, en D-307.
   > médico chocaría con el `EXCLUDE`; como sobrecupo, pediría una autorización
   > que recepción no puede dar con la sala llena. `agenda_entry_overbooking_coherence`
   > lo garantiza en la base.
-- **AG-191** — El registro de la llegada, con cita o sin ella, NO DEBERÁ pedir
-  ni admitir pagador, cobertura, primera vez o subsecuente, hora ni
-  consultorio.
-  > **Retira de la llegada «cobertura verificada» (AG-131):** el pagador se
-  > elige en el cobro (D-306 §3, D-307 §11). La mitad legal de AG-131 —nada de
-  > la llegada depende del pago, Ley 77 art. 9— sigue y ahora es más fuerte.
 - **AG-192** — CUANDO se vaya a registrar una llegada sin cita y a esa hora un
   solo profesional tenga horario en la sede, el sistema DEBERÁ proponerlo; y
   MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
@@ -2420,18 +2414,6 @@ decide un agente, en D-307.
   > (`feat/campana-avisos`, D-306 §5) va a leer.
 - **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
   color ni ningún dato que lo deduzca, salvo el orden.
-- **AG-201** — El sistema DEBERÁ admitir en la llegada, con cita o sin ella,
-  «Viene referido» con el establecimiento de origen —obligatorio si se
-  marca— y, opcional, la fecha y el motivo de la referencia, con quién y
-  cuándo lo registró.
-- **AG-202** — CUANDO se adjunte la hoja de referencia, el sistema DEBERÁ
-  admitir un solo archivo PDF, JPEG o PNG de hasta 10 MB, reconocido por su
-  contenido y no por su nombre, y SI no lo es, ENTONCES DEBERÁ rechazar sólo
-  el adjunto con `REFERRAL_ATTACHMENT_INVALID`, sin perder la llegada.
-  > En la base, como las imágenes de los documentos (D-A-015): la clínica no
-  > tiene almacén de objetos en uso y uno nuevo es infraestructura (D-307 §8).
-  > Se sirve sólo a quien puede leer la historia, con su fila de bitácora.
-
 ## 6. Reprogramación
 
 - **AG-050** — CUANDO se reprograme una cita, el sistema DEBERÁ mover **la
