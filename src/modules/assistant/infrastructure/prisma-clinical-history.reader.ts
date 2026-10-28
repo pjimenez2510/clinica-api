@@ -13,6 +13,10 @@ import type {
   HistoryVisit,
   PrescribedLine,
 } from '../domain/clinical-history';
+import {
+  DIAGNOSES_PER_ATTENTION,
+  type SummaryAttention,
+} from '../domain/history-summary';
 
 /**
  * AS-200 to AS-207 over PostgreSQL.
@@ -258,6 +262,47 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
     }));
   }
 
+  async summaryAttentions(
+    query: ClinicalHistoryQuery,
+    limit: number,
+  ): Promise<Omit<SummaryAttention, 'medicines'>[]> {
+    const rows = await this.prisma.encounter.findMany({
+      where: attentionWhere(query),
+      select: {
+        id: true,
+        startedAt: true,
+        vitals: { select: { presentingComplaint: true } },
+        // AS-539. The current version of the 002: signed or not is what the
+        // summary needs; an amendment is signed when written (AS-467).
+        notes: {
+          where: { formCode: '002' },
+          orderBy: [{ version: 'desc' }],
+          take: 1,
+          select: { content: true, status: true },
+        },
+        diagnoses: {
+          select: { cie10Code: true, cie10Display: true },
+          orderBy: [{ rank: 'asc' }],
+          take: DIAGNOSES_PER_ATTENTION,
+        },
+      },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      encounterId: row.id,
+      startedAt: row.startedAt,
+      reason:
+        noteReason(row.notes[0]) ?? row.vitals?.presentingComplaint ?? null,
+      diagnoses: row.diagnoses.map((diagnosis) => ({
+        code: diagnosis.cie10Code,
+        display: diagnosis.cie10Display,
+      })),
+      plan: notePlan(row.notes[0]),
+      noteSigned: row.notes[0]?.status === 'SIGNED',
+    }));
+  }
+
   async countVisits(query: ClinicalHistoryQuery): Promise<number> {
     return this.prisma.encounter.count({ where: attentionWhere(query) });
   }
@@ -279,4 +324,13 @@ function noteReason(
   if (!note || note.status === 'ENTERED_IN_ERROR') return null;
   const reason = (note.content as { motivoConsulta?: unknown } | null)?.motivoConsulta; // prettier-ignore
   return typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : null; // prettier-ignore
+}
+
+/** AS-539. The `planTratamiento` of the current note, or null when blank or retracted. */
+function notePlan(
+  note: { content: unknown; status: string } | undefined,
+): string | null {
+  if (!note || note.status === 'ENTERED_IN_ERROR') return null;
+  const plan = (note.content as { planTratamiento?: unknown } | null)?.planTratamiento; // prettier-ignore
+  return typeof plan === 'string' && plan.trim() !== '' ? plan.trim() : null;
 }
