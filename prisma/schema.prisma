@@ -218,6 +218,9 @@ model User {
   documentTemplatesPublished     DocumentTemplate[]     @relation("DocumentTemplatePublisher")
   documentImagesUploaded         DocumentImage[]        @relation("DocumentImageUploader")
 
+  /// AV-002. The notices of the bell this account has read.
+  noticesRead NoticeRead[]
+
   /// ORD-062. The critical-value notices this account recorded having given.
   criticalNoticesGiven    CriticalResultNotice[] @relation("CriticalNoticeGiver")
   criticalNoticesEdited   CriticalResultNotice[] @relation("CriticalNoticeEditor")
@@ -6832,4 +6835,18 @@ model EvaluationReview {
 
   @@id([caseId, reviewerUserId])
   @@map("evaluation_review")
+}
+
+/// AV-002, AV-003, D-311 §1. «This person saw this notice of the bell.»
+/// The notices are computed from the state; only the reading is kept, so the
+/// counter goes out and stays out. `notice_read_key_shape` (CHECK) admits only
+/// the vocabulary of the `notices` SPEC: no free text travels in a key.
+model NoticeRead {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "notice_read_user_fk")
+  noticeKey String   @map("notice_key") @db.VarChar(80)
+  readAt    DateTime @map("read_at") @db.Timestamptz(6)
+
+  @@id([userId, noticeKey], map: "notice_read_pkey")
+  @@map("notice_read")
 }
