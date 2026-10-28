@@ -299,8 +299,9 @@ export interface EncounterCodingCorrection extends CorrectionAuthority {
 
 /** EN-187, EN-215. The attention's coding as it stands after a correction. */
 export interface EncounterCodingView {
-  careModality: CareModality;
-  visitSequence: VisitSequence;
+  /** EN-313. `null` while nobody confirmed it on a live attention. */
+  careModality: CareModality | null;
+  visitSequence: VisitSequence | null;
   carePlace: CarePlace;
   medicoDelBarrio: boolean;
 }

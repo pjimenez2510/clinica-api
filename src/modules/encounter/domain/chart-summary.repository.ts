@@ -83,9 +83,10 @@ export interface PreviousEncounterSummary {
   siteId: string;
   startedAt: Date;
   status: EncounterStatus;
-  careModality: CareModality;
+  /** EN-313. `null` on a previous attention still open or interrupted unclassified. */
+  careModality: CareModality | null;
   careSetting: CareSetting;
-  visitSequence: VisitSequence;
+  visitSequence: VisitSequence | null;
   dischargeCondition: DischargeCondition | null;
   /**
    * EN-159. The diagnoses, principal first.

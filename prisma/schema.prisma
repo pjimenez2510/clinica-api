@@ -2761,7 +2761,11 @@ model Encounter {
   /// timestamp it replaces.
   status EncounterStatus @default(OPEN)
 
-  careModality CareModality
+  /// EN-313 (D-306 §3, D-307 §10). Prevention or morbidity: `null` until the
+  /// doctor confirms it — at the signature that discharges, or before with
+  /// `PATCH /encounters/:id` (EN-215). `encounter_discharge_is_classified`
+  /// (manual migration) demands it on DISCHARGED and COMPLETED.
+  careModality CareModality?
   /// DERIVED from `carePlace` by `trg_encounter_care_setting_from_place`
   /// (1 → INTRAMURAL, any other → EXTRAMURAL): never written by the API.
   careSetting  CareSetting  @default(INTRAMURAL)
@@ -2777,7 +2781,9 @@ model Encounter {
 
   /// First-time vs subsequent AT THIS ESTABLISHMENT. Per-diagnosis
   /// first/subsequent is a different field on `encounter_diagnosis`.
-  visitSequence VisitSequence
+  /// EN-313: `null` until confirmed, like `careModality`, and held on
+  /// discharge by `encounter_discharge_is_classified`.
+  visitSequence VisitSequence?
 
   /// RDACAA reports the age the patient HAD on the day of care. Computed once
   /// by a BEFORE INSERT trigger and frozen: derive it on the fly and

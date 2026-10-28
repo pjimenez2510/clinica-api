@@ -881,6 +881,16 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
         return toCodingView(current);
       }
 
+      // EN-313. Stating an empty classification for the first time is not a
+      // correction: the trigger does not fire for it, and no stamp says that
+      // somebody corrected the attention. Changing a stated value, the place
+      // or the strategy is (EN-215).
+      const corrects =
+        ('careModality' in changes && current.careModality !== null) ||
+        ('visitSequence' in changes && current.visitSequence !== null) ||
+        'carePlace' in changes ||
+        'medicoDelBarrio' in changes;
+
       // EN-210. `trg_encounter_record_version` keeps the previous attention
       // and refuses a correction whose stamp did not move.
       return toCodingView(
@@ -888,8 +898,12 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
           where: { id: correction.encounterId },
           data: {
             ...changes,
-            correctedById: correction.editedById,
-            correctedAt: stampAfter(current.correctedAt, now),
+            ...(corrects
+              ? {
+                  correctedById: correction.editedById,
+                  correctedAt: stampAfter(current.correctedAt, now),
+                }
+              : {}),
           },
           select: CODING_SELECT,
         }),
@@ -1723,8 +1737,8 @@ const CODING_SELECT = {
 } as const;
 
 function toCodingView(row: {
-  careModality: CareModality;
-  visitSequence: VisitSequence;
+  careModality: CareModality | null;
+  visitSequence: VisitSequence | null;
   carePlace: number;
   medicoDelBarrio: boolean;
 }): EncounterCodingView {

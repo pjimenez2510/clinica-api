@@ -306,14 +306,20 @@ export const encounterSchema = z.object({
   /** EN-126. Present exactly on the four states that ended the act. */
   endedAt: z.iso.datetime().nullable(),
   status: ENCOUNTER_STATUS,
-  careModality: CARE_MODALITY,
+  /**
+   * EN-313. `null` until the doctor confirms it (at the signature that
+   * discharges, or with `PATCH /encounters/:id`); never `null` once
+   * DISCHARGED or COMPLETED.
+   */
+  careModality: CARE_MODALITY.nullable(),
   /** Derived from `carePlace` by the database: 1 is INTRAMURAL. */
   careSetting: CARE_SETTING,
   /** EN-012. The RDACAA «lugar de atención» code. */
   carePlace: CARE_PLACE,
   /** EN-013. The MSP «Médico del Barrio» strategy. */
   medicoDelBarrio: z.boolean(),
-  visitSequence: VISIT_SEQUENCE,
+  /** EN-007, EN-313. `null` until confirmed, like `careModality`. */
+  visitSequence: VISIT_SEQUENCE.nullable(),
   /**
    * EN-008, REQ-027, REQ-160. The age the patient HAD that day, in the three
    * units the RDACAA classifies by, written once by
