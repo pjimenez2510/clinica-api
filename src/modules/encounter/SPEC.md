@@ -1830,10 +1830,15 @@ requisitos que cambian.
   > pide no hay versiones, igual que no hay toma (EN-121). Cada versión se lee
   > con el MISMO mapeo que la toma vigente, para que una cifra sustituida y la
   > que la sustituyó no se puedan pintar distinto.
-- **EN-305** — El sistema DEBERÁ permitir marcar una versión archivada
-  (`record_version`) como **corrección de prueba**, con quién la marcó, cuándo
-  y un motivo no vacío, sin modificar ni borrar la versión. Una marca NO
-  DEBERÁ modificarse ni borrarse, y una versión NO DEBERÁ tener más de una.
+- **EN-305** — El sistema DEBERÁ permitir marcar una versión archivada de los
+  signos de una atención (`record_version` de `encounter_vitals`) como
+  **corrección de prueba**, con quién la marcó, cuándo y un motivo con texto,
+  sin modificar ni borrar la versión. La marca califica la corrección que
+  **sustituyó** esa versión (de la versión n a la n+1). Una marca NO DEBERÁ
+  modificarse ni borrarse, una versión NO DEBERÁ tener más de una, y la base
+  NO DEBERÁ admitir la marca sobre otro recurso. La orden que la pone NO
+  DEBERÁ marcar pasos de una misma toma que no sean seguidos o que no vuelvan
+  a los valores de los que partió el primero.
   > D-306 §8. El autor probó los colores de los signos (D-305) corrigiendo el
   > peso cinco veces en la atención que acababa de evaluar con una doctora, y
   > esas correcciones no son parte de la evaluación. La versión es la historia
@@ -1843,6 +1848,11 @@ requisitos que cambian.
   > `pnpm evaluacion:marcar-prueba`, que enseña antes las filas y solo escribe
   > con `--aplicar`, tras un respaldo. Es una herramienta del autor para su
   > base de evaluación, no una función de la clínica.
+  >
+  > Marcar solo la ida (59,9 → 90) dejaría la vuelta (90 → 59,9) como
+  > corrección real, y al revés. Por eso la orden exige el tramo entero (lo
+  > vio la revisión clínica de la rama). Quién puede marcar, si queda en la
+  > bitácora y si la marca se limita a una base de evaluación están en D-310.
 - **EN-306** — CUANDO una versión de los signos de una atención esté marcada
   como corrección de prueba (EN-305), el sistema DEBERÁ devolverla en
   `GET /encounters/:id/vitals/versions` con su marca (quién, cuándo, motivo),

@@ -891,7 +891,17 @@ pantalla sólo lo pide (PD-057).
   repetir el nombre del paciente y la fecha, y llevar el recuadro «Firma y
   sello del profesional» con su número de registro ACESS (art. 5.e.iv y v). SI
   las indicaciones no caben en una página, ENTONCES cada página que sigue
-  DEBERÁ repetir «(continuación)», el nombre del paciente y la fecha.
+  DEBERÁ repetir «(continuación)», el nombre del paciente y la fecha. Las
+  páginas de la hoja de indicaciones DEBERÁN titularse «INDICACIONES PARA EL
+  PACIENTE», con la referencia de su receta y «no válida para dispensar», y
+  NO DEBERÁN llevar el código de verificación ni el QR de la receta. La hoja
+  DEBERÁ decir cómo se firmó, como la receta (PR-036).
+
+  > **Cabecera propia, sin verificación (revisión clínica de la rama,
+  > 28-10-2026; D-310 §1, pendiente del autor).** Con la cabecera de la receta
+  > y su QR, la hoja 2 que se lleva el paciente se puede dispensar en otra
+  > farmacia mientras la primera se queda con la hoja 1. Mientras el autor no
+  > decida, va con la recomendación.
 
   > **Enmendado por D-306 §7 (27-10-2026).** Antes era una banda desprendible
   > al pie, con la línea de corte a 70 mm del borde. Con indicaciones largas, la
