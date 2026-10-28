@@ -74,6 +74,12 @@ interface NoticeList {
   queueReadKeys: string[];
 }
 
+/** RFC 9457, as `problem-details.filter.ts` writes it. */
+interface Problem {
+  code: string;
+  errors?: { field: string; code: string; message: string }[];
+}
+
 interface SignedIn {
   token: string;
   email: string;
@@ -142,11 +148,12 @@ describe('notices: la campana de avisos, servidor V1', () => {
 
   /**
    * A person with a password, a practitioner profile linked to every site
-   * given and ONE grant of `roleCode` per site, signed in through the API.
+   * given and ONE grant of `roleCode` per site — `null` is a clinic-wide
+   * grant —, signed in through the API.
    */
   async function signIn(
     roleCode: string,
-    siteIds: string[],
+    siteIds: (string | null)[],
   ): Promise<SignedIn> {
     sequence += 1;
     const email = `campana-${sequence}@clinica.ec`;
@@ -171,7 +178,7 @@ describe('notices: la campana de avisos, servidor V1', () => {
     });
     const grantIds: string[] = [];
     for (const siteId of siteIds) {
-      await linkPractitionerToSite(prisma, practitioner.id, siteId);
+      if (siteId) await linkPractitionerToSite(prisma, practitioner.id, siteId);
       const grant = await prisma.userRoleGrant.create({
         data: { userId: user.id, roleId: role.id, siteId },
       });
@@ -277,7 +284,7 @@ describe('notices: la campana de avisos, servidor V1', () => {
   }
 
   describe('AV-003 la forma de la clave', () => {
-    it('AV-003 the database refuses a key outside the vocabulary (notice_read_key_shape) and admits note:<uuid> and ready:<uuid>:<ms>', async () => {
+    it('AV-003 the database refuses a key outside the vocabulary of its class (notice_read_key_shape) and admits note:<uuid>, ready:<uuid>:<ms> and critical:<uuid>:<n>', async () => {
       const user = await createUser(prisma);
       const subject = randomUUID();
       const store = (noticeKey: string) =>
@@ -288,9 +295,10 @@ describe('notices: la campana de avisos, servidor V1', () => {
       // CONTROL POSITIVO: the two shapes of the vocabulary go in.
       await store(`note:${subject}`);
       await store(`ready:${subject}:${NOW.getTime()}`);
+      await store(`critical:${subject}:42`);
       await expect(
         prisma.noticeRead.count({ where: { userId: user.id } }),
-      ).resolves.toBe(2);
+      ).resolves.toBe(3);
 
       for (const outside of [
         'texto libre del paciente',
@@ -301,6 +309,12 @@ describe('notices: la campana de avisos, servidor V1', () => {
         `ready:${subject}:hace-un-rato`,
         `ready:${subject}:${'9'.repeat(16)}`,
         `ready:${subject}:`,
+        // AV-003. Per class: a recurring fact carries its number, a lasting
+        // one does not.
+        `critical:${subject}`,
+        `ready:${subject}`,
+        `note:${subject}:1`,
+        `order:${subject}:${NOW.getTime()}`,
       ]) {
         await expect(store(outside), outside).rejects.toThrow(
           /notice_read_key_shape/,
@@ -308,7 +322,7 @@ describe('notices: la campana de avisos, servidor V1', () => {
       }
       await expect(
         prisma.noticeRead.count({ where: { userId: user.id } }),
-      ).resolves.toBe(2);
+      ).resolves.toBe(3);
     });
 
     it('AV-003 POST /notices/read refuses the whole request when one key is not a key or more than 100 arrive, and stores nothing', async () => {
@@ -321,21 +335,44 @@ describe('notices: la campana de avisos, servidor V1', () => {
       await markRead(doctor.token, [`note:${randomUUID()}`]).expect(204);
       await expect(rows()).resolves.toBe(1);
 
-      // One bad key sinks the valid one beside it.
-      await markRead(doctor.token, [
+      // One bad key sinks the valid one beside it. 422, as every validation
+      // of a body in this API (`problem-details.filter.ts`), naming the key.
+      const badKey = await markRead(doctor.token, [
         `note:${randomUUID()}`,
         'nota del paciente: dolor torácico',
-      ]).expect(400);
+      ]).expect(422);
+      expect(badKey.body as Problem).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'keys[1]', message: 'Aviso no reconocido' }],
+      });
+      await expect(rows()).resolves.toBe(1);
+
+      // A key of the vocabulary with the wrong shape for its class, too.
+      const wrongShape = await markRead(doctor.token, [
+        `critical:${randomUUID()}`,
+      ]).expect(422);
+      expect(wrongShape.body as Problem).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'keys[0]', message: 'Aviso no reconocido' }],
+      });
       await expect(rows()).resolves.toBe(1);
 
       // Nothing to mark is not a request either.
-      await markRead(doctor.token, []).expect(400);
+      const none = await markRead(doctor.token, []).expect(422);
+      expect(none.body as Problem).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'keys', message: 'Indique al menos un aviso' }],
+      });
       await expect(rows()).resolves.toBe(1);
 
       const keys = (count: number) =>
         Array.from({ length: count }, () => `order:${randomUUID()}`);
       // 101, every one well formed: refused whole.
-      await markRead(doctor.token, keys(101)).expect(400);
+      const tooMany = await markRead(doctor.token, keys(101)).expect(422);
+      expect(tooMany.body as Problem).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'keys', message: 'Hasta 100 avisos a la vez' }],
+      });
       await expect(rows()).resolves.toBe(1);
       // CONTROL POSITIVO of the limit: exactly 100 go in.
       await markRead(doctor.token, keys(100)).expect(204);
@@ -383,7 +420,7 @@ describe('notices: la campana de avisos, servidor V1', () => {
       const site = await createSite(prisma);
       const reader = await signIn('MEDICO', [site.id]);
       const colleague = await signIn('MEDICO', [site.id]);
-      const key = `critical:${randomUUID()}`;
+      const key = `critical:${randomUUID()}:7`;
 
       await markRead(reader.token, [key]).expect(204);
 
@@ -455,6 +492,8 @@ describe('notices: la campana de avisos, servidor V1', () => {
           encounterId: encounter.id,
           weightKg: 70,
           heightCm: 170,
+          // `encounter_vitals_height_needs_position`.
+          heightPosition: 'STANDING',
           systolicBp: 118,
           diastolicBp: 76,
           heartRate: 88,
@@ -562,6 +601,89 @@ describe('notices: la campana de avisos, servidor V1', () => {
       ).resolves.toMatchObject({ status: 'DRAFT' });
     });
 
+    it('AV-008 a draft note is told while its attention is on hold, and not once it was interrupted, when it can no longer be signed', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const { encounter } = await anAttention(site.id, doctor.practitionerId);
+      const note = await aDraftNote(encounter.id, doctor.practitionerId);
+
+      // CONTROL POSITIVO: on hold (EN-128) the draft can still be signed.
+      await prisma.encounter.update({
+        where: { id: encounter.id },
+        data: {
+          status: 'ON_HOLD',
+          holdReason: 'Fue al laboratorio',
+          heldById: doctor.userId,
+          heldAt: minutesFromNow(-10),
+        },
+      });
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([
+        `note:${note.id}`,
+      ]);
+
+      // Interrupted (EN-129): EN-169 freezes the draft, so nobody could ever
+      // act on its notice.
+      await prisma.encounter.update({
+        where: { id: encounter.id },
+        data: {
+          status: 'DISCONTINUED',
+          endedAt: NOW,
+          discontinuedReason: 'Se retiró sin ser atendido',
+          discontinuedOrigin: 'PATIENT',
+          discontinuedById: doctor.userId,
+          discontinuedAt: NOW,
+        },
+      });
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+      await expect(
+        prisma.clinicalNote.findUniqueOrThrow({ where: { id: note.id } }),
+      ).resolves.toMatchObject({ status: 'DRAFT' });
+    });
+
+    it('AV-008 a draft prescription of an interrupted attention is still told, since it can still be discarded', async () => {
+      const site = await createSite(prisma);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const { encounter } = await anAttention(site.id, doctor.practitionerId);
+      const prescription = await prisma.prescription.create({
+        data: {
+          encounterId: encounter.id,
+          siteId: site.id,
+          prescriberId: doctor.practitionerId,
+        },
+      });
+      // CONTROL POSITIVO: told while the attention is open.
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([
+        `prescription:${prescription.id}`,
+      ]);
+
+      await prisma.encounter.update({
+        where: { id: encounter.id },
+        data: {
+          status: 'DISCONTINUED',
+          endedAt: NOW,
+          discontinuedReason: 'Se retiró sin ser atendido',
+          discontinuedOrigin: 'PATIENT',
+          discontinuedById: doctor.userId,
+          discontinuedAt: NOW,
+        },
+      });
+
+      // PR-011 asks nothing of the attention: the draft is still discardable,
+      // so its notice still asks for that.
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([
+        `prescription:${prescription.id}`,
+      ]);
+      await prisma.prescription.update({
+        where: { id: prescription.id },
+        data: {
+          status: 'DISCARDED',
+          discardedAt: NOW,
+          discardedById: doctor.userId,
+        },
+      });
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+    });
+
     it('AV-008 serves the draft prescription to its prescriber until it is discarded', async () => {
       const site = await createSite(prisma, 'Sede Norte');
       const doctor = await signIn('MEDICO', [site.id]);
@@ -629,6 +751,25 @@ describe('notices: la campana de avisos, servidor V1', () => {
         `note:${noteHere.id}`,
       ]);
     });
+
+    it('AV-009 a clinic-wide grant serves the drafts of every site', async () => {
+      const norte = await createSite(prisma, 'Sede Norte');
+      const sur = await createSite(prisma, 'Sede Sur');
+      const doctor = await signIn('MEDICO', [null]);
+      const here = await anAttention(norte.id, doctor.practitionerId);
+      const there = await anAttention(sur.id, doctor.practitionerId);
+      const noteHere = await aDraftNote(here.encounter.id, doctor.practitionerId); // prettier-ignore
+      const noteThere = await aDraftNote(there.encounter.id, doctor.practitionerId); // prettier-ignore
+
+      const body = await noticesOf(doctor.token, norte.id);
+      expect(keysOf(body).sort()).toEqual(
+        [`note:${noteHere.id}`, `note:${noteThere.id}`].sort(),
+      );
+      // Each one says where it is.
+      expect(
+        body.notices.find((each) => each.key === `note:${noteThere.id}`),
+      ).toMatchObject({ siteId: sur.id, siteName: 'Sede Sur' });
+    });
   });
 
   describe('AV-005 la sede pedida', () => {
@@ -637,15 +778,19 @@ describe('notices: la campana de avisos, servidor V1', () => {
       const sur = await createSite(prisma);
       const doctor = await signIn('MEDICO', [norte.id]);
       // Something to tell at Sur, so a leak would show.
-      await aReadyAttention(sur.id, doctor);
+      const atSur = await aReadyAttention(sur.id, doctor);
 
       // CONTROL POSITIVO: the site in scope answers.
       await list(doctor.token, norte.id).expect(200);
 
       const refused = await list(doctor.token, sur.id).expect(403);
-      expect((refused.body as { code: string }).code).toBe('SITE_SCOPE_DENIED');
-      expect(refused.text).not.toContain('notices');
+      expect((refused.body as Problem).code).toBe('SITE_SCOPE_DENIED');
+      // Nothing of what is there: no patient, no attention, no appointment.
+      // (The site requested does travel back, in `instance`: it is the path.)
       expect(refused.text).not.toContain('Guamán');
+      expect(refused.text).not.toContain(atSur.encounter.id);
+      expect(refused.text).not.toContain(atSur.entry.id);
+      expect(refused.body).not.toHaveProperty('notices');
     });
 
     it('AV-005 asks for record:read: reception is refused at its own site, and without a session nobody gets in', async () => {
@@ -668,7 +813,8 @@ describe('notices: la campana de avisos, servidor V1', () => {
     it('AV-004 returns the read critical: and order: keys, and none of the other classes', async () => {
       const site = await createSite(prisma);
       const doctor = await signIn('MEDICO', [site.id]);
-      const critical = `critical:${randomUUID()}`;
+      // AV-004. `critical:<report>:<result>`: the result's id, not an instant.
+      const critical = `critical:${randomUUID()}:7`;
       const order = `order:${randomUUID()}`;
 
       await markRead(doctor.token, [
@@ -804,6 +950,91 @@ describe('notices: la campana de avisos, servidor V1', () => {
       await list(reception.token, site.id).expect(403);
       // Whoever set the colour already knows.
       expect((await noticesOf(nurse.token, site.id)).notices).toEqual([]);
+    });
+
+    it('AV-014 nursing of the site is told, and nursing of another site is not', async () => {
+      const norte = await createSite(prisma, 'Sede Norte');
+      const sur = await createSite(prisma, 'Sede Sur');
+      const setter = await signIn('MEDICO', [norte.id]);
+      // The real role: `nursing:write` and `record:read`, no `record:write`.
+      const nurse = await signIn('ENFERMERIA', [norte.id]);
+      const nurseElsewhere = await signIn('ENFERMERIA', [sur.id]);
+      const entry = await aWaitingPatient(norte.id, setter.userId);
+      const orangeAt = minutesFromNow(-10);
+      await colour(entry.id, 'ORANGE', setter.userId, orangeAt);
+
+      // CONTROL POSITIVO: nursing at the patient's site.
+      expect((await noticesOf(nurse.token, norte.id)).notices).toEqual([
+        expect.objectContaining({
+          key: `priority:${entry.id}:${orangeAt.getTime()}`,
+          noticeClass: 'priority',
+          triageLevel: 'ORANGE',
+          read: false,
+        }),
+      ]);
+      // Nursing of Sur, at her own site: nothing of Norte.
+      expect((await noticesOf(nurseElsewhere.token, sur.id)).notices).toEqual(
+        [],
+      );
+      // And Norte is not hers to ask for.
+      await list(nurseElsewhere.token, norte.id).expect(403);
+    });
+
+    it('AV-014 two colours at the same instant: the one in force is the one the appointment carries, and the key dates its raise', async () => {
+      const site = await createSite(prisma);
+      const first = await signIn('MEDICO', [site.id]);
+      const second = await signIn('MEDICO', [site.id]);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const entry = await aWaitingPatient(site.id, first.userId);
+      await colour(entry.id, 'RED', first.userId, minutesFromNow(-10));
+      // Lowered and raised again at ONE instant, by two people: the trigger
+      // refuses only an earlier instant, so both go in.
+      const tiedAt = minutesFromNow(-5);
+      await colour(entry.id, 'YELLOW', first.userId, tiedAt, 'Signos normales al repetir'); // prettier-ignore
+      await colour(entry.id, 'ORANGE', second.userId, tiedAt);
+
+      // CONTROL POSITIVO: the base chained them; orange is in force.
+      await expect(
+        prisma.agendaEntry.findUniqueOrThrow({ where: { id: entry.id } }),
+      ).resolves.toMatchObject({
+        triageLevel: 'ORANGE',
+        triageLevelAt: tiedAt,
+      });
+
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        expect.objectContaining({
+          key: `priority:${entry.id}:${tiedAt.getTime()}`,
+          triageLevel: 'ORANGE',
+          at: tiedAt.toISOString(),
+        }),
+      ]);
+      // Who gave the colour in force is the second, not the first.
+      expect((await noticesOf(second.token, site.id)).notices).toEqual([]);
+      expect(keysOf(await noticesOf(first.token, site.id))).toEqual([
+        `priority:${entry.id}:${tiedAt.getTime()}`,
+      ]);
+    });
+
+    it('D-315 §3 (pendiente) two setters: whoever raised to orange is told once a colleague turns it red, and the colleague is not — the behaviour today', async () => {
+      const site = await createSite(prisma);
+      const raiser = await signIn('MEDICO', [site.id]);
+      const changer = await signIn('MEDICO', [site.id]);
+      const entry = await aWaitingPatient(site.id, raiser.userId);
+      const orangeAt = minutesFromNow(-10);
+      const key = `priority:${entry.id}:${orangeAt.getTime()}`;
+      await colour(entry.id, 'ORANGE', raiser.userId, orangeAt);
+
+      // CONTROL POSITIVO: while the colour is hers, the raiser is not told
+      // and the colleague is.
+      expect((await noticesOf(raiser.token, site.id)).notices).toEqual([]);
+      expect(keysOf(await noticesOf(changer.token, site.id))).toEqual([key]);
+
+      await colour(entry.id, 'RED', changer.userId, minutesFromNow(-5));
+
+      // Only the CURRENT colour's author is spared: the raiser now is told of
+      // a patient she classified herself. Whether that is right is D-315 §3.
+      expect(keysOf(await noticesOf(raiser.token, site.id))).toEqual([key]);
+      expect((await noticesOf(changer.token, site.id)).notices).toEqual([]);
     });
 
     it('AV-015 orange to red keeps the key and its reading; lowering to yellow, or the patient going in, turns it off', async () => {
