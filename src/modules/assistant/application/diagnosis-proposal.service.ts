@@ -26,7 +26,12 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
-import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
+import {
+  carriesSummary,
+  chartFacts,
+  EMPTY_CHART,
+  exportResourceOf,
+} from '../domain/chart-context';
 import {
   backedProblems,
   baselineOf,
@@ -42,11 +47,14 @@ import {
   PROPOSED,
   earlierFirst,
   namedFirst,
+  namedInItsQuote,
   withoutSymptoms,
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { ChartContextService } from './chart-context.service';
 import { earlierDiagnoses } from './earlier-diagnoses';
+import { instructionsFor } from './history-summary.prompts';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { withChart } from './note-writer';
 import {
@@ -56,9 +64,7 @@ import {
   CODES_PURPOSE,
   codesAnswer,
   noteText,
-  PROBLEMS_INSTRUCTIONS,
   PROBLEMS_MAX_TOKENS,
-  PROBLEMS_PROMPT_VERSION,
   PROBLEMS_PURPOSE,
   problemLine,
   problemsAnswer,
@@ -162,6 +168,7 @@ export class DiagnosisProposalService {
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
     @Inject(DIAGNOSIS_PROPOSAL_CLOCK) private readonly clock: () => Date,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
+    private readonly charts: ChartContextService,
   ) {}
 
   /** AS-027, AS-036. What Diagnósticos shows on opening. A read of the history. */
@@ -222,10 +229,20 @@ export class DiagnosisProposalService {
     const note = await this.context.consultationNote(encounter.id);
     if (!note || note.sections.length === 0)
       throw new AssistantNoteEmptyError();
+    // AS-474. The earlier diagnoses go after the note, marked as the chart's,
+    // within the sites the requester reads (the reach of the history, AS-027).
+    // AS-545. The history summary of the draft, with its switch: read at the
+    // attention's site, whatever the requester reads.
+    const [earlier, summary] = await Promise.all([
+      earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, requester.readSites), // prettier-ignore
+      this.charts.summary(encounter),
+    ]);
+    const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier, summary });
+
     // EN-122. The note leaves for a provider: who asked is in the trail first.
     await this.audit.record({
       userId: requester.userId,
-      resourceType: READING_RESOURCE_TYPE,
+      resourceType: exportResourceOf(READING_RESOURCE_TYPE, chart),
       resourceId: encounter.id,
       action: 'EXPORT',
       ip: requester.ip,
@@ -258,16 +275,11 @@ export class DiagnosisProposalService {
       return cleared;
     };
 
-    // AS-474. The earlier diagnoses go after the note, marked as the chart's,
-    // within the sites the requester reads (the reach of the history, AS-027).
-    const earlier = await earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, requester.readSites); // prettier-ignore
-    const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier });
     const cleared = await clear(withChart(noteText(note.sections), chart));
     const named = await this.llm.generate({
       tier: 'quality',
       purpose: PROBLEMS_PURPOSE,
-      promptVersion: PROBLEMS_PROMPT_VERSION,
-      system: PROBLEMS_INSTRUCTIONS,
+      ...instructionsFor('problems', carriesSummary(chart)),
       prompt: cleared.cleared,
       answer: problemsAnswer,
       maxTokens: PROBLEMS_MAX_TOKENS,
@@ -283,9 +295,14 @@ export class DiagnosisProposalService {
       restore: (text) => restorePlaceholders(text, cleared.replacements),
     });
 
+    // AS-545. With the summary, a problem its own sentence does not name is
+    // the summary's, not the note's.
+    const withSummary = carriesSummary(chart);
+    const read = [...backed.kept, ...backed.doubtful].filter((problem) => !withSummary || namedInItsQuote(problem)); // prettier-ignore
+
     // AS-495. What is sure and what is in ámbar are coded alike.
     const coded = await Promise.all(
-      [...backed.kept, ...backed.doubtful].map(async (problem) => {
+      read.map(async (problem) => {
         try {
           const line = await clear(problemLine(problem.problem));
           const answer = await this.llm.generate({

@@ -524,4 +524,16 @@ describe('NoteQuestionService — what the chart records (AS-473)', () => {
     expect(withChart.checks[0]!.noteDigest).not.toBe(empty);
     expect(world.prompts[0]).not.toContain('<ficha>');
   });
+
+  it("AS-123 AS-543 turning the summary on asks again, and the trail's EXPORT says the summary went (D-313, decisión del autor 2)", async () => {
+    const world = new World();
+    const service = world.service();
+    await service.check(ENCOUNTER, doctor);
+    world.chartRecords = { ...EMPTY_CHART, summary: { medications: [{ name: 'Losartán', concentration: '50 mg', presentation: 'tableta', doses: ['1 tableta cada 24 horas'], daysAgo: 40 }], attentions: [], results: [] } }; // prettier-ignore
+    await service.check(ENCOUNTER, doctor);
+
+    expect(world.prompts).toHaveLength(2);
+    expect(world.checks.at(-1)!.noteDigest).not.toBe(world.checks[0]!.noteDigest); // prettier-ignore
+    expect(world.audits.filter((each) => each.action === 'EXPORT').map((each) => each.resourceType)).toEqual(['assistant_note_questions_reading', 'assistant_note_questions_reading_with_history']); // prettier-ignore
+  });
 });

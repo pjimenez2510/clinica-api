@@ -22,6 +22,7 @@ import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.po
 import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import { ASSISTANT_SITE_SWITCH } from '../../shared/clinical/assistant-site-switch.port';
+import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-switch.port';
 import { RECORDING_AUTHORIZATION } from '../../shared/clinical/recording-authorization.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
 import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port';
@@ -36,6 +37,7 @@ import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/pri
 import { PrismaCie10Lookup } from '../../shared/infrastructure/clinical/prisma-cie10.lookup';
 import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/prisma-assistant-site-switch';
+import { PrismaHistorySummarySwitch } from '../../shared/infrastructure/clinical/prisma-history-summary-switch';
 import { PrismaRecordingAuthorization } from '../../shared/infrastructure/clinical/prisma-recording-authorization';
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
 import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
@@ -302,6 +304,7 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     assistantEnabledProvider,
     // AS-161 (A3). The sites with the assistant on, read on each request.
     { provide: ASSISTANT_SITE_SWITCH, useClass: PrismaAssistantSiteSwitch },
+    { provide: HISTORY_SUMMARY_SWITCH, useClass: PrismaHistorySummarySwitch },
     // AS-165 to AS-168. The patient's authorization to record (D-221 §3).
     { provide: RECORDING_AUTHORIZATION, useClass: PrismaRecordingAuthorization }, // prettier-ignore
     DiagnosisProposalService,

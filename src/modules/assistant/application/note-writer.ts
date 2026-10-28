@@ -1,5 +1,6 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import {
+  carriesSummary,
   type ChartFact,
   chartBlock,
   chartMarkers,
@@ -21,10 +22,9 @@ import {
   type PseudonymizedText,
   withContext,
 } from './llm-client.port';
+import { instructionsFor } from './history-summary.prompts';
 import {
-  DRAFT_INSTRUCTIONS,
   DRAFT_MAX_TOKENS,
-  DRAFT_PROMPT_VERSION,
   DRAFT_PURPOSE,
   type DraftableSection,
   draftAnswerFor,
@@ -114,6 +114,8 @@ export async function writeNoteDraft(
     draftRequest(cleared.cleared, input.template, {
       signal: input.signal,
       encounterId: input.encounterId,
+      // AS-543. The new instructions only with the summary in the chart.
+      withSummary: carriesSummary(chart),
     }),
   );
 
@@ -177,13 +179,15 @@ export function heardLines(
 export function draftRequest(
   cleared: PseudonymizedText,
   template: readonly DraftableSection[],
-  extras: { signal?: AbortSignal; encounterId?: string } = {},
+  {
+    withSummary = false,
+    ...extras
+  }: { signal?: AbortSignal; encounterId?: string; withSummary?: boolean } = {},
 ) {
   return {
     tier: 'quality',
     purpose: DRAFT_PURPOSE,
-    promptVersion: DRAFT_PROMPT_VERSION,
-    system: DRAFT_INSTRUCTIONS,
+    ...instructionsFor('draft', withSummary),
     prompt: withContext(cleared, templateBlock(template)),
     answer: draftAnswerFor(template.map((section) => section.key)),
     maxTokens: DRAFT_MAX_TOKENS,

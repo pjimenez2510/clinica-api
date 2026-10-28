@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  DRAFT_HISTORY_INSTRUCTIONS,
+  DRAFT_HISTORY_PROMPT_VERSION,
+} from '../../src/modules/assistant/application/history-summary.prompts.ts';
+import {
   DRAFT_INSTRUCTIONS,
   DRAFT_PURPOSE,
 } from '../../src/modules/assistant/application/note-draft.prompts.ts';
@@ -190,5 +194,49 @@ describe('draft task with the chart (AS-475, D-292 §4)', () => {
 
     expect(scores).toMatchObject({ chartAsSaid: 1, fromChart: 1 / 3 });
     expect(shown).toMatchObject({ fromChart: 1, chartAsSaid: 1 });
+  });
+});
+
+describe('draft task with the history summary (AS-547, D-313 §8)', () => {
+  const cases = loadInventedCases().noteHistory.cases;
+  const metformin = cases.find((each) => each.id === 'historia-metformina-suspende')!; // prettier-ignore
+  const without = draftTask(loadCatalogues(), { history: 'without' });
+  const withHistory = draftTask(loadCatalogues(), { history: 'with' });
+
+  it('AS-547 without --con-historia the chart goes alone and the instructions are the ones before', () => {
+    const request = without.request(metformin, 'D');
+
+    expect(request.system).toBe(DRAFT_INSTRUCTIONS);
+    expect(request.prompt).toContain('Diagnósticos anteriores: E11.9');
+    expect(request.prompt).not.toContain('Medicamentos activos');
+  });
+
+  it('AS-547 with --con-historia the summary goes in the chart with the new instructions', () => {
+    const request = withHistory.request(metformin, 'D');
+
+    expect(request.system).toBe(DRAFT_HISTORY_INSTRUCTIONS);
+    expect(request.promptVersion).toBe(DRAFT_HISTORY_PROMPT_VERSION);
+    expect(request.prompt).toContain('Medicamentos activos según las recetas: Metformina 850 mg'); // prettier-ignore
+    expect(withHistory.metrics.map((metric) => metric.key)).toEqual(expect.arrayContaining(['carried', 'chartAsSaid'])); // prettier-ignore
+  });
+
+  it('AS-547 counts as carried, in both arms, a phrase cited to a line that only the summary says and a kept phrase with a word nobody said', async () => {
+    const answer = {
+      sections: [
+        { section: 'planTratamiento', segments: [{ text: 'Se suspende la metformina.', source: 'L9' }] }, // prettier-ignore
+      ],
+    };
+    const carriedAnswer = {
+      sections: [
+        { section: 'planTratamiento', segments: [{ text: 'Continúa con atorvastatina 20 mg.', source: 'L10' }] }, // prettier-ignore
+      ],
+    };
+
+    for (const arm of [without, withHistory]) {
+      expect((await arm.evaluate(metformin, 'D', answer, null)).scores).toMatchObject({ carried: 0 }); // prettier-ignore
+      const carried = await arm.evaluate(metformin, 'D', carriedAnswer, null);
+      expect(carried.scores).toMatchObject({ carried: 1 });
+      expect(carried.shown).toMatchObject({ carried: { cited: 1 } });
+    }
   });
 });

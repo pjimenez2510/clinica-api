@@ -51,6 +51,7 @@ const PARAMETER_SELECT = {
   criticalEscalationUserId: true,
   criticalReadBackRequired: true,
   assistantEnabled: true,
+  assistantHistorySummaryEnabled: true,
   unmatchedResultOwnerRoleId: true,
   unmatchedResultDeadlineHours: true,
   // EN-272: la línea de referencia de la TA de las gráficas.
@@ -143,6 +144,8 @@ export class PrismaSiteParameterRepository implements SiteParameterRepository {
             criticalEscalationUserId: patch.criticalEscalationUserId,
             criticalReadBackRequired: patch.criticalReadBackRequired,
             assistantEnabled: patch.assistantEnabled,
+            assistantHistorySummaryEnabled:
+              patch.assistantHistorySummaryEnabled,
             unmatchedResultOwnerRoleId: patch.unmatchedResultOwnerRoleId,
             unmatchedResultDeadlineHours: patch.unmatchedResultDeadlineHours,
             bpReferenceSystolic: patch.bpReferenceSystolic,

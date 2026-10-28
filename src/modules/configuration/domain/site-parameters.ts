@@ -149,6 +149,12 @@ export interface SiteParameters {
    * the assistant's plan); the sites that existed at the migration are on.
    */
   assistantEnabled: boolean;
+  /**
+   * AS-537 (D-313 §6). Whether the history summary goes with the assistant
+   * here. OFF everywhere until the measurement says it helps without
+   * inventing (D-306 §6).
+   */
+  assistantHistorySummaryEnabled: boolean;
 }
 
 /** What the administrator may send; anything absent keeps its stored value. */
@@ -338,6 +344,8 @@ export const DEFAULT_SITE_PARAMETERS: SiteParameters = {
   bpReferenceDiastolic: 90,
   /** AS-160, D-254 §2: every function starts off. The column's default. */
   assistantEnabled: false,
+  /** AS-537, D-313 §6: off until measured. The column's default. */
+  assistantHistorySummaryEnabled: false,
 };
 
 /**

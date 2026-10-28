@@ -38,7 +38,7 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
-import { chartFacts } from '../domain/chart-context';
+import { chartFacts, exportResourceOf } from '../domain/chart-context';
 import {
   asStoredSection,
   type DraftDoubt,
@@ -509,7 +509,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       // trail first.
       await this.audit.record({
         userId: draft.requestedBy,
-        resourceType: EXPORT_RESOURCE,
+        resourceType: exportResourceOf(EXPORT_RESOURCE, chart),
         resourceId: encounter.id,
         action: 'EXPORT',
       });
