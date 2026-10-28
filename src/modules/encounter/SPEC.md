@@ -5376,13 +5376,17 @@ del sexo y del embarazo y no se clasifican en esta entrega.
 - **EN-303** — MIENTRAS se escriben el peso y la talla de la toma de signos, el
   sistema DEBERÁ mostrar el IMC que resultará de guardarlos, calculado como el
   disparador de EN-061 (peso / talla² redondeado a dos decimales), con la
-  categoría de EN-300 a EN-302. Es una vista previa: lo que se guarda y se lee
-  después es el IMC de la base, y NO DEBERÁ enviarse en la petición.
+  categoría de EN-300 a EN-302 y su aclaración a la vista. Es una vista previa:
+  lo que se guarda y se lee después es el IMC de la base, y NO DEBERÁ enviarse
+  en la petición. Un resultado que la columna no puede guardar (por encima de
+  999,99) no se muestra.
 - **EN-304** — CUANDO se muestre la evolución de un signo que D-305 clasifica,
   el sistema DEBERÁ marcar cada toma fuera de lo habitual con un triángulo ámbar
   y cada toma crítica con uno rojo —en la tensión, cada valor por separado—,
-  decir la categoría en palabras en el globo de la toma, y poner bajo la gráfica
-  una leyenda con lo que significa cada marca y su fuente. SI el paciente tenía
+  con el rojo mayor que el ámbar, decir la categoría en palabras en el globo y
+  en la tabla accesible de la toma, y poner bajo la gráfica una leyenda con lo
+  que significa cada marca y que no es un diagnóstico (la fuente no se recita
+  en pantalla, ESTANDAR-UI §10). SI el paciente tenía
   menos de 18 años en la fecha de esa toma o no se conoce, ENTONCES esa toma NO
   DEBERÁ marcarse (EN-301).
 
