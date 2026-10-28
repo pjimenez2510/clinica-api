@@ -7,6 +7,7 @@ import {
   ANNOUNCES_CLINICAL_CHANGE_KEY,
   AnnounceClinicalChangeInterceptor,
   ClinicalChangeSites,
+  LIVE_ANNOUNCES_HEADER,
   type ClinicalChangeTarget,
   type ClinicalSubject,
 } from './announces-clinical-change';
@@ -28,16 +29,28 @@ class FakeSites extends ClinicalChangeSites {
   }
 }
 
+/** The response headers the interceptor set, by name. */
+type Headers = Record<string, string>;
+
 function contextFor(
   target: ClinicalChangeTarget | null,
   request: { method: string; params: Record<string, string> },
+  headers: Headers = {},
 ): ExecutionContext {
   const handler = () => undefined;
   Reflect.defineMetadata(ANNOUNCES_CLINICAL_CHANGE_KEY, target, handler);
+  const response = {
+    setHeader: (name: string, value: string) => {
+      headers[name] = value;
+    },
+  };
   return {
     getHandler: () => handler,
     getClass: () => class {},
-    switchToHttp: () => ({ getRequest: () => request }),
+    switchToHttp: () => ({
+      getRequest: () => request,
+      getResponse: () => response,
+    }),
   } as unknown as ExecutionContext;
 }
 
@@ -165,5 +178,46 @@ describe('AnnouncesClinicalChange', () => {
     await lastValueFrom(interceptor.intercept(context, answers({})));
 
     expect(sites.asked).toEqual([]);
+  });
+
+  it('EN-307: la escritura que anuncia lo dice en su respuesta, con los tipos y sin sede', async () => {
+    const { interceptor } = setUp();
+    const encounter: Headers = {};
+    const patient: Headers = {};
+
+    await lastValueFrom(
+      interceptor.intercept(
+        contextFor({ subject: 'prescription', param: 'prescriptionId' }, { method: 'POST', params: { prescriptionId: ID } }, encounter), // prettier-ignore
+        answers({}),
+      ),
+    );
+    await lastValueFrom(
+      interceptor.intercept(
+        contextFor({ subject: 'patient', param: 'patientId' }, { method: 'PATCH', params: { patientId: ID } }, patient), // prettier-ignore
+        answers({}),
+      ),
+    );
+
+    expect(encounter).toEqual({ [LIVE_ANNOUNCES_HEADER]: 'encounter' });
+    expect(patient).toEqual({ [LIVE_ANNOUNCES_HEADER]: 'encounter, agenda' });
+  });
+
+  it('EN-307: una lectura, el borrador silenciado, un id que no es uuid y una escritura que falla no la llevan', async () => {
+    const { interceptor } = setUp();
+    const headers: Headers = {};
+    const target = { subject: 'encounter', param: 'encounterId' } as const;
+
+    await lastValueFrom(interceptor.intercept(contextFor(target, { method: 'GET', params: { encounterId: ID } }, headers), answers({}))); // prettier-ignore
+    await lastValueFrom(interceptor.intercept(contextFor(null, { method: 'PUT', params: { encounterId: ID } }, headers), answers({}))); // prettier-ignore
+    await lastValueFrom(interceptor.intercept(contextFor(target, { method: 'POST', params: { encounterId: 'draft' } }, headers), answers({}))); // prettier-ignore
+    await expect(
+      lastValueFrom(
+        interceptor.intercept(contextFor(target, { method: 'POST', params: { encounterId: ID } }, headers), {
+          handle: () => throwError(() => new Error('ENCOUNTER_CLOSED')),
+        }), // prettier-ignore
+      ),
+    ).rejects.toThrow('ENCOUNTER_CLOSED');
+
+    expect(headers).toEqual({});
   });
 });
