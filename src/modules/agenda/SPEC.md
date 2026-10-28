@@ -549,6 +549,20 @@ B no llega a ninguna de ellas.
 **Solo servidor:** AG-179, AG-180.
 **Solo interfaz:** AG-181, AG-187.
 
+### E14 — La sala de espera con prioridad y la llegada sin cita _(P1, 27-10-2026)_
+
+D-306 §1–§4 con D-307: «Llegó sin cita» en un paso, el color de Manchester en
+la llegada y en la sala, la sala ordenada por color y llegada con el plazo de
+cada color, y «Viene referido» con su hoja.
+
+**Prueba independiente:** como recepción, registrar dos llegadas sin cita para
+el mismo médico a la misma hora —las dos quedan, sin sobrecupo— y una con cita;
+poner rojo a la última y comprobar contra la base el historial de colores y que
+el tablero la sirve primero.
+**Cubre:** AG-190 a AG-202.
+**Solo servidor:** AG-199.
+**Solo interfaz:** AG-197, AG-198.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -2333,6 +2347,90 @@ pasó de hora.
   > archivadas pierden la nota en la misma migración. El sello de la nota
   > (`board_note_by_id`, `board_note_at`) sí sigue en la versión: no es
   > contenido.
+
+## 5 quinquies. La sala de espera con prioridad (D-306, D-307)
+
+**La mayoría llega sin cita, y varios a la vez** (evaluación con una doctora,
+27-10-2026). La sala es una sola por sede, como la cola de OpenMRS y KenyaEMR:
+la cita del día y quien llega sin ella entran al llegar, y se ordenan por
+prioridad y después por hora de llegada. La prioridad es el **triaje Manchester
+de cinco colores** que el MSP adoptó en 2014 (A.M. 5169) — la que D-306 §1
+eligió y AG-130 dejaba «para si se abre urgencias». Las fuentes y lo que no
+decide un agente, en D-307.
+
+- **AG-190** — CUANDO recepción o enfermería registre la llegada de un paciente
+  sin cita con el paciente, el motivo y el profesional, el sistema DEBERÁ crear
+  en una sola escritura la cita del día en la sede ya llegada (`CHECKED_IN`,
+  `ARRIVED`), con el instante de llegada del reloj de la aplicación, sin ocupar
+  calendario y sin exigir autorización de sobrecupo, y DEBERÁ exigir la
+  calificación de emergencia de AG-128.
+  > **Tercera razón para no ocupar calendario**, junto al sobrecupo autorizado
+  > y a la emergencia movida a hoy (AG-173): el paciente ya está aquí y no
+  > pidió hora. Si ocupara calendario, el segundo que llega para el mismo
+  > médico chocaría con el `EXCLUDE`; como sobrecupo, pediría una autorización
+  > que recepción no puede dar con la sala llena. `agenda_entry_overbooking_coherence`
+  > lo garantiza en la base.
+- **AG-191** — El registro de la llegada, con cita o sin ella, NO DEBERÁ pedir
+  ni admitir pagador, cobertura, primera vez o subsecuente, hora ni
+  consultorio.
+  > **Retira de la llegada «cobertura verificada» (AG-131):** el pagador se
+  > elige en el cobro (D-306 §3, D-307 §11). La mitad legal de AG-131 —nada de
+  > la llegada depende del pago, Ley 77 art. 9— sigue y ahora es más fuerte.
+- **AG-192** — CUANDO se vaya a registrar una llegada sin cita y a esa hora un
+  solo profesional tenga horario en la sede, el sistema DEBERÁ proponerlo; y
+  MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
+  profesional de una llegada sin cita, guardando la versión anterior.
+- **AG-193** — El sistema DEBERÁ admitir en el registro de la llegada, y
+  MIENTRAS el paciente esté `ARRIVED` o `IN_PREPARATION`, la prioridad
+  Manchester —`RED`, `ORANGE`, `YELLOW`, `GREEN`, `BLUE`— o ninguna, y DEBERÁ
+  guardar cada asignación con quién, cuándo y el color anterior, sin
+  sobrescribir la anterior.
+  > La asignan y la cambian quienes registran la llegada (`agenda:write`) y
+  > enfermería: el MSP la confía a enfermería o a «personal capacitado» (manual
+  > de Chone, 2015). Sustituye a la marca «atender primero» de D-033, que no
+  > se llegó a construir (D-307 §12).
+- **AG-194** — SI el color nuevo es de menor prioridad que el vigente, ENTONCES
+  el sistema DEBERÁ exigir un motivo; subirla NO DEBERÁ pedirlo.
+- **AG-195** — CUANDO se consulte el tablero del día, el sistema DEBERÁ ordenar
+  a los pacientes `ARRIVED` e `IN_PREPARATION` primero, por color —rojo,
+  naranja, sin color, amarillo, verde, azul— y, dentro de cada uno, por
+  instante de llegada, agendados y sin cita juntos; los demás, como dice
+  AG-133.
+  > «Sin color» entre naranja y amarillo (D-307 §2): por debajo de lo que ya se
+  > sabe grave y por encima de lo que ya se sabe que espera, para que la sala
+  > empuje a clasificarlo.
+- **AG-196** — Cada fila del tablero en espera DEBERÁ traer el plazo de su
+  color —0, 10, 60, 120 y 240 minutos— y si el paciente ya lo pasó, calculado
+  en el servidor con el reloj de la aplicación.
+  > Plazos del IESS (06-05-2025), con la naranja en 10 minutos y no 15: es la
+  > del Manchester original y la de la lista del ISSFA (D-307 §5). Sin color
+  > no hay plazo.
+- **AG-197** — CUANDO en la llegada se califique «Emergencia: sí», la pantalla
+  DEBERÁ proponer rojo, que se puede cambiar antes de guardar.
+  > **Cambia AG-130**: la calificación de emergencia sigue sin grados y sin
+  > reordenar nada por sí sola; lo que reordena es el color (D-307 §4).
+- **AG-198** — CUANDO se guarden los signos de un adulto con un valor crítico
+  (EN-300) y su color sea amarillo, verde, azul o ninguno, la pantalla DEBERÁ
+  proponer subirlo a naranja diciendo qué signo, y NO DEBERÁ cambiarlo sin
+  que alguien lo confirme.
+- **AG-199** — CUANDO se asigne rojo o naranja, el sistema DEBERÁ publicar en
+  el canal en vivo un aviso `priority-arrival` de la sede, con la cita y el
+  color y sin ningún dato del paciente.
+  > La forma —tipo, sede, destino— es la que la campana de avisos
+  > (`feat/campana-avisos`, D-306 §5) va a leer.
+- **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
+  color ni ningún dato que lo deduzca, salvo el orden.
+- **AG-201** — El sistema DEBERÁ admitir en la llegada, con cita o sin ella,
+  «Viene referido» con el establecimiento de origen —obligatorio si se
+  marca— y, opcional, la fecha y el motivo de la referencia, con quién y
+  cuándo lo registró.
+- **AG-202** — CUANDO se adjunte la hoja de referencia, el sistema DEBERÁ
+  admitir un solo archivo PDF, JPEG o PNG de hasta 10 MB, reconocido por su
+  contenido y no por su nombre, y SI no lo es, ENTONCES DEBERÁ rechazar sólo
+  el adjunto con `REFERRAL_ATTACHMENT_INVALID`, sin perder la llegada.
+  > En la base, como las imágenes de los documentos (D-A-015): la clínica no
+  > tiene almacén de objetos en uso y uno nuevo es infraestructura (D-307 §8).
+  > Se sirve sólo a quien puede leer la historia, con su fila de bitácora.
 
 ## 6. Reprogramación
 

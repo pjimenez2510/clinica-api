@@ -687,6 +687,17 @@ en rojo; con un menor de 18 años, ninguna etiqueta.
 **Cubre:** EN-300 a EN-302. **Solo interfaz:** EN-300 a EN-302 (leen la toma y
 la edad que ya llegan; no hay ruta ni columna nueva).
 
+### H23 — La atención que llega de la sala con prioridad _(P1, 27-10-2026)_
+
+D-306 §3 y §4, con D-307 §10: abrir la atención no pregunta primera vez ni
+modalidad —el médico las confirma, propuestas, al firmar— y la referencia de
+origen se ve arriba. **Prueba independiente:** como enfermería, abrir la
+atención de una llegada sin cita sin contestar nada; como médico, intentar
+firmar sin confirmar primera vez y ver que se pide con la propuesta; en una
+llegada referida, ver el origen y la hoja en la cabecera.
+
+**Cubre:** EN-303, EN-304. **Solo interfaz:** EN-304.
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5360,6 +5371,20 @@ del sexo y del embarazo y no se clasifican en esta entrega.
   también su gravedad —la roja no repite las palabras de la ámbar del mismo
   signo—, y como clasificación de la medida, no como diagnóstico, dicho a la
   vista; NO DEBERÁ impedir ni alterar el guardado de la toma.
+
+### La atención que nace de la sala con prioridad (D-306, D-307)
+
+- **EN-303** — CUANDO se abra una atención, el sistema NO DEBERÁ exigir primera
+  vez o subsecuente (EN-007) ni prevención o morbilidad; y CUANDO se firme la
+  nota, DEBERÁ exigir las dos, propuestas como dice EN-185 y, la modalidad,
+  por el diagnóstico principal (EN-186).
+  > D-306 §3: enfermería abre la atención para preparar sin contestar
+  > preguntas que son del médico. **EN-007 no cambia**: el sistema propone lo
+  > cierto y el médico confirma; sólo cambia **cuándo** se pregunta. Hasta la
+  > firma quedan vacías, y caja no cobra una consulta sin ellas (BI-158).
+- **EN-304** — CUANDO la atención nazca de una llegada referida (AG-201), el
+  sistema DEBERÁ mostrar arriba de la atención el establecimiento de origen,
+  el motivo si lo hay y la hoja adjunta si la hay.
 
 ## Códigos de error nuevos
 
