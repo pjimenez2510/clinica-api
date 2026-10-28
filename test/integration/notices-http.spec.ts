@@ -63,10 +63,8 @@ interface Notice {
   /** AV-014. */
   agendaEntryId?: string;
   triageLevel?: 'RED' | 'ORANGE';
-  ageYears?: number | null;
-  siteAltitudeMeters?: number | null;
-  careSetting?: 'INTRAMURAL' | 'EXTRAMURAL';
-  vitals?: Record<string, number | null> | null;
+  /** AV-007. The `ready` notice: its red findings, by code. */
+  redFindings?: string[];
 }
 
 interface NoticeList {
@@ -458,10 +456,8 @@ describe('notices: la campana de avisos, servidor V1', () => {
           patientName: 'Guamán, María',
           encounterId: encounter.id,
           read: false,
-          ageYears: 40,
-          siteAltitudeMeters: null,
-          careSetting: 'INTRAMURAL',
-          vitals: null,
+          // No taking yet: nothing red.
+          redFindings: [],
         },
       ]);
       // A colleague with record:read at the same site does not.
@@ -479,7 +475,7 @@ describe('notices: la campana de avisos, servidor V1', () => {
       expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
     });
 
-    it('AV-007 the ready notice carries the last taking, the age at the opening, the site altitude and the care setting, and nothing more', async () => {
+    it('AV-007 the ready notice names the red findings of the last taking, at the site altitude, and carries no vital sign', async () => {
       const site = await createSite(prisma, 'Sede Quito');
       await prisma.site.update({
         where: { id: site.id },
@@ -487,52 +483,53 @@ describe('notices: la campana de avisos, servidor V1', () => {
       });
       const doctor = await signIn('MEDICO', [site.id]);
       const { encounter, readyAt } = await aReadyAttention(site.id, doctor);
-      const taking = await prisma.encounterVitals.create({
+      const taking = {
+        encounterId: encounter.id,
+        weightKg: 70,
+        heightCm: 170,
+        // `encounter_vitals_height_needs_position`.
+        heightPosition: 'STANDING' as const,
+        systolicBp: 118,
+        diastolicBp: 76,
+        heartRate: 88,
+        respiratoryRate: 18,
+        temperatureC: 36.8,
+        // 89 % at 2 850 m: amber, not red (EN-310).
+        oxygenSaturation: 89,
+        presentingComplaint: 'Dolor de cabeza',
+        recordedById: doctor.userId,
+      };
+      await prisma.encounterVitals.create({ data: taking });
+      const ready = {
+        key: `ready:${encounter.id}:${readyAt.getTime()}`,
+        noticeClass: 'ready',
+        siteId: site.id,
+        siteName: 'Sede Quito',
+        at: readyAt.toISOString(),
+        patientName: 'Guamán, María',
+        encounterId: encounter.id,
+        read: false,
+      };
+
+      // CONTROL POSITIVO of the altitude: what is amber at the site is not
+      // a red finding. The exact object: no sign, age, altitude nor setting.
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        { ...ready, redFindings: [] },
+      ]);
+
+      // A correction of the taking to 83 %: red at 2 850 m too.
+      await prisma.encounterVitals.update({
+        where: { encounterId: encounter.id },
         data: {
-          encounterId: encounter.id,
-          weightKg: 70,
-          heightCm: 170,
-          // `encounter_vitals_height_needs_position`.
-          heightPosition: 'STANDING',
-          systolicBp: 118,
-          diastolicBp: 76,
-          heartRate: 88,
-          respiratoryRate: 18,
-          temperatureC: 36.8,
-          oxygenSaturation: 91,
-          presentingComplaint: 'Dolor de cabeza',
-          recordedById: doctor.userId,
+          oxygenSaturation: 83,
+          correctedById: doctor.userId,
+          correctedAt: NOW,
         },
       });
-
-      // The exact object: no weight, no complaint, nothing clinical beyond
-      // what the screen classifies (EN-300 to EN-312).
-      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
-        {
-          key: `ready:${encounter.id}:${readyAt.getTime()}`,
-          noticeClass: 'ready',
-          siteId: site.id,
-          siteName: 'Sede Quito',
-          at: readyAt.toISOString(),
-          patientName: 'Guamán, María',
-          encounterId: encounter.id,
-          read: false,
-          ageYears: 40,
-          siteAltitudeMeters: 2850,
-          careSetting: 'INTRAMURAL',
-          vitals: {
-            systolicBp: 118,
-            diastolicBp: 76,
-            heartRate: 88,
-            respiratoryRate: 18,
-            temperatureC: 36.8,
-            oxygenSaturation: 91,
-            // Computed by the base from weight and height.
-            bmi: taking.bmi === null ? null : taking.bmi.toNumber(),
-          },
-        },
-      ]);
-      expect(taking.bmi).not.toBeNull();
+      const body = await noticesOf(doctor.token, site.id);
+      expect(body.notices).toEqual([{ ...ready, redFindings: ['HYPOXAEMIA'] }]);
+      // Nothing of the taking travels, not even as free text.
+      expect(JSON.stringify(body)).not.toContain('Dolor de cabeza');
     });
   });
 
@@ -861,8 +858,14 @@ describe('notices: la campana de avisos, servidor V1', () => {
      * admits a colour in. Each one with its own practitioner and patient, so
      * two of them in a test never meet in an `EXCLUDE`.
      */
-    async function aWaitingPatient(siteId: string, assessorId: string) {
-      const practitioner = await createPractitioner(prisma);
+    async function aWaitingPatient(
+      siteId: string,
+      assessorId: string,
+      practitionerId?: string,
+    ) {
+      const practitioner = practitionerId
+        ? { id: practitionerId }
+        : await createPractitioner(prisma);
       const patient = await createPatient(prisma, { birthDate: BIRTH_DATE });
       const arrivedAt = minutesFromNow(-30);
       const entry = await prisma.agendaEntry.create({
@@ -1008,14 +1011,15 @@ describe('notices: la campana de avisos, servidor V1', () => {
           at: tiedAt.toISOString(),
         }),
       ]);
-      // Who gave the colour in force is the second, not the first.
+      // The raise the key comes from is the second's (yellow → orange), so
+      // she is spared and the first is told (AV-018).
       expect((await noticesOf(second.token, site.id)).notices).toEqual([]);
       expect(keysOf(await noticesOf(first.token, site.id))).toEqual([
         `priority:${entry.id}:${tiedAt.getTime()}`,
       ]);
     });
 
-    it('D-315 §3 (pendiente) two setters: whoever raised to orange is told once a colleague turns it red, and the colleague is not — the behaviour today', async () => {
+    it('AV-018 two setters: whoever raised it to orange is not told once a colleague turns it red, and the colleague is', async () => {
       const site = await createSite(prisma);
       const raiser = await signIn('MEDICO', [site.id]);
       const changer = await signIn('MEDICO', [site.id]);
@@ -1031,10 +1035,70 @@ describe('notices: la campana de avisos, servidor V1', () => {
 
       await colour(entry.id, 'RED', changer.userId, minutesFromNow(-5));
 
-      // Only the CURRENT colour's author is spared: the raiser now is told of
-      // a patient she classified herself. Whether that is right is D-315 §3.
-      expect(keysOf(await noticesOf(raiser.token, site.id))).toEqual([key]);
-      expect((await noticesOf(changer.token, site.id)).notices).toEqual([]);
+      // Whoever raised it is still spared, and the key does not move: the
+      // change between red and orange is not a raise (D-315 §3).
+      expect((await noticesOf(raiser.token, site.id)).notices).toEqual([]);
+      expect((await noticesOf(changer.token, site.id)).notices).toEqual([
+        expect.objectContaining({ key, triageLevel: 'RED' }),
+      ]);
+    });
+
+    it('AV-019 annulled the attention, the patient back in the room is told again, unread, from the instant of the return', async () => {
+      const site = await createSite(prisma);
+      const nurse = await signIn('ENFERMERIA', [site.id]);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const colleague = await signIn('MEDICO', [site.id]);
+      const entry = await aWaitingPatient(site.id, nurse.userId, doctor.practitionerId); // prettier-ignore
+      const orangeAt = minutesFromNow(-15);
+      const first = `priority:${entry.id}:${orangeAt.getTime()}`;
+      await colour(entry.id, 'ORANGE', nurse.userId, orangeAt);
+
+      // CONTROL POSITIVO: served and read while waiting.
+      expect(keysOf(await noticesOf(colleague.token, site.id))).toEqual([
+        first,
+      ]);
+      await markRead(colleague.token, [first]).expect(204);
+
+      // The doctor takes the patient in: the notice goes out (AV-015).
+      const encounter = await createEncounter(prisma, {
+        siteId: site.id,
+        practitionerId: doctor.practitionerId,
+        patientId: entry.patientId!,
+        agendaEntryId: entry.id,
+        startedAt: minutesFromNow(-8),
+      });
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: 'IN_PROGRESS',
+          subjectStatus: 'RECEIVING_CARE',
+          subjectStatusAt: minutesFromNow(-8),
+        },
+      });
+      expect((await noticesOf(colleague.token, site.id)).notices).toEqual([]);
+
+      // Opened on the wrong chart: annulled by its own route (EN-166), and
+      // the appointment goes back to the room with its colour (AG-147).
+      await request(app.getHttpServer())
+        .post(`/api/v1/encounters/${encounter.id}/enter-in-error`)
+        .set('Authorization', `Bearer ${doctor.token}`)
+        .send({ reason: 'Abierta a otro paciente' })
+        .expect(200);
+      const back = await prisma.agendaStatusHistory.findFirstOrThrow({
+        where: { agendaEntryId: entry.id, fromStatus: 'IN_PROGRESS', toStatus: 'CHECKED_IN' }, // prettier-ignore
+      });
+      expect(back.changedAt.getTime()).toBeGreaterThan(orangeAt.getTime());
+
+      expect((await noticesOf(colleague.token, site.id)).notices).toEqual([
+        expect.objectContaining({
+          key: `priority:${entry.id}:${back.changedAt.getTime()}`,
+          triageLevel: 'ORANGE',
+          at: back.changedAt.toISOString(),
+          read: false,
+        }),
+      ]);
+      // Who raised it is still spared.
+      expect((await noticesOf(nurse.token, site.id)).notices).toEqual([]);
     });
 
     it('AV-015 orange to red keeps the key and its reading; lowering to yellow, or the patient going in, turns it off', async () => {
