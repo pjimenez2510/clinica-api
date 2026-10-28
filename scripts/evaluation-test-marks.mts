@@ -74,8 +74,9 @@ try {
   if (marker === null) fail(`No hay ninguna cuenta ${email}.`);
 
   // Before the migration reaches this base the rows can still be SHOWN.
-  const [{ migrated }] = await prisma.$queryRaw<{ migrated: boolean }[]>`
+  const [probe] = await prisma.$queryRaw<{ migrated: boolean }[]>`
     SELECT to_regclass('public.record_version_test_mark') IS NOT NULL AS migrated`;
+  const migrated = probe?.migrated === true;
 
   const rows = await prisma.$queryRaw<
     {
