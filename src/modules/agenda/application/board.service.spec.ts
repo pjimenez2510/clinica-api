@@ -163,9 +163,10 @@ describe('the waiting room on the board (E14)', () => {
       triageOverdue: true,
     });
     expect(row('naranja-a-tiempo')?.triageOverdue).toBe(false);
+    // AG-205: sin color, 5 minutos para clasificarlo; lleva 300.
     expect(row('sin-color')).toMatchObject({
-      triageTargetMinutes: null,
-      triageOverdue: false,
+      triageTargetMinutes: 5,
+      triageOverdue: true,
     });
     // With the doctor, nobody is waiting: no target and nothing overdue.
     expect(row('en-consulta')).toMatchObject({

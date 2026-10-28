@@ -58,9 +58,10 @@ describe('AG-196 el plazo de cada color y si ya se pasó', () => {
     ]);
   });
 
-  it('sin color no hay plazo, y por tanto no vence', () => {
-    expect(triageTargetMinutes(null)).toBeNull();
-    expect(triageOverdue(null, minutesBefore(500), NOW)).toBe(false);
+  it('AG-205 sin color, 5 minutos para clasificarlo', () => {
+    expect(triageTargetMinutes(null)).toBe(5);
+    expect(triageOverdue(null, minutesBefore(4), NOW)).toBe(false);
+    expect(triageOverdue(null, minutesBefore(6), NOW)).toBe(true);
   });
 
   it('un naranja que lleva 11 minutos esperando pasó su plazo', () => {

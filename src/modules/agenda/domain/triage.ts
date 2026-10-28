@@ -50,8 +50,16 @@ const TARGET_MINUTES: Record<TriageLevel, number> = {
   BLUE: 240,
 };
 
-export function triageTargetMinutes(level: TriageLevel | null): number | null {
-  return level === null ? null : TARGET_MINUTES[level];
+/**
+ * AG-205 (D-312 §4). Who waits without a colour has 5 minutes to be
+ * classified: assigning the priority «no debe llevar más de 5 minutos»
+ * (Chone's manual, on A.M. 5169).
+ */
+export const UNCLASSIFIED_TARGET_MINUTES = 5;
+
+/** AG-196, AG-205. The target of a colour, or of waiting to be given one. */
+export function triageTargetMinutes(level: TriageLevel | null): number {
+  return level === null ? UNCLASSIFIED_TARGET_MINUTES : TARGET_MINUTES[level];
 }
 
 const MINUTE = 60_000;
@@ -67,7 +75,7 @@ export function triageOverdue(
   now: Date,
 ): boolean {
   const target = triageTargetMinutes(level);
-  if (target === null || checkedInAt === null) return false;
+  if (checkedInAt === null) return false;
   const waited = (now.getTime() - checkedInAt.getTime()) / MINUTE;
   return level === 'RED' ? waited >= 0 : waited > target;
 }

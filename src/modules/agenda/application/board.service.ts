@@ -72,7 +72,7 @@ export interface StaffBoardRow {
   entry: AgendaEntryView;
   /** AG-195. Still waiting for the doctor: what the colour orders. */
   waiting: boolean;
-  /** AG-196. Minutes the colour allows; `null` without a colour or a wait. */
+  /** AG-196, AG-205. Minutes the colour allows (5 without one); `null` without a wait. */
   triageTargetMinutes: number | null;
   /** AG-196. The wait already passed the colour's target. */
   triageOverdue: boolean;

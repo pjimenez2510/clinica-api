@@ -58,7 +58,7 @@ export const staffBoardRowSchema = agendaEntrySchema.extend({
   boardNoteEditable: z.boolean(),
   /** AG-195. El paciente espera al médico: en sala, en preparación o listo. */
   waiting: z.boolean(),
-  /** AG-196. Minutos que da su color (0, 10, 60, 120, 240); `null` sin color o sin espera. */
+  /** AG-196, AG-205. Minutos que da su color (0, 10, 60, 120, 240; 5 sin color); `null` si no espera. */
   triageTargetMinutes: z.number().int().nullable(),
   /** AG-196. Ya pasó el plazo de su color, con el reloj de la aplicación. */
   triageOverdue: z.boolean(),
