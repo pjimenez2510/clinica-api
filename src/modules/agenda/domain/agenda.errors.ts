@@ -1233,3 +1233,45 @@ export class PatientHasAppointmentTodayError extends ConflictError {
     });
   }
 }
+
+/**
+ * AG-201. The referral cannot be dated after the clinical day of the arrival
+ * it is recorded with, read in America/Guayaquil. Per field, so the counter
+ * knows which box to correct; the date itself does not travel.
+ *
+ * Its own code and not a generic one: no domain code says «this date is in
+ * the future» for a referral, and `VALIDATION_FAILED` is the schema's, not a
+ * rule's. The base says it again (`arrival_referral_not_after_arrival_day`).
+ */
+export class ReferralDateInFutureError extends ValidationError {
+  readonly code = 'REFERRAL_DATE_IN_FUTURE';
+  override readonly userTitle =
+    'La fecha de la referencia no puede ser posterior al día de la llegada';
+  override readonly fieldErrors = [
+    {
+      field: 'referral.referredOn',
+      code: 'REFERRAL_DATE_IN_FUTURE',
+      message:
+        'La fecha de la referencia no puede ser posterior al día de la llegada',
+    },
+  ];
+
+  constructor() {
+    super('Referral dated after the clinical day of the arrival');
+  }
+}
+
+/**
+ * AG-201, AG-202. The appointment has no referral, or is of another site: ONE
+ * answer for both, like `AGENDA_ENTRY_NOT_FOUND` — telling them apart would
+ * confirm appointments of a site to whoever guesses identifiers.
+ */
+export class ArrivalReferralNotFoundError extends NotFoundError {
+  readonly code = 'ARRIVAL_REFERRAL_NOT_FOUND';
+  override readonly userTitle =
+    'Esta llegada no tiene registrada una referencia';
+
+  constructor() {
+    super('No arrival referral for this appointment at this site');
+  }
+}

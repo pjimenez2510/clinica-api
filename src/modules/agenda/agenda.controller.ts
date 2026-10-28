@@ -474,10 +474,24 @@ export class AgendaController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cambiar el estado de una cita' })
   @ApiOkResponse({ type: TransitionOutcomeDto })
-  async transition(
+  transition(
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: TransitionStatusDto,
+  ): Promise<TransitionOutcomeResponse> {
+    return this.applyTransition(siteId, entryId, dto);
+  }
+
+  /**
+   * The one transition both doors go through. Private and not the handler
+   * itself: the arrival's body carries the referral (AG-201) and the status
+   * route's does not, and each handler keeps its own `@Body()` class so the
+   * validation pipe sees which schema to apply.
+   */
+  private async applyTransition(
+    siteId: string,
+    entryId: string,
+    dto: TransitionStatusDto & Pick<ArrivalDto, 'referral'>,
   ): Promise<TransitionOutcomeResponse> {
     const outcome = await this.agenda.transition(
       {
@@ -498,6 +512,8 @@ export class AgendaController {
         emergencyNote: dto.emergencyNote,
         // AG-193. The colour, with the arrival.
         triageLevel: dto.triageLevel,
+        // AG-201. «Viene referido», only through the arrival's own route.
+        referral: dto.referral,
         /**
          * AG-120. The permission is data the site stores, so the service asks
          * with the code it reads; the answer is the session's, at this site.
@@ -547,7 +563,10 @@ export class AgendaController {
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: ArrivalDto,
   ): Promise<TransitionOutcomeResponse> {
-    return this.transition(siteId, entryId, { ...dto, to: 'CHECKED_IN' });
+    return this.applyTransition(siteId, entryId, {
+      ...dto,
+      to: 'CHECKED_IN',
+    });
   }
 
   /**

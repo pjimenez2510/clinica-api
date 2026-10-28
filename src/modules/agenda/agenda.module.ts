@@ -9,6 +9,10 @@ import { AgendaAlertsController } from './agenda-alerts.controller';
 import { AgendaController } from './agenda.controller';
 import { AgendaMetricsController } from './agenda-metrics.controller';
 import { AgendaReferenceController } from './agenda-reference.controller';
+import { ArrivalReferralController } from './arrival-referral.controller';
+import { ArrivalReferralService } from './application/arrival-referral.service';
+import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repository';
+import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
 import { AgendaService } from './application/agenda.service';
 import { BoardService } from './application/board.service';
 import { BoardController } from './board.controller';
@@ -37,10 +41,12 @@ import { WaitlistController } from './waitlist.controller';
  * `shared/authorisation` because every module needs to know who is asking. It
  * reads `ClsService`, which is global, so providing it twice costs nothing.
  *
- * THE ACCESS AUDIT RECORDER IS FOR THE BOARD ONLY (AG-139). Nothing else this
- * module serves is clinical content and none of it is audited (AG-072,
- * SC-004); `BoardService` writes ONE row per consultation of the board —
- * never one per listed row — and is the only provider that receives it.
+ * THE ACCESS AUDIT RECORDER IS FOR THE BOARD AND THE REFERRAL (AG-139,
+ * AG-201, AG-202). Nothing else this module serves is clinical content and
+ * none of it is audited (AG-072, SC-004); `BoardService` writes ONE row per
+ * consultation of the board —never one per listed row—, and
+ * `ArrivalReferralService` one per read of a referral or of its sheet, whose
+ * reason is health data read with `record:read`.
  */
 @Module({
   controllers: [
@@ -50,6 +56,7 @@ import { WaitlistController } from './waitlist.controller';
     AgendaReferenceController,
     BoardController,
     WaitlistController,
+    ArrivalReferralController,
   ],
   providers: [
     AgendaService,
@@ -64,11 +71,18 @@ import { WaitlistController } from './waitlist.controller';
     // E9. The board: its projections, its note and its views per role — its
     // own reasons to change (D-176), and the module's only audited reader.
     BoardService,
+    // E15. The referral of an arrival and its sheet: clinical content read
+    // with `record:read` and audited per read (AG-201, AG-202).
+    ArrivalReferralService,
     CurrentUserService,
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: BOARD_REPOSITORY, useClass: PrismaBoardRepository },
     { provide: AGENDA_REPOSITORY, useClass: PrismaAgendaRepository },
     { provide: WAITLIST_REPOSITORY, useClass: PrismaWaitlistRepository },
+    {
+      provide: ARRIVAL_REFERRAL_REPOSITORY,
+      useClass: PrismaArrivalReferralRepository,
+    },
     {
       provide: EMERGENCY_ALERT_REPOSITORY,
       useClass: PrismaEmergencyAlertRepository,

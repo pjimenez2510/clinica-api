@@ -175,6 +175,13 @@ export const DOMAIN_ERROR_CODES = [
   //     hoy en la sede y la llegada va en esa cita (AG-203).
   'PATIENT_ALREADY_WAITING',
   'PATIENT_HAS_APPOINTMENT_TODAY',
+  // Agenda, E15 (D-306 §4, D-307 §8):
+  //   * `REFERRAL_DATE_IN_FUTURE` (422, por campo) — la referencia no se fecha
+  //     después del día clínico de la llegada en Guayaquil (AG-201).
+  //   * `ARRIVAL_REFERRAL_NOT_FOUND` (404) — la cita no tiene referencia o es
+  //     de otra sede; una sola respuesta para las dos (AG-201, AG-202).
+  'REFERRAL_DATE_IN_FUTURE',
+  'ARRIVAL_REFERRAL_NOT_FOUND',
   // Agenda, AG-026: PostgreSQL abortó la reserva por serialización y se
   // agotaron los reintentos. NO es un conflicto de cupo: un `40001` no dice
   // nada del horario, así que responder «ese cupo está ocupado» movería la

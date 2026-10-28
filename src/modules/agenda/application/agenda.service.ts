@@ -75,6 +75,10 @@ import {
 } from '../domain/slot-availability';
 import { bookingWarningsFor } from '../domain/holiday-calendar';
 import {
+  type ArrivalReferralInput,
+  planArrivalReferral,
+} from '../domain/arrival-referral';
+import {
   arrivalDelayMinutes,
   lateAdmissionOf,
   lateArrivalWarningsFor,
@@ -358,6 +362,8 @@ export interface TransitionRequest {
   holds?: (permission: string) => boolean;
   /** AG-193. The Manchester colour given with the arrival, if known. */
   triageLevel?: TriageLevel;
+  /** AG-201. «Viene referido», only with an arrival. Health data: never logged. */
+  referral?: ArrivalReferralInput;
 }
 
 /** AG-190. A walk-in, as the counter registers it. */
@@ -372,6 +378,8 @@ export interface WalkInRequest {
   emergencyNote?: string;
   /** AG-193. The colour, if whoever registers it already knows. */
   triageLevel?: TriageLevel;
+  /** AG-201. «Viene referido». Health data: never logged. */
+  referral?: ArrivalReferralInput;
 }
 
 /** AG-193, AG-194. A colour given to a waiting patient. */
@@ -1468,6 +1476,16 @@ export class AgendaService {
     if (request.to === 'CHECKED_IN' && request.emergency === undefined) {
       throw new EmergencyAssessmentRequiredError();
     }
+    /**
+     * AG-201. The referral rides only with an arrival, recorded at the
+     * arrival's instant; its date is judged here, before any read, against
+     * the clinical day of `now` — which is the day of the arrival, also when
+     * an emergency moves another day's appointment to today (AG-173).
+     */
+    const referral =
+      request.to === 'CHECKED_IN' && request.referral
+        ? planArrivalReferral(request.referral, now, requester.userId)
+        : undefined;
 
     /**
      * AG-120. The site's threshold and who may skip it, read BEFORE the
@@ -1602,6 +1620,8 @@ export class AgendaService {
                 },
               }
             : {}),
+          // AG-201. And so does the referral.
+          ...(referral ? { referral } : {}),
         };
       },
     );
@@ -1704,6 +1724,10 @@ export class AgendaService {
     if (request.emergency === undefined) {
       throw new EmergencyAssessmentRequiredError();
     }
+    // AG-201. The referral's date, judged before anything is read or written.
+    const referral = request.referral
+      ? planArrivalReferral(request.referral, now, requester.userId)
+      : undefined;
 
     const patient = await this.agenda.findPatientForBooking(request.patientId);
     if (patient?.mergedIntoMrn) {
@@ -1755,7 +1779,10 @@ export class AgendaService {
         reason: request.reason,
         createdById: requester.userId,
       },
-      (read) => this.walkInArrival(read, request, requester, now),
+      (read) => ({
+        ...this.walkInArrival(read, request, requester, now),
+        ...(referral ? { referral } : {}),
+      }),
     );
 
     // AG-074. The site and the fact; nothing about who or why.

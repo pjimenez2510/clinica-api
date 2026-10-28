@@ -3319,6 +3319,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `LATE_ARRIVAL_NOT_AUTHORISED`          | 403    | AG-120         |
 | `EMERGENCY_QUALIFICATION_REQUIRED`     | 422    | AG-128         |
 | `COVERAGE_SKIP_REASON_REQUIRED`        | 422    | AG-131         |
+| `REFERRAL_DATE_IN_FUTURE`              | 422    | AG-201         |
 | `REFERRAL_ATTACHMENT_INVALID`          | 422    | AG-202         |
 | `ARRIVAL_REFERRAL_NOT_FOUND`           | 404    | AG-201, AG-202 |
 

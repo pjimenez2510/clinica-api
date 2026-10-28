@@ -17,6 +17,7 @@
  * is precisely the race those constraints exist to close.
  */
 
+import type { ArrivalReferralRecord } from './arrival-referral';
 import type { TriageLevel } from './triage';
 import type { LateArrivalRow } from './late-arrival-metric';
 import type { BookingChannel, StoredSiteParameters } from './booking-policy';
@@ -590,6 +591,12 @@ export interface StatusChange {
   emergencyAlert?: EmergencyAlertRaise;
   /** AG-193. The Manchester colour given with the arrival, if any. */
   triage?: TriageAssignment;
+  /**
+   * AG-201. «Viene referido», written in the arrival's own transaction: an
+   * arrival recorded without its referral, or a referral without its
+   * arrival, would be two truths about one door.
+   */
+  referral?: ArrivalReferralRecord;
 }
 
 /**

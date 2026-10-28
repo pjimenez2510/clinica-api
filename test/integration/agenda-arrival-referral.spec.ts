@@ -1,22 +1,39 @@
 import { createHash } from 'node:crypto';
 
+import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import argon2 from 'argon2';
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
+import { AppModule } from '../../src/app.module';
+import { configureApp } from '../../src/bootstrap';
+import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
+import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
+import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import {
   WallClockTime,
   addDays,
   atWallClock,
   clinicalDateOf,
+  isoWeekdayOf,
 } from '../../src/shared/domain/clinic-time';
+import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
+  createScheduleRule,
   createSite,
   createUser,
+  linkPractitionerToSite,
+  setSlotAtom,
 } from './setup/fixtures';
+import { closeApp, listenForTests } from './setup/http-server';
 
 /**
  * E15 — «Viene referido» y su hoja, contra PostgreSQL (AG-201, AG-202).
@@ -308,6 +325,324 @@ describe('la referencia de la llegada en la base (E15)', () => {
           where: { referralId: row.id },
         }),
       ).toBe(2);
+    });
+  });
+});
+
+/**
+ * E15 por HTTP: la llegada con su referencia, en una escritura, y la lectura
+ * con `record:read` y su fila de bitácora (AG-201); la hoja (AG-202).
+ */
+describe('la llegada referida por HTTP (E15)', () => {
+  const db = useDatabase();
+  const PASSWORD = 'el caballo come alfalfa';
+  let app: NestExpressApplication;
+  let prisma: PrismaClient;
+  let registry: RolePermissionRegistry;
+
+  let siteId: string;
+  let practitionerId: string;
+  let receptionToken: string;
+  let doctorToken: string;
+  let cedulaSeed = 0;
+
+  beforeEach(async () => {
+    enableBigIntSerialisation();
+    prisma = db();
+
+    if (!app) {
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(PrismaService)
+        .useValue(prisma)
+        .overrideProvider(ThrottlerStorage)
+        .useValue({
+          increment: () =>
+            Promise.resolve({
+              totalHits: 1,
+              timeToExpire: 1,
+              isBlocked: false,
+              timeToBlockExpire: 0,
+            }),
+        })
+        .compile();
+
+      app = moduleRef.createNestApplication<NestExpressApplication>({
+        bodyParser: false,
+      });
+      configureApp(app);
+      await listenForTests(app);
+      registry = app.get(RolePermissionRegistry);
+    }
+
+    await syncAuthorisation(prisma);
+    registry.invalidate();
+
+    siteId = (await createSite(prisma)).id;
+    practitionerId = (await createPractitioner(prisma)).id;
+    await linkPractitionerToSite(prisma, practitionerId, siteId);
+    await setSlotAtom(prisma, siteId, 20);
+    await createScheduleRule(
+      prisma,
+      { practitionerId, siteId },
+      {
+        weekday: isoWeekdayOf(clinicalDateOf(new Date())),
+        startTime: '00:00',
+        endTime: '23:59',
+      },
+    );
+
+    // RECEPCION registra llegadas y NO abre la historia; MEDICO la abre.
+    receptionToken = await signIn('RECEPCION', 'recepcion@clinica.ec');
+    doctorToken = await signIn('MEDICO', 'medico@clinica.ec');
+  });
+
+  afterAll(async () => {
+    await closeApp(app);
+  });
+
+  /** A synthetic cedula with its check digit computed, never a real person's. */
+  function syntheticCedula(): string {
+    cedulaSeed += 1;
+    const base = `17${String(3_000_000 + cedulaSeed).slice(-7)}`;
+    let sum = 0;
+    for (let i = 0; i < 9; i += 1) {
+      const doubled = Number(base[i]) * (i % 2 === 0 ? 2 : 1);
+      sum += doubled > 9 ? doubled - 9 : doubled;
+    }
+    return `${base}${(10 - (sum % 10)) % 10}`;
+  }
+
+  async function signIn(roleCode: string, email: string): Promise<string> {
+    const user = await prisma.user.create({
+      data: {
+        email,
+        firstName: 'Luis',
+        lastName: 'Paredes',
+        cedula: syntheticCedula(),
+        passwordHash: await argon2.hash(PASSWORD, {
+          type: argon2.argon2id,
+          memoryCost: PASSWORD_HASHING.memoryCost,
+          timeCost: PASSWORD_HASHING.timeCost,
+          parallelism: PASSWORD_HASHING.parallelism,
+        }),
+      },
+    });
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { code: roleCode },
+    });
+    await prisma.userRoleGrant.create({
+      data: { userId: user.id, roleId: role.id, siteId },
+    });
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    return (response.body as { accessToken: string }).accessToken;
+  }
+
+  const post = (path: string, token: string, body: object) =>
+    request(app.getHttpServer())
+      .post(`/api/v1${path}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+  const get = (path: string, token: string) =>
+    request(app.getHttpServer())
+      .get(`/api/v1${path}`)
+      .set('Authorization', `Bearer ${token}`);
+
+  async function bookedToday() {
+    const patient = await createPatient(prisma);
+    const now = new Date();
+    return prisma.agendaEntry.create({
+      data: {
+        kind: 'APPOINTMENT',
+        siteId,
+        practitionerId,
+        patientId: patient.id,
+        startsAt: now,
+        endsAt: new Date(now.getTime() + 20 * 60_000),
+        bookingChannel: 'PHONE',
+      },
+    });
+  }
+
+  async function referredWalkIn(referral: object = REFERRAL) {
+    const patient = await createPatient(prisma);
+    const response = await post(`/agenda/sites/${siteId}/walk-ins`, receptionToken, {
+      patientId: patient.id,
+      practitionerId,
+      emergency: false,
+      referral,
+    }).expect(201); // prettier-ignore
+    return (response.body as { id: string }).id;
+  }
+
+  const REFERRAL = {
+    origin: 'Centro de Salud Tipo C',
+    reason: 'Valoración por cardiología',
+  };
+
+  describe('AG-201 la referencia con la llegada', () => {
+    it('AG-201 la llegada de una cita guarda la referencia en la misma escritura, con quién y cuándo', async () => {
+      const booked = await bookedToday();
+      const today = clinicalDateOf(new Date());
+
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false, referral: { ...REFERRAL, referredOn: today } },
+      ).expect(200);
+
+      const entry = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: booked.id },
+      });
+      const referral = await prisma.arrivalReferral.findUniqueOrThrow({
+        where: { agendaEntryId: booked.id },
+        include: { recordedBy: true },
+      });
+      expect(entry.status).toBe('CHECKED_IN');
+      expect(referral.origin).toBe('Centro de Salud Tipo C');
+      expect(referral.reason).toBe('Valoración por cardiología');
+      expect(referral.referredOn?.toISOString().slice(0, 10)).toBe(today);
+      expect(referral.recordedBy.email).toBe('recepcion@clinica.ec');
+      // Una escritura: el instante de la referencia es el de la llegada.
+      expect(referral.recordedAt).toEqual(entry.checkedInAt);
+    });
+
+    it('AG-201 la llegada sin cita guarda la referencia', async () => {
+      const entryId = await referredWalkIn({ origin: 'Hospital del IESS' });
+
+      const referral = await prisma.arrivalReferral.findUniqueOrThrow({
+        where: { agendaEntryId: entryId },
+      });
+      expect(referral.origin).toBe('Hospital del IESS');
+      expect(referral.referredOn).toBeNull();
+      expect(referral.reason).toBeNull();
+    });
+
+    it('AG-201 si la referencia no se puede escribir, la llegada tampoco: una sola transacción', async () => {
+      const booked = await bookedToday();
+      const author = await createUser(prisma);
+      // Una referencia previa escrita a mano hace fallar la de la llegada en
+      // la base (`arrival_referral_one_per_entry`), DENTRO de su transacción.
+      await prisma.arrivalReferral.create({
+        data: {
+          agendaEntryId: booked.id,
+          origin: 'Otro establecimiento',
+          recordedById: author.id,
+          recordedAt: new Date(),
+        },
+      });
+
+      const refused = await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false, referral: REFERRAL },
+      );
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+
+      const entry = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: booked.id },
+      });
+      expect(entry.status).toBe('BOOKED');
+      expect(
+        await prisma.agendaStatusHistory.count({
+          where: { agendaEntryId: booked.id },
+        }),
+      ).toBe(0);
+
+      // Control positivo: la misma cita, sin referencia, llega.
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false },
+      ).expect(200);
+    });
+
+    it('AG-201 una fecha posterior al día de la llegada responde REFERRAL_DATE_IN_FUTURE por campo y no registra la llegada', async () => {
+      const booked = await bookedToday();
+      const tomorrow = addDays(clinicalDateOf(new Date()), 1);
+
+      const response = await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false, referral: { ...REFERRAL, referredOn: tomorrow } },
+      ).expect(422);
+      expect(response.body).toMatchObject({
+        code: 'REFERRAL_DATE_IN_FUTURE',
+        errors: [{ field: 'referral.referredOn' }],
+      });
+      expect(
+        (
+          await prisma.agendaEntry.findUniqueOrThrow({
+            where: { id: booked.id },
+          })
+        ).status,
+      ).toBe('BOOKED');
+    });
+
+    it('AG-201 sin origen la referencia se rechaza por campo', async () => {
+      const booked = await bookedToday();
+
+      const response = await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false, referral: { origin: '  ' } },
+      ).expect(422);
+      expect(response.body).toMatchObject({
+        errors: [{ field: 'referral.origin' }],
+      });
+    });
+
+    it('AG-201 se lee con record:read y deja su fila de bitácora; sin record:read, 403', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral`;
+
+      // Control positivo: quien abre la historia la lee.
+      const response = await get(path, doctorToken).expect(200);
+      expect(response.body).toMatchObject({
+        origin: 'Centro de Salud Tipo C',
+        referredOn: null,
+        reason: 'Valoración por cardiología',
+        recordedBy: { name: 'Luis Paredes' },
+        attachment: null,
+      });
+      const referral = await prisma.arrivalReferral.findUniqueOrThrow({
+        where: { agendaEntryId: entryId },
+      });
+      const doctor = await prisma.user.findUniqueOrThrow({
+        where: { email: 'medico@clinica.ec' },
+      });
+      expect(
+        await prisma.accessAudit.count({
+          where: {
+            userId: doctor.id,
+            resourceType: 'arrival_referral',
+            resourceId: referral.id,
+            action: 'READ',
+          },
+        }),
+      ).toBe(1);
+
+      // Recepción registra la llegada, pero no abre la historia.
+      await get(path, receptionToken).expect(403);
+    });
+
+    it('AG-201 una cita sin referencia responde ARRIVAL_REFERRAL_NOT_FOUND', async () => {
+      const booked = await bookedToday();
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false },
+      ).expect(200);
+
+      const response = await get(
+        `/agenda/sites/${siteId}/entries/${booked.id}/referral`,
+        doctorToken,
+      ).expect(404);
+      expect((response.body as { code: string }).code).toBe(
+        'ARRIVAL_REFERRAL_NOT_FOUND',
+      );
     });
   });
 });

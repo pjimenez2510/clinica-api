@@ -18,10 +18,12 @@ import {
   TriageReasonRequiredError,
   PatientAlreadyWaitingError,
   PatientHasAppointmentTodayError,
+  ReferralDateInFutureError,
 } from '../domain/agenda.errors';
 import {
   WallClockTime,
   addDays,
+  clinicalDateOf,
   clinicalDayBounds,
   parseClinicalDate,
 } from '../../../shared/domain/clinic-time';
@@ -3630,5 +3632,150 @@ describe('the walk-in changes hands in the room (E14)', () => {
         REQUESTER,
       ),
     ).rejects.toBeInstanceOf(OutsideScheduleRuleError);
+  });
+});
+
+/**
+ * E15. «Viene referido» rides in the arrival's own write (AG-201): the same
+ * transaction, with who and when from the session and the application's
+ * clock, and the date judged against the clinical day of the arrival.
+ */
+describe('the referral of an arrival (E15)', () => {
+  const REFERRAL = {
+    origin: 'Centro de Salud Tipo C',
+    reason: 'Valoración por cardiología',
+  };
+  /** An appointment of today, so the arrival lands on its own day (AG-173). */
+  const today = () =>
+    serviceWith({ transitionRead: aTransitionRead({ startsAt: new Date() }) });
+
+  it('AG-201 writes the referral with the arrival of an appointment, with who and when', async () => {
+    const { service, recorded } = today();
+    const before = Date.now();
+
+    await service.transition(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        to: 'CHECKED_IN',
+        emergency: false,
+        referral: {
+          ...REFERRAL,
+          referredOn: addDays(clinicalDateOf(new Date()), -2),
+        },
+      },
+      REQUESTER,
+    );
+
+    const change = recorded.transitions[0]?.change;
+    expect(change?.referral).toMatchObject({
+      origin: 'Centro de Salud Tipo C',
+      reason: 'Valoración por cardiología',
+      referredOn: addDays(clinicalDateOf(new Date()), -2),
+      recordedById: USER,
+    });
+    // The arrival and the referral carry the same instant: one write.
+    expect(change?.referral?.recordedAt).toEqual(change?.effects.checkedInAt);
+    expect(change?.referral?.recordedAt.getTime()).toBeGreaterThanOrEqual(
+      before,
+    );
+  });
+
+  it('AG-201 writes no referral when none came', async () => {
+    const { service, recorded } = today();
+
+    await service.transition(
+      { siteId: SITE, entryId: 'entry-1', to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.referral).toBeUndefined();
+  });
+
+  it('AG-201 refuses a referral dated after today before writing the arrival', async () => {
+    const { service, recorded } = today();
+
+    await expect(
+      service.transition(
+        {
+          siteId: SITE,
+          entryId: 'entry-1',
+          to: 'CHECKED_IN',
+          emergency: false,
+          referral: {
+            ...REFERRAL,
+            referredOn: addDays(clinicalDateOf(new Date()), 1),
+          },
+        },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(ReferralDateInFutureError);
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-201 writes the referral with a walk-in, in the same write', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.registerWalkIn(
+      {
+        siteId: SITE,
+        patientId: PATIENT,
+        practitionerId: PRACTITIONER,
+        emergency: false,
+        referral: { origin: 'Hospital del IESS' },
+      },
+      REQUESTER,
+    );
+
+    const change = recorded.walkIns[0]?.change;
+    expect(change?.referral).toMatchObject({
+      origin: 'Hospital del IESS',
+      referredOn: null,
+      reason: null,
+      recordedById: USER,
+    });
+    expect(change?.referral?.recordedAt).toEqual(
+      recorded.walkIns[0]?.walkIn.startsAt,
+    );
+  });
+
+  it('AG-201 refuses a walk-in referral dated after today before writing anything', async () => {
+    const { service, recorded } = serviceWith();
+
+    await expect(
+      service.registerWalkIn(
+        {
+          siteId: SITE,
+          patientId: PATIENT,
+          practitionerId: PRACTITIONER,
+          emergency: false,
+          referral: {
+            origin: 'Hospital del IESS',
+            referredOn: addDays(clinicalDateOf(new Date()), 1),
+          },
+        },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(ReferralDateInFutureError);
+    expect(recorded.walkIns).toEqual([]);
+  });
+
+  it('AG-201 never logs the origin nor the reason of the referral', async () => {
+    const { service, lines } = today();
+
+    await service.transition(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        to: 'CHECKED_IN',
+        emergency: false,
+        referral: REFERRAL,
+      },
+      REQUESTER,
+    );
+
+    const logged = JSON.stringify(lines);
+    expect(logged).not.toContain('Centro de Salud');
+    expect(logged).not.toContain('cardiología');
   });
 });

@@ -126,3 +126,78 @@ describe('the arrival body without coverage (E15)', () => {
     }
   });
 });
+
+describe('the referral of an arrival body (E15)', () => {
+  const pathsOf = (result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) => // prettier-ignore
+    result.success ? [] : (result.error?.issues ?? []).map((i) => i.path.join('.')); // prettier-ignore
+
+  it('AG-201 takes «viene referido» with the origin and, optional, the date and the reason, trimmed', () => {
+    const parsed = arrivalSchema.parse({
+      emergency: false,
+      referral: {
+        origin: '  Centro de Salud Tipo C ',
+        referredOn: TODAY,
+        reason: ' Valoración por cardiología ',
+      },
+    });
+
+    expect(parsed.referral).toEqual({
+      origin: 'Centro de Salud Tipo C',
+      referredOn: TODAY,
+      reason: 'Valoración por cardiología',
+    });
+    expect(arrivalSchema.parse({ emergency: false }).referral).toBeUndefined();
+  });
+
+  it('AG-201 the walk-in takes the same referral', () => {
+    const parsed = walkInSchema.parse({
+      patientId: randomUUID(),
+      practitionerId: randomUUID(),
+      emergency: false,
+      referral: { origin: 'Hospital del IESS' },
+    });
+
+    expect(parsed.referral).toEqual({ origin: 'Hospital del IESS' });
+  });
+
+  it('AG-201 the origin is required when the referral is marked, and at most 200 characters', () => {
+    expect(
+      pathsOf(arrivalSchema.safeParse({ emergency: false, referral: {} })),
+    ).toEqual(['referral.origin']);
+    expect(
+      pathsOf(
+        arrivalSchema.safeParse({
+          emergency: false,
+          referral: { origin: '   ' },
+        }),
+      ),
+    ).toEqual(['referral.origin']);
+    expect(
+      pathsOf(
+        arrivalSchema.safeParse({
+          emergency: false,
+          referral: { origin: 'x'.repeat(201) },
+        }),
+      ),
+    ).toEqual(['referral.origin']);
+  });
+
+  it('AG-201 the reason is at most 500 characters and the date a real calendar date', () => {
+    expect(
+      pathsOf(
+        arrivalSchema.safeParse({
+          emergency: false,
+          referral: { origin: 'Hospital del IESS', reason: 'x'.repeat(501) },
+        }),
+      ),
+    ).toEqual(['referral.reason']);
+    expect(
+      pathsOf(
+        arrivalSchema.safeParse({
+          emergency: false,
+          referral: { origin: 'Hospital del IESS', referredOn: 'ayer' },
+        }),
+      ),
+    ).toEqual(['referral.referredOn']);
+  });
+});

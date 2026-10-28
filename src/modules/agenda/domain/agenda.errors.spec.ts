@@ -55,6 +55,8 @@ import {
   TriageReasonRequiredError,
   PatientAlreadyWaitingError,
   PatientHasAppointmentTodayError,
+  ArrivalReferralNotFoundError,
+  ReferralDateInFutureError,
 } from './agenda.errors';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
 
@@ -770,6 +772,47 @@ describe('the waiting-room triage errors (E14)', () => {
       'TRIAGE_NOT_WAITING',
       'PATIENT_ALREADY_WAITING',
       'PATIENT_HAS_APPOINTMENT_TODAY',
+    ]) {
+      expect(DOMAIN_ERROR_CODES).toContain(code);
+    }
+  });
+});
+
+/** E15: la referencia de la llegada (AG-201). */
+describe('the arrival referral errors (E15)', () => {
+  it('AG-201 answers REFERRAL_DATE_IN_FUTURE as a 422 on the date field, in Spanish', () => {
+    const error = new ReferralDateInFutureError();
+
+    expect(error.code).toBe('REFERRAL_DATE_IN_FUTURE');
+    expect(error).toBeInstanceOf(ValidationError); // 422
+    expect(error.fieldErrors).toEqual([
+      {
+        field: 'referral.referredOn',
+        code: 'REFERRAL_DATE_IN_FUTURE',
+        message:
+          'La fecha de la referencia no puede ser posterior al día de la llegada',
+      },
+    ]);
+    expect(error.userTitle).toBe(
+      'La fecha de la referencia no puede ser posterior al día de la llegada',
+    );
+  });
+
+  it('AG-201 answers ARRIVAL_REFERRAL_NOT_FOUND as a 404 that says nothing of the appointment', () => {
+    const error = new ArrivalReferralNotFoundError();
+
+    expect(error.code).toBe('ARRIVAL_REFERRAL_NOT_FOUND');
+    expect(error).toBeInstanceOf(NotFoundError); // 404
+    expect(error.params).toEqual({});
+    expect(error.userTitle).toBe(
+      'Esta llegada no tiene registrada una referencia',
+    );
+  });
+
+  it('AG-201 registers the E15 codes in the frozen public catalogue', () => {
+    for (const code of [
+      'REFERRAL_DATE_IN_FUTURE',
+      'ARRIVAL_REFERRAL_NOT_FOUND',
     ]) {
       expect(DOMAIN_ERROR_CODES).toContain(code);
     }

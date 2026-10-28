@@ -75,6 +75,20 @@ registerConstraintMeanings({
     field: 'patientId',
     message: 'El paciente ya está en la sala de espera: búsquelo en el tablero',
   },
+  // ── La llegada referida (E15, `arrival_referral`) ───────────────────────
+  //
+  // AG-201. El esquema y el dominio ya los rechazan con su código; esto es la
+  // garantía de la base, para la escritura que no pase por ellos.
+  arrival_referral_not_after_arrival_day: {
+    code: 'REFERRAL_DATE_IN_FUTURE',
+    field: 'referral.referredOn',
+    message: 'La fecha de la referencia no puede ser posterior al día de la llegada', // prettier-ignore
+  },
+  arrival_referral_origin_not_blank: {
+    code: 'REFERRAL_ORIGIN_REQUIRED',
+    field: 'referral.origin',
+    message: 'Escriba de qué establecimiento viene referido',
+  },
   // AG-190. Sólo una cita de ventanilla es una llegada sin cita.
   agenda_entry_walk_in_is_a_counter_appointment: {
     code: 'WALK_IN_MUST_BE_COUNTER',
