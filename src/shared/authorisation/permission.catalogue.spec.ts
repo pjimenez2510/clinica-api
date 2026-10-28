@@ -70,6 +70,14 @@ describe('the permission catalogue', () => {
     }
   });
 
+  it('every description fits `permission.description` (VARCHAR(255)), or the seed cannot write it', () => {
+    // The 28-10-2026 description of `agenda:arrival` ran to 280 characters and
+    // `pnpm db:seed` died on `P2000` before writing a single role.
+    for (const definition of PERMISSION_CATALOGUE) {
+      expect(definition.description.length, definition.code).toBeLessThanOrEqual(255); // prettier-ignore
+    }
+  });
+
   it('AU-035 keeps the permissions a person must grant on purpose out of what a seed may hand out', () => {
     // Las dos listas se derivan de la misma marca, así que esto afirma la
     // partición: nada se pierde y nada aparece en las dos. Sin ella, una
