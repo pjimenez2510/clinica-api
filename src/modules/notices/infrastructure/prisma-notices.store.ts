@@ -8,7 +8,11 @@ import type {
   ReadyRow,
   ReadyVitals,
 } from '../application/notices.store';
-import { PRIORITY_COLOURS, QUEUE_CLASSES } from '../domain/notice';
+import {
+  DRAFT_ACTIONABLE_IN,
+  PRIORITY_COLOURS,
+  QUEUE_CLASSES,
+} from '../domain/notice';
 
 const patientSelect = { familyName: true, givenName: true } as const;
 const nameOf = (patient: { familyName: string; givenName: string }): string =>
@@ -48,16 +52,26 @@ export class PrismaNoticesStore implements NoticesStore {
         id: true,
         siteId: true,
         triageLevel: true,
+        triageLevelAt: true,
         site: { select: { name: true } },
         patient: { select: patientSelect },
         triageAssignments: {
           select: { level: true, previousLevel: true, assignedAt: true, assignedById: true }, // prettier-ignore
-          orderBy: { assignedAt: 'asc' },
+          // Two colours may share an instant; the uuidv7 id is the order of
+          // insertion within it (and `inWrittenOrder` reads the links too).
+          orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
         },
       },
     });
     return rows.flatMap((row) => {
-      const current = row.triageAssignments.at(-1);
+      // AV-014. The step that wrote the colour in force: the entry keeps its
+      // level and instant, set by that very insert. Not «the last one read»,
+      // which a tie of instants leaves undefined.
+      const current = row.triageAssignments.findLast(
+        (step) =>
+          step.level === row.triageLevel &&
+          step.assignedAt.getTime() === row.triageLevelAt?.getTime(),
+      );
       if (!row.patient || !row.triageLevel || !current) return [];
       return [
         {
@@ -145,10 +159,12 @@ export class PrismaNoticesStore implements NoticesStore {
     siteIds: string[] | 'all',
   ): Promise<DraftRow[]> {
     if (siteIds !== 'all' && siteIds.length === 0) return [];
-    const encounter = {
-      status: { not: 'ENTERED_IN_ERROR' as const },
-      ...(siteIds === 'all' ? {} : { siteId: { in: siteIds } }),
-    };
+    const atSites = siteIds === 'all' ? {} : { siteId: { in: siteIds } };
+    // AV-008. Only while the draft can still be acted on.
+    const encounterOf = (draftClass: DraftRow['draftClass']) => ({
+      status: { in: [...DRAFT_ACTIONABLE_IN[draftClass]] },
+      ...atSites,
+    });
     const encounterSelect = {
       id: true,
       siteId: true,
@@ -157,11 +173,19 @@ export class PrismaNoticesStore implements NoticesStore {
     } as const;
     const [notes, prescriptions] = await Promise.all([
       this.prisma.clinicalNote.findMany({
-        where: { status: 'DRAFT', author: { userId }, encounter },
+        where: {
+          status: 'DRAFT',
+          author: { userId },
+          encounter: encounterOf('note'),
+        },
         select: { id: true, createdAt: true, encounter: { select: encounterSelect } }, // prettier-ignore
       }),
       this.prisma.prescription.findMany({
-        where: { status: 'DRAFT', prescriber: { userId }, encounter },
+        where: {
+          status: 'DRAFT',
+          prescriber: { userId },
+          encounter: encounterOf('prescription'),
+        },
         select: { id: true, createdAt: true, encounter: { select: encounterSelect } }, // prettier-ignore
       }),
     ]);

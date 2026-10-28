@@ -63,11 +63,13 @@ export class NoticesController {
   }
 
   /**
-   * AV-002, AV-003. The caller's own reading and nothing else, so `'query'`
-   * scope with no site: a key read is a key of the caller's, whichever site.
+   * AV-002, AV-003. The caller's own reading and nothing else: no site in the
+   * path, the query or the body, so `'global'` — a key read is a key of the
+   * caller's, whichever site, and it names no patient nor opens anything.
+   * `record:read` somewhere is what keeps a bell-less role out.
    */
   @Post('read')
-  @RequirePermission('record:read', 'query')
+  @RequirePermission('record:read', 'global')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Marcar avisos como leídos' })
   @ApiNoContentResponse()

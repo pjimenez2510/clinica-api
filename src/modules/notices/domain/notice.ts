@@ -29,14 +29,16 @@ export const QUEUE_CLASSES = ['critical', 'order'] as const satisfies readonly N
 export type QueueClass = (typeof QUEUE_CLASSES)[number];
 
 /**
- * AV-003. The shape of a key: `<class>:<uuid>` or `<class>:<uuid>:<number>`.
- * The number is the instant of the fact in milliseconds, except in
- * `critical:<report>:<result>`, where it is the result's id (AV-004). The
- * same pattern is the database's `notice_read_key_shape`, so nothing but the
- * vocabulary can be stored, whoever writes.
+ * AV-003. The shape of a key, per class. The classes whose fact can happen
+ * again carry a number, always: `priority:<entry>:<ms>` and
+ * `ready:<attention>:<ms>` the instant of the fact, `critical:<report>:<result>`
+ * the result's id (AV-004). The others are one fact for as long as their
+ * subject lives, and carry none: `note:<note>`, `prescription:<receta>`,
+ * `order:<order>`. The same pattern is the database's `notice_read_key_shape`,
+ * so nothing but the vocabulary can be stored, whoever writes.
  */
 export const NOTICE_KEY_PATTERN =
-  /^(priority|ready|note|prescription|critical|order):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(:[0-9]{1,15})?$/;
+  /^(?:(?:priority|ready|critical):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9]{1,15}|(?:note|prescription|order):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 /** AV-003. At most this many keys in one «read». */
 export const MAX_READ_KEYS = 100;
@@ -80,6 +82,39 @@ export interface TriageStep {
 }
 
 /**
+ * AV-014. The trail in the order it was written.
+ *
+ * By instant first. Two colours CAN share an instant — the trigger refuses
+ * only an earlier one —, and then the instant says nothing about which came
+ * first; what does is the link the database wrote under the entry's lock:
+ * each step's `previousLevel` is the colour in force when it was inserted.
+ * So the steps of a tie are chained from the colour in force before them,
+ * and only a tie the links cannot resolve keeps the order it arrived in.
+ */
+export function inWrittenOrder(trail: readonly TriageStep[]): TriageStep[] {
+  const byInstant = new Map<number, TriageStep[]>();
+  for (const step of trail) {
+    const instant = step.assignedAt.getTime();
+    byInstant.set(instant, [...(byInstant.get(instant) ?? []), step]);
+  }
+  const ordered: TriageStep[] = [];
+  let inForce: TriageColour | null = null;
+  for (const instant of [...byInstant.keys()].sort((a, b) => a - b)) {
+    const pending = [...(byInstant.get(instant) ?? [])];
+    while (pending.length > 0) {
+      const linked = pending.findIndex(
+        (step) => step.previousLevel === inForce,
+      );
+      const [next] = pending.splice(linked === -1 ? 0 : linked, 1);
+      if (!next) break;
+      ordered.push(next);
+      inForce = next.level;
+    }
+  }
+  return ordered;
+}
+
+/**
  * AV-014 to AV-016. The instant the patient entered red or orange from
  * another colour or from none, or `null` when the current colour is neither.
  *
@@ -89,13 +124,45 @@ export interface TriageStep {
  */
 export function priorityRaisedAt(trail: readonly TriageStep[]): Date | null {
   let raisedAt: Date | null = null;
-  const inOrder = [...trail].sort(
-    (a, b) => a.assignedAt.getTime() - b.assignedAt.getTime(),
-  );
-  for (const step of inOrder) {
+  for (const step of inWrittenOrder(trail)) {
     if (!isPriority(step.level)) raisedAt = null;
     else if (!isPriority(step.previousLevel) || raisedAt === null)
       raisedAt = step.assignedAt;
   }
   return raisedAt;
 }
+
+/** The states of an attention, as the database's `encounter_status`. */
+export const ENCOUNTER_STATUSES = [
+  'OPEN',
+  'ON_HOLD',
+  'DISCONTINUED',
+  'DISCHARGED',
+  'COMPLETED',
+  'ENTERED_IN_ERROR',
+] as const;
+export type EncounterStatus = (typeof ENCOUNTER_STATUSES)[number];
+
+/**
+ * AV-008. The attentions in which a draft can still be acted on, which is
+ * the only time its notice asks something of anybody.
+ *
+ * A NOTE is signed only while the attention takes new clinical content, open
+ * or on hold (EN-130, `acceptsNewClinicalContent` in `encounter`); after the
+ * discharge, the interruption or the close it can be neither signed nor
+ * rewritten (EN-169, `trg_clinical_note_frozen_in_terminal_encounter`), and
+ * a notice about it would never go out.
+ *
+ * A PRESCRIPTION draft can be discarded in any state (PR-011 asks nothing of
+ * the attention), so it is told until it is, except in an annulled attention,
+ * where it never happened (EN-166).
+ */
+export const DRAFT_ACTIONABLE_IN = {
+  note: ['OPEN', 'ON_HOLD'],
+  prescription: ENCOUNTER_STATUSES.filter(
+    (status) => status !== 'ENTERED_IN_ERROR',
+  ),
+} as const satisfies Record<
+  'note' | 'prescription',
+  readonly EncounterStatus[]
+>;

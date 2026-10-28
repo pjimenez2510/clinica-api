@@ -141,7 +141,7 @@ export class NoticesService {
     );
     const notices = unread
       .map((notice): Notice => ({ ...notice, read: read.has(notice.key) }))
-      // The priority first (AV-011), then newest first: what just happened
+      // The priority first (AV-001, AV-011), then newest first: what just happened
       // is what the bell is for.
       .sort(
         (a, b) =>

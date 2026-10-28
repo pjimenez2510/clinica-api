@@ -248,7 +248,7 @@ describe('NoticesService.list — priority', () => {
     ]);
   });
 
-  it('AV-011 the priority comes before a newer notice of another class', async () => {
+  it('AV-001 the priority comes before a newer notice of another class', async () => {
     const { store, service, now } = setup();
     const row = priorityRow(now);
     store.priority.push(row);

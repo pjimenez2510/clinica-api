@@ -119,7 +119,13 @@ volver a subirlo vuelve a contar.
   ningún otro dato.
 - **AV-003** — SI una clave no tiene la forma del vocabulario o llegan más de
   100, ENTONCES el sistema DEBERÁ rechazar la petición entera sin guardar
-  nada, y la forma DEBERÁ garantizarla también la base (`CHECK`).
+  nada, y la forma DEBERÁ garantizarla también la base (`CHECK`). La forma es
+  por clase: `priority`, `ready` y `critical` llevan siempre el número tras el
+  identificador (el instante o el resultado); `note`, `prescription` y `order`
+  no lo llevan nunca.
+  > Revisión clínica del 28-10-2026: con el número opcional para todas, un
+  > `critical:<informe>` sin resultado se guardaba y no apagaba ningún aviso,
+  > y un `note:<id>:1` tampoco; la base admitía claves que ningún aviso tiene.
 - **AV-004** — La respuesta de AV-001 DEBERÁ incluir las claves de las clases
   `critical` y `order` que esa persona ya leyó, para que la interfaz marque
   como leídos los avisos que toma de la cola de `orders`. Las claves de esas
@@ -142,10 +148,22 @@ volver a subirlo vuelve a contar.
   atención es fuera de la sede, para que la pantalla marque los signos
   críticos con la clasificación de EN-300 a EN-312 (D-311 §4). NO DEBERÁ
   llevar más dato clínico que ese.
-- **AV-008** — MIENTRAS una nota de una atención no anulada siga en borrador,
-  el sistema DEBERÁ servir el aviso `note` a su autor, y MIENTRAS una receta
-  de una atención no anulada siga en borrador, el aviso `prescription` a quien
-  la prescribe; en cualquiera de sus sedes y sin caducar por el cambio de día.
+- **AV-008** — MIENTRAS una nota siga en borrador en una atención abierta o
+  en pausa (`OPEN`, `ON_HOLD`), el sistema DEBERÁ servir el aviso `note` a su
+  autor, y MIENTRAS una receta de una atención no anulada siga en borrador, el
+  aviso `prescription` a quien la prescribe; en cualquiera de sus sedes y sin
+  caducar por el cambio de día. Una receta descartada y recuperada (PR-107)
+  DEBERÁ conservar su clave, y volver leída si ya lo estaba: es el mismo
+  hecho.
+  > **Por qué la nota y la receta difieren.** Un borrador de nota sólo se
+  > firma mientras la atención admite contenido clínico, abierta o en pausa
+  > (EN-130); con el alta, la interrupción o el cierre ya no se puede firmar
+  > ni reescribir (EN-169, `trg_clinical_note_frozen_in_terminal_encounter`),
+  > y un aviso suyo no se apagaría nunca. Una receta en borrador, en cambio,
+  > se descarta en cualquier estado de la atención (PR-011 no pide nada de
+  > ella), así que se avisa hasta que se emita o descarte; salvo en una
+  > atención anulada, que no ocurrió (EN-166). Lo dice
+  > `DRAFT_ACTIONABLE_IN` en `domain/notice.ts`.
 - **AV-009** — Los avisos `note` y `prescription` DEBERÁN servirse solo de las
   sedes donde quien pide tiene `record:read`; uno de una sede que ya no está
   en su alcance NO DEBERÁ servirse.

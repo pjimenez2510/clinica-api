@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
 
 import {
+  DRAFT_ACTIONABLE_IN,
+  ENCOUNTER_STATUSES,
   NOTICE_CLASSES,
   NOTICE_KEY_PATTERN,
+  inWrittenOrder,
   isQueueKey,
   noticeKey,
   priorityRaisedAt,
@@ -15,18 +21,42 @@ describe('notice keys', () => {
   const id = randomUUID();
 
   it('AV-003 every key the module builds has the shape the database admits', () => {
-    for (const noticeClass of NOTICE_CLASSES) {
-      expect(noticeKey(noticeClass, id)).toMatch(NOTICE_KEY_PATTERN);
-      expect(noticeKey(noticeClass, id, new Date())).toMatch(
-        NOTICE_KEY_PATTERN,
-      );
+    const at = new Date();
+    expect(noticeKey('priority', id, at)).toMatch(NOTICE_KEY_PATTERN);
+    expect(noticeKey('ready', id, at)).toMatch(NOTICE_KEY_PATTERN);
+    expect(noticeKey('note', id)).toMatch(NOTICE_KEY_PATTERN);
+    expect(noticeKey('prescription', id)).toMatch(NOTICE_KEY_PATTERN);
+    // AV-004. The two the interface builds.
+    expect(`critical:${id}:42`).toMatch(NOTICE_KEY_PATTERN);
+    expect(`order:${id}`).toMatch(NOTICE_KEY_PATTERN);
+    expect(NOTICE_CLASSES).toHaveLength(6);
+  });
+
+  it('AV-003 the pattern is the very one of the CHECK notice_read_key_shape', () => {
+    // From the project root, as `spec-traceability.spec.ts` does.
+    const sql = readFileSync(
+      join(process.cwd(), 'prisma/migrations/20261028150114_notice_read/migration.sql'), // prettier-ignore
+      'utf8',
+    );
+    const check = /"notice_key" ~ '([^']+)'/.exec(sql)?.[1];
+    expect(check).toBe(NOTICE_KEY_PATTERN.source);
+  });
+
+  it('AV-003 the classes whose fact recurs carry their number always, and the others never', () => {
+    for (const recurring of ['priority', 'ready', 'critical']) {
+      expect(`${recurring}:${id}:1`).toMatch(NOTICE_KEY_PATTERN);
+      expect(`${recurring}:${id}`).not.toMatch(NOTICE_KEY_PATTERN);
+    }
+    for (const lasting of ['note', 'prescription', 'order']) {
+      expect(`${lasting}:${id}`).toMatch(NOTICE_KEY_PATTERN);
+      expect(`${lasting}:${id}:1`).not.toMatch(NOTICE_KEY_PATTERN);
     }
   });
 
   it('AV-003 refuses what is not the vocabulary: another class, free text, a second suffix', () => {
     expect(`alert:${id}`).not.toMatch(NOTICE_KEY_PATTERN);
     expect(`note:${id} Juan Pérez`).not.toMatch(NOTICE_KEY_PATTERN);
-    expect(`note:${id}:1:2`).not.toMatch(NOTICE_KEY_PATTERN);
+    expect(`ready:${id}:1:2`).not.toMatch(NOTICE_KEY_PATTERN);
     expect('note:not-a-uuid').not.toMatch(NOTICE_KEY_PATTERN);
   });
 
@@ -46,7 +76,7 @@ describe('notice keys', () => {
   });
 
   it('AV-004 tells the classes of the orders queues from the module’s own', () => {
-    expect(isQueueKey(noticeKey('critical', id))).toBe(true);
+    expect(isQueueKey(`${noticeKey('critical', id)}:42`)).toBe(true);
     expect(isQueueKey(noticeKey('order', id))).toBe(true);
     expect(isQueueKey(noticeKey('note', id))).toBe(false);
     expect(isQueueKey(noticeKey('ready', id, new Date()))).toBe(false);
@@ -100,5 +130,62 @@ describe('priority raised at', () => {
   it('AV-015 reads the trail in order, whatever order it arrives in', () => {
     const trail = [step('RED', 'ORANGE', 3), step('ORANGE', null, 0)];
     expect(priorityRaisedAt(trail)).toEqual(at(0));
+  });
+
+  it('AV-014 two colours at the same instant are read in the order the database chained them, whichever order they arrive in', () => {
+    // Red, lowered to yellow and raised to orange, the last two at one
+    // instant: orange is in force, raised at that instant.
+    const red = step('RED', null, 0);
+    const yellow = step('YELLOW', 'RED', 5);
+    const orange = step('ORANGE', 'YELLOW', 5);
+    expect(priorityRaisedAt([red, yellow, orange])).toEqual(at(5));
+    expect(priorityRaisedAt([red, orange, yellow])).toEqual(at(5));
+    expect(priorityRaisedAt([orange, yellow, red])).toEqual(at(5));
+  });
+
+  it('AV-015 lowered at the same instant it was raised, there is no notice, whichever order the two arrive in', () => {
+    const orange = step('ORANGE', null, 0);
+    const yellow = step('YELLOW', 'ORANGE', 0);
+    expect(priorityRaisedAt([orange, yellow])).toBeNull();
+    expect(priorityRaisedAt([yellow, orange])).toBeNull();
+  });
+
+  it('AV-015 orange then red at one instant keeps the instant of the raise, in either order', () => {
+    const yellow = step('YELLOW', null, 0);
+    const orange = step('ORANGE', 'YELLOW', 3);
+    const red = step('RED', 'ORANGE', 3);
+    expect(priorityRaisedAt([yellow, orange, red])).toEqual(at(3));
+    expect(priorityRaisedAt([red, orange, yellow])).toEqual(at(3));
+  });
+
+  it('AV-014 inWrittenOrder chains a tie by its links', () => {
+    const orange = step('ORANGE', null, 0);
+    const red = step('RED', 'ORANGE', 0);
+    expect(inWrittenOrder([red, orange])).toEqual([orange, red]);
+    expect(inWrittenOrder([orange, red])).toEqual([orange, red]);
+  });
+});
+
+describe('drafts still asking for something', () => {
+  it('AV-008 a draft note is told only while its attention can still sign it: open or on hold', () => {
+    expect([...DRAFT_ACTIONABLE_IN.note].sort()).toEqual(['ON_HOLD', 'OPEN']);
+    for (const over of [
+      'DISCHARGED',
+      'DISCONTINUED',
+      'COMPLETED',
+      'ENTERED_IN_ERROR',
+    ] as const) {
+      // prettier-ignore
+      expect(DRAFT_ACTIONABLE_IN.note).not.toContain(over);
+    }
+  });
+
+  it('AV-008 a draft prescription is told in every attention but an annulled one, since it can always be discarded', () => {
+    expect([...DRAFT_ACTIONABLE_IN.prescription].sort()).toEqual(
+      ENCOUNTER_STATUSES.filter(
+        (status) => status !== 'ENTERED_IN_ERROR',
+      ).sort(),
+    );
+    expect(DRAFT_ACTIONABLE_IN.prescription).not.toContain('ENTERED_IN_ERROR');
   });
 });
