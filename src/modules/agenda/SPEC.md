@@ -2472,10 +2472,10 @@ decide un agente, en D-307.
   >
   > D-314 §3 (28-10-2026). La saturación no está en la lista A de adultos: un
   > adulto con 80 % recibía la propuesta de naranja, y D-312 §7 se motivó con
-  > ese caso. El corte de «Hipoxemia» es el primer valor que ya no la marca
-  > (92 % a nivel del mar, 85 % en altura); cinco puntos por debajo,
-  > excluido, da el ≤ 85 % de la lista pediátrica del ISSFA a nivel del mar,
-  > que es el ejemplo de la decisión.
+  > ese caso. El corte de «Hipoxemia» es el valor más alto que todavía la
+  > marca (91 % a nivel del mar, 84 % en altura); por debajo de ese corte
+  > menos 5 (86 y 79) queda el ≤ 85 % de la lista pediátrica del ISSFA a nivel
+  > del mar, que es el ejemplo de la decisión, y ≤ 78 % en altura.
 ## 6. Reprogramación
 
 - **AG-050** — CUANDO se reprograme una cita, el sistema DEBERÁ mover **la
