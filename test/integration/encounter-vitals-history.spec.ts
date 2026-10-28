@@ -276,36 +276,76 @@ describe('la evolución de los signos por HTTP', () => {
     expect(body.items[1]).not.toHaveProperty('presentingComplaint');
   });
 
-  it('EN-312 la atención y cada toma traen la altitud que su sede tiene hoy, y null sin ella', async () => {
+  it('EN-312 la atención congela la altitud de su sede al abrirse: cambiarla después no cambia sus tomas', async () => {
     const patient = await createPatient(prisma);
-    // Control: a site with no altitude (created before OR-058) says `null`.
+    // A site with no altitude (created before OR-058) freezes `null`.
     await prisma.site.update({
       where: { id: siteId },
       data: { altitudeMeters: null },
     });
-    const encounterId = await attendedWith(patient.id, HOUR, {
+    const withoutAltitude = await attendedWith(patient.id, 2 * HOUR, {
       oxygenSaturation: 88,
     });
-
-    const before = await send('get', `/encounters/${encounterId}`, doctorToken).expect(200); // prettier-ignore
-    expect(before.body).toMatchObject({ siteAltitudeMeters: null });
-    const takingsBefore = (await vitalsOf(patient.id).expect(200)).body as VitalsHistoryBody; // prettier-ignore
-    expect(takingsBefore.items[0]).toMatchObject({ siteAltitudeMeters: null });
-
-    // Written afterwards, the altitude reads on the attention already taken:
-    // a site does not move, and correcting it corrects how its takings read.
     await prisma.site.update({
       where: { id: siteId },
       data: { altitudeMeters: 2850 },
     });
-    const after = await send('get', `/encounters/${encounterId}`, doctorToken).expect(200); // prettier-ignore
-    expect(after.body).toMatchObject({ siteAltitudeMeters: 2850 });
-    const takingsAfter = (await vitalsOf(patient.id).expect(200)).body as VitalsHistoryBody; // prettier-ignore
-    expect(takingsAfter.items[0]).toMatchObject({
-      encounterId,
-      siteAltitudeMeters: 2850,
+    // Control positivo: an attention opened now takes the altitude it has now.
+    const inQuito = await attendedWith(patient.id, HOUR, {
       oxygenSaturation: 88,
     });
+
+    const before = await send('get', `/encounters/${withoutAltitude}`, doctorToken).expect(200); // prettier-ignore
+    expect(before.body).toMatchObject({ siteAltitudeMeters: null });
+    const now = await send('get', `/encounters/${inQuito}`, doctorToken).expect(200); // prettier-ignore
+    expect(now.body).toMatchObject({ siteAltitudeMeters: 2850 });
+
+    // The site «moves» to the coast: the takings already taken keep reading
+    // with the altitude they were taken at (D-309 §8).
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { altitudeMeters: 4 },
+    });
+    const takings = (await vitalsOf(patient.id).expect(200)).body as VitalsHistoryBody; // prettier-ignore
+    const of = (id: string) => takings.items.find((t) => t.encounterId === id);
+    expect(of(withoutAltitude)).toMatchObject({ siteAltitudeMeters: null });
+    expect(of(inQuito)).toMatchObject({ siteAltitudeMeters: 2850, oxygenSaturation: 88 }); // prettier-ignore
+  });
+
+  it('EN-312 la base rechaza cambiar la altitud congelada de una atención, aunque se escriba a mano', async () => {
+    const patient = await createPatient(prisma);
+    await prisma.site.update({ where: { id: siteId }, data: { altitudeMeters: 2850 } }); // prettier-ignore
+    const encounterId = await attendedWith(patient.id, HOUR, {
+      oxygenSaturation: 90,
+    });
+
+    await expect(
+      prisma.encounter.update({
+        where: { id: encounterId },
+        data: { siteAltitudeMeters: 4 },
+      }),
+    ).rejects.toThrow(/altitud congelada/);
+    // Control positivo: the same value is not a change and goes through, and
+    // the INSERT ignores what the application sends.
+    await prisma.encounter.update({
+      where: { id: encounterId },
+      data: { siteAltitudeMeters: 2850 },
+    });
+    const opened = await prisma.encounter.findUniqueOrThrow({
+      where: { id: encounterId },
+      select: { siteId: true, patientId: true, practitionerId: true },
+    });
+    const sent = await prisma.encounter.create({
+      data: {
+        ...opened,
+        startedAt: new Date(Date.now() - 2 * HOUR),
+        careModality: 'MORBIDITY',
+        visitSequence: 'SUBSEQUENT',
+        siteAltitudeMeters: 4,
+      },
+      select: { siteAltitudeMeters: true },
+    });
+    expect(sent.siteAltitudeMeters).toBe(2850);
   });
 
   it('EN-312 cada toma trae la altitud de SU sede y si fue fuera de ella, no la de la atención que se mira', async () => {

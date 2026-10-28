@@ -5541,12 +5541,17 @@ Lo que no decide la fuente queda en D-309.
   con 80 o menos, «Hipotensión» en rojo, en la tarjeta de signos y en la marca
   de la evolución. Una diastólica alta en la misma toma DEBERÁ seguir
   clasificándose por ESH 2023 cuando la sistólica no esté baja.
-- **EN-312** — La atención (`GET /encounters/:id`) y cada toma de la
-  evolución de signos DEBERÁN exponer `siteAltitudeMeters`, la altitud que
-  tiene hoy la sede de esa atención, o `null` si la sede no la tiene, y cada
-  toma su `careSetting`: una sede no cambia de sitio, y corregir su altitud
-  corrige también cómo se leen sus tomas pasadas (D-309 §8 pregunta si
-  congelarla).
+- **EN-312** _(enmendado por D-309 §8, 28-10-2026)_ — CUANDO se abra una
+  atención, el sistema DEBERÁ congelar en ella la altitud que su sede tiene en
+  ese momento (`trg_encounter_freeze_altitude`, como la edad de EN-008), o
+  `null` si la sede no la tiene, y DEBERÁ rechazar en la base cualquier cambio
+  posterior (`trg_encounter_altitude_frozen`). La atención
+  (`GET /encounters/:id`) y cada toma de la evolución de signos DEBERÁN
+  exponer esa altitud congelada como `siteAltitudeMeters`, y cada toma su
+  `careSetting`: corregir o cambiar después la altitud de la sede no cambia
+  cómo se leen las tomas de las atenciones ya abiertas. Las atenciones
+  anteriores a la columna toman la altitud que su sede tenía al crearla, la
+  misma con la que ya se leían.
 
 ## Códigos de error nuevos
 
