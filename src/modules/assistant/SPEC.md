@@ -3715,12 +3715,18 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   receta** sin otra transformación que poner en minúscula lo escrito todo en
   mayúsculas. Un dato que la línea no tiene NO DEBERÁ escribirse («por 0
   días», «0 tabletas»). Sin receta emitida, la sección DEBERÁ estar vacía.
-- **AS-407** — MIENTRAS la hoja no se ha guardado nunca, el sistema DEBERÁ
-  proponer «Signos de alarma» con los signos de alarma escritos en las recetas
-  emitidas (`warningSigns`, PR-038), tal cual, y dejar vacías «Lo que tiene»,
-  «Qué hacer en casa» y «Cuándo volver», sin llamar a ningún modelo (las
-  líneas repetidas, como dice AS-448); esto DEBERÁ
-  valer con el asistente apagado, sin clave o con la sede sin asistente.
+- **AS-407** _(enmendado por D-310 §7, 28-10-2026)_ — MIENTRAS la hoja no se
+  ha guardado nunca, el sistema DEBERÁ proponer «Signos de alarma» con los
+  signos de alarma escritos en las recetas emitidas (`warningSigns`, PR-038) y
+  «Qué hacer en casa» con sus recomendaciones no farmacológicas
+  (`nonPharmacologicalAdvice`), tal cual, y dejar vacías «Lo que tiene» y
+  «Cuándo volver», sin llamar a ningún modelo (las líneas repetidas, como dice
+  AS-448, cada sección por su lado); esto DEBERÁ valer con el asistente
+  apagado, sin clave o con la sede sin asistente.
+  > D-310 §7. La hoja 2 de la receta (DOC-073) es lo único que lleva las
+  > recomendaciones al paciente, y si se imprime solo la página 1 se va sin
+  > ellas y sin nada que diga que no las recibió. La hoja del paciente las
+  > repite y su entrega queda registrada (AS-410).
 - **AS-408** — CUANDO el profesional de la atención con `record:write` guarda
   la hoja (`PUT`), el sistema DEBERÁ guardar las cuatro secciones de texto
   (cada una hasta 2000 caracteres) con su revisión y devolverla como AS-405.

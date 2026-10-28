@@ -429,6 +429,11 @@ export const DOMAIN_ERROR_CODES = [
   'PRIORITY_GROUP_NOT_RECORDABLE',
   'PRIORITY_GROUP_PERIOD_INVALID',
   'PRIORITY_GROUP_RESTRICTED',
+  // PA-084 (D-314 §1). `PATIENT_MINIMAL_REGISTRATION_ONLY` (403) — quien solo
+  // registra llegadas (`agenda:arrival`) abrió una ficha con más que nombres,
+  // documento, sexo y fecha de nacimiento. Se rechaza entera: recortarla en
+  // silencio perdería lo que se tecleó.
+  'PATIENT_MINIMAL_REGISTRATION_ONLY',
   'PERMISSION_DENIED',
   // Configuración, C3 (CF-060..CF-066). `HOLIDAY_DUPLICATE` lo produce la base
   // —`holiday_date_scope_unique`, un índice `UNIQUE NULLS NOT DISTINCT` que

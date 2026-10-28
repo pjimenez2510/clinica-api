@@ -1728,7 +1728,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   ): void {
     const { footer } = layout.frame;
     const qrSide = mm(QR_SIZE_MM);
-    const pageLabelWidth = mm(24);
+    // «Indicaciones · página 1 de 1» is twice as long as «Página 1 de 1».
+    const pageLabelWidth = sheetFrom === null ? mm(24) : mm(46);
     const linesOf = (verification: typeof footer.verification) => [
       ...(verification === null
         ? []
@@ -1787,7 +1788,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       // into the 15 mm (the walk of `feat/f05-documentos-pantalla` measured
       // it on the downloaded PDF).
       doc.text(
-        `Página ${index + 1} de ${range.count}`,
+        pageLabelOf(index, range.count, sheetFrom),
         left + textWidth,
         bottom - doc.currentLineHeight(),
         { width: pageLabelWidth, align: 'right', lineBreak: false },
@@ -1896,4 +1897,21 @@ function lastPage(doc: PDFKit.PDFDocument): number {
 /** DOC-083. Where the footer starts, on every page of every document. */
 function footerTopOf(doc: PDFKit.PDFDocument): number {
   return doc.page.height - mm(PAGE_MARGIN_MM) - mm(FOOTER_HEIGHT_MM);
+}
+
+/**
+ * DOC-070, DOC-073 (D-310 §3). The page label. A receta with its instructions
+ * sheet numbers each sheet on its own: the pharmacy keeps the receta, the
+ * patient the instructions, and a «Página 1 de 2» made the pharmacy ask for
+ * the page it was never meant to have.
+ */
+export function pageLabelOf(
+  index: number,
+  count: number,
+  sheetFrom: number | null,
+): string {
+  if (sheetFrom === null) return `Página ${index + 1} de ${count}`;
+  return index < sheetFrom
+    ? `Receta · página ${index + 1} de ${sheetFrom}`
+    : `Indicaciones · página ${index - sheetFrom + 1} de ${count - sheetFrom}`;
 }

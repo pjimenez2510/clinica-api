@@ -49,7 +49,8 @@ const TAKING_SELECT = {
       ageMonths: true,
       ageDays: true,
       careSetting: true,
-      site: { select: { altitudeMeters: true } },
+      // EN-312. Frozen on the attention (D-309 §8).
+      siteAltitudeMeters: true,
     },
   },
 } satisfies Prisma.EncounterVitalsSelect;
@@ -181,7 +182,7 @@ function toTaking(row: TakingRow, chartId: string): VitalsTaking {
     ageYears: row.encounter.ageYears,
     ageMonths: row.encounter.ageMonths,
     ageDays: row.encounter.ageDays,
-    siteAltitudeMeters: row.encounter.site.altitudeMeters,
+    siteAltitudeMeters: row.encounter.siteAltitudeMeters,
     careSetting: row.encounter.careSetting,
     weightKg: decimal(row.weightKg),
     heightCm: decimal(row.heightCm),

@@ -805,8 +805,23 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
     // 70 mm used to push it up.
     const nearTheEdge = millimetresToPoints(PAGE_MARGIN_MM * 2);
 
-    expect(await heightOf(pdf, 'Página 1 de 2')).toBeLessThan(nearTheEdge);
-    expect(await heightOf(pdf, 'Página 2 de 2', 2)).toBeLessThan(nearTheEdge);
+    expect(await heightOf(pdf, 'Receta · página 1 de 1')).toBeLessThan(nearTheEdge); // prettier-ignore
+    expect(await heightOf(pdf, 'Indicaciones · página 1 de 1', 2)).toBeLessThan(nearTheEdge); // prettier-ignore
+  });
+
+  it('DOC-073 D-310 cada hoja se numera aparte: la farmacia no recibe una «página 1 de 2»', async () => {
+    const pdf = await renderer.render(recetaWith(1), images, metadata);
+    const first = await pageText(pdf, 1);
+    const second = await pageText(pdf, 2);
+
+    expect(first).toContain('Receta · página 1 de 1');
+    expect(second).toContain('Indicaciones · página 1 de 1');
+    expect(await textOf(pdf)).not.toMatch(/de 2\b/);
+    // Control positivo: un documento sin hoja de indicaciones sigue con
+    // «Página x de y».
+    expect(
+      await textOf(await renderer.render({ ...recetaWith(1), instructionsSheet: null }, images, metadata)), // prettier-ignore
+    ).toContain('Página 1 de 1');
   });
 
   it('DOC-073 D-310 la hoja de indicaciones no pasa por receta: su cabecera lo dice y no lleva código de verificación ni QR', async () => {
@@ -852,7 +867,7 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
       expect(text).toContain('Centro de Especialidades Bahía');
       expect(text).toMatch(/indicaciones para el\s+paciente/i);
       expect(text).toContain('Guamán Andrade María José');
-      expect(text).toContain(`Página ${n} de ${proxy.numPages}`);
+      expect(text).toContain(`Indicaciones · página ${n - 1} de ${proxy.numPages - 1}`); // prettier-ignore
       if (n > 2) expect(text).toContain('continuación');
     }
     expect(await pageText(pdf, 2)).not.toContain('continuación');
@@ -1285,7 +1300,7 @@ describe('DOC-101 DOC-071 los trozos de un recuadro firmado', () => {
     `Valor ${n} ${'abcdefg '.repeat(14)}que en el ancho completo cabe en una línea pero no al lado del sello`;
   /** The footer's own lines, which live under its top by design. */
   const footer =
-    /^(Documento electrónico|Verifique|Copia de respaldo|Clínica de especialidades|Página)/;
+    /^(Documento electrónico|Verifique|Copia de respaldo|Clínica de especialidades|Página|Receta · página|Indicaciones · página)/;
 
   it('DOC-101 el último trozo de un bloque firmado se mide con su sello, y nada pisa el pie', async () => {
     for (const count of [13, 15, 29, 44]) {

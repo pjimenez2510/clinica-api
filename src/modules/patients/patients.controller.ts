@@ -28,7 +28,10 @@ import {
   type OpenedFromAgenda,
   type Requester,
 } from './application/patients.service';
+import { fieldsBeyondMinimal } from './domain/minimal-registration';
+import { MinimalRegistrationOnlyError } from './domain/patient.errors';
 import type {
+  NewPatient,
   PatientDetail,
   PatientSummary,
 } from './domain/patient.repository';
@@ -154,8 +157,13 @@ export class PatientsController {
     };
   }
 
+  /**
+   * PA-001. With `patient:write`, the whole chart; PA-084 (D-314 §1), with
+   * only `agenda:arrival` —nursing at night— the minimal registration, so
+   * whoever comes for the first time can be registered and arrive.
+   */
   @Post()
-  @RequirePermission('patient:write', 'global')
+  @RequirePermission(['patient:write', 'agenda:arrival'], 'global')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new patient' })
   @ApiCreatedResponse({ type: PatientDetailDto })
@@ -163,45 +171,47 @@ export class PatientsController {
     @Body() dto: CreatePatientDto,
     @Req() req: Request,
   ): Promise<PatientDetailResponse> {
-    const created = await this.patients.create(
-      {
-        familyName: dto.familyName,
-        secondFamilyName: dto.secondFamilyName,
-        givenName: dto.givenName,
-        secondGivenName: dto.secondGivenName,
-        sex: dto.sex,
-        // `birthDate` arrives as YYYY-MM-DD. Parsed as UTC midnight on purpose:
-        // the column is a DATE, and letting the server's zone decide would move
-        // a birthday by a day for anyone west of Greenwich — which is everyone
-        // here.
-        birthDate: new Date(`${dto.birthDate}T00:00:00Z`),
-        birthDateEstimated: dto.birthDateEstimated,
-        phone: dto.phone,
-        email: dto.email,
-        residenceAddressLine: dto.residenceAddressLine,
-        bloodType: dto.bloodType,
-        // D-028: los cuatro del RDACAA son opcionales al dar de alta. La ficha
-        // se marca incompleta mientras tanto (PA-032), y lo que obliga a
-        // completarlos es el cierre de la primera atención, que es de
-        // `encounter`.
-        ethnicityConceptId: dto.ethnicityConceptId,
-        nationalityConceptId: dto.nationalityConceptId,
-        // PA-056, PA-057. Las columnas 14 y 7 del formulario. Sus condiciones
-        // —nacionalidad «Kichwa», y diez años cumplidos— las hace cumplir el
-        // servicio sobre la ficha RESULTANTE, no el DTO.
-        peopleConceptId: dto.peopleConceptId,
-        sexualOrientationConceptId: dto.sexualOrientationConceptId,
-        residenceParishConceptId: dto.residenceParishConceptId,
-        genderIdentityConceptId: dto.genderIdentityConceptId,
-        // PA-053. De qué país es, que no es la nacionalidad indígena de
-        // arriba: se guarda el código alpha-3 y la ficha lo devuelve con su
-        // nombre. No cuenta para `rdacaaMissingFields` (REQ-022 no lo pide).
-        countryOfNationalityCode: dto.countryOfNationalityCode,
-        motherPatientId: dto.motherPatientId,
-        identifier: dto.identifier,
-      },
-      this.requester(req),
-    );
+    const input: NewPatient = {
+      familyName: dto.familyName,
+      secondFamilyName: dto.secondFamilyName,
+      givenName: dto.givenName,
+      secondGivenName: dto.secondGivenName,
+      sex: dto.sex,
+      // `birthDate` arrives as YYYY-MM-DD. Parsed as UTC midnight on purpose:
+      // the column is a DATE, and letting the server's zone decide would move
+      // a birthday by a day for anyone west of Greenwich — which is everyone
+      // here.
+      birthDate: new Date(`${dto.birthDate}T00:00:00Z`),
+      birthDateEstimated: dto.birthDateEstimated,
+      phone: dto.phone,
+      email: dto.email,
+      residenceAddressLine: dto.residenceAddressLine,
+      bloodType: dto.bloodType,
+      // D-028: los cuatro del RDACAA son opcionales al dar de alta. La ficha
+      // se marca incompleta mientras tanto (PA-032), y lo que obliga a
+      // completarlos es el cierre de la primera atención, que es de
+      // `encounter`.
+      ethnicityConceptId: dto.ethnicityConceptId,
+      nationalityConceptId: dto.nationalityConceptId,
+      // PA-056, PA-057. Las columnas 14 y 7 del formulario. Sus condiciones
+      // —nacionalidad «Kichwa», y diez años cumplidos— las hace cumplir el
+      // servicio sobre la ficha RESULTANTE, no el DTO.
+      peopleConceptId: dto.peopleConceptId,
+      sexualOrientationConceptId: dto.sexualOrientationConceptId,
+      residenceParishConceptId: dto.residenceParishConceptId,
+      genderIdentityConceptId: dto.genderIdentityConceptId,
+      // PA-053. De qué país es, que no es la nacionalidad indígena de
+      // arriba: se guarda el código alpha-3 y la ficha lo devuelve con su
+      // nombre. No cuenta para `rdacaaMissingFields` (REQ-022 no lo pide).
+      countryOfNationalityCode: dto.countryOfNationalityCode,
+      motherPatientId: dto.motherPatientId,
+      identifier: dto.identifier,
+    };
+    if (!this.currentUser.requirePrincipal().can('patient:write')) {
+      const beyond = fieldsBeyondMinimal(input);
+      if (beyond.length > 0) throw new MinimalRegistrationOnlyError(beyond);
+    }
+    const created = await this.patients.create(input, this.requester(req));
 
     return toDetailResponse(created);
   }

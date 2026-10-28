@@ -6,6 +6,10 @@ import {
   describeVersion,
   parseReason,
   parseVersionIds,
+  osUserOf,
+  refusalOfMarker,
+  refusalToAnnul,
+  refusalToDeclare,
   refusalToMark,
 } from './test-marks.mts';
 
@@ -26,6 +30,7 @@ function version(overrides: Partial<MarkableVersion> = {}): MarkableVersion {
     data: { weight_kg: 59.9, bmi: 28.1, height_cm: 146, corrected_by: null },
     next: { weight_kg: 90, bmi: 42.22, height_cm: 146, corrected_by: 'x' },
     marked: false,
+    annulled: false,
     ...overrides,
   };
 }
@@ -110,5 +115,58 @@ describe('EN-305 refusalToMark', () => {
   it('EN-305 refuses a version that does not exist or is already marked, naming it', () => {
     expect(refusalToMark([ID_A, ID_B], [there])).toMatch(ID_B);
     expect(refusalToMark([ID_A, ID_B], [there, { ...back, marked: true }])).toMatch(/ya está marcada/); // prettier-ignore
+  });
+});
+
+describe('EN-305 refusalOfMarker', () => {
+  it('EN-305 D-310 §4 accepts an active account with the ADMIN role, and nothing else', () => {
+    expect(refusalOfMarker('admin@clinica.ec', { active: true, roles: ['ADMIN', 'MEDICO'] })).toBeNull(); // prettier-ignore
+    expect(refusalOfMarker('medico@clinica.ec', { active: true, roles: ['MEDICO'] })).toMatch(/rol de administración/); // prettier-ignore
+    expect(refusalOfMarker('admin@clinica.ec', { active: false, roles: ['ADMIN'] })).toMatch(/no está activa/); // prettier-ignore
+    expect(refusalOfMarker('nadie@clinica.ec', null)).toMatch(/No hay ninguna cuenta nadie@clinica.ec/); // prettier-ignore
+  });
+});
+
+describe('EN-305 osUserOf', () => {
+  it('EN-305 D-310 §4 keeps who ran the order on this machine; the one behind sudo only when it runs as root', () => {
+    expect(osUserOf({}, 'pjimenez', 501)).toBe('pjimenez');
+    expect(osUserOf({ SUDO_USER: 'autor' }, 'root', 0)).toBe('autor');
+    // Anyone can set the variable: without root it says nothing.
+    expect(osUserOf({ SUDO_USER: 'otro' }, 'pjimenez', 501)).toBe('pjimenez');
+    expect(() => osUserOf({}, ' ', 501)).toThrow(/usuario del sistema/);
+  });
+});
+
+describe('EN-315 refusalToAnnul', () => {
+  const marked = version({ marked: true });
+  const inForce = (...ids: string[]) => new Map([[marked.resourceId, ids]]);
+
+  it('EN-315 D-310 §6 annuls marked versions not yet annulled, all or nothing', () => {
+    expect(refusalToAnnul([ID_A], [marked], inForce(ID_A))).toBeNull();
+    expect(refusalToAnnul([ID_A, ID_B], [marked], inForce(ID_A))).toMatch(new RegExp(`No existen estas versiones: ${ID_B}`)); // prettier-ignore
+    expect(refusalToAnnul([ID_A], [version()], inForce())).toMatch(/no está marcada/); // prettier-ignore
+    expect(refusalToAnnul([ID_A], [version({ marked: true, annulled: true })], inForce())).toMatch(/ya está anulada/); // prettier-ignore
+  });
+
+  it('EN-315 a run marked whole is annulled whole: half of it would show as a correction that matches nothing', () => {
+    const second = version({ id: ID_B, version: 3, marked: true });
+    expect(refusalToAnnul([ID_A], [marked], inForce(ID_A, ID_B))).toMatch(new RegExp(`falta ${ID_B}`)); // prettier-ignore
+    // Control positivo: the whole run goes through.
+    expect(refusalToAnnul([ID_A, ID_B], [marked, second], inForce(ID_A, ID_B))).toBeNull(); // prettier-ignore
+  });
+
+  it('EN-315 a version whose mark was annulled is not marked again', () => {
+    expect(refusalToMark([ID_A], [version({ marked: true, annulled: true })])).toMatch(/ya está marcada/); // prettier-ignore
+  });
+});
+
+describe('EN-316 refusalToDeclare', () => {
+  it('EN-316 D-310 §5 declares only the base named twice, and never one already declared', () => {
+    expect(refusalToDeclare({ database: 'clinica', confirmed: 'clinica', declared: null })).toBeNull(); // prettier-ignore
+    expect(refusalToDeclare({ database: 'clinica', confirmed: undefined, declared: null })).toMatch(/--si-evaluacion=clinica/); // prettier-ignore
+    expect(refusalToDeclare({ database: 'clinica', confirmed: 'clinica_x', declared: null })).toMatch(/--si-evaluacion=clinica/); // prettier-ignore
+    expect(refusalToDeclare({ database: 'clinica', confirmed: 'clinica', declared: 'clinica' })).toMatch(/ya está declarada/); // prettier-ignore
+    // A backup restored under another name carries the row, not the licence.
+    expect(refusalToDeclare({ database: 'clinica_copia', confirmed: 'clinica_copia', declared: 'clinica' })).toMatch(/declarada como «clinica»/); // prettier-ignore
   });
 });

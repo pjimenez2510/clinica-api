@@ -49,6 +49,7 @@ function facts(overrides: Partial<SheetFacts> = {}): SheetFacts {
     ],
     prescriptionIds: ['rx-1'],
     warningSigns: ['SI CONTINUA CON FIEBRE'],
+    advice: [null],
     contact: { phone: '04-2345678', address: 'Av. 9 de Octubre 123' },
     ...overrides,
   };
@@ -192,7 +193,7 @@ describe('AS-406 AS-407 the medicines of the receta and the first draft', () => 
     ]);
   });
 
-  it('AS-407 never saved: the warning signs of the receta, the rest empty', async () => {
+  it('AS-407 never saved: the warning signs of the receta, the advice (none here), the rest empty', async () => {
     const { service } = setUp();
 
     const sheet = await service.view('enc-1', requester());
@@ -203,6 +204,20 @@ describe('AS-406 AS-407 the medicines of the receta and the first draft', () => 
       warningSigns: 'Si continua con fiebre',
       returnWhen: '',
     });
+  });
+
+  it('AS-407 never saved: the advice of the receta in «Qué hacer en casa», and what is delivered keeps it', async () => {
+    const { service, store } = setUp(
+      facts({ advice: ['Reposo relativo\nAbundantes líquidos'] }),
+    );
+
+    expect((await service.view('enc-1', requester())).sections.avoid).toBe(
+      'Reposo relativo\nAbundantes líquidos',
+    );
+    await service.deliver('enc-1', 0, requester());
+    expect(store.row?.delivered?.text.avoid).toBe(
+      'Reposo relativo\nAbundantes líquidos',
+    );
   });
 });
 

@@ -271,12 +271,14 @@ export const PERMISSION_CATALOGUE = [
   },
   // AG-204 (D-312 §3). Registering who arrives —with an appointment, without
   // one, in an emergency— and the art. 10 call, without `agenda:write`: nursing
-  // at night registers the patient and cannot book, move or annul.
+  // at night registers the patient and cannot book, move or annul. PA-084
+  // (D-314 §1): and opens the minimal chart of whoever comes for the first
+  // time, which the description says so a custom role is not handed it blind.
   {
     code: 'agenda:arrival',
     resource: 'agenda',
     description:
-      'Registrar la llegada de un paciente, con cita o sin ella, calificar la emergencia y corregirla, y dar su color de Manchester al llegar. No permite reservar, mover ni anular citas',
+      'Registrar la llegada de un paciente, con cita o sin ella, calificar la emergencia y corregirla, y dar su color de Manchester al llegar. Abre la ficha mínima de quien viene por primera vez (nombres, documento, sexo y fecha de nacimiento). No permite reservar, mover ni anular citas',
   },
   // AG-193 (D-306 §1, D-307 §3). The Manchester colour of a waiting
   // patient. Not `agenda:write`: nursing classifies and neither books nor

@@ -157,6 +157,26 @@ describe('AS-407 the sheet before anyone saved it', () => {
     ).toBe('Vómitos 2-3 veces al día\nVómitos 23 veces al día');
   });
 
+  it('AS-407 D-310 §7 the non-pharmacological advice of the recetas goes to «Qué hacer en casa», as written and once', () => {
+    expect(
+      initialText(
+        ['Fiebre alta'],
+        ['REPOSO RELATIVO', null, 'Abundantes líquidos\nreposo relativo.'],
+      ),
+    ).toEqual({
+      condition: '',
+      avoid: 'Reposo relativo\nAbundantes líquidos',
+      warningSigns: 'Fiebre alta',
+      returnWhen: '',
+    });
+  });
+
+  it('AS-407 advice and warning signs keep apart: a line of one is not taken out of the other (control)', () => {
+    const text = initialText(['Fiebre alta'], ['Fiebre alta']);
+    expect(text.warningSigns).toBe('Fiebre alta');
+    expect(text.avoid).toBe('Fiebre alta');
+  });
+
   it('AS-407 without a receta every section starts empty', () => {
     expect(initialText([])).toEqual({
       condition: '',

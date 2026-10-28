@@ -13,7 +13,9 @@ import {
   createPatient,
   createPractitioner,
   createSite,
+  createAdministrator,
   createUser,
+  declareEvaluationDatabase,
 } from './setup/fixtures';
 
 /**
@@ -793,7 +795,8 @@ describe('los signos vitales de la atención', () => {
   it('EN-305 la marca de prueba va al lado de la versión, que queda igual, y la base no deja cambiarla, borrarla ni repetirla', async () => {
     const prisma = db();
     const { versions } = await aCorrectedTaking(prisma);
-    const author = await createUser(prisma);
+    await declareEvaluationDatabase(prisma);
+    const author = await createAdministrator(prisma);
     const tested = versions[1]!;
 
     // Control positivo: la marca entra.
@@ -803,6 +806,7 @@ describe('los signos vitales de la atención', () => {
         markedById: author.id,
         markedAt: new Date(),
         reason: 'Prueba de los colores de los signos',
+        markedFromOsUser: 'autor',
       },
     });
     const after = await prisma.recordVersion.findUniqueOrThrow({ where: { id: tested.id } }); // prettier-ignore
@@ -818,8 +822,8 @@ describe('los signos vitales de la atención', () => {
       prisma.$executeRaw`TRUNCATE record_version_test_mark`,
     ).rejects.toThrow(/insert-only/);
     await expect(
-      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason)
-        VALUES (${tested.id}::uuid, ${author.id}::uuid, ${new Date()}, 'otra vez')`,
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+        VALUES (${tested.id}::uuid, ${author.id}::uuid, ${new Date()}, 'otra vez', 'autor')`,
     ).rejects.toThrow(/record_version_test_mark_pkey/);
     expect(await prisma.recordVersionTestMark.count()).toBe(1);
   });
@@ -827,7 +831,8 @@ describe('los signos vitales de la atención', () => {
   it('EN-305 la base solo marca correcciones de signos vitales', async () => {
     const prisma = db();
     const { versions } = await aCorrectedTaking(prisma);
-    const author = await createUser(prisma);
+    await declareEvaluationDatabase(prisma);
+    const author = await createAdministrator(prisma);
     const other = await prisma.recordVersion.create({
       data: {
         resourceType: 'patient_allergy',
@@ -839,34 +844,157 @@ describe('los signos vitales de la atención', () => {
       },
     });
     const mark = (id: string) =>
-      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason)
-        VALUES (${id}::uuid, ${author.id}::uuid, ${new Date()}, 'Prueba')`;
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+        VALUES (${id}::uuid, ${author.id}::uuid, ${new Date()}, 'Prueba', 'autor')`;
 
     await expect(mark(other.id)).rejects.toThrow(/only marks encounter_vitals/);
     // Control positivo: la de signos entra.
     await expect(mark(versions[1]!.id)).resolves.toBe(1);
   });
 
-  it('EN-305 la base rechaza una marca sin motivo, y la acepta con él', async () => {
+  it('EN-305 la base rechaza una marca sin motivo o sin usuario del sistema, y la acepta con los dos', async () => {
     const prisma = db();
     const { versions } = await aCorrectedTaking(prisma);
-    const author = await createUser(prisma);
-    const mark = (reason: string) =>
-      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason)
-        VALUES (${versions[0]!.id}::uuid, ${author.id}::uuid, ${new Date()}, ${reason})`;
+    await declareEvaluationDatabase(prisma);
+    const author = await createAdministrator(prisma);
+    const mark = (reason: string, osUser: string | null) =>
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+        VALUES (${versions[0]!.id}::uuid, ${author.id}::uuid, ${new Date()}, ${reason}, ${osUser})`;
 
-    await expect(mark('   ')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
-    await expect(mark('\t\n')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
-    await expect(mark('Prueba del autor')).resolves.toBe(1);
+    await expect(mark('   ', 'autor')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
+    await expect(mark('\t\n', 'autor')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
+    await expect(mark('Prueba del autor', ' ')).rejects.toThrow(/record_version_test_mark_os_user_present/); // prettier-ignore
+    await expect(mark('Prueba del autor', null)).rejects.toThrow(/record_version_test_mark_os_user_present/); // prettier-ignore
+    await expect(mark('Prueba del autor', 'autor')).resolves.toBe(1);
+  });
+
+  it('EN-305 D-310 §4 la base solo admite la marca de una cuenta activa con el rol de administración', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    await declareEvaluationDatabase(prisma);
+    const anyone = await createUser(prisma);
+    const admin = await createAdministrator(prisma);
+    const revoked = await createAdministrator(prisma);
+    await prisma.userRoleGrant.updateMany({ where: { userId: revoked.id }, data: { revokedAt: new Date() } }); // prettier-ignore
+    const inactive = await createAdministrator(prisma);
+    await prisma.user.update({ where: { id: inactive.id }, data: { active: false } }); // prettier-ignore
+    // The ADMIN role itself switched off: nobody marks through it.
+    const roleOff = await createUser(prisma);
+    const offRole = await prisma.role.create({ data: { code: 'ADMIN_APAGADO', name: 'x', active: false } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: roleOff.id, roleId: offRole.id } }); // prettier-ignore
+    const mark = (by: string) =>
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+        VALUES (${versions[1]!.id}::uuid, ${by}::uuid, ${new Date()}, 'Prueba', 'autor')`;
+
+    for (const by of [anyone.id, revoked.id, inactive.id, roleOff.id]) {
+      await expect(mark(by)).rejects.toThrow(/record_version_test_mark_by_admin|written by an administrator/); // prettier-ignore
+    }
+    // Control positivo: administración marca.
+    await expect(mark(admin.id)).resolves.toBe(1);
+  });
+
+  it('EN-305 EN-315 la base escribe la fila de access_audit de la marca y de su anulación, aunque se inserten a mano', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    await declareEvaluationDatabase(prisma);
+    const admin = await createAdministrator(prisma);
+    const tested = versions[1]!;
+    const trail = () =>
+      prisma.accessAudit.findMany({
+        where: { resourceType: 'record_version', resourceId: tested.id },
+        orderBy: { id: 'asc' },
+        select: { userId: true, action: true, userAgent: true },
+      });
+    // Control: nothing before the mark.
+    expect(await trail()).toEqual([]);
+
+    await prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+      VALUES (${tested.id}::uuid, ${admin.id}::uuid, ${new Date()}, 'Prueba', 'autor')`;
+    await prisma.$executeRaw`INSERT INTO record_version_test_mark_annulment (record_version_id, annulled_by, annulled_at, reason, annulled_from_os_user)
+      VALUES (${tested.id}::uuid, ${admin.id}::uuid, ${new Date()}, 'Era de verdad', 'autor')`;
+
+    expect(await trail()).toEqual([
+      { userId: admin.id, action: 'TEST_MARK', userAgent: 'pnpm evaluacion:marcar-prueba · usuario del sistema autor' }, // prettier-ignore
+      { userId: admin.id, action: 'TEST_MARK_ANNULLED', userAgent: 'pnpm evaluacion:marcar-prueba · usuario del sistema autor' }, // prettier-ignore
+    ]);
+  });
+
+  it('EN-316 D-310 §5 la base rechaza la marca y su anulación si no está declarada de evaluación, o si la declaración es de otra base', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    const admin = await createAdministrator(prisma);
+    const mark = () =>
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+        VALUES (${versions[1]!.id}::uuid, ${admin.id}::uuid, ${new Date()}, 'Prueba', 'autor')`;
+
+    await expect(mark()).rejects.toThrow(/declared evaluation database/);
+    // A backup restored under another name carries the row of the original.
+    await prisma.evaluationDatabase.create({
+      data: { databaseName: 'clinica_otra', declaredFromOsUser: 'autor' },
+    });
+    await expect(mark()).rejects.toThrow(/declared evaluation database/);
+    await expect(prisma.$executeRaw`DELETE FROM evaluation_database`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(prisma.$executeRaw`UPDATE evaluation_database SET database_name = current_database()`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(prisma.$executeRaw`TRUNCATE evaluation_database`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(
+      prisma.evaluationDatabase.create({ data: { singleton: false, databaseName: 'x', declaredFromOsUser: 'autor' } }), // prettier-ignore
+    ).rejects.toThrow(/evaluation_database_single_row/);
+  });
+
+  it('EN-316 control positivo: con la base declarada, la marca entra', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    await declareEvaluationDatabase(prisma);
+    const admin = await createAdministrator(prisma);
+
+    await expect(
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+        VALUES (${versions[1]!.id}::uuid, ${admin.id}::uuid, ${new Date()}, 'Prueba', 'autor')`,
+    ).resolves.toBe(1);
+  });
+
+  it('EN-315 D-310 §6 una marca se anula, solo una vez, por administración, y la anulación no se cambia ni se borra', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    await declareEvaluationDatabase(prisma);
+    const admin = await createAdministrator(prisma);
+    const anyone = await createUser(prisma);
+    const tested = versions[1]!;
+    await prisma.recordVersionTestMark.create({
+      data: { recordVersionId: tested.id, markedById: admin.id, markedAt: new Date(), reason: 'Prueba', markedFromOsUser: 'autor' }, // prettier-ignore
+    });
+    const annul = (
+      versionId: string,
+      by: string,
+      reason = 'Era una corrección de verdad',
+    ) =>
+      // prettier-ignore
+      prisma.$executeRaw`INSERT INTO record_version_test_mark_annulment (record_version_id, annulled_by, annulled_at, reason, annulled_from_os_user)
+        VALUES (${versionId}::uuid, ${by}::uuid, ${new Date()}, ${reason}, 'autor')`;
+
+    await expect(annul(tested.id, anyone.id)).rejects.toThrow(/written by an administrator/); // prettier-ignore
+    await expect(annul(tested.id, admin.id, ' ')).rejects.toThrow(/record_version_test_mark_annulment_reason_present/); // prettier-ignore
+    // A version that was never marked has nothing to annul.
+    await expect(annul(versions[0]!.id, admin.id)).rejects.toThrow(/record_version_test_mark_annulment_mark_fkey/); // prettier-ignore
+    // Control positivo: administración anula la marca.
+    await expect(annul(tested.id, admin.id)).resolves.toBe(1);
+
+    await expect(annul(tested.id, admin.id)).rejects.toThrow(/record_version_test_mark_annulment_pkey/); // prettier-ignore
+    await expect(prisma.$executeRaw`UPDATE record_version_test_mark_annulment SET reason = 'otra'`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(prisma.$executeRaw`DELETE FROM record_version_test_mark_annulment`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(prisma.$executeRaw`TRUNCATE record_version_test_mark_annulment`).rejects.toThrow(/insert-only/); // prettier-ignore
+    // The mark it annuls stays, as the version does.
+    expect(await prisma.recordVersionTestMark.count()).toBe(1);
   });
 
   it('EN-306 devuelve cada versión con su marca de prueba, y sin marca las correcciones de verdad', async () => {
     const prisma = db();
     const { query, versions, repository } = await aCorrectedTaking(prisma);
-    const author = await createUser(prisma);
+    await declareEvaluationDatabase(prisma);
+    const author = await createAdministrator(prisma);
     const markedAt = new Date();
     await prisma.recordVersionTestMark.createMany({
-      data: [versions[1]!, versions[2]!].map((v) => ({ recordVersionId: v.id, markedById: author.id, markedAt, reason: 'Prueba de los colores' })), // prettier-ignore
+      data: [versions[1]!, versions[2]!].map((v) => ({ recordVersionId: v.id, markedById: author.id, markedAt, reason: 'Prueba de los colores', markedFromOsUser: 'autor' })), // prettier-ignore
     });
 
     const read = await repository.findVitalsVersions(query);
@@ -881,6 +1009,35 @@ describe('los signos vitales de la atención', () => {
       name: `${author.firstName} ${author.lastName}`,
     });
     expect(read[0]!.testMark!.at).toEqual(markedAt);
+    expect(read.map((v) => v.annulledTestMark)).toEqual([null, null, null]);
+  });
+
+  it('EN-315 una marca anulada se lee como corrección de verdad, con quién, cuándo y por qué se anuló', async () => {
+    const prisma = db();
+    const { query, versions, repository } = await aCorrectedTaking(prisma);
+    await declareEvaluationDatabase(prisma);
+    const author = await createAdministrator(prisma);
+    const at = new Date();
+    await prisma.recordVersionTestMark.createMany({
+      data: [versions[1]!, versions[2]!].map((v) => ({ recordVersionId: v.id, markedById: author.id, markedAt: at, reason: 'Prueba', markedFromOsUser: 'autor' })), // prettier-ignore
+    });
+    await prisma.recordVersionTestMarkAnnulment.create({
+      data: { recordVersionId: versions[2]!.id, annulledById: author.id, annulledAt: at, reason: 'Era de verdad', annulledFromOsUser: 'autor' }, // prettier-ignore
+    });
+
+    const read = await repository.findVitalsVersions(query);
+    const v3 = read.find((v) => v.version === 3)!;
+    const v2 = read.find((v) => v.version === 2)!;
+
+    expect(v3.testMark).toBeNull();
+    expect(v3.annulledTestMark).toEqual({
+      by: { id: author.id, name: `${author.firstName} ${author.lastName}` },
+      at,
+      reason: 'Era de verdad',
+    });
+    // Control positivo: la otra marca sigue en pie.
+    expect(v2.testMark?.reason).toBe('Prueba');
+    expect(v2.annulledTestMark).toBeNull();
   });
 
   /**
