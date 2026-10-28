@@ -50,16 +50,16 @@ en el **Acuerdo Ministerial 000138 de 1 de abril de 2008**. Ese acuerdo **está
 derogado**.
 
 - **Acuerdo Ministerial 00115-2021** (Registro Oficial 378, **26 de enero de
-  2021**), *Reglamento para el Manejo de la Historia Clínica Única*. Su
+  2021**), _Reglamento para el Manejo de la Historia Clínica Única_. Su
   **Disposición Derogatoria Única** deroga expresamente el A.M. 0138 de 2008 y el
   A.M. 0000116 de 2007. Los formularios pasaron de **16 a 51**.
 - **Art. 2** — cumplimiento **obligatorio para todos los profesionales del
   Sistema Nacional de Salud**, que **incluye al sector privado**. Esta clínica no
   está fuera.
 - **Art. 4** — la HCU es de **apertura obligatoria ANTES de iniciar la
-  atención**, y *«todo profesional de salud que intervenga en la atención debe
+  atención**, y _«todo profesional de salud que intervenga en la atención debe
   hacer constar su identificación… con firma autógrafa o electrónica, si se trata
-  de un sistema informático»*. El formato electrónico lo remite a su norma propia.
+  de un sistema informático»_. El formato electrónico lo remite a su norma propia.
 - **Art. 5** — orden **cronológico**; datos **objetivos, científicos y veraces**;
   **llenada de forma simultánea a la atención, cuando sea posible**; y refleja
   **todas las fases médicas que comprende un acto clínico**.
@@ -72,9 +72,9 @@ derogado**.
 - **Art. 10** — la HCU se identifica con **el número de cédula**, pasaporte o
   carnet de refugiado, o 17 dígitos temporales, según el A.M. 4934 «Uso de un solo
   código de Historia Clínica». La tensión con PA-002 se trata en EN-002.
-- **Definición de «consulta médica»** — *«si un usuario/paciente recibe varias
+- **Definición de «consulta médica»** — _«si un usuario/paciente recibe varias
   atenciones en un mismo día, ya sea en la misma sala o servicio, deberá
-  registrarse **tantas consultas como atenciones médicas recibidas**»*. Es EN-006,
+  registrarse **tantas consultas como atenciones médicas recibidas**»_. Es EN-006,
   y es el requisito que impide la unicidad «una atención por paciente y día» que
   cualquiera pondría por instinto.
 - **Disposición Transitoria Primera** — delega a una norma posterior «el archivo,
@@ -82,9 +82,9 @@ derogado**.
   retención no está fijado**, y no por descuido: ver EN-032.
 
 **Acuerdo Ministerial 0009-2017** (Registro Oficial 968, 22 de marzo de 2017),
-*Reglamento para el manejo de la Historia Clínica Electrónica*, **no derogado**.
-Su art. 3 define la historia clínica electrónica como un registro *«certificado
-con la **firma electrónica** del profesional de la salud»*.
+_Reglamento para el manejo de la Historia Clínica Electrónica_, **no derogado**.
+Su art. 3 define la historia clínica electrónica como un registro _«certificado
+con la **firma electrónica** del profesional de la salud»_.
 
 > ⚠️ **Pendiente de verificar: no se ha leído el texto completo del A.M.
 > 0009-2017.** Lo citado es su art. 3. Todo lo que este documento apoya en esa
@@ -178,28 +178,28 @@ EN-005 y EN-016.
 
 ## Vocabulario
 
-| Término | Significado exacto en este módulo |
-| --- | --- |
-| **Atención** | La fila de `encounter`. **Un acto clínico**, no un día ni una cita: si el paciente vuelve por la tarde, son dos |
-| **HCU** | Historia Clínica Única. El conjunto de todo lo que este módulo escribe sobre un paciente a lo largo del tiempo, no una tabla |
-| **Consulta de primera vez** | La primera atención por **una determinada enfermedad o acción de salud y en un determinado servicio**. Otro problema en el mismo servicio vuelve a ser de primera vez (instructivo, p. 11) |
-| **Subsecuente** | La segunda o ulterior atención **por ese mismo problema**. `VisitSequence` en la atención; `DiagnosisOccurrence` por diagnóstico, que es otra cosa |
-| **Nota clínica** | Una fila de `clinical_note`: un formulario de la HCU en una versión. `chain_id` la ata a sus enmiendas |
-| **Cadena** | Todas las versiones de una misma nota. Una sola vigente (`clinical_note_one_current_per_chain`) |
-| **Enmienda** | Una versión nueva que **sustituye** a una firmada, con motivo obligatorio. Nunca una edición |
-| **Retractación** | `ENTERED_IN_ERROR`: se retira sin reemplazo. Distinta de `SUPERSEDED`, que siempre apunta a quien la relevó |
-| **Fecha clínica** | La fecha resuelta con `AT TIME ZONE 'America/Guayaquil'`, nunca con el huso de la sesión |
-| **Edad congelada** | `age_years`/`age_months`/`age_days`, calculados una vez por `trg_encounter_freeze_age` el día de la atención y nunca recalculados |
-| **Prevención / morbilidad** | La clasificación del RDACAA: prevención son los códigos **Z00–Z99**; morbilidad, todos los demás. Es **por diagnóstico**, no por atención (instructivo, p. 62) |
-| **Condición del diagnóstico** | Los cuatro valores del instructivo (p. 63): presuntivo, definitivo inicial, definitivo inicial confirmado por laboratorio, definitivo control |
-| **Bloque de programa** | Los cuatro bloques del RDACAA que sólo aplican a una población: obstétricos (G), SIVAN (H), vacunas (I) y VIH (J) |
-| **Referencia inversa** | El usuario que **se autorrefiere** a la emergencia de un establecimiento de mayor nivel. Es una de las cuatro direcciones del subsistema, no un sinónimo de contrarreferencia |
-| **Estado de la atención** | `OPEN`, `ON_HOLD`, `DISCONTINUED`, `DISCHARGED`, `COMPLETED`. Es el estado **administrativo** del acto clínico, el que dice si sigue vivo (EN-126). No es el estado de la cita (`AgendaStatus`) ni el avance del paciente por el flujo |
-| **Estado de avance** | Dónde está el paciente dentro de la atención: llegó · en preparación · listo · en atención · alta clínica · cerrada. **Se deriva de lo que se documenta** (EN-134) y no se teclea |
-| **Alta clínica** | `DISCHARGED`: el médico firmó la nota y clínicamente el paciente puede irse. **Queda lo administrativo** —cobro, factura, entrega de órdenes, próxima cita—. Es el tramo entre que el médico firma y el paciente sale por la puerta |
-| **Cerrada** | `COMPLETED`: no queda nada, ni clínico ni administrativo, y tiene condición de egreso (EN-009) |
-| **Preparación** | *«Conjunto de actividades de enfermería realizadas antes de la consulta, para la atención de salud necesaria. La información se registra en la HCU»* — art. 3 del A.M. 00115-2021, literal. Es el nombre del paso de enfermería; el color de Manchester de quien espera vive en `agenda` (AG-193, D-307 §9) |
-| **Riesgo mayor / riesgo mínimo** | La distinción del A.M. 5316. **Riesgo mínimo** es *«cuando la posibilidad de daño no es mayor de lo que se presenta durante un examen físico de rutina»* y **no exige consentimiento suscrito**; el riesgo mayor sí, con el formulario **024** (EN-151, EN-152) |
+| Término                          | Significado exacto en este módulo                                                                                                                                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Atención**                     | La fila de `encounter`. **Un acto clínico**, no un día ni una cita: si el paciente vuelve por la tarde, son dos                                                                                                                                                                                             |
+| **HCU**                          | Historia Clínica Única. El conjunto de todo lo que este módulo escribe sobre un paciente a lo largo del tiempo, no una tabla                                                                                                                                                                                |
+| **Consulta de primera vez**      | La primera atención por **una determinada enfermedad o acción de salud y en un determinado servicio**. Otro problema en el mismo servicio vuelve a ser de primera vez (instructivo, p. 11)                                                                                                                  |
+| **Subsecuente**                  | La segunda o ulterior atención **por ese mismo problema**. `VisitSequence` en la atención; `DiagnosisOccurrence` por diagnóstico, que es otra cosa                                                                                                                                                          |
+| **Nota clínica**                 | Una fila de `clinical_note`: un formulario de la HCU en una versión. `chain_id` la ata a sus enmiendas                                                                                                                                                                                                      |
+| **Cadena**                       | Todas las versiones de una misma nota. Una sola vigente (`clinical_note_one_current_per_chain`)                                                                                                                                                                                                             |
+| **Enmienda**                     | Una versión nueva que **sustituye** a una firmada, con motivo obligatorio. Nunca una edición                                                                                                                                                                                                                |
+| **Retractación**                 | `ENTERED_IN_ERROR`: se retira sin reemplazo. Distinta de `SUPERSEDED`, que siempre apunta a quien la relevó                                                                                                                                                                                                 |
+| **Fecha clínica**                | La fecha resuelta con `AT TIME ZONE 'America/Guayaquil'`, nunca con el huso de la sesión                                                                                                                                                                                                                    |
+| **Edad congelada**               | `age_years`/`age_months`/`age_days`, calculados una vez por `trg_encounter_freeze_age` el día de la atención y nunca recalculados                                                                                                                                                                           |
+| **Prevención / morbilidad**      | La clasificación del RDACAA: prevención son los códigos **Z00–Z99**; morbilidad, todos los demás. Es **por diagnóstico**, no por atención (instructivo, p. 62)                                                                                                                                              |
+| **Condición del diagnóstico**    | Los cuatro valores del instructivo (p. 63): presuntivo, definitivo inicial, definitivo inicial confirmado por laboratorio, definitivo control                                                                                                                                                               |
+| **Bloque de programa**           | Los cuatro bloques del RDACAA que sólo aplican a una población: obstétricos (G), SIVAN (H), vacunas (I) y VIH (J)                                                                                                                                                                                           |
+| **Referencia inversa**           | El usuario que **se autorrefiere** a la emergencia de un establecimiento de mayor nivel. Es una de las cuatro direcciones del subsistema, no un sinónimo de contrarreferencia                                                                                                                               |
+| **Estado de la atención**        | `OPEN`, `ON_HOLD`, `DISCONTINUED`, `DISCHARGED`, `COMPLETED`. Es el estado **administrativo** del acto clínico, el que dice si sigue vivo (EN-126). No es el estado de la cita (`AgendaStatus`) ni el avance del paciente por el flujo                                                                      |
+| **Estado de avance**             | Dónde está el paciente dentro de la atención: llegó · en preparación · listo · en atención · alta clínica · cerrada. **Se deriva de lo que se documenta** (EN-134) y no se teclea                                                                                                                           |
+| **Alta clínica**                 | `DISCHARGED`: el médico firmó la nota y clínicamente el paciente puede irse. **Queda lo administrativo** —cobro, factura, entrega de órdenes, próxima cita—. Es el tramo entre que el médico firma y el paciente sale por la puerta                                                                         |
+| **Cerrada**                      | `COMPLETED`: no queda nada, ni clínico ni administrativo, y tiene condición de egreso (EN-009)                                                                                                                                                                                                              |
+| **Preparación**                  | _«Conjunto de actividades de enfermería realizadas antes de la consulta, para la atención de salud necesaria. La información se registra en la HCU»_ — art. 3 del A.M. 00115-2021, literal. Es el nombre del paso de enfermería; el color de Manchester de quien espera vive en `agenda` (AG-193, D-307 §9) |
+| **Riesgo mayor / riesgo mínimo** | La distinción del A.M. 5316. **Riesgo mínimo** es _«cuando la posibilidad de daño no es mayor de lo que se presenta durante un examen físico de rutina»_ y **no exige consentimiento suscrito**; el riesgo mayor sí, con el formulario **024** (EN-151, EN-152)                                             |
 
 ---
 
@@ -363,9 +363,10 @@ calculado** y que enviarlo en la petición no lo cambia; y que un peso de 750 kg
 **Cubre:** EN-060 a EN-068, EN-163, EN-165, **EN-210 y EN-211** —la toma
 corregida queda como versión anterior y se ve (D-127, `fix/menos-preguntas`)—,
 y **EN-305 y EN-306** —la corrección de prueba, apartada y sin contar (D-306
-§8, `fix/receta-dos-hojas`)—.
+§8, `fix/receta-dos-hojas`)—, con **EN-315 y EN-316** —quién la marca, dónde y
+cómo se anula (D-310 §4–§6, `fix/ajustes-decisiones-2810`)—.
 
-**Solo servidor:** EN-061, EN-062, EN-210, EN-305. El IMC lo escribe un disparador, el
+**Solo servidor:** EN-061, EN-062, EN-210, EN-305, EN-316. El IMC lo escribe un disparador, el
 rango lo impone un `CHECK` y la versión la archiva otro disparador: un doble que
 devuelve lo que le pedimos no demuestra ninguna de las tres.
 
@@ -892,10 +893,10 @@ requisitos que cambian.
 - **EN-006** — El sistema DEBERÁ admitir **tantas atenciones como consultas
   reciba el paciente en un mismo día**, del mismo o de distinto profesional, y NO
   DEBERÁ imponer unicidad por paciente y fecha.
-  > **Es literal del A.M. 00115-2021** y del instructivo (p. 11): *«si un
+  > **Es literal del A.M. 00115-2021** y del instructivo (p. 11): _«si un
   > usuario/paciente recibe varias atenciones en un mismo día, ya sea en la misma
   > sala o servicio, deberá registrarse tantas consultas como atenciones médicas
-  > recibidas»*. Se escribe como requisito **negativo** porque la restricción que
+  > recibidas»_. Se escribe como requisito **negativo** porque la restricción que
   > prohíbe es la que cualquiera añadiría por instinto —«un paciente, un día, una
   > atención»— para evitar duplicados de tecleo. Con ella, la paciente que ve al
   > ginecólogo por la mañana y al pediatra de su hijo por la tarde pierde una de
@@ -910,11 +911,11 @@ requisitos que cambian.
   vez** o **subsecuente** (`VisitSequence`), referida al problema de salud y al
   servicio, y NO DEBERÁ derivarla de que existan atenciones anteriores del
   paciente.
-  > **La definición del ministerio no es «¿ha venido antes?».** Es *«la consulta
+  > **La definición del ministerio no es «¿ha venido antes?».** Es _«la consulta
   > brindada a un paciente por primera vez por una determinada enfermedad o acción
-  > de salud y en un determinado servicio»*, y añade: *«en el caso de que el
+  > de salud y en un determinado servicio»_, y añade: _«en el caso de que el
   > paciente concurra al mismo servicio o a otro por otra enfermedad o acción de
-  > salud, se registra nuevamente como consulta de primera vez»* (instructivo,
+  > salud, se registra nuevamente como consulta de primera vez»_ (instructivo,
   > p. 11). Derivarlo del historial da la respuesta contraria en el caso más
   > corriente: un paciente con veinte atenciones que viene hoy por un problema
   > nuevo es **de primera vez**, y el sistema diría subsecuente.
@@ -989,7 +990,7 @@ requisitos que cambian.
   > **98** Otros. El 98 no es un error de tecleo: es el código del formulario.
   >
   > **Construido el 07-10-2026:** `encounter.care_place`, `SMALLINT NOT NULL
-  > DEFAULT 1` con `encounter_care_place_in_catalogue`. Una atención nace en
+DEFAULT 1` con `encounter_care_place_in_catalogue`. Una atención nace en
   > «Establecimiento de salud» —es donde atiende una clínica— y se corrige en el
   > sitio como la modalidad (EN-215, con su versión en `record_version`); no se
   > pregunta al abrir (D-126). `care_setting` ya no se escribe: lo deriva
@@ -1013,19 +1014,19 @@ requisitos que cambian.
   > y absorbe con un `INSERT` la categoría que el ministerio añada. **El enum
   > actual no se borra**: pasa a derivarse del código elegido.
   >
-  > Y hay una regla del instructivo que va con esto: *«cuando el profesional
+  > Y hay una regla del instructivo que va con esto: _«cuando el profesional
   > brinde consulta/atención en dos o más lugares el mismo día, utilice diferentes
-  > formularios RDACAA»* — es decir, el lugar es de la **atención**, no de la
+  > formularios RDACAA»_ — es decir, el lugar es de la **atención**, no de la
   > sede, y por eso vive aquí y no en `organization`.
 - **EN-013** — El sistema DEBERÁ registrar en cada atención si pertenece a la
   **estrategia «Médico del Barrio»** del MSP.
-  > Columna 3 del formulario, «Estrategia MSP»: *«de ser el caso registre
-  > únicamente el código 1, caso contrario registre el código 2»* (instructivo,
+  > Columna 3 del formulario, «Estrategia MSP»: _«de ser el caso registre
+  > únicamente el código 1, caso contrario registre el código 2»_ (instructivo,
   > § 1.2, p. 46). Es de la atención y no del establecimiento: el mismo
   > profesional atiende dentro y fuera de la estrategia.
   >
   > **Construido el 07-10-2026:** `encounter.medico_del_barrio`, `BOOLEAN NOT
-  > NULL DEFAULT false`; el 1/2 es cosa del reporte (H9). Nace en «No» y se
+NULL DEFAULT false`; el 1/2 es cosa del reporte (H9). Nace en «No» y se
   > corrige en el sitio junto al lugar de atención; no se pregunta al abrir:
   > una clínica privada casi nunca pertenece a la estrategia, y una pregunta
   > que se contesta igual en cada consulta es la que D-126 quita.
@@ -1090,10 +1091,10 @@ requisitos que cambian.
 - **EN-016** — El sistema DEBERÁ publicar, para una cita, si tiene atención
   registrada.
   > **Esto cierra la segunda mitad de AG-045**, la que la puso en la lista de
-  > «solo servidor» de `agenda` el 15-08-2026: *«`AgendaEntryDto` no lleva ningún
+  > «solo servidor» de `agenda` el 15-08-2026: _«`AgendaEntryDto` no lleva ningún
   > campo que diga si la cita tiene un `Encounter` asociado, y no es un descuido
   > del DTO: el módulo `encounter` todavía no existe, así que no hay siquiera dato
-  > que publicar»*. Con este campo, la pantalla puede **no ofrecer** «Anular…» ni
+  > que publicar»_. Con este campo, la pantalla puede **no ofrecer** «Anular…» ni
   > «No asistió», que es la mitad visible, y AG-045 sale de esa lista.
   >
   > Es un booleano y **no** el identificador de la atención: quien tiene
@@ -1148,9 +1149,9 @@ requisitos que cambian.
   > sólo se lee y se imprime, y viven en `clinical_note.content` validado contra
   > un JSON Schema por `(form_code, form_version)`.
   >
-  > La frontera es la que el comentario del esquema ya fija: *«las columnas
+  > La frontera es la que el comentario del esquema ya fija: _«las columnas
   > tipadas llevan todo lo que el ministerio reporta o el sistema consulta; la
-  > prosa que sólo se muestra e imprime vive aquí»*. Meter el motivo de consulta en
+  > prosa que sólo se muestra e imprime vive aquí»_. Meter el motivo de consulta en
   > una columna no compraría nada; sacar el diagnóstico del JSON haría imposible
   > el reporte mensual.
   >
@@ -1197,8 +1198,8 @@ requisitos que cambian.
   >
   > **Corregido el 19-08-2026.** Se citaba el formulario **004**, que **no existe**
   > en el Anexo 1 —la lista salta del 003 al 005—; los signos vitales son el
-  > **020**. Y la equivalencia «053 = antiguo 011» es falsa: el 011 era la *Hoja de
-  > Pegado de Exámenes*, y el 053 nació de desagregar el **006**. Como `form_code`
+  > **020**. Y la equivalencia «053 = antiguo 011» es falsa: el 011 era la _Hoja de
+  > Pegado de Exámenes_, y el 053 nació de desagregar el **006**. Como `form_code`
   > se graba en `clinical_note`, esto habría quedado en los datos.
   >
   > **Y aquí hay un hecho que cambia el tamaño del problema: el A.M. 00115-2021
@@ -1249,7 +1250,7 @@ requisitos que cambian.
   **versión nueva** que apunte a la anterior, DEBERÁ exigir un **motivo escrito**,
   y la versión anterior DEBERÁ seguir siendo legible e imprimible (REQ-005).
   > **Garantía de la base:** `clinical_note_amendment_reason` —`supersedes_id IS
-  > NULL OR amendment_reason IS NOT NULL`— y `supersedes_id` es `@unique`, así que
+NULL OR amendment_reason IS NOT NULL`— y `supersedes_id` es `@unique`, así que
   > una versión no puede ser enmendada dos veces en paralelo.
   >
   > **Enmendado por EN-216 (D-128.1, 05-10-2026): el motivo se elige en la
@@ -1291,11 +1292,11 @@ requisitos que cambian.
   > `ASSISTANT_AT_SIGNING` de `shared/clinical`.
 - **EN-028** — El sistema DEBERÁ hacer constar la identificación del profesional
   que interviene en cada nota, con **firma electrónica certificada**.
-  > **Art. 4 del A.M. 00115-2021**: *«todo profesional de salud que intervenga en
+  > **Art. 4 del A.M. 00115-2021**: _«todo profesional de salud que intervenga en
   > la atención debe hacer constar su identificación… con firma autógrafa o
-  > electrónica, si se trata de un sistema informático»*. Y el **A.M. 0009-2017,
-  > art. 3** define la historia clínica electrónica como un registro *«certificado
-  > con la **firma electrónica** del profesional de la salud»*. (Pendiente de
+  > electrónica, si se trata de un sistema informático»_. Y el **A.M. 0009-2017,
+  > art. 3** define la historia clínica electrónica como un registro _«certificado
+  > con la **firma electrónica** del profesional de la salud»_. (Pendiente de
   > verificar: no se ha leído el texto completo de esa norma; ver el aviso del
   > preámbulo.)
   >
@@ -1344,8 +1345,8 @@ requisitos que cambian.
   > **Corregido el 20-08-2026 — D-A-011, y cierra D-044.** Este requisito decía
   > «el plazo legal vigente» y su nota decía que **no fijábamos plazo**. Eso era un
   > error, y no uno menor: **no fijarlo incumple la LOPDP**, cuyo **art. 10.i**
-  > obliga al responsable a *«establecer plazos para su supresión o revisión
-  > periódica»* y cuyo **art. 51** obliga a **declararlos**. Es decir: el vacío del
+  > obliga al responsable a _«establecer plazos para su supresión o revisión
+  > periódica»_ y cuyo **art. 51** obliga a **declararlos**. Es decir: el vacío del
   > reglamento sectorial no nos exime, nos traslada la obligación de fijarlo
   > nosotros. El plazo es **quince años (5 de archivo activo + 10 de pasivo)**,
   > **sin purgado automático**, como parámetro de instalación — EN-157 y EN-158.
@@ -1476,12 +1477,12 @@ requisitos que cambian.
   > diagnóstico») tiene **cuatro**. Las definiciones están en el propio
   > instructivo (pp. 12 y 13):
   >
-  > | Código | Valor | Qué significa exactamente |
-  > | --- | --- | --- |
-  > | 1 | Presuntivo | Reconocimiento por signos y síntomas **que requiere confirmación** por proceso auxiliar |
-  > | 2 | Definitivo inicial | Reconocimiento por signos y síntomas, sin apoyo de laboratorio |
-  > | 3 | Definitivo inicial confirmado por laboratorio | Con resultado de laboratorio, imagen u otro |
-  > | 4 | Definitivo control | **La consulta posterior a la primera** de definitivo inicial o confirmado, de la misma patología. Interesa en crónicos: diabetes, hipertensión |
+  > | Código | Valor                                         | Qué significa exactamente                                                                                                                      |
+  > | ------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+  > | 1      | Presuntivo                                    | Reconocimiento por signos y síntomas **que requiere confirmación** por proceso auxiliar                                                        |
+  > | 2      | Definitivo inicial                            | Reconocimiento por signos y síntomas, sin apoyo de laboratorio                                                                                 |
+  > | 3      | Definitivo inicial confirmado por laboratorio | Con resultado de laboratorio, imagen u otro                                                                                                    |
+  > | 4      | Definitivo control                            | **La consulta posterior a la primera** de definitivo inicial o confirmado, de la misma patología. Interesa en crónicos: diabetes, hipertensión |
   >
   > Colapsar los cuatro en dos no es una simplificación inocente: el valor 4
   > distingue el control del crónico de un diagnóstico nuevo, que es la mitad de la
@@ -1490,8 +1491,8 @@ requisitos que cambian.
   > La corrección es ampliar el enum; mientras la base esté en fase `development`
   > eso es editar el SQL y `pnpm db:reset`, no una migración de compatibilidad.
   >
-  > **Y sólo aplica a morbilidad:** el instructivo dice *«únicamente en morbilidad
-  > se registra condición de diagnóstico»*. En prevención la casilla va vacía.
+  > **Y sólo aplica a morbilidad:** el instructivo dice _«únicamente en morbilidad
+  > se registra condición de diagnóstico»_. En prevención la casilla va vacía.
 - **EN-045** — El sistema DEBERÁ registrar, **por diagnóstico**, si es de primera
   vez o subsecuente, y NO DEBERÁ derivarlo de `VisitSequence` de la atención.
   > Son dos preguntas distintas y el esquema ya las separa
@@ -1556,8 +1557,8 @@ requisitos que cambian.
   su código del **tarifario de prestaciones del Sistema Nacional de Salud** y la
   **cantidad** de veces que se realizó cada uno.
   > Columnas 95 a 97 (procedimientos) y 98 a 100 (actividades) del formulario: el
-  > instructivo aclara que *«por cada procedimiento se genera una o más actividades
-  > las cuales debe registrar la cantidad realizada»*, con el ejemplo de dos
+  > instructivo aclara que _«por cada procedimiento se genera una o más actividades
+  > las cuales debe registrar la cantidad realizada»_, con el ejemplo de dos
   > exodoncias en la misma atención. `encounter_procedure.quantity` es esa cantidad.
   > El tarifario es el **bloqueante externo #5**: Registro Oficial 751, A.M. 0286,
   > edición 2018 según el instructivo, sin edición posterior confirmada.
@@ -1570,8 +1571,8 @@ requisitos que cambian.
   > concepto acaben diciendo cosas distintas. Hoy la copia la hace el adaptador
   > del concepto que acaba de leer en la misma transacción, que cubre a esta
   > aplicación y no a un import ni a un `psql`. Es exactamente el argumento que
-  > EN-041 dejó escrito: *esa misma redundancia es por donde entraría la
-  > mentira*.
+  > EN-041 dejó escrito: _esa misma redundancia es por donde entraría la
+  > mentira_.
   >
   > **Falta esquema — la cantidad no tiene `CHECK`.** `quantity` es un
   > `smallint` con `DEFAULT 1` y sin cota inferior, así que la base admite `0` y
@@ -1588,8 +1589,8 @@ requisitos que cambian.
   > columna **existe** —es de `20260806022931_clinical_core`, anterior a la
   > migración de facturación— y este módulo **no la lee ni la escribe**. Congela
   > un importe dentro de una tabla clínica, que es justo la separación que este
-  > requisito defiende: *«lo que se hizo» y «lo que se cobra» son dos registros
-  > y no pueden ser el mismo*. El hecho clínico no cambia porque el paciente no
+  > requisito defiende: _«lo que se hizo» y «lo que se cobra» son dos registros
+  > y no pueden ser el mismo_. El hecho clínico no cambia porque el paciente no
   > pague, y borrar un cargo no puede borrar el acto.
   >
   > **Y ya no hace falta**, que es lo que la convierte en deuda y no en
@@ -1625,8 +1626,8 @@ requisitos que cambian.
   a partir de 12 años.
   > Columnas 101 (cariados), 102 (extraídos), 103 (obturados) y 104 (perdidos)
   > del formulario: el CEO-D usa 101, 102 y 103 y el CPO-D 101, 103 y 104
-  > (instructivo, p. 46). El instructivo lo restringe a *«profesionales con
-  > especialidad odontólogo y odontólogo rural»*.
+  > (instructivo, p. 46). El instructivo lo restringe a _«profesionales con
+  > especialidad odontólogo y odontólogo rural»_.
   >
   > **Esquema (07-10-2026).** `encounter_dental_index`, una fila por atención
   > con las cuatro cuentas, quién y cuándo, versionada al corregirse como la
@@ -1664,7 +1665,7 @@ requisitos que cambian.
 - **EN-061** — El sistema DEBERÁ calcular el **índice de masa corporal** a partir
   del peso y la talla, y NO DEBERÁ aceptarlo como dato de entrada.
   > **Garantía de la base:** `trg_encounter_vitals_bmi`, `BEFORE INSERT OR UPDATE
-  > OF weight_kg, height_cm`. Es un disparador y no una columna generada de
+OF weight_kg, height_cm`. Es un disparador y no una columna generada de
   > PostgreSQL 18 por dos razones que el esquema deja escritas: Prisma no modela
   > las generadas e intentaría hacer `INSERT` en ella, y una columna `VIRTUAL` no se
   > puede indexar — y el IMC se filtra en el tamizaje nutricional.
@@ -1695,10 +1696,10 @@ requisitos que cambian.
   exigir peso, talla y perímetro cefálico; MIENTRAS tenga registrado el grupo
   prioritario **embarazada**, DEBERÁ exigir peso y talla (D-129); para el resto
   DEBERÁN ser opcionales.
-  > Es literal de la nota del instructivo al bloque D (p. 44): *«los datos
+  > Es literal de la nota del instructivo al bloque D (p. 44): _«los datos
   > antropométricos con \* es obligatorio para usuarios menores de 5 años o que
   > corresponda al grupo prioritario "Embarazadas"; para el resto de usuarios el
-  > registro es opcional»*. La edad es la **congelada** de EN-008 y el grupo se lee
+  > registro es opcional»_. La edad es la **congelada** de EN-008 y el grupo se lee
   > de `encounter_priority_group` (EN-099), no de la ficha: lo que cuenta es lo que
   > era verdad ese día.
   >
@@ -1753,9 +1754,9 @@ requisitos que cambian.
 - **EN-065** — El sistema DEBERÁ registrar el valor de **hemoglobina** y el de
   **hemoglobina corregida por altitud**.
   > Columnas 27 y 28 del RDACAA. El instructivo
-  > marca `< 11,0 g/dl` como riesgo y explica que la corregida es *«el ajuste que se
+  > marca `< 11,0 g/dl` como riesgo y explica que la corregida es _«el ajuste que se
   > realiza a los resultados de la hemoglobina de acuerdo a donde se encuentra
-  > ubicado el establecimiento (altitud sobre el nivel del mar)»* — en Ecuador eso
+  > ubicado el establecimiento (altitud sobre el nivel del mar)»_ — en Ecuador eso
   > no es opcional: entre Guayaquil y Quito hay 2.800 metros y el umbral de anemia
   > cambia. Van en `encounter_vitals` y no en `observation_result` aunque sean de
   > laboratorio, porque el RDACAA los pide **por atención** y en la fila del reporte
@@ -1870,7 +1871,18 @@ requisitos que cambian.
   modificarse ni borrarse, una versión NO DEBERÁ tener más de una, y la base
   NO DEBERÁ admitir la marca sobre otro recurso. La orden que la pone NO
   DEBERÁ marcar pasos de una misma toma que no sean seguidos o que no vuelvan
-  a los valores de los que partió el primero.
+  a los valores de los que partió el primero. La base NO DEBERÁ admitir una
+  marca de una cuenta que no esté activa con el rol `ADMIN` vigente
+  (`trg_record_version_test_mark_licensed`), y la marca DEBERÁ guardar el
+  usuario del sistema operativo que corrió la orden. CUANDO la orden escriba
+  una marca, DEBERÁ escribir en la misma transacción una fila de
+  `access_audit` por versión (`action` `TEST_MARK`, `resource_type`
+  `record_version`, la cuenta de `--por` y, en `user_agent`, la orden y el
+  usuario del sistema), o ninguna de las dos.
+  > **Enmendado por D-310 §4 (28-10-2026).** Antes `--por` admitía cualquier
+  > cuenta que existiera y no quedaba rastro: quien tuviera la base podía
+  > atribuir la marca a otra persona.
+  >
   > D-306 §8. El autor probó los colores de los signos (D-305) corrigiendo el
   > peso cinco veces en la atención que acababa de evaluar con una doctora, y
   > esas correcciones no son parte de la evaluación. La versión es la historia
@@ -1883,8 +1895,9 @@ requisitos que cambian.
   >
   > Marcar solo la ida (59,9 → 90) dejaría la vuelta (90 → 59,9) como
   > corrección real, y al revés. Por eso la orden exige el tramo entero (lo
-  > vio la revisión clínica de la rama). Quién puede marcar, si queda en la
-  > bitácora y si la marca se limita a una base de evaluación están en D-310.
+  > vio la revisión clínica de la rama). Quién puede marcar, la bitácora, la
+  > base de evaluación y la anulación los decidió D-310 §4–§6: EN-305, EN-316 y
+  > EN-315.
 - **EN-306** — CUANDO una versión de los signos de una atención esté marcada
   como corrección de prueba (EN-305), el sistema DEBERÁ devolverla en
   `GET /encounters/:id/vitals/versions` con su marca (quién, cuándo, motivo),
@@ -1896,6 +1909,38 @@ requisitos que cambian.
   > ningún informe de la evaluación (`telemetry`) lee las correcciones de
   > signos. El que llegue a contarlas DEBERÁ dejar fuera las marcadas, y lo
   > dice este requisito.
+- **EN-315** — El sistema DEBERÁ permitir anular una marca de corrección de
+  prueba (EN-305) con quién la anuló, cuándo, un motivo con texto y el usuario
+  del sistema operativo, en `record_version_test_mark_annulment`, sin modificar
+  ni borrar la marca. Una anulación NO DEBERÁ modificarse ni borrarse, una
+  marca NO DEBERÁ tener más de una, y la base NO DEBERÁ admitirla de una cuenta
+  sin el rol `ADMIN` ni fuera de una base de evaluación (EN-316). CUANDO la
+  marca de una versión esté anulada, `GET /encounters/:id/vitals/versions`
+  DEBERÁ devolverla con `testMark` `null` —cuenta otra vez, como una
+  corrección de verdad— y con `annulledTestMark` (quién, cuándo, motivo), y la
+  pantalla de signos DEBERÁ decir «Marca de prueba anulada por … el …». La
+  orden (`pnpm evaluacion:marcar-prueba --anular`) DEBERÁ escribir una fila de
+  `access_audit` por versión con `action` `TEST_MARK_ANNULLED`, en la misma
+  transacción.
+  > D-310 §6 (28-10-2026). Una marca equivocada solo se arreglaba restaurando
+  > el respaldo. Una versión cuya marca se anuló no se vuelve a marcar: la
+  > marca y su anulación se quedan, como la versión.
+- **EN-316** — La base NO DEBERÁ admitir una marca de corrección de prueba
+  (EN-305) ni su anulación (EN-315) SI no tiene la fila de
+  `evaluation_database` con `database_name` igual a `current_database()`. Esa
+  fila DEBERÁ ser única, solo de inserción, con quién la declaró (usuario del
+  sistema operativo) y cuándo. `pnpm db:evaluacion` DEBERÁ escribirla al
+  sembrar; `pnpm evaluacion:declarar-base --si-evaluacion=<base>` DEBERÁ
+  escribirla en otra base de la clínica en esta máquina, nombrada dos veces, y
+  NO DEBERÁ hacerlo SI la base ya tiene una declaración, aunque sea de otro
+  nombre.
+  > D-310 §5 (28-10-2026). En una clínica de verdad, quien tuviera la base
+  > podía apartar como «prueba» una corrección real, el peso con el que se
+  > dosifica. No es el `COMMENT ON DATABASE 'clinica:base-de-evaluacion'` de
+  > `pnpm db:evaluacion`: ese comentario es el permiso para BORRAR la base
+  > (`wipe-guard.mts`), y la base del autor, que guarda su evaluación, debe
+  > admitir marcas sin volverse borrable. Una copia restaurada con otro nombre
+  > lleva la fila de la original y no admite marcas.
 - **EN-068** — El sistema DEBERÁ exponer, junto a los signos vitales de una
   atención, los de las atenciones anteriores del mismo paciente en orden
   cronológico.
@@ -1950,9 +1995,9 @@ requisitos que cambian.
   tamizaje DEBERÁ **omitirse** de la respuesta en lugar de rechazarla.
   > **Falta esquema.** Y el propio esquema lo admite: el comentario de
   > `ViolenceScreening` dice que tiene tabla propia «porque su régimen de acceso es
-  > distinto» y a continuación reconoce: *«TODO: no existe todavía ningún REVOKE,
+  > distinto» y a continuación reconoce: _«TODO: no existe todavía ningún REVOKE,
   > ni permiso separado, ni flujo distinto. La separación es una intención de
-  > diseño, no una propiedad que el esquema tenga hoy»*. Este requisito es lo que la
+  > diseño, no una propiedad que el esquema tenga hoy»_. Este requisito es lo que la
   > convierte en propiedad.
   >
   > **Se resuelve como `patients` resolvió los grupos restringidos**, que es el
@@ -1989,8 +2034,8 @@ requisitos que cambian.
   > (p. 49):
   >
   > - **Lesiones por presunta violencia** — 1 daño · 2 enfermedad · **3 incapacidad
-  >   (más de 3 días)**. El instructivo define los dos primeros: *daño* es el
-  >   perjuicio «aunque la usuaria luego no necesite reposo médico», e *incapacidad*
+  >   (más de 3 días)**. El instructivo define los dos primeros: _daño_ es el
+  >   perjuicio «aunque la usuaria luego no necesite reposo médico», e _incapacidad_
   >   es reposo «siempre mayor a 3 días, o hasta toda la vida».
   > - **Identifica al presunto agresor** — 1 sí · 2 no · 3 no sabe / no responde.
   > - **Parentesco con el agresor** — 1 amigo · 2 conocido · 3 desconocido ·
@@ -2122,17 +2167,17 @@ requisitos que cambian.
 - **EN-080** — El sistema DEBERÁ registrar las alergias del paciente de forma
   **estructurada**, con la sustancia, la reacción y su criticidad, y NO DEBERÁ
   guardarlas únicamente como prosa dentro de la nota.
-  > **La razón está escrita en el esquema y es la que importa:** *«estructurada y
+  > **La razón está escrita en el esquema y es la que importa:** _«estructurada y
   > no enterrada en el JSON del formulario 002 porque prescribir tiene que
   > comprobarla, y "comprobarla" significa una consulta, no una persona leyendo
-  > prosa»*. `patient_allergy` existe desde la primera migración con
+  > prosa»_. `patient_allergy` existe desde la primera migración con
   > `substance_concept_id` al CNMB cuando el alérgeno es un fármaco, y
   > `substance_text` cuando no lo es —alimentos, látex, picaduras—.
   >
   > **Y hoy no tiene una sola línea de código.** Ni ruta, ni servicio, ni DTO.
   > REQ-008 vale cero desde que existe el proyecto, y `patients` lo dejó
-  > explícitamente fuera de su alcance porque *«sólo se puede comprobar cuando
-  > exista la consulta»*. Esta entrega es esa comprobación.
+  > explícitamente fuera de su alcance porque _«sólo se puede comprobar cuando
+  > exista la consulta»_. Esta entrega es esa comprobación.
 - **EN-081** — CUANDO se abra una atención, el sistema DEBERÁ devolver las
   alergias **activas** del paciente en la misma respuesta, sin que haya que
   pedirlas aparte.
@@ -2145,8 +2190,8 @@ requisitos que cambian.
   DEBERÁ marcarse como **refutada**, con la fecha y la nota de por qué, y DEBERÁ
   dejar de contar como activa.
   > `refuted_at` y `refuted_notes` existen, y el comentario del esquema dice el
-  > porqué: *«saber que una alergia se descartó es información clínica por derecho
-  > propio»*. El paciente al que le dijeron que era alérgico a la penicilina y
+  > porqué: _«saber que una alergia se descartó es información clínica por derecho
+  > propio»_. El paciente al que le dijeron que era alérgico a la penicilina y
   > resultó no serlo necesita que eso conste, o dentro de dos años alguien vuelve a
   > escribirlo y vuelve a no darle el antibiótico correcto.
   >
@@ -2228,18 +2273,18 @@ requisitos que cambian.
   conocidas**, el sistema DEBERÁ registrar esa afirmación **con su autor y su
   instante**, y DEBERÁ servirla junto a la lista de alergias. El sistema NO
   DEBERÁ afirmar «sin alergias conocidas» a partir de una lista vacía.
-  > **Son tres estados, no dos (D-A-018).** El *International Patient Summary*
+  > **Son tres estados, no dos (D-A-018).** El _International Patient Summary_
   > de HL7 —alineado con ISO 27269— distingue `nilknown` de `notasked`, y define
   > el primero así, textualmente:
   >
-  > > *«Esto es una afirmación positiva por parte de un usuario clínico, **y no
+  > > _«Esto es una afirmación positiva por parte de un usuario clínico, **y no
   > > una posición por defecto afirmada por un sistema informático a falta de
-  > > otra información**.»*
+  > > otra información**.»_
   >
   > **Una casilla de alergias vacía no significa «sin alergias». Significa «no lo
   > sabemos».** Los tres estados que la banda tiene que poder distinguir son:
-  > *tiene alergias registradas*; *sin alergias conocidas, afirmado por un
-  > clínico —con quién y cuándo—*; y *no se preguntó*. «Sin alergias conocidas
+  > _tiene alergias registradas_; _sin alergias conocidas, afirmado por un
+  > clínico —con quién y cuándo—_; y _no se preguntó_. «Sin alergias conocidas
   > (Dra. X, 14-03-2026)» **no es lo mismo** que «alergias: no registradas», y el
   > sistema que no las distingue produce el falso negativo que hace daño: el
   > médico que lee «ninguna» y prescribe.
@@ -2404,8 +2449,8 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   >   (`encounter_obstetric_weeks_range`). La pantalla las **propone** desde la
   >   FUM (semanas cumplidas); quien registra las corrige.
   >
-  > La condición del instructivo es *«únicamente si el grupo prioritario que
-  > elige es "embarazadas"»*. Mientras EN-099 no tenga catálogo, el grupo se lee
+  > La condición del instructivo es _«únicamente si el grupo prioritario que
+  > elige es "embarazadas"»_. Mientras EN-099 no tenga catálogo, el grupo se lee
   > de la ficha —el registro `PREGNANT` de PA-034, vigente en la fecha clínica
   > en `America/Guayaquil`, de la ficha o de una absorbida—, la misma regla que
   > EN-063 y que el autor aceptó en D-134.3 §2. La garantiza
@@ -2424,13 +2469,13 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   >   hizo**.
   >
   > El formulario tiene **una** columna por examen con el rótulo «<20 sem &
-  > >20 sem»: cada atención registra el de su momento, y el tramo sale de las
-  > semanas de gestación de la misma fila (D-195.4). El tercer valor de cada
-  > lista es el que un booleano perdería: «sin dato» y «no se hizo» no son
-  > «negativo».
   >
-  > **El tratamiento usa los códigos de la prueba** (numeral 1.8.2.3: «1. (+)
-  > 2. (-) 3. SD»), así que el enum es el mismo (`SyphilisResult`); lo que
+  > > 20 sem»: cada atención registra el de su momento, y el tramo sale de las
+  > > semanas de gestación de la misma fila (D-195.4). El tercer valor de cada
+  > > lista es el que un booleano perdería: «sin dato» y «no se hizo» no son
+  > > «negativo».
+  >
+  > **El tratamiento usa los códigos de la prueba** (numeral 1.8.2.3: «1. (+) 2. (-) 3. SD»), así que el enum es el mismo (`SyphilisResult`); lo que
   > cambia es el rótulo en pantalla: **«Recibió (+)», «No recibió (−)», «Sin
   > dato»** (D-195.13).
 - **EN-092** — MIENTRAS el paciente tenga **8 meses de edad o menos** —en meses
@@ -2489,13 +2534,13 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   >
   > **Las reglas de coherencia del instructivo las hace cumplir la base**
   > (`trg_encounter_vaccination_valid`), dosis por dosis: dT adulto admite
-  > *edades en riesgo* y *embarazadas*; influenza, además, *puérperas*,
-  > *personal de la salud*, *enfermedades crónicas*, *privados de libertad* y
-  > *discapacidad*; HB —el HB adulto, D-195.2— *personal de la salud*,
-  > *privados de libertad*, *viviendo con VIH*, *trabajadores sexuales* y
-  > *otros*; SR y fiebre amarilla, *edades en riesgo* y *viajeros*. En una dosis
+  > _edades en riesgo_ y _embarazadas_; influenza, además, _puérperas_,
+  > _personal de la salud_, _enfermedades crónicas_, _privados de libertad_ y
+  > _discapacidad_; HB —el HB adulto, D-195.2— _personal de la salud_,
+  > _privados de libertad_, _viviendo con VIH_, _trabajadores sexuales_ y
+  > _otros_; SR y fiebre amarilla, _edades en riesgo_ y _viajeros_. En una dosis
   > de esas cinco vacunas el grupo es obligatorio; en las demás va vacío, como
-  > en el sistema del ministerio. *Embarazadas* y *puérperas* no valen para un
+  > en el sistema del ministerio. _Embarazadas_ y _puérperas_ no valen para un
   > hombre.
 - **EN-094** — CUANDO se realice una prueba de VIH, el sistema DEBERÁ registrar
   el **motivo**, la **prueba de tamizaje** y su resultado, la **prueba de
@@ -2520,8 +2565,8 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   > - **Carga viral** (copias/mL) y **CD4** (células/mm³) — enteros no negativos,
   >   optativos.
   >
-  > *«Si el resultado de la primera prueba es reactiva, el usuario debe
-  > realizarse una segunda prueba de confirmación»*: dispositivo y resultado de
+  > _«Si el resultado de la primera prueba es reactiva, el usuario debe
+  > realizarse una segunda prueba de confirmación»_: dispositivo y resultado de
   > la segunda van juntos y sólo con la primera reactiva
   > (`encounter_hiv_test_confirmation_needs_reactive`). Y la vía de transmisión
   > —«por la cual el usuario se contagió»— no se registra con la segunda prueba
@@ -2584,9 +2629,9 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   > atención abierta o suspendida, versionada en `record_version` (EN-249).
 - **EN-097** — El sistema NO DEBERÁ exigir ningún bloque de programa a una
   atención cuya población no lo alcanza.
-  > Es la regla general del instructivo: *«cuando la información solicitada no
+  > Es la regla general del instructivo: _«cuando la información solicitada no
   > aplique a la atención, el profesional debe dejar el espacio en blanco, excepto
-  > en las variables cuyos catálogos tengan la categoría "0. No aplica"»*. Se
+  > en las variables cuyos catálogos tengan la categoría "0. No aplica"»_. Se
   > escribe como requisito porque el fallo contrario —exigir el bloque obstétrico a
   > todo el mundo— es el que produce pantallas que el personal aprende a rellenar
   > con cualquier cosa.
@@ -2628,8 +2673,8 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   >
   > **D-202.1, aceptada por el autor el 10-10-2026** con la investigación: el
   > MSP da el hierro con ácido fólico a la lactante «hasta los tres meses
-  > post-parto», sin edad (*Directrices de consejería para la suplementación
-  > con micronutrientes*, 2023); se mantiene el tramo de 10 a 49 y se pregunta
+  > post-parto», sin edad (_Directrices de consejería para la suplementación
+  > con micronutrientes_, 2023); se mantiene el tramo de 10 a 49 y se pregunta
   > además a la puérpera de cualquier edad. «Terminado hace tres meses o
   > menos»: `ends_on` —el fin del embarazo, o la fecha probable de parto que
   > ya pasó— en `[fecha clínica − 3 meses, fecha clínica)`, extremos según
@@ -2701,9 +2746,9 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   > **psicológica** · 10 víctimas de violencia **sexual** · 11 trabajador/a
   > sexual\* · 12 expuesto perinatal\* · 13 planificación familiar\* · 14 HSH\*.
   >
-  > El propio instructivo marca con asterisco los cuatro últimos: *«estos grupos no
+  > El propio instructivo marca con asterisco los cuatro últimos: _«estos grupos no
   > constan en el Art. 35 de la Constitución Ecuatoriana; sin embargo, se incluyó
-  > con la finalidad de contar con información»*. Y las diferencias con PA-034 son
+  > con la finalidad de contar con información»_. Y las diferencias con PA-034 son
   > estructurales, no de redacción: el RDACAA **no** lista adultos mayores ni niños
   > y adolescentes —los deriva de la edad, igual que PA-035—, **parte** las
   > víctimas de violencia en tres, y **añade** cuatro categorías que la Constitución
@@ -2729,9 +2774,9 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   > tuberculosis · 14 riesgo laboral o contacto con enfermedades crónicas
   > transmisibles · 15 contacto con pacientes TB resistente · 16 comorbilidad.
   >
-  > El instructivo los define como *«personas que aparte de pertenecer a un grupo
+  > El instructivo los define como _«personas que aparte de pertenecer a un grupo
   > prioritario presentan condiciones particulares debilitantes o de riesgo… tienen
-  > la más alta prioridad para la atención»*. Al menos cinco de los dieciséis —VIH,
+  > la más alta prioridad para la atención»_. Al menos cinco de los dieciséis —VIH,
   > intentos autolíticos, tuberculosis, drogas, TB resistente— **exigen el régimen
   > de EN-072**, y por eso este requisito está en H7 y no en H1: registrarlos sin
   > ese régimen sería peor que no tenerlos.
@@ -2746,19 +2791,19 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   > 109, instructivo p. 69). No es un sinónimo de ninguna de las otras tres: la
   > **Norma Técnica del Subsistema de Referencia, Derivación, Contrarreferencia,
   > Referencia Inversa y Transferencia del Sistema Nacional de Salud (2014)**,
-  > citada por el instructivo, la define como *«cuando un usuario se autorrefiere
+  > citada por el instructivo, la define como _«cuando un usuario se autorrefiere
   > al servicio de emergencia de un establecimiento de segundo o tercer nivel, en
   > el que debe ser atendido… y de ninguna manera se negará la asistencia sanitaria
-  > por no tener una referencia»*.
+  > por no tener una referencia»_.
   >
   > Las cuatro, con la definición de la misma norma:
   >
-  > | Código | Dirección | Qué es |
-  > | --- | --- | --- |
-  > | 1 | Referencia | Envío a un establecimiento de **mayor o igual** complejidad porque la capacidad instalada no resuelve el problema |
-  > | 2 | Contrarreferencia | **Obligatorio**: el usuario referido **vuelve** al establecimiento de menor nivel con la información de lo que se le hizo |
-  > | 3 | Derivación | Envío a un prestador **externo** —de la Red Pública o de la complementaria— del mismo o mayor nivel, **con autorización previa** |
-  > | 4 | Referencia inversa | El usuario **se autorrefiere** a la emergencia de un nivel superior |
+  > | Código | Dirección          | Qué es                                                                                                                           |
+  > | ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+  > | 1      | Referencia         | Envío a un establecimiento de **mayor o igual** complejidad porque la capacidad instalada no resuelve el problema                |
+  > | 2      | Contrarreferencia  | **Obligatorio**: el usuario referido **vuelve** al establecimiento de menor nivel con la información de lo que se le hizo        |
+  > | 3      | Derivación         | Envío a un prestador **externo** —de la Red Pública o de la complementaria— del mismo o mayor nivel, **con autorización previa** |
+  > | 4      | Referencia inversa | El usuario **se autorrefiere** a la emergencia de un nivel superior                                                              |
   >
   > Sin el cuarto valor, la referencia inversa se registraría como referencia y el
   > reporte diría que esta clínica envió a un paciente que en realidad se presentó
@@ -2907,8 +2952,8 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   >
   > Es el **bloqueante externo #4** y sigue abierto. Lo verificado: el instructivo que
   > este documento usa es el del **formulario físico** SNS-MSP / Form. 504 / 2019,
-  > que el propio MSP describe como *«información similar al aplicativo RDACAA
-  > v. 2.0»* — **similar, no idéntica**, y eso es exactamente lo que no se puede
+  > que el propio MSP describe como _«información similar al aplicativo RDACAA
+  > v. 2.0»_ — **similar, no idéntica**, y eso es exactamente lo que no se puede
   > adivinar. El PRAS (Plataforma de Registro de Atenciones en Salud) es su sucesor
   > y no se ha localizado su especificación.
   >
@@ -2950,10 +2995,10 @@ Lo que el instructivo deja sin resolver está en **D-195**._
   formulario y aplicar la condición del ministerio de que **«intersexual» sólo se
   registra en menores de un año**, evaluada con la **edad de la atención**.
   > **Es el sitio que PA-005 dejó anotado y no construido**, y lo dijo con estas
-  > palabras: *«dónde vive entonces, si el ministerio lo exige: en la capa de
+  > palabras: _«dónde vive entonces, si el ministerio lo exige: en la capa de
   > exportación… la fila del RDACAA se compone con la edad del día de la atención
   > que se reporta, no con la de hoy, así que allí la condición se puede evaluar sin
-  > que caduque»*. Aquí está esa capa. Un neonato intersexual atendido en marzo
+  > que caduque»_. Aquí está esa capa. Un neonato intersexual atendido en marzo
   > sigue teniendo menos de un año en la fila de marzo para siempre.
 - **EN-115** — La exportación DEBERÁ llevar el documento del paciente, su sexo,
   su autoidentificación étnica, su nacionalidad, su residencia por parroquia DPA y
@@ -3261,7 +3306,7 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   > a abrir la contradicción.
   >
   > **Garantía de la base:** `trg_patient_account_closes_its_encounter`, `AFTER
-  > UPDATE OF status` de `patient_account`, pasa la atención de la cuenta a
+UPDATE OF status` de `patient_account`, pasa la atención de la cuenta a
   > `COMPLETED` cuando la cuenta pasa de `OPEN` a `SETTLED`, sólo si está
   > `DISCHARGED`, con `closed_by_user_id` —quien cerró la cuenta, un USUARIO,
   > clave foránea a `app_user` en `RESTRICT`— y el `closed_at` de la cuenta,
@@ -3284,15 +3329,15 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   `ENCOUNTER_STATE_TRANSITION_INVALID` y NO DEBERÁ cambiar el estado.
   > Las únicas transiciones que existen, y se enumeran en lugar de referenciarlas:
   >
-  > | Desde | Hacia | Lo dispara |
-  > | --- | --- | --- |
-  > | *(no existe)* | `OPEN` | Abrir la atención (EN-127) |
-  > | `OPEN` | `ON_HOLD` | El paciente sale y volverá (EN-128) |
-  > | `ON_HOLD` | `OPEN` | El paciente vuelve (EN-128) |
-  > | `OPEN`, `ON_HOLD` | `DISCONTINUED` | No se puede terminar (EN-129) |
-  > | `OPEN` | `DISCHARGED` | Se firma la nota clínica (EN-130) |
-  > | `DISCHARGED` | `COMPLETED` | Se cierra la cuenta (EN-131) |
-  > | Cualquiera no terminal | `ENTERED_IN_ERROR` | Se anula la atención (EN-018) |
+  > | Desde                  | Hacia              | Lo dispara                          |
+  > | ---------------------- | ------------------ | ----------------------------------- |
+  > | _(no existe)_          | `OPEN`             | Abrir la atención (EN-127)          |
+  > | `OPEN`                 | `ON_HOLD`          | El paciente sale y volverá (EN-128) |
+  > | `ON_HOLD`              | `OPEN`             | El paciente vuelve (EN-128)         |
+  > | `OPEN`, `ON_HOLD`      | `DISCONTINUED`     | No se puede terminar (EN-129)       |
+  > | `OPEN`                 | `DISCHARGED`       | Se firma la nota clínica (EN-130)   |
+  > | `DISCHARGED`           | `COMPLETED`        | Se cierra la cuenta (EN-131)        |
+  > | Cualquiera no terminal | `ENTERED_IN_ERROR` | Se anula la atención (EN-018)       |
   >
   > **`DISCONTINUED`, `COMPLETED` y `ENTERED_IN_ERROR` son terminales.** Todo lo
   > demás —reabrir,
@@ -3372,15 +3417,15 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   >
   > La correspondencia entre los dos, que es lo que hay que implementar:
   >
-  > | Avance (`PatientSubjectStatus`) | Estado (EN-126) | Lo dispara |
-  > | --- | --- | --- |
-  > | `ARRIVED` | la atención puede no existir aún; si existe, `OPEN` | Recepción, a mano — no hay alternativa |
-  > | `IN_PREPARATION` | `OPEN` | Abrir la toma de signos (EN-135) |
-  > | `READY` | `OPEN` | Guardar los signos (EN-136) |
-  > | `RECEIVING_CARE` | `OPEN` | Abrir la nota clínica (EN-137) |
-  > | `ON_LEAVE` | `ON_HOLD` | El paciente sale y volverá (EN-128) |
-  > | `RECEIVING_CARE` *(sigue en el edificio)* | `DISCHARGED` | Firmar la nota (EN-138) |
-  > | `DEPARTED` | `COMPLETED` | Cerrar la cuenta (EN-139) |
+  > | Avance (`PatientSubjectStatus`)           | Estado (EN-126)                                     | Lo dispara                             |
+  > | ----------------------------------------- | --------------------------------------------------- | -------------------------------------- |
+  > | `ARRIVED`                                 | la atención puede no existir aún; si existe, `OPEN` | Recepción, a mano — no hay alternativa |
+  > | `IN_PREPARATION`                          | `OPEN`                                              | Abrir la toma de signos (EN-135)       |
+  > | `READY`                                   | `OPEN`                                              | Guardar los signos (EN-136)            |
+  > | `RECEIVING_CARE`                          | `OPEN`                                              | Abrir la nota clínica (EN-137)         |
+  > | `ON_LEAVE`                                | `ON_HOLD`                                           | El paciente sale y volverá (EN-128)    |
+  > | `RECEIVING_CARE` _(sigue en el edificio)_ | `DISCHARGED`                                        | Firmar la nota (EN-138)                |
+  > | `DEPARTED`                                | `COMPLETED`                                         | Cerrar la cuenta (EN-139)              |
   >
   > La fila del alta clínica es la que prueba que **los dos ejes hacen falta**:
   > el médico terminó y el paciente sigue aquí, en caja. Con un solo eje esa
@@ -3425,9 +3470,9 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   DEBERÁN llevar `RECEPCION`, `ENFERMERIA` y `MEDICO`, y ese permiso NO DEBERÁ
   autorizar a escribir en la historia clínica.
   > **D-A-003, y es lo que desbloquea EN-066.** No es criterio nuestro: el **art.
-  > 11 del A.M. 00115-2021** dice que *«la apertura de la historia clínica única…
-  > la realizará el **personal de Gestión de Admisiones**»*, y que donde no lo haya
-  > *«lo realizará el personal de salud disponible»*. **Abrir es un acto
+  > 11 del A.M. 00115-2021** dice que _«la apertura de la historia clínica única…
+  > la realizará el **personal de Gestión de Admisiones**»_, y que donde no lo haya
+  > _«lo realizará el personal de salud disponible»_. **Abrir es un acto
   > administrativo**, y por eso es un permiso propio en lugar de ensanchar
   > `record:write`, que arrastraría consigo diagnosticar y prescribir.
   >
@@ -3441,11 +3486,11 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   `nursing:write`; ese permiso NO DEBERÁ autorizar registrar diagnósticos,
   procedimientos ni recetas.
   > **D-A-004.** Los tres son los que el instructivo del A.M. 00115-2021 asigna a
-  > enfermería, y el **art. 4** obliga a que *«todo profesional de salud que
+  > enfermería, y el **art. 4** obliga a que _«todo profesional de salud que
   > intervenga haga constar su identificación… con firma autógrafa o
-  > electrónica»*: quien llena, firma. Lo que el requisito **niega** es tan
-  > importante como lo que concede — la **LOS art. 198** exige *«limitar sus
-  > acciones al área que el título les asigne»*, así que `nursing:write` no puede
+  > electrónica»_: quien llena, firma. Lo que el requisito **niega** es tan
+  > importante como lo que concede — la **LOS art. 198** exige _«limitar sus
+  > acciones al área que el título les asigne»_, así que `nursing:write` no puede
   > ser un `record:write` con otro nombre.
   >
   > El visto del 005 es control de cumplimiento de la prescripción del médico —la
@@ -3465,8 +3510,8 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   > temperatura es autor de la temperatura y no del peso— **es D-062**.
   >
   > **Esto es lo que resuelve la contradicción del formulario 002**, que el flujo
-  > dejó anotada: el instructivo del 002 dice que *«este formulario debe ser
-  > llenado por los médicos»* y su bloque E son justamente las constantes vitales
+  > dejó anotada: el instructivo del 002 dice que _«este formulario debe ser
+  > llenado por los médicos»_ y su bloque E son justamente las constantes vitales
   > que en la práctica toma enfermería en preparación. La salida no es partir el
   > formulario ni inventar una segunda atención: **la autoría vive en el dato**
   > —quién tomó el peso y cuándo—, y el formulario sigue siendo del médico que lo
@@ -3499,11 +3544,11 @@ hace explícito, y la §12 ata cada transición a un hecho documentado._
   atenciones **sin cerrar**, con el instante de apertura y el estado de cada una.
   > **Garantía de la base:** el índice parcial
   > `encounter_still_open_by_practitioner` sobre `(practitioner_id, started_at)
-  > WHERE status IN ('OPEN','ON_HOLD')`. Es parcial para que **se mantenga
+WHERE status IN ('OPEN','ON_HOLD')`. Es parcial para que **se mantenga
   > pequeño por construcción**: las atenciones salen del índice al cerrarse, igual
   > que `encounter_pending_report` (EN-111).
   >
-  > Es el *Open Items* del sector: el trabajo sin hora comprometida —notas sin
+  > Es el _Open Items_ del sector: el trabajo sin hora comprometida —notas sin
   > firmar, atenciones sin cerrar— no cabe en la lista del día porque no tiene
   > hora que lo ordene. Y es la única defensa que queda si no hay cierre
   > automático: lo que no se cierra solo, alguien tiene que poder verlo.
@@ -3553,7 +3598,7 @@ programada._
   > tipología de establecimientos (**A.M. 00030-2020**) define la cartera de
   > **urgencia por C, D, E** y la de **emergencia por A, B, C** — es el
   > vocabulario que la norma ecuatoriana ya usa. El ESI se define a sí mismo como
-  > herramienta *«para el triaje del servicio de urgencias»* y por debajo del nivel
+  > herramienta _«para el triaje del servicio de urgencias»_ y por debajo del nivel
   > 2 clasifica por **número de recursos previstos**, que en consulta externa
   > predice ocupación de agenda y no riesgo.
   > **Sustituido el 28-10-2026 por AG-193 a AG-196 (D-306 §1, D-307 §9).** El
@@ -3565,9 +3610,9 @@ programada._
   en ninguna respuesta, y el paso de enfermería DEBERÁ llamarse
   **«Preparación»**.
   > El nombre no es cosmética: es el **art. 3 del A.M. 00115-2021**, literal —
-  > *«**Preparación:** conjunto de actividades de enfermería realizadas antes de la
+  > _«**Preparación:** conjunto de actividades de enfermería realizadas antes de la
   > consulta, para la atención de salud necesaria. La información se registra en la
-  > HCU»*—. El mismo glosario define «Posconsulta» y **no define «triaje»**, y
+  > HCU»_—. El mismo glosario define «Posconsulta» y **no define «triaje»**, y
   > ningún formulario ambulatorio tiene campo de nivel.
   >
   > **Y apagada por defecto porque encenderla donde no corresponde no es neutro:**
@@ -3589,8 +3634,8 @@ programada._
   > la calificación no llega a la atención.
   >
   > Y es lo único de esta sección que **no** es opcional:
-  > la **Ley 77, art. 10** obliga a que *«el estado de emergencia del paciente será
-  > calificado por el centro de salud **al momento de su arribo**»*; su art. 1
+  > la **Ley 77, art. 10** obliga a que _«el estado de emergencia del paciente será
+  > calificado por el centro de salud **al momento de su arribo**»_; su art. 1
   > nombra expresamente a las clínicas y su **art. 13 lo respalda con prisión de 12
   > a 18 meses — de 4 a 6 años si el paciente desatendido fallece** (D-A-002).
   >
@@ -3605,12 +3650,12 @@ programada._
 - **EN-151** — El sistema NO DEBERÁ exigir consentimiento informado suscrito para
   una intervención de **riesgo mínimo**, ni para una consulta ambulatoria de
   rutina.
-  > **Es textual del A.M. 5316** (*Modelo de Gestión de Aplicación del
-  > Consentimiento Informado*, R.O. E.E. 510 de 22-II-2016), de obligatoria
-  > observancia para todo el Sistema Nacional de Salud, sección **7.6.d**: *«**No
+  > **Es textual del A.M. 5316** (_Modelo de Gestión de Aplicación del
+  > Consentimiento Informado_, R.O. E.E. 510 de 22-II-2016), de obligatoria
+  > observancia para todo el Sistema Nacional de Salud, sección **7.6.d**: _«**No
   > se requiere un consentimiento informado suscrito en las intervenciones de
-  > riesgo mínimo**»*. Y define riesgo mínimo como *«cuando la posibilidad de daño
-  > no es mayor de lo que se presenta durante un examen físico de rutina»*,
+  > riesgo mínimo**»_. Y define riesgo mínimo como _«cuando la posibilidad de daño
+  > no es mayor de lo que se presenta durante un examen físico de rutina»_,
   > incluyendo expresamente análisis de orina, punción venosa, EEG y pruebas de
   > alergia.
   >
@@ -3656,10 +3701,11 @@ programada._
     la atención; y SI el elegido no es un profesional activo de la sede,
     ENTONCES DEBERÁ rechazarlo con `CONSENT_INFORMER_NOT_AT_SITE` (igual en
     la negativa, EN-153).
+
   > **D-199.4, aceptada por el autor el 09-10-2026** con la investigación: el
-  > literal a del anexo pide la firma *«del profesional de salud que realizará
-  > la intervención»* y el flujograma, que *«los profesionales de salud
-  > tratantes realizan el proceso de consentimiento informado»*: manda quién
+  > literal a del anexo pide la firma _«del profesional de salud que realizará
+  > la intervención»_ y el flujograma, que _«los profesionales de salud
+  > tratantes realizan el proceso de consentimiento informado»_: manda quién
   > interviene, no quién teclea. Hasta aquí quien informaba era quien
   > registraba; un residente o una enfermera con `record:write` atribuía la
   > información a quien no la dio. La pantalla propone al profesional de la
@@ -3678,9 +3724,9 @@ programada._
   > 024 de biopsia no ampara el procedimiento si se corrige a endoscopia.
   >
   > **La excepción** son las dos del anexo que D-159.3 admite: la emergencia
-  > *«cuando exista la imposibilidad de informar al paciente»* y el
-  > procedimiento inesperado *«en el curso de una intervención»*; las dos con
-  > la actuación *«fundamentada por escrito en la historia clínica»*.
+  > _«cuando exista la imposibilidad de informar al paciente»_ y el
+  > procedimiento inesperado _«en el curso de una intervención»_; las dos con
+  > la actuación _«fundamentada por escrito en la historia clínica»_.
   >
   > **Garantía de la base:** `encounter_procedure_consent_required`, un
   > disparador diferido al final de la transacción, rechaza el procedimiento
@@ -3694,6 +3740,7 @@ programada._
   > ni `TRUNCATE`. La marca puesta **después** no invalida lo ya registrado:
   > el disparador mira el alta y el cambio de concepto, no cada edición.
   > **Enmendado el 11-10-2026 (BI-286).** «La prestación que cobra un concepto» es el servicio de tipo procedimiento cuyo código es el del procedimiento (`procedure_requires_written_consent` compara `service.msp_code` con el código del concepto registrado).
+
 - **EN-153** — CUANDO el paciente rechace una intervención del tarifario, el
   sistema DEBERÁ registrar la **negativa** con la intervención, su instante, su
   autor (quien la registra) y quién informó (como en EN-152, D-199.4), y quién se negó: el paciente o su
@@ -3707,14 +3754,14 @@ programada._
   - SI no firma nadie y falta el testigo, ENTONCES DEBERÁ rechazarla con
     `CONSENT_WITNESS_REQUIRED`;
   - las negativas DEBERÁN servirse con los procedimientos de la atención.
-  > **D-159.4 y la sección «Rechazo de un procedimiento» del anexo**: *«no
+  > **D-159.4 y la sección «Rechazo de un procedimiento» del anexo**: _«no
   > significa que el profesional de salud dejará de dar atención al
-  > paciente»*. El testigo es el del literal h: *«firma y número de cédula de
+  > paciente»_. El testigo es el del literal h: _«firma y número de cédula de
   > ciudadanía del testigo (si el paciente no quiere suscribir el
-  > documento)»*; el documento se pide sin validar su dígito (D-199.2).
+  > documento)»_; el documento se pide sin validar su dígito (D-199.2).
   > **D-199.2, aceptada el 09-10-2026:** el apartado «Negativa a un
-  > consentimiento informado» pide un *«testigo externo al establecimiento de
-  > salud»*, así que la pantalla rotula el campo «Testigo (no trabaja en la
+  > consentimiento informado» pide un _«testigo externo al establecimiento de
+  > salud»_, así que la pantalla rotula el campo «Testigo (no trabaja en la
   > clínica)», sin otra regla. **Por confirmar fuera** (asesor legal): que el
   > pasaporte vale donde el anexo dice «cédula de ciudadanía».
   >
@@ -3732,8 +3779,8 @@ programada._
     `PROCEDURE_CONSENT_NOT_FOUND`;
   - la revocación DEBERÁ servirse con el consentimiento que revoca.
   > **D-159.4 y el literal i del anexo**: la revocatoria lleva el nombre y la
-  > firma del paciente o del representante y *«el profesional sanitario que
-  > recibe la revocatoria»*. Hasta cuándo se revoca es D-199.3: mientras la
+  > firma del paciente o del representante y _«el profesional sanitario que
+  > recibe la revocatoria»_. Hasta cuándo se revoca es D-199.3: mientras la
   > atención admite contenido, el procedimiento está «en curso».
   >
   > Mismo régimen que la alergia refutada (EN-082) y la nota retractada
@@ -3785,8 +3832,8 @@ programada._
   > **Por qué es parametrizable pese a que aquí sí tienen certificado:** el sistema
   > es multi-instalación, y la norma de farmacias privadas
   > (**ARCSA-DE-2022-012-AKRG, Disposición General Décima**) admite para la receta
-  > electrónica *«la signatura realizada en el sistema informático mediante el
-  > registro con usuario y clave»*. Una clínica sin certificados no puede quedarse
+  > electrónica _«la signatura realizada en el sistema informático mediante el
+  > registro con usuario y clave»_. Una clínica sin certificados no puede quedarse
   > sin poder trabajar — pero tampoco puede producir un archivo que **se crea**
   > historia clínica electrónica válida sin serlo, y eso es lo que la constancia
   > evita.
@@ -3811,8 +3858,8 @@ programada._
   > mientras la columna viva en `site_parameter`, la regla del máximo es lo que lo
   > hace equivalente.
   >
-  > **La LOPDP obliga a fijarlo**: su **art. 10.i** exige *«establecer plazos para
-  > su supresión o revisión periódica»*. No fijar plazo no es prudencia, es
+  > **La LOPDP obliga a fijarlo**: su **art. 10.i** exige _«establecer plazos para
+  > su supresión o revisión periódica»_. No fijar plazo no es prudencia, es
   > incumplimiento — y era lo que este documento decía hasta el 20-08-2026
   > (EN-032). Quince años porque es el plazo que el MSP tuvo escrito hasta 2021 y
   > porque cubre la ventana penal del **COIP art. 417.3.a**, que impide que la
@@ -3881,9 +3928,9 @@ pantalla aparte a la que hay que ir: es parte de la consulta»._
   > escribió su autor**: el 46% está copiado y el 36% importado. En una década la
   > longitud mediana subió un 60% y la redundancia llegó al 58,8%, y la causa
   > está cuantificada — **cada 1% más de texto importado añade 1,5% de longitud**.
-  > La regla que §7 bis saca de ahí es la de este requisito: *«ningún formulario
+  > La regla que §7 bis saca de ahí es la de este requisito: _«ningún formulario
   > copia datos que ya están en el sistema dentro de un texto. Se enlazan o se
-  > muestran al lado, nunca se pegan»*.
+  > muestran al lado, nunca se pegan»_.
   >
   > Por eso el resumen lleva **identificadores y datos estructurados** —el id de
   > la atención, el código CIE-10, la cifra del peso— y no prosa: lo que se
@@ -4031,8 +4078,8 @@ D-117._
   no anulada del paciente, dentro del alcance de ficha y de sedes de quien
   pregunta, y «primera vez» en otro caso; y DEBERÁ decir **cuál** atención y
   qué código lo justifican.
-  > Instructivo RDACAA, p. 13: la subsecuente es *«la consulta médica brindada a
-  > un paciente por segunda vez o anterior y por una determinada enfermedad»*. La
+  > Instructivo RDACAA, p. 13: la subsecuente es _«la consulta médica brindada a
+  > un paciente por segunda vez o anterior y por una determinada enfermedad»_. La
   > categoría y no el código exacto (D-117.4): E11.6 tras E11.9 es la misma
   > diabetes. **Es una propuesta y no un dato**: el registro sigue exigiendo que
   > se envíe `occurrence` (EN-045), y el médico la cambia si no aplica.
@@ -4528,6 +4575,7 @@ verifica, que es de la atención, y dónde se ofrece._
   aleatorio de 16 caracteres, único, que pone la base al crearla
   (`encounter.verification_code`, como el de la orden), y **NO DEBERÁ**
   cambiar después.
+
   > **Garantía de la base:** el valor por defecto lo genera PostgreSQL, el
   > `UNIQUE` impide dos iguales y la migración da a cada atención existente el
   > suyo al añadir la columna (un valor por defecto volátil se evalúa fila a
@@ -4540,6 +4588,7 @@ verifica, que es de la atención, y dónde se ofrece._
   cabecera de la atención y en su fila de la lista de atenciones de la ficha
   del paciente, sin confirmación, y DEBERÁ descargar el PDF de DOC-111; y
   MIENTRAS no lo esté, **NO DEBERÁ** ofrecerlo.
+
   > Sin confirmación porque no tiene efecto: no cambia nada y no se archiva.
   > La bitácora la escribe el servidor (DOC-111). En la lista, la acción va
   > fuera del enlace de la fila: un botón dentro de un enlace no se puede
@@ -4687,6 +4736,7 @@ texto; lo mal escrito se edita en su fila, y la historia la guarda el sistema._
   los mismos rechazos, confirmación y motivo de lista de EN-212, EN-213 y
   EN-214 dichos en la fila; y NO DEBERÁ enseñar textos sobre lo que el
   sistema aún no hace (la marca de notificación obligatoria, EN-049).
+
   > **Solo interfaz** (`clinica-web`, encargo del autor en
   > `fix/menos-preguntas-pacientes`): como el editor de receta en su
   > pestaña. Registrar uno nuevo sigue en su diálogo. La API no cambia:
@@ -4787,6 +4837,7 @@ texto; lo mal escrito se edita en su fila, y la historia la guarda el sistema._
   que se indique otro (`CIE10_EFFECTIVE_FROM`, AAAA-MM-DD: con una edición
   vigente no se admite uno anterior a mañana); sin edición previa, la edición
   rige desde el 1 de enero de 2019, antes que cualquier atención.
+
   > La lista trae **sólo códigos de cuatro caracteres** —los que el RDACAA
   > acepta— y ni grupos ni categorías de tres, así que todo lo que cuelga de
   > un capítulo es elegible. Un diagnóstico apunta por id a la versión del
@@ -4820,10 +4871,11 @@ texto; lo mal escrito se edita en su fila, y la historia la guarda el sistema._
   como principal y DEBERÁ decir por qué. Como diagnóstico secundario se
   registra igual, y deshacer el quitar de uno lo devuelve detrás del
   principal.
+
   > **D-147.3**, resuelta por el autor el 07-10-2026. La regla de la OMS es
   > que el asterisco acompaña a su daga y nunca es el principal —la propia
-  > lista del DEIS dice *«permitidos solo para diagnóstico complementario o
-  > adicional»*—, y que la causa externa describe la circunstancia, no la
+  > lista del DEIS dice _«permitidos solo para diagnóstico complementario o
+  > adicional»_—, y que la causa externa describe la circunstancia, no la
   > morbilidad: el RDACAA contaría la consulta en la causa equivocada.
   >
   > **Garantía de la base:** `trg_encounter_diagnosis_principal_use`, al
@@ -4974,6 +5026,7 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
     registró (`recorded_by_id`) y el día de `recorded_at` en
     America/Guayaquil; sin autor guardado —lo registrado antes de
     `20261011110000`— sólo la fecha (D-201).
+
   > **D-194.1, aceptada por el autor el 09-10-2026** con la investigación
   > (HL7 FHIR R4, `EventStatus`: `entered-in-error` y `not-done` valen
   > también tras el cierre). Es la regla de los diagnósticos (EN-212, EN-215,
@@ -5015,6 +5068,7 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > atención que ya terminó, que la hora caiga dentro de ella. Lo que la
   > base **no** garantiza: `record:sign` y la licencia (no conoce la sesión),
   > ni el estado (lo rechaza el servicio, como al registrar).
+
 - **EN-248** — CUANDO se registre, se corrija, se quite o se restaure un
   procedimiento, el sistema DEBERÁ avisar a `billing`, después de su propia
   transacción, para que el cargo que nació de él siga a la atención (BI-240 a
@@ -5175,7 +5229,6 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > cinco tomas que el resumen ya trae. En el teléfono la línea de datos de la
   > cabecera fija ya se parte en dos y la tendencia sumaba una tercera; allí
   > las tomas siguen en «Historia» y en la ficha.
-
 
 ## 33. La evolución que se elige, también en la consulta, y las pestañas en el teléfono (D-226 §3–§6, D-214 §2, §5 y §6)
 
@@ -5445,8 +5498,8 @@ Una etiqueta que **informa y no decide**: no bloquea el guardado, no cambia lo
 registrado y no es un diagnóstico —una toma aislada no diagnostica
 hipertensión ni obesidad—. Los umbrales son una decisión clínica pendiente
 (D-305); se construyen con la recomendación de la fuente. Fuentes: IMC, OMS
-(*Body mass index — BMI*, clasificación de adultos); presión arterial, ESH 2023
-(*2023 ESH Guidelines for the management of arterial hypertension*, clasificación
+(_Body mass index — BMI_, clasificación de adultos); presión arterial, ESH 2023
+(_2023 ESH Guidelines for the management of arterial hypertension_, clasificación
 en consultorio) con el umbral de hipotensión de NEWS2; frecuencia cardiaca,
 frecuencia respiratoria, temperatura y saturación, NEWS2 (Royal College of
 Physicians, 2017; un parámetro con 3 puntos es la «puntuación roja»). La glucosa
@@ -5495,21 +5548,21 @@ de altura salen de las fuentes de abajo, no de un valor razonable.
 
 - **Adultos sanos en Quito (2 850 m):** 66 voluntarios de 25 a 50 años,
   SpO2 media 94,4 ± 2,3 %, mediana 95 %, intervalo del 95 % de 89,8 a 98,0 %
-  (Vélez-Páez JL, Castro-Bustamante C, Avellanas-Chavala ML. *Gasometry and
+  (Vélez-Páez JL, Castro-Bustamante C, Avellanas-Chavala ML. _Gasometry and
   altitude: investigation of normal ranges in Quito, Ecuador (2,850 m above sea
-  level)*. Med Intensiva 2025;49(6):502140,
+  level)_. Med Intensiva 2025;49(6):502140,
   <https://www.medintensiva.org/en-gasometry-altitude-investigation-normal-ranges-articulo-S2173572725000153>).
   Por debajo de 90 % queda fuera de lo esperable en un adulto sano de Quito.
 - **Dónde empieza a contar la altura:** el percentil 2,5 de la SpO2 de niños
   sanos es 90 % hacia los 2 500 m y 85 % hacia los 3 200 m (Subhi R, Smith K,
-  Duke T. *When should oxygen be given to children at high altitude? A
-  systematic review to define altitude-specific hypoxaemia*. Arch Dis Child
+  Duke T. _When should oxygen be given to children at high altitude? A
+  systematic review to define altitude-specific hypoxaemia_. Arch Dis Child
   2009;94:6–10, doi:10.1136/adc.2008.138362); la OMS usa también 2 500 m para
-  bajar el umbral de oxígeno en niños (*Oxygen therapy for children*, 2016); y
+  bajar el umbral de oxígeno en niños (_Oxygen therapy for children_, 2016); y
   en 6 289 personas sanas de 1 a 80 años en 15 lugares de los Andes peruanos la
-  SpO2 cae sobre todo por encima de 2 500 m (Rojas-Camayo J et al. *Reference
+  SpO2 cae sobre todo por encima de 2 500 m (Rojas-Camayo J et al. _Reference
   values for oxygen saturation from sea level to the highest human habitation
-  in the Andes in acclimatised persons*. Thorax 2018;73:776–778,
+  in the Andes in acclimatised persons_. Thorax 2018;73:776–778,
   doi:10.1136/thoraxjnl-2017-210598). **Subhi y la OMS son de niños**: en
   adultos el corte de 2 500 m es una extrapolación que apoyan Rojas-Camayo
   (que incluye adultos) y Vélez-Páez (adultos de Quito). La OMS no da un
@@ -5558,93 +5611,93 @@ Lo que no decide la fuente queda en D-309.
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
 contrato —`code`, estado y mensaje—, salvo los que se indican.
 
-| Código | HTTP | Cuándo | Requisito |
-| --- | --- | --- | --- |
-| `RECORD_CHANGED` | 412 | Se guardó o firmó la nota sobre una revisión que ya no es la vigente: otra pestaña o persona la cambió. **Declarado en `shared/`**: la receta y la orden lo lanzan también, y un código lo declara una sola clase | EN-281, EN-282 |
-| `REVISION_REQUIRED` | 428 | Falta `If-Match` o no es una revisión (`"<n>"`). En `shared/http`, junto a quien lee la cabecera | EN-281 |
-| `ENCOUNTER_NOT_FOUND` | 404 | La atención no existe o es de una sede fuera del alcance. **El mismo para ambas**: distinguirlas confirmaría atenciones ajenas a quien adivina identificadores | EN-121 |
-| `PATIENT_CHART_NOT_OPEN` | 409 | Se intentó abrir una atención de una ficha inexistente o absorbida por una fusión | EN-001 |
-| `ENCOUNTER_APPOINTMENT_MISMATCH` | 422 | La cita nombrada es de otro paciente | EN-004 |
-| `APPOINTMENT_NOT_ATTENDABLE` | 409 | La cita está anulada o marcada como inasistencia. **Es el reverso de `AGENDA_ENTRY_HAS_ENCOUNTER`**, que ya existe: aquélla la emite `agenda` al anular, ésta la emite este módulo al atender | EN-005 |
-| `NOTE_TEMPLATE_STALE` | 409 | Se publicó una plantilla sobre una versión que ya no es la última: otra persona publicó entretanto | EN-200 |
-| `NOTE_TEMPLATE_INVALID` | 422 | Una versión de la plantilla de nota sin una sección del mínimo, con una del mínimo no obligatoria, con una lista de menos de dos opciones o repetidas, o con títulos repetidos | EN-201, EN-202 |
-| `ENCOUNTER_ALREADY_CLOSED` | 409 | Se intentó registrar contenido clínico en una atención ya cerrada | EN-009 |
-| `DISCHARGE_CONDITION_REQUIRED` | 422 | Cerrar sin condición de egreso | EN-009 |
-| `SCREENING_PENDING` | 422 | Se firma la nota que da el alta con el tamizaje de violencia sin responder. No dice nada del paciente: toda atención tiene uno | EN-240 |
-| `SCREENING_LOCKED_AFTER_DISCHARGE` | 409 | Con el alta dada se pide cambiar algo del tamizaje que no es la notificación a la autoridad, quitarla, o notificar sin tamizaje con signos. No repite ningún valor | EN-242 |
-| `REFERRAL_REQUIRED_ON_DISCHARGE` | 422 | Egreso `REFERRED` sin referencia emitida; o anular la última referencia de una atención que salió «referida» | EN-105 |
-| `REFERRAL_NOT_FOUND` | 404 | La referencia o la interconsulta no existe, no es de esa atención o es de otra sede | EN-107 |
-| `REFERRAL_ALREADY_CANCELLED` | 409 | Anular lo que ya está anulado | EN-107 |
-| `NOTE_ALREADY_SIGNED` | 409 | Editar una nota firmada. **Traducido por el servicio**, no por el mapa de constraints: el disparador levanta `insufficient_privilege`, que a secas saldría como 403 y diría al médico que no tiene permisos cuando lo que pasa es que la nota está firmada | EN-023 |
-| `AMENDMENT_REASON_REQUIRED` | 422 | Enmendar sin motivo. Se exige **en el servicio** además del DTO, por lo mismo que `CANCELLATION_REASON_REQUIRED` | EN-025 |
-| `NOTE_NOT_AMENDABLE` | 409 | Enmendar un borrador, una nota ya sustituida o una retractada | EN-025, EN-026 |
-| `PRACTITIONER_NOT_LICENSED` | 403 | Firmar con registro ACESS vencido. **Ya existe** en `staff` (ST-004); se cita, no se crea | EN-029 |
-| `CONCEPT_WRONG_CATALOGUE` | 422 | El concepto existe y es de otro catálogo —una parroquia del DPA archivada como enfermedad, un diagnóstico registrado como procedimiento, una enfermedad CIE-10 archivada como la sustancia a la que alguien es alérgico—. **Uno solo para los tres**: lo que hay que hacer es idéntico, elegir de la lista correcta, y el mensaje nombra **cuál**. En la alergia el campo señalado es `substanceConceptId` y no `conceptId` | EN-040, EN-050, EN-080 |
-| `PROCEDURE_NOT_FOUND` | 404 | El procedimiento no existe o no es de esa atención | EN-244, EN-245, EN-246 |
-| `PROCEDURE_RETRACTION_REASON_REQUIRED` | 422 | Quitar un procedimiento sin motivo, o con uno en blanco; campo `reason` | EN-245 |
-| `PROCEDURE_NOT_RESTORABLE` | 409 | Restaurar un procedimiento que ya se restauró | EN-246 |
-| `PROCEDURE_PERFORMED_AT_REQUIRED` | 422 | Registrar un procedimiento tras el alta sin decir a qué hora se hizo; campo `performedAt` (D-201) | EN-247 |
-| `PROCEDURE_PERFORMED_OUTSIDE_ENCOUNTER` | 422 | La hora del procedimiento registrado tras el alta no cae dentro de la atención; campo `performedAt` | EN-247 |
-| `PROCEDURE_CORRECTION_REQUIRES_SIGNATURE` | 403 | Registrar, corregir o quitar un procedimiento de una atención con el alta sin `record:sign` en su sede (D-194.1, D-117.13) | EN-247 |
-| `CONSENT_024_REQUIRED` | 422 | El procedimiento exige el consentimiento 024 y no llega firmado ni con excepción | EN-152 |
-| `CONSENT_SIGNED_AFTER_PROCEDURE` | 422 | La firma del 024 es posterior a la realización | EN-152 |
-| `CONSENT_REPRESENTATIVE_REQUIRED` | 422 | Firma, niega o revoca un representante sin nombre ni parentesco | EN-152 a EN-154 |
-| `CONSENT_WITNESS_REQUIRED` | 422 | Negativa sin firma y sin testigo | EN-153 |
-| `PROCEDURE_CONSENT_NOT_FOUND` | 404 | El consentimiento no es de esa atención | EN-154 |
-| `CONSENT_NOT_REVOCABLE` | 409 | Revocar una excepción, una negativa o un consentimiento ya revocado | EN-154 |
-| `CONSENT_INFORMER_NOT_AT_SITE` | 422 | Quien informó, elegido para el 024 o la negativa, no es un profesional activo de la sede de la atención; campo `informedById` (D-199.4) | EN-152, EN-153 |
-| `DIAGNOSIS_PRIMARY_TAKEN` | 409 | Segundo diagnóstico principal. Lo arbitra `encounter_diagnosis_one_primary`; el adaptador lee el rango en uso dentro de la misma transacción para que el rechazo sea una frase, así que el código llega por **las dos vías** | EN-043 |
-| `DIAGNOSIS_CONCEPT_NOT_IN_FORCE` | 422 | El código CIE-10 no estaba vigente en la fecha de la atención. **Lo emite el adaptador**, no el mapeo de constraints: `trg_diagnosis_concept_in_force` levanta `integrity_constraint_violation` desde PL/pgSQL, así que el nombre del disparador nunca viaja al cliente | EN-042 |
-| `VITALS_OUT_OF_RANGE` | 422 | Medida fuera de rango. Del mapeo de constraints: `encounter_vitals_ranges_*`, una por medida (D-058). **Por campo**, señalando cuál y diciendo el rango | EN-062 |
-| `VITALS_REQUIRED` | — | **Retirado por EN-217 (D-132 B)**: la toma ya no se rechaza por la antropometría | EN-063 |
-| `ANTHROPOMETRY_PENDING` | 422 | Se firma la 002 (da el alta) sin la antropometría obligatoria del menor de 5 años o de la embarazada, o una corrección de la toma tras el alta la dejaría pendiente (D-134.3); nombra cada campo | EN-217 |
-| `VITALS_CORRECTION_REQUIRES_SIGNATURE` | 403 | Corregir la toma de una atención con el alta sin `record:sign` en su sede (D-134.3) | EN-228 |
-| `CLINICAL_NOTE_ALREADY_OPEN` | 409 | Abrir la nota 002 de una atención que ya tiene una (D-139.5) | EN-229 |
-| `NOTE_CONTENT_INCOMPLETE` | 422 | Firmar sin una sección obligatoria, o la 002 sin ningún diagnóstico en la atención (`diagnoses`), o sin diagnóstico principal (`principalDiagnosis`). Nombra lo que falta, nunca su contenido | EN-020, EN-236 |
-| `BMI_IS_DERIVED` | 422 | Se envió el IMC en la petición | EN-061 |
-| `PERMISSION_DENIED` | 403 | Se intentó **registrar** el tamizaje sin la segunda llave: el de la guarda, sin código propio que nombre el dato. Al **leer** no se rechaza: se omite | EN-072 |
-| `PERMISSION_DENIED` | 403 | Lo mismo para el bloque de VIH, con el permiso de la guarda: **no hay** `HIV_DATA_RESTRICTED`, que nombraría el dato | EN-095 |
-| `PROGRAM_BLOCK_NOT_APPLICABLE` | 422 | Se registró un bloque de programa que la población de la atención no alcanza —obstétrico sin embarazo, SIVAN fuera del rango de edad, la pregunta del SIVAN de otro tramo, la lactancia fuera de la mujer de 10 a 49 años o de la puérpera de tres meses, o un suplemento fuera de su población—. Lo dicen el servicio y la base (`encounter_obstetric_applies`, `encounter_nutrition_applies`, `encounter_supplement_applies`) | EN-090, EN-092, EN-096, EN-097, EN-260 |
-| `CONFIRMATORY_TEST_WITHOUT_SCREENING` | 422 | Segunda prueba de VIH, o vía de transmisión, sin primera reactiva. Lo dicen el servicio y la base (`encounter_hiv_test_confirmation_needs_reactive`) | EN-094 |
-| `COUNTER_REFERRAL_WITHOUT_REFERRAL` | 422 | Contrarreferencia que no responde a una referencia o derivación viva del mismo paciente. Del mapeo de constraints: `referral_thread_coherence` | EN-102 |
-| `REFERRAL_ALREADY_ANSWERED` | 409 / 422 | Una segunda contrarreferencia viva (`referral_one_live_response`, 409), o anular una referencia que ya tiene la suya (`referral_answered_cannot_be_cancelled`, 422). Del mapeo de constraints | EN-102 |
-| `ENCOUNTER_ALREADY_REPORTED` | 409 | Incluir en un envío una atención ya reportada | EN-111 |
-| `RDACAA_FIELDS_MISSING` | 422 | Exportar con fichas incompletas. Nombra **los campos**, nunca a los pacientes | EN-115 |
-| `ENCOUNTER_STATE_TRANSITION_INVALID` | 409 | Transición de estado que la tabla de EN-132 no admite: reabrir una cerrada, saltarse el alta clínica, suspender una ya dada de alta. **Un solo código para todas**: el mensaje dice en qué estado está y qué se puede hacer desde ahí | EN-132 |
-| `ENCOUNTER_HAS_LIVE_ACTS` | 409 | Anular una atención en curso que ya tiene receta emitida, orden con exámenes pendientes, nota firmada, certificado sin anular, referencia o interconsulta (D-103): cada papel se anula antes por su puerta, y `errors[]` los nombra uno a uno (`acts.<tipo>.<id>`, EN-218). Los borradores ya no lo impiden: se descartan con la anulación | EN-166, EN-218 |
-| `APPOINTMENT_ARRIVAL_NOT_RECORDED`       | 409  | Interrumpir la atención de una cita sin llegada registrada (D-099 §2)                                                                                                                                                                                                                                                                                                                                                       | EN-167                 |
-| `ENCOUNTER_HAS_OTHERS_DRAFTS` | 409 | Interrumpir una atención con un borrador de nota de otra persona, que quedaría sin firma para siempre (D-085 §2); o anularla con una receta u orden en borrador de otro prescriptor o firmante, que es suya para emitir o descartar (M3). Un título por acto | EN-167, EN-218 |
-| `ENCOUNTER_ANNULMENT_REASON_REQUIRED` | — | **Retirado por EN-218 (D-126.2)**: anular ya no exige motivo | EN-166 |
-| `ENCOUNTER_INTERRUPTION_REASON_REQUIRED` | 422  | Interrumpir una atención sin motivo escrito o sin origen (D-082: sin condición de egreso, que no se exige). Se exige **en el servicio** además del DTO, por lo mismo que `AMENDMENT_REASON_REQUIRED`                                                                                                                                                                                                                        | EN-129                 |
-| `ENCOUNTER_HOLD_REASON_REQUIRED` | 422 | Suspender una atención sin decir por qué sale el paciente. Se exige en el servicio y en la base (`encounter_on_hold_states_who_when_and_why`) | EN-128 |
-| `ENCOUNTER_CLOSER_NOT_AUTHOR` | 403 | Cierra alguien que no la abrió y no lleva `record:sign`. Con `record:sign` **no falla**: cierra dejando constancia de la sustitución | EN-144, EN-147 |
-| `NURSING_SCOPE_DENIED` | 403 | Se intentó registrar diagnóstico, procedimiento o receta con `nursing:write`. **Distinto de un 403 genérico de permiso**: dice que el acto está fuera del ámbito del título, no que falte una casilla en el rol | EN-142 |
-| `CERTIFIED_SIGNATURE_REQUIRED` | 422 | Firmar sin certificado vigente con `requireCertifiedSignature` habilitado. **No es 403**: el profesional tiene permiso para firmar; lo que falta es el certificado | EN-155 |
-| `TRIAGE_NOT_ENABLED` | — | **Retirado (D-307 §9)**: el triaje ya no es una capacidad que se enciende; vive en `agenda` (AG-193) | ~~EN-148~~, ~~EN-149~~ |
-| *(no expuesto)* | — | Ninguna ruta escribe el plazo: lo rechaza la base (`site_parameter_retention_minimum`) | EN-157 |
-| `PATIENT_ALLERGY_NOT_FOUND` | 404 | Se refutó una alergia que no existe en esa ficha ni en las que absorbió. **El mismo para «no existe» y «es de otra ficha»**, por lo mismo que `ENCOUNTER_NOT_FOUND` | EN-082 |
-| `ALLERGY_ALREADY_REFUTED` | 409 | Se refutó una alergia ya refutada. **No es idempotencia**: la segunda refutación reescribiría la fecha y el motivo de la primera, y quién la descartó y por qué es información clínica por derecho propio. También al **editar** una descartada: primero se reactiva (EN-225) | EN-082, EN-225 |
-| `REFUTATION_REASON_REQUIRED` | 422 | Retirado por EN-224 (D-126.2) para toda refutación **salvo** la de una alergia de criticidad alta, que lo vuelve a exigir (D-140.1). Campo `notes` | EN-082, EN-224 |
-| `ALLERGY_REFUTED_ALONE` | 409 | «Descartar estas y afirmar» sobre una ficha con una alergia activa de criticidad alta: se descarta una a una (D-140.3) | EN-226 |
-| `ALLERGY_NOT_REFUTED` | 409 | «Reactivar» una alergia que sigue activa | EN-224 |
-| `HISTORY_NOT_REFUTED` | 409 | «Reactivar» un antecedente que sigue activo | EN-224 |
-| `NO_KNOWN_ALLERGIES_NOT_STANDING` | 409 | «Retirar» un «sin alergias conocidas» cuando la ficha no tiene uno vigente: otro lo retiró, o una alergia registrada después ya lo dejó sin efecto | EN-226 |
-| `PATIENT_HISTORY_NOT_FOUND` | 404 | Se refutó un antecedente que no existe en esa ficha ni en las que absorbió. El mismo para las dos, por lo mismo que `PATIENT_ALLERGY_NOT_FOUND` | EN-085 |
-| `HISTORY_ALREADY_REFUTED` | 409 | Se refutó un antecedente ya refutado, o se editó uno descartado. Lo arbitra además `trg_patient_history_append_only` | EN-085, EN-225 |
-| `VITALS_HEIGHT_POSITION_REQUIRED` | 422 | Talla sin posición, o posición sin talla. Del mapeo de constraints (`encounter_vitals_height_needs_position`), señala `heightPosition` | EN-064 |
-| `CHART_HAS_ALLERGIES` | 409 | Se afirmó «sin alergias conocidas» sobre una ficha con alergias sin descartar. Las dos no pueden ser ciertas a la vez, y quien lee la primera deja de mirar la lista. La salida es descartarlas —desde EN-226 en el mismo paso, nombrando cada una—, que es un juicio clínico por alergia y no el efecto colateral de marcar una casilla. Lo arbitra además `trg_patient_allergy_absence_empty_chart` | EN-087, EN-226 |
-| `DIAGNOSIS_NOT_FOUND` | 404 | El diagnóstico no es de esa atención, o ya se quitó. **El mismo para ambas**, por lo de `ENCOUNTER_NOT_FOUND` | EN-180, EN-183 |
-| `DIAGNOSIS_RETRACTION_REASON_REQUIRED` | 422 | Quitar un diagnóstico sin motivo cuando un certificado, una receta o una orden emitidos imprimieron su código. Se exige **en el servicio** y en la base. Desde EN-213, la nota firmada y el alta ya no lo piden | EN-189, EN-214 |
-| `EDIT_NOT_STAMPED` | 422 | Una edición de algo versionado que no dice quién ni cuándo, o repite el sello anterior. La API siempre lo pone; solo lo ve un acceso directo a la base | EN-210 |
-| `DIAGNOSIS_LAST_AFTER_DISCHARGE` | 409 | Quitar el último diagnóstico de una atención con el alta | EN-188 |
-| `DIAGNOSIS_EDIT_REASON_REQUIRED` | 422 | Cambiar el código de un diagnóstico que un certificado o una receta emitidos imprimieron, sin motivo. Por campo (`reason`). Se exige en el servicio y en la base | EN-212 |
-| `DIAGNOSIS_CORRECTION_REQUIRES_SIGNATURE` | 403 | Corregir los diagnósticos de una atención con el alta sin `record:sign` en su sede | EN-212 |
-| `DIAGNOSIS_SUPPORTS_MATERNITY_REST` | 409 | Cambiar de capítulo el último diagnóstico obstétrico de una atención con un reposo de maternidad no anulado. Se anula primero el reposo | EN-212 |
-| `ENCOUNTER_ALREADY_REPORTED` | 409 | Corregir los diagnósticos de una atención ya reportada al RDACAA | EN-212, EN-213 |
-| `DIAGNOSIS_PRIMARY_REQUIRED_AFTER_DISCHARGE` | 409 | Desmarcar o quitar el principal de una atención con el alta sin que otro quede principal. Se marca otro antes (EN-183). Lo exigen el servicio y la base | EN-183, EN-188 |
-| `DIAGNOSIS_NOT_RESTORABLE` | 409 | Deshacer el quitar de un diagnóstico ya recuperado, o cuyo código volvió a registrarse | EN-213 |
-| `DIAGNOSIS_PRINCIPAL_USE_INVALID` | 422 | Dejar como principal un código asterisco o de causa externa (D-147.3). Llega por el mapeo de constraints (`encounter_diagnosis_principal_use`), campo `conceptId`, y está en el catálogo congelado como `DIAGNOSIS_PRIMARY_TAKEN`: es contrato público | EN-235 |
-| `DENTAL_INDEX_NOT_APPLICABLE` | 422 | Registrar el CEO-D o el CPO-D fuera de odontología, fuera de su tramo de edad, o con la cuenta del otro índice. Lo dicen el servicio y la base | EN-052 |
+| Código                                       | HTTP      | Cuándo                                                                                                                                                                                                                                                                                                                                                                                                                          | Requisito                              |
+| -------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `RECORD_CHANGED`                             | 412       | Se guardó o firmó la nota sobre una revisión que ya no es la vigente: otra pestaña o persona la cambió. **Declarado en `shared/`**: la receta y la orden lo lanzan también, y un código lo declara una sola clase                                                                                                                                                                                                               | EN-281, EN-282                         |
+| `REVISION_REQUIRED`                          | 428       | Falta `If-Match` o no es una revisión (`"<n>"`). En `shared/http`, junto a quien lee la cabecera                                                                                                                                                                                                                                                                                                                                | EN-281                                 |
+| `ENCOUNTER_NOT_FOUND`                        | 404       | La atención no existe o es de una sede fuera del alcance. **El mismo para ambas**: distinguirlas confirmaría atenciones ajenas a quien adivina identificadores                                                                                                                                                                                                                                                                  | EN-121                                 |
+| `PATIENT_CHART_NOT_OPEN`                     | 409       | Se intentó abrir una atención de una ficha inexistente o absorbida por una fusión                                                                                                                                                                                                                                                                                                                                               | EN-001                                 |
+| `ENCOUNTER_APPOINTMENT_MISMATCH`             | 422       | La cita nombrada es de otro paciente                                                                                                                                                                                                                                                                                                                                                                                            | EN-004                                 |
+| `APPOINTMENT_NOT_ATTENDABLE`                 | 409       | La cita está anulada o marcada como inasistencia. **Es el reverso de `AGENDA_ENTRY_HAS_ENCOUNTER`**, que ya existe: aquélla la emite `agenda` al anular, ésta la emite este módulo al atender                                                                                                                                                                                                                                   | EN-005                                 |
+| `NOTE_TEMPLATE_STALE`                        | 409       | Se publicó una plantilla sobre una versión que ya no es la última: otra persona publicó entretanto                                                                                                                                                                                                                                                                                                                              | EN-200                                 |
+| `NOTE_TEMPLATE_INVALID`                      | 422       | Una versión de la plantilla de nota sin una sección del mínimo, con una del mínimo no obligatoria, con una lista de menos de dos opciones o repetidas, o con títulos repetidos                                                                                                                                                                                                                                                  | EN-201, EN-202                         |
+| `ENCOUNTER_ALREADY_CLOSED`                   | 409       | Se intentó registrar contenido clínico en una atención ya cerrada                                                                                                                                                                                                                                                                                                                                                               | EN-009                                 |
+| `DISCHARGE_CONDITION_REQUIRED`               | 422       | Cerrar sin condición de egreso                                                                                                                                                                                                                                                                                                                                                                                                  | EN-009                                 |
+| `SCREENING_PENDING`                          | 422       | Se firma la nota que da el alta con el tamizaje de violencia sin responder. No dice nada del paciente: toda atención tiene uno                                                                                                                                                                                                                                                                                                  | EN-240                                 |
+| `SCREENING_LOCKED_AFTER_DISCHARGE`           | 409       | Con el alta dada se pide cambiar algo del tamizaje que no es la notificación a la autoridad, quitarla, o notificar sin tamizaje con signos. No repite ningún valor                                                                                                                                                                                                                                                              | EN-242                                 |
+| `REFERRAL_REQUIRED_ON_DISCHARGE`             | 422       | Egreso `REFERRED` sin referencia emitida; o anular la última referencia de una atención que salió «referida»                                                                                                                                                                                                                                                                                                                    | EN-105                                 |
+| `REFERRAL_NOT_FOUND`                         | 404       | La referencia o la interconsulta no existe, no es de esa atención o es de otra sede                                                                                                                                                                                                                                                                                                                                             | EN-107                                 |
+| `REFERRAL_ALREADY_CANCELLED`                 | 409       | Anular lo que ya está anulado                                                                                                                                                                                                                                                                                                                                                                                                   | EN-107                                 |
+| `NOTE_ALREADY_SIGNED`                        | 409       | Editar una nota firmada. **Traducido por el servicio**, no por el mapa de constraints: el disparador levanta `insufficient_privilege`, que a secas saldría como 403 y diría al médico que no tiene permisos cuando lo que pasa es que la nota está firmada                                                                                                                                                                      | EN-023                                 |
+| `AMENDMENT_REASON_REQUIRED`                  | 422       | Enmendar sin motivo. Se exige **en el servicio** además del DTO, por lo mismo que `CANCELLATION_REASON_REQUIRED`                                                                                                                                                                                                                                                                                                                | EN-025                                 |
+| `NOTE_NOT_AMENDABLE`                         | 409       | Enmendar un borrador, una nota ya sustituida o una retractada                                                                                                                                                                                                                                                                                                                                                                   | EN-025, EN-026                         |
+| `PRACTITIONER_NOT_LICENSED`                  | 403       | Firmar con registro ACESS vencido. **Ya existe** en `staff` (ST-004); se cita, no se crea                                                                                                                                                                                                                                                                                                                                       | EN-029                                 |
+| `CONCEPT_WRONG_CATALOGUE`                    | 422       | El concepto existe y es de otro catálogo —una parroquia del DPA archivada como enfermedad, un diagnóstico registrado como procedimiento, una enfermedad CIE-10 archivada como la sustancia a la que alguien es alérgico—. **Uno solo para los tres**: lo que hay que hacer es idéntico, elegir de la lista correcta, y el mensaje nombra **cuál**. En la alergia el campo señalado es `substanceConceptId` y no `conceptId`     | EN-040, EN-050, EN-080                 |
+| `PROCEDURE_NOT_FOUND`                        | 404       | El procedimiento no existe o no es de esa atención                                                                                                                                                                                                                                                                                                                                                                              | EN-244, EN-245, EN-246                 |
+| `PROCEDURE_RETRACTION_REASON_REQUIRED`       | 422       | Quitar un procedimiento sin motivo, o con uno en blanco; campo `reason`                                                                                                                                                                                                                                                                                                                                                         | EN-245                                 |
+| `PROCEDURE_NOT_RESTORABLE`                   | 409       | Restaurar un procedimiento que ya se restauró                                                                                                                                                                                                                                                                                                                                                                                   | EN-246                                 |
+| `PROCEDURE_PERFORMED_AT_REQUIRED`            | 422       | Registrar un procedimiento tras el alta sin decir a qué hora se hizo; campo `performedAt` (D-201)                                                                                                                                                                                                                                                                                                                               | EN-247                                 |
+| `PROCEDURE_PERFORMED_OUTSIDE_ENCOUNTER`      | 422       | La hora del procedimiento registrado tras el alta no cae dentro de la atención; campo `performedAt`                                                                                                                                                                                                                                                                                                                             | EN-247                                 |
+| `PROCEDURE_CORRECTION_REQUIRES_SIGNATURE`    | 403       | Registrar, corregir o quitar un procedimiento de una atención con el alta sin `record:sign` en su sede (D-194.1, D-117.13)                                                                                                                                                                                                                                                                                                      | EN-247                                 |
+| `CONSENT_024_REQUIRED`                       | 422       | El procedimiento exige el consentimiento 024 y no llega firmado ni con excepción                                                                                                                                                                                                                                                                                                                                                | EN-152                                 |
+| `CONSENT_SIGNED_AFTER_PROCEDURE`             | 422       | La firma del 024 es posterior a la realización                                                                                                                                                                                                                                                                                                                                                                                  | EN-152                                 |
+| `CONSENT_REPRESENTATIVE_REQUIRED`            | 422       | Firma, niega o revoca un representante sin nombre ni parentesco                                                                                                                                                                                                                                                                                                                                                                 | EN-152 a EN-154                        |
+| `CONSENT_WITNESS_REQUIRED`                   | 422       | Negativa sin firma y sin testigo                                                                                                                                                                                                                                                                                                                                                                                                | EN-153                                 |
+| `PROCEDURE_CONSENT_NOT_FOUND`                | 404       | El consentimiento no es de esa atención                                                                                                                                                                                                                                                                                                                                                                                         | EN-154                                 |
+| `CONSENT_NOT_REVOCABLE`                      | 409       | Revocar una excepción, una negativa o un consentimiento ya revocado                                                                                                                                                                                                                                                                                                                                                             | EN-154                                 |
+| `CONSENT_INFORMER_NOT_AT_SITE`               | 422       | Quien informó, elegido para el 024 o la negativa, no es un profesional activo de la sede de la atención; campo `informedById` (D-199.4)                                                                                                                                                                                                                                                                                         | EN-152, EN-153                         |
+| `DIAGNOSIS_PRIMARY_TAKEN`                    | 409       | Segundo diagnóstico principal. Lo arbitra `encounter_diagnosis_one_primary`; el adaptador lee el rango en uso dentro de la misma transacción para que el rechazo sea una frase, así que el código llega por **las dos vías**                                                                                                                                                                                                    | EN-043                                 |
+| `DIAGNOSIS_CONCEPT_NOT_IN_FORCE`             | 422       | El código CIE-10 no estaba vigente en la fecha de la atención. **Lo emite el adaptador**, no el mapeo de constraints: `trg_diagnosis_concept_in_force` levanta `integrity_constraint_violation` desde PL/pgSQL, así que el nombre del disparador nunca viaja al cliente                                                                                                                                                         | EN-042                                 |
+| `VITALS_OUT_OF_RANGE`                        | 422       | Medida fuera de rango. Del mapeo de constraints: `encounter_vitals_ranges_*`, una por medida (D-058). **Por campo**, señalando cuál y diciendo el rango                                                                                                                                                                                                                                                                         | EN-062                                 |
+| `VITALS_REQUIRED`                            | —         | **Retirado por EN-217 (D-132 B)**: la toma ya no se rechaza por la antropometría                                                                                                                                                                                                                                                                                                                                                | EN-063                                 |
+| `ANTHROPOMETRY_PENDING`                      | 422       | Se firma la 002 (da el alta) sin la antropometría obligatoria del menor de 5 años o de la embarazada, o una corrección de la toma tras el alta la dejaría pendiente (D-134.3); nombra cada campo                                                                                                                                                                                                                                | EN-217                                 |
+| `VITALS_CORRECTION_REQUIRES_SIGNATURE`       | 403       | Corregir la toma de una atención con el alta sin `record:sign` en su sede (D-134.3)                                                                                                                                                                                                                                                                                                                                             | EN-228                                 |
+| `CLINICAL_NOTE_ALREADY_OPEN`                 | 409       | Abrir la nota 002 de una atención que ya tiene una (D-139.5)                                                                                                                                                                                                                                                                                                                                                                    | EN-229                                 |
+| `NOTE_CONTENT_INCOMPLETE`                    | 422       | Firmar sin una sección obligatoria, o la 002 sin ningún diagnóstico en la atención (`diagnoses`), o sin diagnóstico principal (`principalDiagnosis`). Nombra lo que falta, nunca su contenido                                                                                                                                                                                                                                   | EN-020, EN-236                         |
+| `BMI_IS_DERIVED`                             | 422       | Se envió el IMC en la petición                                                                                                                                                                                                                                                                                                                                                                                                  | EN-061                                 |
+| `PERMISSION_DENIED`                          | 403       | Se intentó **registrar** el tamizaje sin la segunda llave: el de la guarda, sin código propio que nombre el dato. Al **leer** no se rechaza: se omite                                                                                                                                                                                                                                                                           | EN-072                                 |
+| `PERMISSION_DENIED`                          | 403       | Lo mismo para el bloque de VIH, con el permiso de la guarda: **no hay** `HIV_DATA_RESTRICTED`, que nombraría el dato                                                                                                                                                                                                                                                                                                            | EN-095                                 |
+| `PROGRAM_BLOCK_NOT_APPLICABLE`               | 422       | Se registró un bloque de programa que la población de la atención no alcanza —obstétrico sin embarazo, SIVAN fuera del rango de edad, la pregunta del SIVAN de otro tramo, la lactancia fuera de la mujer de 10 a 49 años o de la puérpera de tres meses, o un suplemento fuera de su población—. Lo dicen el servicio y la base (`encounter_obstetric_applies`, `encounter_nutrition_applies`, `encounter_supplement_applies`) | EN-090, EN-092, EN-096, EN-097, EN-260 |
+| `CONFIRMATORY_TEST_WITHOUT_SCREENING`        | 422       | Segunda prueba de VIH, o vía de transmisión, sin primera reactiva. Lo dicen el servicio y la base (`encounter_hiv_test_confirmation_needs_reactive`)                                                                                                                                                                                                                                                                            | EN-094                                 |
+| `COUNTER_REFERRAL_WITHOUT_REFERRAL`          | 422       | Contrarreferencia que no responde a una referencia o derivación viva del mismo paciente. Del mapeo de constraints: `referral_thread_coherence`                                                                                                                                                                                                                                                                                  | EN-102                                 |
+| `REFERRAL_ALREADY_ANSWERED`                  | 409 / 422 | Una segunda contrarreferencia viva (`referral_one_live_response`, 409), o anular una referencia que ya tiene la suya (`referral_answered_cannot_be_cancelled`, 422). Del mapeo de constraints                                                                                                                                                                                                                                   | EN-102                                 |
+| `ENCOUNTER_ALREADY_REPORTED`                 | 409       | Incluir en un envío una atención ya reportada                                                                                                                                                                                                                                                                                                                                                                                   | EN-111                                 |
+| `RDACAA_FIELDS_MISSING`                      | 422       | Exportar con fichas incompletas. Nombra **los campos**, nunca a los pacientes                                                                                                                                                                                                                                                                                                                                                   | EN-115                                 |
+| `ENCOUNTER_STATE_TRANSITION_INVALID`         | 409       | Transición de estado que la tabla de EN-132 no admite: reabrir una cerrada, saltarse el alta clínica, suspender una ya dada de alta. **Un solo código para todas**: el mensaje dice en qué estado está y qué se puede hacer desde ahí                                                                                                                                                                                           | EN-132                                 |
+| `ENCOUNTER_HAS_LIVE_ACTS`                    | 409       | Anular una atención en curso que ya tiene receta emitida, orden con exámenes pendientes, nota firmada, certificado sin anular, referencia o interconsulta (D-103): cada papel se anula antes por su puerta, y `errors[]` los nombra uno a uno (`acts.<tipo>.<id>`, EN-218). Los borradores ya no lo impiden: se descartan con la anulación                                                                                      | EN-166, EN-218                         |
+| `APPOINTMENT_ARRIVAL_NOT_RECORDED`           | 409       | Interrumpir la atención de una cita sin llegada registrada (D-099 §2)                                                                                                                                                                                                                                                                                                                                                           | EN-167                                 |
+| `ENCOUNTER_HAS_OTHERS_DRAFTS`                | 409       | Interrumpir una atención con un borrador de nota de otra persona, que quedaría sin firma para siempre (D-085 §2); o anularla con una receta u orden en borrador de otro prescriptor o firmante, que es suya para emitir o descartar (M3). Un título por acto                                                                                                                                                                    | EN-167, EN-218                         |
+| `ENCOUNTER_ANNULMENT_REASON_REQUIRED`        | —         | **Retirado por EN-218 (D-126.2)**: anular ya no exige motivo                                                                                                                                                                                                                                                                                                                                                                    | EN-166                                 |
+| `ENCOUNTER_INTERRUPTION_REASON_REQUIRED`     | 422       | Interrumpir una atención sin motivo escrito o sin origen (D-082: sin condición de egreso, que no se exige). Se exige **en el servicio** además del DTO, por lo mismo que `AMENDMENT_REASON_REQUIRED`                                                                                                                                                                                                                            | EN-129                                 |
+| `ENCOUNTER_HOLD_REASON_REQUIRED`             | 422       | Suspender una atención sin decir por qué sale el paciente. Se exige en el servicio y en la base (`encounter_on_hold_states_who_when_and_why`)                                                                                                                                                                                                                                                                                   | EN-128                                 |
+| `ENCOUNTER_CLOSER_NOT_AUTHOR`                | 403       | Cierra alguien que no la abrió y no lleva `record:sign`. Con `record:sign` **no falla**: cierra dejando constancia de la sustitución                                                                                                                                                                                                                                                                                            | EN-144, EN-147                         |
+| `NURSING_SCOPE_DENIED`                       | 403       | Se intentó registrar diagnóstico, procedimiento o receta con `nursing:write`. **Distinto de un 403 genérico de permiso**: dice que el acto está fuera del ámbito del título, no que falte una casilla en el rol                                                                                                                                                                                                                 | EN-142                                 |
+| `CERTIFIED_SIGNATURE_REQUIRED`               | 422       | Firmar sin certificado vigente con `requireCertifiedSignature` habilitado. **No es 403**: el profesional tiene permiso para firmar; lo que falta es el certificado                                                                                                                                                                                                                                                              | EN-155                                 |
+| `TRIAGE_NOT_ENABLED`                         | —         | **Retirado (D-307 §9)**: el triaje ya no es una capacidad que se enciende; vive en `agenda` (AG-193)                                                                                                                                                                                                                                                                                                                            | ~~EN-148~~, ~~EN-149~~                 |
+| _(no expuesto)_                              | —         | Ninguna ruta escribe el plazo: lo rechaza la base (`site_parameter_retention_minimum`)                                                                                                                                                                                                                                                                                                                                          | EN-157                                 |
+| `PATIENT_ALLERGY_NOT_FOUND`                  | 404       | Se refutó una alergia que no existe en esa ficha ni en las que absorbió. **El mismo para «no existe» y «es de otra ficha»**, por lo mismo que `ENCOUNTER_NOT_FOUND`                                                                                                                                                                                                                                                             | EN-082                                 |
+| `ALLERGY_ALREADY_REFUTED`                    | 409       | Se refutó una alergia ya refutada. **No es idempotencia**: la segunda refutación reescribiría la fecha y el motivo de la primera, y quién la descartó y por qué es información clínica por derecho propio. También al **editar** una descartada: primero se reactiva (EN-225)                                                                                                                                                   | EN-082, EN-225                         |
+| `REFUTATION_REASON_REQUIRED`                 | 422       | Retirado por EN-224 (D-126.2) para toda refutación **salvo** la de una alergia de criticidad alta, que lo vuelve a exigir (D-140.1). Campo `notes`                                                                                                                                                                                                                                                                              | EN-082, EN-224                         |
+| `ALLERGY_REFUTED_ALONE`                      | 409       | «Descartar estas y afirmar» sobre una ficha con una alergia activa de criticidad alta: se descarta una a una (D-140.3)                                                                                                                                                                                                                                                                                                          | EN-226                                 |
+| `ALLERGY_NOT_REFUTED`                        | 409       | «Reactivar» una alergia que sigue activa                                                                                                                                                                                                                                                                                                                                                                                        | EN-224                                 |
+| `HISTORY_NOT_REFUTED`                        | 409       | «Reactivar» un antecedente que sigue activo                                                                                                                                                                                                                                                                                                                                                                                     | EN-224                                 |
+| `NO_KNOWN_ALLERGIES_NOT_STANDING`            | 409       | «Retirar» un «sin alergias conocidas» cuando la ficha no tiene uno vigente: otro lo retiró, o una alergia registrada después ya lo dejó sin efecto                                                                                                                                                                                                                                                                              | EN-226                                 |
+| `PATIENT_HISTORY_NOT_FOUND`                  | 404       | Se refutó un antecedente que no existe en esa ficha ni en las que absorbió. El mismo para las dos, por lo mismo que `PATIENT_ALLERGY_NOT_FOUND`                                                                                                                                                                                                                                                                                 | EN-085                                 |
+| `HISTORY_ALREADY_REFUTED`                    | 409       | Se refutó un antecedente ya refutado, o se editó uno descartado. Lo arbitra además `trg_patient_history_append_only`                                                                                                                                                                                                                                                                                                            | EN-085, EN-225                         |
+| `VITALS_HEIGHT_POSITION_REQUIRED`            | 422       | Talla sin posición, o posición sin talla. Del mapeo de constraints (`encounter_vitals_height_needs_position`), señala `heightPosition`                                                                                                                                                                                                                                                                                          | EN-064                                 |
+| `CHART_HAS_ALLERGIES`                        | 409       | Se afirmó «sin alergias conocidas» sobre una ficha con alergias sin descartar. Las dos no pueden ser ciertas a la vez, y quien lee la primera deja de mirar la lista. La salida es descartarlas —desde EN-226 en el mismo paso, nombrando cada una—, que es un juicio clínico por alergia y no el efecto colateral de marcar una casilla. Lo arbitra además `trg_patient_allergy_absence_empty_chart`                           | EN-087, EN-226                         |
+| `DIAGNOSIS_NOT_FOUND`                        | 404       | El diagnóstico no es de esa atención, o ya se quitó. **El mismo para ambas**, por lo de `ENCOUNTER_NOT_FOUND`                                                                                                                                                                                                                                                                                                                   | EN-180, EN-183                         |
+| `DIAGNOSIS_RETRACTION_REASON_REQUIRED`       | 422       | Quitar un diagnóstico sin motivo cuando un certificado, una receta o una orden emitidos imprimieron su código. Se exige **en el servicio** y en la base. Desde EN-213, la nota firmada y el alta ya no lo piden                                                                                                                                                                                                                 | EN-189, EN-214                         |
+| `EDIT_NOT_STAMPED`                           | 422       | Una edición de algo versionado que no dice quién ni cuándo, o repite el sello anterior. La API siempre lo pone; solo lo ve un acceso directo a la base                                                                                                                                                                                                                                                                          | EN-210                                 |
+| `DIAGNOSIS_LAST_AFTER_DISCHARGE`             | 409       | Quitar el último diagnóstico de una atención con el alta                                                                                                                                                                                                                                                                                                                                                                        | EN-188                                 |
+| `DIAGNOSIS_EDIT_REASON_REQUIRED`             | 422       | Cambiar el código de un diagnóstico que un certificado o una receta emitidos imprimieron, sin motivo. Por campo (`reason`). Se exige en el servicio y en la base                                                                                                                                                                                                                                                                | EN-212                                 |
+| `DIAGNOSIS_CORRECTION_REQUIRES_SIGNATURE`    | 403       | Corregir los diagnósticos de una atención con el alta sin `record:sign` en su sede                                                                                                                                                                                                                                                                                                                                              | EN-212                                 |
+| `DIAGNOSIS_SUPPORTS_MATERNITY_REST`          | 409       | Cambiar de capítulo el último diagnóstico obstétrico de una atención con un reposo de maternidad no anulado. Se anula primero el reposo                                                                                                                                                                                                                                                                                         | EN-212                                 |
+| `ENCOUNTER_ALREADY_REPORTED`                 | 409       | Corregir los diagnósticos de una atención ya reportada al RDACAA                                                                                                                                                                                                                                                                                                                                                                | EN-212, EN-213                         |
+| `DIAGNOSIS_PRIMARY_REQUIRED_AFTER_DISCHARGE` | 409       | Desmarcar o quitar el principal de una atención con el alta sin que otro quede principal. Se marca otro antes (EN-183). Lo exigen el servicio y la base                                                                                                                                                                                                                                                                         | EN-183, EN-188                         |
+| `DIAGNOSIS_NOT_RESTORABLE`                   | 409       | Deshacer el quitar de un diagnóstico ya recuperado, o cuyo código volvió a registrarse                                                                                                                                                                                                                                                                                                                                          | EN-213                                 |
+| `DIAGNOSIS_PRINCIPAL_USE_INVALID`            | 422       | Dejar como principal un código asterisco o de causa externa (D-147.3). Llega por el mapeo de constraints (`encounter_diagnosis_principal_use`), campo `conceptId`, y está en el catálogo congelado como `DIAGNOSIS_PRIMARY_TAKEN`: es contrato público                                                                                                                                                                          | EN-235                                 |
+| `DENTAL_INDEX_NOT_APPLICABLE`                | 422       | Registrar el CEO-D o el CPO-D fuera de odontología, fuera de su tramo de edad, o con la cuenta del otro índice. Lo dicen el servicio y la base                                                                                                                                                                                                                                                                                  | EN-052                                 |
 
 `DIAGNOSIS_PRIMARY_AFTER_DISCHARGE` (EN-188, G2) se retiró con EN-212, y
 `DIAGNOSIS_CITED_BY_ISSUED_DOCUMENT` (EN-182) con ORD-121.
@@ -5687,39 +5740,39 @@ base está en fase `development` (`scripts/database-phase.mjs`), así que el buc
 es editar el SQL y `pnpm db:reset`, y varias migraciones se pueden fusionar en
 una.
 
-| Qué falta | Dónde | Requisitos |
-| --- | --- | --- |
-| Ampliar `DiagnosisCertainty` de 2 a **4** valores | enum | EN-044 |
-| Marca prevención/morbilidad **por diagnóstico**, derivada del código Z00–Z99 | `encounter_diagnosis` | EN-046 |
-| Sexo y rango de edad aplicables a cada código, para la coherencia clínica | `catalog_concept.attributes` | EN-040 |
-| Disparador de instantánea del procedimiento, que el diagnóstico sí tiene | `encounter_procedure` | EN-050 |
-| `CHECK (quantity >= 1)`: «se realizó cero veces» no es una actividad | `encounter_procedure` | EN-050 |
-| Retirar `tariff_amount`, que congela dinero en una tabla clínica | `encounter_procedure` | EN-051 |
-| Lugar de atención: catálogo de **13** valores en vez del enum de 2 | `encounter`, `catalog_system` | EN-012 |
-| Estrategia «Médico del Barrio» | `encounter` | EN-013 |
-| Anulación de la atención con motivo y autor, y disparador de inmutabilidad | `encounter` | EN-018 |
-| CEO-D y CPO-D | tabla nueva o `encounter` | EN-052 |
-| Marca de código notificable como propiedad del **concepto** | `catalog_concept` | EN-049 |
-| Autor del tamizaje con clave foránea y `NOT NULL`; bloque de notificación de violencia con sus tres catálogos | `violence_screening` | EN-074, EN-076 |
-| Permiso propio del tamizaje y del bloque VIH | `permission.catalogue.ts` | EN-072, EN-095 |
-| ~~**Bloque obstétrico** completo y laboratorio de gestantes~~ — `encounter_obstetric` (`feat/f04-bloques-programa`) | tabla nueva | EN-090, EN-091 |
-| ~~**SIVAN**~~ — `encounter_nutrition` | tabla nueva | EN-092 |
-| ~~**Vacunas**: catálogo, dosis, grupo de riesgo y sus reglas de coherencia~~ — `VACCINE`, `encounter_vaccination` | tablas y catálogo nuevos | EN-093 |
-| ~~**VIH**: motivo, dos pruebas, vía de transmisión, carga viral y CD4~~ — `encounter_hiv_test` | tabla nueva | EN-094 |
-| ~~Prescripción de suplementos~~ — `encounter_supplement` (`feat/f04-rdacaa-ajustes`) | tabla nueva | EN-096 |
-| ~~Grupo de riesgo por dosis~~ — `encounter_vaccination.doses[].riskGroup`, sin la columna `risk_group` (`feat/f04-rdacaa-ajustes`, D-195.8) | cambio de columna, sin relleno | EN-093 |
-| Catálogos de **grupos prioritarios (14)** y **grupos vulnerables (16)** del RDACAA | `catalogSystemSchema`, `catalog_concept`, tabla nueva de vulnerables | EN-099 |
-| `REVERSE_REFERRAL` en `ReferralDirection`; anulación en `ReferralStatus` | enums | EN-100, EN-107 |
-| Interconsulta solicitada / recibida | `interconsultation` | EN-103 |
-| Registro de entrega de la historia al paciente | la solicitud de copia de `privacy` (D-198 §1) | EN-033 |
-| Motivo, autor e instante de la **suspensión** (`ON_HOLD`) | `encounter` | EN-128 |
-| Motivo, autor e **origen** de la interrupción —paciente o establecimiento— | `encounter` | EN-129 |
-| **Historial de estados** con el hecho que disparó cada cambio | tabla nueva | EN-133 |
-| **Nivel de triaje** asignado, con autor e instante | `agenda_triage_assignment`, en `agenda` | AG-193 *(sustituye a ~~EN-148~~)* |
-| Calificación de emergencia en la **atención espontánea**, la que no tiene fila de agenda | `encounter` | EN-150 |
-| **Consentimiento informado**: clasificación de riesgo de la prestación, formulario 024 atado al procedimiento, negativa y revocación | catálogo de prestaciones, tabla nueva | EN-152, EN-153 |
-| Firma electrónica en la nota y **constancia de firma sin certificado** | `clinical_note` | EN-155, EN-156 |
-| Mínimo de quince años en el `CHECK` del plazo de conservación | `site_parameter` | EN-157 |
+| Qué falta                                                                                                                                   | Dónde                                                                | Requisitos                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------- |
+| Ampliar `DiagnosisCertainty` de 2 a **4** valores                                                                                           | enum                                                                 | EN-044                            |
+| Marca prevención/morbilidad **por diagnóstico**, derivada del código Z00–Z99                                                                | `encounter_diagnosis`                                                | EN-046                            |
+| Sexo y rango de edad aplicables a cada código, para la coherencia clínica                                                                   | `catalog_concept.attributes`                                         | EN-040                            |
+| Disparador de instantánea del procedimiento, que el diagnóstico sí tiene                                                                    | `encounter_procedure`                                                | EN-050                            |
+| `CHECK (quantity >= 1)`: «se realizó cero veces» no es una actividad                                                                        | `encounter_procedure`                                                | EN-050                            |
+| Retirar `tariff_amount`, que congela dinero en una tabla clínica                                                                            | `encounter_procedure`                                                | EN-051                            |
+| Lugar de atención: catálogo de **13** valores en vez del enum de 2                                                                          | `encounter`, `catalog_system`                                        | EN-012                            |
+| Estrategia «Médico del Barrio»                                                                                                              | `encounter`                                                          | EN-013                            |
+| Anulación de la atención con motivo y autor, y disparador de inmutabilidad                                                                  | `encounter`                                                          | EN-018                            |
+| CEO-D y CPO-D                                                                                                                               | tabla nueva o `encounter`                                            | EN-052                            |
+| Marca de código notificable como propiedad del **concepto**                                                                                 | `catalog_concept`                                                    | EN-049                            |
+| Autor del tamizaje con clave foránea y `NOT NULL`; bloque de notificación de violencia con sus tres catálogos                               | `violence_screening`                                                 | EN-074, EN-076                    |
+| Permiso propio del tamizaje y del bloque VIH                                                                                                | `permission.catalogue.ts`                                            | EN-072, EN-095                    |
+| ~~**Bloque obstétrico** completo y laboratorio de gestantes~~ — `encounter_obstetric` (`feat/f04-bloques-programa`)                         | tabla nueva                                                          | EN-090, EN-091                    |
+| ~~**SIVAN**~~ — `encounter_nutrition`                                                                                                       | tabla nueva                                                          | EN-092                            |
+| ~~**Vacunas**: catálogo, dosis, grupo de riesgo y sus reglas de coherencia~~ — `VACCINE`, `encounter_vaccination`                           | tablas y catálogo nuevos                                             | EN-093                            |
+| ~~**VIH**: motivo, dos pruebas, vía de transmisión, carga viral y CD4~~ — `encounter_hiv_test`                                              | tabla nueva                                                          | EN-094                            |
+| ~~Prescripción de suplementos~~ — `encounter_supplement` (`feat/f04-rdacaa-ajustes`)                                                        | tabla nueva                                                          | EN-096                            |
+| ~~Grupo de riesgo por dosis~~ — `encounter_vaccination.doses[].riskGroup`, sin la columna `risk_group` (`feat/f04-rdacaa-ajustes`, D-195.8) | cambio de columna, sin relleno                                       | EN-093                            |
+| Catálogos de **grupos prioritarios (14)** y **grupos vulnerables (16)** del RDACAA                                                          | `catalogSystemSchema`, `catalog_concept`, tabla nueva de vulnerables | EN-099                            |
+| `REVERSE_REFERRAL` en `ReferralDirection`; anulación en `ReferralStatus`                                                                    | enums                                                                | EN-100, EN-107                    |
+| Interconsulta solicitada / recibida                                                                                                         | `interconsultation`                                                  | EN-103                            |
+| Registro de entrega de la historia al paciente                                                                                              | la solicitud de copia de `privacy` (D-198 §1)                        | EN-033                            |
+| Motivo, autor e instante de la **suspensión** (`ON_HOLD`)                                                                                   | `encounter`                                                          | EN-128                            |
+| Motivo, autor e **origen** de la interrupción —paciente o establecimiento—                                                                  | `encounter`                                                          | EN-129                            |
+| **Historial de estados** con el hecho que disparó cada cambio                                                                               | tabla nueva                                                          | EN-133                            |
+| **Nivel de triaje** asignado, con autor e instante                                                                                          | `agenda_triage_assignment`, en `agenda`                              | AG-193 _(sustituye a ~~EN-148~~)_ |
+| Calificación de emergencia en la **atención espontánea**, la que no tiene fila de agenda                                                    | `encounter`                                                          | EN-150                            |
+| **Consentimiento informado**: clasificación de riesgo de la prestación, formulario 024 atado al procedimiento, negativa y revocación        | catálogo de prestaciones, tabla nueva                                | EN-152, EN-153                    |
+| Firma electrónica en la nota y **constancia de firma sin certificado**                                                                      | `clinical_note`                                                      | EN-155, EN-156                    |
+| Mínimo de quince años en el `CHECK` del plazo de conservación                                                                               | `site_parameter`                                                     | EN-157                            |
 
 **Lo que la revisión del 20-08-2026 encontró YA construido**, y por eso no lleva
 nota: `encounter.status` con `encounter_status_matches_ended_at` y
@@ -5758,89 +5811,89 @@ emergencia en la llegada (EN-150), y los parámetros de sede
 Todas bajo `/api/v1`. Alcance por **sede** (EN-121), a diferencia de `patients`,
 que es global: una atención ocurre en un sitio.
 
-| Método | Ruta | Permiso | Requisitos |
-| --- | --- | --- | --- |
-| `GET` | `/encounters` | `record:read` | EN-015, EN-098, EN-123, **EN-162** |
-| `POST` | `/encounters` | `encounter:open` | EN-001 a EN-014 *(EN-012, EN-013 opcionales, D-177.3)*, EN-017, EN-127, EN-133, EN-141 |
-| `GET` | `/encounters/:id` | `record:read` | EN-063, EN-081, EN-122, EN-237 |
-| `GET` | `/encounters/:id/status-history` | `record:read` | **EN-133** |
-| `GET` | `/encounters/:id/screening` | `record:read` (+ `record:protected` en la sede para verlo; sin él, `200 {}`) | **EN-072**, **EN-073**, **EN-075** |
-| `PUT` | `/encounters/:id/screening` | `record:protected` + `record:write` | **EN-070**, **EN-071**, **EN-074**, **EN-076**, **EN-077** |
-| `GET` | `/configuration/record-retention` | `settings:read` | **EN-157**, **EN-158** *(ruta de `configuration`: el plazo es un parámetro de sede)* |
-| `GET` | `/encounters/open` | `record:read` | EN-146 |
-| `POST` | `/encounters/:id/hold` | `encounter:open` | EN-128 |
-| `POST` | `/encounters/:id/resume` | `encounter:open` | EN-128 |
-| `POST` | `/encounters/for-entry/:entryId/hold` | `encounter:open` | **EN-239** |
-| `POST` | `/encounters/for-entry/:entryId/resume` | `encounter:open` | **EN-239** |
-| `POST`  | `/encounters/:id/discontinue`                             | `record:sign`                     | EN-129, EN-132, **EN-167**                                 |
-| `POST`  | `/encounters/:id/enter-in-error`                          | `record:write`                    | EN-018, **EN-166**                                         |
-| ~~`POST`~~ | ~~`/encounters/:id/close`~~ | — | **Retirada por D-184.1**: la atención la cierra caja al cerrar la cuenta (EN-131, BI-236) |
-| `GET` | `/patients/:id/encounters` | `record:read` | EN-015, EN-068 |
-| `POST` | `/encounters/:id/notes` | `record:write` | EN-020 a EN-022 |
-| `PATCH` | `/encounters/:id/notes/:noteId` | `record:write` | EN-023 (borrador) |
-| `POST` | `/encounters/:id/notes/:noteId/sign` | `record:sign` | EN-027 a EN-029 |
-| `POST` | `/encounters/:id/notes/:noteId/amend` | `record:sign` | EN-025 |
-| `POST` | `/encounters/:id/notes/:noteId/retract` | `record:sign` | EN-026 |
-| `PUT` | `/encounters/:id/vitals` | `vitals:write` | EN-060 a EN-067, EN-136, EN-142, EN-143, **EN-163** |
-| `GET` | `/encounters/:id/vitals/versions` | `record:read` | **EN-211** |
-| `POST` | `/encounters/:id/vitals/start` | `vitals:write` | EN-135 |
-| `POST` | `/encounters/:id/nursing-notes` | `nursing:write` | EN-142 *(formulario 120)* |
-| `POST` | `/encounters/:id/medication-administrations` | `nursing:write` | EN-142 *(formulario 022)* |
-| ~~`PUT`~~ | ~~`/encounters/:id/triage`~~ | — | Retirada (D-307 §9): `POST /agenda/sites/:siteId/entries/:entryId/triage`, `agenda:triage` (AG-193) |
-| `POST` | `/encounters/:id/diagnoses` | `record:write` *(tras el alta, además `record:sign`)* | EN-040 a EN-049, **EN-215** |
-| `GET` | `/encounters/:id/diagnoses` | `record:read` | EN-043, EN-046, EN-047 |
-| `POST` | `/encounters/:id/procedures` | `record:write` *(tras el alta, además `record:sign`)* | EN-050, EN-151, **EN-152** *(con su consentimiento o su excepción)*, **EN-247**, EN-248 |
-| `GET` | `/encounters/:id/procedures` | `record:read` | EN-050, **EN-245** *(con los quitados aparte)*, **EN-152** a **EN-154** *(consentimiento, negativas y revocación)* |
-| `PATCH` | `/encounters/:id/procedures/:procedureId` | `record:write` *(tras el alta, además `record:sign`)* | **EN-244**, **EN-247**, EN-248 |
-| `GET` | `/encounters/:id/procedures/:procedureId/versions` | `record:read` | **EN-244** |
-| `POST` | `/encounters/:id/procedures/:procedureId/retract` | `record:write` *(tras el alta, además `record:sign`)* | **EN-245**, **EN-247**, EN-248 |
-| `POST` | `/encounters/:id/procedures/:procedureId/restore` | `record:write` | **EN-246**, EN-248 |
-| `GET` | `/encounters/:id/procedure-consent-requirement?conceptId=` | `record:read` | **EN-152** |
-| `POST` | `/encounters/:id/procedure-refusals` | `record:write` | **EN-153** *(con quién informó, D-199.4)* |
-| `POST` | `/encounters/:id/procedure-consents/:consentId/revoke` | `record:write` | **EN-154** |
-| `GET` | `/patients/:id/allergies` | `record:read` | EN-080 a EN-083, **EN-087** |
-| `POST` | `/patients/:id/allergies` | `background:write` | EN-080, EN-086, **EN-164** |
-| `POST` | `/patients/:id/allergies/none-known` | `background:write` | EN-087, **EN-164** |
-| `POST` | `/patients/:id/allergies/:allergyId/refute` | `record:write` | EN-082, EN-086, **EN-224** |
-| `POST` | `/patients/:id/allergies/:allergyId/reactivate` | `background:write` | **EN-224** |
-| `PATCH` | `/patients/:id/allergies/:allergyId` | `record:write` | **EN-225** |
-| `GET` | `/patients/:id/allergies/:allergyId/versions` | `record:read` | **EN-225** |
-| `POST` | `/patients/:id/allergies/none-known/refuting-active` | `record:write` | **EN-226** |
-| `POST` | `/patients/:id/allergies/none-known/retract` | `background:write` | **EN-226** |
-| `GET` | `/patients/:id/history` | `record:read` | **EN-085** |
-| `GET` | `/patients/:id/vitals` | `record:read` | **EN-269** a **EN-272** |
-| `POST` | `/patients/:id/history` | `background:write` | **EN-085**, EN-164 |
-| `POST` | `/patients/:id/history/:historyId/refute` | `record:write` | **EN-085**, EN-164, **EN-224** |
-| `POST` | `/patients/:id/history/:historyId/reactivate` | `background:write` | **EN-224** |
-| `PATCH` | `/patients/:id/history/:historyId` | `record:write` | **EN-225** |
-| `GET` | `/patients/:id/history/:historyId/versions` | `record:read` | **EN-225** |
-| `GET` | `/encounters/:id/chart-summary` | `record:read` | EN-159 a EN-161 |
-| `GET` | `/encounters/:id/programs` | `record:read` | **EN-090**, **EN-092**, **EN-093**, **EN-096**, **EN-097**, **EN-260**, **EN-262** |
-| `PUT` | `/encounters/:id/programs/obstetric` | `record:write` | **EN-090**, **EN-091**, **EN-249** |
-| `PUT` | `/encounters/:id/programs/nutrition` | `vitals:write` *(médico y enfermería, como la toma, D-195.5)* | **EN-092**, **EN-249**, **EN-260** |
-| `PUT` | `/encounters/:id/programs/vaccination` | `vitals:write` *(D-195.5)* | **EN-093**, **EN-249**, **EN-261** |
-| `PUT` | `/encounters/:id/programs/supplements` | `record:write` *(quien prescribe)* | **EN-096**, **EN-249** |
-| `GET` | `/encounters/:id/programs/restricted` | `record:read` (+ `record:protected` en la sede para verlo; sin él, `200 {}`) | **EN-094**, **EN-095**, **EN-098** |
-| `PUT` | `/encounters/:id/programs/restricted` | `record:protected` + `record:write` | **EN-094**, **EN-095**, **EN-249** |
-| `GET` | `/encounters/:id/referrals` | `record:read` | EN-100 a EN-103 *(lo de la atención y las referencias del paciente que aún pueden responderse)* |
-| `POST` | `/encounters/:id/referrals` | `record:sign` | EN-100 a EN-102, EN-104, EN-106 |
-| `POST` | `/encounters/:id/referrals/:referralId/cancel` | `record:sign` | EN-105, EN-107 |
-| `POST` | `/encounters/:id/interconsultations` | `record:write` | EN-103, EN-104, EN-106 |
-| `POST` | `/encounters/:id/interconsultations/:interconsultationId/cancel` | `record:write` | EN-107 |
-| `GET` | `/documents/clinical-forms/:noteId` | `record:read` | EN-243 |
-| `POST` | `/encounters/:id/procedures/:procedureId/consent` | `record:write` | EN-152 *(formulario 024)* |
-| `POST` | `/encounters/:id/procedures/:procedureId/consent/refusal` | `record:write` | EN-153 |
-| `POST` | `/encounters/:id/consents/:consentId/revoke` | `record:write` | EN-154 |
-| `GET` | `/reports/rdacaa` | `audit:read` *(por decidir)* | EN-110, EN-115 |
-| `POST` | `/reports/rdacaa/submissions` | `audit:read` *(por decidir)* | EN-111 |
-| `POST` | `/encounters/:id/diagnoses/:diagnosisId/retract` | `record:write` *(tras el alta, además `record:sign`)* | EN-180, EN-182, EN-188, EN-189, **EN-213**, **EN-214** *(la lista sirve `printedOnOrder`, ORD-121)* |
-| `POST` | `/encounters/:id/diagnoses/:diagnosisId/restore` | `record:write` | **EN-213** |
-| `POST` | `/encounters/:id/diagnoses/:diagnosisId/primary` | `record:write` *(tras el alta, además `record:sign`)* | EN-182, EN-183, EN-188, **EN-212** |
-| `PATCH` | `/encounters/:id/diagnoses/:diagnosisId` | `record:write` *(tras el alta, además `record:sign`)* | **EN-212** |
-| `GET` | `/encounters/:id/diagnoses/:diagnosisId/versions` | `record:read` | **EN-212** |
-| `GET` | `/encounters/:id/diagnoses/occurrence-proposal` | `record:read` | EN-184 |
-| `GET` | `/encounters/visit-sequence-proposal` | `record:read` | EN-185 *(lleva el diagnóstico principal de una atención anterior)* |
-| `PATCH` | `/encounters/:id` | `record:write` *(tras el alta, además `record:sign`)* | EN-187, **EN-215**, **EN-012**, **EN-013** *(modalidad, primera vez o subsecuente, lugar de atención y Médico del Barrio; sustituye a `PUT …/care-modality`)* |
+| Método     | Ruta                                                             | Permiso                                                                      | Requisitos                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`      | `/encounters`                                                    | `record:read`                                                                | EN-015, EN-098, EN-123, **EN-162**                                                                                                                            |
+| `POST`     | `/encounters`                                                    | `encounter:open`                                                             | EN-001 a EN-014 _(EN-012, EN-013 opcionales, D-177.3)_, EN-017, EN-127, EN-133, EN-141                                                                        |
+| `GET`      | `/encounters/:id`                                                | `record:read`                                                                | EN-063, EN-081, EN-122, EN-237                                                                                                                                |
+| `GET`      | `/encounters/:id/status-history`                                 | `record:read`                                                                | **EN-133**                                                                                                                                                    |
+| `GET`      | `/encounters/:id/screening`                                      | `record:read` (+ `record:protected` en la sede para verlo; sin él, `200 {}`) | **EN-072**, **EN-073**, **EN-075**                                                                                                                            |
+| `PUT`      | `/encounters/:id/screening`                                      | `record:protected` + `record:write`                                          | **EN-070**, **EN-071**, **EN-074**, **EN-076**, **EN-077**                                                                                                    |
+| `GET`      | `/configuration/record-retention`                                | `settings:read`                                                              | **EN-157**, **EN-158** _(ruta de `configuration`: el plazo es un parámetro de sede)_                                                                          |
+| `GET`      | `/encounters/open`                                               | `record:read`                                                                | EN-146                                                                                                                                                        |
+| `POST`     | `/encounters/:id/hold`                                           | `encounter:open`                                                             | EN-128                                                                                                                                                        |
+| `POST`     | `/encounters/:id/resume`                                         | `encounter:open`                                                             | EN-128                                                                                                                                                        |
+| `POST`     | `/encounters/for-entry/:entryId/hold`                            | `encounter:open`                                                             | **EN-239**                                                                                                                                                    |
+| `POST`     | `/encounters/for-entry/:entryId/resume`                          | `encounter:open`                                                             | **EN-239**                                                                                                                                                    |
+| `POST`     | `/encounters/:id/discontinue`                                    | `record:sign`                                                                | EN-129, EN-132, **EN-167**                                                                                                                                    |
+| `POST`     | `/encounters/:id/enter-in-error`                                 | `record:write`                                                               | EN-018, **EN-166**                                                                                                                                            |
+| ~~`POST`~~ | ~~`/encounters/:id/close`~~                                      | —                                                                            | **Retirada por D-184.1**: la atención la cierra caja al cerrar la cuenta (EN-131, BI-236)                                                                     |
+| `GET`      | `/patients/:id/encounters`                                       | `record:read`                                                                | EN-015, EN-068                                                                                                                                                |
+| `POST`     | `/encounters/:id/notes`                                          | `record:write`                                                               | EN-020 a EN-022                                                                                                                                               |
+| `PATCH`    | `/encounters/:id/notes/:noteId`                                  | `record:write`                                                               | EN-023 (borrador)                                                                                                                                             |
+| `POST`     | `/encounters/:id/notes/:noteId/sign`                             | `record:sign`                                                                | EN-027 a EN-029                                                                                                                                               |
+| `POST`     | `/encounters/:id/notes/:noteId/amend`                            | `record:sign`                                                                | EN-025                                                                                                                                                        |
+| `POST`     | `/encounters/:id/notes/:noteId/retract`                          | `record:sign`                                                                | EN-026                                                                                                                                                        |
+| `PUT`      | `/encounters/:id/vitals`                                         | `vitals:write`                                                               | EN-060 a EN-067, EN-136, EN-142, EN-143, **EN-163**                                                                                                           |
+| `GET`      | `/encounters/:id/vitals/versions`                                | `record:read`                                                                | **EN-211**                                                                                                                                                    |
+| `POST`     | `/encounters/:id/vitals/start`                                   | `vitals:write`                                                               | EN-135                                                                                                                                                        |
+| `POST`     | `/encounters/:id/nursing-notes`                                  | `nursing:write`                                                              | EN-142 _(formulario 120)_                                                                                                                                     |
+| `POST`     | `/encounters/:id/medication-administrations`                     | `nursing:write`                                                              | EN-142 _(formulario 022)_                                                                                                                                     |
+| ~~`PUT`~~  | ~~`/encounters/:id/triage`~~                                     | —                                                                            | Retirada (D-307 §9): `POST /agenda/sites/:siteId/entries/:entryId/triage`, `agenda:triage` (AG-193)                                                           |
+| `POST`     | `/encounters/:id/diagnoses`                                      | `record:write` _(tras el alta, además `record:sign`)_                        | EN-040 a EN-049, **EN-215**                                                                                                                                   |
+| `GET`      | `/encounters/:id/diagnoses`                                      | `record:read`                                                                | EN-043, EN-046, EN-047                                                                                                                                        |
+| `POST`     | `/encounters/:id/procedures`                                     | `record:write` _(tras el alta, además `record:sign`)_                        | EN-050, EN-151, **EN-152** _(con su consentimiento o su excepción)_, **EN-247**, EN-248                                                                       |
+| `GET`      | `/encounters/:id/procedures`                                     | `record:read`                                                                | EN-050, **EN-245** _(con los quitados aparte)_, **EN-152** a **EN-154** _(consentimiento, negativas y revocación)_                                            |
+| `PATCH`    | `/encounters/:id/procedures/:procedureId`                        | `record:write` _(tras el alta, además `record:sign`)_                        | **EN-244**, **EN-247**, EN-248                                                                                                                                |
+| `GET`      | `/encounters/:id/procedures/:procedureId/versions`               | `record:read`                                                                | **EN-244**                                                                                                                                                    |
+| `POST`     | `/encounters/:id/procedures/:procedureId/retract`                | `record:write` _(tras el alta, además `record:sign`)_                        | **EN-245**, **EN-247**, EN-248                                                                                                                                |
+| `POST`     | `/encounters/:id/procedures/:procedureId/restore`                | `record:write`                                                               | **EN-246**, EN-248                                                                                                                                            |
+| `GET`      | `/encounters/:id/procedure-consent-requirement?conceptId=`       | `record:read`                                                                | **EN-152**                                                                                                                                                    |
+| `POST`     | `/encounters/:id/procedure-refusals`                             | `record:write`                                                               | **EN-153** _(con quién informó, D-199.4)_                                                                                                                     |
+| `POST`     | `/encounters/:id/procedure-consents/:consentId/revoke`           | `record:write`                                                               | **EN-154**                                                                                                                                                    |
+| `GET`      | `/patients/:id/allergies`                                        | `record:read`                                                                | EN-080 a EN-083, **EN-087**                                                                                                                                   |
+| `POST`     | `/patients/:id/allergies`                                        | `background:write`                                                           | EN-080, EN-086, **EN-164**                                                                                                                                    |
+| `POST`     | `/patients/:id/allergies/none-known`                             | `background:write`                                                           | EN-087, **EN-164**                                                                                                                                            |
+| `POST`     | `/patients/:id/allergies/:allergyId/refute`                      | `record:write`                                                               | EN-082, EN-086, **EN-224**                                                                                                                                    |
+| `POST`     | `/patients/:id/allergies/:allergyId/reactivate`                  | `background:write`                                                           | **EN-224**                                                                                                                                                    |
+| `PATCH`    | `/patients/:id/allergies/:allergyId`                             | `record:write`                                                               | **EN-225**                                                                                                                                                    |
+| `GET`      | `/patients/:id/allergies/:allergyId/versions`                    | `record:read`                                                                | **EN-225**                                                                                                                                                    |
+| `POST`     | `/patients/:id/allergies/none-known/refuting-active`             | `record:write`                                                               | **EN-226**                                                                                                                                                    |
+| `POST`     | `/patients/:id/allergies/none-known/retract`                     | `background:write`                                                           | **EN-226**                                                                                                                                                    |
+| `GET`      | `/patients/:id/history`                                          | `record:read`                                                                | **EN-085**                                                                                                                                                    |
+| `GET`      | `/patients/:id/vitals`                                           | `record:read`                                                                | **EN-269** a **EN-272**                                                                                                                                       |
+| `POST`     | `/patients/:id/history`                                          | `background:write`                                                           | **EN-085**, EN-164                                                                                                                                            |
+| `POST`     | `/patients/:id/history/:historyId/refute`                        | `record:write`                                                               | **EN-085**, EN-164, **EN-224**                                                                                                                                |
+| `POST`     | `/patients/:id/history/:historyId/reactivate`                    | `background:write`                                                           | **EN-224**                                                                                                                                                    |
+| `PATCH`    | `/patients/:id/history/:historyId`                               | `record:write`                                                               | **EN-225**                                                                                                                                                    |
+| `GET`      | `/patients/:id/history/:historyId/versions`                      | `record:read`                                                                | **EN-225**                                                                                                                                                    |
+| `GET`      | `/encounters/:id/chart-summary`                                  | `record:read`                                                                | EN-159 a EN-161                                                                                                                                               |
+| `GET`      | `/encounters/:id/programs`                                       | `record:read`                                                                | **EN-090**, **EN-092**, **EN-093**, **EN-096**, **EN-097**, **EN-260**, **EN-262**                                                                            |
+| `PUT`      | `/encounters/:id/programs/obstetric`                             | `record:write`                                                               | **EN-090**, **EN-091**, **EN-249**                                                                                                                            |
+| `PUT`      | `/encounters/:id/programs/nutrition`                             | `vitals:write` _(médico y enfermería, como la toma, D-195.5)_                | **EN-092**, **EN-249**, **EN-260**                                                                                                                            |
+| `PUT`      | `/encounters/:id/programs/vaccination`                           | `vitals:write` _(D-195.5)_                                                   | **EN-093**, **EN-249**, **EN-261**                                                                                                                            |
+| `PUT`      | `/encounters/:id/programs/supplements`                           | `record:write` _(quien prescribe)_                                           | **EN-096**, **EN-249**                                                                                                                                        |
+| `GET`      | `/encounters/:id/programs/restricted`                            | `record:read` (+ `record:protected` en la sede para verlo; sin él, `200 {}`) | **EN-094**, **EN-095**, **EN-098**                                                                                                                            |
+| `PUT`      | `/encounters/:id/programs/restricted`                            | `record:protected` + `record:write`                                          | **EN-094**, **EN-095**, **EN-249**                                                                                                                            |
+| `GET`      | `/encounters/:id/referrals`                                      | `record:read`                                                                | EN-100 a EN-103 _(lo de la atención y las referencias del paciente que aún pueden responderse)_                                                               |
+| `POST`     | `/encounters/:id/referrals`                                      | `record:sign`                                                                | EN-100 a EN-102, EN-104, EN-106                                                                                                                               |
+| `POST`     | `/encounters/:id/referrals/:referralId/cancel`                   | `record:sign`                                                                | EN-105, EN-107                                                                                                                                                |
+| `POST`     | `/encounters/:id/interconsultations`                             | `record:write`                                                               | EN-103, EN-104, EN-106                                                                                                                                        |
+| `POST`     | `/encounters/:id/interconsultations/:interconsultationId/cancel` | `record:write`                                                               | EN-107                                                                                                                                                        |
+| `GET`      | `/documents/clinical-forms/:noteId`                              | `record:read`                                                                | EN-243                                                                                                                                                        |
+| `POST`     | `/encounters/:id/procedures/:procedureId/consent`                | `record:write`                                                               | EN-152 _(formulario 024)_                                                                                                                                     |
+| `POST`     | `/encounters/:id/procedures/:procedureId/consent/refusal`        | `record:write`                                                               | EN-153                                                                                                                                                        |
+| `POST`     | `/encounters/:id/consents/:consentId/revoke`                     | `record:write`                                                               | EN-154                                                                                                                                                        |
+| `GET`      | `/reports/rdacaa`                                                | `audit:read` _(por decidir)_                                                 | EN-110, EN-115                                                                                                                                                |
+| `POST`     | `/reports/rdacaa/submissions`                                    | `audit:read` _(por decidir)_                                                 | EN-111                                                                                                                                                        |
+| `POST`     | `/encounters/:id/diagnoses/:diagnosisId/retract`                 | `record:write` _(tras el alta, además `record:sign`)_                        | EN-180, EN-182, EN-188, EN-189, **EN-213**, **EN-214** _(la lista sirve `printedOnOrder`, ORD-121)_                                                           |
+| `POST`     | `/encounters/:id/diagnoses/:diagnosisId/restore`                 | `record:write`                                                               | **EN-213**                                                                                                                                                    |
+| `POST`     | `/encounters/:id/diagnoses/:diagnosisId/primary`                 | `record:write` _(tras el alta, además `record:sign`)_                        | EN-182, EN-183, EN-188, **EN-212**                                                                                                                            |
+| `PATCH`    | `/encounters/:id/diagnoses/:diagnosisId`                         | `record:write` _(tras el alta, además `record:sign`)_                        | **EN-212**                                                                                                                                                    |
+| `GET`      | `/encounters/:id/diagnoses/:diagnosisId/versions`                | `record:read`                                                                | **EN-212**                                                                                                                                                    |
+| `GET`      | `/encounters/:id/diagnoses/occurrence-proposal`                  | `record:read`                                                                | EN-184                                                                                                                                                        |
+| `GET`      | `/encounters/visit-sequence-proposal`                            | `record:read`                                                                | EN-185 _(lleva el diagnóstico principal de una atención anterior)_                                                                                            |
+| `PATCH`    | `/encounters/:id`                                                | `record:write` _(tras el alta, además `record:sign`)_                        | EN-187, **EN-215**, **EN-012**, **EN-013** _(modalidad, primera vez o subsecuente, lugar de atención y Médico del Barrio; sustituye a `PUT …/care-modality`)_ |
 
 **Las tres rutas de alergias son las únicas de alcance `'global'`, y es
 deliberado.** Una atención ocurre en una sede; el sistema inmunitario de una
@@ -5895,66 +5948,66 @@ it('EN-042 refuses a diagnosis whose CIE-10 code expired before the encounter', 
 cite un ID inexistente; el día que pase a `vigente`, **cada `EN-###` necesita su
 prueba o el CI falla**.
 
-| Requisitos | Nivel de prueba obligatorio |
-| --- | --- |
-| EN-004, EN-008, EN-010, EN-041, EN-042, EN-043, EN-061, EN-062 | **Integración contra PostgreSQL real.** Son disparadores, `CHECK` e índices parciales: un doble que devuelve lo que le pedimos no demuestra que existan. Regla de `CLAUDE.md` §5, sin excepción por comodidad |
-| EN-008 | Además, **unitario con el huso alterado**, como `clinical-date-timezone.spec.ts`: la misma atención bajo `UTC` y bajo `Asia/Tokyo` da el mismo `age_days`. Es el defecto real que originó REQ-160 |
-| EN-005 | **Concurrencia contra PostgreSQL real**, afirmando **quién gana**: anular y atender a la vez, exactamente un ganador. «Al menos una falla» no es la aserción; dos ganadores es el fallo que se busca |
-| EN-023, EN-024, EN-030 | **Integración**, atacando la base directamente: `UPDATE` del contenido de una nota firmada, segunda versión vigente en la misma cadena, `DELETE` y `TRUNCATE`. Las cuatro tienen que fallar, y la de `TRUNCATE` es la que un `DELETE` por fila no cubre |
-| EN-025, EN-026, EN-027 | Contrato HTTP + integración: la enmienda deja legible la versión anterior, la retractada no desaparece, y el hash se recalcula y coincide |
-| EN-006, EN-007, EN-045 | **Unitario de dominio**: dos atenciones el mismo día existen las dos; primera vez / subsecuente **no** se deriva del historial; y el caso del esquema —diabetes de primera vez en una visita subsecuente por hipertensión— |
-| EN-046, EN-048 | Unitario de dominio: la clasificación prevención/morbilidad se deriva del rango `Z00`–`Z99` y **no** de lo que teclee nadie, con los códigos adaptados de cinco caracteres entre los casos |
-| EN-180, EN-181, EN-182 | **Integración contra PostgreSQL real**, con control positivo: el `DELETE` sin archivo se rechaza y con archivo pasa; el archivo no admite `UPDATE` ni `DELETE`; un motivo en blanco no es motivo; con una receta o una orden emitidas (exámenes vivos incluidos) se reordena y se quita —con el motivo de lo que imprimieron— y el papel sigue diciendo lo que emitió. Y **contar filas**: quitar no borra nada de la historia |
-| EN-188, EN-189 | **Integración contra PostgreSQL real**, con control positivo: con el alta se quita sin motivo y el último no; con un certificado emitido —vigente o anulado— que imprimió el código, sin motivo se rechaza y con un certificado que imprimió otro código pasa. HTTP: quitar y cambiar el principal con el alta responden; interrumpida responde `ENCOUNTER_ALREADY_CLOSED` |
-| EN-183 | Integración: el principal cambia y el anterior pasa a un rango libre en una transacción; `encounter_diagnosis_one_primary` sigue sin admitir dos; con el alta la base no deja sin principal —ni rango ni `DELETE`— y sí el cambio de los dos rangos en una transacción. HTTP: desmarcar y quitar el principal tras el alta responden 409, y marcar otro primero deja quitarlo |
-| EN-213, EN-214 | **Integración contra PostgreSQL real**, con control positivo: con nota firmada y con el alta se quita sin motivo; con una receta emitida —vigente o anulada— que imprimió el código, sin motivo no y con otra receta sí; el último obstétrico de un reposo de maternidad no anulado no, y anulado sí; reportada no; el archivo se marca recuperado una vez, hacia ese diagnóstico, y nada más de él cambia. HTTP: deshacer devuelve el diagnóstico y deja de figurar entre los quitados, dos veces no, un principal ocupado lo deja detrás, sólo en la atención viva; `printedOnPrescription`; `record:sign` tras el alta |
-| EN-212 | **Integración contra PostgreSQL real**, con control positivo: sin sello no se edita y con sello sí, y la fila anterior está en `record_version`; el código editado es el de su concepto y regía ese día; tras el alta el principal cambia; con un certificado o una receta que imprimieron el código, sin motivo no y con motivo sí, y la condición sin motivo; reportada no; el reposo de maternidad no anulado no deja sacar del capítulo y sí dentro de él, y anulado sí. HTTP: la edición, las versiones con su motivo, `record:sign` y la licencia tras el alta, y los cuatro códigos |
-| EN-217 | **Integración contra PostgreSQL real**, con control positivo: la toma sin la antropometría se guarda y la firma de la 002 con alta no; tras el alta, corregir la temperatura conservando las medidas entra y dejar sin peso se rechaza, en el adaptador (`ANTHROPOMETRY_PENDING` por campo) y en la base (`trg_encounter_vitals_anthropometry_after_discharge`), con la toma intacta. HTTP: el 422 con su título de corrección |
-| EN-224, EN-225, EN-226 | **Integración contra PostgreSQL real**, con control positivo: refutar sin motivo entra y a medias o en blanco no; reactivar deja la refutación en `record_version`; editar con sello entra y sin sello, cambiando el paciente o el autor, o borrando, no; la comprobación al recetar lee la versión vigente; dos ediciones a la vez se aplican las dos con dos versiones; «descartar estas y afirmar» es todo o nada; retirar una vez, sin borrar. Por su nombre y con el camino que sólo para ese objeto: `patient_allergy_guard` (editar una descartada, descartar y editar a la vez, reescribir el descarte), `patient_allergy_refutation_is_coherent` y `patient_allergy_absence_retraction_is_whole`. D-140: la de criticidad alta sin motivo no se descarta y no entra en el bloque; editar sin concepto lo conserva; dos pasos en bloque simultáneos con las alergias en orden inverso terminan los dos sin interbloqueo y el segundo no descarta ninguna. HTTP: los permisos con sesión real, los 409 nuevos, `UNKNOWN_FIELD`, el parentesco y las versiones |
-| EN-184, EN-185 | Integración contra la base con fichas fusionadas y una atención anulada, con el reloj inyectado: la categoría cuenta, la anulada no, la absorbida sí; y **una** fila de bitácora por propuesta |
-| EN-063, EN-090, EN-092, EN-096, EN-097 | Unitario de dominio **con la edad congelada de la atención**, no con la de hoy: los cuatro son condiciones por población y todos caducan si se evalúan contra la fecha actual. Es el mismo razonamiento que PA-005 dejó escrito |
-| EN-072, EN-073, EN-095, EN-098 | **Seguridad dirigida, con sesión real.** Sin la llave el dato **se omite** y no hay 403; con ella se ve y deja **una** fila de bitácora; y no viaja en ningún listado bajo ninguna combinación de permisos, afirmado sobre la respuesta. Con sesión de verdad y no con un doble con los permisos puestos a mano — el defecto de AG-111 fue exactamente eso |
-| EN-017, EN-075, EN-122, EN-123 | Seguridad dirigida: **contar filas** de bitácora. Abrir deja una; listar cincuenta atenciones deja cero; un 404 no deja ninguna |
-| EN-015, EN-068 | Integración contra PostgreSQL real: tras fusionar A→B, la historia leída desde B **incluye las atenciones de A**, y `patient-chart-scope.spec.ts` caza la lectura por `patient_id` desnudo. Un doble no puede demostrarlo: depende de que el enlace se recorra en la base |
-| EN-162 | Integración contra PostgreSQL real: la página y el `total` salen del **mismo predicado** —hay una atención de otra sede que ni cuenta ni aparece—, y tres páginas seguidas no repiten ni pierden ninguna. Contrato HTTP: el defecto es la primera página, `pageSize` por encima del tope es 422, y la página **sigue sin llevar contenido clínico** |
-| EN-020, EN-021 | Contrato HTTP + unitario: el JSON Schema del formulario 002 rechaza una nota sin motivo de consulta, y el código de formulario viaja como dato |
-| EN-244, EN-245, EN-246 | **Integración contra PostgreSQL real**, con control positivo: sin sello no se edita y con sello sí, y la fila anterior está en `record_version`; el `DELETE` sin archivo se rechaza y con archivo pasa; un archivo que no es la fila viva, nacido restaurado o con motivo en blanco no entra; el archivo se marca restaurado una vez, hacia ese procedimiento, y nada más de él cambia ni se borra; y **contar filas**: quitar no borra nada. HTTP: editar, versiones, quitar con y sin motivo, restaurar dos veces, y `ENCOUNTER_ALREADY_CLOSED` tras el alta |
-| EN-237 | **Integración contra PostgreSQL real con la fusión de verdad** (`PatientMergeService`), con control positivo: tras fusionar la ficha de una atención abierta, su apertura, su resumen y la instantánea al firmar leen la alergia, el antecedente y la atención anterior de la superviviente, y `mergedInto` lleva su número; sin fusión no leen nada de la otra ficha y `mergedInto` es `null` |
-| EN-238 | Unitario de la pantalla (la ficha vigente de una atención; el rechazo con la sustancia) y **recorrido F-04** con la fusión hecha por la API a mitad de consulta |
-| EN-016, EN-081 | Contrato HTTP: la respuesta de la cita lleva el booleano y **no** el identificador de la atención; la apertura de atención lleva las alergias activas sin pedirlas aparte |
-| EN-029 | Integración: un profesional con registro ACESS vencido **ayer** no puede firmar hoy, sin que nadie haya tocado su fila |
-| EN-082, EN-086, EN-107, EN-018 | Integración: **contar filas** tras refutar, anular y cerrar. Que algo no se borre sólo se demuestra contando |
-| EN-087 | **Integración contra PostgreSQL real.** Lo garantiza la base y sólo la base: el disparador de inmutabilidad —`UPDATE`, `DELETE` y `TRUNCATE`, y el de `TRUNCATE` no lo cubre un `DELETE` por fila—, el que rechaza la afirmación sobre una ficha con alergias **incluidas las de la ficha absorbida**, y la regla de que una alergia posterior deja de servirla aunque después se refute. Un doble devuelve lo que se le pida y no demuestra ninguna de las tres |
-| EN-100 a EN-106 | Contrato HTTP + integración: la contrarreferencia apunta a su referencia, una segunda respuesta se rechaza, y el egreso `REFERRED` sin referencia también |
-| EN-110, EN-111, EN-113, EN-114 | Integración: recomponer la fila de una atención de hace un año tras cambiar la fecha de nacimiento del paciente y recargar el catálogo CIE-10, y comprobar que **es idéntica** |
-| EN-120, EN-121, EN-124, EN-125 | Contrato HTTP + `route-authorisation.spec.ts` sobre las rutas que NestJS registró de verdad, y una prueba dirigida que afirma que **ningún** mensaje de error de este módulo contiene nombre, documento ni código CIE-10 |
-| EN-126, EN-132 | **Unitario de dominio exhaustivo sobre la máquina de estados**: las seis transiciones de la tabla de EN-132 se admiten y **todas las demás combinaciones se rechazan**, generadas del producto de los cinco estados. Enumerar sólo las que se recuerdan es cómo se cuela la reapertura de una atención cerrada |
-| EN-128, EN-129, EN-131 | Contrato HTTP + integración: suspender y reanudar **no** crea una segunda atención (contar filas de `encounter`); interrumpir sin motivo, sin origen o sin condición de egreso falla; y una `COMPLETED` rechaza todo cambio posterior |
-| EN-130 | Contrato HTTP: MIENTRAS la atención está `DISCHARGED` el cobro, la factura y el agendado de la próxima cita **siguen admitiéndose**, y registrar contenido clínico nuevo se rechaza salvo por enmienda. Es la prueba que demuestra que los dos estados no son uno |
-| EN-133, EN-134 a EN-139 | **Integración contra PostgreSQL real, contando filas del historial**: recorrer una atención entera —abrir, tomar signos, guardarlos, abrir la nota, firmarla, cerrar la cuenta— y comprobar que cada estado tiene su fila con **el hecho que lo disparó**, y que ninguna ruta admite fijar el estado directamente |
-| EN-141, EN-142 | **Seguridad dirigida con sesión real**, no con un doble: una sesión de `ENFERMERIA` abre la atención y escribe los formularios 020, 120 y 022, y **falla** al registrar un diagnóstico, un procedimiento o una receta con `NURSING_SCOPE_DENIED`. El defecto de AG-111 fue confiar en un doble con los permisos puestos a mano |
-| EN-143 | Integración: los signos guardados por enfermería llevan **su** autor, y firmar el formulario 002 con la sesión del médico **no lo sobrescribe** |
-| EN-064, EN-065 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza talla sin posición y hemoglobina 115, y acepta la toma buena en la misma prueba |
-| EN-165 | **Integración contra PostgreSQL real, con control positivo**: 10,9 medida y 12,4 corregida se rechaza señalando la corregida y no guarda nada; 12,4/12,4 y 12,4/10,9 se aceptan |
-| EN-085 | **Integración contra PostgreSQL real**: el antecedente reaparece en la atención siguiente y desde la ficha que absorbió la suya; refutarlo no borra (contar filas); `DELETE`, `TRUNCATE` y reescribir la descripción fallan atacando la base |
-| EN-163, EN-164 | Contrato HTTP con sesión real: enfermería guarda el motivo con los signos y registra alergia, afirmación y antecedente; **falla** al refutar |
-| EN-144, EN-145, EN-147 | Integración y **observación**: cierra quien abrió; otro con `record:sign` cierra dejando la constancia de sustitución; otro sin él falla; y una atención abierta hace cuarenta días **sigue abierta**, porque no existe ningún proceso que la cierre |
-| ~~EN-148~~, ~~EN-149~~ | Retirados (D-307 §9). Era: contrato HTTP con la capacidad **apagada** —que es el defecto—: la ruta de triaje responde `TRIAGE_NOT_ENABLED` y **ninguna respuesta del módulo lleva nivel de triaje**, afirmado sobre el cuerpo. Con la capacidad encendida, el nivel se registra con su autor |
-| EN-235 | **Integración contra PostgreSQL real, con control positivo**: un asterisco y una causa externa no entran como rango 1 ni por `INSERT` ni por `UPDATE` de rango o de concepto, y como rango 2 sí; un código `PRINCIPAL` sí; un concepto sin `use` sí. HTTP: registrar, editar el código y marcar principal responden `DIAGNOSIS_PRINCIPAL_USE_INVALID` con la frase, y deshacer devuelve el asterisco detrás |
-| EN-236 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza firmar la 002 que da el alta con diagnósticos y ninguno de rango 1, y la firma con el principal; también con un rango 1 que el catálogo reclasificó como asterisco o causa externa, y la firma vuelto a `PRINCIPAL`; firmar los borradores de una interrupción no lo exige. HTTP: `NOTE_CONTENT_INCOMPLETE` en `principalDiagnosis`, sin firmar |
-| EN-240, EN-241, EN-242 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza firmar la 002 que da el alta sin tamizaje y la firma con «No se aplicó», e interrumpir no lo pide; el relleno de D-186 cierra la atención de alta con cuenta facturada y liquidada —autor e instante de la cuenta, paciente fuera, fila del historial— y no toca la de cuenta abierta, en cero sin motivo ni con orden en borrador; tras el alta la base admite sólo completar la notificación —archivada la anterior, con quién y cuándo— y rechaza cambiar el resultado, quitarla o un tamizaje nuevo. HTTP: las dos llaves y `SCREENING_LOCKED_AFTER_DISCHARGE` |
-| EN-052 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza el CEO-D a los 11 años y a los 6 meses, `extraídos` en el CPO-D, `perdidos` en el CEO-D y una cuenta por encima de los dientes que hay, y acepta las dos buenas; corregir deja la anterior en `record_version`. HTTP: fuera de odontología `DENTAL_INDEX_NOT_APPLICABLE` |
-| EN-151, EN-152, EN-153, EN-154 | Contrato HTTP: un procedimiento de riesgo mínimo se registra **sin consentimiento alguno**; uno de riesgo mayor sin 024 se rechaza; la negativa **no cierra** la atención; y revocar deja el consentimiento anterior legible (contar filas) |
-| EN-155, EN-156 | Integración con el parámetro en sus dos posiciones: encendido, firmar sin certificado vigente falla; apagado, la nota se firma **y la constancia de que no lleva certificado viaja en la nota**, no en la pantalla |
-| EN-157, EN-158 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna |
-| EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
-| EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
-| EN-307 | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye |
-| EN-308 | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener) |
-| EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
-| EN-310, EN-311 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud y fuera de la sede = nivel del mar; sistólica 80/81 y 90/91; la nota de la sistólica baja sin ESH) + `VitalsCard` (nota con la altitud) + `evolution.spec.ts` (cada toma con su sede y su lugar) |
-| EN-312 | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella |
-| EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta |
+| Requisitos                                                     | Nivel de prueba obligatorio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EN-004, EN-008, EN-010, EN-041, EN-042, EN-043, EN-061, EN-062 | **Integración contra PostgreSQL real.** Son disparadores, `CHECK` e índices parciales: un doble que devuelve lo que le pedimos no demuestra que existan. Regla de `CLAUDE.md` §5, sin excepción por comodidad                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| EN-008                                                         | Además, **unitario con el huso alterado**, como `clinical-date-timezone.spec.ts`: la misma atención bajo `UTC` y bajo `Asia/Tokyo` da el mismo `age_days`. Es el defecto real que originó REQ-160                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| EN-005                                                         | **Concurrencia contra PostgreSQL real**, afirmando **quién gana**: anular y atender a la vez, exactamente un ganador. «Al menos una falla» no es la aserción; dos ganadores es el fallo que se busca                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| EN-023, EN-024, EN-030                                         | **Integración**, atacando la base directamente: `UPDATE` del contenido de una nota firmada, segunda versión vigente en la misma cadena, `DELETE` y `TRUNCATE`. Las cuatro tienen que fallar, y la de `TRUNCATE` es la que un `DELETE` por fila no cubre                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| EN-025, EN-026, EN-027                                         | Contrato HTTP + integración: la enmienda deja legible la versión anterior, la retractada no desaparece, y el hash se recalcula y coincide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| EN-006, EN-007, EN-045                                         | **Unitario de dominio**: dos atenciones el mismo día existen las dos; primera vez / subsecuente **no** se deriva del historial; y el caso del esquema —diabetes de primera vez en una visita subsecuente por hipertensión—                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| EN-046, EN-048                                                 | Unitario de dominio: la clasificación prevención/morbilidad se deriva del rango `Z00`–`Z99` y **no** de lo que teclee nadie, con los códigos adaptados de cinco caracteres entre los casos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| EN-180, EN-181, EN-182                                         | **Integración contra PostgreSQL real**, con control positivo: el `DELETE` sin archivo se rechaza y con archivo pasa; el archivo no admite `UPDATE` ni `DELETE`; un motivo en blanco no es motivo; con una receta o una orden emitidas (exámenes vivos incluidos) se reordena y se quita —con el motivo de lo que imprimieron— y el papel sigue diciendo lo que emitió. Y **contar filas**: quitar no borra nada de la historia                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-188, EN-189                                                 | **Integración contra PostgreSQL real**, con control positivo: con el alta se quita sin motivo y el último no; con un certificado emitido —vigente o anulado— que imprimió el código, sin motivo se rechaza y con un certificado que imprimió otro código pasa. HTTP: quitar y cambiar el principal con el alta responden; interrumpida responde `ENCOUNTER_ALREADY_CLOSED`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| EN-183                                                         | Integración: el principal cambia y el anterior pasa a un rango libre en una transacción; `encounter_diagnosis_one_primary` sigue sin admitir dos; con el alta la base no deja sin principal —ni rango ni `DELETE`— y sí el cambio de los dos rangos en una transacción. HTTP: desmarcar y quitar el principal tras el alta responden 409, y marcar otro primero deja quitarlo                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| EN-213, EN-214                                                 | **Integración contra PostgreSQL real**, con control positivo: con nota firmada y con el alta se quita sin motivo; con una receta emitida —vigente o anulada— que imprimió el código, sin motivo no y con otra receta sí; el último obstétrico de un reposo de maternidad no anulado no, y anulado sí; reportada no; el archivo se marca recuperado una vez, hacia ese diagnóstico, y nada más de él cambia. HTTP: deshacer devuelve el diagnóstico y deja de figurar entre los quitados, dos veces no, un principal ocupado lo deja detrás, sólo en la atención viva; `printedOnPrescription`; `record:sign` tras el alta                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| EN-212                                                         | **Integración contra PostgreSQL real**, con control positivo: sin sello no se edita y con sello sí, y la fila anterior está en `record_version`; el código editado es el de su concepto y regía ese día; tras el alta el principal cambia; con un certificado o una receta que imprimieron el código, sin motivo no y con motivo sí, y la condición sin motivo; reportada no; el reposo de maternidad no anulado no deja sacar del capítulo y sí dentro de él, y anulado sí. HTTP: la edición, las versiones con su motivo, `record:sign` y la licencia tras el alta, y los cuatro códigos                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| EN-217                                                         | **Integración contra PostgreSQL real**, con control positivo: la toma sin la antropometría se guarda y la firma de la 002 con alta no; tras el alta, corregir la temperatura conservando las medidas entra y dejar sin peso se rechaza, en el adaptador (`ANTHROPOMETRY_PENDING` por campo) y en la base (`trg_encounter_vitals_anthropometry_after_discharge`), con la toma intacta. HTTP: el 422 con su título de corrección                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-224, EN-225, EN-226                                         | **Integración contra PostgreSQL real**, con control positivo: refutar sin motivo entra y a medias o en blanco no; reactivar deja la refutación en `record_version`; editar con sello entra y sin sello, cambiando el paciente o el autor, o borrando, no; la comprobación al recetar lee la versión vigente; dos ediciones a la vez se aplican las dos con dos versiones; «descartar estas y afirmar» es todo o nada; retirar una vez, sin borrar. Por su nombre y con el camino que sólo para ese objeto: `patient_allergy_guard` (editar una descartada, descartar y editar a la vez, reescribir el descarte), `patient_allergy_refutation_is_coherent` y `patient_allergy_absence_retraction_is_whole`. D-140: la de criticidad alta sin motivo no se descarta y no entra en el bloque; editar sin concepto lo conserva; dos pasos en bloque simultáneos con las alergias en orden inverso terminan los dos sin interbloqueo y el segundo no descarta ninguna. HTTP: los permisos con sesión real, los 409 nuevos, `UNKNOWN_FIELD`, el parentesco y las versiones |
+| EN-184, EN-185                                                 | Integración contra la base con fichas fusionadas y una atención anulada, con el reloj inyectado: la categoría cuenta, la anulada no, la absorbida sí; y **una** fila de bitácora por propuesta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-063, EN-090, EN-092, EN-096, EN-097                         | Unitario de dominio **con la edad congelada de la atención**, no con la de hoy: los cuatro son condiciones por población y todos caducan si se evalúan contra la fecha actual. Es el mismo razonamiento que PA-005 dejó escrito                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| EN-072, EN-073, EN-095, EN-098                                 | **Seguridad dirigida, con sesión real.** Sin la llave el dato **se omite** y no hay 403; con ella se ve y deja **una** fila de bitácora; y no viaja en ningún listado bajo ninguna combinación de permisos, afirmado sobre la respuesta. Con sesión de verdad y no con un doble con los permisos puestos a mano — el defecto de AG-111 fue exactamente eso                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| EN-017, EN-075, EN-122, EN-123                                 | Seguridad dirigida: **contar filas** de bitácora. Abrir deja una; listar cincuenta atenciones deja cero; un 404 no deja ninguna                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| EN-015, EN-068                                                 | Integración contra PostgreSQL real: tras fusionar A→B, la historia leída desde B **incluye las atenciones de A**, y `patient-chart-scope.spec.ts` caza la lectura por `patient_id` desnudo. Un doble no puede demostrarlo: depende de que el enlace se recorra en la base                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| EN-162                                                         | Integración contra PostgreSQL real: la página y el `total` salen del **mismo predicado** —hay una atención de otra sede que ni cuenta ni aparece—, y tres páginas seguidas no repiten ni pierden ninguna. Contrato HTTP: el defecto es la primera página, `pageSize` por encima del tope es 422, y la página **sigue sin llevar contenido clínico**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| EN-020, EN-021                                                 | Contrato HTTP + unitario: el JSON Schema del formulario 002 rechaza una nota sin motivo de consulta, y el código de formulario viaja como dato                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-244, EN-245, EN-246                                         | **Integración contra PostgreSQL real**, con control positivo: sin sello no se edita y con sello sí, y la fila anterior está en `record_version`; el `DELETE` sin archivo se rechaza y con archivo pasa; un archivo que no es la fila viva, nacido restaurado o con motivo en blanco no entra; el archivo se marca restaurado una vez, hacia ese procedimiento, y nada más de él cambia ni se borra; y **contar filas**: quitar no borra nada. HTTP: editar, versiones, quitar con y sin motivo, restaurar dos veces, y `ENCOUNTER_ALREADY_CLOSED` tras el alta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-237                                                         | **Integración contra PostgreSQL real con la fusión de verdad** (`PatientMergeService`), con control positivo: tras fusionar la ficha de una atención abierta, su apertura, su resumen y la instantánea al firmar leen la alergia, el antecedente y la atención anterior de la superviviente, y `mergedInto` lleva su número; sin fusión no leen nada de la otra ficha y `mergedInto` es `null`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-238                                                         | Unitario de la pantalla (la ficha vigente de una atención; el rechazo con la sustancia) y **recorrido F-04** con la fusión hecha por la API a mitad de consulta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| EN-016, EN-081                                                 | Contrato HTTP: la respuesta de la cita lleva el booleano y **no** el identificador de la atención; la apertura de atención lleva las alergias activas sin pedirlas aparte                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| EN-029                                                         | Integración: un profesional con registro ACESS vencido **ayer** no puede firmar hoy, sin que nadie haya tocado su fila                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| EN-082, EN-086, EN-107, EN-018                                 | Integración: **contar filas** tras refutar, anular y cerrar. Que algo no se borre sólo se demuestra contando                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| EN-087                                                         | **Integración contra PostgreSQL real.** Lo garantiza la base y sólo la base: el disparador de inmutabilidad —`UPDATE`, `DELETE` y `TRUNCATE`, y el de `TRUNCATE` no lo cubre un `DELETE` por fila—, el que rechaza la afirmación sobre una ficha con alergias **incluidas las de la ficha absorbida**, y la regla de que una alergia posterior deja de servirla aunque después se refute. Un doble devuelve lo que se le pida y no demuestra ninguna de las tres                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| EN-100 a EN-106                                                | Contrato HTTP + integración: la contrarreferencia apunta a su referencia, una segunda respuesta se rechaza, y el egreso `REFERRED` sin referencia también                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| EN-110, EN-111, EN-113, EN-114                                 | Integración: recomponer la fila de una atención de hace un año tras cambiar la fecha de nacimiento del paciente y recargar el catálogo CIE-10, y comprobar que **es idéntica**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-120, EN-121, EN-124, EN-125                                 | Contrato HTTP + `route-authorisation.spec.ts` sobre las rutas que NestJS registró de verdad, y una prueba dirigida que afirma que **ningún** mensaje de error de este módulo contiene nombre, documento ni código CIE-10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| EN-126, EN-132                                                 | **Unitario de dominio exhaustivo sobre la máquina de estados**: las seis transiciones de la tabla de EN-132 se admiten y **todas las demás combinaciones se rechazan**, generadas del producto de los cinco estados. Enumerar sólo las que se recuerdan es cómo se cuela la reapertura de una atención cerrada                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-128, EN-129, EN-131                                         | Contrato HTTP + integración: suspender y reanudar **no** crea una segunda atención (contar filas de `encounter`); interrumpir sin motivo, sin origen o sin condición de egreso falla; y una `COMPLETED` rechaza todo cambio posterior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| EN-130                                                         | Contrato HTTP: MIENTRAS la atención está `DISCHARGED` el cobro, la factura y el agendado de la próxima cita **siguen admitiéndose**, y registrar contenido clínico nuevo se rechaza salvo por enmienda. Es la prueba que demuestra que los dos estados no son uno                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| EN-133, EN-134 a EN-139                                        | **Integración contra PostgreSQL real, contando filas del historial**: recorrer una atención entera —abrir, tomar signos, guardarlos, abrir la nota, firmarla, cerrar la cuenta— y comprobar que cada estado tiene su fila con **el hecho que lo disparó**, y que ninguna ruta admite fijar el estado directamente                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| EN-141, EN-142                                                 | **Seguridad dirigida con sesión real**, no con un doble: una sesión de `ENFERMERIA` abre la atención y escribe los formularios 020, 120 y 022, y **falla** al registrar un diagnóstico, un procedimiento o una receta con `NURSING_SCOPE_DENIED`. El defecto de AG-111 fue confiar en un doble con los permisos puestos a mano                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-143                                                         | Integración: los signos guardados por enfermería llevan **su** autor, y firmar el formulario 002 con la sesión del médico **no lo sobrescribe**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| EN-064, EN-065                                                 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza talla sin posición y hemoglobina 115, y acepta la toma buena en la misma prueba                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| EN-165                                                         | **Integración contra PostgreSQL real, con control positivo**: 10,9 medida y 12,4 corregida se rechaza señalando la corregida y no guarda nada; 12,4/12,4 y 12,4/10,9 se aceptan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| EN-085                                                         | **Integración contra PostgreSQL real**: el antecedente reaparece en la atención siguiente y desde la ficha que absorbió la suya; refutarlo no borra (contar filas); `DELETE`, `TRUNCATE` y reescribir la descripción fallan atacando la base                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| EN-163, EN-164                                                 | Contrato HTTP con sesión real: enfermería guarda el motivo con los signos y registra alergia, afirmación y antecedente; **falla** al refutar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| EN-144, EN-145, EN-147                                         | Integración y **observación**: cierra quien abrió; otro con `record:sign` cierra dejando la constancia de sustitución; otro sin él falla; y una atención abierta hace cuarenta días **sigue abierta**, porque no existe ningún proceso que la cierre                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ~~EN-148~~, ~~EN-149~~                                         | Retirados (D-307 §9). Era: contrato HTTP con la capacidad **apagada** —que es el defecto—: la ruta de triaje responde `TRIAGE_NOT_ENABLED` y **ninguna respuesta del módulo lleva nivel de triaje**, afirmado sobre el cuerpo. Con la capacidad encendida, el nivel se registra con su autor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| EN-235                                                         | **Integración contra PostgreSQL real, con control positivo**: un asterisco y una causa externa no entran como rango 1 ni por `INSERT` ni por `UPDATE` de rango o de concepto, y como rango 2 sí; un código `PRINCIPAL` sí; un concepto sin `use` sí. HTTP: registrar, editar el código y marcar principal responden `DIAGNOSIS_PRINCIPAL_USE_INVALID` con la frase, y deshacer devuelve el asterisco detrás                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| EN-236                                                         | **Integración contra PostgreSQL real, con control positivo**: la base rechaza firmar la 002 que da el alta con diagnósticos y ninguno de rango 1, y la firma con el principal; también con un rango 1 que el catálogo reclasificó como asterisco o causa externa, y la firma vuelto a `PRINCIPAL`; firmar los borradores de una interrupción no lo exige. HTTP: `NOTE_CONTENT_INCOMPLETE` en `principalDiagnosis`, sin firmar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| EN-240, EN-241, EN-242                                         | **Integración contra PostgreSQL real, con control positivo**: la base rechaza firmar la 002 que da el alta sin tamizaje y la firma con «No se aplicó», e interrumpir no lo pide; el relleno de D-186 cierra la atención de alta con cuenta facturada y liquidada —autor e instante de la cuenta, paciente fuera, fila del historial— y no toca la de cuenta abierta, en cero sin motivo ni con orden en borrador; tras el alta la base admite sólo completar la notificación —archivada la anterior, con quién y cuándo— y rechaza cambiar el resultado, quitarla o un tamizaje nuevo. HTTP: las dos llaves y `SCREENING_LOCKED_AFTER_DISCHARGE`                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| EN-052                                                         | **Integración contra PostgreSQL real, con control positivo**: la base rechaza el CEO-D a los 11 años y a los 6 meses, `extraídos` en el CPO-D, `perdidos` en el CEO-D y una cuenta por encima de los dientes que hay, y acepta las dos buenas; corregir deja la anterior en `record_version`. HTTP: fuera de odontología `DENTAL_INDEX_NOT_APPLICABLE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| EN-151, EN-152, EN-153, EN-154                                 | Contrato HTTP: un procedimiento de riesgo mínimo se registra **sin consentimiento alguno**; uno de riesgo mayor sin 024 se rechaza; la negativa **no cierra** la atención; y revocar deja el consentimiento anterior legible (contar filas)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| EN-155, EN-156                                                 | Integración con el parámetro en sus dos posiciones: encendido, firmar sin certificado vigente falla; apagado, la nota se firma **y la constancia de que no lleva certificado viaja en la nota**, no en la pantalla                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| EN-157, EN-158                                                 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| EN-285, EN-286                                                 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| EN-287                                                         | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| EN-307                                                         | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| EN-308                                                         | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| EN-290 a EN-298                                                | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| EN-310, EN-311                                                 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud y fuera de la sede = nivel del mar; sistólica 80/81 y 90/91; la nota de la sistólica baja sin ESH) + `VitalsCard` (nota con la altitud) + `evolution.spec.ts` (cada toma con su sede y su lugar)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| EN-312                                                         | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| EN-300, EN-301, EN-302                                         | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
 verificador calculado, y los diagnósticos de prueba son códigos CIE-10 reales
@@ -5967,31 +6020,31 @@ siguiente. Están **junto al requisito que bloquean**, que es donde bloquean
 algo, y registradas en `../../../../clinica-docs/DECISIONES-PENDIENTES.md` con su
 recomendación y sus consecuencias:
 
-| # | Pregunta | Dónde | Bloquea |
-| --- | --- | --- | --- |
-| **D-045** | **El formato de la exportación mensual**: RDACAA 2.0 o PRAS, y con qué layout | EN-112 | La entrega H9 entera. Bloqueante externo **#4** |
+| #         | Pregunta                                                                                                             | Dónde  | Bloquea                                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
+| **D-045** | **El formato de la exportación mensual**: RDACAA 2.0 o PRAS, y con qué layout                                        | EN-112 | La entrega H9 entera. Bloqueante externo **#4**                                   |
 | **D-047** | **El art. 10 identifica la HCU con la cédula y nosotros anclamos en el MRN.** Qué habría que verificar del A.M. 4934 | EN-002 | Nada. Si los 17 dígitos son obligatorios, es una fila más en `patient_identifier` |
 
 **Por confirmar fuera** (aceptadas por el autor el 09-10-2026; se construyó la
 recomendación y lo de fuera sólo puede cambiar una lista o un mapeo de H9):
 
-| # | Qué se confirma | Con quién | Dónde |
-| --- | --- | --- | --- |
-| **D-195.1** | El código con que la herramienta del distrito recibe el grupo «Embarazadas» de dT adulto e influenza | Dirección Distrital | EN-093, H9 |
-| **D-195.6** | Cómo se reporta la Tdap de la embarazada, que el formulario 2.0 no tiene; entonces, release del catálogo `VACCINE` | Dirección Distrital | EN-093 |
-| **D-195.12** | Columnas del bloque I: 55 a 73 y el grupo en la 74 (imagen) o «55 a la 70» (texto); y cuál grupo lleva la columna 74 si una atención tiene dos | Dirección Distrital, con la plantilla de carga | EN-093, H9 |
-| **D-195.11** | Que una carga viral o un CD4 con la primera prueba no reactiva es seguimiento real | Un clínico | EN-094 |
-| **D-198.2** | Qué presentaciones del CNMB cuentan para cada casilla de suplementos | Un clínico | EN-262 |
-| **D-202** | Aceptada el 10-10-2026 (§1 la puérpera de ≤ 3 meses a cualquier edad, EN-260; §3 la exportación revalida la columna 108, EN-113). Por confirmar fuera: §1 y los 24 meses de chispas y jarabe (§2) | Un clínico | EN-096, EN-113, EN-260 |
+| #            | Qué se confirma                                                                                                                                                                                   | Con quién                                      | Dónde                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------- |
+| **D-195.1**  | El código con que la herramienta del distrito recibe el grupo «Embarazadas» de dT adulto e influenza                                                                                              | Dirección Distrital                            | EN-093, H9             |
+| **D-195.6**  | Cómo se reporta la Tdap de la embarazada, que el formulario 2.0 no tiene; entonces, release del catálogo `VACCINE`                                                                                | Dirección Distrital                            | EN-093                 |
+| **D-195.12** | Columnas del bloque I: 55 a 73 y el grupo en la 74 (imagen) o «55 a la 70» (texto); y cuál grupo lleva la columna 74 si una atención tiene dos                                                    | Dirección Distrital, con la plantilla de carga | EN-093, H9             |
+| **D-195.11** | Que una carga viral o un CD4 con la primera prueba no reactiva es seguimiento real                                                                                                                | Un clínico                                     | EN-094                 |
+| **D-198.2**  | Qué presentaciones del CNMB cuentan para cada casilla de suplementos                                                                                                                              | Un clínico                                     | EN-262                 |
+| **D-202**    | Aceptada el 10-10-2026 (§1 la puérpera de ≤ 3 meses a cualquier edad, EN-260; §3 la exportación revalida la columna 108, EN-113). Por confirmar fuera: §1 y los 24 meses de chispas y jarabe (§2) | Un clínico                                     | EN-096, EN-113, EN-260 |
 
 **Cerradas el 20-08-2026**, y se dejan escritas para que nadie las reabra por
 inercia:
 
-| # | Pregunta | Resuelta por | Dónde quedó |
-| --- | --- | --- | --- |
-| **D-044** | El plazo de retención de la historia clínica | **D-A-011**: quince años desde la última atención (5 activo + 10 pasivo), sin purgado, como parámetro de instalación. No fijarlo **incumplía la LOPDP art. 10.i y 51** | EN-032, EN-157, EN-158 |
-| **D-046** | ¿Tienen certificado de firma electrónica los médicos? | **D-A-005**: sí lo tienen. Se exige firma certificada, con `requireCertifiedSignature` por sede encendido por defecto | EN-028, EN-155, EN-156 |
-| **D-051 §1** | Enfermería no podía abrir la atención donde colgar los signos | **D-A-003** y **D-A-004**: permiso `encounter:open` para `RECEPCION`, `ENFERMERIA` y `MEDICO`; `nursing:write` para los formularios 020, 120 y 022 | EN-066, EN-141, EN-142, EN-143 |
+| #            | Pregunta                                                      | Resuelta por                                                                                                                                                           | Dónde quedó                    |
+| ------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **D-044**    | El plazo de retención de la historia clínica                  | **D-A-011**: quince años desde la última atención (5 activo + 10 pasivo), sin purgado, como parámetro de instalación. No fijarlo **incumplía la LOPDP art. 10.i y 51** | EN-032, EN-157, EN-158         |
+| **D-046**    | ¿Tienen certificado de firma electrónica los médicos?         | **D-A-005**: sí lo tienen. Se exige firma certificada, con `requireCertifiedSignature` por sede encendido por defecto                                                  | EN-028, EN-155, EN-156         |
+| **D-051 §1** | Enfermería no podía abrir la atención donde colgar los signos | **D-A-003** y **D-A-004**: permiso `encounter:open` para `RECEPCION`, `ENFERMERIA` y `MEDICO`; `nursing:write` para los formularios 020, 120 y 022                     | EN-066, EN-141, EN-142, EN-143 |
 
 **Y una quinta que no es una pregunta al usuario sino una decisión de ingeniería
 que este documento deja tomada, dicha en voz alta:** los grupos prioritarios de

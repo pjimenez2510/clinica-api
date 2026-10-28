@@ -157,6 +157,33 @@ export async function grantPermission(
   return { roleId: role.id, grantId: grant.id };
 }
 
+/**
+ * EN-305 (D-310 §4). An active account holding the ADMIN role, the only one
+ * that marks or annuls a correction as a test. The roles are truncated
+ * between tests, so the role row is made here when missing.
+ */
+export async function createAdministrator(prisma: PrismaClient) {
+  const user = await createUser(prisma);
+  const role = await prisma.role.upsert({
+    where: { code: 'ADMIN' },
+    create: { code: 'ADMIN', name: 'Administración' },
+    update: {},
+  });
+  await prisma.userRoleGrant.create({
+    data: { userId: user.id, roleId: role.id },
+  });
+  return user;
+}
+
+/** EN-316 (D-310 §5). Declares the test database an evaluation base. */
+export async function declareEvaluationDatabase(prisma: PrismaClient) {
+  const [row] = await prisma.$queryRaw<{ name: string }[]>`
+    SELECT current_database() AS name`;
+  await prisma.evaluationDatabase.create({
+    data: { databaseName: row!.name, declaredFromOsUser: 'prueba' },
+  });
+}
+
 export async function createPractitioner(prisma: PrismaClient) {
   const user = await prisma.user.create({
     data: {

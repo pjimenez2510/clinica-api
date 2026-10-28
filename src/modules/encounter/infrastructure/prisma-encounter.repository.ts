@@ -709,6 +709,14 @@ export class PrismaEncounterRepository implements EncounterRepository {
             markedAt: true,
             reason: true,
             markedBy: { select: { id: true, firstName: true, lastName: true } },
+            // EN-315. An annulled mark: the correction counts again.
+            annulment: {
+              select: {
+                annulledAt: true,
+                reason: true,
+                annulledBy: { select: { id: true, firstName: true, lastName: true } }, // prettier-ignore
+              },
+            },
           },
         },
       },
@@ -741,12 +749,20 @@ export class PrismaEncounterRepository implements EncounterRepository {
         ),
       ),
       testMark:
-        version.testMark === null
+        version.testMark === null || version.testMark.annulment !== null
           ? null
           : {
               by: personOf(version.testMark.markedBy)!,
               at: version.testMark.markedAt,
               reason: version.testMark.reason,
+            },
+      annulledTestMark:
+        version.testMark?.annulment == null
+          ? null
+          : {
+              by: personOf(version.testMark.annulment.annulledBy)!,
+              at: version.testMark.annulment.annulledAt,
+              reason: version.testMark.annulment.reason,
             },
     }));
   }

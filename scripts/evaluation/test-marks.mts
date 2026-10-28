@@ -20,6 +20,8 @@ export interface MarkableVersion {
    */
   next: Record<string, unknown> | null;
   marked: boolean;
+  /** EN-315. Its mark was annulled: the correction counts again. */
+  annulled: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -95,6 +97,7 @@ export function refusalToMark(
   const byId = new Map(found.map((row) => [row.id.toLowerCase(), row]));
   const missing = requested.filter((id) => !byId.has(id));
   if (missing.length > 0) return `No existen estas versiones: ${missing.join(', ')}. No se marcó nada.`; // prettier-ignore
+  // An annulled mark stays: the version is not marked a second time (EN-315).
   const marked = requested.filter((id) => byId.get(id)!.marked);
   if (marked.length > 0) return `Esta versión ya está marcada: ${marked.join(', ')}. No se marcó nada.`; // prettier-ignore
   const notVitals = found.filter((row) => row.resourceType !== 'encounter_vitals'); // prettier-ignore
@@ -128,6 +131,94 @@ function refusalOfRuns(found: readonly MarkableVersion[]): string | null {
         .join(', ');
       return `Las correcciones marcadas de ${resourceId} no vuelven al valor de partida (${what}): la que falta quedaría como corrección real. No se marcó nada.`; // prettier-ignore
     }
+  }
+  return null;
+}
+
+/** EN-315 (D-310 §6). Why `--anular` refuses to write, or `null`: all or nothing. */
+export function refusalToAnnul(
+  requested: readonly string[],
+  found: readonly MarkableVersion[],
+): string | null {
+  const byId = new Map(found.map((row) => [row.id.toLowerCase(), row]));
+  const missing = requested.filter((id) => !byId.has(id));
+  if (missing.length > 0) return `No existen estas versiones: ${missing.join(', ')}. No se anuló nada.`; // prettier-ignore
+  const unmarked = requested.filter((id) => !byId.get(id)!.marked);
+  if (unmarked.length > 0) return `Esta versión no está marcada como prueba: ${unmarked.join(', ')}. No se anuló nada.`; // prettier-ignore
+  const annulled = requested.filter((id) => byId.get(id)!.annulled);
+  if (annulled.length > 0) return `La marca de esta versión ya está anulada: ${annulled.join(', ')}. No se anuló nada.`; // prettier-ignore
+  return null;
+}
+
+/**
+ * EN-305 (D-310 §4). Only an active account with the ADMIN role marks or
+ * annuls: any account that existed let whoever had the base sign as anyone.
+ * `trg_record_version_test_mark_licensed` says the same in the base.
+ */
+export function refusalOfMarker(
+  email: string,
+  account: { active: boolean; roles: readonly string[] } | null,
+): string | null {
+  if (account === null) return `No hay ninguna cuenta ${email}.`;
+  if (!account.active) return `La cuenta ${email} no está activa.`;
+  if (!account.roles.includes('ADMIN')) {
+    return `La cuenta ${email} no tiene el rol de administración: solo administración marca o anula una corrección de prueba.`; // prettier-ignore
+  }
+  return null;
+}
+
+/**
+ * EN-305. The operating-system user that ran the order: the account in
+ * `--por` says who answers for the mark, this says who typed it.
+ */
+export function osUserOf(
+  env: Readonly<Record<string, string | undefined>>,
+  username: string,
+): string {
+  const user = (env.SUDO_USER ?? username).trim();
+  if (user === '') throw new Error('No se pudo leer el usuario del sistema que corre la orden.'); // prettier-ignore
+  return user.slice(0, 64);
+}
+
+/** The two trail actions; `AuditAction` in `src/shared/audit` lists them. */
+export type TestMarkAuditAction = 'TEST_MARK' | 'TEST_MARK_ANNULLED';
+
+/** EN-305, EN-315. One `access_audit` row per version marked or annulled. */
+export function auditRowOf(
+  action: TestMarkAuditAction,
+  of: { userId: string; recordVersionId: string; osUser: string },
+): {
+  userId: string;
+  resourceType: 'record_version';
+  resourceId: string;
+  action: TestMarkAuditAction;
+  userAgent: string;
+} {
+  return {
+    userId: of.userId,
+    resourceType: 'record_version',
+    resourceId: of.recordVersionId,
+    action,
+    userAgent: `pnpm evaluacion:marcar-prueba · usuario del sistema ${of.osUser}`,
+  };
+}
+
+/**
+ * EN-316 (D-310 §5). When `pnpm evaluacion:declarar-base` may declare a base
+ * an evaluation base: named twice, and only once in its life.
+ */
+export function refusalToDeclare(run: {
+  database: string;
+  confirmed: string | undefined;
+  /** `evaluation_database.database_name`, when the row already exists. */
+  declared: string | null;
+}): string | null {
+  if (run.declared === run.database) return `La base «${run.database}» ya está declarada de evaluación.`; // prettier-ignore
+  if (run.declared !== null) {
+    return `Esta base es una copia declarada como «${run.declared}»: la declaración no se cambia, y aquí no se marca nada.`; // prettier-ignore
+  }
+  if (run.confirmed !== run.database) {
+    return `Esto permite apartar correcciones de signos de toda cifra en «${run.database}». Repita con --si-evaluacion=${run.database}.`; // prettier-ignore
   }
   return null;
 }

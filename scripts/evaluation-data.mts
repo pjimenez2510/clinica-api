@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { userInfo } from 'node:os';
 import { parseArgs } from 'node:util';
 
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -8,6 +9,7 @@ import argon2 from 'argon2';
 import { PASSWORD_HASHING } from '../src/modules/auth/domain/password-hashing.ts';
 
 import { passwordsFor, type Passwords } from './evaluation/passwords.mts';
+import { osUserOf } from './evaluation/test-marks.mts';
 import {
   EVALUATION_MARK,
   refusalToWipe,
@@ -176,6 +178,11 @@ try {
     });
   }
   await accounts.$executeRawUnsafe(`COMMENT ON DATABASE "${database}" IS '${EVALUATION_MARK}'`); // prettier-ignore
+  // EN-316 (D-310 §5). The base this command seeds is an evaluation base: its
+  // corrections of vital signs may be marked as tests.
+  await accounts.evaluationDatabase.create({
+    data: { databaseName: database, declaredFromOsUser: osUserOf(process.env, userInfo().username) }, // prettier-ignore
+  });
 } finally {
   await accounts.$disconnect();
 }

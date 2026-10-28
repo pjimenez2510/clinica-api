@@ -245,8 +245,9 @@ model User {
   servicesConsentRule       Service[]                    @relation("WrittenConsentRuleSetter")
 
   /// EN-210, D-127. The versions this account replaced by editing.
-  recordVersionsChanged  RecordVersion[]         @relation("RecordVersionChanger")
-  recordVersionTestMarks RecordVersionTestMark[] @relation("RecordVersionTestMarker")
+  recordVersionsChanged           RecordVersion[]                  @relation("RecordVersionChanger")
+  recordVersionTestMarks          RecordVersionTestMark[]          @relation("RecordVersionTestMarker")
+  recordVersionTestMarkAnnulments RecordVersionTestMarkAnnulment[] @relation("RecordVersionTestMarkAnnuller")
 
   /// B6. The payments received, the ones reversed, and the cash closed.
   paymentsReceived Payment[]     @relation("PaymentReceiver")
@@ -6273,15 +6274,53 @@ model RecordVersion {
 /// version itself, and only on `encounter_vitals`
 /// (`trg_record_version_test_mark_only_vitals`).
 model RecordVersionTestMark {
-  recordVersionId String        @id @map("record_version_id") @db.Uuid
-  recordVersion   RecordVersion @relation(fields: [recordVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_version_fkey")
-  markedById      String        @map("marked_by") @db.Uuid
-  markedBy        User          @relation("RecordVersionTestMarker", fields: [markedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_marked_by_fkey")
-  markedAt        DateTime      @map("marked_at") @db.Timestamptz(6)
+  recordVersionId  String                          @id @map("record_version_id") @db.Uuid
+  recordVersion    RecordVersion                   @relation(fields: [recordVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_version_fkey")
+  markedById       String                          @map("marked_by") @db.Uuid
+  markedBy         User                            @relation("RecordVersionTestMarker", fields: [markedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_marked_by_fkey")
+  markedAt         DateTime                        @map("marked_at") @db.Timestamptz(6)
   /// With visible text (`record_version_test_mark_reason_present`).
-  reason          String        @db.VarChar(300)
+  reason           String                          @db.VarChar(300)
+  /// EN-305 (D-310 §4). The operating-system user that ran the order; NULL
+  /// only on a mark written before the column (`..._os_user_present`, NOT
+  /// VALID). `trg_record_version_test_mark_licensed` refuses a mark by an
+  /// account without the ADMIN role or outside an evaluation base (EN-316).
+  markedFromOsUser String?                         @map("marked_from_os_user") @db.VarChar(64)
+  /// EN-315 (D-310 §6). Set when the mark was annulled: the correction counts again.
+  annulment        RecordVersionTestMarkAnnulment?
 
   @@map("record_version_test_mark")
+}
+
+/// EN-315 (D-310 §6). A wrong test mark is annulled, never deleted: who, when,
+/// why and from which operating-system user. Insert-only
+/// (`trg_record_version_test_mark_annulment_insert_only`), one per mark, by an
+/// ADMIN and on an evaluation base (`trg_record_version_test_mark_annulment_licensed`).
+model RecordVersionTestMarkAnnulment {
+  recordVersionId    String                @id @map("record_version_id") @db.Uuid
+  mark               RecordVersionTestMark @relation(fields: [recordVersionId], references: [recordVersionId], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_annulment_mark_fkey")
+  annulledById       String                @map("annulled_by") @db.Uuid
+  annulledBy         User                  @relation("RecordVersionTestMarkAnnuller", fields: [annulledById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_annulment_annulled_by_fkey")
+  annulledAt         DateTime              @map("annulled_at") @db.Timestamptz(6)
+  /// With visible text (`record_version_test_mark_annulment_reason_present`).
+  reason             String                @db.VarChar(300)
+  annulledFromOsUser String                @map("annulled_from_os_user") @db.VarChar(64)
+
+  @@map("record_version_test_mark_annulment")
+}
+
+/// EN-316 (D-310 §5). One row that declares THIS database an evaluation base,
+/// where corrections may be marked as tests. Insert-only
+/// (`trg_evaluation_database_insert_only`); a mark is refused unless
+/// `database_name` is `current_database()`. Not the wipe licence
+/// `COMMENT ON DATABASE` of `pnpm db:evaluacion`.
+model EvaluationDatabase {
+  singleton          Boolean  @id @default(true)
+  databaseName       String   @map("database_name")
+  declaredAt         DateTime @default(now()) @map("declared_at") @db.Timestamptz(6)
+  declaredFromOsUser String   @map("declared_from_os_user") @db.VarChar(64)
+
+  @@map("evaluation_database")
 }
 
 /// AG-138. Which optional columns of the day board a role sees.
