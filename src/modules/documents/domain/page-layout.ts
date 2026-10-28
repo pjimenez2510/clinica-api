@@ -25,25 +25,6 @@ export const PAGE_HEIGHT_MM = 297;
 /** DOC-070. Comfortable for a hole punch and for a laser printer's dead zone. */
 export const PAGE_MARGIN_MM = 15;
 
-/**
- * DOC-073. THE TEAR-OFF BAND, AND WHY ITS HEIGHT IS A CONSTANT.
- *
- * Art. 5.e of the Resolución ACESS-2023-0030 admits that the indications to the
- * patient go on a DETACHABLE block. That turns a sentence of the norm into a
- * requirement of PAGE GEOMETRY: if the cut line lands wherever the text happens
- * to end, it is not detachable — the pharmacist cuts through the posology on one
- * receta and through nothing on the next.
- *
- * So the band is reserved on EVERY page — the body never flows into it — and
- * the cut line sits at exactly this distance from the bottom edge, always.
- *
- * This is precisely what the browser print dialogue cannot promise: the
- * specification lets a browser ROTATE OR SCALE the page to make it fit, and
- * «Gráficos de fondo» arrives unticked. That is why the artefact is composed
- * here and not by `window.print()`.
- */
-export const TEAR_OFF_HEIGHT_MM = 70;
-
 /** Points per millimetre. PDF user space is 72 dpi. */
 export const POINTS_PER_MM = 72 / 25.4;
 
@@ -192,12 +173,24 @@ export interface DocumentHeader {
   fields: readonly LabelledValue[];
 }
 
-/** DOC-073. The detachable band at the foot of the receta. */
-export interface TearOffBand {
-  /** Printed above the cut line so the strip says what it is. */
+/**
+ * DOC-073 (D-306 §7). The receta's second sheet: what the PATIENT takes home
+ * (art. 5.e), always on a page of its own after the receta. A band at the foot
+ * spilled onto another page as soon as the indications were long, and the
+ * receta read as cut in two. Art. 5.e lets them be «o no desprendibles».
+ */
+export interface InstructionsSheet {
+  /**
+   * The header of the sheet's pages, in place of the receta's: a page that
+   * reads «RECETA MÉDICA» with a dispensing QR is a second receta at another
+   * pharmacy (D-310). The reference keeps the link to its receta.
+   */
+  title: string;
+  reference: string;
+  /** The sheet's title, and with «(continuación)» on the pages that follow. */
   caption: string;
   /**
-   * Repeated inside the band. A detached strip with no name on it is a loose
+   * Repeated on every page of the sheet. A sheet with no name on it is a loose
    * piece of paper that does not say whose it is.
    */
   identification: readonly LabelledValue[];
@@ -257,5 +250,5 @@ export interface DocumentLayout {
   frame: DocumentFrame;
   blocks: readonly Block[];
   /** Only the receta has one. */
-  tearOff: TearOffBand | null;
+  instructionsSheet: InstructionsSheet | null;
 }

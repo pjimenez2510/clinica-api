@@ -13,7 +13,6 @@ import {
   composeLayout,
 } from './document-layout';
 import { sampleSubject } from './document-samples';
-import { TEAR_OFF_HEIGHT_MM, millimetresToPoints } from './page-layout';
 import type { DocumentTemplate } from './document-template';
 import type {
   ClinicalRecordCopyPrintData,
@@ -147,15 +146,15 @@ function textOf(blocks: readonly Block[]): string {
 }
 
 function wholeText(layout: DocumentLayout): string {
-  const tearOff =
-    layout.tearOff === null
+  const instructionsSheet =
+    layout.instructionsSheet === null
       ? ''
       : [
-          layout.tearOff.caption,
-          layout.tearOff.identification
+          layout.instructionsSheet.caption,
+          layout.instructionsSheet.identification
             .map((entry) => `${entry.label}=${entry.value}`)
             .join('\n'),
-          textOf(layout.tearOff.blocks),
+          textOf(layout.instructionsSheet.blocks),
         ].join('\n');
 
   const header = layout.frame.header;
@@ -168,7 +167,7 @@ function wholeText(layout: DocumentLayout): string {
     header?.establishmentPhone ?? '',
     ...(header?.fields ?? []).map((field) => `${field.label}=${field.value}`),
     textOf(layout.blocks),
-    tearOff,
+    instructionsSheet,
     layout.frame.footer.text ?? '',
   ].join('\n');
 }
@@ -500,7 +499,7 @@ describe('DOC-072 la tabla de la receta, como la plantilla aprobada (D-095)', ()
     expect(table.rows[0]?.[5]).toBe('1 tableta · cada 8 horas · por 1 día');
   });
 
-  it('PR-125 una línea de uso continuo dice «uso continuo» en la posología y en la banda, nunca días', () => {
+  it('PR-125 una línea de uso continuo dice «uso continuo» en la posología y en la hoja de indicaciones, nunca días', () => {
     const base = prescription() as Extract<DocumentSubject, { kind: 'PRESCRIPTION' }>; // prettier-ignore
     const chronic = prescription({
       lines: base.data.lines.map((line) => ({
@@ -520,7 +519,7 @@ describe('DOC-072 la tabla de la receta, como la plantilla aprobada (D-095)', ()
     expect(table.rows[0]?.[5]).toBe(
       '1 tableta · una vez al día · uso continuo',
     );
-    expect(textOf(layout.tearOff?.blocks ?? [])).toContain(
+    expect(textOf(layout.instructionsSheet?.blocks ?? [])).toContain(
       'Levotiroxina sódica 50 mcg: 1 tableta, una vez al día, por vía oral, de uso continuo',
     );
     expect(wholeText(layout)).not.toMatch(/por \d+ d[ií]as?|durante/);
@@ -600,19 +599,23 @@ describe('PR-020 PR-038 PR-039 la receta impresa lleva su número y sus indicaci
     expect(layout.frame.footer.verification).toBeNull();
   });
 
-  it('PR-037 la banda lleva, de cada línea, sus indicaciones completas y sin abreviaturas', () => {
+  it('PR-037 la hoja de indicaciones lleva, de cada línea, sus indicaciones completas y sin abreviaturas', () => {
     const layout = composeLayout(prescription(), context, template);
-    const tearOff = textOf(layout.tearOff?.blocks ?? []);
+    const instructionsSheet = textOf(layout.instructionsSheet?.blocks ?? []);
 
-    expect(tearOff).toContain(
+    expect(instructionsSheet).toContain(
       'Amoxicilina 500 mg: 1 tableta, cada 8 horas, por vía oral, durante 7 días. Tomar con alimentos',
     );
   });
 
-  it('DOC-073 la banda lleva lo que el art. 5.e pide de las indicaciones: firma y sello del prescriptor y su registro ACESS', () => {
-    // Art. 5.e.iv y v (Res. ACESS-2023-0030, p. 10). Once torn off, the band
+  it('DOC-073 la hoja de indicaciones lleva lo que el art. 5.e pide de las indicaciones: firma y sello del prescriptor y su registro ACESS', () => {
+    // Art. 5.e.iv y v (Res. ACESS-2023-0030, p. 10). The sheet
     // is all the patient keeps: without them it is not the 5.e of a receta.
-    const band = composeLayout(prescription(), context, template).tearOff!;
+    const band = composeLayout(
+      prescription(),
+      context,
+      template,
+    ).instructionsSheet!;
     const signatures = band.blocks.flatMap((block) =>
       block.kind === 'signature' ? [block.caption] : [],
     );
@@ -623,46 +626,74 @@ describe('PR-020 PR-038 PR-039 la receta impresa lleva su número y sus indicaci
 
   it('PR-040 junto a los signos de alarma va el teléfono al que llamar, que es el del prescriptor', () => {
     const layout = composeLayout(prescription(), context, template);
-    const tearOff = textOf(layout.tearOff?.blocks ?? []);
+    const instructionsSheet = textOf(layout.instructionsSheet?.blocks ?? []);
 
-    expect(tearOff).toContain('Si aparece alguno, llame al 0991234567.');
+    expect(instructionsSheet).toContain(
+      'Si aparece alguno, llame al 0991234567.',
+    );
   });
 
-  it('PR-038 PR-039 los signos de alarma y las recomendaciones van en la banda que se lleva el paciente', () => {
+  it('PR-038 PR-039 los signos de alarma y las recomendaciones van en la hoja que se lleva el paciente', () => {
     const layout = composeLayout(prescription(), context, template);
-    const tearOff = textOf(layout.tearOff?.blocks ?? []);
+    const instructionsSheet = textOf(layout.instructionsSheet?.blocks ?? []);
 
-    expect(tearOff).toContain('Signos de alarma');
-    expect(tearOff).toContain(
+    expect(instructionsSheet).toContain('Signos de alarma');
+    expect(instructionsSheet).toContain(
       'Fiebre mayor de 39 °C o dificultad para respirar',
     );
-    expect(tearOff).toContain('Recomendaciones no farmacológicas');
-    expect(tearOff).toContain('Abundantes líquidos y reposo relativo');
+    expect(instructionsSheet).toContain('Recomendaciones no farmacológicas');
+    expect(instructionsSheet).toContain(
+      'Abundantes líquidos y reposo relativo',
+    );
   });
 });
 
-describe('DOC-073 la banda desprendible del art. 5.e', () => {
+describe('DOC-073 la hoja de indicaciones del art. 5.e', () => {
   it('DOC-073 existe, se llama por su nombre y repite paciente y fecha', () => {
-    // A detached strip with no name on it is a loose piece of paper that does
-    // not say whose it is.
+    // A sheet with no name on it is a loose piece of paper that does not say
+    // whose it is.
     const layout = composeLayout(prescription(), context, template);
 
-    expect(layout.tearOff).not.toBeNull();
-    expect(layout.tearOff?.caption).toMatch(/recorte/i);
-    const identification = layout.tearOff?.identification ?? [];
+    expect(layout.instructionsSheet).not.toBeNull();
+    expect(layout.instructionsSheet?.caption).toBe(
+      'Indicaciones para el paciente',
+    );
+    const identification = layout.instructionsSheet?.identification ?? [];
     expect(identification.map((entry) => entry.value)).toContain(
       'Guamán Andrade María José',
     );
     expect(identification.map((entry) => entry.value)).toContain('20/08/2026');
   });
 
+  it('DOC-073 D-310 la hoja se titula como indicaciones, remite a su receta y dice que no vale para dispensar', () => {
+    const layout = composeLayout(prescription(), context, template);
+    const sheet = layout.instructionsSheet!;
+
+    expect(sheet.title).toBe('INDICACIONES PARA EL PACIENTE');
+    expect(sheet.reference).toBe(
+      `${layout.frame.reference} · no válida para dispensar`,
+    );
+    expect(layout.frame.reference).toMatch(/^Receta N\.º \d+$/);
+  });
+
+  it('DOC-073 PR-036 la hoja dice cómo se firmó, como la receta: viaja sola', () => {
+    const layout = composeLayout(prescription(), context, template);
+    expect(textOf(layout.instructionsSheet!.blocks)).toContain(
+      textOf(layout.blocks.filter((b) => b.kind === 'fields' && b.entries.some((e) => e.label === 'Firma'))), // prettier-ignore
+    );
+    expect(textOf(layout.instructionsSheet!.blocks)).toMatch(
+      /Firma.*sin certificado/,
+    );
+  });
+
   it('DOC-073 lleva el sello del prescriptor, que el art. 5 exige por segunda vez', () => {
     // Art. 5 demands the seal TWICE: `d.iii` on the prescriber block and
-    // `e.iv` on the tear-off indications.
+    // `e.iv` on the indications sheet.
     const layout = composeLayout(prescription(), context, template);
-    const seals = [...layout.blocks, ...(layout.tearOff?.blocks ?? [])].filter(
-      (block) => block.kind === 'signature',
-    );
+    const seals = [
+      ...layout.blocks,
+      ...(layout.instructionsSheet?.blocks ?? []),
+    ].filter((block) => block.kind === 'signature');
     expect(seals).toHaveLength(2);
   });
 
@@ -698,15 +729,7 @@ describe('DOC-073 la banda desprendible del art. 5.e', () => {
     expect(signatures.every((block) => block.image === 'seal')).toBe(true);
   });
 
-  it('DOC-073 la banda tiene altura fija, que es lo que la hace recortable', () => {
-    // If the cut line landed where the text happened to end, it would not be
-    // detachable: the pharmacist cuts through the posology on one receta and
-    // through nothing on the next.
-    expect(TEAR_OFF_HEIGHT_MM).toBeGreaterThan(0);
-    expect(millimetresToPoints(TEAR_OFF_HEIGHT_MM)).toBeCloseTo(198.42, 1);
-  });
-
-  it('DOC-073 PR-037 la banda nunca queda vacía: una línea sin comentario lleva igual su frase compuesta', () => {
+  it('DOC-073 PR-037 la hoja de indicaciones nunca queda vacía: una línea sin comentario lleva igual su frase compuesta', () => {
     const layout = composeLayout(
       prescription({
         lines: [
@@ -729,7 +752,7 @@ describe('DOC-073 la banda desprendible del art. 5.e', () => {
       context,
       template,
     );
-    expect(textOf(layout.tearOff?.blocks ?? [])).toContain(
+    expect(textOf(layout.instructionsSheet?.blocks ?? [])).toContain(
       'Amoxicilina: 1, cada día, por vía oral',
     );
   });
@@ -806,7 +829,7 @@ describe('DOC-072 la orden de examen', () => {
     const text = wholeText(layout);
 
     expect(layout.frame.title).toBe('ORDEN DE EXÁMENES');
-    expect(layout.tearOff).toBeNull();
+    expect(layout.instructionsSheet).toBeNull();
     expect(text).toContain('Hemoglobina glicosilada');
     expect(text).toContain('Paciente en ayunas');
     expect(text).toContain('ACESS-99887');
@@ -2025,7 +2048,7 @@ describe('DOC-107 el pintado no cambia lo que dice el documento', () => {
       'Profesional=MUESTRA PROFESIONAL Ejemplo',
       'Registro ACESS=ACESS-0000-0000',
       'Firma y sello del profesional',
-      'Indicaciones para el paciente — recorte por esta línea',
+      'Indicaciones para el paciente',
       'Paciente=MUESTRA PACIENTE Ejemplo',
       'Línea 1=Enalapril 10 mg: 1 tableta, cada 24 horas, por vía oral, durante 30 días. Tome 1 tableta cada mañana. No la suspenda.',
       'Signos de alarma=MUESTRA SIN VALIDEZ. Dolor de cabeza intenso.\nSi aparece alguno, llame al 0990000000.',
@@ -2230,14 +2253,14 @@ describe('DOC-107 el pintado no cambia lo que dice el documento', () => {
       const layout = composeLayout(sampleSubject(kind, at), context, template);
       const now = new Set([
         ...printed(layout.blocks),
-        ...(layout.tearOff === null
+        ...(layout.instructionsSheet === null
           ? []
           : [
-              layout.tearOff.caption,
-              ...layout.tearOff.identification.map(
+              layout.instructionsSheet.caption,
+              ...layout.instructionsSheet.identification.map(
                 (e) => `${e.label}=${e.value}`,
               ),
-              ...printed(layout.tearOff.blocks),
+              ...printed(layout.instructionsSheet.blocks),
             ]),
       ]);
       const missing = BEFORE[kind].filter((text) => {

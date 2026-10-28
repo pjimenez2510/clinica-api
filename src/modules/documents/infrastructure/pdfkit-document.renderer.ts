@@ -7,7 +7,6 @@ import { DocumentRenderFailedError } from '../domain/document.errors';
 import {
   PAGE_MARGIN_MM,
   PAGE_WIDTH_MM,
-  TEAR_OFF_HEIGHT_MM,
   millimetresToPoints,
 } from '../domain/page-layout';
 import { FONTS, type FontName } from './embedded-fonts';
@@ -218,8 +217,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
   /**
    * Builds the whole PDF in memory and resolves with its bytes when PDFKit ends
-   * the stream. Body blocks flow page by page above the reserved footer and
-   * tear-off band; footers are painted last, once the page count is known.
+   * the stream. Body blocks flow page by page above the reserved footer, the
+   * receta's instructions sheet opens a page of its own (DOC-073), and footers
+   * are painted last, once the page count is known.
    */
   private compose(
     layout: DocumentLayout,
@@ -267,24 +267,18 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const contentWidth =
       doc.page.width - mm(PAGE_MARGIN_MM) - mm(PAGE_MARGIN_MM);
 
-    /**
-     * DOC-073. THE BODY NEVER FLOWS INTO THE TEAR-OFF BAND.
-     *
-     * Reserving it on every page — not only on the last — is what makes the cut
-     * line land at a FIXED distance from the bottom edge on every sheet. A cut
-     * line that follows the text is not detachable: the pharmacist cuts through
-     * the posology on one receta and through nothing on the next.
-     */
-    const bottomLimit = footerTopOf(doc, layout) - mm(3);
+    const bottomLimit = footerTopOf(doc) - mm(3);
 
     const cursor: Cursor = { y: 0 };
     /** Where the body of the current page starts, under its header. */
     let bodyTop = 0;
 
+    /** The frame of the page being opened: the instructions sheet has its own. */
+    let pageLayout = layout;
     const startPage = (): void => {
       cursor.y = mm(PAGE_MARGIN_MM);
       this.paintWatermark(doc, layout.frame.watermark);
-      this.paintHeader(doc, layout, images, left, contentWidth, cursor);
+      this.paintHeader(doc, pageLayout, images, left, contentWidth, cursor);
       bodyTop = cursor.y;
     };
 
@@ -315,17 +309,25 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       index += this.paintBlockAt(doc, layout.blocks, index, images, left, contentWidth, cursor, ensure, accent, room); // prettier-ignore
     }
 
-    // DOC-073. The band goes on the page the document ends on, at its fixed
-    // position — not wherever the text stopped.
-    if (layout.tearOff !== null) {
-      this.paintTearOff(doc, layout, images, left, contentWidth, () => {
+    // DOC-073 (D-306 §7). The patient's sheet ALWAYS opens a page of its own:
+    // nothing of the receta goes on it and none of it on the receta's.
+    /** First page (0-based) of the instructions sheet, if any. */
+    let sheetFrom: number | null = null;
+    if (layout.instructionsSheet !== null) {
+      const sheet = layout.instructionsSheet;
+      // D-310. Its own title and reference: a page that reads «RECETA
+      // MÉDICA» is a second receta at another pharmacy.
+      pageLayout = { ...layout, frame: { ...layout.frame, title: sheet.title, reference: sheet.reference } }; // prettier-ignore
+      sheetFrom = doc.bufferedPageRange().count;
+      const nextPage = (): number => {
         doc.addPage();
         startPage();
-        return { top: cursor.y, bottom: bottomLimit };
-      });
+        return cursor.y;
+      };
+      this.paintInstructionsSheet(doc, layout, images, left, contentWidth, nextPage, bottomLimit); // prettier-ignore
     }
 
-    this.paintFooters(doc, layout, left, contentWidth);
+    this.paintFooters(doc, layout, left, contentWidth, sheetFrom);
 
     doc.end();
     return finished;
@@ -1643,102 +1645,70 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     cursor.y += mm(framed === undefined ? 2 : BLOCK_GAP_MM);
   }
 
-  // ── tear-off band and footers ────────────────────────────────────────────
+  // ── instructions sheet and footers ───────────────────────────────────────
 
   /**
-   * DOC-073. The detachable band, at a FIXED distance from the bottom edge.
+   * DOC-073 (D-306 §7). The indications to the patient, art. 5.e, on a sheet
+   * of their own: the title, the patient's name and date, the indications,
+   * and the prescriber's seal with the ACESS registration (5.e.iv, v).
    *
-   * Art. 5.e of the Resolución ACESS-2023-0030 admits that the indications go
-   * on a detachable block, which makes this page geometry rather than styling.
-   * The band carries the patient's name and the date again: a detached strip
-   * with no name on it is a loose piece of paper that does not say whose it is.
+   * What does not fit goes on to another page with the establishment's header
+   * (DOC-071) and the title «(continuación)», the patient's name and the date
+   * again: a page of indications that does not say whose it is is a loose
+   * piece of paper.
    */
-  private paintTearOff(
+  private paintInstructionsSheet(
     doc: PDFKit.PDFDocument,
     layout: DocumentLayout,
     images: LayoutImages,
     left: number,
     width: number,
-    /** Opens a page with its header; returns where its body starts and stops. */
-    nextPage: () => { top: number; bottom: number },
+    /** Opens a page with its header; returns where its body starts. */
+    nextPage: () => number,
+    bottom: number,
   ): void {
-    const band = layout.tearOff;
-    if (band === null) return;
-
-    const cutY = doc.page.height - mm(TEAR_OFF_HEIGHT_MM);
+    const sheet = layout.instructionsSheet;
+    if (sheet === null) return;
     const accent = layout.frame.accentColour;
-
-    // The caption sits IN the cut line, as on the approved page: the line
-    // says where to cut and what the strip is, and takes no room of its own.
-    doc.font(SANS_BOLD).fontSize(SIZE.label);
-    const captionWidth = doc.widthOfString(band.caption);
-    const centre = left + width / 2;
-    doc
-      .moveTo(left, cutY)
-      .lineTo(centre - captionWidth / 2 - mm(2), cutY)
-      .moveTo(centre + captionWidth / 2 + mm(2), cutY)
-      .lineTo(left + width, cutY)
-      .lineWidth(0.75)
-      .strokeColor(LABEL)
-      .dash(4, { space: 3 })
-      .stroke()
-      .undash();
-    doc.fillColor(LABEL).text(band.caption, left, cutY - SIZE.label / 2 - 1, {
-      width,
-      align: 'center',
-      lineBreak: false,
-    });
-
-    const cursor: Cursor = { y: cutY + mm(4) };
     const identification: Block = {
       kind: 'fields',
       columns: 2,
-      entries: band.identification,
+      entries: sheet.identification,
     };
 
-    /**
-     * THE SEAL SITS BESIDE THE INDICATIONS, NOT UNDER THEM, AND IT GOES FIRST.
-     * Art. 5.e.iv asks for it in the band; painted before the text it stays on
-     * this page whatever the text does next.
-     */
-    const seals = band.blocks.filter((block) => block.kind === 'signature');
-    const text = band.blocks.filter((block) => block.kind !== 'signature');
-    const textWidth = seals.length === 0 ? width : width - mm(60);
-    const sealCursor: Cursor = { y: cursor.y };
-    for (const block of seals) {
-      this.paintBlock(doc, block, images, left, width, sealCursor, NEVER_BREAKS, accent); // prettier-ignore
-    }
+    const cursor: Cursor = { y: nextPage() };
+    /** Under the title and the patient of the current page. */
+    let bodyTop = 0;
+    /** The header already names the sheet: a page that follows says so. */
+    const opening = (caption: string | null): void => {
+      if (caption !== null) {
+        const title: Block = { kind: 'heading', text: caption };
+        this.paintBlock(doc, title, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+      }
+      this.paintBlock(doc, identification, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+      bodyTop = cursor.y;
+    };
 
-    /**
-     * DOC-073. THE BAND NEVER RUNS INTO THE PAGE EDGE. What does not fit goes
-     * on to a new page — with the establishment's header (DOC-071) and the
-     * patient's name and date again, because a detached strip that does not
-     * say whose it is is a loose piece of paper. Overflowing was printing the
-     * last indications over the footer, and then on a page with nobody's name.
-     */
-    let bottom = doc.page.height - mm(PAGE_MARGIN_MM);
     const ensure: Ensure = (height) => {
       if (cursor.y + height <= bottom) return false;
-      const page = nextPage();
-      cursor.y = page.top;
-      bottom = page.bottom;
-      doc
-        .font(SANS_BOLD)
-        .fontSize(SIZE.label)
-        .fillColor(LABEL)
-        .text(`${band.caption} (continuación)`, left, cursor.y, {
-          width,
-          align: 'center',
-        });
-      cursor.y = doc.y + mm(1.5);
-      this.paintBlock(doc, identification, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+      // Nothing of the sheet on this page yet: see the body's `ensure`.
+      if (cursor.y <= bodyTop) return false;
+      cursor.y = nextPage();
+      opening(`${sheet.caption} (continuación)`);
       return true;
     };
 
-    this.paintBlock(doc, identification, images, left, textWidth, cursor, ensure, accent); // prettier-ignore
-    for (const block of text) {
-      this.paintBlock(doc, block, images, left, textWidth, cursor, ensure, accent); // prettier-ignore
-    }
+    opening(null);
+    sheet.blocks.forEach((block, index) => {
+      // DOC-101. The seal never stands alone on a page: the block above it
+      // moves with it, when the two are shorter than half a page.
+      const next = sheet.blocks[index + 1];
+      if (block.kind === 'fields' && next?.kind === 'signature') {
+        const group = this.fieldsHeight(doc, block, width) + SIGNATURE_HEIGHT + mm(BLOCK_GAP_MM); // prettier-ignore
+        if (group < (bottom - bodyTop) / 2) ensure(group);
+      }
+      this.paintBlock(doc, block, images, left, width, cursor, ensure, accent); // prettier-ignore
+    });
   }
 
   /**
@@ -1750,19 +1720,21 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     layout: DocumentLayout,
     left: number,
     width: number,
+    /**
+     * D-310. From this page on, the instructions sheet: no verification code
+     * and no QR, which are what a pharmacy dispenses against.
+     */
+    sheetFrom: number | null,
   ): void {
     const { footer } = layout.frame;
     const qrSide = mm(QR_SIZE_MM);
-    const qrWidth = footer.verification === null ? 0 : qrSide + mm(3);
     const pageLabelWidth = mm(24);
-    const textWidth = width - qrWidth - pageLabelWidth;
-
-    const lines = [
-      ...(footer.verification === null
+    const linesOf = (verification: typeof footer.verification) => [
+      ...(verification === null
         ? []
         : [
-            `Documento electrónico generado por el sistema · código de verificación ${footer.verification.code}`,
-            `Verifique en ${footer.verification.url}`,
+            `Documento electrónico generado por el sistema · código de verificación ${verification.code}`,
+            `Verifique en ${verification.url}`,
           ]),
       ...footer.notes,
       // The clinic's free footer, on ONE line: it may hold line breaks, and a
@@ -1777,12 +1749,16 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const range = doc.bufferedPageRange();
     for (let index = 0; index < range.count; index += 1) {
       doc.switchToPage(range.start + index);
+      const verification = sheetFrom !== null && index >= sheetFrom ? null : footer.verification; // prettier-ignore
+      const qrWidth = verification === null ? 0 : qrSide + mm(3);
+      const textWidth = width - qrWidth - pageLabelWidth;
+      const lines = linesOf(verification);
       // The footer sits INSIDE the bottom margin, and PDFKit opens a new page
       // for any text that crosses it. Lifting the margin while the footer is
       // painted is what keeps «Página 1 de 1» from creating page 2.
       const margins = doc.page.margins;
       doc.page.margins = { ...margins, bottom: 0 };
-      const top = footerTopOf(doc, layout);
+      const top = footerTopOf(doc);
       const bottom = top + mm(FOOTER_HEIGHT_MM);
 
       doc
@@ -1817,10 +1793,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         { width: pageLabelWidth, align: 'right', lineBreak: false },
       );
 
-      if (footer.verification !== null) {
+      if (verification !== null) {
         this.paintQr(
           doc,
-          footer.verification.url,
+          verification.url,
           left + width - qrSide,
           bottom - qrSide,
           qrSide,
@@ -1917,13 +1893,7 @@ function lastPage(doc: PDFKit.PDFDocument): number {
   return range.start + range.count - 1;
 }
 
-/**
- * DOC-073, DOC-083. Where the footer starts. On a receta it sits ABOVE the cut
- * line, so the part the pharmacy keeps carries the QR, the verification URL
- * and «Página x de y»; the strip the patient takes is only theirs.
- */
-function footerTopOf(doc: PDFKit.PDFDocument, layout: DocumentLayout): number {
-  return layout.tearOff === null
-    ? doc.page.height - mm(PAGE_MARGIN_MM) - mm(FOOTER_HEIGHT_MM)
-    : doc.page.height - mm(TEAR_OFF_HEIGHT_MM) - mm(2) - mm(FOOTER_HEIGHT_MM);
+/** DOC-083. Where the footer starts, on every page of every document. */
+function footerTopOf(doc: PDFKit.PDFDocument): number {
+  return doc.page.height - mm(PAGE_MARGIN_MM) - mm(FOOTER_HEIGHT_MM);
 }

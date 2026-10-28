@@ -770,6 +770,120 @@ describe('los signos vitales de la atención', () => {
     ).toEqual([]);
   });
   /**
+   * EN-305, EN-306 (D-306 §8). A correction made to try the system: marked
+   * beside its version, which stays as it was, and read back with the mark.
+   * The taking: 68, a real correction to 70, then a test there and back
+   * (70 → 10 → 70). A mark qualifies the correction that REPLACED its
+   * version: v2 (70 → 10) and v3 (10 → 70) are the test.
+   */
+  async function aCorrectedTaking(prisma: PrismaClient) {
+    const fixture = await anEncounter(prisma);
+    const query = { encounterId: fixture.encounter.id, sites: [fixture.site.id] }; // prettier-ignore
+    await fixture.save(query, { weightKg: 68 });
+    await fixture.save(query, { weightKg: 70 });
+    await fixture.save(query, { weightKg: 10 });
+    await fixture.save(query, { weightKg: 70 });
+    const versions = await prisma.recordVersion.findMany({
+      where: { resourceType: 'encounter_vitals', resourceId: fixture.encounter.id }, // prettier-ignore
+      orderBy: { version: 'asc' },
+    });
+    return { ...fixture, query, versions };
+  }
+
+  it('EN-305 la marca de prueba va al lado de la versión, que queda igual, y la base no deja cambiarla, borrarla ni repetirla', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    const author = await createUser(prisma);
+    const tested = versions[1]!;
+
+    // Control positivo: la marca entra.
+    await prisma.recordVersionTestMark.create({
+      data: {
+        recordVersionId: tested.id,
+        markedById: author.id,
+        markedAt: new Date(),
+        reason: 'Prueba de los colores de los signos',
+      },
+    });
+    const after = await prisma.recordVersion.findUniqueOrThrow({ where: { id: tested.id } }); // prettier-ignore
+    expect(after).toEqual(tested);
+
+    await expect(
+      prisma.$executeRaw`UPDATE record_version_test_mark SET reason = 'otra' WHERE record_version_id = ${tested.id}::uuid`,
+    ).rejects.toThrow(/insert-only/);
+    await expect(
+      prisma.$executeRaw`DELETE FROM record_version_test_mark WHERE record_version_id = ${tested.id}::uuid`,
+    ).rejects.toThrow(/insert-only/);
+    await expect(
+      prisma.$executeRaw`TRUNCATE record_version_test_mark`,
+    ).rejects.toThrow(/insert-only/);
+    await expect(
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason)
+        VALUES (${tested.id}::uuid, ${author.id}::uuid, ${new Date()}, 'otra vez')`,
+    ).rejects.toThrow(/record_version_test_mark_pkey/);
+    expect(await prisma.recordVersionTestMark.count()).toBe(1);
+  });
+
+  it('EN-305 la base solo marca correcciones de signos vitales', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    const author = await createUser(prisma);
+    const other = await prisma.recordVersion.create({
+      data: {
+        resourceType: 'patient_allergy',
+        resourceId: versions[0]!.resourceId,
+        version: 1,
+        data: {},
+        changedById: author.id,
+        changedAt: new Date(),
+      },
+    });
+    const mark = (id: string) =>
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason)
+        VALUES (${id}::uuid, ${author.id}::uuid, ${new Date()}, 'Prueba')`;
+
+    await expect(mark(other.id)).rejects.toThrow(/only marks encounter_vitals/);
+    // Control positivo: la de signos entra.
+    await expect(mark(versions[1]!.id)).resolves.toBe(1);
+  });
+
+  it('EN-305 la base rechaza una marca sin motivo, y la acepta con él', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    const author = await createUser(prisma);
+    const mark = (reason: string) =>
+      prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason)
+        VALUES (${versions[0]!.id}::uuid, ${author.id}::uuid, ${new Date()}, ${reason})`;
+
+    await expect(mark('   ')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
+    await expect(mark('\t\n')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
+    await expect(mark('Prueba del autor')).resolves.toBe(1);
+  });
+
+  it('EN-306 devuelve cada versión con su marca de prueba, y sin marca las correcciones de verdad', async () => {
+    const prisma = db();
+    const { query, versions, repository } = await aCorrectedTaking(prisma);
+    const author = await createUser(prisma);
+    const markedAt = new Date();
+    await prisma.recordVersionTestMark.createMany({
+      data: [versions[1]!, versions[2]!].map((v) => ({ recordVersionId: v.id, markedById: author.id, markedAt, reason: 'Prueba de los colores' })), // prettier-ignore
+    });
+
+    const read = await repository.findVitalsVersions(query);
+
+    expect(read.map((v) => [v.version, v.taking.weightKg, v.testMark?.reason ?? null])).toEqual([
+      [3, 10, 'Prueba de los colores'],
+      [2, 70, 'Prueba de los colores'],
+      [1, 68, null],
+    ]); // prettier-ignore
+    expect(read[0]!.testMark!.by).toEqual({
+      id: author.id,
+      name: `${author.firstName} ${author.lastName}`,
+    });
+    expect(read[0]!.testMark!.at).toEqual(markedAt);
+  });
+
+  /**
    * EN-217, D-134.3. A discharged attention signed its 002 with the mandatory
    * anthropometry (EN-063); a later correction of the taking cannot take it
    * away again. The adapter refuses it under the attention's lock, and the

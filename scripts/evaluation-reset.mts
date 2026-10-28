@@ -1,11 +1,9 @@
-import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
-import { createGzip } from 'node:zlib';
 
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
@@ -16,6 +14,7 @@ import { seedClinicalCatalogues } from '../prisma/seed-clinical-catalogues.mts';
 import { seedCountries } from '../prisma/seed-countries.mts';
 import { seedRdacaa } from '../prisma/seed-rdacaa.mts';
 
+import { backUpDatabase } from './evaluation/backup.mts';
 import {
   checkedPassword,
   ensureAdmin,
@@ -27,7 +26,6 @@ import {
   ADMIN_EMAIL,
   CLINIC,
   RESET_RUC,
-  backupFileName,
   databaseOf,
   refusalToReset,
   type StaffAccount,
@@ -61,7 +59,6 @@ const { values } = (() => {
 
 const POSTGRES_CONTAINER = process.env.POSTGRES_CONTAINER ?? 'clinica-postgres';
 const LOCAL = join(homedir(), 'clinica-local');
-const BACKUPS = join(LOCAL, 'respaldos');
 
 const url = process.env.DATABASE_URL;
 const target = databaseOf(url);
@@ -271,27 +268,10 @@ async function carrySequentials(
   }
 }
 
-/** `pg_dump` inside the PostgreSQL container, gzipped and checked whole. */
+/** The backup, or nothing is deleted. */
 async function backUp(): Promise<string> {
-  mkdirSync(BACKUPS, { recursive: true });
-  const file = join(BACKUPS, backupFileName(target!.database, new Date()));
-  const dump = spawn('docker', ['exec', POSTGRES_CONTAINER, 'pg_dump', '-U', dbUser, '--clean', '--if-exists', '--no-owner', '-d', target!.database], { stdio: ['ignore', 'pipe', 'inherit'] }); // prettier-ignore
-  const exited = new Promise<number | null>((resolve) => dump.on('close', resolve)); // prettier-ignore
-  await pipeline(
-    dump.stdout,
-    createGzip(),
-    createWriteStream(file, { flags: 'wx' }),
-  );
-  // A dump that stopped half way still gzips fine: its last line says so.
-  const tail = spawnSync('sh', ['-c', 'gzip -cd "$1" | tail -c 200', 'sh', file], { encoding: 'utf8' }); // prettier-ignore
-  if (
-    (await exited) !== 0 ||
-    tail.status !== 0 ||
-    !tail.stdout.includes('PostgreSQL database dump complete')
-  ) {
-    // prettier-ignore
-    fail(`El respaldo falló (${file}): no se borró nada.`);
-  }
+  const { file, complete } = await backUpDatabase({ container: POSTGRES_CONTAINER, user: dbUser, database: target!.database, now: new Date() }); // prettier-ignore
+  if (!complete) fail(`El respaldo falló (${file}): no se borró nada.`);
   return file;
 }
 

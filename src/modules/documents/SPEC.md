@@ -884,13 +884,35 @@ pantalla sólo lo pide (PD-057).
   > Coinciden en el instante en que se emite el PDF, que después no cambia
   > (DOC-006); lo que pasa si la ficha cambia después, en D-169.1.
 
-- **DOC-073** — La receta DEBERÁ colocar el bloque de indicaciones al paciente
-  en una **banda desprendible al pie**, separada por una **línea de corte**
-  situada a una distancia **fija** del borde inferior, y esa banda DEBERÁ
+- **DOC-073** — La receta DEBERÁ colocar las indicaciones al paciente en una
+  **hoja propia**, que empieza **siempre en una página nueva** después de la
+  receta, y NO DEBERÁ poner en la hoja de la receta ninguna indicación ni en la
+  de indicaciones ningún bloque de la receta. La hoja de indicaciones DEBERÁ
   repetir el nombre del paciente y la fecha, y llevar el recuadro «Firma y
-  sello del profesional» con su número de registro ACESS (art. 5.e.iv y v).
+  sello del profesional» con su número de registro ACESS (art. 5.e.iv y v). SI
+  las indicaciones no caben en una página, ENTONCES cada página que sigue
+  DEBERÁ repetir «(continuación)», el nombre del paciente y la fecha. Las
+  páginas de la hoja de indicaciones DEBERÁN titularse «INDICACIONES PARA EL
+  PACIENTE», con la referencia de su receta y «no válida para dispensar», y
+  NO DEBERÁN llevar el código de verificación ni el QR de la receta. La hoja
+  DEBERÁ decir cómo se firmó, como la receta (PR-036).
 
-  > **Firma, sello y registro en la banda** (revisión clínica de
+  > **Cabecera propia, sin verificación (revisión clínica de la rama,
+  > 28-10-2026; D-310 §1, pendiente del autor).** Con la cabecera de la receta
+  > y su QR, la hoja 2 que se lleva el paciente se puede dispensar en otra
+  > farmacia mientras la primera se queda con la hoja 1. Mientras el autor no
+  > decida, va con la recomendación.
+
+  > **Enmendado por D-306 §7 (27-10-2026).** Antes era una banda desprendible
+  > al pie, con la línea de corte a 70 mm del borde. Con indicaciones largas, la
+  > banda pasaba a otra página y la receta se veía partida en dos. Lo vio el
+  > autor en la evaluación con una doctora. El art. 5.e dice que las
+  > indicaciones «podrán ser o no desprendibles», así que la hoja aparte cumple
+  > igual que la banda. Además, la hoja 1 deja de reservar 70 mm en cada página.
+  > Lo que va a farmacia y lo que se lleva el paciente quedan en hojas
+  > distintas, y una receta corta ocupa dos páginas, nunca una.
+
+  > **Firma, sello y registro en la banda** (hoy en la hoja; revisión clínica de
   > `feat/f05-documentos-pantalla`, 07-10-2026). El art. 5.e enumera seis datos
   > de las indicaciones —i nombres, ii fecha, iii indicaciones con signos de
   > alarma y recomendaciones, iv firma y sello, v registro ACESS, vi teléfono—
@@ -898,7 +920,7 @@ pantalla sólo lo pide (PD-057).
   > era el 5.e. El registro va bajo el recuadro y no en la fila del paciente,
   > donde partía el nombre y sacaba la banda de su altura. Confirmar en D-157.
 
-  > **El art. 5.e lo admite y por eso es geometría, no adorno.** Si la banda
+  > **Histórico, de la banda (hasta D-306 §7).** El art. 5.e lo admite y por eso era geometría, no adorno. Si la banda
   > cae donde no se puede cortar, no es desprendible; y una banda desprendible
   > sin el nombre del paciente encima es un papel suelto que no dice de quién
   > es. Esto es exactamente lo que el diálogo de impresión del navegador puede
