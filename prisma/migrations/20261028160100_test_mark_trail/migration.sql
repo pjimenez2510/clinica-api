@@ -28,6 +28,10 @@
 -- that ran the order. Existing marks predate the column: NULL, and the CHECK
 -- applies to new rows only (`NOT VALID`).
 --
+-- The `access_audit` row of a mark or an annulment is written by the base
+-- (`trg_record_version_test_mark_trail`), so an INSERT typed by hand leaves
+-- it too.
+--
 -- §6. A wrong mark is annulled, never deleted: one annulment per mark, with
 -- who, when, why and from which operating-system user; insert-only, ADMIN
 -- only and evaluation base only, like the mark.
@@ -70,9 +74,11 @@ CREATE TRIGGER trg_evaluation_database_no_truncate
 ALTER TABLE "record_version_test_mark"
   ADD COLUMN "marked_from_os_user" VARCHAR(64);
 
+-- IS NOT NULL spelled out: `NULL ~ '\S'` is NULL, and a CHECK that yields
+-- NULL passes (clean-context review M1).
 ALTER TABLE "record_version_test_mark"
   ADD CONSTRAINT "record_version_test_mark_os_user_present"
-  CHECK ("marked_from_os_user" ~ '\S') NOT VALID;
+  CHECK ("marked_from_os_user" IS NOT NULL AND "marked_from_os_user" ~ '\S') NOT VALID;
 
 CREATE TABLE "record_version_test_mark_annulment" (
   "record_version_id" UUID NOT NULL,
@@ -158,3 +164,36 @@ CREATE TRIGGER trg_record_version_test_mark_annulment_licensed
   BEFORE INSERT ON "record_version_test_mark_annulment"
   FOR EACH ROW
   EXECUTE FUNCTION record_version_test_mark_licensed('annulled_by');
+
+-- EN-305, EN-315. The trail is written by the base, in the same statement as
+-- the mark or its annulment: an INSERT typed by hand leaves it too (review
+-- M1). The account that answers for it, and in `user_agent` the
+-- operating-system user that ran it.
+CREATE OR REPLACE FUNCTION record_version_test_mark_trail()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_row JSONB := to_jsonb(NEW);
+BEGIN
+  INSERT INTO "access_audit" ("user_id", "resource_type", "resource_id", "action", "user_agent")
+  VALUES (
+    (v_row ->> TG_ARGV[0])::uuid,
+    'record_version',
+    NEW."record_version_id"::text,
+    TG_ARGV[1],
+    'pnpm evaluacion:marcar-prueba · usuario del sistema ' || (v_row ->> TG_ARGV[2])
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_record_version_test_mark_trail
+  AFTER INSERT ON "record_version_test_mark"
+  FOR EACH ROW
+  EXECUTE FUNCTION record_version_test_mark_trail('marked_by', 'TEST_MARK', 'marked_from_os_user');
+
+CREATE TRIGGER trg_record_version_test_mark_annulment_trail
+  AFTER INSERT ON "record_version_test_mark_annulment"
+  FOR EACH ROW
+  EXECUTE FUNCTION record_version_test_mark_trail('annulled_by', 'TEST_MARK_ANNULLED', 'annulled_from_os_user');

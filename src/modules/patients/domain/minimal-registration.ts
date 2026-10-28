@@ -21,8 +21,11 @@ const MINIMAL_FIELDS: ReadonlySet<keyof NewPatient> = new Set([
 
 /** PA-084. The fields of `input` beyond the minimal registration, in order. */
 export function fieldsBeyondMinimal(input: NewPatient): (keyof NewPatient)[] {
-  return (Object.keys(input) as (keyof NewPatient)[])
-    .filter((field) => !MINIMAL_FIELDS.has(field))
-    .filter((field) => input[field] !== undefined)
-    .sort();
+  return (
+    (Object.keys(input) as (keyof NewPatient)[])
+      .filter((field) => !MINIMAL_FIELDS.has(field))
+      // `null` is an explicit «empty», not a datum (clean-context review).
+      .filter((field) => input[field] != null)
+      .sort()
+  );
 }

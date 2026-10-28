@@ -1874,11 +1874,13 @@ requisitos que cambian.
   a los valores de los que partió el primero. La base NO DEBERÁ admitir una
   marca de una cuenta que no esté activa con el rol `ADMIN` vigente
   (`trg_record_version_test_mark_licensed`), y la marca DEBERÁ guardar el
-  usuario del sistema operativo que corrió la orden. CUANDO la orden escriba
-  una marca, DEBERÁ escribir en la misma transacción una fila de
-  `access_audit` por versión (`action` `TEST_MARK`, `resource_type`
-  `record_version`, la cuenta de `--por` y, en `user_agent`, la orden y el
-  usuario del sistema), o ninguna de las dos.
+  usuario del sistema operativo que corrió la orden (nunca vacío). CUANDO se
+  escriba una marca, por la orden o a mano, la base DEBERÁ escribir en la
+  misma sentencia una fila de `access_audit` por versión
+  (`trg_record_version_test_mark_trail`: `action` `TEST_MARK`,
+  `resource_type` `record_version`, la cuenta que marca y, en `user_agent`,
+  la orden y el usuario del sistema). `SUDO_USER` solo cuenta si la orden
+  corre como root.
   > **Enmendado por D-310 §4 (28-10-2026).** Antes `--por` admitía cualquier
   > cuenta que existiera y no quedaba rastro: quien tuviera la base podía
   > atribuir la marca a otra persona.
@@ -1919,9 +1921,11 @@ requisitos que cambian.
   DEBERÁ devolverla con `testMark` `null` —cuenta otra vez, como una
   corrección de verdad— y con `annulledTestMark` (quién, cuándo, motivo), y la
   pantalla de signos DEBERÁ decir «Marca de prueba anulada por … el …». La
-  orden (`pnpm evaluacion:marcar-prueba --anular`) DEBERÁ escribir una fila de
-  `access_audit` por versión con `action` `TEST_MARK_ANNULLED`, en la misma
-  transacción.
+  base DEBERÁ escribir una fila de `access_audit` por anulación con `action`
+  `TEST_MARK_ANNULLED`, como con la marca. La orden
+  (`pnpm evaluacion:marcar-prueba --anular`) NO DEBERÁ anular parte de las
+  marcas vigentes de una misma toma: un tramo de prueba se marcó entero y se
+  anula entero.
   > D-310 §6 (28-10-2026). Una marca equivocada solo se arreglaba restaurando
   > el respaldo. Una versión cuya marca se anuló no se vuelve a marcar: la
   > marca y su anulación se quedan, como la versión.
@@ -5594,7 +5598,9 @@ Lo que no decide la fuente queda en D-309.
   (`GET /encounters/:id`) y cada toma de la evolución de signos DEBERÁN
   exponer esa altitud congelada como `siteAltitudeMeters`, y cada toma su
   `careSetting`: corregir o cambiar después la altitud de la sede no cambia
-  cómo se leen las tomas de las atenciones ya abiertas. Las atenciones
+  cómo se leen las tomas de las atenciones ya abiertas. CUANDO una atención
+  cambie de sede, DEBERÁ tomar la altitud que tiene la sede nueva; un cambio
+  que nombre la misma sede NO DEBERÁ recalcularla. Las atenciones
   anteriores a la columna toman la altitud que su sede tenía al crearla, la
   misma con la que ya se leían.
 

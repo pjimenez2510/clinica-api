@@ -6,7 +6,6 @@ import {
   describeVersion,
   parseReason,
   parseVersionIds,
-  auditRowOf,
   osUserOf,
   refusalOfMarker,
   refusalToAnnul,
@@ -129,40 +128,31 @@ describe('EN-305 refusalOfMarker', () => {
 });
 
 describe('EN-305 osUserOf', () => {
-  it('EN-305 D-310 §4 keeps who ran the order on this machine, the one behind sudo first', () => {
-    expect(osUserOf({}, 'pjimenez')).toBe('pjimenez');
-    expect(osUserOf({ SUDO_USER: 'autor' }, 'root')).toBe('autor');
-    expect(() => osUserOf({}, ' ')).toThrow(/usuario del sistema/);
-  });
-});
-
-describe('EN-305 auditRowOf', () => {
-  it('EN-305 EN-315 writes one access_audit row per version, by the account, with the order and the system user', () => {
-    expect(
-      auditRowOf('TEST_MARK', {
-        userId: 'u-1',
-        recordVersionId: ID_A,
-        osUser: 'pjimenez',
-      }),
-    ).toEqual({
-      // prettier-ignore
-      userId: 'u-1',
-      resourceType: 'record_version',
-      resourceId: ID_A,
-      action: 'TEST_MARK',
-      userAgent: 'pnpm evaluacion:marcar-prueba · usuario del sistema pjimenez',
-    });
-    expect(auditRowOf('TEST_MARK_ANNULLED', { userId: 'u-1', recordVersionId: ID_A, osUser: 'pjimenez' }).action).toBe('TEST_MARK_ANNULLED'); // prettier-ignore
+  it('EN-305 D-310 §4 keeps who ran the order on this machine; the one behind sudo only when it runs as root', () => {
+    expect(osUserOf({}, 'pjimenez', 501)).toBe('pjimenez');
+    expect(osUserOf({ SUDO_USER: 'autor' }, 'root', 0)).toBe('autor');
+    // Anyone can set the variable: without root it says nothing.
+    expect(osUserOf({ SUDO_USER: 'otro' }, 'pjimenez', 501)).toBe('pjimenez');
+    expect(() => osUserOf({}, ' ', 501)).toThrow(/usuario del sistema/);
   });
 });
 
 describe('EN-315 refusalToAnnul', () => {
+  const marked = version({ marked: true });
+  const inForce = (...ids: string[]) => new Map([[marked.resourceId, ids]]);
+
   it('EN-315 D-310 §6 annuls marked versions not yet annulled, all or nothing', () => {
-    const marked = version({ marked: true });
-    expect(refusalToAnnul([ID_A], [marked])).toBeNull();
-    expect(refusalToAnnul([ID_A, ID_B], [marked])).toMatch(new RegExp(`No existen estas versiones: ${ID_B}`)); // prettier-ignore
-    expect(refusalToAnnul([ID_A], [version()])).toMatch(/no está marcada/);
-    expect(refusalToAnnul([ID_A], [version({ marked: true, annulled: true })])).toMatch(/ya está anulada/); // prettier-ignore
+    expect(refusalToAnnul([ID_A], [marked], inForce(ID_A))).toBeNull();
+    expect(refusalToAnnul([ID_A, ID_B], [marked], inForce(ID_A))).toMatch(new RegExp(`No existen estas versiones: ${ID_B}`)); // prettier-ignore
+    expect(refusalToAnnul([ID_A], [version()], inForce())).toMatch(/no está marcada/); // prettier-ignore
+    expect(refusalToAnnul([ID_A], [version({ marked: true, annulled: true })], inForce())).toMatch(/ya está anulada/); // prettier-ignore
+  });
+
+  it('EN-315 a run marked whole is annulled whole: half of it would show as a correction that matches nothing', () => {
+    const second = version({ id: ID_B, version: 3, marked: true });
+    expect(refusalToAnnul([ID_A], [marked], inForce(ID_A, ID_B))).toMatch(new RegExp(`falta ${ID_B}`)); // prettier-ignore
+    // Control positivo: the whole run goes through.
+    expect(refusalToAnnul([ID_A, ID_B], [marked, second], inForce(ID_A, ID_B))).toBeNull(); // prettier-ignore
   });
 
   it('EN-315 a version whose mark was annulled is not marked again', () => {

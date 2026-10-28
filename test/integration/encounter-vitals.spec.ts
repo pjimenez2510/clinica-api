@@ -864,6 +864,7 @@ describe('los signos vitales de la atención', () => {
     await expect(mark('   ', 'autor')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
     await expect(mark('\t\n', 'autor')).rejects.toThrow(/record_version_test_mark_reason_present/); // prettier-ignore
     await expect(mark('Prueba del autor', ' ')).rejects.toThrow(/record_version_test_mark_os_user_present/); // prettier-ignore
+    await expect(mark('Prueba del autor', null)).rejects.toThrow(/record_version_test_mark_os_user_present/); // prettier-ignore
     await expect(mark('Prueba del autor', 'autor')).resolves.toBe(1);
   });
 
@@ -877,15 +878,45 @@ describe('los signos vitales de la atención', () => {
     await prisma.userRoleGrant.updateMany({ where: { userId: revoked.id }, data: { revokedAt: new Date() } }); // prettier-ignore
     const inactive = await createAdministrator(prisma);
     await prisma.user.update({ where: { id: inactive.id }, data: { active: false } }); // prettier-ignore
+    // The ADMIN role itself switched off: nobody marks through it.
+    const roleOff = await createUser(prisma);
+    const offRole = await prisma.role.create({ data: { code: 'ADMIN_APAGADO', name: 'x', active: false } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: roleOff.id, roleId: offRole.id } }); // prettier-ignore
     const mark = (by: string) =>
       prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
         VALUES (${versions[1]!.id}::uuid, ${by}::uuid, ${new Date()}, 'Prueba', 'autor')`;
 
-    for (const by of [anyone.id, revoked.id, inactive.id]) {
+    for (const by of [anyone.id, revoked.id, inactive.id, roleOff.id]) {
       await expect(mark(by)).rejects.toThrow(/record_version_test_mark_by_admin|written by an administrator/); // prettier-ignore
     }
     // Control positivo: administración marca.
     await expect(mark(admin.id)).resolves.toBe(1);
+  });
+
+  it('EN-305 EN-315 la base escribe la fila de access_audit de la marca y de su anulación, aunque se inserten a mano', async () => {
+    const prisma = db();
+    const { versions } = await aCorrectedTaking(prisma);
+    await declareEvaluationDatabase(prisma);
+    const admin = await createAdministrator(prisma);
+    const tested = versions[1]!;
+    const trail = () =>
+      prisma.accessAudit.findMany({
+        where: { resourceType: 'record_version', resourceId: tested.id },
+        orderBy: { id: 'asc' },
+        select: { userId: true, action: true, userAgent: true },
+      });
+    // Control: nothing before the mark.
+    expect(await trail()).toEqual([]);
+
+    await prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
+      VALUES (${tested.id}::uuid, ${admin.id}::uuid, ${new Date()}, 'Prueba', 'autor')`;
+    await prisma.$executeRaw`INSERT INTO record_version_test_mark_annulment (record_version_id, annulled_by, annulled_at, reason, annulled_from_os_user)
+      VALUES (${tested.id}::uuid, ${admin.id}::uuid, ${new Date()}, 'Era de verdad', 'autor')`;
+
+    expect(await trail()).toEqual([
+      { userId: admin.id, action: 'TEST_MARK', userAgent: 'pnpm evaluacion:marcar-prueba · usuario del sistema autor' }, // prettier-ignore
+      { userId: admin.id, action: 'TEST_MARK_ANNULLED', userAgent: 'pnpm evaluacion:marcar-prueba · usuario del sistema autor' }, // prettier-ignore
+    ]);
   });
 
   it('EN-316 D-310 §5 la base rechaza la marca y su anulación si no está declarada de evaluación, o si la declaración es de otra base', async () => {

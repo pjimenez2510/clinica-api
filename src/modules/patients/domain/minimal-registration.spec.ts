@@ -30,4 +30,10 @@ describe('PA-084 el alta mínima de quien registra llegadas', () => {
       }),
     ).toEqual(['ethnicityConceptId', 'motherPatientId', 'phone']);
   });
+
+  it('PA-084 un campo mandado vacío (null) no es un dato: no se rechaza', () => {
+    expect(
+      fieldsBeyondMinimal({ ...minimal, phone: null } as unknown as NewPatient),
+    ).toEqual([]);
+  });
 });

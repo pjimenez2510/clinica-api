@@ -8,7 +8,6 @@ import { backUpDatabase } from './evaluation/backup.mts';
 import { databaseOf } from './evaluation/reset-plan.mts';
 import {
   type MarkableVersion,
-  auditRowOf,
   describeVersion,
   osUserOf,
   parseReason,
@@ -66,7 +65,7 @@ if (!email) fail(`Falta --por=<correo>: quién marca.\n${USAGE}`);
 const annulling = values.anular === true;
 const osUser = (() => {
   try {
-    return osUserOf(process.env, userInfo().username);
+    return osUserOf(process.env, userInfo().username, process.getuid?.() ?? -1);
   } catch (error) {
     return fail((error as Error).message);
   }
@@ -174,8 +173,25 @@ try {
   for (const version of versions) console.log(`  ${describeVersion(version)}`);
   console.log(`${annulling ? 'Anulación' : 'Marca'}: por ${email} (usuario del sistema ${osUser}), motivo «${reason}».`); // prettier-ignore
 
+  // EN-315. The marks still in force of every taking asked about: a run is
+  // annulled whole.
+  const activeMarks = new Map<string, string[]>();
+  if (annulling && migrated) {
+    const takings = [...new Set(versions.map((v) => v.resourceId))];
+    const inForce = await prisma.recordVersionTestMark.findMany({
+      where: {
+        annulment: null,
+        recordVersion: { resourceType: 'encounter_vitals', resourceId: { in: takings } }, // prettier-ignore
+      },
+      select: { recordVersionId: true, recordVersion: { select: { resourceId: true } } }, // prettier-ignore
+    });
+    for (const mark of inForce) {
+      const of = mark.recordVersion.resourceId;
+      activeMarks.set(of, [...(activeMarks.get(of) ?? []), mark.recordVersionId]); // prettier-ignore
+    }
+  }
   const refusal = annulling
-    ? refusalToAnnul(ids, versions)
+    ? refusalToAnnul(ids, versions, activeMarks)
     : refusalToMark(ids, versions);
   if (refusal !== null) fail(refusal);
   if (!migrated) {
@@ -198,35 +214,27 @@ try {
     console.log(`Respaldo: ${backup.file}`);
 
     const at = new Date();
-    const action = annulling ? 'TEST_MARK_ANNULLED' : 'TEST_MARK';
-    // The mark and its trail, or neither (EN-305).
-    const [written] = await prisma.$transaction([
-      annulling
-        ? prisma.recordVersionTestMarkAnnulment.createMany({
-            data: ids.map((recordVersionId) => ({
-              recordVersionId,
-              annulledById: marker!.id,
-              annulledAt: at,
-              reason,
-              annulledFromOsUser: osUser,
-            })),
-          })
-        : prisma.recordVersionTestMark.createMany({
-            data: ids.map((recordVersionId) => ({
-              recordVersionId,
-              markedById: marker!.id,
-              markedAt: at,
-              reason,
-              markedFromOsUser: osUser,
-            })),
-          }),
-      prisma.accessAudit.createMany({
-        data: ids.map((recordVersionId) => ({
-          ...auditRowOf(action, { userId: marker!.id, recordVersionId, osUser }), // prettier-ignore
-          occurredAt: at,
-        })),
-      }),
-    ]);
+    // The base writes one `access_audit` row per mark or annulment, in the
+    // same statement (`trg_record_version_test_mark_trail`, EN-305).
+    const written = annulling
+      ? await prisma.recordVersionTestMarkAnnulment.createMany({
+          data: ids.map((recordVersionId) => ({
+            recordVersionId,
+            annulledById: marker!.id,
+            annulledAt: at,
+            reason,
+            annulledFromOsUser: osUser,
+          })),
+        })
+      : await prisma.recordVersionTestMark.createMany({
+          data: ids.map((recordVersionId) => ({
+            recordVersionId,
+            markedById: marker!.id,
+            markedAt: at,
+            reason,
+            markedFromOsUser: osUser,
+          })),
+        });
     console.log(
       annulling
         ? `Marcas anuladas: ${written.count}. Esas correcciones vuelven a contar.`

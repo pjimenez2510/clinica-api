@@ -42,7 +42,7 @@ if (
 }
 const osUser = (() => {
   try {
-    return osUserOf(process.env, userInfo().username);
+    return osUserOf(process.env, userInfo().username, process.getuid?.() ?? -1);
   } catch (error) {
     return fail((error as Error).message);
   }

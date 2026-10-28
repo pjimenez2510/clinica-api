@@ -348,6 +348,25 @@ describe('la evolución de los signos por HTTP', () => {
     expect(sent.siteAltitudeMeters).toBe(2850);
   });
 
+  it('EN-312 una atención que cambia de sede toma la altitud de la nueva; repetir la misma sede no la recalcula', async () => {
+    const patient = await createPatient(prisma);
+    await prisma.site.update({ where: { id: siteId }, data: { altitudeMeters: 2850 } }); // prettier-ignore
+    await prisma.site.update({ where: { id: otherSiteId }, data: { altitudeMeters: 4 } }); // prettier-ignore
+    const encounterId = await attendedWith(patient.id, HOUR, {
+      oxygenSaturation: 90,
+    });
+    // The site's altitude is corrected afterwards: naming the same site again
+    // is not a move, and the frozen value stays.
+    await prisma.site.update({ where: { id: siteId }, data: { altitudeMeters: 3000 } }); // prettier-ignore
+    await prisma.encounter.update({ where: { id: encounterId }, data: { siteId } }); // prettier-ignore
+    const same = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId }, select: { siteAltitudeMeters: true } }); // prettier-ignore
+    expect(same.siteAltitudeMeters).toBe(2850);
+
+    await prisma.encounter.update({ where: { id: encounterId }, data: { siteId: otherSiteId } }); // prettier-ignore
+    const moved = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId }, select: { siteAltitudeMeters: true } }); // prettier-ignore
+    expect(moved.siteAltitudeMeters).toBe(4);
+  });
+
   it('EN-312 cada toma trae la altitud de SU sede y si fue fuera de ella, no la de la atención que se mira', async () => {
     const patient = await createPatient(prisma);
     await prisma.site.update({ where: { id: siteId }, data: { altitudeMeters: 2850 } }); // prettier-ignore

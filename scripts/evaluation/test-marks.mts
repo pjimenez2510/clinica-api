@@ -135,10 +135,18 @@ function refusalOfRuns(found: readonly MarkableVersion[]): string | null {
   return null;
 }
 
-/** EN-315 (D-310 §6). Why `--anular` refuses to write, or `null`: all or nothing. */
+/**
+ * EN-315 (D-310 §6). Why `--anular` refuses to write, or `null`: all or
+ * nothing. A test was marked as a whole run (`refusalOfRuns`), and it is
+ * annulled as a whole too: annulling one step of a run leaves the other
+ * showing as a correction that matches nothing (clean-context review M2).
+ * `activeMarks` are the version ids still marked, and not annulled, of every
+ * taking the request touches.
+ */
 export function refusalToAnnul(
   requested: readonly string[],
   found: readonly MarkableVersion[],
+  activeMarks: ReadonlyMap<string, readonly string[]>,
 ): string | null {
   const byId = new Map(found.map((row) => [row.id.toLowerCase(), row]));
   const missing = requested.filter((id) => !byId.has(id));
@@ -147,6 +155,13 @@ export function refusalToAnnul(
   if (unmarked.length > 0) return `Esta versión no está marcada como prueba: ${unmarked.join(', ')}. No se anuló nada.`; // prettier-ignore
   const annulled = requested.filter((id) => byId.get(id)!.annulled);
   if (annulled.length > 0) return `La marca de esta versión ya está anulada: ${annulled.join(', ')}. No se anuló nada.`; // prettier-ignore
+  const asked = new Set(requested);
+  for (const [resourceId, marks] of activeMarks) {
+    const left = marks.filter((id) => !asked.has(id.toLowerCase()));
+    if (left.length > 0) {
+      return `La prueba de ${resourceId} se marcó entera y se anula entera: falta ${left.join(', ')}. No se anuló nada.`; // prettier-ignore
+    }
+  }
   return null;
 }
 
@@ -169,38 +184,18 @@ export function refusalOfMarker(
 
 /**
  * EN-305. The operating-system user that ran the order: the account in
- * `--por` says who answers for the mark, this says who typed it.
+ * `--por` says who answers for the mark, this says who typed it. `SUDO_USER`
+ * only when the order runs as root: otherwise it is just a variable anyone
+ * can set (clean-context review m1).
  */
 export function osUserOf(
   env: Readonly<Record<string, string | undefined>>,
   username: string,
+  uid: number,
 ): string {
-  const user = (env.SUDO_USER ?? username).trim();
+  const user = (uid === 0 && env.SUDO_USER ? env.SUDO_USER : username).trim();
   if (user === '') throw new Error('No se pudo leer el usuario del sistema que corre la orden.'); // prettier-ignore
   return user.slice(0, 64);
-}
-
-/** The two trail actions; `AuditAction` in `src/shared/audit` lists them. */
-export type TestMarkAuditAction = 'TEST_MARK' | 'TEST_MARK_ANNULLED';
-
-/** EN-305, EN-315. One `access_audit` row per version marked or annulled. */
-export function auditRowOf(
-  action: TestMarkAuditAction,
-  of: { userId: string; recordVersionId: string; osUser: string },
-): {
-  userId: string;
-  resourceType: 'record_version';
-  resourceId: string;
-  action: TestMarkAuditAction;
-  userAgent: string;
-} {
-  return {
-    userId: of.userId,
-    resourceType: 'record_version',
-    resourceId: of.recordVersionId,
-    action,
-    userAgent: `pnpm evaluacion:marcar-prueba · usuario del sistema ${of.osUser}`,
-  };
 }
 
 /**

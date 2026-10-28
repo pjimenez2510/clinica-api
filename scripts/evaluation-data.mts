@@ -181,7 +181,7 @@ try {
   // EN-316 (D-310 §5). The base this command seeds is an evaluation base: its
   // corrections of vital signs may be marked as tests.
   await accounts.evaluationDatabase.create({
-    data: { databaseName: database, declaredFromOsUser: osUserOf(process.env, userInfo().username) }, // prettier-ignore
+    data: { databaseName: database, declaredFromOsUser: osUserOf(process.env, userInfo().username, process.getuid?.() ?? -1) }, // prettier-ignore
   });
 } finally {
   await accounts.$disconnect();

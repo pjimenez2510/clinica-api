@@ -37,6 +37,11 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
+  -- An UPDATE that names the same site is not a move: the frozen value stays.
+  IF TG_OP = 'UPDATE' AND NEW."site_id" IS NOT DISTINCT FROM OLD."site_id" THEN
+    NEW."site_altitude_meters" := OLD."site_altitude_meters";
+    RETURN NEW;
+  END IF;
   SELECT s."altitude_meters" INTO NEW."site_altitude_meters"
     FROM "site" AS s
    WHERE s."id" = NEW."site_id";
@@ -44,8 +49,10 @@ BEGIN
 END;
 $$;
 
+-- Also when the attention changes site (no code does it today; review m2): a
+-- correction of the site takes the altitude of the site it now names.
 CREATE TRIGGER trg_encounter_freeze_altitude
-  BEFORE INSERT ON "encounter"
+  BEFORE INSERT OR UPDATE OF "site_id" ON "encounter"
   FOR EACH ROW EXECUTE FUNCTION encounter_freeze_altitude();
 
 CREATE OR REPLACE FUNCTION encounter_altitude_frozen()
@@ -53,7 +60,8 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW."site_altitude_meters" IS DISTINCT FROM OLD."site_altitude_meters" THEN
+  IF NEW."site_altitude_meters" IS DISTINCT FROM OLD."site_altitude_meters"
+     AND NEW."site_id" IS NOT DISTINCT FROM OLD."site_id" THEN
     RAISE EXCEPTION 'La altitud congelada de una atención no cambia (EN-312)'
       USING ERRCODE = 'check_violation',
             HINT = 'Una sede que se muda es una sede nueva: la altitud se lee de la atención.';
