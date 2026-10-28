@@ -26,6 +26,7 @@ import type {
   NoteQuery,
   NotesOfEncounterQuery,
   SignaturePlan,
+  ClassificationAtSigning,
 } from '../domain/clinical-note.repository';
 import type { AnthropometryField } from '../domain/vital-signs';
 import type { DischargeCondition, EncounterStatus } from '../domain/encounter';
@@ -79,6 +80,11 @@ const ENCOUNTER_FOR_NOTE = {
   endedAt: true,
   dischargeCondition: true,
   agendaEntryId: true,
+  // EN-313. What the attention already says, and the stamp a change of it
+  // moves (EN-215).
+  visitSequence: true,
+  careModality: true,
+  correctedAt: true,
   _count: { select: { diagnoses: true } },
   // EN-236. The principal, if any: one row at most (`encounter_diagnosis_one_primary`).
   // With its concept's use, because an asterisk or an external cause that is
@@ -356,6 +362,13 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
         decide(await requireNote(tx, query), encounter);
       }
 
+      // EN-313. Written BEFORE the discharge below, so the attention is
+      // classified when `encounter_discharge_is_classified` judges the
+      // DISCHARGED row.
+      if (plan.classification) {
+        await classify(tx, row, plan.classification, plan.signedAt);
+      }
+
       if (plan.dischargesTheEncounter) {
         /**
          * EN-130, EN-138. Conditioned on `OPEN`, so a second signature on an
@@ -535,6 +548,56 @@ async function requireEncounter(
   return row;
 }
 
+/**
+ * EN-313. Writes what the signature confirmed on the attention.
+ *
+ * Filling an empty column is the first classification and leaves no stamp:
+ * `trg_encounter_record_version` does not fire for it. Changing a value the
+ * attention already said is a correction (EN-215): the trigger archives the
+ * previous attention and refuses it unless the stamp moves, so it is stamped
+ * with the signer's account and an instant after the previous stamp.
+ */
+async function classify(
+  tx: Prisma.TransactionClient,
+  row: Prisma.EncounterGetPayload<{ select: typeof ENCOUNTER_FOR_NOTE }>,
+  classification: ClassificationAtSigning,
+  at: Date,
+): Promise<void> {
+  const changes = {
+    ...(classification.visitSequence !== undefined &&
+    classification.visitSequence !== row.visitSequence
+      ? { visitSequence: classification.visitSequence }
+      : {}),
+    ...(classification.careModality !== undefined &&
+    classification.careModality !== row.careModality
+      ? { careModality: classification.careModality }
+      : {}),
+  };
+  if (Object.keys(changes).length === 0) return;
+
+  const corrects =
+    ('visitSequence' in changes && row.visitSequence !== null) ||
+    ('careModality' in changes && row.careModality !== null);
+
+  await tx.encounter.update({
+    where: { id: row.id },
+    data: {
+      ...changes,
+      ...(corrects
+        ? {
+            correctedById: classification.byUserId,
+            // EN-210. `record_version_archive` refuses a stamp that did not
+            // move; a correction in the same millisecond moves past it.
+            correctedAt:
+              row.correctedAt && row.correctedAt >= at
+                ? new Date(row.correctedAt.getTime() + 1)
+                : at,
+          }
+        : {}),
+    },
+  });
+}
+
 /** The attention as the note policy judges it; `agendaEntryId` stays with the adapter, which moves the board. */
 function toEncounterRead(
   row: Prisma.EncounterGetPayload<{ select: typeof ENCOUNTER_FOR_NOTE }>,
@@ -545,6 +608,8 @@ function toEncounterRead(
     practitionerId: row.practitionerId,
     endedAt: row.endedAt,
     dischargeCondition: row.dischargeCondition,
+    visitSequence: row.visitSequence,
+    careModality: row.careModality,
     diagnosisCount: row._count.diagnoses,
     hasPrincipalDiagnosis: row.diagnoses.some((d) =>
       mayBePrincipal(cie10UseOf(d.concept.attributes)),

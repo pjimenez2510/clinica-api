@@ -26,6 +26,7 @@ import {
   PractitionerNotLicensedError,
   PractitionerProfileRequiredError,
   UnknownClinicalFormError,
+  VisitClassificationRequiredError,
 } from '../domain/encounter.errors';
 import type {
   AssistantActivity,
@@ -142,6 +143,10 @@ const anEncounterRead = (
   practitionerId: PRACTITIONER,
   endedAt: null,
   dischargeCondition: null,
+  // EN-313. Classified, as every attention opened before EN-313 is: the
+  // tests that are not about the classification sign without stating it.
+  visitSequence: 'FIRST_TIME',
+  careModality: 'MORBIDITY',
   diagnosisCount: 1,
   hasPrincipalDiagnosis: true,
   anthropometryPending: [],
@@ -830,6 +835,145 @@ describe('los casos de uso de la nota clínica', () => {
         requester,
       ),
     ).rejects.toBeInstanceOf(DischargeConditionRequiredError);
+  });
+
+  describe('EN-313 primera vez y modalidad se confirman al firmar el alta', () => {
+    const discharging = {
+      encounterId: ENCOUNTER,
+      noteId: 'note-1',
+      revision: 1,
+      dischargeCondition: 'ALIVE' as const,
+    };
+
+    it('EN-313 rechaza firmar el alta si faltan las dos en la atención y en la firma, nombrando los dos campos, sin firmar', async () => {
+      notes.encounter = anEncounterRead({
+        visitSequence: null,
+        careModality: null,
+      });
+
+      const refusal = await service
+        .sign(discharging, requester)
+        .catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(VisitClassificationRequiredError);
+      expect(
+        (refusal as VisitClassificationRequiredError).fieldErrors?.map(
+          (error) => error.field,
+        ),
+      ).toEqual(['visitSequence', 'careModality']);
+      expect(notes.stored.status).toBe('DRAFT');
+      expect(heard).toEqual([]);
+    });
+
+    it('EN-313 pide sólo la que falta: la atención ya dice primera vez y la firma no trae modalidad', async () => {
+      notes.encounter = anEncounterRead({
+        visitSequence: 'SUBSEQUENT',
+        careModality: null,
+      });
+
+      const refusal = await service
+        .sign(discharging, requester)
+        .catch((error: unknown) => error);
+
+      expect(
+        (refusal as VisitClassificationRequiredError).fieldErrors?.map(
+          (error) => error.field,
+        ),
+      ).toEqual(['careModality']);
+    });
+
+    it('EN-313 con las dos en la firma, firma y las escribe en la atención con quien firma', async () => {
+      notes.encounter = anEncounterRead({
+        visitSequence: null,
+        careModality: null,
+      });
+
+      await service.sign(
+        {
+          ...discharging,
+          visitSequence: 'SUBSEQUENT',
+          careModality: 'PREVENTION',
+        },
+        requester,
+      );
+
+      expect(notes.stored.status).toBe('SIGNED');
+      expect(notes.signature?.classification).toEqual({
+        visitSequence: 'SUBSEQUENT',
+        careModality: 'PREVENTION',
+        byUserId: USER,
+      });
+    });
+
+    it('EN-313 combina la atención y la firma: lo que falta en una lo pone la otra', async () => {
+      notes.encounter = anEncounterRead({
+        visitSequence: 'FIRST_TIME',
+        careModality: null,
+      });
+
+      await service.sign(
+        { ...discharging, careModality: 'MORBIDITY' },
+        requester,
+      );
+
+      expect(notes.signature?.classification).toEqual({
+        careModality: 'MORBIDITY',
+        byUserId: USER,
+      });
+    });
+
+    it('EN-313 con la atención ya clasificada (EN-215) firma sin pedir nada y no escribe la clasificación', async () => {
+      await service.sign(discharging, requester);
+
+      expect(notes.stored.status).toBe('SIGNED');
+      expect(notes.signature?.classification).toBeUndefined();
+    });
+
+    it('EN-313 la nota que no da el alta no las pide aunque la atención esté sin clasificar', async () => {
+      notes.encounter = anEncounterRead({
+        visitSequence: null,
+        careModality: null,
+      });
+      notes.stored = aNote({
+        formCode: '005',
+        content: { evolucion: 'Se retira el vendaje sin incidencias' },
+      });
+
+      await service.sign(
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1 },
+        requester,
+      );
+
+      expect(notes.stored.status).toBe('SIGNED');
+      expect(notes.signature?.dischargesTheEncounter).toBe(false);
+      expect(notes.signature?.classification).toBeUndefined();
+    });
+
+    it('EN-313 si una nota que no da el alta las trae, también se escriben: lo confirmado no se pierde', async () => {
+      notes.encounter = anEncounterRead({
+        visitSequence: null,
+        careModality: null,
+      });
+      notes.stored = aNote({
+        formCode: '005',
+        content: { evolucion: 'Se retira el vendaje sin incidencias' },
+      });
+
+      await service.sign(
+        {
+          encounterId: ENCOUNTER,
+          noteId: 'note-1',
+          revision: 1,
+          visitSequence: 'FIRST_TIME',
+        },
+        requester,
+      );
+
+      expect(notes.signature?.classification).toEqual({
+        visitSequence: 'FIRST_TIME',
+        byUserId: USER,
+      });
+    });
   });
 
   it('EN-130 no da el alta al firmar una nota de evolución', async () => {

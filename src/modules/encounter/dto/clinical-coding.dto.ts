@@ -382,8 +382,9 @@ export class CorrectEncounterCodingDto extends createZodDto(
 
 /** EN-187, EN-215. The attention's coding after the correction. */
 export const encounterCodingSchema = z.object({
-  careModality: CARE_MODALITY,
-  visitSequence: VISIT_SEQUENCE,
+  /** EN-313. `null` when the correction left the other one still unconfirmed. */
+  careModality: CARE_MODALITY.nullable(),
+  visitSequence: VISIT_SEQUENCE.nullable(),
   /** EN-012. */
   carePlace: CARE_PLACE,
   /** EN-013. */

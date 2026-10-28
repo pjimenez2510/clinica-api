@@ -274,6 +274,22 @@ describe('los casos de uso de la atención', () => {
     });
   });
 
+  it('EN-313 abre la atención sin primera vez ni modalidad, y no inventa ninguna', async () => {
+    const { careModality, visitSequence, ...unclassified } = openRequest;
+    expect([careModality, visitSequence]).toEqual(['MORBIDITY', 'FIRST_TIME']);
+    repository.stored = anEncounter({
+      careModality: null,
+      visitSequence: null,
+    });
+
+    const encounter = await service.open(unclassified, requester);
+
+    expect(repository.opened[0]?.careModality).toBeUndefined();
+    expect(repository.opened[0]?.visitSequence).toBeUndefined();
+    expect(encounter.careModality).toBeNull();
+    expect(encounter.visitSequence).toBeNull();
+  });
+
   it('EN-001 rechaza abrir una atención de un paciente sin ficha', async () => {
     repository.chart = null;
 

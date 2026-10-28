@@ -303,11 +303,12 @@ export class PrismaEncounterRepository implements EncounterRepository {
           patientId: encounter.patientId,
           agendaEntryId: encounter.agendaEntryId,
           startedAt: encounter.startedAt,
-          careModality: encounter.careModality,
+          // EN-313. Absent at the opening: confirmed at the signature.
+          careModality: encounter.careModality ?? null,
           // EN-012. `careSetting` is not written: the database derives it.
           carePlace: encounter.carePlace,
           medicoDelBarrio: encounter.medicoDelBarrio,
-          visitSequence: encounter.visitSequence,
+          visitSequence: encounter.visitSequence ?? null,
           // EN-133. The actor of the first row of the state trail, which
           // `trg_encounter_status_history_open` writes in this statement.
           openedById: encounter.openedById,

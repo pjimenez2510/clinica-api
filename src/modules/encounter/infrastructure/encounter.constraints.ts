@@ -205,6 +205,17 @@ registerConstraintMeanings({
     message: 'Indique cómo termina la atención: el paciente sale por su cuenta, se lo refiere, falleció o abandonó', // prettier-ignore
   },
   /**
+   * EN-313. A discharge without «primera vez o subsecuente» or «prevención o
+   * morbilidad». The signature refuses it first, per field, with
+   * `VisitClassificationRequiredError`; this is the sentence for any other
+   * path. The constraint names both, so the field is the first question.
+   */
+  encounter_discharge_is_classified: {
+    code: 'VISIT_CLASSIFICATION_REQUIRED',
+    field: 'visitSequence',
+    message: 'Confirme si es primera vez o subsecuente y si es prevención o morbilidad para firmar el alta', // prettier-ignore
+  },
+  /**
    * EN-147, D-A-010. Either the closer is the practitioner who gave the
    * attention, or there is a written reason.
    *

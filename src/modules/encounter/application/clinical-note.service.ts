@@ -42,6 +42,7 @@ import {
   type ClinicalNoteRepository,
   type ClinicalNoteView,
   type NoteEncounterRead,
+  type SignaturePlan,
 } from '../domain/clinical-note.repository';
 import {
   ENCOUNTER_REPOSITORY,
@@ -57,11 +58,17 @@ import {
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
   PractitionerProfileRequiredError,
+  VisitClassificationRequiredError,
+  type VisitClassificationField,
 } from '../domain/encounter.errors';
 import { assertRevision } from '../../../shared/domain/errors/record-changed.error';
 import { acceptsNewClinicalContent } from '../domain/encounter-state';
 import { assertLicensedOn } from '../domain/practitioner-licence';
-import type { DischargeCondition } from '../domain/encounter';
+import type {
+  CareModality,
+  DischargeCondition,
+  VisitSequence,
+} from '../domain/encounter';
 import type { Requester } from './encounter.service';
 import { announceEncounterChange } from './announce-encounter-change';
 
@@ -114,6 +121,16 @@ export interface SignNoteRequest {
    * outcome to declare because nothing ended.
    */
   dischargeCondition?: DischargeCondition;
+  /**
+   * EN-313 (D-306 §3, D-307 §10). «Primera vez o subsecuente» and «prevención
+   * o morbilidad», confirmed by the doctor at the signature: the attention is
+   * opened without them. Optional — they may have been confirmed before with
+   * `PATCH /encounters/:id` (EN-215) — but the note that discharges needs
+   * both, from here or from the attention. When present they are written on
+   * the attention in the signature's transaction, whatever the form.
+   */
+  visitSequence?: VisitSequence;
+  careModality?: CareModality;
 }
 
 /** EN-025. A new version over a signed one. */
@@ -383,6 +400,27 @@ export class ClinicalNoteService {
         }
 
         /**
+         * EN-313. The discharge needs «primera vez o subsecuente» and
+         * «prevención o morbilidad»: the attention's, or the ones the doctor
+         * confirms in this signature. Per field, so the screen points at the
+         * question left; `encounter_discharge_is_classified` says the same at
+         * the write. The note that does not discharge (an evolution, the
+         * interruption) does not ask.
+         */
+        if (form.dischargesTheEncounter) {
+          const missing: VisitClassificationField[] = [];
+          if ((request.visitSequence ?? encounter.visitSequence) === null) {
+            missing.push('visitSequence');
+          }
+          if ((request.careModality ?? encounter.careModality) === null) {
+            missing.push('careModality');
+          }
+          if (missing.length > 0) {
+            throw new VisitClassificationRequiredError(missing);
+          }
+        }
+
+        /**
          * EN-217 (D-132 B). The taking was saved without the anthropometry
          * the instructivo makes obligatory; the discharge is where it is
          * demanded. Interrupting signs the 002 and does not discharge, so it
@@ -434,6 +472,7 @@ export class ClinicalNoteService {
           dischargeCondition: form.dischargesTheEncounter
             ? (request.dischargeCondition ?? null)
             : null,
+          classification: this.classificationAtSigning(request, requester),
         };
       },
     );
@@ -469,6 +508,31 @@ export class ClinicalNoteService {
     }
 
     return { ...signed, template };
+  }
+
+  /**
+   * EN-313. What the body confirmed, and only that: an absent field is not
+   * written, so the attention's own value (EN-215) stands.
+   */
+  private classificationAtSigning(
+    request: SignNoteRequest,
+    requester: Requester,
+  ): SignaturePlan['classification'] {
+    if (
+      request.visitSequence === undefined &&
+      request.careModality === undefined
+    ) {
+      return undefined;
+    }
+    return {
+      ...(request.visitSequence !== undefined
+        ? { visitSequence: request.visitSequence }
+        : {}),
+      ...(request.careModality !== undefined
+        ? { careModality: request.careModality }
+        : {}),
+      byUserId: requester.userId,
+    };
   }
 
   /**

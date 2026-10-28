@@ -61,14 +61,20 @@ export interface EncounterView {
   /** EN-010, EN-126. Present exactly on the four states that ended the act. */
   endedAt: Date | null;
   status: EncounterStatus;
-  careModality: CareModality;
+  /**
+   * EN-313. `null` until the doctor confirms it — at the signature that
+   * discharges, or before with EN-215. Never `null` once DISCHARGED or
+   * COMPLETED (`encounter_discharge_is_classified`).
+   */
+  careModality: CareModality | null;
   /** Derived by the database from `carePlace`. */
   careSetting: CareSetting;
   /** EN-012. The RDACAA «lugar de atención» code. */
   carePlace: CarePlace;
   /** EN-013. The MSP «Médico del Barrio» strategy. */
   medicoDelBarrio: boolean;
-  visitSequence: VisitSequence;
+  /** EN-007, EN-313. `null` until confirmed, like `careModality`. */
+  visitSequence: VisitSequence | null;
   /**
    * EN-008. The age the patient HAD that day, written by
    * `trg_encounter_freeze_age` and never recomputed.
@@ -152,12 +158,18 @@ export interface NewEncounter {
    * by a whole day.
    */
   startedAt: Date;
-  careModality: CareModality;
+  /**
+   * EN-313 (D-306 §3, D-307 §10). Absent: nursing opens the attention and
+   * the doctor confirms it at the signature. Kept for a client that still
+   * sends it.
+   */
+  careModality?: CareModality;
   /** EN-012. Absent: the column's «1 Establecimiento de salud». */
   carePlace?: CarePlace;
   /** EN-013. Absent: outside the strategy. */
   medicoDelBarrio?: boolean;
-  visitSequence: VisitSequence;
+  /** EN-007, EN-313. Absent like `careModality`, and for the same reason. */
+  visitSequence?: VisitSequence;
   /**
    * EN-133. The account that opened it: the actor of its first state row.
    * The service always names it; only a fixture writing straight to storage

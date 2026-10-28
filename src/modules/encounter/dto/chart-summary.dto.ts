@@ -91,9 +91,10 @@ export const previousEncounterSchema = z.object({
   siteId: z.uuid(),
   startedAt: z.iso.datetime(),
   status: ENCOUNTER_STATUS,
-  careModality: CARE_MODALITY,
+  /** EN-313. `null` on an attention nobody classified (open or interrupted). */
+  careModality: CARE_MODALITY.nullable(),
   careSetting: CARE_SETTING,
-  visitSequence: VISIT_SEQUENCE,
+  visitSequence: VISIT_SEQUENCE.nullable(),
   dischargeCondition: DISCHARGE_CONDITION.nullable(),
   diagnoses: z.array(summaryDiagnosisSchema),
   /** `null` when nobody took the signs, which is itself an answer. */

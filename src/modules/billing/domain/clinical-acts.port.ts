@@ -93,8 +93,12 @@ export interface EncounterActs {
   status: string;
   /** The date of the visit itself, in Ecuador. Prices the consultation line. */
   serviceDate: ClinicalDate;
-  /** RDACAA's first-time or subsequent: recorded, and no longer priced (BI-158). */
-  visitSequence: VisitSequence;
+  /**
+   * RDACAA's first-time or subsequent: recorded, and no longer priced
+   * (BI-158). EN-313: `null` while the attention is open and the doctor has
+   * not confirmed it yet.
+   */
+  visitSequence: VisitSequence | null;
   /** BI-287. The service the appointment booked, what is charged. `null` for a walk-in. */
   serviceId: string | null;
   procedures: PerformedProcedure[];

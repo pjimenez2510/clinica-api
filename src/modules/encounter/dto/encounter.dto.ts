@@ -94,7 +94,13 @@ export const openEncounterSchema = z.object({
    * permission: the home visit and the network outage exist.
    */
   startedAt: instant('La hora de inicio de la atención'),
-  careModality: CARE_MODALITY,
+  /**
+   * EN-313 (D-306 §3, D-307 §10). NOT ASKED AT THE OPENING: nursing opens the
+   * attention to prepare the patient, and prevention or morbidity is the
+   * doctor's to confirm at the signature that discharges. Still admitted, and
+   * stored, for a client that sends it.
+   */
+  careModality: CARE_MODALITY.optional(),
   /**
    * EN-012, EN-013, D-177.3. Optional, and NOT ASKED by the screen: the
    * attention is born in «1 Establecimiento de salud» and outside the
@@ -109,8 +115,12 @@ export const openEncounterSchema = z.object({
    * a patient with twenty previous attentions coming today for a new problem
    * is FIRST_TIME — and deriving it from the history would answer the opposite
    * in the commonest case there is (instructivo, p. 11).
+   *
+   * EN-313: optional here, like `careModality`. EN-007 does not change — the
+   * system proposes (EN-185) and the doctor confirms — only WHEN it is asked:
+   * at the signature that discharges.
    */
-  visitSequence: VISIT_SEQUENCE,
+  visitSequence: VISIT_SEQUENCE.optional(),
 });
 /** Body of POST /encounters (`encounter:open`). */
 export class OpenEncounterDto extends createZodDto(openEncounterSchema) {}
@@ -306,14 +316,20 @@ export const encounterSchema = z.object({
   /** EN-126. Present exactly on the four states that ended the act. */
   endedAt: z.iso.datetime().nullable(),
   status: ENCOUNTER_STATUS,
-  careModality: CARE_MODALITY,
+  /**
+   * EN-313. `null` until the doctor confirms it (at the signature that
+   * discharges, or with `PATCH /encounters/:id`); never `null` once
+   * DISCHARGED or COMPLETED.
+   */
+  careModality: CARE_MODALITY.nullable(),
   /** Derived from `carePlace` by the database: 1 is INTRAMURAL. */
   careSetting: CARE_SETTING,
   /** EN-012. The RDACAA «lugar de atención» code. */
   carePlace: CARE_PLACE,
   /** EN-013. The MSP «Médico del Barrio» strategy. */
   medicoDelBarrio: z.boolean(),
-  visitSequence: VISIT_SEQUENCE,
+  /** EN-007, EN-313. `null` until confirmed, like `careModality`. */
+  visitSequence: VISIT_SEQUENCE.nullable(),
   /**
    * EN-008, REQ-027, REQ-160. The age the patient HAD that day, in the three
    * units the RDACAA classifies by, written once by
