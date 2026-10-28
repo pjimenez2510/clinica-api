@@ -5,6 +5,10 @@ import {
   type AllergyAbsenceReader,
 } from '../../../shared/clinical/allergy-absence.port';
 import {
+  ARRIVAL_REFERRAL_READER,
+  type ArrivalReferralReader,
+} from '../../../shared/clinical/arrival-referral.port';
+import {
   CHART_BACKGROUND_READER,
   type ChartBackgroundReader,
 } from '../../../shared/clinical/chart-background.port';
@@ -74,6 +78,7 @@ export class ChartContextService {
     @Inject(HISTORY_SUMMARY_SWITCH) private readonly summarySwitch: HistorySummarySwitch, // prettier-ignore
     @Inject(CLINICAL_HISTORY_READER) private readonly history: ClinicalHistoryReader, // prettier-ignore
     @Inject(CLINICAL_HISTORY_CLOCK) private readonly clock: () => Date,
+    @Inject(ARRIVAL_REFERRAL_READER) private readonly referrals: ArrivalReferralReader, // prettier-ignore
   ) {}
 
   /** AS-470. Everything the chart records; `sites` bound the earlier diagnoses (EN-121). */
@@ -82,13 +87,15 @@ export class ChartContextService {
     sites: 'all' | readonly string[],
   ): Promise<ChartContext> {
     const survivor = await this.chart.survivorOf(encounter.patientId);
-    const [vitals, allergies, absence, history, diagnoses, summary] = await Promise.all([
+    const [vitals, allergies, absence, history, diagnoses, summary, referral] = await Promise.all([
       this.vitals.savedFor(encounter.id),
       this.allergies.activeForSurvivorOf(encounter.patientId),
       this.absences.standingAbsenceFor(survivor),
       this.chart.activeHistory(survivor),
       this.diagnoses(encounter, sites),
       this.summarySwitch.isOnAt(encounter.siteId).then((on) => (on ? this.summaryOf(encounter, survivor) : null)), // prettier-ignore
+      // AS-536. The referral of the arrival the attention was born from.
+      this.referrals.referralOfEncounter(encounter.id),
     ]); // prettier-ignore
     return {
       // AS-537. Off, not even the key: the chart is the one of AS-470.
@@ -102,6 +109,12 @@ export class ChartContextService {
       // M2. The most recent ones: the reader gives them oldest first (M1).
       history: history.slice(-HISTORY_SENT).map(({ kind, description, relative }) => ({ kind, description, relative })), // prettier-ignore
       diagnoses,
+      // AS-536. The origin and the reason, field by field: whatever else a
+      // reader handed over —never the sheet— stays here.
+      arrivalReferral: referral && {
+        origin: referral.origin,
+        reason: referral.reason,
+      },
     };
   }
 

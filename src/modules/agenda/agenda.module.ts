@@ -1,5 +1,6 @@
 import './infrastructure/agenda.constraints';
-import { Module } from '@nestjs/common';
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
+import express from 'express';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
@@ -9,6 +10,11 @@ import { AgendaAlertsController } from './agenda-alerts.controller';
 import { AgendaController } from './agenda.controller';
 import { AgendaMetricsController } from './agenda-metrics.controller';
 import { AgendaReferenceController } from './agenda-reference.controller';
+import { ArrivalReferralController } from './arrival-referral.controller';
+import { ArrivalReferralService } from './application/arrival-referral.service';
+import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repository';
+import { MAX_REFERRAL_ATTACHMENT_BYTES } from './domain/referral-attachment';
+import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
 import { AgendaService } from './application/agenda.service';
 import { BoardService } from './application/board.service';
 import { BoardController } from './board.controller';
@@ -37,10 +43,14 @@ import { WaitlistController } from './waitlist.controller';
  * `shared/authorisation` because every module needs to know who is asking. It
  * reads `ClsService`, which is global, so providing it twice costs nothing.
  *
- * THE ACCESS AUDIT RECORDER IS FOR THE BOARD ONLY (AG-139). Nothing else this
- * module serves is clinical content and none of it is audited (AG-072,
- * SC-004); `BoardService` writes ONE row per consultation of the board —
- * never one per listed row — and is the only provider that receives it.
+ * THE ACCESS AUDIT RECORDER IS FOR THE BOARD ONLY (AG-139). Nothing else
+ * this module serves is clinical content and none of it is audited (AG-072,
+ * SC-004) except the referral of an arrival and its sheet (AG-201, AG-202):
+ * `BoardService` writes ONE row per consultation of the board —never one per
+ * listed row— through the recorder, and `ArrivalReferralService` one per
+ * read of a referral or of its sheet through ITS REPOSITORY, which throws
+ * when it cannot write it: a reason that is health data and a file that
+ * leaves are not served unrecorded (fail closed).
  */
 @Module({
   controllers: [
@@ -50,6 +60,7 @@ import { WaitlistController } from './waitlist.controller';
     AgendaReferenceController,
     BoardController,
     WaitlistController,
+    ArrivalReferralController,
   ],
   providers: [
     AgendaService,
@@ -64,15 +75,45 @@ import { WaitlistController } from './waitlist.controller';
     // E9. The board: its projections, its note and its views per role — its
     // own reasons to change (D-176), and the module's only audited reader.
     BoardService,
+    // E15. The referral of an arrival and its sheet: clinical content read
+    // with `record:read` and audited per read, fail closed (AG-201, AG-202).
+    ArrivalReferralService,
     CurrentUserService,
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: BOARD_REPOSITORY, useClass: PrismaBoardRepository },
     { provide: AGENDA_REPOSITORY, useClass: PrismaAgendaRepository },
     { provide: WAITLIST_REPOSITORY, useClass: PrismaWaitlistRepository },
     {
+      provide: ARRIVAL_REFERRAL_REPOSITORY,
+      useClass: PrismaArrivalReferralRepository,
+    },
+    {
       provide: EMERGENCY_ALERT_REPOSITORY,
       useClass: PrismaEmergencyAlertRepository,
     },
   ],
 })
-export class AgendaModule {}
+export class AgendaModule implements NestModule {
+  /**
+   * AG-202. THE SHEET'S BYTE CAP, AT THE SOCKET, on the referral's routes
+   * only: the sheet arrives as raw bytes, and Express refuses a body over
+   * 11 MB itself, with a 413, before any of it reaches this module. The
+   * domain's bound is 10 MB: a sheet between the two is answered with
+   * `REFERRAL_ATTACHMENT_INVALID` and its sentence instead of a bare 413.
+   *
+   * `type: () => true`: whatever the `Content-Type` says, the body is a
+   * Buffer and the FORMAT IS DECIDED BY THE MAGIC BYTES. The JSON routes are
+   * untouched: the JSON parser runs first for `application/json`, and on the
+   * body-less GETs this is a no-op. As `documents.module.ts` (DOC-052).
+   */
+  configure(consumer: MiddlewareConsumer): void {
+    consumer
+      .apply(
+        express.raw({
+          type: () => true,
+          limit: MAX_REFERRAL_ATTACHMENT_BYTES + 1024 * 1024,
+        }),
+      )
+      .forRoutes(ArrivalReferralController);
+  }
+}

@@ -75,6 +75,30 @@ registerConstraintMeanings({
     field: 'patientId',
     message: 'El paciente ya está en la sala de espera: búsquelo en el tablero',
   },
+  // ── La llegada referida (E15, `arrival_referral`) ───────────────────────
+  //
+  // AG-201. El esquema y el dominio ya los rechazan con su código; esto es la
+  // garantía de la base, para la escritura que no pase por ellos.
+  arrival_referral_not_after_arrival_day: {
+    code: 'REFERRAL_DATE_IN_FUTURE',
+    field: 'referral.referredOn',
+    message: 'La fecha de la referencia no puede ser posterior al día de la llegada', // prettier-ignore
+  },
+  // The same answer as the schema's for a blank origin: one code for one
+  // problem, so the screen does not branch on which layer saw it first.
+  arrival_referral_origin_not_blank: {
+    code: 'VALIDATION_FAILED',
+    field: 'referral.origin',
+    message: 'Escriba de qué establecimiento viene referido',
+  },
+  // AG-201. An appointment arrives once, so its referral is written once.
+  // Only a write that bypassed the arrival meets this; the arrival's own
+  // transaction is undone with it (the arrival is not recorded either).
+  arrival_referral_one_per_entry: {
+    code: 'ARRIVAL_REFERRAL_ALREADY_RECORDED',
+    field: 'referral',
+    message: 'Esta llegada ya tiene registrada una referencia',
+  },
   // AG-190. Sólo una cita de ventanilla es una llegada sin cita.
   agenda_entry_walk_in_is_a_counter_appointment: {
     code: 'WALK_IN_MUST_BE_COUNTER',

@@ -178,8 +178,6 @@ describe('el consentimiento 024 por HTTP', () => {
       practitionerId: doctor.practitionerId,
       patientId,
       startedAt: new Date(Date.now() - HOUR).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     });
     expect(response.status).toBe(201);
     return (response.body as { id: string }).id;

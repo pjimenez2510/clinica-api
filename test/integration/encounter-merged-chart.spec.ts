@@ -182,8 +182,6 @@ describe('EN-237 la atención de una ficha que se unificó con la consulta abier
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: new Date(Date.now() - agoMs).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
     return (response.body as { id: string }).id;
   };

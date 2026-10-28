@@ -33,12 +33,7 @@ import {
   vitalsCorrectionRefusal,
 } from '../domain/practitioner-licence';
 import type { AnthropometryField, VitalSigns } from '../domain/vital-signs';
-import {
-  DEFAULT_CARE_PLACE,
-  type CareModality,
-  type CarePlace,
-  type VisitSequence,
-} from '../domain/encounter';
+import { DEFAULT_CARE_PLACE, type CarePlace } from '../domain/encounter';
 import { announceEncounterChange } from './announce-encounter-change';
 
 /**
@@ -99,13 +94,10 @@ export interface OpenEncounterRequest {
   agendaEntryId?: string;
   /** EN-034. The real instant of the attention, never `now()`. */
   startedAt: Date;
-  careModality: CareModality;
   /** EN-012. Absent: «1 Establecimiento de salud» (D-177.3). */
   carePlace?: CarePlace;
   /** EN-013. Absent: outside the strategy. */
   medicoDelBarrio?: boolean;
-  /** EN-007. Asked for, never derived from the history. */
-  visitSequence: VisitSequence;
 }
 
 /**
@@ -202,10 +194,9 @@ export class EncounterService {
       patientId: request.patientId,
       agendaEntryId: request.agendaEntryId,
       startedAt: request.startedAt,
-      careModality: request.careModality,
+      // EN-313. Born unclassified: the signature that discharges says both.
       carePlace: request.carePlace ?? DEFAULT_CARE_PLACE,
       medicoDelBarrio: request.medicoDelBarrio ?? false,
-      visitSequence: request.visitSequence,
       openedById: requester.userId,
     });
 

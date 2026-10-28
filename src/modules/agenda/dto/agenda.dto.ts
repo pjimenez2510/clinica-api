@@ -395,20 +395,10 @@ export const transitionStatusSchema = z
       .trim()
       .max(500, 'La nota no puede superar 500 caracteres')
       .optional(),
-    /**
-     * AG-131, Ley 77 art. 9. Why coverage was not verified.
-     *
-     * OPTIONAL, AND NOTHING IN THIS SCHEMA MAKES ANY PAYMENT FIELD REQUIRED —
-     * that absence IS the requirement. Art. 9 forbids demanding a cheque, a
-     * card or any document of payment as a condition of being received and
-     * stabilised, so a body that could not be sent without one would be
-     * illegal in exactly the case that matters most.
-     */
-    coverageCheckSkippedReason: z
-      .string()
-      .trim()
-      .max(500, 'El motivo no puede superar 500 caracteres')
-      .optional(),
+    // AG-191 (D-306 §3, D-307 §11). NO COVERAGE AND NO PAYER: the payer is
+    // chosen at the cashier, and nothing of the arrival depends on payment
+    // (Ley 77 art. 9, the half of AG-131 that stands). A body that still
+    // carries `coverageCheckSkippedReason` has it stripped here.
     /** AG-193. The Manchester colour given with the arrival, if known. */
     triageLevel: z
       .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
@@ -445,9 +435,33 @@ export const transitionStatusSchema = z
 export class TransitionStatusDto extends createZodDto(transitionStatusSchema) {}
 
 /**
+ * AG-201 (D-306 §4, D-307 §8). «Viene referido»: the object present means the
+ * box was ticked, and then the establishment of origin is required. The date
+ * and the reason are optional; whether the date is after the day of the
+ * arrival is the domain's to say (`REFERRAL_DATE_IN_FUTURE`), because only it
+ * knows the instant of the arrival. The reason is health data: never logged.
+ */
+export const arrivalReferralSchema = z.object({
+  origin: z
+    .string({ error: 'Escriba de qué establecimiento viene referido' })
+    .trim()
+    .min(1, 'Escriba de qué establecimiento viene referido')
+    .max(200, 'El establecimiento no puede superar 200 caracteres'),
+  referredOn: clinicalDateField(
+    'Indique la fecha de la referencia como AAAA-MM-DD',
+  ).optional(),
+  reason: z
+    .string()
+    .trim()
+    .max(500, 'El motivo de la referencia no puede superar 500 caracteres')
+    .optional(),
+});
+
+/**
  * AG-204. The arrival of an appointment through its own route: the art. 10
- * call (required, with its own code, by the service), the coverage that is
- * never a condition, and the colour.
+ * call (required, with its own code, by the service) and the colour.
+ *
+ * AG-191: no coverage, no payer, no first visit, no hour, no room.
  */
 export const arrivalSchema = z.object({
   emergency: z.boolean().optional(),
@@ -456,14 +470,11 @@ export const arrivalSchema = z.object({
     .trim()
     .max(500, 'La nota no puede superar 500 caracteres')
     .optional(),
-  coverageCheckSkippedReason: z
-    .string()
-    .trim()
-    .max(500, 'El motivo no puede superar 500 caracteres')
-    .optional(),
   triageLevel: z
     .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
     .optional(),
+  /** AG-201. «Viene referido», with the arrival. */
+  referral: arrivalReferralSchema.optional(),
 });
 /** Body of POST /agenda/sites/:siteId/entries/:entryId/arrival. */
 export class ArrivalDto extends createZodDto(arrivalSchema) {}
@@ -493,6 +504,8 @@ export const walkInSchema = z.object({
   triageLevel: z
     .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
     .optional(),
+  /** AG-201. «Viene referido», with the arrival. */
+  referral: arrivalReferralSchema.optional(),
 });
 /** Body of POST /agenda/sites/:siteId/walk-ins. */
 export class WalkInDto extends createZodDto(walkInSchema) {}
@@ -1519,3 +1532,40 @@ export class LateArrivalMetricDto extends createZodDto(
   lateArrivalMetricSchema,
 ) {}
 export type LateArrivalMetricResponse = z.infer<typeof lateArrivalMetricSchema>;
+
+/**
+ * AG-202. The current referral sheet, without its bytes: the screen says
+ * «Ver hoja» from this and downloads it from its own route.
+ */
+export const referralAttachmentSummarySchema = z.object({
+  mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  byteSize: z.number().int(),
+  uploadedAt: z.iso.datetime(),
+});
+export class ReferralAttachmentSummaryDto extends createZodDto(
+  referralAttachmentSummarySchema,
+) {}
+export type ReferralAttachmentSummaryResponse = z.infer<
+  typeof referralAttachmentSummarySchema
+>;
+
+/**
+ * AG-201. The referral of an arrival, as `GET …/referral` serves it to whoever
+ * may read the chart: origin, date, reason, who and when, and whether there is
+ * a sheet.
+ */
+export const arrivalReferralViewSchema = z.object({
+  origin: z.string(),
+  /** `YYYY-MM-DD`, or `null` when the counter did not give it. */
+  referredOn: z.iso.date().nullable(),
+  reason: z.string().nullable(),
+  recordedAt: z.iso.datetime(),
+  recordedBy: z.object({ name: z.string() }),
+  attachment: referralAttachmentSummarySchema.nullable(),
+});
+export class ArrivalReferralViewDto extends createZodDto(
+  arrivalReferralViewSchema,
+) {}
+export type ArrivalReferralViewResponse = z.infer<
+  typeof arrivalReferralViewSchema
+>;

@@ -88,7 +88,5 @@ const encounter = await call<{ id: string }>(doctor.token, '/encounters', {
   practitionerId: where.practitionerId,
   patientId: patient.id,
   startedAt: new Date().toISOString(),
-  careModality: 'MORBIDITY',
-  visitSequence: 'FIRST_TIME',
 });
 console.log(`Atención de prueba: /atencion/${encounter.id}?seccion=nota`);

@@ -199,6 +199,9 @@ export class ClinicalNoteController {
         noteId,
         revision,
         dischargeCondition: dto.dischargeCondition,
+        // EN-313. Confirmed at the signature; written on the attention in it.
+        visitSequence: dto.visitSequence,
+        careModality: dto.careModality,
       },
       this.requester(req, 'record:sign'),
     );

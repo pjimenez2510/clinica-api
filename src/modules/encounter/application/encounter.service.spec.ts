@@ -261,8 +261,6 @@ describe('los casos de uso de la atención', () => {
     practitionerId: PRACTITIONER,
     patientId: PATIENT,
     startedAt: new Date('2026-09-14T14:00:00Z'),
-    careModality: 'MORBIDITY' as const,
-    visitSequence: 'FIRST_TIME' as const,
   };
 
   it('EN-003 abre una atención sin cita, sin obligar a crear una', () => {
@@ -272,6 +270,20 @@ describe('los casos de uso de la atención', () => {
       expect(encounter.id).toBe('encounter-1');
       expect(repository.opened[0]?.agendaEntryId).toBeUndefined();
     });
+  });
+
+  it('EN-313 abre la atención sin primera vez ni modalidad, y no inventa ninguna', async () => {
+    repository.stored = anEncounter({
+      careModality: null,
+      visitSequence: null,
+    });
+
+    const encounter = await service.open(openRequest, requester);
+
+    expect(repository.opened[0]?.careModality).toBeUndefined();
+    expect(repository.opened[0]?.visitSequence).toBeUndefined();
+    expect(encounter.careModality).toBeNull();
+    expect(encounter.visitSequence).toBeNull();
   });
 
   it('EN-001 rechaza abrir una atención de un paciente sin ficha', async () => {

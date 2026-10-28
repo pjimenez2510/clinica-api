@@ -26,6 +26,13 @@ import {
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. The note that discharges carries «primera vez o subsecuente» and
+ * «prevención o morbilidad» in its body, always: the doctor confirms them at
+ * the signature. The attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * Referrals and interconsultations through the HTTP door, with REAL SESSIONS
  * of the seeded roles (encounter H8, EN-100 to EN-107, EN-243): what is
  * issued, the 053 or 007 it writes in the same transaction, the «referred»
@@ -183,8 +190,6 @@ describe('la referencia y la interconsulta por HTTP, con sesiones reales (EN-100
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: new Date(Date.now() - 3_600_000).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
     return (response.body as { id: string }).id;
   }
@@ -415,14 +420,14 @@ describe('la referencia y la interconsulta por HTTP, con sesiones reales (EN-100
       const encounterId = await openEncounter();
       const noteId = await readyToSign(encounterId);
 
-      const refused = await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'REFERRED' }).expect(422); // prettier-ignore
+      const refused = await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'REFERRED', ...CONFIRMED }).expect(422); // prettier-ignore
       expect((refused.body as Problem).code).toBe(
         'REFERRAL_REQUIRED_ON_DISCHARGE',
       );
       expect((refused.body as Problem).errors?.[0]?.field).toBe('dischargeCondition'); // prettier-ignore
 
       const issued = await issue(encounterId);
-      await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'REFERRED' }).expect(200); // prettier-ignore
+      await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'REFERRED', ...CONFIRMED }).expect(200); // prettier-ignore
 
       const last = await send('post', `/encounters/${encounterId}/referrals/${issued.id}/cancel`, doctorToken, { reason: 'Error' }).expect(422); // prettier-ignore
       expect((last.body as Problem).code).toBe(

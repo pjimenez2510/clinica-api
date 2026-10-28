@@ -92,7 +92,6 @@ print(f"  Paciente SIN CITA: {pat.get('displayName') or pat.get('lastName')}  ·
 st,enc=call('POST','/encounters',{
   "siteId":site['id'],"patientId":pat['id'],
   "practitionerId":prac,
-  "careModality":"MORBIDITY","visitSequence":"FIRST_TIME",
   "startedAt":datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00","Z")})
 show("1. abrir la atención (encounter:open)",st,enc,('id','status'))
 if st not in (200,201): raise SystemExit
@@ -176,7 +175,7 @@ else:
     print("  (sin exámenes o sin tarifario: orden omitida)")
 
 if isinstance(note,dict) and note.get('id'):
-    st,d=call('POST',f"/encounters/{eid}/notes/{note['id']}/sign",{"dischargeCondition":"ALIVE"},revision=note.get('revision'))
+    st,d=call('POST',f"/encounters/{eid}/notes/{note['id']}/sign",{"dischargeCondition":"ALIVE","visitSequence":"FIRST_TIME","careModality":"MORBIDITY"},revision=note.get('revision'))
     show("9. firmar la nota (el 002 da el alta)",st,d,('status',))
     st,d=call('PATCH',f"/encounters/{eid}/notes/{note['id']}",{"content":{"motivoConsulta":"otra cosa"}},revision=(d or {}).get('revision') if isinstance(d,dict) else None)
     show("10. editar la nota firmada",st,d,expect_refusal=True)

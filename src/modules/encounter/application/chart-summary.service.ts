@@ -346,9 +346,37 @@ export class ChartSummaryService {
     );
     // Out of scope, or no such appointment: nothing to propose and nothing
     // disclosed. Opening the attention refuses it on its own (EN-004).
-    if (appointment?.specialtyId == null) {
+    if (appointment == null) {
       return {
         proposed: null,
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      };
+    }
+
+    /**
+     * EN-185, EN-313 (D-307 §10). No specialty — a walk-in, or a service with
+     * none — means every earlier attention MAY be of the same service, so
+     * «primera vez» is certain only when there is none at all, at any site.
+     * Then it is proposed; otherwise nothing, and no earlier one is named.
+     */
+    if (appointment.specialtyId == null) {
+      const anywhere = await this.summaries.anyAttentionPossiblyInService({
+        patientId: appointment.patientId,
+        specialtyId: null,
+        agendaEntryId,
+      });
+      await this.audit.record({
+        userId: requester.userId,
+        resourceType: RESOURCE_TYPE,
+        resourceId: appointment.patientId,
+        action: 'READ',
+        ip: requester.ip,
+        userAgent: requester.userAgent,
+      });
+      return {
+        proposed: anywhere ? null : 'FIRST_TIME',
         specialtyKnown: false,
         last: null,
         elsewhere: false,

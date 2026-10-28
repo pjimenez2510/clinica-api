@@ -36,19 +36,19 @@ no está bloqueado por los catálogos.
 
 ## Vocabulario
 
-| Término              | Significado exacto en este módulo                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| **Cupo** (_slot_)    | Intervalo derivado de una `PractitionerScheduleRule`; no existe como fila                   |
-| **Ocupa calendario** | `blocks_calendar = true AND released_at IS NULL`. Es el predicado de los dos `EXCLUDE`      |
-| **Sobrecupo**        | Cita creada con `blocks_calendar = false`: rompe la regla a propósito y deja constancia     |
-| **Liberado**         | `released_at IS NOT NULL`. El cupo vuelve a estar disponible aunque la fila siga existiendo |
-| **Bloqueo**          | `kind = BLOCK`: ausencia, quirófano, reunión. Sin paciente                                  |
-| **Fecha clínica**    | La fecha resuelta en `America/Guayaquil`, nunca en el huso de la sesión                     |
-| **Estado de la cita** | El estado administrativo del compromiso: `BOOKED` … `FULFILLED`. Es de la CITA, no del paciente |
-| **Estado del paciente** | Dónde está la persona dentro de la visita: `ARRIVED` … `DEPARTED`. Separado del anterior, §5 bis |
-| **Retraso de llegada** | `checked_in_at − starts_at` en minutos. Es un número calculado, nunca un estado (AG-118) |
-| **Calificación de emergencia** | La constancia de que la llegada se calificó, Ley 77 art. 10. **No es una escala de gravedad** |
-| **Proyección**       | Qué campos del tablero se sirven: `STAFF` o `PUBLIC`. Son dos rutas, no un interruptor      |
+| Término                        | Significado exacto en este módulo                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| **Cupo** (_slot_)              | Intervalo derivado de una `PractitionerScheduleRule`; no existe como fila                        |
+| **Ocupa calendario**           | `blocks_calendar = true AND released_at IS NULL`. Es el predicado de los dos `EXCLUDE`           |
+| **Sobrecupo**                  | Cita creada con `blocks_calendar = false`: rompe la regla a propósito y deja constancia          |
+| **Liberado**                   | `released_at IS NOT NULL`. El cupo vuelve a estar disponible aunque la fila siga existiendo      |
+| **Bloqueo**                    | `kind = BLOCK`: ausencia, quirófano, reunión. Sin paciente                                       |
+| **Fecha clínica**              | La fecha resuelta en `America/Guayaquil`, nunca en el huso de la sesión                          |
+| **Estado de la cita**          | El estado administrativo del compromiso: `BOOKED` … `FULFILLED`. Es de la CITA, no del paciente  |
+| **Estado del paciente**        | Dónde está la persona dentro de la visita: `ARRIVED` … `DEPARTED`. Separado del anterior, §5 bis |
+| **Retraso de llegada**         | `checked_in_at − starts_at` en minutos. Es un número calculado, nunca un estado (AG-118)         |
+| **Calificación de emergencia** | La constancia de que la llegada se calificó, Ley 77 art. 10. **No es una escala de gravedad**    |
+| **Proyección**                 | Qué campos del tablero se sirven: `STAFF` o `PUBLIC`. Son dos rutas, no un interruptor           |
 
 ---
 
@@ -563,6 +563,20 @@ el tablero la sirve primero.
 **Solo servidor:** AG-199.
 **Solo interfaz:** AG-197, AG-198, AG-206.
 
+### E15 — La llegada sin cobertura y con su referencia _(P1, 28-10-2026)_
+
+D-306 §3–§4 con D-307 §8 y §11: la llegada, con cita o sin ella, ya no pide
+cobertura, y admite «Viene referido» con el establecimiento de origen y,
+opcional, la fecha, el motivo y la hoja de referencia en PDF o imagen.
+
+**Prueba independiente:** como recepción, registrar la llegada sin cita de un
+paciente referido de «Centro de Salud Tipo C» con su hoja en PDF y otra con un
+archivo de texto renombrado a `.pdf`: la primera queda con su hoja y la
+segunda queda registrada sin ella, con `REFERRAL_ATTACHMENT_INVALID`;
+comprobar contra la base el origen, quién y cuándo, y la fila de bitácora al
+abrir la hoja.
+**Cubre:** AG-191, AG-201, AG-202.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -664,7 +678,7 @@ es falsa, hay requisitos que cambian.
   sede, el sistema NO DEBERÁ ofrecer ningún cupo que se solape con una entrada
   del mismo profesional que ocupa calendario **en cualquier sede**, con el mismo
   predicado que `agenda_entry_no_practitioner_overlap` (`released_at IS NULL AND
-  blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
+blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   cupos NO DEBERÁ incluir las entradas de otras sedes.
   > **Añadido el 30-09-2026 (`fix/agenda-otra-sede`).** AG-003 decía «menos las
   > entradas que ocupan calendario» y la consulta lo leía como «de esta sede»,
@@ -931,7 +945,7 @@ es falsa, hay requisitos que cambian.
   > `20260813025017_organization_establishment_and_emission_points`, firmada en
   > su propio comentario como `OR-021 / AG-105`: la clave foránea compuesta
   > `agenda_entry_room_in_site` sobre `(room_id, site_id) → site_room (id,
-  > site_id)`, apoyada en el `site_room_id_site_unique` que PostgreSQL exige
+site_id)`, apoyada en el `site_room_id_site_unique` que PostgreSQL exige
   > como destino. Con `room_id` anulable, `MATCH SIMPLE` deja pasar la fila sin
   > consultorio —un bloqueo de agenda no ocupa sala—, y en cuanto hay valor el
   > par entero tiene que existir. La comprobación del servicio se queda para dar
@@ -1073,7 +1087,7 @@ es falsa, hay requisitos que cambian.
   reglas de solapamiento que a una cita.
   > **Ya lo garantizaba la base, y por eso no se escribió regla nueva.** El
   > predicado de los tres `EXCLUDE USING gist` es `released_at IS NULL AND
-  > blocks_calendar` —no menciona `kind`—, así que un bloqueo que ocupa
+blocks_calendar` —no menciona `kind`—, así que un bloqueo que ocupa
   > calendario compite exactamente igual que una cita desde
   > `20260806022956_clinical_core_constraints`. Lo que E4 añadió fue la RUTA que
   > crea el bloqueo y la traducción del rechazo; reimplementar el solapamiento
@@ -1134,6 +1148,7 @@ es falsa, hay requisitos que cambian.
 - **AG-103** — SI el autorizador del sobrecupo es el mismo usuario que reserva,
   ENTONCES el sistema DEBERÁ rechazar la reserva con `SELF_AUTHORISATION_DENIED`,
   salvo que ese usuario tenga el permiso `agenda:overbook:self`.
+
   > D-005, 12-08-2026. La separación de personas **es** el control: un campo de
   > autorización que se rellena solo no autoriza nada. La excepción por permiso
   > existe para el caso real que la separación no cubre —un médico de guardia a
@@ -1144,6 +1159,7 @@ es falsa, hay requisitos que cambian.
 - **AG-113** — CUANDO recepción esté reservando y el paciente no exista todavía,
   el sistema DEBERÁ permitir crearlo sin abandonar la reserva, y DEBERÁ
   continuar la reserva con la ficha recién creada.
+
   > Pedido por el usuario el 14-08-2026, y es la mitad que faltaba para que la
   > agenda sirva en el mostrador: el paciente nuevo es el caso NORMAL en una
   > clínica que crece, no la excepción. Obligar a cerrar la reserva, irse a
@@ -1272,14 +1288,14 @@ es falsa, hay requisitos que cambian.
 
 Transiciones admitidas. Cualquier par no listado se rechaza.
 
-| Desde         | Hacia                                                                     |
-| ------------- | ------------------------------------------------------------------------- |
-| `BOOKED`      | `CONFIRMED`, `CHECKED_IN`, `CANCELLED`, `NO_SHOW`, `ENTERED_IN_ERROR`     |
-| `CONFIRMED`   | `CHECKED_IN`, `CANCELLED`, `NO_SHOW`, `ENTERED_IN_ERROR`                  |
-| `CHECKED_IN`  | `IN_PROGRESS`, `CANCELLED`, `LEFT_WITHOUT_BEING_SEEN`                     |
-| `IN_PROGRESS` | `FULFILLED`                                                               |
-| `FULFILLED`, `CANCELLED`, `NO_SHOW`, `LEFT_WITHOUT_BEING_SEEN`, `ENTERED_IN_ERROR` | _(terminal)_ |
-| `BLOCKED`     | `CANCELLED` _(solo por AG-114, y solo `kind = BLOCK`)_                    |
+| Desde                                                                              | Hacia                                                                 |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `BOOKED`                                                                           | `CONFIRMED`, `CHECKED_IN`, `CANCELLED`, `NO_SHOW`, `ENTERED_IN_ERROR` |
+| `CONFIRMED`                                                                        | `CHECKED_IN`, `CANCELLED`, `NO_SHOW`, `ENTERED_IN_ERROR`              |
+| `CHECKED_IN`                                                                       | `IN_PROGRESS`, `CANCELLED`, `LEFT_WITHOUT_BEING_SEEN`                 |
+| `IN_PROGRESS`                                                                      | `FULFILLED`                                                           |
+| `FULFILLED`, `CANCELLED`, `NO_SHOW`, `LEFT_WITHOUT_BEING_SEEN`, `ENTERED_IN_ERROR` | _(terminal)_                                                          |
+| `BLOCKED`                                                                          | `CANCELLED` _(solo por AG-114, y solo `kind = BLOCK`)_                |
 
 > **`CHECKED_IN → NO_SHOW` sale de la tabla con E8, y es el cambio entero.**
 > Marcar «no vino» a quien está de pie en la sala de espera no es un atajo: es
@@ -1352,6 +1368,7 @@ convertiría la ruta en un oráculo de identificadores (AG-071).
   > no con una migración de agenda.
 - **AG-046** — El estado `BLOCKED` DEBERÁ ser válido únicamente para entradas de
   tipo `BLOCK`.
+
   > Garantía de la base desde `20260812125924_agenda_guarantees`:
   > `agenda_entry_kind_status_coherence`. Antes, `agenda_entry_patient_coherence`
   > ataba `kind` con `patient_id` pero nada ataba `kind` con `status`, y la base
@@ -1537,6 +1554,7 @@ convertiría la ruta en un oráculo de identificadores (AG-071).
   la cita quién la admitió fuera del umbral y en qué instante, y la pantalla
   DEBERÁ mostrarlo en el detalle de la cita. DONDE la llegada esté calificada
   como situación de emergencia (AG-128), el umbral NO DEBERÁ aplicarse.
+
   > **Construido el 07-10-2026 (`feat/f02-desenlaces-llegada`), con D-170.2
   > abierta.** Desde AG-146 el paso a «en atención» lo da abrir la nota, y la
   > nota la abre el médico con el paciente delante. **La nota no se rechaza**:
@@ -1666,6 +1684,7 @@ convertiría la ruta en un oráculo de identificadores (AG-071).
   atención viva (`attention`: `null` o el `EncounterStatus`), y la pantalla
   DEBERÁ mostrar «Interrumpida» en una cita atendida cuya atención está
   `DISCONTINUED`.
+
   > Es el dato que AG-045 esperaba desde el 15-08-2026 para dejar de ofrecer
   > lo que el servidor rechaza. Solo el estado: el identificador de la atención
   > no viaja con la cita, porque quien ve la agenda puede no tener
@@ -1708,14 +1727,14 @@ valores (`arrived`, `receiving-care`, `on-leave`, `departed`) son los mismos que
 el flujo ecuatoriano necesita, más los dos que la preparación del A.M. 00115-2021
 añade.
 
-| Estado           | Qué afirma                                              | Lo deriva                        |
-| ---------------- | ------------------------------------------------------- | -------------------------------- |
-| `ARRIVED`        | Está aquí, todavía no lo ha tomado nadie                | Recepción, a mano                |
-| `IN_PREPARATION` | Enfermería lo tiene en preconsulta                      | Se abre la toma de signos        |
-| `READY`          | Terminó la preparación, espera al médico                | Se guardan los signos            |
-| `RECEIVING_CARE` | La atención está en curso, esperas incluidas            | Se abre la nota clínica          |
-| `ON_LEAVE`       | Salió del establecimiento con la atención abierta       | Se registra la salida temporal   |
-| `DEPARTED`       | Terminó su paso por la clínica                          | Se cierra la cuenta              |
+| Estado           | Qué afirma                                        | Lo deriva                      |
+| ---------------- | ------------------------------------------------- | ------------------------------ |
+| `ARRIVED`        | Está aquí, todavía no lo ha tomado nadie          | Recepción, a mano              |
+| `IN_PREPARATION` | Enfermería lo tiene en preconsulta                | Se abre la toma de signos      |
+| `READY`          | Terminó la preparación, espera al médico          | Se guardan los signos          |
+| `RECEIVING_CARE` | La atención está en curso, esperas incluidas      | Se abre la nota clínica        |
+| `ON_LEAVE`       | Salió del establecimiento con la atención abierta | Se registra la salida temporal |
+| `DEPARTED`       | Terminó su paso por la clínica                    | Se cierra la cuenta            |
 
 - **AG-121** — El sistema DEBERÁ mantener el estado del paciente separado del
   estado de la cita, con los valores `ARRIVED`, `IN_PREPARATION`, `READY`,
@@ -1765,7 +1784,7 @@ añade.
   paciente en `RECEIVING_CARE` durante las esperas entre pasos, y NO DEBERÁ
   introducir para ellas ningún estado de espera propio.
   > **Es la definición textual de FHIR R5 y conviene respetarla**:
-  > `receiving-care` incluye *«periods of waiting between care»*. Esperar entre
+  > `receiving-care` incluye _«periods of waiting between care»_. Esperar entre
   > un paso y el siguiente **es parte de la atención**, no un limbo entre dos
   > atenciones. Un estado «esperando resultado» o «esperando al médico otra vez»
   > partiría el tiempo de una misma visita en trozos, y entonces el tiempo en el
@@ -1862,8 +1881,8 @@ añade.
 
 **Esto no es opcional, no depende de que la clínica tenga urgencias y no es una
 elección de diseño.** La **Ley de Derechos y Amparo del Paciente (Ley 77**, R.O.
-Sup. 626 de 3-II-1995) obliga en su **art. 10**: *«El estado de emergencia del
-paciente será calificado por el centro de salud al momento de su arribo»*. Su
+Sup. 626 de 3-II-1995) obliga en su **art. 10**: _«El estado de emergencia del
+paciente será calificado por el centro de salud al momento de su arribo»_. Su
 **art. 1** enumera expresamente a las **clínicas** entre los establecimientos
 alcanzados, y su **art. 13** lo respalda con **prisión de 12 a 18 meses — de 4 a
 6 años si el paciente desatendido fallece** (D-A-002).
@@ -1986,6 +2005,12 @@ reclame, esa fila es la diferencia entre un incidente y una imputación penal.
   > `agenda_entry.coverage_check_skipped_reason`, y su propio comentario cita el
   > art. 9. Lo que falta no es columna: es que las dos capas dejen de exigir el
   > dato, que es donde el requisito se incumple de verdad.
+  >
+  > **Enmendado el 28-10-2026 (D-306 §3, D-307 §11, AG-191).** La llegada ya
+  > no pregunta la cobertura ni su motivo de omisión: el pagador se elige en
+  > el cobro. Lo que sigue en pie es la segunda mitad —NO DEBERÁ condicionar
+  > la llegada, la calificación ni el paso a `IN_PROGRESS` al pago—, que
+  > ahora se cumple porque no hay nada que preguntar.
 - **AG-132** — CUANDO se corrija la calificación de emergencia ya registrada,
   el sistema DEBERÁ guardar la calificación anterior en `record_version`, con
   quién y cuándo, y NO DEBERÁ admitir que se borre ni que se corrija sin ese
@@ -2370,6 +2395,14 @@ decide un agente, en D-307.
   > médico chocaría con el `EXCLUDE`; como sobrecupo, pediría una autorización
   > que recepción no puede dar con la sala llena. `agenda_entry_overbooking_coherence`
   > lo garantiza en la base.
+- **AG-191** — El registro de la llegada, con cita o sin ella, NO DEBERÁ pedir
+  ni admitir pagador, cobertura, primera vez o subsecuente, hora ni
+  consultorio.
+  > **Retira de la llegada «cobertura verificada» (AG-131):** el pagador se
+  > elige en el cobro (D-306 §3, D-307 §11). La mitad legal de AG-131 —nada de
+  > la llegada depende del pago, Ley 77 art. 9— sigue y ahora es más fuerte.
+  > `coverage_check_skipped_reason` se queda en la base para lo ya guardado;
+  > el servidor ya no lo admite en las rutas de la llegada.
 - **AG-192** — CUANDO se vaya a registrar una llegada sin cita y a esa hora un
   solo profesional tenga horario en la sede, el sistema DEBERÁ proponerlo; y
   MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
@@ -2433,6 +2466,34 @@ decide un agente, en D-307.
   > no vuelve a avisar.
 - **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
   color ni ningún dato que lo deduzca, salvo el orden.
+- **AG-201** — El sistema DEBERÁ admitir en la llegada, con cita o sin ella,
+  «Viene referido» con el establecimiento de origen —obligatorio si se
+  marca— y, opcional, la fecha y el motivo de la referencia, con quién y
+  cuándo lo registró.
+  > D-306 §4, D-307 §8. El origen es texto libre, sin catálogo de
+  > establecimientos; la fecha no puede ser posterior al día clínico de la
+  > llegada (`America/Guayaquil`). Se lee —origen, fecha, motivo y si hay
+  > hoja— con el permiso de leer la historia (`record:read`) y su fila de
+  > bitácora, como la atención: el motivo es dato de salud.
+- **AG-202** — CUANDO se adjunte la hoja de referencia, el sistema DEBERÁ
+  admitir un solo archivo PDF, JPEG o PNG de hasta 10 MB, reconocido por su
+  contenido y no por su nombre, y SI no lo es, ENTONCES DEBERÁ rechazar sólo
+  el adjunto con `REFERRAL_ATTACHMENT_INVALID`, sin perder la llegada.
+  > En la base, como las imágenes de los documentos (D-A-015): la clínica no
+  > tiene almacén de objetos en uso y uno nuevo es infraestructura (D-307 §8).
+  > Se sirve sólo a quien puede leer la historia, con su fila de bitácora,
+  > como descarga (`Content-Disposition: attachment`) y nunca para que el
+  > navegador la interprete. Se sube en una petición aparte, después de la
+  > llegada: por eso un adjunto malo no la deshace. Subir otra hoja la
+  > sustituye y la anterior queda guardada (sólo inserción), como las
+  > imágenes de DOC-058. Reconocerla por su contenido es por su firma de
+  > bytes: PNG, los ocho del inicio; JPEG, `FF D8 FF` al inicio y nada al
+  > final (la «foto en movimiento» del teléfono añade su video tras el fin de
+  > la imagen); PDF, la cabecera con su versión (`%PDF-1.x`, `%PDF-2.0`)
+  > entera en los primeros 1024 bytes, como la buscan los lectores de PDF, y
+  > sin ningún `<` antes de ella: una página HTML que nombra `%PDF-1.4` en
+  > su cuerpo es marcado, no un PDF (enmienda del 28-10-2026; antes bastaba
+  > `%PDF-` en cualquier punto del primer KB).
 - **AG-204** — El sistema DEBERÁ admitir el registro de una llegada —con cita,
   sin cita y en emergencia— y la corrección de su calificación de emergencia
   (AG-132) a quien tenga `agenda:arrival` o `agenda:write` en la sede, y
@@ -2476,6 +2537,7 @@ decide un agente, en D-307.
   > marca (91 % a nivel del mar, 84 % en altura); por debajo de ese corte
   > menos 5 (86 y 79) queda el ≤ 85 % de la lista pediátrica del ISSFA a nivel
   > del mar, que es el ejemplo de la decisión, y ≤ 78 % en altura.
+
 ## 6. Reprogramación
 
 - **AG-050** — CUANDO se reprograme una cita, el sistema DEBERÁ mover **la
@@ -2521,6 +2583,7 @@ decide un agente, en D-307.
 - **AG-052** — SI la cita no puede moverse al intervalo pedido (cupo ocupado,
   paciente con otra cita solapada, ventana de la sede, fuera del horario),
   ENTONCES el sistema DEBERÁ rechazarlo y la cita DEBERÁ quedar como estaba.
+
   > **Enmendado el 06-10-2026 (D-126, D-127, `fix/menos-preguntas-agenda`).** Decía «SI la cita nueva
   > no puede crearse, ENTONCES NO DEBERÁ liberar el cupo original». Con un
   > solo `UPDATE` la propiedad es la de la sentencia: o se mueve entera o no se
@@ -2784,6 +2847,7 @@ decide un agente, en D-307.
   > ciento diría «no faltó nadie» un día que la clínica no abrió.
 - **AG-081** — El cálculo de inasistencia DEBERÁ excluir las citas anuladas y
   DEBERÁ contar solo las que alcanzaron su hora de inicio.
+
   > **El denominador es literalmente eso y ni un filtro más:** las citas
   > (`kind = APPOINTMENT`) cuyo `starts_at` cae en el rango y ya pasó, salvo las
   > `CANCELLED`. El numerador son las `NO_SHOW`. «Ya pasó» se implementa
@@ -3011,13 +3075,13 @@ decide que el valor es configurable.
 Esto no es una limitación técnica: es lo que hace que el sistema sea seguro.
 Convertirlo en configuración sería regalar la garantía.
 
-| No configurable                                            | Por qué                                                                                                                                                                                                                                                             |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **El no solapamiento de profesional y de consultorio**     | Vive en dos `EXCLUDE USING gist` de PostgreSQL. Un interruptor «permitir solapes» exigiría eliminar el constraint, y entonces deja de existir para todos. La vía documentada para saltárselo es el sobrecupo, que sí es un parámetro y **deja constancia por cita** |
-| **La coherencia paciente/bloqueo y `ends_at > starts_at`** | `CHECK` de la base. No hay clínica que necesite una cita que termina antes de empezar                                                                                                                                                                               |
-| **La inmutabilidad del historial de estados**              | Es la respuesta a «¿por qué salió anulada esta cita?». Un parámetro que la desactive convierte la bitácora en decorado. Vive en dos disparadores de PostgreSQL (`UPDATE`/`DELETE` y `TRUNCATE`) y en el `RESTRICT` de la clave foránea, no en la costumbre del módulo — D-022, ver AG-005                                                                                                                                              |
-| **La zona horaria `America/Guayaquil`**                    | Parametrizarla parece flexible y es una trampa: el sistema es de una sola clínica ecuatoriana, y un huso mal configurado cambia `age_days` de un neonato, que es como el RDACAA lo clasifica. Se revisará si algún día hay sedes fuera del país                     |
-| **Que toda ruta declare permiso**                          | Cerrado por defecto no admite excepción configurable, o no está cerrado                                                                                                                                                                                             |
+| No configurable                                            | Por qué                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **El no solapamiento de profesional y de consultorio**     | Vive en dos `EXCLUDE USING gist` de PostgreSQL. Un interruptor «permitir solapes» exigiría eliminar el constraint, y entonces deja de existir para todos. La vía documentada para saltárselo es el sobrecupo, que sí es un parámetro y **deja constancia por cita**                       |
+| **La coherencia paciente/bloqueo y `ends_at > starts_at`** | `CHECK` de la base. No hay clínica que necesite una cita que termina antes de empezar                                                                                                                                                                                                     |
+| **La inmutabilidad del historial de estados**              | Es la respuesta a «¿por qué salió anulada esta cita?». Un parámetro que la desactive convierte la bitácora en decorado. Vive en dos disparadores de PostgreSQL (`UPDATE`/`DELETE` y `TRUNCATE`) y en el `RESTRICT` de la clave foránea, no en la costumbre del módulo — D-022, ver AG-005 |
+| **La zona horaria `America/Guayaquil`**                    | Parametrizarla parece flexible y es una trampa: el sistema es de una sola clínica ecuatoriana, y un huso mal configurado cambia `age_days` de un neonato, que es como el RDACAA lo clasifica. Se revisará si algún día hay sedes fuera del país                                           |
+| **Que toda ruta declare permiso**                          | Cerrado por defecto no admite excepción configurable, o no está cerrado                                                                                                                                                                                                                   |
 
 > **Esquema resuelto el 13-08-2026.** `holiday` y `site_parameter` existen
 > desde la migración `20260813040610_configuration_holidays_and_site_parameters`
@@ -3244,51 +3308,55 @@ Convertirlo en configuración sería regalar la garantía.
 
 Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 
-| Código                                 | Estado | Requisito      |
-| -------------------------------------- | ------ | -------------- |
-| `INVALID_AGENDA_TRANSITION`            | 409    | AG-040         |
-| `OUTSIDE_SCHEDULE_RULE`                | 422    | AG-028         |
-| `AGENDA_ENTRY_HAS_ENCOUNTER`           | 409    | AG-045, AG-148 |
-| `ATTENTION_STILL_IN_PROGRESS`          | 409    | AG-153         |
-| `OVERBOOKING_PRACTITIONER_UNAVAILABLE` | 409    | AG-151         |
-| `BLOCK_OVERLAPS_APPOINTMENTS`          | 409    | AG-038, AG-152, AG-164 |
-| `AGENDA_ENTRY_NOT_EDITABLE`            | 409    | AG-162         |
-| `NO_SHOW_UNDO_EXPIRED`                 | 409    | AG-163         |
-| `APPOINTMENT_FROM_WAITLIST`            | 409    | AG-063, AG-162 |
-| `WAITLIST_NO_CONTACT_ATTEMPT`          | 409    | AG-064         |
-| `BOARD_NOTE_NEEDS_A_PATIENT`           | 409    | AG-176         |
-| `BOARD_NOTE_NOT_TODAY`                 | 409    | AG-184         |
-| `BOARD_VIEW_ROLE_NOT_FOUND`            | 404    | AG-138         |
-| `WAITLIST_CONTACT_OF_ANOTHER`          | 403    | AG-064         |
-| `WAITLIST_CONTACT_CHANGED`             | 409    | AG-064         |
-| `BOOKING_IN_THE_PAST`                  | 422    | AG-031         |
-| `BOOKING_TOO_SOON`                     | 422    | AG-032         |
-| `BOOKING_TOO_FAR`                      | 422    | AG-033         |
-| `INVALID_BOOKING_CHANNEL`              | 422    | AG-034         |
-| `INVALID_SLOT_DURATION`                | 422    | AG-012         |
-| `OVERBOOKING_NOT_ALLOWED`              | 422    | AG-039         |
-| `OVERBOOKING_LIMIT_REACHED`            | 409    | AG-100         |
-| `OVERBOOKING_NOT_AUTHORISED`           | 403    | AG-101         |
-| `SELF_AUTHORISATION_DENIED`            | 403    | AG-103         |
-| `SLOT_NOT_ALIGNED`                     | 422    | AG-104         |
-| `ROOM_NOT_IN_SITE`                     | 422    | AG-105         |
-| `BOOKING_RETRY_EXHAUSTED`              | 503    | AG-026         |
-| `NO_SHOW_BEFORE_START`                 | 422    | AG-043         |
-| `AGENDA_ENTRY_NOT_FOUND`               | 404    | AG-071         |
-| `ARRIVAL_NOT_ON_APPOINTMENT_DAY`       | 409    | AG-173         |
-| `EMERGENCY_CORRECTION_NEEDS_CLINICAL_PERMISSION` | 403 | AG-174 |
-| `EMERGENCY_ALERT_NOT_FOUND`            | 404    | AG-175         |
-| `ACCESS_CONTEXT_NOT_FOUND`             | 404    | AG-073         |
-| `WAITLIST_ENTRY_NOT_FOUND`             | 404    | AG-071         |
-| `WAITLIST_ENTRY_CLOSED`                | 409    | AG-067         |
-| `WAITLIST_ACCEPTANCE_REQUIRED`         | 422    | AG-064         |
-| `WAITLIST_PATIENT_MISMATCH`            | 422    | AG-063         |
-| `WAITLIST_SLOT_ALREADY_CLAIMED`        | 409    | AG-063         |
-| `SLOT_NOT_RELEASED`                    | 422    | AG-061         |
-| `RELEASED_SLOT_IN_THE_PAST`            | 422    | AG-061         |
-| `LATE_ARRIVAL_NOT_AUTHORISED`          | 403    | AG-120         |
-| `EMERGENCY_QUALIFICATION_REQUIRED`     | 422    | AG-128         |
-| `COVERAGE_SKIP_REASON_REQUIRED`        | 422    | AG-131         |
+| Código                                           | Estado | Requisito              |
+| ------------------------------------------------ | ------ | ---------------------- |
+| `INVALID_AGENDA_TRANSITION`                      | 409    | AG-040                 |
+| `OUTSIDE_SCHEDULE_RULE`                          | 422    | AG-028                 |
+| `AGENDA_ENTRY_HAS_ENCOUNTER`                     | 409    | AG-045, AG-148         |
+| `ATTENTION_STILL_IN_PROGRESS`                    | 409    | AG-153                 |
+| `OVERBOOKING_PRACTITIONER_UNAVAILABLE`           | 409    | AG-151                 |
+| `BLOCK_OVERLAPS_APPOINTMENTS`                    | 409    | AG-038, AG-152, AG-164 |
+| `AGENDA_ENTRY_NOT_EDITABLE`                      | 409    | AG-162                 |
+| `NO_SHOW_UNDO_EXPIRED`                           | 409    | AG-163                 |
+| `APPOINTMENT_FROM_WAITLIST`                      | 409    | AG-063, AG-162         |
+| `WAITLIST_NO_CONTACT_ATTEMPT`                    | 409    | AG-064                 |
+| `BOARD_NOTE_NEEDS_A_PATIENT`                     | 409    | AG-176                 |
+| `BOARD_NOTE_NOT_TODAY`                           | 409    | AG-184                 |
+| `BOARD_VIEW_ROLE_NOT_FOUND`                      | 404    | AG-138                 |
+| `WAITLIST_CONTACT_OF_ANOTHER`                    | 403    | AG-064                 |
+| `WAITLIST_CONTACT_CHANGED`                       | 409    | AG-064                 |
+| `BOOKING_IN_THE_PAST`                            | 422    | AG-031                 |
+| `BOOKING_TOO_SOON`                               | 422    | AG-032                 |
+| `BOOKING_TOO_FAR`                                | 422    | AG-033                 |
+| `INVALID_BOOKING_CHANNEL`                        | 422    | AG-034                 |
+| `INVALID_SLOT_DURATION`                          | 422    | AG-012                 |
+| `OVERBOOKING_NOT_ALLOWED`                        | 422    | AG-039                 |
+| `OVERBOOKING_LIMIT_REACHED`                      | 409    | AG-100                 |
+| `OVERBOOKING_NOT_AUTHORISED`                     | 403    | AG-101                 |
+| `SELF_AUTHORISATION_DENIED`                      | 403    | AG-103                 |
+| `SLOT_NOT_ALIGNED`                               | 422    | AG-104                 |
+| `ROOM_NOT_IN_SITE`                               | 422    | AG-105                 |
+| `BOOKING_RETRY_EXHAUSTED`                        | 503    | AG-026                 |
+| `NO_SHOW_BEFORE_START`                           | 422    | AG-043                 |
+| `AGENDA_ENTRY_NOT_FOUND`                         | 404    | AG-071                 |
+| `ARRIVAL_NOT_ON_APPOINTMENT_DAY`                 | 409    | AG-173                 |
+| `EMERGENCY_CORRECTION_NEEDS_CLINICAL_PERMISSION` | 403    | AG-174                 |
+| `EMERGENCY_ALERT_NOT_FOUND`                      | 404    | AG-175                 |
+| `ACCESS_CONTEXT_NOT_FOUND`                       | 404    | AG-073                 |
+| `WAITLIST_ENTRY_NOT_FOUND`                       | 404    | AG-071                 |
+| `WAITLIST_ENTRY_CLOSED`                          | 409    | AG-067                 |
+| `WAITLIST_ACCEPTANCE_REQUIRED`                   | 422    | AG-064                 |
+| `WAITLIST_PATIENT_MISMATCH`                      | 422    | AG-063                 |
+| `WAITLIST_SLOT_ALREADY_CLAIMED`                  | 409    | AG-063                 |
+| `SLOT_NOT_RELEASED`                              | 422    | AG-061                 |
+| `RELEASED_SLOT_IN_THE_PAST`                      | 422    | AG-061                 |
+| `LATE_ARRIVAL_NOT_AUTHORISED`                    | 403    | AG-120                 |
+| `EMERGENCY_QUALIFICATION_REQUIRED`               | 422    | AG-128                 |
+| `COVERAGE_SKIP_REASON_REQUIRED`                  | 422    | AG-131                 |
+| `REFERRAL_DATE_IN_FUTURE`                        | 422    | AG-201                 |
+| `REFERRAL_ATTACHMENT_INVALID`                    | 422    | AG-202                 |
+| `ARRIVAL_REFERRAL_NOT_FOUND`                     | 404    | AG-201, AG-202         |
+| `REFERRAL_ATTACHMENT_NOT_FOUND`                  | 404    | AG-202                 |
 
 > **Los cuatro de E8, y por qué ninguno reutiliza a un vecino.**
 > `ENTERED_IN_ERROR_REASON_REQUIRED` no es `CANCELLATION_REASON_REQUIRED`: son
@@ -3367,15 +3435,17 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 Estos **no** entran, porque los produce el mapeo de errores de PostgreSQL en
 `shared/http/database-problem.ts`, que tiene su propia tabla:
 
-| Código                     | Estado | Constraint                               | Requisito |
-| -------------------------- | ------ | ---------------------------------------- | --------- |
-| `PRACTITIONER_SLOT_TAKEN`  | 409    | `agenda_entry_no_practitioner_overlap`   | AG-023    |
-| `ROOM_SLOT_TAKEN`          | 409    | `agenda_entry_no_room_overlap`           | AG-024    |
-| `PATIENT_DOUBLE_BOOKED`    | 409    | `agenda_entry_no_patient_overlap`        | AG-030    |
-| `INVALID_STATUS_FOR_KIND`  | 422    | `agenda_entry_kind_status_coherence`     | AG-046    |
-| `BOOKING_CHANNEL_REQUIRED` | 422    | `agenda_entry_booking_channel_coherence` | AG-029    |
-| `INVALID_PREFERRED_RANGE`  | 422    | `waitlist_entry_preferred_range_valid`   | AG-060    |
-| `WAITLIST_CONVERSION_INCOMPLETE` | 422 | `waitlist_entry_conversion_complete`  | AG-063    |
+| Código                                  | Estado | Constraint                               | Requisito |
+| --------------------------------------- | ------ | ---------------------------------------- | --------- |
+| `PRACTITIONER_SLOT_TAKEN`               | 409    | `agenda_entry_no_practitioner_overlap`   | AG-023    |
+| `ROOM_SLOT_TAKEN`                       | 409    | `agenda_entry_no_room_overlap`           | AG-024    |
+| `PATIENT_DOUBLE_BOOKED`                 | 409    | `agenda_entry_no_patient_overlap`        | AG-030    |
+| `INVALID_STATUS_FOR_KIND`               | 422    | `agenda_entry_kind_status_coherence`     | AG-046    |
+| `BOOKING_CHANNEL_REQUIRED`              | 422    | `agenda_entry_booking_channel_coherence` | AG-029    |
+| `INVALID_PREFERRED_RANGE`               | 422    | `waitlist_entry_preferred_range_valid`   | AG-060    |
+| `WAITLIST_CONVERSION_INCOMPLETE`        | 422    | `waitlist_entry_conversion_complete`     | AG-063    |
+| `ARRIVAL_REFERRAL_ALREADY_RECORDED`     | 409    | `arrival_referral_one_per_entry`         | AG-201    |
+| `VALIDATION_FAILED` (`referral.origin`) | 422    | `arrival_referral_origin_not_blank`      | AG-201    |
 
 `PATIENT_DOUBLE_BOOKED` estaba arriba hasta que AG-030 pasó a ser un `EXCLUDE`.
 Se mueve por la regla de esta misma sección: un código que nace de un constraint
@@ -3389,44 +3459,47 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 solo, porque los guards corren antes que los pipes y en ese momento el cuerpo
 aún no está validado.
 
-| Método   | Ruta                                                          | Permiso          | Alcance         | Requisitos                       |
-| -------- | ------------------------------------------------------------- | ---------------- | --------------- | -------------------------------- |
-| `GET`    | `/agenda/sites`                                                | `agenda:read`    | `query`         | AG-107                           |
-| `GET`    | `/agenda/metrics/no-show`                                      | `agenda:read`    | `query`         | AG-080, AG-081                   |
-| `GET`    | `/agenda/sites/{siteId}/practitioners`                         | `agenda:read`    | `param:siteId`  | AG-108, AG-111                   |
-| `GET`    | `/agenda/sites/{siteId}/specialties/{specialtyId}/service-types`| `agenda:read`   | `param:siteId`  | AG-112                           |
-| `GET`    | `/agenda/sites/{siteId}/entries`                               | `agenda:read`    | `param:siteId`  | AG-017, AG-018, AG-178           |
-| `GET`    | `/agenda/sites/{siteId}/availability`                          | `agenda:read`    | `param:siteId`  | AG-003, AG-010 a AG-016, AG-093  |
-| `GET`    | `/agenda/sites/{siteId}/duration`                              | `agenda:read`    | `param:siteId`  | SP-023, SP-028                   |
-| `POST`   | `/agenda/sites/{siteId}/entries`                               | `agenda:write`   | `param:siteId`  | AG-020 a AG-035, AG-110          |
-| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/status`               | `agenda:write`   | `param:siteId`  | AG-040 a AG-046, AG-116, AG-117, AG-120 |
-| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/check-in`             | `agenda:write`   | `param:siteId`  | AG-041, AG-118, AG-119, AG-128 a AG-132 |
-| `GET`    | `/agenda/metrics/late-arrival`                                  | `agenda:read`    | `query`         | AG-141                           |
-| `GET`    | `/agenda/sites/{siteId}/board`                                  | `agenda:read`    | `param:siteId`  | AG-121, AG-123 a AG-135, AG-138, AG-139 |
-| `GET`    | `/agenda/sites/{siteId}/board/public`                           | `agenda:board:public` | `param:siteId` | AG-136, AG-137, AG-139         |
-| `GET`    | `/agenda/board/public/sites`                                    | `agenda:board:public` | `query`   | AG-136                           |
-| `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/board-note`           | `agenda:board:note` | `param:siteId` | AG-176                       |
-| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/arrival`              | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-128, AG-193, AG-204 |
-| `POST`   | `/agenda/sites/{siteId}/walk-ins`                               | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-190, AG-203, AG-204 |
-| `GET`    | `/agenda/sites/{siteId}/walk-ins/on-duty`                       | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-192           |
-| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/triage`               | `agenda:triage`  | `param:siteId`  | AG-193, AG-194, AG-199 |
-| `GET`    | `/agenda/board-views`                                           | `user:read`      | `global`        | AG-138                           |
-| `PUT`    | `/agenda/board-views/{roleId}`                                  | `user:manage`    | `global`        | AG-138                           |
-| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}`                      | `agenda:write`   | `param:siteId`  | AG-050 a AG-052, AG-115, AG-162, AG-168 |
-| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/no-show/undo`         | `agenda:write`   | `param:siteId`  | AG-163                           |
-| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}/emergency`            | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-132, AG-174, AG-204 |
-| `GET`    | `/agenda/emergency-alerts/mine`                                 | `agenda:read`    | `query`         | AG-129, AG-175                   |
-| `POST`   | `/agenda/emergency-alerts/{alertId}/acknowledgement`            | `agenda:read`    | `query`         | AG-175                           |
-| `PATCH`  | `/agenda/sites/{siteId}/blocks/{entryId}`                       | `agenda:write`   | `param:siteId`  | AG-164                           |
-| `POST`   | `/agenda/sites/{siteId}/blocks`                                | `agenda:write`   | `param:siteId`  | AG-037, AG-038                   |
-| `DELETE` | `/agenda/sites/{siteId}/blocks/{entryId}`                       | `agenda:write`   | `param:siteId`  | AG-114                           |
-| `POST`   | `/agenda/sites/{siteId}/blocks/{entryId}/restore`               | `agenda:write`   | `param:siteId`  | AG-154                           |
-| `GET`    | `/agenda/sites/{siteId}/waitlist`                              | `agenda:read`    | `param:siteId`  | AG-062, AG-065 a AG-067          |
-| `POST`   | `/agenda/sites/{siteId}/waitlist`                              | `agenda:write`   | `param:siteId`  | AG-060                           |
-| `GET`    | `/agenda/sites/{siteId}/waitlist/candidates/{releasedEntryId}`  | `agenda:read`    | `param:siteId`  | AG-061, AG-062, AG-065 a AG-067  |
-| `POST`   | `/agenda/sites/{siteId}/waitlist/{entryId}/contact-attempts`    | `agenda:write`   | `param:siteId`  | AG-064, AG-066                   |
-| `PATCH`  | `/agenda/sites/{siteId}/waitlist/{entryId}/contact-attempts/last` | `agenda:write` | `param:siteId`  | AG-064, AG-165                   |
-| `POST`   | `/agenda/sites/{siteId}/waitlist/{entryId}/conversion`          | `agenda:write`   | `param:siteId`  | AG-063, AG-064                   |
+| Método   | Ruta                                                              | Permiso                           | Alcance        | Requisitos                              |
+| -------- | ----------------------------------------------------------------- | --------------------------------- | -------------- | --------------------------------------- |
+| `GET`    | `/agenda/sites`                                                   | `agenda:read`                     | `query`        | AG-107                                  |
+| `GET`    | `/agenda/metrics/no-show`                                         | `agenda:read`                     | `query`        | AG-080, AG-081                          |
+| `GET`    | `/agenda/sites/{siteId}/practitioners`                            | `agenda:read`                     | `param:siteId` | AG-108, AG-111                          |
+| `GET`    | `/agenda/sites/{siteId}/specialties/{specialtyId}/service-types`  | `agenda:read`                     | `param:siteId` | AG-112                                  |
+| `GET`    | `/agenda/sites/{siteId}/entries`                                  | `agenda:read`                     | `param:siteId` | AG-017, AG-018, AG-178                  |
+| `GET`    | `/agenda/sites/{siteId}/availability`                             | `agenda:read`                     | `param:siteId` | AG-003, AG-010 a AG-016, AG-093         |
+| `GET`    | `/agenda/sites/{siteId}/duration`                                 | `agenda:read`                     | `param:siteId` | SP-023, SP-028                          |
+| `POST`   | `/agenda/sites/{siteId}/entries`                                  | `agenda:write`                    | `param:siteId` | AG-020 a AG-035, AG-110                 |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/status`                 | `agenda:write`                    | `param:siteId` | AG-040 a AG-046, AG-116, AG-117, AG-120 |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/check-in`               | `agenda:write`                    | `param:siteId` | AG-041, AG-118, AG-119, AG-128 a AG-132 |
+| `GET`    | `/agenda/metrics/late-arrival`                                    | `agenda:read`                     | `query`        | AG-141                                  |
+| `GET`    | `/agenda/sites/{siteId}/board`                                    | `agenda:read`                     | `param:siteId` | AG-121, AG-123 a AG-135, AG-138, AG-139 |
+| `GET`    | `/agenda/sites/{siteId}/board/public`                             | `agenda:board:public`             | `param:siteId` | AG-136, AG-137, AG-139                  |
+| `GET`    | `/agenda/board/public/sites`                                      | `agenda:board:public`             | `query`        | AG-136                                  |
+| `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/board-note`             | `agenda:board:note`               | `param:siteId` | AG-176                                  |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/arrival`                | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-128, AG-193, AG-204                  |
+| `POST`   | `/agenda/sites/{siteId}/walk-ins`                                 | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-190, AG-203, AG-204                  |
+| `GET`    | `/agenda/sites/{siteId}/entries/{entryId}/referral`               | `record:read`                     | `param:siteId` | AG-201                                  |
+| `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/referral/attachment`    | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-202                                  |
+| `GET`    | `/agenda/sites/{siteId}/entries/{entryId}/referral/attachment`    | `record:read`                     | `param:siteId` | AG-202                                  |
+| `GET`    | `/agenda/sites/{siteId}/walk-ins/on-duty`                         | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-192                                  |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/triage`                 | `agenda:triage`                   | `param:siteId` | AG-193, AG-194, AG-199                  |
+| `GET`    | `/agenda/board-views`                                             | `user:read`                       | `global`       | AG-138                                  |
+| `PUT`    | `/agenda/board-views/{roleId}`                                    | `user:manage`                     | `global`       | AG-138                                  |
+| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}`                        | `agenda:write`                    | `param:siteId` | AG-050 a AG-052, AG-115, AG-162, AG-168 |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/no-show/undo`           | `agenda:write`                    | `param:siteId` | AG-163                                  |
+| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}/emergency`              | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-132, AG-174, AG-204                  |
+| `GET`    | `/agenda/emergency-alerts/mine`                                   | `agenda:read`                     | `query`        | AG-129, AG-175                          |
+| `POST`   | `/agenda/emergency-alerts/{alertId}/acknowledgement`              | `agenda:read`                     | `query`        | AG-175                                  |
+| `PATCH`  | `/agenda/sites/{siteId}/blocks/{entryId}`                         | `agenda:write`                    | `param:siteId` | AG-164                                  |
+| `POST`   | `/agenda/sites/{siteId}/blocks`                                   | `agenda:write`                    | `param:siteId` | AG-037, AG-038                          |
+| `DELETE` | `/agenda/sites/{siteId}/blocks/{entryId}`                         | `agenda:write`                    | `param:siteId` | AG-114                                  |
+| `POST`   | `/agenda/sites/{siteId}/blocks/{entryId}/restore`                 | `agenda:write`                    | `param:siteId` | AG-154                                  |
+| `GET`    | `/agenda/sites/{siteId}/waitlist`                                 | `agenda:read`                     | `param:siteId` | AG-062, AG-065 a AG-067                 |
+| `POST`   | `/agenda/sites/{siteId}/waitlist`                                 | `agenda:write`                    | `param:siteId` | AG-060                                  |
+| `GET`    | `/agenda/sites/{siteId}/waitlist/candidates/{releasedEntryId}`    | `agenda:read`                     | `param:siteId` | AG-061, AG-062, AG-065 a AG-067         |
+| `POST`   | `/agenda/sites/{siteId}/waitlist/{entryId}/contact-attempts`      | `agenda:write`                    | `param:siteId` | AG-064, AG-066                          |
+| `PATCH`  | `/agenda/sites/{siteId}/waitlist/{entryId}/contact-attempts/last` | `agenda:write`                    | `param:siteId` | AG-064, AG-165                          |
+| `POST`   | `/agenda/sites/{siteId}/waitlist/{entryId}/conversion`            | `agenda:write`                    | `param:siteId` | AG-063, AG-064                          |
 
 **El registro de llegada sale de `/status` y tiene ruta propia**, al revés de lo
 que hizo E2. No es simetría con `blocks`: `CHECKED_IN` dejó de ser una transición
@@ -3474,53 +3547,53 @@ it('AG-023 rejects an overlapping booking for the same practitioner', …)
 `spec-traceability.spec.ts` lee este archivo y los títulos de las pruebas, y
 falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 
-| Requisitos                                      | Nivel de prueba obligatorio                                |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| AG-021 a AG-026, AG-030                         | Integración contra PostgreSQL real                         |
-| AG-040 a AG-046, AG-050 a AG-052                | Unitario de dominio + integración                          |
-| AG-115                                          | Unitario con doble de repositorio + integración contra PostgreSQL real: la MISMA cita pasa al profesional pedido, con las comprobaciones de una reserva sobre él, y su versión anterior queda en `record_version` |
-| AG-070 a AG-074                                 | Seguridad dirigida                                         |
-| AG-023, AG-024, AG-027, AG-028, AG-030, AG-040  | Contrato HTTP (código, estado, mensaje)                    |
-| AG-031 a AG-034, AG-039, AG-100, AG-101, AG-103 | Contrato HTTP + unitario de dominio                        |
-| AG-035, AG-036, AG-101, AG-103                  | Integración contra PostgreSQL real: la separación de personas y la constancia las garantiza `agenda_entry_overbooking_coherence` |
-| AG-037, AG-038                                  | Integración contra PostgreSQL real: AG-037 ES el `EXCLUDE`, y AG-038 enumera filas |
-| AG-114                                          | Unitario de dominio + integración contra PostgreSQL real: liberar libera de verdad cuando el mismo intervalo se vuelve a reservar, y la fila de historial existe |
-| AG-001, AG-015, AG-017, AG-100                  | Unitario con huso alterado, como en `encounter_freeze_age` |
-| AG-018, AG-046, AG-066, AG-067                  | Integración contra PostgreSQL real                         |
-| AG-060, AG-063, AG-064, AG-065                  | Integración contra PostgreSQL real + contrato HTTP: el rastro es append-only y los dos disparadores llegan por SQLSTATE, así que sólo la base demuestra que existen y sólo el contrato demuestra que se traducen |
-| AG-061, AG-062                                  | Unitario de dominio (el orden y la compatibilidad) + integración: la prioridad se deriva de los periodos ALMACENADOS, incluidos los de las fichas absorbidas (PA-055), y eso no lo demuestra ningún doble |
-| AG-012, AG-104, AG-105                          | Unitario de dominio + contrato HTTP                        |
-| AG-094 (turno de la agenda, D-021)              | Unitario de dominio + integración: la rejilla derivada es la de la sede |
-| AG-106                                          | Unitario de dominio + integración con dos reglas solapadas |
-| AG-096, AG-097, AG-098, AG-102                  | Integración + contrato HTTP por campo                      |
-| AG-110                                          | Unitario de dominio + integración contra PostgreSQL real   |
-| AG-111, AG-112                                  | Contrato HTTP con una sesión de `RECEPCION` de verdad: el defecto era de permiso, y un doble con los grants puestos a mano no lo habría visto |
-| AG-116, AG-117                                  | Unitario de dominio (la máquina de estados) + integración contra PostgreSQL real: el valor nuevo del enum, el `CHECK` de AG-046 y el cupo que queda liberado de verdad |
-| AG-118, AG-141                                  | Unitario con huso alterado, como en `encounter_freeze_age`: una llegada a las 21:00 no puede cambiar de día |
-| AG-119, AG-120                                  | Contrato HTTP + unitario de dominio, más un caso con la calificación de emergencia afirmativa que comprueba que el umbral **no** se aplica |
-| AG-121 a AG-127                                 | Unitario de dominio (la derivación) + integración contra PostgreSQL real: el rastro es append-only y AG-122 se comprueba con la prueba de rutas de AG-070, que falla si aparece una que fije un estado derivado |
-| AG-128, AG-129, AG-131, AG-132                  | Integración contra PostgreSQL real + contrato HTTP: la constancia la garantizan un `CHECK` y un disparador, y la exigencia se comprueba mandando un registro de llegada sin calificación |
-| AG-130                                          | Seguridad dirigida: la calificación se hace con el permiso del registro de llegada y con ningún otro |
-| AG-173, AG-174                                  | Unitario de dominio con reloj inyectado (la llegada a las 19:30 de Guayaquil es del mismo día) + contrato HTTP con una sesión sin `record:write` |
-| AG-175                                          | Integración contra PostgreSQL real: el aviso nace en la transacción de la llegada, el disparador rechaza reescribirlo y borrarlo (con control positivo), y sólo el destinatario lo marca |
-| AG-133 a AG-135, AG-138                         | Contrato HTTP + unitario de dominio: el orden por hora, el tiempo calculado, y que dos roles distintos reciban conjuntos de campos distintos |
-| AG-136, AG-137                                  | Seguridad dirigida + contrato HTTP: una sesión con `agenda:board:public` y nada más no alcanza la proyección de personal, y la fila que recibe no lleva ninguno de los campos prohibidos |
-| AG-176                                          | Contrato HTTP con una sesión de `ENFERMERIA` de verdad (escribe la nota sin `agenda:write`) + integración: la nota sobre un bloqueo se rechaza y la escrita no toca ningún otro campo |
-| AG-178                                          | Unitario del esquema (tope de 7 días sin profesional y de 31 con él, exclusión de `date` y rango) + integración contra PostgreSQL real con control positivo: la cita del `to` a las 23:30 de Guayaquil sale y la del día siguiente no; 7 días sin profesional y 31 con él traen la cita, el 8.º y el 32.º son 422 en `to` + unitario de interfaz: la semana sale en **una** petición |
-| AG-179, AG-180                                  | Unitario del interceptor (no publica en `GET`/`HEAD` ni si la escritura falla) y de los servicios de atención + integración con sesiones reales y control positivo de sede: anular una cita de A llega a recepción de A y a la sala de A, y no a recepción de B; la nota del tablero no despierta a la sala; la pausa de la atención llega a A y no a B |
-| AG-182                                          | Integración con sesiones reales: la llegada en emergencia llega a la sesión del médico destinatario como `{ kind, siteId }` y no a otro médico de la sede (control positivo: ese flujo sí oye `agenda` de la misma escritura); el «Enterado» igual + unitario de la banda + recorrido F-02 |
-| AG-181                                          | Unitario de interfaz del composable y de cada pantalla (aviso de otra sede no relee, pestaña oculta no pide, cadencia según el canal) + recorridos F-01 y F-02: lo que otra sesión hace aparece sin recargar |
-| AG-139, AG-140                                  | Integración contra PostgreSQL real: una consulta del tablero deja **una** fila de bitácora y no una por cita (SC-004), y la tasa no se mueve cuando una cita pasa a `LEFT_WITHOUT_BEING_SEEN` |
-| AG-142                                          | Integración: cambiar el umbral de una sede cambia la advertencia siguiente y no toca las llegadas ya registradas (AG-098) |
-| AG-146 a AG-149                                 | Integración contra PostgreSQL real con control positivo: la cita y la atención se mueven en la misma transacción y la fila de historial existe; una prueba reproduce la captura del autor                        |
-| AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                        |
-| AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                              |
+| Requisitos                                      | Nivel de prueba obligatorio                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AG-021 a AG-026, AG-030                         | Integración contra PostgreSQL real                                                                                                                                                                                                                                                                                                                                                                               |
+| AG-040 a AG-046, AG-050 a AG-052                | Unitario de dominio + integración                                                                                                                                                                                                                                                                                                                                                                                |
+| AG-115                                          | Unitario con doble de repositorio + integración contra PostgreSQL real: la MISMA cita pasa al profesional pedido, con las comprobaciones de una reserva sobre él, y su versión anterior queda en `record_version`                                                                                                                                                                                                |
+| AG-070 a AG-074                                 | Seguridad dirigida                                                                                                                                                                                                                                                                                                                                                                                               |
+| AG-023, AG-024, AG-027, AG-028, AG-030, AG-040  | Contrato HTTP (código, estado, mensaje)                                                                                                                                                                                                                                                                                                                                                                          |
+| AG-031 a AG-034, AG-039, AG-100, AG-101, AG-103 | Contrato HTTP + unitario de dominio                                                                                                                                                                                                                                                                                                                                                                              |
+| AG-035, AG-036, AG-101, AG-103                  | Integración contra PostgreSQL real: la separación de personas y la constancia las garantiza `agenda_entry_overbooking_coherence`                                                                                                                                                                                                                                                                                 |
+| AG-037, AG-038                                  | Integración contra PostgreSQL real: AG-037 ES el `EXCLUDE`, y AG-038 enumera filas                                                                                                                                                                                                                                                                                                                               |
+| AG-114                                          | Unitario de dominio + integración contra PostgreSQL real: liberar libera de verdad cuando el mismo intervalo se vuelve a reservar, y la fila de historial existe                                                                                                                                                                                                                                                 |
+| AG-001, AG-015, AG-017, AG-100                  | Unitario con huso alterado, como en `encounter_freeze_age`                                                                                                                                                                                                                                                                                                                                                       |
+| AG-018, AG-046, AG-066, AG-067                  | Integración contra PostgreSQL real                                                                                                                                                                                                                                                                                                                                                                               |
+| AG-060, AG-063, AG-064, AG-065                  | Integración contra PostgreSQL real + contrato HTTP: el rastro es append-only y los dos disparadores llegan por SQLSTATE, así que sólo la base demuestra que existen y sólo el contrato demuestra que se traducen                                                                                                                                                                                                 |
+| AG-061, AG-062                                  | Unitario de dominio (el orden y la compatibilidad) + integración: la prioridad se deriva de los periodos ALMACENADOS, incluidos los de las fichas absorbidas (PA-055), y eso no lo demuestra ningún doble                                                                                                                                                                                                        |
+| AG-012, AG-104, AG-105                          | Unitario de dominio + contrato HTTP                                                                                                                                                                                                                                                                                                                                                                              |
+| AG-094 (turno de la agenda, D-021)              | Unitario de dominio + integración: la rejilla derivada es la de la sede                                                                                                                                                                                                                                                                                                                                          |
+| AG-106                                          | Unitario de dominio + integración con dos reglas solapadas                                                                                                                                                                                                                                                                                                                                                       |
+| AG-096, AG-097, AG-098, AG-102                  | Integración + contrato HTTP por campo                                                                                                                                                                                                                                                                                                                                                                            |
+| AG-110                                          | Unitario de dominio + integración contra PostgreSQL real                                                                                                                                                                                                                                                                                                                                                         |
+| AG-111, AG-112                                  | Contrato HTTP con una sesión de `RECEPCION` de verdad: el defecto era de permiso, y un doble con los grants puestos a mano no lo habría visto                                                                                                                                                                                                                                                                    |
+| AG-116, AG-117                                  | Unitario de dominio (la máquina de estados) + integración contra PostgreSQL real: el valor nuevo del enum, el `CHECK` de AG-046 y el cupo que queda liberado de verdad                                                                                                                                                                                                                                           |
+| AG-118, AG-141                                  | Unitario con huso alterado, como en `encounter_freeze_age`: una llegada a las 21:00 no puede cambiar de día                                                                                                                                                                                                                                                                                                      |
+| AG-119, AG-120                                  | Contrato HTTP + unitario de dominio, más un caso con la calificación de emergencia afirmativa que comprueba que el umbral **no** se aplica                                                                                                                                                                                                                                                                       |
+| AG-121 a AG-127                                 | Unitario de dominio (la derivación) + integración contra PostgreSQL real: el rastro es append-only y AG-122 se comprueba con la prueba de rutas de AG-070, que falla si aparece una que fije un estado derivado                                                                                                                                                                                                  |
+| AG-128, AG-129, AG-131, AG-132                  | Integración contra PostgreSQL real + contrato HTTP: la constancia la garantizan un `CHECK` y un disparador, y la exigencia se comprueba mandando un registro de llegada sin calificación                                                                                                                                                                                                                         |
+| AG-130                                          | Seguridad dirigida: la calificación se hace con el permiso del registro de llegada y con ningún otro                                                                                                                                                                                                                                                                                                             |
+| AG-173, AG-174                                  | Unitario de dominio con reloj inyectado (la llegada a las 19:30 de Guayaquil es del mismo día) + contrato HTTP con una sesión sin `record:write`                                                                                                                                                                                                                                                                 |
+| AG-175                                          | Integración contra PostgreSQL real: el aviso nace en la transacción de la llegada, el disparador rechaza reescribirlo y borrarlo (con control positivo), y sólo el destinatario lo marca                                                                                                                                                                                                                         |
+| AG-133 a AG-135, AG-138                         | Contrato HTTP + unitario de dominio: el orden por hora, el tiempo calculado, y que dos roles distintos reciban conjuntos de campos distintos                                                                                                                                                                                                                                                                     |
+| AG-136, AG-137                                  | Seguridad dirigida + contrato HTTP: una sesión con `agenda:board:public` y nada más no alcanza la proyección de personal, y la fila que recibe no lleva ninguno de los campos prohibidos                                                                                                                                                                                                                         |
+| AG-176                                          | Contrato HTTP con una sesión de `ENFERMERIA` de verdad (escribe la nota sin `agenda:write`) + integración: la nota sobre un bloqueo se rechaza y la escrita no toca ningún otro campo                                                                                                                                                                                                                            |
+| AG-178                                          | Unitario del esquema (tope de 7 días sin profesional y de 31 con él, exclusión de `date` y rango) + integración contra PostgreSQL real con control positivo: la cita del `to` a las 23:30 de Guayaquil sale y la del día siguiente no; 7 días sin profesional y 31 con él traen la cita, el 8.º y el 32.º son 422 en `to` + unitario de interfaz: la semana sale en **una** petición                             |
+| AG-179, AG-180                                  | Unitario del interceptor (no publica en `GET`/`HEAD` ni si la escritura falla) y de los servicios de atención + integración con sesiones reales y control positivo de sede: anular una cita de A llega a recepción de A y a la sala de A, y no a recepción de B; la nota del tablero no despierta a la sala; la pausa de la atención llega a A y no a B                                                          |
+| AG-182                                          | Integración con sesiones reales: la llegada en emergencia llega a la sesión del médico destinatario como `{ kind, siteId }` y no a otro médico de la sede (control positivo: ese flujo sí oye `agenda` de la misma escritura); el «Enterado» igual + unitario de la banda + recorrido F-02                                                                                                                       |
+| AG-181                                          | Unitario de interfaz del composable y de cada pantalla (aviso de otra sede no relee, pestaña oculta no pide, cadencia según el canal) + recorridos F-01 y F-02: lo que otra sesión hace aparece sin recargar                                                                                                                                                                                                     |
+| AG-139, AG-140                                  | Integración contra PostgreSQL real: una consulta del tablero deja **una** fila de bitácora y no una por cita (SC-004), y la tasa no se mueve cuando una cita pasa a `LEFT_WITHOUT_BEING_SEEN`                                                                                                                                                                                                                    |
+| AG-142                                          | Integración: cambiar el umbral de una sede cambia la advertencia siguiente y no toca las llegadas ya registradas (AG-098)                                                                                                                                                                                                                                                                                        |
+| AG-146 a AG-149                                 | Integración contra PostgreSQL real con control positivo: la cita y la atención se mueven en la misma transacción y la fila de historial existe; una prueba reproduce la captura del autor                                                                                                                                                                                                                        |
+| AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
+| AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |
-| AG-173 (enmendado)                              | Integración contra PostgreSQL real: la cita de mañana calificada como emergencia queda hoy, sin calendario y sin autorizador, con su versión en `record_version`, aunque el profesional tenga otra cita a esa hora; `agenda_entry_overbooking_coherence` sigue rechazando la fila sin calendario, sin autorizador y sin `emergency_moved_at` (control) + unitario de dominio |
-| AG-175 (enmendado)                              | Integración: la banda no trae el aviso de una cita ya `FULFILLED` y sí el de una `CHECKED_IN` |
-| AG-184, AG-185                                  | Integración contra PostgreSQL real: la nota de una cita de ayer o cerrada se rechaza sin escribir; la de hoy deja una fila en `access_audit` sin contenido; una edición de la cita archiva una versión sin `board_note` (control: con `board_note_at`) |
-| AG-186                                          | Integración contra PostgreSQL real: un bloqueo de lunes a viernes quita los cupos de los cinco días y deja libres el sábado; con citas dentro en dos sedes, el rechazo las enumera con su día + unitario de interfaz del diálogo |
-| AG-187                                          | Unitario de interfaz del composable de la agenda: con el canal caído relee cada 30 s, vivo no sondea |
+| AG-173 (enmendado)                              | Integración contra PostgreSQL real: la cita de mañana calificada como emergencia queda hoy, sin calendario y sin autorizador, con su versión en `record_version`, aunque el profesional tenga otra cita a esa hora; `agenda_entry_overbooking_coherence` sigue rechazando la fila sin calendario, sin autorizador y sin `emergency_moved_at` (control) + unitario de dominio                                     |
+| AG-175 (enmendado)                              | Integración: la banda no trae el aviso de una cita ya `FULFILLED` y sí el de una `CHECKED_IN`                                                                                                                                                                                                                                                                                                                    |
+| AG-184, AG-185                                  | Integración contra PostgreSQL real: la nota de una cita de ayer o cerrada se rechaza sin escribir; la de hoy deja una fila en `access_audit` sin contenido; una edición de la cita archiva una versión sin `board_note` (control: con `board_note_at`)                                                                                                                                                           |
+| AG-186                                          | Integración contra PostgreSQL real: un bloqueo de lunes a viernes quita los cupos de los cinco días y deja libres el sábado; con citas dentro en dos sedes, el rechazo las enumera con su día + unitario de interfaz del diálogo                                                                                                                                                                                 |
+| AG-187                                          | Unitario de interfaz del composable de la agenda: con el canal caído relee cada 30 s, vivo no sondea                                                                                                                                                                                                                                                                                                             |
 
 ## Preguntas abiertas
 
@@ -3540,8 +3613,8 @@ en `../clinica-docs/DECISIONES-PENDIENTES.md`:
 **Decisiones del agente que E8 y E9 hacen cumplir**, registradas en
 `../clinica-docs/DECISIONES-TOMADAS-POR-EL-AGENTE.md`:
 
-| #       | Decisión                                                                                       |
-| ------- | ---------------------------------------------------------------------------------------------- |
+| #       | Decisión                                                                                        |
+| ------- | ----------------------------------------------------------------------------------------------- |
 | D-A-002 | La calificación de emergencia al llegar **se construye siempre**, y la cobertura es saltable    |
 | D-A-008 | El estado del paciente es consecuencia de documentar, no una casilla: sólo «llegó» se teclea    |
 | D-A-009 | «Se fue sin ser atendido» es estado propio; la llegada tardía **no** es un estado, es una resta |

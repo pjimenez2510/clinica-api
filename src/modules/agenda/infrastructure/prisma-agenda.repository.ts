@@ -1824,6 +1824,27 @@ async function applyStatusChange(
   if (change.triage) {
     await insertTriageAssignment(tx, command.entryId, change.triage);
   }
+
+  // AG-201. «Viene referido», in the arrival's own transaction: if the
+  // referral is refused, the arrival is not recorded either, and the other
+  // way round.
+  if (change.referral) {
+    await tx.arrivalReferral.create({
+      data: {
+        agendaEntryId: command.entryId,
+        origin: change.referral.origin,
+        // `@db.Date`: midnight UTC of the clinical date, which PostgreSQL
+        // stores as that date whatever the session's zone.
+        referredOn:
+          change.referral.referredOn === null
+            ? null
+            : new Date(`${change.referral.referredOn}T00:00:00.000Z`),
+        reason: change.referral.reason,
+        recordedById: change.referral.recordedById,
+        recordedAt: change.referral.recordedAt,
+      },
+    });
+  }
 }
 
 /**

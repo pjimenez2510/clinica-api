@@ -219,6 +219,47 @@ export class DischargeConditionRequiredError extends ValidationError {
   }
 }
 
+/** EN-313. The two questions of the RDACAA the discharge cannot go without. */
+export type VisitClassificationField = 'visitSequence' | 'careModality';
+
+const VISIT_CLASSIFICATION_QUESTIONS: Record<VisitClassificationField, string> =
+  {
+    visitSequence: 'Confirme si es primera vez o subsecuente',
+    careModality: 'Confirme si es prevención o morbilidad',
+  };
+
+/**
+ * EN-313 (D-306 §3, D-307 §10). The note that discharges is signed without
+ * «primera vez o subsecuente» or without «prevención o morbilidad» in the
+ * signature's body — required there even when the attention already says
+ * them: the discharging doctor confirms.
+ *
+ * Refused HERE, per field, so the doctor reads which question is left —
+ * `encounter_discharge_is_classified` would refuse the discharge anyway, but
+ * after the note was written and with the constraint's sentence for both.
+ */
+export class VisitClassificationRequiredError extends ValidationError {
+  readonly code = 'VISIT_CLASSIFICATION_REQUIRED';
+  override readonly userTitle: string;
+
+  constructor(missing: readonly VisitClassificationField[]) {
+    super(
+      `Visit classification missing at the discharge: ${missing.join(', ')}`,
+      { missing: missing.join(',') },
+      missing.map((field) => ({
+        field,
+        code: 'VISIT_CLASSIFICATION_REQUIRED',
+        message: VISIT_CLASSIFICATION_QUESTIONS[field],
+      })),
+    );
+    const [only] = missing;
+    this.userTitle =
+      missing.length === 1 && only
+        ? `${VISIT_CLASSIFICATION_QUESTIONS[only]} para firmar el alta`
+        : 'Confirme si es primera vez o subsecuente y si es prevención o morbilidad para firmar el alta';
+  }
+}
+
 /**
  * EN-132. The requested pair is not in the table of SPEC §11.
  *

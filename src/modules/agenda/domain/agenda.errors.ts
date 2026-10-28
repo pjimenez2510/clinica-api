@@ -1233,3 +1233,84 @@ export class PatientHasAppointmentTodayError extends ConflictError {
     });
   }
 }
+
+/**
+ * AG-201. The referral cannot be dated after the clinical day of the arrival
+ * it is recorded with, read in America/Guayaquil. Per field, so the counter
+ * knows which box to correct; the date itself does not travel.
+ *
+ * Its own code and not a generic one: no domain code says «this date is in
+ * the future» for a referral, and `VALIDATION_FAILED` is the schema's, not a
+ * rule's. The base says it again (`arrival_referral_not_after_arrival_day`).
+ */
+export class ReferralDateInFutureError extends ValidationError {
+  readonly code = 'REFERRAL_DATE_IN_FUTURE';
+  override readonly userTitle =
+    'La fecha de la referencia no puede ser posterior al día de la llegada';
+  override readonly fieldErrors = [
+    {
+      field: 'referral.referredOn',
+      code: 'REFERRAL_DATE_IN_FUTURE',
+      message:
+        'La fecha de la referencia no puede ser posterior al día de la llegada',
+    },
+  ];
+
+  constructor() {
+    super('Referral dated after the clinical day of the arrival');
+  }
+}
+
+/**
+ * AG-201, AG-202. The appointment has no referral, or is of another site: ONE
+ * answer for both, like `AGENDA_ENTRY_NOT_FOUND` — telling them apart would
+ * confirm appointments of a site to whoever guesses identifiers.
+ */
+export class ArrivalReferralNotFoundError extends NotFoundError {
+  readonly code = 'ARRIVAL_REFERRAL_NOT_FOUND';
+  override readonly userTitle =
+    'Esta llegada no tiene registrada una referencia';
+
+  constructor() {
+    super('No arrival referral for this appointment at this site');
+  }
+}
+
+/**
+ * AG-202. The sheet is not a PDF, JPEG or PNG by its bytes, is empty or
+ * passes 10 MB. ONE answer for the three: what reception has to do is the
+ * same —attach the sheet again, in one of those formats and under the
+ * size—, and which check failed would only teach somebody to relabel a file.
+ * Only the attachment is refused; the arrival stays as it was recorded.
+ */
+export class ReferralAttachmentInvalidError extends ValidationError {
+  readonly code = 'REFERRAL_ATTACHMENT_INVALID';
+  override readonly userTitle =
+    'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB';
+  override readonly fieldErrors = [
+    {
+      field: 'attachment',
+      code: 'REFERRAL_ATTACHMENT_INVALID',
+      message: 'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB',
+    },
+  ];
+
+  constructor() {
+    super('Referral sheet is not a PDF, JPEG or PNG of up to 10 MB');
+  }
+}
+
+/**
+ * AG-202. The referral exists, at this site, and has no sheet. Its own code
+ * and not `ARRIVAL_REFERRAL_NOT_FOUND`: the screen has a referral to show and
+ * only the download is missing, and telling it apart says nothing a reader
+ * of the referral does not already see (`attachment: null`).
+ */
+export class ReferralAttachmentNotFoundError extends NotFoundError {
+  readonly code = 'REFERRAL_ATTACHMENT_NOT_FOUND';
+  override readonly userTitle = 'Esta referencia no tiene hoja adjunta';
+
+  constructor() {
+    super('The arrival referral has no sheet');
+  }
+}

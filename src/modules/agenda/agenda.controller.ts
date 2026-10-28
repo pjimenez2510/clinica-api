@@ -60,17 +60,12 @@ import {
   type AgendaEntryVersionsResponse,
   type EditedAppointmentResponse,
 } from './dto/agenda.dto';
+import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 
 /**
  * AG-175 enmendado (D-170 §6). The targets after which the patient is no
  * longer in the waiting room or with a professional.
  */
-/**
- * AG-204. Who registers an arrival: whoever holds `agenda:arrival` —reception
- * and nursing out of the box— or `agenda:write`, which already did.
- */
-const ARRIVAL_PERMISSIONS = ['agenda:arrival', 'agenda:write'] as const;
-
 const LEAVES_THE_BUILDING: ReadonlySet<string> = new Set([
   'FULFILLED',
   'CANCELLED',
@@ -474,10 +469,24 @@ export class AgendaController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cambiar el estado de una cita' })
   @ApiOkResponse({ type: TransitionOutcomeDto })
-  async transition(
+  transition(
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: TransitionStatusDto,
+  ): Promise<TransitionOutcomeResponse> {
+    return this.applyTransition(siteId, entryId, dto);
+  }
+
+  /**
+   * The one transition both doors go through. Private and not the handler
+   * itself: the arrival's body carries the referral (AG-201) and the status
+   * route's does not, and each handler keeps its own `@Body()` class so the
+   * validation pipe sees which schema to apply.
+   */
+  private async applyTransition(
+    siteId: string,
+    entryId: string,
+    dto: TransitionStatusDto & Pick<ArrivalDto, 'referral'>,
   ): Promise<TransitionOutcomeResponse> {
     const outcome = await this.agenda.transition(
       {
@@ -486,8 +495,8 @@ export class AgendaController {
         to: dto.to,
         reason: dto.reason,
         /**
-         * AG-128, AG-130, AG-131. The article-10 call and the two things that
-         * hang off it.
+         * AG-128, AG-130. The article-10 call and its note. No coverage
+         * (AG-191): the payer is chosen at the cashier.
          *
          * NO PERMISSION OF ITS OWN (AG-130): the route's `agenda:write` is the
          * one that registers the arrival, and a permission of its own would
@@ -496,9 +505,10 @@ export class AgendaController {
          */
         emergency: dto.emergency,
         emergencyNote: dto.emergencyNote,
-        coverageCheckSkippedReason: dto.coverageCheckSkippedReason,
         // AG-193. The colour, with the arrival.
         triageLevel: dto.triageLevel,
+        // AG-201. «Viene referido», only through the arrival's own route.
+        referral: dto.referral,
         /**
          * AG-120. The permission is data the site stores, so the service asks
          * with the code it reads; the answer is the session's, at this site.
@@ -548,7 +558,10 @@ export class AgendaController {
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: ArrivalDto,
   ): Promise<TransitionOutcomeResponse> {
-    return this.transition(siteId, entryId, { ...dto, to: 'CHECKED_IN' });
+    return this.applyTransition(siteId, entryId, {
+      ...dto,
+      to: 'CHECKED_IN',
+    });
   }
 
   /**

@@ -190,8 +190,6 @@ describe('la evolución de los signos por HTTP', () => {
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: new Date(Date.now() - agoMs).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
     const encounterId = (opened.body as { id: string }).id;
     await send(
@@ -644,8 +642,6 @@ describe('la evolución de los signos por HTTP', () => {
       practitionerId: clinicWide.practitionerId,
       patientId: patient.id,
       startedAt: new Date(Date.now() - 3 * HOUR).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
     const annulled = (opened.body as { id: string }).id;
     await send('put', `/encounters/${annulled}/vitals`, clinicWide.token, {

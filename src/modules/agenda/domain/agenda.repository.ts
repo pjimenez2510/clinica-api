@@ -17,6 +17,7 @@
  * is precisely the race those constraints exist to close.
  */
 
+import type { ArrivalReferralRecord } from './arrival-referral';
 import type { TriageLevel } from './triage';
 import type { LateArrivalRow } from './late-arrival-metric';
 import type { BookingChannel, StoredSiteParameters } from './booking-policy';
@@ -552,12 +553,6 @@ export interface TransitionEffects {
   emergencyFlaggedById?: string;
   emergencyNote?: string;
   /**
-   * AG-131, Ley 77 art. 9. Why the coverage check was not done. Its presence
-   * is what tells a datum that is MISSING from one the clinic decided not to
-   * demand — and demanding it would be illegal in the case that matters most.
-   */
-  coverageCheckSkippedReason?: string;
-  /**
    * AG-120 (D-170.2). Who let the late appointment into care, and when.
    * Both or neither (`agenda_entry_late_admission_names_who_and_when`).
    */
@@ -596,6 +591,12 @@ export interface StatusChange {
   emergencyAlert?: EmergencyAlertRaise;
   /** AG-193. The Manchester colour given with the arrival, if any. */
   triage?: TriageAssignment;
+  /**
+   * AG-201. «Viene referido», written in the arrival's own transaction: an
+   * arrival recorded without its referral, or a referral without its
+   * arrival, would be two truths about one door.
+   */
+  referral?: ArrivalReferralRecord;
 }
 
 /**

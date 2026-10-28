@@ -83,9 +83,10 @@ export interface PreviousEncounterSummary {
   siteId: string;
   startedAt: Date;
   status: EncounterStatus;
-  careModality: CareModality;
+  /** EN-313. `null` on a previous attention still open or interrupted unclassified. */
+  careModality: CareModality | null;
   careSetting: CareSetting;
-  visitSequence: VisitSequence;
+  visitSequence: VisitSequence | null;
   dischargeCondition: DischargeCondition | null;
   /**
    * EN-159. The diagnoses, principal first.
@@ -170,7 +171,8 @@ export interface AppointmentForProposal {
 export interface SameServiceQuery {
   patientId: string;
   sites: SiteScopeFilter;
-  specialtyId: string;
+  /** `null`: no specialty to compare (a walk-in), so every attention may be of it. */
+  specialtyId: string | null;
   /** The appointment being opened: its own attention is not «antes». */
   agendaEntryId: string;
 }

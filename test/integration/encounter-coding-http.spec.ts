@@ -24,6 +24,12 @@ import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. «Primera vez o subsecuente» and «prevención o morbilidad» as the
+ * doctor confirms them: the attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * Block K as the browser consumes it — the RDACAA's diagnoses and procedures.
  *
  * ═══════════════════════════════════════════════════════════════════════════
@@ -212,11 +218,14 @@ describe('el bloque K por HTTP', () => {
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: '2026-08-14T14:00:00Z',
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     });
     expect(response.status).toBe(201);
-    return (response.body as { id: string }).id;
+    const id = (response.body as { id: string }).id;
+    // EN-313. Opened unclassified; these tests are about everything else,
+    // so the doctor's confirmation (EN-215) is stated here, straight in the
+    // table — a first classification of an open attention, unstamped.
+    await prisma.encounter.update({ where: { id: id }, data: CONFIRMED });
+    return id;
   }
 
   /**
@@ -1663,6 +1672,88 @@ describe('el bloque K por HTTP', () => {
       expect(undecided.last.sameSpecialty).toBe(false);
     });
 
+    it('EN-185 EN-313 una llegada sin cita propone «primera vez» sólo si no hay ninguna atención en ninguna sede', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      const walkIn = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId: doctorPractitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'WALK_IN',
+          blocksCalendar: false,
+          walkInAt: now,
+        },
+      });
+      const path = `/encounters/visit-sequence-proposal?agendaEntryId=${walkIn.id}`;
+
+      // Control: no attention at all — certain, and proposed without a specialty.
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: 'FIRST_TIME',
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+
+      // Any earlier attention, even at a site the doctor does not cover, may
+      // be of the same service: no proposal, and nothing of it is told.
+      await prisma.encounter.create({
+        data: { siteId: otherSiteId, practitionerId: doctorPractitionerId, patientId: patient.id, startedAt: new Date(now.getTime() - 15 * DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }, // prettier-ignore
+      });
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: null,
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+    });
+
+    it('EN-185 EN-313 al firmar, la atención ya abierta de la propia llegada sin cita no cuenta: sigue proponiendo «primera vez»', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      const walkIn = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId: doctorPractitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'WALK_IN',
+          blocksCalendar: false,
+          walkInAt: now,
+        },
+      });
+      // The moment the screen asks (EN-313): at the signature, with the
+      // arrival's own attention open and still unclassified.
+      await prisma.encounter.create({
+        data: { siteId, practitionerId: doctorPractitionerId, patientId: patient.id, agendaEntryId: walkIn.id, startedAt: now, careModality: null, visitSequence: null }, // prettier-ignore
+      });
+      const path = `/encounters/visit-sequence-proposal?agendaEntryId=${walkIn.id}`;
+
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: 'FIRST_TIME',
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+
+      // Positive control on the same path: an earlier attention of the
+      // patient does count, so the exclusion is of the own one only.
+      await prisma.encounter.create({
+        data: { siteId, practitionerId: doctorPractitionerId, patientId: patient.id, startedAt: new Date(now.getTime() - 15 * DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }, // prettier-ignore
+      });
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: null,
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+    });
+
     const patchEncounter = (encounterId: string, token: string, body: object) =>
       request(app.getHttpServer())
         .patch(`/api/v1/encounters/${encounterId}`)
@@ -1956,10 +2047,13 @@ describe('el bloque K por HTTP', () => {
         practitionerId: doctorPractitionerId,
         patientId: patient.id,
         startedAt: startedAt.toISOString(),
-        careModality: 'MORBIDITY',
-        visitSequence: 'FIRST_TIME',
       }).expect(201);
-      return (response.body as { id: string }).id;
+      const id = (response.body as { id: string }).id;
+      // EN-313. Opened unclassified; these tests are about everything else,
+      // so the doctor's confirmation (EN-215) is stated here, straight in the
+      // table — a first classification of an open attention, unstamped.
+      await prisma.encounter.update({ where: { id: id }, data: CONFIRMED });
+      return id;
     }
 
     it('EN-052 en odontología dice qué índice toca y guarda el CEO-D; la corrección deja la anterior versionada', async () => {

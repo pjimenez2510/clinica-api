@@ -75,6 +75,10 @@ import {
 } from '../domain/slot-availability';
 import { bookingWarningsFor } from '../domain/holiday-calendar';
 import {
+  type ArrivalReferralInput,
+  planArrivalReferral,
+} from '../domain/arrival-referral';
+import {
   arrivalDelayMinutes,
   lateAdmissionOf,
   lateArrivalWarningsFor,
@@ -351,15 +355,6 @@ export interface TransitionRequest {
    */
   emergencyNote?: string;
   /**
-   * AG-131, Ley 77 art. 9. Why coverage was not verified at the counter.
-   *
-   * ITS EXISTENCE IS THE REQUIREMENT. Art. 9 forbids demanding a cheque, card
-   * or any document of payment as a condition of being received and
-   * stabilised, so the check HAS to be skippable — and a skip with no reason
-   * cannot be told apart from a datum somebody simply forgot.
-   */
-  coverageCheckSkippedReason?: string;
-  /**
    * AG-120. Whether the caller holds a permission AT THIS SITE, resolved by
    * the controller from the session. Asked with the code the site stores,
    * which only the service reads. Absent: holds nothing.
@@ -367,6 +362,8 @@ export interface TransitionRequest {
   holds?: (permission: string) => boolean;
   /** AG-193. The Manchester colour given with the arrival, if known. */
   triageLevel?: TriageLevel;
+  /** AG-201. «Viene referido», only with an arrival. Health data: never logged. */
+  referral?: ArrivalReferralInput;
 }
 
 /** AG-190. A walk-in, as the counter registers it. */
@@ -381,6 +378,8 @@ export interface WalkInRequest {
   emergencyNote?: string;
   /** AG-193. The colour, if whoever registers it already knows. */
   triageLevel?: TriageLevel;
+  /** AG-201. «Viene referido». Health data: never logged. */
+  referral?: ArrivalReferralInput;
 }
 
 /** AG-193, AG-194. A colour given to a waiting patient. */
@@ -1477,6 +1476,16 @@ export class AgendaService {
     if (request.to === 'CHECKED_IN' && request.emergency === undefined) {
       throw new EmergencyAssessmentRequiredError();
     }
+    /**
+     * AG-201. The referral rides only with an arrival, recorded at the
+     * arrival's instant; its date is judged here, before any read, against
+     * the clinical day of `now` — which is the day of the arrival, also when
+     * an emergency moves another day's appointment to today (AG-173).
+     */
+    const referral =
+      request.to === 'CHECKED_IN' && request.referral
+        ? planArrivalReferral(request.referral, now, requester.userId)
+        : undefined;
 
     /**
      * AG-120. The site's threshold and who may skip it, read BEFORE the
@@ -1611,6 +1620,8 @@ export class AgendaService {
                 },
               }
             : {}),
+          // AG-201. And so does the referral.
+          ...(referral ? { referral } : {}),
         };
       },
     );
@@ -1713,6 +1724,10 @@ export class AgendaService {
     if (request.emergency === undefined) {
       throw new EmergencyAssessmentRequiredError();
     }
+    // AG-201. The referral's date, judged before anything is read or written.
+    const referral = request.referral
+      ? planArrivalReferral(request.referral, now, requester.userId)
+      : undefined;
 
     const patient = await this.agenda.findPatientForBooking(request.patientId);
     if (patient?.mergedIntoMrn) {
@@ -1764,7 +1779,10 @@ export class AgendaService {
         reason: request.reason,
         createdById: requester.userId,
       },
-      (read) => this.walkInArrival(read, request, requester, now),
+      (read) => ({
+        ...this.walkInArrival(read, request, requester, now),
+        ...(referral ? { referral } : {}),
+      }),
     );
 
     // AG-074. The site and the fact; nothing about who or why.
@@ -1899,8 +1917,8 @@ export class AgendaService {
   }
 
   /**
-   * AG-128, AG-130, AG-131. What an arrival records besides the hour: the
-   * article-10 call, its outcome, and why coverage was not checked.
+   * AG-128, AG-130. What an arrival records besides the hour: the
+   * article-10 call and its outcome. Not coverage (AG-191).
    *
    * THE ACT AND ITS OUTCOME ARE DIFFERENT COLUMNS, and that is the correction
    * `20260820055257_emergency_assessment_and_names` exists for. Written only
@@ -1937,11 +1955,9 @@ export class AgendaService {
             emergencyNote: request.emergencyNote,
           }
         : {}),
-      // AG-131. Present exactly when somebody said why, absent otherwise:
-      // there is nothing to record about a coverage check that was done.
-      ...(request.coverageCheckSkippedReason
-        ? { coverageCheckSkippedReason: request.coverageCheckSkippedReason }
-        : {}),
+      // AG-191 (D-306 §3): nothing about coverage. The payer is chosen at
+      // the cashier; `coverage_check_skipped_reason` keeps what was stored
+      // before and nothing writes it any more.
     };
   }
 

@@ -287,6 +287,38 @@ describe('writeNoteDraft — with the chart (AS-470 to AS-475)', () => {
   });
 });
 
+describe('writeNoteDraft — the referral of the arrival (AS-536)', () => {
+  it('AS-536 sends that the patient comes referred, cleared with the conversation in one call, and nothing of the sheet', async () => {
+    const pseudonymizer = new ShiftingPseudonymizer();
+    const llm = new ScriptedLlm({ sections: [] });
+    const chart = chartFacts({
+      ...EMPTY_CHART,
+      arrivalReferral: {
+        origin: 'Centro de Salud de María Auxiliadora',
+        reason: 'Valoración por cardiología',
+      },
+    });
+
+    await writeNoteDraft(
+      { pseudonymizer, llm, lexicon },
+      { ...people, lines, template: draftableSections(template), chart },
+    );
+
+    expect(pseudonymizer.seen).toHaveLength(1);
+    const sent = pseudonymizer.seen[0]!.text;
+    expect(sent).toContain(
+      '[F1] Referencia de la llegada: viene referido de Centro de Salud de María Auxiliadora; motivo: Valoración por cardiología (registrado en la llegada, no dicho en la consulta)', // prettier-ignore
+    );
+    // AS-470: the name in the origin leaves only as its placeholder.
+    const prompt = llm.requests[0]!.prompt;
+    expect(prompt).toContain('Centro de Salud de [PERSONA_1] Auxiliadora');
+    expect(prompt).not.toContain('María');
+    expect(prompt).not.toMatch(
+      /hoja|\.pdf|application\/pdf|image\/(png|jpeg)/i,
+    );
+  });
+});
+
 describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
   const heardInSignos = [
     { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },

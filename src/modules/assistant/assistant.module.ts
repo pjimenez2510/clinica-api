@@ -26,6 +26,7 @@ import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-sw
 import { RECORDING_AUTHORIZATION } from '../../shared/clinical/recording-authorization.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
 import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port';
+import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
 import { NOTE_DRAFT_CONTEXT_READER } from '../../shared/clinical/note-draft-context.port';
 import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
 import { ORDERING_CONTEXT_READER } from '../../shared/clinical/ordering-context.port';
@@ -39,6 +40,7 @@ import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/
 import { PrismaHistorySummarySwitch } from '../../shared/infrastructure/clinical/prisma-history-summary-switch';
 import { PrismaRecordingAuthorization } from '../../shared/infrastructure/clinical/prisma-recording-authorization';
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
+import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
 import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
 import { PrismaOrderingContextReader } from '../../shared/infrastructure/clinical/prisma-ordering-context.reader';
 import { PrismaPrescribingContextReader } from '../../shared/infrastructure/clinical/prisma-prescribing-context.reader';
@@ -399,6 +401,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: TRANSCRIPT_OBSERVER, useExisting: NoteDraftService },
     // AS-260 to AS-265. What the conversation says of the chart, as records.
     { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
+    // AS-536. The referral of the arrival, for the chart context: origin and
+    // reason, never the sheet.
+    { provide: ARRIVAL_REFERRAL_READER, useClass: PrismaArrivalReferralReader }, // prettier-ignore
     ChartProposalService,
     // AS-470. What the chart records, for the draft, the questions and the problems.
     ChartContextService,

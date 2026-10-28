@@ -28,6 +28,13 @@ import {
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. The note that discharges carries «primera vez o subsecuente» and
+ * «prevención o morbilidad» in its body, always: the doctor confirms them at
+ * the signature. The attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * The attention's trail, place and keeping, as the browser consumes them
  * (encounter/H1, H2 — `feat/f04-atencion-y-nota`).
  *
@@ -169,8 +176,6 @@ describe('la atención por HTTP: su historial, su lugar y su conservación', () 
     practitionerId: doctorPractitionerId,
     patientId,
     startedAt: minutesAgo(30),
-    careModality: 'MORBIDITY',
-    visitSequence: 'FIRST_TIME',
     ...overrides,
   });
 
@@ -203,7 +208,16 @@ describe('la atención por HTTP: su historial, su lugar y su conservación', () 
   ): Promise<{ id: string; [key: string]: unknown }> {
     const response = await post('/encounters', token, openBody(overrides));
     expect(response.status).toBe(201);
-    return response.body as { id: string };
+    const opened = response.body as { id: string };
+    // EN-313. Opened unclassified; these tests are about everything else,
+    // so the doctor's confirmation (EN-215) is stated here, straight in the
+    // table — a first classification of an open attention, unstamped. The
+    // signature that discharges confirms the same values (`CONFIRMED`).
+    await prisma.encounter.update({
+      where: { id: opened.id },
+      data: CONFIRMED,
+    });
+    return opened;
   }
 
   async function signTheNote(encounterId: string): Promise<void> {
@@ -219,7 +233,7 @@ describe('la atención por HTTP: su historial, su lugar y su conservación', () 
     await post(
       `/encounters/${encounterId}/notes/${(draft.body as { id: string }).id}/sign`,
       doctorToken,
-      { dischargeCondition: 'ALIVE' },
+      { dischargeCondition: 'ALIVE', ...CONFIRMED },
     ).expect(200);
   }
 

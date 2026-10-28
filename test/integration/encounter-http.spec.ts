@@ -31,6 +31,13 @@ import { expectPublicTariffCacheable } from './setup/no-store';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. The note that discharges carries «primera vez o subsecuente» and
+ * «prevención o morbilidad» in its body, always: the doctor confirms them at
+ * the signature. The attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * The attention as the browser consumes it.
  *
  * ═══════════════════════════════════════════════════════════════════════════
@@ -259,8 +266,6 @@ describe('la atención por HTTP', () => {
     practitionerId: doctorPractitionerId,
     patientId,
     startedAt: '2026-08-14T14:00:00Z',
-    careModality: 'MORBIDITY',
-    visitSequence: 'FIRST_TIME',
     ...overrides,
   });
 
@@ -308,6 +313,11 @@ describe('la atención por HTTP', () => {
     const response = await post('/encounters', token, openBody(overrides));
     expect(response.status).toBe(201);
     const id = (response.body as EncounterBody).id;
+    // EN-313. Opened unclassified; these tests are about everything else,
+    // so the doctor's confirmation (EN-215) is stated here, straight in the
+    // table — a first classification of an open attention, unstamped. The
+    // signature that discharges confirms the same values (`CONFIRMED`).
+    await prisma.encounter.update({ where: { id: id }, data: CONFIRMED });
     // EN-240. The discharge needs block F answered; these tests are about
     // everything else, so it is answered here, straight in the table, without
     // a request that would add its own audit row to the counts below.
@@ -898,7 +908,7 @@ describe('la atención por HTTP', () => {
       const refused = await post(
         `/encounters/${pregnant}/notes/${noteId}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(422);
       const problem = refused.body as Problem;
       expect(problem.code).toBe('ANTHROPOMETRY_PENDING');
@@ -920,6 +930,7 @@ describe('la atención por HTTP', () => {
       expect(pendingOf(completed.body)).toEqual([]);
       await post(`/encounters/${pregnant}/notes/${noteId}/sign`, doctorToken, {
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       }).expect(200);
 
       // A pregnancy that ended before the attention does not count.
@@ -1312,7 +1323,7 @@ describe('la atención por HTTP', () => {
       const refused = await post(
         `/encounters/${encounterId}/notes/${note.id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(422);
       expect((refused.body as Problem).errors?.[0]?.field).toBe(
         'content.extra1',
@@ -1328,7 +1339,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${note.id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(422);
 
       // Control positivo: con una de sus opciones, firma.
@@ -1341,6 +1352,7 @@ describe('la atención por HTTP', () => {
         doctorToken,
         {
           dischargeCondition: 'ALIVE',
+          ...CONFIRMED,
         },
       ).expect(200);
     });
@@ -1450,16 +1462,18 @@ describe('la atención por HTTP', () => {
 
       const refused = await tab('post', `${path}/sign`, '"1"', {
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       }).expect(412);
       expect(refused.body).toMatchObject({ code: 'RECORD_CHANGED' });
       const open = await get(`/encounters/${encounterId}`, doctorToken).expect(200); // prettier-ignore
       expect(open.body).toMatchObject({ status: 'OPEN' });
 
-      await tab('post', `${path}/sign`, null, { dischargeCondition: 'ALIVE' }).expect(428); // prettier-ignore
+      await tab('post', `${path}/sign`, null, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(428); // prettier-ignore
 
       // Control positivo.
       const signed = await tab('post', `${path}/sign`, '"2"', {
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       }).expect(200);
       expect(signed.body).toMatchObject({
         status: 'SIGNED',
@@ -1524,7 +1538,7 @@ describe('la atención por HTTP', () => {
       const signed = await post(
         `/encounters/${encounterId}/notes/${note.id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
       expect((signed.body as NoteBody).status).toBe('SIGNED');
       expect((signed.body as NoteBody).contentHash).toMatch(/^[0-9a-f]{64}$/);
@@ -1535,6 +1549,65 @@ describe('la atención por HTTP', () => {
         status: 'DISCHARGED',
         dischargeCondition: 'ALIVE',
       });
+    });
+
+    it('EN-313 la firma del alta exige las dos en el cuerpo aunque la atención ya las tenga, y cambiar lo dicho deja sello, versión y la fila UPDATE de la atención', async () => {
+      // `openEncounter` leaves FIRST_TIME / MORBIDITY stated (EN-215).
+      const encounterId = await openEncounter();
+      const draft = await post(
+        `/encounters/${encounterId}/notes`,
+        doctorToken,
+        {
+          formCode: '002',
+          content: COMPLETE_002,
+        },
+      ).expect(201);
+      const noteId = (draft.body as NoteBody).id;
+      await createDiagnosis(prisma, encounterId, 'J00');
+      const path = `/encounters/${encounterId}/notes/${noteId}/sign`;
+
+      const refused = await post(path, doctorToken, {
+        dischargeCondition: 'ALIVE',
+      }).expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'VISIT_CLASSIFICATION_REQUIRED',
+        errors: [{ field: 'visitSequence' }, { field: 'careModality' }],
+      });
+      const encounterUpdates = () =>
+        prisma.accessAudit.count({
+          where: {
+            resourceType: 'encounter',
+            resourceId: encounterId,
+            action: 'UPDATE',
+          },
+        });
+      expect(await encounterUpdates()).toBe(0);
+
+      // Positive control: the same signature, confirming a different sequence.
+      await post(path, doctorToken, {
+        dischargeCondition: 'ALIVE',
+        visitSequence: 'SUBSEQUENT',
+        careModality: 'MORBIDITY',
+      }).expect(200);
+
+      const row = await prisma.encounter.findUniqueOrThrow({
+        where: { id: encounterId },
+        select: { status: true, visitSequence: true, correctedById: true },
+      });
+      const doctor = await prisma.user.findUniqueOrThrow({
+        where: { email: 'medico@clinica.ec' },
+      });
+      expect(row).toEqual({
+        status: 'DISCHARGED',
+        visitSequence: 'SUBSEQUENT',
+        correctedById: doctor.id,
+      });
+      expect(
+        await prisma.recordVersion.count({
+          where: { resourceType: 'encounter', resourceId: encounterId },
+        }),
+      ).toBe(1);
+      expect(await encounterUpdates()).toBe(1);
     });
 
     it('EN-156 con la firma certificada apagada en la sede, la nota firmada dice que no lleva certificado', async () => {
@@ -1557,7 +1630,7 @@ describe('la atención por HTTP', () => {
       const signed = await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       expect(signed.body).toMatchObject({ signatureMethod: 'CREDENTIAL' });
@@ -1586,7 +1659,7 @@ describe('la atención por HTTP', () => {
       const signed = await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       expect(signed.body).toMatchObject({ signatureMethod: 'CREDENTIAL' });
@@ -1630,6 +1703,7 @@ describe('la atención por HTTP', () => {
         doctorToken,
         {
           dischargeCondition: 'ALIVE',
+          ...CONFIRMED,
         },
       ).expect(200);
 
@@ -1682,7 +1756,7 @@ describe('la atención por HTTP', () => {
       const refused = await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(422);
       expect((refused.body as Problem).code).toBe('NOTE_CONTENT_INCOMPLETE');
 
@@ -1696,7 +1770,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
     });
 
@@ -1719,6 +1793,7 @@ describe('la atención por HTTP', () => {
       const sign = () =>
         post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, {
           dischargeCondition: 'ALIVE',
+          ...CONFIRMED,
         });
 
       const refused = await sign().expect(422);
@@ -1773,6 +1848,7 @@ describe('la atención por HTTP', () => {
         doctorToken,
         {
           dischargeCondition: 'ALIVE',
+          ...CONFIRMED,
         },
       ).expect(200);
 
@@ -1824,7 +1900,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
     });
 
@@ -1873,7 +1949,7 @@ describe('la atención por HTTP', () => {
       const response = await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(422);
 
       const problem = response.body as Problem;
@@ -1892,6 +1968,7 @@ describe('la atención por HTTP', () => {
       const sign = () =>
         post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, {
           dischargeCondition: 'ALIVE',
+          ...CONFIRMED,
         });
 
       const refused = await sign().expect(422);
@@ -2010,7 +2087,7 @@ describe('la atención por HTTP', () => {
       await onlyBehind(encounterId);
       const draft = await post(`/encounters/${encounterId}/notes`, doctorToken, { formCode: '002', content: COMPLETE_002 }).expect(201); // prettier-ignore
       const noteId = (draft.body as NoteBody).id;
-      const sign = () => post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE' }); // prettier-ignore
+      const sign = () => post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }); // prettier-ignore
 
       const refused = await sign().expect(422);
       expect(refused.body).toMatchObject({
@@ -2053,7 +2130,7 @@ describe('la atención por HTTP', () => {
       await reclassify('EXTERNAL_CAUSE');
       const draft = await post(`/encounters/${encounterId}/notes`, doctorToken, { formCode: '002', content: COMPLETE_002 }).expect(201); // prettier-ignore
       const noteId = (draft.body as NoteBody).id;
-      const sign = () => post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE' }); // prettier-ignore
+      const sign = () => post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }); // prettier-ignore
 
       const refused = await sign().expect(422);
       expect(refused.body).toMatchObject({
@@ -2169,7 +2246,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       // EN-228. After the discharge whoever signs history corrects it.
@@ -2217,7 +2294,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       const refused = await put(`/encounters/${encounterId}/vitals`, nurseToken, {
@@ -2253,7 +2330,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       const encounter = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId }, select: { practitioner: { select: { userId: true } } } }); // prettier-ignore
@@ -2308,7 +2385,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       // Positive control: the temperature is corrected, the measures kept.
@@ -2373,7 +2450,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${noteId}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       const response = await patch(
@@ -2402,7 +2479,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${noteId}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       // 201 Y NO 200: lo que queda es una versión NUEVA. Responder 200 diría
@@ -2438,7 +2515,7 @@ describe('la atención por HTTP', () => {
       const noteId = (draft.body as NoteBody).id;
       await createDiagnosis(prisma, encounterId, 'J00'); // EN-020
       // Positive control: the signed version names its signer too.
-      const signed = await post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE' }).expect(200); // prettier-ignore
+      const signed = await post(`/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(200); // prettier-ignore
       expect(signed.body).toMatchObject({ signedByName: 'Ana Villacís' });
 
       await post(`/encounters/${encounterId}/notes/${noteId}/amend`, doctorToken, {
@@ -2482,7 +2559,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${noteId}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       const response = await post(
@@ -2510,7 +2587,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${noteId}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       // Contenido nuevo: rechazado, y el mensaje dice en qué estado está.
@@ -2544,7 +2621,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${noteId}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       const retracted = await post(
@@ -2857,7 +2934,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
 
       await post(`/encounters/${encounterId}/hold`, doctorToken, {
@@ -3028,7 +3105,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         token,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
       return encounterId;
     }
@@ -3135,7 +3212,7 @@ describe('la atención por HTTP', () => {
       await post(
         `/encounters/${encounterId}/notes/${(draft.body as NoteBody).id}/sign`,
         doctorToken,
-        { dischargeCondition: 'ALIVE' },
+        { dischargeCondition: 'ALIVE', ...CONFIRMED },
       ).expect(200);
       expect(await subjectStatus()).toBe('RECEIVING_CARE');
       const afterSigning = await get(`/encounters/${encounterId}`, doctorToken);

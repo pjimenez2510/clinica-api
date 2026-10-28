@@ -234,10 +234,8 @@ export class EncounterController {
         // without guessing a zone — which for EN-008 is a whole day of
         // `age_days` on a neonate.
         startedAt: new Date(dto.startedAt),
-        careModality: dto.careModality,
         carePlace: dto.carePlace,
         medicoDelBarrio: dto.medicoDelBarrio,
-        visitSequence: dto.visitSequence,
       },
       requester,
     );

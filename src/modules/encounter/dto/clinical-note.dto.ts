@@ -24,6 +24,14 @@ const DISCHARGE_CONDITION = z.enum([
   'ABANDONED',
 ]);
 
+/** EN-007, EN-313. The two values of the RDACAA, as on the attention. */
+const VISIT_SEQUENCE = z.enum(['FIRST_TIME', 'SUBSEQUENT'], {
+  error: 'Indique si es primera vez o subsecuente',
+});
+const CARE_MODALITY = z.enum(['MORBIDITY', 'PREVENTION'], {
+  error: 'Indique si es prevención o morbilidad',
+});
+
 /**
  * EN-020. The narrative sections of a form.
  *
@@ -103,6 +111,17 @@ export class UpdateNoteDto extends createZodDto(updateNoteSchema) {}
  */
 export const signNoteSchema = z.object({
   dischargeCondition: DISCHARGE_CONDITION.optional(),
+  /**
+   * EN-313 (D-306 §3, D-307 §10). The attention opens without them and the
+   * doctor confirms them here, already proposed by the screen (EN-185 and the
+   * principal diagnosis, EN-186). OPTIONAL IN THE SCHEMA for the same reason
+   * as the condition — the schema does not know which form the note is —:
+   * the service demands BOTH on the note that discharges, even when the
+   * attention already says them, with `VISIT_CLASSIFICATION_REQUIRED` per
+   * field, and ignores them on a note that does not discharge.
+   */
+  visitSequence: VISIT_SEQUENCE.optional(),
+  careModality: CARE_MODALITY.optional(),
 });
 /** Body of POST /encounters/:encounterId/notes/:noteId/sign (`record:sign`). */
 export class SignNoteDto extends createZodDto(signNoteSchema) {}

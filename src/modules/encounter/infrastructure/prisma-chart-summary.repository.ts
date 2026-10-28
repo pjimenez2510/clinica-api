@@ -281,13 +281,16 @@ function possiblyInService(
           { agendaEntryId: { not: query.agendaEntryId } },
         ],
       },
-      {
-        OR: [
-          { agendaEntryId: null },
-          { agendaEntry: { serviceId: null } },
-          { agendaEntry: { service: { specialtyId: query.specialtyId } } },
-        ],
-      },
+      // No specialty to compare (EN-313, a walk-in): every attention may be of it.
+      query.specialtyId === null
+        ? {}
+        : {
+            OR: [
+              { agendaEntryId: null },
+              { agendaEntry: { serviceId: null } },
+              { agendaEntry: { service: { specialtyId: query.specialtyId } } },
+            ],
+          },
     ],
   };
 }

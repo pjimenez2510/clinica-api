@@ -175,6 +175,20 @@ export const DOMAIN_ERROR_CODES = [
   //     hoy en la sede y la llegada va en esa cita (AG-203).
   'PATIENT_ALREADY_WAITING',
   'PATIENT_HAS_APPOINTMENT_TODAY',
+  // Agenda, E15 (D-306 §4, D-307 §8):
+  //   * `REFERRAL_DATE_IN_FUTURE` (422, por campo) — la referencia no se fecha
+  //     después del día clínico de la llegada en Guayaquil (AG-201).
+  //   * `ARRIVAL_REFERRAL_NOT_FOUND` (404) — la cita no tiene referencia o es
+  //     de otra sede; una sola respuesta para las dos (AG-201, AG-202).
+  'REFERRAL_DATE_IN_FUTURE',
+  'ARRIVAL_REFERRAL_NOT_FOUND',
+  //   * `REFERRAL_ATTACHMENT_INVALID` (422) — la hoja no es PDF, JPEG ni PNG
+  //     por sus bytes, está vacía o pasa de 10 MB; sólo se rechaza el
+  //     adjunto, la llegada queda (AG-202).
+  'REFERRAL_ATTACHMENT_INVALID',
+  //   * `REFERRAL_ATTACHMENT_NOT_FOUND` (404) — la referencia existe y no
+  //     tiene hoja; la descarga no deja fila de bitácora (AG-202).
+  'REFERRAL_ATTACHMENT_NOT_FOUND',
   // Agenda, AG-026: PostgreSQL abortó la reserva por serialización y se
   // agotaron los reintentos. NO es un conflicto de cupo: un `40001` no dice
   // nada del horario, así que responder «ese cupo está ocupado» movería la
@@ -925,6 +939,9 @@ export const DOMAIN_ERROR_CODES = [
   'ANTHROPOMETRY_PENDING',
   // EN-240. The discharge is signed with block F unanswered.
   'SCREENING_PENDING',
+  // EN-313 (D-306 §3, D-307 §10). The discharge is signed without «primera
+  // vez o subsecuente» or «prevención o morbilidad»: 422, per field.
+  'VISIT_CLASSIFICATION_REQUIRED',
   // EN-242 (D-188 §5). With the discharge given only the notification to the
   // authority is completed: 409, the attention's state is what refuses.
   'SCREENING_LOCKED_AFTER_DISCHARGE',
