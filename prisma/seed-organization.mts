@@ -55,6 +55,8 @@ const FALLBACK_SITE = {
   name: 'Sede Central',
   addressLine: 'Av. Amazonas y Naciones Unidas, Quito',
   phone: '02 000 0000',
+  // OR-058. Quito, 2 850 m: the saturation reads with the altitude cuts (EN-310).
+  altitudeMeters: 2850,
 } as const;
 
 /** Every site gets these, unless it already has a room by that name. */

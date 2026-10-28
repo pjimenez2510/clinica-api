@@ -58,6 +58,8 @@ export interface SiteView {
   phone: string | null;
   /** OR-027. The SRI's establishment code: three digits, leading zero kept. */
   sriEstablishmentCode: string | null;
+  /** OR-058. Metres above sea level; `null` on a site created before it. */
+  altitudeMeters: number | null;
   active: boolean;
 }
 
@@ -102,6 +104,8 @@ export interface SiteInput {
   addressLine: string | null;
   phone: string | null;
   sriEstablishmentCode: string | null;
+  /** OR-058. Required on every new site. */
+  altitudeMeters: number;
 }
 
 /**
@@ -137,6 +141,8 @@ export interface SitePatch {
   phone?: string | null;
   /** OR-027. */
   sriEstablishmentCode?: string | null;
+  /** OR-058. Correctable, never cleared. */
+  altitudeMeters?: number;
   active?: boolean;
 }
 
