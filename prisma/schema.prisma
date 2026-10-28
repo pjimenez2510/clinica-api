@@ -184,6 +184,10 @@ model User {
   boardViewFieldsCreated         BoardViewField[]             @relation("BoardViewFieldCreator")
   agendaBoardNotesWritten        AgendaEntry[]                @relation("BoardNoteWriter")
   agendaTriageAssigned           AgendaTriageAssignment[]     @relation("TriageAssigner")
+  /// AG-201. The referrals this account recorded with an arrival.
+  arrivalReferralsRecorded       ArrivalReferral[]            @relation("ArrivalReferralRecorder")
+  /// AG-202. The referral sheets this account uploaded.
+  arrivalReferralSheetsUploaded  ArrivalReferralAttachment[]  @relation("ArrivalReferralSheetUploader")
 
   /// Money. Two lists over `charge_item` and not one, because raising a charge
   /// and authorising a discount above the role's ceiling are two acts by two
@@ -2500,6 +2504,8 @@ model AgendaEntry {
   emergencyAlerts      AgendaEmergencyAlert[]
   /// AG-193. Every colour this patient was given while waiting.
   triageAssignments    AgendaTriageAssignment[]
+  /// AG-201. «Viene referido», recorded with the arrival; at most one.
+  arrivalReferral      ArrivalReferral?
 
   /// SP-028: la consulta que recepción eligió al reservar, y con la que se
   /// resolvió la duración (SP-023). `RESTRICT` es lo que produce SP-025 y
@@ -2624,6 +2630,60 @@ model AgendaTriageAssignment {
 
   @@index([agendaEntryId, assignedAt], map: "agenda_triage_assignment_entry_at")
   @@map("agenda_triage_assignment")
+}
+
+/// AG-201 (D-306 §4, D-307 §8). The patient comes referred from another
+/// establishment: the origin, free text and required
+/// (`arrival_referral_origin_not_blank`), and optionally the date and the
+/// reason. Written in the arrival's own transaction, one per appointment
+/// (`arrival_referral_one_per_entry`). The date is never after the clinical
+/// day of the arrival in America/Guayaquil
+/// (`arrival_referral_not_after_arrival_day`). The reason is health data:
+/// read with `record:read` and its audit row, never logged.
+model ArrivalReferral {
+  id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+
+  agendaEntryId String      @unique(map: "arrival_referral_one_per_entry") @map("agenda_entry_id") @db.Uuid
+  agendaEntry   AgendaEntry @relation(fields: [agendaEntryId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "arrival_referral_entry_fk")
+
+  origin     String    @db.VarChar(200)
+  referredOn DateTime? @map("referred_on") @db.Date
+  reason     String?   @db.VarChar(500)
+
+  recordedById String   @map("recorded_by_id") @db.Uuid
+  recordedBy   User     @relation("ArrivalReferralRecorder", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "arrival_referral_recorded_by_fk")
+  recordedAt   DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  /// AG-202. Every sheet uploaded for it; the current one is the last.
+  attachments ArrivalReferralAttachment[]
+
+  @@map("arrival_referral")
+}
+
+/// AG-202 (D-307 §8). The referral sheet: PDF, JPEG or PNG recognised by its
+/// bytes, up to 10 MB (`arrival_referral_attachment_byte_size_is_consistent`,
+/// `arrival_referral_attachment_mime_type_allowed`). In the database like the
+/// images of the documents (D-A-015). Insert-only by trigger
+/// (`trg_arrival_referral_attachment_immutable`), as DOC-058: another upload
+/// inserts a new row and the previous stays.
+model ArrivalReferralAttachment {
+  id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+
+  referralId String          @map("referral_id") @db.Uuid
+  referral   ArrivalReferral @relation(fields: [referralId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "arrival_referral_attachment_referral_fk")
+
+  mimeType String @map("mime_type") @db.VarChar(32)
+  bytes    Bytes
+  byteSize Int    @map("byte_size")
+  /// Lowercase hex, 64 characters (`arrival_referral_attachment_sha256_format`).
+  sha256   String @db.Char(64)
+
+  uploadedById String   @map("uploaded_by_id") @db.Uuid
+  uploadedBy   User     @relation("ArrivalReferralSheetUploader", fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "arrival_referral_attachment_uploaded_by_fk")
+  uploadedAt   DateTime @map("uploaded_at") @db.Timestamptz(6)
+
+  @@index([referralId, uploadedAt, id], map: "arrival_referral_attachment_by_referral")
+  @@map("arrival_referral_attachment")
 }
 
 model WaitlistEntry {
