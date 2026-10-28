@@ -273,6 +273,8 @@ export async function createEncounter(
     agendaEntryId?: string;
     /** When the age frozen on the encounter matters (ORD-036). */
     startedAt?: Date;
+    /** EN-312: where it took place; changing it later is a stamped correction. */
+    carePlace?: number;
   },
 ) {
   return prisma.encounter.create({
@@ -300,6 +302,8 @@ export async function createDiagnosis(
   encounterId: string,
   code: string,
   display = `Diagnóstico ${code}`,
+  /** Stated at once: changing it afterwards is a stamped edit (EN-215). */
+  certainty: 'DEFINITIVE' | 'PRESUMPTIVE' = 'DEFINITIVE',
 ) {
   const system = await prisma.catalogSystem.upsert({
     where: { code: 'CIE10' },
@@ -324,7 +328,7 @@ export async function createDiagnosis(
       conceptId: concept.id,
       cie10Code: code,
       cie10Display: concept.display,
-      certainty: 'DEFINITIVE',
+      certainty,
       occurrence: 'FIRST_TIME',
       // 1 is the principal diagnosis, unique per attention: the next ones follow.
       rank: (await prisma.encounterDiagnosis.count({ where: { encounterId } })) + 1, // prettier-ignore

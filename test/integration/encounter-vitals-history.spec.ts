@@ -382,18 +382,13 @@ describe('la evolución de los signos por HTTP', () => {
       patientId: patient.id,
       startedAt: new Date(Date.now() - 3 * HOUR),
     });
-    const atHome = await prisma.encounter.update({
-      where: {
-        id: (
-          await createEncounter(prisma, {
-            siteId,
-            practitionerId,
-            patientId: patient.id,
-            startedAt: new Date(Date.now() - 4 * HOUR),
-          })
-        ).id,
-      },
-      data: { carePlace: 4 },
+    // Opened at home: changing the place afterwards is a correction (EN-215).
+    const atHome = await createEncounter(prisma, {
+      siteId,
+      practitionerId,
+      patientId: patient.id,
+      startedAt: new Date(Date.now() - 4 * HOUR),
+      carePlace: 4,
     });
     for (const encounterId of [byTheSea.id, atHome.id]) {
       await prisma.encounterVitals.create({

@@ -523,7 +523,7 @@ describe('la organización por HTTP', () => {
       const without = await post('/sites', {
         mspUnicode: nextMspCode(),
         name: 'Sede sin altitud',
-      }).expect(400);
+      }).expect(422);
       expect((without.body as Problem).errors?.map((e) => e.field)).toEqual([
         'altitudeMeters',
       ]);
@@ -541,7 +541,7 @@ describe('la organización por HTTP', () => {
           mspUnicode: nextMspCode(),
           name: 'Sede con altitud imposible',
           altitudeMeters,
-        }).expect(400);
+        }).expect(422);
         expect((response.body as Problem).errors?.[0]?.field).toBe(
           'altitudeMeters',
         );
@@ -561,7 +561,7 @@ describe('la organización por HTTP', () => {
 
       const cleared = await patch(`/sites/${site.id}`, {
         altitudeMeters: null,
-      }).expect(400);
+      }).expect(422);
       expect((cleared.body as Problem).errors?.[0]?.field).toBe(
         'altitudeMeters',
       );
@@ -1174,6 +1174,7 @@ describe('la organización por HTTP', () => {
       const refused = await post('/sites', {
         mspUnicode: nextMspCode(),
         name: 'Sede adelantada',
+        altitudeMeters: QUITO_METERS, // OR-058: valid, so only OR-032 refuses
       }).expect(409);
       expect(refused.body).toMatchObject({
         code: 'SITE_ESTABLISHMENT_REQUIRED',
@@ -1183,7 +1184,7 @@ describe('la organización por HTTP', () => {
 
       // Control positivo: registrado el establecimiento, el mismo POST crea.
       await establishmentId(prisma);
-      await post('/sites', { mspUnicode: nextMspCode(), name: 'Sede a tiempo' }).expect(201); // prettier-ignore
+      await post('/sites', { mspUnicode: nextMspCode(), name: 'Sede a tiempo', altitudeMeters: QUITO_METERS }).expect(201); // prettier-ignore
     });
 
     it('OR-004 la semilla es idempotente', async () => {

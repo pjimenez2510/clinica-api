@@ -71,9 +71,8 @@ describe('el resumen de la historia contra la base (AS-537, AS-539)', () => {
     const signed = await attention(30);
     await note(signed.id, 'Losartán 50 mg cada día.', true);
     await createDiagnosis(prisma, signed.id, 'I10');
-    await createDiagnosis(prisma, signed.id, 'E78.5');
     // D-313 (decisión del autor 4): a presumptive one does not go.
-    await prisma.encounterDiagnosis.updateMany({ where: { encounterId: signed.id, cie10Code: 'E78.5' }, data: { certainty: 'PRESUMPTIVE' } }); // prettier-ignore
+    await createDiagnosis(prisma, signed.id, 'E78.5', undefined, 'PRESUMPTIVE');
     const draft = await attention(10);
     await note(draft.id, 'Pendiente.', false);
     const bare = await attention(60);

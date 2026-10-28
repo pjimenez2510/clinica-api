@@ -20,6 +20,7 @@ import {
 import { PERMISSIONS } from '../../src/shared/authorisation/permission.catalogue';
 import { ALLOW_HTTP_CACHE_KEY } from '../../src/shared/http/interceptors/no-store.interceptor';
 import { LIVE_STREAM_PERMISSIONS } from '../../src/shared/events/live-event';
+import { ARRIVAL_PERMISSIONS } from '../../src/modules/agenda/arrival-permissions';
 import { closeApp } from './setup/http-server';
 
 /** AU-061. The `Cache-Control` a handler declares with `@Header()`, if any. */
@@ -273,12 +274,28 @@ describe('every route declares its protection', () => {
     // `audit:read` and by each doctor, for their own attentions, with
     // `assistant:use`. Its CSV is `audit:read` alone.
     const quality = ['audit:read', 'assistant:use'];
+    // AG-204 (D-312 §3): nursing registers whoever arrives —with or without
+    // an appointment, or in an emergency— with `agenda:arrival`, and
+    // reception keeps doing it with `agenda:write`.
+    const arrival = [...ARRIVAL_PERMISSIONS];
     expect([...lists].sort((a, b) => a.route.localeCompare(b.route))).toEqual([
+      { route: 'AgendaController.correctEmergency', permission: arrival },
+      { route: 'AgendaController.registerArrival', permission: arrival },
+      { route: 'AgendaController.registerWalkIn', permission: arrival },
+      { route: 'AgendaController.walkInPractitioners', permission: arrival },
+      // AG-202: the referral sheet is attached by whoever registered the arrival.
+      { route: 'ArrivalReferralController.attach', permission: arrival },
       { route: 'AssistantQualityController.encounter', permission: quality },
       { route: 'AssistantQualityController.week', permission: quality },
       {
         route: 'LiveEventsController.stream',
         permission: LIVE_STREAM_PERMISSIONS,
+      },
+      // PA-084 (D-314 §1): with `agenda:arrival` alone, only the minimal
+      // registration; the service refuses anything more.
+      {
+        route: 'PatientsController.create',
+        permission: ['patient:write', 'agenda:arrival'],
       },
       // TM-022 (D-266 §1–§2): the task times, read the same way as the board;
       // the CSV is `audit:read` alone. The list of evaluations has no site.
@@ -447,8 +464,16 @@ describe('every route declares its protection', () => {
       ]),
     );
     expect(rutas.map((r) => r.marker)).toEqual(rutas.map(() => 'permission'));
+    // PA-084: the registration may declare «any of» a non-empty list, each
+    // one a real permission (which list, AU-054 above pins down).
+    const named = (permission: unknown): unknown[] =>
+      Array.isArray(permission) ? permission : [permission];
     expect(
-      rutas.filter((r) => !PERMISSIONS.includes(r.permission as never)),
+      rutas.filter(
+        (r) =>
+          named(r.permission).length === 0 ||
+          named(r.permission).some((p) => !PERMISSIONS.includes(p as never)),
+      ),
     ).toEqual([]);
   });
 

@@ -740,7 +740,8 @@ describe('notices: la campana de avisos, servidor V1', () => {
       // again.
       await prisma.userRoleGrant.update({
         where: { id: doctor.grantIds[1] },
-        data: { revokedAt: NOW },
+        // Now, not the file's NOW: the grant was made after it.
+        data: { revokedAt: new Date() },
       });
       const token = await login(doctor.email);
 
