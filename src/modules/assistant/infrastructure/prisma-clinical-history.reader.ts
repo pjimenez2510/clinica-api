@@ -232,7 +232,7 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
         // replaced (`noteReason`).
         notes: {
           where: { formCode: '002' },
-          orderBy: [{ version: 'desc' }],
+          orderBy: [{ version: 'desc' }, { id: 'desc' }],
           take: 1,
           select: { content: true, status: true },
         },
@@ -265,9 +265,24 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
   async summaryAttentions(
     query: ClinicalHistoryQuery,
     limit: number,
+    currentEncounterId: string,
   ): Promise<Omit<SummaryAttention, 'medicines'>[]> {
+    const current = await this.prisma.encounter.findUnique({
+      where: { id: currentEncounterId },
+      select: { startedAt: true },
+    });
     const rows = await this.prisma.encounter.findMany({
-      where: attentionWhere(query),
+      // AS-539. Only earlier attentions with a signed 002 count toward the
+      // limit: unsigned or abandoned ones never crowd the signed out. That the
+      // signed one is the CURRENT version is checked below, on the last one.
+      where: {
+        AND: [
+          attentionWhere(query),
+          { id: { not: currentEncounterId } },
+          ...(current ? [{ startedAt: { lt: current.startedAt } }] : []),
+          { notes: { some: { formCode: '002', status: 'SIGNED' } } },
+        ],
+      },
       select: {
         id: true,
         startedAt: true,
@@ -280,7 +295,10 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
           take: 1,
           select: { content: true, status: true },
         },
+        // D-313 (decisión del autor 4): definitive ones only, as AS-474; a
+        // presumptive one of long ago would read as settled.
         diagnoses: {
+          where: { certainty: 'DEFINITIVE' },
           select: { cie10Code: true, cie10Display: true },
           orderBy: [{ rank: 'asc' }],
           take: DIAGNOSES_PER_ATTENTION,

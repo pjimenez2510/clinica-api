@@ -18,9 +18,10 @@ import {
 
 /**
  * AS-537, AS-539 against PostgreSQL: the switch of the site as the column
- * holds it, and the earlier attentions the summary reads —the plan and
- * whether the current note is signed—, within the chart (and the charts it
- * absorbed), the site asked and never an annulled attention.
+ * holds it, and the earlier attentions the summary reads —started before the
+ * current one, with a signed 002, the plan of its current version and its
+ * definitive diagnoses—, within the chart (and the charts it absorbed), the
+ * site asked and never an annulled attention.
  */
 const db = useDatabase();
 const DAY = 86_400_000;
@@ -61,24 +62,53 @@ describe('el resumen de la historia contra la base (AS-537, AS-539)', () => {
     expect(await toggle.isOnAt(randomUUID())).toBe(false);
   });
 
-  it('AS-539 each attention says its plan and whether its current note is signed, newest first, with its diagnoses', async () => {
+  it('AS-539 only earlier attentions with a signed 002 count, newest first, each with its plan and its definitive diagnoses', async () => {
     const prisma = db();
-    const { site, patient, attention, note, reader } = await scene(prisma);
+    const { site, patient, practitioner, attention, note, reader } =
+      await scene(prisma);
+    const current = await attention(0);
+    await note(current.id, 'De hoy.', false);
     const signed = await attention(30);
     await note(signed.id, 'Losartán 50 mg cada día.', true);
     await createDiagnosis(prisma, signed.id, 'I10');
+    await createDiagnosis(prisma, signed.id, 'E78.5');
+    // D-313 (decisión del autor 4): a presumptive one does not go.
+    await prisma.encounterDiagnosis.updateMany({ where: { encounterId: signed.id, cie10Code: 'E78.5' }, data: { certainty: 'PRESUMPTIVE' } }); // prettier-ignore
     const draft = await attention(10);
     await note(draft.id, 'Pendiente.', false);
     const bare = await attention(60);
+    // Started after today's: another attention signed later is not earlier.
+    const later = await createEncounter(prisma, { siteId: site.id, practitionerId: practitioner.id, patientId: patient.id, startedAt: new Date(Date.now() + DAY / 24) }); // prettier-ignore
+    await note(later.id, 'Posterior.', true);
 
-    const rows = await reader.summaryAttentions({ patientId: patient.id, sites: [site.id] }, 10); // prettier-ignore
+    const rows = await reader.summaryAttentions({ patientId: patient.id, sites: [site.id] }, 10, current.id); // prettier-ignore
 
-    expect(rows.map((row) => [row.encounterId, row.noteSigned, row.plan])).toEqual([
-      [draft.id, false, 'Pendiente.'],
-      [signed.id, true, 'Losartán 50 mg cada día.'],
-      [bare.id, false, null],
-    ]); // prettier-ignore
-    expect(rows[1]!.diagnoses.map((each) => each.code)).toEqual(['I10']);
+    expect(rows.map((row) => [row.encounterId, row.noteSigned, row.plan])).toEqual([[signed.id, true, 'Losartán 50 mg cada día.']]); // prettier-ignore
+    expect(rows[0]!.diagnoses.map((each) => each.code)).toEqual(['I10']);
+    expect([draft.id, bare.id, later.id, current.id]).not.toContain(rows[0]!.encounterId); // prettier-ignore
+  });
+
+  it('AS-539 the current version of the 002 decides: an amendment signed goes with its plan, a retracted last version does not', async () => {
+    const prisma = db();
+    const { site, patient, practitioner, attention, reader } =
+      await scene(prisma);
+    const current = await attention(0);
+    const signedNote = (encounterId: string, plan: string, over: object = {}) =>
+      prisma.clinicalNote.create({ data: { chainId: encounterId, encounterId, formCode: '002', formVersion: '1', content: { motivoConsulta: 'Control', planTratamiento: plan }, authorId: practitioner.id, status: 'SIGNED', signedById: practitioner.id, contentHash: 'a'.repeat(64), signedAt: new Date(), ...over } }); // prettier-ignore
+
+    // Control positivo: v1 superseded by a v2 signed, whose plan is the one read.
+    const amended = await attention(20);
+    const v1 = await signedNote(amended.id, 'Plan viejo.');
+    await prisma.clinicalNote.update({ where: { id: v1.id }, data: { status: 'SUPERSEDED' } }); // prettier-ignore
+    await signedNote(amended.id, 'Plan enmendado.', { version: 2, supersedesId: v1.id, amendmentReason: 'Se corrigió la dosis' }); // prettier-ignore
+    // A signed note retracted with no replacement: its attention is unsigned now.
+    const retracted = await attention(25);
+    const gone = await signedNote(retracted.id, 'Retractado.');
+    await prisma.clinicalNote.update({ where: { id: gone.id }, data: { status: 'ENTERED_IN_ERROR' } }); // prettier-ignore
+
+    const rows = await reader.summaryAttentions({ patientId: patient.id, sites: [site.id] }, 10, current.id); // prettier-ignore
+
+    expect(rows.map((row) => [row.encounterId, row.noteSigned, row.plan])).toEqual([[amended.id, true, 'Plan enmendado.']]); // prettier-ignore
   });
 
   it("AS-539 never another site's attention nor an annulled one; the absorbed chart's, yes", async () => {
@@ -98,7 +128,8 @@ describe('el resumen de la historia contra la base (AS-537, AS-539)', () => {
     await note(ofAbsorbed.id, 'De la ficha absorbida.', true);
     await prisma.patient.update({ where: { id: absorbed.id }, data: { mergedIntoId: patient.id, mergedAt: new Date() } }); // prettier-ignore
 
-    const plans = (await reader.summaryAttentions({ patientId: patient.id, sites: [site.id] }, 10)).map((row) => row.plan); // prettier-ignore
+    const current = await attention(0);
+    const plans = (await reader.summaryAttentions({ patientId: patient.id, sites: [site.id] }, 10, current.id)).map((row) => row.plan); // prettier-ignore
 
     expect(plans).toEqual(['Aquí.', 'De la ficha absorbida.']);
   });

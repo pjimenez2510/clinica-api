@@ -36,6 +36,7 @@ import {
   carriesSummary,
   chartBlock,
   chartFacts,
+  exportResourceOf,
 } from '../domain/chart-context';
 import type { TranscriptLine } from '../domain/note-draft';
 import {
@@ -212,7 +213,7 @@ export class NoteQuestionService {
       this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-question'), // prettier-ignore
     ]);
     // EN-122. The conversation and the note leave for a provider: who asked, first.
-    await this.trail(encounter, requester, 'EXPORT', EXPORT_RESOURCE);
+    await this.trail(encounter, requester, 'EXPORT', exportResourceOf(EXPORT_RESOURCE, chart)); // prettier-ignore
 
     const asked = await askNoteQuestions(
       {

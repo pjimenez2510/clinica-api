@@ -121,6 +121,19 @@ export function carriesSummary(facts: readonly ChartFact[]): boolean {
   return facts.some((fact) => SUMMARY_KINDS.has(fact.kind));
 }
 
+/**
+ * AS-542 (D-313, decisión del autor 2). The trail's `EXPORT` says when the
+ * history summary went with it, in its own resource type: the row of a
+ * clinical resource carries no payload (`access_audit_payload_only_for_declared_resources`).
+ * Off, the row is the one before.
+ */
+export function exportResourceOf(
+  resource: string,
+  facts: readonly ChartFact[],
+): string {
+  return carriesSummary(facts) ? `${resource}_with_history` : resource;
+}
+
 /** AS-470. The data the chart has, each with its marker; none when it has nothing. */
 export function chartFacts(context: ChartContext): ChartFact[] {
   const worded: { kind: ChartFactKind; text: string; terms: string[] }[] = [];
@@ -313,12 +326,41 @@ const codeTerm = (code: string) => `#${fold(code).slice(0, 3)}`;
 const codesOf = (text: string) =>
   [...fold(text).matchAll(/(?<![a-z\d])([a-z]\d{2})(?:\.[\dx])?(?![\d])/g)].map((match) => `#${match[1]!}`); // prettier-ignore
 
-/** Whether a text says a term: a code, or a word that starts with the root. */
-function says(
-  term: string,
-  text: { joined: string; codes: readonly string[] },
-): boolean {
+/**
+ * AS-544. The letters-and-digits tokens of a text («hba1c», «t4», «inr»), for
+ * the names a root cannot hold.
+ */
+const tokensOf = (text: string) => fold(text).match(/[a-z\d]+/g) ?? [];
+
+/** AS-544. The figures of a text of two characters or more: «118», «0.5», «850». */
+const figuresOf = (text: string) =>
+  (fold(text).match(/(?<![a-z\d.,])\d+(?:[.,]\d+)?/g) ?? [])
+    .map((figure) => figure.replace(',', '.'))
+    .filter((figure) => figure.length >= 2);
+
+/** What a text says, read once: its words, codes, tokens and figures. */
+interface ReadText {
+  joined: string;
+  codes: readonly string[];
+  tokens: readonly string[];
+  figures: readonly string[];
+}
+
+const readText = (text: string): ReadText => ({
+  joined: ` ${readWords(text).join(' ')} `,
+  codes: codesOf(text),
+  tokens: tokensOf(text),
+  figures: figuresOf(text),
+});
+
+/**
+ * Whether a text says a term: a code (`#`), a whole word (`=`), a token
+ * (`~`), a figure (`%`), or a word that starts with the root.
+ */
+function says(term: string, text: ReadText): boolean {
   if (term.startsWith('#')) return text.codes.includes(term);
+  if (term.startsWith('~')) return text.tokens.includes(term.slice(1));
+  if (term.startsWith('%')) return text.figures.includes(term.slice(1));
   if (term.startsWith('=')) return text.joined.includes(` ${term.slice(1)} `);
   return text.joined.includes(` ${term}`);
 }
@@ -467,8 +509,8 @@ export function chartNotSaid(
     ({ sign, value }) => !heard.some((each) => each.sign === sign && close(sign, each.value, value)), // prettier-ignore
   );
   if (measured) return true;
-  const said = { joined: ` ${readWords(own).join(' ')} `, codes: codesOf(own) }; // prettier-ignore
-  const written = { joined: ` ${readWords(phrase).join(' ')} `, codes: codesOf(phrase) }; // prettier-ignore
+  const said = readText(own);
+  const written = readText(phrase);
   return facts
     .flatMap((fact) => fact.terms)
     .some((term) => says(term, written) && !says(term, said) && !(SAID_AS[term] ?? []).some((other) => says(other, said))); // prettier-ignore
@@ -507,25 +549,74 @@ const NAME_EMPTY_WORDS = new Set(
   ).split(' '),
 );
 
-/** AS-544. The roots of the words of a name that name something. */
-const named = (text: string) =>
-  readWords(text)
+/** AS-544. Short tokens that name nothing: articles, units, forms. */
+const SHORT_EMPTY = new Set('de del el la los las en y o con por mg ml mcg ug ui g kg cc gr dl l h tab cap'.split(' ')); // prettier-ignore
+
+/**
+ * AS-544. The roots of the words of a name that name something, and its
+ * acronyms and alphanumeric names as whole tokens («~inr», «~tsh», «~hba1c»,
+ * «~t4»): a root of four letters cannot hold them.
+ */
+const named = (text: string) => [
+  ...readWords(text)
     .filter(
       (word) =>
         word.length >= 4 &&
         !EMPTY_WORDS.has(word) &&
         !NAME_EMPTY_WORDS.has(word),
     ) // prettier-ignore
-    .map(rootOf);
+    .map(rootOf),
+  ...acronymsOf(text).map((token) => `~${token}`),
+];
 
-const ago = (days: number) => (days === 0 ? 'hoy' : `hace ${days} ${days === 1 ? 'día' : 'días'}`); // prettier-ignore
+/**
+ * AS-544. What the source writes as an acronym or an alphanumeric name: two
+ * capitals or a letter with a digit («INR», «TSH», «HbA1c», «T4»), folded.
+ */
+const acronymsOf = (text: string) =>
+  (text.match(/[\p{L}\d]+/gu) ?? [])
+    .filter(
+      (token) =>
+        token.length >= 2 &&
+        token.length <= 6 &&
+        /^\p{L}/u.test(token) &&
+        ((token.match(/\p{Lu}/gu) ?? []).length >= 2 || /\d/.test(token)),
+    ) // prettier-ignore
+    .map(fold)
+    .filter((token) => !SHORT_EMPTY.has(token));
+
+/**
+ * AS-544 (revisión clínica 2). The figures a datum gives: a phrase that
+ * writes one its line does not say took it from the summary.
+ */
+const figured = (...texts: (string | null)[]) =>
+  texts.flatMap((text) => (text ? figuresOf(text) : [])).map((figure) => `%${figure}`); // prettier-ignore
+
+/**
+ * AS-544 (revisión clínica 3). The words of an earlier plan or reason that
+ * name nothing of their own: what any plan says.
+ */
+const PLAN_EMPTY = new Set(
+  (
+    'control controles seguimiento tratamiento consulta revision regresar ' +
+    'regrese cada horas dias semanas meses tableta tabletas capsula capsulas ' +
+    'gotas dosis manana noche dolor indicaciones'
+  ).split(' '),
+);
+
+/** AS-544. What an earlier plan or reason names: its words and its tokens. */
+const planned = (text: string | null) =>
+  text === null ? [] : named(text).filter((term) => !PLAN_EMPTY.has(term) && ![...PLAN_EMPTY].some((word) => rootOf(word) === term)); // prettier-ignore
+
+/** AS-541. The age of a datum; another attention of the same day is not «hoy». */
+const ago = (days: number, sameDay = 'hoy') => (days === 0 ? sameDay : `hace ${days} ${days === 1 ? 'día' : 'días'}`); // prettier-ignore
 
 const medicationText = (each: SummaryMedication) =>
   `${[each.name, each.concentration, each.presentation].map((part) => flat(part ?? '')).filter(Boolean).join(' ')}` + // prettier-ignore
-  `${each.doses.length > 0 ? `, ${each.doses.map(flat).join(' y ')}` : ''} (última receta ${ago(each.daysAgo)})`; // prettier-ignore
+  `${each.doses.length > 0 ? `, ${each.doses.map(flat).join(' y ')}` : ''} (última receta ${ago(each.daysAgo, 'el mismo día, en otra atención')})`; // prettier-ignore
 
 function visitText(each: SummaryVisit): string {
-  const parts = [`${ago(each.daysAgo)} — motivo: ${each.reason ? flat(each.reason) : 'no consta'}`]; // prettier-ignore
+  const parts = [`${ago(each.daysAgo, 'el mismo día, otra atención')} — motivo: ${each.reason ? flat(each.reason) : 'no consta'}`]; // prettier-ignore
   if (each.diagnoses.length > 0) {
     parts.push(`diagnósticos: ${each.diagnoses.map(({ code, display }) => `${flat(code)} ${flat(display)}`).join(', ')}`); // prettier-ignore
   }
@@ -540,8 +631,8 @@ const resultText = (each: SummaryResult) =>
 /**
  * AS-538 to AS-541, AS-544. The three blocks of the summary, worded, with
  * the terms the barrier holds; together within `SUMMARY_CHARACTERS`, cut
- * from the oldest result, then the oldest attention, then the oldest
- * medicine, each cut block saying «y N más».
+ * from the oldest result (a critical one last), then the oldest attention,
+ * then the oldest medicine, each cut block saying «y N más».
  */
 function summaryFacts(
   summary: HistorySummary,
@@ -549,7 +640,7 @@ function summaryFacts(
   const blocks = [
     {
       kind: 'medications' as const,
-      items: summary.medications.map((each) => ({ text: medicationText(each), terms: named(each.name) })), // prettier-ignore
+      items: summary.medications.map((each) => ({ text: medicationText(each), terms: [...named(each.name), ...figured(each.concentration, ...each.doses)] })), // prettier-ignore
       separator: '; ',
     },
     {
@@ -559,13 +650,18 @@ function summaryFacts(
         terms: [
           ...each.diagnoses.flatMap(({ code, display }) => [codeTerm(code), ...meaningful(display)]), // prettier-ignore
           ...each.medicines.flatMap(named),
+          // Revisión clínica 3: what the plan and the reason name, and the
+          // figures of the plan, even with no receta behind them.
+          ...planned(each.plan),
+          ...planned(each.reason),
+          ...figured(each.plan),
         ],
       })),
       separator: ' | ',
     },
     {
       kind: 'results' as const,
-      items: summary.results.map((each) => ({ text: resultText(each), terms: named(each.analyte) })), // prettier-ignore
+      items: summary.results.map((each) => ({ text: resultText(each), terms: [...named(each.analyte), ...figured(each.value)], critical: each.flag.startsWith('CRITICAL') })), // prettier-ignore
       separator: '; ',
     },
   ].map((block) => ({ ...block, cut: 0 }));
@@ -575,12 +671,19 @@ function summaryFacts(
     if (block.cut > 0) shown.push(`y ${block.cut} más`);
     return shown.join(block.separator);
   };
-  const length = () => blocks.reduce((sum, block) => sum + textOf(block).length, 0); // prettier-ignore
+  // AS-541. Each block as it goes, `[Fn] label: text`, the label counted too.
+  const length = () =>
+    blocks
+      .filter((block) => block.items.length > 0 || block.cut > 0)
+      .reduce((sum, block) => sum + `[F00] ${CHART_LABELS[block.kind]}: `.length + textOf(block).length, 0); // prettier-ignore
   // Items are newest first: the last is the oldest.
   for (const kind of ['results', 'attentions', 'medications'] as const) {
     const block = blocks.find((each) => each.kind === kind)!;
     while (length() > SUMMARY_CHARACTERS && block.items.length > 0) {
-      block.items.pop();
+      // D-313 (decisión del autor 3): a critical result is the last to go.
+      const items = block.items as readonly { critical?: boolean }[];
+      const oldest = items.findLastIndex((item) => item.critical !== true);
+      block.items.splice(oldest < 0 ? block.items.length - 1 : oldest, 1);
       block.cut += 1;
     }
   }

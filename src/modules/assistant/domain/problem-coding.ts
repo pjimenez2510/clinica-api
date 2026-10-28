@@ -498,6 +498,28 @@ function namesWord(text: string, word: string): boolean {
     .some((token) => token.startsWith(word));
 }
 
+/** AS-545. Words of a problem's name that name no problem of their own. */
+const QUALIFIER_WORDS = new Set(
+  'aguda agudo cronica cronico leve moderada moderado severa severo grave sin con tipo especificada especificado'.split(' '), // prettier-ignore
+);
+
+/**
+ * AS-545 (revisión clínica 6). With the history summary in the chart, a
+ * problem is kept only if its own sentence names it: one word of its name,
+ * by its first five letters, in the quote. Otherwise «HIPERTENSIÓN» from an
+ * earlier attention could stand on «Dolor de garganta de tres días».
+ */
+export function namedInItsQuote(problem: {
+  problem: string;
+  quote: string;
+}): boolean {
+  // prettier-ignore
+  const words = foldText(problem.problem)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 4 && !QUALIFIER_WORDS.has(word));
+  return words.some((word) => namesWord(problem.quote, word.slice(0, 5)));
+}
+
 /** A code of the catalogue as the screen offers it. */
 export interface OfferedCode {
   conceptId: string;

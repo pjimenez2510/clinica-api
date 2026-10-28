@@ -150,3 +150,69 @@ describe('chartNotSaid with the history summary (AS-544)', () => {
     expect(chartNotSaid('Toma losartán 50 mg al día.', 'Paciente: Me siento bien, doctor.', chartFacts(chart()))).toBe(false); // prettier-ignore
   });
 });
+
+describe('the barrier and the cut of the summary, after the clinical review (AS-541, AS-544, D-313)', () => {
+  it('AS-544 a test named by its acronym («INR», «HbA1c», «TSH», «T4») the line does not say is not said', () => {
+    const results = ['INR', 'HbA1c', 'TSH', 'T4 libre'].map((analyte) => ({ ...GLUCOSE, analyte, value: '4.8' })); // prettier-ignore
+    const facts = chartFacts(chart({ summary: { ...EMPTY_SUMMARY, results } }));
+
+    for (const name of ['INR', 'HbA1c', 'TSH', 'T4']) {
+      expect(chartNotSaid(`${name} alterado.`, 'Paciente: Me siento cansada.', facts)).toBe(true); // prettier-ignore
+      // Control: the line says it.
+      expect(chartNotSaid(`${name} alterado.`, `Paciente: Me hice el ${name} la semana pasada.`, facts)).toBe(false); // prettier-ignore
+    }
+    // An ordinary short word of the plan is no acronym.
+    expect(chartNotSaid('Una tableta al día.', 'Paciente: Una tableta al día, doctor.', chartFacts(chart({ summary: SUMMARY })))).toBe(false); // prettier-ignore
+  });
+
+  it('AS-544 a figure of the summary the line does not say is not said: an old value, an old dose', () => {
+    const facts = chartFacts(chart({ summary: SUMMARY }));
+
+    expect(chartNotSaid('Glucosa en ayunas 182 mg/dL.', 'Paciente: La glucosa salió en 92.', facts)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Glucosa en ayunas 92 mg/dL.', 'Paciente: La glucosa salió en 92.', facts)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Losartán 50 mg cada 24 horas.', 'Paciente: Sigo con el losartán.', facts)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Losartán 50 mg cada 24 horas.', 'Paciente: Sigo con el losartán de 50 cada 24 horas.', facts)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-544 what an earlier plan or reason names, with no receta behind it, the line does not say is not said', () => {
+    const visit = { ...VISIT, reason: 'Dolor de espalda baja', plan: 'Suspender enalapril. Reposo relativo y calor local.', medicines: [] }; // prettier-ignore
+    const facts = chartFacts(chart({ summary: { ...EMPTY_SUMMARY, attentions: [visit] } })); // prettier-ignore
+
+    expect(chartNotSaid('Se suspende enalapril.', 'Médico: Vamos a ajustar la medicación de la presión.', facts)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Reposo relativo y calor local.', 'Médico: Le mando fisioterapia.', facts)).toBe(true); // prettier-ignore
+    expect(chartNotSaid('Dolor de espalda baja.', 'Paciente: Me duele la cintura.', facts)).toBe(true); // prettier-ignore
+    // Control: what any plan says is no earlier plan's.
+    expect(chartNotSaid('Control en un mes.', 'Médico: Nos vemos en un mes.', facts)).toBe(false); // prettier-ignore
+    expect(chartNotSaid('Se suspende enalapril.', 'Médico: Suspendemos el enalapril.', facts)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-541 another attention of the same day is not «hoy»', () => {
+    const text = newText(chart({ summary: { ...EMPTY_SUMMARY, attentions: [{ ...VISIT, daysAgo: 0 }], medications: [{ ...LOSARTAN, daysAgo: 0 }] } })); // prettier-ignore
+
+    expect(text).toContain('el mismo día, otra atención — motivo');
+    expect(text).toContain('(última receta el mismo día, en otra atención)');
+    expect(text).not.toMatch(/\bhoy\b/);
+  });
+
+  it('AS-541 the 1 500 characters count each block as it goes, with its marker and label', () => {
+    const results = Array.from({ length: 8 }, (_, i) => ({ ...GLUCOSE, analyte: `Examen número ${i + 1} con nombre largo`, daysAgo: i })); // prettier-ignore
+    const attentions = Array.from({ length: 3 }, (_, i) => ({ ...VISIT, plan: 'Plan '.repeat(55), daysAgo: 10 + i })); // prettier-ignore
+    const facts = chartFacts(chart({ summary: { medications: [LOSARTAN], attentions, results } })); // prettier-ignore
+    const sent = facts
+      .filter((fact) => ['medications', 'attentions', 'results'].includes(fact.kind))
+      .reduce((sum, fact) => sum + `[${fact.marker}] ${fact.label}: ${fact.text}`.length, 0); // prettier-ignore
+
+    expect(sent).toBeLessThanOrEqual(SUMMARY_CHARACTERS);
+  });
+
+  it('AS-541 a critical result is the last one cut (D-313, decisión del autor 3)', () => {
+    const critical = { ...GLUCOSE, analyte: 'Potasio', value: '6.9', flag: 'CRITICAL_HIGH' as const, daysAgo: 300 }; // prettier-ignore
+    const results = [...Array.from({ length: 7 }, (_, i) => ({ ...GLUCOSE, analyte: `Examen número ${i + 1} con nombre largo`, daysAgo: i })), critical]; // prettier-ignore
+    const attentions = Array.from({ length: 3 }, (_, i) => ({ ...VISIT, plan: 'Plan '.repeat(55), daysAgo: 10 + i })); // prettier-ignore
+    const text = newText(chart({ summary: { medications: [LOSARTAN], attentions, results } })); // prettier-ignore
+
+    // The oldest of all, kept while newer ordinary ones go.
+    expect(text).toContain('Potasio 6.9');
+    expect(text).toMatch(/y \d+ más/);
+  });
+});

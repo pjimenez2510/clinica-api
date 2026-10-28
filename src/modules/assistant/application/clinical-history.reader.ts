@@ -36,13 +36,15 @@ export interface ClinicalHistoryReader {
   visits(query: ClinicalHistoryQuery, limit: number): Promise<HistoryVisit[]>;
   countVisits(query: ClinicalHistoryQuery): Promise<number>;
   /**
-   * AS-539. The `limit` most recent attentions with what the summary says of
-   * them —reason, diagnoses, the plan of the current note and whether it is
-   * signed—, newest first; their medicines come from `prescribedLines`.
+   * AS-539. The `limit` most recent attentions started before the current
+   * one, other than it and with some signed 002, with what the summary says
+   * of them —reason, diagnoses, the plan of the current note and whether it
+   * is signed—, newest first; their medicines come from `prescribedLines`.
    */
   summaryAttentions(
     query: ClinicalHistoryQuery,
     limit: number,
+    currentEncounterId: string,
   ): Promise<Omit<SummaryAttention, 'medicines'>[]>;
   /**
    * AS-200. Attentions exist at sites the caller does not cover: whether,

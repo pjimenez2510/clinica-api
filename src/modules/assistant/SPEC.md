@@ -5095,6 +5095,7 @@ la cantidad a dispensar la escribe siempre el médico._
   tener principal (otro equipo lo registró), ENTONCES la pregunta DEBERÁ
   cerrarse sin registrar nada. CUANDO ya haya principal, «Aceptar los N» NO
   DEBERÁ preguntar y DEBERÁ registrarlos todos como secundarios.
+
   > El principal va al RDACAA y es del médico (AS-513, revisión clínica I5):
   > antes «Aceptar los N» no lo marcaba y el médico lo marcaba después; el
   > autor prefiere pedirlo antes (D-308). Las N son las seguras de AS-513,
@@ -5326,14 +5327,20 @@ la cantidad a dispensar la escribe siempre el médico._
   `ACTIVE` (AS-204, AS-508, AS-535) en las atenciones de esa sede, cada uno
   con su nombre genérico, concentración, presentación, las dosis de su última
   receta y «recetado hace N días» por la última; NO DEBERÁ llevar los
-  `NOT_RENEWED`, `ENDED` (sustituidos incluidos) ni `NO_DURATION`.
+  `NOT_RENEWED`, `ENDED` (sustituidos incluidos) ni `NO_DURATION`. Si sigue
+  `ACTIVE` DEBERÁ decidirse con las recetas de **todas** las sedes de la
+  ficha, sin mandar ninguna de otra sede (D-313, decisión del autor 1), y
+  sin las recetas de la atención de hoy.
 - **AS-539** — MIENTRAS el resumen esté encendido, la ficha DEBERÁ llevar
   «Consultas anteriores»: las tres atenciones más recientes de la misma sede,
-  anteriores a la de hoy y distintas de ella, cuya nota 002 vigente esté
-  **firmada**, cada una con «hace N días», su motivo, hasta tres diagnósticos
-  (código y nombre congelados) y su «Plan de tratamiento» recortado a 300
-  caracteres, con «…» si se cortó. Una atención sin nota firmada, anulada o de
-  otra sede NO DEBERÁ ir.
+  iniciadas antes que la de hoy y distintas de ella, cuya nota 002 vigente
+  esté **firmada**, cada una con «hace N días», su motivo recortado a 120
+  caracteres, hasta tres diagnósticos **definitivos** (código y nombre
+  congelados; D-313, decisión del autor 4) y su «Plan de tratamiento»
+  recortado a 300 caracteres; un recorte DEBERÁ hacerse en el último espacio
+  y terminar en «…». Una atención sin nota firmada, anulada, de otra sede o
+  iniciada después de la de hoy NO DEBERÁ ir, ni DEBERÁ ocupar el sitio de
+  una que sí va.
 - **AS-540** — MIENTRAS el resumen esté encendido, la ficha DEBERÁ llevar
   «Resultados alterados»: de los resultados de laboratorio de los últimos 12
   meses (días de calendario en `America/Guayaquil`, con el reloj de la
@@ -5341,18 +5348,27 @@ la cantidad a dispensar la escribe siempre el médico._
   bandera es `LOW`, `HIGH`, `CRITICAL_LOW` o `CRITICAL_HIGH`, con su valor,
   unidad, rango de referencia, bandera y «hace N días»; hasta 8, los más
   recientes primero. Un examen cuyo último resultado es normal, o sin
-  bandera, NO DEBERÁ ir aunque uno anterior estuviera alterado.
+  bandera, NO DEBERÁ ir aunque uno anterior estuviera alterado. «Último»
+  DEBERÁ decidirse con los resultados de **todas** las sedes de la ficha: un
+  alterado de esta sede normalizado después en otra NO DEBERÁ ir, y nada de
+  otra sede DEBERÁ mandarse (D-313, decisión del autor 1).
 - **AS-541** — La antigüedad DEBERÁ decirse en días contados desde el día
-  clínico de hoy, y NO DEBERÁ mandarse ninguna fecha (AS-091). Los tres
-  bloques nuevos juntos NO DEBERÁN pasar de 1 500 caracteres: se quitan
-  primero los resultados más antiguos, después las consultas más antiguas y
-  al final los medicamentos más antiguos, y el bloque recortado DEBERÁ decir
-  «y N más».
+  clínico de hoy, y NO DEBERÁ mandarse ninguna fecha (AS-091); otra atención
+  del mismo día se dice «el mismo día, otra atención», nunca «hoy». Los tres
+  bloques nuevos juntos, cada uno con su marcador y su rótulo, NO DEBERÁN
+  pasar de 1 500 caracteres: se quitan primero los resultados más antiguos
+  (un `CRITICAL_LOW` o `CRITICAL_HIGH`, el último de ellos; D-313, decisión
+  del autor 3), después las consultas más antiguas y al final los
+  medicamentos más antiguos, y el bloque recortado DEBERÁ decir «y N más».
 - **AS-542** — El resumen DEBERÁ seudonimizarse con la conversación y la
   ficha, en el mismo texto y con el mismo `EXPORT` (AS-025, AS-095), y sus
   marcas DEBERÁN romperse como las de la ficha. NO DEBERÁ guardarse en
   ningún registro de la aplicación ni en `ai_exchange` más allá de lo que
-  AS-095 ya guarda del texto seudonimizado.
+  AS-095 ya guarda del texto seudonimizado. El `EXPORT` de la bitácora
+  (EN-122) del borrador, de «Podría preguntar» y de los problemas DEBERÁ
+  decir que el resumen iba, con su tipo de recurso terminado en
+  `_with_history` (D-313, decisión del autor 2); apagado, DEBERÁ ser el de
+  antes.
 - **AS-543** — MIENTRAS el resumen esté encendido, la instrucción del
   borrador, de «Podría preguntar» y de los diagnósticos DEBERÁ decir, en su
   versión nueva, que el resumen es lo registrado antes y puede estar
@@ -5367,12 +5383,20 @@ la cantidad a dispensar la escribe siempre el médico._
   genérico; un examen de «Resultados alterados», por las palabras de su
   nombre; o un diagnóstico de una consulta anterior, por su categoría CIE-10
   o las raíces de su nombre; o un medicamento recetado en una de esas
-  consultas. Una frase que cite un marcador del resumen DEBERÁ descartarse
-  como las que citan la ficha.
+  consultas; o lo que nombran el plan o el motivo de una consulta anterior,
+  salvo lo que dice cualquier plan («control», «cada», «horas»…). Un nombre
+  escrito como sigla o con cifras («INR», «TSH», «HbA1c», «T4») DEBERÁ
+  contarse como palabra entera; y una cifra del resumen —el valor de un
+  resultado, la concentración o la dosis de un medicamento, una cifra de un
+  plan— que la línea no dice DEBERÁ dejar la frase igual (revisión clínica).
+  Una frase que cite un marcador del resumen DEBERÁ descartarse como las que
+  citan la ficha.
 - **AS-545** — «Podría preguntar» (C3) y la lectura de problemas (D1)
   DEBERÁN recibir el mismo resumen que el borrador, con el mismo
   interruptor; con él, D1 NO DEBERÁ proponer un código sólo porque está en
-  una consulta anterior (AS-474 sigue: lo ordena, no lo añade).
+  una consulta anterior (AS-474 sigue: lo ordena, no lo añade), y un
+  problema cuya frase de la nota no tiene ninguna palabra de su nombre (por
+  sus cinco primeras letras) NO DEBERÁ proponerse.
 - **AS-546** — La propuesta de receta (D2), la de exámenes (D3), la hoja del
   paciente y el certificado NO DEBERÁN recibir el resumen, encendido o no.
   > D-313 §4: D2 da por buena la línea cuya frase está en el texto mandado

@@ -199,6 +199,7 @@ describe('el asistente por sede y la autorización de grabar (A3)', () => {
       const [trail] = await prisma.accessAudit.findMany({
         where: { resourceType: 'configuration', resourceId: siteId },
         select: { before: true, after: true },
+        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
       });
       expect(trail?.before).toMatchObject({ assistantEnabled: false });
       expect(trail?.after).toMatchObject({ assistantEnabled: true });

@@ -178,7 +178,7 @@ describe('ChartContextService with the history summary (AS-537 to AS-539)', () =
     expect(asked.summary).toEqual([]);
   });
 
-  it("AS-538 AS-539 with the site on, reads the surviving chart at the attention's site only, and each earlier attention carries its own medicines", async () => {
+  it("AS-538 AS-539 with the site on, sends the surviving chart at the attention's site only, and each earlier attention carries its own medicines", async () => {
     const { charts, asked } = service({
       summaryOn: true,
       lines: [LINE, { ...LINE, prescriptionId: 'rx-2', encounterId: 'enc-other', genericName: 'Amoxicilina', conceptId: 'cnmb-J01CA04', durationDays: 5, issuedAt: at(-90) }], // prettier-ignore
@@ -190,7 +190,9 @@ describe('ChartContextService with the history summary (AS-537 to AS-539)', () =
 
     const read = await charts.read(encounter, ['site-1', 'site-2']);
 
-    expect(asked.summary).toEqual([{ patientId: 'chart-survivor', sites: ['site-1'] }]); // prettier-ignore
+    // The attention's site for what is sent; every site only to decide what is
+    // still active or altered (D-313, decisión del autor 1).
+    expect(asked.summary).toEqual([{ patientId: 'chart-survivor', sites: ['site-1'] }, { patientId: 'chart-survivor', sites: 'all' }]); // prettier-ignore
     expect(read.summary).toEqual({
       medications: [expect.objectContaining({ name: 'Losartán', daysAgo: 40 })],
       attentions: [{ daysAgo: 40, reason: 'Control', diagnoses: [], plan: 'Seguir igual.', medicines: ['Losartán'] }], // prettier-ignore

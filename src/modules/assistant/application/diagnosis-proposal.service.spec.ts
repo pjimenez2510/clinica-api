@@ -844,6 +844,38 @@ describe('DiagnosisProposalService — the history summary (AS-537, AS-545)', ()
     );
   });
 
+  it('AS-545 with the summary, a problem its own sentence does not name is not proposed; off, the barrier is the one before', async () => {
+    const answer = {
+      problems: [
+        { problem: 'HIPERTENSIÓN ESENCIAL', quote: 'Dolor de garganta' },
+        { problem: 'FARINGITIS', quote: 'Dolor de garganta' },
+      ],
+      codes: { 'HIPERTENSIÓN ESENCIAL': ['I10'], FARINGITIS: ['J02.9'] },
+    };
+    const problemsOf = async (summary: HistorySummary | null) => {
+      const { client } = model(answer);
+      const read = await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+      return read.problems.map((each) => each.problem);
+    };
+
+    expect(await problemsOf(SUMMARY)).toEqual([]);
+    // Control: off, both pass as before (AS-537).
+    expect(await problemsOf(null)).toEqual(['HIPERTENSIÓN ESENCIAL', 'FARINGITIS']); // prettier-ignore
+  });
+
+  it("AS-542 the trail's EXPORT says when the summary went with the note, and is the one before when off (D-313, decisión del autor 2)", async () => {
+    const exported = async (summary: HistorySummary | null) => {
+      const rows: string[] = [];
+      const trail: AccessAuditRecorder = { record: (entry) => { if (entry.action === 'EXPORT') rows.push(entry.resourceType); return Promise.resolve(); } }; // prettier-ignore
+      await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), model({ problems: [] }).client, suggestions().service, trail, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+      return rows;
+    };
+
+    const off = await exported(null);
+    expect(off).toHaveLength(1);
+    expect(await exported(SUMMARY)).toEqual([`${off[0]!}_with_history`]);
+  });
+
   it('AS-545 a summary that read nothing sends the instructions before', async () => {
     const problems = await read({
       medications: [],

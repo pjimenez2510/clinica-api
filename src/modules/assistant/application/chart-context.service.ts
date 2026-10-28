@@ -88,7 +88,7 @@ export class ChartContextService {
       this.absences.standingAbsenceFor(survivor),
       this.chart.activeHistory(survivor),
       this.diagnoses(encounter, sites),
-      this.summaryOf(encounter, survivor),
+      this.summarySwitch.isOnAt(encounter.siteId).then((on) => (on ? this.summaryOf(encounter, survivor) : null)), // prettier-ignore
     ]); // prettier-ignore
     return {
       // AS-537. Off, not even the key: the chart is the one of AS-470.
@@ -115,25 +115,32 @@ export class ChartContextService {
 
   /** AS-545. The summary alone, for the reading of problems (D1). */
   async summary(encounter: CodingEncounter): Promise<HistorySummary | null> {
+    // Revisión de código 7: off, nothing else is read.
+    if (!(await this.summarySwitch.isOnAt(encounter.siteId))) return null;
     return this.summaryOf(encounter, await this.chart.survivorOf(encounter.patientId)); // prettier-ignore
   }
 
   /**
-   * AS-537 to AS-540. Null with the attention's site off. On, the surviving
-   * chart (and what it absorbed) at the attention's site only (EN-121): the
-   * draft is written in the background, without the practitioner's sites.
+   * AS-537 to AS-540, with the attention's site on (its callers ask). The
+   * surviving chart (and what it absorbed) at the attention's site only
+   * (EN-121): the draft is written in the background, without the
+   * practitioner's sites. Every site of the chart is read too, only to decide
+   * what is still active or altered (D-313, decisión del autor 1); none of it
+   * is sent.
    */
   private async summaryOf(
     encounter: CodingEncounter,
     survivor: string,
-  ): Promise<HistorySummary | null> {
-    if (!(await this.summarySwitch.isOnAt(encounter.siteId))) return null;
+  ): Promise<HistorySummary> {
     const query = { patientId: survivor, sites: [encounter.siteId] };
-    const [lines, attentions, results] = await Promise.all([
+    const all = { patientId: survivor, sites: 'all' as const };
+    const [lines, attentions, results, linesEverywhere, resultsEverywhere] = await Promise.all([
       this.history.prescribedLines(query, HISTORY_LIMITS.prescriptions),
-      this.history.summaryAttentions(query, ATTENTIONS_READ),
+      this.history.summaryAttentions(query, ATTENTIONS_READ, encounter.id),
       this.history.results(query, HISTORY_LIMITS.results),
-    ]);
+      this.history.prescribedLines(all, HISTORY_LIMITS.prescriptions),
+      this.history.results(all, HISTORY_LIMITS.results),
+    ]); // prettier-ignore
     return historySummaryOf({
       lines,
       attentions: attentions.map((each) => ({
@@ -144,6 +151,7 @@ export class ChartContextService {
       results,
       today: clinicalDateOf(this.clock()),
       currentEncounterId: encounter.id,
+      everywhere: { lines: linesEverywhere, results: resultsEverywhere },
     });
   }
 }

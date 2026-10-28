@@ -12,6 +12,7 @@ import type { HistoryResult, PrescribedLine } from './clinical-history';
 import {
   historySummaryOf,
   PLAN_CHARACTERS,
+  REASON_CHARACTERS,
   type SummaryAttention,
 } from './history-summary';
 
@@ -159,8 +160,9 @@ describe('the history summary for the assistant (AS-538 to AS-541, D-313)', () =
         }),
       ],
     }).attentions;
-    expect(only!.plan!.length).toBe(PLAN_CHARACTERS + 1);
-    expect(only!.plan!.endsWith('…')).toBe(true);
+    expect(only!.plan!.length).toBeLessThanOrEqual(PLAN_CHARACTERS + 1);
+    expect(only!.plan!.length).toBeGreaterThan(PLAN_CHARACTERS - 'Indicaciones. '.length); // prettier-ignore
+    expect(only!.plan!.endsWith('Indicaciones.…')).toBe(true);
     expect(only!.diagnoses.map((each) => each.code)).toEqual(['I10.X', 'E11.9', 'E78.5']); // prettier-ignore
     // Control: a short plan goes whole.
     const [short] = summarise({ attentions: [attention(-12)] }).attentions;
@@ -215,5 +217,63 @@ describe('the history summary for the assistant (AS-538 to AS-541, D-313)', () =
     expect(summary.results.map((each) => each.analyte)).toEqual(
       Array.from({ length: 8 }, (_, index) => `Examen ${index}`),
     );
+  });
+});
+
+describe('the summary counting every site (D-313, decisión del autor 1)', () => {
+  it('AS-538 whether a medicine of this site is active is decided with every site; one only prescribed at another never goes', () => {
+    // Continuous use, last prescribed here eight months ago: not renewed here…
+    const here = line(-240, { genericName: 'Enalapril', conceptId: 'cnmb-C09AA02', concentration: '10 mg', continuousUse: true }); // prettier-ignore
+    // …but renewed at another site last month.
+    const renewed = { ...here, prescriptionId: 'rx-b', encounterId: 'enc-b', issuedAt: at(-30) }; // prettier-ignore
+    const onlyThere = line(-10, { genericName: 'Metformina', conceptId: 'cnmb-A10BA02', encounterId: 'enc-c' }); // prettier-ignore
+
+    const everywhere = summarise({ lines: [here], everywhere: { lines: [here, renewed, onlyThere], results: [] } }); // prettier-ignore
+
+    expect(everywhere.medications.map((each) => each.name)).toEqual(['Enalapril']); // prettier-ignore
+    // Control: this site alone says it was not renewed.
+    expect(summarise({ lines: [here] }).medications).toEqual([]);
+  });
+
+  it('AS-538 a medicine active here whose last receta at another site has no days does not go', () => {
+    const here = line(-20);
+    const later = { ...here, prescriptionId: 'rx-b', encounterId: 'enc-b', issuedAt: at(-5), durationDays: null }; // prettier-ignore
+
+    expect(summarise({ lines: [here], everywhere: { lines: [here, later], results: [] } }).medications).toEqual([]); // prettier-ignore
+    expect(summarise({ lines: [here] }).medications).toHaveLength(1);
+  });
+
+  it("AS-538 the attention's own recetas are not the history's", () => {
+    const today = line(0, { encounterId: 'enc-today' });
+
+    expect(summarise({ lines: [today] }).medications).toEqual([]);
+  });
+
+  it("AS-540 an altered result of this site normalized later at another does not go; the last one, if it is this site's, does", () => {
+    const here = result(-40);
+    const later = result(-5, { valueNumeric: 92, abnormalFlag: 'NORMAL', encounterId: 'enc-b' }); // prettier-ignore
+
+    expect(summarise({ results: [here], everywhere: { lines: [], results: [later, here] } }).results).toEqual([]); // prettier-ignore
+    // Control: the last everywhere is this site's.
+    expect(summarise({ results: [here], everywhere: { lines: [], results: [here] } }).results).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-539 the reason is cut too, and a cut never splits a figure', () => {
+    const [only] = summarise({
+      attentions: [attention(-3, { reason: `Dolor ${'muy '.repeat(40)}fuerte`, plan: `${'x'.repeat(290)} Enalapril 10 mg` })], // prettier-ignore
+    }).attentions;
+
+    expect(only!.reason!.length).toBeLessThanOrEqual(REASON_CHARACTERS + 1);
+    expect(only!.plan!.endsWith('Enalapril…') || only!.plan!.endsWith('x…')).toBe(true); // prettier-ignore
+    expect(only!.plan).not.toMatch(/Enalapril 1…/);
+  });
+});
+
+describe('the age of a datum near midnight (AS-541)', () => {
+  it('AS-541 a receta at 23:30 in Guayaquil, already the next day in UTC, is counted by its clinical day', () => {
+    const late = line(-1, { issuedAt: atWallClock(day(-1), WallClockTime.parse('23:30')) }); // prettier-ignore
+    const early = line(-1, { issuedAt: atWallClock(day(-1), WallClockTime.parse('00:15')), genericName: 'Metformina', conceptId: 'cnmb-A10BA02' }); // prettier-ignore
+
+    expect(summarise({ lines: [late, early] }).medications.map((each) => each.daysAgo)).toEqual([1, 1]); // prettier-ignore
   });
 });

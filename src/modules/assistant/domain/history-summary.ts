@@ -31,6 +31,8 @@ import {
 export const ATTENTIONS_SENT = 3;
 /** AS-539. The characters of each plan sent; a longer one ends in «…». */
 export const PLAN_CHARACTERS = 300;
+/** AS-539 (revisión de código 6). The characters of each reason sent. */
+export const REASON_CHARACTERS = 120;
 /** AS-539. The diagnoses of each attention, principal first. */
 export const DIAGNOSES_PER_ATTENTION = 3;
 /** AS-540. How far back a result may be. */
@@ -103,14 +105,32 @@ export function historySummaryOf(input: {
   results: readonly HistoryResult[];
   today: ClinicalDate;
   currentEncounterId: string;
+  /**
+   * D-313 (decisión del autor 1). The same readings at every site of the
+   * chart: they only decide whether a medicine is still active and whether
+   * a test's last result is still altered. What is sent stays this site's.
+   */
+  everywhere?: {
+    lines: readonly PrescribedLine[];
+    results: readonly HistoryResult[];
+  };
 }): HistorySummary {
   const { today } = input;
   const ago = (instant: Date | ClinicalDate) =>
     Math.max(0, clinicalDaySpan(typeof instant === 'string' ? instant : clinicalDateOf(instant), today) - 1); // prettier-ignore
 
-  // AS-538. Only `ACTIVE`: the medicines are sorted active first.
-  const medications = medicationsOf(input.lines, today)
-    .filter((medicine) => medicine.status === 'ACTIVE')
+  // AS-538. Only `ACTIVE`, and active counting every site: one ended or
+  // replaced at another site does not go (D-313, decisión 1). The current
+  // attention's own recetas are today's, not the history's.
+  const earlier = (lines: readonly PrescribedLine[]) => lines.filter((line) => line.encounterId !== input.currentEncounterId); // prettier-ignore
+  const statusEverywhere = input.everywhere
+    ? new Map(medicationsOf(earlier(input.everywhere.lines), today).map((medicine) => [medicine.key, medicine.status])) // prettier-ignore
+    : null;
+  const medications = medicationsOf(earlier(input.lines), today)
+    .filter(
+      (medicine) =>
+        (statusEverywhere?.get(medicine.key) ?? medicine.status) === 'ACTIVE',
+    ) // prettier-ignore
     .sort((a, b) => b.lastPrescribedOn.localeCompare(a.lastPrescribedOn))
     .map((medicine) => ({
       name: medicine.genericName,
@@ -129,20 +149,29 @@ export function historySummaryOf(input: {
     .slice(0, ATTENTIONS_SENT)
     .map((each) => ({
       daysAgo: ago(each.startedAt),
-      reason: blankToNull(each.reason),
+      reason: cut(blankToNull(each.reason), REASON_CHARACTERS),
       diagnoses: each.diagnoses.slice(0, DIAGNOSES_PER_ATTENTION).map(({ code, display }) => ({ code, display })), // prettier-ignore
       plan: cut(blankToNull(each.plan)),
       medicines: [...new Set(each.medicines.map((name) => name.trim()).filter(Boolean))], // prettier-ignore
     }));
 
-  // AS-540. The last of each test within the months, if still out of range.
+  // AS-540. The last of each test within the months, if still out of range;
+  // and the last counting every site (D-313, decisión 1): one normalized
+  // at another site does not go.
   const since = addMonths(today, -RESULT_MONTHS);
+  const keyOf = (each: HistoryResult) => seriesKeyOf(each) ?? `text:${each.analyteDisplay.trim().toLowerCase()}`; // prettier-ignore
+  const lastEverywhere = new Map<string, HistoryResult>();
+  for (const each of input.everywhere?.results ?? []) {
+    if (!lastEverywhere.has(keyOf(each))) lastEverywhere.set(keyOf(each), each);
+  }
   const seen = new Set<string>();
   const results: SummaryResult[] = [];
   for (const each of input.results) {
-    const key = seriesKeyOf(each) ?? `text:${each.analyteDisplay.trim().toLowerCase()}`; // prettier-ignore
+    const key = keyOf(each);
     if (seen.has(key)) continue;
     seen.add(key);
+    const last = lastEverywhere.get(key);
+    if (last && (last.encounterId !== each.encounterId || last.observedAt.getTime() !== each.observedAt.getTime())) continue; // prettier-ignore
     if (clinicalDateOf(each.observedAt) < since) continue;
     const flag = each.abnormalFlag;
     if (flag === null || flag === 'NORMAL') continue;
@@ -172,10 +201,15 @@ function blankToNull(text: string | null): string | null {
   return flat === '' ? null : flat;
 }
 
-/** AS-539. At most `PLAN_CHARACTERS`, then «…». */
-function cut(text: string | null): string | null {
-  if (text === null || text.length <= PLAN_CHARACTERS) return text;
-  return `${text.slice(0, PLAN_CHARACTERS)}…`;
+/**
+ * AS-539. At most `characters`, then «…», cut at the last space so a figure
+ * is never split («Enalapril 1…» for «Enalapril 10 mg»).
+ */
+function cut(text: string | null, characters = PLAN_CHARACTERS): string | null {
+  if (text === null || text.length <= characters) return text;
+  const head = text.slice(0, characters);
+  const space = head.lastIndexOf(' ');
+  return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`;
 }
 
 /** AS-540. The range the report froze, as the screen of Historia says it. */
