@@ -54,7 +54,10 @@ describe('AG-194 bajar el color pide motivo; subirlo no', () => {
 
 describe('AG-196 el plazo de cada color y si ya se pasó', () => {
   it('rojo 0, naranja 10, amarillo 60, verde 120 y azul 240 minutos', () => {
-    expect(TRIAGE_LEVELS.map((level) => triageTargetMinutes(level, false))).toEqual([ // prettier-ignore
+    expect(
+      TRIAGE_LEVELS.map((level) => triageTargetMinutes(level, false)),
+    ).toEqual([
+      // prettier-ignore
       0, 10, 60, 120, 240,
     ]);
   });

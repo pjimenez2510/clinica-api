@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DOMAIN_ERROR_CODES } from '../../../shared/domain/errors/error-catalogue';
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '../../../shared/domain/errors/domain-error';
@@ -13,6 +14,7 @@ import {
   MergeIntoSelfError,
   MergeNotFoundError,
   MergeUndoConflictError,
+  MinimalRegistrationOnlyError,
   PatientAlreadyMergedError,
   PriorityGroupAlreadyClosedError,
 } from './patient.errors';
@@ -178,5 +180,19 @@ describe('la identidad de género por debajo de la edad del instructivo', () => 
     );
     expect(error.fieldErrors?.[0]?.field).toBe('genderIdentityConceptId');
     expect(DOMAIN_ERROR_CODES).toContain('GENDER_IDENTITY_BELOW_MINIMUM_AGE');
+  });
+});
+
+describe('PA-084 el alta mínima', () => {
+  it('PA-084 answers PATIENT_MINIMAL_REGISTRATION_ONLY as a 403 naming the fields, never their values', () => {
+    const error = new MinimalRegistrationOnlyError(['phone', 'ethnicityConceptId']); // prettier-ignore
+
+    expect(error.code).toBe('PATIENT_MINIMAL_REGISTRATION_ONLY');
+    expect(error).toBeInstanceOf(ForbiddenError); // 403
+    expect(error.userTitle).toBe(
+      'Con su permiso solo se registran los nombres, el documento, el sexo y la fecha de nacimiento. El resto lo completa recepción',
+    );
+    expect(error.params).toEqual({ fields: 'phone, ethnicityConceptId' });
+    expect(DOMAIN_ERROR_CODES).toContain(error.code);
   });
 });
