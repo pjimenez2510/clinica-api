@@ -59,7 +59,7 @@ describe('EN-305 changesOf', () => {
     ]);
   });
 
-  it('EN-305 says nothing changed when only the stamp moved, and that it cannot tell without a successor', () => {
+  it('EN-305 says nothing changed when only the stamp moved, and that it cannot tell without what it wrote', () => {
     expect(changesOf({ weight_kg: 60, corrected_at: 'a' }, { weight_kg: 60, corrected_at: 'b' })).toEqual([]); // prettier-ignore
     expect(changesOf({ weight_kg: 60 }, null)).toBeNull();
   });
@@ -84,12 +84,31 @@ describe('EN-305 describeVersion', () => {
 });
 
 describe('EN-305 refusalToMark', () => {
-  it('EN-305 lets every requested version that exists and is not marked be marked', () => {
-    expect(refusalToMark([ID_A, ID_B], [version(), version({ id: ID_B })])).toBeNull(); // prettier-ignore
+  // The author's case: 59.9 → 90 → … → 59.9, two steps here.
+  const there = version({ id: ID_A, version: 2, data: { weight_kg: 59.9 }, next: { weight_kg: 90 } }); // prettier-ignore
+  const back = version({ id: ID_B, version: 3, data: { weight_kg: 90 }, next: { weight_kg: 59.9, corrected_at: 'x' } }); // prettier-ignore
+
+  it('EN-305 lets consecutive test steps that bring the values back be marked', () => {
+    expect(refusalToMark([ID_A, ID_B], [there, back])).toBeNull();
+  });
+
+  it('EN-305 refuses marking only the way there, or only the way back: the other would show as real', () => {
+    expect(refusalToMark([ID_A], [there])).toMatch(/no vuelven al valor de partida.*weight_kg 59.9 → 90/); // prettier-ignore
+    expect(refusalToMark([ID_B], [back])).toMatch(/no vuelven al valor de partida/); // prettier-ignore
+  });
+
+  it('EN-305 refuses steps that are not consecutive, and a version whose correction cannot be read', () => {
+    const later = { ...back, version: 4 };
+    expect(refusalToMark([ID_A, ID_B], [there, later])).toMatch(/no son seguidas/); // prettier-ignore
+    expect(refusalToMark([ID_A, ID_B], [there, { ...back, next: null }])).toMatch(/fila vigente/); // prettier-ignore
+  });
+
+  it('EN-305 refuses anything but a correction of vital signs', () => {
+    expect(refusalToMark([ID_A, ID_B], [there, { ...back, resourceType: 'patient_allergy' }])).toMatch(/signos vitales/); // prettier-ignore
   });
 
   it('EN-305 refuses a version that does not exist or is already marked, naming it', () => {
-    expect(refusalToMark([ID_A, ID_B], [version()])).toMatch(ID_B);
-    expect(refusalToMark([ID_A], [version({ marked: true })])).toMatch(/ya está marcada/); // prettier-ignore
+    expect(refusalToMark([ID_A, ID_B], [there])).toMatch(ID_B);
+    expect(refusalToMark([ID_A, ID_B], [there, { ...back, marked: true }])).toMatch(/ya está marcada/); // prettier-ignore
   });
 });

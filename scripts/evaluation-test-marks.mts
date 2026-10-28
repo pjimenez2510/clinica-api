@@ -110,6 +110,16 @@ try {
         ).map((mark) => mark.recordVersionId)
       : [],
   );
+  // The last version's correction wrote the CURRENT row, which is not a version.
+  const current = new Map<string, Record<string, unknown>>();
+  for (const row of rows.filter(
+    (r) => r.next === null && r.resource_type === 'encounter_vitals',
+  )) {
+    // prettier-ignore
+    const [taking] = await prisma.$queryRaw<{ data: Record<string, unknown> }[]>`
+      SELECT to_jsonb(v) AS data FROM encounter_vitals v WHERE v.encounter_id = ${row.resource_id}::uuid`; // prettier-ignore
+    if (taking) current.set(row.resource_id, taking.data);
+  }
   const versions: MarkableVersion[] = rows.map((row) => ({
     id: row.id,
     resourceType: row.resource_type,
@@ -118,7 +128,7 @@ try {
     changedAt: row.changed_at,
     changedBy: row.changed_by,
     data: row.data,
-    next: row.next,
+    next: row.next ?? current.get(row.resource_id) ?? null,
     marked: marked.has(row.id),
   }));
 

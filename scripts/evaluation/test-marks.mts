@@ -14,7 +14,10 @@ export interface MarkableVersion {
   changedBy: string;
   /** The row as it was before the correction. */
   data: Record<string, unknown>;
-  /** The row the correction wrote: the next version, or `null` if it is the last. */
+  /**
+   * The row the correction wrote: the next version, or the current row for
+   * the last one; `null` when it could not be read.
+   */
   next: Record<string, unknown> | null;
   marked: boolean;
 }
@@ -77,7 +80,7 @@ export function describeVersion(row: MarkableVersion): string {
   const changes = changesOf(row.data, row.next);
   const what =
     changes === null
-      ? 'última versión: compárela con la fila vigente'
+      ? 'no se pudo leer lo que escribió'
       : changes.length === 0
         ? 'no cambió ningún valor'
         : changes.map((c) => `${c.field} ${c.before} → ${c.after}`).join(', ');
@@ -94,6 +97,38 @@ export function refusalToMark(
   if (missing.length > 0) return `No existen estas versiones: ${missing.join(', ')}. No se marcó nada.`; // prettier-ignore
   const marked = requested.filter((id) => byId.get(id)!.marked);
   if (marked.length > 0) return `Esta versión ya está marcada: ${marked.join(', ')}. No se marcó nada.`; // prettier-ignore
+  const notVitals = found.filter((row) => row.resourceType !== 'encounter_vitals'); // prettier-ignore
+  if (notVitals.length > 0) return `Solo se marcan correcciones de signos vitales: ${notVitals.map((r) => r.id).join(', ')}. No se marcó nada.`; // prettier-ignore
+  return refusalOfRuns(found);
+}
+
+/**
+ * EN-305. A mark hides the correction that REPLACED its version (n → n+1).
+ * Hiding a test must leave the history telling the truth: the marked steps
+ * of each taking are consecutive, and the last one brings back the values
+ * the first one found. Marking only the way there leaves the way back
+ * showing as a real correction, and the other way round.
+ */
+function refusalOfRuns(found: readonly MarkableVersion[]): string | null {
+  const byResource = new Map<string, MarkableVersion[]>();
+  for (const row of found) {
+    byResource.set(row.resourceId, [...(byResource.get(row.resourceId) ?? []), row]); // prettier-ignore
+  }
+  for (const [resourceId, rows] of byResource) {
+    const run = [...rows].sort((a, b) => a.version - b.version);
+    const gap = run.find((row, index) => index > 0 && row.version !== run[index - 1]!.version + 1); // prettier-ignore
+    if (gap !== undefined) {
+      return `Las versiones de ${resourceId} no son seguidas (falta la anterior a la v${gap.version}): una corrección real quedaría entre las de prueba. No se marcó nada.`; // prettier-ignore
+    }
+    const net = changesOf(run[0]!.data, run.at(-1)!.next);
+    if (net === null) return `No se puede leer la fila vigente de ${resourceId}. No se marcó nada.`; // prettier-ignore
+    if (net.length > 0) {
+      const what = net
+        .map((c) => `${c.field} ${c.before} → ${c.after}`)
+        .join(', ');
+      return `Las correcciones marcadas de ${resourceId} no vuelven al valor de partida (${what}): la que falta quedaría como corrección real. No se marcó nada.`; // prettier-ignore
+    }
+  }
   return null;
 }
 

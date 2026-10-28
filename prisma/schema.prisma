@@ -244,7 +244,8 @@ model User {
   servicesConsentRule       Service[]                    @relation("WrittenConsentRuleSetter")
 
   /// EN-210, D-127. The versions this account replaced by editing.
-  recordVersionsChanged RecordVersion[] @relation("RecordVersionChanger")
+  recordVersionsChanged  RecordVersion[]         @relation("RecordVersionChanger")
+  recordVersionTestMarks RecordVersionTestMark[] @relation("RecordVersionTestMarker")
 
   /// B6. The payments received, the ones reversed, and the cash closed.
   paymentsReceived Payment[]     @relation("PaymentReceiver")
@@ -6210,17 +6211,18 @@ model RecordVersion {
   @@map("record_version")
 }
 
-/// EN-305 (D-306 §8). The version stays; beside it, that the correction it
-/// records was made to try the system and counts in no figure. Insert-only
-/// (`trg_record_version_test_mark_insert_only`), like the version itself. The
-/// foreign key to `app_user` exists in SQL and is not declared as a relation:
-/// that would add a back-relation field to `User`, owned by `auth`.
+/// EN-305 (D-306 §8). The version stays; beside it, that the correction that
+/// REPLACED it (version n → n+1) was made to try the system and counts in no
+/// figure. Insert-only (`trg_record_version_test_mark_insert_only`), like the
+/// version itself, and only on `encounter_vitals`
+/// (`trg_record_version_test_mark_only_vitals`).
 model RecordVersionTestMark {
   recordVersionId String        @id @map("record_version_id") @db.Uuid
   recordVersion   RecordVersion @relation(fields: [recordVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_version_fkey")
   markedById      String        @map("marked_by") @db.Uuid
+  markedBy        User          @relation("RecordVersionTestMarker", fields: [markedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "record_version_test_mark_marked_by_fkey")
   markedAt        DateTime      @map("marked_at") @db.Timestamptz(6)
-  /// Not blank (`record_version_test_mark_reason_present`).
+  /// With visible text (`record_version_test_mark_reason_present`).
   reason          String        @db.VarChar(300)
 
   @@map("record_version_test_mark")

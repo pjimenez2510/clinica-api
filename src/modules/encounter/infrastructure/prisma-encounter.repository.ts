@@ -701,7 +701,13 @@ export class PrismaEncounterRepository implements EncounterRepository {
         data: true,
         changedAt: true,
         changedBy: { select: { id: true, firstName: true, lastName: true } },
-        testMark: { select: { markedById: true, markedAt: true, reason: true } }, // prettier-ignore
+        testMark: {
+          select: {
+            markedAt: true,
+            reason: true,
+            markedBy: { select: { id: true, firstName: true, lastName: true } },
+          },
+        },
       },
     });
     if (versions.length === 0) return [];
@@ -711,9 +717,6 @@ export class PrismaEncounterRepository implements EncounterRepository {
       const snapshot = data as unknown as VitalsSnapshot;
       if (snapshot.recorded_by) authorIds.add(snapshot.recorded_by);
       if (snapshot.corrected_by) authorIds.add(snapshot.corrected_by);
-    }
-    for (const { testMark } of versions) {
-      if (testMark) authorIds.add(testMark.markedById);
     }
     const authors = new Map(
       (
@@ -738,8 +741,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
         version.testMark === null
           ? null
           : {
-              // The foreign key guarantees the person is there.
-              by: personOf(authors.get(version.testMark.markedById) ?? null)!,
+              by: personOf(version.testMark.markedBy)!,
               at: version.testMark.markedAt,
               reason: version.testMark.reason,
             },
