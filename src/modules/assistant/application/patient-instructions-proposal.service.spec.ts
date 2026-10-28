@@ -53,6 +53,7 @@ const FACTS: SheetFacts = {
   ],
   prescriptionIds: ['rx-1'],
   warningSigns: SOURCE.warningSigns,
+  advice: SOURCE.advice,
   contact: { phone: null, address: null },
 };
 

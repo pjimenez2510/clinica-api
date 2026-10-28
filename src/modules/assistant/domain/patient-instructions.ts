@@ -179,18 +179,32 @@ export function sayingOf(text: string): string {
 }
 
 /**
- * AS-407, AS-448. The sheet before anyone saved it: the warning signs the
- * physician already wrote in the issued recetas (PR-038), one per line and
- * as written, a line said twice only once; the other three sections empty
- * for the physician or the model. A line is never reworded: «Acuda a
- * emergencias si…» says where to go (clinical review, D-290 §7).
+ * AS-407, AS-448. The sheet before anyone saved it: the warning signs
+ * the physician already wrote in the issued recetas (PR-038) and, in «Qué
+ * hacer en casa», their non-pharmacological advice (D-310 §7: the patient who
+ * goes home with only page 1 of the receta still has them, on a sheet whose
+ * handover is recorded). One per line and as written, a line said twice only
+ * once; the other two sections empty for the physician or the model. A line
+ * is never reworded: «Acuda a emergencias si…» says where to go (clinical
+ * review, D-290 §7).
  */
 export function initialText(
   warningSigns: readonly (string | null)[],
+  advice: readonly (string | null)[] = [],
 ): SheetText {
+  return {
+    condition: '',
+    avoid: linesOnce(advice),
+    warningSigns: linesOnce(warningSigns),
+    returnWhen: '',
+  };
+}
+
+/** Each written line once, in its order and as written. */
+function linesOnce(texts: readonly (string | null)[]): string {
   const said = new Set<string>();
   const lines: string[] = [];
-  for (const written of warningSigns.map(asWritten)) {
+  for (const written of texts.map(asWritten)) {
     for (const line of written?.split('\n') ?? []) {
       const sign = line.trim();
       const saying = sayingOf(sign);
@@ -199,12 +213,7 @@ export function initialText(
       lines.push(sign);
     }
   }
-  return {
-    condition: '',
-    avoid: '',
-    warningSigns: lines.join('\n'),
-    returnWhen: '',
-  };
+  return lines.join('\n');
 }
 
 /**
