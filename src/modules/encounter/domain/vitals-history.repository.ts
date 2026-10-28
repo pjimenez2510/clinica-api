@@ -34,6 +34,8 @@ export interface VitalsTaking {
   ageYears: number | null;
   ageMonths: number | null;
   ageDays: number | null;
+  /** EN-312. The altitude its site has today (OR-058); `null` without one. */
+  siteAltitudeMeters: number | null;
   weightKg: number | null;
   heightCm: number | null;
   heightPosition: HeightPosition | null;

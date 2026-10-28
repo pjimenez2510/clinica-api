@@ -76,6 +76,11 @@ export interface EncounterView {
   ageYears: number | null;
   ageMonths: number | null;
   ageDays: number | null;
+  /**
+   * EN-312. The altitude its site has today, in metres; `null` while the site
+   * has none (OR-058). The saturation of its taking is read with it (EN-310).
+   */
+  siteAltitudeMeters: number | null;
   dischargeCondition: DischargeCondition | null;
   /** EN-131, EN-147. Who settled the account, and why it was not the author. */
   closedById: string | null;

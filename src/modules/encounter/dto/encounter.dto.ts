@@ -326,6 +326,12 @@ export const encounterSchema = z.object({
   ageYears: z.number().int().nullable(),
   ageMonths: z.number().int().nullable(),
   ageDays: z.number().int().nullable(),
+  /**
+   * EN-312, OR-058. The altitude its site has today, in metres; `null` while
+   * the site has none. The screen classifies the saturation with it (EN-310),
+   * as it does every category with the age.
+   */
+  siteAltitudeMeters: z.number().int().nullable(),
   dischargeCondition: DISCHARGE_CONDITION.nullable(),
   /**
    * EN-131, EN-147. Who settled the account and when — and, when it was not

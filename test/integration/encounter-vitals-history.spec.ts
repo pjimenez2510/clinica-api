@@ -46,6 +46,8 @@ interface TakingBody {
   siteId: string;
   measuredAt: string;
   ageYears: number | null;
+  siteAltitudeMeters: number | null;
+  oxygenSaturation: number | null;
   weightKg: number | null;
   systolicBp: number | null;
   diastolicBp: number | null;
@@ -271,6 +273,38 @@ describe('la evolución de los signos por HTTP', () => {
     expect(body.items[1]?.ageYears).toBe(frozen.ageYears);
     // Sin el motivo de consulta: es texto, no una cifra que se dibuje.
     expect(body.items[1]).not.toHaveProperty('presentingComplaint');
+  });
+
+  it('EN-312 la atención y cada toma traen la altitud que su sede tiene hoy, y null sin ella', async () => {
+    const patient = await createPatient(prisma);
+    // Control: a site with no altitude (created before OR-058) says `null`.
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { altitudeMeters: null },
+    });
+    const encounterId = await attendedWith(patient.id, HOUR, {
+      oxygenSaturation: 88,
+    });
+
+    const before = await send('get', `/encounters/${encounterId}`, doctorToken).expect(200); // prettier-ignore
+    expect(before.body).toMatchObject({ siteAltitudeMeters: null });
+    const takingsBefore = (await vitalsOf(patient.id).expect(200)).body as VitalsHistoryBody; // prettier-ignore
+    expect(takingsBefore.items[0]).toMatchObject({ siteAltitudeMeters: null });
+
+    // Written afterwards, the altitude reads on the attention already taken:
+    // a site does not move, and correcting it corrects how its takings read.
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { altitudeMeters: 2850 },
+    });
+    const after = await send('get', `/encounters/${encounterId}`, doctorToken).expect(200); // prettier-ignore
+    expect(after.body).toMatchObject({ siteAltitudeMeters: 2850 });
+    const takingsAfter = (await vitalsOf(patient.id).expect(200)).body as VitalsHistoryBody; // prettier-ignore
+    expect(takingsAfter.items[0]).toMatchObject({
+      encounterId,
+      siteAltitudeMeters: 2850,
+      oxygenSaturation: 88,
+    });
   });
 
   it('EN-270 no sirve ni cuenta la toma de una atención anulada, que sigue en la tabla', async () => {

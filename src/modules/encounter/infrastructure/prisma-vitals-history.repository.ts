@@ -48,6 +48,7 @@ const TAKING_SELECT = {
       ageYears: true,
       ageMonths: true,
       ageDays: true,
+      site: { select: { altitudeMeters: true } },
     },
   },
 } satisfies Prisma.EncounterVitalsSelect;
@@ -179,6 +180,7 @@ function toTaking(row: TakingRow, chartId: string): VitalsTaking {
     ageYears: row.encounter.ageYears,
     ageMonths: row.encounter.ageMonths,
     ageDays: row.encounter.ageDays,
+    siteAltitudeMeters: row.encounter.site.altitudeMeters,
     weightKg: decimal(row.weightKg),
     heightCm: decimal(row.heightCm),
     heightPosition: row.heightPosition,
