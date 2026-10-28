@@ -138,7 +138,7 @@ function prescriberBlock(prescriber: PractitionerIdentity): Block {
 
 /**
  * DOC-072, DOC-073. The receta as art. 5 obliges it: five blocks, in order, and
- * the indications on a detachable band.
+ * the indications on a sheet of their own (D-306 §7).
  */
 export function composePrescriptionLayout(
   data: PrescriptionPrintData,
@@ -300,7 +300,7 @@ export function composePrescriptionLayout(
     },
   );
 
-  // ── Art. 5.e — indicaciones, en la banda desprendible, con el sello otra vez
+  // ── Art. 5.e — indicaciones, en su hoja (DOC-073), con el sello otra vez
   //    (e.iv). El art. 5 lo pide DOS veces y ésta es la segunda.
   // PR-037. EVERY line, composed: the dose and the duration are what the
   // patient needs at home, whether or not the doctor added a remark.
@@ -322,13 +322,12 @@ export function composePrescriptionLayout(
 
   /**
    * PR-038, PR-039. Art. 5.e — what the PATIENT takes home, so it travels in
-   * the detachable band. Demanded at the issue, so on an issued receta these
+   * the instructions sheet. Demanded at the issue, so on an issued receta these
    * are never empty; a draft preview prints the gap with a dash.
    */
   const phone = data.prescriber.contactPhone;
   const patientIndications: Block = {
-    // Side by side, in one row: one per row pushed an ordinary one-line receta
-    // onto a second sheet.
+    // Side by side, in one row: the sheet stays one page for an ordinary receta.
     kind: 'fields',
     columns: 2,
     entries: [
@@ -359,8 +358,8 @@ export function composePrescriptionLayout(
       watermark: cancelled ? 'RECETA ANULADA' : null,
     },
     blocks,
-    tearOff: {
-      caption: 'Indicaciones para el paciente — recorte por esta línea',
+    instructionsSheet: {
+      caption: 'Indicaciones para el paciente',
       identification: [
         { label: 'Paciente', value: data.patient.fullName },
         {
@@ -372,8 +371,7 @@ export function composePrescriptionLayout(
         indications.length === 0
           ? { kind: 'paragraph', text: 'Sin indicaciones adicionales' }
           : {
-              // Two columns, as the template: one per row pushed a receta of
-              // three lines past the band.
+              // Two columns, as the template: half the length of one per row.
               kind: 'fields',
               columns: 2,
               entries: indications.map((entry) => ({
@@ -383,11 +381,10 @@ export function composePrescriptionLayout(
             },
         patientIndications,
         {
-          // Art. 5.e.iv and v: once torn off, the band is all the patient
-          // keeps, so it carries the prescriber's signature and seal AND the
-          // ACESS registration. Under the box and not in the identification
-          // row: a third column wrapped the name and pushed the band past its
-          // fixed height (DOC-073).
+          // Art. 5.e.iv and v: the sheet is all the patient keeps, so it
+          // carries the prescriber's signature and seal AND the ACESS
+          // registration. Under the box and not in the identification row,
+          // where a third column wrapped the patient's name.
           kind: 'signature',
           caption: `Firma y sello del profesional\nRegistro ACESS ${data.prescriber.acessRegistration ?? '—'}`,
           image: data.prescriber.seal !== null ? 'seal' : null,
@@ -507,7 +504,7 @@ export function composeServiceOrderLayout(
       watermark: annulled ? 'ORDEN ANULADA' : null,
     },
     blocks,
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -880,7 +877,7 @@ export function composeCertificateLayout(
       watermark: form.revocation === null ? null : 'CERTIFICADO ANULADO',
     },
     blocks,
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -1259,7 +1256,7 @@ export function composeInvoiceLayout(
         right: [rideTotalsTable(data, true)],
       },
     ],
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -1348,7 +1345,7 @@ export function composeCreditNoteLayout(
         right: [rideTotalsTable(data, false)],
       },
     ],
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -1603,7 +1600,7 @@ export function composeEncounterSummaryLayout(
     blocks: encounterSummaryBlocks(data, context.siteName, {
       withPatient: true,
     }),
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -1985,7 +1982,7 @@ export function composeClinicalRecordCopyLayout(
       verificationCode: null,
     }),
     blocks: [...cover, ...attentions],
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -2059,7 +2056,7 @@ export function composeClinicalFormLayout(
       verificationCode: null,
     }),
     blocks,
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
@@ -2145,7 +2142,7 @@ export function composePatientInstructionsLayout(
       verificationCode: null,
     }),
     blocks,
-    tearOff: null,
+    instructionsSheet: null,
   };
 }
 
