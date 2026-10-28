@@ -35,6 +35,7 @@
     "evaluacion:reiniciar": "node --env-file-if-exists=.env --experimental-strip-types scripts/evaluation-reset.mts",
     "evaluacion:personal": "node --env-file-if-exists=.env --experimental-strip-types scripts/evaluation-staff.mts",
     "evaluacion:guiones": "node --experimental-strip-types scripts/evaluation-scripts-print.mts",
+    "evaluacion:marcar-prueba": "node --env-file-if-exists=.env --experimental-strip-types scripts/evaluation-test-marks.mts",
     "db:reset": "pnpm migrations:check && prisma migrate reset --force && pnpm db:seed",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "eval": "node --experimental-transform-types --no-warnings --env-file-if-exists=.env --import ./eval/register.mjs eval/main.ts",

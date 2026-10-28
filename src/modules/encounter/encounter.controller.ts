@@ -482,6 +482,10 @@ export class EncounterController {
         replacedBy: version.replacedBy,
         replacedAt: version.replacedAt.toISOString(),
         taking: toVitalsResponse(version.taking),
+        testMark:
+          version.testMark === null
+            ? null
+            : { ...version.testMark, at: version.testMark.at.toISOString() },
       })),
     };
   }

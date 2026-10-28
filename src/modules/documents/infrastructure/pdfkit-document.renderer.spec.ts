@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DocumentRenderFailedError } from '../domain/document.errors';
 import { composeLayout } from '../domain/document-layout';
 import { sampleSubject } from '../domain/document-samples';
-import { TEAR_OFF_HEIGHT_MM, millimetresToPoints } from '../domain/page-layout';
+import { PAGE_MARGIN_MM, millimetresToPoints } from '../domain/page-layout';
 import { PdfKitDocumentRenderer } from './pdfkit-document.renderer';
 import type { LayoutImages } from '../domain/document-rendering.port';
 import type { StoredImage } from '../domain/document-image';
@@ -92,8 +92,16 @@ const layout: DocumentLayout = {
     },
     { kind: 'spacer', millimetres: 4 },
   ],
-  tearOff: {
-    caption: 'Indicaciones para el paciente — recorte por esta línea',
+  instructionsSheet: null,
+};
+
+/** DOC-073. The same document, as a receta: with the patient's sheet. */
+const receta: DocumentLayout = {
+  ...layout,
+  instructionsSheet: {
+    title: 'INDICACIONES PARA EL PACIENTE',
+    reference: 'Receta N.º 128 · no válida para dispensar',
+    caption: 'Indicaciones para el paciente',
     identification: [
       { label: 'Paciente', value: 'Guamán Andrade María José' },
       { label: 'Fecha', value: '20/08/2026' },
@@ -211,19 +219,16 @@ describe('DOC-070, DOC-071, DOC-073 la geometría de la página', () => {
     expect(pdf.byteLength).toBeGreaterThan(1000);
   });
 
-  it('DOC-073 dibuja la línea de corte de la banda desprendible', async () => {
-    // The dashed cut line is a `d` (dash) operator followed by a stroke. Its
-    // presence is what distinguishes a receta from the other three documents.
-    const withBand = (await renderer.render(layout, images, metadata)).length;
-    const withoutBand = (
-      await renderer.render({ ...layout, tearOff: null }, images, metadata)
-    ).length;
-
-    expect(withBand).toBeGreaterThan(withoutBand);
+  it('DOC-073 la receta ya no dibuja línea de corte: las indicaciones van en su hoja', async () => {
+    // The dashed cut line was a `[4 3] 0 d` dash operator; no stroke of the
+    // receta is dashed now.
+    const pdf = await renderer.render(receta, images, metadata);
+    expect(contentOf(pdf)).not.toMatch(/\[4 3\] 0 d/);
+    expect((await getDocumentProxy(new Uint8Array(pdf))).numPages).toBe(2);
   });
 
   it('DOC-071 pagina cuando el contenido no cabe, sin partir una línea', async () => {
-    // Sixty prescription lines do not fit on one A4 with a 70 mm band reserved.
+    // Sixty prescription lines do not fit on one A4.
     const many: DocumentLayout = {
       ...layout,
       blocks: [
@@ -251,8 +256,8 @@ describe('DOC-070, DOC-071, DOC-073 la geometría de la página', () => {
   });
 });
 
-describe('DOC-073 PR-038 una receta corriente cabe en una hoja', () => {
-  it('DOC-073 PR-038 PR-040 una línea con signos de alarma, teléfono y recomendaciones no abre una segunda página', async () => {
+describe('DOC-073 PR-038 una receta corriente: la receta en la hoja 1 y las indicaciones en la 2', () => {
+  it('DOC-073 PR-038 PR-040 una línea con signos de alarma, teléfono y recomendaciones ocupa dos hojas, y ninguna se mete en la otra', async () => {
     const issuedAt = new Date();
     const composed = composeLayout(
       sampleSubject('PRESCRIPTION', issuedAt),
@@ -290,10 +295,19 @@ describe('DOC-073 PR-038 una receta corriente cabe en una hoja', () => {
       },
     );
 
-    const raw = (await renderer.render(composed, images, metadata)).toString(
-      'latin1',
-    );
-    expect(raw).toContain('/Count 1');
+    const pdf = await renderer.render(composed, images, metadata);
+    expect((await getDocumentProxy(new Uint8Array(pdf))).numPages).toBe(2);
+
+    const first = await pageText(pdf, 1);
+    const second = await pageText(pdf, 2);
+    expect(first).toContain('Prescriptor');
+    expect(first).not.toMatch(/indicaciones para el\s+paciente/i);
+    expect(first).not.toContain('Signos de alarma');
+    expect(second).toMatch(/indicaciones para el\s+paciente/i);
+    expect(second).toContain('Signos de alarma');
+    expect(second).toContain('Si aparece alguno, llame al');
+    expect(second).toContain('Registro ACESS');
+    expect(second).not.toContain('Prescriptor');
   });
 });
 
@@ -305,7 +319,7 @@ describe('DOC-101 la firma nunca queda sola en una página', () => {
       const pdf = await renderer.render(
         {
           ...layout,
-          tearOff: null,
+          instructionsSheet: null,
           blocks: [
             { kind: 'spacer', millimetres: filler },
             { kind: 'heading', text: closing },
@@ -373,7 +387,7 @@ describe('DOC-076 las cajas no se parten ni pisan el pie', () => {
   };
 
   it('DOC-076 una pareja de cajas que no cabe en lo que queda pasa entera a la página siguiente', async () => {
-    const base: DocumentLayout = { ...layout, tearOff: null };
+    const base: DocumentLayout = { ...layout, instructionsSheet: null };
     // The longest detail that still fits on ONE page by itself: right after
     // it there is no room for the totals.
     let fitting = 0;
@@ -661,7 +675,7 @@ describe('DOC-080 a DOC-084 el marco aprobado, pintado', () => {
       await renderer.render(
         {
           ...layout,
-          tearOff: null,
+          instructionsSheet: null,
           frame: {
             ...layout.frame,
             title: 'FACTURA',
@@ -761,8 +775,10 @@ const longIndication =
 function recetaWith(lines: number): DocumentLayout {
   return {
     ...layout,
-    tearOff: {
-      caption: 'Indicaciones para el paciente — recorte por esta línea',
+    instructionsSheet: {
+      title: 'INDICACIONES PARA EL PACIENTE',
+      reference: 'Receta N.º 128 · no válida para dispensar',
+      caption: 'Indicaciones para el paciente',
       identification: [
         { label: 'Paciente', value: 'Guamán Andrade María José' },
         { label: 'Fecha', value: '20/08/2026' },
@@ -782,46 +798,129 @@ function recetaWith(lines: number): DocumentLayout {
   };
 }
 
-describe('DOC-073 DOC-083 la banda desprendible y el pie de la receta', () => {
-  it('DOC-083 el pie de la receta queda por ENCIMA de la línea de corte: la farmacia conserva QR y página', async () => {
+describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => {
+  it('DOC-083 la hoja 1 ya no reserva la banda: su pie va al borde inferior, con QR y página', async () => {
     const pdf = await renderer.render(recetaWith(1), images, metadata);
-    const cut = millimetresToPoints(TEAR_OFF_HEIGHT_MM);
+    // Inside the bottom margin plus the footer's own lines: where a band of
+    // 70 mm used to push it up.
+    const nearTheEdge = millimetresToPoints(PAGE_MARGIN_MM * 2);
 
-    expect(await heightOf(pdf, 'Página 1 de 1')).toBeGreaterThan(cut);
-    expect(await heightOf(pdf, 'Verifique en')).toBeGreaterThan(cut);
-    expect(await heightOf(pdf, 'Indicaciones para el paciente')).toBeLessThan(
-      cut,
-    );
+    expect(await heightOf(pdf, 'Página 1 de 2')).toBeLessThan(nearTheEdge);
+    expect(await heightOf(pdf, 'Página 2 de 2', 2)).toBeLessThan(nearTheEdge);
   });
 
-  it('DOC-073 dos indicaciones largas caben en la banda de una sola página', async () => {
+  it('DOC-073 D-310 la hoja de indicaciones no pasa por receta: su cabecera lo dice y no lleva código de verificación ni QR', async () => {
+    const pdf = await renderer.render(recetaWith(1), images, metadata);
+    const first = await pageText(pdf, 1);
+    const second = await pageText(pdf, 2);
+
+    // Control positivo: la hoja 1 es la receta, con su verificación.
+    expect(first).toContain('RECETA MÉDICA');
+    expect(first).toContain('Verifique en');
+    expect(second).toContain('INDICACIONES PARA EL PACIENTE');
+    expect(second).toContain('no válida para dispensar');
+    expect(second).not.toContain('RECETA MÉDICA');
+    expect(second).not.toContain('Verifique en');
+    expect(second).not.toContain('RX-7Q2K');
+  });
+
+  it('DOC-073 dos indicaciones largas: la receta sola en la hoja 1 y las indicaciones en la 2', async () => {
     const pdf = await renderer.render(recetaWith(2), images, metadata);
     const proxy = await getDocumentProxy(new Uint8Array(pdf));
-    expect(proxy.numPages).toBe(1);
+    expect(proxy.numPages).toBe(2);
+
+    const first = await pageText(pdf, 1);
+    expect(first).toContain('Amoxicilina');
+    expect(first).not.toMatch(/indicaciones para el\s+paciente/i);
+    expect(first).not.toContain('Línea 1');
+    const second = await pageText(pdf, 2);
+    expect(second).toMatch(/indicaciones para el\s+paciente/i);
+    expect(second).toContain('Guamán Andrade María José');
+    expect(second).toContain('Línea 2');
+    expect(second).not.toContain('Amoxicilina');
   });
 
-  it('DOC-071 DOC-073 si las indicaciones no caben, siguen en otra página con cabecera y con el nombre del paciente', async () => {
-    const pdf = await renderer.render(recetaWith(12), images, metadata);
+  it('DOC-071 DOC-073 si las indicaciones no caben en su hoja, siguen en otra con cabecera, continuación y el nombre del paciente', async () => {
+    // A whole page of indications holds about twenty of these.
+    const pdf = await renderer.render(recetaWith(40), images, metadata);
     const proxy = await getDocumentProxy(new Uint8Array(pdf));
-    expect(proxy.numPages).toBeGreaterThan(1);
+    expect(proxy.numPages).toBeGreaterThan(2);
 
+    expect(await pageText(pdf, 1)).not.toContain('Línea 1');
     for (let n = 2; n <= proxy.numPages; n += 1) {
-      const page = await proxy.getPage(n);
-      const text = (await page.getTextContent()).items
-        .map((item) => ('str' in item ? item.str : ''))
-        .join(' ');
+      const text = await pageText(pdf, n);
       expect(text).toContain('Centro de Especialidades Bahía');
-      expect(text).toContain('continuación');
+      expect(text).toMatch(/indicaciones para el\s+paciente/i);
       expect(text).toContain('Guamán Andrade María José');
       expect(text).toContain(`Página ${n} de ${proxy.numPages}`);
+      if (n > 2) expect(text).toContain('continuación');
     }
-    // Every indication is printed, and none twice.
+    expect(await pageText(pdf, 2)).not.toContain('continuación');
+    // Every indication is printed.
     const all = await textOf(pdf);
-    for (let line = 1; line <= 12; line += 1) {
+    for (let line = 1; line <= 40; line += 1) {
       expect(all).toContain(`Línea ${line}`);
     }
   });
+
+  it('DOC-101 DOC-073 el sello de la hoja de indicaciones nunca queda solo en una página: va con las recomendaciones', async () => {
+    // Whatever the length, the page of the seal carries the block above it.
+    for (let lines = 10; lines <= 40; lines += 1) {
+      const sheet = recetaWith(lines).instructionsSheet!;
+      const pdf = await renderer.render(
+        {
+          ...layout,
+          instructionsSheet: {
+            ...sheet,
+            blocks: [
+              sheet.blocks[0]!,
+              {
+                kind: 'fields',
+                columns: 2,
+                entries: [
+                  { label: 'Signos de alarma', value: longIndication },
+                  {
+                    label: 'Recomendaciones no farmacológicas',
+                    value: longIndication,
+                  },
+                ],
+              },
+              {
+                kind: 'signature',
+                caption: 'Firma y sello del profesional',
+                image: null,
+              },
+            ],
+          },
+        },
+        images,
+        metadata,
+      );
+      const proxy = await getDocumentProxy(new Uint8Array(pdf));
+      const last = await pageText(pdf, proxy.numPages);
+      expect(last, `${lines} líneas`).toContain(
+        'Firma y sello del profesional',
+      );
+      expect(last, `${lines} líneas`).toContain(
+        'Recomendaciones no farmacológicas',
+      );
+    }
+  });
+
+  it('DOC-073 un documento sin hoja de indicaciones no abre una página de más', async () => {
+    const pdf = await renderer.render(layout, images, metadata);
+    expect(pdf.toString('latin1')).toContain('/Count 1');
+  });
 });
+
+/** The text of page `n`, joined. */
+async function pageText(pdf: Buffer, n: number): Promise<string> {
+  const proxy = await getDocumentProxy(new Uint8Array(pdf));
+  const page = await proxy.getPage(n);
+  return (await page.getTextContent()).items
+    .map((item) => ('str' in item ? item.str : ''))
+    .join(' ');
+}
 
 describe('DOC-085 la tinta y las etiquetas del marco aprobado', () => {
   it('DOC-085 pinta el texto en tinta #1d2422 y las etiquetas en #4a5450, no en negro puro', async () => {
@@ -935,7 +1034,7 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
   it('DOC-106 el logo del RIDE va centrado en su columna', async () => {
     const content = contentOf(
       await renderer.render(
-        { ...layout, tearOff: null, frame: { ...layout.frame, header: null }, blocks: [{ kind: 'logo' }] }, // prettier-ignore
+        { ...layout, instructionsSheet: null, frame: { ...layout.frame, header: null }, blocks: [{ kind: 'logo' }] }, // prettier-ignore
         { logo, seal: null, signature: null },
         metadata,
       ),
@@ -976,7 +1075,7 @@ describe('DOC-106 los campos «Etiqueta: valor» no se pisan', () => {
     const pdf = await renderer.render(
       {
         ...layout,
-        tearOff: null,
+        instructionsSheet: null,
         blocks: [
           {
             kind: 'boxes',
@@ -1056,7 +1155,7 @@ describe('DOC-071 DOC-105 un recuadro más alto que una página se parte, sin pi
   };
   /** The footer starts 15 + 18 mm above the bottom edge: the body stays above. */
   const footerTop = millimetresToPoints(15 + 18);
-  const base: DocumentLayout = { ...layout, tearOff: null };
+  const base: DocumentLayout = { ...layout, instructionsSheet: null };
 
   it('DOC-105 un bloque D con sesenta diagnósticos sigue en la página siguiente con su título', async () => {
     const pages = await itemsOf(
@@ -1179,7 +1278,7 @@ describe('DOC-101 DOC-071 los trozos de un recuadro firmado', () => {
     return pages;
   };
   const footerTop = millimetresToPoints(15 + 18);
-  const base: DocumentLayout = { ...layout, tearOff: null };
+  const base: DocumentLayout = { ...layout, instructionsSheet: null };
   // A value that fits a full-width row and wraps beside the seal's column.
   // One line at full width, two beside the seal's 53 mm column.
   const wide = (n: number) =>
