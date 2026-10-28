@@ -33,18 +33,52 @@ describe('the referral sheet, recognised by its bytes (AG-202)', () => {
       detectReferralAttachmentType(Buffer.from('Hoja de referencia\n')),
     ).toBeNull();
     expect(
-      detectReferralAttachmentType(Buffer.from('<html><body>%PDF-</body>')),
+      detectReferralAttachmentType(Buffer.from('<html><body>Hoja</body>')),
     ).toBeNull();
     expect(
       detectReferralAttachmentType(Buffer.from('<svg xmlns="x"></svg>')),
     ).toBeNull();
   });
 
-  it('AG-202 does not take a truncated JPEG, without its end marker, nor half a PNG signature', () => {
-    expect(
-      detectReferralAttachmentType(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00])),
-    ).toBeNull();
+  it('AG-202 does not take half a PNG signature, nor a JPEG start without its marker', () => {
     expect(detectReferralAttachmentType(PNG.subarray(0, 4))).toBeNull();
+    expect(detectReferralAttachmentType(Buffer.from([0xff, 0xd8]))).toBeNull();
+    expect(
+      detectReferralAttachmentType(Buffer.from([0xff, 0xd8, 0x00, 0xe0])),
+    ).toBeNull();
+  });
+
+  it('AG-202 accepts a JPEG with data after its end marker: a motion photo appends the video after EOI', () => {
+    const motionPhoto = Buffer.concat([
+      JPEG,
+      Buffer.from('ftypmp42 video that follows the still image'),
+    ]);
+
+    expect(detectReferralAttachmentType(motionPhoto)).toBe('image/jpeg');
+  });
+
+  it('AG-202 accepts a PDF whose header comes after a prefix of 100 bytes, within the first 1024', () => {
+    const prefixed = Buffer.concat([Buffer.alloc(100, 0x20), PDF]);
+
+    expect(detectReferralAttachmentType(prefixed)).toBe('application/pdf');
+    expect(
+      detectReferralAttachmentType(
+        Buffer.concat([Buffer.alloc(1019, 0x20), Buffer.from('%PDF-1.7')]),
+      ),
+    ).toBe('application/pdf');
+  });
+
+  it('AG-202 refuses %PDF- found only at byte 2000, and one that starts at byte 1020 and ends past 1024', () => {
+    expect(
+      detectReferralAttachmentType(
+        Buffer.concat([Buffer.alloc(2000, 0x20), PDF]),
+      ),
+    ).toBeNull();
+    expect(
+      detectReferralAttachmentType(
+        Buffer.concat([Buffer.alloc(1020, 0x20), PDF]),
+      ),
+    ).toBeNull();
   });
 
   it('AG-202 accepts a valid sheet and answers the format its bytes say', () => {

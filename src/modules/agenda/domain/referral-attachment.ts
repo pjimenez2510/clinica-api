@@ -7,8 +7,10 @@ import { ReferralAttachmentInvalidError } from './agenda.errors';
  * `.pdf` is still a text.
  *
  * Pure, so the order of the checks is testable: the size first, on the
- * buffer as it arrived, then the magic bytes. Nothing decodes the file:
- * it is stored as it came and served only as a download.
+ * buffer as it arrived, then the magic bytes — the signature at the start
+ * (PNG, JPEG) or in the first 1024 bytes (PDF), never what follows. Nothing
+ * decodes the file: it is stored as it came and served only as a download,
+ * with `nosniff`, so a file taken for a PDF is never run as anything else.
  */
 
 /** AG-202. The three formats the base admits too (`arrival_referral_attachment_mime_type_allowed`). */
@@ -30,6 +32,8 @@ export type ReferralAttachmentMimeType =
 export const MAX_REFERRAL_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 const PDF_SIGNATURE = Buffer.from('%PDF-', 'latin1');
+/** AG-202. Where the PDF header may start, as PDF readers look for it. */
+const PDF_HEADER_WINDOW = 1024;
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
@@ -42,13 +46,6 @@ const PNG_SIGNATURE = Buffer.from([
 export function detectReferralAttachmentType(
   bytes: Buffer,
 ): ReferralAttachmentMimeType | null {
-  // PDF: `%PDF-` at the very start (ISO 32000-1 §7.5.2).
-  if (
-    bytes.length >= PDF_SIGNATURE.length &&
-    bytes.subarray(0, PDF_SIGNATURE.length).equals(PDF_SIGNATURE)
-  ) {
-    return 'application/pdf';
-  }
   // PNG: all eight bytes of the signature; the CR-LF and the ^Z inside it
   // catch a transfer that mangled the file.
   if (
@@ -57,17 +54,26 @@ export function detectReferralAttachmentType(
   ) {
     return 'image/png';
   }
-  // JPEG: SOI and a marker at the start, EOI at the end. Requiring the end
-  // refuses a truncated upload here, as `document-image.ts` does.
+  // JPEG: SOI and the start of a marker (`FF D8 FF`). The END IS NOT
+  // REQUIRED: a phone's «motion photo» appends its video after the EOI, so
+  // the file does not end in `FF D9` and is still the sheet that was taken.
+  // Nothing decodes it here; a truncated one is seen as such by the reader.
   if (
-    bytes.length >= 4 &&
+    bytes.length >= 3 &&
     bytes[0] === 0xff &&
     bytes[1] === 0xd8 &&
-    bytes[2] === 0xff &&
-    bytes[bytes.length - 2] === 0xff &&
-    bytes[bytes.length - 1] === 0xd9
+    bytes[2] === 0xff
   ) {
     return 'image/jpeg';
+  }
+  // PDF: `%PDF-` whole within the first 1024 bytes. ISO 32000 puts it at
+  // byte 0, but readers have always accepted a prefix before it (a mail or
+  // scanner header), and real sheets carry one; demanding byte 0 would
+  // refuse them. Further in, it is a text that merely mentions a PDF.
+  // Checked LAST, after the two anchored signatures, so an image that
+  // happens to carry those bytes stays an image.
+  if (bytes.subarray(0, PDF_HEADER_WINDOW).includes(PDF_SIGNATURE)) {
+    return 'application/pdf';
   }
   return null;
 }
