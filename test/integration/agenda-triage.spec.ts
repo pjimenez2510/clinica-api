@@ -310,8 +310,7 @@ describe('la sala de espera con prioridad (E14)', () => {
         familyName: 'Quishpe',
         givenName: 'Rosa',
         sex: 'FEMALE',
-        // fecha-fija: a birth date, a calendar fact and not an instant of the test
-        birthDate: '1961-05-04',
+        birthDate: '1961-05-04', // fecha-fija: a birth date, a calendar fact
         birthDateEstimated: true,
         identifier: { type: 'CEDULA', issuingCountry: 'ECU', value: cedula },
       }).expect(201);
@@ -332,8 +331,7 @@ describe('la sala de espera con prioridad (E14)', () => {
         familyName: 'Quishpe',
         givenName: 'Rosa',
         sex: 'FEMALE',
-        // fecha-fija: a birth date, a calendar fact and not an instant of the test
-        birthDate: '1961-05-04',
+        birthDate: '1961-05-04', // fecha-fija: a birth date, a calendar fact
         phone: '0991234567',
       };
       const before = await prisma.patient.count();

@@ -9,8 +9,7 @@ const minimal: NewPatient = {
   givenName: 'María',
   secondGivenName: 'José',
   sex: 'FEMALE',
-  // fecha-fija: a birth date, a calendar fact and not an instant of the test
-  birthDate: new Date('1990-03-01T00:00:00Z'),
+  birthDate: new Date('1990-03-01T00:00:00Z'), // fecha-fija: a birth date, a calendar fact
   birthDateEstimated: true,
   identifier: { type: 'CEDULA', issuingCountry: 'ECU', value: '1710034065' },
 };
