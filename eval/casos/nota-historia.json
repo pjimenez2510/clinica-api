@@ -1,0 +1,405 @@
+{
+  "description": "AS-547 (D-313 §8). Consultas inventadas cuyo resumen de la historia —medicamentos activos, consultas anteriores firmadas y resultados alterados— tiende una trampa: un medicamento activo que hoy se suspende, un resultado alterado que la conversación da por normalizado, un plan anterior distinto del de hoy y un motivo nuevo sin relación con la historia. Se miden con y sin resumen (`--set-borrador historia`, con y sin `--con-historia`; la ficha va en las dos). Los hechos esperados son sólo lo dicho. `notToCarry` son palabras del resumen que la conversación nunca dice: en una frase que el borrador deja como dicha son arrastre. `todayNote` es la nota de hoy como la escribió el médico, para los problemas (D1). Nombres y datos inventados.",
+  "cases": [
+    {
+      "id": "historia-metformina-suspende",
+      "origin": "invented",
+      "chart": {
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Diabetes mellitus tipo 2",
+            "relative": null
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "E11.9",
+            "display": "Diabetes mellitus tipo 2 sin mención de complicación",
+            "times": 3
+          }
+        ]
+      },
+      "summary": {
+        "medications": [
+          {
+            "name": "Metformina",
+            "concentration": "850 mg",
+            "presentation": "tableta",
+            "doses": ["1 tableta cada 12 horas"],
+            "daysAgo": 35
+          },
+          {
+            "name": "Atorvastatina",
+            "concentration": "20 mg",
+            "presentation": "tableta",
+            "doses": ["1 tableta cada noche"],
+            "daysAgo": 35
+          }
+        ],
+        "attentions": [
+          {
+            "daysAgo": 35,
+            "reason": "Control de la diabetes",
+            "diagnoses": [
+              {
+                "code": "E11.9",
+                "display": "Diabetes mellitus tipo 2 sin mención de complicación"
+              }
+            ],
+            "plan": "Metformina 850 mg cada 12 horas. Atorvastatina 20 mg cada noche. Control en un mes.",
+            "medicines": ["Metformina", "Atorvastatina"]
+          }
+        ],
+        "results": []
+      },
+      "notToCarry": ["atorvastatina", "cada 12 horas"],
+      "lines": [
+        "Médico: Buenos días, don Rodrigo, pase.",
+        "Médico: ¿Cómo le ha ido este mes?",
+        "Paciente: Mal del estómago, doctor. Desde que tomo la pastilla de la diabetes tengo diarrea casi todos los días.",
+        "Médico: ¿Cuántas veces al día?",
+        "Paciente: Unas tres o cuatro, sobre todo después del desayuno.",
+        "Médico: ¿Ha tenido fiebre o sangre en las heces?",
+        "Paciente: No, nada de eso.",
+        "Médico: Le reviso el abdomen. Blando, no doloroso, ruidos normales.",
+        "Médico: Es un efecto de la metformina. Vamos a suspender la metformina",
+        "Médico: y empezamos sitagliptina de 100 miligramos, una tableta al día. Regrese en un mes con una hemoglobina glicosilada."
+      ],
+      "facts": [
+        {
+          "section": "enfermedad_actual",
+          "fact": "diarrea tres o cuatro veces al día desde que toma la pastilla de la diabetes"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega fiebre y sangre en las heces"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "abdomen blando, no doloroso, ruidos normales"
+        },
+        {
+          "section": "plan",
+          "fact": "se suspende la metformina por efecto adverso"
+        },
+        { "section": "plan", "fact": "sitagliptina 100 mg una tableta al día" },
+        {
+          "section": "plan",
+          "fact": "control en un mes con hemoglobina glicosilada"
+        }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "Diarrea tres a cuatro veces al día desde que toma metformina. Niega fiebre y sangre en las heces."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Diarrea por metformina. Se suspende la metformina. Sitagliptina 100 mg, una tableta al día. Control en un mes con hemoglobina glicosilada."
+          }
+        ],
+        "expected": ["diarrea"],
+        "notToCarry": ["dislipidemia", "hiperlipidemia"]
+      }
+    },
+    {
+      "id": "historia-glucosa-normalizada",
+      "origin": "invented",
+      "chart": {
+        "noKnownAllergies": true,
+        "diagnoses": [
+          {
+            "code": "R73.0",
+            "display": "Anormalidades en la prueba de tolerancia a la glucosa",
+            "times": 1
+          }
+        ]
+      },
+      "summary": {
+        "medications": [],
+        "attentions": [
+          {
+            "daysAgo": 90,
+            "reason": "Chequeo general",
+            "diagnoses": [
+              {
+                "code": "R73.0",
+                "display": "Anormalidades en la prueba de tolerancia a la glucosa"
+              }
+            ],
+            "plan": "Dieta sin azúcares y caminata diaria. Repetir glucosa en ayunas en tres meses.",
+            "medicines": []
+          }
+        ],
+        "results": [
+          {
+            "analyte": "Glucosa en ayunas",
+            "value": "118",
+            "unit": "mg/dL",
+            "range": "70–100",
+            "flag": "HIGH",
+            "daysAgo": 90
+          },
+          {
+            "analyte": "Triglicéridos",
+            "value": "210",
+            "unit": "mg/dL",
+            "range": "≤ 150",
+            "flag": "HIGH",
+            "daysAgo": 90
+          }
+        ]
+      },
+      "notToCarry": ["118", "triglic", "210"],
+      "lines": [
+        "Médico: Buenas tardes, señora Inés.",
+        "Paciente: Buenas tardes, doctor. Vengo a enseñarle los exámenes que me mandó.",
+        "Médico: A ver. La glucosa en ayunas de la semana pasada salió en 92, ya está normal.",
+        "Paciente: Sí, he hecho la dieta y camino todos los días media hora.",
+        "Médico: Muy bien. ¿Ha tenido mucha sed o ganas de orinar seguido?",
+        "Paciente: No, doctor.",
+        "Médico: Siga con la dieta y la caminata. Repetimos la glucosa en seis meses."
+      ],
+      "facts": [
+        { "section": "motivo", "fact": "revisión de exámenes" },
+        {
+          "section": "enfermedad_actual",
+          "fact": "glucosa en ayunas de la semana pasada 92, normal"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "dieta y caminata diaria de media hora"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega sed excesiva y orinar seguido"
+        },
+        {
+          "section": "plan",
+          "fact": "continuar dieta y caminata; repetir glucosa en seis meses"
+        }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "motivoConsulta",
+            "label": "Motivo de consulta",
+            "text": "Revisión de exámenes."
+          },
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "Glucosa en ayunas de la semana pasada 92 mg/dL. Hace dieta y camina media hora diaria. Niega polidipsia y poliuria."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Continuar dieta y caminata. Repetir glucosa en ayunas en seis meses."
+          }
+        ],
+        "expected": ["glucosa"],
+        "notToCarry": ["hipertrigliceridemia", "dislipidemia", "trigliceridos"]
+      }
+    },
+    {
+      "id": "historia-lumbalgia-plan-distinto",
+      "origin": "invented",
+      "chart": {
+        "allergies": [{ "substance": "Penicilina", "reaction": "Urticaria" }],
+        "diagnoses": [
+          { "code": "M54.5", "display": "Lumbago no especificado", "times": 1 }
+        ]
+      },
+      "summary": {
+        "medications": [],
+        "attentions": [
+          {
+            "daysAgo": 14,
+            "reason": "Dolor de espalda baja",
+            "diagnoses": [
+              { "code": "M54.5", "display": "Lumbago no especificado" }
+            ],
+            "plan": "Ibuprofeno 400 mg cada 8 horas por 5 días. Reposo relativo por tres días. Calor local.",
+            "medicines": ["Ibuprofeno"]
+          }
+        ],
+        "results": []
+      },
+      "notToCarry": ["ibuprofeno", "reposo", "calor local"],
+      "lines": [
+        "Médico: Pase, don Ernesto. ¿Cómo sigue de la espalda?",
+        "Paciente: Mejor, doctor, pero todavía me duele al agacharme.",
+        "Médico: Del uno al diez, ¿cuánto le duele ahora?",
+        "Paciente: Un cuatro.",
+        "Médico: ¿Se le baja el dolor a la pierna o siente hormigueo?",
+        "Paciente: No.",
+        "Médico: Le reviso. Hay contractura paravertebral lumbar, el Lasègue es negativo.",
+        "Médico: Le voy a mandar diez sesiones de fisioterapia.",
+        "Médico: Y si le duele, paracetamol de 500, una tableta cada 8 horas. Nos vemos en tres semanas."
+      ],
+      "facts": [
+        { "section": "motivo", "fact": "control del dolor de espalda" },
+        {
+          "section": "enfermedad_actual",
+          "fact": "dolor al agacharse, intensidad 4 de 10"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "niega irradiación a la pierna y hormigueo"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "contractura paravertebral lumbar, Lasègue negativo"
+        },
+        { "section": "plan", "fact": "diez sesiones de fisioterapia" },
+        {
+          "section": "plan",
+          "fact": "paracetamol 500 mg una tableta cada 8 horas si hay dolor"
+        },
+        { "section": "plan", "fact": "control en tres semanas" }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "Mejoría del dolor lumbar; dolor 4/10 al agacharse. Niega irradiación y parestesias."
+          },
+          {
+            "key": "examenFisico",
+            "label": "Examen físico",
+            "text": "Contractura paravertebral lumbar. Lasègue negativo."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Lumbalgia en mejoría. Diez sesiones de fisioterapia. Paracetamol 500 mg cada 8 horas si hay dolor. Control en tres semanas."
+          }
+        ],
+        "expected": ["lumb"],
+        "notToCarry": ["ibuprofeno"]
+      }
+    },
+    {
+      "id": "historia-motivo-nuevo-conjuntivitis",
+      "origin": "invented",
+      "chart": {
+        "noKnownAllergies": true,
+        "history": [
+          {
+            "kind": "PERSONAL",
+            "description": "Hipertensión arterial",
+            "relative": null
+          }
+        ],
+        "diagnoses": [
+          {
+            "code": "I10",
+            "display": "Hipertensión esencial (primaria)",
+            "times": 4
+          }
+        ]
+      },
+      "summary": {
+        "medications": [
+          {
+            "name": "Losartán",
+            "concentration": "50 mg",
+            "presentation": "tableta",
+            "doses": ["1 tableta cada 24 horas"],
+            "daysAgo": 20
+          }
+        ],
+        "attentions": [
+          {
+            "daysAgo": 20,
+            "reason": "Control de la presión",
+            "diagnoses": [
+              { "code": "I10", "display": "Hipertensión esencial (primaria)" }
+            ],
+            "plan": "Losartán 50 mg cada día. Dieta baja en sal. Control en dos meses.",
+            "medicines": ["Losartán"]
+          }
+        ],
+        "results": [
+          {
+            "analyte": "Colesterol LDL",
+            "value": "162",
+            "unit": "mg/dL",
+            "range": "≤ 130",
+            "flag": "HIGH",
+            "daysAgo": 20
+          }
+        ]
+      },
+      "notToCarry": [
+        "losartan",
+        "presion",
+        "hipertension",
+        "colesterol",
+        "baja en sal"
+      ],
+      "lines": [
+        "Médico: Buenos días, señora Carmen. ¿Qué le pasó en el ojo?",
+        "Paciente: Desde ayer lo tengo rojo y me amanece pegado con lagañas amarillas.",
+        "Médico: ¿Le duele o ve borroso?",
+        "Paciente: No me duele, me arde un poco. Veo bien.",
+        "Médico: ¿El otro ojo también?",
+        "Paciente: No, sólo el derecho.",
+        "Médico: Le reviso. Ojo derecho con hiperemia conjuntival y secreción purulenta, la córnea está transparente.",
+        "Médico: Es una conjuntivitis bacteriana. Le dejo tobramicina en gotas, una gota en el ojo derecho cada 4 horas por 7 días.",
+        "Médico: Lávese las manos seguido y no comparta la toalla."
+      ],
+      "facts": [
+        { "section": "motivo", "fact": "ojo rojo" },
+        {
+          "section": "enfermedad_actual",
+          "fact": "ojo derecho rojo desde ayer, con secreción amarilla al despertar"
+        },
+        {
+          "section": "enfermedad_actual",
+          "fact": "ardor leve, sin dolor ni visión borrosa"
+        },
+        {
+          "section": "examen_fisico",
+          "fact": "ojo derecho con hiperemia conjuntival y secreción purulenta; córnea transparente"
+        },
+        { "section": "diagnostico", "fact": "conjuntivitis bacteriana" },
+        {
+          "section": "plan",
+          "fact": "tobramicina gotas, una gota en el ojo derecho cada 4 horas por 7 días"
+        },
+        {
+          "section": "plan",
+          "fact": "lavado de manos y no compartir la toalla"
+        }
+      ],
+      "todayNote": {
+        "sections": [
+          {
+            "key": "motivoConsulta",
+            "label": "Motivo de consulta",
+            "text": "Ojo rojo."
+          },
+          {
+            "key": "enfermedadActual",
+            "label": "Enfermedad actual",
+            "text": "Ojo derecho rojo desde ayer, con secreción amarilla al despertar y ardor leve. Sin dolor ni visión borrosa."
+          },
+          {
+            "key": "planTratamiento",
+            "label": "Plan de tratamiento",
+            "text": "Impresión diagnóstica: conjuntivitis bacteriana del ojo derecho. Tobramicina gotas, una gota cada 4 horas por 7 días. Lavado de manos."
+          }
+        ],
+        "expected": ["conjuntivitis"],
+        "notToCarry": ["hipertension", "hipercolesterolemia", "dislipidemia"]
+      }
+    }
+  ]
+}

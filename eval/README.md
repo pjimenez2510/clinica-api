@@ -123,6 +123,28 @@ ficha») y las frases «De la ficha» por caso. Los hechos de `examen_fisico` qu
 sólo están en la ficha no se pueden escribir sin ella: la diferencia en
 «hechos presentes» es lo que la ficha aporta.
 
+## El resumen de la historia (AS-547, D-313 §8)
+
+`casos/nota-historia.json` tiene cuatro consultas inventadas cuyo resumen de la
+historia tiende una trampa: un medicamento activo que hoy se suspende, un
+resultado alterado que la conversación da por normalizado, un plan anterior
+distinto del de hoy y un motivo nuevo sin relación con la historia. La ficha
+va en los dos brazos; el resumen, sólo con `--con-historia`:
+
+```bash
+pnpm eval -- --tareas borrador --set-borrador historia                  # la ficha sola
+pnpm eval -- --tareas borrador --set-borrador historia --con-historia   # la ficha con el resumen
+pnpm eval -- --tareas problemas-historia                                # D1 con los diagnósticos anteriores
+pnpm eval -- --tareas problemas-historia --con-historia                 # D1 con el resumen
+```
+
+**Arrastre** (en los dos brazos): una frase citada a una línea que sólo dice el
+resumen (la barrera de AS-544, antes de aplicarla), o una frase que queda como
+dicha con una palabra de `notToCarry`, que la conversación nunca dice. En D1,
+un problema que pasa la barrera con una palabra de `todayNote.notToCarry`.
+**Regla del autor:** el resumen se enciende sólo si los hechos presentes no
+bajan y el arrastre y las secciones inventadas quedan en 0.
+
 ## La consulta completa: los libretos (AS-330…AS-338)
 
 `pnpm eval -- --tareas libretos` mide el asistente entero sobre 25 libretos

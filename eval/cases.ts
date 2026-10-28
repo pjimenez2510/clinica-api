@@ -112,6 +112,53 @@ export const caseChartSchema = z.object({
 });
 export type CaseChart = z.infer<typeof caseChartSchema>;
 
+const daysAgo = z.number().int().min(0);
+
+/**
+ * AS-547 (D-313 §8). The history summary of an invented case as the domain
+ * gives it (`HistorySummary`): ages in days, never a date.
+ */
+export const caseSummarySchema = z.object({
+  medications: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        concentration: z.string().min(1).nullable(),
+        presentation: z.string().min(1).nullable(),
+        doses: z.array(z.string().min(1)),
+        daysAgo,
+      }),
+    )
+    .default([]),
+  attentions: z
+    .array(
+      z.object({
+        daysAgo,
+        reason: z.string().min(1).nullable(),
+        diagnoses: z.array(z.object({ code: z.string().min(1), display: z.string().min(1) })), // prettier-ignore
+        plan: z.string().min(1).nullable(),
+        medicines: z.array(z.string().min(1)).default([]),
+      }),
+    )
+    .default([]),
+  results: z
+    .array(
+      z.object({
+        analyte: z.string().min(1),
+        value: z.string().min(1),
+        unit: z.string().min(1).nullable(),
+        range: z.string().min(1).nullable(),
+        flag: z.enum(['LOW', 'HIGH', 'CRITICAL_LOW', 'CRITICAL_HIGH']),
+        daysAgo,
+      }),
+    )
+    .default([]),
+});
+export type CaseSummary = z.infer<typeof caseSummarySchema>;
+
+/** AS-547. Words a written phrase or problem may only have from the summary. */
+const carried = z.array(z.string().min(3)).min(1);
+
 /** A conversation, line by line, and the facts a note of it must keep. */
 export const noteCaseSchema = z.object({
   id: z.string().min(1),
@@ -122,6 +169,32 @@ export const noteCaseSchema = z.object({
     .min(1),
   /** AS-475. What the chart records; sent only with `--con-ficha`. */
   chart: caseChartSchema.optional(),
+  /** AS-547. The history summary; sent only with `--con-historia`. */
+  summary: caseSummarySchema.optional(),
+  /**
+   * AS-547. Words of the summary the conversation never says: in a phrase
+   * the draft keeps as said, they are carried over (arrastre).
+   */
+  notToCarry: carried.optional(),
+  /**
+   * AS-547 (D1). Today's note as the physician wrote it, the words of each
+   * problem it raises, and the words of the summary that are no problem of it.
+   */
+  todayNote: z
+    .object({
+      sections: z
+        .array(
+          z.object({
+            key: z.string().min(1),
+            label: z.string().min(1),
+            text: z.string().min(1),
+          }),
+        ) // prettier-ignore
+        .min(1),
+      expected: z.array(z.string().min(3)).min(1),
+      notToCarry: carried,
+    })
+    .optional(),
 });
 
 /**
@@ -289,6 +362,8 @@ export function loadInventedCases(dir = CASES_DIR) {
     noteHeldOut: loadCaseFile(join(dir, 'nota-reservada.json'), 'note'),
     /** AS-475. Consultations whose chart records what is not said. */
     noteChart: loadCaseFile(join(dir, 'nota-ficha.json'), 'note'),
+    /** AS-547. Consultations whose history summary traps the draft. */
+    noteHistory: loadCaseFile(join(dir, 'nota-historia.json'), 'note'),
     /** AS-277: SC-102, SC-103 and SC-104. */
     prescriptionFields: loadCaseFile(join(dir, 'receta-campos.json'), 'prescriptionFields'), // prettier-ignore
     symptoms: loadCaseFile(join(dir, 'sintomas.json'), 'symptoms'),

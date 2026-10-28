@@ -52,6 +52,22 @@ describe('cases of the harness', () => {
     }
   });
 
+  it("AS-547 nota-historia: every case brings its summary, and no word not to carry is said in the conversation nor written in today's note", () => {
+    const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // prettier-ignore
+    const { cases } = loadInventedCases().noteHistory;
+
+    expect(cases.length).toBeGreaterThanOrEqual(4);
+    for (const each of cases) {
+      expect(each.summary).toBeDefined();
+      const said = fold(each.lines.join(' '));
+      const written = fold(each.todayNote!.sections.map((section) => section.text).join(' ')); // prettier-ignore
+      // Positive control: what the note raises is in it.
+      expect(each.todayNote!.expected.every((word) => written.includes(fold(word)))).toBe(true); // prettier-ignore
+      expect(each.notToCarry!.filter((word) => said.includes(fold(word)))).toEqual([]); // prettier-ignore
+      expect(each.todayNote!.notToCarry.filter((word) => written.includes(fold(word)))).toEqual([]); // prettier-ignore
+    }
+  });
+
   it('EV-1 stops on a case without an allowed origin, before anything is called', () => {
     const dir = scratch();
     const path = join(dir, 'cie10.json');

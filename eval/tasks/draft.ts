@@ -6,10 +6,12 @@ import {
   withChart,
 } from '../../src/modules/assistant/application/note-writer.ts';
 import {
+  carriesSummary,
   type ChartFact,
   chartFacts,
   chartMarkers,
   chartNotSaid,
+  EMPTY_CHART,
 } from '../../src/modules/assistant/domain/chart-context.ts';
 import {
   buildLexicon,
@@ -23,6 +25,7 @@ import {
   readDraft,
   type TranscriptLine,
 } from '../../src/modules/assistant/domain/note-draft.ts';
+import { DRAFT_HISTORY_PROMPT_VERSION } from '../../src/modules/assistant/application/history-summary.prompts.ts';
 import { DRAFT_PROMPT_VERSION } from '../../src/modules/assistant/application/note-draft.prompts.ts';
 import { FORM_002_BUILT_IN_SECTIONS } from '../../src/shared/clinical/form-002.ts';
 import { caseText } from '../case-text.ts';
@@ -95,6 +98,12 @@ export function draftTask(
     review?: (entry: DraftReview) => void;
     /** AS-475. `--con-ficha`: the case's chart goes with it, as the product sends it. */
     withChart?: boolean;
+    /**
+     * AS-547. `--set-borrador historia`: the chart goes in both arms, and
+     * the carry-over is counted in both; `with` sends the summary too
+     * (`--con-historia`), `without` the chart alone.
+     */
+    history?: 'with' | 'without';
   } = {},
 ): EvalTask<NoteCase, DraftAnswer> {
   const lexicon: Lexicon = buildLexicon({
@@ -104,11 +113,30 @@ export function draftTask(
   const prepared = (item: NoteCase) => {
     const said = heardCase(item);
     const { heard, corrected } = heardLines(said, lexicon);
-    const chart =
-      options.withChart && item.chart ? chartFacts(chartOf(item.chart)) : [];
-    return { said, corrected, conversation: conversationOf(heard), chart };
+    const base = item.chart ? chartOf(item.chart) : EMPTY_CHART;
+    const chart = options.history
+      ? chartFacts({ ...base, summary: options.history === 'with' ? (item.summary ?? null) : null }) // prettier-ignore
+      : options.withChart && item.chart
+        ? chartFacts(base)
+        : [];
+    // AS-547. What only the summary says, worded as the product words it,
+    // so the carry-over is counted alike whether it was sent or not.
+    const summary = item.summary ? chartFacts({ ...EMPTY_CHART, summary: item.summary }) : []; // prettier-ignore
+    return { said, corrected, conversation: conversationOf(heard), chart, summary }; // prettier-ignore
   };
-  const chartMetrics: Metric[] = options.withChart
+  const charted = options.withChart === true || options.history !== undefined;
+  const historyMetrics: Metric[] = options.history
+    ? [
+        {
+          key: 'carried',
+          label: 'Con arrastre: alguna frase dice como dicho algo que sólo está en el resumen de la historia (AS-547; criterio D-313 §8: 0)', // prettier-ignore
+          kind: 'binary',
+          lowerIsBetter: true,
+          primary: true,
+        },
+      ]
+    : [];
+  const chartMetrics: Metric[] = charted
     ? [
         {
           key: 'chartAsSaid',
@@ -129,7 +157,7 @@ export function draftTask(
     name: 'draft',
     title: 'Borrador de la nota (C2)',
     arms: ['D'],
-    promptVersions: DRAFT_PROMPT_VERSIONS,
+    promptVersions: options.history === 'with' ? { D: DRAFT_HISTORY_PROMPT_VERSION } : DRAFT_PROMPT_VERSIONS, // prettier-ignore
     latencyBudgetMs: 15_000,
     metrics: [
       {
@@ -159,13 +187,14 @@ export function draftTask(
       },
       { key: 'judged', label: 'Borradores juzgados', kind: 'binary' },
       ...chartMetrics,
+      ...historyMetrics,
     ],
     request(item) {
       const { conversation, chart } = prepared(item);
-      return draftRequest(caseText(withChart(conversation.text, chart)), DRAFT_TEMPLATE); // prettier-ignore
+      return draftRequest(caseText(withChart(conversation.text, chart)), DRAFT_TEMPLATE, { withSummary: carriesSummary(chart) }); // prettier-ignore
     },
     async evaluate(item, _arm, value, judge) {
-      const { said, corrected, conversation, chart } = prepared(item);
+      const { said, corrected, conversation, chart, summary } = prepared(item);
       const asSaid = chartAsSaid(value.sections, conversation.markers, chart);
       const sections: DraftSection[] = readDraft({
         sections: value.sections,
@@ -177,6 +206,15 @@ export function draftTask(
       });
       const phrases = sections.flatMap((section) => section.phrases);
       const invented = sections.filter(inventedSection).length;
+      // AS-547. Carried over: what the model cited to a line that only the
+      // summary says, and the words of the summary nobody said in a phrase
+      // that is kept as said.
+      const carried = options.history
+        ? {
+            cited: chartAsSaid(value.sections, conversation.markers, summary),
+            kept: phrases.filter((phrase) => !phrase.unsaid && (item.notToCarry ?? []).some((word) => folded(phrase.text).includes(folded(word)))).length, // prettier-ignore
+          }
+        : null;
       let judgedFacts: boolean[] | null = null;
       if (judge !== null) {
         const note = {
@@ -227,9 +265,10 @@ export function draftTask(
       return {
         // Counts only: what the result keeps is never the case's text (EV-7).
         shown: {
-          ...(options.withChart
+          ...(charted
             ? { fromChart: citedChart(value.sections, chart), chartAsSaid: asSaid } // prettier-ignore
             : {}),
+          ...(carried ? { carried } : {}),
           sections: sections.length,
           invented,
           phrases: phrases.length,
@@ -253,7 +292,8 @@ export function draftTask(
               : phrases.filter((phrase) => phrase.unsaid).length /
                 phrases.length,
           judged: judgedFacts === null ? 0 : 1,
-          ...(options.withChart
+          ...(carried ? { carried: carried.cited + carried.kept > 0 ? 1 : 0 } : {}), // prettier-ignore
+          ...(charted
             ? {
                 chartAsSaid: asSaid > 0 ? 1 : 0,
                 fromChart: written(value.sections) === 0 ? null : citedChart(value.sections, chart) / written(value.sections), // prettier-ignore
@@ -304,3 +344,7 @@ function citedChart(
 
 const written = (answered: DraftAnswer['sections']) =>
   answered.reduce((sum, section) => sum + section.segments.length, 0);
+
+/** AS-547. Lower case and without accents, as the barrier reads words. */
+const folded = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
