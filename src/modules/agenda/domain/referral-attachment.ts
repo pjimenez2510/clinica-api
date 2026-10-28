@@ -8,7 +8,8 @@ import { ReferralAttachmentInvalidError } from './agenda.errors';
  *
  * Pure, so the order of the checks is testable: the size first, on the
  * buffer as it arrived, then the magic bytes — the signature at the start
- * (PNG, JPEG) or in the first 1024 bytes (PDF), never what follows. Nothing
+ * (PNG, JPEG) or, with its version and no markup before it, in the first
+ * 1024 bytes (PDF), never what follows. Nothing
  * decodes the file: it is stored as it came and served only as a download,
  * with `nosniff`, so a file taken for a PDF is never run as anything else.
  */
@@ -31,9 +32,15 @@ export type ReferralAttachmentMimeType =
  */
 export const MAX_REFERRAL_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
-const PDF_SIGNATURE = Buffer.from('%PDF-', 'latin1');
-/** AG-202. Where the PDF header may start, as PDF readers look for it. */
+/**
+ * AG-202. The PDF header with its version (`%PDF-1.7`, `%PDF-2.0`): the bare
+ * `%PDF-` is five characters any text may contain.
+ */
+const PDF_HEADER = /%PDF-[12]\.\d/;
+/** AG-202. Where the whole PDF header must lie, as PDF readers look for it. */
 const PDF_HEADER_WINDOW = 1024;
+/** AG-202. A `<` before the header means markup (HTML, SVG, XML) naming a PDF. */
+const MARKUP_OPENER = '<';
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
@@ -66,13 +73,17 @@ export function detectReferralAttachmentType(
   ) {
     return 'image/jpeg';
   }
-  // PDF: `%PDF-` whole within the first 1024 bytes. ISO 32000 puts it at
-  // byte 0, but readers have always accepted a prefix before it (a mail or
-  // scanner header), and real sheets carry one; demanding byte 0 would
-  // refuse them. Further in, it is a text that merely mentions a PDF.
-  // Checked LAST, after the two anchored signatures, so an image that
+  // PDF: the header WITH its version (`%PDF-1.x`, `%PDF-2.0`), whole within
+  // the first 1024 bytes. ISO 32000 puts it at byte 0, but readers have
+  // always accepted a prefix before it (a mail or scanner header), and real
+  // sheets carry one; demanding byte 0 would refuse them. The prefix must
+  // carry no `<`: an HTML page that names `%PDF-1.4` in its body is markup,
+  // not a PDF. Further in than 1024 bytes, it is a text that merely mentions
+  // a PDF. Checked LAST, after the two anchored signatures, so an image that
   // happens to carry those bytes stays an image.
-  if (bytes.subarray(0, PDF_HEADER_WINDOW).includes(PDF_SIGNATURE)) {
+  const head = bytes.subarray(0, PDF_HEADER_WINDOW).toString('latin1');
+  const header = PDF_HEADER.exec(head);
+  if (header !== null && !head.slice(0, header.index).includes(MARKUP_OPENER)) {
     return 'application/pdf';
   }
   return null;

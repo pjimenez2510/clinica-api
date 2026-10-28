@@ -14,10 +14,10 @@ const PNG = Buffer.from([
 ]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9]);
 
-/** A buffer of `size` bytes that starts like a PDF. */
+/** A buffer of `size` bytes that starts like a PDF: `%PDF-1.7`. */
 function pdfOfSize(size: number): Buffer {
   const bytes = Buffer.alloc(size, 0x20);
-  PDF.copy(bytes, 0, 0, 5);
+  PDF.copy(bytes, 0, 0, 8);
   return bytes;
 }
 
@@ -38,6 +38,24 @@ describe('the referral sheet, recognised by its bytes (AG-202)', () => {
     expect(
       detectReferralAttachmentType(Buffer.from('<svg xmlns="x"></svg>')),
     ).toBeNull();
+  });
+
+  it('AG-202 does not take as a PDF an HTML page that merely names %PDF- in its first 1024 bytes', () => {
+    expect(
+      detectReferralAttachmentType(Buffer.from('<html><body>%PDF-1.4</body>')),
+    ).toBeNull();
+    expect(
+      detectReferralAttachmentType(Buffer.from('<html><body>%PDF-</body>')),
+    ).toBeNull();
+  });
+
+  it('AG-202 does not take %PDF- without its version as a PDF header', () => {
+    expect(detectReferralAttachmentType(Buffer.from('%PDF-\n'))).toBeNull();
+    expect(detectReferralAttachmentType(Buffer.from('%PDF-x.y\n'))).toBeNull();
+    expect(detectReferralAttachmentType(Buffer.from('%PDF-3.0\n'))).toBeNull();
+    expect(detectReferralAttachmentType(Buffer.from('%PDF-2.0\n'))).toBe(
+      'application/pdf',
+    );
   });
 
   it('AG-202 does not take half a PNG signature, nor a JPEG start without its marker', () => {
@@ -63,12 +81,25 @@ describe('the referral sheet, recognised by its bytes (AG-202)', () => {
     expect(detectReferralAttachmentType(prefixed)).toBe('application/pdf');
     expect(
       detectReferralAttachmentType(
-        Buffer.concat([Buffer.alloc(1019, 0x20), Buffer.from('%PDF-1.7')]),
+        Buffer.concat([Buffer.alloc(1016, 0x20), Buffer.from('%PDF-1.7')]),
       ),
     ).toBe('application/pdf');
   });
 
-  it('AG-202 refuses %PDF- found only at byte 2000, and one that starts at byte 1020 and ends past 1024', () => {
+  it('AG-202 accepts a PDF after a binary prefix of 100 bytes that carries no markup', () => {
+    // Every byte value but `<` (0x3c), in a fixed order: a scanner header.
+    const binary = Buffer.from(
+      Array.from({ length: 100 }, (_, i) => (i * 37 + 11) % 256).map((b) =>
+        b === 0x3c ? 0x3d : b,
+      ),
+    );
+
+    expect(detectReferralAttachmentType(Buffer.concat([binary, PDF]))).toBe(
+      'application/pdf',
+    );
+  });
+
+  it('AG-202 refuses %PDF- found only at byte 2000, and a header that starts at byte 1020 and ends past 1024', () => {
     expect(
       detectReferralAttachmentType(
         Buffer.concat([Buffer.alloc(2000, 0x20), PDF]),

@@ -2489,8 +2489,11 @@ decide un agente, en D-307.
   > imágenes de DOC-058. Reconocerla por su contenido es por su firma de
   > bytes: PNG, los ocho del inicio; JPEG, `FF D8 FF` al inicio y nada al
   > final (la «foto en movimiento» del teléfono añade su video tras el fin de
-  > la imagen); PDF, `%PDF-` entero en los primeros 1024 bytes, como lo
-  > buscan los lectores de PDF.
+  > la imagen); PDF, la cabecera con su versión (`%PDF-1.x`, `%PDF-2.0`)
+  > entera en los primeros 1024 bytes, como la buscan los lectores de PDF, y
+  > sin ningún `<` antes de ella: una página HTML que nombra `%PDF-1.4` en
+  > su cuerpo es marcado, no un PDF (enmienda del 28-10-2026; antes bastaba
+  > `%PDF-` en cualquier punto del primer KB).
 - **AG-204** — El sistema DEBERÁ admitir el registro de una llegada —con cita,
   sin cita y en emergencia— y la corrección de su calificación de emergencia
   (AG-132) a quien tenga `agenda:arrival` o `agenda:write` en la sede, y
