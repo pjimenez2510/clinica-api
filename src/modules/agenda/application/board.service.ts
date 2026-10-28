@@ -41,6 +41,22 @@ import {
   type BoardRepository,
   type RoleBoardView,
 } from '../domain/board.repository';
+import {
+  compareWaiting,
+  isWaitingForDoctor,
+  triageOverdue,
+  triageTargetMinutes,
+  type WaitingSubject,
+} from '../domain/triage';
+
+/** AG-195. What the order reads of an entry. */
+const waitingSubjectOf = (entry: AgendaEntryView): WaitingSubject => ({
+  id: entry.id,
+  waiting: isWaitingForDoctor(entry),
+  triageLevel: entry.triageLevel,
+  checkedInAt: entry.checkedInAt,
+  startsAt: entry.startsAt,
+});
 
 /** Who is looking, for the view (AG-138) and for the trail (AG-139). */
 export interface BoardViewer {
@@ -54,6 +70,12 @@ export interface BoardViewer {
 /** AG-134. A staff row; a field the viewer's view lacks travels `null`. */
 export interface StaffBoardRow {
   entry: AgendaEntryView;
+  /** AG-195. Still waiting for the doctor: what the colour orders. */
+  waiting: boolean;
+  /** AG-196, AG-205. Minutes the colour allows (5 without one); `null` without a wait. */
+  triageTargetMinutes: number | null;
+  /** AG-196. The wait already passed the colour's target. */
+  triageOverdue: boolean;
   practitionerName: string | null;
   roomName: string | null;
   boardNote: string | null;
@@ -148,16 +170,33 @@ export class BoardService {
       userAgent: viewer.userAgent,
     });
 
+    /**
+     * AG-195. The order is the SERVER's, like the minutes (AG-135): who waits
+     * first, by colour and then by arrival, with and without appointment
+     * alike; the rest by the hour of the appointment, as AG-133 had it.
+     */
+    const ordered = [...entries].sort((a, b) =>
+      compareWaiting(waitingSubjectOf(a.entry), waitingSubjectOf(b.entry)),
+    );
+
     return {
       fields,
       generatedAt: now,
-      rows: entries.map((row) => {
+      rows: ordered.map((row) => {
         const subject = {
           ...row.entry,
           lastStatusChangeAt: row.lastStatusChangeAt,
         };
+        const waiting = isWaitingForDoctor(row.entry);
         return {
           entry: row.entry,
+          waiting,
+          triageTargetMinutes: waiting
+            ? triageTargetMinutes(row.entry.triageLevel)
+            : null,
+          triageOverdue:
+            waiting &&
+            triageOverdue(row.entry.triageLevel, row.entry.checkedInAt, now),
           practitionerName: shows('PRACTITIONER') ? row.practitionerName : null,
           roomName: shows('ROOM') ? row.roomName : null,
           boardNote: shows('BOARD_NOTE') ? row.boardNote : null,

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 // AG-018: las liberadas se dejan fuera salvo que se pidan EXPLÍCITAMENTE.
 import { explicitFlag } from '../../../shared/http/query-flag';
+import { TRIAGE_LEVELS } from '../domain/triage';
 
 import {
   type ClinicalDate,
@@ -408,6 +409,10 @@ export const transitionStatusSchema = z
       .trim()
       .max(500, 'El motivo no puede superar 500 caracteres')
       .optional(),
+    /** AG-193. The Manchester colour given with the arrival, if known. */
+    triageLevel: z
+      .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
+      .optional(),
   })
   .superRefine((value, ctx) => {
     // AG-044, AG-116, AG-117: the reason of an annulment, a departure or a
@@ -426,9 +431,95 @@ export const transitionStatusSchema = z
         message: 'Indique sí o no: la calificación es obligatoria al llegar',
       });
     }
+    // AG-193. El color viaja con la llegada y sólo con ella: en otra
+    // transición se ignoraría en silencio (revisión M6).
+    if (value.triageLevel !== undefined && value.to !== 'CHECKED_IN') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['triageLevel'],
+        message: 'La prioridad se indica al registrar la llegada',
+      });
+    }
   });
 /** Body of POST /agenda/sites/:siteId/entries/:entryId/status. */
 export class TransitionStatusDto extends createZodDto(transitionStatusSchema) {}
+
+/**
+ * AG-204. The arrival of an appointment through its own route: the art. 10
+ * call (required, with its own code, by the service), the coverage that is
+ * never a condition, and the colour.
+ */
+export const arrivalSchema = z.object({
+  emergency: z.boolean().optional(),
+  emergencyNote: z
+    .string()
+    .trim()
+    .max(500, 'La nota no puede superar 500 caracteres')
+    .optional(),
+  coverageCheckSkippedReason: z
+    .string()
+    .trim()
+    .max(500, 'El motivo no puede superar 500 caracteres')
+    .optional(),
+  triageLevel: z
+    .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
+    .optional(),
+});
+/** Body of POST /agenda/sites/:siteId/entries/:entryId/arrival. */
+export class ArrivalDto extends createZodDto(arrivalSchema) {}
+
+/**
+ * AG-190. «Llegó sin cita»: who, why and with whom, and the art. 10 call.
+ *
+ * NO HOUR, NO ROOM, NO CHANNEL, NO PAYER (D-306 §2–§3): the patient is here,
+ * the channel is the counter, and nothing of the arrival depends on payment.
+ */
+export const walkInSchema = z.object({
+  patientId: z.uuid({ error: 'Elija al paciente' }),
+  practitionerId: z.uuid({ error: 'Elija al profesional' }),
+  /** The motive of the visit: health data, stored and never logged. */
+  reason: z
+    .string()
+    .trim()
+    .max(512, 'El motivo no puede superar 512 caracteres')
+    .optional(),
+  /** AG-128. Required by the service, with its own code, like the arrival. */
+  emergency: z.boolean().optional(),
+  emergencyNote: z
+    .string()
+    .trim()
+    .max(500, 'La nota no puede superar 500 caracteres')
+    .optional(),
+  triageLevel: z
+    .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
+    .optional(),
+});
+/** Body of POST /agenda/sites/:siteId/walk-ins. */
+export class WalkInDto extends createZodDto(walkInSchema) {}
+
+/** AG-193, AG-194. A colour for a waiting patient; why, when it goes down. */
+export const triageSchema = z.object({
+  level: z.enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' }),
+  reason: z
+    .string()
+    .trim()
+    .max(500, 'El motivo no puede superar 500 caracteres')
+    .optional(),
+});
+/** Body of POST /agenda/sites/:siteId/entries/:entryId/triage. */
+export class TriageDto extends createZodDto(triageSchema) {}
+
+/** AG-192. Who can take a walk-in now, and the one to propose. */
+export const walkInPractitionersSchema = z.object({
+  practitioners: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  proposedId: z.uuid().nullable(),
+});
+export class WalkInPractitionersDto extends createZodDto(
+  walkInPractitionersSchema,
+) {}
+export type WalkInPractitionersResponse = z.infer<
+  typeof walkInPractitionersSchema
+>;
 
 export const agendaEntrySchema = z.object({
   id: z.uuid(),
@@ -549,6 +640,11 @@ export const agendaEntrySchema = z.object({
    * a hoy; sin calendario por eso y no por sobrecupo. `null` si no.
    */
   emergencyMovedAt: z.iso.datetime().nullable(),
+  /** AG-190. Cuándo se registró como llegada sin cita; `null` si se reservó. */
+  walkInAt: z.iso.datetime().nullable(),
+  /** AG-193. El color de Manchester vigente; `null` si nadie lo clasificó aún. */
+  triageLevel: z.enum(TRIAGE_LEVELS).nullable(),
+  triageLevelAt: z.iso.datetime().nullable(),
   /** AG-129, AG-175. A quién avisó la calificación de emergencia, y si lo vio. */
   emergencyAlerts: z.array(
     z.object({

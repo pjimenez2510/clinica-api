@@ -14,6 +14,10 @@ import {
   ArrivalNotOnAppointmentDayError,
   EmergencyCorrectionNeedsClinicalPermissionError,
   LateArrivalNotAuthorisedError,
+  TriageNotWaitingError,
+  TriageReasonRequiredError,
+  PatientAlreadyWaitingError,
+  PatientHasAppointmentTodayError,
 } from '../domain/agenda.errors';
 import {
   WallClockTime,
@@ -52,6 +56,11 @@ import type {
   SubjectStatusRead,
   TransitionCommand,
   TransitionRead,
+  NewWalkIn,
+  OnDutyPractitioner,
+  SameDayAppointment,
+  TriageAssignment,
+  TriageRead,
 } from '../domain/agenda.repository';
 import {
   AgendaEntryHasEncounterError,
@@ -76,6 +85,7 @@ import type {
 } from '../domain/slot-availability';
 import type { PresenceEntry } from '../domain/overbooking-policy';
 import { AgendaService, type Requester } from './agenda.service';
+import { planEntryEdit } from '../domain/entry-edit-policy';
 
 /**
  * The application layer of the agenda, against doubles of its port.
@@ -172,6 +182,9 @@ function anEntry(overrides: Partial<AgendaEntryView> = {}): AgendaEntryView {
     attention: null,
     lateAdmission: null,
     emergencyMovedAt: null,
+    walkInAt: null,
+    triageLevel: null,
+    triageLevelAt: null,
     emergencyAlerts: [],
     ...overrides,
   };
@@ -237,6 +250,10 @@ interface Recorded {
    * `booked` staying empty during a reschedule is the assertion.
    */
   edits: { command: EditCommand; edit: EntryEdit }[];
+  /** AG-190: the walk-ins written, with the arrival their closure decided. */
+  walkIns: { walkIn: NewWalkIn; change: StatusChange }[];
+  /** AG-193: what each colour request wrote; `null` is «nothing». */
+  triages: (TriageAssignment | null)[];
 }
 
 /** The row `transition` hands the service's policy, as the adapter would. */
@@ -275,6 +292,7 @@ function anEditRead(overrides: Partial<EditRead> = {}): EditRead {
     emergencyFlaggedAt: null,
     hasEncounter: false,
     fromWaitlist: false,
+    walkIn: false,
     ...overrides,
   };
 }
@@ -307,6 +325,12 @@ function repositoryDouble(
     availability?: Partial<AvailabilityContext>;
     roomSiteId?: string | null;
     transitionRead?: TransitionRead;
+    /** AG-193: the row the colour policy reads; waiting and uncoloured by default. */
+    triageRead?: TriageRead;
+    /** AG-192: who is on duty at the site now. */
+    onDuty?: OnDutyPractitioner[];
+    /** AG-203: the patient's live appointments of the day at the site. */
+    sameDay?: SameDayAppointment[];
     /** AG-125, AG-127: the row the patient-axis policy judges. */
     subjectStatusRead?: SubjectStatusRead;
     /** AG-050: the entry an edit reads before it decides, or `null`. */
@@ -359,6 +383,8 @@ function repositoryDouble(
     transitions: [],
     subjectStatusChanges: [],
     edits: [],
+    walkIns: [],
+    triages: [],
   };
 
   const repository: AgendaRepository = {
@@ -579,6 +605,50 @@ function repositoryDouble(
       );
     },
     entryVersions: () => Promise.resolve(overrides.versions ?? []),
+    /**
+     * AG-190. Like the adapter: the row is born BOOKED and goes through the
+     * arrival closure; what the closure decided is recorded.
+     */
+    registerWalkIn: (walkIn, arrive) => {
+      const change = arrive(
+        aTransitionRead({
+          status: 'BOOKED',
+          startsAt: walkIn.startsAt,
+          endsAt: walkIn.endsAt,
+          walkIn: true,
+        }),
+      );
+      recorded.walkIns.push({ walkIn, change });
+      return Promise.resolve(
+        anEntry({
+          startsAt: walkIn.startsAt,
+          endsAt: walkIn.endsAt,
+          status: change.to,
+          walkInAt: walkIn.startsAt,
+          triageLevel: change.triage?.level ?? null,
+          triageLevelAt: change.triage?.at ?? null,
+        }),
+      );
+    },
+    assignTriage: (_command, decide) => {
+      const read = overrides.triageRead ?? {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: null,
+      };
+      const assignment = decide(read);
+      recorded.triages.push(assignment);
+      return Promise.resolve(
+        anEntry({
+          triageLevel: assignment?.level ?? read.triageLevel,
+          triageLevelAt: assignment?.at ?? null,
+        }),
+      );
+    },
+    practitionersOnDuty: () => Promise.resolve(overrides.onDuty ?? []),
+    sameDayAppointments: () => Promise.resolve(overrides.sameDay ?? []),
   };
 
   return { repository, recorded };
@@ -3089,5 +3159,478 @@ describe('AG-141 the late arrival of a range', () => {
       late: 1,
       medianDelayMinutes: 40,
     });
+  });
+});
+
+/**
+ * E14 (D-306 §1–§2, D-307). The walk-in and the waiting room's colours. The
+ * clock is the host's: nothing here depends on the hour, only on the
+ * distances the service computes from the same «now».
+ */
+describe('the walk-in (E14)', () => {
+  const aWalkIn = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    patientId: PATIENT,
+    practitionerId: PRACTITIONER,
+    reason: 'Dolor de garganta',
+    emergency: false,
+    ...overrides,
+  });
+
+  it('AG-190 writes the walk-in arrived now, one slot of the site long, with the art. 10 call', async () => {
+    const { service, recorded } = serviceWith();
+    const before = Date.now();
+
+    await service.registerWalkIn(aWalkIn(), REQUESTER);
+
+    const [written] = recorded.walkIns;
+    expect(written?.walkIn.startsAt.getTime()).toBeGreaterThanOrEqual(before);
+    // The site's slot of the double is twenty minutes.
+    expect(
+      (written?.walkIn.endsAt.getTime() ?? 0) -
+        (written?.walkIn.startsAt.getTime() ?? 0),
+    ).toBe(20 * 60_000);
+    expect(written?.walkIn.createdById).toBe(USER);
+    expect(written?.change.to).toBe('CHECKED_IN');
+    expect(written?.change.effects.emergencyAssessedById).toBe(USER);
+    expect(written?.change.effects.subjectStatus).toBe('ARRIVED');
+    expect(written?.change.emergencyAlert).toBeUndefined();
+    expect(written?.change.triage).toBeUndefined();
+  });
+
+  it('AG-190 refuses a walk-in without the emergency call, before writing anything', async () => {
+    const { service, recorded } = serviceWith();
+
+    await expect(
+      service.registerWalkIn(aWalkIn({ emergency: undefined }), REQUESTER),
+    ).rejects.toBeInstanceOf(EmergencyAssessmentRequiredError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-190 raises the emergency notice and gives the colour in the same arrival', async () => {
+    const { service, recorded } = serviceWith();
+
+    const outcome = await service.registerWalkIn(
+      aWalkIn({ emergency: true, triageLevel: 'RED' }),
+      REQUESTER,
+    );
+
+    const change = recorded.walkIns[0]?.change;
+    expect(change?.emergencyAlert?.raisedById).toBe(USER);
+    expect(change?.triage).toMatchObject({ level: 'RED', assignedById: USER });
+    // AG-199: a red arrival is said on the site's live channel.
+    expect(outcome.priorityArrival).toBe(true);
+  });
+
+  it('AG-190 refuses a merged chart with the surviving number', async () => {
+    const { service, recorded } = serviceWith({
+      patient: { id: PATIENT, mergedIntoMrn: 'HC-000123' },
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn(), REQUESTER),
+    ).rejects.toBeInstanceOf(PatientMergedError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-190 refuses a practitioner who does not work at the site, saying no more than a booking would', async () => {
+    const { service } = serviceWith({
+      context: {
+        practitioner: {
+          practitionerId: PRACTITIONER,
+          schedulable: true,
+          siteIds: [],
+        },
+        rules: [],
+      },
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn(), REQUESTER),
+    ).rejects.toBeInstanceOf(OutsideScheduleRuleError);
+  });
+
+  it('AG-203 refuses a second walk-in of a patient already in the room, naming the row', async () => {
+    const { service, recorded } = serviceWith({
+      sameDay: [{ id: 'in-room', status: 'CHECKED_IN', startsAt: new Date() }],
+    });
+
+    const refusal = service.registerWalkIn(aWalkIn(), REQUESTER);
+    await expect(refusal).rejects.toBeInstanceOf(PatientAlreadyWaitingError);
+    await expect(refusal).rejects.toMatchObject({
+      params: { entryId: 'in-room' },
+    });
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-203 sends a patient with an appointment today to that appointment', async () => {
+    const at = new Date(Date.now() + 60 * 60_000);
+    const { service, recorded } = serviceWith({
+      sameDay: [{ id: 'booked', status: 'BOOKED', startsAt: at }],
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn({ emergency: true }), REQUESTER),
+    ).rejects.toBeInstanceOf(PatientHasAppointmentTodayError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-190 logs the site and the fact, never the motive', async () => {
+    const { service, lines } = serviceWith();
+
+    await service.registerWalkIn(aWalkIn(), REQUESTER);
+
+    expect(JSON.stringify(lines)).toContain('AGENDA_WALK_IN_REGISTERED');
+    expect(JSON.stringify(lines)).not.toContain('garganta');
+  });
+
+  it('AG-192 proposes the practitioner when only one is on duty', async () => {
+    const { service } = serviceWith({
+      onDuty: [{ id: PRACTITIONER, name: 'Ana Ruiz' }],
+    });
+
+    await expect(service.walkInPractitioners(SITE)).resolves.toEqual({
+      practitioners: [{ id: PRACTITIONER, name: 'Ana Ruiz' }],
+      proposedId: PRACTITIONER,
+    });
+  });
+
+  it("AG-192 proposes nobody when several are on duty: choosing is reception's", async () => {
+    const { service } = serviceWith({
+      onDuty: [
+        { id: PRACTITIONER, name: 'Ana Ruiz' },
+        { id: OTHER_PRACTITIONER, name: 'Luis Mora' },
+      ],
+    });
+
+    const answer = await service.walkInPractitioners(SITE);
+    expect(answer.proposedId).toBeNull();
+    expect(answer.practitioners).toHaveLength(2);
+  });
+});
+
+describe('the waiting room colours (E14)', () => {
+  const aTriage = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    entryId: 'entry-1',
+    level: 'YELLOW' as const,
+    ...overrides,
+  });
+
+  it('AG-193 gives the colour with who and when', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.assignTriage(aTriage(), REQUESTER);
+
+    expect(recorded.triages[0]).toMatchObject({
+      level: 'YELLOW',
+      assignedById: USER,
+    });
+    expect(recorded.triages[0]?.at).toBeInstanceOf(Date);
+  });
+
+  it('AG-193 refuses a colour to a patient who is already with the doctor', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'RECEIVING_CARE',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage(), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
+  it('AG-193 refuses a colour to an appointment cancelled with the patient still marked in the room', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CANCELLED',
+        releasedAt: new Date(),
+        subjectStatus: 'ARRIVED',
+        triageLevel: null,
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage({ level: 'RED' }), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
+  it('AG-193 refuses a colour to an appointment whose patient has not arrived', async () => {
+    const { service } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: null,
+        triageLevel: null,
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage(), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+  });
+
+  it('AG-193 accepts the colour of a patient ready for the doctor, where AG-198 proposes it', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'READY',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'ORANGE' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('ORANGE');
+  });
+
+  it('AG-193 accepts the colour during the preparation, too', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'IN_PREPARATION',
+        triageLevel: null,
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'GREEN' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('GREEN');
+  });
+
+  it('AG-193 writes nothing when the colour is the one in force', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'YELLOW',
+      },
+    });
+
+    const outcome = await service.assignTriage(aTriage(), REQUESTER);
+    expect(recorded.triages).toEqual([null]);
+    expect(outcome.priorityArrival).toBe(false);
+  });
+
+  it('AG-194 refuses to lower the colour without a reason, and a blank one is none', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'ORANGE',
+      },
+    });
+
+    await expect(
+      service.assignTriage(
+        aTriage({ level: 'GREEN', reason: '   ' }),
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(TriageReasonRequiredError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
+  it('AG-194 lowers it with the reason, trimmed', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'ORANGE',
+      },
+    });
+
+    await service.assignTriage(
+      aTriage({ level: 'GREEN', reason: '  Signos repetidos normales ' }),
+      REQUESTER,
+    );
+    expect(recorded.triages[0]?.reason).toBe('Signos repetidos normales');
+  });
+
+  it('AG-194 raises it without asking why', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'BLUE',
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'YELLOW' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('YELLOW');
+    expect(recorded.triages[0]?.reason).toBeUndefined();
+  });
+
+  it('AG-199 says a patient became a priority when the colour reaches orange from below', async () => {
+    const { service } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    const outcome = await service.assignTriage(
+      aTriage({ level: 'ORANGE' }),
+      REQUESTER,
+    );
+    expect(outcome.priorityArrival).toBe(true);
+  });
+
+  it('AG-199 does not say it again when a red is only corrected to orange', async () => {
+    const { service } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'RED',
+      },
+    });
+
+    const outcome = await service.assignTriage(
+      aTriage({ level: 'ORANGE', reason: 'Estable tras valoración' }),
+      REQUESTER,
+    );
+    expect(outcome.priorityArrival).toBe(false);
+  });
+
+  it("AG-193 gives the colour with a booked appointment's arrival, and AG-199 says an orange one", async () => {
+    // Today's appointment: an arrival lands on the appointment's own day.
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({ startsAt: new Date() }),
+    });
+
+    const outcome = await service.transition(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        to: 'CHECKED_IN',
+        emergency: false,
+        triageLevel: 'ORANGE',
+      },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.triage).toMatchObject({
+      level: 'ORANGE',
+      assignedById: USER,
+    });
+    expect(outcome.priorityArrival).toBe(true);
+  });
+});
+
+describe('the walk-in changes hands in the room (E14)', () => {
+  const walkInInTheRoom = () =>
+    anEntry({
+      status: 'CHECKED_IN',
+      bookingChannel: 'WALK_IN',
+      blocksCalendar: false,
+      walkInAt: new Date(),
+      startsAt: new Date(),
+    });
+
+  it('AG-192 hands a waiting walk-in to another practitioner, keeping it off the calendar', async () => {
+    const { service, recorded } = serviceWith({
+      entry: walkInInTheRoom(),
+      editRead: anEditRead({ status: 'CHECKED_IN', walkIn: true }),
+    });
+
+    await service.editEntry(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        practitionerId: OTHER_PRACTITIONER,
+      },
+      REQUESTER,
+    );
+
+    const edit = recorded.edits[0]?.edit;
+    expect(edit?.practitionerId).toBe(OTHER_PRACTITIONER);
+    // Off the calendar it stays: a walk-in is not turned into a booking.
+    expect(edit?.clearOverbooking).toBeUndefined();
+  });
+
+  it('AG-192 refuses it once somebody opened the attention', async () => {
+    const { service } = serviceWith({
+      entry: walkInInTheRoom(),
+      editRead: anEditRead({
+        status: 'CHECKED_IN',
+        walkIn: true,
+        hasEncounter: true,
+      }),
+    });
+
+    await expect(
+      service.editEntry(
+        {
+          siteId: SITE,
+          entryId: 'entry-1',
+          practitionerId: OTHER_PRACTITIONER,
+        },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(AgendaEntryHasEncounterError);
+  });
+
+  it('AG-192 does not open the same door to a booked appointment already in the room (AG-162)', () => {
+    // The policy itself: the service checks the new hour first, so only the
+    // pure rule tells a walk-in from a booking here.
+    expect(() =>
+      planEntryEdit(anEditRead({ status: 'CHECKED_IN', walkIn: false }), {
+        practitionerId: OTHER_PRACTITIONER,
+      }),
+    ).toThrow(AgendaEntryNotEditableError);
+    expect(
+      planEntryEdit(anEditRead({ status: 'CHECKED_IN', walkIn: true }), {
+        practitionerId: OTHER_PRACTITIONER,
+      }).practitionerId,
+    ).toBe(OTHER_PRACTITIONER);
+  });
+
+  it('AG-192 refuses a practitioner who does not work at the site', async () => {
+    const { service } = serviceWith({
+      entry: walkInInTheRoom(),
+      editRead: anEditRead({ status: 'CHECKED_IN', walkIn: true }),
+      context: {
+        practitioner: {
+          practitionerId: OTHER_PRACTITIONER,
+          schedulable: true,
+          siteIds: [],
+        },
+        rules: [],
+      },
+    });
+
+    await expect(
+      service.editEntry(
+        {
+          siteId: SITE,
+          entryId: 'entry-1',
+          practitionerId: OTHER_PRACTITIONER,
+        },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(OutsideScheduleRuleError);
   });
 });

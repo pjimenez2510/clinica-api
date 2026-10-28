@@ -1159,3 +1159,77 @@ function describeAdmittedStarts(clocks: readonly string[]): string {
   }
   return `Los inicios admitidos más próximos son ${clocks.join(' y ')}`;
 }
+
+/**
+ * AG-194 (D-307 §3). Lowering a patient's Manchester colour says why: the
+ * colour is a clinical call, and undoing one without a word leaves nobody
+ * able to tell a correction from a mistake. Raising it asks nothing.
+ */
+export class TriageReasonRequiredError extends ValidationError {
+  readonly code = 'TRIAGE_REASON_REQUIRED';
+  override readonly userTitle = 'Para bajar la prioridad, escriba el motivo';
+  override readonly fieldErrors = [
+    {
+      field: 'reason',
+      code: 'TRIAGE_REASON_REQUIRED',
+      message: 'Escriba por qué baja la prioridad',
+    },
+  ];
+
+  constructor() {
+    super('A lower triage colour was given without a reason');
+  }
+}
+
+/**
+ * AG-193. The colour orders who WAITS: a patient who has not arrived, who is
+ * already with the doctor or who left takes none. The current patient state
+ * travels, and nothing else.
+ */
+export class TriageNotWaitingError extends ConflictError {
+  readonly code = 'TRIAGE_NOT_WAITING';
+  override readonly userTitle =
+    'La prioridad sólo se asigna a quien espera al médico: en sala, en preparación o listo';
+
+  constructor(current: string | null) {
+    super('Triage colour refused: the patient is not waiting', {
+      current: current ?? 'NONE',
+    });
+  }
+}
+
+/**
+ * AG-203. The patient is already in the room at this site: a second walk-in
+ * would leave two rows, two possible attentions and two charges. What to do is
+ * to find the row that exists.
+ */
+export class PatientAlreadyWaitingError extends ConflictError {
+  readonly code = 'PATIENT_ALREADY_WAITING';
+  override readonly userTitle =
+    'El paciente ya está en la sala de espera: búsquelo en el tablero';
+
+  constructor(entryId: string) {
+    super('The patient already has an entry in the room at this site', {
+      entryId,
+    });
+  }
+}
+
+/**
+ * AG-203. The patient has an appointment today at this site that has not
+ * arrived: registering a walk-in instead would leave the appointment open
+ * and the patient twice on the day. The arrival goes on that appointment —
+ * in an emergency too, through «Llegada en emergencia».
+ */
+export class PatientHasAppointmentTodayError extends ConflictError {
+  readonly code = 'PATIENT_HAS_APPOINTMENT_TODAY';
+  override readonly userTitle =
+    'El paciente tiene cita hoy en esta sede: registre la llegada de esa cita';
+
+  constructor(entryId: string, startsAt: Date) {
+    super('The patient has a pending appointment today at this site', {
+      entryId,
+      startsAt: startsAt.toISOString(),
+    });
+  }
+}

@@ -183,6 +183,7 @@ model User {
   agendaEntriesLateAdmitted      AgendaEntry[]                @relation("LateAdmitter")
   boardViewFieldsCreated         BoardViewField[]             @relation("BoardViewFieldCreator")
   agendaBoardNotesWritten        AgendaEntry[]                @relation("BoardNoteWriter")
+  agendaTriageAssigned           AgendaTriageAssignment[]     @relation("TriageAssigner")
 
   /// Money. Two lists over `charge_item` and not one, because raising a charge
   /// and authorising a discount above the role's ceiling are two acts by two
@@ -1510,14 +1511,6 @@ model SiteParameter {
   /// makes a wrong default cost a screen instead of a migration.
   waitlistMaxContactAttempts Int @default(3) @map("waitlist_max_contact_attempts")
 
-  /// D-A-001. OFF by default: no norm requires triage of an outpatient
-  /// establishment — A.M. 00030-2020 art. 27 lists no emergency service in the
-  /// «centro de especialidades» portfolio — and no validated scale exists for
-  /// scheduled outpatient care. Switched on, the scale is Manchester, the
-  /// vocabulary the Ecuadorian typology itself uses, never ESI, which defines
-  /// itself as an emergency-department tool.
-  triageEnabled Boolean @default(false) @map("triage_enabled")
-
   /// D-A-005. ON by default because this clinic's doctors do hold
   /// certificates. A PARAMETER and not a constant so a clinic without them is
   /// not left unable to work: for the electronic prescription,
@@ -2479,21 +2472,34 @@ model AgendaEntry {
   /// fuera de toda lectura por ser dato de salud (AG-036, AG-072, AG-074). Una
   /// nota de tablero compartiendo esa columna devolvería un diagnóstico a una
   /// pantalla que da a la sala de espera.
-  boardNote        String?   @map("board_note") @db.VarChar(120)
+  boardNote        String?      @map("board_note") @db.VarChar(120)
   /// AG-176. Who wrote the note last, and when — also when the write cleared
   /// it. Its own stamp and not `edited_by_id`: annotating is not editing.
-  boardNoteById    String?   @map("board_note_by_id") @db.Uuid
-  boardNoteBy      User?     @relation("BoardNoteWriter", fields: [boardNoteById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agenda_entry_board_note_by_fk")
-  boardNoteAt      DateTime? @map("board_note_at") @db.Timestamptz(6)
+  boardNoteById    String?      @map("board_note_by_id") @db.Uuid
+  boardNoteBy      User?        @relation("BoardNoteWriter", fields: [boardNoteById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agenda_entry_board_note_by_fk")
+  boardNoteAt      DateTime?    @map("board_note_at") @db.Timestamptz(6)
   /// AG-173 (D-170 §5). When an arrival called an emergency moved this
   /// appointment from another day to today. The one other reason, besides an
   /// authorised overbooking, for a row not to occupy the calendar
   /// (`agenda_entry_overbooking_coherence`). Who moved it is `editedById`.
-  emergencyMovedAt DateTime? @map("emergency_moved_at") @db.Timestamptz(6)
+  emergencyMovedAt DateTime?    @map("emergency_moved_at") @db.Timestamptz(6)
+  /// AG-190 (D-306 §2). When a walk-in was registered: the patient is here and
+  /// asked for no hour. The third reason for a row not to occupy the calendar
+  /// (`agenda_entry_overbooking_coherence`), only on a counter appointment
+  /// (`agenda_entry_walk_in_is_a_counter_appointment`).
+  walkInAt         DateTime?    @map("walk_in_at") @db.Timestamptz(6)
+  /// AG-193, AG-195 (D-306 §1). The Manchester colour in force, and since
+  /// when. Written ONLY by `trg_agenda_triage_assignment_after_insert`
+  /// (`trg_agenda_entry_triage_level_from_assignment` refuses any other
+  /// writer); the trail is `triageAssignments`.
+  triageLevel      TriageLevel? @map("triage_level")
+  triageLevelAt    DateTime?    @map("triage_level_at") @db.Timestamptz(6)
 
   subjectStatusHistory AgendaSubjectStatusHistory[]
   /// AG-129. Whom its emergency call notified.
   emergencyAlerts      AgendaEmergencyAlert[]
+  /// AG-193. Every colour this patient was given while waiting.
+  triageAssignments    AgendaTriageAssignment[]
 
   /// SP-028: la consulta que recepción eligió al reservar, y con la que se
   /// resolvió la duración (SP-023). `RESTRICT` es lo que produce SP-025 y
@@ -2580,6 +2586,44 @@ model AgendaStatusHistory {
 
   @@index([agendaEntryId, changedAt])
   @@map("agenda_status_history")
+}
+
+/// AG-193 (D-306 §1). The Manchester triage colours, MOST URGENT FIRST: the
+/// order of the enum is the priority, and AG-194's `CHECK` compares with it.
+enum TriageLevel {
+  RED
+  ORANGE
+  YELLOW
+  GREEN
+  BLUE
+
+  @@map("triage_level")
+}
+
+/// AG-193, AG-194. Each colour given to a waiting patient, append-only
+/// (`trg_agenda_triage_assignment_immutable`). `previousLevel` is set by
+/// `trg_agenda_triage_assignment_before_insert` from the entry, locked; a
+/// lower priority than the previous one demands `reason`
+/// (`agenda_triage_assignment_lowering_states_a_reason`); and only a patient
+/// `ARRIVED`, `IN_PREPARATION` or `READY`, in an unreleased `CHECKED_IN`
+/// appointment, takes one
+/// (`agenda_triage_assignment_patient_is_waiting`).
+model AgendaTriageAssignment {
+  id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+
+  agendaEntryId String      @map("agenda_entry_id") @db.Uuid
+  agendaEntry   AgendaEntry @relation(fields: [agendaEntryId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agenda_triage_assignment_entry_fk")
+
+  level         TriageLevel
+  previousLevel TriageLevel? @map("previous_level")
+  reason        String?      @db.VarChar(500)
+
+  assignedById String   @map("assigned_by_id") @db.Uuid
+  assignedBy   User     @relation("TriageAssigner", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "agenda_triage_assignment_assigned_by_fk")
+  assignedAt   DateTime @map("assigned_at") @db.Timestamptz(6)
+
+  @@index([agendaEntryId, assignedAt], map: "agenda_triage_assignment_entry_at")
+  @@map("agenda_triage_assignment")
 }
 
 model WaitlistEntry {

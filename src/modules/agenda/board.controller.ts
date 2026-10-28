@@ -101,6 +101,9 @@ export class BoardController {
         latenessMinutes: row.latenessMinutes,
         emergencyNeedsInPersonNotice: row.emergencyNeedsInPersonNotice,
         boardNoteEditable: row.boardNoteEditable,
+        waiting: row.waiting,
+        triageTargetMinutes: row.triageTargetMinutes,
+        triageOverdue: row.triageOverdue,
       })),
     };
   }
