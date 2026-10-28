@@ -217,8 +217,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
   /**
    * Builds the whole PDF in memory and resolves with its bytes when PDFKit ends
-   * the stream. Body blocks flow page by page above the reserved footer and
-   * tear-off band; footers are painted last, once the page count is known.
+   * the stream. Body blocks flow page by page above the reserved footer, the
+   * receta's instructions sheet opens a page of its own (DOC-073), and footers
+   * are painted last, once the page count is known.
    */
   private compose(
     layout: DocumentLayout,
@@ -272,10 +273,12 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     /** Where the body of the current page starts, under its header. */
     let bodyTop = 0;
 
+    /** The frame of the page being opened: the instructions sheet has its own. */
+    let pageLayout = layout;
     const startPage = (): void => {
       cursor.y = mm(PAGE_MARGIN_MM);
       this.paintWatermark(doc, layout.frame.watermark);
-      this.paintHeader(doc, layout, images, left, contentWidth, cursor);
+      this.paintHeader(doc, pageLayout, images, left, contentWidth, cursor);
       bodyTop = cursor.y;
     };
 
@@ -308,7 +311,14 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
     // DOC-073 (D-306 §7). The patient's sheet ALWAYS opens a page of its own:
     // nothing of the receta goes on it and none of it on the receta's.
+    /** First page (0-based) of the instructions sheet, if any. */
+    let sheetFrom: number | null = null;
     if (layout.instructionsSheet !== null) {
+      const sheet = layout.instructionsSheet;
+      // D-310. Its own title and reference: a page that reads «RECETA
+      // MÉDICA» is a second receta at another pharmacy.
+      pageLayout = { ...layout, frame: { ...layout.frame, title: sheet.title, reference: sheet.reference } }; // prettier-ignore
+      sheetFrom = doc.bufferedPageRange().count;
       const nextPage = (): number => {
         doc.addPage();
         startPage();
@@ -317,7 +327,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       this.paintInstructionsSheet(doc, layout, images, left, contentWidth, nextPage, bottomLimit); // prettier-ignore
     }
 
-    this.paintFooters(doc, layout, left, contentWidth);
+    this.paintFooters(doc, layout, left, contentWidth, sheetFrom);
 
     doc.end();
     return finished;
@@ -1635,7 +1645,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     cursor.y += mm(framed === undefined ? 2 : BLOCK_GAP_MM);
   }
 
-  // ── tear-off band and footers ────────────────────────────────────────────
+  // ── instructions sheet and footers ───────────────────────────────────────
 
   /**
    * DOC-073 (D-306 §7). The indications to the patient, art. 5.e, on a sheet
@@ -1687,9 +1697,16 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     };
 
     opening(sheet.caption);
-    for (const block of sheet.blocks) {
+    sheet.blocks.forEach((block, index) => {
+      // DOC-101. The seal never stands alone on a page: the block above it
+      // moves with it, when the two are shorter than half a page.
+      const next = sheet.blocks[index + 1];
+      if (block.kind === 'fields' && next?.kind === 'signature') {
+        const group = this.fieldsHeight(doc, block, width) + SIGNATURE_HEIGHT + mm(BLOCK_GAP_MM); // prettier-ignore
+        if (group < (bottom - bodyTop) / 2) ensure(group);
+      }
       this.paintBlock(doc, block, images, left, width, cursor, ensure, accent); // prettier-ignore
-    }
+    });
   }
 
   /**
@@ -1701,19 +1718,21 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     layout: DocumentLayout,
     left: number,
     width: number,
+    /**
+     * D-310. From this page on, the instructions sheet: no verification code
+     * and no QR, which are what a pharmacy dispenses against.
+     */
+    sheetFrom: number | null,
   ): void {
     const { footer } = layout.frame;
     const qrSide = mm(QR_SIZE_MM);
-    const qrWidth = footer.verification === null ? 0 : qrSide + mm(3);
     const pageLabelWidth = mm(24);
-    const textWidth = width - qrWidth - pageLabelWidth;
-
-    const lines = [
-      ...(footer.verification === null
+    const linesOf = (verification: typeof footer.verification) => [
+      ...(verification === null
         ? []
         : [
-            `Documento electrónico generado por el sistema · código de verificación ${footer.verification.code}`,
-            `Verifique en ${footer.verification.url}`,
+            `Documento electrónico generado por el sistema · código de verificación ${verification.code}`,
+            `Verifique en ${verification.url}`,
           ]),
       ...footer.notes,
       // The clinic's free footer, on ONE line: it may hold line breaks, and a
@@ -1728,6 +1747,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const range = doc.bufferedPageRange();
     for (let index = 0; index < range.count; index += 1) {
       doc.switchToPage(range.start + index);
+      const verification = sheetFrom !== null && index >= sheetFrom ? null : footer.verification; // prettier-ignore
+      const qrWidth = verification === null ? 0 : qrSide + mm(3);
+      const textWidth = width - qrWidth - pageLabelWidth;
+      const lines = linesOf(verification);
       // The footer sits INSIDE the bottom margin, and PDFKit opens a new page
       // for any text that crosses it. Lifting the margin while the footer is
       // painted is what keeps «Página 1 de 1» from creating page 2.
@@ -1768,10 +1791,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         { width: pageLabelWidth, align: 'right', lineBreak: false },
       );
 
-      if (footer.verification !== null) {
+      if (verification !== null) {
         this.paintQr(
           doc,
-          footer.verification.url,
+          verification.url,
           left + width - qrSide,
           bottom - qrSide,
           qrSide,

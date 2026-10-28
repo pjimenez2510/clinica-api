@@ -12,7 +12,7 @@ export const BACKUPS = join(homedir(), 'clinica-local', 'respaldos');
 
 /**
  * `pg_dump` inside the PostgreSQL container, gzipped and checked whole.
- * Returns the file, or `null` when the dump did not finish: a dump that
+ * Returns the file and whether the dump finished: a dump that
  * stopped half way still gzips fine, and only its last line says so.
  */
 export async function backUpDatabase(options: {

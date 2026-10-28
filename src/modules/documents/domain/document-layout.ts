@@ -359,6 +359,8 @@ export function composePrescriptionLayout(
     },
     blocks,
     instructionsSheet: {
+      title: 'INDICACIONES PARA EL PACIENTE',
+      reference: `${reference} · no válida para dispensar`,
       caption: 'Indicaciones para el paciente',
       identification: [
         { label: 'Paciente', value: data.patient.fullName },
@@ -385,6 +387,19 @@ export function composePrescriptionLayout(
           // carries the prescriber's signature and seal AND the ACESS
           // registration. Under the box and not in the identification row,
           // where a third column wrapped the patient's name.
+          // Art. 5.e.iv: how it was signed, as on the receta (PR-036). The
+          // sheet travels on its own, and a box alone says nothing.
+          kind: 'fields',
+          columns: 1,
+          entries: [
+            {
+              label: 'Firma',
+              value:
+                issuedAt === null ? '—' : credentialSignatureText(issuedAt),
+            },
+          ],
+        },
+        {
           kind: 'signature',
           caption: `Firma y sello del profesional\nRegistro ACESS ${data.prescriber.acessRegistration ?? '—'}`,
           image: data.prescriber.seal !== null ? 'seal' : null,

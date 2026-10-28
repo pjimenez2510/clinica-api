@@ -180,6 +180,13 @@ export interface DocumentHeader {
  * receta read as cut in two. Art. 5.e lets them be «o no desprendibles».
  */
 export interface InstructionsSheet {
+  /**
+   * The header of the sheet's pages, in place of the receta's: a page that
+   * reads «RECETA MÉDICA» with a dispensing QR is a second receta at another
+   * pharmacy (D-310). The reference keeps the link to its receta.
+   */
+  title: string;
+  reference: string;
   /** The sheet's title, and with «(continuación)» on the pages that follow. */
   caption: string;
   /**

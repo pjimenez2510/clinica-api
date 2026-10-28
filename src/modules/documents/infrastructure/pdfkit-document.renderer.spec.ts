@@ -99,6 +99,8 @@ const layout: DocumentLayout = {
 const receta: DocumentLayout = {
   ...layout,
   instructionsSheet: {
+    title: 'INDICACIONES PARA EL PACIENTE',
+    reference: 'Receta N.º 128 · no válida para dispensar',
     caption: 'Indicaciones para el paciente',
     identification: [
       { label: 'Paciente', value: 'Guamán Andrade María José' },
@@ -222,7 +224,7 @@ describe('DOC-070, DOC-071, DOC-073 la geometría de la página', () => {
     // receta is dashed now.
     const pdf = await renderer.render(receta, images, metadata);
     expect(contentOf(pdf)).not.toMatch(/\[4 3\] 0 d/);
-    expect(pdf.toString('latin1')).toContain('/Count 2');
+    expect((await getDocumentProxy(new Uint8Array(pdf))).numPages).toBe(2);
   });
 
   it('DOC-071 pagina cuando el contenido no cabe, sin partir una línea', async () => {
@@ -294,7 +296,7 @@ describe('DOC-073 PR-038 una receta corriente: la receta en la hoja 1 y las indi
     );
 
     const pdf = await renderer.render(composed, images, metadata);
-    expect(pdf.toString('latin1')).toContain('/Count 2');
+    expect((await getDocumentProxy(new Uint8Array(pdf))).numPages).toBe(2);
 
     const first = await pageText(pdf, 1);
     const second = await pageText(pdf, 2);
@@ -774,6 +776,8 @@ function recetaWith(lines: number): DocumentLayout {
   return {
     ...layout,
     instructionsSheet: {
+      title: 'INDICACIONES PARA EL PACIENTE',
+      reference: 'Receta N.º 128 · no válida para dispensar',
       caption: 'Indicaciones para el paciente',
       identification: [
         { label: 'Paciente', value: 'Guamán Andrade María José' },
@@ -803,7 +807,21 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
 
     expect(await heightOf(pdf, 'Página 1 de 2')).toBeLessThan(nearTheEdge);
     expect(await heightOf(pdf, 'Página 2 de 2', 2)).toBeLessThan(nearTheEdge);
-    expect(await pageText(pdf, 2)).toContain('Verifique en');
+  });
+
+  it('DOC-073 D-310 la hoja de indicaciones no pasa por receta: su cabecera lo dice y no lleva código de verificación ni QR', async () => {
+    const pdf = await renderer.render(recetaWith(1), images, metadata);
+    const first = await pageText(pdf, 1);
+    const second = await pageText(pdf, 2);
+
+    // Control positivo: la hoja 1 es la receta, con su verificación.
+    expect(first).toContain('RECETA MÉDICA');
+    expect(first).toContain('Verifique en');
+    expect(second).toContain('INDICACIONES PARA EL PACIENTE');
+    expect(second).toContain('no válida para dispensar');
+    expect(second).not.toContain('RECETA MÉDICA');
+    expect(second).not.toContain('Verifique en');
+    expect(second).not.toContain('RX-7Q2K');
   });
 
   it('DOC-073 dos indicaciones largas: la receta sola en la hoja 1 y las indicaciones en la 2', async () => {
@@ -842,6 +860,50 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
     const all = await textOf(pdf);
     for (let line = 1; line <= 40; line += 1) {
       expect(all).toContain(`Línea ${line}`);
+    }
+  });
+
+  it('DOC-101 DOC-073 el sello de la hoja de indicaciones nunca queda solo en una página: va con las recomendaciones', async () => {
+    // Whatever the length, the page of the seal carries the block above it.
+    for (let lines = 10; lines <= 40; lines += 1) {
+      const sheet = recetaWith(lines).instructionsSheet!;
+      const pdf = await renderer.render(
+        {
+          ...layout,
+          instructionsSheet: {
+            ...sheet,
+            blocks: [
+              sheet.blocks[0]!,
+              {
+                kind: 'fields',
+                columns: 2,
+                entries: [
+                  { label: 'Signos de alarma', value: longIndication },
+                  {
+                    label: 'Recomendaciones no farmacológicas',
+                    value: longIndication,
+                  },
+                ],
+              },
+              {
+                kind: 'signature',
+                caption: 'Firma y sello del profesional',
+                image: null,
+              },
+            ],
+          },
+        },
+        images,
+        metadata,
+      );
+      const proxy = await getDocumentProxy(new Uint8Array(pdf));
+      const last = await pageText(pdf, proxy.numPages);
+      expect(last, `${lines} líneas`).toContain(
+        'Firma y sello del profesional',
+      );
+      expect(last, `${lines} líneas`).toContain(
+        'Recomendaciones no farmacológicas',
+      );
     }
   });
 

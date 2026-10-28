@@ -665,6 +665,27 @@ describe('DOC-073 la hoja de indicaciones del art. 5.e', () => {
     expect(identification.map((entry) => entry.value)).toContain('20/08/2026');
   });
 
+  it('DOC-073 D-310 la hoja se titula como indicaciones, remite a su receta y dice que no vale para dispensar', () => {
+    const layout = composeLayout(prescription(), context, template);
+    const sheet = layout.instructionsSheet!;
+
+    expect(sheet.title).toBe('INDICACIONES PARA EL PACIENTE');
+    expect(sheet.reference).toBe(
+      `${layout.frame.reference} · no válida para dispensar`,
+    );
+    expect(layout.frame.reference).toMatch(/^Receta N\.º \d+$/);
+  });
+
+  it('DOC-073 PR-036 la hoja dice cómo se firmó, como la receta: viaja sola', () => {
+    const layout = composeLayout(prescription(), context, template);
+    expect(textOf(layout.instructionsSheet!.blocks)).toContain(
+      textOf(layout.blocks.filter((b) => b.kind === 'fields' && b.entries.some((e) => e.label === 'Firma'))), // prettier-ignore
+    );
+    expect(textOf(layout.instructionsSheet!.blocks)).toMatch(
+      /Firma.*sin certificado/,
+    );
+  });
+
   it('DOC-073 lleva el sello del prescriptor, que el art. 5 exige por segunda vez', () => {
     // Art. 5 demands the seal TWICE: `d.iii` on the prescriber block and
     // `e.iv` on the indications sheet.
