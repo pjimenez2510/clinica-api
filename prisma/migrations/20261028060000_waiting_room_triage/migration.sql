@@ -54,6 +54,16 @@ ALTER TABLE "agenda_entry"
     OR (kind = 'APPOINTMENT' AND booking_channel IS NOT DISTINCT FROM 'WALK_IN')
   );
 
+-- AG-203. El mismo paciente no espera dos veces sin cita en una sede: dos
+-- recepcionistas que lo registran a la vez dejarían dos filas, dos atenciones
+-- posibles y dos cobros. Con `blocks_calendar = false` el `EXCLUDE` del
+-- paciente no lo ve; este índice sí.
+CREATE UNIQUE INDEX "agenda_entry_one_waiting_walk_in_per_patient"
+  ON "agenda_entry" ("site_id", "patient_id")
+  WHERE "walk_in_at" IS NOT NULL
+    AND "status" = 'CHECKED_IN'
+    AND "released_at" IS NULL;
+
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 2. AG-193, AG-194. El color de Manchester
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -120,19 +130,35 @@ AS $$
 DECLARE
   entry RECORD;
 BEGIN
-  SELECT "kind", "subject_status", "triage_level"
+  SELECT "kind", "status", "released_at", "subject_status", "triage_level",
+         "triage_level_at"
     INTO entry
     FROM "agenda_entry"
    WHERE "id" = NEW."agenda_entry_id"
    FOR UPDATE;
 
+  -- En sala y no liberada: una cita anulada con el paciente aún marcado en
+  -- sala no espera a nadie (`CHECKED_IN → CANCELLED` no toca el eje del
+  -- paciente), y un color en ella avisaría de una prioridad que no está.
   IF NOT FOUND OR entry."kind" <> 'APPOINTMENT'
+     OR entry."status" <> 'CHECKED_IN'
+     OR entry."released_at" IS NOT NULL
      OR entry."subject_status" IS NULL
      OR entry."subject_status" NOT IN ('ARRIVED', 'IN_PREPARATION', 'READY') THEN
     RAISE EXCEPTION 'agenda_triage_assignment_patient_is_waiting: only a patient who is waiting takes a triage colour'
       USING ERRCODE = 'check_violation',
             CONSTRAINT = 'agenda_triage_assignment_patient_is_waiting',
             HINT = 'El color se asigna mientras el paciente espera al médico: en sala, en preparación o listo.';
+  END IF;
+
+  -- El historial va en el orden en que se escribió: un color con un instante
+  -- anterior al vigente dejaría la secuencia ambigua como constancia.
+  IF entry."triage_level_at" IS NOT NULL
+     AND NEW."assigned_at" < entry."triage_level_at" THEN
+    RAISE EXCEPTION 'agenda_triage_assignment_in_order: a triage colour cannot predate the one in force'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'agenda_triage_assignment_in_order',
+            HINT = 'Vuelva a intentarlo: otra persona cambió la prioridad en el mismo momento.';
   END IF;
 
   NEW."previous_level" := entry."triage_level";

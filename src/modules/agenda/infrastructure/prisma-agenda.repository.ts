@@ -1,5 +1,8 @@
 import type { TriageLevel } from '../domain/triage';
-import type { AgendaEntryKind } from '../domain/agenda-entry';
+import type {
+  AgendaEntryKind,
+  AgendaEntryStatus,
+} from '../domain/agenda-entry';
 import type { LateArrivalRow } from '../domain/late-arrival-metric';
 import { DEFAULT_LATE_ARRIVAL_GRACE_MINUTES } from '../domain/late-arrival';
 import { Injectable } from '@nestjs/common';
@@ -8,6 +11,7 @@ import { PinoLogger } from 'nestjs-pino';
 
 import { hasClinicalAct } from '../../../shared/infrastructure/prisma/clinical-acts';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import {
   isSerialisationFailure,
   withSerialisationRetry,
@@ -61,6 +65,7 @@ import type {
   TransitionRead,
   NewWalkIn,
   OnDutyPractitioner,
+  SameDayAppointment,
   TriageAssignment,
   TriageRead,
 } from '../domain/agenda.repository';
@@ -1106,6 +1111,9 @@ export class PrismaAgendaRepository implements AgendaRepository {
         siteId: query.siteId,
         practitionerId: query.practitionerId,
         blocksCalendar: false,
+        // AG-190: neither is a walk-in, which is off the calendar because the
+        // patient is here and asked for no hour (C1 of the review).
+        walkInAt: null,
         // AG-173: an emergency moved to today is off the calendar and is
         // not an overbooking; it does not spend the site's cap (AG-100).
         emergencyMovedAt: null,
@@ -1317,18 +1325,6 @@ export class PrismaAgendaRepository implements AgendaRepository {
   }
 
   /**
-   * AG-050 to AG-052, AG-162, AG-164, AG-132. One edit of the SAME row.
-   *
-   * READ, DECIDE, WRITE CONDITIONALLY, as `transition`: the policy judges the
-   * row inside the transaction, and the `updateMany` is conditioned on the
-   * status and the release that were read, so a concurrent transition makes
-   * the edit lose honestly. The stamp is what `trg_agenda_entry_record_version`
-   * demands; it archives the previous row in the same statement.
-   *
-   * AG-052 IS THE STATEMENT. A moved interval that a constraint refuses
-   * (`23P01`) aborts the one `UPDATE`, and the appointment stays where it was.
-   */
-  /**
    * AG-190. The walk-in and its arrival, one transaction. The row is born
    * `BOOKED` off the calendar (`walk_in_at`, the third reason of
    * `agenda_entry_overbooking_coherence`), and then goes through the SAME
@@ -1388,11 +1384,13 @@ export class PrismaAgendaRepository implements AgendaRepository {
       const locked = await tx.$queryRaw<
         {
           kind: AgendaEntryKind;
+          status: AgendaEntryStatus;
+          released_at: Date | null;
           subject_status: PatientSubjectStatus | null;
           triage_level: TriageLevel | null;
         }[]
       >`
-        SELECT "kind", "subject_status", "triage_level"
+        SELECT "kind", "status", "released_at", "subject_status", "triage_level"
           FROM "agenda_entry"
          WHERE "id" = ${command.entryId}::uuid
            AND "site_id" = ${command.siteId}::uuid
@@ -1402,6 +1400,8 @@ export class PrismaAgendaRepository implements AgendaRepository {
 
       const assignment = decide({
         kind: row.kind,
+        status: row.status,
+        releasedAt: row.released_at,
         subjectStatus: row.subject_status,
         triageLevel: row.triage_level,
       });
@@ -1417,6 +1417,29 @@ export class PrismaAgendaRepository implements AgendaRepository {
     });
   }
 
+  /** AG-203. See the port. */
+  async sameDayAppointments(query: {
+    siteId: string;
+    patientId: string;
+    from: Date;
+    untilExclusive: Date;
+  }): Promise<SameDayAppointment[]> {
+    return this.prisma.agendaEntry.findMany({
+      where: {
+        siteId: query.siteId,
+        // PA-055: the chart and those it absorbed — an appointment booked on
+        // a duplicate merged into this one is the same person's day.
+        ...chartScope(query.patientId),
+        kind: 'APPOINTMENT',
+        releasedAt: null,
+        status: { in: ['BOOKED', 'CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS'] },
+        startsAt: { gte: query.from, lt: query.untilExclusive },
+      },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, status: true, startsAt: true },
+    });
+  }
+
   /** AG-192. See `onScheduleAt`. */
   async practitionersOnDuty(
     siteId: string,
@@ -1426,6 +1449,18 @@ export class PrismaAgendaRepository implements AgendaRepository {
     return rows.map((row) => ({ id: row.practitioner_id, name: row.name }));
   }
 
+  /**
+   * AG-050 to AG-052, AG-162, AG-164, AG-132. One edit of the SAME row.
+   *
+   * READ, DECIDE, WRITE CONDITIONALLY, as `transition`: the policy judges the
+   * row inside the transaction, and the `updateMany` is conditioned on the
+   * status and the release that were read, so a concurrent transition makes
+   * the edit lose honestly. The stamp is what `trg_agenda_entry_record_version`
+   * demands; it archives the previous row in the same statement.
+   *
+   * AG-052 IS THE STATEMENT. A moved interval that a constraint refuses
+   * (`23P01`) aborts the one `UPDATE`, and the appointment stays where it was.
+   */
   async editEntry(
     command: EditCommand,
     decide: (entry: EditRead) => EntryEdit,

@@ -75,7 +75,7 @@ export function triageOverdue(
 /** What the waiting room's order reads of a row. */
 export interface WaitingSubject {
   id: string;
-  /** Arrived or in preparation: still waiting for the doctor. */
+  /** Arrived, in preparation or ready: still waiting for the doctor. */
   waiting: boolean;
   triageLevel: TriageLevel | null;
   checkedInAt: Date | null;

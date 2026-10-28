@@ -16,13 +16,19 @@ import {
   type TransitionRead,
   type TriageAssignment,
 } from '../domain/agenda.repository';
-import { isLowering, type TriageLevel } from '../domain/triage';
+import {
+  isLowering,
+  isWaitingForDoctor,
+  type TriageLevel,
+} from '../domain/triage';
 import {
   AgendaEntryNotFoundError,
   BlockOverlapsAppointmentsError,
   EmergencyAssessmentRequiredError,
   TriageNotWaitingError,
   OutsideScheduleRuleError,
+  PatientAlreadyWaitingError,
+  PatientHasAppointmentTodayError,
   TriageReasonRequiredError,
 } from '../domain/agenda.errors';
 import { checkBookingChannel, checkBookingFitsSchedule, checkBookingWindow, checkRoomBelongsToSite, resolveBookingParameters, ruleGoverningStart, type BookingChannel, type SiteBookingParameters } from '../domain/booking-policy'; // prettier-ignore
@@ -405,17 +411,6 @@ export interface WalkInPractitioners {
 
 /** AG-199. The colours that tell the site somebody needs to be seen now. */
 const PRIORITY_LEVELS: ReadonlySet<TriageLevel> = new Set(['RED', 'ORANGE']);
-
-/**
- * AG-193. The patient states that still wait for the doctor — READY too: it is
- * right after the vitals are saved that a critical sign proposes a higher
- * colour (AG-198), and the patient is READY by then.
- */
-const WAITING_STATES: ReadonlySet<string> = new Set([
-  'ARRIVED',
-  'IN_PREPARATION',
-  'READY',
-]);
 
 /**
  * AG-118, AG-119. What a transition answers with: the entry, the arrival delay
@@ -1724,6 +1719,31 @@ export class AgendaService {
       throw new PatientMergedError(patient.mergedIntoMrn);
     }
 
+    /**
+     * AG-203. Not twice on the day: one already in the room is found on the
+     * board, and one still to arrive arrives on its own appointment. The
+     * race between two counters is the base's
+     * (`agenda_entry_one_waiting_walk_in_per_patient`).
+     */
+    const { startsAt: dayStart, endsAtExclusive } = clinicalDayBounds(
+      clinicalDateOf(now),
+    );
+    const sameDay = await this.agenda.sameDayAppointments({
+      siteId: request.siteId,
+      patientId: request.patientId,
+      from: dayStart,
+      untilExclusive: endsAtExclusive,
+    });
+    const inTheRoom = sameDay.find(
+      (entry) =>
+        entry.status === 'CHECKED_IN' || entry.status === 'IN_PROGRESS',
+    );
+    if (inTheRoom) throw new PatientAlreadyWaitingError(inTheRoom.id);
+    const pending = sameDay[0];
+    if (pending) {
+      throw new PatientHasAppointmentTodayError(pending.id, pending.startsAt);
+    }
+
     const [, stored] = await Promise.all([
       this.requirePractitionerAtSite(
         request.practitionerId,
@@ -1829,7 +1849,6 @@ export class AgendaService {
     request: TriageRequest,
     requester: Requester,
   ): Promise<TriagedOutcome> {
-    const now = new Date();
     const reason = request.reason?.trim() || undefined;
     let raised = false;
 
@@ -1840,10 +1859,13 @@ export class AgendaService {
         changedById: requester.userId,
       },
       (read): TriageAssignment | null => {
+        // ONE rule of «waiting», the domain's (review M2): in the room, not
+        // released — an appointment cancelled with the patient still marked
+        // in the room waits for nobody (review I2).
         if (
           read.kind !== 'APPOINTMENT' ||
-          read.subjectStatus === null ||
-          !WAITING_STATES.has(read.subjectStatus)
+          read.releasedAt !== null ||
+          !isWaitingForDoctor(read)
         ) {
           throw new TriageNotWaitingError(read.subjectStatus);
         }
@@ -1858,7 +1880,10 @@ export class AgendaService {
           level: request.level,
           reason,
           assignedById: requester.userId,
-          at: now,
+          // Taken HERE, with the row locked (review I8): two changes at once
+          // carry instants in the order they were written, which the base
+          // demands (`agenda_triage_assignment_in_order`).
+          at: new Date(),
         };
       },
     );

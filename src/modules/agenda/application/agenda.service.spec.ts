@@ -16,6 +16,8 @@ import {
   LateArrivalNotAuthorisedError,
   TriageNotWaitingError,
   TriageReasonRequiredError,
+  PatientAlreadyWaitingError,
+  PatientHasAppointmentTodayError,
 } from '../domain/agenda.errors';
 import {
   WallClockTime,
@@ -56,6 +58,7 @@ import type {
   TransitionRead,
   NewWalkIn,
   OnDutyPractitioner,
+  SameDayAppointment,
   TriageAssignment,
   TriageRead,
 } from '../domain/agenda.repository';
@@ -326,6 +329,8 @@ function repositoryDouble(
     triageRead?: TriageRead;
     /** AG-192: who is on duty at the site now. */
     onDuty?: OnDutyPractitioner[];
+    /** AG-203: the patient's live appointments of the day at the site. */
+    sameDay?: SameDayAppointment[];
     /** AG-125, AG-127: the row the patient-axis policy judges. */
     subjectStatusRead?: SubjectStatusRead;
     /** AG-050: the entry an edit reads before it decides, or `null`. */
@@ -628,6 +633,8 @@ function repositoryDouble(
     assignTriage: (_command, decide) => {
       const read = overrides.triageRead ?? {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: null,
       };
@@ -641,6 +648,7 @@ function repositoryDouble(
       );
     },
     practitionersOnDuty: () => Promise.resolve(overrides.onDuty ?? []),
+    sameDayAppointments: () => Promise.resolve(overrides.sameDay ?? []),
   };
 
   return { repository, recorded };
@@ -3242,6 +3250,31 @@ describe('the walk-in (E14)', () => {
     ).rejects.toBeInstanceOf(OutsideScheduleRuleError);
   });
 
+  it('AG-203 refuses a second walk-in of a patient already in the room, naming the row', async () => {
+    const { service, recorded } = serviceWith({
+      sameDay: [{ id: 'in-room', status: 'CHECKED_IN', startsAt: new Date() }],
+    });
+
+    const refusal = service.registerWalkIn(aWalkIn(), REQUESTER);
+    await expect(refusal).rejects.toBeInstanceOf(PatientAlreadyWaitingError);
+    await expect(refusal).rejects.toMatchObject({
+      params: { entryId: 'in-room' },
+    });
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-203 sends a patient with an appointment today to that appointment', async () => {
+    const at = new Date(Date.now() + 60 * 60_000);
+    const { service, recorded } = serviceWith({
+      sameDay: [{ id: 'booked', status: 'BOOKED', startsAt: at }],
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn({ emergency: true }), REQUESTER),
+    ).rejects.toBeInstanceOf(PatientHasAppointmentTodayError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
   it('AG-190 logs the site and the fact, never the motive', async () => {
     const { service, lines } = serviceWith();
 
@@ -3300,6 +3333,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'RECEIVING_CARE',
         triageLevel: 'GREEN',
       },
@@ -3311,10 +3346,29 @@ describe('the waiting room colours (E14)', () => {
     expect(recorded.triages).toHaveLength(0);
   });
 
+  it('AG-193 refuses a colour to an appointment cancelled with the patient still marked in the room', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CANCELLED',
+        releasedAt: new Date(),
+        subjectStatus: 'ARRIVED',
+        triageLevel: null,
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage({ level: 'RED' }), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
   it('AG-193 refuses a colour to an appointment whose patient has not arrived', async () => {
     const { service } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: null,
         triageLevel: null,
       },
@@ -3329,6 +3383,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'READY',
         triageLevel: 'GREEN',
       },
@@ -3342,6 +3398,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'IN_PREPARATION',
         triageLevel: null,
       },
@@ -3355,6 +3413,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: 'YELLOW',
       },
@@ -3369,6 +3429,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: 'ORANGE',
       },
@@ -3387,6 +3449,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: 'ORANGE',
       },
@@ -3403,6 +3467,8 @@ describe('the waiting room colours (E14)', () => {
     const { service, recorded } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: 'BLUE',
       },
@@ -3417,6 +3483,8 @@ describe('the waiting room colours (E14)', () => {
     const { service } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: 'GREEN',
       },
@@ -3433,6 +3501,8 @@ describe('the waiting room colours (E14)', () => {
     const { service } = serviceWith({
       triageRead: {
         kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
         subjectStatus: 'ARRIVED',
         triageLevel: 'RED',
       },

@@ -14,8 +14,13 @@ import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/ro
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import {
   clinicalDateOf,
+  clinicalDayBounds,
   isoWeekdayOf,
 } from '../../src/shared/domain/clinic-time';
+import {
+  AGENDA_REPOSITORY,
+  type AgendaRepository,
+} from '../../src/modules/agenda/domain/agenda.repository';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -454,14 +459,195 @@ describe('la sala de espera con prioridad (E14)', () => {
       ]);
       expect(results.map((r) => r.status)).toEqual([200, 200]);
 
+      // Por `id` (uuidv7 de la base, al insertar con la fila bloqueada) y no
+      // por `assignedAt`: el orden de escritura es el de la cadena.
       const trail = await prisma.agendaTriageAssignment.findMany({
         where: { agendaEntryId: entry.id },
-        orderBy: { assignedAt: 'asc' },
+        orderBy: { id: 'asc' },
       });
+      expect(trail).toHaveLength(3);
       // Tres filas en cadena: cada una nombra como anterior a la que tenía delante.
       for (let i = 1; i < trail.length; i += 1) {
+        expect(trail[i]!.assignedAt.getTime()).toBeGreaterThanOrEqual(
+          trail[i - 1]!.assignedAt.getTime(),
+        );
         expect(trail[i]?.previousLevel).toBe(trail[i - 1]?.level);
       }
+    });
+  });
+
+  describe('la revisión del 28-10-2026', () => {
+    it('AG-100 AG-190 las llegadas sin cita no gastan el tope de sobrecupos del médico', async () => {
+      await walkIn();
+      await walkIn();
+      await walkIn();
+      const { startsAt, endsAtExclusive } = clinicalDayBounds(
+        clinicalDateOf(new Date()),
+      );
+      const repository = app.get<AgendaRepository>(AGENDA_REPOSITORY);
+      const query = {
+        siteId,
+        practitionerId,
+        from: startsAt,
+        untilExclusive: endsAtExclusive,
+      };
+      expect(await repository.overbookingCount(query)).toBe(0);
+
+      // Control positivo: un sobrecupo de verdad sí cuenta, por el mismo camino.
+      const patient = await createPatient(prisma);
+      const user = await prisma.user.findFirstOrThrow();
+      const now = new Date();
+      await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'PHONE',
+          blocksCalendar: false,
+          overbookingAuthorisedById: user.id,
+          overbookingReason: 'Urgencia',
+        },
+      });
+      expect(await repository.overbookingCount(query)).toBe(1);
+    });
+
+    it('AG-193 una cita anulada con el paciente aún marcado en sala no admite color, ni en la API ni en la base', async () => {
+      const entry = await walkIn();
+      await post(
+        `/agenda/sites/${siteId}/entries/${entry.id}/status`,
+        receptionToken,
+        {
+          to: 'CANCELLED',
+        },
+      ).expect(200);
+      const stored = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: entry.id },
+      });
+      // El caso de la revisión: anulada, liberada y con el paciente en sala.
+      expect(stored.subjectStatus).toBe('ARRIVED');
+
+      const refused = await triage(entry.id, { level: 'RED' }).expect(409);
+      expect((refused.body as Problem).code).toBe('TRIAGE_NOT_WAITING');
+      const user = await prisma.user.findFirstOrThrow();
+      await expect(
+        prisma.agendaTriageAssignment.create({
+          data: {
+            agendaEntryId: entry.id,
+            level: 'RED',
+            assignedById: user.id,
+            assignedAt: new Date(),
+          },
+        }),
+      ).rejects.toThrow(/agenda_triage_assignment_patient_is_waiting/);
+    });
+
+    it('AG-193 la base admite el color de quien está listo y lo rechaza con el médico delante', async () => {
+      const ready = await walkIn();
+      const inCare = await walkIn();
+      await prisma.agendaEntry.update({
+        where: { id: ready.id },
+        data: { subjectStatus: 'READY', subjectStatusAt: new Date() },
+      });
+      await prisma.agendaEntry.update({
+        where: { id: inCare.id },
+        data: { subjectStatus: 'RECEIVING_CARE', subjectStatusAt: new Date() },
+      });
+      const user = await prisma.user.findFirstOrThrow();
+      const assign = (agendaEntryId: string) =>
+        prisma.agendaTriageAssignment.create({
+          data: {
+            agendaEntryId,
+            level: 'ORANGE',
+            assignedById: user.id,
+            assignedAt: new Date(),
+          },
+        });
+
+      await expect(assign(ready.id)).resolves.toBeDefined();
+      await expect(assign(inCare.id)).rejects.toThrow(
+        /agenda_triage_assignment_patient_is_waiting/,
+      );
+    });
+
+    it('AG-193 la base rechaza un color con un instante anterior al vigente', async () => {
+      const entry = await walkIn({ triageLevel: 'GREEN' });
+      const user = await prisma.user.findFirstOrThrow();
+      const stored = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: entry.id },
+      });
+      const before = new Date(stored.triageLevelAt!.getTime() - 60_000);
+
+      await expect(
+        prisma.agendaTriageAssignment.create({
+          data: {
+            agendaEntryId: entry.id,
+            level: 'RED',
+            assignedById: user.id,
+            assignedAt: before,
+          },
+        }),
+      ).rejects.toThrow(/agenda_triage_assignment_in_order/);
+      // Control positivo: el mismo color, con un instante posterior, entra.
+      await expect(
+        prisma.agendaTriageAssignment.create({
+          data: {
+            agendaEntryId: entry.id,
+            level: 'RED',
+            assignedById: user.id,
+            assignedAt: new Date(),
+          },
+        }),
+      ).resolves.toBeDefined();
+    });
+
+    it('AG-203 el mismo paciente no entra dos veces a la sala: lo dice la API y lo arbitra la base', async () => {
+      const patient = await createPatient(prisma);
+      const body = { patientId: patient.id, practitionerId, emergency: false };
+      const [first, second] = await Promise.all([
+        post(`/agenda/sites/${siteId}/walk-ins`, receptionToken, body),
+        post(`/agenda/sites/${siteId}/walk-ins`, receptionToken, body),
+      ]);
+      expect([first.status, second.status].sort()).toEqual([201, 409]);
+      const loser = first.status === 409 ? first : second;
+      expect((loser.body as Problem).code).toBe('PATIENT_ALREADY_WAITING');
+      expect(
+        await prisma.agendaEntry.count({ where: { patientId: patient.id } }),
+      ).toBe(1);
+    });
+
+    it('AG-203 quien tiene cita hoy llega en su cita, no sin cita', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId,
+          patientId: patient.id,
+          startsAt: new Date(now.getTime() + 60 * 60_000),
+          endsAt: new Date(now.getTime() + 80 * 60_000),
+          bookingChannel: 'PHONE',
+        },
+      });
+
+      const refused = await post(
+        `/agenda/sites/${siteId}/walk-ins`,
+        receptionToken,
+        {
+          patientId: patient.id,
+          practitionerId,
+          emergency: false,
+        },
+      ).expect(409);
+      expect((refused.body as Problem).code).toBe(
+        'PATIENT_HAS_APPOINTMENT_TODAY',
+      );
+      expect(
+        await prisma.agendaEntry.count({ where: { patientId: patient.id } }),
+      ).toBe(1);
     });
   });
 

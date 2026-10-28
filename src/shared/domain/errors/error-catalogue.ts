@@ -170,6 +170,11 @@ export const DOMAIN_ERROR_CODES = [
   //     prepara, no a quien no llegó, ya está con el médico o se fue (AG-193).
   'TRIAGE_REASON_REQUIRED',
   'TRIAGE_NOT_WAITING',
+  //   * `PATIENT_ALREADY_WAITING`, `PATIENT_HAS_APPOINTMENT_TODAY` (409) — el
+  //     mismo paciente no entra dos veces a la sala: ya espera, o tiene cita
+  //     hoy en la sede y la llegada va en esa cita (AG-203).
+  'PATIENT_ALREADY_WAITING',
+  'PATIENT_HAS_APPOINTMENT_TODAY',
   // Agenda, AG-026: PostgreSQL abortó la reserva por serialización y se
   // agotaron los reintentos. NO es un conflicto de cupo: un `40001` no dice
   // nada del horario, así que responder «ese cupo está ocupado» movería la

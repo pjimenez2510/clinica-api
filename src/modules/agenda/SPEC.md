@@ -559,7 +559,7 @@ cada color. «Viene referido» y la llegada sin cobertura son de `feat/llegada-r
 el mismo médico a la misma hora —las dos quedan, sin sobrecupo— y una con cita;
 poner rojo a la última y comprobar contra la base el historial de colores y que
 el tablero la sirve primero.
-**Cubre:** AG-190, AG-192 a AG-200.
+**Cubre:** AG-190, AG-192 a AG-200, AG-203.
 **Solo servidor:** AG-199.
 **Solo interfaz:** AG-197, AG-198.
 
@@ -2374,9 +2374,20 @@ decide un agente, en D-307.
   solo profesional tenga horario en la sede, el sistema DEBERÁ proponerlo; y
   MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
   profesional de una llegada sin cita, guardando la versión anterior.
+- **AG-203** — SI al registrar una llegada sin cita el paciente ya está en la
+  sala de esa sede, o tiene cita ese día clínico en ella aún sin llegar,
+  ENTONCES el sistema NO DEBERÁ registrarla y DEBERÁ responder
+  `PATIENT_ALREADY_WAITING` o `PATIENT_HAS_APPOINTMENT_TODAY` con la cita que
+  existe.
+  > Revisión del 28-10-2026: con `blocks_calendar = false` el `EXCLUDE` del
+  > paciente no ve la llegada sin cita, y dos filas del mismo paciente son dos
+  > atenciones posibles y dos cobros. La llegada de quien tiene cita va en su
+  > cita —también en emergencia, con «Llegada en emergencia»—. Dos ventanillas
+  > a la vez las arbitra `agenda_entry_one_waiting_walk_in_per_patient`. Qué
+  > hacer con la cita del día es D-312 §2.
 - **AG-193** — El sistema DEBERÁ admitir en el registro de la llegada, y
-  MIENTRAS el paciente espere al médico —`ARRIVED`, `IN_PREPARATION` o
-  `READY`—, la prioridad
+  MIENTRAS la cita esté en sala y sin liberar y el paciente espere al médico
+  —`ARRIVED`, `IN_PREPARATION` o `READY`—, la prioridad
   Manchester —`RED`, `ORANGE`, `YELLOW`, `GREEN`, `BLUE`— o ninguna, y DEBERÁ
   guardar cada asignación con quién, cuándo y el color anterior, sin
   sobrescribir la anterior.

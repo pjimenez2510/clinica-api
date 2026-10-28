@@ -431,6 +431,15 @@ export const transitionStatusSchema = z
         message: 'Indique sí o no: la calificación es obligatoria al llegar',
       });
     }
+    // AG-193. El color viaja con la llegada y sólo con ella: en otra
+    // transición se ignoraría en silencio (revisión M6).
+    if (value.triageLevel !== undefined && value.to !== 'CHECKED_IN') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['triageLevel'],
+        message: 'La prioridad se indica al registrar la llegada',
+      });
+    }
   });
 /** Body of POST /agenda/sites/:siteId/entries/:entryId/status. */
 export class TransitionStatusDto extends createZodDto(transitionStatusSchema) {}

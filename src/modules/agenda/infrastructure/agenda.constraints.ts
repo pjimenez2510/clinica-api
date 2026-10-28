@@ -63,6 +63,18 @@ registerConstraintMeanings({
     field: 'reason',
     message: 'Para bajar la prioridad, escriba el motivo',
   },
+  agenda_triage_assignment_in_order: {
+    code: 'TRIAGE_CHANGED_MEANWHILE',
+    field: 'level',
+    message: 'Otra persona cambió la prioridad en el mismo momento: vuelva a intentarlo', // prettier-ignore
+  },
+  // AG-203. Dos ventanillas registran a la vez la llegada sin cita del mismo
+  // paciente: queda una.
+  agenda_entry_one_waiting_walk_in_per_patient: {
+    code: 'PATIENT_ALREADY_WAITING',
+    field: 'patientId',
+    message: 'El paciente ya está en la sala de espera: búsquelo en el tablero',
+  },
   // AG-190. Sólo una cita de ventanilla es una llegada sin cita.
   agenda_entry_walk_in_is_a_counter_appointment: {
     code: 'WALK_IN_MUST_BE_COUNTER',

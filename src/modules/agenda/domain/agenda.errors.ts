@@ -1197,3 +1197,39 @@ export class TriageNotWaitingError extends ConflictError {
     });
   }
 }
+
+/**
+ * AG-203. The patient is already in the room at this site: a second walk-in
+ * would leave two rows, two possible attentions and two charges. What to do is
+ * to find the row that exists.
+ */
+export class PatientAlreadyWaitingError extends ConflictError {
+  readonly code = 'PATIENT_ALREADY_WAITING';
+  override readonly userTitle =
+    'El paciente ya está en la sala de espera: búsquelo en el tablero';
+
+  constructor(entryId: string) {
+    super('The patient already has an entry in the room at this site', {
+      entryId,
+    });
+  }
+}
+
+/**
+ * AG-203. The patient has an appointment today at this site that has not
+ * arrived: registering a walk-in instead would leave the appointment open
+ * and the patient twice on the day. The arrival goes on that appointment —
+ * in an emergency too, through «Llegada en emergencia».
+ */
+export class PatientHasAppointmentTodayError extends ConflictError {
+  readonly code = 'PATIENT_HAS_APPOINTMENT_TODAY';
+  override readonly userTitle =
+    'El paciente tiene cita hoy en esta sede: registre la llegada de esa cita';
+
+  constructor(entryId: string, startsAt: Date) {
+    super('The patient has a pending appointment today at this site', {
+      entryId,
+      startsAt: startsAt.toISOString(),
+    });
+  }
+}

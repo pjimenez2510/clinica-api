@@ -2605,7 +2605,8 @@ enum TriageLevel {
 /// `trg_agenda_triage_assignment_before_insert` from the entry, locked; a
 /// lower priority than the previous one demands `reason`
 /// (`agenda_triage_assignment_lowering_states_a_reason`); and only a patient
-/// `ARRIVED` or `IN_PREPARATION` takes one
+/// `ARRIVED`, `IN_PREPARATION` or `READY`, in an unreleased `CHECKED_IN`
+/// appointment, takes one
 /// (`agenda_triage_assignment_patient_is_waiting`).
 model AgendaTriageAssignment {
   id String @id @default(dbgenerated("uuidv7()")) @db.Uuid

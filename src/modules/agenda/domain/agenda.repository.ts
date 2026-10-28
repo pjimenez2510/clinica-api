@@ -614,6 +614,8 @@ export interface TriageAssignment {
 /** AG-193. What the colour policy reads of the entry, inside the transaction. */
 export interface TriageRead {
   kind: AgendaEntryKind;
+  status: AgendaEntryStatus;
+  releasedAt: Date | null;
   subjectStatus: PatientSubjectStatus | null;
   triageLevel: TriageLevel | null;
 }
@@ -631,6 +633,16 @@ export interface NewWalkIn {
   endsAt: Date;
   reason?: string;
   createdById: string;
+}
+
+/**
+ * AG-203. An appointment of the same patient, at the same site and clinical
+ * day, that a walk-in would duplicate: one still to arrive, or one in the room.
+ */
+export interface SameDayAppointment {
+  id: string;
+  status: AgendaEntryStatus;
+  startsAt: Date;
 }
 
 /** AG-192. Somebody with a schedule at the site at an instant. */
@@ -1161,6 +1173,16 @@ export interface AgendaRepository {
    * block of theirs over it — the same reading as the emergency notice.
    */
   practitionersOnDuty(siteId: string, at: Date): Promise<OnDutyPractitioner[]>;
+  /**
+   * AG-203. The patient's live appointments of that clinical day at the site:
+   * pending arrival or in the building, never a released one.
+   */
+  sameDayAppointments(query: {
+    siteId: string;
+    patientId: string;
+    from: Date;
+    untilExclusive: Date;
+  }): Promise<SameDayAppointment[]>;
 }
 
 /** Injection token. The application never names the adapter. */

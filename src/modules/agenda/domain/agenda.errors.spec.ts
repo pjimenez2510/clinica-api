@@ -53,6 +53,8 @@ import {
   WaitlistSlotAlreadyClaimedError,
   TriageNotWaitingError,
   TriageReasonRequiredError,
+  PatientAlreadyWaitingError,
+  PatientHasAppointmentTodayError,
 } from './agenda.errors';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
 
@@ -745,8 +747,30 @@ describe('the waiting-room triage errors (E14)', () => {
     expect(error.userTitle).toContain('espera');
   });
 
+  it('AG-203 answers both duplicates as a 409 naming the appointment that exists, and nothing of the patient', () => {
+    const waiting = new PatientAlreadyWaitingError('entry-1');
+    expect(waiting.code).toBe('PATIENT_ALREADY_WAITING');
+    expect(waiting).toBeInstanceOf(ConflictError);
+    expect(waiting.params).toEqual({ entryId: 'entry-1' });
+
+    const startsAt = new Date();
+    const booked = new PatientHasAppointmentTodayError('entry-2', startsAt);
+    expect(booked.code).toBe('PATIENT_HAS_APPOINTMENT_TODAY');
+    expect(booked).toBeInstanceOf(ConflictError);
+    expect(booked.params).toEqual({
+      entryId: 'entry-2',
+      startsAt: startsAt.toISOString(),
+    });
+    expect(booked.userTitle).toContain('registre la llegada');
+  });
+
   it('AG-193, AG-194 register the E14 codes in the frozen public catalogue', () => {
-    for (const code of ['TRIAGE_REASON_REQUIRED', 'TRIAGE_NOT_WAITING']) {
+    for (const code of [
+      'TRIAGE_REASON_REQUIRED',
+      'TRIAGE_NOT_WAITING',
+      'PATIENT_ALREADY_WAITING',
+      'PATIENT_HAS_APPOINTMENT_TODAY',
+    ]) {
       expect(DOMAIN_ERROR_CODES).toContain(code);
     }
   });
