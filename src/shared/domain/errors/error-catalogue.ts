@@ -182,6 +182,10 @@ export const DOMAIN_ERROR_CODES = [
   //     de otra sede; una sola respuesta para las dos (AG-201, AG-202).
   'REFERRAL_DATE_IN_FUTURE',
   'ARRIVAL_REFERRAL_NOT_FOUND',
+  //   * `REFERRAL_ATTACHMENT_INVALID` (422) — la hoja no es PDF, JPEG ni PNG
+  //     por sus bytes, está vacía o pasa de 10 MB; sólo se rechaza el
+  //     adjunto, la llegada queda (AG-202).
+  'REFERRAL_ATTACHMENT_INVALID',
   // Agenda, AG-026: PostgreSQL abortó la reserva por serialización y se
   // agotaron los reintentos. NO es un conflicto de cupo: un `40001` no dice
   // nada del horario, así que responder «ese cupo está ocupado» movería la

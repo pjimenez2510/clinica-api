@@ -56,6 +56,7 @@ import {
   PatientAlreadyWaitingError,
   PatientHasAppointmentTodayError,
   ArrivalReferralNotFoundError,
+  ReferralAttachmentInvalidError,
   ReferralDateInFutureError,
 } from './agenda.errors';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
@@ -816,5 +817,27 @@ describe('the arrival referral errors (E15)', () => {
     ]) {
       expect(DOMAIN_ERROR_CODES).toContain(code);
     }
+  });
+});
+
+/** E15: la hoja de referencia (AG-202). */
+describe('the referral sheet error (E15)', () => {
+  it('AG-202 answers REFERRAL_ATTACHMENT_INVALID as a 422 telling reception what to attach', () => {
+    const error = new ReferralAttachmentInvalidError();
+
+    expect(error.code).toBe('REFERRAL_ATTACHMENT_INVALID');
+    expect(error).toBeInstanceOf(ValidationError); // 422
+    expect(error.userTitle).toBe(
+      'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB',
+    );
+    expect(error.fieldErrors).toEqual([
+      {
+        field: 'attachment',
+        code: 'REFERRAL_ATTACHMENT_INVALID',
+        message: 'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB',
+      },
+    ]);
+    expect(error.params).toEqual({});
+    expect(DOMAIN_ERROR_CODES).toContain('REFERRAL_ATTACHMENT_INVALID');
   });
 });

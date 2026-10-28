@@ -1275,3 +1275,27 @@ export class ArrivalReferralNotFoundError extends NotFoundError {
     super('No arrival referral for this appointment at this site');
   }
 }
+
+/**
+ * AG-202. The sheet is not a PDF, JPEG or PNG by its bytes, is empty or
+ * passes 10 MB. ONE answer for the three: what reception has to do is the
+ * same —attach the sheet again, in one of those formats and under the
+ * size—, and which check failed would only teach somebody to relabel a file.
+ * Only the attachment is refused; the arrival stays as it was recorded.
+ */
+export class ReferralAttachmentInvalidError extends ValidationError {
+  readonly code = 'REFERRAL_ATTACHMENT_INVALID';
+  override readonly userTitle =
+    'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB';
+  override readonly fieldErrors = [
+    {
+      field: 'attachment',
+      code: 'REFERRAL_ATTACHMENT_INVALID',
+      message: 'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB',
+    },
+  ];
+
+  constructor() {
+    super('Referral sheet is not a PDF, JPEG or PNG of up to 10 MB');
+  }
+}

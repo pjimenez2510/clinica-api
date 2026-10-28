@@ -1,5 +1,6 @@
 import './infrastructure/agenda.constraints';
-import { Module } from '@nestjs/common';
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
+import express from 'express';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
@@ -12,6 +13,7 @@ import { AgendaReferenceController } from './agenda-reference.controller';
 import { ArrivalReferralController } from './arrival-referral.controller';
 import { ArrivalReferralService } from './application/arrival-referral.service';
 import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repository';
+import { MAX_REFERRAL_ATTACHMENT_BYTES } from './domain/referral-attachment';
 import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
 import { AgendaService } from './application/agenda.service';
 import { BoardService } from './application/board.service';
@@ -89,4 +91,27 @@ import { WaitlistController } from './waitlist.controller';
     },
   ],
 })
-export class AgendaModule {}
+export class AgendaModule implements NestModule {
+  /**
+   * AG-202. THE SHEET'S BYTE CAP, AT THE SOCKET, on the referral's routes
+   * only: the sheet arrives as raw bytes, and Express refuses a body over
+   * 11 MB itself, with a 413, before any of it reaches this module. The
+   * domain's bound is 10 MB: a sheet between the two is answered with
+   * `REFERRAL_ATTACHMENT_INVALID` and its sentence instead of a bare 413.
+   *
+   * `type: () => true`: whatever the `Content-Type` says, the body is a
+   * Buffer and the FORMAT IS DECIDED BY THE MAGIC BYTES. The JSON routes are
+   * untouched: the JSON parser runs first for `application/json`, and on the
+   * body-less GETs this is a no-op. As `documents.module.ts` (DOC-052).
+   */
+  configure(consumer: MiddlewareConsumer): void {
+    consumer
+      .apply(
+        express.raw({
+          type: () => true,
+          limit: MAX_REFERRAL_ATTACHMENT_BYTES + 1024 * 1024,
+        }),
+      )
+      .forRoutes(ArrivalReferralController);
+  }
+}

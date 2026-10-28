@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -5,7 +7,10 @@ import type {
   AccessAuditRecorder,
 } from '../../../shared/audit/access-audit.port';
 import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
-import { ArrivalReferralNotFoundError } from '../domain/agenda.errors';
+import {
+  ArrivalReferralNotFoundError,
+  ReferralAttachmentInvalidError,
+} from '../domain/agenda.errors';
 import type {
   ArrivalReferralRepository,
   NewReferralAttachment,
@@ -132,5 +137,91 @@ describe('reading the referral of an arrival (AG-201)', () => {
       ArrivalReferralNotFoundError,
     );
     expect(audited).toEqual([]);
+  });
+});
+
+const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+
+describe('the referral sheet (AG-202)', () => {
+  it('AG-202 stores a PDF as the type its bytes say, with its hash, who and when', async () => {
+    const { service, attached } = serviceWith();
+    const before = Date.now();
+
+    const stored = await service.attach(QUERY, PDF, { userId: USER });
+
+    expect(stored).toMatchObject({
+      mimeType: 'application/pdf',
+      byteSize: PDF.length,
+    });
+    const [written] = attached;
+    expect(written?.query).toEqual(QUERY);
+    expect(written?.sheet).toMatchObject({
+      mimeType: 'application/pdf',
+      sha256: createHash('sha256').update(PDF).digest('hex'),
+      uploadedById: USER,
+    });
+    expect(written?.sheet.uploadedAt.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('AG-202 refuses a text renamed to .pdf before storing anything', async () => {
+    const { service, attached } = serviceWith();
+
+    await expect(
+      service.attach(QUERY, Buffer.from('Hoja de referencia'), {
+        userId: USER,
+      }),
+    ).rejects.toBeInstanceOf(ReferralAttachmentInvalidError);
+    expect(attached).toEqual([]);
+  });
+
+  it('AG-202 answers ARRIVAL_REFERRAL_NOT_FOUND when the appointment has no referral', async () => {
+    const { service } = serviceWith({ referral: null });
+
+    await expect(
+      service.attach(QUERY, PDF, { userId: USER }),
+    ).rejects.toBeInstanceOf(ArrivalReferralNotFoundError);
+  });
+
+  it('AG-202 serves the current sheet with an access row naming it', async () => {
+    const uploadedAt = new Date();
+    const { service, audited } = serviceWith({
+      sheet: {
+        id: 'sheet-2',
+        mimeType: 'application/pdf',
+        byteSize: PDF.length,
+        uploadedAt,
+        bytes: PDF,
+      },
+    });
+
+    const sheet = await service.sheet(QUERY, VIEWER);
+
+    expect(sheet?.bytes).toEqual(PDF);
+    expect(sheet?.mimeType).toBe('application/pdf');
+    expect(audited).toEqual([
+      {
+        userId: USER,
+        resourceType: 'arrival_referral_attachment',
+        resourceId: 'sheet-2',
+        action: 'READ',
+        ip: '10.0.0.7',
+        userAgent: 'vitest',
+      },
+    ]);
+  });
+
+  it('AG-202 answers no sheet, and audits nothing, when the referral has none', async () => {
+    const { service, audited } = serviceWith({ sheet: null });
+
+    expect(await service.sheet(QUERY, VIEWER)).toBeNull();
+    expect(audited).toEqual([]);
+  });
+
+  it('AG-202 answers ARRIVAL_REFERRAL_NOT_FOUND for the sheet of an appointment without referral', async () => {
+    const { service } = serviceWith({ referral: null });
+
+    await expect(service.sheet(QUERY, VIEWER)).rejects.toBeInstanceOf(
+      ArrivalReferralNotFoundError,
+    );
   });
 });

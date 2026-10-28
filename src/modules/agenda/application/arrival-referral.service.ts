@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
@@ -11,7 +13,9 @@ import {
   type ArrivalReferralRepository,
   type ReferralAttachmentSummary,
   type ReferralQuery,
+  type StoredReferralAttachment,
 } from '../domain/arrival-referral.repository';
+import { acceptReferralAttachment } from '../domain/referral-attachment';
 
 /** Who reads, and from where: the audit row is evidence (ADR-007). */
 export interface ReferralViewer {
@@ -32,6 +36,8 @@ export interface ArrivalReferralView {
 
 /** AG-201. What `access_audit` calls the referral of an arrival. */
 const REFERRAL_RESOURCE = 'arrival_referral';
+/** AG-202. And its sheet: a file that leaves, read on its own. */
+const SHEET_RESOURCE = 'arrival_referral_attachment';
 
 /**
  * AG-201, AG-202. The referral of an arrival, read by whoever may read the
@@ -86,5 +92,54 @@ export class ArrivalReferralService {
         uploadedAt: referral.attachment.uploadedAt,
       },
     };
+  }
+
+  /**
+   * AG-202. Adds the sheet to the referral of an arrival: a PDF, JPEG or PNG
+   * of up to 10 MB by its BYTES, or `REFERRAL_ATTACHMENT_INVALID` before
+   * anything is read or written. A separate request after the arrival, so a
+   * bad sheet never undoes it. Another sheet inserts a new row; the previous
+   * stays (insert-only), and the current one is the last.
+   */
+  async attach(
+    query: ReferralQuery,
+    bytes: Buffer,
+    requester: { userId: string },
+  ): Promise<ReferralAttachmentSummary> {
+    const mimeType = acceptReferralAttachment(bytes);
+    const stored = await this.referrals.addAttachment(query, {
+      mimeType,
+      bytes,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      uploadedById: requester.userId,
+      uploadedAt: new Date(),
+    });
+    if (!stored) throw new ArrivalReferralNotFoundError();
+    return stored;
+  }
+
+  /**
+   * AG-202. The current sheet with its bytes, and its audit row; `null` when
+   * the referral has no sheet. `ARRIVAL_REFERRAL_NOT_FOUND` when the
+   * appointment has no referral or is of another site.
+   */
+  async sheet(
+    query: ReferralQuery,
+    viewer: ReferralViewer,
+  ): Promise<StoredReferralAttachment | null> {
+    const referral = await this.referrals.referralOf(query);
+    if (!referral) throw new ArrivalReferralNotFoundError();
+    const sheet = await this.referrals.currentAttachment(query);
+    if (!sheet) return null;
+
+    await this.audit.record({
+      userId: viewer.userId,
+      resourceType: SHEET_RESOURCE,
+      resourceId: sheet.id,
+      action: 'READ',
+      ip: viewer.ip,
+      userAgent: viewer.userAgent,
+    });
+    return sheet;
   }
 }

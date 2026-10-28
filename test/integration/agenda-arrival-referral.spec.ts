@@ -645,4 +645,163 @@ describe('la llegada referida por HTTP (E15)', () => {
       );
     });
   });
+
+  describe('AG-202 la hoja de referencia', () => {
+    const put = (path: string, token: string, bytes: Buffer, type: string) =>
+      request(app.getHttpServer())
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Content-Type', type)
+        .send(bytes);
+
+    it('AG-202 recepción adjunta un PDF, se guarda con su tipo, su hash y quién; y el médico lo descarga como adjunto con su fila de bitácora', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`;
+
+      const uploaded = await put(path, receptionToken, PDF, 'application/pdf').expect(200); // prettier-ignore
+      expect(uploaded.body).toMatchObject({
+        mimeType: 'application/pdf',
+        byteSize: PDF.length,
+      });
+      const stored = await prisma.arrivalReferralAttachment.findFirstOrThrow({
+        where: { referral: { agendaEntryId: entryId } },
+        include: { uploadedBy: true },
+      });
+      expect(stored.sha256).toBe(sha256(PDF));
+      expect(stored.uploadedBy.email).toBe('recepcion@clinica.ec');
+
+      const download = await get(path, doctorToken)
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(Buffer.compare(download.body as Buffer, PDF)).toBe(0);
+      expect(download.headers['content-type']).toBe('application/pdf');
+      expect(download.headers['content-disposition']).toBe(
+        'attachment; filename="hoja-de-referencia.pdf"',
+      );
+      expect(download.headers['x-content-type-options']).toBe('nosniff');
+      expect(download.headers['cache-control']).toBe('no-store');
+      const doctor = await prisma.user.findUniqueOrThrow({
+        where: { email: 'medico@clinica.ec' },
+      });
+      expect(
+        await prisma.accessAudit.count({
+          where: {
+            userId: doctor.id,
+            resourceType: 'arrival_referral_attachment',
+            resourceId: stored.id,
+            action: 'READ',
+          },
+        }),
+      ).toBe(1);
+
+      // La lectura de la referencia ya dice que hay hoja.
+      const referral = await get(
+        `/agenda/sites/${siteId}/entries/${entryId}/referral`,
+        doctorToken,
+      ).expect(200);
+      expect(referral.body).toMatchObject({
+        attachment: { mimeType: 'application/pdf', byteSize: PDF.length },
+      });
+
+      // Recepción adjunta, pero no abre la hoja: es de la historia.
+      await get(path, receptionToken).expect(403);
+    });
+
+    it('AG-202 un texto renombrado a .pdf responde REFERRAL_ATTACHMENT_INVALID y la llegada queda', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`;
+
+      const refused = await put(
+        path,
+        receptionToken,
+        Buffer.from('Hoja de referencia del paciente\n'),
+        'application/pdf',
+      ).expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'REFERRAL_ATTACHMENT_INVALID',
+        title: 'Adjunte la hoja en PDF, JPEG o PNG de hasta 10 MB',
+      });
+
+      const entry = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: entryId },
+      });
+      expect(entry.status).toBe('CHECKED_IN');
+      expect(
+        await prisma.arrivalReferral.count({
+          where: { agendaEntryId: entryId },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.arrivalReferralAttachment.count({
+          where: { referral: { agendaEntryId: entryId } },
+        }),
+      ).toBe(0);
+
+      // Control positivo: la misma ruta, con un PDF de verdad, lo guarda.
+      await put(path, receptionToken, PDF, 'application/pdf').expect(200);
+    });
+
+    it('AG-202 pasar de 10 MB responde REFERRAL_ATTACHMENT_INVALID, no un 413', async () => {
+      const entryId = await referredWalkIn();
+      const tooBig = Buffer.alloc(10_485_761, 0x20);
+      PDF.copy(tooBig, 0, 0, 5);
+
+      const refused = await put(
+        `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`,
+        receptionToken,
+        tooBig,
+        'application/pdf',
+      ).expect(422);
+      expect((refused.body as { code: string }).code).toBe(
+        'REFERRAL_ATTACHMENT_INVALID',
+      );
+    });
+
+    it('AG-202 otra hoja se inserta, la anterior queda, y la vigente es la última', async () => {
+      const entryId = await referredWalkIn();
+      const path = `/agenda/sites/${siteId}/entries/${entryId}/referral/attachment`;
+      const png = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
+      ]);
+
+      await put(path, receptionToken, PDF, 'application/pdf').expect(200);
+      // El Content-Type miente: manda el contenido.
+      await put(path, receptionToken, png, 'application/pdf').expect(200);
+
+      expect(
+        await prisma.arrivalReferralAttachment.count({
+          where: { referral: { agendaEntryId: entryId } },
+        }),
+      ).toBe(2);
+      const current = await get(path, doctorToken).expect(200);
+      expect(current.headers['content-type']).toBe('image/png');
+      expect(current.headers['content-disposition']).toBe(
+        'attachment; filename="hoja-de-referencia.png"',
+      );
+    });
+
+    it('AG-202 una cita sin referencia no admite hoja: ARRIVAL_REFERRAL_NOT_FOUND', async () => {
+      const booked = await bookedToday();
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        receptionToken,
+        { emergency: false },
+      ).expect(200);
+
+      const refused = await put(
+        `/agenda/sites/${siteId}/entries/${booked.id}/referral/attachment`,
+        receptionToken,
+        PDF,
+        'application/pdf',
+      ).expect(404);
+      expect((refused.body as { code: string }).code).toBe(
+        'ARRIVAL_REFERRAL_NOT_FOUND',
+      );
+    });
+  });
 });
