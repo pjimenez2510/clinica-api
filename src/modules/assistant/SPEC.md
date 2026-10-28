@@ -873,7 +873,7 @@ meses llega `NOT_RENEWED` en `GET /patients/:id/clinical-history` y se ve en
 cinco meses sigue `ACTIVE`.
 **Cubre:** AS-508.
 
-### E35 — La presentación sustituida, en «Terminados» _(D-308, 27-10-2026)_
+### E36 — La presentación sustituida, en «Terminados» _(D-308, 27-10-2026)_
 
 D-297 §1: si hay activa otra presentación del mismo principio, la anterior
 deja de salir «sin renovar». `planes/fix-signos-altitud-sustituidos.md`.
