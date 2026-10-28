@@ -1711,6 +1711,49 @@ describe('el bloque K por HTTP', () => {
       });
     });
 
+    it('EN-185 EN-313 al firmar, la atención ya abierta de la propia llegada sin cita no cuenta: sigue proponiendo «primera vez»', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      const walkIn = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId: doctorPractitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'WALK_IN',
+          blocksCalendar: false,
+          walkInAt: now,
+        },
+      });
+      // The moment the screen asks (EN-313): at the signature, with the
+      // arrival's own attention open and still unclassified.
+      await prisma.encounter.create({
+        data: { siteId, practitionerId: doctorPractitionerId, patientId: patient.id, agendaEntryId: walkIn.id, startedAt: now, careModality: null, visitSequence: null }, // prettier-ignore
+      });
+      const path = `/encounters/visit-sequence-proposal?agendaEntryId=${walkIn.id}`;
+
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: 'FIRST_TIME',
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+
+      // Positive control on the same path: an earlier attention of the
+      // patient does count, so the exclusion is of the own one only.
+      await prisma.encounter.create({
+        data: { siteId, practitionerId: doctorPractitionerId, patientId: patient.id, startedAt: new Date(now.getTime() - 15 * DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }, // prettier-ignore
+      });
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: null,
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+    });
+
     const patchEncounter = (encounterId: string, token: string, body: object) =>
       request(app.getHttpServer())
         .patch(`/api/v1/encounters/${encounterId}`)
