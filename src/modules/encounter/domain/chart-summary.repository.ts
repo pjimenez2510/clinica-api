@@ -171,7 +171,8 @@ export interface AppointmentForProposal {
 export interface SameServiceQuery {
   patientId: string;
   sites: SiteScopeFilter;
-  specialtyId: string;
+  /** `null`: no specialty to compare (a walk-in), so every attention may be of it. */
+  specialtyId: string | null;
   /** The appointment being opened: its own attention is not «antes». */
   agendaEntryId: string;
 }

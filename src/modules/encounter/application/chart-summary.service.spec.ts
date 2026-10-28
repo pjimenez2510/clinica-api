@@ -181,7 +181,9 @@ class FakeSummaries implements ChartSummaryRepository {
 
   anywhere = false;
 
-  anyAttentionPossiblyInService(): Promise<boolean> {
+  anyQueries: unknown[] = [];
+  anyAttentionPossiblyInService(query: unknown): Promise<boolean> {
+    this.anyQueries.push(query);
     return Promise.resolve(this.anywhere || this.lastInService !== null);
   }
 
@@ -368,16 +370,36 @@ describe('la historia a la vista durante la consulta', () => {
     });
   });
 
-  it('EN-185 una cita sin tipo de servicio, o fuera del alcance, no propone ni deja rastro', async () => {
+  it('EN-185 EN-313 una llegada sin cita, sin ninguna atención en ninguna sede, propone «primera vez»: ninguna puede ser del servicio', async () => {
     summaries.appointment = { patientId: PATIENT, specialtyId: null };
+
+    expect(await service.visitSequenceProposal('entry-1', requester)).toEqual({
+      proposed: 'FIRST_TIME',
+      specialtyKnown: false,
+      last: null,
+      elsewhere: false,
+    });
+    // Without a specialty every earlier attention counts, at every site.
+    expect(summaries.anyQueries).toEqual([{ patientId: PATIENT, specialtyId: null, agendaEntryId: 'entry-1' }]); // prettier-ignore
+    expect(audit.entries).toHaveLength(1);
+  });
+
+  it('EN-185 EN-313 una llegada sin cita con cualquier atención anterior no propone ni dice cuál', async () => {
+    summaries.appointment = { patientId: PATIENT, specialtyId: null };
+    summaries.anywhere = true;
+
     expect(await service.visitSequenceProposal('entry-1', requester)).toEqual({
       proposed: null,
       specialtyKnown: false,
       last: null,
       elsewhere: false,
     });
+  });
+
+  it('EN-185 una cita fuera del alcance no propone ni deja rastro', async () => {
     summaries.appointment = null;
     expect((await service.visitSequenceProposal('entry-2', requester)).proposed).toBeNull(); // prettier-ignore
+    expect(summaries.anyQueries).toEqual([]);
     expect(audit.entries).toHaveLength(0);
   });
 

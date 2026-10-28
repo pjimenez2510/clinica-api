@@ -5654,6 +5654,15 @@ Lo que no decide la fuente queda en D-309.
   > alta —una evolución, la que interrumpe (EN-138)— no las pide y, si el
   > cuerpo las trae, las ignora: no clasifica. Caja no las lee para el precio
   > (BI-158).
+  >
+  > **La propuesta en la llegada sin cita** (verificación en pantalla, 28-10-2026).
+  > Sin servicio no hay especialidad que comparar y EN-185 no proponía nada,
+  > así que la llegada sin cita —el caso del referido— llegaba a la firma sin
+  > propuesta. Con la regla de EN-185 —toda atención que no se sabe de otra
+  > especialidad «puede ser del servicio»—, sin especialidad cuentan todas:
+  > «primera vez» es cierta y se propone sólo si el paciente no tiene ninguna
+  > atención no anulada en ninguna sede; si tiene alguna, no se propone ni se
+  > dice cuál.
 - **EN-314** — CUANDO la atención nazca de una llegada referida (AG-201), la
   pantalla DEBERÁ mostrar arriba de la atención el establecimiento de origen,
   el motivo si lo hay y la hoja adjunta si la hay.

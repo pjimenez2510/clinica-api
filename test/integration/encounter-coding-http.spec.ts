@@ -1672,6 +1672,45 @@ describe('el bloque K por HTTP', () => {
       expect(undecided.last.sameSpecialty).toBe(false);
     });
 
+    it('EN-185 EN-313 una llegada sin cita propone «primera vez» sólo si no hay ninguna atención en ninguna sede', async () => {
+      const patient = await createPatient(prisma);
+      const now = new Date();
+      const walkIn = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId: doctorPractitionerId,
+          patientId: patient.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 20 * 60_000),
+          bookingChannel: 'WALK_IN',
+          blocksCalendar: false,
+          walkInAt: now,
+        },
+      });
+      const path = `/encounters/visit-sequence-proposal?agendaEntryId=${walkIn.id}`;
+
+      // Control: no attention at all — certain, and proposed without a specialty.
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: 'FIRST_TIME',
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+
+      // Any earlier attention, even at a site the doctor does not cover, may
+      // be of the same service: no proposal, and nothing of it is told.
+      await prisma.encounter.create({
+        data: { siteId: otherSiteId, practitionerId: doctorPractitionerId, patientId: patient.id, startedAt: new Date(now.getTime() - 15 * DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }, // prettier-ignore
+      });
+      expect((await get(path, doctorToken).expect(200)).body).toEqual({
+        proposed: null,
+        specialtyKnown: false,
+        last: null,
+        elsewhere: false,
+      });
+    });
+
     const patchEncounter = (encounterId: string, token: string, body: object) =>
       request(app.getHttpServer())
         .patch(`/api/v1/encounters/${encounterId}`)
