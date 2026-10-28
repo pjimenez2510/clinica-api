@@ -22,6 +22,7 @@ import { useDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
+  createPractitioner,
   createSite,
   createUser,
   linkPractitionerToSite,
@@ -51,13 +52,17 @@ const BIRTH_DATE = new Date(`${addMonths(TODAY, -(40 * 12 + 2))}T00:00:00Z`);
 
 interface Notice {
   key: string;
-  noticeClass: 'ready' | 'note' | 'prescription';
+  noticeClass: 'priority' | 'ready' | 'note' | 'prescription';
   siteId: string;
   siteName: string;
   at: string;
   patientName: string;
-  encounterId: string;
+  /** Every class but `priority`, whose context is the waiting room. */
+  encounterId?: string;
   read: boolean;
+  /** AV-014. */
+  agendaEntryId?: string;
+  triageLevel?: 'RED' | 'ORANGE';
   ageYears?: number | null;
   siteAltitudeMeters?: number | null;
   careSetting?: 'INTRAMURAL' | 'EXTRAMURAL';
@@ -701,6 +706,178 @@ describe('notices: la campana de avisos, servidor V1', () => {
       ]);
       expect(body.notices[0]?.patientName).toBe('Guamán, María');
       await expect(prisma.accessAudit.count()).resolves.toBe(before);
+    });
+  });
+  describe('AV-014 AV-015 AV-016 el prioritario en sala', () => {
+    /**
+     * AG-193. A patient in the waiting room — checked in, `ARRIVED`, not
+     * released —, the one state `agenda_triage_assignment_patient_is_waiting`
+     * admits a colour in. Each one with its own practitioner and patient, so
+     * two of them in a test never meet in an `EXCLUDE`.
+     */
+    async function aWaitingPatient(siteId: string, assessorId: string) {
+      const practitioner = await createPractitioner(prisma);
+      const patient = await createPatient(prisma, { birthDate: BIRTH_DATE });
+      const arrivedAt = minutesFromNow(-30);
+      const entry = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          bookingChannel: 'PHONE',
+          siteId,
+          practitionerId: practitioner.id,
+          patientId: patient.id,
+          startsAt: minutesFromNow(-20),
+          endsAt: minutesFromNow(10),
+        },
+      });
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: {
+          status: 'CHECKED_IN',
+          checkedInAt: arrivedAt,
+          subjectStatus: 'ARRIVED',
+          subjectStatusAt: arrivedAt,
+          emergencyAssessedAt: arrivedAt,
+          emergencyAssessedById: assessorId,
+        },
+      });
+      return entry;
+    }
+
+    /**
+     * AG-193. A colour by the only path the base admits: a row of the trail.
+     * Its trigger sets `previous_level` and writes the entry's current one.
+     */
+    const colour = (
+      agendaEntryId: string,
+      level: 'RED' | 'ORANGE' | 'YELLOW',
+      assignedById: string,
+      assignedAt: Date,
+      reason?: string,
+    ) =>
+      prisma.agendaTriageAssignment.create({
+        data: { agendaEntryId, level, assignedById, assignedAt, reason },
+      });
+
+    /** A role holding `record:read` alone: the bell, without the record. */
+    async function aReaderRole() {
+      await prisma.role.create({
+        data: {
+          code: 'SOLO_LECTURA',
+          name: 'Sólo lectura de historia',
+          permissions: { create: { permissionCode: 'record:read' } },
+        },
+      });
+      registry.invalidate();
+    }
+
+    it('AV-014 serves priority to whoever has record:write at the site, keyed with the instant it turned orange, and not to reception, a reader, nor whoever set the colour', async () => {
+      const site = await createSite(prisma, 'Sede Norte');
+      // Whoever sets the colour also holds record:write (MEDICO), so the only
+      // reason left for not telling them is that they set it.
+      const nurse = await signIn('MEDICO', [site.id]);
+      const doctor = await signIn('MEDICO', [site.id]);
+      await aReaderRole();
+      const reader = await signIn('SOLO_LECTURA', [site.id]);
+      const reception = await signIn('RECEPCION', [site.id]);
+      const entry = await aWaitingPatient(site.id, nurse.userId);
+      const orangeAt = minutesFromNow(-10);
+      await colour(entry.id, 'ORANGE', nurse.userId, orangeAt);
+
+      // CONTROL POSITIVO: a doctor of the site is told.
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        {
+          key: `priority:${entry.id}:${orangeAt.getTime()}`,
+          noticeClass: 'priority',
+          siteId: site.id,
+          siteName: 'Sede Norte',
+          at: orangeAt.toISOString(),
+          patientName: 'Guamán, María',
+          agendaEntryId: entry.id,
+          triageLevel: 'ORANGE',
+          read: false,
+        },
+      ]);
+      // record:read without record:write: the bell, without the priority.
+      expect((await noticesOf(reader.token, site.id)).notices).toEqual([]);
+      // Reception has no bell at all (no record:read).
+      await list(reception.token, site.id).expect(403);
+      // Whoever set the colour already knows.
+      expect((await noticesOf(nurse.token, site.id)).notices).toEqual([]);
+    });
+
+    it('AV-015 orange to red keeps the key and its reading; lowering to yellow, or the patient going in, turns it off', async () => {
+      const site = await createSite(prisma);
+      const nurse = await signIn('MEDICO', [site.id]);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const entry = await aWaitingPatient(site.id, nurse.userId);
+      const orangeAt = minutesFromNow(-10);
+      const key = `priority:${entry.id}:${orangeAt.getTime()}`;
+      await colour(entry.id, 'ORANGE', nurse.userId, orangeAt);
+
+      // CONTROL POSITIVO: served, and read by the doctor.
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([key]);
+      await markRead(doctor.token, [key]).expect(204);
+
+      // Raised to red: the same fact, the same key, still read.
+      await colour(entry.id, 'RED', nurse.userId, minutesFromNow(-8));
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        expect.objectContaining({
+          key,
+          triageLevel: 'RED',
+          at: orangeAt.toISOString(),
+          read: true,
+        }),
+      ]);
+
+      // Lowered to yellow, with its reason (AG-194): off.
+      await colour(entry.id, 'YELLOW', nurse.userId, minutesFromNow(-6), 'Saturación normal al repetir'); // prettier-ignore
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+
+      // Another one, orange, goes in to the consultation: off as well.
+      const other = await aWaitingPatient(site.id, nurse.userId);
+      const otherAt = minutesFromNow(-4);
+      await colour(other.id, 'ORANGE', nurse.userId, otherAt);
+      // CONTROL POSITIVO: served while waiting.
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([
+        `priority:${other.id}:${otherAt.getTime()}`,
+      ]);
+      await prisma.agendaEntry.update({
+        where: { id: other.id },
+        data: {
+          status: 'IN_PROGRESS',
+          subjectStatus: 'RECEIVING_CARE',
+          subjectStatusAt: minutesFromNow(-2),
+        },
+      });
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([]);
+    });
+
+    it('AV-016 raised again after being lowered gets a new key, unread although the first one was read', async () => {
+      const site = await createSite(prisma);
+      const nurse = await signIn('MEDICO', [site.id]);
+      const doctor = await signIn('MEDICO', [site.id]);
+      const entry = await aWaitingPatient(site.id, nurse.userId);
+      const redAt = minutesFromNow(-10);
+      const first = `priority:${entry.id}:${redAt.getTime()}`;
+      await colour(entry.id, 'RED', nurse.userId, redAt);
+
+      // CONTROL POSITIVO: the first raise, served and read.
+      expect(keysOf(await noticesOf(doctor.token, site.id))).toEqual([first]);
+      await markRead(doctor.token, [first]).expect(204);
+
+      await colour(entry.id, 'YELLOW', nurse.userId, minutesFromNow(-8), 'Dolor controlado'); // prettier-ignore
+      const againAt = minutesFromNow(-5);
+      await colour(entry.id, 'ORANGE', nurse.userId, againAt);
+
+      expect((await noticesOf(doctor.token, site.id)).notices).toEqual([
+        expect.objectContaining({
+          key: `priority:${entry.id}:${againAt.getTime()}`,
+          triageLevel: 'ORANGE',
+          at: againAt.toISOString(),
+          read: false,
+        }),
+      ]);
     });
   });
 });
