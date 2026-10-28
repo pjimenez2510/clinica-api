@@ -74,7 +74,12 @@ describe('los parámetros de operación de una sede', () => {
       bpReferenceSystolic: 140,
       bpReferenceDiastolic: 90,
       assistantEnabled: false,
+      assistantHistorySummaryEnabled: false,
     });
+  });
+
+  it('AS-537 el resumen de la historia arranca apagado en toda sede nueva', () => {
+    expect(DEFAULT_SITE_PARAMETERS.assistantHistorySummaryEnabled).toBe(false);
   });
 
   it('CF-065 acepta un cambio dentro de rango sin decir nada', () => {
@@ -187,6 +192,7 @@ describe('los parámetros de operación de una sede', () => {
         bpReferenceSystolic: 140,
         bpReferenceDiastolic: 90,
         assistantEnabled: false,
+        assistantHistorySummaryEnabled: false,
       });
       expect.unreachable('debía rechazarse');
     } catch (error) {
@@ -220,6 +226,7 @@ describe('los parámetros de operación de una sede', () => {
         bpReferenceSystolic: 140,
         bpReferenceDiastolic: 90,
         assistantEnabled: false,
+        assistantHistorySummaryEnabled: false,
       });
     }).not.toThrow();
   });

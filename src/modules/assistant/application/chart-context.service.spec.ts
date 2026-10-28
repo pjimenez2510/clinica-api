@@ -5,10 +5,15 @@ import type { Cie10Entry, Cie10Lookup } from '../../../shared/clinical/cie10-loo
 import type { ChartBackgroundReader } from '../../../shared/clinical/chart-background.port'; // prettier-ignore
 import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-absence.port'; // prettier-ignore
 import type { SurvivingChartAllergyReader } from '../../../shared/clinical/patient-allergy.port'; // prettier-ignore
+import { addDays, atWallClock, clinicalDateOf, WallClockTime } from '../../../shared/domain/clinic-time'; // prettier-ignore
+import type { HistorySummarySwitch } from '../../../shared/clinical/history-summary-switch.port'; // prettier-ignore
 import { EMPTY_CHART, type SavedVitals } from '../domain/chart-context';
+import type { HistoryResult, PrescribedLine } from '../domain/clinical-history';
+import type { SummaryAttention } from '../domain/history-summary';
 
 import { ChartContextService, HISTORY_SENT } from './chart-context.service';
 import { EARLIER_DIAGNOSES } from './earlier-diagnoses';
+import type { ClinicalHistoryQuery, ClinicalHistoryReader } from './clinical-history.reader'; // prettier-ignore
 import type { EncounterVitalsReader } from './encounter-vitals.reader';
 
 /**
@@ -28,6 +33,26 @@ const encounter: CodingEncounter = {
 
 const VITALS = { systolicBp: 112, diastolicBp: 74 } as SavedVitals;
 
+// Every date of the summary is derived from the clock: none is written by hand.
+const NOW = new Date();
+const TODAY = clinicalDateOf(NOW);
+const at = (offset: number) => atWallClock(addDays(TODAY, offset), WallClockTime.parse('10:00')); // prettier-ignore
+const LINE: PrescribedLine = {
+  prescriptionId: 'rx-1',
+  encounterId: 'enc-earlier',
+  issuedAt: at(-40),
+  conceptId: 'cnmb-C09CA01',
+  genericName: 'Losartán',
+  concentration: '50 mg',
+  presentation: 'Tableta',
+  dosageFormCode: 'TABLET',
+  routeCode: 'ORAL',
+  doseText: '1 tableta',
+  frequencyText: 'cada 24 horas',
+  durationDays: 90,
+  fromMergedChart: false,
+};
+
 function service(
   over: {
     vitals?: SavedVitals | null;
@@ -36,9 +61,13 @@ function service(
     history?: { kind: 'PERSONAL' | 'FAMILY'; description: string; relative: string | null }[]; // prettier-ignore
     codes?: CodeUse[];
     catalogue?: Record<string, string>;
+    summaryOn?: boolean;
+    lines?: PrescribedLine[];
+    attentions?: Omit<SummaryAttention, 'medicines'>[];
+    results?: HistoryResult[];
   } = {},
 ) {
-  const asked: { history: unknown[]; absence: string[]; background: string[] } = { history: [], absence: [], background: [] }; // prettier-ignore
+  const asked: { history: unknown[]; absence: string[]; background: string[]; switch: string[]; summary: ClinicalHistoryQuery[] } = { history: [], absence: [], background: [], switch: [], summary: [] }; // prettier-ignore
   const vitals: EncounterVitalsReader = { savedFor: () => Promise.resolve(over.vitals ?? null) }; // prettier-ignore
   const allergies = {
     activeForSurvivorOf: (chart: string) => Promise.resolve(chart === 'chart-absorbed' ? (over.allergies ?? []).map((each, index) => ({ id: `a${index}`, patientId: 'chart-survivor', substanceConceptId: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...each })) : []), // prettier-ignore
@@ -66,7 +95,21 @@ function service(
     resolveWritten: (codes: readonly string[]) =>
       Promise.resolve(codes.map((code): Cie10Entry | null => over.catalogue?.[code] ? { conceptId: `c-${code}`, code, display: over.catalogue[code] } : null)), // prettier-ignore
   } as unknown as Cie10Lookup;
-  return { charts: new ChartContextService(vitals, allergies, absences, background, context, catalogue), asked }; // prettier-ignore
+  const summarySwitch: HistorySummarySwitch = {
+    isOnAt: (siteId) => {
+      asked.switch.push(siteId);
+      return Promise.resolve(over.summaryOn ?? false);
+    },
+  };
+  const history = {
+    prescribedLines: (query: ClinicalHistoryQuery) => {
+      asked.summary.push(query);
+      return Promise.resolve(over.lines ?? []);
+    },
+    summaryAttentions: () => Promise.resolve(over.attentions ?? []),
+    results: () => Promise.resolve(over.results ?? []),
+  } as unknown as ClinicalHistoryReader;
+  return { charts: new ChartContextService(vitals, allergies, absences, background, context, catalogue, summarySwitch, history, () => NOW), asked }; // prettier-ignore
 }
 
 describe('ChartContextService (AS-470, AS-474)', () => {
@@ -120,5 +163,46 @@ describe('ChartContextService (AS-470, AS-474)', () => {
 
     expect(read.history.map((each) => each.description)).toEqual(history.slice(5).map((each) => each.description)); // prettier-ignore
     expect(HISTORY_SENT).toBe(15);
+  });
+});
+
+describe('ChartContextService with the history summary (AS-537 to AS-539)', () => {
+  it('AS-537 with the site off, the summary is not read and the chart is the one of AS-470', async () => {
+    const { charts, asked } = service({ lines: [LINE] });
+
+    const read = await charts.read(encounter, ['site-1', 'site-2']);
+
+    expect(read).toEqual(EMPTY_CHART);
+    expect('summary' in read).toBe(false);
+    expect(asked.switch).toEqual(['site-1']);
+    expect(asked.summary).toEqual([]);
+  });
+
+  it("AS-538 AS-539 with the site on, sends the surviving chart at the attention's site only, and each earlier attention carries its own medicines", async () => {
+    const { charts, asked } = service({
+      summaryOn: true,
+      lines: [LINE, { ...LINE, prescriptionId: 'rx-2', encounterId: 'enc-other', genericName: 'Amoxicilina', conceptId: 'cnmb-J01CA04', durationDays: 5, issuedAt: at(-90) }], // prettier-ignore
+      attentions: [
+        { encounterId: 'enc-1', startedAt: at(0), reason: 'Hoy', diagnoses: [], plan: null, noteSigned: true }, // prettier-ignore
+        { encounterId: 'enc-earlier', startedAt: at(-40), reason: 'Control', diagnoses: [], plan: 'Seguir igual.', noteSigned: true }, // prettier-ignore
+      ],
+    });
+
+    const read = await charts.read(encounter, ['site-1', 'site-2']);
+
+    // The attention's site for what is sent; every site only to decide what is
+    // still active or altered (D-313, decisión del autor 1).
+    expect(asked.summary).toEqual([{ patientId: 'chart-survivor', sites: ['site-1'] }, { patientId: 'chart-survivor', sites: 'all' }]); // prettier-ignore
+    expect(read.summary).toEqual({
+      medications: [expect.objectContaining({ name: 'Losartán', daysAgo: 40 })],
+      attentions: [{ daysAgo: 40, reason: 'Control', diagnoses: [], plan: 'Seguir igual.', medicines: ['Losartán'] }], // prettier-ignore
+      results: [],
+    });
+  });
+
+  it('AS-545 the summary alone, for the reading of problems, follows the same switch', async () => {
+    expect(await service().charts.summary(encounter)).toBeNull();
+    const on = await service({ summaryOn: true, lines: [LINE] }).charts.summary(encounter); // prettier-ignore
+    expect(on?.medications.map((each) => each.name)).toEqual(['Losartán']);
   });
 });

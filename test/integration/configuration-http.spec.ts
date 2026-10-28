@@ -783,6 +783,8 @@ describe('la configuración por HTTP', () => {
         // AS-160 (A3, D-254 §2): una sede nueva nace con el asistente apagado,
         // y la respuesta dice si la instalación lo tiene (según su `.env`).
         assistantEnabled: false,
+        // AS-537 (D-313 §6): el resumen de la historia, apagado en toda sede.
+        assistantHistorySummaryEnabled: false,
         assistantAvailable: expect.any(Boolean) as boolean,
       });
     });
@@ -1380,6 +1382,7 @@ describe('la configuración por HTTP', () => {
         bpReferenceSystolic: 140,
         bpReferenceDiastolic: 90,
         assistantEnabled: false,
+        assistantHistorySummaryEnabled: false,
       };
 
       expect(row?.before).toEqual(defaults);
@@ -1494,6 +1497,9 @@ describe('la configuración por HTTP', () => {
         // AS-160 (A3, D-254). Apaga lo que el asistente PROPONE, ninguna
         // garantía: la nota, la receta y la orden se escriben igual a mano.
         'assistantEnabled',
+        // AS-537 (D-313 §6). Apaga un contexto del asistente, ninguna
+        // garantía: lo que el modelo propone lo decide el médico igual.
+        'assistantHistorySummaryEnabled',
         'recordRetentionYears',
         'lateArrivalGraceMinutes',
         'lateArrivalOverridePermission',
@@ -1554,6 +1560,7 @@ describe('la configuración por HTTP', () => {
         // AS-160 (A3, D-254). Enciende una capacidad que propone y nunca
         // escribe sola (P1): apagada, nada deja de garantizarse. Nace apagada.
         'assistant_enabled',
+        'assistant_history_summary_enabled',
         // EN-272 (D-207 §1). La línea de referencia de la TA en las gráficas
         // de evolución: dibuja, no decide ni apaga nada.
         'bp_reference_diastolic',

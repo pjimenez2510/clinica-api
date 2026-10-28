@@ -13,6 +13,10 @@ import type {
   HistoryVisit,
   PrescribedLine,
 } from '../domain/clinical-history';
+import {
+  DIAGNOSES_PER_ATTENTION,
+  type SummaryAttention,
+} from '../domain/history-summary';
 
 /**
  * AS-200 to AS-207 over PostgreSQL.
@@ -228,7 +232,7 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
         // replaced (`noteReason`).
         notes: {
           where: { formCode: '002' },
-          orderBy: [{ version: 'desc' }],
+          orderBy: [{ version: 'desc' }, { id: 'desc' }],
           take: 1,
           select: { content: true, status: true },
         },
@@ -258,6 +262,65 @@ export class PrismaClinicalHistoryReader implements ClinicalHistoryReader {
     }));
   }
 
+  async summaryAttentions(
+    query: ClinicalHistoryQuery,
+    limit: number,
+    currentEncounterId: string,
+  ): Promise<Omit<SummaryAttention, 'medicines'>[]> {
+    const current = await this.prisma.encounter.findUnique({
+      where: { id: currentEncounterId },
+      select: { startedAt: true },
+    });
+    const rows = await this.prisma.encounter.findMany({
+      // AS-539. Only earlier attentions with a signed 002 count toward the
+      // limit: unsigned or abandoned ones never crowd the signed out. That the
+      // signed one is the CURRENT version is checked below, on the last one.
+      where: {
+        AND: [
+          attentionWhere(query),
+          { id: { not: currentEncounterId } },
+          ...(current ? [{ startedAt: { lt: current.startedAt } }] : []),
+          { notes: { some: { formCode: '002', status: 'SIGNED' } } },
+        ],
+      },
+      select: {
+        id: true,
+        startedAt: true,
+        vitals: { select: { presentingComplaint: true } },
+        // AS-539. The current version of the 002: signed or not is what the
+        // summary needs; an amendment is signed when written (AS-467).
+        notes: {
+          where: { formCode: '002' },
+          orderBy: [{ version: 'desc' }],
+          take: 1,
+          select: { content: true, status: true },
+        },
+        // D-313 (decisión del autor 4): definitive ones only, as AS-474; a
+        // presumptive one of long ago would read as settled.
+        diagnoses: {
+          where: { certainty: 'DEFINITIVE' },
+          select: { cie10Code: true, cie10Display: true },
+          orderBy: [{ rank: 'asc' }],
+          take: DIAGNOSES_PER_ATTENTION,
+        },
+      },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      encounterId: row.id,
+      startedAt: row.startedAt,
+      reason:
+        noteReason(row.notes[0]) ?? row.vitals?.presentingComplaint ?? null,
+      diagnoses: row.diagnoses.map((diagnosis) => ({
+        code: diagnosis.cie10Code,
+        display: diagnosis.cie10Display,
+      })),
+      plan: notePlan(row.notes[0]),
+      noteSigned: row.notes[0]?.status === 'SIGNED',
+    }));
+  }
+
   async countVisits(query: ClinicalHistoryQuery): Promise<number> {
     return this.prisma.encounter.count({ where: attentionWhere(query) });
   }
@@ -279,4 +342,13 @@ function noteReason(
   if (!note || note.status === 'ENTERED_IN_ERROR') return null;
   const reason = (note.content as { motivoConsulta?: unknown } | null)?.motivoConsulta; // prettier-ignore
   return typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : null; // prettier-ignore
+}
+
+/** AS-539. The `planTratamiento` of the current note, or null when blank or retracted. */
+function notePlan(
+  note: { content: unknown; status: string } | undefined,
+): string | null {
+  if (!note || note.status === 'ENTERED_IN_ERROR') return null;
+  const plan = (note.content as { planTratamiento?: unknown } | null)?.planTratamiento; // prettier-ignore
+  return typeof plan === 'string' && plan.trim() !== '' ? plan.trim() : null;
 }

@@ -218,6 +218,9 @@ model User {
   documentTemplatesPublished     DocumentTemplate[]     @relation("DocumentTemplatePublisher")
   documentImagesUploaded         DocumentImage[]        @relation("DocumentImageUploader")
 
+  /// AV-002. The notices of the bell this account has read.
+  noticesRead NoticeRead[]
+
   /// ORD-062. The critical-value notices this account recorded having given.
   criticalNoticesGiven    CriticalResultNotice[] @relation("CriticalNoticeGiver")
   criticalNoticesEdited   CriticalResultNotice[] @relation("CriticalNoticeEditor")
@@ -1524,6 +1527,13 @@ model SiteParameter {
   /// (P7: every function starts off); the sites that existed at the migration
   /// were switched on, as they were. Read on every assistant request.
   assistantEnabled Boolean @default(false) @map("assistant_enabled")
+
+  /// AS-537 (D-313 §6, D-306 §6). The history summary —active medicines, the
+  /// last three signed attentions, the results still out of range— goes to
+  /// the assistant as context at this site. OFF at every site, also those
+  /// that existed at the migration: it is switched on only once the
+  /// measurement shows it helps without inventing.
+  assistantHistorySummaryEnabled Boolean @default(false) @map("assistant_history_summary_enabled")
 
   /// D-A-011. Fifteen years from the last encounter: 5 active + 10 passive.
   /// NOT setting a period is what breaches the LOPDP — art. 10.i obliges the
@@ -6870,4 +6880,18 @@ model EvaluationReview {
 
   @@id([caseId, reviewerUserId])
   @@map("evaluation_review")
+}
+
+/// AV-002, AV-003, D-311 §1. «This person saw this notice of the bell.»
+/// The notices are computed from the state; only the reading is kept, so the
+/// counter goes out and stays out. `notice_read_key_shape` (CHECK) admits only
+/// the vocabulary of the `notices` SPEC: no free text travels in a key.
+model NoticeRead {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "notice_read_user_fk")
+  noticeKey String   @map("notice_key") @db.VarChar(80)
+  readAt    DateTime @map("read_at") @db.Timestamptz(6)
+
+  @@id([userId, noticeKey], map: "notice_read_pkey")
+  @@map("notice_read")
 }

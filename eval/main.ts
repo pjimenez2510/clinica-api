@@ -61,6 +61,10 @@ import {
   prescriptionFieldsTask,
   symptomsTask,
 } from './tasks/physician-fill.ts';
+import {
+  historyProblemsCases,
+  historyProblemsTask,
+} from './tasks/history-problems.ts';
 
 export const USAGE = `Arnés de evaluación del asistente (PLAN-ASISTENTE-IA §5, D-239 §5)
 
@@ -68,7 +72,7 @@ export const USAGE = `Arnés de evaluación del asistente (PLAN-ASISTENTE-IA §5
   pnpm eval -- --codiesp <carpeta train_dev> corrida real con las claves del .env
 
 Opciones:
-  --tareas cie10,receta,nota   qué tareas (por defecto, las tres); libretos mide la consulta completa contra el modelo a pelo (AS-331…AS-337); cie10-problema mide D1 (AS-042), receta-nota mide D2 (AS-079), borrador mide C2 (AS-098), examenes-nota mide D3 (AS-114), preguntas mide C3 (AS-126), receta-campos, sintomas y ficha miden SC-102 a SC-104 (AS-277)
+  --tareas cie10,receta,nota   qué tareas (por defecto, las tres); libretos mide la consulta completa contra el modelo a pelo (AS-331…AS-337); cie10-problema mide D1 (AS-042), problemas-historia mide D1 con y sin el resumen de la historia (AS-547), receta-nota mide D2 (AS-079), borrador mide C2 (AS-098), examenes-nota mide D3 (AS-114), preguntas mide C3 (AS-126), receta-campos, sintomas y ficha miden SC-102 a SC-104 (AS-277)
   --codiesp <carpeta>          CodiEsp train_dev (CC BY 4.0, Zenodo 3837305); sin ella, la CIE-10 usa sólo el set propio
   --muestra <n>                frases de CodiEsp (por defecto 200)
   --casos <n>                  como mucho n casos de cada set propio (por defecto, todos)
@@ -80,8 +84,9 @@ Opciones:
   --salida <carpeta>           por defecto eval/resultados
   --estimar                    sólo dice cuántas llamadas y el peor caso de gasto, sin llamar
   --tope-proveedor <usd>       lo más que cada proveedor puede llevar gastado en el registro, contando el intento (D-241)
-  --set-borrador <nota|reservado|ficha>  casos del borrador y de las preguntas: nota.json (por defecto), nota-reservada.json, que no se usa para ajustar el prompt, o nota-ficha.json, consultas cuya ficha registra lo que no se dice (AS-475)
+  --set-borrador <nota|reservado|ficha|historia>  casos del borrador y de las preguntas: nota.json (por defecto), nota-reservada.json, que no se usa para ajustar el prompt, nota-ficha.json, consultas cuya ficha registra lo que no se dice (AS-475), o nota-historia.json, consultas cuyo resumen de la historia tiende trampas (AS-547)
   --con-ficha                  el borrador recibe la ficha de cada caso, como en el producto (AS-470); sin la opción, la misma consulta sin ficha
+  --con-historia               con --set-borrador historia y en problemas-historia, va además el resumen de la historia (AS-547); sin la opción, la ficha sola
   --libretos L03-hta,L12-certificado  sólo esos libretos (AS-388); un id que no existe para la corrida antes de llamar
   --brazos A,D                 sólo esos brazos (por ejemplo, repetir la línea base A sin pagar otra vez la cadena D)
   --set-libretos <libretos|guiones>  guiones: los nueve guiones de demostración del kit, limpios y con ruido, contra el catálogo de exámenes de la semilla (AS-482)
@@ -140,6 +145,7 @@ type TaskKey =
   | 'preguntas'
   | 'receta-campos'
   | 'sintomas'
+  | 'problemas-historia'
   | 'ficha'
   | 'libretos';
 
@@ -239,6 +245,7 @@ export async function runFromArgs(
       'tope-proveedor': { type: 'string' },
       'set-borrador': { type: 'string', default: 'nota' },
       'con-ficha': { type: 'boolean', default: false },
+      'con-historia': { type: 'boolean', default: false },
       revision: { type: 'string' },
       brazos: { type: 'string' },
       libretos: { type: 'string' },
@@ -273,6 +280,7 @@ export async function runFromArgs(
         'preguntas',
         'receta-campos',
         'sintomas',
+        'problemas-historia',
         'ficha',
         'libretos',
       ].includes(t),
@@ -424,16 +432,32 @@ export async function runFromArgs(
       reservado: [invented.noteHeldOut, 'nota-reservada.json'],
       // AS-475. With and without `--con-ficha`, the same consultations.
       ficha: [invented.noteChart, 'nota-ficha.json'],
+      // AS-547. With and without `--con-historia`; the chart goes in both.
+      historia: [invented.noteHistory, 'nota-historia.json'],
     } as const;
     const chosen = sets[values['set-borrador'] as keyof typeof sets] as (typeof sets)[keyof typeof sets] | undefined; // prettier-ignore
-    if (!chosen) throw new Error('--set-borrador: nota, reservado o ficha');
+    if (!chosen) throw new Error('--set-borrador: nota, reservado, ficha o historia'); // prettier-ignore
     const [set, source] = chosen;
     const own = set.cases.slice(0, limit);
-    add(draftTask(catalogues, { review: reviewWriter(values.revision), withChart: values['con-ficha'] }), own); // prettier-ignore
+    const history = values['set-borrador'] === 'historia' ? (values['con-historia'] ? 'with' : 'without') : undefined; // prettier-ignore
+    add(draftTask(catalogues, { review: reviewWriter(values.revision), withChart: values['con-ficha'], history }), own); // prettier-ignore
     casesMeta.push({
       task: 'draft',
-      source: values['con-ficha'] ? `${source} con ficha` : source,
+      source: history === 'with' ? `${source} con historia` : values['con-ficha'] || history ? `${source} con ficha` : source, // prettier-ignore
       sha256: set.sha256,
+      n: own.length,
+    });
+  }
+
+  // AS-547 (D1). Today's note of the same consultations, with the earlier
+  // diagnoses in both arms and the summary only with `--con-historia`.
+  if (wanted.includes('problemas-historia')) {
+    const own = historyProblemsCases(invented.noteHistory.cases).slice(0, limit); // prettier-ignore
+    add(historyProblemsTask({ withHistory: values['con-historia'] }), own);
+    casesMeta.push({
+      task: 'problemas-historia',
+      source: values['con-historia'] ? 'nota-historia.json con historia' : 'nota-historia.json', // prettier-ignore
+      sha256: invented.noteHistory.sha256,
       n: own.length,
     });
   }
