@@ -363,9 +363,10 @@ calculado** y que enviarlo en la petición no lo cambia; y que un peso de 750 kg
 **Cubre:** EN-060 a EN-068, EN-163, EN-165, **EN-210 y EN-211** —la toma
 corregida queda como versión anterior y se ve (D-127, `fix/menos-preguntas`)—,
 y **EN-305 y EN-306** —la corrección de prueba, apartada y sin contar (D-306
-§8, `fix/receta-dos-hojas`)—.
+§8, `fix/receta-dos-hojas`)—, con **EN-315 y EN-316** —quién la marca, dónde y
+cómo se anula (D-310 §4–§6, `fix/ajustes-decisiones-2810`)—.
 
-**Solo servidor:** EN-061, EN-062, EN-210, EN-305. El IMC lo escribe un disparador, el
+**Solo servidor:** EN-061, EN-062, EN-210, EN-305, EN-316. El IMC lo escribe un disparador, el
 rango lo impone un `CHECK` y la versión la archiva otro disparador: un doble que
 devuelve lo que le pedimos no demuestra ninguna de las tres.
 
@@ -1870,7 +1871,20 @@ requisitos que cambian.
   modificarse ni borrarse, una versión NO DEBERÁ tener más de una, y la base
   NO DEBERÁ admitir la marca sobre otro recurso. La orden que la pone NO
   DEBERÁ marcar pasos de una misma toma que no sean seguidos o que no vuelvan
-  a los valores de los que partió el primero.
+  a los valores de los que partió el primero. La base NO DEBERÁ admitir una
+  marca de una cuenta que no esté activa con el rol `ADMIN` vigente
+  (`trg_record_version_test_mark_licensed`), y la marca DEBERÁ guardar el
+  usuario del sistema operativo que corrió la orden (nunca vacío). CUANDO se
+  escriba una marca, por la orden o a mano, la base DEBERÁ escribir en la
+  misma sentencia una fila de `access_audit` por versión
+  (`trg_record_version_test_mark_trail`: `action` `TEST_MARK`,
+  `resource_type` `record_version`, la cuenta que marca y, en `user_agent`,
+  la orden y el usuario del sistema). `SUDO_USER` solo cuenta si la orden
+  corre como root.
+  > **Enmendado por D-310 §4 (28-10-2026).** Antes `--por` admitía cualquier
+  > cuenta que existiera y no quedaba rastro: quien tuviera la base podía
+  > atribuir la marca a otra persona.
+  >
   > D-306 §8. El autor probó los colores de los signos (D-305) corrigiendo el
   > peso cinco veces en la atención que acababa de evaluar con una doctora, y
   > esas correcciones no son parte de la evaluación. La versión es la historia
@@ -1883,8 +1897,9 @@ requisitos que cambian.
   >
   > Marcar solo la ida (59,9 → 90) dejaría la vuelta (90 → 59,9) como
   > corrección real, y al revés. Por eso la orden exige el tramo entero (lo
-  > vio la revisión clínica de la rama). Quién puede marcar, si queda en la
-  > bitácora y si la marca se limita a una base de evaluación están en D-310.
+  > vio la revisión clínica de la rama). Quién puede marcar, la bitácora, la
+  > base de evaluación y la anulación los decidió D-310 §4–§6: EN-305, EN-316 y
+  > EN-315.
 - **EN-306** — CUANDO una versión de los signos de una atención esté marcada
   como corrección de prueba (EN-305), el sistema DEBERÁ devolverla en
   `GET /encounters/:id/vitals/versions` con su marca (quién, cuándo, motivo),
@@ -1896,6 +1911,40 @@ requisitos que cambian.
   > ningún informe de la evaluación (`telemetry`) lee las correcciones de
   > signos. El que llegue a contarlas DEBERÁ dejar fuera las marcadas, y lo
   > dice este requisito.
+- **EN-315** — El sistema DEBERÁ permitir anular una marca de corrección de
+  prueba (EN-305) con quién la anuló, cuándo, un motivo con texto y el usuario
+  del sistema operativo, en `record_version_test_mark_annulment`, sin modificar
+  ni borrar la marca. Una anulación NO DEBERÁ modificarse ni borrarse, una
+  marca NO DEBERÁ tener más de una, y la base NO DEBERÁ admitirla de una cuenta
+  sin el rol `ADMIN` ni fuera de una base de evaluación (EN-316). CUANDO la
+  marca de una versión esté anulada, `GET /encounters/:id/vitals/versions`
+  DEBERÁ devolverla con `testMark` `null` —cuenta otra vez, como una
+  corrección de verdad— y con `annulledTestMark` (quién, cuándo, motivo), y la
+  pantalla de signos DEBERÁ decir «Marca de prueba anulada por … el …». La
+  base DEBERÁ escribir una fila de `access_audit` por anulación con `action`
+  `TEST_MARK_ANNULLED`, como con la marca. La orden
+  (`pnpm evaluacion:marcar-prueba --anular`) NO DEBERÁ anular parte de las
+  marcas vigentes de una misma toma: un tramo de prueba se marcó entero y se
+  anula entero.
+  > D-310 §6 (28-10-2026). Una marca equivocada solo se arreglaba restaurando
+  > el respaldo. Una versión cuya marca se anuló no se vuelve a marcar: la
+  > marca y su anulación se quedan, como la versión.
+- **EN-316** — La base NO DEBERÁ admitir una marca de corrección de prueba
+  (EN-305) ni su anulación (EN-315) SI no tiene la fila de
+  `evaluation_database` con `database_name` igual a `current_database()`. Esa
+  fila DEBERÁ ser única, solo de inserción, con quién la declaró (usuario del
+  sistema operativo) y cuándo. `pnpm db:evaluacion` DEBERÁ escribirla al
+  sembrar; `pnpm evaluacion:declarar-base --si-evaluacion=<base>` DEBERÁ
+  escribirla en otra base de la clínica en esta máquina, nombrada dos veces, y
+  NO DEBERÁ hacerlo SI la base ya tiene una declaración, aunque sea de otro
+  nombre.
+  > D-310 §5 (28-10-2026). En una clínica de verdad, quien tuviera la base
+  > podía apartar como «prueba» una corrección real, el peso con el que se
+  > dosifica. No es el `COMMENT ON DATABASE 'clinica:base-de-evaluacion'` de
+  > `pnpm db:evaluacion`: ese comentario es el permiso para BORRAR la base
+  > (`wipe-guard.mts`), y la base del autor, que guarda su evaluación, debe
+  > admitir marcas sin volverse borrable. Una copia restaurada con otro nombre
+  > lleva la fila de la original y no admite marcas.
 - **EN-068** — El sistema DEBERÁ exponer, junto a los signos vitales de una
   atención, los de las atenciones anteriores del mismo paciente en orden
   cronológico.
@@ -5541,12 +5590,19 @@ Lo que no decide la fuente queda en D-309.
   con 80 o menos, «Hipotensión» en rojo, en la tarjeta de signos y en la marca
   de la evolución. Una diastólica alta en la misma toma DEBERÁ seguir
   clasificándose por ESH 2023 cuando la sistólica no esté baja.
-- **EN-312** — La atención (`GET /encounters/:id`) y cada toma de la
-  evolución de signos DEBERÁN exponer `siteAltitudeMeters`, la altitud que
-  tiene hoy la sede de esa atención, o `null` si la sede no la tiene, y cada
-  toma su `careSetting`: una sede no cambia de sitio, y corregir su altitud
-  corrige también cómo se leen sus tomas pasadas (D-309 §8 pregunta si
-  congelarla).
+- **EN-312** _(enmendado por D-309 §8, 28-10-2026)_ — CUANDO se abra una
+  atención, el sistema DEBERÁ congelar en ella la altitud que su sede tiene en
+  ese momento (`trg_encounter_freeze_altitude`, como la edad de EN-008), o
+  `null` si la sede no la tiene, y DEBERÁ rechazar en la base cualquier cambio
+  posterior (`trg_encounter_altitude_frozen`). La atención
+  (`GET /encounters/:id`) y cada toma de la evolución de signos DEBERÁN
+  exponer esa altitud congelada como `siteAltitudeMeters`, y cada toma su
+  `careSetting`: corregir o cambiar después la altitud de la sede no cambia
+  cómo se leen las tomas de las atenciones ya abiertas. CUANDO una atención
+  cambie de sede, DEBERÁ tomar la altitud que tiene la sede nueva; un cambio
+  que nombre la misma sede NO DEBERÁ recalcularla. Las atenciones
+  anteriores a la columna toman la altitud que su sede tenía al crearla, la
+  misma con la que ya se leían.
 
 ## Códigos de error nuevos
 

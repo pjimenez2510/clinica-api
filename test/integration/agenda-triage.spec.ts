@@ -304,6 +304,48 @@ describe('la sala de espera con prioridad (E14)', () => {
       }).expect(201);
     });
 
+    it('PA-084 D-314 §1 enfermería abre la ficha mínima de quien nunca vino y le registra la llegada sin cita', async () => {
+      const cedula = syntheticCedula();
+      const created = await post('/patients', nurseToken, {
+        familyName: 'Quishpe',
+        givenName: 'Rosa',
+        sex: 'FEMALE',
+        birthDate: '1961-05-04', // fecha-fija: a birth date, a calendar fact
+        birthDateEstimated: true,
+        identifier: { type: 'CEDULA', issuingCountry: 'ECU', value: cedula },
+      }).expect(201);
+      const patientId = (created.body as { id: string }).id;
+
+      await post(`/agenda/sites/${siteId}/walk-ins`, nurseToken, {
+        patientId,
+        practitionerId,
+        emergency: false,
+      }).expect(201);
+      expect(
+        await prisma.agendaEntry.count({ where: { patientId, walkInAt: { not: null } } }), // prettier-ignore
+      ).toBe(1);
+    });
+
+    it('PA-084 enfermería no abre una ficha con más que el alta mínima: 403 con los campos, y no se crea nada', async () => {
+      const body = {
+        familyName: 'Quishpe',
+        givenName: 'Rosa',
+        sex: 'FEMALE',
+        birthDate: '1961-05-04', // fecha-fija: a birth date, a calendar fact
+        phone: '0991234567',
+      };
+      const before = await prisma.patient.count();
+
+      const refused = await post('/patients', nurseToken, body).expect(403);
+      expect((refused.body as Problem).code).toBe('PATIENT_MINIMAL_REGISTRATION_ONLY'); // prettier-ignore
+      expect(JSON.stringify(refused.body)).not.toContain('0991234567');
+      expect(await prisma.patient.count()).toBe(before);
+
+      // Control positivo: recepción, con patient:write, la abre con el teléfono.
+      await post('/patients', receptionToken, body).expect(201);
+      expect(await prisma.patient.count()).toBe(before + 1);
+    });
+
     it('AG-204 enfermería registra la llegada de una cita, y no puede anularla', async () => {
       const patient = await createPatient(prisma);
       const now = new Date();

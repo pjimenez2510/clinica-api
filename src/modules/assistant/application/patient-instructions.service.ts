@@ -128,7 +128,7 @@ export class PatientInstructionsService {
   ): Promise<SheetView> {
     const found = await this.ownSigned(encounterId, requester);
     const stored = await this.store.stored(encounterId);
-    const text = stored?.text ?? initialText(found.warningSigns);
+    const text = stored?.text ?? initialText(found.warningSigns, found.advice);
     const written = await this.write(found, revision, text, true, requester);
     await this.trail(encounterId, requester, 'UPDATE');
     return this.viewOf(found, written, requester);
@@ -161,7 +161,7 @@ export class PatientInstructionsService {
     stored: StoredSheet | null,
     requester: SheetRequester,
   ): SheetView {
-    const text = stored?.text ?? initialText(found.warningSigns);
+    const text = stored?.text ?? initialText(found.warningSigns, found.advice);
     const medications = found.lines.map(medicationOf);
     // AS-446 (review M2). The screen says the contact the paper says.
     const contact = stored?.delivered?.contact ?? found.contact;

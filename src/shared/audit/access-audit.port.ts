@@ -52,7 +52,15 @@ export type AuditAction =
    * `UPDATE`: a biometric datum removed on its owner's request is what the
    * LOPDP asks to be able to show.
    */
-  | 'DELETE';
+  | 'DELETE'
+  /**
+   * EN-305, EN-315 (D-310 §4, §6). An administrator marked a correction of
+   * vital signs as a test, or annulled that mark, with
+   * `pnpm evaluacion:marcar-prueba`; `user_agent` carries the operating-system
+   * user that ran it. Written by that script, never by the API.
+   */
+  | 'TEST_MARK'
+  | 'TEST_MARK_ANNULLED';
 
 /**
  * A resource as it stood, in the shape the DOMAIN uses — never the ORM row.

@@ -46,6 +46,7 @@ import {
   isWaitingForDoctor,
   triageOverdue,
   triageTargetMinutes,
+  urgentArrival,
   type WaitingSubject,
 } from '../domain/triage';
 
@@ -192,11 +193,11 @@ export class BoardService {
           entry: row.entry,
           waiting,
           triageTargetMinutes: waiting
-            ? triageTargetMinutes(row.entry.triageLevel)
+            ? triageTargetMinutes(row.entry.triageLevel, urgentArrival(row.entry)) // prettier-ignore
             : null,
           triageOverdue:
             waiting &&
-            triageOverdue(row.entry.triageLevel, row.entry.checkedInAt, now),
+            triageOverdue(row.entry.triageLevel, row.entry.checkedInAt, now, urgentArrival(row.entry)), // prettier-ignore
           practitionerName: shows('PRACTITIONER') ? row.practitionerName : null,
           roomName: shows('ROOM') ? row.roomName : null,
           boardNote: shows('BOARD_NOTE') ? row.boardNote : null,

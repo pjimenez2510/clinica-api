@@ -468,6 +468,23 @@ export class RestrictedPriorityGroupError extends ForbiddenError {
 }
 
 /**
+ * PA-084 (D-314 §1). Whoever only registers arrivals (`agenda:arrival`, without
+ * `patient:write`) opened a chart with more than the minimal registration.
+ * Refused whole rather than trimmed: dropping what somebody typed at the desk
+ * without saying so loses it. Names the FIELDS, never their values.
+ */
+export class MinimalRegistrationOnlyError extends ForbiddenError {
+  readonly code = 'PATIENT_MINIMAL_REGISTRATION_ONLY';
+  override readonly userTitle =
+    'Con su permiso solo se registran los nombres, el documento, el sexo y la fecha de nacimiento. El resto lo completa recepción';
+  constructor(fields: readonly string[]) {
+    super('Only the minimal registration without patient:write', {
+      fields: fields.join(', '),
+    });
+  }
+}
+
+/**
  * The record does not exist, belongs to another patient, or is one the caller
  * may not see.
  *

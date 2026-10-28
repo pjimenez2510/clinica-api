@@ -68,6 +68,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
           select: {
             id: true,
             warningSigns: true,
+            nonPharmacologicalAdvice: true,
             items: {
               orderBy: { id: 'asc' },
               select: {
@@ -115,6 +116,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
       ),
       prescriptionIds: encounter.prescriptions.map((p) => p.id),
       warningSigns: encounter.prescriptions.map((p) => p.warningSigns),
+      advice: encounter.prescriptions.map((p) => p.nonPharmacologicalAdvice),
     };
   }
 

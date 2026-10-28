@@ -895,13 +895,19 @@ pantalla sólo lo pide (PD-057).
   páginas de la hoja de indicaciones DEBERÁN titularse «INDICACIONES PARA EL
   PACIENTE», con la referencia de su receta y «no válida para dispensar», y
   NO DEBERÁN llevar el código de verificación ni el QR de la receta. La hoja
-  DEBERÁ decir cómo se firmó, como la receta (PR-036).
+  DEBERÁ decir cómo se firmó, como la receta (PR-036). Cada hoja DEBERÁ
+  numerarse aparte, en lugar del «Página x de y» de DOC-070: «Receta · página
+  i de n» las de la receta e «Indicaciones · página j de m» las de
+  indicaciones, cada total contando solo las páginas de su hoja.
 
   > **Cabecera propia, sin verificación (revisión clínica de la rama,
-  > 28-10-2026; D-310 §1, pendiente del autor).** Con la cabecera de la receta
-  > y su QR, la hoja 2 que se lleva el paciente se puede dispensar en otra
-  > farmacia mientras la primera se queda con la hoja 1. Mientras el autor no
-  > decida, va con la recomendación.
+  > 28-10-2026; D-310 §1, aceptada por el autor el 28-10-2026).** Con la
+  > cabecera de la receta y su QR, la hoja 2 que se lleva el paciente se puede
+  > dispensar en otra farmacia mientras la primera se queda con la hoja 1.
+
+  > **Numeración por hoja (D-310 §3, 28-10-2026).** La farmacia se queda con
+  > una hoja que decía «Página 1 de 2» y podía pedir la que falta, que es la
+  > del paciente.
 
   > **Enmendado por D-306 §7 (27-10-2026).** Antes era una banda desprendible
   > al pie, con la línea de corte a 70 mm del borde. Con indicaciones largas, la

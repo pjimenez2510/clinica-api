@@ -486,6 +486,10 @@ export class EncounterController {
           version.testMark === null
             ? null
             : { ...version.testMark, at: version.testMark.at.toISOString() },
+        annulledTestMark:
+          version.annulledTestMark === null
+            ? null
+            : { ...version.annulledTestMark, at: version.annulledTestMark.at.toISOString() }, // prettier-ignore
       })),
     };
   }

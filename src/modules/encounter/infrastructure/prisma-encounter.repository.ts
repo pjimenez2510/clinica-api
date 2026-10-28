@@ -70,8 +70,9 @@ export const ENCOUNTER_SELECT = {
   ageYears: true,
   ageMonths: true,
   ageDays: true,
-  // EN-312. The site's altitude as it stands today: a site does not move.
-  site: { select: { altitudeMeters: true } },
+  // EN-312. The site's altitude when the attention was opened, frozen by
+  // `trg_encounter_freeze_altitude` like the age (D-309 §8).
+  siteAltitudeMeters: true,
   dischargeCondition: true,
   closedById: true,
   closedAt: true,
@@ -708,6 +709,14 @@ export class PrismaEncounterRepository implements EncounterRepository {
             markedAt: true,
             reason: true,
             markedBy: { select: { id: true, firstName: true, lastName: true } },
+            // EN-315. An annulled mark: the correction counts again.
+            annulment: {
+              select: {
+                annulledAt: true,
+                reason: true,
+                annulledBy: { select: { id: true, firstName: true, lastName: true } }, // prettier-ignore
+              },
+            },
           },
         },
       },
@@ -740,12 +749,20 @@ export class PrismaEncounterRepository implements EncounterRepository {
         ),
       ),
       testMark:
-        version.testMark === null
+        version.testMark === null || version.testMark.annulment !== null
           ? null
           : {
               by: personOf(version.testMark.markedBy)!,
               at: version.testMark.markedAt,
               reason: version.testMark.reason,
+            },
+      annulledTestMark:
+        version.testMark?.annulment == null
+          ? null
+          : {
+              by: personOf(version.testMark.annulment.annulledBy)!,
+              at: version.testMark.annulment.annulledAt,
+              reason: version.testMark.annulment.reason,
             },
     }));
   }
@@ -843,7 +860,7 @@ export function toEncounterView(row: EncounterRow): EncounterView {
     ageYears: row.ageYears,
     ageMonths: row.ageMonths,
     ageDays: row.ageDays,
-    siteAltitudeMeters: row.site.altitudeMeters,
+    siteAltitudeMeters: row.siteAltitudeMeters,
     dischargeCondition: row.dischargeCondition,
     closedById: row.closedById,
     closedAt: row.closedAt,

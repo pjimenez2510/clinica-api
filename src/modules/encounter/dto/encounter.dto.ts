@@ -567,6 +567,17 @@ export const vitalsVersionSchema = z.object({
       reason: z.string(),
     })
     .nullable(),
+  /**
+   * EN-315. The correction had a test mark that was annulled: it counts
+   * again (`testMark` is `null`), and this says who annulled it, when and why.
+   */
+  annulledTestMark: z
+    .object({
+      by: z.object({ id: z.uuid(), name: z.string() }),
+      at: z.iso.datetime(),
+      reason: z.string(),
+    })
+    .nullable(),
 });
 export const vitalsVersionListSchema = z.object({
   items: z.array(vitalsVersionSchema),

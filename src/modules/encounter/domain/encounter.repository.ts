@@ -295,6 +295,15 @@ export interface VitalsVersionView {
     at: Date;
     reason: string;
   } | null;
+  /**
+   * EN-315. The test mark this correction had was annulled: it counts again,
+   * `testMark` is `null`, and this says who annulled it, when and why.
+   */
+  annulledTestMark: {
+    by: { id: string; name: string };
+    at: Date;
+    reason: string;
+  } | null;
 }
 
 /**

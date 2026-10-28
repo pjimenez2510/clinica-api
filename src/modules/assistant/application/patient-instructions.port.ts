@@ -37,6 +37,8 @@ export interface SheetFacts {
   prescriptionIds: string[];
   /** AS-407. The warning signs written in each issued receta. */
   warningSigns: (string | null)[];
+  /** AS-407. The non-pharmacological advice written in each issued receta. */
+  advice: (string | null)[];
   /** AS-446. Of the attention's site, never of the menu's. */
   contact: SheetContact;
 }

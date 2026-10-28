@@ -335,6 +335,16 @@ Revisión de producto del 10-10-2026, D-226 §6.
 **Cubre:** PA-083.
 **Solo interfaz:** PA-083 (no cambia nada de lo que sirve el servidor).
 
+### P13 — El alta mínima de quien registra llegadas _(P1, 28-10-2026)_
+
+D-314 §1. De noche, enfermería registra la llegada (`agenda:arrival`) pero no
+podía abrir una ficha (`patient:write`): quien venía por primera vez no podía
+llegar, y su calificación del art. 10 quedaba sin hacer.
+**Prueba independiente:** `enfermeria@` abre la ficha de alguien que nunca
+vino con nombres, cédula, sexo y fecha de nacimiento, y le registra la llegada
+sin cita; si además manda el teléfono, recibe 403 y no se crea nada.
+**Cubre:** PA-084.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. **No empiezan en `SC-001` a propósito**: los
@@ -2301,6 +2311,21 @@ Ningún requisito de esta sección lo altera._
   > provisional») viaja con su pestaña dentro del menú: esconderla sería
   > esconder un estado de la ficha.
 
+- **PA-084** — CUANDO quien tiene `agenda:arrival` y no `patient:write` abra
+  una ficha (`POST /patients`), el sistema DEBERÁ admitirla con los nombres, el
+  documento, el sexo y la fecha de nacimiento, exacta o estimada, como
+  cualquier otra (PA-001, PA-032); SI la petición trae cualquier otro campo
+  (contacto, RDACAA, grupo sanguíneo, madre), ENTONCES DEBERÁ responder
+  `PATIENT_MINIMAL_REGISTRATION_ONLY` (403) nombrando los campos, sin sus
+  valores, y sin crear nada. Corregir la ficha (`PATCH`) DEBERÁ seguir
+  exigiendo `patient:write`.
+  > D-314 §1 (28-10-2026). La recomendación aceptada: dar a `agenda:arrival`
+  > el alta mínima de recepción, no un alta «sin identificar» que se fusiona
+  > después. La fecha de nacimiento va porque la base la exige y de ella se
+  > congela la edad de la atención (EN-008); estimada vale (PA-006). Lo del
+  > RDACAA lo completa después quien tenga `patient:write`, y la ficha dice
+  > mientras tanto qué falta (PA-032).
+
 ## Códigos de error
 
 Ya existen en `shared/domain/errors/error-catalogue.ts` y los emite este módulo:
@@ -2311,6 +2336,7 @@ Ya existen en `shared/domain/errors/error-catalogue.ts` y los emite este módulo
 | `PATIENT_IDENTIFIER_TAKEN`                  | 409  | Otra ficha activa ya tiene ese documento (PA-013)                                                                                                                          |
 | `PATIENT_MERGED`                            | 409  | La ficha se fusionó; nombra el MRN superviviente (PA-045)                                                                                                                  |
 | `NATIONALITY_REQUIRES_INDIGENOUS_ETHNICITY` | 422  | La ficha resultante declara nacionalidad o pueblo indígena y su autoidentificación étnica no es «Indígena» (PA-027). Viaja **por campo**, señalando `nationalityConceptId` |
+| `PATIENT_MINIMAL_REGISTRATION_ONLY` | 403 | Quien solo tiene `agenda:arrival` abrió una ficha con más que el alta mínima; nombra los campos (PA-084) |
 
 Nacen del mapeo de constraints de PostgreSQL en `patients.constraints.ts` y por
 eso **no** entran en el catálogo congelado, igual que `PRACTITIONER_SLOT_TAKEN`:
@@ -2467,7 +2493,7 @@ Todas bajo `/api/v1/patients`, alcance `global` (PA-051):
 | ------- | ----------------------------------------- | ------------------ | ----------------------------------------------- |
 | `GET`   | `/patients`                               | `patient:read`     | PA-016 a PA-021, PA-023                         |
 | `GET`   | `/patients/:id`                           | `patient:read`     | PA-022, PA-024, PA-054                          |
-| `POST`  | `/patients`                               | `patient:write`    | PA-001 a PA-014, PA-026 a PA-029, PA-053        |
+| `POST`  | `/patients`                               | `patient:write` o `agenda:arrival` (alta mínima) | PA-001 a PA-014, PA-026 a PA-029, PA-053, PA-084 |
 | `PATCH` | `/patients/:id`                           | `patient:write`    | PA-008, PA-009, PA-026 a PA-029, PA-031, PA-053, PA-065 |
 | `PATCH` | `/patients/:id/contact`                   | `patient:contact:write` | PA-075, PA-076                         |
 | `GET`   | `/patients/:id/change-history`            | `patient:read`     | PA-065                                          |
@@ -2568,6 +2594,7 @@ prueba cite un ID inexistente; el día que este `SPEC.md` pase a `vigente`,
 | PA-072, PA-073, PA-074         | Componente en el arnés de la web: el orden de los campos, el teclado, la ficha ofrecida, el resultado con documento y edad y el reparto de lo tecleado; y el recorrido F-01 en pantalla |
 | PA-079                         | Integración contra PostgreSQL real del repositorio: `ids` de dos fichas devuelve exactamente esas dos con lo que les falta (control positivo: sin `ids` sale el registro entero) y la absorbida no sale aunque se pida; contrato del DTO: 50 se aceptan, 51 o uno mal formado se rechazan; y unitaria del servicio: el listado por `ids` no escribe bitácora (la ruta del listado no llama al registrador, PA-023) |
 | PA-080, PA-081                 | Componente en el arnés de la web y recorrido F-02 en pantalla: la marca, el panel con sólo lo que falta, la marca que cambia al guardar; la banda de la ficha con sus chips y sin avisos debajo |
+| PA-084 | Unitario de la regla y del error; integración HTTP contra PostgreSQL real: enfermería (`agenda:arrival`) abre la ficha mínima y llega sin cita, con el teléfono recibe 403 y no se crea ficha (control positivo: recepción con `patient:write` la abre con el teléfono); y el recorrido F-02 en pantalla |
 
 ## Preguntas abiertas
 
