@@ -9,9 +9,11 @@ import { assertSiteInScope } from '../../../shared/authorisation/site-scope';
 import {
   isPriority,
   noticeKey,
-  priorityRaisedAt,
+  priorityRaise,
+  prioritySince,
   type PriorityColour,
 } from '../domain/notice';
+import { redFindingsOf, type RedFinding } from '../domain/red-findings';
 
 import {
   NOTICES_CLOCK,
@@ -19,7 +21,7 @@ import {
   type NoticesClock,
   type NoticesStore,
   type PriorityRow,
-  type ReadyVitals,
+  type ReadyRow,
 } from './notices.store';
 
 interface NoticeBase {
@@ -42,10 +44,12 @@ export type Notice =
   | (NoticeBase & {
       noticeClass: 'ready';
       encounterId: string;
-      ageYears: number | null;
-      siteAltitudeMeters: number | null;
-      careSetting: 'INTRAMURAL' | 'EXTRAMURAL';
-      vitals: ReadyVitals | null;
+      /**
+       * AV-007, D-315 §1. What is red in the last taking, by code; the empty
+       * list when nothing is. No vital sign, age nor altitude travels: a
+       * worklist carries no clinical datum beyond this (EN-123, AV-010).
+       */
+      redFindings: RedFinding[];
     })
   | (NoticeBase & {
       noticeClass: 'note' | 'prescription';
@@ -120,10 +124,7 @@ export class NoticesService {
         at: row.readyAt,
         patientName: row.patientName,
         encounterId: row.encounterId,
-        ageYears: row.ageYears,
-        siteAltitudeMeters: row.siteAltitudeMeters,
-        careSetting: row.careSetting,
-        vitals: row.vitals,
+        redFindings: findingsOf(row),
       })),
       ...drafts.map((row) => ({
         noticeClass: row.draftClass,
@@ -161,24 +162,35 @@ export class NoticesService {
 }
 
 /**
- * AV-014 to AV-016. The notice of one red or orange patient, unless this
- * person gave the current colour. The key carries the instant of the raise,
- * so red ↔ orange keeps it and lowered-and-raised gets a new one.
+ * AV-014 to AV-016, AV-018, AV-019. The notice of one red or orange patient,
+ * unless this person made the raise it comes from. The key carries the
+ * instant of the raise — or of the patient's new waiting after it —, so red ↔
+ * orange keeps it and a new fact gets a new one.
  */
 function priorityNotice(row: PriorityRow, userId: string): Unread[] {
-  if (row.levelSetById === userId || !isPriority(row.level)) return [];
-  const raisedAt = priorityRaisedAt(row.trail);
-  if (!raisedAt) return [];
+  if (!isPriority(row.level)) return [];
+  const since = prioritySince(priorityRaise(row.trail), row.waitingAgainAt);
+  if (!since || since.byId === userId) return [];
   return [
     {
       noticeClass: 'priority',
-      key: noticeKey('priority', row.agendaEntryId, raisedAt),
+      key: noticeKey('priority', row.agendaEntryId, since.at),
       siteId: row.siteId,
       siteName: row.siteName,
-      at: raisedAt,
+      at: since.at,
       patientName: row.patientName,
       agendaEntryId: row.agendaEntryId,
       triageLevel: row.level,
     },
   ];
+}
+
+/** AV-007. The red findings of the attention's last taking, as EN-300 to EN-312. */
+function findingsOf(row: ReadyRow): RedFinding[] {
+  if (!row.vitals) return [];
+  return redFindingsOf(row.vitals, {
+    ageYears: row.ageYears,
+    siteAltitudeMeters: row.siteAltitudeMeters,
+    careSetting: row.careSetting,
+  });
 }

@@ -79,6 +79,14 @@ export interface TriageStep {
   /** Set by the database from the entry, locked: the colour it replaced. */
   previousLevel: TriageColour | null;
   assignedAt: Date;
+  /** The account that gave it. */
+  assignedById: string;
+}
+
+/** AV-014, AV-018. When the patient entered red or orange, and who did it. */
+export interface PriorityRaise {
+  at: Date;
+  byId: string;
 }
 
 /**
@@ -115,21 +123,40 @@ export function inWrittenOrder(trail: readonly TriageStep[]): TriageStep[] {
 }
 
 /**
- * AV-014 to AV-016. The instant the patient entered red or orange from
- * another colour or from none, or `null` when the current colour is neither.
+ * AV-014 to AV-016, AV-018. The raise into red or orange — from another
+ * colour or from none — that the current priority comes from, with whoever
+ * made it; `null` when the current colour is neither.
  *
- * Red ↔ orange is the same fact and keeps its instant (AV-015, like AG-199:
- * it does not warn again); lowered and raised again is a new fact with a new
- * instant, so its key is new and unread (AV-016).
+ * Red ↔ orange is the same fact and keeps its raise (AV-015, like AG-199: it
+ * does not warn again), and with it the raiser: who moved it between the two
+ * did not raise it (AV-018, D-315 §3). Lowered and raised again is a new fact
+ * with a new instant and raiser, so its key is new and unread (AV-016).
  */
-export function priorityRaisedAt(trail: readonly TriageStep[]): Date | null {
-  let raisedAt: Date | null = null;
+export function priorityRaise(
+  trail: readonly TriageStep[],
+): PriorityRaise | null {
+  let raise: PriorityRaise | null = null;
   for (const step of inWrittenOrder(trail)) {
-    if (!isPriority(step.level)) raisedAt = null;
-    else if (!isPriority(step.previousLevel) || raisedAt === null)
-      raisedAt = step.assignedAt;
+    if (!isPriority(step.level)) raise = null;
+    else if (!isPriority(step.previousLevel) || raise === null)
+      raise = { at: step.assignedAt, byId: step.assignedById };
   }
-  return raisedAt;
+  return raise;
+}
+
+/**
+ * AV-019, D-315 §2. The instant the priority notice is dated from: the raise,
+ * or — when the patient went back to waiting after it, as when their
+ * attention is annulled (EN-166, AG-147) — that new waiting, which is a new
+ * fact with a new key. Who raised it does not change.
+ */
+export function prioritySince(
+  raise: PriorityRaise | null,
+  waitingAgainAt: Date | null,
+): PriorityRaise | null {
+  if (!raise) return null;
+  if (!waitingAgainAt || waitingAgainAt <= raise.at) return raise;
+  return { at: waitingAgainAt, byId: raise.byId };
 }
 
 /** The states of an attention, as the database's `encounter_status`. */

@@ -2,12 +2,13 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import { MAX_READ_KEYS, NOTICE_KEY_PATTERN } from '../domain/notice';
+import { RED_FINDINGS } from '../domain/red-findings';
 
 /**
  * REQ-195. The contract of the bell.
  *
- * ⚠️ A notice carries the patient's name and, for the ready one, the taking
- * the screen classifies (AV-007); nothing else clinical.
+ * ⚠️ A notice carries the patient's name and, for the ready one, the codes of
+ * its red findings (AV-007, D-315 §1); no vital sign, nothing else clinical.
  */
 
 /** AV-001, AV-005. */
@@ -34,8 +35,6 @@ const base = {
   read: z.boolean(),
 };
 
-const nullableNumber = z.number().nullable();
-
 export const noticeSchema = z.discriminatedUnion('noticeClass', [
   /** AV-014. Opens the waiting room; the colour and nothing clinical else. */
   z.object({
@@ -48,20 +47,8 @@ export const noticeSchema = z.discriminatedUnion('noticeClass', [
     ...base,
     noticeClass: z.literal('ready'),
     encounterId: z.uuid(),
-    ageYears: z.number().int().nullable(),
-    siteAltitudeMeters: z.number().int().nullable(),
-    careSetting: z.enum(['INTRAMURAL', 'EXTRAMURAL']),
-    vitals: z
-      .object({
-        systolicBp: nullableNumber,
-        diastolicBp: nullableNumber,
-        heartRate: nullableNumber,
-        respiratoryRate: nullableNumber,
-        temperatureC: nullableNumber,
-        oxygenSaturation: nullableNumber,
-        bmi: nullableNumber,
-      })
-      .nullable(),
+    /** AV-007. The red findings of the last taking, by code. */
+    redFindings: z.array(z.enum(RED_FINDINGS)),
   }),
   z.object({
     ...base,

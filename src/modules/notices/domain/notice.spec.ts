@@ -12,7 +12,8 @@ import {
   inWrittenOrder,
   isQueueKey,
   noticeKey,
-  priorityRaisedAt,
+  priorityRaise,
+  prioritySince,
   type TriageColour,
   type TriageStep,
 } from './notice';
@@ -90,7 +91,15 @@ describe('priority raised at', () => {
     level: TriageColour,
     previousLevel: TriageColour | null,
     minutes: number,
-  ): TriageStep => ({ level, previousLevel, assignedAt: at(minutes) });
+    assignedById = 'nurse',
+  ): TriageStep => ({
+    level,
+    previousLevel,
+    assignedAt: at(minutes),
+    assignedById,
+  });
+  const priorityRaisedAt = (trail: TriageStep[]): Date | null =>
+    priorityRaise(trail)?.at ?? null;
 
   it('AV-014 dates the notice from the raise into red or orange from no colour', () => {
     expect(priorityRaisedAt([step('ORANGE', null, 0)])).toEqual(at(0));
@@ -187,5 +196,39 @@ describe('drafts still asking for something', () => {
       ).sort(),
     );
     expect(DRAFT_ACTIONABLE_IN.prescription).not.toContain('ENTERED_IN_ERROR');
+  });
+});
+
+describe('who raised it, and since when it is told', () => {
+  const start = Date.now();
+  const at = (minutes: number): Date => new Date(start + minutes * 60_000);
+
+  it('AV-018 the raise is credited to whoever raised it into red or orange, not to whoever moved it between the two', () => {
+    const trail: TriageStep[] = [
+      { level: 'ORANGE', previousLevel: null, assignedAt: at(0), assignedById: 'a' },
+      { level: 'RED', previousLevel: 'ORANGE', assignedAt: at(5), assignedById: 'b' },
+    ]; // prettier-ignore
+    expect(priorityRaise(trail)).toEqual({ at: at(0), byId: 'a' });
+  });
+
+  it('AV-018 raised again after lowering, the new raiser is credited', () => {
+    const trail: TriageStep[] = [
+      { level: 'RED', previousLevel: null, assignedAt: at(0), assignedById: 'a' },
+      { level: 'YELLOW', previousLevel: 'RED', assignedAt: at(3), assignedById: 'a' },
+      { level: 'ORANGE', previousLevel: 'YELLOW', assignedAt: at(6), assignedById: 'b' },
+    ]; // prettier-ignore
+    expect(priorityRaise(trail)).toEqual({ at: at(6), byId: 'b' });
+  });
+
+  it('AV-019 waiting again after the raise dates the notice from the new waiting', () => {
+    const raise = { at: at(0), byId: 'a' };
+    expect(prioritySince(raise, at(10))).toEqual({ at: at(10), byId: 'a' });
+  });
+
+  it('AV-019 a return to the room before the raise changes nothing, and none at all keeps the raise', () => {
+    const raise = { at: at(10), byId: 'a' };
+    expect(prioritySince(raise, at(0))).toEqual(raise);
+    expect(prioritySince(raise, null)).toEqual(raise);
+    expect(prioritySince(null, at(20))).toBeNull();
   });
 });

@@ -51,10 +51,13 @@ export interface PriorityRow {
   siteName: string;
   patientName: string;
   level: TriageColour;
-  /** Who gave the current colour: they already know (AV-014). */
-  levelSetById: string;
   /** The colours given to this entry, as the database keeps them. */
   trail: TriageStep[];
+  /**
+   * AV-019. The last time the patient went back to waiting after being taken
+   * in — the attention annulled (EN-166, AG-147) —, or `null`.
+   */
+  waitingAgainAt: Date | null;
 }
 
 export interface NoticesStore {

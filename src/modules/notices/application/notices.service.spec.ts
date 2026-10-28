@@ -127,8 +127,8 @@ function priorityRow(
     siteName: 'Matriz',
     patientName: 'Prueba, Paciente',
     level: 'ORANGE',
-    levelSetById: NURSE,
-    trail: [{ level: 'ORANGE', previousLevel: null, assignedAt: raisedAt }],
+    trail: [{ level: 'ORANGE', previousLevel: null, assignedAt: raisedAt, assignedById: NURSE }], // prettier-ignore
+    waitingAgainAt: null,
     ...overrides,
   };
 }
@@ -140,7 +140,14 @@ describe('NoticesService.list — priority', () => {
     const { store, service, now } = setup();
     const raisedAt = minutesBefore(now, 10);
     const row = priorityRow(now, {
-      trail: [{ level: 'ORANGE', previousLevel: null, assignedAt: raisedAt }],
+      trail: [
+        {
+          level: 'ORANGE',
+          previousLevel: null,
+          assignedAt: raisedAt,
+          assignedById: NURSE,
+        },
+      ],
     });
     store.priority.push(row);
 
@@ -193,15 +200,51 @@ describe('NoticesService.list — priority', () => {
     expect(store.prioritySitesAsked).toEqual([]);
   });
 
-  it('AV-014 whoever gave the current colour is not told; a colleague is', async () => {
+  it('AV-018 whoever raised it is not told, even once a colleague turned it red; that colleague is', async () => {
     const { store, service, now } = setup();
-    store.priority.push(priorityRow(now, { levelSetById: ME }));
+    const raisedAt = minutesBefore(now, 10);
+    const row = priorityRow(now, {
+      level: 'RED',
+      trail: [
+        { level: 'ORANGE', previousLevel: null, assignedAt: raisedAt, assignedById: ME }, // prettier-ignore
+        { level: 'RED', previousLevel: 'ORANGE', assignedAt: minutesBefore(now, 2), assignedById: NURSE }, // prettier-ignore
+      ],
+    });
+    store.priority.push(row);
 
     const mine = await service.list(new Principal(ME, writer()), ME, HERE);
     const theirs = await service.list(new Principal(NURSE, writer()), NURSE, HERE); // prettier-ignore
 
     expect(mine.notices).toEqual([]);
-    expect(theirs.notices).toHaveLength(1);
+    expect(theirs.notices).toEqual([
+      expect.objectContaining({
+        key: noticeKey('priority', row.agendaEntryId, raisedAt),
+        triageLevel: 'RED',
+      }),
+    ]);
+  });
+
+  it('AV-019 back in the room after the raise, the notice takes the new waiting and comes back unread', async () => {
+    const { store, service, now } = setup();
+    const raisedAt = minutesBefore(now, 30);
+    const backAt = minutesBefore(now, 2);
+    const row = priorityRow(now, {
+      trail: [{ level: 'ORANGE', previousLevel: null, assignedAt: raisedAt, assignedById: NURSE }], // prettier-ignore
+      waitingAgainAt: backAt,
+    });
+    store.priority.push(row);
+    // Read before the attention that took the patient in was annulled.
+    await service.markRead(ME, [noticeKey('priority', row.agendaEntryId, raisedAt)]); // prettier-ignore
+
+    const { notices } = await service.list(new Principal(ME, writer()), ME, HERE); // prettier-ignore
+
+    expect(notices).toEqual([
+      expect.objectContaining({
+        key: noticeKey('priority', row.agendaEntryId, backAt),
+        at: backAt,
+        read: false,
+      }),
+    ]);
   });
 
   it('AV-015 red to orange keeps the key, so what was read stays read', async () => {
@@ -210,8 +253,13 @@ describe('NoticesService.list — priority', () => {
     const row = priorityRow(now, {
       level: 'RED',
       trail: [
-        { level: 'ORANGE', previousLevel: null, assignedAt: raisedAt },
-        { level: 'RED', previousLevel: 'ORANGE', assignedAt: minutesBefore(now, 2) }, // prettier-ignore
+        {
+          level: 'ORANGE',
+          previousLevel: null,
+          assignedAt: raisedAt,
+          assignedById: NURSE,
+        },
+        { level: 'RED', previousLevel: 'ORANGE', assignedAt: minutesBefore(now, 2), assignedById: NURSE }, // prettier-ignore
       ],
     });
     store.priority.push(row);
@@ -230,9 +278,19 @@ describe('NoticesService.list — priority', () => {
     const again = minutesBefore(now, 3);
     const row = priorityRow(now, {
       trail: [
-        { level: 'RED', previousLevel: null, assignedAt: first },
-        { level: 'YELLOW', previousLevel: 'RED', assignedAt: minutesBefore(now, 20) }, // prettier-ignore
-        { level: 'ORANGE', previousLevel: 'YELLOW', assignedAt: again },
+        {
+          level: 'RED',
+          previousLevel: null,
+          assignedAt: first,
+          assignedById: NURSE,
+        },
+        { level: 'YELLOW', previousLevel: 'RED', assignedAt: minutesBefore(now, 20), assignedById: NURSE }, // prettier-ignore
+        {
+          level: 'ORANGE',
+          previousLevel: 'YELLOW',
+          assignedAt: again,
+          assignedById: NURSE,
+        },
       ],
     });
     store.priority.push(row);
@@ -277,7 +335,7 @@ describe('NoticesService.list', () => {
     });
   });
 
-  it('AV-007 the ready notice carries the taking and what classifies it, and nothing else clinical', async () => {
+  it('AV-007 the ready notice names its red findings and carries no vital sign, age nor altitude', async () => {
     const { store, service, principal, now } = setup();
     const vitals = {
       systolicBp: 120,
@@ -285,6 +343,7 @@ describe('NoticesService.list', () => {
       heartRate: 72,
       respiratoryRate: 16,
       temperatureC: 36.5,
+      // Red at 2 850 m (below 85, EN-310).
       oxygenSaturation: 83,
       bmi: 24,
     };
@@ -294,12 +353,7 @@ describe('NoticesService.list', () => {
 
     const [notice] = (await service.list(principal, ME, HERE)).notices;
 
-    expect(notice).toMatchObject({
-      vitals,
-      ageYears: 52,
-      siteAltitudeMeters: 2850,
-      careSetting: 'INTRAMURAL',
-    });
+    expect(notice).toMatchObject({ redFindings: ['HYPOXAEMIA'] });
     expect(Object.keys(notice!).sort()).toEqual(
       [
         'noticeClass',
@@ -309,13 +363,38 @@ describe('NoticesService.list', () => {
         'at',
         'patientName',
         'encounterId',
-        'ageYears',
-        'siteAltitudeMeters',
-        'careSetting',
-        'vitals',
+        'redFindings',
         'read',
       ].sort(),
     );
+  });
+
+  it('AV-007 classifies with the attention: outside the site at sea level, a minor not at all, no taking nothing', async () => {
+    const { store, service, principal, now } = setup();
+    const saturation90 = {
+      systolicBp: null,
+      diastolicBp: null,
+      heartRate: null,
+      respiratoryRate: null,
+      temperatureC: null,
+      oxygenSaturation: 90,
+      bmi: null,
+    };
+    const visit = readyRow(now, { vitals: saturation90, careSetting: 'EXTRAMURAL' }); // prettier-ignore
+    const atSite = readyRow(now, { vitals: saturation90 });
+    const minor = readyRow(now, { vitals: { ...saturation90, oxygenSaturation: 70 }, ageYears: 12 }); // prettier-ignore
+    const untaken = readyRow(now, { vitals: null });
+    store.ready.push(visit, atSite, minor, untaken);
+
+    const { notices } = await service.list(principal, ME, HERE);
+    const findingsOf = (row: ReadyRow) =>
+      notices.find((n) => n.key === noticeKey('ready', row.encounterId, row.readyAt)); // prettier-ignore
+
+    expect(findingsOf(visit)).toMatchObject({ redFindings: ['HYPOXAEMIA'] });
+    // CONTROL POSITIVO of the altitude: the same 90 % at the Quito site.
+    expect(findingsOf(atSite)).toMatchObject({ redFindings: [] });
+    expect(findingsOf(minor)).toMatchObject({ redFindings: [] });
+    expect(findingsOf(untaken)).toMatchObject({ redFindings: [] });
   });
 
   it('AV-008 serves own note and prescription drafts with a key per draft', async () => {

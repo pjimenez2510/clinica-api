@@ -18,6 +18,9 @@ const patientSelect = { familyName: true, givenName: true } as const;
 const nameOf = (patient: { familyName: string; givenName: string }): string =>
   `${patient.familyName}, ${patient.givenName}`;
 
+/** The patient waits for the doctor: the states a colour is admitted in. */
+const WAITING = ['ARRIVED', 'IN_PREPARATION', 'READY'] as const;
+
 const toNumber = (value: { toNumber(): number } | null): number | null =>
   value === null ? null : value.toNumber();
 
@@ -36,6 +39,13 @@ export class PrismaNoticesStore implements NoticesStore {
    * AV-014, AV-015. The same «still waiting» the triage trigger demands to
    * take a colour: once the doctor opens the consultation the patient is
    * `RECEIVING_CARE` and the notice goes out.
+   *
+   * AV-019. And when the patient went back to waiting after being taken in.
+   * The annulment of the attention (EN-166, AG-147) moves the appointment
+   * `IN_PROGRESS → CHECKED_IN` with its row in `agenda_status_history`, and
+   * writes nothing in the patient axis's own trail; a return to waiting from
+   * `RECEIVING_CARE` that some other path writes there is read too. The
+   * later of the two.
    */
   async priorityAt(siteId: string): Promise<PriorityRow[]> {
     const rows = await this.prisma.agendaEntry.findMany({
@@ -44,7 +54,7 @@ export class PrismaNoticesStore implements NoticesStore {
         kind: 'APPOINTMENT',
         status: 'CHECKED_IN',
         releasedAt: null,
-        subjectStatus: { in: ['ARRIVED', 'IN_PREPARATION', 'READY'] },
+        subjectStatus: { in: [...WAITING] },
         triageLevel: { in: [...PRIORITY_COLOURS] },
         patientId: { not: null },
       },
@@ -52,7 +62,6 @@ export class PrismaNoticesStore implements NoticesStore {
         id: true,
         siteId: true,
         triageLevel: true,
-        triageLevelAt: true,
         site: { select: { name: true } },
         patient: { select: patientSelect },
         triageAssignments: {
@@ -61,18 +70,26 @@ export class PrismaNoticesStore implements NoticesStore {
           // insertion within it (and `inWrittenOrder` reads the links too).
           orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
         },
+        statusHistory: {
+          where: { fromStatus: 'IN_PROGRESS', toStatus: 'CHECKED_IN' },
+          select: { changedAt: true },
+          orderBy: { changedAt: 'desc' },
+          take: 1,
+        },
+        subjectStatusHistory: {
+          where: { fromStatus: 'RECEIVING_CARE', toStatus: { in: [...WAITING] } }, // prettier-ignore
+          select: { occurredAt: true },
+          orderBy: { occurredAt: 'desc' },
+          take: 1,
+        },
       },
     });
     return rows.flatMap((row) => {
-      // AV-014. The step that wrote the colour in force: the entry keeps its
-      // level and instant, set by that very insert. Not «the last one read»,
-      // which a tie of instants leaves undefined.
-      const current = row.triageAssignments.findLast(
-        (step) =>
-          step.level === row.triageLevel &&
-          step.assignedAt.getTime() === row.triageLevelAt?.getTime(),
-      );
-      if (!row.patient || !row.triageLevel || !current) return [];
+      if (!row.patient || !row.triageLevel) return [];
+      const returns = [
+        row.statusHistory[0]?.changedAt,
+        row.subjectStatusHistory[0]?.occurredAt,
+      ].filter((at): at is Date => at !== undefined);
       return [
         {
           agendaEntryId: row.id,
@@ -80,12 +97,11 @@ export class PrismaNoticesStore implements NoticesStore {
           siteName: row.site.name,
           patientName: nameOf(row.patient),
           level: row.triageLevel,
-          levelSetById: current.assignedById,
-          trail: row.triageAssignments.map((step) => ({
-            level: step.level,
-            previousLevel: step.previousLevel,
-            assignedAt: step.assignedAt,
-          })),
+          trail: row.triageAssignments,
+          waitingAgainAt:
+            returns.length === 0
+              ? null
+              : new Date(Math.max(...returns.map((at) => at.getTime()))),
         },
       ];
     });
