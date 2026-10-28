@@ -237,16 +237,18 @@ volver a subirlo vuelve a contar.
 - **AV-018** — El ascenso a rojo o naranja DEBERÁ atribuirse a quien lo hizo
   desde otro color o desde ninguno, y solo a esa persona se le DEBERÁ omitir
   el aviso; quien después lo cambie entre rojo y naranja NO DEBERÁ contar
-  como quien lo subió, y DEBERÁ recibirlo.
+  como quien lo subió, y DEBERÁ recibirlo. Un aviso fechado por la vuelta a
+  la sala (AV-019) no lo dio ningún ascenso, y NO DEBERÁ omitírsele a nadie.
   > **D-315 §3 (aceptada por el autor el 28-10-2026).** Antes se omitía a quien
   > puso el color vigente: si A lo subía a naranja y B lo cambiaba a rojo, A
   > recibía el aviso emergente de su propio paciente y B dejaba de verlo.
 - **AV-019** — SI el paciente vuelve a esperar después del ascenso —su
   atención se anuló y la cita volvió a la sala (EN-166, AG-147)— con el
   color aún en rojo o naranja, ENTONCES el aviso DEBERÁ servirse con la clave
-  del instante en que volvió a esperar, no leída.
+  del instante en que volvió a esperar, no leída, también a quien lo subió.
   > **D-315 §2 (aceptada por el autor el 28-10-2026).** Un paciente rojo o
-  > naranja de nuevo en sala es un hecho nuevo. El instante sale de la fila
+  > naranja de nuevo en sala es un hecho nuevo, y quien le puso el color
+  > puede no saber que volvió: por eso también le llega. El instante sale de la fila
   > `IN_PROGRESS → CHECKED_IN` de `agenda_status_history` que escribe la
   > anulación, o de una vuelta de `RECEIVING_CARE` a la espera en
   > `agenda_subject_status_history`; el más reciente, y solo si es posterior

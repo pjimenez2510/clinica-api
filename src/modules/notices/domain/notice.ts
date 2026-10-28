@@ -83,10 +83,14 @@ export interface TriageStep {
   assignedById: string;
 }
 
-/** AV-014, AV-018. When the patient entered red or orange, and who did it. */
+/**
+ * AV-014, AV-018, AV-019. The instant the priority notice is dated from, and
+ * who is spared for having caused it: the raiser of a raise, nobody for a
+ * return to the room (`null`).
+ */
 export interface PriorityRaise {
   at: Date;
-  byId: string;
+  byId: string | null;
 }
 
 /**
@@ -148,7 +152,8 @@ export function priorityRaise(
  * AV-019, D-315 §2. The instant the priority notice is dated from: the raise,
  * or — when the patient went back to waiting after it, as when their
  * attention is annulled (EN-166, AG-147) — that new waiting, which is a new
- * fact with a new key. Who raised it does not change.
+ * fact with a new key. Nobody made that fact by giving a colour, so nobody is
+ * spared: whoever raised it is told too.
  */
 export function prioritySince(
   raise: PriorityRaise | null,
@@ -156,7 +161,7 @@ export function prioritySince(
 ): PriorityRaise | null {
   if (!raise) return null;
   if (!waitingAgainAt || waitingAgainAt <= raise.at) return raise;
-  return { at: waitingAgainAt, byId: raise.byId };
+  return { at: waitingAgainAt, byId: null };
 }
 
 /** The states of an attention, as the database's `encounter_status`. */

@@ -233,6 +233,11 @@ describe('NoticesService.list — priority', () => {
       waitingAgainAt: backAt,
     });
     store.priority.push(row);
+    // The one who raised it is told of the return too (D-315 §2).
+    const raiser = await service.list(new Principal(NURSE, writer()), NURSE, HERE); // prettier-ignore
+    expect(raiser.notices.map((n) => n.key)).toEqual([
+      noticeKey('priority', row.agendaEntryId, backAt),
+    ]);
     // Read before the attention that took the patient in was annulled.
     await service.markRead(ME, [noticeKey('priority', row.agendaEntryId, raisedAt)]); // prettier-ignore
 

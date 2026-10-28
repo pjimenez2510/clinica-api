@@ -163,7 +163,8 @@ export class NoticesService {
 
 /**
  * AV-014 to AV-016, AV-018, AV-019. The notice of one red or orange patient,
- * unless this person made the raise it comes from. The key carries the
+ * unless this person made the raise it comes from; dated by a return to the
+ * room, it spares nobody. The key carries the
  * instant of the raise — or of the patient's new waiting after it —, so red ↔
  * orange keeps it and a new fact gets a new one.
  */

@@ -220,9 +220,10 @@ describe('who raised it, and since when it is told', () => {
     expect(priorityRaise(trail)).toEqual({ at: at(6), byId: 'b' });
   });
 
-  it('AV-019 waiting again after the raise dates the notice from the new waiting', () => {
+  it('AV-019 waiting again after the raise dates the notice from the new waiting, and spares nobody', () => {
     const raise = { at: at(0), byId: 'a' };
-    expect(prioritySince(raise, at(10))).toEqual({ at: at(10), byId: 'a' });
+    // A new fact nobody raised: whoever raised it is told too.
+    expect(prioritySince(raise, at(10))).toEqual({ at: at(10), byId: null });
   });
 
   it('AV-019 a return to the room before the raise changes nothing, and none at all keeps the raise', () => {

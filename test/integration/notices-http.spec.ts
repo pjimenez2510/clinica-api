@@ -1043,7 +1043,7 @@ describe('notices: la campana de avisos, servidor V1', () => {
       ]);
     });
 
-    it('AV-019 annulled the attention, the patient back in the room is told again, unread, from the instant of the return', async () => {
+    it('AV-019 annulled the attention, the patient back in the room is told again, unread, from the instant of the return, to whoever raised it too', async () => {
       const site = await createSite(prisma);
       const nurse = await signIn('ENFERMERIA', [site.id]);
       const doctor = await signIn('MEDICO', [site.id]);
@@ -1058,6 +1058,8 @@ describe('notices: la campana de avisos, servidor V1', () => {
         first,
       ]);
       await markRead(colleague.token, [first]).expect(204);
+      // While the key is the raise's, whoever raised it is spared (AV-018).
+      expect((await noticesOf(nurse.token, site.id)).notices).toEqual([]);
 
       // The doctor takes the patient in: the notice goes out (AV-015).
       const encounter = await createEncounter(prisma, {
@@ -1097,8 +1099,10 @@ describe('notices: la campana de avisos, servidor V1', () => {
           read: false,
         }),
       ]);
-      // Who raised it is still spared.
-      expect((await noticesOf(nurse.token, site.id)).notices).toEqual([]);
+      // A new fact nobody raised: whoever raised it is told too (D-315 §2).
+      expect(keysOf(await noticesOf(nurse.token, site.id))).toEqual([
+        `priority:${entry.id}:${back.changedAt.getTime()}`,
+      ]);
     });
 
     it('AV-015 orange to red keeps the key and its reading; lowering to yellow, or the patient going in, turns it off', async () => {
