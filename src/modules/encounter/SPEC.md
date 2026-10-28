@@ -687,6 +687,22 @@ en rojo; con un menor de 18 años, ninguna etiqueta.
 **Cubre:** EN-300 a EN-302. **Solo interfaz:** EN-300 a EN-302 (leen la toma y
 la edad que ya llegan; no hay ruta ni columna nueva).
 
+### H24 — La saturación según la altura de la sede y la presión baja en ámbar _(D-308, 27-10-2026)_
+
+Respuesta del autor a D-305 §2 y §4 (D-308). NEWS2 es una escala de nivel
+del mar: en Quito un adulto sano satura de 90 a 98 % y veía «Saturación baja»
+o «Hipoxemia» a menudo. La sede guarda su altitud (OR-058) y la saturación se
+clasifica con los cortes de altura en las sedes de 2 500 m o más. La
+sistólica de 81 a 90 pasa a ámbar «Presión baja»; el rojo, solo desde 80.
+`planes/fix-signos-altitud-sustituidos.md`. **Prueba independiente:** como
+médico, en una atención de una sede a 2 850 m, SatO2 88 se ve «Saturación
+baja» en ámbar y 90 sin etiqueta; en una sede a 4 m, 90 es «Hipoxemia» en
+rojo; TA 88/58 se ve «Presión baja» en ámbar y 78/50 «Hipotensión» en rojo.
+
+**Cubre:** EN-310 a EN-312. **Solo servidor:** EN-312. **Solo interfaz:**
+EN-310 y EN-311 (la categoría se calcula en la pantalla con la altitud que
+llega, como la edad).
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5361,6 +5377,59 @@ del sexo y del embarazo y no se clasifican en esta entrega.
   signo—, y como clasificación de la medida, no como diagnóstico, dicho a la
   vista; NO DEBERÁ impedir ni alterar el guardado de la toma.
 
+## 38. La saturación según la altura de la sede y la presión baja (H24)
+
+Decisión del autor del 27-10-2026 (D-308, sobre D-305 §2 y §4). Cada sede
+guarda su altitud (OR-058); el corte de 2 500 m y los cortes de saturación
+de altura salen de las fuentes de abajo, no de un valor razonable.
+
+**Fuentes de los cortes de altura.**
+
+- **Adultos sanos en Quito (2 850 m):** 66 voluntarios de 25 a 50 años,
+  SpO2 media 94,4 ± 2,3 %, mediana 95 %, intervalo del 95 % de 89,8 a 98,0 %
+  (Vélez-Páez JL, Castro-Bustamante C, Avellanas-Chavala ML. *Gasometry and
+  altitude: investigation of normal ranges in Quito, Ecuador (2,850 m above sea
+  level)*. Med Intensiva 2025;49(6):502140,
+  <https://www.medintensiva.org/en-gasometry-altitude-investigation-normal-ranges-articulo-S2173572725000153>).
+  Por debajo de 90 % queda fuera de lo esperable en un adulto sano de Quito.
+- **Dónde empieza a contar la altura:** el percentil 2,5 de la SpO2 de niños
+  sanos es 90 % hacia los 2 500 m y 85 % hacia los 3 200 m (Subhi R, Smith K,
+  Duke T. *When should oxygen be given to children at high altitude? A
+  systematic review to define altitude-specific hypoxaemia*. Arch Dis Child
+  2009;94:6–10, doi:10.1136/adc.2008.138362); la OMS usa también 2 500 m para
+  bajar el umbral de oxígeno en niños (*Oxygen therapy for children*, 2016); y
+  en 6 289 personas sanas de 1 a 80 años en 15 lugares de los Andes peruanos la
+  SpO2 cae sobre todo por encima de 2 500 m (Rojas-Camayo J et al. *Reference
+  values for oxygen saturation from sea level to the highest human habitation
+  in the Andes in acclimatised persons*. Thorax 2018;73:776–778,
+  doi:10.1136/thoraxjnl-2017-210598).
+- **El rojo por debajo de 85 %:** el valor que dio el autor (D-308), el
+  percentil 2,5 a unos 3 200 m (Subhi 2009): por debajo de él, ni en la sede
+  habitada más alta del país es lo esperable.
+
+No se halló una escala de alerta temprana validada para adultos en altura
+(NEWS2 adaptada); los cortes son la decisión del autor con estas fuentes.
+Lo que no decide la fuente queda en D-309.
+
+- **EN-310** _(enmienda EN-300)_ — CUANDO se clasifique la saturación de
+  oxígeno de un adulto en una atención cuya sede tiene altitud de 2 500 m o
+  más, el sistema DEBERÁ mostrar «Saturación baja» en ámbar de 85 a 89 %,
+  «Hipoxemia» en rojo por debajo de 85 %, y ninguna etiqueta desde 90 %; con
+  la sede por debajo de 2 500 m o sin altitud registrada, DEBERÁ usar los de
+  NEWS2 (EN-300: ámbar 92–93 %, rojo ≤ 91 %). La nota a la vista (EN-302)
+  DEBERÁ decir con qué cortes se clasificó: los de altura con la altitud de
+  la sede, los de nivel del mar, o los de nivel del mar porque la sede no
+  tiene altitud registrada.
+- **EN-311** _(enmienda EN-300)_ — CUANDO la sistólica de un adulto sea de 81
+  a 90 mmHg, el sistema DEBERÁ mostrar «Presión baja» en ámbar; solo con 80 o
+  menos, «Hipotensión» en rojo. Una diastólica alta en la misma toma DEBERÁ
+  seguir clasificándose por ESH 2023 cuando la sistólica no esté baja.
+- **EN-312** — La atención (`GET /encounters/:id`) y cada toma de la
+  evolución de signos DEBERÁN exponer `siteAltitudeMeters`, la altitud que
+  tiene hoy la sede de esa atención, o `null` si la sede no la tiene: una sede
+  no cambia de sitio, y corregir su altitud corrige también cómo se leen sus
+  tomas pasadas.
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -5758,6 +5827,8 @@ prueba o el CI falla**.
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
+| EN-310, EN-311 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud = nivel del mar; sistólica 80/81 y 90/91; 88/112 da «Presión baja», no hipertensión) + `VitalsCard` (nota con la altitud) |
+| EN-312 | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella |
 | EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
