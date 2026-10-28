@@ -361,9 +361,11 @@ tiene nada que hacer en el sistema.
 calculado** y que enviarlo en la petición no lo cambia; y que un peso de 750 kg
 —el dedo que tecleó 750 en vez de 75— se rechaza por la base y no por el DTO.
 **Cubre:** EN-060 a EN-068, EN-163, EN-165, **EN-210 y EN-211** —la toma
-corregida queda como versión anterior y se ve (D-127, `fix/menos-preguntas`)—.
+corregida queda como versión anterior y se ve (D-127, `fix/menos-preguntas`)—,
+y **EN-305 y EN-306** —la corrección de prueba, apartada y sin contar (D-306
+§8, `fix/receta-dos-hojas`)—.
 
-**Solo servidor:** EN-061, EN-062, EN-210. El IMC lo escribe un disparador, el
+**Solo servidor:** EN-061, EN-062, EN-210, EN-305. El IMC lo escribe un disparador, el
 rango lo impone un `CHECK` y la versión la archiva otro disparador: un doble que
 devuelve lo que le pedimos no demuestra ninguna de las tres.
 
@@ -1828,6 +1830,30 @@ requisitos que cambian.
   > pide no hay versiones, igual que no hay toma (EN-121). Cada versión se lee
   > con el MISMO mapeo que la toma vigente, para que una cifra sustituida y la
   > que la sustituyó no se puedan pintar distinto.
+- **EN-305** — El sistema DEBERÁ permitir marcar una versión archivada
+  (`record_version`) como **corrección de prueba**, con quién la marcó, cuándo
+  y un motivo no vacío, sin modificar ni borrar la versión. Una marca NO
+  DEBERÁ modificarse ni borrarse, y una versión NO DEBERÁ tener más de una.
+  > D-306 §8. El autor probó los colores de los signos (D-305) corrigiendo el
+  > peso cinco veces en la atención que acababa de evaluar con una doctora, y
+  > esas correcciones no son parte de la evaluación. La versión es la historia
+  > clínica y se queda (EN-210, `trg_record_version_insert_only`); lo que se
+  > añade es un dato **al lado**, en `record_version_test_mark`, que la base
+  > tampoco deja cambiar. No hay ruta HTTP: la marca se pone con
+  > `pnpm evaluacion:marcar-prueba`, que enseña antes las filas y solo escribe
+  > con `--aplicar`, tras un respaldo. Es una herramienta del autor para su
+  > base de evaluación, no una función de la clínica.
+- **EN-306** — CUANDO una versión de los signos de una atención esté marcada
+  como corrección de prueba (EN-305), el sistema DEBERÁ devolverla en
+  `GET /encounters/:id/vitals/versions` con su marca (quién, cuándo, motivo),
+  y la pantalla de signos DEBERÁ mostrarla aparte, rotulada «Corrección de
+  prueba — no cuenta», y NO DEBERÁ contarla en el número de versiones
+  anteriores.
+  > Sigue en el historial, porque el historial no se borra (D-306 §8). Pero no
+  > se mezcla con las correcciones de verdad ni entra en ninguna cifra. Hoy
+  > ningún informe de la evaluación (`telemetry`) lee las correcciones de
+  > signos. El que llegue a contarlas DEBERÁ dejar fuera las marcadas, y lo
+  > dice este requisito.
 - **EN-068** — El sistema DEBERÁ exponer, junto a los signos vitales de una
   atención, los de las atenciones anteriores del mismo paciente en orden
   cronológico.
