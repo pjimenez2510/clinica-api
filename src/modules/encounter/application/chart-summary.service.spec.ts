@@ -80,6 +80,7 @@ const anEncounter = (
   ageYears: 36,
   ageMonths: 2,
   ageDays: 4,
+  siteAltitudeMeters: 2850,
   dischargeCondition: null,
   closedById: null,
   closedAt: null,

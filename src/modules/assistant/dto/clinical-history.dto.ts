@@ -58,6 +58,11 @@ export const historyMedicationSchema = z.object({
   status: z.enum(['ACTIVE', 'NOT_RENEWED', 'ENDED', 'NO_DURATION']),
   /** AS-506. Its last receta says «Uso continuo»: no end (`ACTIVE` or `NOT_RENEWED`). */
   continuousUse: z.boolean(),
+  /**
+   * AS-535. `ENDED` because another presentation of its principle, active,
+   * replaced it: that one's `key` and the day of its receta. `null` otherwise.
+   */
+  supersededBy: z.object({ key: z.string(), on: clinicalDate }).nullable(),
   lastPrescriptionId: z.uuid(),
   fromMergedChart: z.boolean(),
 });

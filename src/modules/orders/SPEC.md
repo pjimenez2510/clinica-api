@@ -537,7 +537,8 @@ el catálogo entero se abre aparte y lo sugerido y lo pedido viven en una tabla.
 Exámenes: la tabla trae «Creatinina sérica» como «Sugerido»; aceptarla la deja
 como pedida, una vez; buscar «gluc» en el desplegable, marcar «Glucosa en
 ayunas» y leer su ayuno en «Preparación para la paciente»; «Emitir orden».
-**Cubre:** ORD-186, ORD-187. **Solo interfaz:** ORD-186, ORD-187.
+**Cubre:** ORD-186, ORD-187, y ORD-188: «Descartar borrador» se confirma
+(D-304 §2, D-308). **Solo interfaz:** ORD-186 a ORD-188.
 
 ### Fuera de las ocho
 
@@ -1390,6 +1391,9 @@ marcar Imagen y pedir un hemograma.
   > (`20261005060100_service_order_restore_discarded_draft`).
   > `service_order_discard_states_who_and_when` obliga a limpiar quién y
   > cuándo. Se prueba contra la base con control positivo.
+  >
+  > **La confirmación, en la pantalla desde ORD-188 (D-308):** el servidor
+  > sigue sin pedirla; «Descartar borrador» la pide antes de llamar.
   >
   > **La atención cerrada sí lo impide** (revisión del 06-10-2026, M2; antes
   > no se miraba): anular la atención descarta sus borradores (EN-218), y
@@ -2829,6 +2833,17 @@ clínico**; lo construido se cambia sin tocar datos._
   > pedido y su preparación»: la preparación entera sigue a la vista antes de
   > emitir (E7), ahora en el aviso. Aceptar sigue la ruta de AS-115.
 
+- **ORD-188** _(solo interfaz; enmienda ORD-116 en la pantalla; D-304 §2,
+  D-308)_ — CUANDO quien firma la orden pulse «Descartar borrador» —en el pie
+  de su editor o en el menú de su fila— de un borrador guardado, o de una
+  orden nueva con exámenes elegidos, la pantalla DEBERÁ pedir confirmación en
+  un diálogo de alerta que diga la consecuencia, con el foco en «Cancelar» al
+  abrirse, y descartarla sólo al confirmar; un borrador guardado, descartado,
+  DEBERÁ seguir ofreciendo «Deshacer» (ORD-116). Una orden nueva sin ningún
+  examen elegido se cierra sin preguntar: no hay nada que perder.
+  > Deja sin efecto D-126 en este punto (D-308). El servidor no cambia:
+  > ORD-116 sigue sin pedir motivo, y la confirmación es de la pantalla.
+
 ---
 
 ## Códigos de error nuevos
@@ -3013,6 +3028,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-170, ORD-177, ORD-179 | Integración | Las tres tienen garantía de la base —el disparador del analito repetido bajo el bloqueo de la orden, el read-back que exige la sede y la guardia de uno solo—: contra PostgreSQL, por `INSERT`/`UPDATE` directo y por el servicio, con control positivo. |
 | ORD-171 a ORD-174 | Unitario e integración | El cierre por tipo, la propuesta, la escalada y la contención son funciones puras; que la cola los aplique a filas reales, con el reloj inyectado, contra la base. |
 | ORD-175, ORD-176 | Integración | La cuenta de la sede y el sexo de la vigente salen de la base (`user_role`, `merged_into_id`). |
+| ORD-188 | Interfaz | Componente en la web: «Descartar borrador» del pie con un borrador guardado y el del menú de la fila abren la confirmación con el foco en «Cancelar»; cancelar no llama a la API; confirmar descarta y ofrece «Deshacer»; la orden nueva vacía se cierra sin diálogo. Recorridos F-05 que descartan, ajustados. |
 | ORD-186, ORD-187 | Interfaz | Desplegable con grupos, catálogo en panel lateral, una sola tabla con sugeridos y pedidos, aviso de preparación y «Emitir orden» con su porqué: pruebas del componente y el recorrido `f05-ordenes-y-receta`. |
 | ORD-184, ORD-185 | Interfaz | Foco, comunes, secciones plegadas, Intro, filas de una línea, lo pedido fijo y la preparación junto a «Emitir» son de la pantalla: pruebas del componente y el recorrido `f05-ordenes-y-receta`, que mide lo fijo bajo la banda y la preparación entera a la vista al emitir. |
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |

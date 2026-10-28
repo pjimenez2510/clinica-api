@@ -22,6 +22,9 @@ import { ensureDevelopmentEstablishment } from './seed-organization.mts';
 
 const CLINIC_TIME_ZONE = 'America/Guayaquil';
 
+/** OR-058. The development sites are all in Quito. */
+const QUITO_ALTITUDE_METERS = 2850;
+
 /** Today as the Ecuadorian calendar date; entries are anchored to it. */
 function todayInClinic(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -131,6 +134,7 @@ async function main() {
       name: 'Sede Norte',
       addressLine: 'Av. de los Granados y 6 de Diciembre, Quito',
       parishConceptId: parish?.id ?? null,
+      altitudeMeters: QUITO_ALTITUDE_METERS,
     },
   });
   // La sede que la interfaz abre por defecto es la PRIMERA por nombre, y esa
@@ -163,7 +167,18 @@ async function main() {
       name: 'Sede Sur',
       addressLine: 'Av. Morán Valverde y Cóndor Ñan, Quito',
       parishConceptId: parish?.id ?? null,
+      altitudeMeters: QUITO_ALTITUDE_METERS,
     },
+  });
+
+  // OR-058. The three Quito sites of a database seeded before the column: only
+  // where nobody wrote one, so an altitude set from the screen is kept.
+  await prisma.site.updateMany({
+    where: {
+      mspUnicode: { in: ['DEV-SEDE-01', 'DEV-NORTE', 'DEV-SUR'] },
+      altitudeMeters: null,
+    },
+    data: { altitudeMeters: QUITO_ALTITUDE_METERS },
   });
 
   for (const site of [norte, sur]) {

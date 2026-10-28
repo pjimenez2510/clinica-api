@@ -71,6 +71,8 @@ export interface CreateSiteCommand {
   addressLine?: string | null;
   phone?: string | null;
   sriEstablishmentCode?: string | null;
+  /** OR-058. */
+  altitudeMeters: number;
 }
 
 /**
@@ -87,6 +89,8 @@ export interface UpdateSiteCommand {
   phone?: string | null;
   /** OR-027. */
   sriEstablishmentCode?: string | null;
+  /** OR-058. Correctable, never cleared. */
+  altitudeMeters?: number;
   active?: boolean;
 }
 
@@ -295,6 +299,7 @@ export class OrganizationService {
       addressLine: command.addressLine ?? null,
       phone: command.phone ?? null,
       sriEstablishmentCode: command.sriEstablishmentCode ?? null,
+      altitudeMeters: command.altitudeMeters,
     };
 
     const created = await this.repository.createSite(input);
@@ -321,6 +326,7 @@ export class OrganizationService {
       addressLine: command.addressLine,
       phone: command.phone,
       sriEstablishmentCode: command.sriEstablishmentCode,
+      altitudeMeters: command.altitudeMeters,
       active: command.active,
     };
     // Only when the caller sent the field: `undefined` means "leave it", and
@@ -452,6 +458,7 @@ export function siteSnapshot(view: SiteView): object {
     addressLine: view.addressLine,
     phone: view.phone,
     sriEstablishmentCode: view.sriEstablishmentCode,
+    altitudeMeters: view.altitudeMeters,
     active: view.active,
   };
 }

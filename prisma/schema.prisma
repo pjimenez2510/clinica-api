@@ -1283,6 +1283,12 @@ model Site {
   /// cannot have vouchers yet, and the SRI monitor says so (SRI-008).
   sriEstablishmentCode String? @map("sri_establishment_code") @db.Char(3)
 
+  /// OR-058, D-308. Metres above sea level, 0 to 5 000
+  /// (`site_altitude_meters_range`). The oxygen saturation of a taking at this
+  /// site is classified with it (EN-310). NULL only on a site created before
+  /// it; the API asks for it on every new one.
+  altitudeMeters Int? @map("altitude_meters")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -90,6 +90,16 @@ const KINDS: Record<ClinicalSubject, SiteLiveEventKind[]> = {
   patient: ['encounter', 'agenda'],
 };
 
+/**
+ * EN-307 (D-300, D-308). The response of a write that announces says so, with
+ * the kinds it will publish: the screen that wrote it then knows the next
+ * `encounter` of its site is its own echo, and does not read again what it
+ * just saved and read. Only the kinds —no site, no id—: the sites are looked
+ * up after answering (AU-058), and the channel itself stays `{ kind, siteId }`
+ * (AU-055). Exposed by CORS in `bootstrap.ts`.
+ */
+export const LIVE_ANNOUNCES_HEADER = 'X-Live-Announces';
+
 /** See `ANNOUNCING` in `announces-change.ts`: class AND handler, said once. */
 const ANNOUNCING = Symbol('live:announcing-clinical');
 
@@ -123,9 +133,24 @@ export class AnnounceClinicalChangeInterceptor implements NestInterceptor {
     // `tap` on the value: the write committed. The lookup is NOT awaited by
     // the response —announcing is a convenience over the truth in the
     // database (AU-058)— and it never throws.
+    const response = context.switchToHttp().getResponse<{
+      setHeader(name: string, value: string): void;
+      once(event: 'close', listener: () => void): unknown;
+    }>();
     return next.handle().pipe(
       tap(() => {
-        void this.announce(target.subject, id!);
+        // Set while the value passes, before the body is written.
+        response.setHeader(LIVE_ANNOUNCES_HEADER, KINDS[target.subject].join(', ')); // prettier-ignore
+        // EN-308 (revisión C1). Published once the response is out, not when
+        // the value passes: a measured route holds the response up to a
+        // second (`TaskTimingInterceptor`), and an echo that overtook the
+        // response announcing it found the screen with nothing to pair it
+        // with —it read again, and the next event of another computer was
+        // taken for the echo—. `close` also fires when the client went away:
+        // the write committed all the same, and other screens must hear it.
+        response.once('close', () => {
+          void this.announce(target.subject, id!);
+        });
       }),
     );
   }

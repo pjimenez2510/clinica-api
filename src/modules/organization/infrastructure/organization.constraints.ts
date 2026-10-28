@@ -59,6 +59,13 @@ registerConstraintMeanings({
     message:
       'El código de establecimiento del SRI son exactamente tres dígitos, como 001',
   },
+  // OR-058. The DTO refuses the range first; this is the base's own refusal.
+  site_altitude_meters_range: {
+    code: 'VALIDATION_FAILED',
+    field: 'altitudeMeters',
+    message:
+      'La altitud de la sede va de 0 a 5 000 metros sobre el nivel del mar',
+  },
   site_ruc_format: {
     code: 'INVALID_RUC',
     field: 'ruc',

@@ -8,6 +8,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { z } from 'zod';
 
 import type { Env } from './shared/config/env.schema';
+import { LIVE_ANNOUNCES_HEADER } from './shared/events/announces-clinical-change';
 
 /**
  * Everything the application is, minus listening on a port.
@@ -83,7 +84,13 @@ export function configureApp(app: NestExpressApplication): void {
       // measure.
       'X-Task-Timing',
     ],
-    exposedHeaders: ['X-Request-Id', 'Content-Language', 'Retry-After'],
+    // EN-307: the screen that wrote reads it to skip its own echo.
+    exposedHeaders: [
+      'X-Request-Id',
+      'Content-Language',
+      'Retry-After',
+      LIVE_ANNOUNCES_HEADER,
+    ],
     maxAge: 600,
   });
 

@@ -78,6 +78,7 @@ const SITE_SELECT = {
   addressLine: true,
   phone: true,
   sriEstablishmentCode: true,
+  altitudeMeters: true,
   active: true,
 } satisfies Prisma.SiteSelect;
 

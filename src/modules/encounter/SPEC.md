@@ -645,8 +645,9 @@ aparecen sin recargar; lo que el médico tenía escrito sin guardar en la nota
 sigue ahí. Lo mismo en una sede donde la persona no tiene cita ni atención: no
 llega ningún aviso.
 
-**Cubre:** EN-285 a EN-287. **Solo servidor:** EN-285, EN-286. **Solo
-interfaz:** EN-287.
+**Cubre:** EN-285 a EN-287, y EN-307 y EN-308: la pantalla que guardó no
+relee por el eco de su propio guardado (D-300, D-308; `planes/fix-atencion-decisiones-2710.md`).
+**Solo servidor:** EN-285, EN-286, EN-307. **Solo interfaz:** EN-287, EN-308.
 
 ### H20 — Un antecedente aceptado una vez se guarda una vez _(P1, 26-10-2026)_
 
@@ -701,6 +702,22 @@ globo y la leyenda bajo la gráfica.
 
 **Cubre:** EN-303, EN-304. **Solo interfaz:** EN-303, EN-304 (leen lo que se
 teclea y la serie que ya llega; el IMC guardado sigue siendo el del disparador).
+
+### H24 — La saturación según la altura de la sede y la presión baja en ámbar _(D-308, 27-10-2026)_
+
+Respuesta del autor a D-305 §2 y §4 (D-308). NEWS2 es una escala de nivel
+del mar: en Quito un adulto sano satura de 90 a 98 % y veía «Saturación baja»
+o «Hipoxemia» a menudo. La sede guarda su altitud (OR-058) y la saturación se
+clasifica con los cortes de altura en las sedes de 2 500 m o más. La
+sistólica de 81 a 90 pasa a ámbar «Presión baja»; el rojo, solo desde 80.
+`planes/fix-signos-altitud-sustituidos.md`. **Prueba independiente:** como
+médico, en una atención de una sede a 2 850 m, SatO2 88 se ve «Saturación
+baja» en ámbar y 90 sin etiqueta; en una sede a 4 m, 90 es «Hipoxemia» en
+rojo; TA 88/58 se ve «Presión baja» en ámbar y 78/50 «Hipotensión» en rojo.
+
+**Cubre:** EN-310 a EN-312. **Solo servidor:** EN-312. **Solo interfaz:**
+EN-310 y EN-311 (la categoría se calcula en la pantalla con la altitud que
+llega, como la edad).
 
 ### Fuera de las nueve
 
@@ -5311,6 +5328,39 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > bitácora, y la consulta ya se relee al volver a la ventana. Un aviso de
   > otra atención de la misma sede también la relee: el aviso no dice cuál
   > (AU-055), y lo pedido es lo de una atención, no la sede entera.
+- **EN-307** _(D-300, D-308)_ — CUANDO una escritura por una ruta que
+  anuncia (EN-285, EN-286) responda bien, la respuesta DEBERÁ llevar la
+  cabecera `X-Live-Announces` con los tipos que esa escritura va a publicar
+  (`encounter`, y `agenda` para la ficha), expuesta al navegador por CORS; una
+  escritura que no anuncia —el borrador de la nota, el tamizaje, el VIH, una
+  ruta sin el decorador— y una lectura NO DEBERÁN llevarla.
+  > Es la respuesta a quien escribió, no el canal: el aviso sigue siendo
+  > `{ kind, siteId }` y nada más (AU-055). La cabecera dice «tu guardado
+  > avisará», sin sede ni identificador; las sedes se buscan después de
+  > responder (AU-058) y por eso no viajan aquí.
+- **EN-308** _(solo interfaz; enmienda EN-287; D-300, D-308)_ — CUANDO la
+  atención abierta en pantalla reciba una respuesta suya con
+  `X-Live-Announces: encounter` (EN-307), la pantalla NO DEBERÁ volver a
+  pedir por el PRIMER aviso `encounter` de su sede que llegue en los 3 s
+  siguientes: es el eco de lo que ya guardó y ya releyó. Cada guardado
+  propio descuenta UN aviso; los demás que lleguen en esos 3 s, y todos los
+  que lleguen después, DEBERÁN releerla como en EN-287, y `resync` o la
+  vuelta del canal tras un hueco SIEMPRE la releen.
+  > Uno por guardado y no «3 s de sordera» (D-300 lo proponía por tiempo):
+  > así el aviso de otro equipo que llega a la vez que el eco se lee igual.
+  > El borrador de la nota, que se guarda cada segundo y medio y no anuncia
+  > (EN-285), no descuenta nada: con un descuento por tiempo, mientras el
+  > médico escribe nunca le llegarían los signos de enfermería. El aviso se
+  > publica cuando la respuesta ya salió (EN-307), y aun así, si el eco llega
+  > antes que su respuesta, la pantalla lo empareja con ella: un aviso de la
+  > sede que ya releyó sin descuento en los 3 s anteriores cuenta como el eco
+  > de la respuesta que llega después, y esa respuesta no deja descuento. Lo
+  > que se pierde, a sabiendas: si un guardado propio no llega a publicar en
+  > la sede de la pantalla (la búsqueda de su sede falla, AU-058, o la ficha
+  > no está hoy en ninguna sede, EN-286) y otro equipo guarda en esos 3 s, ese
+  > aviso se toma por el eco y se ve al volver a la ventana o con el aviso
+  > siguiente. Los guardados que publican desde su servicio y no por la ruta
+  > —los signos, la firma— no llevan la cabecera: siguen releyendo su eco.
 
 ---
 
@@ -5434,6 +5484,69 @@ del sexo y del embarazo y no se clasifican en esta entrega.
   en pantalla, ESTANDAR-UI §10). SI el paciente tenía
   menos de 18 años en la fecha de esa toma o no se conoce, ENTONCES esa toma NO
   DEBERÁ marcarse (EN-301).
+
+## 38. La saturación según la altura de la sede y la presión baja (H24)
+
+Decisión del autor del 27-10-2026 (D-308, sobre D-305 §2 y §4). Cada sede
+guarda su altitud (OR-058); el corte de 2 500 m y los cortes de saturación
+de altura salen de las fuentes de abajo, no de un valor razonable.
+
+**Fuentes de los cortes de altura.**
+
+- **Adultos sanos en Quito (2 850 m):** 66 voluntarios de 25 a 50 años,
+  SpO2 media 94,4 ± 2,3 %, mediana 95 %, intervalo del 95 % de 89,8 a 98,0 %
+  (Vélez-Páez JL, Castro-Bustamante C, Avellanas-Chavala ML. *Gasometry and
+  altitude: investigation of normal ranges in Quito, Ecuador (2,850 m above sea
+  level)*. Med Intensiva 2025;49(6):502140,
+  <https://www.medintensiva.org/en-gasometry-altitude-investigation-normal-ranges-articulo-S2173572725000153>).
+  Por debajo de 90 % queda fuera de lo esperable en un adulto sano de Quito.
+- **Dónde empieza a contar la altura:** el percentil 2,5 de la SpO2 de niños
+  sanos es 90 % hacia los 2 500 m y 85 % hacia los 3 200 m (Subhi R, Smith K,
+  Duke T. *When should oxygen be given to children at high altitude? A
+  systematic review to define altitude-specific hypoxaemia*. Arch Dis Child
+  2009;94:6–10, doi:10.1136/adc.2008.138362); la OMS usa también 2 500 m para
+  bajar el umbral de oxígeno en niños (*Oxygen therapy for children*, 2016); y
+  en 6 289 personas sanas de 1 a 80 años en 15 lugares de los Andes peruanos la
+  SpO2 cae sobre todo por encima de 2 500 m (Rojas-Camayo J et al. *Reference
+  values for oxygen saturation from sea level to the highest human habitation
+  in the Andes in acclimatised persons*. Thorax 2018;73:776–778,
+  doi:10.1136/thoraxjnl-2017-210598). **Subhi y la OMS son de niños**: en
+  adultos el corte de 2 500 m es una extrapolación que apoyan Rojas-Camayo
+  (que incluye adultos) y Vélez-Páez (adultos de Quito). La OMS no da un
+  percentil: baja el umbral de oxígeno a 87 % por encima de 2 500 m.
+- **El rojo por debajo de 85 %:** el valor que dio el autor (D-308), que
+  coincide con el percentil 2,5 pediátrico a unos 3 200 m (Subhi 2009); no
+  hay fuente de adultos para él.
+
+No se halló una escala de alerta temprana validada para adultos en altura
+(NEWS2 adaptada); los cortes son la decisión del autor con estas fuentes.
+Lo que no decide la fuente queda en D-309.
+
+- **EN-310** _(enmienda EN-300)_ — CUANDO se clasifique la saturación de
+  oxígeno de un adulto en una atención cuya sede tiene altitud de 2 500 m o
+  más, el sistema DEBERÁ mostrar «Saturación baja» en ámbar de 85 a 89 %,
+  «Hipoxemia» en rojo por debajo de 85 %, y ninguna etiqueta desde 90 %; con
+  la sede por debajo de 2 500 m, sin altitud registrada, o con la atención
+  fuera de la sede (`careSetting` `EXTRAMURAL`: domicilio, comunidad,
+  escuela…, donde la altitud de la sede no es la del paciente), DEBERÁ usar
+  los de NEWS2 (EN-300: ámbar 92–93 %, rojo ≤ 91 %), que marcan más y no
+  menos (D-309 §3 y §7). La nota a la vista (EN-302) DEBERÁ decir con qué
+  cortes se clasificó y por qué: los de altura con la altitud de la sede, los
+  de nivel del mar, o los de nivel del mar porque la sede no tiene altitud o
+  porque la atención fue fuera de la sede. Las marcas de la evolución (EN-304)
+  DEBERÁN usar los mismos cortes, cada toma con la altitud de la sede de su
+  atención y su lugar.
+- **EN-311** _(enmienda EN-300 y EN-304)_ — CUANDO la sistólica de un adulto
+  sea de 81 a 90 mmHg, el sistema DEBERÁ mostrar «Presión baja» en ámbar; solo
+  con 80 o menos, «Hipotensión» en rojo, en la tarjeta de signos y en la marca
+  de la evolución. Una diastólica alta en la misma toma DEBERÁ seguir
+  clasificándose por ESH 2023 cuando la sistólica no esté baja.
+- **EN-312** — La atención (`GET /encounters/:id`) y cada toma de la
+  evolución de signos DEBERÁN exponer `siteAltitudeMeters`, la altitud que
+  tiene hoy la sede de esa atención, o `null` si la sede no la tiene, y cada
+  toma su `careSetting`: una sede no cambia de sitio, y corregir su altitud
+  corrige también cómo se leen sus tomas pasadas (D-309 §8 pregunta si
+  congelarla).
 
 ## Códigos de error nuevos
 
@@ -5831,7 +5944,11 @@ prueba o el CI falla**.
 | EN-157, EN-158 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna |
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
+| EN-307 | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye |
+| EN-308 | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener) |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
+| EN-310, EN-311 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud y fuera de la sede = nivel del mar; sistólica 80/81 y 90/91; la nota de la sistólica baja sin ESH) + `VitalsCard` (nota con la altitud) + `evolution.spec.ts` (cada toma con su sede y su lugar) |
+| EN-312 | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella |
 | EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito

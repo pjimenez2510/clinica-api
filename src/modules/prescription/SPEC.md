@@ -176,7 +176,8 @@ emitirla, y comprobar que una tercera línea después de emitir se rechaza.
 **Cubre:** PR-001 a PR-011, PR-080, PR-081, PR-090 a PR-094, y **PR-100 a
 PR-109**: el borrador que se reescribe, la línea escrita con catálogos, la
 dosis única sin duración, la vía sin preseleccionar, el borrador que se
-descarta de un clic y se recupera con «Deshacer», la anulación con su registro
+descarta sin motivo —con confirmación desde PR-129— y se recupera con
+«Deshacer», la anulación con su registro
 del art. 70 y el «Corregir» de la receta emitida.
 **Solo interfaz:** PR-106.
 **Solo servidor:** PR-001, PR-004, PR-081, PR-090 a PR-093. Son la atención en el alcance de quien compone, el prescriptor que sale de la sesión y nunca de la petición, el permiso declarado en cada
@@ -290,7 +291,8 @@ corrige en un clic.
 **Prueba independiente:** con «Amlodipino 5 mg» oído, la propuesta ofrece «Usar
 Amlodipina 5 mg» y la línea llega al borrador; elegir «Uso continuo (crónico)»
 en la duración, «Emitir receta» y leerla emitida.
-**Cubre:** PR-127, PR-128. **Solo interfaz:** PR-127, PR-128.
+**Cubre:** PR-127, PR-128, y PR-129: «Descartar borrador» se confirma
+(D-304 §2, D-308). **Solo interfaz:** PR-127 a PR-129.
 
 ### Fuera de las cinco
 
@@ -492,7 +494,8 @@ sistemas propios y ninguna es obligación de una clínica sin farmacia.
   > preguntar: la restricción pasa a ser
   > `prescription_discard_states_who_and_when`
   > (`20261005060000_prescription_discard_reason_optional`) y la pantalla
-  > descarta de un clic con «Deshacer» (PR-107). Ningún motivo ya guardado se
+  > descarta sin motivo y con «Deshacer» (PR-107; con confirmación desde
+  > PR-129). Ningún motivo ya guardado se
   > borra. Lo que sigue de esta nota explica el estado y por qué es otro acto
   > que anular; lo que dice del motivo obligatorio queda como historia.
 
@@ -1221,11 +1224,12 @@ admite una lista sale de una lista._
   > por defecto que nadie cambia, el mismo argumento de PR-103. **Solo
   > interfaz:** el servidor ya exige la vía (PR-101).
 
-## 9. Descartar sin preguntar, y deshacer (D-126)
+## 9. Descartar sin motivo, y deshacer (D-126; confirmación desde D-308)
 
 _Revisión de usabilidad del autor del 04-10-2026: «¿es necesario pedir tantas
-cosas para hacer algo?». Lo que no ha salido de la consulta se quita de un clic,
-y el error se arregla con «Deshacer», no con un diálogo antes._
+cosas para hacer algo?». Lo que no ha salido de la consulta se quita sin
+motivo, y el error se arregla con «Deshacer». Desde D-308 (27-10-2026) la
+pantalla pide además una confirmación antes (PR-129); el servidor no cambia._
 
 - **PR-107** — CUANDO el prescriptor descarte una receta en `DRAFT`, el sistema
   NO DEBERÁ exigir motivo ni confirmación; SI quien la descarta **no es su
@@ -1245,6 +1249,9 @@ y el error se arregla con «Deshacer», no con un diálogo antes._
   > quién y cuándo en todo `DISCARDED`; `prescription_discard_only_from_draft`
   > impide un `DRAFT` que arrastre el instante del descarte, así que volver
   > obliga a limpiarlo. Se prueba contra la base, con control positivo.
+  >
+  > **La confirmación, en la pantalla desde PR-129 (D-308):** el servidor
+  > sigue sin pedirla; «Descartar borrador» la pide antes de llamar.
   >
   > **Por qué se limpian las columnas y no se guardan:** un borrador que dice
   > que se descartó diría dos cosas a la vez. Lo ocurrido queda en
@@ -1564,6 +1571,20 @@ dispensar (para 30 o 90 días, por ejemplo)._
   no parezca un botón.
   > **Solo interfaz:** «Usar» es la confirmación de opción de AS-491.
 
+- **PR-129** _(solo interfaz; enmienda PR-107 en la pantalla; D-304 §2,
+  D-308)_ — CUANDO el prescriptor pulse «Descartar borrador» de una receta en
+  `DRAFT` —en el pie de su editor o en el menú de su fila—, la pantalla
+  DEBERÁ pedir confirmación en un diálogo de alerta que diga la consecuencia
+  —«Los medicamentos de este borrador no se emiten.»—, con el foco en
+  «Cancelar» al abrirse, y descartarla sólo al confirmar; descartada, DEBERÁ
+  seguir ofreciendo «Deshacer» (PR-107). «Cancelar», Esc o un clic fuera NO
+  DEBERÁN descartarla.
+  > Deja sin efecto D-126 en este punto (D-308): antes un borrador guardado
+  > se descartaba de un clic. El servidor no cambia: PR-107 sigue sin pedir
+  > motivo, y la confirmación es de la pantalla. Quitar con ✕ la única línea
+  > que puso una propuesta (AS-511) no es «Descartar borrador»: deshace la
+  > propuesta y sigue con «Deshacer», sin diálogo.
+
 > **Fuera de esta regla, y no decidido:** un tope de cantidad por
 > medicamento o por tipo de receta (los psicotrópicos y estupefacientes,
 > cuya receta no emite este sistema: §5). La cantidad la escribe el médico
@@ -1739,6 +1760,7 @@ prueba o el CI falla**.
 | PR-105 | Unitaria del contenido y del DTO: con `SINGLE_DOSE` sin duración se emite y con duración se rechaza; con otra frecuencia sin duración se rechaza. HTTP: el documento emitido no dice «durante» ni «por N día» |
 | PR-123, PR-124 | **Integración contra PostgreSQL real, atacando la base directamente**: `prescription_item_continuous_use_without_days` rechaza uso continuo con días y `prescription_item_continuous_use_not_single_dose` con «Dosis única», con control positivo (la línea de uso continuo sin días se inserta). Unitaria del DTO (las tres combinaciones) y del contenido (se emite sin días; sin cantidad se nombra `quantity`). HTTP: componer y emitir una de uso continuo |
 | PR-125 | Unitaria del documento, del PDF (`documents`) y de la hoja: «de uso continuo», ni «durante» ni «por N día». HTTP: el documento emitido expone `continuousUse` |
+| PR-129 | Componente en la web: «Descartar borrador» del pie con un borrador guardado y el del menú de la fila abren la confirmación con el foco en «Cancelar»; cancelar no llama a la API; confirmar descarta y ofrece «Deshacer». Recorridos F-05 que descartan, ajustados con el paso de confirmar |
 | PR-126 | Interfaz: marcar «Uso continuo» vacía y oculta los días y rotula «Cantidad a dispensar»; «Dosis única» la desmarca; el borrador reabre con la marca |
 | PR-106 | Interfaz: la línea nueva arranca sin vía y emitir sin elegirla se señala en el campo |
 | PR-110 | **Integración contra PostgreSQL real**: la base admite la línea sin concepto marcada y sin justificación y rechaza la que no lleva la marca, con control positivo; una línea anterior a la marca, con justificación, se lee marcada. HTTP: sin concepto y con una presentación no declarada se compone 201 con `offFormulary: true`; la declarada, `false`. Unitaria del DTO, del contenido, del documento y del papel (DOC-072) |

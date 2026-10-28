@@ -794,7 +794,11 @@ describe('la configuración por HTTP', () => {
       const created = await request(app.getHttpServer())
         .post('/api/v1/organization/sites')
         .set('Authorization', `Bearer ${token}`)
-        .send({ mspUnicode: 'CFG-ORG-1', name: 'Sede creada por pantalla' })
+        .send({
+          mspUnicode: 'CFG-ORG-1',
+          name: 'Sede creada por pantalla',
+          altitudeMeters: 2850, // OR-058
+        })
         .expect(201);
 
       const siteId = (created.body as { id: string }).id;
