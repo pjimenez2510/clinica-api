@@ -601,4 +601,56 @@ describe('AS-535 a presentation replaced by another of the same principle', () =
     expect(medicines.get('100 mcg')).toMatchObject({ status: 'ACTIVE', supersededBy: null }); // prettier-ignore
     expect(medicines.get('50 mcg')).toMatchObject({ status: 'NO_DURATION', supersededBy: null }); // prettier-ignore
   });
+
+  it('AS-535 a short course of the same principle does not replace a chronic one', () => {
+    // Prednisone 5 mg of continuous use not renewed; 20 mg for five days, active.
+    const medicines = byConcentration(
+      medicationsOf(
+        [
+          levo(-280, '100 mcg'),
+          levo(-1, '112 mcg', { continuousUse: false, durationDays: 5 }),
+        ],
+        TODAY,
+      ),
+    );
+    expect(medicines.get('112 mcg')?.status).toBe('ACTIVE');
+    expect(medicines.get('100 mcg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
+  });
+
+  it('AS-535 another form or route of the same concept does not replace it', () => {
+    // Sublingual rescue against a patch; oral against intravenous.
+    for (const other of [{ dosageFormCode: 'PATCH' }, { routeCode: 'IV' }]) {
+      const medicines = byConcentration(
+        medicationsOf(
+          [levo(-280, '100 mcg'), levo(-30, '112 mcg', other)],
+          TODAY,
+        ),
+      );
+      expect(medicines.get('100 mcg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
+    }
+  });
+
+  it('AS-535 a receta issued at the same instant as its last one does not replace it', () => {
+    const last = levo(-280, '100 mcg');
+    const sameInstant = { ...levo(-280, '112 mcg'), issuedAt: last.issuedAt };
+    // Kept active by a later receta of its own, written after the instant.
+    const medicines = byConcentration(
+      medicationsOf([last, sameInstant, levo(-30, '112 mcg')], TODAY),
+    );
+    expect(medicines.get('100 mcg')?.supersededBy?.on).toBe(day(-30));
+  });
+
+  it('AS-535 of two active replacements, the one written first', () => {
+    const first = levo(-150, '112 mcg');
+    const medicines = byConcentration(
+      medicationsOf(
+        [levo(-280, '100 mcg'), levo(-100, '125 mcg'), first],
+        TODAY,
+      ),
+    );
+    expect(medicines.get('100 mcg')?.supersededBy).toEqual({
+      key: medicines.get('112 mcg')!.key,
+      on: clinicalDateOf(first.issuedAt),
+    });
+  });
 });

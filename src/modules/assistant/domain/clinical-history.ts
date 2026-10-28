@@ -315,11 +315,15 @@ export function medicationsOf(
 }
 
 /**
- * AS-535, D-297 §1, D-309 §4. Only what would be «not renewed», and only by an
- * ACTIVE presentation of the same CNMB concept with a receta issued after its
- * last one: two active at once may be a tapering, a name typed by hand does
- * not say it is the same principle, and another principle (enalapril →
- * losartán) is not a dose change (D-297 §2). Of several, the earliest.
+ * AS-535, D-297 §1, D-309 §4 and §6. Only what would be «not renewed», and only
+ * by an ACTIVE presentation OF CONTINUOUS USE of the same CNMB concept, FORM AND
+ * ROUTE, with a receta issued after its last one: a five-day course of 20 mg
+ * does not end a chronic 5 mg; a sublingual rescue is not replaced by a patch
+ * of the same ATC code, nor oral by intravenous (the CNMB has one concept per
+ * ATC code, AS-203); two active at once may be a tapering; a name typed by
+ * hand does not say it is the same principle; and another principle
+ * (enalapril → losartán) is not a dose change (D-297 §2). Of several, the
+ * earliest.
  */
 function replacementOf(
   medicine: Medication,
@@ -327,18 +331,25 @@ function replacementOf(
   groups: ReadonlyMap<string, readonly PrescribedLine[]>,
 ): Medication['supersededBy'] {
   if (medicine.status !== 'NOT_RENEWED') return null;
-  const conceptId = groups.get(medicine.key)![0]!.conceptId;
+  const own = groups.get(medicine.key)!;
+  const { conceptId } = own[0]!;
   if (conceptId === null) return null;
-  const lastIssuedAt = groups.get(medicine.key)!.at(-1)!.issuedAt.getTime();
+  const lastIssuedAt = own.at(-1)!.issuedAt.getTime();
+  const sameDrugOf = (line: PrescribedLine): string =>
+    [line.conceptId, line.dosageFormCode, line.routeCode]
+      .map(normalised)
+      .join('|');
+  const sameDrug = sameDrugOf(own[0]!);
 
   let found: { key: string; issuedAt: Date } | null = null;
   for (const other of medicines) {
-    if (other.key === medicine.key || other.status !== 'ACTIVE') continue;
+    if (other.key === medicine.key) continue;
+    if (other.status !== 'ACTIVE' || !other.continuousUse) continue;
     const later = groups
       .get(other.key)!
       .find(
         (line) =>
-          line.conceptId === conceptId &&
+          sameDrugOf(line) === sameDrug &&
           line.issuedAt.getTime() > lastIssuedAt,
       );
     if (later && (!found || later.issuedAt < found.issuedAt)) {

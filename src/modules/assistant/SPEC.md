@@ -4987,15 +4987,19 @@ la cantidad a dispensar la escribe siempre el médico._
 
 - **AS-535** _(enmienda AS-508; D-308 sobre D-297 §1)_ — CUANDO un
   medicamento quedaría `NOT_RENEWED` (AS-508) y otra presentación con su
-  mismo `conceptId` del CNMB está `ACTIVE` con una receta emitida después de
-  la última suya, el servidor DEBERÁ darlo `ENDED` con `supersededBy`: la
+  mismo `conceptId` del CNMB, su misma forma y su misma vía, de uso continuo,
+  está `ACTIVE` con una receta emitida después de la última suya, el servidor
+  DEBERÁ darlo `ENDED` con `supersededBy`: la
   `key` de esa presentación activa y `on`, el día de su primera receta
   posterior a la última de la sustituida; Historia → Medicamentos DEBERÁ
   mostrarlo en «Terminados» con «sustituido por» el nombre y la
   concentración de la activa y esa fecha. NO DEBERÁ sustituir entre
   principios distintos (D-297 §2), ni sin `conceptId`, ni a una presentación
   `ACTIVE` o `NO_DURATION`, ni por una activa cuya última receta no es
-  posterior (D-309 §4); `supersededBy` es `null` en todos los demás.
+  posterior (D-309 §4), ni por una tanda con días (20 mg por cinco días no
+  termina 5 mg crónicos), ni entre formas o vías distintas del mismo código
+  ATC (rescate sublingual y parche, oral e intravenosa; D-309 §6);
+  `supersededBy` es `null` en todos los demás.
 
   > Levotiroxina 100 mcg de uso continuo el 10/01/2026 y 112 mcg de uso
   > continuo el 12/05/2026: hoy, 27/10/2026, la de 100 mcg está en
