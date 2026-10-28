@@ -9,8 +9,9 @@
 -- «Viene referido» en la llegada (D-306 §4, D-307 §8; feat/llegada-referido-inicio):
 --   1. AG-201. La referencia de una llegada: el establecimiento de origen,
 --      la fecha y el motivo opcionales, con quién y cuándo la registró.
---   2. AG-202. La hoja de referencia, en la base (D-A-015) y sólo inserción
---      como las imágenes de los documentos (DOC-058).
+--   2. AG-202. La hoja de referencia, en la base (D-A-015).
+--   Las dos tablas son sólo inserción, como las imágenes de los documentos
+--   (DOC-058): ni UPDATE, ni DELETE, ni TRUNCATE.
 --
 -- `agenda_entry.coverage_check_skipped_reason` NO se toca (AG-191): la llegada
 -- ya no lo admite, pero lo ya guardado se queda.
@@ -57,7 +58,36 @@ CREATE TABLE "arrival_referral" (
 );
 
 COMMENT ON TABLE "arrival_referral" IS
-  'AG-201 (D-306 §4, D-307 §8): el paciente viene referido de otro establecimiento; origen, fecha y motivo opcionales, con quien y cuando lo registro. Una por cita.';
+  'AG-201 (D-306 §4, D-307 §8): el paciente viene referido de otro establecimiento; origen, fecha y motivo opcionales, con quien y cuando lo registro. Una por cita. Solo insercion.';
+
+-- AG-201. Insert-only, like its sheet (and DOC-058). What the counter wrote
+-- with the arrival is what the chart shows: an origin or a reason rewritten
+-- in place would change what the referral says with nobody recording who,
+-- and a deleted referral would leave its sheets orphaned of their meaning.
+-- Correcting or withdrawing a referral is a decision of its own (no route
+-- does it), not an UPDATE nobody sees.
+CREATE OR REPLACE FUNCTION arrival_referral_insert_only()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION
+    'arrival_referral is insert-only: operation % is forbidden', TG_OP
+    USING ERRCODE = 'insufficient_privilege',
+          HINT = 'The referral is recorded with the arrival (AG-201) and '
+                 'stays as it was recorded.';
+END;
+$$;
+
+CREATE TRIGGER "trg_arrival_referral_immutable"
+  BEFORE UPDATE OR DELETE ON "arrival_referral"
+  FOR EACH ROW
+  EXECUTE FUNCTION arrival_referral_insert_only();
+
+CREATE TRIGGER "trg_arrival_referral_no_truncate"
+  BEFORE TRUNCATE ON "arrival_referral"
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION arrival_referral_insert_only();
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 2. AG-202. The referral sheet

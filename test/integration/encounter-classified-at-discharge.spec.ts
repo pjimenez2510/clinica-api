@@ -262,6 +262,151 @@ describe('EN-313 la atención se abre sin clasificar y el alta la exige', () => 
     ).rejects.toThrow(/record_version_change_is_stamped/);
   });
 
+  it('EN-313 el primer relleno sin sello sólo vale en una atención viva: en una interrumpida es una corrección', async () => {
+    const prisma = db();
+    const live = await anUnclassifiedAttention(prisma);
+    const { encounter, practitioner } = await anUnclassifiedAttention(prisma);
+    const at = new Date();
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        status: 'DISCONTINUED',
+        endedAt: at,
+        discontinuedReason: 'Urgencia en otra sala',
+        discontinuedOrigin: 'ESTABLISHMENT',
+        discontinuedById: practitioner.userId,
+        discontinuedAt: at,
+      },
+    });
+
+    // Positive control: on the OPEN attention the same unstamped fill passes.
+    await prisma.encounter.update({
+      where: { id: live.encounter.id },
+      data: { visitSequence: 'FIRST_TIME' },
+    });
+
+    await expect(
+      prisma.encounter.update({
+        where: { id: encounter.id },
+        data: { visitSequence: 'FIRST_TIME' },
+      }),
+    ).rejects.toThrow(/record_version_change_is_stamped/);
+
+    // And stamped, it is a correction like any other: it passes and versions.
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        visitSequence: 'FIRST_TIME',
+        correctedById: practitioner.userId,
+        correctedAt: new Date(),
+      },
+    });
+    expect(
+      await prisma.recordVersion.count({
+        where: { resourceType: 'encounter', resourceId: encounter.id },
+      }),
+    ).toBe(1);
+  });
+
+  it('EN-313 vaciar un valor ya dicho en una atención abierta exige sello, y deja versión', async () => {
+    const prisma = db();
+    const { encounter, practitioner } = await anUnclassifiedAttention(prisma);
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' },
+    });
+
+    await expect(
+      prisma.encounter.update({
+        where: { id: encounter.id },
+        data: { careModality: null },
+      }),
+    ).rejects.toThrow(/record_version_change_is_stamped/);
+
+    // Positive control: the same emptying, stamped, passes and is versioned.
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        careModality: null,
+        correctedById: practitioner.userId,
+        correctedAt: new Date(),
+      },
+    });
+    const row = await prisma.encounter.findUniqueOrThrow({
+      where: { id: encounter.id },
+      select: { careModality: true, visitSequence: true },
+    });
+    expect(row).toEqual({ careModality: null, visitSequence: 'FIRST_TIME' });
+    expect(
+      await prisma.recordVersion.count({
+        where: { resourceType: 'encounter', resourceId: encounter.id },
+      }),
+    ).toBe(1);
+  });
+
+  it('EN-313 encounter_reported_is_classified: una atención sin clasificar no se reporta; clasificada, sí', async () => {
+    const prisma = db();
+    const { encounter } = await anUnclassifiedAttention(prisma);
+
+    await expect(
+      prisma.encounter.update({
+        where: { id: encounter.id },
+        data: { reportedAt: new Date() },
+      }),
+    ).rejects.toThrow(/encounter_reported_is_classified/);
+    await expect(
+      prisma.encounter.update({
+        where: { id: encounter.id },
+        data: { visitSequence: 'FIRST_TIME', reportedAt: new Date() },
+      }),
+    ).rejects.toThrow(/encounter_reported_is_classified/);
+
+    // Positive control: with both, the same report is admitted.
+    const reported = await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        visitSequence: 'FIRST_TIME',
+        careModality: 'MORBIDITY',
+        reportedAt: new Date(),
+      },
+    });
+    expect(reported.reportedAt).not.toBeNull();
+  });
+
+  it('EN-313 EN-215 trg_encounter_coding_correction_admits conserva su condición: la reportada no admite cambio, ni con sello', async () => {
+    const prisma = db();
+    const { encounter, practitioner } = await anUnclassifiedAttention(prisma);
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' },
+    });
+
+    // Positive control: before the report, a stamped change is admitted.
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        visitSequence: 'SUBSEQUENT',
+        correctedById: practitioner.userId,
+        correctedAt: new Date(),
+      },
+    });
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: { reportedAt: new Date() },
+    });
+
+    await expect(
+      prisma.encounter.update({
+        where: { id: encounter.id },
+        data: {
+          visitSequence: 'FIRST_TIME',
+          correctedById: practitioner.userId,
+          correctedAt: new Date(Date.now() + 1000),
+        },
+      }),
+    ).rejects.toThrow(/encounter_reported/);
+  });
+
   it('EN-313 EN-215 la corrección de la codificación las fija antes de firmar sin sello; cambiar lo fijado deja sello y versión', async () => {
     const prisma = db();
     const { site, encounter, practitioner } =

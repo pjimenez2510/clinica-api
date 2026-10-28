@@ -111,6 +111,52 @@ describe('la referencia de la llegada en la base (E15)', () => {
       ).rejects.toThrow(/arrival_referral_one_per_entry|agenda_entry_id/);
     });
 
+    it('AG-201 la referencia es sólo inserción: ni se reescribe, ni se borra, ni se vacía la tabla', async () => {
+      const prisma = db();
+      const { entry, user, now } = await arrivedEntry(prisma);
+      const second = await arrivedEntry(prisma);
+
+      // Control positivo: insertar entra, también en otra cita.
+      const stored = await prisma.arrivalReferral.create({
+        data: {
+          agendaEntryId: entry.id,
+          origin: 'Centro de Salud Tipo C',
+          reason: 'Valoración por cardiología',
+          recordedById: user.id,
+          recordedAt: now,
+        },
+      });
+      await expect(
+        prisma.arrivalReferral.create({
+          data: {
+            agendaEntryId: second.entry.id,
+            origin: 'Hospital del IESS',
+            recordedById: second.user.id,
+            recordedAt: second.now,
+          },
+        }),
+      ).resolves.toBeDefined();
+
+      await expect(
+        prisma.arrivalReferral.update({
+          where: { id: stored.id },
+          data: { origin: 'Otro establecimiento' },
+        }),
+      ).rejects.toThrow(/arrival_referral is insert-only/);
+      await expect(
+        prisma.arrivalReferral.delete({ where: { id: stored.id } }),
+      ).rejects.toThrow(/arrival_referral is insert-only/);
+      await expect(
+        prisma.$executeRawUnsafe('TRUNCATE TABLE arrival_referral CASCADE'),
+      ).rejects.toThrow(/insert-only/);
+
+      const row = await prisma.arrivalReferral.findUniqueOrThrow({
+        where: { id: stored.id },
+      });
+      expect(row.origin).toBe('Centro de Salud Tipo C');
+      expect(await prisma.arrivalReferral.count()).toBe(2);
+    });
+
     it('AG-201 rechaza el origen en blanco y el motivo en blanco', async () => {
       const prisma = db();
       const { entry, user, now } = await arrivedEntry(prisma);
