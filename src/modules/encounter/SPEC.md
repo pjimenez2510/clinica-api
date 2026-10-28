@@ -687,6 +687,19 @@ en rojo; con un menor de 18 años, ninguna etiqueta.
 **Cubre:** EN-300 a EN-302. **Solo interfaz:** EN-300 a EN-302 (leen la toma y
 la edad que ya llegan; no hay ruta ni columna nueva).
 
+### H23 — El IMC al escribir y las tomas marcadas en la evolución _(P2, 27-10-2026)_
+
+Evaluación del autor del 27-10-2026: el IMC aparecía solo después de guardar, y
+la gráfica de tensión dibujaba un 146/89 igual que un 120/80.
+`planes/fix-atencion-ux-ajustes.md`. **Prueba independiente:** como
+enfermería, escribir peso 80 y talla 165 en la toma de un adulto: «29.38 ·
+Sobrepeso» antes de guardar; como médico, abrir Evolución de un adulto con una
+toma de 146/89: la sistólica marcada en ámbar con «Hipertensión grado 1» en su
+globo y la leyenda bajo la gráfica.
+
+**Cubre:** EN-303, EN-304. **Solo interfaz:** EN-303, EN-304 (leen lo que se
+teclea y la serie que ya llega; el IMC guardado sigue siendo el del disparador).
+
 ### Fuera de las nueve
 
 **EN-148 a EN-150** —el triaje— tampoco pertenecen a ninguna entrega, y por otro
@@ -5360,6 +5373,18 @@ del sexo y del embarazo y no se clasifican en esta entrega.
   también su gravedad —la roja no repite las palabras de la ámbar del mismo
   signo—, y como clasificación de la medida, no como diagnóstico, dicho a la
   vista; NO DEBERÁ impedir ni alterar el guardado de la toma.
+- **EN-303** — MIENTRAS se escriben el peso y la talla de la toma de signos, el
+  sistema DEBERÁ mostrar el IMC que resultará de guardarlos, calculado como el
+  disparador de EN-061 (peso / talla² redondeado a dos decimales), con la
+  categoría de EN-300 a EN-302. Es una vista previa: lo que se guarda y se lee
+  después es el IMC de la base, y NO DEBERÁ enviarse en la petición.
+- **EN-304** — CUANDO se muestre la evolución de un signo que D-305 clasifica,
+  el sistema DEBERÁ marcar cada toma fuera de lo habitual con un triángulo ámbar
+  y cada toma crítica con uno rojo —en la tensión, cada valor por separado—,
+  decir la categoría en palabras en el globo de la toma, y poner bajo la gráfica
+  una leyenda con lo que significa cada marca y su fuente. SI el paciente tenía
+  menos de 18 años en la fecha de esa toma o no se conoce, ENTONCES esa toma NO
+  DEBERÁ marcarse (EN-301).
 
 ## Códigos de error nuevos
 
