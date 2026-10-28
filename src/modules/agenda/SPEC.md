@@ -2434,9 +2434,10 @@ decide un agente, en D-307.
 - **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
   color ni ningún dato que lo deduzca, salvo el orden.
 - **AG-204** — El sistema DEBERÁ admitir el registro de una llegada —con cita,
-  sin cita y en emergencia— a quien tenga `agenda:arrival` o `agenda:write`
-  en la sede, y `agenda:arrival` NO DEBERÁ permitir reservar, mover, anular ni
-  ninguna otra transición de la cita.
+  sin cita y en emergencia— y la corrección de su calificación de emergencia
+  (AG-132) a quien tenga `agenda:arrival` o `agenda:write` en la sede, y
+  `agenda:arrival` NO DEBERÁ permitir reservar, mover, anular ni ninguna otra
+  transición de la cita.
   > D-312 §3 (aceptada el 28-10-2026). Enfermería registra a quien llega —de
   > noche, sin recepción, alguien tiene que hacer la calificación del art. 10—
   > sin ganar `agenda:write`, que deja anular citas. La llegada con cita va por
@@ -3394,7 +3395,7 @@ aún no está validado.
 | `PUT`    | `/agenda/board-views/{roleId}`                                  | `user:manage`    | `global`        | AG-138                           |
 | `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}`                      | `agenda:write`   | `param:siteId`  | AG-050 a AG-052, AG-115, AG-162, AG-168 |
 | `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/no-show/undo`         | `agenda:write`   | `param:siteId`  | AG-163                           |
-| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}/emergency`            | `agenda:write`   | `param:siteId`  | AG-132, AG-174                   |
+| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}/emergency`            | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-132, AG-174, AG-204 |
 | `GET`    | `/agenda/emergency-alerts/mine`                                 | `agenda:read`    | `query`         | AG-129, AG-175                   |
 | `POST`   | `/agenda/emergency-alerts/{alertId}/acknowledgement`            | `agenda:read`    | `query`         | AG-175                           |
 | `PATCH`  | `/agenda/sites/{siteId}/blocks/{entryId}`                       | `agenda:write`   | `param:siteId`  | AG-164                           |

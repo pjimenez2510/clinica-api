@@ -635,10 +635,12 @@ export class AgendaController {
 
   /**
    * AG-132, D-128.4. Corrects the emergency call of the arrival, with
-   * version. The permission of the arrival (AG-130), and no other.
+   * version. The permission of the arrival (AG-130), and no other — which
+   * since AG-204 is `agenda:arrival` too: nursing at night corrects to «sí»
+   * the patient it registered, and that raises the notice (AG-129).
    */
   @Patch('entries/:entryId/emergency')
-  @RequirePermission('agenda:write', 'param:siteId')
+  @RequirePermission(ARRIVAL_PERMISSIONS, 'param:siteId')
   @ApiOperation({ summary: 'Corregir la calificación de emergencia' })
   @ApiOkResponse({ type: AgendaEntryDto })
   async correctEmergency(

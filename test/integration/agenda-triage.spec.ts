@@ -338,6 +338,106 @@ describe('la sala de espera con prioridad (E14)', () => {
       ).expect(403);
     });
 
+    async function bookedAt(startsAt: Date) {
+      const patient = await createPatient(prisma);
+      return prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId,
+          practitionerId,
+          patientId: patient.id,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 20 * 60_000),
+          bookingChannel: 'PHONE',
+        },
+      });
+    }
+
+    it('AG-204 sin agenda:arrival ni agenda:write no se registra ninguna llegada (caja)', async () => {
+      const cashierToken = await signIn('CAJA', 'caja@clinica.ec');
+      const booked = await bookedAt(new Date());
+      const patient = await createPatient(prisma);
+
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        cashierToken,
+        {
+          emergency: false,
+        },
+      ).expect(403);
+      await post(`/agenda/sites/${siteId}/walk-ins`, cashierToken, {
+        patientId: patient.id,
+        practitionerId,
+        emergency: false,
+      }).expect(403);
+      await get(
+        `/agenda/sites/${siteId}/walk-ins/on-duty`,
+        cashierToken,
+      ).expect(403);
+      // Control positivo: la misma cita, por la misma ruta, con enfermería.
+      await post(
+        `/agenda/sites/${siteId}/entries/${booked.id}/arrival`,
+        nurseToken,
+        {
+          emergency: false,
+        },
+      ).expect(200);
+    });
+
+    it('AG-204 enfermería no mueve una cita', async () => {
+      const booked = await bookedAt(new Date(Date.now() + 2 * 60 * 60_000));
+      await request(app.getHttpServer())
+        .patch(`/api/v1/agenda/sites/${siteId}/entries/${booked.id}`)
+        .set('Authorization', `Bearer ${nurseToken}`)
+        .send({ reason: 'Cambio' })
+        .expect(403);
+    });
+
+    it('AG-204 AG-130 AG-129 enfermería corrige a «sí» la emergencia que registró, y se avisa', async () => {
+      const entry = await walkIn();
+      expect(
+        await prisma.agendaEmergencyAlert.count({
+          where: { agendaEntryId: entry.id },
+        }),
+      ).toBe(0);
+
+      await request(app.getHttpServer())
+        .patch(`/api/v1/agenda/sites/${siteId}/entries/${entry.id}/emergency`)
+        .set('Authorization', `Bearer ${nurseToken}`)
+        .send({ emergency: true })
+        .expect(200);
+
+      const stored = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: entry.id },
+      });
+      expect(stored.emergencyFlaggedAt).not.toBeNull();
+      expect(
+        await prisma.agendaEmergencyAlert.count({
+          where: { agendaEntryId: entry.id },
+        }),
+      ).toBeGreaterThan(0);
+    });
+
+    it('AG-204 AG-173 la llegada en emergencia de otro día por la ruta propia la trae a hoy', async () => {
+      const tomorrow = await bookedAt(new Date(Date.now() + 24 * 60 * 60_000));
+
+      const arrived = await post(
+        `/agenda/sites/${siteId}/entries/${tomorrow.id}/arrival`,
+        nurseToken,
+        { emergency: true, triageLevel: 'RED' },
+      ).expect(200);
+      expect(arrived.body).toMatchObject({
+        status: 'CHECKED_IN',
+        triageLevel: 'RED',
+      });
+
+      const stored = await prisma.agendaEntry.findUniqueOrThrow({
+        where: { id: tomorrow.id },
+      });
+      expect(stored.emergencyMovedAt).not.toBeNull();
+      expect(clinicalDateOf(stored.startsAt)).toBe(clinicalDateOf(new Date()));
+    });
+
     it('AG-204 AG-128 la ruta de la llegada exige la calificación de emergencia', async () => {
       const patient = await createPatient(prisma);
       const now = new Date();

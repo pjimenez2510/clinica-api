@@ -276,7 +276,7 @@ export const PERMISSION_CATALOGUE = [
     code: 'agenda:arrival',
     resource: 'agenda',
     description:
-      'Registrar la llegada de un paciente, con cita o sin ella, y calificar la emergencia. No permite reservar, mover ni anular citas',
+      'Registrar la llegada de un paciente, con cita o sin ella, calificar la emergencia y corregirla, y dar su color de Manchester al llegar. No permite reservar, mover ni anular citas',
   },
   // AG-193 (D-306 §1, D-307 §3). The Manchester colour of a waiting
   // patient. Not `agenda:write`: nursing classifies and neither books nor
