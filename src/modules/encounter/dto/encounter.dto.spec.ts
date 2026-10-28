@@ -22,28 +22,17 @@ describe('abrir una atención', () => {
     const parsed = openEncounterSchema.safeParse(opening());
 
     expect(parsed.success).toBe(true);
-    expect(parsed.data?.visitSequence).toBeUndefined();
-    expect(parsed.data?.careModality).toBeUndefined();
+    expect(parsed.data).not.toHaveProperty('visitSequence');
+    expect(parsed.data).not.toHaveProperty('careModality');
   });
 
-  it('EN-313 si llegan, se aceptan y se guardan: un cliente que aún las manda no se rompe', () => {
+  it('EN-313 abrir no las admite: si un cliente aún las manda, se descartan y no llegan al servicio', () => {
     const parsed = openEncounterSchema.safeParse(
       opening({ visitSequence: 'SUBSEQUENT', careModality: 'PREVENTION' }),
     );
 
-    expect(parsed.data).toMatchObject({
-      visitSequence: 'SUBSEQUENT',
-      careModality: 'PREVENTION',
-    });
-  });
-
-  it('EN-313 un valor fuera de los dos admitidos sigue rechazándose', () => {
-    const parsed = openEncounterSchema.safeParse(
-      opening({ visitSequence: 'SECOND_TIME' }),
-    );
-
-    expect(parsed.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
-      'visitSequence',
-    ]);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).not.toHaveProperty('visitSequence');
+    expect(parsed.data).not.toHaveProperty('careModality');
   });
 });

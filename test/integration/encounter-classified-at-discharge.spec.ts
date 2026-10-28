@@ -522,6 +522,7 @@ describe('EN-313 la atención se abre sin clasificar y el alta la exige', () => 
 
     await signDischarging(prisma, draft, {
       visitSequence: 'SUBSEQUENT',
+      careModality: 'MORBIDITY',
       byUserId: draft.practitioner.userId,
     });
 

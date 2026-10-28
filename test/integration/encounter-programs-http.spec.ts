@@ -21,6 +21,12 @@ import { createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. «Primera vez o subsecuente» and «prevención o morbilidad» as the
+ * doctor confirms them: the attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * Blocks G, H and I through the HTTP door, with REAL SESSIONS of the seeded
  * roles (EN-090 to EN-093, EN-097, EN-249): `MEDICO` writes all three and
  * holds the second key; `ENFERMERIA` writes H and I (`vitals:write`) and not
@@ -210,10 +216,13 @@ describe('los bloques de programa por HTTP, con sesiones reales (EN-090 a EN-093
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: new Date(Date.now() - 3_600_000).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
-    return (response.body as { id: string }).id;
+    const id = (response.body as { id: string }).id;
+    // EN-313. Opened unclassified; these tests are about everything else,
+    // so the doctor's confirmation (EN-215) is stated here, straight in the
+    // table — a first classification of an open attention, unstamped.
+    await prisma.encounter.update({ where: { id: id }, data: CONFIRMED });
+    return id;
   }
 
   /** The clinical date of the attentions these tests open, and days from it. */

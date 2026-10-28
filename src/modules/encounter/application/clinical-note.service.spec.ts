@@ -135,6 +135,16 @@ const aNote = (
   ...overrides,
 });
 
+/**
+ * EN-313. What the doctor confirms in the body of the signature that
+ * discharges — always. The same values the attention below already says, so
+ * the tests that are not about the classification correct nothing.
+ */
+const CONFIRMED = {
+  visitSequence: 'FIRST_TIME',
+  careModality: 'MORBIDITY',
+} as const;
+
 const anEncounterRead = (
   overrides: Partial<SigningEncounterRead> = {},
 ): SigningEncounterRead => ({
@@ -143,8 +153,8 @@ const anEncounterRead = (
   practitionerId: PRACTITIONER,
   endedAt: null,
   dischargeCondition: null,
-  // EN-313. Classified, as every attention opened before EN-313 is: the
-  // tests that are not about the classification sign without stating it.
+  // EN-313. Classified, as `CONFIRMED`: the tests that are not about the
+  // classification confirm the same and correct nothing.
   visitSequence: 'FIRST_TIME',
   careModality: 'MORBIDITY',
   diagnosisCount: 1,
@@ -303,6 +313,8 @@ describe('los casos de uso de la nota clínica', () => {
   let audit: AccessAuditRecorder & { entries: AccessAuditEntry[] };
   let service: ClinicalNoteService;
   let heard: LiveEvent[];
+  /** BI-203. What `billing` was asked to reprice after a correction. */
+  let repriced: { encounterId: string; siteId: string; changedById: string }[];
   /** AS-140 to AS-143. What the assistant says it is doing, and the signatures it was told of. */
   let assistant: AssistantAtSigning & {
     now: AssistantActivity;
@@ -311,6 +323,7 @@ describe('los casos de uso de la nota clínica', () => {
 
   beforeEach(() => {
     heard = [];
+    repriced = [];
     assistant = {
       now: { listening: false, drafting: false },
       told: [],
@@ -358,6 +371,12 @@ describe('los casos de uso de la nota clínica', () => {
       logger,
       liveEvents,
       assistant,
+      {
+        repriceConsultation: (command) => {
+          repriced.push(command);
+          return Promise.resolve();
+        },
+      },
     );
   });
 
@@ -404,7 +423,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(NoteContentIncompleteError);
@@ -416,7 +435,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     const refusal = await service
       .sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       )
       .catch((error: unknown) => error);
@@ -432,7 +451,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     const refusal = await service
       .sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       )
       .catch((error: unknown) => error);
@@ -449,7 +468,7 @@ describe('los casos de uso de la nota clínica', () => {
     // Positive control: with the principal, the same note signs.
     notes.encounter = anEncounterRead();
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).resolves.toBeDefined();
   });
 
@@ -457,13 +476,13 @@ describe('los casos de uso de la nota clínica', () => {
     notes.encounter = anEncounterRead({ screeningAnswered: false });
 
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).rejects.toBeInstanceOf(ScreeningPendingError);
 
     // Positive control: answered — whatever the answer —, the same note signs.
     notes.encounter = anEncounterRead({ screeningAnswered: true });
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).resolves.toMatchObject({ status: 'SIGNED' });
   });
 
@@ -471,19 +490,19 @@ describe('los casos de uso de la nota clínica', () => {
     notes.encounter = anEncounterRead({ outgoingReferrals: 0 });
 
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'REFERRED' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'REFERRED', ...CONFIRMED }, requester), // prettier-ignore
     ).rejects.toBeInstanceOf(ReferralRequiredOnDischargeError);
 
     // Another outcome needs none.
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).resolves.toMatchObject({ status: 'SIGNED' });
 
     // Positive control: with a referral standing, «Referido» signs.
     notes.stored = aNote();
     notes.encounter = anEncounterRead({ outgoingReferrals: 1 });
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'REFERRED' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'REFERRED', ...CONFIRMED }, requester), // prettier-ignore
     ).resolves.toMatchObject({ status: 'SIGNED' });
   });
 
@@ -519,7 +538,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     const refusal = await service
       .sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       )
       .catch((error: unknown) => error);
@@ -535,7 +554,7 @@ describe('los casos de uso de la nota clínica', () => {
     assistant.now = { listening: true, drafting: false };
 
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).rejects.toBeInstanceOf(NoteSignWhileListeningError);
     expect(notes.stored.status).toBe('DRAFT');
     expect(assistant.told).toEqual([]);
@@ -545,13 +564,13 @@ describe('los casos de uso de la nota clínica', () => {
     assistant.now = { listening: false, drafting: true };
 
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).rejects.toBeInstanceOf(NoteSignWhileDraftingError);
     expect(notes.stored.status).toBe('DRAFT');
   });
 
   it('AS-143 firmada la 002, avisa al asistente una vez, después de guardar la firma', async () => {
-    await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester); // prettier-ignore
+    await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester); // prettier-ignore
 
     expect(assistant.told).toEqual([ENCOUNTER]);
     expect(notes.stored.status).toBe('SIGNED');
@@ -562,7 +581,7 @@ describe('los casos de uso de la nota clínica', () => {
     notes.stored = aNote({ status: 'SIGNED' });
 
     await expect(
-      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester), // prettier-ignore
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).rejects.toBeInstanceOf(NoteAlreadySignedError);
   });
 
@@ -572,7 +591,7 @@ describe('los casos de uso de la nota clínica', () => {
       return new Promise(() => undefined);
     };
 
-    const signed = await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, requester); // prettier-ignore
+    const signed = await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester); // prettier-ignore
 
     expect(signed.status).toBe('SIGNED');
     expect(assistant.told).toEqual([ENCOUNTER]);
@@ -595,6 +614,7 @@ describe('los casos de uso de la nota clínica', () => {
         noteId: 'note-1',
         revision: 1,
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       },
       requester,
     );
@@ -632,6 +652,7 @@ describe('los casos de uso de la nota clínica', () => {
         noteId: 'note-1',
         revision: 1,
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       },
       requester,
     );
@@ -667,6 +688,7 @@ describe('los casos de uso de la nota clínica', () => {
         noteId: 'note-1',
         revision: 1,
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       },
       requester,
     );
@@ -754,6 +776,7 @@ describe('los casos de uso de la nota clínica', () => {
             noteId: 'note-1',
             revision: 1,
             dischargeCondition: 'ALIVE',
+            ...CONFIRMED,
           },
           requester,
         ),
@@ -782,6 +805,7 @@ describe('los casos de uso de la nota clínica', () => {
         noteId: 'note-1',
         revision: 1,
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       },
       requester,
     );
@@ -797,6 +821,7 @@ describe('los casos de uso de la nota clínica', () => {
         noteId: 'note-1',
         revision: 1,
         dischargeCondition: 'ALIVE',
+        ...CONFIRMED,
       },
       requester,
     );
@@ -844,8 +869,13 @@ describe('los casos de uso de la nota clínica', () => {
       revision: 1,
       dischargeCondition: 'ALIVE' as const,
     };
+    const evolution = () =>
+      aNote({
+        formCode: '005',
+        content: { evolucion: 'Se retira el vendaje sin incidencias' },
+      });
 
-    it('EN-313 rechaza firmar el alta si faltan las dos en la atención y en la firma, nombrando los dos campos, sin firmar', async () => {
+    it('EN-313 rechaza firmar el alta sin las dos en el cuerpo, nombrando los dos campos, sin firmar', async () => {
       notes.encounter = anEncounterRead({
         visitSequence: null,
         careModality: null,
@@ -865,16 +895,26 @@ describe('los casos de uso de la nota clínica', () => {
       expect(heard).toEqual([]);
     });
 
-    it('EN-313 pide sólo la que falta: la atención ya dice primera vez y la firma no trae modalidad', async () => {
-      notes.encounter = anEncounterRead({
-        visitSequence: 'SUBSEQUENT',
-        careModality: null,
-      });
-
+    it('EN-313 las exige en el cuerpo aunque la atención ya las tenga (EN-215): la confirmación es del médico al firmar', async () => {
+      // The attention is classified (`anEncounterRead`): still refused.
       const refusal = await service
         .sign(discharging, requester)
         .catch((error: unknown) => error);
 
+      expect(
+        (refusal as VisitClassificationRequiredError).fieldErrors?.map(
+          (error) => error.field,
+        ),
+      ).toEqual(['visitSequence', 'careModality']);
+      expect(notes.stored.status).toBe('DRAFT');
+    });
+
+    it('EN-313 pide sólo la que falta en el cuerpo', async () => {
+      const refusal = await service
+        .sign({ ...discharging, visitSequence: 'SUBSEQUENT' }, requester)
+        .catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(VisitClassificationRequiredError);
       expect(
         (refusal as VisitClassificationRequiredError).fieldErrors?.map(
           (error) => error.field,
@@ -905,39 +945,12 @@ describe('los casos de uso de la nota clínica', () => {
       });
     });
 
-    it('EN-313 combina la atención y la firma: lo que falta en una lo pone la otra', async () => {
-      notes.encounter = anEncounterRead({
-        visitSequence: 'FIRST_TIME',
-        careModality: null,
-      });
-
-      await service.sign(
-        { ...discharging, careModality: 'MORBIDITY' },
-        requester,
-      );
-
-      expect(notes.signature?.classification).toEqual({
-        careModality: 'MORBIDITY',
-        byUserId: USER,
-      });
-    });
-
-    it('EN-313 con la atención ya clasificada (EN-215) firma sin pedir nada y no escribe la clasificación', async () => {
-      await service.sign(discharging, requester);
-
-      expect(notes.stored.status).toBe('SIGNED');
-      expect(notes.signature?.classification).toBeUndefined();
-    });
-
     it('EN-313 la nota que no da el alta no las pide aunque la atención esté sin clasificar', async () => {
       notes.encounter = anEncounterRead({
         visitSequence: null,
         careModality: null,
       });
-      notes.stored = aNote({
-        formCode: '005',
-        content: { evolucion: 'Se retira el vendaje sin incidencias' },
-      });
+      notes.stored = evolution();
 
       await service.sign(
         { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1 },
@@ -949,30 +962,88 @@ describe('los casos de uso de la nota clínica', () => {
       expect(notes.signature?.classification).toBeUndefined();
     });
 
-    it('EN-313 si una nota que no da el alta las trae, también se escriben: lo confirmado no se pierde', async () => {
+    it('EN-313 la nota que no da el alta no escribe la clasificación: si el cuerpo la trae, se ignora', async () => {
       notes.encounter = anEncounterRead({
         visitSequence: null,
         careModality: null,
       });
-      notes.stored = aNote({
-        formCode: '005',
-        content: { evolucion: 'Se retira el vendaje sin incidencias' },
-      });
+      notes.stored = evolution();
 
       await service.sign(
         {
           encounterId: ENCOUNTER,
           noteId: 'note-1',
           revision: 1,
-          visitSequence: 'FIRST_TIME',
+          ...CONFIRMED,
         },
         requester,
       );
 
-      expect(notes.signature?.classification).toEqual({
-        visitSequence: 'FIRST_TIME',
-        byUserId: USER,
+      expect(notes.stored.status).toBe('SIGNED');
+      expect(notes.signature?.classification).toBeUndefined();
+      expect(audit.entries.map((entry) => entry.resourceType)).toEqual([
+        'clinical_note',
+      ]);
+    });
+
+    it('EN-313 EN-215 si la firma cambia un valor ya dicho, deja la fila UPDATE de la atención en la bitácora y recalcula la consulta', async () => {
+      // The attention says FIRST_TIME / MORBIDITY (`anEncounterRead`).
+      await service.sign(
+        {
+          ...discharging,
+          visitSequence: 'SUBSEQUENT',
+          careModality: 'MORBIDITY',
+        },
+        requester,
+      );
+
+      expect(notes.stored.status).toBe('SIGNED');
+      expect(
+        audit.entries.filter((entry) => entry.resourceType === 'encounter'),
+      ).toEqual([
+        expect.objectContaining({
+          userId: USER,
+          resourceId: ENCOUNTER,
+          action: 'UPDATE',
+        }),
+      ]);
+      expect(repriced).toEqual([
+        { encounterId: ENCOUNTER, siteId: SITE, changedById: USER },
+      ]);
+    });
+
+    it('EN-313 cambiar sólo la modalidad ya dicha deja la fila UPDATE pero no recalcula: el precio no depende de ella', async () => {
+      await service.sign(
+        {
+          ...discharging,
+          visitSequence: 'FIRST_TIME',
+          careModality: 'PREVENTION',
+        },
+        requester,
+      );
+
+      expect(
+        audit.entries.filter((entry) => entry.resourceType === 'encounter'),
+      ).toHaveLength(1);
+      expect(repriced).toEqual([]);
+    });
+
+    it('EN-313 confirmar lo mismo que ya decía, o rellenar lo vacío, no es una corrección: ni fila UPDATE de la atención ni recálculo', async () => {
+      await service.sign({ ...discharging, ...CONFIRMED }, requester);
+      notes.stored = aNote();
+      notes.encounter = anEncounterRead({
+        visitSequence: null,
+        careModality: null,
       });
+      await service.sign(
+        { ...discharging, visitSequence: 'SUBSEQUENT', careModality: 'PREVENTION' }, // prettier-ignore
+        requester,
+      );
+
+      expect(
+        audit.entries.filter((entry) => entry.resourceType === 'encounter'),
+      ).toEqual([]);
+      expect(repriced).toEqual([]);
     });
   });
 
@@ -998,7 +1069,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(NoteAlreadySignedError);
@@ -1041,7 +1112,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 3, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 3, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(RecordChangedError);
@@ -1054,11 +1125,12 @@ describe('los casos de uso de la nota clínica', () => {
       status: 'COMPLETED',
       endedAt: new Date('2026-09-14T15:00:00Z'),
       dischargeCondition: 'ALIVE',
+      ...CONFIRMED,
     });
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(EncounterAlreadyClosedError);
@@ -1080,7 +1152,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(PractitionerNotLicensedError);
@@ -1103,7 +1175,7 @@ describe('los casos de uso de la nota clínica', () => {
 
       await expect(
         service.sign(
-          { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+          { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
           requester,
         ),
       ).resolves.toMatchObject({ status: 'SIGNED' });
@@ -1127,7 +1199,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).resolves.toMatchObject({ status: 'SIGNED' });
@@ -1138,7 +1210,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.sign(
-        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE' }, // prettier-ignore
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(PractitionerProfileRequiredError);
@@ -1229,6 +1301,7 @@ describe('los casos de uso de la nota clínica', () => {
       status: 'DISCHARGED',
       endedAt: new Date('2026-09-14T15:00:00Z'),
       dischargeCondition: 'ALIVE',
+      ...CONFIRMED,
     });
 
     await expect(

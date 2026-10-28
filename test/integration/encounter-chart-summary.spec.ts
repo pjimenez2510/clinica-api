@@ -227,8 +227,6 @@ describe('las alergias y la historia de la consulta por HTTP', () => {
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt,
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
     return (response.body as { id: string }).id;
   };

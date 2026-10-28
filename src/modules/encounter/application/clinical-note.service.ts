@@ -12,6 +12,10 @@ import {
   type AssistantAtSigning,
 } from '../../../shared/clinical/assistant-at-signing.port';
 import {
+  CONSULTATION_REPRICER,
+  type ConsultationRepricer,
+} from '../../../shared/billing/consultation-repricer.port';
+import {
   assertAmendable,
   assertEditable,
   contentHashOf,
@@ -42,7 +46,6 @@ import {
   type ClinicalNoteRepository,
   type ClinicalNoteView,
   type NoteEncounterRead,
-  type SignaturePlan,
 } from '../domain/clinical-note.repository';
 import {
   ENCOUNTER_REPOSITORY,
@@ -84,6 +87,12 @@ import { announceEncounterChange } from './announce-encounter-change';
 const RESOURCE_TYPE = 'clinical_note';
 
 /**
+ * EN-313, EN-215. The attention itself, when the signature corrected its
+ * classification: the same row `PATCH /encounters/:id` leaves.
+ */
+const ENCOUNTER_RESOURCE_TYPE = 'encounter';
+
+/**
  * EN-204. A note as the screen needs it: with the sections of the template
  * it was opened with, so a signed note is shown with ITS titles and order and
  * never with today's.
@@ -122,12 +131,21 @@ export interface SignNoteRequest {
    */
   dischargeCondition?: DischargeCondition;
   /**
-   * EN-313 (D-306 §3, D-307 §10). «Primera vez o subsecuente» and «prevención
-   * o morbilidad», confirmed by the doctor at the signature: the attention is
-   * opened without them. Optional — they may have been confirmed before with
-   * `PATCH /encounters/:id` (EN-215) — but the note that discharges needs
-   * both, from here or from the attention. When present they are written on
-   * the attention in the signature's transaction, whatever the form.
+   * EN-313 (D-306 §3, D-307 §10, revisión clínica M-3 y M-5). «Primera vez o
+   * subsecuente» and «prevención o morbilidad», CONFIRMED BY THE DOCTOR AT THE
+   * SIGNATURE THAT DISCHARGES: the attention is opened without them.
+   *
+   * The note that discharges demands BOTH HERE, ALWAYS — even when the
+   * attention already says them (`PATCH /encounters/:id`, EN-215): what the
+   * RDACAA counts has to be what the discharging doctor answered, not what
+   * somebody stated earlier and the signature merely inherited. They are
+   * written on the attention in the signature's transaction; a value that
+   * differs from one already stated is a correction (stamp, version and the
+   * attention's `UPDATE` audit row, as EN-215).
+   *
+   * A note that does not discharge (an evolution, the interruption) IGNORES
+   * them: it classifies nothing, and refusing a field the screen never sends
+   * there would add a code for no case.
    */
   visitSequence?: VisitSequence;
   careModality?: CareModality;
@@ -181,6 +199,12 @@ export class ClinicalNoteService {
     /** AS-140 to AS-143 (E1). What the assistant is doing, asked and told. */
     @Inject(ASSISTANT_AT_SIGNING)
     private readonly assistant: AssistantAtSigning,
+    /**
+     * BI-203, EN-313. The signature that changes a stated «primera vez o
+     * subsecuente» is a correction, and `billing` hears it as from EN-215.
+     */
+    @Inject(CONSULTATION_REPRICER)
+    private readonly consultationRepricer: ConsultationRepricer,
   ) {
     this.logger.setContext(ClinicalNoteService.name);
   }
@@ -355,6 +379,12 @@ export class ClinicalNoteService {
       now,
     );
 
+    /**
+     * EN-313, EN-215. What the signature changed of a value the attention
+     * had already stated; `null` when it only confirmed or filled. Set by
+     * the plan below, read once the transaction committed.
+     */
+    let correction: ClassificationCorrection | null = null;
     const signed = await this.notes.sign(
       {
         encounterId: request.encounterId,
@@ -401,23 +431,20 @@ export class ClinicalNoteService {
 
         /**
          * EN-313. The discharge needs «primera vez o subsecuente» and
-         * «prevención o morbilidad»: the attention's, or the ones the doctor
-         * confirms in this signature. Per field, so the screen points at the
-         * question left; `encounter_discharge_is_classified` says the same at
-         * the write. The note that does not discharge (an evolution, the
-         * interruption) does not ask.
+         * «prevención o morbilidad» CONFIRMED IN THIS BODY, whatever the
+         * attention already says (M-3). Per field, so the screen points at
+         * the question left; `encounter_discharge_is_classified` guards the
+         * row. The note that does not discharge does not ask.
          */
         if (form.dischargesTheEncounter) {
           const missing: VisitClassificationField[] = [];
-          if ((request.visitSequence ?? encounter.visitSequence) === null) {
+          if (request.visitSequence === undefined)
             missing.push('visitSequence');
-          }
-          if ((request.careModality ?? encounter.careModality) === null) {
-            missing.push('careModality');
-          }
+          if (request.careModality === undefined) missing.push('careModality');
           if (missing.length > 0) {
             throw new VisitClassificationRequiredError(missing);
           }
+          correction = classificationCorrection(encounter, request);
         }
 
         /**
@@ -472,7 +499,16 @@ export class ClinicalNoteService {
           dischargeCondition: form.dischargesTheEncounter
             ? (request.dischargeCondition ?? null)
             : null,
-          classification: this.classificationAtSigning(request, requester),
+          classification:
+            form.dischargesTheEncounter &&
+            request.visitSequence !== undefined &&
+            request.careModality !== undefined
+              ? {
+                  visitSequence: request.visitSequence,
+                  careModality: request.careModality,
+                  byUserId: requester.userId,
+                }
+              : undefined,
         };
       },
     );
@@ -485,6 +521,14 @@ export class ClinicalNoteService {
       ip: requester.ip,
       userAgent: requester.userAgent,
     });
+
+    if (correction) {
+      await this.afterClassificationCorrected(
+        request.encounterId,
+        correction,
+        requester,
+      );
+    }
 
     // EN-124. The fact only: no patient, no form content, nothing interpolated.
     this.logger.info(
@@ -511,28 +555,39 @@ export class ClinicalNoteService {
   }
 
   /**
-   * EN-313. What the body confirmed, and only that: an absent field is not
-   * written, so the attention's own value (EN-215) stands.
+   * EN-313, EN-215. The signature changed a classification the attention had
+   * already stated: the same trail as `PATCH /encounters/:id`
+   * (`ClinicalCodingService.correctEncounterCoding`) — the attention's
+   * `UPDATE` row, and `billing` told when the sequence changed (BI-203).
+   * The stamp and the version were left by the transaction itself.
+   *
+   * After the commit, as there: the audit port never throws, and the
+   * repricer neither — the signature is already stored.
    */
-  private classificationAtSigning(
-    request: SignNoteRequest,
+  private async afterClassificationCorrected(
+    encounterId: string,
+    correction: ClassificationCorrection,
     requester: Requester,
-  ): SignaturePlan['classification'] {
-    if (
-      request.visitSequence === undefined &&
-      request.careModality === undefined
-    ) {
-      return undefined;
-    }
-    return {
-      ...(request.visitSequence !== undefined
-        ? { visitSequence: request.visitSequence }
-        : {}),
-      ...(request.careModality !== undefined
-        ? { careModality: request.careModality }
-        : {}),
-      byUserId: requester.userId,
-    };
+  ): Promise<void> {
+    await this.audit.record({
+      userId: requester.userId,
+      resourceType: ENCOUNTER_RESOURCE_TYPE,
+      resourceId: encounterId,
+      action: 'UPDATE',
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
+    if (!correction.visitSequence) return;
+    const encounter = await this.encounters.findById({
+      encounterId,
+      sites: requester.sites,
+    });
+    if (!encounter) return;
+    await this.consultationRepricer.repriceConsultation({
+      encounterId,
+      siteId: encounter.siteId,
+      changedById: requester.userId,
+    });
   }
 
   /**
@@ -865,4 +920,35 @@ export class ClinicalNoteService {
     if (!identity) throw new PractitionerProfileRequiredError();
     return identity;
   }
+}
+
+/** EN-313, EN-215. Which stated classification the signature changed. */
+interface ClassificationCorrection {
+  visitSequence: boolean;
+  careModality: boolean;
+}
+
+/**
+ * EN-313. Filling an empty value is the first classification; confirming the
+ * same is nothing; changing a value the attention had already stated is a
+ * correction (EN-215). `null` when nothing was corrected.
+ */
+function classificationCorrection(
+  encounter: {
+    visitSequence: VisitSequence | null;
+    careModality: CareModality | null;
+  },
+  request: { visitSequence?: VisitSequence; careModality?: CareModality },
+): ClassificationCorrection | null {
+  const corrected = {
+    visitSequence:
+      encounter.visitSequence !== null &&
+      request.visitSequence !== undefined &&
+      request.visitSequence !== encounter.visitSequence,
+    careModality:
+      encounter.careModality !== null &&
+      request.careModality !== undefined &&
+      request.careModality !== encounter.careModality,
+  };
+  return corrected.visitSequence || corrected.careModality ? corrected : null;
 }

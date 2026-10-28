@@ -159,16 +159,16 @@ export interface NewEncounter {
    */
   startedAt: Date;
   /**
-   * EN-313 (D-306 §3, D-307 §10). Absent: nursing opens the attention and
-   * the doctor confirms it at the signature. Kept for a client that still
-   * sends it.
+   * EN-313 (D-306 §3, D-307 §10). The service never passes it: the attention
+   * is born unclassified and the signature that discharges says it. Only a
+   * fixture writing straight to storage sets it.
    */
   careModality?: CareModality;
   /** EN-012. Absent: the column's «1 Establecimiento de salud». */
   carePlace?: CarePlace;
   /** EN-013. Absent: outside the strategy. */
   medicoDelBarrio?: boolean;
-  /** EN-007, EN-313. Absent like `careModality`, and for the same reason. */
+  /** EN-007, EN-313. Like `careModality`: never from the service. */
   visitSequence?: VisitSequence;
   /**
    * EN-133. The account that opened it: the actor of its first state row.

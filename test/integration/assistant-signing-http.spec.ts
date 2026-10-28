@@ -56,6 +56,13 @@ import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
 
 /**
+ * EN-313. The note that discharges carries «primera vez o subsecuente» and
+ * «prevención o morbilidad» in its body, always: the doctor confirms them at
+ * the signature. The attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * E1 (AS-140 to AS-147) by HTTP against PostgreSQL, with real sessions and
  * the seed's roles: signing is refused while the assistant drafts or listens,
  * «Dejar de esperar» cancels the draft, and the signature stops the listening
@@ -256,7 +263,7 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
       request(app.getHttpServer())
         .post(`/api/v1${path}`)
         .set('Authorization', `Bearer ${doctor.token}`)
-        .send({ dischargeCondition: 'ALIVE' }),
+        .send({ dischargeCondition: 'ALIVE', ...CONFIRMED }),
     );
   }
 
@@ -427,7 +434,7 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
       request(app.getHttpServer())
         .post(`/api/v1/encounters/${encounterId}/notes/${noteId}/sign`)
         .set('Authorization', `Bearer ${farDoctor.token}`)
-        .send({ dischargeCondition: 'ALIVE' }),
+        .send({ dischargeCondition: 'ALIVE', ...CONFIRMED }),
     );
 
     expect(refused.status).not.toBe(409);

@@ -24,6 +24,12 @@ import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. «Primera vez o subsecuente» and «prevención o morbilidad» as the
+ * doctor confirms them: the attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * Block K as the browser consumes it — the RDACAA's diagnoses and procedures.
  *
  * ═══════════════════════════════════════════════════════════════════════════
@@ -212,11 +218,14 @@ describe('el bloque K por HTTP', () => {
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: '2026-08-14T14:00:00Z',
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     });
     expect(response.status).toBe(201);
-    return (response.body as { id: string }).id;
+    const id = (response.body as { id: string }).id;
+    // EN-313. Opened unclassified; these tests are about everything else,
+    // so the doctor's confirmation (EN-215) is stated here, straight in the
+    // table — a first classification of an open attention, unstamped.
+    await prisma.encounter.update({ where: { id: id }, data: CONFIRMED });
+    return id;
   }
 
   /**
@@ -1956,10 +1965,13 @@ describe('el bloque K por HTTP', () => {
         practitionerId: doctorPractitionerId,
         patientId: patient.id,
         startedAt: startedAt.toISOString(),
-        careModality: 'MORBIDITY',
-        visitSequence: 'FIRST_TIME',
       }).expect(201);
-      return (response.body as { id: string }).id;
+      const id = (response.body as { id: string }).id;
+      // EN-313. Opened unclassified; these tests are about everything else,
+      // so the doctor's confirmation (EN-215) is stated here, straight in the
+      // table — a first classification of an open attention, unstamped.
+      await prisma.encounter.update({ where: { id: id }, data: CONFIRMED });
+      return id;
     }
 
     it('EN-052 en odontología dice qué índice toca y guarda el CEO-D; la corrección deja la anterior versionada', async () => {

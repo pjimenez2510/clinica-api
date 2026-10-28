@@ -564,12 +564,10 @@ async function classify(
   at: Date,
 ): Promise<void> {
   const changes = {
-    ...(classification.visitSequence !== undefined &&
-    classification.visitSequence !== row.visitSequence
+    ...(classification.visitSequence !== row.visitSequence
       ? { visitSequence: classification.visitSequence }
       : {}),
-    ...(classification.careModality !== undefined &&
-    classification.careModality !== row.careModality
+    ...(classification.careModality !== row.careModality
       ? { careModality: classification.careModality }
       : {}),
   };

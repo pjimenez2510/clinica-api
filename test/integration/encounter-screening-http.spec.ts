@@ -21,6 +21,13 @@ import { createDiagnosis, createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
+ * EN-313. The note that discharges carries «primera vez o subsecuente» and
+ * «prevención o morbilidad» in its body, always: the doctor confirms them at
+ * the signature. The attention opens without them.
+ */
+const CONFIRMED = { visitSequence: 'FIRST_TIME', careModality: 'MORBIDITY' } as const; // prettier-ignore
+
+/**
  * Block F of form 002 through the HTTP door, with REAL SESSIONS of the seeded
  * roles (EN-070 to EN-077, EN-240).
  *
@@ -251,8 +258,6 @@ describe('el tamizaje de violencia por HTTP, con sesiones reales (EN-070 a EN-07
       practitionerId: doctorPractitionerId,
       patientId,
       startedAt: new Date(Date.now() - 3_600_000).toISOString(),
-      careModality: 'MORBIDITY',
-      visitSequence: 'FIRST_TIME',
     }).expect(201);
     return (response.body as { id: string }).id;
   }
@@ -558,12 +563,12 @@ describe('el tamizaje de violencia por HTTP, con sesiones reales (EN-070 a EN-07
       const noteId = (draft.body as { id: string }).id;
       await createDiagnosis(prisma, encounterId, 'J00');
 
-      const refused = await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE' }).expect(422); // prettier-ignore
+      const refused = await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(422); // prettier-ignore
       expect((refused.body as Problem).code).toBe('SCREENING_PENDING');
 
       // Positive control: answered, even «no se aplicó», it signs.
       await send('put', `/encounters/${encounterId}/screening`, doctorToken, { result: 'NOT_APPLIED' }).expect(200); // prettier-ignore
-      await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE' }).expect(200); // prettier-ignore
+      await send('post', `/encounters/${encounterId}/notes/${noteId}/sign`, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(200); // prettier-ignore
 
       // EN-130, EN-242. After the discharge the answer is no longer changed.
       const closed = await send('put', `/encounters/${encounterId}/screening`, doctorToken, { result: 'NO_SIGNS' }).expect(409); // prettier-ignore
@@ -592,7 +597,7 @@ describe('el tamizaje de violencia por HTTP, con sesiones reales (EN-070 a EN-07
       const draft = await send('post', `/encounters/${encounterId}/notes`, doctorToken, { formCode: '002', content: COMPLETE_002 }).expect(201); // prettier-ignore
       await createDiagnosis(prisma, encounterId, 'J00');
       await send('put', `/encounters/${encounterId}/screening`, doctorToken, answer).expect(200); // prettier-ignore
-      await send('post', `/encounters/${encounterId}/notes/${(draft.body as { id: string }).id}/sign`, doctorToken, { dischargeCondition: 'ALIVE' }).expect(200); // prettier-ignore
+      await send('post', `/encounters/${encounterId}/notes/${(draft.body as { id: string }).id}/sign`, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(200); // prettier-ignore
       return encounterId;
     }
 

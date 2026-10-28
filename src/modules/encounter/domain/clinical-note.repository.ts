@@ -124,25 +124,25 @@ export interface SignaturePlan {
   /** EN-009. Demanded by `encounter_discharge_states_a_condition` on discharge. */
   dischargeCondition: string | null;
   /**
-   * EN-313. What the signer confirmed in the body, written on the attention
-   * in this same transaction and BEFORE its discharge, so
-   * `encounter_discharge_is_classified` sees it. Absent when the body brought
-   * neither.
+   * EN-313. What the signer confirmed in the body of the signature that
+   * discharges, written on the attention in this same transaction and BEFORE
+   * its discharge, so `encounter_discharge_is_classified` sees it. Absent on
+   * a note that does not discharge: it classifies nothing.
    */
   classification?: ClassificationAtSigning;
 }
 
 /**
  * EN-313 (D-306 §3, D-307 §10). «Primera vez o subsecuente» and «prevención o
- * morbilidad» as the signature states them. Only what the body brought.
+ * morbilidad» as the signature that discharges states them: both, always.
  *
- * Filling an empty one is not a correction; changing one the attention
- * already said is (EN-215), and then the adapter stamps it with `byUserId`
- * — `trg_encounter_record_version` refuses it otherwise.
+ * Filling an empty one on the open attention is not a correction; changing
+ * one the attention already said is (EN-215), and then the adapter stamps it
+ * with `byUserId` — `trg_encounter_record_version` refuses it otherwise.
  */
 export interface ClassificationAtSigning {
-  visitSequence?: VisitSequence;
-  careModality?: CareModality;
+  visitSequence: VisitSequence;
+  careModality: CareModality;
   /** The signer's account: the correction stamp is a user, not a practitioner. */
   byUserId: string;
 }

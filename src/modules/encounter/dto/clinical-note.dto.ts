@@ -115,9 +115,10 @@ export const signNoteSchema = z.object({
    * EN-313 (D-306 §3, D-307 §10). The attention opens without them and the
    * doctor confirms them here, already proposed by the screen (EN-185 and the
    * principal diagnosis, EN-186). OPTIONAL IN THE SCHEMA for the same reason
-   * as the condition, and because they may already stand on the attention
-   * (EN-215): the service refuses the discharge with
-   * `VISIT_CLASSIFICATION_REQUIRED`, per field, when neither has them.
+   * as the condition — the schema does not know which form the note is —:
+   * the service demands BOTH on the note that discharges, even when the
+   * attention already says them, with `VISIT_CLASSIFICATION_REQUIRED` per
+   * field, and ignores them on a note that does not discharge.
    */
   visitSequence: VISIT_SEQUENCE.optional(),
   careModality: CARE_MODALITY.optional(),

@@ -95,13 +95,6 @@ export const openEncounterSchema = z.object({
    */
   startedAt: instant('La hora de inicio de la atención'),
   /**
-   * EN-313 (D-306 §3, D-307 §10). NOT ASKED AT THE OPENING: nursing opens the
-   * attention to prepare the patient, and prevention or morbidity is the
-   * doctor's to confirm at the signature that discharges. Still admitted, and
-   * stored, for a client that sends it.
-   */
-  careModality: CARE_MODALITY.optional(),
-  /**
    * EN-012, EN-013, D-177.3. Optional, and NOT ASKED by the screen: the
    * attention is born in «1 Establecimiento de salud» and outside the
    * strategy, and is corrected in place. `careSetting` is no longer an input:
@@ -109,18 +102,15 @@ export const openEncounterSchema = z.object({
    */
   carePlace: CARE_PLACE.optional(),
   medicoDelBarrio: z.boolean().optional(),
-  /**
-   * EN-007. ASKED FOR AND NEVER DERIVED. The ministry's definition is «por una
-   * determinada enfermedad o acción de salud y en un determinado servicio», so
-   * a patient with twenty previous attentions coming today for a new problem
-   * is FIRST_TIME — and deriving it from the history would answer the opposite
-   * in the commonest case there is (instructivo, p. 11).
-   *
-   * EN-313: optional here, like `careModality`. EN-007 does not change — the
-   * system proposes (EN-185) and the doctor confirms — only WHEN it is asked:
-   * at the signature that discharges.
+  /*
+   * EN-313 (D-306 §3, D-307 §10, revisión clínica M-3): NO `visitSequence`
+   * NOR `careModality` HERE. Nursing opens the attention to prepare the
+   * patient, and «primera vez o subsecuente» (EN-007) and «prevención o
+   * morbilidad» are the doctor's to confirm AT THE SIGNATURE THAT DISCHARGES,
+   * always in its body (`signNoteSchema`). Admitting them at the opening would
+   * let somebody else answer them first and the signature only echo it. A
+   * client that still sends them has them dropped by the schema.
    */
-  visitSequence: VISIT_SEQUENCE.optional(),
 });
 /** Body of POST /encounters (`encounter:open`). */
 export class OpenEncounterDto extends createZodDto(openEncounterSchema) {}

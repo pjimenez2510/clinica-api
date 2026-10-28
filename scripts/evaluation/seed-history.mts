@@ -399,7 +399,7 @@ async function attend(
   }
   t(-12);
   await agenda.transition({ siteId: SITE, entryId: entry, to: 'CHECKED_IN', emergency: false }, { userId: RECEPTION }); // prettier-ignore
-  const encounter = await prepare(patientId, entry, at, p, ordinal, content.complaint, ordinal === 1, true, content.temperatureC); // prettier-ignore
+  const encounter = await prepare(patientId, entry, at, p, ordinal, content.complaint, true, content.temperatureC); // prettier-ignore
 
   t(2);
   const doctor = as(DOCTOR.userId);
@@ -506,7 +506,8 @@ async function attend(
   }
 
   t(15);
-  await notes.sign({ encounterId: encounter.id, noteId: draft.id, revision: draft.revision, dischargeCondition: 'ALIVE' }, doctor); // prettier-ignore
+  // EN-313. The doctor confirms both at the signature that discharges.
+  await notes.sign({ encounterId: encounter.id, noteId: draft.id, revision: draft.revision, dischargeCondition: 'ALIVE', visitSequence: ordinal === 1 ? 'FIRST_TIME' : 'SUBSEQUENT', careModality: 'MORBIDITY' }, doctor); // prettier-ignore
   encountersSigned += 1;
   await finishAgenda(entry);
 
@@ -560,7 +561,6 @@ async function prepare(
   p: PlannedPatient,
   ordinal: number,
   complaint: string,
-  first: boolean,
   finish = true,
   feverC?: number,
 ) {
@@ -568,7 +568,7 @@ async function prepare(
   clock.moveTo(new Date(at.getTime() - 10 * MINUTE));
   const nurse = as(NURSE);
   const encounter = await encounters.open(
-    { siteId: SITE, practitionerId: DOCTOR.id, patientId, agendaEntryId: entryId, startedAt: new Date(), careModality: 'MORBIDITY', visitSequence: first ? 'FIRST_TIME' : 'SUBSEQUENT' }, // prettier-ignore
+    { siteId: SITE, practitionerId: DOCTOR.id, patientId, agendaEntryId: entryId, startedAt: new Date() }, // prettier-ignore
     nurse,
   );
   await encounters.startVitals(encounter.id, nurse);
@@ -660,7 +660,7 @@ for (const a of appointments) {
     );
     await agenda.transition({ siteId: SITE, entryId: entry.id, to: 'CHECKED_IN', emergency: false }, { userId: RECEPTION }); // prettier-ignore
     if (a.state === 'IN_PREPARATION') {
-      await prepare(patientId, entry.id, new Date(Math.min(a.at.getTime(), realNow.getTime())), p, 99, 'Control', false, false); // prettier-ignore
+      await prepare(patientId, entry.id, new Date(Math.min(a.at.getTime(), realNow.getTime())), p, 99, 'Control', false); // prettier-ignore
     }
   }
 }

@@ -230,8 +230,9 @@ const VISIT_CLASSIFICATION_QUESTIONS: Record<VisitClassificationField, string> =
 
 /**
  * EN-313 (D-306 §3, D-307 §10). The note that discharges is signed without
- * «primera vez o subsecuente» or without «prevención o morbilidad», neither on
- * the attention nor in the signature's body.
+ * «primera vez o subsecuente» or without «prevención o morbilidad» in the
+ * signature's body — required there even when the attention already says
+ * them: the discharging doctor confirms.
  *
  * Refused HERE, per field, so the doctor reads which question is left —
  * `encounter_discharge_is_classified` would refuse the discharge anyway, but
