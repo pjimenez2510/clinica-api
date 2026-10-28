@@ -190,7 +190,8 @@ describe('record_version: la versión anterior la guarda la base', () => {
     ).rejects.toThrow(/foreign key/);
     await expect(
       prisma.$executeRawUnsafe(`TRUNCATE record_version CASCADE`),
-    ).rejects.toThrow(/insert-only/);
+      // Its own trigger, by name: the cascaded tables have one each too.
+    ).rejects.toThrow(/record_version is insert-only/);
     expect((await versionsOf(prisma, encounter.id)).length).toBe(1);
   });
 });

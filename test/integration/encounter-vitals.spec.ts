@@ -825,7 +825,8 @@ describe('los signos vitales de la atención', () => {
     ).rejects.toThrow(/foreign key/);
     await expect(
       prisma.$executeRaw`TRUNCATE record_version_test_mark CASCADE`,
-    ).rejects.toThrow(/insert-only/);
+      // Its own trigger, by name: the annulment has one too.
+    ).rejects.toThrow(/record_version_test_mark is insert-only/);
     await expect(
       prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
         VALUES (${tested.id}::uuid, ${author.id}::uuid, ${new Date()}, 'otra vez', 'autor')`,
