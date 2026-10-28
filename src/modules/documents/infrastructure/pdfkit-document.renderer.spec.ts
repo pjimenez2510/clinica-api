@@ -301,9 +301,9 @@ describe('DOC-073 PR-038 una receta corriente: la receta en la hoja 1 y las indi
     const first = await pageText(pdf, 1);
     const second = await pageText(pdf, 2);
     expect(first).toContain('Prescriptor');
-    expect(first).not.toContain('Indicaciones para el paciente');
+    expect(first).not.toMatch(/indicaciones para el\s+paciente/i);
     expect(first).not.toContain('Signos de alarma');
-    expect(second).toContain('Indicaciones para el paciente');
+    expect(second).toMatch(/indicaciones para el\s+paciente/i);
     expect(second).toContain('Signos de alarma');
     expect(second).toContain('Si aparece alguno, llame al');
     expect(second).toContain('Registro ACESS');
@@ -831,10 +831,10 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
 
     const first = await pageText(pdf, 1);
     expect(first).toContain('Amoxicilina');
-    expect(first).not.toContain('Indicaciones para el paciente');
+    expect(first).not.toMatch(/indicaciones para el\s+paciente/i);
     expect(first).not.toContain('Línea 1');
     const second = await pageText(pdf, 2);
-    expect(second).toContain('Indicaciones para el paciente');
+    expect(second).toMatch(/indicaciones para el\s+paciente/i);
     expect(second).toContain('Guamán Andrade María José');
     expect(second).toContain('Línea 2');
     expect(second).not.toContain('Amoxicilina');
@@ -850,7 +850,7 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
     for (let n = 2; n <= proxy.numPages; n += 1) {
       const text = await pageText(pdf, n);
       expect(text).toContain('Centro de Especialidades Bahía');
-      expect(text).toContain('Indicaciones para el paciente');
+      expect(text).toMatch(/indicaciones para el\s+paciente/i);
       expect(text).toContain('Guamán Andrade María José');
       expect(text).toContain(`Página ${n} de ${proxy.numPages}`);
       if (n > 2) expect(text).toContain('continuación');

@@ -1679,10 +1679,12 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const cursor: Cursor = { y: nextPage() };
     /** Under the title and the patient of the current page. */
     let bodyTop = 0;
-    const opening = (caption: string): void => {
-      // The receta's own section style: the patient reads it as a title.
-      const title: Block = { kind: 'heading', text: caption };
-      this.paintBlock(doc, title, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+    /** The header already names the sheet: a page that follows says so. */
+    const opening = (caption: string | null): void => {
+      if (caption !== null) {
+        const title: Block = { kind: 'heading', text: caption };
+        this.paintBlock(doc, title, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+      }
       this.paintBlock(doc, identification, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
       bodyTop = cursor.y;
     };
@@ -1696,7 +1698,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       return true;
     };
 
-    opening(sheet.caption);
+    opening(null);
     sheet.blocks.forEach((block, index) => {
       // DOC-101. The seal never stands alone on a page: the block above it
       // moves with it, when the two are shorter than half a page.
