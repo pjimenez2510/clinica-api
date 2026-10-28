@@ -17,6 +17,7 @@ import {
   DRAFT_PURPOSE,
   draftAnswerFor,
 } from './note-draft.prompts';
+import { DRAFT_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { draftableSections, writeNoteDraft } from './note-writer';
 import type { PseudonymizeInput, Pseudonymizer } from './pseudonymizer.port';
 
@@ -328,5 +329,39 @@ describe('what the physician withdraws or rules out is written (AS-502, c2-draft
   it('AS-502 the instructions keep in the plan what is stopped, withdrawn or ruled out, each in its own sentence', () => {
     expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-9');
     expect(DRAFT_INSTRUCTIONS).toMatch(/Lo que el médico suspende, retira o descarta .* no se omite/); // prettier-ignore
+  });
+});
+
+describe('writeNoteDraft — with the history summary (AS-537, AS-543)', () => {
+  const summary = {
+    medications: [{ name: 'Losartán', concentration: '50 mg', presentation: 'tableta', doses: ['1 tableta cada 24 horas'], daysAgo: 40 }], // prettier-ignore
+    attentions: [],
+    results: [],
+  };
+  const sent = async (chart: ReturnType<typeof chartFacts>) => {
+    const llm = new ScriptedLlm({ sections: [] });
+    await writeNoteDraft(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      { ...people, lines, template, chart },
+    );
+    return llm.requests[0]!;
+  };
+
+  it('AS-537 off, the instructions and their version are the ones before, and the text that of the chart alone', async () => {
+    const off = await sent(chartFacts({ ...EMPTY_CHART, noKnownAllergies: true })); // prettier-ignore
+    const empty = await sent(chartFacts({ ...EMPTY_CHART, noKnownAllergies: true, summary: { medications: [], attentions: [], results: [] } })); // prettier-ignore
+
+    expect(off.system).toBe(DRAFT_INSTRUCTIONS);
+    expect(off.promptVersion).toBe(DRAFT_PROMPT_VERSION);
+    expect(empty.system).toBe(DRAFT_INSTRUCTIONS);
+    expect(empty.prompt).toBe(off.prompt);
+  });
+
+  it('AS-543 on, the new version says the summary may be out of date and nothing only in it is written', async () => {
+    const on = await sent(chartFacts({ ...EMPTY_CHART, summary }));
+
+    expect(on.system).toBe(DRAFT_HISTORY_INSTRUCTIONS);
+    expect(on.promptVersion).toBe('c2-draft-9-history-1');
+    expect(on.prompt).toContain('[F1] Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
   });
 });

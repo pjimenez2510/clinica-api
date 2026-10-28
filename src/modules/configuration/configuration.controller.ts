@@ -324,6 +324,8 @@ export class ConfigurationController {
         criticalReadBackRequired: dto.criticalReadBackRequired,
         // AS-160 (A3): el asistente en la sede.
         assistantEnabled: dto.assistantEnabled,
+        // AS-537 (D-313 §6): el resumen de la historia con el asistente.
+        assistantHistorySummaryEnabled: dto.assistantHistorySummaryEnabled,
         unmatchedResultOwnerRoleId: dto.unmatchedResultOwnerRoleId,
         unmatchedResultDeadlineHours: dto.unmatchedResultDeadlineHours,
         // EN-272 (D-207 §1): la línea de la TA de las gráficas de evolución.

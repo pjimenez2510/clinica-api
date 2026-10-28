@@ -58,6 +58,7 @@ export interface EvalTask<Case extends EvalCase, Value> {
     | 'questions'
     | 'receta-campos'
     | 'sintomas'
+    | 'problemas-historia'
     | 'ficha'
     | 'libretos';
   title: string;

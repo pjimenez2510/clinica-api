@@ -1,5 +1,5 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
-import type { ChartFact } from '../domain/chart-context';
+import { carriesSummary, type ChartFact } from '../domain/chart-context';
 import { unshiftDates } from '../domain/date-restore';
 import type { Lexicon } from '../domain/lexicon';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -17,11 +17,10 @@ import {
   type PseudonymizedText,
   withContext,
 } from './llm-client.port';
+import { instructionsFor } from './history-summary.prompts';
 import { templateBlock } from './note-draft.prompts';
 import {
-  QUESTIONS_INSTRUCTIONS,
   QUESTIONS_MAX_TOKENS,
-  QUESTIONS_PROMPT_VERSION,
   QUESTIONS_PURPOSE,
   questionsAnswer,
 } from './note-questions.prompts';
@@ -98,6 +97,8 @@ export async function askNoteQuestions(
     questionsRequest(cleared.cleared, sections, {
       signal: input.signal,
       encounterId: input.encounterId,
+      // AS-543. The new instructions only with the summary in the chart.
+      withSummary: carriesSummary(input.chart ?? []),
     }),
   );
 
@@ -152,13 +153,15 @@ export function questionsInput(
 export function questionsRequest(
   cleared: PseudonymizedText,
   template: readonly { key: string; title: string; help: string }[],
-  extras: { signal?: AbortSignal; encounterId?: string } = {},
+  {
+    withSummary = false,
+    ...extras
+  }: { signal?: AbortSignal; encounterId?: string; withSummary?: boolean } = {},
 ) {
   return {
     tier: 'fast',
     purpose: QUESTIONS_PURPOSE,
-    promptVersion: QUESTIONS_PROMPT_VERSION,
-    system: QUESTIONS_INSTRUCTIONS,
+    ...instructionsFor('questions', withSummary),
     prompt: withContext(cleared, templateBlock(template)),
     answer: questionsAnswer,
     maxTokens: QUESTIONS_MAX_TOKENS,

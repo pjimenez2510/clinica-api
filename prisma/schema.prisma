@@ -1524,6 +1524,13 @@ model SiteParameter {
   /// were switched on, as they were. Read on every assistant request.
   assistantEnabled Boolean @default(false) @map("assistant_enabled")
 
+  /// AS-537 (D-313 §6, D-306 §6). The history summary —active medicines, the
+  /// last three signed attentions, the results still out of range— goes to
+  /// the assistant as context at this site. OFF at every site, also those
+  /// that existed at the migration: it is switched on only once the
+  /// measurement shows it helps without inventing.
+  assistantHistorySummaryEnabled Boolean @default(false) @map("assistant_history_summary_enabled")
+
   /// D-A-011. Fifteen years from the last encounter: 5 active + 10 passive.
   /// NOT setting a period is what breaches the LOPDP — art. 10.i obliges the
   /// controller to «establecer plazos para su supresión o revisión periódica»

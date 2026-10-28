@@ -59,6 +59,21 @@ export function instruction(
   return (strings.join('') + values.join('')) as SystemInstruction;
 }
 
+/**
+ * AS-543. One instruction extended by another, `rules` set just before the
+ * last `before` of `base`. Both are already instructions, so the result is
+ * still literal text written here; `before` only finds the place.
+ */
+export function extendedInstruction(
+  base: SystemInstruction,
+  rules: SystemInstruction,
+  before: string,
+): SystemInstruction {
+  const at = base.lastIndexOf(before);
+  if (at < 0) throw new Error('the instruction has no place for the rules');
+  return `${base.slice(0, at)}\n${rules}${base.slice(at)}` as SystemInstruction;
+}
+
 /** Large enough that an answer is never cut mid-thought; tasks write small documents. */
 export const DEFAULT_MAX_TOKENS = 16_000;
 
