@@ -3320,7 +3320,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `EMERGENCY_QUALIFICATION_REQUIRED`     | 422    | AG-128         |
 | `COVERAGE_SKIP_REASON_REQUIRED`        | 422    | AG-131         |
 | `REFERRAL_ATTACHMENT_INVALID`          | 422    | AG-202         |
-| `REFERRAL_NOT_FOUND`                   | 404    | AG-201, AG-202 |
+| `ARRIVAL_REFERRAL_NOT_FOUND`           | 404    | AG-201, AG-202 |
 
 > **Los cuatro de E8, y por qué ninguno reutiliza a un vecino.**
 > `ENTERED_IN_ERROR_REASON_REQUIRED` no es `CANCELLATION_REASON_REQUIRED`: son
