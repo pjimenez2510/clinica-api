@@ -885,6 +885,25 @@ mcg el …»; un enalapril sin renovar junto a un losartán activo sigue «sin
 renovar».
 **Cubre:** AS-535.
 
+### E38 — La historia del paciente como contexto, apagada hasta medir _(D-306 §6, D-313, 28-10-2026)_
+
+Con el interruptor de la sede encendido, el borrador, «Podría preguntar» y los
+diagnósticos reciben, dentro de la ficha, los medicamentos activos, las tres
+últimas consultas firmadas y los resultados todavía alterados, cada uno con su
+antigüedad; nada de eso se escribe como dicho hoy. Apagado —como se fusiona—,
+el pedido es el de antes. `planes/feat-ia-contexto-historia.md`.
+
+**Prueba independiente:** con la sede encendida, una paciente con losartán
+activo, una consulta firmada de hace 40 días con «Plan: losartán 50 mg» y una
+glucosa de 182 mg/dL de hace 20 días recibe en el pedido del borrador
+«Medicamentos activos», «Consultas anteriores» y «Resultados alterados»; una
+glucosa alta de hace dos meses seguida de una normal no va; la frase «Toma
+losartán 50 mg» citada a una línea que no lo dice queda «Nadie lo dijo».
+Apagada, el pedido es byte a byte el de main. La receta y los exámenes
+propuestos no reciben nada de esto.
+**Cubre:** AS-537 a AS-547.
+**Solo servidor:** AS-537 a AS-547.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5284,6 +5303,92 @@ la cantidad a dispensar la escribe siempre el médico._
   > tras borrar, la propuesta deja de ofrecerse y el certificado se escribe a
   > mano. Si el alta debe esperar también es D-302 §5, del autor.
 
+### 76. La historia del paciente como contexto (D-306 §6, D-313, P2, P5)
+
+> Amplía §72 (AS-470 a AS-475). Lo que ya va en `<ficha>` —signos de la
+> atención, alergias, antecedentes y diagnósticos anteriores— no cambia ni se
+> repite. Fuentes en D-313: el resumen mínimo del IPS de HL7, las listas de
+> medicamentos y problemas que envejecen y el error copiado de notas viejas.
+> El referido de otro establecimiento (D-306 §4) lo añade
+> `feat/llegada-referido-inicio`.
+
+- **AS-537** — El sistema DEBERÁ guardar por sede si el resumen de la
+  historia acompaña al asistente (`site_parameter.assistant_history_summary_enabled`),
+  **apagado** en una sede nueva y en todas las que existían en la migración;
+  DEBERÁ cambiarse por la ruta de parámetros de la sede como los demás
+  (`configuration:write`, con su bitácora) y leerse en cada pedido, por la
+  sede de la atención. MIENTRAS esté apagado, el texto mandado al modelo por
+  el borrador, «Podría preguntar» y los diagnósticos NO DEBERÁ cambiar en un
+  solo byte respecto al de AS-470.
+- **AS-538** — MIENTRAS el resumen esté encendido en la sede de la atención,
+  la ficha (AS-470) DEBERÁ llevar, tras los diagnósticos anteriores y con su
+  marcador propio, «Medicamentos activos»: los que la Historia da como
+  `ACTIVE` (AS-204, AS-508, AS-535) en las atenciones de esa sede, cada uno
+  con su nombre genérico, concentración, presentación, las dosis de su última
+  receta y «recetado hace N días» por la última; NO DEBERÁ llevar los
+  `NOT_RENEWED`, `ENDED` (sustituidos incluidos) ni `NO_DURATION`.
+- **AS-539** — MIENTRAS el resumen esté encendido, la ficha DEBERÁ llevar
+  «Consultas anteriores»: las tres atenciones más recientes de la misma sede,
+  anteriores a la de hoy y distintas de ella, cuya nota 002 vigente esté
+  **firmada**, cada una con «hace N días», su motivo, hasta tres diagnósticos
+  (código y nombre congelados) y su «Plan de tratamiento» recortado a 300
+  caracteres, con «…» si se cortó. Una atención sin nota firmada, anulada o de
+  otra sede NO DEBERÁ ir.
+- **AS-540** — MIENTRAS el resumen esté encendido, la ficha DEBERÁ llevar
+  «Resultados alterados»: de los resultados de laboratorio de los últimos 12
+  meses (días de calendario en `America/Guayaquil`, con el reloj de la
+  aplicación), el **último** de cada examen (`seriesKeyOf`), sólo si su
+  bandera es `LOW`, `HIGH`, `CRITICAL_LOW` o `CRITICAL_HIGH`, con su valor,
+  unidad, rango de referencia, bandera y «hace N días»; hasta 8, los más
+  recientes primero. Un examen cuyo último resultado es normal, o sin
+  bandera, NO DEBERÁ ir aunque uno anterior estuviera alterado.
+- **AS-541** — La antigüedad DEBERÁ decirse en días contados desde el día
+  clínico de hoy, y NO DEBERÁ mandarse ninguna fecha (AS-091). Los tres
+  bloques nuevos juntos NO DEBERÁN pasar de 1 500 caracteres: se quitan
+  primero los resultados más antiguos, después las consultas más antiguas y
+  al final los medicamentos más antiguos, y el bloque recortado DEBERÁ decir
+  «y N más».
+- **AS-542** — El resumen DEBERÁ seudonimizarse con la conversación y la
+  ficha, en el mismo texto y con el mismo `EXPORT` (AS-025, AS-095), y sus
+  marcas DEBERÁN romperse como las de la ficha. NO DEBERÁ guardarse en
+  ningún registro de la aplicación ni en `ai_exchange` más allá de lo que
+  AS-095 ya guarda del texto seudonimizado.
+- **AS-543** — MIENTRAS el resumen esté encendido, la instrucción del
+  borrador, de «Podría preguntar» y de los diagnósticos DEBERÁ decir, en su
+  versión nueva, que el resumen es lo registrado antes y puede estar
+  desactualizado; que nada que sólo esté en él se escribe en la nota; que un
+  medicamento suyo no se escribe como que el paciente lo toma, ni un plan
+  anterior como el de hoy, salvo que la conversación lo diga. Apagado,
+  DEBERÁ mandarse la instrucción de antes.
+- **AS-544** _(amplía AS-472)_ — MIENTRAS el resumen esté encendido, una
+  frase del borrador citada a una línea DEBERÁ quedar entera «Nadie lo dijo»
+  CUANDO nombre, sin que su línea (y la siguiente, si continúa la frase) lo
+  diga: un medicamento activo del resumen, por las palabras de su nombre
+  genérico; un examen de «Resultados alterados», por las palabras de su
+  nombre; o un diagnóstico de una consulta anterior, por su categoría CIE-10
+  o las raíces de su nombre; o un medicamento recetado en una de esas
+  consultas. Una frase que cite un marcador del resumen DEBERÁ descartarse
+  como las que citan la ficha.
+- **AS-545** — «Podría preguntar» (C3) y la lectura de problemas (D1)
+  DEBERÁN recibir el mismo resumen que el borrador, con el mismo
+  interruptor; con él, D1 NO DEBERÁ proponer un código sólo porque está en
+  una consulta anterior (AS-474 sigue: lo ordena, no lo añade).
+- **AS-546** — La propuesta de receta (D2), la de exámenes (D3), la hoja del
+  paciente y el certificado NO DEBERÁN recibir el resumen, encendido o no.
+  > D-313 §4: D2 da por buena la línea cuya frase está en el texto mandado
+  > (AS-063); con el resumen dentro, un fármaco sólo del resumen pasaría
+  > como dicho. Llevárselo pide su propia barrera.
+- **AS-547** — El arnés de evaluación DEBERÁ medir el borrador y los
+  diagnósticos con y sin el resumen (`--con-historia`) sobre
+  `eval/casos/nota-historia.json`, casos inventados con: un medicamento
+  activo que hoy se suspende, un resultado alterado ya normalizado, un plan
+  anterior distinto del de hoy y un motivo nuevo sin relación; y DEBERÁ
+  contar, además de los hechos presentes, las secciones inventadas y «Nadie
+  lo dijo», el **arrastre**: las frases que dicen como dicho algo que sólo
+  está en el resumen.
+  > Regla del autor (D-313 §8): se enciende sólo si los hechos no bajan y el
+  > arrastre y las secciones inventadas quedan en 0. La medición la corre la
+  > principal.
 
 ---
 
