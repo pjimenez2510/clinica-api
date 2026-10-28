@@ -26,8 +26,10 @@ import {
   SuggestionDiagnosisMismatchError,
   SuggestionInvalidError,
 } from '../domain/assistant.errors';
+import type { HistorySummary } from '../domain/history-summary';
 import type { SuggestionView } from '../domain/suggestion';
 
+import type { ChartContextService } from './chart-context.service';
 import {
   DiagnosisProposalService,
   type ProposalRequester,
@@ -38,6 +40,10 @@ import type {
   LlmRequest,
   PseudonymizedText,
 } from './llm-client.port';
+import {
+  PROBLEMS_HISTORY_INSTRUCTIONS,
+  PROBLEMS_HISTORY_PROMPT_VERSION,
+} from './history-summary.prompts';
 import { DRAFT_INSTRUCTIONS, DRAFT_PROMPT_VERSION } from './note-draft.prompts';
 import {
   CODES_PURPOSE,
@@ -218,6 +224,10 @@ function suggestions(stored: SuggestionView[] = []) {
 
 const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
 
+/** AS-545. The summary the chart reads: none, as with the site off. */
+const charts = (summary: HistorySummary | null = null) =>
+  ({ summary: () => Promise.resolve(summary) }) as unknown as ChartContextService; // prettier-ignore
+
 function build(input: {
   reader?: CodingContextReader;
   llm?: LlmClient;
@@ -237,6 +247,7 @@ function build(input: {
       audit,
       () => new Date(),
       input.demo ?? false,
+      charts(),
     ),
   };
 }
@@ -750,8 +761,8 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
           : [],
       ),
   });
-  const serviceWith = (reader: CodingContextReader, llm: LlmClient) =>
-    new DiagnosisProposalService(reader, hypoCatalogue, new NamesPseudonymizer(), llm, suggestions().service, audit, () => new Date(), false); // prettier-ignore
+  const serviceWith = (reader: CodingContextReader, llm: LlmClient, summary: HistorySummary | null = null) =>
+    new DiagnosisProposalService(reader, hypoCatalogue, new NamesPseudonymizer(), llm, suggestions().service, audit, () => new Date(), false, charts(summary)); // prettier-ignore
 
   it("AS-474 the reading of the problems gets the earlier diagnoses after the note, within the requester's sites; the coder does not", async () => {
     const { client, sent } = model({
@@ -792,6 +803,90 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
   });
 });
 
+describe('DiagnosisProposalService — the history summary (AS-537, AS-545)', () => {
+  const note = context({
+    consultationNote: () =>
+      Promise.resolve({
+        id: 'note-1',
+        sections: [{ key: 'motivoConsulta', label: 'Motivo', text: 'Dolor de garganta.' }], // prettier-ignore
+      }),
+    patientHistory: () => Promise.resolve([]),
+  });
+  const SUMMARY: HistorySummary = {
+    medications: [{ name: 'Losartán', concentration: '50 mg', presentation: 'tableta', doses: ['1 tableta cada 24 horas'], daysAgo: 40 }], // prettier-ignore
+    attentions: [{ daysAgo: 40, reason: 'Control de la presión', diagnoses: [{ code: 'I10', display: 'Hipertensión esencial (primaria)' }], plan: 'Losartán 50 mg cada día.', medicines: ['Losartán'] }], // prettier-ignore
+    results: [],
+  };
+  const read = async (summary: HistorySummary | null) => {
+    const { client, sent } = model({ problems: [] });
+    await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+    return sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!;
+  };
+
+  it('AS-537 AS-545 with the site off, the instructions, their version and the text are the ones before', async () => {
+    const problems = await read(null);
+
+    expect(problems.system).toBe(PROBLEMS_INSTRUCTIONS);
+    expect(problems.promptVersion).toBe(PROBLEMS_PROMPT_VERSION);
+    expect(problems.prompt).toBe(
+      '<nota>\n## Motivo\nDolor de garganta.\n</nota>',
+    );
+  });
+
+  it('AS-545 with the site on, the summary goes after the note with the new instructions', async () => {
+    const problems = await read(SUMMARY);
+
+    expect(problems.system).toBe(PROBLEMS_HISTORY_INSTRUCTIONS);
+    expect(problems.promptVersion).toBe(PROBLEMS_HISTORY_PROMPT_VERSION);
+    expect(problems.prompt).toContain('</nota>\n\n<ficha>\n[F1] Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
+    expect(problems.prompt).toContain(
+      'Consultas anteriores firmadas: hace 40 días',
+    );
+  });
+
+  it('AS-545 with the summary, a problem its own sentence does not name is not proposed; off, the barrier is the one before', async () => {
+    const answer = {
+      problems: [
+        { problem: 'HIPERTENSIÓN ESENCIAL', quote: 'Dolor de garganta' },
+        { problem: 'FARINGITIS', quote: 'Dolor de garganta' },
+      ],
+      codes: { 'HIPERTENSIÓN ESENCIAL': ['I10'], FARINGITIS: ['J02.9'] },
+    };
+    const problemsOf = async (summary: HistorySummary | null) => {
+      const { client } = model(answer);
+      const read = await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+      return read.problems.map((each) => each.problem);
+    };
+
+    expect(await problemsOf(SUMMARY)).toEqual([]);
+    // Control: off, both pass as before (AS-537).
+    expect(await problemsOf(null)).toEqual(['HIPERTENSIÓN ESENCIAL', 'FARINGITIS']); // prettier-ignore
+  });
+
+  it("AS-542 the trail's EXPORT says when the summary went with the note, and is the one before when off (D-313, decisión del autor 2)", async () => {
+    const exported = async (summary: HistorySummary | null) => {
+      const rows: string[] = [];
+      const trail: AccessAuditRecorder = { record: (entry) => { if (entry.action === 'EXPORT') rows.push(entry.resourceType); return Promise.resolve(); } }; // prettier-ignore
+      await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), model({ problems: [] }).client, suggestions().service, trail, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+      return rows;
+    };
+
+    const off = await exported(null);
+    expect(off).toHaveLength(1);
+    expect(await exported(SUMMARY)).toEqual([`${off[0]!}_with_history`]);
+  });
+
+  it('AS-545 a summary that read nothing sends the instructions before', async () => {
+    const problems = await read({
+      medications: [],
+      attentions: [],
+      results: [],
+    });
+
+    expect(problems.system).toBe(PROBLEMS_INSTRUCTIONS);
+  });
+});
+
 describe('DiagnosisProposalService — a follow-up with more detail (AS-474, revisión clínica I4)', () => {
   const E119 = { conceptId: 'c-E11.9', code: 'E11.9', display: 'Diabetes mellitus no insulinodependiente, sin mención de complicación' }; // prettier-ignore
   const E111 = { conceptId: 'c-E11.1', code: 'E11.1', display: 'Diabetes mellitus no insulinodependiente, con cetoacidosis' }; // prettier-ignore
@@ -818,7 +913,7 @@ describe('DiagnosisProposalService — a follow-up with more detail (AS-474, rev
       problems: [{ problem: 'DIABETES TIPO 2 DESCOMPENSADA CON CETOACIDOSIS', quote: 'diabetes tipo 2 descompensada con cetoacidosis' }], // prettier-ignore
       codes: { 'DIABETES TIPO 2 DESCOMPENSADA CON CETOACIDOSIS': ['E11.1', 'E11.9'] }, // prettier-ignore
     });
-    const service = new DiagnosisProposalService(reader, diabetesCatalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false); // prettier-ignore
+    const service = new DiagnosisProposalService(reader, diabetesCatalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts()); // prettier-ignore
 
     const read = await service.read('enc-1', requester());
 

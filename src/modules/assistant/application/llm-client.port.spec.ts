@@ -101,6 +101,9 @@ describe('LlmClient port', () => {
     const port = readFileSync(join(process.cwd(), PORT_FILE), 'utf8');
     expect(port).toMatch(/as PseudonymizedText/);
     expect(port).toMatch(/as SystemInstruction/);
+    // AS-543. Exactly two: `instruction` and `extendedInstruction`, both from
+    // instructions; a third maker would have to be reviewed here.
+    expect(port.match(/as SystemInstruction/g)).toHaveLength(2);
     const demo = readFileSync(join(process.cwd(), DEMO_PSEUDONYMIZER_FILE), 'utf8'); // prettier-ignore
     expect(demo).toMatch(/as PseudonymizedText/);
     // AS-030. The adapter casts only the text that came back from clinica-ai

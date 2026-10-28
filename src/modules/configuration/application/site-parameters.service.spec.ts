@@ -57,6 +57,7 @@ const CURRENT: SiteParameterView = {
   bpReferenceSystolic: 140,
   bpReferenceDiastolic: 90,
   assistantEnabled: false,
+  assistantHistorySummaryEnabled: false,
 };
 
 interface Call {
@@ -478,6 +479,7 @@ describe('los parámetros de operación de una sede', () => {
       bpReferenceSystolic: 140,
       bpReferenceDiastolic: 90,
       assistantEnabled: false,
+      assistantHistorySummaryEnabled: false,
     });
     expect(recorded[0]?.after).toMatchObject({ overbookingCap: 4 });
   });

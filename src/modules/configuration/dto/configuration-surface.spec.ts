@@ -82,6 +82,10 @@ describe('la superficie de configuración', () => {
       // ninguna garantía —sólo lo que el asistente propone— y encenderlo
       // sigue pidiendo `assistant:use`, la sesión y el alcance por sede.
       'assistantEnabled',
+      // AS-537 (D-313 §6): el resumen de la historia con el asistente. Sólo
+      // cambia el contexto que lee el modelo; nada de la nota se guarda sin
+      // el médico, encendido o no.
+      'assistantHistorySummaryEnabled',
       // EN-272 (D-207 §1): la línea de la TA de las gráficas. Dibujarla en
       // otra cifra no deja de garantizar nada: la toma se guarda igual.
       'bpReferenceDiastolic',

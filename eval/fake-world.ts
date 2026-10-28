@@ -185,6 +185,15 @@ export class FakeWorld {
         const quote = symptoms.sections[0]!.text.replace(/\.$/, '');
         return answer({ problems: [{ problem: 'PROBLEMA', quote }] });
       }
+      // AS-547. The problem of the note's last section; wrong, one of the
+      // summary's too, quoting the same sentence, so «carried» moves.
+      case 'problemas-historia': {
+        const today = (item as NoteCase).todayNote!;
+        const quote = today.sections.at(-1)!.text.split('.')[0]!;
+        const problems = [{ problem: today.expected[0]!.toUpperCase(), quote }];
+        if (!right) problems.push({ problem: today.notToCarry[0]!.toUpperCase(), quote }); // prettier-ignore
+        return answer({ problems });
+      }
       // AS-277. Nothing said of the chart: an empty, valid answer.
       case 'ficha':
         return answer({ noKnownAllergies: null, allergies: [], history: [] });

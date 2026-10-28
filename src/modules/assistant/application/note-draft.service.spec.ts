@@ -837,6 +837,17 @@ describe('NoteDraftService — privacy (AS-095)', () => {
     expect(world.drafts[1]!.failureCode).toBe('ASSISTANT_DRAFT_FAILED');
   });
 
+  it("AS-542 with the summary in the chart, the trail's EXPORT says so (D-313, decisión del autor 2)", async () => {
+    const world = new World();
+    world.chartRecords = { ...EMPTY_CHART, summary: { medications: [{ name: 'Losartán', concentration: '50 mg', presentation: 'tableta', doses: ['1 tableta cada 24 horas'], daysAgo: 40 }], attentions: [], results: [] } }; // prettier-ignore
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    const exported = world.audits.filter((each) => each.action === 'EXPORT').map((each) => each.resourceType); // prettier-ignore
+    expect(exported).toEqual(['assistant_note_draft_reading_with_history']);
+  });
+
   it('AS-095 the transcript goes out cleared and as data, after its EXPORT in the trail; reading the draft leaves a READ', async () => {
     const world = new World();
     const service = world.service();
