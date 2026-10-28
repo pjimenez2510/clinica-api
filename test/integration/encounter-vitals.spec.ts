@@ -818,9 +818,15 @@ describe('los signos vitales de la atención', () => {
     await expect(
       prisma.$executeRaw`DELETE FROM record_version_test_mark WHERE record_version_id = ${tested.id}::uuid`,
     ).rejects.toThrow(/insert-only/);
+    // Its annulment references it (EN-316): the foreign key refuses a plain
+    // TRUNCATE first, and CASCADE goes past it to the trigger.
     await expect(
       prisma.$executeRaw`TRUNCATE record_version_test_mark`,
-    ).rejects.toThrow(/insert-only/);
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      prisma.$executeRaw`TRUNCATE record_version_test_mark CASCADE`,
+      // Its own trigger, by name: the annulment has one too.
+    ).rejects.toThrow(/record_version_test_mark is insert-only/);
     await expect(
       prisma.$executeRaw`INSERT INTO record_version_test_mark (record_version_id, marked_by, marked_at, reason, marked_from_os_user)
         VALUES (${tested.id}::uuid, ${author.id}::uuid, ${new Date()}, 'otra vez', 'autor')`,

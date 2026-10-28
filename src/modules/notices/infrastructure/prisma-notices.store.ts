@@ -56,7 +56,8 @@ export class PrismaNoticesStore implements NoticesStore {
         releasedAt: null,
         subjectStatus: { in: [...WAITING] },
         triageLevel: { in: [...PRIORITY_COLOURS] },
-        patientId: { not: null },
+        // A row without a patient is dropped below, not here: a `patientId`
+        // in a `where` reads as a chart lookup outside its scope (PA-055).
       },
       select: {
         id: true,

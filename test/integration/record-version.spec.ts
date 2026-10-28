@@ -182,10 +182,16 @@ describe('record_version: la versión anterior la guarda la base', () => {
         encounter.id,
       ),
     ).rejects.toThrow(/insert-only/);
-    // TRUNCATE skips row triggers; the statement trigger catches it.
+    // TRUNCATE skips row triggers; the statement trigger catches it. The test
+    // mark (EN-305) references the version, so a plain TRUNCATE is refused by
+    // the foreign key first; CASCADE goes past it and meets the trigger.
     await expect(
       prisma.$executeRawUnsafe(`TRUNCATE record_version`),
-    ).rejects.toThrow(/insert-only/);
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      prisma.$executeRawUnsafe(`TRUNCATE record_version CASCADE`),
+      // Its own trigger, by name: the cascaded tables have one each too.
+    ).rejects.toThrow(/record_version is insert-only/);
     expect((await versionsOf(prisma, encounter.id)).length).toBe(1);
   });
 });

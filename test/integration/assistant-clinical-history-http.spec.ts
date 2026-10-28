@@ -539,8 +539,10 @@ describe('la historia sin modelo por HTTP', () => {
       5,
       continuous('112 mcg', levothyroxine.id),
     );
-    // Control positivo: sin renovar y sin otra activa de su principio, sigue así.
-    await prescribe(8, continuous('10 mg', null));
+    // Control positivo: sin renovar y sin concepto del CNMB, sigue así aunque
+    // la escena tenga activo un Enalapril 10 mg escrito a mano: sin `conceptId`
+    // no se sustituye (AS-535). En 20 mg para no caer en su mismo grupo.
+    await prescribe(8, continuous('20 mg', null));
 
     const body = (await historyOf(scene.survivor.id).expect(200))
       .body as HistoryBody;
@@ -555,7 +557,7 @@ describe('la historia sin modelo por HTTP', () => {
         on: clinicalDateOf(replacing.issuedAt!),
       },
     });
-    expect(of('10 mg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
+    expect(of('20 mg')).toMatchObject({ status: 'NOT_RENEWED', supersededBy: null }); // prettier-ignore
   });
 
   it('AS-205 escribe en la línea de tiempo las visitas y el resultado fuera de rango, no el normal', async () => {

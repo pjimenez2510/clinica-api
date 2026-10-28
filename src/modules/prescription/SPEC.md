@@ -1569,7 +1569,7 @@ dispensar (para 30 o 90 días, por ejemplo)._
   confirma en un clic, sin repetir el aviso en otra línea. Una propuesta ya en
   el borrador DEBERÁ marcarse con un estado «En el borrador, sin emitir», que
   no parezca un botón.
-  > **Solo interfaz:** «Usar» es la confirmación de opción de AS-491.
+  > En la pantalla, «Usar» es la confirmación de opción de AS-491.
 
 - **PR-129** _(solo interfaz; enmienda PR-107 en la pantalla; D-304 §2,
   D-308)_ — CUANDO el prescriptor pulse «Descartar borrador» de una receta en
