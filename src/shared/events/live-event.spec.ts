@@ -105,7 +105,8 @@ describe('el aviso en vivo', () => {
 
     expect(heardBy(room, SITE_A)).toEqual(['waiting-room']);
     expect(heardBy(room, SITE_B)).toEqual([]);
-    expect(heardBy(reception, SITE_A)).toEqual(['agenda']);
+    // AG-199: the priority arrival is said to whoever reads the agenda.
+    expect(heardBy(reception, SITE_A)).toEqual(['agenda', 'priority-arrival']);
     expect(heardBy(reception, SITE_B)).toEqual([]);
   });
 

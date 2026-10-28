@@ -51,6 +51,8 @@ import {
   WaitlistEntryNotFoundError,
   WaitlistPatientMismatchError,
   WaitlistSlotAlreadyClaimedError,
+  TriageNotWaitingError,
+  TriageReasonRequiredError,
 } from './agenda.errors';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
 
@@ -720,5 +722,32 @@ describe('the arrival and outcome errors (E8)', () => {
       new InvalidAgendaTransitionError('ENTERED_IN_ERROR', 'CONFIRMED')
         .userTitle,
     ).toContain('Registrada por error');
+  });
+});
+
+/** E14: el color de Manchester en la sala (AG-193, AG-194). */
+describe('the waiting-room triage errors (E14)', () => {
+  it('AG-194 answers TRIAGE_REASON_REQUIRED per field when the colour is lowered without a reason', () => {
+    const error = new TriageReasonRequiredError();
+
+    expect(error.code).toBe('TRIAGE_REASON_REQUIRED');
+    expect(error).toBeInstanceOf(ValidationError); // 422
+    expect(error.fieldErrors?.[0]?.field).toBe('reason');
+    expect(error.userTitle).toContain('motivo');
+  });
+
+  it('AG-193 answers TRIAGE_NOT_WAITING as a 409 naming only the current state', () => {
+    const error = new TriageNotWaitingError('RECEIVING_CARE');
+
+    expect(error.code).toBe('TRIAGE_NOT_WAITING');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.params).toEqual({ current: 'RECEIVING_CARE' });
+    expect(error.userTitle).toContain('espera');
+  });
+
+  it('AG-193, AG-194 register the E14 codes in the frozen public catalogue', () => {
+    for (const code of ['TRIAGE_REASON_REQUIRED', 'TRIAGE_NOT_WAITING']) {
+      expect(DOMAIN_ERROR_CODES).toContain(code);
+    }
   });
 });

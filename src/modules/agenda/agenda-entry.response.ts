@@ -56,6 +56,10 @@ export function toEntryResponse(entry: AgendaEntryView): AgendaEntryResponse {
       : null,
     // AG-173: moved to today by an emergency, which is not an overbooking.
     emergencyMovedAt: entry.emergencyMovedAt?.toISOString() ?? null,
+    // AG-190, AG-193: walked in, and the colour in force.
+    walkInAt: entry.walkInAt?.toISOString() ?? null,
+    triageLevel: entry.triageLevel,
+    triageLevelAt: entry.triageLevelAt?.toISOString() ?? null,
     // AG-129: whom the emergency call notified.
     emergencyAlerts: entry.emergencyAlerts.map((alert) => ({
       recipientName: alert.recipientName,

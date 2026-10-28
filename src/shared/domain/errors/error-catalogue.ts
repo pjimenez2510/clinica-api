@@ -163,6 +163,13 @@ export const DOMAIN_ERROR_CODES = [
   //     que hay que hacer es lo mismo: nada.
   'EMERGENCY_ASSESSMENT_REQUIRED',
   'SUBJECT_STATUS_NOT_DERIVABLE',
+  // Agenda, E14 (D-306 §1, D-307):
+  //   * `TRIAGE_REASON_REQUIRED` (422, por campo) — bajar el color de
+  //     Manchester dice por qué (AG-194); subirlo no.
+  //   * `TRIAGE_NOT_WAITING` (409) — el color se asigna a quien espera o se
+  //     prepara, no a quien no llegó, ya está con el médico o se fue (AG-193).
+  'TRIAGE_REASON_REQUIRED',
+  'TRIAGE_NOT_WAITING',
   // Agenda, AG-026: PostgreSQL abortó la reserva por serialización y se
   // agotaron los reintentos. NO es un conflicto de cupo: un `40001` no dice
   // nada del horario, así que responder «ese cupo está ocupado» movería la

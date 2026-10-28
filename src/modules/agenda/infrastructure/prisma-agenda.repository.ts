@@ -1,3 +1,5 @@
+import type { TriageLevel } from '../domain/triage';
+import type { AgendaEntryKind } from '../domain/agenda-entry';
 import type { LateArrivalRow } from '../domain/late-arrival-metric';
 import { DEFAULT_LATE_ARRIVAL_GRACE_MINUTES } from '../domain/late-arrival';
 import { Injectable } from '@nestjs/common';
@@ -57,6 +59,10 @@ import type {
   SubjectStatusRead,
   TransitionCommand,
   TransitionRead,
+  NewWalkIn,
+  OnDutyPractitioner,
+  TriageAssignment,
+  TriageRead,
 } from '../domain/agenda.repository';
 import {
   type ClinicalDate,
@@ -146,6 +152,10 @@ export const ENTRY_SELECT = {
   lateAdmissionBy: { select: { firstName: true, lastName: true } },
   // AG-173. Off the calendar because an emergency moved it, not overbooked.
   emergencyMovedAt: true,
+  // AG-190, AG-193. Off the calendar because it walked in; and its colour.
+  walkInAt: true,
+  triageLevel: true,
+  triageLevelAt: true,
   // AG-129. Whom the emergency call notified. A handful of rows at most.
   emergencyAlerts: {
     orderBy: { alertedAt: 'asc' },
@@ -1318,6 +1328,104 @@ export class PrismaAgendaRepository implements AgendaRepository {
    * AG-052 IS THE STATEMENT. A moved interval that a constraint refuses
    * (`23P01`) aborts the one `UPDATE`, and the appointment stays where it was.
    */
+  /**
+   * AG-190. The walk-in and its arrival, one transaction. The row is born
+   * `BOOKED` off the calendar (`walk_in_at`, the third reason of
+   * `agenda_entry_overbooking_coherence`), and then goes through the SAME
+   * status change as any arrival — history, emergency call, colour — so a
+   * walk-in is never a second kind of arrival with rules of its own.
+   */
+  async registerWalkIn(
+    walkIn: NewWalkIn,
+    arrive: (entry: TransitionRead) => StatusChange,
+  ): Promise<AgendaEntryView> {
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          siteId: walkIn.siteId,
+          practitionerId: walkIn.practitionerId,
+          patientId: walkIn.patientId,
+          startsAt: walkIn.startsAt,
+          endsAt: walkIn.endsAt,
+          bookingChannel: 'WALK_IN',
+          reason: walkIn.reason,
+          createdById: walkIn.createdById,
+          blocksCalendar: false,
+          walkInAt: walkIn.startsAt,
+        },
+        select: { id: true },
+      });
+
+      await applyStatusChange(
+        tx,
+        {
+          siteId: walkIn.siteId,
+          entryId: created.id,
+          changedById: walkIn.createdById,
+        },
+        arrive,
+      );
+
+      const entry = await tx.agendaEntry.findUniqueOrThrow({
+        where: { id: created.id },
+        select: ENTRY_SELECT,
+      });
+      return toEntryView(entry);
+    });
+  }
+
+  /**
+   * AG-193, AG-194. The row is LOCKED before `decide` reads it, so two
+   * colours given at once are judged one after the other: the second sees the
+   * first as its predecessor, and its «baja» is judged against it.
+   */
+  async assignTriage(
+    command: TransitionCommand,
+    decide: (entry: TriageRead) => TriageAssignment | null,
+  ): Promise<AgendaEntryView> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<
+        {
+          kind: AgendaEntryKind;
+          subject_status: PatientSubjectStatus | null;
+          triage_level: TriageLevel | null;
+        }[]
+      >`
+        SELECT "kind", "subject_status", "triage_level"
+          FROM "agenda_entry"
+         WHERE "id" = ${command.entryId}::uuid
+           AND "site_id" = ${command.siteId}::uuid
+         FOR UPDATE`;
+      const row = locked[0];
+      if (!row) throw new AgendaEntryNotFoundError();
+
+      const assignment = decide({
+        kind: row.kind,
+        subjectStatus: row.subject_status,
+        triageLevel: row.triage_level,
+      });
+      if (assignment !== null) {
+        await insertTriageAssignment(tx, command.entryId, assignment);
+      }
+
+      const entry = await tx.agendaEntry.findUniqueOrThrow({
+        where: { id: command.entryId },
+        select: ENTRY_SELECT,
+      });
+      return toEntryView(entry);
+    });
+  }
+
+  /** AG-192. See `onScheduleAt`. */
+  async practitionersOnDuty(
+    siteId: string,
+    at: Date,
+  ): Promise<OnDutyPractitioner[]> {
+    const rows = await onScheduleAt(this.prisma, siteId, at);
+    return rows.map((row) => ({ id: row.practitioner_id, name: row.name }));
+  }
+
   async editEntry(
     command: EditCommand,
     decide: (entry: EditRead) => EntryEdit,
@@ -1335,15 +1443,18 @@ export class PrismaAgendaRepository implements AgendaRepository {
           emergencyFlaggedAt: true,
           // AG-176: whose board note it is, to clear it on a change of patient.
           patientId: true,
+          // AG-192: a walk-in in the room may change hands.
+          walkInAt: true,
           _count: { select: { waitlistOrigin: true } },
         },
       });
       if (!row) throw new AgendaEntryNotFoundError();
 
       const attention = await lockLiveAttention(tx, command.entryId);
-      const { _count, ...read } = row;
+      const { _count, walkInAt, ...read } = row;
       const edit = decide({
         ...read,
+        walkIn: walkInAt !== null,
         hasEncounter: attention !== null,
         fromWaitlist: _count.waitlistOrigin > 0,
       });
@@ -1671,6 +1782,34 @@ async function applyStatusChange(
   if (change.emergencyAlert) {
     await raiseEmergencyAlert(tx, command.entryId, change.emergencyAlert);
   }
+
+  // AG-193. The colour given with the arrival, AFTER the arrival: the base
+  // gives one only to a patient who is waiting, and that is what the update
+  // above just made true.
+  if (change.triage) {
+    await insertTriageAssignment(tx, command.entryId, change.triage);
+  }
+}
+
+/**
+ * AG-193, AG-194. One colour. `previous_level` is the base's to fill
+ * (`trg_agenda_triage_assignment_before_insert`), and the base copies the new
+ * one to the entry; nothing here writes `agenda_entry.triage_level`.
+ */
+async function insertTriageAssignment(
+  tx: Prisma.TransactionClient,
+  agendaEntryId: string,
+  triage: TriageAssignment,
+): Promise<void> {
+  await tx.agendaTriageAssignment.create({
+    data: {
+      agendaEntryId,
+      level: triage.level,
+      reason: triage.reason,
+      assignedById: triage.assignedById,
+      assignedAt: triage.at,
+    },
+  });
 }
 
 /**
@@ -1701,32 +1840,7 @@ async function raiseEmergencyAlert(
       practitioner: { select: { userId: true, user: { select: { active: true } } } }, // prettier-ignore
     },
   });
-  const onSchedule = await tx.$queryRaw<{ user_id: string }[]>`
-    WITH here AS (
-      SELECT (${raise.at}::timestamptz AT TIME ZONE 'America/Guayaquil') AS wall
-    )
-    SELECT DISTINCT p.user_id::text AS user_id
-      FROM practitioner_schedule_rule r
-      JOIN practitioner p ON p.id = r.practitioner_id
-      JOIN app_user u ON u.id = p.user_id
-      CROSS JOIN here
-     WHERE r.site_id = ${entry.siteId}::uuid
-       AND r.active
-       AND p.active
-       AND u.active
-       AND r.weekday = EXTRACT(ISODOW FROM here.wall)
-       AND r.valid_from <= here.wall::date
-       AND (r.valid_to IS NULL OR r.valid_to >= here.wall::date)
-       AND r.start_time <= here.wall::time
-       AND here.wall::time < r.end_time
-       AND NOT EXISTS (
-         SELECT 1 FROM agenda_entry b
-          WHERE b.practitioner_id = p.id
-            AND b.kind = 'BLOCK'
-            AND b.released_at IS NULL
-            AND b.starts_at <= ${raise.at}::timestamptz
-            AND b.ends_at > ${raise.at}::timestamptz
-       )`;
+  const onSchedule = await onScheduleAt(tx, entry.siteId, raise.at);
 
   // AG-183 (G1): who was on duty is kept on each row; the practitioner of
   // the appointment is told even when not at the site, but their «Enterado»
@@ -1746,6 +1860,50 @@ async function raiseEmergencyAlert(
       onDuty: onDuty.has(recipientId),
     })),
   });
+}
+
+/**
+ * AG-129, AG-192. Who has a schedule at the site at the instant — an active
+ * rule of the site, in force that Guayaquil day, of that weekday, whose span
+ * holds the Guayaquil time, with no live block of theirs covering it. The
+ * instant is the APPLICATION's, never PostgreSQL's `now()`.
+ */
+function onScheduleAt(
+  tx: Prisma.TransactionClient | PrismaService,
+  siteId: string,
+  at: Date,
+) {
+  return tx.$queryRaw<
+    { practitioner_id: string; user_id: string; name: string }[]
+  >`
+    WITH here AS (
+      SELECT (${at}::timestamptz AT TIME ZONE 'America/Guayaquil') AS wall
+    )
+    SELECT DISTINCT p.id::text AS practitioner_id,
+           p.user_id::text AS user_id,
+           btrim(u.first_name || ' ' || u.last_name) AS name
+      FROM practitioner_schedule_rule r
+      JOIN practitioner p ON p.id = r.practitioner_id
+      JOIN app_user u ON u.id = p.user_id
+      CROSS JOIN here
+     WHERE r.site_id = ${siteId}::uuid
+       AND r.active
+       AND p.active
+       AND u.active
+       AND r.weekday = EXTRACT(ISODOW FROM here.wall)
+       AND r.valid_from <= here.wall::date
+       AND (r.valid_to IS NULL OR r.valid_to >= here.wall::date)
+       AND r.start_time <= here.wall::time
+       AND here.wall::time < r.end_time
+       AND NOT EXISTS (
+         SELECT 1 FROM agenda_entry b
+          WHERE b.practitioner_id = p.id
+            AND b.kind = 'BLOCK'
+            AND b.released_at IS NULL
+            AND b.starts_at <= ${at}::timestamptz
+            AND b.ends_at > ${at}::timestamptz
+       )
+     ORDER BY name`;
 }
 
 /** EN-168. An encounter that counts: every one but the annulled. */
@@ -1921,6 +2079,9 @@ export function toEntryView(row: {
   lateAdmissionAt: Date | null;
   lateAdmissionBy: { firstName: string; lastName: string } | null;
   emergencyMovedAt: Date | null;
+  walkInAt: Date | null;
+  triageLevel: TriageLevel | null;
+  triageLevelAt: Date | null;
   emergencyAlerts: {
     alertedAt: Date;
     acknowledgedAt: Date | null;
@@ -1979,6 +2140,9 @@ export function toEntryView(row: {
           }
         : null,
     emergencyMovedAt: row.emergencyMovedAt,
+    walkInAt: row.walkInAt,
+    triageLevel: row.triageLevel,
+    triageLevelAt: row.triageLevelAt,
     // AG-129. Whom it notified, by name.
     emergencyAlerts: row.emergencyAlerts.map((alert) => ({
       recipientName:

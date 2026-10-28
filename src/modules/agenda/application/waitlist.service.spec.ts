@@ -171,6 +171,9 @@ function agendaEntry(
     attention: null,
     lateAdmission: null,
     emergencyMovedAt: null,
+    walkInAt: null,
+    triageLevel: null,
+    triageLevelAt: null,
     emergencyAlerts: [],
     ...overrides,
   };

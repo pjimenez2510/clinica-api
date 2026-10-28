@@ -9,13 +9,21 @@ import {
   type AgendaEntryView,
   type AgendaRepository,
   type EntryEdit,
+  type OnDutyPractitioner,
   type OverbookingRecord,
   type SiteScopeFilter,
+  type StatusChange,
+  type TransitionRead,
+  type TriageAssignment,
 } from '../domain/agenda.repository';
+import { isLowering, type TriageLevel } from '../domain/triage';
 import {
   AgendaEntryNotFoundError,
   BlockOverlapsAppointmentsError,
   EmergencyAssessmentRequiredError,
+  TriageNotWaitingError,
+  OutsideScheduleRuleError,
+  TriageReasonRequiredError,
 } from '../domain/agenda.errors';
 import { checkBookingChannel, checkBookingFitsSchedule, checkBookingWindow, checkRoomBelongsToSite, resolveBookingParameters, ruleGoverningStart, type BookingChannel, type SiteBookingParameters } from '../domain/booking-policy'; // prettier-ignore
 import {
@@ -30,6 +38,7 @@ import {
   planBlockEdit,
   planEmergencyCorrection,
   planEntryEdit,
+  editOnlyChangesPractitioner,
 } from '../domain/entry-edit-policy';
 import { ConsultationNotFoundError } from '../../../shared/domain/errors/master-data.errors';
 import { resolveDuration } from '../../../shared/domain/duration-resolution';
@@ -350,7 +359,58 @@ export interface TransitionRequest {
    * which only the service reads. Absent: holds nothing.
    */
   holds?: (permission: string) => boolean;
+  /** AG-193. The Manchester colour given with the arrival, if known. */
+  triageLevel?: TriageLevel;
 }
+
+/** AG-190. A walk-in, as the counter registers it. */
+export interface WalkInRequest {
+  siteId: string;
+  patientId: string;
+  practitionerId: string;
+  /** The motive of the visit. Health data: stored, never logged. */
+  reason?: string;
+  /** AG-128, Ley 77 art. 10: required, `false` is an answer. */
+  emergency?: boolean;
+  emergencyNote?: string;
+  /** AG-193. The colour, if whoever registers it already knows. */
+  triageLevel?: TriageLevel;
+}
+
+/** AG-193, AG-194. A colour given to a waiting patient. */
+export interface TriageRequest {
+  siteId: string;
+  entryId: string;
+  level: TriageLevel;
+  /** Required when the colour goes down (AG-194). */
+  reason?: string;
+}
+
+/** AG-190, AG-193. What a write that may give a colour answers. */
+export interface TriagedOutcome {
+  entry: AgendaEntryView;
+  /**
+   * AG-199. Whether this write left the patient red or orange from a colour
+   * that was not: the controller says so on the site's live channel.
+   */
+  priorityArrival: boolean;
+}
+
+/** AG-192. Who can take a walk-in now, and the one to propose. */
+export interface WalkInPractitioners {
+  practitioners: OnDutyPractitioner[];
+  /** The only one on duty; `null` with none or several (D-307 §1). */
+  proposedId: string | null;
+}
+
+/** AG-199. The colours that tell the site somebody needs to be seen now. */
+const PRIORITY_LEVELS: ReadonlySet<TriageLevel> = new Set(['RED', 'ORANGE']);
+
+/** AG-193. The patient states that still wait for the doctor. */
+const WAITING_STATES: ReadonlySet<string> = new Set([
+  'ARRIVED',
+  'IN_PREPARATION',
+]);
 
 /**
  * AG-118, AG-119. What a transition answers with: the entry, the arrival delay
@@ -363,6 +423,8 @@ export interface TransitionRequest {
  */
 export interface TransitionOutcome {
   entry: AgendaEntryView;
+  /** AG-199. See `TriagedOutcome`. */
+  priorityArrival: boolean;
   /**
    * AG-118. `checkedInAt − startsAt` in minutes, WITH ITS SIGN, or `null`
    * while nobody has arrived. Computed, never stored and never accepted as
@@ -1181,7 +1243,21 @@ export class AgendaService {
     ) {
       edit.reason = null;
     }
-    if (relocates) {
+    /**
+     * AG-192. A walk-in in the room handed to another practitioner keeps its
+     * hour and stays off the calendar: it is not a booking, so neither the
+     * window nor the schedule judge it — only that the new practitioner
+     * works at this site. The policy refuses it once an attention exists.
+     */
+    const walkInHandover =
+      current.walkInAt !== null && editOnlyChangesPractitioner(edit);
+    if (walkInHandover && request.practitionerId !== undefined) {
+      await this.requirePractitionerAtSite(
+        request.practitionerId,
+        request.siteId,
+        now,
+      );
+    } else if (relocates) {
       await this.checkIntervalIsBookable({
         siteId: request.siteId,
         practitionerId: request.practitionerId ?? current.practitionerId,
@@ -1196,7 +1272,9 @@ export class AgendaService {
     // AG-162. A RELOCATED overbooking is now an ordinary appointment that
     // fits the grid (checked above); its authorisation stays in the version.
     // One that keeps its hour keeps its exception (review, M-1).
-    if (relocates && !current.blocksCalendar) edit.clearOverbooking = true;
+    if (relocates && !current.blocksCalendar && !walkInHandover) {
+      edit.clearOverbooking = true;
+    }
 
     const entry = await this.agenda.editEntry(
       {
@@ -1523,6 +1601,16 @@ export class AgendaService {
           ...(request.to === 'CHECKED_IN' && request.emergency === true
             ? { emergencyAlert: { raisedById: requester.userId, at: now } }
             : {}),
+          // AG-193. The colour rides in the arrival's transaction.
+          ...(request.to === 'CHECKED_IN' && request.triageLevel !== undefined
+            ? {
+                triage: {
+                  level: request.triageLevel,
+                  assignedById: requester.userId,
+                  at: now,
+                },
+              }
+            : {}),
         };
       },
     );
@@ -1558,8 +1646,17 @@ export class AgendaService {
      * happen, and with it goes the assessment art. 13 backs with prison.
      */
     const delay = arrivalDelayMinutes(entry);
+    const priorityArrival =
+      request.to === 'CHECKED_IN' &&
+      request.triageLevel !== undefined &&
+      PRIORITY_LEVELS.has(request.triageLevel);
     if (request.to !== 'CHECKED_IN') {
-      return { entry, arrivalDelayMinutes: delay, warnings: [] };
+      return {
+        entry,
+        arrivalDelayMinutes: delay,
+        warnings: [],
+        priorityArrival,
+      };
     }
 
     const parameters = resolveBookingParameters(
@@ -1573,7 +1670,202 @@ export class AgendaService {
         delay,
         parameters.lateArrivalGraceMinutes,
       ),
+      priorityArrival,
     };
+  }
+
+  /**
+   * AG-192 (D-307 §1). Whom a walk-in can be registered with now, and the one
+   * to propose: the only practitioner on duty at the site, or nobody when
+   * there are none or several — choosing among several is reception's.
+   */
+  async walkInPractitioners(siteId: string): Promise<WalkInPractitioners> {
+    const practitioners = await this.agenda.practitionersOnDuty(
+      siteId,
+      new Date(),
+    );
+    return {
+      practitioners,
+      proposedId:
+        practitioners.length === 1 ? (practitioners[0]?.id ?? null) : null,
+    };
+  }
+
+  /**
+   * AG-190. «Llegó sin cita»: the appointment of the counter, written
+   * already arrived, in one step (D-306 §2).
+   *
+   * NO HOUR TO CHOOSE, NO ROOM, NO OVERBOOKING: the patient is here. The row
+   * starts at the arrival and lasts the site's slot, off the calendar, so a
+   * second walk-in for the same doctor a minute later is not refused by the
+   * `EXCLUDE` (D-307 §1). It goes through the SAME arrival as a booked
+   * appointment — the art. 10 call, its notice and the colour.
+   *
+   * NOR A PAYER, nor first time or subsequent (D-306 §3): nothing of the
+   * arrival depends on payment (Ley 77 art. 9).
+   */
+  async registerWalkIn(
+    request: WalkInRequest,
+    requester: Requester,
+  ): Promise<TriagedOutcome> {
+    const now = new Date();
+    // AG-128 first: it costs nothing and it is the one that cannot be skipped.
+    if (request.emergency === undefined) {
+      throw new EmergencyAssessmentRequiredError();
+    }
+
+    const patient = await this.agenda.findPatientForBooking(request.patientId);
+    if (patient?.mergedIntoMrn) {
+      throw new PatientMergedError(patient.mergedIntoMrn);
+    }
+
+    const [, stored] = await Promise.all([
+      this.requirePractitionerAtSite(
+        request.practitionerId,
+        request.siteId,
+        now,
+      ),
+      this.agenda.siteParametersFor(request.siteId),
+    ]);
+    const { slotAtomMinutes } = resolveBookingParameters(stored);
+
+    const entry = await this.agenda.registerWalkIn(
+      {
+        siteId: request.siteId,
+        practitionerId: request.practitionerId,
+        patientId: request.patientId,
+        startsAt: now,
+        endsAt: new Date(now.getTime() + slotAtomMinutes * 60_000),
+        reason: request.reason,
+        createdById: requester.userId,
+      },
+      (read) => this.walkInArrival(read, request, requester, now),
+    );
+
+    // AG-074. The site and the fact; nothing about who or why.
+    this.logger.info(
+      { site_id: entry.siteId, action: 'AGENDA_WALK_IN_REGISTERED' },
+      'walk-in registered',
+    );
+
+    return {
+      entry,
+      priorityArrival:
+        request.triageLevel !== undefined &&
+        PRIORITY_LEVELS.has(request.triageLevel),
+    };
+  }
+
+  /**
+   * AG-190, AG-192. The practitioner of a walk-in has to work at this site;
+   * WHEN does not matter — the patient is here even if the doctor's hours are
+   * over (FLUJOS F-02). The same answer as a booking outside any schedule:
+   * which of the two it was would leak how the clinic staffs its sites.
+   */
+  private async requirePractitionerAtSite(
+    practitionerId: string,
+    siteId: string,
+    now: Date,
+  ): Promise<void> {
+    const { practitioner } = await this.agenda.scheduleContextFor({
+      practitionerId,
+      siteId,
+      date: clinicalDateOf(now),
+    });
+    if (!practitioner?.schedulable || !practitioner.siteIds.includes(siteId)) {
+      throw new OutsideScheduleRuleError();
+    }
+  }
+
+  /**
+   * AG-190. The arrival a walk-in goes through: the same effects, the same
+   * art. 10 record and notice, and the colour, as `transition` writes for a
+   * booked appointment.
+   */
+  private walkInArrival(
+    read: TransitionRead,
+    request: WalkInRequest,
+    requester: Requester,
+    now: Date,
+  ): StatusChange {
+    assertTransition(read.kind, read.status, 'CHECKED_IN');
+    return {
+      to: 'CHECKED_IN',
+      effects: {
+        ...effectsOf('CHECKED_IN', now),
+        ...this.arrivalRecord(
+          { ...request, entryId: read.id, to: 'CHECKED_IN' },
+          requester,
+          now,
+        ),
+      },
+      ...(request.emergency === true
+        ? { emergencyAlert: { raisedById: requester.userId, at: now } }
+        : {}),
+      ...(request.triageLevel !== undefined
+        ? {
+            triage: {
+              level: request.triageLevel,
+              assignedById: requester.userId,
+              at: now,
+            },
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * AG-193, AG-194. Gives a waiting patient a Manchester colour, or changes
+   * it. Judged on the row locked in the transaction: only who waits or is
+   * being prepared takes one, lowering it says why, and the same colour
+   * again writes nothing.
+   */
+  async assignTriage(
+    request: TriageRequest,
+    requester: Requester,
+  ): Promise<TriagedOutcome> {
+    const now = new Date();
+    const reason = request.reason?.trim() || undefined;
+    let raised = false;
+
+    const entry = await this.agenda.assignTriage(
+      {
+        siteId: request.siteId,
+        entryId: request.entryId,
+        changedById: requester.userId,
+      },
+      (read): TriageAssignment | null => {
+        if (
+          read.kind !== 'APPOINTMENT' ||
+          read.subjectStatus === null ||
+          !WAITING_STATES.has(read.subjectStatus)
+        ) {
+          throw new TriageNotWaitingError(read.subjectStatus);
+        }
+        if (read.triageLevel === request.level) return null;
+        if (isLowering(read.triageLevel, request.level) && !reason) {
+          throw new TriageReasonRequiredError();
+        }
+        raised =
+          PRIORITY_LEVELS.has(request.level) &&
+          (read.triageLevel === null || !PRIORITY_LEVELS.has(read.triageLevel));
+        return {
+          level: request.level,
+          reason,
+          assignedById: requester.userId,
+          at: now,
+        };
+      },
+    );
+
+    // AG-074. The site and the fact; the colour is about a patient's
+    // condition and stays in its row.
+    this.logger.info(
+      { site_id: entry.siteId, action: 'AGENDA_TRIAGE_ASSIGNED' },
+      'triage colour assigned',
+    );
+
+    return { entry, priorityArrival: raised };
   }
 
   /**

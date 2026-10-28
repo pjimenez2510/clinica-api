@@ -44,6 +44,31 @@ registerConstraintMeanings({
     field: 'endsAt',
     message: 'La cita debe terminar después de la hora en que empieza',
   },
+  // ── La sala con prioridad (E14, `waiting_room_triage`) ───────────────────
+  //
+  // AG-193, AG-194. El servicio ya los rechaza con su código; esto es la
+  // garantía de la base, para la escritura que no pase por él.
+  agenda_triage_assignment_patient_is_waiting: {
+    code: 'TRIAGE_NOT_WAITING',
+    field: 'level',
+    message: 'La prioridad sólo se asigna a quien está en espera o en preparación', // prettier-ignore
+  },
+  agenda_triage_assignment_lowering_states_a_reason: {
+    code: 'TRIAGE_REASON_REQUIRED',
+    field: 'reason',
+    message: 'Para bajar la prioridad, escriba el motivo',
+  },
+  agenda_triage_assignment_reason_not_blank: {
+    code: 'TRIAGE_REASON_REQUIRED',
+    field: 'reason',
+    message: 'Para bajar la prioridad, escriba el motivo',
+  },
+  // AG-190. Sólo una cita de ventanilla es una llegada sin cita.
+  agenda_entry_walk_in_is_a_counter_appointment: {
+    code: 'WALK_IN_MUST_BE_COUNTER',
+    field: 'bookingChannel',
+    message: 'Una llegada sin cita es siempre de ventanilla',
+  },
   agenda_entry_patient_coherence: {
     code: 'PATIENT_REQUIRED',
     field: 'patientId',

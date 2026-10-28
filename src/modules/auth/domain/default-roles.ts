@@ -162,6 +162,8 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       'agenda:write',
       // AG-176, D-176.3. La nota corta del tablero.
       'agenda:board:note',
+      // AG-193 (D-306 §1). The Manchester colour of whoever waits.
+      'agenda:triage',
       // D-005, AG-101. El médico AUTORIZA el sobrecupo que recepción reserva:
       // es quien atenderá la urgencia y quien puede decir que cabe. No lleva
       // `agenda:overbook:self` — ése se concede a mano (AU-035 hace lo mismo
@@ -217,6 +219,8 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       // AG-176, D-176.3. Quien más escribe la nota corta del tablero, sin
       // poder reservar ni anular: por eso no es `agenda:write`.
       'agenda:board:note',
+      // AG-193 (D-306 §1). The Manchester colour of whoever waits.
+      'agenda:triage',
       'record:read',
       'vitals:write',
       // AS-187, D-255 §1. Dictating the vitals while taking them (B2): its
@@ -266,6 +270,8 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       'agenda:write',
       // AG-176, D-176.3.
       'agenda:board:note',
+      // AG-193 (D-306 §1). The Manchester colour of whoever waits.
+      'agenda:triage',
       // D-A-003. A.M. 00115-2021 art. 11: «La apertura de la historia clínica
       // única … la realizará el personal de Gestión de Admisiones». That is
       // this role. Note the description above still holds: opening a chart is

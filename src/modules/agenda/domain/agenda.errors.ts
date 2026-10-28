@@ -1159,3 +1159,41 @@ function describeAdmittedStarts(clocks: readonly string[]): string {
   }
   return `Los inicios admitidos más próximos son ${clocks.join(' y ')}`;
 }
+
+/**
+ * AG-194 (D-307 §3). Lowering a patient's Manchester colour says why: the
+ * colour is a clinical call, and undoing one without a word leaves nobody
+ * able to tell a correction from a mistake. Raising it asks nothing.
+ */
+export class TriageReasonRequiredError extends ValidationError {
+  readonly code = 'TRIAGE_REASON_REQUIRED';
+  override readonly userTitle = 'Para bajar la prioridad, escriba el motivo';
+  override readonly fieldErrors = [
+    {
+      field: 'reason',
+      code: 'TRIAGE_REASON_REQUIRED',
+      message: 'Escriba por qué baja la prioridad',
+    },
+  ];
+
+  constructor() {
+    super('A lower triage colour was given without a reason');
+  }
+}
+
+/**
+ * AG-193. The colour orders who WAITS: a patient who has not arrived, who is
+ * already with the doctor or who left takes none. The current patient state
+ * travels, and nothing else.
+ */
+export class TriageNotWaitingError extends ConflictError {
+  readonly code = 'TRIAGE_NOT_WAITING';
+  override readonly userTitle =
+    'La prioridad sólo se asigna a quien está en espera o en preparación';
+
+  constructor(current: string | null) {
+    super('Triage colour refused: the patient is not waiting', {
+      current: current ?? 'NONE',
+    });
+  }
+}

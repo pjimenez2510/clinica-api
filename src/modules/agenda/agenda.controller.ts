@@ -21,6 +21,7 @@ import {
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { AnnouncesChange } from '../../shared/events/announces-change';
+import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { toEntryResponse } from './agenda-entry.response';
@@ -45,6 +46,10 @@ import {
   EditEntryDto,
   TransitionOutcomeDto,
   TransitionStatusDto,
+  TriageDto,
+  WalkInDto,
+  WalkInPractitionersDto,
+  type WalkInPractitionersResponse,
   type AgendaEntryResponse,
   type AvailabilityResponse,
   type BookedAppointmentResponse,
@@ -98,7 +103,83 @@ export class AgendaController {
     private readonly currentUser: CurrentUserService,
     /** AG-182. The emergency notice an arrival raised, said to its recipient. */
     private readonly emergencyAlerts: EmergencyAlertService,
+    /** AG-199. «Somebody here became red or orange», said to the site. */
+    private readonly liveEvents: LiveEventBus,
   ) {}
+
+  /**
+   * AG-199. Said AFTER the write committed, to the site in the path, and
+   * with nothing about who: the bell reads the board again to know.
+   */
+  private announcePriority(siteId: string, priorityArrival: boolean): void {
+    if (priorityArrival) {
+      this.liveEvents.publish({ kind: 'priority-arrival', siteId });
+    }
+  }
+
+  /**
+   * AG-192 (D-307 §1). Who can take a walk-in now, and the one to propose
+   * when only one is on duty. Names and ids, nothing about any patient.
+   */
+  @Get('walk-ins/on-duty')
+  @RequirePermission('agenda:write', 'param:siteId')
+  @ApiOperation({
+    summary:
+      'Profesionales con horario ahora en la sede, para una llegada sin cita',
+  })
+  @ApiOkResponse({ type: WalkInPractitionersDto })
+  walkInPractitioners(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+  ): Promise<WalkInPractitionersResponse> {
+    return this.agenda.walkInPractitioners(siteId);
+  }
+
+  /**
+   * AG-190. «Llegó sin cita»: the appointment of the counter, already
+   * arrived, in one step. The same permission as any arrival.
+   */
+  @Post('walk-ins')
+  @RequirePermission('agenda:write', 'param:siteId')
+  @ApiOperation({ summary: 'Registrar la llegada de un paciente sin cita' })
+  @ApiCreatedResponse({ type: AgendaEntryDto })
+  async registerWalkIn(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Body() dto: WalkInDto,
+  ): Promise<AgendaEntryResponse> {
+    const outcome = await this.agenda.registerWalkIn(
+      { siteId, ...dto },
+      { userId: this.currentUser.requireUserId() },
+    );
+    // AG-182: an emergency walk-in raised its notice, like any arrival.
+    if (dto.emergency === true) {
+      await this.emergencyAlerts.announcePendingOf(outcome.entry.id);
+    }
+    this.announcePriority(siteId, outcome.priorityArrival);
+    return toEntryResponse(outcome.entry);
+  }
+
+  /**
+   * AG-193, AG-194. The Manchester colour of a waiting patient. Its own
+   * permission (`agenda:triage`): nursing classifies, and neither books nor
+   * cancels.
+   */
+  @Post('entries/:entryId/triage')
+  @RequirePermission('agenda:triage', 'param:siteId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Asignar o cambiar la prioridad de quien espera' })
+  @ApiOkResponse({ type: AgendaEntryDto })
+  async assignTriage(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Param('entryId', ParseUUIDPipe) entryId: string,
+    @Body() dto: TriageDto,
+  ): Promise<AgendaEntryResponse> {
+    const outcome = await this.agenda.assignTriage(
+      { siteId, entryId, level: dto.level, reason: dto.reason },
+      { userId: this.currentUser.requireUserId() },
+    );
+    this.announcePriority(siteId, outcome.priorityArrival);
+    return toEntryResponse(outcome.entry);
+  }
 
   /**
    * AG-017, AG-018. The agenda of one day — or, with `from` and `to`, of
@@ -409,6 +490,8 @@ export class AgendaController {
         emergency: dto.emergency,
         emergencyNote: dto.emergencyNote,
         coverageCheckSkippedReason: dto.coverageCheckSkippedReason,
+        // AG-193. The colour, with the arrival.
+        triageLevel: dto.triageLevel,
         /**
          * AG-120. The permission is data the site stores, so the service asks
          * with the code it reads; the answer is the session's, at this site.
@@ -435,6 +518,7 @@ export class AgendaController {
     ) {
       await this.emergencyAlerts.announcePendingOf(entryId);
     }
+    this.announcePriority(siteId, outcome.priorityArrival);
 
     // AG-118, AG-119: the delay is on the entry and the warning beside it.
     return { ...toEntryResponse(outcome.entry), warnings: outcome.warnings };

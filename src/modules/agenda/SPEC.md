@@ -2407,11 +2407,15 @@ decide un agente, en D-307.
   (EN-300) y su color sea amarillo, verde, azul o ninguno, la pantalla DEBERÁ
   proponer subirlo a naranja diciendo qué signo, y NO DEBERÁ cambiarlo sin
   que alguien lo confirme.
-- **AG-199** — CUANDO se asigne rojo o naranja, el sistema DEBERÁ publicar en
-  el canal en vivo un aviso `priority-arrival` de la sede, con la cita y el
-  color y sin ningún dato del paciente.
-  > La forma —tipo, sede, destino— es la que la campana de avisos
-  > (`feat/campana-avisos`, D-306 §5) va a leer.
+- **AG-199** — CUANDO un paciente pase a rojo o naranja desde otro color o
+  desde ninguno, el sistema DEBERÁ publicar en el canal en vivo un aviso
+  `priority-arrival` a la sede, sin la cita, el color ni ningún dato del
+  paciente.
+  > **Sólo el hecho, como todo el canal (AU-055):** quien lo oye relee el
+  > tablero por la API, con sus permisos y su bitácora. La forma —tipo y sede;
+  > el destino es la sede, no una persona— es la que la campana de avisos
+  > (`feat/campana-avisos`, D-306 §5) va a leer. Corregir un rojo a naranja
+  > no vuelve a avisar.
 - **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
   color ni ningún dato que lo deduzca, salvo el orden.
 ## 6. Reprogramación

@@ -272,6 +272,15 @@ export const PERMISSION_CATALOGUE = [
   // AG-176. The short note of a board row. Not `agenda:write`: nursing, who
   // uses it most, neither books nor cancels, and should not gain that to
   // leave «pasa a curación» on a row (D-176.3).
+  // AG-193 (D-306 §1, D-307 §3). The Manchester colour of a waiting
+  // patient. Not `agenda:write`: nursing classifies and neither books nor
+  // cancels — the MSP gives triage to nursing or «personal capacitado».
+  {
+    code: 'agenda:triage',
+    resource: 'agenda',
+    description:
+      'Asignar y cambiar la prioridad (color de Manchester) de quien espera en la sala. Bajarla pide motivo',
+  },
   {
     code: 'agenda:board:note',
     resource: 'agenda',
