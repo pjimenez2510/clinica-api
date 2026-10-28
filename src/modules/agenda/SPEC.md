@@ -559,9 +559,9 @@ cada color. «Viene referido» y la llegada sin cobertura son de `feat/llegada-r
 el mismo médico a la misma hora —las dos quedan, sin sobrecupo— y una con cita;
 poner rojo a la última y comprobar contra la base el historial de colores y que
 el tablero la sirve primero.
-**Cubre:** AG-190, AG-192 a AG-200, AG-203.
+**Cubre:** AG-190, AG-192 a AG-200, AG-203 a AG-206.
 **Solo servidor:** AG-199.
-**Solo interfaz:** AG-197, AG-198.
+**Solo interfaz:** AG-197, AG-198, AG-206.
 
 ## Criterios de éxito
 
@@ -2409,11 +2409,11 @@ decide un agente, en D-307.
   > `READY` también: «listo» es el que el médico llama, y es entre los listos
   > donde el color decide a quién primero.
 - **AG-196** — Cada fila del tablero en espera DEBERÁ traer el plazo de su
-  color —0, 10, 60, 120 y 240 minutos— y si el paciente ya lo pasó, calculado
+  color —0, 10, 60, 120 y 240 minutos; 5 sin color (AG-205)— y si el paciente ya lo pasó, calculado
   en el servidor con el reloj de la aplicación.
   > Plazos del IESS (06-05-2025), con la naranja en 10 minutos y no 15: es la
-  > del Manchester original y la de la lista del ISSFA (D-307 §5). Sin color
-  > no hay plazo.
+  > del Manchester original y la de la lista del ISSFA (D-307 §5). Sin color,
+  > 5 minutos para clasificarlo (AG-205, D-312 §4).
 - **AG-197** — CUANDO en la llegada se califique «Emergencia: sí», la pantalla
   DEBERÁ proponer rojo, que se puede cambiar antes de guardar.
   > **Cambia AG-130**: la calificación de emergencia sigue sin grados y sin
@@ -2433,6 +2433,29 @@ decide un agente, en D-307.
   > no vuelve a avisar.
 - **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
   color ni ningún dato que lo deduzca, salvo el orden.
+- **AG-204** — El sistema DEBERÁ admitir el registro de una llegada —con cita,
+  sin cita y en emergencia— a quien tenga `agenda:arrival` o `agenda:write`
+  en la sede, y `agenda:arrival` NO DEBERÁ permitir reservar, mover, anular ni
+  ninguna otra transición de la cita.
+  > D-312 §3 (aceptada el 28-10-2026). Enfermería registra a quien llega —de
+  > noche, sin recepción, alguien tiene que hacer la calificación del art. 10—
+  > sin ganar `agenda:write`, que deja anular citas. La llegada con cita va por
+  > su propia ruta (`POST …/entries/:entryId/arrival`); la de cambio de estado
+  > sigue pidiendo `agenda:write`.
+- **AG-205** — MIENTRAS el paciente espere al médico sin color, su plazo DEBERÁ
+  ser de 5 minutos para clasificarlo; y el rojo, cuyo plazo es inmediato,
+  DEBERÁ decirse «Inmediato» y no «Fuera de plazo».
+  > D-312 §4 y §5. Asignar la prioridad «no debe llevar más de 5 minutos»
+  > (manual de Chone, sobre el A.M. 5169). Un rojo «fuera de plazo» desde el
+  > primer minuto marcaba en ámbar a quien acaba de entrar.
+- **AG-206** — CUANDO se guarden los signos de un adulto con un valor de la
+  lista A del Manchester modificado del ISSFA —FC < 50 o > 150, sistólica < 90
+  o > 220, diastólica > 110, FR < 10 o > 35— y su color no sea rojo, la
+  pantalla DEBERÁ proponer rojo diciendo qué signo; con otro valor crítico
+  (EN-300), naranja como dice AG-198. NO DEBERÁ cambiar el color sin que
+  alguien lo confirme.
+  > D-312 §7. La lista A es la «prioridad I» (ISSFA, AC-00140-2023, punto 18);
+  > en menores no se propone nada, como en D-305.
 ## 6. Reprogramación
 
 - **AG-050** — CUANDO se reprograme una cita, el sistema DEBERÁ mover **la
