@@ -99,13 +99,17 @@ export interface OpenEncounterRequest {
   agendaEntryId?: string;
   /** EN-034. The real instant of the attention, never `now()`. */
   startedAt: Date;
-  careModality: CareModality;
+  /** EN-313. Absent: confirmed by the doctor at the signature that discharges. */
+  careModality?: CareModality;
   /** EN-012. Absent: «1 Establecimiento de salud» (D-177.3). */
   carePlace?: CarePlace;
   /** EN-013. Absent: outside the strategy. */
   medicoDelBarrio?: boolean;
-  /** EN-007. Asked for, never derived from the history. */
-  visitSequence: VisitSequence;
+  /**
+   * EN-007. Asked for, never derived from the history. EN-313: absent at the
+   * opening, asked at the signature that discharges.
+   */
+  visitSequence?: VisitSequence;
 }
 
 /**
