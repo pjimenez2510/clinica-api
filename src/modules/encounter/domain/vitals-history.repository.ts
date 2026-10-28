@@ -1,5 +1,6 @@
 import type { HeightPosition } from './vital-signs';
 import type { SiteScopeFilter } from './encounter.repository';
+import type { CareSetting } from './encounter';
 
 /**
  * EN-269 to EN-272. The vital-sign takings of a chart, as the «Evolución» tab
@@ -36,6 +37,11 @@ export interface VitalsTaking {
   ageDays: number | null;
   /** EN-312. The altitude its site has today (OR-058); `null` without one. */
   siteAltitudeMeters: number | null;
+  /**
+   * EN-312, EN-310. `EXTRAMURAL` is a taking outside the site (a home visit,
+   * the community): the site's altitude is not where the patient was.
+   */
+  careSetting: CareSetting;
   weightKg: number | null;
   heightCm: number | null;
   heightPosition: HeightPosition | null;

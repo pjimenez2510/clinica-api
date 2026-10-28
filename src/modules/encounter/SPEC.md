@@ -5467,10 +5467,13 @@ de altura salen de las fuentes de abajo, no de un valor razonable.
   SpO2 cae sobre todo por encima de 2 500 m (Rojas-Camayo J et al. *Reference
   values for oxygen saturation from sea level to the highest human habitation
   in the Andes in acclimatised persons*. Thorax 2018;73:776–778,
-  doi:10.1136/thoraxjnl-2017-210598).
-- **El rojo por debajo de 85 %:** el valor que dio el autor (D-308), el
-  percentil 2,5 a unos 3 200 m (Subhi 2009): por debajo de él, ni en la sede
-  habitada más alta del país es lo esperable.
+  doi:10.1136/thoraxjnl-2017-210598). **Subhi y la OMS son de niños**: en
+  adultos el corte de 2 500 m es una extrapolación que apoyan Rojas-Camayo
+  (que incluye adultos) y Vélez-Páez (adultos de Quito). La OMS no da un
+  percentil: baja el umbral de oxígeno a 87 % por encima de 2 500 m.
+- **El rojo por debajo de 85 %:** el valor que dio el autor (D-308), que
+  coincide con el percentil 2,5 pediátrico a unos 3 200 m (Subhi 2009); no
+  hay fuente de adultos para él.
 
 No se halló una escala de alerta temprana validada para adultos en altura
 (NEWS2 adaptada); los cortes son la decisión del autor con estas fuentes.
@@ -5480,12 +5483,16 @@ Lo que no decide la fuente queda en D-309.
   oxígeno de un adulto en una atención cuya sede tiene altitud de 2 500 m o
   más, el sistema DEBERÁ mostrar «Saturación baja» en ámbar de 85 a 89 %,
   «Hipoxemia» en rojo por debajo de 85 %, y ninguna etiqueta desde 90 %; con
-  la sede por debajo de 2 500 m o sin altitud registrada, DEBERÁ usar los de
-  NEWS2 (EN-300: ámbar 92–93 %, rojo ≤ 91 %). La nota a la vista (EN-302)
-  DEBERÁ decir con qué cortes se clasificó: los de altura con la altitud de
-  la sede, los de nivel del mar, o los de nivel del mar porque la sede no
-  tiene altitud registrada. Las marcas de la evolución (EN-304) DEBERÁN
-  usar los mismos cortes, cada toma con la altitud de la sede de su atención.
+  la sede por debajo de 2 500 m, sin altitud registrada, o con la atención
+  fuera de la sede (`careSetting` `EXTRAMURAL`: domicilio, comunidad,
+  escuela…, donde la altitud de la sede no es la del paciente), DEBERÁ usar
+  los de NEWS2 (EN-300: ámbar 92–93 %, rojo ≤ 91 %), que marcan más y no
+  menos (D-309 §3 y §7). La nota a la vista (EN-302) DEBERÁ decir con qué
+  cortes se clasificó y por qué: los de altura con la altitud de la sede, los
+  de nivel del mar, o los de nivel del mar porque la sede no tiene altitud o
+  porque la atención fue fuera de la sede. Las marcas de la evolución (EN-304)
+  DEBERÁN usar los mismos cortes, cada toma con la altitud de la sede de su
+  atención y su lugar.
 - **EN-311** _(enmienda EN-300 y EN-304)_ — CUANDO la sistólica de un adulto
   sea de 81 a 90 mmHg, el sistema DEBERÁ mostrar «Presión baja» en ámbar; solo
   con 80 o menos, «Hipotensión» en rojo, en la tarjeta de signos y en la marca
@@ -5493,9 +5500,10 @@ Lo que no decide la fuente queda en D-309.
   clasificándose por ESH 2023 cuando la sistólica no esté baja.
 - **EN-312** — La atención (`GET /encounters/:id`) y cada toma de la
   evolución de signos DEBERÁN exponer `siteAltitudeMeters`, la altitud que
-  tiene hoy la sede de esa atención, o `null` si la sede no la tiene: una sede
-  no cambia de sitio, y corregir su altitud corrige también cómo se leen sus
-  tomas pasadas.
+  tiene hoy la sede de esa atención, o `null` si la sede no la tiene, y cada
+  toma su `careSetting`: una sede no cambia de sitio, y corregir su altitud
+  corrige también cómo se leen sus tomas pasadas (D-309 §8 pregunta si
+  congelarla).
 
 ## Códigos de error nuevos
 
@@ -5894,7 +5902,7 @@ prueba o el CI falla**.
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
-| EN-310, EN-311 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud = nivel del mar; sistólica 80/81 y 90/91; 88/112 da «Presión baja», no hipertensión) + `VitalsCard` (nota con la altitud) |
+| EN-310, EN-311 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud y fuera de la sede = nivel del mar; sistólica 80/81 y 90/91; la nota de la sistólica baja sin ESH) + `VitalsCard` (nota con la altitud) + `evolution.spec.ts` (cada toma con su sede y su lugar) |
 | EN-312 | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella |
 | EN-300, EN-301, EN-302 | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta |
 

@@ -47,6 +47,7 @@ interface TakingBody {
   measuredAt: string;
   ageYears: number | null;
   siteAltitudeMeters: number | null;
+  careSetting: 'INTRAMURAL' | 'EXTRAMURAL';
   oxygenSaturation: number | null;
   weightKg: number | null;
   systolicBp: number | null;
@@ -305,6 +306,52 @@ describe('la evolución de los signos por HTTP', () => {
       siteAltitudeMeters: 2850,
       oxygenSaturation: 88,
     });
+  });
+
+  it('EN-312 cada toma trae la altitud de SU sede y si fue fuera de ella, no la de la atención que se mira', async () => {
+    const patient = await createPatient(prisma);
+    await prisma.site.update({ where: { id: siteId }, data: { altitudeMeters: 2850 } }); // prettier-ignore
+    await prisma.site.update({ where: { id: otherSiteId }, data: { altitudeMeters: 4 } }); // prettier-ignore
+    const inQuito = await attendedWith(patient.id, 2 * HOUR, {
+      oxygenSaturation: 90,
+    });
+    // By the sea, and a home visit (lugar 4, EXTRAMURAL): written straight to
+    // the tables, as another site's nurse would have.
+    const practitionerId = (await createPractitioner(prisma)).id;
+    const recordedById = (await createUser(prisma)).id;
+    const byTheSea = await createEncounter(prisma, {
+      siteId: otherSiteId,
+      practitionerId,
+      patientId: patient.id,
+      startedAt: new Date(Date.now() - 3 * HOUR),
+    });
+    const atHome = await prisma.encounter.update({
+      where: {
+        id: (
+          await createEncounter(prisma, {
+            siteId,
+            practitionerId,
+            patientId: patient.id,
+            startedAt: new Date(Date.now() - 4 * HOUR),
+          })
+        ).id,
+      },
+      data: { carePlace: 4 },
+    });
+    for (const encounterId of [byTheSea.id, atHome.id]) {
+      await prisma.encounterVitals.create({
+        data: { encounterId, oxygenSaturation: 90, recordedById },
+      });
+    }
+
+    const clinicWide = await signIn('MEDICO', 'direccion@clinica.ec', '1104637283', { siteId: null }); // prettier-ignore
+    const body = (await vitalsOf(patient.id, clinicWide.token).expect(200))
+      .body as VitalsHistoryBody;
+    const of = (id: string) => body.items.find((t) => t.encounterId === id);
+    expect(of(inQuito)).toMatchObject({ siteAltitudeMeters: 2850, careSetting: 'INTRAMURAL' }); // prettier-ignore
+    expect(of(byTheSea.id)).toMatchObject({ siteAltitudeMeters: 4, careSetting: 'INTRAMURAL' }); // prettier-ignore
+    // Control: the home visit's site is Quito's, and the taking says it was outside.
+    expect(of(atHome.id)).toMatchObject({ siteAltitudeMeters: 2850, careSetting: 'EXTRAMURAL' }); // prettier-ignore
   });
 
   it('EN-270 no sirve ni cuenta la toma de una atención anulada, que sigue en la tabla', async () => {
