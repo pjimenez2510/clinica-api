@@ -32,7 +32,11 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
-import { chartBlock, chartFacts } from '../domain/chart-context';
+import {
+  carriesSummary,
+  chartBlock,
+  chartFacts,
+} from '../domain/chart-context';
 import type { TranscriptLine } from '../domain/note-draft';
 import {
   currentQuestions,
@@ -42,6 +46,7 @@ import {
 import { type SuggestionView, validSources } from '../domain/suggestion';
 
 import { ChartContextService } from './chart-context.service';
+import { instructionsFor } from './history-summary.prompts';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
@@ -52,7 +57,6 @@ import {
   type NoteQuestionCheckStore,
 } from './note-question-check.store';
 import { askNoteQuestions } from './note-questions';
-import { QUESTIONS_PROMPT_VERSION } from './note-questions.prompts';
 import { draftableSections } from './note-writer';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import {
@@ -191,7 +195,8 @@ export class NoteQuestionService {
             // AS-475. Nothing in the chart leaves the digest as before.
             ...(recorded === '' ? [] : [{ key: '<ficha>', text: recorded }]),
           ],
-          QUESTIONS_PROMPT_VERSION,
+          // AS-543. The version that goes: a switch turned asks again.
+          instructionsFor('questions', carriesSummary(chart)).promptVersion,
         ),
       ) // prettier-ignore
       .digest('hex');

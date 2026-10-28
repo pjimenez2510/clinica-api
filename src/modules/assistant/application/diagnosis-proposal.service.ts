@@ -26,7 +26,11 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
-import { chartFacts, EMPTY_CHART } from '../domain/chart-context';
+import {
+  carriesSummary,
+  chartFacts,
+  EMPTY_CHART,
+} from '../domain/chart-context';
 import {
   backedProblems,
   baselineOf,
@@ -46,7 +50,9 @@ import {
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { ChartContextService } from './chart-context.service';
 import { earlierDiagnoses } from './earlier-diagnoses';
+import { instructionsFor } from './history-summary.prompts';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { withChart } from './note-writer';
 import {
@@ -56,9 +62,7 @@ import {
   CODES_PURPOSE,
   codesAnswer,
   noteText,
-  PROBLEMS_INSTRUCTIONS,
   PROBLEMS_MAX_TOKENS,
-  PROBLEMS_PROMPT_VERSION,
   PROBLEMS_PURPOSE,
   problemLine,
   problemsAnswer,
@@ -162,6 +166,7 @@ export class DiagnosisProposalService {
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
     @Inject(DIAGNOSIS_PROPOSAL_CLOCK) private readonly clock: () => Date,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
+    private readonly charts: ChartContextService,
   ) {}
 
   /** AS-027, AS-036. What Diagnósticos shows on opening. A read of the history. */
@@ -261,13 +266,15 @@ export class DiagnosisProposalService {
     // AS-474. The earlier diagnoses go after the note, marked as the chart's,
     // within the sites the requester reads (the reach of the history, AS-027).
     const earlier = await earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, requester.readSites); // prettier-ignore
-    const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier });
+    // AS-545. The history summary of the draft, with its switch: read at the
+    // attention's site, whatever the requester reads.
+    const summary = await this.charts.summary(encounter);
+    const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier, summary });
     const cleared = await clear(withChart(noteText(note.sections), chart));
     const named = await this.llm.generate({
       tier: 'quality',
       purpose: PROBLEMS_PURPOSE,
-      promptVersion: PROBLEMS_PROMPT_VERSION,
-      system: PROBLEMS_INSTRUCTIONS,
+      ...instructionsFor('problems', carriesSummary(chart)),
       prompt: cleared.cleared,
       answer: problemsAnswer,
       maxTokens: PROBLEMS_MAX_TOKENS,

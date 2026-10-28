@@ -106,6 +106,21 @@ export interface ChartFact {
   terms: readonly string[];
 }
 
+/** AS-538 to AS-540. The kinds that only the history summary sends. */
+const SUMMARY_KINDS: ReadonlySet<ChartFactKind> = new Set([
+  'medications',
+  'attentions',
+  'results',
+]);
+
+/**
+ * AS-543. Whether the facts carry the history summary: only then the new
+ * version of the instructions goes (AS-537, off: the one before).
+ */
+export function carriesSummary(facts: readonly ChartFact[]): boolean {
+  return facts.some((fact) => SUMMARY_KINDS.has(fact.kind));
+}
+
 /** AS-470. The data the chart has, each with its marker; none when it has nothing. */
 export function chartFacts(context: ChartContext): ChartFact[] {
   const worded: { kind: ChartFactKind; text: string; terms: string[] }[] = [];

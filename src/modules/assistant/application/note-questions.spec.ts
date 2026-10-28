@@ -11,6 +11,7 @@ import type {
   LlmRequest,
   PseudonymizedText,
 } from './llm-client.port';
+import { QUESTIONS_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { askNoteQuestions } from './note-questions';
 import {
   QUESTIONS_INSTRUCTIONS,
@@ -218,5 +219,38 @@ describe('askNoteQuestions — the allergies of the chart may be confirmed (AS-4
       /confirmar las alergias registradas/,
     );
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/sobre todo si se va a recetar/);
+  });
+});
+
+describe('askNoteQuestions — with the history summary (AS-537, AS-543, AS-545)', () => {
+  const summary = {
+    medications: [{ name: 'Losartán', concentration: '50 mg', presentation: 'tableta', doses: ['1 tableta cada 24 horas'], daysAgo: 40 }], // prettier-ignore
+    attentions: [],
+    results: [],
+  };
+  const sent = async (chart: ReturnType<typeof chartFacts> | undefined) => {
+    const llm = new ScriptedLlm({ questions: [] });
+    await askNoteQuestions(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      { ...input, chart },
+    );
+    return llm.requests[0]!;
+  };
+
+  it('AS-537 off, the instructions and their version are the ones before', async () => {
+    const off = await sent(chartFacts({ ...EMPTY_CHART, noKnownAllergies: true })); // prettier-ignore
+    const none = await sent(undefined);
+
+    expect(off.system).toBe(QUESTIONS_INSTRUCTIONS);
+    expect(off.promptVersion).toBe(QUESTIONS_PROMPT_VERSION);
+    expect(none.system).toBe(QUESTIONS_INSTRUCTIONS);
+  });
+
+  it('AS-543 AS-545 on, the same summary as the draft goes with the new version', async () => {
+    const on = await sent(chartFacts({ ...EMPTY_CHART, summary }));
+
+    expect(on.system).toBe(QUESTIONS_HISTORY_INSTRUCTIONS);
+    expect(on.promptVersion).toBe('c3-questions-5-history-1');
+    expect(on.prompt).toContain('[F1] Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
   });
 });
