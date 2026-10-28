@@ -406,10 +406,15 @@ export interface WalkInPractitioners {
 /** AG-199. The colours that tell the site somebody needs to be seen now. */
 const PRIORITY_LEVELS: ReadonlySet<TriageLevel> = new Set(['RED', 'ORANGE']);
 
-/** AG-193. The patient states that still wait for the doctor. */
+/**
+ * AG-193. The patient states that still wait for the doctor — READY too: it is
+ * right after the vitals are saved that a critical sign proposes a higher
+ * colour (AG-198), and the patient is READY by then.
+ */
 const WAITING_STATES: ReadonlySet<string> = new Set([
   'ARRIVED',
   'IN_PREPARATION',
+  'READY',
 ]);
 
 /**

@@ -2375,7 +2375,8 @@ decide un agente, en D-307.
   MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
   profesional de una llegada sin cita, guardando la versión anterior.
 - **AG-193** — El sistema DEBERÁ admitir en el registro de la llegada, y
-  MIENTRAS el paciente esté `ARRIVED` o `IN_PREPARATION`, la prioridad
+  MIENTRAS el paciente espere al médico —`ARRIVED`, `IN_PREPARATION` o
+  `READY`—, la prioridad
   Manchester —`RED`, `ORANGE`, `YELLOW`, `GREEN`, `BLUE`— o ninguna, y DEBERÁ
   guardar cada asignación con quién, cuándo y el color anterior, sin
   sobrescribir la anterior.

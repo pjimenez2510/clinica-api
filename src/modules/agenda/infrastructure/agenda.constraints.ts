@@ -51,7 +51,7 @@ registerConstraintMeanings({
   agenda_triage_assignment_patient_is_waiting: {
     code: 'TRIAGE_NOT_WAITING',
     field: 'level',
-    message: 'La prioridad sólo se asigna a quien está en espera o en preparación', // prettier-ignore
+    message: 'La prioridad sólo se asigna a quien espera al médico: en sala, en preparación o listo', // prettier-ignore
   },
   agenda_triage_assignment_lowering_states_a_reason: {
     code: 'TRIAGE_REASON_REQUIRED',

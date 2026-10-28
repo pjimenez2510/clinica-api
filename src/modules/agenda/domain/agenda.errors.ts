@@ -1189,7 +1189,7 @@ export class TriageReasonRequiredError extends ValidationError {
 export class TriageNotWaitingError extends ConflictError {
   readonly code = 'TRIAGE_NOT_WAITING';
   override readonly userTitle =
-    'La prioridad sólo se asigna a quien está en espera o en preparación';
+    'La prioridad sólo se asigna a quien espera al médico: en sala, en preparación o listo';
 
   constructor(current: string | null) {
     super('Triage colour refused: the patient is not waiting', {

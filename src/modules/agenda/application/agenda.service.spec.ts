@@ -3325,6 +3325,19 @@ describe('the waiting room colours (E14)', () => {
     ).rejects.toBeInstanceOf(TriageNotWaitingError);
   });
 
+  it('AG-193 accepts the colour of a patient ready for the doctor, where AG-198 proposes it', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        subjectStatus: 'READY',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'ORANGE' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('ORANGE');
+  });
+
   it('AG-193 accepts the colour during the preparation, too', async () => {
     const { service, recorded } = serviceWith({
       triageRead: {

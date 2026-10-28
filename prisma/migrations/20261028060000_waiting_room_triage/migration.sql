@@ -110,7 +110,8 @@ COMMENT ON TABLE "agenda_triage_assignment" IS
   'AG-193 (D-306 §1): cada color de Manchester asignado a quien espera, con quien, cuando y el anterior. Solo insercion.';
 
 -- AG-193. Antes de insertar: la cita, bloqueada, dice el color anterior y si
--- el paciente sigue esperando. Sólo `ARRIVED` o `IN_PREPARATION`: con el
+-- el paciente sigue esperando al médico: `ARRIVED`, `IN_PREPARATION` o `READY`
+-- (es tras guardar los signos cuando se propone subirlo, AG-198). Con el
 -- médico ya delante, un color no ordena nada y sólo ensuciaría el historial.
 CREATE OR REPLACE FUNCTION agenda_triage_assignment_before_insert()
 RETURNS TRIGGER
@@ -127,11 +128,11 @@ BEGIN
 
   IF NOT FOUND OR entry."kind" <> 'APPOINTMENT'
      OR entry."subject_status" IS NULL
-     OR entry."subject_status" NOT IN ('ARRIVED', 'IN_PREPARATION') THEN
+     OR entry."subject_status" NOT IN ('ARRIVED', 'IN_PREPARATION', 'READY') THEN
     RAISE EXCEPTION 'agenda_triage_assignment_patient_is_waiting: only a patient who is waiting takes a triage colour'
       USING ERRCODE = 'check_violation',
             CONSTRAINT = 'agenda_triage_assignment_patient_is_waiting',
-            HINT = 'El color se asigna mientras el paciente está en sala o en preparación.';
+            HINT = 'El color se asigna mientras el paciente espera al médico: en sala, en preparación o listo.';
   END IF;
 
   NEW."previous_level" := entry."triage_level";
