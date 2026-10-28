@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareWaiting,
   isLowering,
+  isWaitingForDoctor,
   TRIAGE_LEVELS,
   triageOverdue,
   triageTargetMinutes,
@@ -169,5 +170,30 @@ describe('AG-195 la sala se ordena por color y, dentro del color, por llegada', 
       waiting({ id: 'a', triageLevel: 'GREEN', checkedInAt: at }),
     ];
     expect(sorted(rows)).toEqual(['a', 'b']);
+  });
+});
+
+describe('AG-195 quién sigue esperando al médico', () => {
+  it('en sala, en preparación y listo esperan', () => {
+    for (const subjectStatus of ['ARRIVED', 'IN_PREPARATION', 'READY']) {
+      expect(isWaitingForDoctor({ status: 'CHECKED_IN', subjectStatus })).toBe(
+        true,
+      );
+    }
+  });
+
+  it('quien ya está con el médico, salió o aún no llega, no', () => {
+    expect(
+      isWaitingForDoctor({
+        status: 'IN_PROGRESS',
+        subjectStatus: 'RECEIVING_CARE',
+      }),
+    ).toBe(false);
+    expect(
+      isWaitingForDoctor({ status: 'CHECKED_IN', subjectStatus: 'ON_LEAVE' }),
+    ).toBe(false);
+    expect(isWaitingForDoctor({ status: 'BOOKED', subjectStatus: null })).toBe(
+      false,
+    );
   });
 });

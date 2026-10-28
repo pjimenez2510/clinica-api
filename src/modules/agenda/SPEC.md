@@ -2386,13 +2386,16 @@ decide un agente, en D-307.
 - **AG-194** — SI el color nuevo es de menor prioridad que el vigente, ENTONCES
   el sistema DEBERÁ exigir un motivo; subirla NO DEBERÁ pedirlo.
 - **AG-195** — CUANDO se consulte el tablero del día, el sistema DEBERÁ ordenar
-  a los pacientes `ARRIVED` e `IN_PREPARATION` primero, por color —rojo,
+  primero a quienes esperan al médico —`ARRIVED`, `IN_PREPARATION` y
+  `READY`—, por color —rojo,
   naranja, sin color, amarillo, verde, azul— y, dentro de cada uno, por
   instante de llegada, agendados y sin cita juntos; los demás, como dice
   AG-133.
   > «Sin color» entre naranja y amarillo (D-307 §2): por debajo de lo que ya se
   > sabe grave y por encima de lo que ya se sabe que espera, para que la sala
   > empuje a clasificarlo.
+  > `READY` también: «listo» es el que el médico llama, y es entre los listos
+  > donde el color decide a quién primero.
 - **AG-196** — Cada fila del tablero en espera DEBERÁ traer el plazo de su
   color —0, 10, 60, 120 y 240 minutos— y si el paciente ya lo pasó, calculado
   en el servidor con el reloj de la aplicación.

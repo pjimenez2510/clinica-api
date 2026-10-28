@@ -113,3 +113,20 @@ export function compareWaiting(a: WaitingSubject, b: WaitingSubject): number {
   }
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
+
+/**
+ * AG-195. Who still waits for the doctor: arrived and not yet in care — in
+ * the room or being prepared (and ready, which is still a wait). The
+ * appointment's axis says the arrival; the patient's says the rest.
+ */
+export function isWaitingForDoctor(row: {
+  status: string;
+  subjectStatus: string | null;
+}): boolean {
+  return (
+    row.status === 'CHECKED_IN' &&
+    (row.subjectStatus === 'ARRIVED' ||
+      row.subjectStatus === 'IN_PREPARATION' ||
+      row.subjectStatus === 'READY')
+  );
+}
