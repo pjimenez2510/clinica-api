@@ -2443,20 +2443,39 @@ decide un agente, en D-307.
   > sin ganar `agenda:write`, que deja anular citas. La llegada con cita va por
   > su propia ruta (`POST …/entries/:entryId/arrival`); la de cambio de estado
   > sigue pidiendo `agenda:write`.
-- **AG-205** — MIENTRAS el paciente espere al médico sin color, su plazo DEBERÁ
-  ser de 5 minutos para clasificarlo; y el rojo, cuyo plazo es inmediato,
-  DEBERÁ decirse «Inmediato» y no «Fuera de plazo».
+- **AG-205** _(enmendado por D-314 §2, 28-10-2026)_ — MIENTRAS el paciente
+  espere al médico sin color y haya llegado sin cita (`walkInAt`) o como
+  emergencia (`emergencyFlaggedAt`), su plazo DEBERÁ ser de 5 minutos para
+  clasificarlo; MIENTRAS espere sin color con cita y sin emergencia, NO
+  DEBERÁ tener plazo (`triageTargetMinutes` `null`) ni salir «Fuera de plazo»;
+  y el rojo, cuyo plazo es inmediato, DEBERÁ decirse «Inmediato» y no «Fuera
+  de plazo».
   > D-312 §4 y §5. Asignar la prioridad «no debe llevar más de 5 minutos»
   > (manual de Chone, sobre el A.M. 5169). Un rojo «fuera de plazo» desde el
   > primer minuto marcaba en ámbar a quien acaba de entrar.
+  >
+  > D-314 §2. Con 5 minutos para todos, el agendado que llega a su hora y
+  > nadie clasifica salía en ámbar a los 5 minutos, casi toda la sala salía
+  > «Fuera de plazo», y un naranja vencido dejaba de destacar. Sigue «Por
+  > clasificar» y en su sitio del orden (AG-195).
 - **AG-206** — CUANDO se guarden los signos de un adulto con un valor de la
   lista A del Manchester modificado del ISSFA —FC < 50 o > 150, sistólica < 90
-  o > 220, diastólica > 110, FR < 10 o > 35— y su color no sea rojo, la
-  pantalla DEBERÁ proponer rojo diciendo qué signo; con otro valor crítico
-  (EN-300), naranja como dice AG-198. NO DEBERÁ cambiar el color sin que
-  alguien lo confirme.
+  o > 220, diastólica > 110, FR < 10 o > 35—, o con una saturación de
+  oxígeno más de 5 puntos por debajo del corte de «Hipoxemia» de la sede
+  (EN-310: 85 % o menos con los cortes de nivel del mar, 78 % o menos con los
+  de altura), y su color no sea rojo, la pantalla DEBERÁ proponer rojo
+  diciendo qué signo («Hipoxemia grave»); con otro valor crítico (EN-300),
+  naranja como dice AG-198. NO DEBERÁ cambiar el color sin que alguien lo
+  confirme.
   > D-312 §7. La lista A es la «prioridad I» (ISSFA, AC-00140-2023, punto 18);
   > en menores no se propone nada, como en D-305.
+  >
+  > D-314 §3 (28-10-2026). La saturación no está en la lista A de adultos: un
+  > adulto con 80 % recibía la propuesta de naranja, y D-312 §7 se motivó con
+  > ese caso. El corte de «Hipoxemia» es el primer valor que ya no la marca
+  > (92 % a nivel del mar, 85 % en altura); cinco puntos por debajo,
+  > excluido, da el ≤ 85 % de la lista pediátrica del ISSFA a nivel del mar,
+  > que es el ejemplo de la decisión.
 ## 6. Reprogramación
 
 - **AG-050** — CUANDO se reprograme una cita, el sistema DEBERÁ mover **la

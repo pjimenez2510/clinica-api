@@ -141,7 +141,9 @@ describe('the waiting room on the board (E14)', () => {
     const service = serviceWith([
       waiting('naranja-vencido', 11, 'ORANGE'),
       waiting('naranja-a-tiempo', 9, 'ORANGE'),
-      waiting('sin-color', 300, null),
+      waiting('sin-color', 300, null, { walkInAt: minutesBefore(300) }),
+      waiting('emergencia-sin-color', 6, null, { emergencyFlaggedAt: minutesBefore(6) }), // prettier-ignore
+      waiting('agendado-sin-color', 300, null),
       anEntry({
         id: 'en-consulta',
         status: 'IN_PROGRESS',
@@ -163,10 +165,20 @@ describe('the waiting room on the board (E14)', () => {
       triageOverdue: true,
     });
     expect(row('naranja-a-tiempo')?.triageOverdue).toBe(false);
-    // AG-205: sin color, 5 minutos para clasificarlo; lleva 300.
+    // AG-205: sin color, sin cita o emergencia, 5 minutos para clasificarlo.
     expect(row('sin-color')).toMatchObject({
       triageTargetMinutes: 5,
       triageOverdue: true,
+    });
+    expect(row('emergencia-sin-color')).toMatchObject({
+      triageTargetMinutes: 5,
+      triageOverdue: true,
+    });
+    // D-314 §2: the booked patient without a colour has no target.
+    expect(row('agendado-sin-color')).toMatchObject({
+      waiting: true,
+      triageTargetMinutes: null,
+      triageOverdue: false,
     });
     // With the doctor, nobody is waiting: no target and nothing overdue.
     expect(row('en-consulta')).toMatchObject({

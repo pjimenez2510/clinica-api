@@ -7,6 +7,7 @@ import {
   TRIAGE_LEVELS,
   triageOverdue,
   triageTargetMinutes,
+  urgentArrival,
   type WaitingSubject,
 } from './triage';
 
@@ -53,31 +54,45 @@ describe('AG-194 bajar el color pide motivo; subirlo no', () => {
 
 describe('AG-196 el plazo de cada color y si ya se pasó', () => {
   it('rojo 0, naranja 10, amarillo 60, verde 120 y azul 240 minutos', () => {
-    expect(TRIAGE_LEVELS.map(triageTargetMinutes)).toEqual([
+    expect(TRIAGE_LEVELS.map((level) => triageTargetMinutes(level, false))).toEqual([ // prettier-ignore
       0, 10, 60, 120, 240,
     ]);
   });
 
-  it('AG-205 sin color, 5 minutos para clasificarlo', () => {
-    expect(triageTargetMinutes(null)).toBe(5);
-    expect(triageOverdue(null, minutesBefore(4), NOW)).toBe(false);
-    expect(triageOverdue(null, minutesBefore(6), NOW)).toBe(true);
+  it('AG-205 sin color, quien llegó sin cita o como emergencia tiene 5 minutos para que lo clasifiquen', () => {
+    expect(triageTargetMinutes(null, true)).toBe(5);
+    expect(triageOverdue(null, minutesBefore(4), NOW, true)).toBe(false);
+    expect(triageOverdue(null, minutesBefore(6), NOW, true)).toBe(true);
+  });
+
+  it('AG-205 D-314 §2 el agendado sin color no tiene plazo: no sale fuera de plazo', () => {
+    expect(triageTargetMinutes(null, false)).toBeNull();
+    expect(triageOverdue(null, minutesBefore(300), NOW, false)).toBe(false);
+    // Control positivo: con color, el agendado tiene el plazo de su color.
+    expect(triageOverdue('ORANGE', minutesBefore(11), NOW, false)).toBe(true);
+  });
+
+  it('AG-205 sin cita o emergencia es la llegada sin cita o la emergencia marcada', () => {
+    expect(urgentArrival({ walkInAt: NOW, emergencyFlaggedAt: null })).toBe(true); // prettier-ignore
+    expect(urgentArrival({ walkInAt: null, emergencyFlaggedAt: NOW })).toBe(true); // prettier-ignore
+    expect(urgentArrival({ walkInAt: null, emergencyFlaggedAt: null })).toBe(false); // prettier-ignore
   });
 
   it('un naranja que lleva 11 minutos esperando pasó su plazo', () => {
-    expect(triageOverdue('ORANGE', minutesBefore(11), NOW)).toBe(true);
+    expect(triageOverdue('ORANGE', minutesBefore(11), NOW, false)).toBe(true);
   });
 
   it('un naranja que lleva 9 minutos aún no', () => {
-    expect(triageOverdue('ORANGE', minutesBefore(9), NOW)).toBe(false);
+    expect(triageOverdue('ORANGE', minutesBefore(9), NOW, false)).toBe(false);
   });
 
   it('un rojo ya lo pasó en cuanto llega: su plazo es inmediato', () => {
-    expect(triageOverdue('RED', minutesBefore(1), NOW)).toBe(true);
+    expect(triageOverdue('RED', minutesBefore(1), NOW, false)).toBe(true);
   });
 
   it('sin hora de llegada no vence', () => {
-    expect(triageOverdue('BLUE', null, NOW)).toBe(false);
+    expect(triageOverdue('BLUE', null, NOW, false)).toBe(false);
+    expect(triageOverdue(null, null, NOW, true)).toBe(false);
   });
 });
 

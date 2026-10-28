@@ -53,13 +53,31 @@ const TARGET_MINUTES: Record<TriageLevel, number> = {
 /**
  * AG-205 (D-312 §4). Who waits without a colour has 5 minutes to be
  * classified: assigning the priority «no debe llevar más de 5 minutos»
- * (Chone's manual, on A.M. 5169).
+ * (Chone's manual, on A.M. 5169) — but only who came without an appointment
+ * or as an emergency (D-314 §2): a booked patient who arrives on time and is
+ * not classified has no target, or the whole room turns amber at minute 5
+ * and an overdue orange stops standing out.
  */
 export const UNCLASSIFIED_TARGET_MINUTES = 5;
 
-/** AG-196, AG-205. The target of a colour, or of waiting to be given one. */
-export function triageTargetMinutes(level: TriageLevel | null): number {
-  return level === null ? UNCLASSIFIED_TARGET_MINUTES : TARGET_MINUTES[level];
+/** AG-205. A walk-in (`walkInAt`) or a flagged emergency (art. 10). */
+export function urgentArrival(entry: {
+  walkInAt: Date | null;
+  emergencyFlaggedAt: Date | null;
+}): boolean {
+  return entry.walkInAt !== null || entry.emergencyFlaggedAt !== null;
+}
+
+/**
+ * AG-196, AG-205. The target of a colour, or of waiting to be given one;
+ * `null` for the booked patient without a colour (D-314 §2).
+ */
+export function triageTargetMinutes(
+  level: TriageLevel | null,
+  urgent: boolean,
+): number | null {
+  if (level !== null) return TARGET_MINUTES[level];
+  return urgent ? UNCLASSIFIED_TARGET_MINUTES : null;
 }
 
 const MINUTE = 60_000;
@@ -73,9 +91,10 @@ export function triageOverdue(
   level: TriageLevel | null,
   checkedInAt: Date | null,
   now: Date,
+  urgent: boolean,
 ): boolean {
-  const target = triageTargetMinutes(level);
-  if (checkedInAt === null) return false;
+  const target = triageTargetMinutes(level, urgent);
+  if (checkedInAt === null || target === null) return false;
   const waited = (now.getTime() - checkedInAt.getTime()) / MINUTE;
   return level === 'RED' ? waited >= 0 : waited > target;
 }
