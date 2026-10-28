@@ -645,8 +645,9 @@ aparecen sin recargar; lo que el médico tenía escrito sin guardar en la nota
 sigue ahí. Lo mismo en una sede donde la persona no tiene cita ni atención: no
 llega ningún aviso.
 
-**Cubre:** EN-285 a EN-287. **Solo servidor:** EN-285, EN-286. **Solo
-interfaz:** EN-287.
+**Cubre:** EN-285 a EN-287, y EN-307 y EN-308: la pantalla que guardó no
+relee por el eco de su propio guardado (D-300, D-308; `planes/fix-atencion-decisiones-2710.md`).
+**Solo servidor:** EN-285, EN-286, EN-307. **Solo interfaz:** EN-287, EN-308.
 
 ### H20 — Un antecedente aceptado una vez se guarda una vez _(P1, 26-10-2026)_
 
@@ -5318,6 +5319,39 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > bitácora, y la consulta ya se relee al volver a la ventana. Un aviso de
   > otra atención de la misma sede también la relee: el aviso no dice cuál
   > (AU-055), y lo pedido es lo de una atención, no la sede entera.
+- **EN-307** _(D-300, D-308)_ — CUANDO una escritura por una ruta que
+  anuncia (EN-285, EN-286) responda bien, la respuesta DEBERÁ llevar la
+  cabecera `X-Live-Announces` con los tipos que esa escritura va a publicar
+  (`encounter`, y `agenda` para la ficha), expuesta al navegador por CORS; una
+  escritura que no anuncia —el borrador de la nota, el tamizaje, el VIH, una
+  ruta sin el decorador— y una lectura NO DEBERÁN llevarla.
+  > Es la respuesta a quien escribió, no el canal: el aviso sigue siendo
+  > `{ kind, siteId }` y nada más (AU-055). La cabecera dice «tu guardado
+  > avisará», sin sede ni identificador; las sedes se buscan después de
+  > responder (AU-058) y por eso no viajan aquí.
+- **EN-308** _(solo interfaz; enmienda EN-287; D-300, D-308)_ — CUANDO la
+  atención abierta en pantalla reciba una respuesta suya con
+  `X-Live-Announces: encounter` (EN-307), la pantalla NO DEBERÁ volver a
+  pedir por el PRIMER aviso `encounter` de su sede que llegue en los 3 s
+  siguientes: es el eco de lo que ya guardó y ya releyó. Cada guardado
+  propio descuenta UN aviso; los demás que lleguen en esos 3 s, y todos los
+  que lleguen después, DEBERÁN releerla como en EN-287, y `resync` o la
+  vuelta del canal tras un hueco SIEMPRE la releen.
+  > Uno por guardado y no «3 s de sordera» (D-300 lo proponía por tiempo):
+  > así el aviso de otro equipo que llega a la vez que el eco se lee igual.
+  > El borrador de la nota, que se guarda cada segundo y medio y no anuncia
+  > (EN-285), no descuenta nada: con un descuento por tiempo, mientras el
+  > médico escribe nunca le llegarían los signos de enfermería. El aviso se
+  > publica cuando la respuesta ya salió (EN-307), y aun así, si el eco llega
+  > antes que su respuesta, la pantalla lo empareja con ella: un aviso de la
+  > sede que ya releyó sin descuento en los 3 s anteriores cuenta como el eco
+  > de la respuesta que llega después, y esa respuesta no deja descuento. Lo
+  > que se pierde, a sabiendas: si un guardado propio no llega a publicar en
+  > la sede de la pantalla (la búsqueda de su sede falla, AU-058, o la ficha
+  > no está hoy en ninguna sede, EN-286) y otro equipo guarda en esos 3 s, ese
+  > aviso se toma por el eco y se ve al volver a la ventana o con el aviso
+  > siguiente. Los guardados que publican desde su servicio y no por la ruta
+  > —los signos, la firma— no llevan la cabecera: siguen releyendo su eco.
 
 ---
 
@@ -5901,6 +5935,8 @@ prueba o el CI falla**.
 | EN-157, EN-158 | Unitario + integración: configurar catorce años se rechaza; y **contar filas** después de vencer el plazo sobre datos de prueba envejecidos — no se borra ninguna |
 | EN-285, EN-286 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A |
 | EN-287 | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar |
+| EN-307 | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye |
+| EN-308 | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener) |
 | EN-290 a EN-298 | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro |
 | EN-310, EN-311 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud y fuera de la sede = nivel del mar; sistólica 80/81 y 90/91; la nota de la sistólica baja sin ESH) + `VitalsCard` (nota con la altitud) + `evolution.spec.ts` (cada toma con su sede y su lugar) |
 | EN-312 | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella |

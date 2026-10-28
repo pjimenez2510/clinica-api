@@ -897,8 +897,9 @@ borradores, «sin alergias» y «padre: infarto» se ven una sola vez cada uno, 
 ya no se ven después de aceptarlos. La propuesta de «creatinina, electrolitos
 y perfil lipídico» se ve en tres filas con «Aceptar los 2»: la creatinina tiene
 dos candidatos y se elige en su propia fila.
-**Cubre:** AS-509 a AS-513.
-**Solo interfaz:** AS-511 a AS-513.
+**Cubre:** AS-509 a AS-513, y AS-532: «Aceptar los N» en el CIE-10 pide
+antes el principal (D-299 §1, D-308).
+**Solo interfaz:** AS-511 a AS-513, AS-532.
 
 ### E33 — Borrar ahora las transcripciones de una sede _(D-294 §3, 26-10-2026)_
 
@@ -5062,6 +5063,30 @@ la cantidad a dispensar la escribe siempre el médico._
   La receta las comprueba todas en una sola llamada al servidor; las demás,
   una tras otra.
 
+- **AS-532** _(solo interfaz; enmienda AS-513 en el CIE-10; D-299 §1, D-308)_
+  — CUANDO el médico pulse «Aceptar los N» en Diagnósticos y la atención NO
+  tenga diagnóstico principal, la vista DEBERÁ preguntar antes cuál de los N
+  es el principal, con los N como opciones de una sola elección y marcado el
+  sugerido —la fila cuyo «Tipo» el médico puso a mano en «Principal»; si no
+  hay ninguna, la primera de los N—, sin registrar nada hasta que lo confirme.
+  Al confirmar DEBERÁ registrar primero el elegido como principal y después
+  los demás como secundarios, cada uno con la «Certeza» de su fila (EN-297),
+  deteniéndose en el primero que falle (AS-513); «Cancelar» NO DEBERÁ
+  registrar ninguno. SI mientras la pregunta está abierta la atención pasa a
+  tener principal (otro equipo lo registró), ENTONCES la pregunta DEBERÁ
+  cerrarse sin registrar nada. CUANDO ya haya principal, «Aceptar los N» NO
+  DEBERÁ preguntar y DEBERÁ registrarlos todos como secundarios.
+  > El principal va al RDACAA y es del médico (AS-513, revisión clínica I5):
+  > antes «Aceptar los N» no lo marcaba y el médico lo marcaba después; el
+  > autor prefiere pedirlo antes (D-308). Las N son las seguras de AS-513,
+  > no todas las de la nota. Cerrar si llega otro principal evita que el
+  > elegido lo desbanque en silencio (revisión de la rama, I3). Sin opción
+  > «ninguno»: si el
+  > principal no está entre los N, se cancela y se registra a mano, y
+  > entonces «Aceptar los N» ya no pregunta. Si la base rechaza el elegido
+  > como principal (EN-235: asterisco o causa externa), se detiene ahí, como
+  > cualquier fallo de AS-513, y se abre el diálogo con el código.
+
 - **AS-514** _(enmienda AS-181, AS-247, AS-430, AS-457; D-298 §1-2)_ — SI
   un valor se dice en un tramo de la frase —lo que va entre comas, y desde
   cada signo nombrado— que es de otro momento o de otro lugar, o de boca de
@@ -5455,6 +5480,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-354, AS-355, AS-356 | Componente; recorrido F-08 (`f08-calidad-asistente`) |
 | AS-520, AS-521, AS-523, AS-525, AS-530 | Integración contra PostgreSQL con dos sedes y control positivo (lo de la otra sede, lo de una atención en curso y lo que no es texto queda; la fila del borrado no se cambia ni se borra; sin bitácora no se borra) |
 | AS-522, AS-524 | Integración HTTP: 403 sin permiso, `SITE_SCOPE_DENIED` fuera de la sede o sin sede sin tenerlas todas; unitario del servicio |
+| AS-532 | Componente en la web (`DiagnosisProposals`/`DiagnosesPanel`/`PrincipalChoiceDialog`): «Aceptar los N» lleva la certeza y el «Principal» marcado de cada fila; sin principal pregunta con el sugerido marcado (la fila marcada, o la primera; también al reabrir), registra el elegido primero como principal y los demás como secundarios con su certeza; «Cancelar» no registra; un principal que llega con la pregunta abierta la cierra sin registrar; con principal no pregunta. Recorrido F-04 que use «Aceptar los N» en Diagnósticos, ajustado |
 | AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
 
 ## Preguntas abiertas
