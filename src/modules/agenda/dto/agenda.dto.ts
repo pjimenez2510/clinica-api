@@ -395,20 +395,10 @@ export const transitionStatusSchema = z
       .trim()
       .max(500, 'La nota no puede superar 500 caracteres')
       .optional(),
-    /**
-     * AG-131, Ley 77 art. 9. Why coverage was not verified.
-     *
-     * OPTIONAL, AND NOTHING IN THIS SCHEMA MAKES ANY PAYMENT FIELD REQUIRED —
-     * that absence IS the requirement. Art. 9 forbids demanding a cheque, a
-     * card or any document of payment as a condition of being received and
-     * stabilised, so a body that could not be sent without one would be
-     * illegal in exactly the case that matters most.
-     */
-    coverageCheckSkippedReason: z
-      .string()
-      .trim()
-      .max(500, 'El motivo no puede superar 500 caracteres')
-      .optional(),
+    // AG-191 (D-306 §3, D-307 §11). NO COVERAGE AND NO PAYER: the payer is
+    // chosen at the cashier, and nothing of the arrival depends on payment
+    // (Ley 77 art. 9, the half of AG-131 that stands). A body that still
+    // carries `coverageCheckSkippedReason` has it stripped here.
     /** AG-193. The Manchester colour given with the arrival, if known. */
     triageLevel: z
       .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })
@@ -446,8 +436,9 @@ export class TransitionStatusDto extends createZodDto(transitionStatusSchema) {}
 
 /**
  * AG-204. The arrival of an appointment through its own route: the art. 10
- * call (required, with its own code, by the service), the coverage that is
- * never a condition, and the colour.
+ * call (required, with its own code, by the service) and the colour.
+ *
+ * AG-191: no coverage, no payer, no first visit, no hour, no room.
  */
 export const arrivalSchema = z.object({
   emergency: z.boolean().optional(),
@@ -455,11 +446,6 @@ export const arrivalSchema = z.object({
     .string()
     .trim()
     .max(500, 'La nota no puede superar 500 caracteres')
-    .optional(),
-  coverageCheckSkippedReason: z
-    .string()
-    .trim()
-    .max(500, 'El motivo no puede superar 500 caracteres')
     .optional(),
   triageLevel: z
     .enum(TRIAGE_LEVELS, { error: 'Elija un color de la lista' })

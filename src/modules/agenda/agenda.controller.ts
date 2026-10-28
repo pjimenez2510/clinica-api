@@ -486,8 +486,8 @@ export class AgendaController {
         to: dto.to,
         reason: dto.reason,
         /**
-         * AG-128, AG-130, AG-131. The article-10 call and the two things that
-         * hang off it.
+         * AG-128, AG-130. The article-10 call and its note. No coverage
+         * (AG-191): the payer is chosen at the cashier.
          *
          * NO PERMISSION OF ITS OWN (AG-130): the route's `agenda:write` is the
          * one that registers the arrival, and a permission of its own would
@@ -496,7 +496,6 @@ export class AgendaController {
          */
         emergency: dto.emergency,
         emergencyNote: dto.emergencyNote,
-        coverageCheckSkippedReason: dto.coverageCheckSkippedReason,
         // AG-193. The colour, with the arrival.
         triageLevel: dto.triageLevel,
         /**

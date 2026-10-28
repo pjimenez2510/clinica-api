@@ -351,15 +351,6 @@ export interface TransitionRequest {
    */
   emergencyNote?: string;
   /**
-   * AG-131, Ley 77 art. 9. Why coverage was not verified at the counter.
-   *
-   * ITS EXISTENCE IS THE REQUIREMENT. Art. 9 forbids demanding a cheque, card
-   * or any document of payment as a condition of being received and
-   * stabilised, so the check HAS to be skippable — and a skip with no reason
-   * cannot be told apart from a datum somebody simply forgot.
-   */
-  coverageCheckSkippedReason?: string;
-  /**
    * AG-120. Whether the caller holds a permission AT THIS SITE, resolved by
    * the controller from the session. Asked with the code the site stores,
    * which only the service reads. Absent: holds nothing.
@@ -1899,8 +1890,8 @@ export class AgendaService {
   }
 
   /**
-   * AG-128, AG-130, AG-131. What an arrival records besides the hour: the
-   * article-10 call, its outcome, and why coverage was not checked.
+   * AG-128, AG-130. What an arrival records besides the hour: the
+   * article-10 call and its outcome. Not coverage (AG-191).
    *
    * THE ACT AND ITS OUTCOME ARE DIFFERENT COLUMNS, and that is the correction
    * `20260820055257_emergency_assessment_and_names` exists for. Written only
@@ -1937,11 +1928,9 @@ export class AgendaService {
             emergencyNote: request.emergencyNote,
           }
         : {}),
-      // AG-131. Present exactly when somebody said why, absent otherwise:
-      // there is nothing to record about a coverage check that was done.
-      ...(request.coverageCheckSkippedReason
-        ? { coverageCheckSkippedReason: request.coverageCheckSkippedReason }
-        : {}),
+      // AG-191 (D-306 §3): nothing about coverage. The payer is chosen at
+      // the cashier; `coverage_check_skipped_reason` keeps what was stored
+      // before and nothing writes it any more.
     };
   }
 

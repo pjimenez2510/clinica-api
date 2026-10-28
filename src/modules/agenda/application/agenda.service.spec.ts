@@ -1859,11 +1859,9 @@ describe('transitioning an appointment', () => {
     expect(recorded.authoriserQueries).toEqual([]);
   });
 
-  it('AG-131 registers the arrival with coverage skipped and its reason, and demands no payment', async () => {
-    // Ley 77 art. 9 forbids demanding a cheque, a card or any document of
-    // payment as a condition of being received and stabilised. The reason is
-    // what tells a datum that is MISSING from one the clinic decided not to
-    // demand.
+  it('AG-191 registers the arrival without asking for coverage, and writes no coverage skip reason', async () => {
+    // D-306 §3, D-307 §11: the payer is chosen at the cashier. A body that
+    // still carries the old field (an outdated client) records nothing of it.
     const { service, recorded } = serviceWith();
 
     const outcome = await service.transition(
@@ -1872,14 +1870,14 @@ describe('transitioning an appointment', () => {
         to: 'CHECKED_IN',
         emergency: false,
         coverageCheckSkippedReason: 'Paciente sin documentos, se estabiliza',
-      },
+      } as Parameters<AgendaService['transition']>[0],
       REQUESTER,
     );
 
     expect(outcome.entry.status).toBe('CHECKED_IN');
-    expect(
-      recorded.transitions[0]?.change.effects.coverageCheckSkippedReason,
-    ).toBe('Paciente sin documentos, se estabiliza');
+    expect(recorded.transitions[0]?.change.effects).not.toHaveProperty(
+      'coverageCheckSkippedReason',
+    );
   });
 
   it('AG-131 does not condition IN_PROGRESS on any payment having been registered', async () => {

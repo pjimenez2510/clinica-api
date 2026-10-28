@@ -552,12 +552,6 @@ export interface TransitionEffects {
   emergencyFlaggedById?: string;
   emergencyNote?: string;
   /**
-   * AG-131, Ley 77 art. 9. Why the coverage check was not done. Its presence
-   * is what tells a datum that is MISSING from one the clinic decided not to
-   * demand — and demanding it would be illegal in the case that matters most.
-   */
-  coverageCheckSkippedReason?: string;
-  /**
    * AG-120 (D-170.2). Who let the late appointment into care, and when.
    * Both or neither (`agenda_entry_late_admission_names_who_and_when`).
    */

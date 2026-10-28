@@ -1247,10 +1247,10 @@ describe('las transiciones de estado de la cita por HTTP', () => {
       );
     });
 
-    it('AG-131 registra la llegada con la cobertura sin verificar y su motivo', async () => {
-      // Ley 77 art. 9: prohibido exigir cheque, tarjeta o cualquier documento
-      // de pago antes de recibir y estabilizar. El motivo es lo que distingue
-      // un dato que FALTA de uno que se decidió no exigir.
+    it('AG-191 la llegada ya no guarda motivo de omisión de cobertura aunque el cuerpo lo traiga', async () => {
+      // D-306 §3, D-307 §11: el pagador se elige en el cobro. Un cliente
+      // desactualizado que aún manda el campo registra la llegada igual, y la
+      // columna —que se queda para lo ya guardado— no se escribe.
       const entryId = await arrivedEntry({
         coverageCheckSkippedReason: 'Paciente sin documentos, se estabiliza',
       });
@@ -1258,10 +1258,9 @@ describe('las transiciones de estado de la cita por HTTP', () => {
       const stored = await prisma.agendaEntry.findUniqueOrThrow({
         where: { id: entryId },
       });
-      expect(stored.coverageCheckSkippedReason).toBe(
-        'Paciente sin documentos, se estabiliza',
-      );
+      // Control positivo: la llegada entró por el mismo camino.
       expect(stored.status).toBe('CHECKED_IN');
+      expect(stored.coverageCheckSkippedReason).toBeNull();
     });
 
     it('AG-131 no condiciona el paso a IN_PROGRESS a que haya forma de pago', async () => {

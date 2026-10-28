@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
-import { dailyAgendaQuerySchema, transitionStatusSchema } from './agenda.dto';
+import {
+  arrivalSchema,
+  dailyAgendaQuerySchema,
+  transitionStatusSchema,
+  walkInSchema,
+} from './agenda.dto';
 
 /** Today in Ecuador, from the clock: no date in this file is written by hand. */
 const TODAY = clinicalDateOf(new Date());
@@ -75,5 +80,49 @@ describe('the arrival body (E14)', () => {
     });
     expect(cancelled.success).toBe(false);
     expect(cancelled.error?.issues[0]?.path).toEqual(['triageLevel']);
+  });
+});
+
+describe('the arrival body without coverage (E15)', () => {
+  const SKIP = { coverageCheckSkippedReason: 'Paciente sin documentos' };
+
+  it('AG-191 the arrival of an appointment no longer takes the coverage skip reason', () => {
+    const parsed = arrivalSchema.parse({ emergency: false, ...SKIP });
+
+    expect(parsed).toEqual({ emergency: false });
+    expect(parsed).not.toHaveProperty('coverageCheckSkippedReason');
+  });
+
+  it('AG-191 the status route with CHECKED_IN no longer takes the coverage skip reason', () => {
+    const parsed = transitionStatusSchema.parse({
+      to: 'CHECKED_IN',
+      emergency: false,
+      ...SKIP,
+    });
+
+    expect(parsed).not.toHaveProperty('coverageCheckSkippedReason');
+  });
+
+  it('AG-191 the walk-in takes no payer, coverage, first visit, hour nor room', () => {
+    const parsed = walkInSchema.parse({
+      patientId: randomUUID(),
+      practitionerId: randomUUID(),
+      emergency: false,
+      ...SKIP,
+      payerId: randomUUID(),
+      visitSequence: 'FIRST',
+      startsAt: new Date().toISOString(),
+      roomId: randomUUID(),
+    });
+
+    for (const field of [
+      'coverageCheckSkippedReason',
+      'payerId',
+      'visitSequence',
+      'startsAt',
+      'roomId',
+    ]) {
+      expect(parsed).not.toHaveProperty(field);
+    }
   });
 });
