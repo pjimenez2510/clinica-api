@@ -467,7 +467,7 @@ describe('el tablero del día por HTTP (E9)', () => {
   });
 
   describe('AG-133 a AG-135 el tablero del personal', () => {
-    it('AG-133 sólo citas de la sede y del día, por hora, con las liberadas dentro', async () => {
+    it('AG-133, AG-195 sólo citas de la sede y del día, quien espera primero y el resto por hora, con las liberadas dentro', async () => {
       const late = await appointment(11 * 60);
       const early = await appointment(9 * 60, { status: 'CHECKED_IN' });
       const absent = await appointment(8 * 60, { status: 'NO_SHOW' });
@@ -491,9 +491,11 @@ describe('el tablero del día por HTTP (E9)', () => {
       const response = await get(`/agenda/sites/${siteId}/board?date=${today}`, receptionToken).expect(200); // prettier-ignore
       const board = response.body as StaffBoard;
 
+      // AG-195 (D-306 §1): quien espera al médico va primero —llegó a las
+      // 08:55 y sigue en sala—; las demás, por la hora de su cita (AG-133).
       expect(board.items.map((row) => row.id)).toEqual([
-        absent.id,
         early.id,
+        absent.id,
         late.id,
       ]);
       expect(board.items.every((row) => row.kind === 'APPOINTMENT')).toBe(true);
