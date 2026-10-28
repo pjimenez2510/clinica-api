@@ -539,9 +539,9 @@ describe('la historia sin modelo por HTTP', () => {
       5,
       continuous('112 mcg', levothyroxine.id),
     );
-    // Control positivo: sin renovar y sin otra activa de su principio, sigue así.
-    // 20 mg: the scene's Enalapril 10 mg, twenty days ago, is another
-    // presentation, typed by hand, and does not replace it.
+    // Control positivo: sin renovar y sin concepto del CNMB, sigue así aunque
+    // la escena tenga activo un Enalapril 10 mg escrito a mano: sin `conceptId`
+    // no se sustituye (AS-535). En 20 mg para no caer en su mismo grupo.
     await prescribe(8, continuous('20 mg', null));
 
     const body = (await historyOf(scene.survivor.id).expect(200))

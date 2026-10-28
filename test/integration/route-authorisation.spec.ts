@@ -20,7 +20,6 @@ import {
 import { PERMISSIONS } from '../../src/shared/authorisation/permission.catalogue';
 import { ALLOW_HTTP_CACHE_KEY } from '../../src/shared/http/interceptors/no-store.interceptor';
 import { LIVE_STREAM_PERMISSIONS } from '../../src/shared/events/live-event';
-import { ARRIVAL_PERMISSIONS } from '../../src/modules/agenda/arrival-permissions';
 import { closeApp } from './setup/http-server';
 
 /** AU-061. The `Cache-Control` a handler declares with `@Header()`, if any. */
@@ -277,7 +276,8 @@ describe('every route declares its protection', () => {
     // AG-204 (D-312 §3): nursing registers whoever arrives —with or without
     // an appointment, or in an emergency— with `agenda:arrival`, and
     // reception keeps doing it with `agenda:write`.
-    const arrival = [...ARRIVAL_PERMISSIONS];
+    // Written out, not the constant: widening it must break this test.
+    const arrival = ['agenda:arrival', 'agenda:write'];
     expect([...lists].sort((a, b) => a.route.localeCompare(b.route))).toEqual([
       { route: 'AgendaController.correctEmergency', permission: arrival },
       { route: 'AgendaController.registerArrival', permission: arrival },
