@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
-import { dailyAgendaQuerySchema } from './agenda.dto';
+import { dailyAgendaQuerySchema, transitionStatusSchema } from './agenda.dto';
 
 /** Today in Ecuador, from the clock: no date in this file is written by hand. */
 const TODAY = clinicalDateOf(new Date());
@@ -56,5 +56,24 @@ describe('the agenda query', () => {
     expect(issuesOf({ from: TODAY })).toEqual(['to']);
     expect(issuesOf({ to: TODAY })).toEqual(['from']);
     expect(issuesOf({})).toEqual(['date']);
+  });
+});
+
+describe('the arrival body (E14)', () => {
+  it('AG-193 takes the colour with the arrival, and refuses it on any other transition', () => {
+    expect(
+      transitionStatusSchema.safeParse({
+        to: 'CHECKED_IN',
+        emergency: false,
+        triageLevel: 'ORANGE',
+      }).success,
+    ).toBe(true);
+
+    const cancelled = transitionStatusSchema.safeParse({
+      to: 'CANCELLED',
+      triageLevel: 'RED',
+    });
+    expect(cancelled.success).toBe(false);
+    expect(cancelled.error?.issues[0]?.path).toEqual(['triageLevel']);
   });
 });

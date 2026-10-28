@@ -17,6 +17,7 @@
  * is precisely the race those constraints exist to close.
  */
 
+import type { TriageLevel } from './triage';
 import type { LateArrivalRow } from './late-arrival-metric';
 import type { BookingChannel, StoredSiteParameters } from './booking-policy';
 import type { Holiday } from './holiday-calendar';
@@ -182,6 +183,14 @@ export interface AgendaEntryView {
    * overbooking.
    */
   emergencyMovedAt: Date | null;
+  /** AG-190. When it was registered as a walk-in; `null` for a booking. */
+  walkInAt: Date | null;
+  /**
+   * AG-193, AG-195. The Manchester colour in force and since when; `null`
+   * while nobody classified the patient.
+   */
+  triageLevel: TriageLevel | null;
+  triageLevelAt: Date | null;
   /**
    * AG-129. Whom its emergency call notified, and whether they saw it,
    * oldest first. Empty when the call was «no».
@@ -585,6 +594,61 @@ export interface StatusChange {
   interruptAttention?: AttentionInterruption;
   /** AG-129. Present when the arrival was called an emergency. */
   emergencyAlert?: EmergencyAlertRaise;
+  /** AG-193. The Manchester colour given with the arrival, if any. */
+  triage?: TriageAssignment;
+}
+
+/**
+ * AG-193, AG-194. One colour given to a waiting patient. The previous one is
+ * NOT here: the base reads it from the entry, locked, so two changes at once
+ * chain instead of both claiming the same predecessor.
+ */
+export interface TriageAssignment {
+  level: TriageLevel;
+  /** Trimmed; required by the base when the colour goes down (AG-194). */
+  reason?: string;
+  assignedById: string;
+  at: Date;
+}
+
+/** AG-193. What the colour policy reads of the entry, inside the transaction. */
+export interface TriageRead {
+  kind: AgendaEntryKind;
+  status: AgendaEntryStatus;
+  releasedAt: Date | null;
+  subjectStatus: PatientSubjectStatus | null;
+  triageLevel: TriageLevel | null;
+}
+
+/**
+ * AG-190. A walk-in: an appointment of the counter, written already arrived,
+ * off the calendar and with no overbooking to authorise.
+ */
+export interface NewWalkIn {
+  siteId: string;
+  practitionerId: string;
+  patientId: string;
+  /** The arrival instant, and the length of the site's slot after it. */
+  startsAt: Date;
+  endsAt: Date;
+  reason?: string;
+  createdById: string;
+}
+
+/**
+ * AG-203. An appointment of the same patient, at the same site and clinical
+ * day, that a walk-in would duplicate: one still to arrive, or one in the room.
+ */
+export interface SameDayAppointment {
+  id: string;
+  status: AgendaEntryStatus;
+  startsAt: Date;
+}
+
+/** AG-192. Somebody with a schedule at the site at an instant. */
+export interface OnDutyPractitioner {
+  id: string;
+  name: string;
 }
 
 /**
@@ -690,6 +754,8 @@ export interface EditRead {
   hasEncounter: boolean;
   /** AG-063. Whether a waiting-list entry was converted into this one. */
   fromWaitlist: boolean;
+  /** AG-192. A walk-in (`walk_in_at`), whose practitioner may change in the room. */
+  walkIn: boolean;
 }
 
 export interface EditCommand {
@@ -1081,6 +1147,42 @@ export interface AgendaRepository {
     command: SubjectStatusCommand,
     decide: (entry: SubjectStatusRead) => PatientSubjectStatus,
   ): Promise<AgendaEntryView>;
+  /**
+   * AG-190. Writes the walk-in and its arrival in ONE transaction: the row,
+   * and then the same status change a booked appointment's arrival goes
+   * through (`arrive`), with its history, its emergency call and its colour.
+   * A walk-in that exists without its arrival would be an appointment nobody
+   * booked.
+   */
+  registerWalkIn(
+    walkIn: NewWalkIn,
+    arrive: (entry: TransitionRead) => StatusChange,
+  ): Promise<AgendaEntryView>;
+  /**
+   * AG-193, AG-194. Gives a colour, judged by `decide` on the row LOCKED in
+   * the transaction; `null` from `decide` writes nothing (the same colour
+   * again). An entry of another site answers like a missing one (AG-071).
+   */
+  assignTriage(
+    command: TransitionCommand,
+    decide: (entry: TriageRead) => TriageAssignment | null,
+  ): Promise<AgendaEntryView>;
+  /**
+   * AG-192. Who has a schedule at the site at `at`: an active rule of the
+   * site, in force that Guayaquil day, holding the Guayaquil time, with no
+   * block of theirs over it — the same reading as the emergency notice.
+   */
+  practitionersOnDuty(siteId: string, at: Date): Promise<OnDutyPractitioner[]>;
+  /**
+   * AG-203. The patient's live appointments of that clinical day at the site:
+   * pending arrival or in the building, never a released one.
+   */
+  sameDayAppointments(query: {
+    siteId: string;
+    patientId: string;
+    from: Date;
+    untilExclusive: Date;
+  }): Promise<SameDayAppointment[]>;
 }
 
 /** Injection token. The application never names the adapter. */

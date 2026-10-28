@@ -36,6 +36,12 @@ export const LIVE_EVENT_PERMISSION = {
    * `record:read`, the permission that opens the attention's screen.
    */
   encounter: 'record:read',
+  /**
+   * AG-199 (D-306 §5). Somebody at the site became red or orange in the
+   * waiting room. Said to the SITE, like `agenda`, and with nothing about who:
+   * the bell (`feat/campana-avisos`) reads the board again to say which.
+   */
+  'priority-arrival': 'agenda:read',
   /** BI-238. Caja of a site: an account, a charge, a visit ready to charge. */
   billing: 'billing:read',
   /** SRI-092. An electronic voucher of a site changed state. */

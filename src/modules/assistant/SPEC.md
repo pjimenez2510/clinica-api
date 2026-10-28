@@ -5284,6 +5284,7 @@ la cantidad a dispensar la escribe siempre el médico._
   > tras borrar, la propuesta deja de ofrecerse y el certificado se escribe a
   > mano. Si el alta debe esperar también es D-302 §5, del autor.
 
+
 ---
 
 ## Códigos de error nuevos

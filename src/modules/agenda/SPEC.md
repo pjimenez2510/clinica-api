@@ -549,6 +549,20 @@ B no llega a ninguna de ellas.
 **Solo servidor:** AG-179, AG-180.
 **Solo interfaz:** AG-181, AG-187.
 
+### E14 — La sala de espera con prioridad y la llegada sin cita _(P1, 27-10-2026)_
+
+D-306 §1–§4 con D-307: «Llegó sin cita» en un paso, el color de Manchester en
+la llegada y en la sala, la sala ordenada por color y llegada con el plazo de
+cada color. «Viene referido» y la llegada sin cobertura son de `feat/llegada-referido-inicio`.
+
+**Prueba independiente:** como recepción, registrar dos llegadas sin cita para
+el mismo médico a la misma hora —las dos quedan, sin sobrecupo— y una con cita;
+poner rojo a la última y comprobar contra la base el historial de colores y que
+el tablero la sirve primero.
+**Cubre:** AG-190, AG-192 a AG-200, AG-203 a AG-206.
+**Solo servidor:** AG-199.
+**Solo interfaz:** AG-197, AG-198, AG-206.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -2334,6 +2348,115 @@ pasó de hora.
   > (`board_note_by_id`, `board_note_at`) sí sigue en la versión: no es
   > contenido.
 
+## 5 quinquies. La sala de espera con prioridad (D-306, D-307)
+
+**La mayoría llega sin cita, y varios a la vez** (evaluación con una doctora,
+27-10-2026). La sala es una sola por sede, como la cola de OpenMRS y KenyaEMR:
+la cita del día y quien llega sin ella entran al llegar, y se ordenan por
+prioridad y después por hora de llegada. La prioridad es el **triaje Manchester
+de cinco colores** que el MSP adoptó en 2014 (A.M. 5169) — la que D-306 §1
+eligió y AG-130 dejaba «para si se abre urgencias». Las fuentes y lo que no
+decide un agente, en D-307.
+
+- **AG-190** — CUANDO recepción o enfermería registre la llegada de un paciente
+  sin cita con el paciente, el motivo y el profesional, el sistema DEBERÁ crear
+  en una sola escritura la cita del día en la sede ya llegada (`CHECKED_IN`,
+  `ARRIVED`), con el instante de llegada del reloj de la aplicación, sin ocupar
+  calendario y sin exigir autorización de sobrecupo, y DEBERÁ exigir la
+  calificación de emergencia de AG-128.
+  > **Tercera razón para no ocupar calendario**, junto al sobrecupo autorizado
+  > y a la emergencia movida a hoy (AG-173): el paciente ya está aquí y no
+  > pidió hora. Si ocupara calendario, el segundo que llega para el mismo
+  > médico chocaría con el `EXCLUDE`; como sobrecupo, pediría una autorización
+  > que recepción no puede dar con la sala llena. `agenda_entry_overbooking_coherence`
+  > lo garantiza en la base.
+- **AG-192** — CUANDO se vaya a registrar una llegada sin cita y a esa hora un
+  solo profesional tenga horario en la sede, el sistema DEBERÁ proponerlo; y
+  MIENTRAS nadie haya abierto la atención, DEBERÁ admitir cambiar el
+  profesional de una llegada sin cita, guardando la versión anterior.
+- **AG-203** — SI al registrar una llegada sin cita el paciente ya está en la
+  sala de esa sede, o tiene cita ese día clínico en ella aún sin llegar,
+  ENTONCES el sistema NO DEBERÁ registrarla y DEBERÁ responder
+  `PATIENT_ALREADY_WAITING` o `PATIENT_HAS_APPOINTMENT_TODAY` con la cita que
+  existe.
+  > Revisión del 28-10-2026: con `blocks_calendar = false` el `EXCLUDE` del
+  > paciente no ve la llegada sin cita, y dos filas del mismo paciente son dos
+  > atenciones posibles y dos cobros. La llegada de quien tiene cita va en su
+  > cita —también en emergencia, con «Llegada en emergencia»—. Dos ventanillas
+  > a la vez las arbitra `agenda_entry_one_waiting_walk_in_per_patient`. Qué
+  > hacer con la cita del día es D-312 §2.
+- **AG-193** — El sistema DEBERÁ admitir en el registro de la llegada, y
+  MIENTRAS la cita esté en sala y sin liberar y el paciente espere al médico
+  —`ARRIVED`, `IN_PREPARATION` o `READY`—, la prioridad
+  Manchester —`RED`, `ORANGE`, `YELLOW`, `GREEN`, `BLUE`— o ninguna, y DEBERÁ
+  guardar cada asignación con quién, cuándo y el color anterior, sin
+  sobrescribir la anterior.
+  > La asignan y la cambian quienes registran la llegada (`agenda:write`) y
+  > enfermería: el MSP la confía a enfermería o a «personal capacitado» (manual
+  > de Chone, 2015). Sustituye a la marca «atender primero» de D-033, que no
+  > se llegó a construir (D-307 §12).
+- **AG-194** — SI el color nuevo es de menor prioridad que el vigente, ENTONCES
+  el sistema DEBERÁ exigir un motivo; subirla NO DEBERÁ pedirlo.
+- **AG-195** — CUANDO se consulte el tablero del día, el sistema DEBERÁ ordenar
+  primero a quienes esperan al médico —`ARRIVED`, `IN_PREPARATION` y
+  `READY`—, por color —rojo,
+  naranja, sin color, amarillo, verde, azul— y, dentro de cada uno, por
+  instante de llegada, agendados y sin cita juntos; los demás, como dice
+  AG-133.
+  > «Sin color» entre naranja y amarillo (D-307 §2): por debajo de lo que ya se
+  > sabe grave y por encima de lo que ya se sabe que espera, para que la sala
+  > empuje a clasificarlo.
+  > `READY` también: «listo» es el que el médico llama, y es entre los listos
+  > donde el color decide a quién primero.
+- **AG-196** — Cada fila del tablero en espera DEBERÁ traer el plazo de su
+  color —0, 10, 60, 120 y 240 minutos; 5 sin color (AG-205)— y si el paciente ya lo pasó, calculado
+  en el servidor con el reloj de la aplicación.
+  > Plazos del IESS (06-05-2025), con la naranja en 10 minutos y no 15: es la
+  > del Manchester original y la de la lista del ISSFA (D-307 §5). Sin color,
+  > 5 minutos para clasificarlo (AG-205, D-312 §4).
+- **AG-197** — CUANDO en la llegada se califique «Emergencia: sí», la pantalla
+  DEBERÁ proponer rojo, que se puede cambiar antes de guardar.
+  > **Cambia AG-130**: la calificación de emergencia sigue sin grados y sin
+  > reordenar nada por sí sola; lo que reordena es el color (D-307 §4).
+- **AG-198** — CUANDO se guarden los signos de un adulto con un valor crítico
+  (EN-300) y su color sea amarillo, verde, azul o ninguno, la pantalla DEBERÁ
+  proponer subirlo a naranja diciendo qué signo, y NO DEBERÁ cambiarlo sin
+  que alguien lo confirme.
+- **AG-199** — CUANDO un paciente pase a rojo o naranja desde otro color o
+  desde ninguno, el sistema DEBERÁ publicar en el canal en vivo un aviso
+  `priority-arrival` a la sede, sin la cita, el color ni ningún dato del
+  paciente.
+  > **Sólo el hecho, como todo el canal (AU-055):** quien lo oye relee el
+  > tablero por la API, con sus permisos y su bitácora. La forma —tipo y sede;
+  > el destino es la sede, no una persona— es la que la campana de avisos
+  > (`feat/campana-avisos`, D-306 §5) va a leer. Corregir un rojo a naranja
+  > no vuelve a avisar.
+- **AG-200** — La pantalla de la sala de espera (AG-136) NO DEBERÁ mostrar el
+  color ni ningún dato que lo deduzca, salvo el orden.
+- **AG-204** — El sistema DEBERÁ admitir el registro de una llegada —con cita,
+  sin cita y en emergencia— y la corrección de su calificación de emergencia
+  (AG-132) a quien tenga `agenda:arrival` o `agenda:write` en la sede, y
+  `agenda:arrival` NO DEBERÁ permitir reservar, mover, anular ni ninguna otra
+  transición de la cita.
+  > D-312 §3 (aceptada el 28-10-2026). Enfermería registra a quien llega —de
+  > noche, sin recepción, alguien tiene que hacer la calificación del art. 10—
+  > sin ganar `agenda:write`, que deja anular citas. La llegada con cita va por
+  > su propia ruta (`POST …/entries/:entryId/arrival`); la de cambio de estado
+  > sigue pidiendo `agenda:write`.
+- **AG-205** — MIENTRAS el paciente espere al médico sin color, su plazo DEBERÁ
+  ser de 5 minutos para clasificarlo; y el rojo, cuyo plazo es inmediato,
+  DEBERÁ decirse «Inmediato» y no «Fuera de plazo».
+  > D-312 §4 y §5. Asignar la prioridad «no debe llevar más de 5 minutos»
+  > (manual de Chone, sobre el A.M. 5169). Un rojo «fuera de plazo» desde el
+  > primer minuto marcaba en ámbar a quien acaba de entrar.
+- **AG-206** — CUANDO se guarden los signos de un adulto con un valor de la
+  lista A del Manchester modificado del ISSFA —FC < 50 o > 150, sistólica < 90
+  o > 220, diastólica > 110, FR < 10 o > 35— y su color no sea rojo, la
+  pantalla DEBERÁ proponer rojo diciendo qué signo; con otro valor crítico
+  (EN-300), naranja como dice AG-198. NO DEBERÁ cambiar el color sin que
+  alguien lo confirme.
+  > D-312 §7. La lista A es la «prioridad I» (ISSFA, AC-00140-2023, punto 18);
+  > en menores no se propone nada, como en D-305.
 ## 6. Reprogramación
 
 - **AG-050** — CUANDO se reprograme una cita, el sistema DEBERÁ mover **la
@@ -3264,11 +3387,15 @@ aún no está validado.
 | `GET`    | `/agenda/sites/{siteId}/board/public`                           | `agenda:board:public` | `param:siteId` | AG-136, AG-137, AG-139         |
 | `GET`    | `/agenda/board/public/sites`                                    | `agenda:board:public` | `query`   | AG-136                           |
 | `PUT`    | `/agenda/sites/{siteId}/entries/{entryId}/board-note`           | `agenda:board:note` | `param:siteId` | AG-176                       |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/arrival`              | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-128, AG-193, AG-204 |
+| `POST`   | `/agenda/sites/{siteId}/walk-ins`                               | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-190, AG-203, AG-204 |
+| `GET`    | `/agenda/sites/{siteId}/walk-ins/on-duty`                       | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-192           |
+| `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/triage`               | `agenda:triage`  | `param:siteId`  | AG-193, AG-194, AG-199 |
 | `GET`    | `/agenda/board-views`                                           | `user:read`      | `global`        | AG-138                           |
 | `PUT`    | `/agenda/board-views/{roleId}`                                  | `user:manage`    | `global`        | AG-138                           |
 | `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}`                      | `agenda:write`   | `param:siteId`  | AG-050 a AG-052, AG-115, AG-162, AG-168 |
 | `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/no-show/undo`         | `agenda:write`   | `param:siteId`  | AG-163                           |
-| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}/emergency`            | `agenda:write`   | `param:siteId`  | AG-132, AG-174                   |
+| `PATCH`  | `/agenda/sites/{siteId}/entries/{entryId}/emergency`            | `agenda:arrival` o `agenda:write` | `param:siteId` | AG-132, AG-174, AG-204 |
 | `GET`    | `/agenda/emergency-alerts/mine`                                 | `agenda:read`    | `query`         | AG-129, AG-175                   |
 | `POST`   | `/agenda/emergency-alerts/{alertId}/acknowledgement`            | `agenda:read`    | `query`         | AG-175                           |
 | `PATCH`  | `/agenda/sites/{siteId}/blocks/{entryId}`                       | `agenda:write`   | `param:siteId`  | AG-164                           |

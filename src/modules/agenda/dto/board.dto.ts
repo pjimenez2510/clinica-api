@@ -56,6 +56,12 @@ export const staffBoardRowSchema = agendaEntrySchema.extend({
   emergencyNeedsInPersonNotice: z.boolean(),
   /** AG-184 (D-176 §3c). Si la nota de esta fila se puede escribir: hoy y abierta. */
   boardNoteEditable: z.boolean(),
+  /** AG-195. El paciente espera al médico: en sala, en preparación o listo. */
+  waiting: z.boolean(),
+  /** AG-196, AG-205. Minutos que da su color (0, 10, 60, 120, 240; 5 sin color); `null` si no espera. */
+  triageTargetMinutes: z.number().int().nullable(),
+  /** AG-196. Ya pasó el plazo de su color, con el reloj de la aplicación. */
+  triageOverdue: z.boolean(),
 });
 
 export const staffBoardSchema = z.object({
@@ -65,7 +71,7 @@ export const staffBoardSchema = z.object({
   fields: z.array(BOARD_FIELD),
   /** The instant every row was counted against. */
   generatedAt: z.iso.datetime(),
-  /** Ordered by the appointment's instant (AG-133). */
+  /** Who waits for the doctor first, by colour and arrival (AG-195); the rest by the appointment's instant (AG-133). */
   items: z.array(staffBoardRowSchema),
 });
 /** Response of GET /agenda/sites/:siteId/board. */

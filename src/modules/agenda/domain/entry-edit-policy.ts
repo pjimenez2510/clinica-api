@@ -87,6 +87,20 @@ export function editRelocates(edit: EntryEdit): boolean {
 }
 
 /**
+ * AG-192 (D-307 §1). Whether the edit only hands the appointment to another
+ * practitioner, keeping its hour: what a walk-in in the room may still do
+ * while nobody opened its attention.
+ */
+export function editOnlyChangesPractitioner(edit: EntryEdit): boolean {
+  return (
+    edit.practitionerId !== undefined &&
+    MOVING_FIELDS.every(
+      (field) => field === 'practitionerId' || edit[field] === undefined,
+    )
+  );
+}
+
+/**
  * AG-050, AG-162. Judges an edit of an APPOINTMENT and returns what to write.
  *
  * A moved overbooking becomes ordinary (`clearOverbooking`): the service has
@@ -98,7 +112,13 @@ export function planEntryEdit(entry: EditRead, edit: EntryEdit): EntryEdit {
   if (entry.kind !== 'APPOINTMENT') throw new AgendaEntryNotFoundError();
 
   const moves = editMoves(edit);
-  const allowed = moves ? MOVABLE : ANNOTATABLE;
+  // AG-192. A walk-in waiting in the room changes hands where it is; the
+  // attention check below still refuses it once somebody opened one.
+  const walkInHandover =
+    entry.walkIn &&
+    entry.status === 'CHECKED_IN' &&
+    editOnlyChangesPractitioner(edit);
+  const allowed = moves && !walkInHandover ? MOVABLE : ANNOTATABLE;
   if (!allowed.includes(entry.status) || entry.releasedAt !== null) {
     throw new AgendaEntryNotEditableError(entry.status);
   }
