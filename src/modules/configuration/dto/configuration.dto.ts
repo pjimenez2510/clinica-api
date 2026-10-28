@@ -265,6 +265,8 @@ export const updateSiteParametersSchema = z
     bpReferenceDiastolic: parameterSchema.optional(),
     /** AS-160 (A3). The assistant at this site. */
     assistantEnabled: z.boolean().optional(),
+    /** AS-537 (D-313 §6). The history summary with the assistant. */
+    assistantHistorySummaryEnabled: z.boolean().optional(),
   })
   .refine((value) => Object.values(value).some((v) => v !== undefined), {
     message: 'Indique al menos un parámetro que cambiar',
@@ -309,6 +311,8 @@ export const siteParametersSchema = z.object({
   bpReferenceDiastolic: z.number().int(),
   /** AS-160 (A3). The assistant at this site. */
   assistantEnabled: z.boolean(),
+  /** AS-537 (D-313 §6). The history summary with the assistant; off until measured. */
+  assistantHistorySummaryEnabled: z.boolean(),
   /**
    * AS-160, AS-026. Whether the installation has the assistant at all
    * (`ASSISTANT_ENABLED`): without it the screen offers no switch.

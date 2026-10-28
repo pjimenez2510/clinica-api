@@ -5316,7 +5316,7 @@ la cantidad a dispensar la escribe siempre el médico._
   historia acompaña al asistente (`site_parameter.assistant_history_summary_enabled`),
   **apagado** en una sede nueva y en todas las que existían en la migración;
   DEBERÁ cambiarse por la ruta de parámetros de la sede como los demás
-  (`configuration:write`, con su bitácora) y leerse en cada pedido, por la
+  (`settings:manage`, con su bitácora) y leerse en cada pedido, por la
   sede de la atención. MIENTRAS esté apagado, el texto mandado al modelo por
   el borrador, «Podría preguntar» y los diagnósticos NO DEBERÁ cambiar en un
   solo byte respecto al de AS-470.

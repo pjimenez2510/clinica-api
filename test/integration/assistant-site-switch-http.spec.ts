@@ -206,6 +206,24 @@ describe('el asistente por sede y la autorización de grabar (A3)', () => {
       await as(reception.token).put(`/configuration/sites/${siteId}/parameters`, { assistantEnabled: false }).expect(403); // prettier-ignore
     });
 
+    it('AS-537 the history summary is born off and administration switches it with the site parameters, trailed', async () => {
+      const stored = await prisma.siteParameter.findUniqueOrThrow({ where: { siteId } }); // prettier-ignore
+      expect(stored.assistantHistorySummaryEnabled).toBe(false);
+      const saved = await as(admin.token).put(`/configuration/sites/${siteId}/parameters`, { assistantHistorySummaryEnabled: true }).expect(200); // prettier-ignore
+      expect(saved.body).toMatchObject({
+        assistantHistorySummaryEnabled: true,
+      });
+      const trails = await prisma.accessAudit.findMany({
+        where: { resourceType: 'configuration', resourceId: siteId },
+        select: { before: true, after: true },
+      });
+      expect(trails.at(-1)?.after).toMatchObject({ assistantHistorySummaryEnabled: true }); // prettier-ignore
+      // Control: the other switch is untouched, and reception cannot change it.
+      expect(saved.body).toMatchObject({ assistantEnabled: stored.assistantEnabled }); // prettier-ignore
+      await as(reception.token).put(`/configuration/sites/${siteId}/parameters`, { assistantHistorySummaryEnabled: false }).expect(403); // prettier-ignore
+      await prisma.siteParameter.update({ where: { siteId }, data: { assistantHistorySummaryEnabled: false } }); // prettier-ignore
+    });
+
     it('AS-161 every assistant route answers 404 on an attention of a site switched off, and answers again once it is on', async () => {
       const reads = ['/diagnoses', '/listening', '/note-draft', '/note-questions', '/orders', '/prescription']; // prettier-ignore
       for (const path of reads) {
