@@ -525,11 +525,11 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     await acceptAll(content, sections.slice(0, -1).map((each) => each.id), 200); // prettier-ignore
   });
 
-  it('AS-549 EN-281 a revision that is not the one read: 409, the note and the sections as they were', async () => {
+  it('AS-549 EN-281 a revision that is not the one read: 412, the note and the sections as they were', async () => {
     const { sections } = await drafted();
     const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
 
-    const refused = await acceptAll({ motivoConsulta: sections[0]!.text }, [sections[0]!.id], 409, `"${before.revision - 1}"`); // prettier-ignore
+    const refused = await acceptAll({ motivoConsulta: sections[0]!.text }, [sections[0]!.id], 412, `"${before.revision - 1}"`); // prettier-ignore
 
     expect((refused.body as { code: string }).code).toBe('RECORD_CHANGED');
     expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).revision).toBe(before.revision); // prettier-ignore

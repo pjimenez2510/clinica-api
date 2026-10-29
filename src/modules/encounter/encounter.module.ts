@@ -39,6 +39,7 @@ import { BackgroundSnapshotReader } from './application/background-snapshot.read
 import { NOTE_TEMPLATE_REPOSITORY } from './domain/note-template.repository';
 import { PrismaNoteTemplateRepository } from './infrastructure/prisma-note-template.repository';
 import { ClinicalNoteService } from './application/clinical-note.service';
+import { ClinicalNoteDraftWriter } from './application/clinical-note-draft.writer';
 import { EncounterController } from './encounter.controller';
 import { EncounterExitController } from './encounter-exit.controller';
 import { EncounterExitService } from './application/encounter-exit.service';
@@ -228,7 +229,8 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
       useExisting: ACTIVE_ALLERGY_READER,
     },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
-    { provide: NOTE_DRAFT_WRITER, useExisting: ClinicalNoteService },
+    ClinicalNoteDraftWriter,
+    { provide: NOTE_DRAFT_WRITER, useExisting: ClinicalNoteDraftWriter },
   ],
   exports: [NOTE_DRAFT_WRITER],
 })
