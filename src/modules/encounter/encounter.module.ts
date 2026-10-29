@@ -1,5 +1,6 @@
 import './infrastructure/encounter.constraints';
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { NOTE_DRAFT_WRITER } from '../../shared/clinical/note-draft-writer.port';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
@@ -108,6 +109,11 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
  * edition is replaced or the tariff republished, that pair moves and neither
  * of the other two does. ADR-008 §2 splits on exactly those three limits.
  */
+/**
+ * `@Global` FOR ONE TOKEN, `NOTE_DRAFT_WRITER` (AS-549): `assistant` accepts
+ * the sections of its draft in the transaction that writes the note.
+ */
+@Global()
 @Module({
   controllers: [
     // Before `EncounterController`: its literal path would otherwise be
@@ -222,6 +228,8 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
       useExisting: ACTIVE_ALLERGY_READER,
     },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    { provide: NOTE_DRAFT_WRITER, useExisting: ClinicalNoteService },
   ],
+  exports: [NOTE_DRAFT_WRITER],
 })
 export class EncounterModule {}

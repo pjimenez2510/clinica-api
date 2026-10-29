@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
+import type {
+  NoteDraftWrite,
+  NoteDraftWriter,
+  TransactionScope,
+} from '../../../shared/clinical/note-draft-writer.port';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 
 import {
@@ -181,7 +186,7 @@ export interface AmendNoteRequest {
  * doctor can act on instead of `insufficient_privilege`.
  */
 @Injectable()
-export class ClinicalNoteService {
+export class ClinicalNoteService implements NoteDraftWriter {
   constructor(
     @Inject(CLINICAL_NOTE_REPOSITORY)
     private readonly notes: ClinicalNoteRepository,
@@ -313,6 +318,8 @@ export class ClinicalNoteService {
       revision: number;
     },
     requester: Requester,
+    /** AS-549. What commits with this write, in its transaction. */
+    within?: (scope: TransactionScope) => Promise<void>,
   ): Promise<NoteWithTemplate> {
     const updated = await this.notes.updateDraft(
       {
@@ -326,6 +333,7 @@ export class ClinicalNoteService {
         assertEditable(note.status);
         assertRevision(note.revision, request.revision);
       },
+      within,
     );
 
     await this.audit.record({
@@ -338,6 +346,33 @@ export class ClinicalNoteService {
     });
 
     return this.withTemplate(updated);
+  }
+
+  /**
+   * AS-549. The port `assistant` writes through for «Aceptar las N»: the same
+   * EN-023 write, with its refusals and its one `UPDATE` in the trail, and
+   * the sections' acceptance inside its transaction.
+   */
+  async writeDraft(
+    write: NoteDraftWrite,
+    within: (scope: TransactionScope) => Promise<void>,
+  ): Promise<{ revision: number }> {
+    const note = await this.updateDraft(
+      {
+        encounterId: write.encounterId,
+        noteId: write.noteId,
+        content: write.content,
+        revision: write.revision,
+      },
+      {
+        userId: write.userId,
+        sites: write.sites,
+        ip: write.ip,
+        userAgent: write.userAgent,
+      },
+      within,
+    );
+    return { revision: note.revision };
   }
 
   /**

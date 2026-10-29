@@ -1,3 +1,4 @@
+import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import type {
   SiteScopeFilter,
   SuggestionDecision,
@@ -49,6 +50,8 @@ export interface SuggestionStore {
       suggestion: SuggestionView,
       saved: string | null,
     ) => SuggestionDecision,
+    /** AS-549. Inside a transaction already open (the note's write); else its own. */
+    scope?: TransactionScope,
   ): Promise<SuggestionView>;
 
   /** The proposals of an attention in scope, oldest first, optionally of one kind. */

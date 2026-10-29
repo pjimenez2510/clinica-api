@@ -473,6 +473,69 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).status).toBe('DISCARDED'); // prettier-ignore
   });
 
+  /** AS-549. «Aceptar las N»: one POST with the note's revision read, expecting `status`. */
+  async function acceptAll(
+    content: object,
+    suggestionIds: string[],
+    status: number,
+    ifMatch?: string,
+  ) {
+    const note = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    return request(app.getHttpServer())
+      .post(url(encounterId, '/sections/accept'))
+      .set('Authorization', `Bearer ${doctor.token}`)
+      .set('If-Match', ifMatch ?? `"${note.revision}"`)
+      .send({ noteId, content, suggestionIds })
+      .expect(status);
+  }
+
+  it('AS-549 one request writes the note at the next revision and accepts every section in it, with one UPDATE in the trail', async () => {
+    const { sections } = await drafted();
+    const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    const content = { ...(before.content as object), ...Object.fromEntries(sections.map((each) => [each.section, each.text])) }; // prettier-ignore
+    const audits = await prisma.accessAudit.count({ where: { resourceId: noteId, action: 'UPDATE' } }); // prettier-ignore
+
+    const response = await acceptAll(content, sections.map((each) => each.id), 200); // prettier-ignore
+
+    const body = response.body as { revision: number; draft: Overview };
+    expect(body.revision).toBe(before.revision + 1);
+    expect(body.draft.sections.every((each) => each.status === 'ACCEPTED')).toBe(true); // prettier-ignore
+    const kept = await prisma.aiSuggestion.findMany({ where: { id: { in: sections.map((each) => each.id) } } }); // prettier-ignore
+    expect(kept.every((each) => each.status === 'ACCEPTED' && each.clinicalNoteId === noteId)).toBe(true); // prettier-ignore
+    const note = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    expect(note).toMatchObject({ status: 'DRAFT', revision: before.revision + 1, signedAt: null }); // prettier-ignore
+    expect(await prisma.accessAudit.count({ where: { resourceId: noteId, action: 'UPDATE' } })).toBe(audits + 1); // prettier-ignore
+  });
+
+  it('AS-549 a section discarded in another tab: neither the note nor any other section changes (control: without it, all pass)', async () => {
+    const { sections } = await drafted();
+    const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    const content = { ...(before.content as object), ...Object.fromEntries(sections.map((each) => [each.section, each.text])) }; // prettier-ignore
+    await post(encounterId, `/sections/${sections.at(-1)!.id}/discard`, doctor.token).expect(200); // prettier-ignore
+
+    await acceptAll(content, sections.map((each) => each.id), 404); // prettier-ignore
+
+    const note = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    expect(note.revision).toBe(before.revision);
+    expect(note.content).toEqual(before.content);
+    const rest = await prisma.aiSuggestion.findMany({ where: { id: { in: sections.slice(0, -1).map((each) => each.id) } } }); // prettier-ignore
+    expect(rest.every((each) => each.status === 'PROPOSED' && each.clinicalNoteId === null)).toBe(true); // prettier-ignore
+
+    // Control: the same request without the discarded one goes through.
+    await acceptAll(content, sections.slice(0, -1).map((each) => each.id), 200); // prettier-ignore
+  });
+
+  it('AS-549 EN-281 a revision that is not the one read: 409, the note and the sections as they were', async () => {
+    const { sections } = await drafted();
+    const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+
+    const refused = await acceptAll({ motivoConsulta: sections[0]!.text }, [sections[0]!.id], 409, `"${before.revision - 1}"`); // prettier-ignore
+
+    expect((refused.body as { code: string }).code).toBe('RECORD_CHANGED');
+    expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).revision).toBe(before.revision); // prettier-ignore
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).status).toBe('PROPOSED'); // prettier-ignore
+  });
+
   it('AS-096 AU-061 no cache on the way keeps the draft: every route of it answers no-store', async () => {
     const asked = await post(encounterId, '', doctor.token).expect(202);
     const cancelled = await post(encounterId, '/cancel', doctor.token).expect(200); // prettier-ignore

@@ -11,6 +11,10 @@ import {
   type CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
+  NOTE_DRAFT_WRITER,
+  type NoteDraftWriter,
+} from '../../../shared/clinical/note-draft-writer.port';
+import {
   NOTE_DRAFT_CONTEXT_READER,
   type NoteDraftContextReader,
 } from '../../../shared/clinical/note-draft-context.port';
@@ -35,6 +39,7 @@ import {
   AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantTranscriptEmptyError,
+  SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
@@ -183,6 +188,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     private readonly charts: ChartContextService,
     @Inject(PREPARATION_LISTENING_STORE)
     private readonly preparation: ListeningStore,
+    @Inject(NOTE_DRAFT_WRITER) private readonly noteWriter: NoteDraftWriter,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -246,6 +252,57 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     );
     this.announce(encounter.siteId, requester.userId);
     return this.overview(encounter.id, requester);
+  }
+
+  /**
+   * AS-549 (D-320). «Aceptar las N» in one request: the note's content and
+   * every section named commit together, each read from the note just written
+   * (AS-022), or nothing does. Every section is checked as on screen first, so
+   * a stale list is refused before anything is written; a decision taken
+   * meanwhile in another tab is refused inside the transaction (AS-023).
+   */
+  async acceptAll(
+    input: {
+      encounterId: string;
+      noteId: string;
+      revision: number;
+      content: Readonly<Record<string, unknown>>;
+      suggestionIds: readonly string[];
+    },
+    requester: DraftRequester,
+  ): Promise<{ revision: number; overview: DraftOverview }> {
+    const ids = input.suggestionIds;
+    if (ids.length === 0 || new Set(ids).size !== ids.length) {
+      throw new SuggestionInvalidError('suggestionIds');
+    }
+    const encounter = await this.ownLiveEncounter(input.encounterId, requester);
+    const note = await this.notes.consultationDraft(encounter.id);
+    if (!note || note.id !== input.noteId) throw new AssistantNoteNotOpenError(); // prettier-ignore
+    for (const id of ids) await this.sectionOf(encounter, id, requester);
+
+    const { revision } = await this.noteWriter.writeDraft(
+      {
+        encounterId: encounter.id,
+        noteId: note.id,
+        content: input.content,
+        revision: input.revision,
+        userId: requester.userId,
+        sites: requester.writeSites,
+        ip: requester.ip,
+        userAgent: requester.userAgent,
+      },
+      async (scope) => {
+        for (const suggestionId of ids) {
+          await this.suggestions.accept(
+            { suggestionId, recordId: note.id },
+            writer(requester),
+            scope,
+          );
+        }
+      },
+    );
+    this.announce(encounter.siteId, requester.userId);
+    return { revision, overview: await this.overview(encounter.id, requester) };
   }
 
   /** AS-094, AS-038. The physician does not want this section. */

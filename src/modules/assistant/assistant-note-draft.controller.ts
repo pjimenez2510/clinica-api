@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Inject,
@@ -26,6 +27,7 @@ import {
   type AssistantSiteSwitch,
 } from '../../shared/clinical/assistant-site-switch.port';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 
 import {
   type DraftOverview,
@@ -36,6 +38,8 @@ import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
 import { withAssistant } from './assistant-sites';
 import {
   AcceptDraftSectionDto,
+  AcceptDraftSectionsDto,
+  AcceptedDraftSectionsDto,
   NoteDraftOverviewDto,
 } from './dto/note-draft.dto';
 
@@ -102,6 +106,33 @@ export class AssistantNoteDraftController {
   ): Promise<NoteDraftOverviewDto> {
     this.requireEnabled();
     return toResponse(await this.drafts.stopWaiting(encounterId, await this.requester(req))); // prettier-ignore
+  }
+
+  /**
+   * AS-549 (D-320). «Aceptar las N» in one request: the note is written and
+   * every section accepted into it, in one transaction, or nothing is.
+   * Declared before `sections/:suggestionId/accept`, which it does not match.
+   */
+  @Post('sections/accept')
+  @RequirePermission('assistant:use', 'query')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Aceptar varias secciones del borrador guardándolas en la nota' }) // prettier-ignore
+  @ApiIfMatch()
+  @ApiOkResponse({ type: AcceptedDraftSectionsDto })
+  async acceptAll(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Body() dto: AcceptDraftSectionsDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Req() req: Request,
+  ): Promise<AcceptedDraftSectionsDto> {
+    this.requireEnabled();
+    // EN-281. Read before anything else: a write without it is refused whole.
+    const revision = revisionFrom(ifMatch);
+    const { revision: saved, overview } = await this.drafts.acceptAll(
+      { encounterId, noteId: dto.noteId, revision, content: dto.content, suggestionIds: dto.suggestionIds }, // prettier-ignore
+      await this.requester(req),
+    );
+    return { revision: saved, draft: toResponse(overview) };
   }
 
   /** AS-094. Links a section to the note it was saved into. Never signs. */

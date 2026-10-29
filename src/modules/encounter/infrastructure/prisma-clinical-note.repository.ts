@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import {
   ClinicalNoteAlreadyOpenError,
   ClinicalNoteNotFoundError,
@@ -246,6 +247,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
     query: NoteQuery,
     content: NoteContent,
     decide: (note: ClinicalNoteView) => void,
+    within?: (scope: TransactionScope) => Promise<void>,
   ): Promise<ClinicalNoteView> {
     return this.prisma.$transaction(async (tx) => {
       const note = await requireNote(tx, query);
@@ -270,6 +272,9 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
         // Somebody signed it or wrote it under us. Re-read and let the policy speak.
         decide(await requireNote(tx, query));
       }
+      // AS-549. What must commit with this write — the sections accepted
+      // into it — runs here, and its failure undoes the write.
+      if (within) await within(tx as unknown as TransactionScope);
 
       return toNoteView(
         await tx.clinicalNote.findUniqueOrThrow({
