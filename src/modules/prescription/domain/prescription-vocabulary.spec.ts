@@ -9,6 +9,7 @@ import {
   isDeclaredPresentation,
   matchingPresentations,
 } from './prescription-vocabulary';
+import { toVocabularyResponse } from '../prescription.presenter';
 
 describe('el vocabulario de la línea de receta (PR-101 a PR-104)', () => {
   it('PR-101 compone la dosis con el número y la unidad, en singular sólo para uno', () => {
@@ -166,5 +167,32 @@ describe('el vocabulario de la línea de receta (PR-101 a PR-104)', () => {
     // «-»: el cuadro no declara concentración; sólo cuenta la forma.
     expect(isDeclaredPresentation(at('-'), 'TABLET', '5 g')).toBe(true);
     expect(isDeclaredPresentation(at('-'), 'SYRUP', '5 g')).toBe(false);
+  });
+
+  it('PR-130 dice qué unidades se cuentan enteras y las tomas al día de cada frecuencia, las de AS-067', () => {
+    const vocabulary = toVocabularyResponse([]);
+    const counted = vocabulary.doseUnits
+      .filter((unit) => unit.counted)
+      .map((unit) => unit.code);
+    expect(counted.sort()).toEqual(
+      ['CAPSULE', 'OVULE', 'PATCH', 'SACHET', 'SUPPOSITORY', 'TABLET'].sort(),
+    );
+    const perDay = Object.fromEntries(
+      vocabulary.frequencies.map((frequency) => [
+        frequency.code,
+        frequency.dosesADay,
+      ]),
+    );
+    expect(perDay).toEqual({
+      EVERY_4_HOURS: 6,
+      EVERY_6_HOURS: 4,
+      EVERY_8_HOURS: 3,
+      EVERY_12_HOURS: 2,
+      ONCE_DAILY: 1,
+      AT_BEDTIME: 1,
+      ONCE_WEEKLY: 1 / 7,
+      // PR-105. «Dosis única» does not last: it has no doses a day.
+      SINGLE_DOSE: null,
+    });
   });
 });

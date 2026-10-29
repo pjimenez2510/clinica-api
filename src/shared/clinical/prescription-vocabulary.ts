@@ -108,6 +108,32 @@ export const FREQUENCIES = {
 export type Frequency = keyof typeof FREQUENCIES;
 export const FREQUENCY_CODES = Object.keys(FREQUENCIES) as Frequency[];
 
+/**
+ * AS-067, PR-130. The units that are counted whole: SigmAI E-053 measured the
+ * total as dose × doses a day × days for them (91,9 % of daily tablets) and
+ * 0 % for a liquid, which goes by the bottle. The assistant and the editor
+ * count with this one list.
+ */
+export const COUNTABLE: ReadonlySet<DoseUnit> = new Set<DoseUnit>([
+  'TABLET',
+  'CAPSULE',
+  'SUPPOSITORY',
+  'OVULE',
+  'PATCH',
+  'SACHET',
+]);
+
+/** AS-067, PR-130. Doses a day of each frequency with a fixed interval. */
+export const DOSES_A_DAY: Readonly<Partial<Record<Frequency, number>>> = {
+  EVERY_4_HOURS: 6,
+  EVERY_6_HOURS: 4,
+  EVERY_8_HOURS: 3,
+  EVERY_12_HOURS: 2,
+  ONCE_DAILY: 1,
+  AT_BEDTIME: 1,
+  ONCE_WEEKLY: 1 / 7,
+};
+
 /** PR-101. The form as the document prints it. */
 export function dosageFormLabel(form: DosageForm): string {
   return DOSAGE_FORMS[form].label;
