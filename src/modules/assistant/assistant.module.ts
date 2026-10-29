@@ -56,7 +56,16 @@ import {
   DIAGNOSIS_PROPOSAL_CLOCK,
   DiagnosisProposalService,
 } from './application/diagnosis-proposal.service';
-import { LLM_CLIENT, type LlmClient } from './application/llm-client.port';
+import {
+  ASSISTANT_SERVICE_PROBE,
+  ASSISTANT_STATUS_CLOCK,
+  AssistantStatusService,
+} from './application/assistant-status.service';
+import {
+  LLM_CLIENT,
+  LLM_HEADROOM,
+  type LlmClient,
+} from './application/llm-client.port';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
@@ -170,6 +179,7 @@ import {
 } from './application/speech-recognizer.port';
 import { ListeningUnavailableError } from './domain/assistant.errors';
 import { ClinicaAiSpeechRecognizer } from './infrastructure/clinica-ai.speech-recognizer';
+import { ClinicaAiStatusProbe } from './infrastructure/clinica-ai.status-probe';
 import {
   LISTENING_GATEWAY_OPTIONS,
   ListeningGateway,
@@ -177,6 +187,7 @@ import {
 import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
 import { AssistantConsultationVitalsController } from './assistant-consultation-vitals.controller';
 import { AssistantPreparationController } from './assistant-preparation.controller';
+import { AssistantStatusController } from './assistant-status.controller';
 import {
   PREPARATION_ASSISTANT,
   PreparationReadingService,
@@ -257,6 +268,8 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // AS-520 to AS-524 (E33). Outside the switch: what was kept is erased
     // even when the assistant is no longer used (AS-522).
     AssistantTranscriptsController,
+    // AS-548 (D-320 §1). Whether the assistant answers now.
+    AssistantStatusController,
   ],
   providers: [
     {
@@ -292,6 +305,20 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     },
     // AS-027, AS-028, AS-035. What the assistant reads, through `shared/`.
     { provide: CODING_CONTEXT_READER, useClass: PrismaCodingContextReader },
+    // AS-548. The band of the attention: clinica-ai's status, the month's room.
+    {
+      provide: ASSISTANT_SERVICE_PROBE,
+      inject: [ConfigService],
+      useFactory: (config: Config) =>
+        new ClinicaAiStatusProbe({
+          baseUrl: config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
+          secret: config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true }),
+          timeoutMs: config.get('ASSISTANT_AI_SERVICE_TIMEOUT_MS', { infer: true }), // prettier-ignore
+        }),
+    },
+    { provide: LLM_HEADROOM, useExisting: LLM_CLIENT },
+    { provide: ASSISTANT_STATUS_CLOCK, useValue: () => new Date() },
+    AssistantStatusService,
     { provide: CIE10_LOOKUP, useClass: PrismaCie10Lookup },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: DIAGNOSIS_PROPOSAL_CLOCK, useValue: () => new Date() },

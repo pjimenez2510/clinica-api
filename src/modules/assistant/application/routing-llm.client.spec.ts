@@ -581,3 +581,23 @@ describe('RoutingLlmClient', () => {
     }
   });
 });
+
+describe('RoutingLlmClient headroom', () => {
+  const one = () => [new ScriptedProvider('gemini', { kind: 'answer', text: '{"ok":true}' })]; // prettier-ignore
+
+  it('AS-548 room under the ceiling: ok, and nothing is recorded or asked', async () => {
+    const { client, store } = routing(one(), { store: new MemoryStore(10) });
+
+    await expect(client.headroom()).resolves.toBe('ok');
+    expect(store.runs).toHaveLength(0);
+  });
+
+  it('AS-548 AS-017 the month at its ceiling, or without one: ceiling', async () => {
+    await expect(routing(one(), { store: new MemoryStore(50) }).client.headroom()).resolves.toBe('ceiling'); // prettier-ignore
+    await expect(routing(one(), { ceilingUsd: undefined }).client.headroom()).resolves.toBe('ceiling'); // prettier-ignore
+  });
+
+  it('AS-548 AS-006 an empty chain: not-configured', async () => {
+    await expect(routing([]).client.headroom()).resolves.toBe('not-configured');
+  });
+});

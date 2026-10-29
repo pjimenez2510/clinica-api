@@ -5464,8 +5464,9 @@ la cantidad a dispensar la escribe siempre el médico._
 > Goddard 2012, Lyell 2017).
 
 - **AS-548** — CUANDO se pida `GET /api/v1/encounters/:encounterId/assistant/status`
-  (`assistant:use`, alcance `query`), el sistema DEBERÁ responder, sin llamar
-  a ningún modelo:
+  (`assistant:use` o `assistant:dictate-vitals`, alcance `query`: lo leen el
+  médico y enfermería), el sistema DEBERÁ responder, sin llamar a ningún
+  modelo:
   - `active`: si la sede de la atención tiene el asistente encendido (AS-161);
   - `service`: `ok`, `unreachable` (`clinica-ai` no responde a `/v1/status`
     o no hay secreto compartido), `ceiling` (lo gastado del mes llega al
