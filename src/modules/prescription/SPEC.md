@@ -1617,12 +1617,14 @@ dispensar (para 30 o 90 días, por ejemplo)._
   > cada 8 horas por 10 días» y la cantidad vacía. Un líquido va por frasco
   > (SigmAI E-053, 0 %) y el CNMB no da el volumen del envase: no se inventa.
 
-- **PR-132** _(solo interfaz; D-321 §1)_ — CUANDO se pulse «Emitir» con una
-  línea cuya cantidad no coincida con la que cuenta su pauta (PR-131), la
-  pantalla DEBERÁ guardar el borrador, NO DEBERÁ emitirlo y DEBERÁ avisar
-  con el medicamento, la cantidad escrita y la que cuenta la pauta; una
-  segunda pulsación emite. El aviso sale una vez por línea y cantidad: otra
-  cifra que tampoco coincida vuelve a pedirlo.
+- **PR-132** _(solo interfaz; D-321 §1)_ — CUANDO se pulse «Emitir» —en el
+  editor o en la fila del borrador— con una línea cuya cantidad no coincida
+  con la que cuenta su pauta (PR-131), la pantalla NO DEBERÁ emitirla y
+  DEBERÁ avisar con el medicamento, la cantidad escrita y la que cuenta la
+  pauta (el editor guarda antes el borrador); una segunda pulsación emite. El
+  aviso sale una vez por línea, medicamento, unidad y cantidad: otro
+  medicamento u otra cifra que tampoco coincida vuelve a pedirlo, y otro
+  borrador abierto empieza sin nada confirmado.
   > Como el aviso de familia de una alergia (PR-065): un borrador reabierto
   > conserva la cantidad del médico al cambiar la pauta (PR-131), y el ámbar
   > bajo la casilla es fácil de pasar por alto camino de «Emitir». «Según
