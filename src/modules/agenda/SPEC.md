@@ -3216,8 +3216,8 @@ Convertirlo en configuración sería regalar la garantía.
   con él, termina antes de empezar, le falta uno de sus extremos, o se piden a la vez `date` y el rango, o ninguno
   de los dos, ENTONCES DEBERÁ rechazarlo con 422
   `VALIDATION_FAILED` y el campo señalado; y MIENTRAS la vista de semana esté
-  abierta, la pantalla DEBERÁ pedir sus seis días con una sola petición y
-  repartirlos por día ella misma.
+  abierta, la pantalla DEBERÁ pedir sus siete días —de lunes a domingo— con
+  una sola petición y repartirlos por día ella misma.
   > Pedido del autor del 08-10-2026: la semana hacía seis `GET …/entries`, uno
   > por día, y los repetía en cada refresco, lo que acercaba a recepción al
   > límite de 429. El tope de 31 días acota la consulta (un mes de agenda),
@@ -3228,6 +3228,10 @@ Convertirlo en configuración sería regalar la garantía.
   > tope es de 7 días —la semana de toda la sede, que es lo que pide la
   > pantalla—; un mes de todas las columnas sólo lo pediría una vista de mes,
   > que no existe. Con un profesional sigue siendo un mes (31 días).
+  > Enmienda del 29-10-2026 (`fix/agenda-domingo-2910`): la semana pasa de
+  > seis días (lunes a sábado) a siete, con el domingo siempre a la vista. El
+  > autor: «en la agenda no puedo ver los domingos cuando es semanal», y
+  > decidió mostrarlo siempre, tenga o no horario. Cabe en los dos topes.
 - **AG-189** — MIENTRAS la ventana mida menos de 768 px, la agenda DEBERÁ
   mostrar sobre la rejilla una sola fila con la fecha y sus flechas, «Hoy» y
   «Filtros», y debajo, sólo si hay alguna, la línea de lo anulado o sin

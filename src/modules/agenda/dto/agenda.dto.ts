@@ -96,7 +96,8 @@ const instant = (label: string) =>
 /**
  * AG-178. How many days one request for the agenda may span. It bounds the
  * QUERY, and is not clinic policy. The whole site — every practitioner — for a
- * week, which is what the week view asks for (six days); one practitioner for
+ * week, which is what the week view asks for (seven days, Monday to Sunday);
+ * one practitioner for
  * a month. The site for a month is a month view, which does not exist yet:
  * until it does, nothing on screen needs a month of every column, and one
  * request for it would read every row of the site for 31 days.
