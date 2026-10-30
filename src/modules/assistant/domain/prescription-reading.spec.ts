@@ -881,6 +881,15 @@ describe('every field backed by its sentence (AS-063 — clinical review G2)', (
       'hasta el 5 de nov',
       'hasta el 5 nov 2026',
       'hasta el 5.11.2026',
+      // Third clinical review: the forms the pseudonymizer writes, and bare days.
+      'hasta el 05-nov-2026',
+      'hasta el 05/NOV/2026',
+      'hasta el 2026-11-05',
+      'hasta el 5',
+      'hasta el día 5',
+      'hasta el lunes 5',
+      'hasta noviembre 5',
+      'del 1/11 al 5/11',
     ]) {
       // fecha-fija: dato del texto
       const sentence = `Amoxicilina 500 mg cada 8 horas ${written}.`;

@@ -536,3 +536,25 @@ describe('AS-558 AS-413 a sentence says no day its quote does not say', () => {
     expect(failedBarrier({ text: 'Regrese a control en enero.', quote: said }, `## Plan\n${said}.`, new Set())).toBeNull(); // prettier-ignore
   });
 });
+
+/**
+ * AS-558 (third clinical review). The rule of the whole date is for a date
+ * with its day and month; a range or a scale of the quote still backs its
+ * figures written in plain words: those are the warning signs.
+ */
+describe('AS-558 AS-413 a range or a scale is no date', () => {
+  it.each([
+    [
+      'Fiebre que persiste más de 48-72 horas',
+      'Acuda si la fiebre dura más de 48 a 72 horas.',
+    ],
+    ['Fiebre de 38-39 grados', 'Acuda si tiene fiebre de 38 a 39 grados.'],
+    [
+      'Lavado nasal 2-3 veces al día',
+      'Haga lavados nasales 2 o 3 veces al día.',
+    ],
+    ['Dolor mayor a 7/10', 'Acuda si el dolor es mayor a 7 de 10.'],
+  ])('AS-558 «%s» backs «%s»', (quote, text) => {
+    expect(failedBarrier({ text, quote }, `## Plan\n${quote}.`, new Set())).toBeNull(); // prettier-ignore
+  });
+});

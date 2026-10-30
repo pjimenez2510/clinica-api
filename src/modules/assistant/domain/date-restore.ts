@@ -127,18 +127,33 @@ export function unshiftDates(text: string, shiftDays: number): string {
 }
 
 /** AS-558. A month abbreviated as a note writes it: «nov», «sept.», «set». */
-const MONTH_SHORT = String.raw`(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\.?`;
+const MONTH_SHORT = String.raw`(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)`;
+const MONTH_ANY = String.raw`(?:${MONTH_NAME}|${MONTH_SHORT}\.?)(?![\wáéíóúñ])`;
+const WEEKDAY = String.raw`(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)`;
 /**
- * AS-558. A date as a physician writes it, not only as the pseudonymizer
- * does: one or two digits, a year of two or four, full stops, a month in
- * words or abbreviated; and a bare «N/N» after «hasta» or «desde».
+ * AS-558. A day of a month, as a physician or the pseudonymizer writes it:
+ * day, month and year in figures (either order, full stops too), or a month
+ * in words or abbreviated beside its day or year. Never a bare «N/N» or
+ * «N-N»: that is a range or a scale as often as a day.
+ */
+const FULL_DATE_FORMS = [
+  String.raw`${ALONE_BEFORE}\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})${ALONE_AFTER}`,
+  String.raw`${ALONE_BEFORE}\d{4}[/.-]\d{1,2}[/.-]\d{1,2}${ALONE_AFTER}`,
+  String.raw`${ALONE_BEFORE}\d{1,2}[/.-]${MONTH_SHORT}[/.-](?:\d{4}|\d{2})${ALONE_AFTER}`,
+  String.raw`\b\d{1,2}(?:\s+de)?\s+${MONTH_ANY}(?:\s+(?:del?\s+)?\d{4}\b)?`,
+  String.raw`\b${MONTH_ANY}\s+\d{1,2}\b(?:,?\s+\d{4}\b)?`,
+  String.raw`\b${MONTH_NAME}\s+del?\s+\d{4}\b`,
+];
+const FULL_DATE = new RegExp(FULL_DATE_FORMS.join('|'), 'giu');
+/**
+ * AS-558. And, for the receta, a bare day where the words around say it is
+ * one: «hasta el 5», «hasta el día 5», «desde el lunes 5», «del 1/11 al 5/11».
  */
 const WRITTEN_DATE = new RegExp(
   [
-    String.raw`${ALONE_BEFORE}\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})${ALONE_AFTER}`,
-    String.raw`\b\d{1,2}(?:\s+de)?\s+(?:${MONTH_NAME}|${MONTH_SHORT})(?![\wáéíóúñ])(?:\s+(?:del?\s+)?\d{4}\b)?`,
-    String.raw`\b(?:${MONTH_NAME}|${MONTH_SHORT})\s+\d{1,2},?\s+\d{4}\b`,
-    String.raw`\b(?:hasta|desde)(?:\s+el)?\s+\d{1,2}[/-]\d{1,2}${ALONE_AFTER}`,
+    ...FULL_DATE_FORMS,
+    String.raw`\b(?:hasta|desde|al|del)\s+(?:el\s+)?(?:d[ií]a\s+)?(?:${WEEKDAY}\s+)?\d{1,2}[/-]\d{1,2}${ALONE_AFTER}`,
+    String.raw`\b(?:hasta|desde)\s+(?:el\s+(?:d[ií]a\s+)?(?:${WEEKDAY}\s+)?|(?:el\s+)?(?:d[ií]a|${WEEKDAY})\s+)\d{1,2}${ALONE_AFTER}`,
   ].join('|'),
   'giu',
 );
@@ -152,9 +167,14 @@ export function withoutWrittenDates(text: string): string {
   return text.replace(WRITTEN_DATE, ' ');
 }
 
-/** AS-558. The text without anything `datesNotSaid` takes for a date. */
-export function withoutAnyDates(text: string): string {
-  return text.replace(ANY_DATE, ' ');
+/** AS-558. The days of a month the text writes (`FULL_DATE`), as written. */
+export function fullDatesIn(text: string): string[] {
+  return [...text.matchAll(FULL_DATE)].map((match) => match[0]);
+}
+
+/** AS-558. The text without the days of a month it writes. */
+export function withoutFullDates(text: string): string {
+  return text.replace(FULL_DATE, ' ');
 }
 
 /**

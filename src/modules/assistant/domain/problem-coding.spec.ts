@@ -78,18 +78,19 @@ describe('the phrase of a problem (AS-028)', () => {
         { problem: 'EMBARAZO, FUM 15 NOV 2026', quote, codes: [] }, // fecha-fija: dato del texto
         { problem: 'EMBARAZO, FUM NOV. 2026', quote, codes: [] }, // fecha-fija: dato del texto
         { problem: 'EMBARAZO, FUM SEPT', quote, codes: [] },
-        { problem: 'EMBARAZO, FUM 15.11', quote, codes: [] },
+        { problem: 'EMBARAZO, FUM 15.11.2026', quote, codes: [] }, // fecha-fija: dato del texto
         { problem: 'EMBARAZO, FUM 2026', quote, codes: [] }, // fecha-fija: dato del texto
         { problem: 'EMBARAZO, FUM MIÉRCOLES', quote, codes: [] },
-        // Control: the same problem, named without the date.
+        // Control: the same problem, named without the date, and with a decimal.
         { problem: 'EMBARAZO', quote, codes: [] },
+        { problem: 'EMBARAZO DE 8.5 SEMANAS', quote, codes: [] },
       ],
       cleared: fum,
       sections,
       restore: (text) => text,
     });
 
-    expect(kept.map((each) => each.problem)).toEqual(['EMBARAZO']);
+    expect(kept.map((each) => each.problem)).toEqual(['EMBARAZO', 'EMBARAZO DE 8.5 SEMANAS']); // prettier-ignore
   });
 
   it('AS-028 puts the names back in what the physician reads, and checks the phrase against the note too', () => {

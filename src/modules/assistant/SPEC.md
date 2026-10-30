@@ -5599,16 +5599,20 @@ la cantidad a dispensar la escribe siempre el médico._
   forma no vuelve a la escrita):
   - un nombre de problema con una fecha, un mes o un día de la semana
     (también abreviados), un año o una cifra «N/N» NO DEBERÁ proponerse
-    (AS-028);
-  - las cifras de una fecha como la escribe el médico (con una o dos cifras,
-    año de dos o cuatro, puntos, mes en palabras o abreviado, o «N/N» tras
-    «hasta» o «desde») NO DEBERÁN respaldar la dosis, la concentración ni la
+    (AS-028); un decimal («8.5 semanas») no es una fecha;
+  - las cifras de una fecha como la escribe el médico o el seudonimizador
+    (día, mes y año en cifras en cualquier orden, con puntos o con el mes
+    abreviado; mes en palabras o abreviado junto a su día o su año; un día
+    suelto tras «hasta el», «desde el», «el día», un día de la semana, o
+    «del N/N al N/N») NO DEBERÁN respaldar la dosis, la concentración ni la
     duración de una línea de receta (AS-063);
   - una frase de la hoja DEBERÁ descartarse, y contarse como las que fallan
     las cifras (AS-413), si nombra un mes o un día de la semana que su cita no
-    nombra, si dice una fecha que su cita no dice entera, si su cita dice una
-    fecha y la frase no la lleva entera, o si lleva una cifra que su cita
-    tiene solo dentro de una fecha («en 15 días» sobre «el 15/11/2026»).
+    nombra, si dice una fecha que su cita no dice entera, si su cita dice un
+    día de un mes y la frase no lo lleva entero, o si lleva una cifra que su
+    cita tiene solo dentro de ese día («en 15 días» sobre «el 15/11/2026»).
+    Un rango o una escala sin mes ni año («48-72 horas», «7/10») NO DEBERÁ
+    tomarse por fecha: respalda sus cifras dichas con otras palabras.
     > La fecha de control dicha con otras palabras («en noviembre»,
     > «mañana») se pierde de la hoja: D-324.
   > Antes solo se devolvían los nombres: una cita con una fecha corrida no

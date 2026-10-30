@@ -416,7 +416,9 @@ export function carriesAnIdentifier(text: string): boolean {
  */
 const DATE_LIKE = new RegExp(
   [
-    String.raw`\d{1,4}\s*[/.-]\s*\d{1,2}(\s*[/.-]\s*\d{1,4})?`,
+    String.raw`\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?`,
+    // A full stop only with three parts: «8.5 semanas» is a decimal.
+    String.raw`\b\d{1,2}\.\d{1,2}\.\d{2,4}\b`,
     String.raw`\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b`,
     String.raw`\b(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\b\.?`,
     String.raw`\b(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?![\wáéíóúñ])`,
