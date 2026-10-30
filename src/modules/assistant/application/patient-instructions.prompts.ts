@@ -1,3 +1,4 @@
+import { brokenDataMarks } from '../domain/data-blocks';
 import { z } from 'zod';
 
 import { instruction } from './llm-client.port';
@@ -72,8 +73,9 @@ export function sourceText(source: {
   warningSigns: readonly string[];
   advice: readonly string[];
 }): string {
+  // AS-560. What the physician wrote cannot close the source's block.
   const part = (title: string, lines: readonly string[]) =>
-    lines.length === 0 ? [] : [`## ${title}`, ...lines];
+    lines.length === 0 ? [] : [`## ${title}`, ...lines.map(brokenDataMarks)];
   return [
     '<fuente>',
     ...part('Plan', source.plan.trim() === '' ? [] : [source.plan.trim()]),

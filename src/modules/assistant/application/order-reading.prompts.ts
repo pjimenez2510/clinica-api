@@ -1,3 +1,4 @@
+import { DATA_BLOCK_NAMES } from '../domain/data-blocks';
 import { z } from 'zod';
 
 import type { OrderableExam } from '../../../shared/clinical/ordering-context.port';
@@ -59,17 +60,18 @@ export const examsAnswer = z.object({
   // offered candidates of each (AS-104).
 });
 
+/** AS-113, AS-560. The marks of every data block, and the catalogue's. */
+const PROMPT_MARK = new RegExp(String.raw`<\s*\/?\s*(${DATA_BLOCK_NAMES}|cat[aá]logo)\s*>`, 'giu'); // prettier-ignore
+
 /**
  * AS-113 (security review of 12-10-2026). Every mark the prompt is built
  * with, broken where the patient's or the physician's text writes it: the
- * three tags (with or without accent, any case or spacing) and a heading at
+ * tags (with or without accent, any case or spacing) and a heading at
  * the start of a line, so neither a note nor something said aloud can open
  * a catalogue of its own.
  */
 export function neutralised(text: string): string {
-  return text
-    .replace(/<\s*\/?\s*(nota|conversaci[oó]n|cat[aá]logo)\s*>/giu, '‹$1›')
-    .replace(/^(\s*)#+/gmu, '$1‹#›');
+  return text.replace(PROMPT_MARK, '‹$1›').replace(/^(\s*)#+/gmu, '$1‹#›');
 }
 
 /**

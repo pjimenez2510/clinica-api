@@ -1,3 +1,4 @@
+import { brokenDataMarks } from '../domain/data-blocks';
 import { z } from 'zod';
 
 import { instruction } from './llm-client.port';
@@ -107,9 +108,9 @@ export function problemLine(problem: string): string {
 export function noteText(
   sections: readonly { label: string; text: string }[],
 ): string {
-  const body = sections
-    .map(({ label, text }) => `## ${label}\n${text}`)
-    .join('\n\n')
-    .replace(/<\s*\/?\s*(nota|ficha)\s*>/gi, '‹$1›');
+  // AS-560. Every block's marks, not only the note's and the chart's.
+  const body = brokenDataMarks(
+    sections.map(({ label, text }) => `## ${label}\n${text}`).join('\n\n'),
+  );
   return `<nota>\n${body}\n</nota>`;
 }

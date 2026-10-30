@@ -1,4 +1,5 @@
 import { type ChartFact, chartNotSaid } from './chart-context';
+import { DATA_BLOCK_NAMES } from './data-blocks';
 import { datesNotSaid } from './date-restore';
 import type {
   SuggestionSource,
@@ -185,18 +186,14 @@ function neutralised(text: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-  // AS-470, AS-480. The marks of the chart's and the preparation's blocks too.
-  const marks = [
-    ...folded.matchAll(/<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g),
-  ];
+  // AS-470, AS-480, AS-560. The marks of every block, not only this one's.
+  const mark = new RegExp(String.raw`<\s*\/?\s*(${DATA_BLOCK_NAMES})\s*>`, 'g');
+  const marks = [...folded.matchAll(mark)];
   let out = text;
   // NFKD keeps one character per letter here except the accents it drops:
   // map back by rebuilding from the folded string where a mark was found.
   if (marks.length > 0) {
-    out = folded.replace(
-      /<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g,
-      '‹$1›',
-    );
+    out = folded.replace(mark, '‹$1›');
   }
   return out.replace(/secciones de la nota/gi, 'secciones');
 }

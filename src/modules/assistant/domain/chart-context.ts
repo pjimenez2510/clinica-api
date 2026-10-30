@@ -9,6 +9,7 @@
  * Pure: the readers are the application's; this only words what they read.
  */
 
+import { brokenDataMarks } from './data-blocks';
 import type {
   HistorySummary,
   SummaryMedication,
@@ -236,7 +237,8 @@ export function chartBlock(facts: readonly ChartFact[]): string {
   if (facts.length === 0) return '';
   return [
     '<ficha>',
-    ...facts.map((fact) => `[${fact.marker}] ${fact.label}: ${fact.text}`),
+    // AS-560. What the chart holds was written by people: its marks broken.
+    ...facts.map((fact) => `[${fact.marker}] ${fact.label}: ${brokenDataMarks(fact.text)}`), // prettier-ignore
     '</ficha>',
   ].join('\n');
 }
