@@ -570,7 +570,7 @@ describe('OrderProposalService — lo que no es seguro, en ámbar (AS-492, AS-49
   });
 
   it('AS-492 the reading asks the model also for what is only mentioned, marked (d3-exams-3)', () => {
-    expect(EXAMS_PROMPT_VERSION).toBe('d3-exams-3');
+    expect(EXAMS_PROMPT_VERSION).toBe('d3-exams-4');
     expect(EXAMS_INSTRUCTIONS).toMatch(/va también en la lista, con "mentionedOnly": true/); // prettier-ignore
   });
 

@@ -145,7 +145,7 @@ describe('askNoteQuestions', () => {
   });
 
   it('AS-464 tells the model not to ask again what the physician asked, even with the answer lost (c3-questions-2)', () => {
-    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-5');
+    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-6');
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/No propongas una pregunta que el médico ya hizo/); // prettier-ignore
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/aunque no se oiga la respuesta/);
   });
@@ -177,7 +177,7 @@ describe('askNoteQuestions — with the chart (AS-473, AS-475)', () => {
   });
 
   it('AS-473 the instructions forbid asking what the chart has, save a change the conversation suggests', () => {
-    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-5');
+    expect(QUESTIONS_PROMPT_VERSION).toBe('c3-questions-6');
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/entre <ficha> y <\/ficha>/);
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/No preguntes lo que la ficha ya tiene/); // prettier-ignore
     expect(QUESTIONS_INSTRUCTIONS).toMatch(/salvo para confirmar un cambio que la conversación sugiere/); // prettier-ignore
@@ -250,7 +250,7 @@ describe('askNoteQuestions — with the history summary (AS-537, AS-543, AS-545)
     const on = await sent(chartFacts({ ...EMPTY_CHART, summary }));
 
     expect(on.system).toBe(QUESTIONS_HISTORY_INSTRUCTIONS);
-    expect(on.promptVersion).toBe('c3-questions-5-history-1');
+    expect(on.promptVersion).toBe('c3-questions-6-history-1');
     expect(on.prompt).toContain('[F1] Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
   });
 });

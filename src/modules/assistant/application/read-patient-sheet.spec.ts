@@ -85,6 +85,6 @@ describe('AS-411 AS-025 one reading of the sheet', () => {
     await readPatientSheet({ pseudonymizer: pseudonymizer.port, llm: llm.port }, { ...input, signal }); // prettier-ignore
 
     expect(pseudonymizer.pseudonymize.mock.calls[0]![1]).toBe(signal);
-    expect(llm.generate.mock.calls[0]![0]).toMatchObject({ promptVersion: 'pi-3', signal }); // prettier-ignore
+    expect(llm.generate.mock.calls[0]![0]).toMatchObject({ promptVersion: 'pi-4', signal }); // prettier-ignore
   });
 });

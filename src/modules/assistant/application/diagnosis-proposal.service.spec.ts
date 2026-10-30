@@ -662,7 +662,7 @@ describe('DiagnosisProposalService', () => {
 
 describe('DiagnosisProposalService — symptoms (AS-267)', () => {
   it('AS-267 the model is told a symptom of a diagnosis of the note is not a problem of its own (d1-problems-4)', () => {
-    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-7');
+    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-8');
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/no es un problema aparte/);
   });
 
@@ -693,7 +693,7 @@ describe('DiagnosisProposalService — symptoms (AS-267)', () => {
 
 describe('DiagnosisProposalService — the impression said aloud (AS-297)', () => {
   it('AS-297 the draft writes the impression said aloud at the start of the plan, and the reading takes it as the problem', () => {
-    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9)$/);
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(
       /"Impresión diagnóstica: cistitis aguda\."/,
     );
@@ -806,7 +806,7 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
     await serviceWith(controlNote, client).read('enc-1', requester({ readSites: ['site-1'] })); // prettier-ignore
 
     const problems = sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!;
-    expect(problems.promptVersion).toBe('d1-problems-7');
+    expect(problems.promptVersion).toBe('d1-problems-8');
     expect(problems.prompt).toContain('</nota>\n\n<ficha>\n[F1] Diagnósticos anteriores: E03.9 Hipotiroidismo, no especificado (en 2 atenciones)\n</ficha>'); // prettier-ignore
     expect(sent.find((each) => each.purpose === CODES_PURPOSE)!.prompt).not.toContain('ficha'); // prettier-ignore
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/nómbralo con el nombre que tiene en la ficha/); // prettier-ignore

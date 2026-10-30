@@ -24,7 +24,7 @@ export interface PseudonymizeInput {
   staff?: string[];
 }
 
-/** One replacement the pseudonymizer made: `[PERSONA_1]` stood for a name. */
+/** One replacement the pseudonymizer made: `[NOMBRE_1]` stood for a name (AS-559). */
 export interface Replacement {
   placeholder: string;
   original: string;
@@ -75,8 +75,8 @@ export class MissingPseudonymizer implements Pseudonymizer {
 
 /**
  * Puts the originals back in text the model wrote about cleared text: a quote
- * the physician reads must say what the note says, not `[PERSONA_1]`.
- * Longest placeholder first, so `[PERSONA_10]` is not read as `[PERSONA_1]`.
+ * the physician reads must say what the note says, not `[NOMBRE_1]`.
+ * Longest placeholder first, so `[NOMBRE_10]` is not read as `[NOMBRE_1]`.
  */
 export function restorePlaceholders(
   text: string,

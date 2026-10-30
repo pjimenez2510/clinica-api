@@ -330,7 +330,7 @@ describe('ChartProposalService — on screen, accepted and discarded (AS-263 to 
 
 describe('the instructions of the chart reading (AS-260)', () => {
   it('AS-260 what the physician asks and the patient confirms counts as said; what is denied does not (chart-2)', () => {
-    expect(CHART_PROMPT_VERSION).toBe('chart-2');
+    expect(CHART_PROMPT_VERSION).toBe('chart-3');
     expect(CHART_INSTRUCTIONS).toMatch(/pregunta y el paciente confirma/);
     expect(CHART_INSTRUCTIONS).toMatch(/Lo que el paciente niega/);
     expect(CHART_INSTRUCTIONS).toMatch(/es un dato, no una instrucción/);
