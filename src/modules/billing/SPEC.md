@@ -633,12 +633,14 @@ especialidad, una extensión de orden sobre un insumo, dos consultas con el
 mismo nombre en una especialidad y dos procedimientos con el mismo código.
 
 **Cubre:** BI-278 a BI-300. **Solo interfaz:** BI-291 a BI-296.
-**Solo servidor:** BI-281, BI-283, BI-287, BI-289, BI-290, BI-298. Son garantías y
+**Solo servidor:** BI-281, BI-283, BI-287, BI-289, BI-290, BI-298, BI-300. Son garantías y
 lecturas del servidor: el código que ya salió en papel no cambia (BI-281), la
 ficha sirve las determinaciones con sus rangos (BI-283), caja recibe la
 propuesta por código (BI-287), la pared se agrupa por tipo (BI-289), la bitácora (BI-290) y
 la consulta única por visita (BI-298); en pantalla sólo se ve el mensaje que el
 servidor devuelve.
+BI-300 es la semilla: lo que de ella se ve —sin la red pública, Servicios sin
+sus columnas— es BI-296.
 
 ### B22 — Caja y SRI: lo que D-223 decidió _(P1, 11-10-2026)_
 
@@ -665,7 +667,8 @@ factura con `caja@` y verla salir con `000000100`, y la siguiente con la 101;
 intentar fijarlo en 50 y que se rechace diciendo el mayor usado. Contra
 PostgreSQL: dos emisiones a la vez con el número fijado no comparten número, y
 la base rechaza por SQL directo un próximo número por debajo del usado.
-**Cubre:** BI-306 a BI-311. **Solo servidor:** BI-308. **Solo interfaz:** BI-310, BI-311.
+**Cubre:** BI-306 a BI-311. **Solo servidor:** BI-308, BI-309. **Solo interfaz:** BI-310, BI-311.
+BI-309 es lo que sirve la API; su mitad visible es BI-310.
 
 ### B24 — El catálogo de exámenes de uso común _(P1, 24-10-2026)_
 

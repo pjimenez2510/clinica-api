@@ -286,6 +286,39 @@ describe('BI-150 el paso de la consulta a la caja', () => {
 });
 
 describe('BI-152 propone, no impone', () => {
+  it('BI-016 propone la prestación del tipo de atención de la cita, y no la registra como facturable', async () => {
+    const { service, mocks } = build();
+
+    await press(service, 'payer-particular');
+
+    expect(mocks.findConsultationService).toHaveBeenCalledWith(
+      'service-type-dermatology',
+    );
+    expect(mocks.addCharge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviceId: 'service-consultation',
+        status: 'PLANNED',
+        origin: 'CONSULTATION',
+      }),
+    );
+    expect(mocks.addCharge).not.toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'BILLABLE' }),
+    );
+  });
+
+  it('BI-016 una atención sin tipo de atención no propone consulta (control)', async () => {
+    const { service, mocks } = build({
+      ports: {
+        findEncounterActs: vi.fn().mockResolvedValue(acts({ serviceId: null })),
+      },
+    });
+
+    await press(service, 'payer-particular');
+
+    expect(mocks.findConsultationService).not.toHaveBeenCalled();
+    expect(mocks.addCharge).not.toHaveBeenCalled();
+  });
+
   it('BI-152 registra los cargos derivados como PROPUESTA y no como facturables', async () => {
     // `issueInvoice` only ever takes BILLABLE rows, so a visit that went
     // through here is not invoiceable until a person confirmed each line. A
