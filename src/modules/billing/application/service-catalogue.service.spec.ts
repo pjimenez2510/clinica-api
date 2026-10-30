@@ -210,7 +210,7 @@ describe('BI-280 crear un servicio pide el tipo, lo de ese tipo y su precio', ()
     expect((mocks.createService.mock.calls[1]![0] as NewService).code).toBe('MIA-01'); // prettier-ignore
   });
 
-  it('BI-280 sin IVA indicado toma el de servicios de salud (código 0), sin revisar; con uno, exige que exista', async () => {
+  it('BI-022 BI-280 sin IVA indicado toma el de servicios de salud (código 0), sin revisar; con uno, exige que exista', async () => {
     const { service: catalogue, mocks } = build({
       findTaxRate: vi.fn().mockResolvedValue(null),
     });
@@ -705,8 +705,6 @@ describe('BI-023 BI-024 la revisión contable de la tarifa', () => {
       .mockResolvedValue({ ...service, taxReview: reviewed }),
   });
 
-  // BI-022's other half —0 % when no rate is given— waits for D-172.1, so
-  // this cites the review it shares with BI-024 and not BI-022 itself.
   it('BI-024 un servicio nuevo no nace revisado: nada en el alta escribe la revisión', async () => {
     const { service: catalogue, mocks } = build(withReview());
 

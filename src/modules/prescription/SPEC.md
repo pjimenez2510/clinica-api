@@ -300,7 +300,10 @@ en la duración, «Emitir receta» y leerla emitida.
 cada 8 horas por 10 días: la cantidad dice 30 y debajo «1 × 3 al día × 10 días
 = 30 tabletas»; con 7 días pasa a 21; escrita a mano 25, cambiar los días ya no
 la toca; con «Uso continuo» o en mililitros queda vacía.
-**Cubre:** PR-130, PR-131. **Solo interfaz:** PR-131.
+**Cubre:** PR-130 a PR-132. **Solo interfaz:** PR-131, PR-132.
+Y (D-321 §1, 30-10-2026): ese borrador con 25 y la pauta en 7 días, «Emitir»
+guarda y no emite, y avisa «Amoxicilina: 25; según la pauta serían 21
+cápsulas»; la segunda pulsación emite.
 
 ### Fuera de las cinco
 
@@ -1613,6 +1616,18 @@ dispensar (para 30 o 90 días, por ejemplo)._
   > Origen: el autor (29-10-2026), «Carbonato de calcio 500 mg, 1 tableta
   > cada 8 horas por 10 días» y la cantidad vacía. Un líquido va por frasco
   > (SigmAI E-053, 0 %) y el CNMB no da el volumen del envase: no se inventa.
+
+- **PR-132** _(solo interfaz; D-321 §1)_ — CUANDO se pulse «Emitir» con una
+  línea cuya cantidad no coincida con la que cuenta su pauta (PR-131), la
+  pantalla DEBERÁ guardar el borrador, NO DEBERÁ emitirlo y DEBERÁ avisar
+  con el medicamento, la cantidad escrita y la que cuenta la pauta; una
+  segunda pulsación emite. El aviso sale una vez por línea y cantidad: otra
+  cifra que tampoco coincida vuelve a pedirlo.
+  > Como el aviso de familia de una alergia (PR-065): un borrador reabierto
+  > conserva la cantidad del médico al cambiar la pauta (PR-131), y el ámbar
+  > bajo la casilla es fácil de pasar por alto camino de «Emitir». «Según
+  > necesidad» no anula la cuenta mientras no haya una marca estructurada
+  > (D-321 §2): no se adivina del texto.
 
 > **Fuera de esta regla, y no decidido:** un tope de cantidad por
 > medicamento o por tipo de receta (los psicotrópicos y estupefacientes,

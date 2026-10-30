@@ -127,7 +127,7 @@ no-solapamiento de vigencias lo garantiza la base.
 
 **Cubre:** BI-001, BI-002, BI-005, BI-006, BI-010 a BI-016, BI-020 a BI-026,
 BI-030 a BI-036, BI-040 a BI-048, BI-050 a BI-059, BI-070 a BI-074, BI-120 a
-BI-122.
+BI-122. **Solo servidor:** BI-121, BI-122.
 
 > **Lo entregado el 20-08-2026, y lo que se quedó fuera con su motivo.**
 > Construido: el catálogo sin precio, las tarifas del SRI, los pagadores con su
@@ -148,10 +148,10 @@ BI-122.
 > **Al día el 07-10-2026 (`feat/f06-cobrar-consulta`).** Las columnas de los
 > dos últimos puntos existen desde la migración `20260820071129`, y la
 > anulación de un cargo es «Quitar» (BI-195). Con esta rama, BI-022 a BI-024
-> tienen ruta y pantalla. Siguen fuera, con su decisión: BI-016, BI-121 y
-> BI-122 (D-173), y BI-022 entero hasta D-172.1 —su marca «por revisar» está
-> hecha y la prueban BI-023 y BI-024; su «0 % por defecto» choca con BI-013, y
-> ninguna prueba lo cita mientras no se decida—.
+> tienen ruta y pantalla. Sigue fuera, con su decisión, BI-016 (D-173).
+> **Al día el 30-10-2026 (`fix/decisiones-3010`).** BI-022 se cumple como se
+> construyó con BI-280 (el autor, 30-10); BI-121 y BI-122 llevan la enmienda
+> de D-173 §2 (D-223) y son «Solo servidor».
 
 **Solo servidor:** BI-001, BI-002, BI-006, BI-012, BI-015, BI-021, BI-025,
 BI-026, BI-032, BI-035, BI-042, BI-044, BI-050, BI-051, BI-053, BI-054, BI-055,
@@ -935,8 +935,9 @@ es falsa, hay requisitos que cambian.
   > especificar. Los históricos (`2` → 12 %, `3` → 14 %) se siembran también,
   > inactivos: existen para leer facturas viejas, no para emitir nuevas.
 - **BI-022** — CUANDO se cree una prestación sin tarifa indicada por quien la
-  crea, el sistema DEBERÁ asignarle la tarifa **0 %** y DEBERÁ marcarla como
-  **pendiente de revisión contable**.
+  crea, el sistema DEBERÁ asignarle la tarifa vigente de servicios de salud
+  (código SRI `0`, **0 %**) y DEBERÁ marcarla como **pendiente de revisión
+  contable**.
   > La marca es el requisito, no el valor. Sembrar 0 % sin marca produce un
   > catálogo entero que nadie revisó y que parece revisado.
   >
@@ -947,12 +948,11 @@ es falsa, hay requisitos que cambian.
   > año. La siembra pone 0 % en salud y 15 % en insumos y estética, y lo
   > anuncia en voz alta al terminar.
   >
-  > **[NECESITA ACLARACIÓN] (D-172.1) — choca con BI-013.** BI-013, construido
-  > y probado, rechaza la prestación sin tarifa con `TAX_RATE_REQUIRED`; esta
-  > pide ponerle 0 %. **Construido así mientras decide:** la tarifa se sigue
-  > exigiendo (sin valor por defecto, D-A-006) y **toda prestación nueva nace
-  > pendiente de revisión**, que es la mitad de este requisito que no choca con
-  > nada: la marca, que es lo que el requisito dice que importa.
+  > **Resuelto por el autor el 30-10-2026 (D-172.1): lo construido es lo
+  > querido.** Desde BI-280 la prestación creada sin tarifa toma la de salud
+  > (código `0`) y nace por revisar; no choca con BI-013, que sigue
+  > rechazando con `TAX_RATE_REQUIRED` sólo cuando no hay tarifa de salud
+  > vigente que tomar, o al corregir a «sin tarifa».
 - **BI-023** — El sistema DEBERÁ ofrecer el listado de prestaciones agrupado por
   tarifa de impuesto, con las pendientes de revisión primero.
   > Ésta es la pantalla que D-A-006 exige que exista: *«el sistema no la
@@ -1967,10 +1967,13 @@ es falsa, hay requisitos que cambian.
   > pantalla que bloquee el paso hasta registrar la forma de pago sería ilegal
   > justo en el caso que más importa»*. Aquí se dice desde el lado del dinero,
   > que es donde se implementaría el bloqueo.
-- **BI-121** — El sistema DEBERÁ permitir abrir una cuenta sin pagador y
-  asignarlo después, y NO DEBERÁ impedir que se registren cargos sobre una
-  atención cuya cobertura aún no se verificó.
-  > **[NECESITA ACLARACIÓN]** Con la cuenta sin pagador, BI-047 no puede
+- **BI-121** _(enmendado por D-173 §2, D-223)_ — El sistema NO DEBERÁ exigir
+  una cuenta, un pagador ni una cobertura verificada para atender,
+  documentar ni dar de alta (BI-120); la cuenta DEBERÁ poder abrirse después,
+  cuando se sepa quién paga, y sus cargos congelan por la **fecha del
+  servicio** ya fijada (BI-052).
+  > **Antes decía** «permitir abrir una cuenta sin pagador y asignarlo
+  > después». Con la cuenta sin pagador, BI-047 no puede
   > resolver precio y el cargo no se puede congelar. La salida que este
   > documento asume es que **la atención se registra y el cargo espera**: se
   > registra el hecho de que la prestación se hizo, y el importe se resuelve
@@ -1993,14 +1996,16 @@ es falsa, hay requisitos que cambian.
   > por fecha. Si la clínica necesita la cuenta sin pagador, `payer_id` pasa a
   > NULL con su `CHECK` de «hace falta para facturar, no para existir» — es un
   > cambio de esquema y una decisión de negocio.
-- **BI-122** — CUANDO se difiera el cobro de una atención de emergencia, el
-  sistema DEBERÁ dejar constancia de quién lo difirió y cuándo, y NO DEBERÁ
-  exigir motivo.
+- **BI-122** _(retirado por D-173 §2, D-223: no hay acto «diferir el cobro»;
+  la urgencia se atiende sin cuenta, BI-120, y «Por cobrar» lista la atención
+  terminada sin cuenta)_ — CUANDO se difiera el cobro de una atención de
+  emergencia, el sistema DEBERÁ dejar constancia de quién lo difirió y
+  cuándo, y NO DEBERÁ exigir motivo.
   > La constancia sirve para que la cuenta no se pierda; no exigir motivo es
   > deliberado, porque el motivo es la ley y un campo obligatorio en ese momento
   > es exactamente la fricción que el art. 9 prohíbe.
   >
-  > **[NECESITA ACLARACIÓN] (D-173.2).** El sistema no marca una atención como
+  > **Decidido (D-173.2, D-223): no se construye.** El sistema no marca una atención como
   > emergencia en caja ni tiene un acto «diferir el cobro»: una urgencia se
   > atiende y se da de alta sin cuenta (BI-120), y la cuenta se abre después.
   > Si la clínica quiere esa constancia, hace falta decidir qué la dispara y
