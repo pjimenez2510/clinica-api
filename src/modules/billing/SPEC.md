@@ -652,7 +652,9 @@ leer en el RIDE la identidad de la vigente, y que deshacer la unificación no lo
 cambie; editar el motivo de una nota de crédito devuelta por el doble y verla
 autorizada, y desistir de otra y acreditar de nuevo sus líneas; dos «enviar a
 caja» con pagadores distintos y que la segunda diga cuál tiene la cuenta.
-**Cubre:** BI-024, BI-274, BI-301 a BI-305. **Solo servidor:** BI-301, BI-302.
+**Cubre:** BI-024, BI-274, BI-301 a BI-305. **Solo servidor:** BI-274, BI-301, BI-302.
+BI-274 es la carrera de dos peticiones contra el índice único, como en B10; su
+mitad visible es BI-305.
 
 ### B23 — El «Próximo número» de cada punto de emisión _(P1, 13-10-2026)_
 
@@ -905,6 +907,11 @@ es falsa, hay requisitos que cambian.
   > la atención (BI-158), de un dato editable. Atar además la prestación al tipo
   > de atención de la cita exige decidir cuál gana cuando las dos proponen, y si
   > se proponen dos líneas. Hasta que se decida, la propuesta es la de BI-158.
+  >
+  > **Al día el 30-10-2026.** Lo de arriba sobre la columna que falta y
+  > D-173.1 quedó resuelto por D-179.3: la cita lleva su tipo de atención y
+  > caja propone su consulta (BI-158) como propuesta (BI-152). Lo cita
+  > `encounter-checkout.service.spec.ts`.
 
 ## 3. Impuestos
 
