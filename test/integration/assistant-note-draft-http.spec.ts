@@ -565,13 +565,20 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
 
   it('AS-549 EN-281 a revision that is not the one read: 412, the note and the sections as they were', async () => {
     const { sections } = await drafted();
+    const read = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    // Another tab saves the note after this one read it: the read revision
+    // is a well-formed tag (not 428) that is no longer the current one.
+    await saveSection('planTratamiento', 'Guardado en otra pestaña');
     const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    expect(before.revision).toBe(read.revision + 1);
 
-    const refused = await acceptAll({ motivoConsulta: sections[0]!.text }, [sections[0]!.id], 412, `"${before.revision - 1}"`); // prettier-ignore
+    const refused = await acceptAll({ motivoConsulta: sections[0]!.text }, [sections[0]!.id], 412, `"${read.revision}"`); // prettier-ignore
 
     expect((refused.body as { code: string }).code).toBe('RECORD_CHANGED');
     expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).revision).toBe(before.revision); // prettier-ignore
+    expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).content).toEqual(before.content); // prettier-ignore
     expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).status).toBe('PROPOSED'); // prettier-ignore
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).clinicalNoteId).toBeNull(); // prettier-ignore
   });
 
   it('AS-096 AU-061 no cache on the way keeps the draft: every route of it answers no-store', async () => {

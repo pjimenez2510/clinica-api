@@ -262,7 +262,7 @@ describe('every route declares its protection', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('AU-054 (afinado): «cualquiera de» lo declara sólo el canal de avisos, con el permiso de cada tipo', () => {
+  it('AU-054 (afinado): «cualquiera de» se declara sólo en las rutas que lo decidieron, cada una con su lista escrita', () => {
     // A list is wider than one permission: where it appears is a decision,
     // and this is where it is read in the diff.
     const lists = routes
@@ -287,6 +287,13 @@ describe('every route declares its protection', () => {
       { route: 'ArrivalReferralController.attach', permission: arrival },
       { route: 'AssistantQualityController.encounter', permission: quality },
       { route: 'AssistantQualityController.week', permission: quality },
+      // AS-548 (D-320 §1): whether the assistant answers now is read by the
+      // doctor and by nursing, who dictates the vital signs (AS-553) and is
+      // told in the band when the voice is down (AS-550).
+      {
+        route: 'AssistantStatusController.status',
+        permission: ['assistant:use', 'assistant:dictate-vitals'],
+      },
       {
         route: 'LiveEventsController.stream',
         permission: LIVE_STREAM_PERMISSIONS,
