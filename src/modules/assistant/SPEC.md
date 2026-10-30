@@ -2595,7 +2595,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   instalación tenga el asistente, la pantalla DEBERÁ ofrecer a administración
   el interruptor «Asistente de IA» de la sede, que se guarda con los demás
   parámetros; sin la instalación, NO DEBERÁ mostrarlo.
-- **AS-171** _(véase D-323: choca con «las acciones deshabilitadas» de AS-550)_ — MIENTRAS la sede de la atención tenga el asistente apagado, la
+- **AS-171** _(confirmado por D-323: gana sobre AS-550)_ — MIENTRAS la sede de la atención tenga el asistente apagado, la
   atención NO DEBERÁ mostrar nada del asistente: ni «Escuchar», ni el
   borrador, ni las propuestas de CIE-10, receta o exámenes, ni las preguntas.
 - **AS-172** — En la ficha, junto al teléfono, MIENTRAS alguna sede del
@@ -5511,7 +5511,7 @@ la cantidad a dispensar la escribe siempre el médico._
   AS-548. Cada acción del asistente afectada DEBERÁ verse deshabilitada con
   su motivo, nunca oculta; la escucha y los signos dichos solo con
   `speech`. CUANDO `active` sea falso, una línea gris «El asistente no está
-  activo en esta sede» y las acciones deshabilitadas. SI la lectura de una
+  activo en esta sede»; las acciones no se muestran (AS-171, D-323). SI la lectura de una
   propuesta falla, ENTONCES su bloque DEBERÁ decirlo con «Proponer de nuevo»,
   nunca convertirse en «no hay».
 
@@ -5534,7 +5534,12 @@ la cantidad a dispensar la escribe siempre el médico._
   cabecera, con «Detener». Cada casilla propuesta DEBERÁ tener «Descartar».
   «Guardar signos» DEBERÁ aceptar lo propuesto seguro y guardar la toma en una
   sola petición; MIENTRAS quede una casilla en ámbar sin revisar, «Guardar
-  signos» DEBERÁ quedar deshabilitado con el motivo.
+  signos» DEBERÁ quedar deshabilitado con el motivo. Un valor dictado que
+  reemplaza uno ya escrito («Propuesta · antes 38,5») DEBERÁ contar como
+  ámbar hasta que se decida en su casilla: «Descartar» vuelve a lo escrito, o
+  se escribe el valor (D-322).
+  > Un reconocedor que oye «36,5» donde se midió «38,5» es el error plausible
+  > de D-255 §7: la medida de quien midió gana hasta que esa persona decida.
 
 - **AS-554** _(solo interfaz; enmienda AS-512; D-320 §5)_ — Los exámenes
   propuestos DEBERÁN verse solo como filas «Propuesta» dentro de la tabla de

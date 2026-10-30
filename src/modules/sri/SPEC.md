@@ -226,7 +226,7 @@ puede quedar en la ficha del paciente con la misma casilla que al emitir
 **Prueba independiente:** con una factura autorizada, «Reenviar a otro
 correo» a una dirección nueva y encontrar en Mailpit el correo con el PDF y el
 XML; el estado de la entrega y el correo de la factura no cambian.
-**Cubre:** SRI-095 a SRI-097. **Solo servidor:** SRI-096. **Solo interfaz:** SRI-097.
+**Cubre:** SRI-095 a SRI-097. **Solo servidor:** SRI-095, SRI-096. **Solo interfaz:** SRI-097.
 
 ### S10 — El correo que no se da por perdido sin motivo, y su registro _(P1, 11-10-2026)_
 
@@ -237,8 +237,8 @@ rechaza (550), queda `UNDELIVERABLE`; «Reintentar el correo» a la dirección
 del comprador lo deja `SENT` y a otra no, y cada envío queda en
 `electronic_voucher_mailing`; una nota de crédito devuelta se edita y se
 reenvía con su clave; un certificado de otro RUC se carga con aviso.
-**Cubre:** SRI-091, SRI-095, SRI-098 a SRI-104. **Solo servidor:** SRI-100,
-SRI-101, SRI-104. **Solo interfaz:** SRI-099.
+**Cubre:** SRI-091, SRI-095, SRI-098 a SRI-104. **Solo servidor:** SRI-095,
+SRI-100, SRI-101, SRI-104. **Solo interfaz:** SRI-099.
 
 ### S11 — La cola compartida con otros módulos _(P1, 11-10-2026)_
 
@@ -261,7 +261,8 @@ libre»: sale con el número siguiente y otra clave, queda autorizada, el RIDE y
 el XML dicen el número nuevo, y la fila dice de qué número viene, quién y
 cuándo. Contra PostgreSQL: la base rechaza cambiar el número o la clave de una
 factura sin su fila de renumeración (control positivo: con ella entra).
-**Cubre:** SRI-108 a SRI-115. **Solo servidor:** SRI-111, SRI-112, SRI-115.
+**Cubre:** SRI-108 a SRI-115. **Solo servidor:** SRI-109, SRI-111, SRI-112,
+SRI-114, SRI-115.
 **Solo interfaz:** SRI-113.
 
 ---

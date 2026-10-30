@@ -741,10 +741,11 @@ describe('BI-003, BI-120 el cobro no bloquea la atención', () => {
     ]);
   });
 
-  it('BI-121, BI-122 no exige motivo ni verificación de cobertura para registrar un cargo', async () => {
-    // Deferring the charge of an emergency is not gated on anything: the
-    // reason is the law, and a mandatory field at that moment is precisely the
-    // friction art. 9 forbids.
+  it('BI-121, BI-122 la cuenta abierta después registra el cargo sin motivo ni cobertura verificada', async () => {
+    // BI-121 as amended by D-173 §2: the account is opened once the payer is
+    // known, and the charge takes the service date already fixed. BI-122 is
+    // retired: there is no «defer the charge» act, and nothing here asks for a
+    // reason, which is the friction art. 9 forbids.
     const { service: accounts } = build();
 
     await expect(
