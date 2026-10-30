@@ -409,11 +409,13 @@ export function carriesAnIdentifier(text: string): boolean {
 }
 
 /**
- * AS-558. A problem's name with a date or a «N/N» figure is not a diagnosis:
- * never shown. The dates come back moved back (`restoreOriginal`), but only
- * as a best effort, and a name has no place for one.
+ * AS-558. A problem's name with a date, a month in words or a «N/N» figure
+ * is not a diagnosis: never shown (clinical review M2). The dates come back
+ * moved back (`restoreOriginal`), but only as a best effort, and a name has
+ * no place for one.
  */
-const DATE_LIKE = /\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?/;
+const DATE_LIKE =
+  /\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?|\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/iu;
 
 /**
  * AS-028. Keeps the problems whose phrase is in the cleared text the model

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   backedSheet,
+  failedBarrier,
   recetaSignCoverage,
   figuresIn,
   namesAMedicine,
@@ -490,5 +491,35 @@ describe('AS-452 no warning sign of the receta is left out of the proposal (clin
     expect(backed.text.avoid.split('\n')).toHaveLength(6);
     expect(backed.beyond).toBe(2);
     expect(backed.dropped).toBe(0);
+  });
+});
+
+/**
+ * AS-558 (clinical review G1). With the dates moved back, a quote with a date
+ * is found in the source; a sentence that says it in other words — a month, a
+ * weekday, the day and month swapped — says only what its quote says.
+ */
+describe('AS-558 AS-413 a sentence says no day its quote does not say', () => {
+  const source = '## Plan\nControl el 15/11/2026 en ayunas.'; // fecha-fija: dato del texto, no se compara con el reloj
+  const quote = 'Control el 15/11/2026 en ayunas'; // fecha-fija: dato del texto
+
+  it.each([
+    'Regrese a control en enero.',
+    'Regrese a control el lunes.',
+    'Regrese a control el 11/15/2026.', // fecha-fija: dato del texto
+  ])('AS-558 «%s» is dropped', (text) => {
+    expect(failedBarrier({ text, quote }, source, new Set())).toBe('figure');
+  });
+
+  it.each([
+    'Regrese a control el 15/11/2026 en ayunas.', // fecha-fija: dato del texto
+    'Regrese a control en ayunas.',
+  ])('AS-558 «%s» passes: what it says of the day is its quote’s', (text) => {
+    expect(failedBarrier({ text, quote }, source, new Set())).toBeNull();
+  });
+
+  it('AS-558 a month its quote says, in words, passes', () => {
+    const said = 'Control en enero';
+    expect(failedBarrier({ text: 'Regrese a control en enero.', quote: said }, `## Plan\n${said}.`, new Set())).toBeNull(); // prettier-ignore
   });
 });

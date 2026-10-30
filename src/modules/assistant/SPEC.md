@@ -5590,10 +5590,25 @@ la cantidad a dispensar la escribe siempre el médico._
   a la hoja del paciente (AS-412), el sistema DEBERÁ devolver a lo que
   responde los nombres que el seudonimizador quitó y mover de vuelta las
   fechas que desplazó (`dateShiftDays`) **antes** de buscar su frase en la
-  nota, en la conversación o en la fuente, y antes de proponerlo. Un nombre
-  de problema con una fecha o una cifra «N/N» NO DEBERÁ proponerse (AS-028).
+  nota, en la conversación o en la fuente, y antes de proponerlo. Mover de
+  vuelta DEBERÁ tocar solo lo que `clinica-ai` mueve (`privacy/dates.py`):
+  un día y mes o un mes y año sueltos, con dos cifras cada parte y tras una
+  palabra que anuncia una fecha, nunca un rango, una escala o una cuenta
+  («Alta en 2-3 días», «Ingresó con dolor 8/10» quedan como están). Y como el
+  deshacer es el mejor esfuerzo (una fecha que el servicio reescribió en otra
+  forma no vuelve a la escrita):
+  - un nombre de problema con una fecha, un mes en palabras o una cifra «N/N»
+    NO DEBERÁ proponerse (AS-028);
+  - las cifras de una fecha completa NO DEBERÁN respaldar la dosis, la
+    concentración ni la duración de una línea de receta (AS-063);
+  - una frase de la hoja que nombre un mes o un día de la semana que su cita
+    no nombra, o una fecha que su cita no dice entera, DEBERÁ descartarse y
+    contarse como las que fallan las cifras (AS-413).
   > Antes solo se devolvían los nombres: una cita con una fecha corrida no
   > estaba en la nota y la frase se perdía; un texto con fecha salía corrido.
+  > Revisión clínica del 30-10-2026 (G1, M1, M2): con la cita ya encontrada,
+  > «Regrese a control en enero» sobre una fecha corrida, «hasta el 05/11» como
+  > 5 u 11 días y «FUM OCTUBRE DE 2026» en un nombre habrían pasado.
 - **AS-559** — Las instrucciones de las nueve lecturas que reciben texto
   seudonimizado (borrador, preguntas, CIE-10, receta, exámenes, ficha,
   preparación, signos de la consulta y hoja) DEBERÁN anunciar, en una sola
@@ -5606,7 +5621,9 @@ la cantidad a dispensar la escribe siempre el médico._
   que el sistema mete en un bloque (`<conversacion>`, `<ficha>`, `<nota>`,
   `<preparacion>`, `<fuente>`) DEBERÁ llevar rotas (`‹nota›`) las marcas de
   los cinco bloques que escriba, en cualquier mayúscula y con espacios dentro:
-  también la ficha y la fuente de la hoja, que no rompían ninguna.
+  también la ficha y la fuente de la hoja, que no rompían ninguna. Una línea
+  dicha o escrita que trae una marca NO DEBERÁ mandarse en minúsculas ni sin
+  tildes: el seudonimizador reconoce a un familiar por la mayúscula.
   > `clinica-ai` conserva desde CAI-027 esas cinco marcas cuando van solas en
   > su línea: un dato que escribiera una cerraría su bloque ante el modelo.
 

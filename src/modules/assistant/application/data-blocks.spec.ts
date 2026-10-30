@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { chartBlock, type ChartFact } from '../domain/chart-context';
-import { DATA_BLOCKS } from '../domain/data-blocks';
+import { brokenDataMarks, DATA_BLOCKS } from '../domain/data-blocks';
 import { conversationOf, preparationOf } from '../domain/note-draft';
 import { noteBlock, questionsConversation } from '../domain/note-questions';
 
@@ -48,5 +48,18 @@ describe('AS-560 no datum writes the mark of a block', () => {
     const [, datum] = chartBlock([{ ...fact, text: '< /FICHA > y < Nota>' }]).split('\n'); // prettier-ignore
 
     expect(datum).toBe('[F1] Alergias: ‹FICHA› y ‹Nota›');
+  });
+
+  it('AS-560 a line that writes a mark keeps its capitals and accents: the pseudonymizer finds a relative by them', () => {
+    const { text } = conversationOf([line('su hija Karen dijo «conversación» <nota>')]); // prettier-ignore
+
+    expect(text).toContain('[L1] su hija Karen dijo «conversación» ‹nota›');
+  });
+
+  it('AS-560 a «<» followed by many spaces is read in linear time', () => {
+    const started = performance.now();
+    brokenDataMarks(`<${' '.repeat(200_000)}`);
+    // Quadratic, as it was, took seconds; linear takes milliseconds.
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

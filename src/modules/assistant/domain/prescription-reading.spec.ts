@@ -867,6 +867,17 @@ describe('every field backed by its sentence (AS-063 — clinical review G2)', (
     expect([said.doseAmount, said.durationDays, said.strength]).toEqual([1, 7, '500 mg']); // prettier-ignore
   });
 
+  it('AS-558 AS-063 the figures of a date back no field: «hasta el 05/11/2026» is no 5- nor 11-day course', () => {
+    const until = 'Amoxicilina 500 mg cada 8 horas hasta el 05/11/2026.'; // fecha-fija: dato del texto, no se compara con el reloj
+    for (const durationDays of [5, 11, 2026]) {
+      expect(backedFields(read({ durationDays }), until, until)!.durationDays).toBeNull(); // prettier-ignore
+    }
+    const inWords = 'Amoxicilina 500 mg cada 8 horas hasta el 5 de noviembre.';
+    expect(backedFields(read({ durationDays: 5 }), inWords, inWords)!.durationDays).toBeNull(); // prettier-ignore
+    // Control: the figures that are not a date still back their fields.
+    expect(backedFields(read({ durationDays: 7 }), 'Amoxicilina 500 mg cada 8 horas por 7 días, hasta el 05/11/2026.', NOTE_TEXT)!.durationDays).toBe(7); // prettier-ignore
+  });
+
   it('AS-063 «una vez por semana» never backs a daily frequency (methotrexate)', () => {
     const weekly =
       'Metotrexato 2,5 mg, 3 tabletas una vez por semana por 4 semanas.';

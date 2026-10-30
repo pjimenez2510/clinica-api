@@ -1,3 +1,4 @@
+import { datesNotSaid } from './date-restore';
 import { sayingOf, type SheetText } from './patient-instructions';
 import { foldText } from './problem-coding';
 
@@ -130,10 +131,29 @@ function quoted(quote: string, source: string): boolean {
   return ` ${sayingOf(source)} `.includes(` ${said} `);
 }
 
-/** AS-413. Every figure of the sentence is in its quote. */
+/** AS-558. The words that name a day without a figure: months and weekdays. */
+const CALENDAR = new Set([
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+  'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre',
+  'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo',
+]); // prettier-ignore
+
+/**
+ * AS-413, AS-558. Every figure of the sentence is in its quote, and so is
+ * every month or weekday it names, and every date as a whole: the dates of
+ * the quote come back moved back, but «en enero» written over a moved date
+ * does not (clinical review G1).
+ */
 function figuresBacked(sentence: ProposedSentence): boolean {
   const backing = figuresIn(sentence.quote);
-  return [...figuresIn(sentence.text)].every((figure) => backing.has(figure));
+  const named = new Set(wordsOf(sentence.quote));
+  return (
+    [...figuresIn(sentence.text)].every((figure) => backing.has(figure)) &&
+    wordsOf(sentence.text).every(
+      (word) => !CALENDAR.has(word) || named.has(word),
+    ) &&
+    datesNotSaid(sentence.text, sentence.quote).length === 0
+  );
 }
 
 /** AS-414. No word of the sentence is a medicine. */

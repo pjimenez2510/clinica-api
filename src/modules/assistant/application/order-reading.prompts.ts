@@ -61,7 +61,7 @@ export const examsAnswer = z.object({
 });
 
 /** AS-113, AS-560. The marks of every data block, and the catalogue's. */
-const PROMPT_MARK = new RegExp(String.raw`<\s*\/?\s*(${DATA_BLOCK_NAMES}|cat[aá]logo)\s*>`, 'giu'); // prettier-ignore
+const PROMPT_MARK = new RegExp(String.raw`<\s*(?:\/\s*)?(${DATA_BLOCK_NAMES}|cat[aá]logo)\s*>`, 'giu'); // prettier-ignore
 
 /**
  * AS-113 (security review of 12-10-2026). Every mark the prompt is built

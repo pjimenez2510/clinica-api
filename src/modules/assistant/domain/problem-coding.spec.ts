@@ -65,6 +65,26 @@ describe('the phrase of a problem (AS-028)', () => {
     expect(dropped).toBe(2);
   });
 
+  it('AS-558 AS-028 a name with a date, in figures or a month in words, is dropped; the same name without it is kept', () => {
+    const fum = 'Embarazo de 8 semanas, FUM de octubre de 2026.'; // fecha-fija: dato del texto, no se compara con el reloj
+    const sections = [{ key: 'enfermedadActual', text: fum }];
+    const quote = 'Embarazo de 8 semanas';
+    const { kept } = backedProblems({
+      named: [
+        { problem: 'EMBARAZO, FUM OCTUBRE DE 2026', quote, codes: [] }, // fecha-fija: dato del texto
+        { problem: 'EMBARAZO, FUM DICIEMBRE', quote, codes: [] },
+        { problem: 'EMBARAZO, FUM 15/10', quote, codes: [] },
+        // Control: the same problem, named without the date.
+        { problem: 'EMBARAZO', quote, codes: [] },
+      ],
+      cleared: fum,
+      sections,
+      restore: (text) => text,
+    });
+
+    expect(kept.map((each) => each.problem)).toEqual(['EMBARAZO']);
+  });
+
   it('AS-028 puts the names back in what the physician reads, and checks the phrase against the note too', () => {
     const { kept } = backedProblems({
       named: [

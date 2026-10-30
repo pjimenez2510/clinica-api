@@ -10,6 +10,7 @@
  * own catalogue ids; here they are the receta's vocabulary (PR-101, PR-102)
  * and the medicine is a concept of the CNMB with its presentations (PR-115).
  */
+import { withoutWholeDates } from './date-restore';
 import {
   exactAllergyMatches,
   therapeuticClassMatches,
@@ -244,7 +245,8 @@ export function backedFields(
   note: string,
 ): ReadLine | null {
   if (!hasWord(sentence, headWord(line.drug))) return null;
-  const figures = figuresIn(sentence);
+  // AS-558. A date's figures back no dose nor duration.
+  const figures = figuresIn(withoutWholeDates(sentence));
   const backed = (value: number | null) =>
     value !== null && figures.has(value) ? value : null;
   const strengthBacked =
