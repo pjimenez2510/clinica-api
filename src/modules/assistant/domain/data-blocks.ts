@@ -28,15 +28,20 @@ export function brokenDataMarks(text: string): string {
  * AS-095, AS-124, AS-560. A spoken line or a written note as data: the marks
  * of every block broken also with an accent, in full width or split by an
  * invisible character, and the heading of the template that follows the
- * data. Only a text that writes a mark is normalised, and never folded to
- * lower case: the pseudonymizer finds a relative by the capital (security
+ * data. Nothing else of the line changes, and it is never folded to lower
+ * case: the pseudonymizer finds a relative by the capital (security
  * review of 30-10-2026: «su hija Karen <nota>» lost it).
  */
 export function neutralisedData(text: string): string {
-  const visible = text.replace(/\p{Cf}/gu, '');
-  const normalised = visible.normalize('NFKC');
-  const unmarked = brokenDataMarks(normalised);
-  return (unmarked === normalised ? text : unmarked).replace(
+  // Only the invisible characters and the full-width brackets of a mark: a
+  // whole normalisation would also turn «1½» into «11⁄2» and «m²» into «m2».
+  const visible = text
+    .replace(/\p{Cf}/gu, '')
+    .replace(/[＜﹤]/gu, '<')
+    .replace(/[＞﹥]/gu, '>')
+    .replace(/／/gu, '/');
+  const unmarked = brokenDataMarks(visible);
+  return (unmarked === visible ? text : unmarked).replace(
     /secciones de la nota/giu,
     'secciones',
   );

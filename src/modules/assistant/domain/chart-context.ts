@@ -9,7 +9,7 @@
  * Pure: the readers are the application's; this only words what they read.
  */
 
-import { brokenDataMarks } from './data-blocks';
+import { brokenDataMarks, neutralisedData } from './data-blocks';
 import type {
   HistorySummary,
   SummaryMedication,
@@ -250,25 +250,10 @@ export function chartMarkers(
   return new Map(facts.map((fact) => [fact.marker, fact]));
 }
 
-/** The marks of every block of data the assistant sends. */
-const MARK = /<\s*\/?\s*(ficha|nota|conversacion)\s*>/g;
-
-/**
- * AS-095. A text of the chart, or of the conversation, that says the marks
- * of a block has them broken: also with an accent, in full width or behind
- * an invisible character. Only such a text is folded.
- */
-export function withoutChartMarks(text: string): string {
-  const visible = text.replace(/\p{Cf}/gu, '');
-  const folded = visible.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase(); // prettier-ignore
-  if (!MARK.test(folded)) return visible;
-  MARK.lastIndex = 0;
-  return folded.replace(MARK, '‹$1›');
-}
-
 /** One line, its marks broken. */
 function flat(text: string): string {
-  return withoutChartMarks(text).replace(/\s+/g, ' ').trim();
+  // AS-095, AS-560. Never folded: the pseudonymizer finds a relative by the capital.
+  return neutralisedData(text).replace(/\s+/g, ' ').trim();
 }
 
 const fold = (text: string) =>

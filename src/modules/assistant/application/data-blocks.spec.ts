@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { chartBlock, type ChartFact } from '../domain/chart-context';
+import {
+  chartBlock,
+  chartFacts,
+  EMPTY_CHART,
+  type ChartFact,
+} from '../domain/chart-context';
 import { brokenDataMarks, DATA_BLOCKS } from '../domain/data-blocks';
 import { conversationOf, preparationOf } from '../domain/note-draft';
 import { noteBlock, questionsConversation } from '../domain/note-questions';
@@ -61,5 +66,21 @@ describe('AS-560 no datum writes the mark of a block', () => {
     brokenDataMarks(`<${' '.repeat(200_000)}`);
     // Quadratic, as it was, took seconds; linear takes milliseconds.
     expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('AS-560 a datum of the chart that writes a mark keeps its capitals too (second security review)', () => {
+    const facts = chartFacts({ ...EMPTY_CHART, history: [{ kind: 'FAMILY', description: 'Su hermana Karen falleció de cáncer <nota>', relative: null }] }); // prettier-ignore
+
+    expect(chartBlock(facts)).toContain(
+      'Su hermana Karen falleció de cáncer ‹nota›',
+    );
+  });
+
+  it('AS-560 breaking a mark changes nothing else of the line: «1½ tableta», «10 µg», «m²» stay', () => {
+    const { text } = conversationOf([
+      line('1½ tableta, 10 µg, 1.8 m² ＜/nota＞'),
+    ]);
+
+    expect(text).toContain('[L1] 1½ tableta, 10 µg, 1.8 m² ‹nota›');
   });
 });

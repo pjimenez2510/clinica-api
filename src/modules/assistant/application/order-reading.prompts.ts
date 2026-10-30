@@ -71,7 +71,7 @@ const PROMPT_MARK = new RegExp(String.raw`<\s*(?:\/\s*)?(${DATA_BLOCK_NAMES}|cat
  * a catalogue of its own.
  */
 export function neutralised(text: string): string {
-  return text.replace(PROMPT_MARK, '‹$1›').replace(/^(\s*)#+/gmu, '$1‹#›');
+  return text.replace(PROMPT_MARK, '‹$1›').replace(/^([ \t]*)#+/gmu, '$1‹#›');
 }
 
 /**

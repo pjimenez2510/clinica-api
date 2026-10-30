@@ -9,7 +9,6 @@ import {
   type ChartContext,
   EMPTY_CHART,
   type SavedVitals,
-  withoutChartMarks,
 } from './chart-context';
 
 /**
@@ -191,7 +190,6 @@ describe('chartBlock (AS-470, AS-095)', () => {
     expect(block.match(/<\/ficha>/g)).toHaveLength(1);
     expect(block).not.toMatch(/<\s*conversaci/i);
     expect(block.split('\n')).toHaveLength(3);
-    expect(withoutChartMarks('nada que romper')).toBe('nada que romper');
   });
 });
 
