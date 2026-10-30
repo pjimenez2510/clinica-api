@@ -2595,7 +2595,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   instalación tenga el asistente, la pantalla DEBERÁ ofrecer a administración
   el interruptor «Asistente de IA» de la sede, que se guarda con los demás
   parámetros; sin la instalación, NO DEBERÁ mostrarlo.
-- **AS-171** _(con la línea gris de AS-550; D-323)_ — MIENTRAS la sede de la atención tenga el asistente apagado, la
+- **AS-171** _(véase D-323: choca con «las acciones deshabilitadas» de AS-550)_ — MIENTRAS la sede de la atención tenga el asistente apagado, la
   atención NO DEBERÁ mostrar nada del asistente: ni «Escuchar», ni el
   borrador, ni las propuestas de CIE-10, receta o exámenes, ni las preguntas.
 - **AS-172** — En la ficha, junto al teléfono, MIENTRAS alguna sede del

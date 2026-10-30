@@ -578,6 +578,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).revision).toBe(before.revision); // prettier-ignore
     expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).content).toEqual(before.content); // prettier-ignore
     expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).status).toBe('PROPOSED'); // prettier-ignore
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).clinicalNoteId).toBeNull(); // prettier-ignore
   });
 
   it('AS-096 AU-061 no cache on the way keeps the draft: every route of it answers no-store', async () => {

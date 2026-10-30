@@ -262,7 +262,7 @@ describe('every route declares its protection', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('AU-054 (afinado): «cualquiera de» lo declara sólo el canal de avisos, con el permiso de cada tipo', () => {
+  it('AU-054 (afinado): «cualquiera de» se declara sólo en las rutas que lo decidieron, cada una con su lista escrita', () => {
     // A list is wider than one permission: where it appears is a decision,
     // and this is where it is read in the diff.
     const lists = routes
