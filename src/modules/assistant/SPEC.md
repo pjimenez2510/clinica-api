@@ -5597,13 +5597,20 @@ la cantidad a dispensar la escribe siempre el médico._
   («Alta en 2-3 días», «Ingresó con dolor 8/10» quedan como están). Y como el
   deshacer es el mejor esfuerzo (una fecha que el servicio reescribió en otra
   forma no vuelve a la escrita):
-  - un nombre de problema con una fecha, un mes en palabras o una cifra «N/N»
-    NO DEBERÁ proponerse (AS-028);
-  - las cifras de una fecha completa NO DEBERÁN respaldar la dosis, la
-    concentración ni la duración de una línea de receta (AS-063);
-  - una frase de la hoja que nombre un mes o un día de la semana que su cita
-    no nombra, o una fecha que su cita no dice entera, DEBERÁ descartarse y
-    contarse como las que fallan las cifras (AS-413).
+  - un nombre de problema con una fecha, un mes o un día de la semana
+    (también abreviados), un año o una cifra «N/N» NO DEBERÁ proponerse
+    (AS-028);
+  - las cifras de una fecha como la escribe el médico (con una o dos cifras,
+    año de dos o cuatro, puntos, mes en palabras o abreviado, o «N/N» tras
+    «hasta» o «desde») NO DEBERÁN respaldar la dosis, la concentración ni la
+    duración de una línea de receta (AS-063);
+  - una frase de la hoja DEBERÁ descartarse, y contarse como las que fallan
+    las cifras (AS-413), si nombra un mes o un día de la semana que su cita no
+    nombra, si dice una fecha que su cita no dice entera, si su cita dice una
+    fecha y la frase no la lleva entera, o si lleva una cifra que su cita
+    tiene solo dentro de una fecha («en 15 días» sobre «el 15/11/2026»).
+    > La fecha de control dicha con otras palabras («en noviembre»,
+    > «mañana») se pierde de la hoja: D-324.
   > Antes solo se devolvían los nombres: una cita con una fecha corrida no
   > estaba en la nota y la frase se perdía; un texto con fecha salía corrido.
   > Revisión clínica del 30-10-2026 (G1, M1, M2): con la cita ya encontrada,

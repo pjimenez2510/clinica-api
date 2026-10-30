@@ -872,8 +872,22 @@ describe('every field backed by its sentence (AS-063 — clinical review G2)', (
     for (const durationDays of [5, 11, 2026]) {
       expect(backedFields(read({ durationDays }), until, until)!.durationDays).toBeNull(); // prettier-ignore
     }
-    const inWords = 'Amoxicilina 500 mg cada 8 horas hasta el 5 de noviembre.';
-    expect(backedFields(read({ durationDays: 5 }), inWords, inWords)!.durationDays).toBeNull(); // prettier-ignore
+    // As the physician writes them, not only as the pseudonymizer does (second clinical review).
+    for (const written of [
+      'hasta el 5 de noviembre',
+      'hasta el 5/11/2026',
+      'hasta el 05/11',
+      'hasta el 05/11/26',
+      'hasta el 5 de nov',
+      'hasta el 5 nov 2026',
+      'hasta el 5.11.2026',
+    ]) {
+      // fecha-fija: dato del texto
+      const sentence = `Amoxicilina 500 mg cada 8 horas ${written}.`;
+      for (const durationDays of [5, 11, 26]) {
+        expect(backedFields(read({ durationDays }), sentence, sentence)!.durationDays, `${written} · ${durationDays}`).toBeNull(); // prettier-ignore
+      }
+    }
     // Control: the figures that are not a date still back their fields.
     expect(backedFields(read({ durationDays: 7 }), 'Amoxicilina 500 mg cada 8 horas por 7 días, hasta el 05/11/2026.', NOTE_TEXT)!.durationDays).toBe(7); // prettier-ignore
   });

@@ -74,6 +74,13 @@ describe('the phrase of a problem (AS-028)', () => {
         { problem: 'EMBARAZO, FUM OCTUBRE DE 2026', quote, codes: [] }, // fecha-fija: dato del texto
         { problem: 'EMBARAZO, FUM DICIEMBRE', quote, codes: [] },
         { problem: 'EMBARAZO, FUM 15/10', quote, codes: [] },
+        // Second clinical review: abbreviated, with full stops, a year or a weekday alone.
+        { problem: 'EMBARAZO, FUM 15 NOV 2026', quote, codes: [] }, // fecha-fija: dato del texto
+        { problem: 'EMBARAZO, FUM NOV. 2026', quote, codes: [] }, // fecha-fija: dato del texto
+        { problem: 'EMBARAZO, FUM SEPT', quote, codes: [] },
+        { problem: 'EMBARAZO, FUM 15.11', quote, codes: [] },
+        { problem: 'EMBARAZO, FUM 2026', quote, codes: [] }, // fecha-fija: dato del texto
+        { problem: 'EMBARAZO, FUM MIÉRCOLES', quote, codes: [] },
         // Control: the same problem, named without the date.
         { problem: 'EMBARAZO', quote, codes: [] },
       ],

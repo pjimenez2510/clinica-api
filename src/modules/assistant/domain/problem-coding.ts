@@ -409,13 +409,21 @@ export function carriesAnIdentifier(text: string): boolean {
 }
 
 /**
- * AS-558. A problem's name with a date, a month in words or a «N/N» figure
- * is not a diagnosis: never shown (clinical review M2). The dates come back
+ * AS-558. A problem's name with a date, a month or weekday (also abbreviated),
+ * a year or a «N/N» figure is not a diagnosis: never shown (clinical review M2). The dates come back
  * moved back (`restoreOriginal`), but only as a best effort, and a name has
  * no place for one.
  */
-const DATE_LIKE =
-  /\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?|\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/iu;
+const DATE_LIKE = new RegExp(
+  [
+    String.raw`\d{1,4}\s*[/.-]\s*\d{1,2}(\s*[/.-]\s*\d{1,4})?`,
+    String.raw`\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b`,
+    String.raw`\b(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\b\.?`,
+    String.raw`\b(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?![\wáéíóúñ])`,
+    String.raw`\b(?:19|20)\d{2}\b`,
+  ].join('|'),
+  'iu',
+);
 
 /**
  * AS-028. Keeps the problems whose phrase is in the cleared text the model

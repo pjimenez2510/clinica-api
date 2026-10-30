@@ -126,14 +126,35 @@ export function unshiftDates(text: string, shiftDays: number): string {
     ); // prettier-ignore
 }
 
+/** AS-558. A month abbreviated as a note writes it: «nov», «sept.», «set». */
+const MONTH_SHORT = String.raw`(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\.?`;
 /**
- * AS-558. The text without its whole dates — day, month and year, or in
- * words —, so their figures back nothing: «hasta el 05/11/2026» is not a
- * course of 5 or 11 days. A bare «N/N» stays: it is a dose as often as a day.
+ * AS-558. A date as a physician writes it, not only as the pseudonymizer
+ * does: one or two digits, a year of two or four, full stops, a month in
+ * words or abbreviated; and a bare «N/N» after «hasta» or «desde».
  */
-export function withoutWholeDates(text: string): string {
-  return [DAY_MONTH_YEAR, YEAR_MONTH_DAY, ABBREVIATED, IN_WORDS, MONTH_YEAR_IN_WORDS] // prettier-ignore
-    .reduce((rest, form) => rest.replace(form, ' '), text);
+const WRITTEN_DATE = new RegExp(
+  [
+    String.raw`${ALONE_BEFORE}\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})${ALONE_AFTER}`,
+    String.raw`\b\d{1,2}(?:\s+de)?\s+(?:${MONTH_NAME}|${MONTH_SHORT})(?![\wáéíóúñ])(?:\s+(?:del?\s+)?\d{4}\b)?`,
+    String.raw`\b(?:${MONTH_NAME}|${MONTH_SHORT})\s+\d{1,2},?\s+\d{4}\b`,
+    String.raw`\b(?:hasta|desde)(?:\s+el)?\s+\d{1,2}[/-]\d{1,2}${ALONE_AFTER}`,
+  ].join('|'),
+  'giu',
+);
+
+/**
+ * AS-558. The text without the dates a physician writes, so their figures
+ * back nothing: «hasta el 5/11/2026» is not a course of 5 or 11 days. A bare
+ * «N/N» elsewhere stays: it is a dose as often as a day.
+ */
+export function withoutWrittenDates(text: string): string {
+  return text.replace(WRITTEN_DATE, ' ');
+}
+
+/** AS-558. The text without anything `datesNotSaid` takes for a date. */
+export function withoutAnyDates(text: string): string {
+  return text.replace(ANY_DATE, ' ');
 }
 
 /**

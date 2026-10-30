@@ -507,13 +507,26 @@ describe('AS-558 AS-413 a sentence says no day its quote does not say', () => {
     'Regrese a control en enero.',
     'Regrese a control el lunes.',
     'Regrese a control el 11/15/2026.', // fecha-fija: dato del texto
+    // Second clinical review: any other way of saying when, over a quote with a date.
+    'Regrese a control en nov.',
+    'Regrese a control mañana en ayunas.',
+    'Regrese a control la próxima semana.',
+    'Regrese a control en 15 días.',
+    'Regrese a control en once días.',
+    'Regrese a control el 15.',
+    'Regrese a control en 2026.',
+    'Regrese a control el 15/11/2026, en 15 días.', // fecha-fija: dato del texto
   ])('AS-558 «%s» is dropped', (text) => {
     expect(failedBarrier({ text, quote }, source, new Set())).toBe('figure');
   });
 
+  it('AS-558 a sentence that leaves out the date its quote says is dropped too: the day is said once, whole', () => {
+    expect(failedBarrier({ text: 'Regrese a control en ayunas.', quote }, source, new Set())).toBe('figure'); // prettier-ignore
+  });
+
   it.each([
     'Regrese a control el 15/11/2026 en ayunas.', // fecha-fija: dato del texto
-    'Regrese a control en ayunas.',
+    'Vuelva a control el 15/11/2026.', // fecha-fija: dato del texto
   ])('AS-558 «%s» passes: what it says of the day is its quote’s', (text) => {
     expect(failedBarrier({ text, quote }, source, new Set())).toBeNull();
   });
