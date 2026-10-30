@@ -2019,7 +2019,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   error, sin guardar ninguna propuesta ni tocar las anteriores; y CUANDO la API
   arranque, un borrador que quedó en curso DEBERÁ quedar fallido con
   `ASSISTANT_DRAFT_INTERRUPTED`.
-  > En pantalla, el motivo y «Volver a pedir» (AS-100). El respaldo de A4
+  > En pantalla, el motivo y «Proponer de nuevo» (AS-100, AS-552). El respaldo de A4
   > actúa antes (AS-007). Un fallo de la base al empezar a redactar deja el
   > borrador fallido, nunca un rechazo sin capturar en el proceso.
 - **AS-094** — CUANDO el profesional acepte una sección con la nota en que la
@@ -2595,7 +2595,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   instalación tenga el asistente, la pantalla DEBERÁ ofrecer a administración
   el interruptor «Asistente de IA» de la sede, que se guarda con los demás
   parámetros; sin la instalación, NO DEBERÁ mostrarlo.
-- **AS-171** — MIENTRAS la sede de la atención tenga el asistente apagado, la
+- **AS-171** _(con la línea gris de AS-550; D-323)_ — MIENTRAS la sede de la atención tenga el asistente apagado, la
   atención NO DEBERÁ mostrar nada del asistente: ni «Escuchar», ni el
   borrador, ni las propuestas de CIE-10, receta o exámenes, ni las preguntas.
 - **AS-172** — En la ficha, junto al teléfono, MIENTRAS alguna sede del
@@ -2844,7 +2844,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 
 ### 50. En la pestaña Signos (solo interfaz)
 
-- **AS-189** — MIENTRAS la toma de la atención se pueda escribir y la cuenta
+- **AS-189** _(enmendado por AS-553: la entrada se llama «Escuchar signos»; D-320 §4)_ — MIENTRAS la toma de la atención se pueda escribir y la cuenta
   tenga `assistant:dictate-vitals`, el formulario de la pestaña Signos DEBERÁ
   ofrecer **«Dictar»**; con el asistente apagado o la atención fuera del
   alcance (AS-196 responde 404) NO DEBERÁ mostrarlo.
@@ -2878,7 +2878,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   tecleado.
 - **AS-194** — SI la propuesta no trae ningún signo ni ninguno sin entender,
   ENTONCES DEBERÁ decir «No se reconoció ningún signo» con lo que se oyó.
-- **AS-198** — MIENTRAS quede alguna casilla con «Propuesta», «Guardar
+- **AS-198** _(enmendado por AS-553: «Guardar signos» acepta lo propuesto y espera solo por lo ámbar, sin «Confirmar lo dictado»; sigue sin poder pulsarse mientras se lee; D-320 §4)_ — MIENTRAS quede alguna casilla con «Propuesta», «Guardar
   signos» NO DEBERÁ poder pulsarse, y junto a él DEBERÁ decirse «Compare lo
   dictado con lo que midió antes de guardar.» con **«Confirmar lo
   dictado»**, que quita las marcas de propuesta (no las de duda); cambiar una
@@ -3071,7 +3071,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 
 ### 54. En la pestaña Signos, la escucha (solo interfaz)
 
-- **AS-256** — MIENTRAS la toma se pueda escribir y la lectura de la escucha
+- **AS-256** _(enmendado por AS-553: sin autorización de grabar, la única entrada es «Escuchar signos», que dicta; D-320 §4)_ — MIENTRAS la toma se pueda escribir y la lectura de la escucha
   de la preparación responda (AS-243), la pestaña Signos DEBERÁ ofrecer
   **«Escuchar»**; SI el paciente no autorizó grabar, ENTONCES en su lugar
   DEBERÁ ofrecer **«Dictar signos»**, y nada más; SI la atención ofrece la
