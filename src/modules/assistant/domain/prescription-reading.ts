@@ -19,7 +19,9 @@ import {
 import { editDistance } from '../../../shared/clinical/near-names';
 import {
   amountOf,
+  COUNTABLE,
   DOSAGE_FORMS,
+  DOSES_A_DAY,
   DOSE_UNITS,
   FREQUENCIES,
   MEDICATION_ROUTES,
@@ -1233,31 +1235,6 @@ export function routeOfCuadro(route: string | null): MedicationRoute | null {
   if (route === null) return null;
   return ROUTE_OF_CUADRO[route.split(' - ')[0]?.trim() ?? ''] ?? null;
 }
-
-/**
- * AS-067. The units that are counted whole: SigmAI E-053 measured the total
- * as dose × doses a day × days for them (91,9 % of daily tablets) and 0 %
- * for a liquid, which goes by the bottle.
- */
-const COUNTABLE: ReadonlySet<DoseUnit> = new Set<DoseUnit>([
-  'TABLET',
-  'CAPSULE',
-  'SUPPOSITORY',
-  'OVULE',
-  'PATCH',
-  'SACHET',
-]);
-
-/** AS-067. Doses a day of each frequency with a fixed interval. */
-const DOSES_A_DAY: Readonly<Partial<Record<Frequency, number>>> = {
-  EVERY_4_HOURS: 6,
-  EVERY_6_HOURS: 4,
-  EVERY_8_HOURS: 3,
-  EVERY_12_HOURS: 2,
-  ONCE_DAILY: 1,
-  AT_BEDTIME: 1,
-  ONCE_WEEKLY: 1 / 7,
-};
 
 /**
  * AS-068 (D-084 §5; G1 of the clinical review). A dose written by weight or

@@ -2,7 +2,9 @@ import type { PrescriptionDocument } from './domain/prescription-document';
 import type { PrescriptionView } from './domain/prescription.repository';
 import { MEDICATION_ROUTES } from './domain/prescription';
 import {
+  COUNTABLE,
   DOSAGE_FORMS,
+  DOSES_A_DAY,
   DOSE_UNITS,
   FREQUENCIES,
   type DeclaredPresentation,
@@ -165,6 +167,7 @@ export function toVocabularyResponse(
       code,
       one: unit.one,
       many: unit.many,
+      counted: COUNTABLE.has(code as DoseUnit),
     })),
     routes: Object.entries(MEDICATION_ROUTES).map(([code, label]) => ({
       code,
@@ -173,6 +176,7 @@ export function toVocabularyResponse(
     frequencies: Object.entries(FREQUENCIES).map(([code, label]) => ({
       code,
       label,
+      dosesADay: DOSES_A_DAY[code as Frequency] ?? null,
     })),
   };
 }

@@ -294,6 +294,14 @@ en la duración, «Emitir receta» y leerla emitida.
 **Cubre:** PR-127, PR-128, y PR-129: «Descartar borrador» se confirma
 (D-304 §2, D-308). **Solo interfaz:** PR-127 a PR-129.
 
+### H10 — La cantidad total se cuenta sola donde se puede _(P1, 29-10-2026)_
+
+**Prueba independiente:** «Carbonato de calcio 500 mg», tableta, 1 tableta
+cada 8 horas por 10 días: la cantidad dice 30 y debajo «1 × 3 al día × 10 días
+= 30 tabletas»; con 7 días pasa a 21; escrita a mano 25, cambiar los días ya no
+la toca; con «Uso continuo» o en mililitros queda vacía.
+**Cubre:** PR-130, PR-131. **Solo interfaz:** PR-131.
+
 ### Fuera de las cinco
 
 La **dispensación**, la **interacción medicamento–medicamento**, la **duplicidad
@@ -1584,6 +1592,27 @@ dispensar (para 30 o 90 días, por ejemplo)._
   > motivo, y la confirmación es de la pantalla. Quitar con ✕ la única línea
   > que puso una propuesta (AS-511) no es «Descartar borrador»: deshace la
   > propuesta y sigue con «Deshacer», sin diálogo.
+
+- **PR-130** _(AS-067 como fuente única)_ — `GET /prescriptions/vocabulary`
+  DEBERÁ decir, de cada unidad de dosis, si se cuenta entera (`counted`:
+  tableta, cápsula, supositorio, óvulo, parche y sobre, las de AS-067) y, de
+  cada frecuencia, sus tomas al día (`dosesADay`: el número de las de
+  intervalo fijo, `null` en las demás y en «Dosis única»). El asistente
+  (AS-067) y el editor DEBERÁN contar con esas mismas listas.
+- **PR-131** _(solo interfaz)_ — En el editor de la receta, CUANDO una línea
+  tenga dosis en una unidad que se cuenta, una frecuencia con tomas al día y
+  una duración en días —o «Dosis única»—, la pantalla DEBERÁ proponer la
+  cantidad total, dosis × tomas al día × días redondeada hacia arriba, y decir
+  debajo de dónde sale («1 × 3 al día × 10 días = 30 tabletas»). La cantidad
+  propuesta DEBERÁ seguir la pauta mientras el médico no la escriba; la que
+  el médico escribió NO DEBERÁ cambiar al cambiar la pauta, y entonces la
+  pantalla dice «Según la pauta serían …» si no coincide. Con «Uso continuo»,
+  una unidad que no se cuenta (mililitros, gotas, miligramos, ampollas…) o una
+  frecuencia sin intervalo fijo, NO DEBERÁ proponer nada, y una cantidad
+  propuesta antes DEBERÁ vaciarse.
+  > Origen: el autor (29-10-2026), «Carbonato de calcio 500 mg, 1 tableta
+  > cada 8 horas por 10 días» y la cantidad vacía. Un líquido va por frasco
+  > (SigmAI E-053, 0 %) y el CNMB no da el volumen del envase: no se inventa.
 
 > **Fuera de esta regla, y no decidido:** un tope de cantidad por
 > medicamento o por tipo de receta (los psicotrópicos y estupefacientes,

@@ -297,10 +297,23 @@ export const prescriptionVocabularySchema = z.object({
     }),
   ),
   doseUnits: z.array(
-    z.object({ code: z.string(), one: z.string(), many: z.string() }),
+    z.object({
+      code: z.string(),
+      one: z.string(),
+      many: z.string(),
+      /** PR-130. Counted whole (AS-067): a total can be counted in it. */
+      counted: z.boolean(),
+    }),
   ),
   routes: z.array(z.object({ code: z.string(), label: z.string() })),
-  frequencies: z.array(z.object({ code: z.string(), label: z.string() })),
+  frequencies: z.array(
+    z.object({
+      code: z.string(),
+      label: z.string(),
+      /** PR-130. Doses a day of a fixed interval; `null` otherwise. */
+      dosesADay: z.number().nullable(),
+    }),
+  ),
   /** PR-104. Only with `?conceptId=`: the presentations that medicine has. */
   presentations: z.array(
     z.object({
