@@ -127,7 +127,7 @@ no-solapamiento de vigencias lo garantiza la base.
 
 **Cubre:** BI-001, BI-002, BI-005, BI-006, BI-010 a BI-016, BI-020 a BI-026,
 BI-030 a BI-036, BI-040 a BI-048, BI-050 a BI-059, BI-070 a BI-074, BI-120 a
-BI-122. **Solo servidor:** BI-121, BI-122.
+BI-122.
 
 > **Lo entregado el 20-08-2026, y lo que se quedó fuera con su motivo.**
 > Construido: el catálogo sin precio, las tarifas del SRI, los pagadores con su
@@ -155,7 +155,7 @@ BI-122. **Solo servidor:** BI-121, BI-122.
 
 **Solo servidor:** BI-001, BI-002, BI-006, BI-012, BI-015, BI-021, BI-025,
 BI-026, BI-032, BI-035, BI-042, BI-044, BI-050, BI-051, BI-053, BI-054, BI-055,
-BI-059, BI-074. Son garantías
+BI-059, BI-074, BI-121, BI-122. Son garantías
 de almacenamiento y de la base —el tipo `numeric`, el huso, el `EXCLUDE` de
 vigencias, que congelar signifique de verdad copiar y no leer (BI-050, BI-051,
 BI-053), que cambiar la tarifa de una prestación no alcance ningún cargo
