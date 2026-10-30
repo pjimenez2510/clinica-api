@@ -11,6 +11,8 @@ import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import {
   ASSISTANT_SERVICE_PROBE,
+  ASSISTANT_STATUS_CLOCK,
+  STATUS_PROBE_TTL_MS,
   type ServiceProbe,
 } from '../../src/modules/assistant/application/assistant-status.service';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
@@ -36,8 +38,11 @@ import { closeApp, listenForTests } from './setup/http-server';
 /**
  * AS-548 (D-320 §1) with real sessions, the seed's roles and PostgreSQL: who
  * may read the band's status, and that an attention out of reach is a 404
- * (EN-121). `clinica-ai` and the month's room are fakes that count their
- * calls — what is under test is the route, its permissions and the site.
+ * (EN-121). `clinica-ai` and the month's room are fakes; the probe counts its
+ * calls. The service keeps a probe 15 s per process and the app is built
+ * once, so each case moves the injected clock past that: no case reads the
+ * probe another one left, and a refused request that reached the service
+ * would show as a probe.
  */
 const PASSWORD = 'el caballo come alfalfa';
 
@@ -47,6 +52,7 @@ describe('el estado del asistente para la banda de la atención (AS-548)', () =>
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
   let probes = 0;
+  let now = new Date();
 
   let siteId: string;
   let otherSiteId: string;
@@ -85,6 +91,8 @@ describe('el estado del asistente para la banda de la atención (AS-548)', () =>
         .useValue(probe)
         .overrideProvider(LLM_HEADROOM)
         .useValue(headroom)
+        .overrideProvider(ASSISTANT_STATUS_CLOCK)
+        .useValue(() => now)
         .compile();
       app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false }); // prettier-ignore
       configureApp(app);
@@ -92,6 +100,7 @@ describe('el estado del asistente para la banda de la atención (AS-548)', () =>
       registry = app.get(RolePermissionRegistry);
     }
 
+    now = new Date(now.getTime() + STATUS_PROBE_TTL_MS + 1);
     await syncAuthorisation(prisma);
     registry.invalidate();
     siteId = (await createSite(prisma)).id;
@@ -151,9 +160,12 @@ describe('el estado del asistente para la banda de la atención (AS-548)', () =>
   it('AS-548 the physician (assistant:use) reads it: the site switch, clinica-ai and the month, without a model', async () => {
     await enableAssistant(prisma, siteId);
 
+    const before = probes;
+
     const read = await status(encounterId, doctor.token).expect(200);
 
     expect(read.body).toEqual({ active: true, service: 'ok', speech: 'ok', demo: false }); // prettier-ignore
+    expect(probes).toBe(before + 1);
   });
 
   it('AS-548 control: the same attention with its site switched off says active false, and still answers', async () => {
@@ -177,6 +189,9 @@ describe('el estado del asistente para la banda de la atención (AS-548)', () =>
 
     expect(codeOf(refused)).toBe('PERMISSION_DENIED');
     expect(probes).toBe(before);
+    // Control: the same attention, by the physician, reaches the probe.
+    await status(encounterId, doctor.token).expect(200);
+    expect(probes).toBe(before + 1);
   });
 
   it('AS-548 EN-121 an attention of a site out of reach answers 404, the same as one that does not exist', async () => {
@@ -193,5 +208,7 @@ describe('el estado del asistente para la banda de la atención (AS-548)', () =>
 
   it('AS-548 an id that is not a UUID is a 400, not a lookup', async () => {
     await status('not-a-uuid', doctor.token).expect(400);
+    // Control: a UUID on the same route is answered.
+    await status(encounterId, doctor.token).expect(200);
   });
 });
