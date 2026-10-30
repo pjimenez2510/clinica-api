@@ -18,6 +18,7 @@ import type {
   PrescribingContextReader,
 } from '../../../shared/clinical/prescribing-context.port';
 import { pruneToAllowlist } from '../../../shared/observability/log-privacy';
+import { unshiftDates } from '../domain/date-restore';
 import {
   AssistantAllergyCheckFailedError,
   AssistantAllergyContraindicationError,
@@ -49,6 +50,16 @@ import { PrescriptionProposalService } from './prescription-proposal.service';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+
+/** AS-558. Names out and every date moved `days` on, as `clinica-ai` does. */
+class ShiftingPseudonymizer implements Pseudonymizer {
+  constructor(private readonly days: number) {}
+  async pseudonymize(input: { text: string; names?: string[] }) {
+    const named = await new NamesPseudonymizer().pseudonymize(input);
+    const cleared = unshiftDates(named.cleared, -this.days) as PseudonymizedText; // prettier-ignore
+    return { ...named, cleared, dateShiftDays: this.days };
+  }
+}
 
 /** Replaces the names it is given, as the real one does. */
 class NamesPseudonymizer implements Pseudonymizer {
@@ -275,6 +286,7 @@ function build(input: {
   allergies?: SurvivingChartAllergyReader;
   llm?: LlmClient;
   store?: ReturnType<typeof suggestions>;
+  pseudonymizer?: Pseudonymizer;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -284,7 +296,7 @@ function build(input: {
       input.prescribingReader ?? prescribing(),
       input.allergies ?? allergiesOf([]),
       asserted,
-      new NamesPseudonymizer(),
+      input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model({}).client,
       store.service,
       audit,
@@ -332,6 +344,41 @@ describe('PrescriptionProposalService — reading', () => {
     ).toBe(
       'c-amox | TABLET | 500 mg | ORAL | 1 TABLET | EVERY_8_HOURS | 7 | 21',
     );
+  });
+
+  it('AS-558 AS-058 AS-466 a line and an advice with a date are found in the plan, with the date moved back', async () => {
+    const plan =
+      'Ana: amoxicilina 500 mg, una tableta cada 8 horas hasta el 05/11/2026. Control el 05/11/2026 sin falta.'; // fecha-fija: dato del texto, no se compara con el reloj
+    const reader = context({
+      consultationNote: () =>
+        Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text: plan }] }), // prettier-ignore
+    });
+    const moved = (text: string) => unshiftDates(text, -30);
+    const line = {
+      ...LINE,
+      durationDays: null,
+      instructions: moved('hasta el 05/11/2026'), // fecha-fija: dato del texto
+      quote: moved(
+        'amoxicilina 500 mg, una tableta cada 8 horas hasta el 05/11/2026',
+      ), // fecha-fija: dato del texto
+    };
+    const control = moved('Control el 05/11/2026 sin falta'); // fecha-fija: dato del texto
+    const { client, sent } = model({
+      lines: [line],
+      recommendations: [control],
+    });
+    const { service } = build({ reader, llm: client, pseudonymizer: new ShiftingPseudonymizer(30) }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(sent[0]!.prompt).toContain(line.quote);
+    expect(reading.lines.map(({ quote }) => quote)).toEqual([
+      'Ana: amoxicilina 500 mg, una tableta cada 8 horas hasta el 05/11/2026.', // fecha-fija: dato del texto
+    ]);
+    expect(JSON.stringify(reading)).not.toContain(moved('05/11/2026')); // fecha-fija: dato del texto
+    expect(JSON.stringify(reading)).toContain(
+      'Control el 05/11/2026 sin falta',
+    ); // fecha-fija: dato del texto
   });
 
   it('AS-065 a line the cuadro does not have shows only its sentence: no name of the model’s, and it does not go', async () => {

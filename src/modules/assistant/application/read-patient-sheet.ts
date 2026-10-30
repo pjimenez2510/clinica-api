@@ -12,7 +12,7 @@ import {
   sourceText,
 } from './patient-instructions.prompts';
 import type { SheetSource } from './patient-instructions.port';
-import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { type Pseudonymizer, restoreOriginal } from './pseudonymizer.port';
 
 export interface PatientSheetDependencies {
   pseudonymizer: Pseudonymizer;
@@ -64,7 +64,8 @@ export async function readPatientSheet(
     encounterId: input.encounterId,
   });
 
-  const restore = (value: string) => restorePlaceholders(value, cleared.replacements); // prettier-ignore
+  // AS-558. Names and dates back, so the quote is found in the source.
+  const restore = (value: string) => restoreOriginal(value, cleared);
   const back = (sentences: readonly { text: string; quote: string }[]) =>
     sentences.map((s) => ({ text: restore(s.text), quote: restore(s.quote) }));
   return {

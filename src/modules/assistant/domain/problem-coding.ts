@@ -408,7 +408,11 @@ export function carriesAnIdentifier(text: string): boolean {
   return IDENTIFIERS.some((pattern) => pattern.test(text));
 }
 
-/** A date in a problem's name was moved by the pseudonymizer: never shown. */
+/**
+ * AS-558. A problem's name with a date or a «N/N» figure is not a diagnosis:
+ * never shown. The dates come back moved back (`restoreOriginal`), but only
+ * as a best effort, and a name has no place for one.
+ */
 const DATE_LIKE = /\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?/;
 
 /**
@@ -416,7 +420,7 @@ const DATE_LIKE = /\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?/;
  * read AND, with the placeholders put back, in the note itself as whole
  * words and not denied there. What is kept carries the note's own sentence.
  * A problem without its phrase is a problem nobody wrote: it is dropped, and
- * counted; so is one whose name carries a date the pseudonymizer moved.
+ * counted; so is one whose name carries a date (AS-558).
  */
 export function backedProblems(input: {
   named: readonly NamedProblem[];

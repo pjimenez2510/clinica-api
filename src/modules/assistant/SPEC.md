@@ -930,6 +930,21 @@ pestaña, la nota no cambia y ninguna queda aceptada.
 **Solo servidor:** AS-548, AS-549.
 **Solo interfaz:** AS-550 a AS-557.
 
+### E40 — Lo que el asistente envía _(estudio `ia-lo-que-se-envia.md` §14, 30-10-2026)_
+
+Una frase de la nota con una fecha ya no se pierde en CIE-10, receta,
+exámenes ni en la hoja del paciente, y lo propuesto no lleva la fecha
+corrida; las instrucciones anuncian los marcadores que el seudonimizador
+escribe; las marcas de bloque llegan al modelo y ningún dato finge una.
+`planes/fix-ia-envio-3010.md`.
+
+**Prueba independiente:** con un seudonimizador falso que corre las fechas
+30 días, «Amoxicilina 500 mg hasta el 05/11/2026» de la nota vuelve como
+línea de receta con su frase y su fecha; una nota que escribe `</nota>` llega
+al modelo con la marca rota.
+**Cubre:** AS-558 a AS-560.
+**Solo servidor:** AS-558 a AS-560.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5565,6 +5580,36 @@ la cantidad a dispensar la escribe siempre el médico._
   no están en la nota». La barra fija de la atención NO DEBERÁ tapar el final
   del contenido: lo último de la pestaña queda por encima de ella.
 
+### 78. Lo que el asistente envía (estudio `ia-lo-que-se-envia.md` §14, 30-10-2026)
+
+> Observaciones 5, 2 y 1 del estudio: hechos encontrados al leer el código,
+> sin decisión clínica.
+
+- **AS-558** _(amplía AS-091)_ — CUANDO el modelo responda a CIE-10 (AS-028),
+  a la receta (líneas y consejos, AS-058, AS-466), a los exámenes (AS-104) o
+  a la hoja del paciente (AS-412), el sistema DEBERÁ devolver a lo que
+  responde los nombres que el seudonimizador quitó y mover de vuelta las
+  fechas que desplazó (`dateShiftDays`) **antes** de buscar su frase en la
+  nota, en la conversación o en la fuente, y antes de proponerlo. Un nombre
+  de problema con una fecha o una cifra «N/N» NO DEBERÁ proponerse (AS-028).
+  > Antes solo se devolvían los nombres: una cita con una fecha corrida no
+  > estaba en la nota y la frase se perdía; un texto con fecha salía corrido.
+- **AS-559** — Las instrucciones de las nueve lecturas que reciben texto
+  seudonimizado (borrador, preguntas, CIE-10, receta, exámenes, ficha,
+  preparación, signos de la consulta y hoja) DEBERÁN anunciar, en una sola
+  regla compartida, los marcadores que el seudonimizador escribe
+  (`[NOMBRE_1]`, `[PROFESIONAL_1]`, `[LUGAR_1]`, `[DIRECCION_1]`, `[ID_1]`,
+  `[TELEFONO_1]`, `[EMAIL_1]`, `[URL_1]`); y el seudonimizador de
+  demostración (AS-029) DEBERÁ escribir los nombres como `[NOMBRE_n]`.
+  > Decían `[PERSONA_1]`, que solo escribía el de demostración.
+- **AS-560** _(amplía AS-095, AS-113, AS-124, AS-470, AS-480)_ — Todo dato
+  que el sistema mete en un bloque (`<conversacion>`, `<ficha>`, `<nota>`,
+  `<preparacion>`, `<fuente>`) DEBERÁ llevar rotas (`‹nota›`) las marcas de
+  los cinco bloques que escriba, en cualquier mayúscula y con espacios dentro:
+  también la ficha y la fuente de la hoja, que no rompían ninguna.
+  > `clinica-ai` conserva desde CAI-027 esas cinco marcas cuando van solas en
+  > su línea: un dato que escribiera una cerraría su bloque ante el modelo.
+
 ---
 
 ## Códigos de error nuevos
@@ -5763,6 +5808,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-522, AS-524 | Integración HTTP: 403 sin permiso, `SITE_SCOPE_DENIED` fuera de la sede o sin sede sin tenerlas todas; unitario del servicio |
 | AS-532 | Componente en la web (`DiagnosisProposals`/`DiagnosesPanel`/`PrincipalChoiceDialog`): «Aceptar los N» lleva la certeza y el «Principal» marcado de cada fila; sin principal pregunta con el sugerido marcado (la fila marcada, o la primera; también al reabrir), registra el elegido primero como principal y los demás como secundarios con su certeza; «Cancelar» no registra; un principal que llega con la pregunta abierta la cierra sin registrar; con principal no pregunta. Recorrido F-04 que use «Aceptar los N» en Diagnósticos, ajustado |
 | AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
+| AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

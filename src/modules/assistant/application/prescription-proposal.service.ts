@@ -114,7 +114,7 @@ import { noteText } from './problem-coding.prompts';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-  restorePlaceholders,
+  restoreOriginal,
 } from './pseudonymizer.port';
 import {
   type SuggestionRequester,
@@ -363,7 +363,7 @@ export class PrescriptionProposalService {
       read: read.value.lines.slice(0, MOST_LINES).map(knownCodes),
       cleared: cleared.cleared,
       sections: note.sections,
-      restore: (text) => restorePlaceholders(text, cleared.replacements),
+      restore: (text) => restoreOriginal(text, cleared),
     });
 
     // AS-486 to AS-488. What is sure and what is in ámbar are searched alike;
@@ -463,7 +463,7 @@ export class PrescriptionProposalService {
       read: read.value,
       cleared: cleared.cleared,
       sections: note.sections,
-      restore: (text) => restorePlaceholders(text, cleared.replacements),
+      restore: (text) => restoreOriginal(text, cleared),
       lineSentences: [...backed.kept, ...backed.doubtful].map((line) => line.quote), // prettier-ignore
     }).map((each): AdviceProposal => ({ ...each, demo: this.demo }));
 

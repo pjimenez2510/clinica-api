@@ -26,6 +26,7 @@ import {
   SuggestionDiagnosisMismatchError,
   SuggestionInvalidError,
 } from '../domain/assistant.errors';
+import { unshiftDates } from '../domain/date-restore';
 import type { HistorySummary } from '../domain/history-summary';
 import type { SuggestionView } from '../domain/suggestion';
 
@@ -54,6 +55,16 @@ import {
 import { MissingPseudonymizer, type Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+
+/** AS-558. Names out and every date moved `days` on, as `clinica-ai` does. */
+class ShiftingPseudonymizer implements Pseudonymizer {
+  constructor(private readonly days: number) {}
+  async pseudonymize(input: { text: string; names?: string[] }) {
+    const named = await new NamesPseudonymizer().pseudonymize(input);
+    const cleared = unshiftDates(named.cleared, -this.days) as PseudonymizedText; // prettier-ignore
+    return { ...named, cleared, dateShiftDays: this.days };
+  }
+}
 
 /** Replaces the names it is given, as the real one does with the people in the room. */
 class NamesPseudonymizer implements Pseudonymizer {
@@ -311,6 +322,28 @@ describe('DiagnosisProposalService', () => {
       'J02.8',
     ]);
     expect(problem!.candidates[0]!.display).toBe('Nombre de J02.9');
+  });
+
+  it('AS-558 AS-028 a sentence with a date is found in the note with the date moved back', async () => {
+    const said = 'Ana refiere odinofagia desde el 02/10/2026'; // fecha-fija: dato del texto, no se compara con el reloj
+    const reader = context({
+      consultationNote: () =>
+        Promise.resolve({
+          id: 'note-1',
+          sections: [{ key: 'enfermedadActual', label: 'Enfermedad actual', text: said }], // prettier-ignore
+        }),
+    });
+    const pseudonymizer = new ShiftingPseudonymizer(30);
+    const quote = unshiftDates('[PERSONA_1] refiere odinofagia desde el 02/10/2026', -30); // prettier-ignore
+    const { client, sent } = model({ problems: [{ problem: 'FARINGITIS', quote }] }); // prettier-ignore
+    const { service } = build({ reader, llm: client, pseudonymizer });
+
+    const reading = await service.read('enc-1', requester());
+
+    // The model read the moved date; the physician sees the one written.
+    expect(sent[0]!.prompt).toContain(quote);
+    expect(reading.problems.map(({ problem, quote }) => [problem, quote])).toEqual([['FARINGITIS', said]]); // prettier-ignore
+    expect(reading.dropped).toBe(0);
   });
 
   it('AS-025 AS-041 sends the note only cleared, as data, and logs no word of it', async () => {
