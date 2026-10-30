@@ -600,4 +600,8 @@ describe('RoutingLlmClient headroom', () => {
   it('AS-548 AS-006 an empty chain: not-configured', async () => {
     await expect(routing([]).client.headroom()).resolves.toBe('not-configured');
   });
+
+  it('AS-548 AS-029 the demonstration, with its ceiling of 0 and nothing spent, still has room: its script costs nothing', async () => {
+    await expect(routing(one(), { ceilingUsd: 0 }).client.headroom()).resolves.toBe('ok'); // prettier-ignore
+  });
 });

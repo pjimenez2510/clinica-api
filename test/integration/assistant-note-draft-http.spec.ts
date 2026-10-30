@@ -37,6 +37,11 @@ import type { Env } from '../../src/shared/config/env.schema';
 import { LiveEventBus } from '../../src/shared/events/live-event-bus';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
+import {
+  NOTE_DRAFT_WRITER,
+  type NoteDraftWriter,
+} from '../../src/shared/clinical/note-draft-writer.port';
+
 import { useDatabase } from './setup/database';
 import {
   createDiagnosis,
@@ -523,6 +528,39 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
 
     // Control: the same request without the discarded one goes through.
     await acceptAll(content, sections.slice(0, -1).map((each) => each.id), 200); // prettier-ignore
+  });
+
+  it('AS-549 a decision that fails inside the transaction undoes the note already written (control: the same write without failing commits)', async () => {
+    const { sections } = await drafted();
+    const writer = app.get<NoteDraftWriter>(NOTE_DRAFT_WRITER, {
+      strict: false,
+    });
+    const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    const write = { encounterId, noteId, content: { ...(before.content as object), motivoConsulta: sections[0]!.text }, revision: before.revision, userId: doctor.userId, sites: 'all' as const }; // prettier-ignore
+
+    await expect(
+      writer.writeDraft(write, async (scope) => {
+        // Inside the note's transaction, after its UPDATE: it sees the new text.
+        const [seen] = await (scope as unknown as PrismaClient).$queryRaw<{ revision: number }[]>`SELECT revision FROM clinical_note WHERE id = ${noteId}::uuid`; // prettier-ignore
+        expect(seen!.revision).toBe(before.revision + 1);
+        throw new Error('after the write');
+      }),
+    ).rejects.toThrow('after the write');
+    const untouched = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+    expect(untouched.revision).toBe(before.revision);
+    expect(untouched.content).toEqual(before.content);
+    expect((await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: sections[0]!.id } })).status).toBe('PROPOSED'); // prettier-ignore
+
+    // Control: the same write, nothing thrown, commits.
+    await expect(writer.writeDraft(write, () => Promise.resolve())).resolves.toEqual({ revision: before.revision + 1 }); // prettier-ignore
+  });
+
+  it('AS-549 a section named twice is refused with 422 and nothing is written', async () => {
+    const { sections } = await drafted();
+    const before = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+
+    await acceptAll({ motivoConsulta: sections[0]!.text }, [sections[0]!.id, sections[0]!.id], 422); // prettier-ignore
+    expect((await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } })).revision).toBe(before.revision); // prettier-ignore
   });
 
   it('AS-549 EN-281 a revision that is not the one read: 412, the note and the sections as they were', async () => {

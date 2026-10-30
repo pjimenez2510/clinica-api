@@ -199,7 +199,11 @@ export class RoutingLlmClient implements LlmClient, LlmHeadroom {
     const month = spendingMonthStart(this.options.clock()).getTime();
     const recorded = await this.options.store.spentSince(new Date(month));
     const unseen = this.unseen.get(month) ?? 0;
-    return recorded + unseen >= ceiling ? 'ceiling' : 'ok';
+    // As `admit` decides: an attempt is refused when it would go OVER the
+    // ceiling. A ceiling of 0 (the demonstration's script, priced at zero)
+    // still admits what costs nothing.
+    const spent = recorded + unseen;
+    return spent > ceiling || (ceiling > 0 && spent >= ceiling) ? 'ceiling' : 'ok'; // prettier-ignore
   }
 
   /**
