@@ -287,6 +287,13 @@ describe('every route declares its protection', () => {
       { route: 'ArrivalReferralController.attach', permission: arrival },
       { route: 'AssistantQualityController.encounter', permission: quality },
       { route: 'AssistantQualityController.week', permission: quality },
+      // AS-548 (D-320 §1): whether the assistant answers now is read by the
+      // doctor and by nursing, who dictates the vital signs (AS-553) and is
+      // told in the band when the voice is down (AS-550).
+      {
+        route: 'AssistantStatusController.status',
+        permission: ['assistant:use', 'assistant:dictate-vitals'],
+      },
       {
         route: 'LiveEventsController.stream',
         permission: LIVE_STREAM_PERMISSIONS,
