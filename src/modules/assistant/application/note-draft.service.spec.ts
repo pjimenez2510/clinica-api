@@ -23,6 +23,7 @@ import {
   AssistantDraftRetryLimitError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
+  SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
@@ -306,6 +307,34 @@ class World {
     },
   } as unknown as ChartContextService;
 
+  /**
+   * AS-549. The note's writer, played: the content and `within` commit
+   * together, and a throw in either undoes both, as the transaction does.
+   */
+  noteRevision = 4;
+  noteWrites: unknown[] = [];
+  noteWriter = {
+    writeDraft: async (
+      write: { content: Record<string, unknown>; revision: number },
+      within: (scope: never) => Promise<void>,
+    ) => {
+      if (write.revision !== this.noteRevision)
+        throw new Error('RECORD_CHANGED');
+      const before = { content: { ...this.noteContent }, suggestions: [...this.suggestions] }; // prettier-ignore
+      this.noteContent = { ...(write.content as Record<string, string>) };
+      try {
+        await within(undefined as never);
+      } catch (error) {
+        this.noteContent = before.content;
+        this.suggestions = before.suggestions;
+        throw error;
+      }
+      this.noteWrites.push(write);
+      this.noteRevision += 1;
+      return { revision: this.noteRevision };
+    },
+  };
+
   /** AS-161, AS-169 (A3). The site switch and the authorization to record. */
   enabledSites = [SITE];
   authorized = true;
@@ -331,6 +360,7 @@ class World {
       this.chart,
       this.charts,
       this.preparation,
+      this.noteWriter,
     );
   }
 }
@@ -806,6 +836,94 @@ describe('NoteDraftService — accepting (AS-094)', () => {
         doctor,
       ),
     ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+    expect(world.suggestions.every((each) => each.status === 'PROPOSED')).toBe(true); // prettier-ignore
+  });
+});
+
+describe('NoteDraftService — accepting every section at once (AS-549)', () => {
+  async function drafted() {
+    const world = new World();
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+    const { sections } = await service.overview(ENCOUNTER, doctor);
+    return { world, service, sections };
+  }
+
+  it('AS-549 one call writes the note at the next revision and accepts every section named, reading each from the note', async () => {
+    const { world, service, sections } = await drafted();
+    expect(sections).toHaveLength(2);
+    const content = Object.fromEntries(sections.map((each) => [each.section, each.text])); // prettier-ignore
+
+    const after = await service.acceptAll(
+      { encounterId: ENCOUNTER, noteId: NOTE, revision: 4, content, suggestionIds: sections.map((each) => each.id) }, // prettier-ignore
+      doctor,
+    );
+
+    expect(after.revision).toBe(5);
+    expect(world.noteWrites).toHaveLength(1);
+    expect(world.suggestions.map((each) => each.status)).toEqual(['ACCEPTED', 'ACCEPTED']); // prettier-ignore
+    expect(after.overview.sections.every((each) => each.status === 'ACCEPTED')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-549 a section already decided elsewhere: nothing stays, neither the note nor the others', async () => {
+    const { world, service, sections } = await drafted();
+    const content = Object.fromEntries(sections.map((each) => [each.section, each.text])); // prettier-ignore
+    // Discarded in another tab after this screen read it.
+    const second = sections[1]!.id;
+    const index = world.suggestions.findIndex((each) => each.id === second);
+    world.suggestions[index] = { ...world.suggestions[index]!, status: 'DISCARDED' }; // prettier-ignore
+
+    await expect(
+      service.acceptAll(
+        { encounterId: ENCOUNTER, noteId: NOTE, revision: 4, content, suggestionIds: sections.map((each) => each.id) }, // prettier-ignore
+        doctor,
+      ),
+    ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+    expect(world.noteWrites).toHaveLength(0);
+    expect(world.noteContent).toEqual({});
+    expect(world.suggestions[0]!.status).toBe('PROPOSED');
+  });
+
+  it('AS-549 a decision that fails inside the transaction undoes the note too', async () => {
+    const { world, service, sections } = await drafted();
+    const content = Object.fromEntries(sections.map((each) => [each.section, each.text])); // prettier-ignore
+    const accept = world.suggestionService.accept.bind(world.suggestionService);
+    let calls = 0;
+    world.suggestionService.accept = (...args: Parameters<typeof accept>) => {
+      calls += 1;
+      return calls === 2 ? Promise.reject(new Error('SUGGESTION_ALREADY_DECIDED')) : accept(...args); // prettier-ignore
+    };
+
+    await expect(
+      service.acceptAll(
+        { encounterId: ENCOUNTER, noteId: NOTE, revision: 4, content, suggestionIds: sections.map((each) => each.id) }, // prettier-ignore
+        doctor,
+      ),
+    ).rejects.toThrow('SUGGESTION_ALREADY_DECIDED');
+    expect(world.noteWrites).toHaveLength(0);
+    expect(world.suggestions.every((each) => each.status === 'PROPOSED')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-549 an empty or repeated list, or a note that is not the draft, is refused before writing', async () => {
+    const { world, service, sections } = await drafted();
+    const first = sections[0]!.id;
+
+    await expect(service.acceptAll({ encounterId: ENCOUNTER, noteId: NOTE, revision: 4, content: {}, suggestionIds: [] }, doctor)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    await expect(service.acceptAll({ encounterId: ENCOUNTER, noteId: NOTE, revision: 4, content: {}, suggestionIds: [first, first] }, doctor)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    await expect(service.acceptAll({ encounterId: ENCOUNTER, noteId: 'note-other', revision: 4, content: {}, suggestionIds: [first] }, doctor)).rejects.toBeInstanceOf(AssistantNoteNotOpenError); // prettier-ignore
+    expect(world.noteWrites).toHaveLength(0);
+  });
+
+  it('AS-549 a revision that is not the one read: the note is not written and nothing is accepted', async () => {
+    const { world, service, sections } = await drafted();
+
+    await expect(
+      service.acceptAll(
+        { encounterId: ENCOUNTER, noteId: NOTE, revision: 3, content: { motivoConsulta: sections[0]!.text }, suggestionIds: [sections[0]!.id] }, // prettier-ignore
+        doctor,
+      ),
+    ).rejects.toThrow('RECORD_CHANGED');
     expect(world.suggestions.every((each) => each.status === 'PROPOSED')).toBe(true); // prettier-ignore
   });
 });

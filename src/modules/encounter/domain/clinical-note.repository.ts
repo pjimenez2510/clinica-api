@@ -16,6 +16,7 @@
  * with the content, the hash, the signer and the instant untouched.
  */
 
+import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import type { NoteContent, SignatureMethod } from './clinical-note';
 import type {
   CareModality,
@@ -255,6 +256,8 @@ export interface ClinicalNoteRepository {
     query: NoteQuery,
     content: NoteContent,
     decide: (note: ClinicalNoteView) => void,
+    /** AS-549. Runs in the same transaction, after the write; a throw undoes both. */
+    within?: (scope: TransactionScope) => Promise<void>,
   ): Promise<ClinicalNoteView>;
 
   /**

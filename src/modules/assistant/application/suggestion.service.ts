@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
+
 import { SuggestionInvalidError } from '../domain/assistant.errors';
 import {
   decisionOf,
@@ -61,6 +63,8 @@ export class SuggestionService {
   accept(
     request: { suggestionId: string; recordId: string; saved?: string },
     requester: SuggestionRequester,
+    /** AS-549. Inside the note's transaction. */
+    scope?: TransactionScope,
   ): Promise<SuggestionView> {
     return this.store.decide(
       {
@@ -78,6 +82,7 @@ export class SuggestionService {
           saved,
         });
       },
+      scope,
     );
   }
 

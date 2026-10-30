@@ -149,3 +149,9 @@ export interface LlmClient {
 }
 
 export const LLM_CLIENT = Symbol('LLM_CLIENT');
+
+/** AS-548, AS-006, AS-017. Whether a model could be asked, without asking one. */
+export interface LlmHeadroom {
+  headroom(): Promise<'ok' | 'ceiling' | 'not-configured'>;
+}
+export const LLM_HEADROOM = Symbol('LLM_HEADROOM');

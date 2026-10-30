@@ -912,6 +912,24 @@ propuestos no reciben nada de esto.
 **Cubre:** AS-537 a AS-547.
 **Solo servidor:** AS-537 a AS-547.
 
+### E39 — Un solo patrón para toda la IA _(D-320, 29-10-2026)_
+
+Cuando el asistente o `clinica-ai` no responden, la atención lo dice antes de
+pulsar nada y sus botones quedan deshabilitados con el motivo; ninguna
+propuesta desaparece en silencio. Diagnósticos, receta, exámenes y ficha se
+aceptan de uno en uno; «Aceptar todo» queda en la nota, la hoja del paciente
+y los signos, y en la nota es una sola petición atómica. `planes/feat-ia-flujo-unificado.md`.
+
+**Prueba independiente:** con `clinica-ai` apagado, `GET …/assistant/status`
+responde `service: unreachable` sin llamar al modelo y la banda del paciente
+lo dice; «Proponer» se ve deshabilitado. Con tres secciones propuestas,
+«Aceptar las 3» manda una sola petición que deja la nota en la revisión
+siguiente y las tres aceptadas; con una de ellas ya descartada en otra
+pestaña, la nota no cambia y ninguna queda aceptada.
+**Cubre:** AS-548 a AS-557.
+**Solo servidor:** AS-548, AS-549.
+**Solo interfaz:** AS-550 a AS-557.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5091,7 +5109,7 @@ la cantidad a dispensar la escribe siempre el médico._
   la misma fila. NO DEBERÁ repetir el nombre cuando el examen nombrado y el
   candidato se llaman igual. Su ✓ y su ✕ DEBERÁN ir en esa fila.
 
-- **AS-513** _(solo interfaz)_ — CUANDO hay dos o más propuestas seguras
+- **AS-513** _(solo interfaz; enmendado por AS-551: ya solo en la nota, la hoja y los signos)_ — CUANDO hay dos o más propuestas seguras
   por decidir en el CIE-10, la receta, los exámenes o la ficha, la vista
   DEBERÁ ofrecer arriba un solo principal, «Aceptar los N», que las acepta y
   se detiene en la primera que falle. Una propuesta es segura si NO está en
@@ -5105,7 +5123,7 @@ la cantidad a dispensar la escribe siempre el médico._
   La receta las comprueba todas en una sola llamada al servidor; las demás,
   una tras otra.
 
-- **AS-532** _(solo interfaz; enmienda AS-513 en el CIE-10; D-299 §1, D-308)_
+- **AS-532** _(solo interfaz; enmienda AS-513 en el CIE-10; D-299 §1, D-308; sin efecto desde AS-551)_
   — CUANDO el médico pulse «Aceptar los N» en Diagnósticos y la atención NO
   tenga diagnóstico principal, la vista DEBERÁ preguntar antes cuál de los N
   es el principal, con los N como opciones de una sola elección y marcado el
@@ -5436,6 +5454,111 @@ la cantidad a dispensar la escribe siempre el médico._
   > Regla del autor (D-313 §8): se enciende sólo si los hechos no bajan y el
   > arrastre y las secciones inventadas quedan en 0. La medición la corre la
   > principal.
+
+### 77. Un solo patrón para toda la IA (D-320, 29-10-2026)
+
+> Estudio `clinica-docs/estudio/ia-flujo-facil-2910.md`. El 29-10 el autor no
+> supo que `clinica-ai` estaba caído: los bloques desaparecían sin decir nada
+> (HAX G1, PAIR «graceful failure»). Los pedidos con consecuencias se aprueban
+> de uno en uno, como la cola de Epic AI Charting (sesgo de automatización:
+> Goddard 2012, Lyell 2017).
+
+- **AS-548** — CUANDO se pida `GET /api/v1/encounters/:encounterId/assistant/status`
+  (`assistant:use` o `assistant:dictate-vitals`, alcance `query`: lo leen el
+  médico y enfermería), el sistema DEBERÁ responder, sin llamar a ningún
+  modelo:
+  - `active`: si la sede de la atención tiene el asistente encendido (AS-161);
+  - `service`: `ok`, `unreachable` (`clinica-ai` no responde a `/v1/status`
+    o no hay secreto compartido), `ceiling` (lo gastado del mes llega al
+    techo de AS-017, o no hay techo) o `not-configured` (la cadena de AS-006
+    está vacía);
+  - `speech`: `ok`, `no-recognizer`, `no-voice-detection` o `unreachable`,
+    con lo que dice `/v1/status` de la voz (AS-048);
+  - `demo`: si responde el guion de demostración (AS-029).
+
+  La lectura de `clinica-ai` DEBERÁ hacerse con el plazo de AS-033 y
+  guardarse a lo sumo 15 s por proceso, para que abrir varias atenciones no
+  multiplique las llamadas. En modo demostración `service` NO DEBERÁ depender
+  de `clinica-ai`: el seudonimizador es el falso. Una atención fuera del
+  alcance responde 404 como las demás lecturas (EN-121), y sin
+  `ASSISTANT_ENABLED`, 404 (AS-026).
+  > No es un permiso ni una garantía: dice lo que se sabe ahora. El último
+  > fallo real de una acción lo suma la pantalla (AS-550).
+
+- **AS-549** _(D-320, «aceptar todo = una sola petición»)_ — CUANDO se pida
+  `POST …/assistant/note-draft/sections/accept` con `If-Match` y
+  `{ noteId, content, suggestionIds }`, el sistema DEBERÁ, en UNA
+  transacción, guardar `content` en la nota 002 en borrador con las reglas de
+  EN-023 y EN-281 y aceptar cada sección nombrada leyendo su texto de la nota
+  recién guardada (AS-022), y responder la revisión nueva de la nota y el
+  borrador como `GET …/note-draft`. SI la revisión no es la leída, la nota no
+  está abierta (AS-094), alguna sección no es de las que la pantalla muestra
+  sin decidir o la atención ya no admite contenido nuevo, ENTONCES NO DEBERÁ
+  quedar nada: ni la nota cambiada ni ninguna sección aceptada. DEBERÁ dejar
+  una sola entrada `UPDATE` de la nota en la bitácora y la decisión de cada
+  sección en su fila. Una sección repetida en la lista es un 422.
+  > Antes eran 2N peticiones (guardar y enlazar cada sección) y un fallo a
+  > medias dejaba la nota con secciones sin enlazar.
+
+- **AS-550** _(solo interfaz; D-320 §1)_ — MIENTRAS AS-548 diga algo distinto
+  de `ok`, o la última acción del asistente en esta atención haya fallado por
+  el proveedor, `clinica-ai`, el techo o el reconocedor
+  (`ASSISTANT_PROVIDER_FAILED`, `ASSISTANT_PSEUDONYMIZER_FAILED`,
+  `ASSISTANT_SPENDING_CEILING_REACHED`, `ASSISTANT_LISTENING_UNAVAILABLE`),
+  la banda del paciente DEBERÁ mostrar un aviso ámbar con el motivo
+  («Asistente sin conexión: escriba a mano», «Sin reconocimiento de voz»,
+  «El asistente llegó a su límite del mes») y «Reintentar», que vuelve a leer
+  AS-548. Cada acción del asistente afectada DEBERÁ verse deshabilitada con
+  su motivo, nunca oculta; la escucha y los signos dichos solo con
+  `speech`. CUANDO `active` sea falso, una línea gris «El asistente no está
+  activo en esta sede» y las acciones deshabilitadas. SI la lectura de una
+  propuesta falla, ENTONCES su bloque DEBERÁ decirlo con «Proponer de nuevo»,
+  nunca convertirse en «no hay».
+
+- **AS-551** _(solo interfaz; enmienda AS-513; D-320 §2)_ — Los diagnósticos,
+  la receta, los exámenes y la ficha NO DEBERÁN ofrecer «Aceptar los N»: cada
+  propuesta se acepta con su «Aceptar». «Aceptar las N» DEBERÁ quedar solo en
+  la nota (AS-101), la hoja del paciente (AS-556) y los signos (AS-553).
+  AS-532 queda sin efecto: ya no hay «Aceptar los N» en Diagnósticos.
+
+- **AS-552** _(solo interfaz; enmienda AS-511 y el vocabulario de ESTANDAR-UI
+  §6 ter; D-320 §3)_ — Toda propuesta del asistente DEBERÁ aceptarse con
+  «Aceptar» («Confirmar» si es ámbar) y rechazarse con «Descartar», en el mismo
+  sitio de su fila, sin ✕ suelta. Pedir una propuesta DEBERÁ decirse
+  «Proponer», y con una propuesta ya hecha o tras un error, «Proponer de
+  nuevo», en la nota, los diagnósticos, la receta y los exámenes. El
+  `aria-label` y lo que queda después dicen el efecto («En la receta · Quitar»).
+
+- **AS-553** _(solo interfaz; D-320 §4, §7)_ — La pestaña Signos y la
+  preparación DEBERÁN tener una sola entrada de voz, «Escuchar signos», en la
+  cabecera, con «Detener». Cada casilla propuesta DEBERÁ tener «Descartar».
+  «Guardar signos» DEBERÁ aceptar lo propuesto seguro y guardar la toma en una
+  sola petición; MIENTRAS quede una casilla en ámbar sin revisar, «Guardar
+  signos» DEBERÁ quedar deshabilitado con el motivo.
+
+- **AS-554** _(solo interfaz; enmienda AS-512; D-320 §5)_ — Los exámenes
+  propuestos DEBERÁN verse solo como filas «Propuesta» dentro de la tabla de
+  la orden, con su frase de origen, «Aceptar» y «Descartar»; NO DEBERÁ haber
+  otra lista con los mismos exámenes. Un examen fuera del catálogo DEBERÁ
+  quedar en ámbar en su fila, nunca como aviso de éxito.
+
+- **AS-555** _(solo interfaz; D-320 §6, §8)_ — La nota firmada NO DEBERÁ
+  mostrar marca «del asistente» en sus secciones (lo que se guarda de la
+  procedencia no cambia). «De demostración (sin modelo)» DEBERÁ decirse una
+  vez, en el resumen de la propuesta, no en cada fila.
+
+- **AS-556** _(solo interfaz; D-320 §1, §9)_ — CUANDO el asistente proponga la
+  hoja del paciente, la vista NO DEBERÁ escribir lo propuesto en las casillas:
+  cada sección propuesta DEBERÁ verse donde va a quedar con borde punteado,
+  «Propuesta», «Aceptar» y «Descartar», y arriba «Aceptar las N». MIENTRAS
+  quede una sección propuesta sin decidir, «Guardar» y «Entregar e imprimir»
+  DEBERÁN quedar deshabilitados con el motivo: nada propuesto se entrega sin
+  decidir.
+
+- **AS-557** _(solo interfaz)_ — MIENTRAS queden secciones del borrador sin
+  decidir, junto a «Firmar…» DEBERÁ verse «Quedan N propuestas sin decidir:
+  no están en la nota». La barra fija de la atención NO DEBERÁ tapar el final
+  del contenido: lo último de la pestaña queda por encima de ella.
 
 ---
 

@@ -78,3 +78,34 @@ export const acceptDraftSectionSchema = z.object({
 export class AcceptDraftSectionDto extends createZodDto(
   acceptDraftSectionSchema,
 ) {}
+
+/**
+ * AS-549. «Aceptar las N»: the note as the screen leaves it, with `If-Match`,
+ * and the sections it accepts into it. The content's shape is the one
+ * `PATCH …/notes/:noteId` takes (EN-023): text by section, and
+ * «niega antecedentes» as the only `true`.
+ */
+export const acceptDraftSectionsSchema = z.object({
+  noteId: z.uuid({ message: 'Indique la nota en que se guardan las secciones' }), // prettier-ignore
+  content: z
+    .object({ backgroundDenied: z.literal(true).optional() })
+    .catchall(z.string({ error: 'Cada sección del formulario es texto' })),
+  suggestionIds: z
+    .array(z.uuid())
+    .min(1, { message: 'Indique las secciones que acepta' })
+    .max(20),
+});
+/** Body of POST …/note-draft/sections/accept. */
+export class AcceptDraftSectionsDto extends createZodDto(
+  acceptDraftSectionsSchema,
+) {}
+
+export const acceptedDraftSectionsSchema = z.object({
+  /** EN-281. The note's revision after the write: the screen's next `If-Match`. */
+  revision: z.number().int(),
+  draft: noteDraftOverviewSchema,
+});
+/** Response of POST …/note-draft/sections/accept. */
+export class AcceptedDraftSectionsDto extends createZodDto(
+  acceptedDraftSectionsSchema,
+) {}

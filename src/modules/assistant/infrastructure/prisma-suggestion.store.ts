@@ -1,3 +1,4 @@
+import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -144,9 +145,13 @@ export class PrismaSuggestionStore implements SuggestionStore {
       suggestion: SuggestionView,
       saved: string | null,
     ) => SuggestionDecision,
+    scope?: TransactionScope,
   ): Promise<SuggestionView> {
     const { suggestionId } = query;
-    const row = await this.prisma.$transaction(async (tx) => {
+    const inTransaction = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>) =>
+      // AS-549. The note's transaction, when the decision commits with it.
+      scope ? work(scope as unknown as Prisma.TransactionClient) : this.prisma.$transaction(work); // prettier-ignore
+    const row = await inTransaction(async (tx) => {
       // AS-023. Two decisions at once queue here; the second reads the first.
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "ai_suggestion" WHERE id = ${suggestionId}::uuid FOR UPDATE`;

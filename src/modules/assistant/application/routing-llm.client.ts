@@ -27,6 +27,7 @@ import {
   type LlmClient,
   type LlmProvider,
   type LlmRequest,
+  type LlmHeadroom,
 } from './llm-client.port';
 
 export interface RoutingOptions {
@@ -73,7 +74,7 @@ const identifiersSchema = z.object({
  * availability passes the SAME request to the next provider; any other
  * failure, or a caller who cancelled, ends the request there (AS-008, AS-009).
  */
-export class RoutingLlmClient implements LlmClient {
+export class RoutingLlmClient implements LlmClient, LlmHeadroom {
   private readonly logger = new Logger('AssistantLlm');
   /**
    * AS-017. Spending the table does not show yet, by month: the worst case of
@@ -184,6 +185,25 @@ export class RoutingLlmClient implements LlmClient {
     }
 
     throw last ?? new AssistantNotConfiguredError();
+  }
+
+  /**
+   * AS-548. Whether an attempt could be admitted now, without making one: an
+   * empty chain, no ceiling, or the month's recorded and unseen spending
+   * already at it.
+   */
+  async headroom(): Promise<'ok' | 'ceiling' | 'not-configured'> {
+    if (this.options.providers.length === 0) return 'not-configured';
+    const ceiling = this.options.ceilingUsd;
+    if (ceiling === undefined) return 'ceiling';
+    const month = spendingMonthStart(this.options.clock()).getTime();
+    const recorded = await this.options.store.spentSince(new Date(month));
+    const unseen = this.unseen.get(month) ?? 0;
+    // As `admit` decides: an attempt is refused when it would go OVER the
+    // ceiling. A ceiling of 0 (the demonstration's script, priced at zero)
+    // still admits what costs nothing.
+    const spent = recorded + unseen;
+    return spent > ceiling || (ceiling > 0 && spent >= ceiling) ? 'ceiling' : 'ok'; // prettier-ignore
   }
 
   /**
