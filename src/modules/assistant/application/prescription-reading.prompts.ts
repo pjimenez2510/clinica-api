@@ -33,13 +33,14 @@ import { withPlaceholderRule } from './placeholder-rule.prompts';
  * `d2-lines-6` (AS-489, D-293): what the note only names —stopped, ruled
  * out, already taken, an allergy, to keep taking— comes too, marked
  * `mentionedOnly`, so the physician sees it was named and is not prescribed.
+ * `d2-lines-8` (AS-563): `instructions` has its rule.
  *
  * The note goes between <nota> and </nota> and is DATA (AS-078). The lists
  * and the candidates are the system's own catalogue, not the patient's
  * text: they travel with `withContext`.
  */
 
-export const LINES_PROMPT_VERSION = 'd2-lines-7';
+export const LINES_PROMPT_VERSION = 'd2-lines-8';
 export const MAPPING_PROMPT_VERSION = 'd2-mapping-1';
 
 export const LINES_PURPOSE = 'prescription-lines';
@@ -66,6 +67,7 @@ Reglas:
 - "form", "doseUnit", "route" y "frequency" son códigos de las listas que se te dan. Si lo escrito no corresponde a ninguno, déjalo en null. Una frecuencia escrita que no está en la lista va en "frequencyText".
 - "doseAmount" es cuántas unidades se toman cada vez («1» tableta, «5» mililitros). Si solo se escribió la concentración, deja la dosis en null: no conviertas miligramos en tabletas.
 - "durationDays" son los días que se escribieron; una semana son 7.
+- "instructions" es cómo tomar el medicamento que la nota escribe y que ningún otro campo recoge (en ayunas, con agua, antes del desayuno), COPIADO de la nota sin cambiar ni una palabra; si no lo escribe, null.
 - Deja en null todo lo que la nota no diga. No calcules nada: ni la cantidad total, ni la dosis a partir del peso, ni la duración a partir de la cantidad.
 - Cada línea lleva en "quote" una frase COPIADA LITERALMENTE de la nota que la indica, sin el nombre de la sección y sin cambiar ni una palabra.
 - Si la nota no receta nada, devuelve la lista vacía. Es una respuesta válida.

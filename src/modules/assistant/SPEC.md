@@ -945,6 +945,19 @@ al modelo con la marca rota.
 **Cubre:** AS-558 a AS-560.
 **Solo servidor:** AS-558 a AS-560.
 
+### E41 — Lo que el asistente comprueba y lo que sus instrucciones dicen _(estudio `ia-lo-que-se-envia.md` §14, 30-10-2026)_
+
+Una frase del borrador que cambia una cifra de su línea sale en ámbar; el
+dictado de signos tiene su propia instrucción; los JSON de ejemplo son
+respuestas válidas de su esquema; la elección de la presentación recibe la
+forma con su nombre. `planes/fix-ia-barrera-borrador-3010.md`.
+
+**Prueba independiente:** «Amoxicilina 500 mg cada 8 horas por 7 días» que
+cita «amoxicilina de quinientos cada ocho horas por diez días» se propone en
+ámbar; la misma frase con «por 10 días» o «por diez días», no.
+**Cubre:** AS-561 a AS-564.
+**Solo servidor:** AS-561 a AS-564.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5638,6 +5651,54 @@ la cantidad a dispensar la escribe siempre el médico._
   > `clinica-ai` conserva desde CAI-027 esas cinco marcas cuando van solas en
   > su línea: un dato que escribiera una cerraría su bloque ante el modelo.
 
+### 79. Lo que el asistente comprueba y lo que sus instrucciones dicen (estudio `ia-lo-que-se-envia.md` §14, 30-10-2026)
+
+> Observaciones 10, 9, 6 y 7 del estudio: hechos encontrados al leer el
+> código, sin decisión clínica.
+
+- **AS-561** _(amplía AS-089, AS-499)_ — CUANDO una frase del borrador cite
+  una línea de la conversación, el sistema DEBERÁ proponerla en ámbar
+  (`not-said`) SI escribe una cifra —en dígitos o en palabras: «diez» es 10,
+  «ciento veinte» 120, «treinta y siete y medio» 37,5— que su línea y la
+  siguiente (la frase que el reconocedor partió, AS-368) no dicen, o un lado
+  («derecho», «izquierda», «bilateral», «ambos») que no nombran. Una cifra
+  DEBERÁ valer dicha también:
+  - en otra unidad de la misma magnitud cuando la frase la escribe con su
+    unidad: gramos y miligramos (×1000), metros y centímetros (×100), y
+    semanas en días (×7);
+  - partida en palabras como la dicta quien mide: «uno sesenta» o «un metro
+    sesenta» es 1,60;
+  - con los miles separados por punto o coma («1.000 mg»).
+  «Un», «una» y «uno» DEBERÁN contar como cifra solo delante de una unidad
+  de dosis («una cápsula»), de «vez» o de una medida de tiempo («una
+  semana»): un artículo no es una dosis. Las cifras de una fecha escrita no
+  DEBERÁN juzgarse aquí: las juzga AS-368 (`date`).
+  > Antes una frase que citaba una línea existente pasaba aunque cambiara
+  > una cifra: «por 7 días» con L8 «por diez días».
+- **AS-562** _(amplía AS-457)_ — CUANDO la lectura de la preparación lea un
+  dictado de signos (AS-457), las instrucciones que recibe el modelo DEBERÁN
+  ser las del dictado —solo habla quien mide; toda línea es suya
+  (`nursing`); no se descarta «lo que dice el paciente»— con su propia
+  versión (`ai_run.prompt_version`), y la barrera NO DEBERÁ dejar fuera una
+  medida porque el modelo atribuya su línea al paciente.
+  > Antes el dictado recibía las de la conversación de la preparación, que
+  > hablan de enfermera y paciente y piden no dar lo que dice el paciente.
+- **AS-563** — El JSON de ejemplo de cada instrucción que pide una respuesta
+  con esquema (borrador, preguntas, CIE-10, receta, exámenes, ficha,
+  preparación, dictado, signos de la consulta y hoja) DEBERÁ ser una
+  respuesta válida de ese esquema con todas sus claves, y la forma de cada
+  objeto anidado escrita: `heightPosition` como
+  `{"position", "line", "quote"}`. Cada clave del esquema de la receta
+  DEBERÁ tener su regla: `instructions` es cómo tomar el medicamento que la
+  nota escribe y ningún otro campo recoge, copiado de la nota.
+- **AS-564** _(amplía AS-064)_ — La elección del medicamento y la
+  presentación (AS-064) DEBERÁ recibir la forma de cada línea con el nombre
+  de la lista de formas de la receta («Cápsula»), no su código
+  (`CAPSULE`), y sus instrucciones DEBERÁN decir que esa forma es la de la
+  lista, no la escrita.
+  > El modelo de la lectura ya convirtió lo escrito en un código
+  > (`knownCodes`); lo escrito no se guarda.
+
 ---
 
 ## Códigos de error nuevos
@@ -5837,6 +5898,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-532 | Componente en la web (`DiagnosisProposals`/`DiagnosesPanel`/`PrincipalChoiceDialog`): «Aceptar los N» lleva la certeza y el «Principal» marcado de cada fila; sin principal pregunta con el sugerido marcado (la fila marcada, o la primera; también al reabrir), registra el elegido primero como principal y los demás como secundarios con su certeza; «Cancelar» no registra; un principal que llega con la pregunta abierta la cierra sin registrar; con principal no pregunta. Recorrido F-04 que use «Aceptar los N» en Diagnósticos, ajustado |
 | AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
 | AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
+| AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 
