@@ -217,7 +217,8 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Gotas 3 veces al día.', 'Gotas, tres al día.')).toEqual([]); // prettier-ignore
     expect(figuresNotSaid('Paracetamol 1 g cada 8 horas.', 'Paracetamol de mil cada ocho horas.')).toEqual([]); // prettier-ignore
     expect(figuresNotSaid('Talla 1,65 m.', 'Mide ciento sesenta y cinco.')).toEqual([]); // prettier-ignore
-    expect(figuresNotSaid('Otitis bilateral.', 'Le duele el oído derecho y el izquierdo.')).toEqual([]); // prettier-ignore
+    // Quinta ronda (G2): right and left said are no «bilateral»: it is said, or «ambos» of a pair.
+    expect(figuresNotSaid('Otitis bilateral.', 'Le duele el oído derecho y el izquierdo.')).toEqual(['bilateral']); // prettier-ignore
     expect(figuresNotSaid('Ibuprofeno 400 mg 3 veces al día.', 'Ibuprofeno cuatrocientos tres al día.')).toEqual([]); // prettier-ignore
     expect(figuresNotSaid('TSH 2,5; T4 libre normal.', 'La TSH salió en dos coma cinco y la tiroxina libre normal.')).toEqual([]); // prettier-ignore
     expect(figuresNotSaid('Fractura del 2do metatarsiano.', 'Se fracturó el segundo metatarsiano.')).toEqual([]); // prettier-ignore
@@ -246,10 +247,10 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
   });
 
   it('AS-561 (cuarta ronda) a frequency carries its period', () => {
-    expect(figuresNotSaid('Vitamina D 50000 UI, 1 cápsula una vez al día.', 'Vitamina D cincuenta mil unidades, una cápsula al mes.')).toEqual(['una']); // prettier-ignore
-    expect(figuresNotSaid('Tomar 2 tabletas 2 veces al día.', 'Tome dos tabletas al acostarse.')).toEqual(['2']); // prettier-ignore
-    expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas una vez al día.', 'Metotrexato dos coma cinco miligramos, tres tabletas una vez a la semana.')).toEqual(['una']); // prettier-ignore
-    expect(figuresNotSaid('Alendronato 70 mg 1 vez al día.', 'Alendronato setenta, una vez por semana.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Vitamina D 50000 UI, 1 cápsula una vez al día.', 'Vitamina D cincuenta mil unidades, una cápsula al mes.')).toEqual(['una', 'al dia']); // prettier-ignore
+    expect(figuresNotSaid('Tomar 2 tabletas 2 veces al día.', 'Tome dos tabletas al acostarse.')).toEqual(['2', 'al dia']); // prettier-ignore
+    expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas una vez al día.', 'Metotrexato dos coma cinco miligramos, tres tabletas una vez a la semana.')).toEqual(['una', 'al dia']); // prettier-ignore
+    expect(figuresNotSaid('Alendronato 70 mg 1 vez al día.', 'Alendronato setenta, una vez por semana.')).toEqual(['1', 'al dia']); // prettier-ignore
     // Control: the same period said.
     expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas una vez a la semana.', 'Metotrexato dos coma cinco miligramos, tres tabletas una vez por semana.')).toEqual([]); // prettier-ignore
   });
@@ -262,5 +263,63 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Ceftriaxona 1 kg.', 'Ceftriaxona de uno.')).toEqual(['1']); // prettier-ignore
     expect(figuresNotSaid('Talla 160 m.', 'Mide ciento sesenta.')).toEqual(['160']); // prettier-ignore
     expect(figuresNotSaid('Talla 1,6 cm.', 'Mide uno punto seis.')).toEqual(['1,6']); // prettier-ignore
+  });
+
+  it('AS-561 (quinta ronda) a denial apart from its side by marks or with a word more still denies it', () => {
+    const left = 'Dolor en rodilla izquierda.';
+    for (const said of [
+      'La izquierda... no. La derecha.',
+      '¿La izquierda? ¡No! La derecha.',
+      '—¿La izquierda? —No. —¿La derecha? —Sí.',
+      '¿La izquierda? No doctor, la derecha.',
+      'La izquierda, no señor; la derecha.',
+      '¿La izquierda? Para nada, la derecha.',
+      'La izquierda, jamás; me duele la derecha.',
+      '¿Y la izquierda? No me molesta. Me duele la derecha.',
+    ]) {
+      // prettier-ignore
+      expect(figuresNotSaid(left, said)).toEqual(['izquierda']);
+    }
+    // Control: a denial of something else, said at length, leaves the side said.
+    expect(figuresNotSaid(left, 'Me duele la rodilla izquierda. No he tenido fiebre en toda la semana.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (quinta ronda) both sides of a pair are judged in the phrase', () => {
+    expect(figuresNotSaid('Gotas en ambos ojos cada 8 horas.', 'Una gota en el ojo derecho cada ocho horas.')).toEqual(['ambos']); // prettier-ignore
+    expect(figuresNotSaid('Hipoacusia en ambos oídos.', 'No escucha bien del oído izquierdo.')).toEqual(['ambos']); // prettier-ignore
+    expect(figuresNotSaid('Gotas en ambos ojos cada 8 horas.', 'Una gota en los dos ojos cada ocho horas.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (quinta ronda) a period written without «vez», or short, has to be said', () => {
+    expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas diarias.', 'Metotrexato dos coma cinco, tres tabletas a la semana.')).toEqual(['diarias']); // prettier-ignore
+    expect(figuresNotSaid('Alendronato 70 mg, 1 tableta al día.', 'Alendronato setenta, una tableta a la semana.')).toEqual(['al dia']); // prettier-ignore
+    expect(figuresNotSaid('Metotrexato 2,5 mg 1 vez/día.', 'Metotrexato dos coma cinco, una vez por semana.')).toEqual(['/dia']); // prettier-ignore
+    expect(figuresNotSaid('1 vez x día.', 'Una vez por semana.')).toEqual(['x dia']); // prettier-ignore
+    expect(figuresNotSaid('Una vez al día.', 'Una vez al día por medio.')).toEqual(['al dia']); // prettier-ignore
+    // Control: the same period, said in other words.
+    expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas semanales.', 'Metotrexato dos coma cinco, tres tabletas una vez por semana.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Losartán 50 mg 1 tableta al día.', 'Losartán cincuenta, una tableta diaria.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Fiebre diaria.', 'Tiene fiebre todos los días.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (quinta ronda) an hour written the Ecuadorian way is an hour, never an interval', () => {
+    const every = 'Losartán cincuenta cada ocho horas.';
+    expect(figuresNotSaid('Losartán 50 mg a las 08h00.', every)).toEqual(['08h00']); // prettier-ignore
+    expect(figuresNotSaid('Losartán 50 mg a las 8h.', every)).toEqual(['8']); // prettier-ignore
+    expect(figuresNotSaid('Losartán 50 mg 8 am.', every)).toEqual(['8']); // prettier-ignore
+    expect(figuresNotSaid('Losartán 50 mg cada 8 horas.', 'Losartán cincuenta, tómelo a las ocho horas.')).toEqual(['8']); // prettier-ignore
+    // Control: the hour said, an hour.
+    expect(figuresNotSaid('Losartán 50 mg a las 08h00.', 'Losartán cincuenta a las ocho de la mañana.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (quinta ronda) the route, a filler or a diminutive after a dose is no other thing counted', () => {
+    expect(figuresNotSaid('Amoxicilina 500 mg vía oral cada 8 horas.', 'Amoxicilina de quinientos vía oral cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Ceftriaxona 1 g IM.', 'Ceftriaxona de mil intramuscular.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg.', 'Paracetamol de quinientos nomás.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('2 tabletas cada 8 horas.', 'Dos pastillitas cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Otalgia derecha.', 'Me duele bien feo el oído derecho.')).toEqual([]); // prettier-ignore
+    // Control: a count of something else, with a word between.
+    expect(figuresNotSaid('Paracetamol 500 mg, 2 tabletas.', 'Paracetamol de quinientos, dos o tres medicamentos.')).toEqual(['2']); // prettier-ignore
+    expect(figuresNotSaid('Otitis derecha.', 'Oído derecho conservado.')).toEqual(['derecha']); // prettier-ignore
   });
 });

@@ -73,7 +73,7 @@ const METRES: Unit = { magnitude: 'length', factor: 100 };
 /** «tres medicamentos»: a figure that counts something that is no unit. */
 const NOUN: Unit = { magnitude: 'noun', factor: 1 };
 /** The words after a bare figure that say nothing of what it counts. */
-const FUNCTION_WORDS = new Set('a al cada con de del desde e el en entre es esta hasta la las le lo los me mas menos o para por que se si sobre son su sus te un una uno y ya antes despues diaria diario diarias diarios sola solas punto coma medio media'.split(' ')); // prettier-ignore
+const FUNCTION_WORDS = new Set('a al cada con de del desde e el en entre es esta hasta la las le lo los me mas menos o para por que se si sobre son su sus te un una uno y ya antes despues diaria diario diarias diarios sola solas punto coma medio media via oral im iv intramuscular intravenoso intravenosa subcutaneo subcutanea sublingual nomas solo ahora generico generica comercial'.split(' ')); // prettier-ignore
 
 /** The units a figure is said in, by the word after it. */
 // prettier-ignore
@@ -93,9 +93,9 @@ const UNIT_WORDS: readonly [RegExp, Unit][] = [
   [/^mes(?:es)?$/, { magnitude: 'month', factor: 1 }],
   [/^anos?$/, { magnitude: 'year', factor: 1 }],
   [/^(?:ui|unidades?)$/, { magnitude: 'iu', factor: 1 }],
-  [/^(?:tabletas?|comprimidos?|grageas?|pastillas?|pildoras?)$/, { magnitude: 'tablet', factor: 1 }],
-  [/^capsulas?$/, { magnitude: 'capsule', factor: 1 }],
-  [/^gotas?$/, { magnitude: 'drop', factor: 1 }],
+  [/^(?:tabletas?|tabletitas?|comprimidos?|grageas?|pastillas?|pastillitas?|pildoras?)$/, { magnitude: 'tablet', factor: 1 }],
+  [/^(?:capsulas?|capsulitas?)$/, { magnitude: 'capsule', factor: 1 }],
+  [/^(?:gotas?|gotitas?)$/, { magnitude: 'drop', factor: 1 }],
   [/^cucharadas?$/, { magnitude: 'spoon', factor: 1 }],
   [/^cucharaditas?$/, { magnitude: 'teaspoon', factor: 1 }],
   [/^(?:sobres?|sachets?)$/, { magnitude: 'sachet', factor: 1 }],
@@ -139,7 +139,7 @@ const EYES: readonly [string, RegExp][] = [
 /** «ambos», «los dos»: both, only of a pair. */
 const PAIRED = /^(?:ojos|oidos|orejas|piernas|brazos|manos|pies|rodillas|hombros|lados|pulmones|rinones|mamas|senos|tobillos|codos|munecas|caderas|amigdalas|hemitorax|miembros|extremidades|parpados|fosas|testiculos|ovarios)$/; // prettier-ignore
 /** What leaves the sides of its clause in doubt: a denial, or «está bien». */
-const DOUBTING = /^(?:no|ni|sin|tampoco|nunca|nada|niega|niego|niegan|ningun|ninguna|ninguno|descart\w*|bien|normal|normales|sano|sana|sanos|sanas)$/; // prettier-ignore
+const DOUBTING = /^(?:no|ni|sin|tampoco|nunca|nada|niega|niego|niegan|ningun|ninguna|ninguno|jamas|descart\w*|normal|normales|sano|sana|sanos|sanas|negativ[oa]s?|limpi[oa]s?|conservad[oa]s?|ausentes?|quit\w*)$/; // prettier-ignore
 /** Where a clause ends. */
 const CLAUSE_WORDS = new Set(['sino', 'pero', 'mas', 'aunque', 'y', 'e', 'ahora']); // prettier-ignore
 
@@ -171,13 +171,21 @@ export function figuresNotSaid(phrase: string, said: string): string[] {
     .map((figure) => figure.raw);
   const sides = sidesSaid(heard);
   const unsaidSides = written
-    .filter((token) => sideOf(token).some((side) => !sides.has(side)))
+    .filter((token, at) =>
+      (bothOf(written, at) ? ['both'] : sideOf(token)).some(
+        (side) => !sides.has(side),
+      ),
+    ) // prettier-ignore
     .map((token) => token.text);
+  const saidPeriods = new Set(periodsOf(said).map(([period]) => period));
+  const unsaidPeriods = periodsOf(withoutAnyDates(phrase))
+    .filter(([period]) => !saidPeriods.has(period))
+    .map(([, raw]) => raw);
   const unsaidEyes = EYES.flatMap(
     ([side, pattern]) =>
     [...phrase.matchAll(pattern)].filter(() => !sides.has(side)).map(([eye]) => eye.replace(/\.$/, '')), // prettier-ignore
   );
-  return [...figures, ...unsaidSides, ...unsaidEyes];
+  return [...figures, ...unsaidSides, ...unsaidEyes, ...unsaidPeriods];
 }
 
 /** Whether what the phrase writes is what was said (see the head of the file). */
@@ -255,8 +263,43 @@ const isNumber = (tokens: readonly Token[], at: number) =>
 const unitOf = (word: string | null): Unit | null =>
   UNIT_WORDS.find(([pattern]) => pattern.test(word ?? ''))?.[1] ?? null;
 
+/** «tres medicamentos», «dos o tres medicamentos»: what follows is a noun, no unit. */
+function countsSomethingElse(tokens: readonly Token[], at: number): boolean {
+  let here = at;
+  while (/^(?:o|u|y|e)$/.test(wordAt(tokens, here) ?? '') || tokens[here]?.kind === 'digits' || (wordAt(tokens, here) !== null && cardinalAt(tokens, here) !== null)) here += 1; // prettier-ignore
+  const word = wordAt(tokens, here);
+  if (here > at && unitOf(word) !== null) return false;
+  return word !== null && !FUNCTION_WORDS.has(word) && unitOf(word) === null;
+}
+
 /** «y medio», «y media». */
 const half = (word: string | null) => word === 'medio' || word === 'media';
+
+/**
+ * How often, written or said, whatever the words: «al día», «diaria»,
+ * «/día», «x día» are daily; «a la semana», «semanal» weekly; «día de por
+ * medio», «interdiario» every other day —never daily—. A period written has
+ * to be said: «3 tabletas diarias» is no «tres a la semana» (methotrexate).
+ */
+// prettier-ignore
+const PERIODS: readonly [string, RegExp][] = [
+  ['alternate', /\b(?:(?:dia|dias) de por medio|(?:al|cada|un) dia (?:por medio|si y (?:otro|un dia) no)|pasando un dia|interdiari[oa]s?)\b/g],
+  ['day', /(?:\b(?:al|por|cada|x|c\/|v\/)\s*|\/\s*)dia\b|\bdiari[oa]s?\b|\bdiariamente\b|\btodos los dias\b/g],
+  ['week', /(?:\b(?:a la|por|cada|x|c\/|v\/)\s*|\/\s*)semana\b|\bsemanal(?:es|mente)?\b|\btodas las semanas\b/g],
+  ['month', /(?:\b(?:al|por|cada|x|c\/|v\/)\s*|\/\s*)mes\b|\bmensual(?:es|mente)?\b/g],
+];
+
+function periodsOf(text: string): [string, string][] {
+  let folded = fold(text);
+  const found: [string, string][] = [];
+  for (const [period, pattern] of PERIODS) {
+    for (const [raw] of folded.matchAll(pattern))
+      found.push([period, raw.trim()]);
+    // Every other day is no daily: its words are not read again.
+    if (period === 'alternate') folded = folded.replace(pattern, ' ');
+  }
+  return found;
+}
 
 /** «a las ocho», «desde las dos», «ocho de la noche», «ocho en punto». */
 function saidAsAnHour(
@@ -266,7 +309,8 @@ function saidAsAnHour(
 ): boolean {
   const before = wordAt(tokens, from - 1);
   const [one, two, three] = [wordAt(tokens, to + 1), wordAt(tokens, to + 2), wordAt(tokens, to + 3)]; // prettier-ignore
-  return before === 'las' || before === 'la' || (one === 'de' && two === 'la' && /^(?:manana|tarde|noche)$/.test(three ?? '')) || (one === 'en' && two === 'punto'); // prettier-ignore
+  if (/^(?:am|pm)$/.test(one ?? '') || ((one === 'a' || one === 'p') && tokens[to + 2]?.text === '.' && wordAt(tokens, to + 3) === 'm')) return true; // prettier-ignore
+  return before === 'las' || before === 'la' || before === 'tipo' || (one === 'de' && two === 'la' && /^(?:manana|tarde|noche)$/.test(three ?? '')) || (one === 'en' && two === 'punto'); // prettier-ignore
 }
 
 /** The period a «vez» is counted in, by the words after it. */
@@ -346,10 +390,12 @@ function unitAt(
   const pressure = after === 'sobre' && isNumber(tokens, to + 2 + de);
   const written = pressure ? null : unitOf(after);
   if (written === TIMES) return periodAfter(tokens, to + 2 + de);
+  // «a las ocho horas», «8 am»: an hour of the clock, the unit no interval.
+  if ((written === null || written.factor === 1 / 24) && saidAsAnHour(tokens, from, to)) return CLOCK; // prettier-ignore
   if (written !== null) return written;
   if (saidAsAnHour(tokens, from, to)) return CLOCK;
   // Said, «tres medicamentos»: a count of something else, which backs no unit.
-  if (!strict && after !== null && de === 0 && !FUNCTION_WORDS.has(after) && !isNumber(tokens, to + 1)) return NOUN; // prettier-ignore
+  if (!strict && countsSomethingElse(tokens, to + 1)) return NOUN;
   if (TAKE.test(wordAt(tokens, from - 1) ?? '')) return PIECES;
   return value <= MOST_PIECES && AFTER_A_DOSE.has(wordAt(tokens, to + 1) ?? '') ? PIECES : null; // prettier-ignore
 }
@@ -375,6 +421,15 @@ function figureAt(
   if (token.kind === 'digits') {
     if (token.glued) return null;
     const minutes = tokens[at + 2];
+    // «08h00»: an hour the Ecuadorian way.
+    if (
+      wordAt(tokens, at + 1) === 'h' &&
+      minutes?.kind === 'digits' &&
+      /^\d{2}$/.test(minutes.text)
+    ) {
+      // prettier-ignore
+      return read(Number(token.text) + Number(minutes.text) / 60, at + 2, { clock: true }); // prettier-ignore
+    }
     if (
       tokens[at + 1]?.text === ':' &&
       minutes?.kind === 'digits' &&
@@ -477,7 +532,7 @@ function alsoSaid(
   const also: Figure[] = [];
   const daily = periodAfter(tokens, figure.to + 1) === TIMES_A_DAY;
   const counted = figure.unit !== null && (WHOLE.has(figure.unit.magnitude) || figure.unit.magnitude.startsWith('times')); // prettier-ignore
-  if (read.tail !== null && (counted || daily)) {
+  if (read.tail !== null && read.tail <= MOST_PIECES && (counted || daily)) {
     also.push({ ...figure, value: figure.value - read.tail, unit: null }, { ...figure, value: read.tail, unit: counted ? figure.unit : PIECES }); // prettier-ignore
   }
   if (daily && (figure.unit === PIECES || read.tail !== null)) also.push({ ...figure, value: read.tail ?? figure.value, unit: TIMES_A_DAY }); // prettier-ignore
@@ -562,15 +617,20 @@ function sidesSaid(tokens: readonly Token[]): Set<string> {
     if (ends) clauses.push([]);
     else clauses.at(-1)!.push(token);
   });
-  const doubting = (clause: Token[]) => clause.some((token) => token.kind === 'word' && DOUBTING.test(token.text)); // prettier-ignore
+  const doubting = (clause: Token[]) => clause.some((token, at) => token.kind === 'word' && (DOUBTING.test(token.text) || (token.text === 'bien' && (at === clause.length - 1 || /^(?:esta|estan|queda|quedo|siente|ve|oye|escucha)$/.test(wordAt(clause, at - 1) ?? ''))))); // prettier-ignore
   // «la izquierda, no;»: a clause that is only a denial denies the one before.
-  const onlyDenial = (clause: Token[] | undefined) => clause !== undefined && clause.length > 0 && clause.every((token) => token.kind === 'word' && DOUBTING.test(token.text)); // prettier-ignore
+  // «¿La izquierda? ¡No!», «…, no doctor», «para nada»: the next clause, short and opening with a denial.
+  const full = clauses.filter((clause) =>
+    clause.some((token) => token.kind === 'word'),
+  );
+  const words = (clause: Token[]) =>
+    clause.filter((token) => token.kind === 'word');
+  const denialAfter = (clause: Token[] | undefined) => clause !== undefined && words(clause).length <= 3 && /^(?:no|ni|nada|para|jamas|nunca|tampoco)$/.test(words(clause)[0]!.text) && !clause.some((token) => sideOf(token).length > 0); // prettier-ignore
   const sides = new Set(
-    clauses
-      .filter((clause, at) => !doubting(clause) && !onlyDenial(clauses[at + 1]))
+    full
+      .filter((clause, at) => !doubting(clause) && !denialAfter(full[at + 1]))
       .flatMap((clause) => clause.flatMap((token, at) => (bothOf(clause, at) ? ['both'] : sideOf(token)))), // prettier-ignore
   );
-  if (sides.has('right') && sides.has('left')) sides.add('both');
   return sides;
 }
 

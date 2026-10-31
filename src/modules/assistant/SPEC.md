@@ -5690,7 +5690,7 @@ la cantidad a dispensar la escribe siempre el médico._
     (158), «setenta kilos con quinientos» (70,5 kg), «ocho y media» (8:30),
     «a las ocho» y «ocho de la noche» (8:00 y 20:00: una hora del reloj, que
     solo respalda una hora; una unidad escrita detrás manda: «las 2
-    tabletas»), «ayer» (1 día),
+    tabletas»); también «08h00», «8 am» y «a las ocho horas», «ayer» (1 día),
     «antier» (2 días); lo unido NO DEBERÁ respaldar sus partes sueltas.
   «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
   delante de otra cosa son artículos; «2do», «T4», «B12» son nombres. Un
@@ -5698,10 +5698,14 @@ la cantidad a dispensar la escribe siempre el médico._
   una negación o un «está bien» en cualquier sitio («no», «sin»,
   «tampoco», «niega», «normal»…; también la cláusula «, no» que la sigue)
   NO DEBERÁ respaldar ningún lado: en la duda, ámbar, también para la frase
-  que niega ese lado. «Ambos» y «los dos» respaldan «bilateral» solo de un
-  par («ambos oídos»), y «derecho» e «izquierdo» dichos con seguridad,
-  también. Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
-  AS-368 (`date`).
+  que niega ese lado; tampoco lo respalda si la cláusula siguiente es una
+  negación corta («¿La izquierda? No, doctor»). «Bilateral» y «ambos
+  ojos» escritos DEBERÁN estar dichos así, o con «ambos» o «los dos» de un
+  par: «derecho» e «izquierdo» sueltos no hacen «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+  AS-368 (`date`). Un periodo escrito («al día», «diaria», «/día»,
+  «semanal», «al mes», «día de por medio») DEBERÁ estar dicho con otras o
+  las mismas palabras: «3 tabletas diarias» sobre «tres a la semana» va en
+  ámbar.
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
   > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las
   > cifras de una línea se comparan como conjunto, y dos de la misma unidad
