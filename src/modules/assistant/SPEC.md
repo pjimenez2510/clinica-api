@@ -5661,7 +5661,8 @@ la cantidad a dispensar la escribe siempre el médico._
   (`not-said`) SI escribe una cifra —en dígitos, en palabras («diez» es 10,
   «ciento veinte» 120, «treinta y siete y medio» 37,5), en fracción («½»,
   «un cuarto»), abreviada («x7d», «c/8h») o pegada a un signo («FC120»)— o
-  un lado («derecho», «izq.», «FID», «MII», «bilateral», «OD» en mayúsculas)
+  un lado («derecho», «izq.», «FID», «MII», «bilateral», y el ojo en
+  mayúsculas: «OD», «O.I.», «OS», «AO»)
   que su línea no dice. La línea siguiente respalda solo si el reconocedor
   partió allí la frase (`cutLines`); una frase cita una sola línea, y la
   dicha en varias con otra en medio queda en ámbar para que el médico la
@@ -5671,22 +5672,28 @@ la cantidad a dispensar la escribe siempre el médico._
     semanas); NUNCA entre magnitudes («1 g» no es «una tableta», «5 ml» no
     es «cinco miligramos», «2 semanas» no es «dos días»), y lo que se cuenta
     (tabletas, cápsulas, gotas…) es cada uno su propia magnitud;
-  - con el mismo valor dicho sin unidad, solo si la frase escribe la unidad
-    habitual (mg, ml, kg, una longitud, un tiempo, una cuenta): «500 mg» sobre
-    «de quinientos» sí, «500 g» no (D-325 §5);
-  - como cuenta de lo que se toma («tome una», «dos cada ocho horas», hasta
-    cuatro): vale solo por la misma cuenta, nunca por una masa ni un volumen;
-    y una «una», «uno» o «media» de dosis escrita así en la frase DEBERÁ
-    estar dicha;
+  - dicha sin unidad, leída en la unidad habitual de lo que la frase
+    escribe (mg o ml para una dosis, kg para un peso, cm o m para una talla):
+    «500 mg» o «1 g» sobre «de quinientos» o «de mil» sí, «500 g» no
+    (D-325 §5);
+  - como cuenta de lo que se toma («dele seis», a cualquier tamaño tras
+    «tome» o «dele»; «dos cada ocho horas», hasta cuatro): vale solo por la
+    misma cuenta o una cosa entera (tableta, cápsula, sobre, aplicación),
+    nunca por una masa, un volumen, una cucharada ni unas gotas; «una al
+    día» vale también por «una vez al día»; y una «una», «uno» o «media» de
+    dosis escrita así en la frase DEBERÁ estar dicha;
   - como la dicta quien mide o la escribe el reconocedor: «uno sesenta» y
     «un metro sesenta» (1,60 m), «treinta y seis ocho» (36,8), «150 y 8»
     (158), «setenta kilos con quinientos» (70,5 kg), «ocho y media» (8:30),
-    «ocho de la noche» (20:00, una hora y no un plazo), «ayer» (1 día),
+    «a las ocho» y «ocho de la noche» (8:00 y 20:00: una hora del reloj,
+    nunca un plazo ni una frecuencia), «ayer» (1 día),
     «antier» (2 días); lo unido NO DEBERÁ respaldar sus partes sueltas.
   «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
-  delante de otra cosa son artículos. Un lado negado en su cláusula («no me
-  duele la izquierda sino…», «la izquierda no.») NO DEBERÁ respaldar ese
-  lado. Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+  delante de otra cosa son artículos; «2do», «T4», «B12» son nombres. Un
+  lado negado —con «no» justo detrás («la izquierda no me duele»), o con
+  «no», «sin», «tampoco», «niega»… hasta cuatro palabras antes en su
+  cláusula— NO DEBERÁ respaldar ese lado, salvo a la frase que lo niega
+  también; «derecho» e «izquierdo» dichos respaldan «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
   AS-368 (`date`).
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
   > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las

@@ -165,9 +165,9 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Dolor en rodilla izquierda.', 'Sin dolor en la izquierda, dolor en la derecha.')).toEqual(['izquierda']); // prettier-ignore
     expect(figuresNotSaid('Gotas en ojo derecho.', 'Gotas en los ojos, no en el derecho por ahora.')).toEqual(['derecho']); // prettier-ignore
     expect(figuresNotSaid('Conjuntivitis OD.', 'Tiene el ojo izquierdo rojo.')).toEqual(['OD']); // prettier-ignore
-    // Control: said, they back it.
-    expect(figuresNotSaid('Ojo derecho rojo.', 'El ojo derecho no me deja ver bien.')).toEqual([]); // prettier-ignore
-    expect(figuresNotSaid('Brazo izquierdo sin movilidad.', 'El brazo izquierdo no lo puedo mover.')).toEqual([]); // prettier-ignore
+    // A «no» right after the side denies it, whatever follows: «la izquierda no me duele» (tercera ronda clínica, G2). The prudent side: amber.
+    expect(figuresNotSaid('Ojo derecho rojo.', 'El ojo derecho no me deja ver bien.')).toEqual(['derecho']); // prettier-ignore
+    // Control: said, it backs it.
     expect(figuresNotSaid('Conjuntivitis OD.', 'Tiene el ojo derecho rojo.')).toEqual([]); // prettier-ignore
   });
 
@@ -175,5 +175,52 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('FC120 lpm.', 'Frecuencia cardiaca cien.')).toEqual(['120']); // prettier-ignore
     expect(figuresNotSaid('PA150/90.', 'Presión ciento cuarenta sobre noventa.')).toEqual(['150']); // prettier-ignore
     expect(figuresNotSaid('PA140/90.', 'Presión ciento cuarenta sobre noventa.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (tercera ronda) an hour said is an hour of the clock, never a length or a frequency', () => {
+    expect(figuresNotSaid('Por 8 días.', 'Tómela a las ocho de la noche por dos días.')).toEqual(['8']); // prettier-ignore
+    expect(figuresNotSaid('Losartán 50 mg cada 8 horas.', 'Losartán cincuenta, tómelo a las ocho.')).toEqual(['8']); // prettier-ignore
+    // Control: the hour written as an hour is said.
+    expect(figuresNotSaid('Losartán 50 mg a las 8.', 'Losartán cincuenta, tómelo a las ocho.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Dormir a las 8:00.', 'A las ocho de la noche.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (tercera ronda) a side denied after it or with other words backs no side; one the phrase denies is backed by the same denial', () => {
+    const left = 'Dolor en rodilla izquierda.';
+    expect(figuresNotSaid(left, 'Me duele la derecha, la izquierda no me duele.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid(left, 'La rodilla izquierda no me duele, es la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid(left, 'No es la derecha. Tampoco la izquierda, es el centro.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid(left, 'La izquierda, no; la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en hombro izquierdo.', 'El hombro izquierdo no molesta, el derecho sí.')).toEqual(['izquierdo']); // prettier-ignore
+    // Control: a denial far before it, or the phrase denying the same side.
+    expect(figuresNotSaid(left, 'No sé doctor me duele la rodilla izquierda.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid(left, 'No tiene fiebre y le duele la rodilla izquierda.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Limitación funcional del brazo derecho.', 'No puede mover el brazo derecho.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Niega dolor en MII.', 'No le duele la izquierda.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (tercera ronda) a count taken backs only whole things counted, at any size after «dele»', () => {
+    expect(figuresNotSaid('Paracetamol gotas, 6 ml cada 6 horas.', 'Paracetamol gotas, dele seis cada seis horas.')).toEqual(['6']); // prettier-ignore
+    expect(figuresNotSaid('Ibuprofeno jarabe, 1 cucharada cada 8 horas.', 'Ibuprofeno jarabe, dele una cada ocho horas.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('2 cucharadas.', 'Paracetamol gotas, dele dos.')).toEqual(['2']); // prettier-ignore
+  });
+
+  it('AS-561 (tercera ronda) «los dos» of an hour is no side, and eyes written in other forms are judged', () => {
+    expect(figuresNotSaid('Otalgia bilateral.', 'Le duele el oído derecho desde las dos de la tarde.')).toEqual(['bilateral']); // prettier-ignore
+    expect(figuresNotSaid('Conjuntivitis O.I.', 'Tiene el ojo derecho rojo.')).toEqual(['O.I']); // prettier-ignore
+    expect(figuresNotSaid('Conjuntivitis OS.', 'Tiene el ojo derecho rojo.')).toEqual(['OS']); // prettier-ignore
+  });
+
+  it('AS-561 (tercera ronda) what is said often and is the same: «una al día», «de mil», a height in centimetres, both sides', () => {
+    expect(figuresNotSaid('Losartán 50 mg una vez al día.', 'Losartán cincuenta, una al día.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Gotas 3 veces al día.', 'Gotas, tres al día.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 1 g cada 8 horas.', 'Paracetamol de mil cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Talla 1,65 m.', 'Mide ciento sesenta y cinco.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Otitis bilateral.', 'Le duele el oído derecho y el izquierdo.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Ibuprofeno 400 mg 3 veces al día.', 'Ibuprofeno cuatrocientos tres al día.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('TSH 2,5; T4 libre normal.', 'La TSH salió en dos coma cinco y la tiroxina libre normal.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Fractura del 2do metatarsiano.', 'Se fracturó el segundo metatarsiano.')).toEqual([]); // prettier-ignore
+    // Control: a mass nobody said, still only the usual one.
+    expect(figuresNotSaid('Amoxicilina 500 g.', 'Amoxicilina de quinientos.')).toEqual(['500']); // prettier-ignore
   });
 });

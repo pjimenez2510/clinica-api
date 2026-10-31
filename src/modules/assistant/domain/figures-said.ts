@@ -10,7 +10,8 @@ import { withoutAnyDates } from './date-restore';
  * magnitude («1 g» and «mil miligramos», «7 días» and «una semana»), or the
  * same value with no unit said and the usual unit written («500 mg» and «de
  * quinientos»). Never across magnitudes: «1 g» is no «una tableta» nor a
- * «tome una», «5 ml» no «cinco miligramos», «2 semanas» no «dos días».
+ * «tome una», «5 ml» no «cinco miligramos», «2 semanas» no «dos días», «por
+ * 8 días» no «a las ocho».
  *
  * Known limit: the figures of a line are compared as a set, so two of one
  * unit swapped between them («80 sobre 120» over «ciento veinte sobre
@@ -38,7 +39,7 @@ interface Figure {
 }
 
 // prettier-ignore
-const UNITS: Readonly<Record<string, number>> = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9 };
+const ONES: Readonly<Record<string, number>> = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9 };
 // prettier-ignore
 const TEENS: Readonly<Record<string, number>> = {
   diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19,
@@ -52,12 +53,16 @@ const HUNDREDS: Readonly<Record<string, number>> = {
   quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900,
 };
 
-/** The things a dose is counted in: each its own magnitude. */
-const COUNTED = new Set(['tablet', 'capsule', 'drop', 'spoon', 'teaspoon', 'sachet', 'ampoule', 'application']); // prettier-ignore
+/**
+ * What a count taken with its noun left out («dele una») may stand for: a
+ * whole thing counted. Never a spoon nor drops, which measure a liquid.
+ */
+const WHOLE = new Set(['tablet', 'capsule', 'sachet', 'application']);
 /** «tome una», «dele dos cada…»: a count of what is taken, its noun left out. */
 const PIECES: Unit = { magnitude: 'pieces', factor: 1 };
-/** «a las ocho de la noche», «20:00»: an hour of the clock, no length. */
+/** «a las ocho», «20:00»: an hour of the clock, no length. */
 const CLOCK: Unit = { magnitude: 'clock', factor: 1 };
+const TIMES: Unit = { magnitude: 'times', factor: 1 };
 const DAYS: Unit = { magnitude: 'time', factor: 1 };
 const METRES: Unit = { magnitude: 'length', factor: 100 };
 
@@ -87,22 +92,34 @@ const UNIT_WORDS: readonly [RegExp, Unit][] = [
   [/^(?:sobres?|sachets?)$/, { magnitude: 'sachet', factor: 1 }],
   [/^(?:ampollas?|ampolletas?|viales?)$/, { magnitude: 'ampoule', factor: 1 }],
   [/^(?:supositorios?|ovulos?|parches?|aplicaciones?|aplicacion|inhalaciones?|inhalacion|puffs?|disparos?)$/, { magnitude: 'application', factor: 1 }],
-  [/^(?:vez|veces)$/, { magnitude: 'times', factor: 1 }],
+  [/^(?:vez|veces)$/, TIMES],
 ];
 
 /**
- * A unit written that a figure said bare stands for: the usual one of a
- * dose (mg, ml), a weight (kg), a length, a time or a count. «500 g» over
- * «de quinientos» is not one (D-325 §5).
+ * The base a figure said bare is read in, for a unit written: a dose in mg
+ * or ml, a weight in kg, a height in cm, a time as written. «500 g» over «de
+ * quinientos» is not said; «1 g» over «de mil» is (D-325 §5).
  */
-const usualUnit = (unit: Unit) =>
-  unit.magnitude === 'mass' ? unit.factor === 1e-3 || unit.factor === 1000 : unit.magnitude === 'volume' ? unit.factor === 1 : true; // prettier-ignore
+function bareAs(unit: Unit): number[] {
+  switch (unit.magnitude) {
+    case 'mass':
+      return [unit.factor === 1000 ? 1000 : 1e-3];
+    case 'volume':
+      return [1];
+    case 'length':
+      return [1, unit.factor];
+    default:
+      return [unit.factor];
+  }
+}
 
-/** What follows a count of what is taken: «una cada ocho horas», «dos al día». */
+/** What follows a count taken: «una cada ocho horas», «dos al día». */
 const AFTER_A_DOSE = new Set(['cada', 'al', 'diaria', 'diario', 'diarias', 'diarios', 'en', 'antes', 'despues', 'con', 'sola', 'solas']); // prettier-ignore
-/** What comes before one: «tome una», «dele dos». */
+/** «una al día», «dos diarias»: a count taken that is also how many times. */
+const DAILY = new Set(['al', 'diaria', 'diario', 'diarias', 'diarios']);
+/** What comes before one: «tome una», «dele seis». */
 const TAKE = /^(?:tome|toma|tomar|tomarse|tomese|tomarla|tomarlo|tomarlas|tomarlos|dele|darle|doy)$/; // prettier-ignore
-/** The most of a count taken at once; a bigger bare figure is a strength. */
+/** The most of a count taken without «tome», «dele»; a bigger bare figure is a strength. */
 const MOST_PIECES = 4;
 
 /** Between two figures said as one height: «un metro sesenta», «1 con 60». */
@@ -112,20 +129,32 @@ const JOINING = new Set(['metro', 'metros', 'con']);
 const DAYS_SAID: Readonly<Record<string, number>> = { ayer: 1, anoche: 1, antier: 2, anteayer: 2 }; // prettier-ignore
 
 /** «FC120», «PA150/90»: a figure glued to a vital sign is the sign's. */
-const VITAL_PREFIX = /^(?:pa|ta|fc|fr|t|temp|sat|peso|talla|glucosa|hb)$/;
+const VITAL_PREFIX = /^(?:pa|ta|fc|fr|temp|sat|peso|talla|glucosa|hb)$/;
+/** «2do», «3er», «1°»: an ordinal is a name, no count. */
+const ORDINAL = /^(?:do|da|er|ro|ra|to|ta|vo|va|no|na|mo|ma|°|º)$/;
 
 const SIDES: readonly [string, RegExp][] = [
   ['right', /^(?:derech(?:o|a|os|as|ito|ita)|der|fid|mid|msd|htd|hcd)$/],
   ['left', /^(?:izquierd(?:o|a|os|as|ito|ita)|izq|fii|mii|msi|hti|hci)$/],
   ['both', /^bilateral(?:es|mente)?$/],
 ];
-/** «OD», «OI»: an eye, only as the phrase writes it, in capitals —«oí» is a verb. */
-const EYE = /\bO([DI])\b/g;
+/**
+ * An eye, only as the phrase writes it, in capitals —«oí» is a verb—: «OD»,
+ * «O.D.», «OI», «OS» (left), «AO», «OU» (both).
+ */
+const EYES: readonly [string, RegExp][] = [
+  ['right', /(?<![\p{L}.])O\.?D\.?(?!\p{L})/gu],
+  ['left', /(?<![\p{L}.])O\.?[IS]\.?(?!\p{L})/gu],
+  ['both', /(?<![\p{L}.])(?:AO|OU)(?!\p{L})/gu],
+];
 /** Said only: «ambos oídos», «los dos ojos». */
 const BOTH_SAID = /^(?:ambos|ambas)$/;
-const DENIALS = new Set(['no', 'ni', 'sin']);
+/** What denies a side within a few words before it. */
+const DENIALS = /^(?:no|ni|sin|tampoco|nunca|nada|niega|niego|niegan|ningun|ninguna|ninguno|descart\w*)$/; // prettier-ignore
+/** How far back a denial reaches: «no puede mover el brazo derecho» is a fact of the arm. */
+const DENIAL_REACH = 4;
 /** Where a clause ends, for a denial before a side. */
-const CLAUSE_WORDS = new Set(['sino', 'pero', 'mas', 'aunque']);
+const CLAUSE_WORDS = new Set(['sino', 'pero', 'mas', 'aunque', 'y', 'e']);
 
 const fold = (text: string) =>
   text
@@ -149,29 +178,36 @@ export function figuresNotSaid(phrase: string, said: string): string[] {
   const figures = figuresOf(written, true)
     .filter((figure) => !saidFigures.some((other) => same(figure, other)))
     .map((figure) => figure.raw);
-  const sides = new Set(heard.flatMap((token, at) => sidesSaid(heard, token, at))); // prettier-ignore
+  const affirmed = sidesOf(heard, false);
+  const denied = sidesOf(heard, true);
+  // A side the phrase denies is backed by the same side said, either way.
+  const backs = (side: string, deniedHere: boolean) => affirmed.has(side) || (deniedHere && denied.has(side)); // prettier-ignore
   const unsaidSides = written
-    .filter((token) => sideOf(token).some((side) => !sides.has(side)))
+    .filter((token, at) =>
+      sideOf(token).some(
+        (side) => !backs(side, deniedInItsClause(written, at)),
+      ),
+    ) // prettier-ignore
     .map((token) => token.text);
-  const unsaidEyes = [...phrase.matchAll(EYE)]
-    .filter(([, eye]) => !sides.has(eye === 'D' ? 'right' : 'left'))
-    .map(([eye]) => eye);
+  const unsaidEyes = EYES.flatMap(
+    ([side, pattern]) =>
+    [...phrase.matchAll(pattern)].filter(() => !affirmed.has(side)).map(([eye]) => eye.replace(/\.$/, '')), // prettier-ignore
+  );
   return [...figures, ...unsaidSides, ...unsaidEyes];
 }
 
 /** Whether what the phrase writes is what was said (see the head of the file). */
 function same(written: Figure, said: Figure): boolean {
   const [a, b] = [written.unit, said.unit];
-  if (a === null || b === null) {
-    if (!close(written.value, said.value)) return false;
-    const other = a ?? b;
-    if (other === null || other.magnitude === 'pieces' || other.magnitude === 'clock') return true; // prettier-ignore
-    // A bare figure said stands for the usual unit; one written bare, for any.
-    return a === null || usualUnit(a);
+  if (b === null) {
+    // A bare figure said stands for the usual base of the unit written.
+    if (a === null || a.magnitude === 'pieces' || a.magnitude === 'clock') return close(written.value, said.value); // prettier-ignore
+    return bareAs(a).some((base) => close(written.value * (a.factor / base), said.value)); // prettier-ignore
   }
+  if (a === null) return close(written.value, said.value);
   if (a.magnitude === 'pieces' || b.magnitude === 'pieces') {
     const other = a.magnitude === 'pieces' ? b : a;
-    return (other.magnitude === 'pieces' || COUNTED.has(other.magnitude)) && close(written.value, said.value); // prettier-ignore
+    return (other.magnitude === 'pieces' || WHOLE.has(other.magnitude)) && close(written.value, said.value); // prettier-ignore
   }
   return a.magnitude === b.magnitude && close(written.value * a.factor, said.value * b.factor); // prettier-ignore
 }
@@ -184,12 +220,13 @@ function tokensOf(text: string): Token[] {
   return [...folded.matchAll(/\d+(?:[.,]\d+)*|\p{L}+|[^\s\p{L}\d]/gu)].map(
     ({ 0: token, index: at }): Token => {
       if (/^\d/.test(token)) {
-        // «B12», «COVID-19», «SpO2»: a figure glued to a name is the name's;
-        // a lone «x», «q» or «c» before it is a count («x7d»), and a vital
-        // sign's is the sign's («FC120»).
+        // «B12», «COVID-19», «SpO2», «T4»: a figure glued to a name is the
+        // name's; a lone «x» or «q» before it is a count («x7d»), and a
+        // vital sign's is the sign's («FC120»). «2do» is an ordinal.
         const name = /(\p{L}+)-?$/u.exec(folded.slice(Math.max(0, at - 12), at))?.[1]; // prettier-ignore
-        const glued = name !== undefined && !/^[xqc]$/.test(name) && !VITAL_PREFIX.test(name); // prettier-ignore
-        return { kind: 'digits', text: token, glued };
+        const suffix = /^(\p{L}+|[°º])/u.exec(folded.slice(at + token.length))?.[1]; // prettier-ignore
+        const named = name !== undefined && !/^[xq]$/.test(name) && !VITAL_PREFIX.test(name); // prettier-ignore
+        return { kind: 'digits', text: token, glued: named || ORDINAL.test(suffix ?? '') }; // prettier-ignore
       }
       return /^\p{L}/u.test(token)
         ? { kind: 'word', text: token }
@@ -207,9 +244,15 @@ const unitOf = (word: string | null): Unit | null =>
 /** «y medio», «y media». */
 const half = (word: string | null) => word === 'medio' || word === 'media';
 
-/** «tome una cada ocho horas», «una al día»: a count of what is taken. */
-function asADose(tokens: readonly Token[], from: number, to: number): boolean {
-  return AFTER_A_DOSE.has(wordAt(tokens, to + 1) ?? '') || TAKE.test(wordAt(tokens, from - 1) ?? ''); // prettier-ignore
+/** «a las ocho», «desde las dos», «ocho de la noche», «ocho en punto». */
+function saidAsAnHour(
+  tokens: readonly Token[],
+  from: number,
+  to: number,
+): boolean {
+  const before = wordAt(tokens, from - 1);
+  const after = [wordAt(tokens, to + 1), wordAt(tokens, to + 2), wordAt(tokens, to + 3)]; // prettier-ignore
+  return before === 'las' || before === 'la' || (after[0] === 'de' && after[1] === 'la' && /^(?:manana|tarde|noche)$/.test(after[2] ?? '')) || (after[0] === 'en' && after[1] === 'punto'); // prettier-ignore
 }
 
 /**
@@ -240,10 +283,7 @@ function figuresOf(tokens: readonly Token[], strict: boolean): Figure[] {
       value += 0.5;
       consumed.add(to + 2).add(to + 3);
     }
-    const after = wordAt(tokens, to + 1) === 'de' ? wordAt(tokens, to + 2) : wordAt(tokens, to + 1); // prettier-ignore
-    const written = read.clock ? CLOCK : unitOf(after);
-    const dose = written === null && value <= MOST_PIECES && asADose(tokens, at, to); // prettier-ignore
-    const unit = dose ? PIECES : written;
+    const unit = unitAt(tokens, at, to, value, read.clock);
     // «una vez terminado», «una vez que mejore»: no frequency.
     const once = unit?.magnitude === 'times' && /^(?:que|.+(?:ad|id)[oa]s?)$/.test(wordAt(tokens, to + 2) ?? ''); // prettier-ignore
     if (read.lone && (once || unit === null)) {
@@ -262,6 +302,27 @@ function figuresOf(tokens: readonly Token[], strict: boolean): Figure[] {
     if (days !== undefined) figures.push({ raw: token.text, value: days, unit: DAYS, from: at, to: at }); // prettier-ignore
   });
   return joined(tokens, figures);
+}
+
+/**
+ * The unit of a figure: an hour of the clock; the word after it; or, bare, a
+ * count taken —after «tome», «dele», at any size; before «cada», «al día»,
+ * up to four—.
+ */
+function unitAt(
+  tokens: readonly Token[],
+  from: number,
+  to: number,
+  value: number,
+  clock: boolean,
+): Unit | null {
+  // prettier-ignore
+  if (clock || saidAsAnHour(tokens, from, to)) return CLOCK;
+  const after = wordAt(tokens, to + 1) === 'de' ? wordAt(tokens, to + 2) : wordAt(tokens, to + 1); // prettier-ignore
+  const written = unitOf(after);
+  if (written !== null) return written;
+  if (TAKE.test(wordAt(tokens, from - 1) ?? '')) return PIECES;
+  return value <= MOST_PIECES && AFTER_A_DOSE.has(wordAt(tokens, to + 1) ?? '') ? PIECES : null; // prettier-ignore
 }
 
 interface Read {
@@ -317,7 +378,7 @@ function figureAt(
       to = decimals.to;
     }
   }
-  const alone = to === at && UNITS[first] === 1;
+  const alone = to === at && ONES[first] === 1;
   return read(value, to, { lone: alone && (strict || first !== 'uno'), tail: whole.tail }); // prettier-ignore
 }
 
@@ -341,17 +402,17 @@ function cardinalAt(
   for (let here = at; ; here += 1) {
     const word = wordAt(tokens, here);
     if (word === null) break;
-    const unit = UNITS[word];
+    const one = ONES[word];
     const opens = last === 'none' || last === 'hundred' || last === 'thousand';
     if (word === 'y' && last === 'ten') {
-      const next = UNITS[wordAt(tokens, here + 1) ?? ''];
+      const next = ONES[wordAt(tokens, here + 1) ?? ''];
       if (next === undefined || next === 0) break;
       current += next;
       last = 'small';
       here += 1;
-    } else if (unit !== undefined && opens) {
-      tail = last === 'hundred' || last === 'thousand' ? unit : null;
-      current += unit;
+    } else if (one !== undefined && opens) {
+      tail = last === 'hundred' || last === 'thousand' ? one : null;
+      current += one;
       last = 'small';
     } else if (TEENS[word] !== undefined && opens) {
       current += TEENS[word];
@@ -378,8 +439,8 @@ function cardinalAt(
 
 /**
  * What a figure said may also stand for: «quinientos una tableta» as 500 and
- * one tablet, «cuatrocientos tres veces» as 400 and three times; «ocho de la
- * noche» as 20 on the clock.
+ * one tablet, «cuatrocientos tres veces» or «… tres al día» as 400 and three
+ * times; «una al día» as once a day; «ocho de la noche» as 20 on the clock.
  */
 function alsoSaid(
   tokens: readonly Token[],
@@ -388,11 +449,13 @@ function alsoSaid(
 ): Figure[] {
   // prettier-ignore
   const also: Figure[] = [];
-  const counted = figure.unit !== null && (COUNTED.has(figure.unit.magnitude) || figure.unit.magnitude === 'times'); // prettier-ignore
-  if (read.tail !== null && counted) {
-    also.push({ ...figure, value: figure.value - read.tail, unit: null }, { ...figure, value: read.tail }); // prettier-ignore
+  const next = wordAt(tokens, figure.to + 1);
+  const counted = figure.unit !== null && (WHOLE.has(figure.unit.magnitude) || figure.unit.magnitude === 'times'); // prettier-ignore
+  if (read.tail !== null && (counted || AFTER_A_DOSE.has(next ?? ''))) {
+    also.push({ ...figure, value: figure.value - read.tail, unit: null }, { ...figure, value: read.tail, unit: counted ? figure.unit : PIECES }); // prettier-ignore
   }
-  const evening = wordAt(tokens, figure.to + 1) === 'de' && wordAt(tokens, figure.to + 2) === 'la' && /^(?:tarde|noche)$/.test(wordAt(tokens, figure.to + 3) ?? ''); // prettier-ignore
+  if (DAILY.has(next ?? '') && (figure.unit === PIECES || read.tail !== null)) also.push({ ...figure, value: read.tail ?? figure.value, unit: TIMES }); // prettier-ignore
+  const evening = next === 'de' && wordAt(tokens, figure.to + 2) === 'la' && /^(?:tarde|noche)$/.test(wordAt(tokens, figure.to + 3) ?? ''); // prettier-ignore
   if (evening && figure.value < 12) also.push({ ...figure, value: figure.value + 12, unit: CLOCK }); // prettier-ignore
   return also;
 }
@@ -419,23 +482,38 @@ function joined(
   return [...figures.filter((figure) => !parts.has(figure)), ...out];
 }
 
-type JoinRule = (a: Figure, b: Figure, between: readonly string[]) => { value: number; unit: Unit | null } | null; // prettier-ignore
+type Joined = { value: number; unit: Unit | null } | null;
+type JoinRule = (a: Figure, b: Figure, between: readonly string[]) => Joined;
 
 /** «treinta y seis ocho»: 36.8. */
-const decimalSaid: JoinRule = (a, b, between) =>
-  between.length === 0 && a.unit === null && b.unit === null && a.value >= 10 && a.value < 100 && b.value <= 9 ? { value: a.value + b.value / 10, unit: null } : null; // prettier-ignore
+const decimalSaid: JoinRule = (a, b, between) => {
+  if (between.length > 0 || a.unit !== null || b.unit !== null) return null;
+  if (a.value < 20 || a.value >= 100 || b.value > 9) return null;
+  return { value: a.value + b.value / 10, unit: null };
+};
 
 /** «uno sesenta», «un metro sesenta», «1 con 60»: 1.60 m. */
-const heightSaid: JoinRule = (a, b, between) =>
-  (between.length === 0 || (between.length === 1 && JOINING.has(between[0]!))) && (a.unit === null || a.unit === METRES) && b.unit === null && (a.value === 1 || a.value === 2) && b.value >= 10 && b.value < 100 ? { value: a.value + b.value / 100, unit: METRES } : null; // prettier-ignore
+const heightSaid: JoinRule = (a, b, between) => {
+  const apart = between.length === 0 || (between.length === 1 && JOINING.has(between[0]!)); // prettier-ignore
+  if (!apart || (a.unit !== null && a.unit !== METRES) || b.unit !== null) return null; // prettier-ignore
+  if ((a.value !== 1 && a.value !== 2) || b.value < 10 || b.value >= 100) return null; // prettier-ignore
+  return { value: a.value + b.value / 100, unit: METRES };
+};
 
 /** «150 y 8», as the recogniser writes «ciento cincuenta y ocho»: 158. */
-const recogniserSum: JoinRule = (a, b, between) =>
-  between.length === 1 && between[0] === 'y' && a.unit === null && b.unit === null && a.value >= 100 && a.value % 10 === 0 && b.value >= 1 && b.value <= 9 && /^\d/.test(a.raw) ? { value: a.value + b.value, unit: null } : null; // prettier-ignore
+const recogniserSum: JoinRule = (a, b, between) => {
+  if (between.length !== 1 || between[0] !== 'y' || !/^\d/.test(a.raw)) return null; // prettier-ignore
+  if (a.unit !== null || b.unit !== null) return null;
+  if (a.value < 100 || a.value % 10 !== 0 || b.value < 1 || b.value > 9) return null; // prettier-ignore
+  return { value: a.value + b.value, unit: null };
+};
 
 /** «setenta kilos con quinientos»: 70.5 kg. */
-const massWithCon: JoinRule = (a, b, between) =>
-  between.length === 2 && a.unit?.magnitude === 'mass' && between[1] === 'con' && b.unit === null && b.value >= 100 && b.value < 1000 ? { value: a.value + b.value / 1000, unit: a.unit } : null; // prettier-ignore
+const massWithCon: JoinRule = (a, b, between) => {
+  if (between.length !== 2 || between[1] !== 'con' || a.unit?.magnitude !== 'mass') return null; // prettier-ignore
+  if (b.unit !== null || b.value < 100 || b.value >= 1000) return null;
+  return { value: a.value + b.value / 1000, unit: a.unit };
+};
 
 const JOIN_RULES: readonly JoinRule[] = [decimalSaid, heightSaid, recogniserSum, massWithCon]; // prettier-ignore
 
@@ -446,31 +524,52 @@ function sideOf(token: Token): string[] {
 }
 
 /**
- * The sides said, but not one denied in its clause («no me duele la
- * izquierda sino…», «sin dolor en la izquierda,», «la izquierda no.»);
- * «ambos», «los dos» as both.
+ * The sides said, affirmed or denied in their clause; «ambos», «los dos
+ * oídos» as both, and both when right and left are said.
  */
-function sidesSaid(
-  tokens: readonly Token[],
-  token: Token,
-  at: number,
-): string[] {
-  // prettier-ignore
-  if (token.kind !== 'word') return [];
-  if (deniedInItsClause(tokens, at)) return [];
-  if (BOTH_SAID.test(token.text)) return ['both'];
-  if (token.text === 'dos' && /^(?:los|las)$/.test(wordAt(tokens, at - 1) ?? '')) return ['both']; // prettier-ignore
-  return sideOf(token);
+function sidesOf(tokens: readonly Token[], denied: boolean): Set<string> {
+  const sides = new Set(
+    tokens.flatMap((token, at) => {
+      if (token.kind !== 'word' || deniedInItsClause(tokens, at) !== denied) return []; // prettier-ignore
+      if (BOTH_SAID.test(token.text) || bothOf(tokens, at)) return ['both'];
+      return sideOf(token);
+    }),
+  );
+  if (sides.has('right') && sides.has('left')) sides.add('both');
+  return sides;
 }
 
+/** «los dos oídos», but not «las dos de la tarde» nor «los dos días». */
+function bothOf(tokens: readonly Token[], at: number): boolean {
+  if (wordAt(tokens, at) !== 'dos' || !/^(?:los|las)$/.test(wordAt(tokens, at - 1) ?? '')) return false; // prettier-ignore
+  const next = wordAt(tokens, at + 1);
+  return next !== null && next !== 'de' && unitOf(next) === null && !/^(?:ultim|primer|anterior|pasad|siguient)/.test(next); // prettier-ignore
+}
+
+/**
+ * Whether a side is denied in its clause: a «no» right after it («la
+ * izquierda no me duele», «la izquierda, no»), or a denial a few words
+ * before it in the same clause («no me duele la izquierda», «tampoco la
+ * izquierda»).
+ */
 function deniedInItsClause(tokens: readonly Token[], at: number): boolean {
-  // «la izquierda no.»: a «no» that ends the clause; «no me deja ver» is the verb's.
-  if (wordAt(tokens, at + 1) === 'no' && tokens[at + 2]?.kind !== 'word') return true; // prettier-ignore
-  for (let back = at - 1; back >= 0; back -= 1) {
+  const after = tokens[at + 1]?.text === ',' ? at + 2 : at + 1;
+  if (wordAt(tokens, after) === 'no') return true;
+  for (
+    let back = at - 1, words = 0;
+    back >= 0 && words < DENIAL_REACH;
+    back -= 1
+  ) {
+    // prettier-ignore
     const token = tokens[back]!;
-    if (token.kind === 'mark' && /^[,;.:!?¿¡]$/.test(token.text)) return false;
-    if (token.kind === 'word' && CLAUSE_WORDS.has(token.text)) return false;
-    if (token.kind === 'word' && DENIALS.has(token.text)) return true;
+    if (token.kind === 'mark') {
+      if (/^[,;.:!?¿¡]$/.test(token.text)) return false;
+      continue;
+    }
+    if (token.kind !== 'word') continue;
+    if (CLAUSE_WORDS.has(token.text)) return false;
+    if (DENIALS.test(token.text)) return true;
+    words += 1;
   }
   return false;
 }
