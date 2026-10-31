@@ -5680,20 +5680,27 @@ la cantidad a dispensar la escribe siempre el médico._
     «tome» o «dele»; «dos cada ocho horas», hasta cuatro): vale solo por la
     misma cuenta o una cosa entera (tableta, cápsula, sobre, aplicación),
     nunca por una masa, un volumen, una cucharada ni unas gotas; «una al
-    día» vale también por «una vez al día»; y una «una», «uno» o «media» de
+    día» vale también por «una vez al día» —pero «una vez al día» no vale por
+    «una vez a la semana»: la frecuencia lleva su periodo—; una cifra seguida
+    de otra cosa («tres medicamentos») no respalda ninguna unidad; y una
+    «una», «uno» o «media» de
     dosis escrita así en la frase DEBERÁ estar dicha;
   - como la dicta quien mide o la escribe el reconocedor: «uno sesenta» y
     «un metro sesenta» (1,60 m), «treinta y seis ocho» (36,8), «150 y 8»
     (158), «setenta kilos con quinientos» (70,5 kg), «ocho y media» (8:30),
-    «a las ocho» y «ocho de la noche» (8:00 y 20:00: una hora del reloj,
-    nunca un plazo ni una frecuencia), «ayer» (1 día),
+    «a las ocho» y «ocho de la noche» (8:00 y 20:00: una hora del reloj, que
+    solo respalda una hora; una unidad escrita detrás manda: «las 2
+    tabletas»), «ayer» (1 día),
     «antier» (2 días); lo unido NO DEBERÁ respaldar sus partes sueltas.
   «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
   delante de otra cosa son artículos; «2do», «T4», «B12» son nombres. Un
-  lado negado —con «no» justo detrás («la izquierda no me duele»), o con
-  «no», «sin», «tampoco», «niega»… hasta cuatro palabras antes en su
-  cláusula— NO DEBERÁ respaldar ese lado, salvo a la frase que lo niega
-  también; «derecho» e «izquierdo» dichos respaldan «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+  lado dicho en una cláusula —hasta la puntuación, «sino», «pero», «y»— con
+  una negación o un «está bien» en cualquier sitio («no», «sin»,
+  «tampoco», «niega», «normal»…; también la cláusula «, no» que la sigue)
+  NO DEBERÁ respaldar ningún lado: en la duda, ámbar, también para la frase
+  que niega ese lado. «Ambos» y «los dos» respaldan «bilateral» solo de un
+  par («ambos oídos»), y «derecho» e «izquierdo» dichos con seguridad,
+  también. Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
   AS-368 (`date`).
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
   > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las

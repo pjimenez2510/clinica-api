@@ -192,11 +192,12 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid(left, 'No es la derecha. Tampoco la izquierda, es el centro.')).toEqual(['izquierda']); // prettier-ignore
     expect(figuresNotSaid(left, 'La izquierda, no; la derecha.')).toEqual(['izquierda']); // prettier-ignore
     expect(figuresNotSaid('Dolor en hombro izquierdo.', 'El hombro izquierdo no molesta, el derecho sí.')).toEqual(['izquierdo']); // prettier-ignore
-    // Control: a denial far before it, or the phrase denying the same side.
-    expect(figuresNotSaid(left, 'No sé doctor me duele la rodilla izquierda.')).toEqual([]); // prettier-ignore
+    // Cuarta ronda: any denial in the side's clause leaves it in doubt —the prudent side, amber—, and a side the phrase denies is backed by nothing.
+    expect(figuresNotSaid(left, 'No sé doctor me duele la rodilla izquierda.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Limitación funcional del brazo derecho.', 'No puede mover el brazo derecho.')).toEqual(['derecho']); // prettier-ignore
+    expect(figuresNotSaid('Niega dolor en MII.', 'No le duele la izquierda.')).toEqual(['mii']); // prettier-ignore
+    // Control: the denial in another clause leaves the side said.
     expect(figuresNotSaid(left, 'No tiene fiebre y le duele la rodilla izquierda.')).toEqual([]); // prettier-ignore
-    expect(figuresNotSaid('Limitación funcional del brazo derecho.', 'No puede mover el brazo derecho.')).toEqual([]); // prettier-ignore
-    expect(figuresNotSaid('Niega dolor en MII.', 'No le duele la izquierda.')).toEqual([]); // prettier-ignore
   });
 
   it('AS-561 (tercera ronda) a count taken backs only whole things counted, at any size after «dele»', () => {
@@ -222,5 +223,44 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Fractura del 2do metatarsiano.', 'Se fracturó el segundo metatarsiano.')).toEqual([]); // prettier-ignore
     // Control: a mass nobody said, still only the usual one.
     expect(figuresNotSaid('Amoxicilina 500 g.', 'Amoxicilina de quinientos.')).toEqual(['500']); // prettier-ignore
+  });
+
+  it('AS-561 (cuarta ronda) a side denied anywhere in its clause, or in contrast, backs no side', () => {
+    expect(figuresNotSaid('Dolor en rodilla izquierda.', 'No me duele la rodilla izquierda sino la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en pierna izquierda.', 'Niega dolor en la pierna izquierda, refiere dolor en la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Otalgia izquierda.', 'No tiene dolor en el oído izquierdo, le duele el derecho.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en rodilla izquierda.', 'La izquierda ya no me duele, ahora es la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en la derecha, no en la izquierda.', 'Me duele la izquierda, no la derecha.')).toEqual(['derecha']); // prettier-ignore
+    expect(figuresNotSaid('Otitis bilateral.', 'Le duele el oído derecho; el izquierdo está bien.')).toEqual(['bilateral']); // prettier-ignore
+    expect(figuresNotSaid('Conjuntivitis AO.', 'El ojo derecho rojo, el izquierdo normal.')).toEqual(['AO']); // prettier-ignore
+    expect(figuresNotSaid('Otitis bilateral.', 'Tome ambas tabletas.')).toEqual(['bilateral']); // prettier-ignore
+    // Control: both said of a pair.
+    expect(figuresNotSaid('Otitis bilateral.', 'Le duelen ambos oídos.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (cuarta ronda) an hour backs only an hour, and a unit written wins over «las»', () => {
+    expect(figuresNotSaid('Paracetamol 500 mg c/8 por 3 días.', 'Paracetamol de quinientos a las ocho por tres días.')).toEqual(['8']); // prettier-ignore
+    expect(figuresNotSaid('Losartán 50 mg cada 8.', 'Losartán cincuenta, tómelo a las ocho.')).toEqual(['8']); // prettier-ignore
+    expect(figuresNotSaid('Tomar las 2 tabletas juntas.', 'Tome una tableta a las dos.')).toEqual(['2']); // prettier-ignore
+    expect(figuresNotSaid('Insulina NPH: las 20 UI en la mañana.', 'Insulina NPH diez unidades en la mañana y control a las veinte.')).toEqual(['20']); // prettier-ignore
+  });
+
+  it('AS-561 (cuarta ronda) a frequency carries its period', () => {
+    expect(figuresNotSaid('Vitamina D 50000 UI, 1 cápsula una vez al día.', 'Vitamina D cincuenta mil unidades, una cápsula al mes.')).toEqual(['una']); // prettier-ignore
+    expect(figuresNotSaid('Tomar 2 tabletas 2 veces al día.', 'Tome dos tabletas al acostarse.')).toEqual(['2']); // prettier-ignore
+    expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas una vez al día.', 'Metotrexato dos coma cinco miligramos, tres tabletas una vez a la semana.')).toEqual(['una']); // prettier-ignore
+    expect(figuresNotSaid('Alendronato 70 mg 1 vez al día.', 'Alendronato setenta, una vez por semana.')).toEqual(['1']); // prettier-ignore
+    // Control: the same period said.
+    expect(figuresNotSaid('Metotrexato 2,5 mg, 3 tabletas una vez a la semana.', 'Metotrexato dos coma cinco miligramos, tres tabletas una vez por semana.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (cuarta ronda) a hundred is split only before a thing counted, and absurd units are not read', () => {
+    expect(figuresNotSaid('PA 100/70.', 'Presión ciento ocho sobre setenta.')).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('FC 100 lpm.', 'Frecuencia cardiaca ciento ocho al minuto.')).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Glucosa 100 mg/dl en ayunas.', 'La glucosa ciento cinco en ayunas.')).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Tomar 3 tabletas cada 8 horas.', 'Toma tres medicamentos, una tableta cada ocho horas.')).toEqual(['3']); // prettier-ignore
+    expect(figuresNotSaid('Ceftriaxona 1 kg.', 'Ceftriaxona de uno.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Talla 160 m.', 'Mide ciento sesenta.')).toEqual(['160']); // prettier-ignore
+    expect(figuresNotSaid('Talla 1,6 cm.', 'Mide uno punto seis.')).toEqual(['1,6']); // prettier-ignore
   });
 });
