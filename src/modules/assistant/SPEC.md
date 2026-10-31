@@ -945,6 +945,19 @@ al modelo con la marca rota.
 **Cubre:** AS-558 a AS-560.
 **Solo servidor:** AS-558 a AS-560.
 
+### E42 — Ningún identificador sale, y lo escrito entre «<» y «>» tampoco se pierde _(estudio `ia-lo-que-se-envia.md` §14, obs. 12; 30-10-2026)_
+
+La comprobación final de lo que vuelve del seudonimizador reconoce también
+los teléfonos y las cédulas escritos por grupos, con una sola regla para el
+adaptador y las nueve funciones; lo que un paciente o un médico escribió entre
+«<» y «>» llega al modelo como dato. `planes/fix-ia-identificadores-3010.md`.
+
+**Prueba independiente:** un seudonimizador que devuelve «llamar al (02)
+234-5678» o «CI 17 1234 5678» no deja salir nada; «Sat < 90 … FC > 100» y una
+fecha «05-10-2026» salen; «me duele <mucho>» llega como «me duele ‹mucho›».
+**Cubre:** AS-565, AS-566.
+**Solo servidor:** AS-565, AS-566.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5641,6 +5654,33 @@ la cantidad a dispensar la escribe siempre el médico._
   > `clinica-ai` conserva desde CAI-027 esas cinco marcas cuando van solas en
   > su línea: un dato que escribiera una cerraría su bloque ante el modelo.
 
+### 80. Identificadores y texto entre ángulos (estudio `ia-lo-que-se-envia.md` §14, obs. 12, 30-10-2026)
+
+> Hechos encontrados al leer el código, sin decisión clínica. `clinica-ai`
+> amplía lo que quita en CAI-028; la API no depende de que acierte.
+
+- **AS-565** _(amplía AS-025, AS-030)_ — SI el texto que devuelve el
+  seudonimizador lleva todavía un correo, una cédula o un RUC —seguidos (diez
+  o trece cifras) o por grupos («17 1234 5678», «17-1234567-8»,
+  «1712345678-001»)—, un número de historia (HC y diez cifras) o un teléfono
+  con su prefijo, como se escriba («(02) 234-5678», «099 123 4567»,
+  «+593 99 123 4567», «022345678»), ENTONCES el sistema NO DEBERÁ mandar nada
+  al modelo. La comprobación DEBERÁ ser una sola para el adaptador (AS-030) y
+  para las nueve funciones, y lineal en el largo del texto. Una fecha
+  («05-10-2026», «05.10.2026»), una presión, una dosis o un recuento
+  («250 000», «1 500 000») NO DEBERÁN tomarse por identificador.
+  > Antes la comprobación de las funciones solo veía las cifras seguidas, y la
+  > del adaptador era otra; un teléfono fijo con espacios quedaba a `clinica-ai`.
+- **AS-566** _(amplía AS-560; CAI-027)_ — CUANDO el adaptador mande un texto a
+  `clinica-ai`, todo lo que este tomaría por una etiqueta —«<» seguido de una
+  letra, de «/» y una letra, de «!» o de «?»— que no sea una de las cinco
+  marcas de bloque sola en su línea DEBERÁ ir roto (`‹mucho›`): lo que un
+  paciente o un médico escribió entre «<» y «>» llega al modelo como dato y
+  no desaparece. Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ
+  cambiar.
+  > `clinica-ai` borra toda etiqueta salvo las cinco marcas (CAI-027), y con
+  > ella lo que había dentro, sin rastro.
+
 ---
 
 ## Códigos de error nuevos
@@ -5840,6 +5880,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-532 | Componente en la web (`DiagnosisProposals`/`DiagnosesPanel`/`PrincipalChoiceDialog`): «Aceptar los N» lleva la certeza y el «Principal» marcado de cada fila; sin principal pregunta con el sugerido marcado (la fila marcada, o la primera; también al reabrir), registra el elegido primero como principal y los demás como secundarios con su certeza; «Cancelar» no registra; un principal que llega con la pregunta abierta la cierra sin registrar; con principal no pregunta. Recorrido F-04 que use «Aceptar los N» en Diagnósticos, ajustado |
 | AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
 | AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
+| AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

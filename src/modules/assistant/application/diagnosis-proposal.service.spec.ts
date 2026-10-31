@@ -580,6 +580,20 @@ describe('DiagnosisProposalService', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('AS-565 a cleared text that still carries a telephone in groups fails closed before any model', async () => {
+    const leaky: Pseudonymizer = {
+      pseudonymize: (input) =>
+        Promise.resolve({ cleared: `${input.text} llamar al (02) 234-5678` as PseudonymizedText, replacements: [], dateShiftDays: 0 }), // prettier-ignore
+    };
+    const { client, sent } = model(FARINGITIS);
+    const { service } = build({ llm: client, pseudonymizer: leaky });
+
+    await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(
+      PseudonymizerFailedError,
+    );
+    expect(sent).toHaveLength(0);
+  });
+
   it('AS-039 an attention closed while the model answered keeps nothing', async () => {
     let status: CodingEncounter['status'] = 'OPEN';
     const reader = context({

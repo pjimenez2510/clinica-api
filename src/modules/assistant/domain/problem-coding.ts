@@ -391,22 +391,8 @@ export function locateQuote(
   return null;
 }
 
-/**
- * AS-025 (P4). What a pseudonymizer must never let through, checked again on
- * its answer: an e-mail, a RUC (13 digits), a mobile (09…), a cedula (10
- * digits) or a chart number (HC and ten digits) — the patterns the log uses.
- */
-const IDENTIFIERS = [
-  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/,
-  /\b\d{13}\b/,
-  /\b09\d{8}\b/,
-  /\b\d{10}\b/,
-  /\bHC\d{10}\b/i,
-];
-
-export function carriesAnIdentifier(text: string): boolean {
-  return IDENTIFIERS.some((pattern) => pattern.test(text));
-}
+/** AS-025, AS-565. One check for every function and the adapter. */
+export { carriesAnIdentifier } from './identifiers';
 
 /**
  * AS-558. A problem's name with a date, a month or weekday (also abbreviated),

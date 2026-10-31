@@ -371,6 +371,37 @@ describe('ClinicaAiPseudonymizer, fifth review', () => {
   });
 });
 
+describe('ClinicaAiPseudonymizer, identifiers in groups', () => {
+  it('AS-565 refuses an answer with a telephone or a cedula written in groups', async () => {
+    for (const text of [
+      'Llamar al (02) 234-5678',
+      'Llamar al 099 123 4567',
+      'Llamar al +593 99 123 4567',
+      'Paciente [NOMBRE_1], CI 17 1234 5675',
+      'Factura a 1712345675-001',
+    ]) {
+      const error = await failure(
+        adapter(answering(200, { ...ANSWER, text })).pseudonymize(INPUT),
+      );
+
+      expect((error as PseudonymizerFailedError).outcome).toBe(
+        'invalid-answer',
+      );
+    }
+  });
+
+  it('AS-565 lets a shifted date and grouped counts through', async () => {
+    const text =
+      'Control el 05-10-2026; plaquetas 250 000; carga viral 1 500 000';
+
+    const result = await adapter(
+      answering(200, { ...ANSWER, text }),
+    ).pseudonymize(INPUT);
+
+    expect(result.cleared).toBe(text);
+  });
+});
+
 describe('pseudonymizerFor', () => {
   it('AS-031 without a secret it is the missing one, which refuses before any request', async () => {
     const fetcher = vi.fn();
