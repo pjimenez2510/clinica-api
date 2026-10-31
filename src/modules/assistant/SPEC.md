@@ -5698,19 +5698,24 @@ la cantidad a dispensar la escribe siempre el médico._
   una negación o un «está bien» en cualquier sitio («no», «sin»,
   «tampoco», «niega», «normal»…; también la cláusula «, no» que la sigue)
   NO DEBERÁ respaldar ningún lado: en la duda, ámbar, también para la frase
-  que niega ese lado; tampoco lo respalda si la cláusula siguiente es una
-  negación corta («¿La izquierda? No, doctor»). «Bilateral» y «ambos
-  ojos» escritos DEBERÁN estar dichos así, o con «ambos» o «los dos» de un
-  par: «derecho» e «izquierdo» sueltos no hacen «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
-  AS-368 (`date`). Un periodo escrito («al día», «diaria», «/día»,
-  «semanal», «al mes», «día de por medio») DEBERÁ estar dicho con otras o
+  que niega ese lado; tampoco lo respalda si, pasadas las muletillas
+  («ah», «bueno», «doctor»), la cláusula siguiente es una negación corta o
+  nombra otro lado («¿La izquierda? No, la derecha»), una corrección
+  («perdón», «o sea», «mejor dicho»), ni si se dijo en una pregunta que no
+  responde un «sí». «Bilateral», «ambos ojos», «cada ojo», «MMII» y
+  «bibasal» escritos DEBERÁN estar dichos así, o con «ambos», «los dos» o
+  «cada» de un par: «derecho» e «izquierdo» sueltos no hacen «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+  AS-368 (`date`). Un periodo escrito («al día», «diaria», «/día», «cada
+  noche», «todas las mañanas», «semanal», «al mes», «día de por medio») DEBERÁ estar dicho con otras o
   las mismas palabras: «3 tabletas diarias» sobre «tres a la semana» va en
   ámbar.
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
   > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las
   > cifras de una línea se comparan como conjunto, y dos de la misma unidad
   > intercambiadas («80 sobre 120» por «120 sobre 80») o la dosis del otro
-  > medicamento de la misma línea pasan (D-325 §6).
+  > medicamento de la misma línea pasan (D-325 §6). La barrera lee palabras:
+  > seis rondas de revisión clínica encontraron siempre otra forma de
+  > rodearla, cada vez más rara; lo que queda y si se acepta: D-325 §8.
 - **AS-562** _(amplía AS-457)_ — CUANDO la lectura de la preparación lea un
   dictado de signos (AS-457), las instrucciones que recibe el modelo DEBERÁN
   ser las del dictado —solo habla quien mide; toda línea es suya

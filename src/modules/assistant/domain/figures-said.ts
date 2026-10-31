@@ -73,7 +73,7 @@ const METRES: Unit = { magnitude: 'length', factor: 100 };
 /** «tres medicamentos»: a figure that counts something that is no unit. */
 const NOUN: Unit = { magnitude: 'noun', factor: 1 };
 /** The words after a bare figure that say nothing of what it counts. */
-const FUNCTION_WORDS = new Set('a al cada con de del desde e el en entre es esta hasta la las le lo los me mas menos o para por que se si sobre son su sus te un una uno y ya antes despues diaria diario diarias diarios sola solas punto coma medio media via oral im iv intramuscular intravenoso intravenosa subcutaneo subcutanea sublingual nomas solo ahora generico generica comercial'.split(' ')); // prettier-ignore
+const FUNCTION_WORDS = new Set('a al cada con de del desde e el en entre es esta hasta la las le lo los me mas menos o para por que se si sobre son su sus te un una uno y ya antes despues diaria diario diarias diarios sola solas punto coma medio media via oral im iv intramuscular intravenoso intravenosa subcutaneo subcutanea sublingual nomas solo ahora generico generica comercial todas todos'.split(' ')); // prettier-ignore
 
 /** The units a figure is said in, by the word after it. */
 // prettier-ignore
@@ -125,7 +125,10 @@ const ORDINAL = /^(?:do|da|er|ro|ra|to|ta|vo|va|no|na|mo|ma|°|º)$/;
 const SIDES: readonly [string, RegExp][] = [
   ['right', /^(?:derech(?:o|a|os|as|ito|ita)|der|fid|mid|msd|htd|hcd)$/],
   ['left', /^(?:izquierd(?:o|a|os|as|ito|ita)|izq|fii|mii|msi|hti|hci)$/],
-  ['both', /^bilateral(?:es|mente)?$/],
+  [
+    'both',
+    /^(?:bilateral(?:es|mente)?|mmii|mmss|bi(?:basal|maleolar|palpebral|frontal|parietal|temporal)\w*)$/,
+  ],
 ];
 /**
  * An eye, only as the phrase writes it, in capitals —«oí» is a verb—: «OD»,
@@ -137,11 +140,17 @@ const EYES: readonly [string, RegExp][] = [
   ['both', /(?<![\p{L}.])(?:AO|OU)(?!\p{L})/gu],
 ];
 /** «ambos», «los dos»: both, only of a pair. */
-const PAIRED = /^(?:ojos|oidos|orejas|piernas|brazos|manos|pies|rodillas|hombros|lados|pulmones|rinones|mamas|senos|tobillos|codos|munecas|caderas|amigdalas|hemitorax|miembros|extremidades|parpados|fosas|testiculos|ovarios)$/; // prettier-ignore
+const PAIRED = /^(?:ojos|oidos|orejas|piernas|brazos|manos|pies|rodillas|hombros|lados|pulmones|rinones|mamas|senos|tobillos|codos|munecas|caderas|amigdalas|hemitorax|miembros|extremidades|parpados|fosas|testiculos|ovarios|bases|campos|hemicampos|mmii|mmss)$/; // prettier-ignore
+/** «cada ojo», «cada oído»: both, one by one. */
+const ONE_OF_A_PAIR = /^(?:ojo|oido|oreja|pierna|brazo|mano|pie|rodilla|hombro|lado|pulmon|rinon|mama|seno|tobillo|codo|muneca|cadera|amigdala|parpado|fosa|base|campo|hemicampo)$/; // prettier-ignore
+/** What says nothing between a side and its correction: «ah, no», «bueno, no», «doctor». */
+const FILLERS = /^(?:bueno|ah|eh|este|mmm|ehh|a|ver|doctor|doctora|doctorcito|senor|senora|senorita|pues|pes|ya|si)$/; // prettier-ignore
+/** «perdón, la derecha», «o sea, la derecha»: the clause before is taken back. */
+const CORRECTIONS = /^(?:perdon|digo|mentira|corrijo|o sea|mejor dicho)\b/;
 /** What leaves the sides of its clause in doubt: a denial, or «está bien». */
 const DOUBTING = /^(?:no|ni|sin|tampoco|nunca|nada|niega|niego|niegan|ningun|ninguna|ninguno|jamas|descart\w*|normal|normales|sano|sana|sanos|sanas|negativ[oa]s?|limpi[oa]s?|conservad[oa]s?|ausentes?|quit\w*)$/; // prettier-ignore
 /** Where a clause ends. */
-const CLAUSE_WORDS = new Set(['sino', 'pero', 'mas', 'aunque', 'y', 'e', 'ahora']); // prettier-ignore
+const CLAUSE_WORDS = new Set(['sino', 'pero', 'aunque', 'y', 'e', 'ahora']); // prettier-ignore
 
 const fold = (text: string) =>
   text
@@ -284,7 +293,7 @@ const half = (word: string | null) => word === 'medio' || word === 'media';
 // prettier-ignore
 const PERIODS: readonly [string, RegExp][] = [
   ['alternate', /\b(?:(?:dia|dias) de por medio|(?:al|cada|un) dia (?:por medio|si y (?:otro|un dia) no)|pasando un dia|interdiari[oa]s?)\b/g],
-  ['day', /(?:\b(?:al|por|cada|x|c\/|v\/)\s*|\/\s*)dia\b|\bdiari[oa]s?\b|\bdiariamente\b|\btodos los dias\b/g],
+  ['day', /(?:\b(?:al|por|cada|x|c\/|v\/)\s*|\/\s*)dia\b|\bdiari[oa]s?\b|\bdiariamente\b|\btodos los dias\b|\b(?:cada|todas las|todos los|en las|por las) (?:mananas?|tardes?|noches?)\b/g],
   ['week', /(?:\b(?:a la|por|cada|x|c\/|v\/)\s*|\/\s*)semana\b|\bsemanal(?:es|mente)?\b|\btodas las semanas\b/g],
   ['month', /(?:\b(?:al|por|cada|x|c\/|v\/)\s*|\/\s*)mes\b|\bmensual(?:es|mente)?\b/g],
 ];
@@ -611,27 +620,77 @@ function sideOf(token: Token): string[] {
  * and both when right and left are said.
  */
 function sidesSaid(tokens: readonly Token[]): Set<string> {
-  const clauses: Token[][] = [[]];
+  const clauses: Clause[] = [{ tokens: [], question: false }];
+  let asking = false;
   tokens.forEach((token) => {
+    if (token.text === '¿') asking = true;
     const ends = (token.kind === 'mark' && /^[,;.:!?¿¡]$/.test(token.text)) || (token.kind === 'word' && CLAUSE_WORDS.has(token.text)); // prettier-ignore
-    if (ends) clauses.push([]);
-    else clauses.at(-1)!.push(token);
+    if (!ends) {
+      clauses.at(-1)!.tokens.push(token);
+      clauses.at(-1)!.question ||= asking;
+      return;
+    }
+    if (token.text === '?') {
+      clauses.at(-1)!.question = true;
+      asking = false;
+    }
+    clauses.push({ tokens: [], question: asking });
   });
-  const doubting = (clause: Token[]) => clause.some((token, at) => token.kind === 'word' && (DOUBTING.test(token.text) || (token.text === 'bien' && (at === clause.length - 1 || /^(?:esta|estan|queda|quedo|siente|ve|oye|escucha)$/.test(wordAt(clause, at - 1) ?? ''))))); // prettier-ignore
-  // «la izquierda, no;»: a clause that is only a denial denies the one before.
-  // «¿La izquierda? ¡No!», «…, no doctor», «para nada»: the next clause, short and opening with a denial.
-  const full = clauses.filter((clause) =>
-    clause.some((token) => token.kind === 'word'),
-  );
-  const words = (clause: Token[]) =>
-    clause.filter((token) => token.kind === 'word');
-  const denialAfter = (clause: Token[] | undefined) => clause !== undefined && words(clause).length <= 3 && /^(?:no|ni|nada|para|jamas|nunca|tampoco)$/.test(words(clause)[0]!.text) && !clause.some((token) => sideOf(token).length > 0); // prettier-ignore
+  const full = clauses
+    .map((clause) => ({
+      ...clause,
+      words: clause.tokens
+        .filter((token) => token.kind === 'word')
+        .map((token) => token.text),
+    })) // prettier-ignore
+    .filter((clause) => clause.words.length > 0);
+  // The clause after one, past the fillers: «¿La izquierda? Ah, no, la derecha».
+  const next = (at: number) => full.slice(at + 1).find((clause) => !clause.words.every((word) => FILLERS.test(word))); // prettier-ignore
   const sides = new Set(
     full
-      .filter((clause, at) => !doubting(clause) && !denialAfter(full[at + 1]))
-      .flatMap((clause) => clause.flatMap((token, at) => (bothOf(clause, at) ? ['both'] : sideOf(token)))), // prettier-ignore
+      .filter((clause, at) => {
+        const after = next(at);
+        if (doubting(clause.tokens)) return false;
+        if (after && CORRECTIONS.test(after.words.join(' '))) return false;
+        // A side asked is said only when the answer opens with «sí».
+        if (clause.question) return after?.words[0] === 'si';
+        return !(after && deniesTheOneBefore(clause, after));
+      })
+      .flatMap((clause) => clause.tokens.flatMap((token, at) => (bothOf(clause.tokens, at) ? ['both'] : sideOf(token)))), // prettier-ignore
   );
   return sides;
+}
+
+interface Clause {
+  tokens: Token[];
+  question: boolean;
+}
+
+/** A side in doubt in its own clause: a denial, «está bien», «bien nomás». */
+function doubting(clause: readonly Token[]): boolean {
+  return clause.some((token, at) => {
+    if (token.kind !== 'word') return false;
+    if (DOUBTING.test(token.text)) return true;
+    if (token.text !== 'bien') return false;
+    const [before, after] = [wordAt(clause, at - 1), wordAt(clause, at + 1)];
+    return after === null || /^(?:nomas|tambien|ya)$/.test(after) || /^(?:esta|estan|queda|quedo|siente|ve|oye|escucha)$/.test(before ?? ''); // prettier-ignore
+  });
+}
+
+/**
+ * A short denial right after a side takes it back —«¿La izquierda? No»,
+ * «la izquierda, no señor», «la izquierda... no. La derecha»— but «me duele
+ * el oído derecho, no escucho bien» does not: the denial is of what follows.
+ */
+function deniesTheOneBefore(
+  before: { words: string[] },
+  after: { words: string[]; tokens: Token[] },
+): boolean {
+  // prettier-ignore
+  if (!/^(?:no|ni|nada|para|jamas|nunca|tampoco)$/.test(after.words[0]!)) return false; // prettier-ignore
+  const onlyDenial = after.words.every((word) => /^(?:no|ni|nada|para|jamas|nunca|tampoco)$/.test(word) || FILLERS.test(word)); // prettier-ignore
+  const otherSide = after.tokens.some((token) => sideOf(token).length > 0);
+  return onlyDenial || otherSide || before.words.length <= 3;
 }
 
 /** «ambos oídos», «los dos ojos»: both of a pair. */
@@ -639,5 +698,6 @@ function bothOf(tokens: readonly Token[], at: number): boolean {
   const word = wordAt(tokens, at);
   const pair = PAIRED.test(wordAt(tokens, at + 1) ?? '');
   if (word === 'ambos' || word === 'ambas') return pair;
+  if (word === 'cada') return ONE_OF_A_PAIR.test(wordAt(tokens, at + 1) ?? '');
   return word === 'dos' && /^(?:los|las)$/.test(wordAt(tokens, at - 1) ?? '') && pair; // prettier-ignore
 }
