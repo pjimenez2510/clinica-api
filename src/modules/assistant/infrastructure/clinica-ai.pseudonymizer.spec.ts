@@ -371,6 +371,54 @@ describe('ClinicaAiPseudonymizer, fifth review', () => {
   });
 });
 
+describe('ClinicaAiPseudonymizer, identifiers in groups', () => {
+  it('AS-565 refuses an answer with a telephone or a cedula written in groups', async () => {
+    for (const text of [
+      'Llamar al (02) 234-5678',
+      'Llamar al 099 123 4567',
+      'Llamar al +593 99 123 4567',
+      'Paciente [NOMBRE_1], CI 17 1234 5675',
+      'Factura a 1712345675-001',
+    ]) {
+      const error = await failure(
+        adapter(answering(200, { ...ANSWER, text })).pseudonymize(INPUT),
+      );
+
+      expect((error as PseudonymizerFailedError).outcome).toBe(
+        'invalid-answer',
+      );
+    }
+  });
+
+  it('AS-565 lets a shifted date and grouped counts through', async () => {
+    const text =
+      'Control el 05-10-2026 10:30; FUM 16-02-2027 120 80; plaquetas 250 000; carga viral 1 500 000';
+
+    const result = await adapter(
+      answering(200, { ...ANSWER, text }),
+    ).pseudonymize(INPUT);
+
+    expect(result.cleared).toBe(text);
+  });
+});
+
+describe('ClinicaAiPseudonymizer, what was written between angles', () => {
+  it('AS-566 sends what was between angles opened, a tag of HTML out, and the marks of the blocks as they are', async () => {
+    const fetcher = answering(200, ANSWER);
+
+    await adapter(fetcher).pseudonymize({
+      ...INPUT,
+      text: '<nota>\nsu hija <Karen> dice que Sat < 90, <i>Ana</i>\n</nota>',
+    });
+
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    const sent = JSON.parse(init?.body as string) as { text: string };
+    expect(sent.text).toBe(
+      '<nota>\nsu hija < Karen> dice que Sat < 90,  Ana \n</nota>',
+    );
+  });
+});
+
 describe('pseudonymizerFor', () => {
   it('AS-031 without a secret it is the missing one, which refuses before any request', async () => {
     const fetcher = vi.fn();

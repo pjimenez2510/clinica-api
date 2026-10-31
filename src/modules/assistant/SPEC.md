@@ -958,6 +958,19 @@ cita «amoxicilina de quinientos cada ocho horas por diez días» se propone en
 **Cubre:** AS-561 a AS-564.
 **Solo servidor:** AS-561 a AS-564.
 
+### E42 — Ningún identificador sale, y lo escrito entre «<» y «>» tampoco se pierde _(estudio `ia-lo-que-se-envia.md` §14, obs. 12; 30-10-2026)_
+
+La comprobación final de lo que vuelve del seudonimizador reconoce también
+los teléfonos y las cédulas escritos por grupos, con una sola regla para el
+adaptador y las nueve funciones; lo que un paciente o un médico escribió entre
+«<» y «>» llega al modelo como dato. `planes/fix-ia-identificadores-3010.md`.
+
+**Prueba independiente:** un seudonimizador que devuelve «llamar al (02)
+234-5678» o «CI 17 1234 5675» no deja salir nada; «Sat < 90 … FC > 100» y una
+fecha «05-10-2026 10:30» salen; «me duele <mucho>» llega como «me duele < mucho>».
+**Cubre:** AS-565, AS-566.
+**Solo servidor:** AS-565, AS-566.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5745,6 +5758,43 @@ la cantidad a dispensar la escribe siempre el médico._
   > El modelo de la lectura ya convirtió lo escrito en un código
   > (`knownCodes`); lo escrito no se guarda.
 
+### 80. Identificadores y texto entre ángulos (estudio `ia-lo-que-se-envia.md` §14, obs. 12, 30-10-2026)
+
+> Hechos encontrados al leer el código, sin decisión clínica. `clinica-ai`
+> amplía lo que quita en CAI-028; la API no depende de que acierte.
+
+- **AS-565** _(amplía AS-025, AS-030)_ — SI el texto que devuelve el
+  seudonimizador lleva todavía un correo, una cédula o un RUC —seguidos (diez
+  o trece cifras) o por grupos desde la provincia con un mismo separador
+  («17 1234 5675», «171 234 5675», «17.1234567.5», «17-1234567-5»,
+  «1712345675-001»)—, un número de historia (HC y diez cifras) o un teléfono
+  con su prefijo, como se escriba («(02) 234-5678», «099 123 4567»,
+  «+593 99 123 4567», «593 99 123 4567», «022345678»), también con cifras de
+  otra escritura o espacios no separables, ENTONCES el sistema NO DEBERÁ
+  mandar nada al modelo. La comprobación DEBERÁ ser una sola para el
+  adaptador (AS-030) y para las nueve funciones, y lineal en el largo del
+  texto. Una fecha y lo que la sigue («05-10-2026 10:30», «FUM 15 10 2026 12
+  semanas»), una presión, una dosis o un recuento («250 000», «1 500 000»)
+  NO DEBERÁN tomarse por identificador.
+  > Antes la comprobación de las funciones solo veía las cifras seguidas, era
+  > cuadrática (33 s para 200 000 caracteres) y la del adaptador era otra; un
+  > teléfono fijo con espacios quedaba a `clinica-ai` (que amplía lo suyo en
+  > CAI-028 y CAI-029).
+- **AS-566** _(amplía AS-560; CAI-027)_ — CUANDO el adaptador mande un texto a
+  `clinica-ai`, toda etiqueta de HTML (`<i>`, `</p>`, `<br>`, con atributos o
+  sin ellos) DEBERÁ ir fuera entera, con un espacio en su lugar, y todo otro
+  «<» que `clinica-ai` tomaría por el comienzo de una etiqueta —seguido de una
+  letra de cualquier escritura, de «/» y una letra, de «!» o de «?»— DEBERÁ
+  ir seguido de un espacio, salvo las cinco marcas de bloque solas en su
+  línea: lo que un paciente o un médico escribió entre «<» y «>» llega al
+  modelo con sus palabras y sus signos («me duele < mucho>», «TSH < LIN y T4
+  >LSN»), y un nombre anunciado tras el signo sigue reconociéndose (CAI-029).
+  Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ cambiar.
+  > `clinica-ai` borra toda etiqueta salvo las cinco marcas (CAI-027), y con
+  > ella lo que había dentro, sin rastro. Quitar solo los ángulos convertía
+  > «<P3» en «P3» y pegaba el nombre de una etiqueta a la palabra
+  > («iKaren/i»), que ya nadie reconocía (revisiones de 30-10-2026).
+
 ---
 
 ## Códigos de error nuevos
@@ -5945,6 +5995,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
 | AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
 | AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
+| AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

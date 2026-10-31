@@ -8,6 +8,8 @@ import {
   type Pseudonymizer,
 } from '../application/pseudonymizer.port';
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { markupAsData } from '../domain/data-blocks';
+import { carriesAnIdentifier } from '../domain/identifiers';
 
 /** AS-030. What `clinica-ai` answers (`contracts/openapi.json` there). */
 const answerSchema = z.object({
@@ -67,7 +69,8 @@ export class ClinicaAiPseudonymizer implements Pseudonymizer {
             'content-type': 'application/json',
           },
           body: JSON.stringify({
-            text: input.text,
+            // AS-566. clinica-ai removes a tag with what it holds.
+            text: markupAsData(input.text),
             subject: input.subject,
             names: input.names ?? [],
             places: input.places ?? [],
@@ -161,20 +164,6 @@ function carriesAName(cleared: string, input: PseudonymizeInput): boolean {
     .flatMap((name) => fold(name).split(/[^\p{L}\p{N}]+/u))
     .filter((word) => word.length >= 3 && !CONNECTORS.has(word))
     .some((word) => answer.includes(` ${word} `));
-}
-
-/**
- * AS-030. What no cleared text may still hold, whatever answered on the port:
- * an email, a cédula or a mobile (ten digits), a RUC (thirteen). The numbers of
- * a consultation are shorter. The email is anchored at its start, or a long run
- * of letters was tried from every position: twenty seconds of the event loop
- * for 200 000 characters (fifth review).
- */
-const IDENTIFIER =
-  /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<!\d)(?:\d{13}|\d{10})(?!\d)/u;
-
-function carriesAnIdentifier(cleared: string): boolean {
-  return IDENTIFIER.test(cleared);
 }
 
 function parseJson(body: string): unknown {

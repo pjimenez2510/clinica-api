@@ -46,3 +46,38 @@ export function neutralisedData(text: string): string {
     'secciones',
   );
 }
+
+/** A mark of a block alone on its line, as `clinica-ai` keeps it (CAI-027). */
+const MARK_LINE = new RegExp(String.raw`^([ \t]*<\/?(?:${DATA_BLOCKS.join('|')})>[ \t]*\r?)$`, 'mu'); // prettier-ignore
+/**
+ * A tag of HTML, with or without attributes: taken out whole, a space in its
+ * place. Kept as words it glued its name to the next one: «<i>Karen</i>»
+ * reached the pseudonymizer as «iKaren/i», and nobody took the name out
+ * (security review).
+ */
+const HTML_TAG =
+  /<\/?(?:a|b|i|u|s|p|br|hr|em|strong|span|div|font|small|big|sup|sub|li|ul|ol|h[1-6]|table|thead|tbody|tr|td|th|blockquote|pre|code|center|o:p)(?=[\s/>])[^<>]*>/giu;
+/**
+ * What `clinica-ai` would still take for a tag (`_ANY_TAG`, `_COMMENT`,
+ * `_DECODED_TAG`): any letter, «/» and a letter, «!» or «?» right after «<».
+ */
+const TAG_OPENING = /<(?=\/?\p{L}|[!?])/gu;
+
+/**
+ * AS-566. The text as `clinica-ai` must read it: a tag of HTML out whole, and
+ * a space after every other «<» it would take for a tag, so what follows is
+ * kept with its signs («TSH < LIN y T4 >LSN», «su hija < Karen>»). Taking it
+ * for a tag removed it and its words; taking only the angles out turned
+ * «<P3» into «P3». The marks of the blocks alone on their line stay. Linear:
+ * each attempt ends at the next «<» or «>».
+ */
+export function markupAsData(text: string): string {
+  return text
+    .split(MARK_LINE)
+    .map((piece, index) =>
+      index % 2 === 1
+        ? piece
+        : piece.replace(HTML_TAG, ' ').replace(TAG_OPENING, '< '),
+    )
+    .join('');
+}
