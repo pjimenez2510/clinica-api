@@ -326,12 +326,26 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
 
   it('AS-561 (sexta ronda) a side asked, corrected with a filler, or «bien nomás» backs no side', () => {
     const left = 'Dolor en rodilla izquierda.';
-    for (const said of ['¿Le duele la rodilla izquierda?', '¿Cuál le duele, la derecha o la izquierda?', '¿La izquierda? No la derecha.', '¿La izquierda? Ah, no, la derecha.', 'Me duele la izquierda, bueno, no, la derecha.', 'Me duele la izquierda, perdón, la derecha.', 'Me duele la izquierda, o sea, la derecha.']) { // prettier-ignore
+    for (const said of [
+      '¿Le duele la rodilla izquierda?',
+      '¿Cuál le duele, la derecha o la izquierda?',
+      '¿La izquierda? No la derecha.',
+      '¿La izquierda? Ah, no, la derecha.',
+      'Me duele la izquierda, bueno, no, la derecha.',
+      'Me duele la izquierda, perdón, la derecha.',
+      'Me duele la izquierda, o sea, la derecha.',
+    ]) {
+      // prettier-ignore
       expect(figuresNotSaid(left, said)).toEqual(['izquierda']);
     }
     expect(figuresNotSaid('Otalgia izquierda.', 'El oído izquierdo bien nomás, el derecho me duele.')).toEqual(['izquierda']); // prettier-ignore
     // Control: a denial of something else after the side leaves it said.
-    for (const said of ['Me duele el oído derecho, no escucho bien.', 'Me duele la rodilla derecha, no puedo caminar.', 'Me duele el pie derecho, nada más.']) { // prettier-ignore
+    for (const said of [
+      'Me duele el oído derecho, no escucho bien.',
+      'Me duele la rodilla derecha, no puedo caminar.',
+      'Me duele el pie derecho, nada más.',
+    ]) {
+      // prettier-ignore
       expect(figuresNotSaid('Dolor derecho.', said)).toEqual([]);
     }
   });
