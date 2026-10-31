@@ -25,6 +25,7 @@ import {
   MAPPING_INSTRUCTIONS,
   linesAnswer,
   mappingAnswer,
+  writtenLines,
 } from './prescription-reading.prompts';
 import {
   CODES_INSTRUCTIONS,
@@ -107,5 +108,19 @@ describe('AS-563 the example of each instruction is an answer of its shape', () 
     for (const key of keys) {
       expect(LINES_INSTRUCTIONS.split(`Responde solo con JSON:`)[0]).toContain(`"${key}"`); // prettier-ignore
     }
+  });
+});
+
+describe('AS-564 the choice of the presentation reads the form by its name', () => {
+  it('AS-564 a line goes with the name of the receta list, never its code', () => {
+    const written = writtenLines([
+      { drug: 'amoxicilina', strength: '500 mg', form: 'CAPSULE' },
+      { drug: 'paracetamol', strength: null, form: null },
+    ]);
+
+    expect(written).toContain('Forma: «Cápsula»');
+    expect(written).not.toContain('CAPSULE');
+    expect(written).toContain('Forma: «no se escribió»');
+    expect(MAPPING_INSTRUCTIONS).toMatch(/forma.*de la lista de formas de la receta/); // prettier-ignore
   });
 });

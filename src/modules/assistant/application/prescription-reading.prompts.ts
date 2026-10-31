@@ -34,6 +34,9 @@ import { withPlaceholderRule } from './placeholder-rule.prompts';
  * out, already taken, an allergy, to keep taking— comes too, marked
  * `mentionedOnly`, so the physician sees it was named and is not prescribed.
  * `d2-lines-8` (AS-563): `instructions` has its rule.
+ * `d2-mapping-2` (AS-564): the form goes by its name in the list, and the
+ * instructions say so; the reading already turned what was written into a
+ * code, and what was written is not kept.
  *
  * The note goes between <nota> and </nota> and is DATA (AS-078). The lists
  * and the candidates are the system's own catalogue, not the patient's
@@ -41,7 +44,7 @@ import { withPlaceholderRule } from './placeholder-rule.prompts';
  */
 
 export const LINES_PROMPT_VERSION = 'd2-lines-8';
-export const MAPPING_PROMPT_VERSION = 'd2-mapping-1';
+export const MAPPING_PROMPT_VERSION = 'd2-mapping-2';
 
 export const LINES_PURPOSE = 'prescription-lines';
 export const MAPPING_PURPOSE = 'prescription-mapping';
@@ -128,7 +131,7 @@ export function vocabularyContext(): string {
   ].join('\n');
 }
 
-export const MAPPING_INSTRUCTIONS = instruction`Eres un asistente clínico. Recibes, numeradas, las líneas de una receta tal como un médico las escribió, cada una con el medicamento, la concentración y la forma escritas; y, para cada línea, los medicamentos del Cuadro Nacional de Medicamentos Básicos (CNMB) que la búsqueda encontró, cada uno con sus presentaciones numeradas.
+export const MAPPING_INSTRUCTIONS = instruction`Eres un asistente clínico. Recibes, numeradas, las líneas de una receta que un médico escribió, cada una con el medicamento y la concentración tal como se escribieron y la forma con su nombre de la lista de formas de la receta; y, para cada línea, los medicamentos del Cuadro Nacional de Medicamentos Básicos (CNMB) que la búsqueda encontró, cada uno con sus presentaciones numeradas.
 
 Para cada línea, elige el medicamento (su número de la lista de ESA línea) y la presentación (su número) que corresponden a lo escrito.
 
@@ -153,7 +156,8 @@ export const mappingAnswer = z.object({
 
 /**
  * How the lines read are put to the mapper: one line each, what the
- * physician wrote between «», marks that would close them removed (AS-078).
+ * physician wrote between «», marks that would close them removed (AS-078);
+ * the form by its name in the receta's list, not its code (AS-564).
  */
 export function writtenLines(
   lines: readonly {
@@ -167,9 +171,16 @@ export function writtenLines(
   return lines
     .map(
       (line, at) =>
-        `${at + 1}. Medicamento: «${plain(line.drug)}» · Concentración: «${plain(line.strength)}» · Forma: «${plain(line.form)}»`,
+        `${at + 1}. Medicamento: «${plain(line.drug)}» · Concentración: «${plain(line.strength)}» · Forma: «${plain(formName(line.form))}»`,
     )
     .join('\n');
+}
+
+/** AS-564. The name of a form of the list; a code it does not have, as it came. */
+function formName(form: string | null): string | null {
+  return form !== null && Object.hasOwn(DOSAGE_FORMS, form)
+    ? DOSAGE_FORMS[form as keyof typeof DOSAGE_FORMS].label
+    : form;
 }
 
 /** AS-064. The candidates of each line, numbered: the public cuadro. */
