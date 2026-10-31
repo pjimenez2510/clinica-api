@@ -153,6 +153,31 @@ describe('AS-457 la barrera en modo dictado', () => {
   });
 });
 
+describe('AS-562 en un dictado toda línea es de quien mide', () => {
+  it('AS-562 una medida dictada en una línea que el modelo dio al paciente se propone', () => {
+    const proposal = read(SAID, VALUES, true, ['L1', 'L2']);
+    expect(proposal.values.systolicBp?.value).toBe(120);
+    expect(proposal.values.heartRate?.value).toBe(72);
+    expect(proposal.speakers).toEqual(['nursing', 'nursing']);
+  });
+
+  it('AS-562 (revisión clínica M4) una estimación que el modelo dio al paciente no entra como medida', () => {
+    const said = 'Pesa como setenta kilos.';
+    const values = [{ field: 'weightKg', line: 'L1', quote: 'como setenta kilos', said: 70 }]; // prettier-ignore
+    expect(read(said, values, true, ['L1']).values.weightKg).toBeUndefined();
+    // Control: la misma, dicha por quien mide, sí; y sin estimar, aunque el modelo la dé al paciente.
+    expect(read(said, values, true).values.weightKg?.value).toBe(70);
+    expect(read('Pesa setenta kilos.', [{ field: 'weightKg', line: 'L1', quote: 'setenta kilos', said: 70 }], true, ['L1']).values.weightKg?.value).toBe(70); // prettier-ignore
+  });
+
+  it('AS-562 control: en una conversación lo que dice el paciente sigue fuera', () => {
+    const said = 'La presión está en ciento veinte sobre ochenta.';
+    const values = [{ field: 'systolicBp', line: 'L1', quote: 'presión está en ciento veinte', said: 120 }]; // prettier-ignore
+    expect(read(said, values, false).values.systolicBp?.value).toBe(120);
+    expect(read(said, values, false, ['L1']).values.systolicBp).toBeUndefined(); // prettier-ignore
+  });
+});
+
 describe('AS-514 lo que el modelo copia de otro momento o lugar no se propone', () => {
   it('AS-514 «Temperatura en la casa treinta y nueve» copiada como 39 deja la casilla vacía', () => {
     const proposal = read(

@@ -195,6 +195,14 @@ const ANY_DATE = new RegExp(
   'gi',
 );
 
+/**
+ * AS-561. The text without any date `datesNotSaid` judges, so its figures are
+ * judged once, there.
+ */
+export function withoutAnyDates(text: string): string {
+  return text.replace(ANY_DATE, ' ');
+}
+
 /** A date as a comparable token: folded, «del» as «de», no leading zeros, one separator. */
 function normalised(date: string): string {
   return fold(date)
