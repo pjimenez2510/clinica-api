@@ -811,7 +811,7 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
   const serviceWith = (reader: CodingContextReader, llm: LlmClient, summary: HistorySummary | null = null) =>
     new DiagnosisProposalService(reader, hypoCatalogue, new NamesPseudonymizer(), llm, suggestions().service, audit, () => new Date(), false, charts(summary)); // prettier-ignore
 
-  it("AS-474 the reading of the problems gets the earlier diagnoses after the note, within the requester's sites; the coder does not", async () => {
+  it('AS-474 the reading of the problems gets the earlier diagnoses after the note; the coder does not', async () => {
     const { client, sent } = model({
       problems: [{ problem: 'HIPOTIROIDISMO, NO ESPECIFICADO', quote: 'Control de la tiroides' }], // prettier-ignore
       codes: { 'HIPOTIROIDISMO, NO ESPECIFICADO': ['E07.9'] },
@@ -837,13 +837,44 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
     expect(read.problems[0]!.candidates.map(({ code }) => code)).toEqual(['E03.9', 'E07.9']); // prettier-ignore
   });
 
-  it("AS-474 AS-475 outside the requester's sites, or without history, the text sent is the note alone and the order the model's", async () => {
+  it("AS-567 the earlier diagnoses are read at the attention's site only, whatever sites the requester reads", async () => {
     const { client, sent } = model({
       problems: [{ problem: 'HIPOTIROIDISMO, NO ESPECIFICADO', quote: 'Control de la tiroides' }], // prettier-ignore
       codes: { 'HIPOTIROIDISMO, NO ESPECIFICADO': ['E07.9'] },
     });
+    const asked: unknown[] = [];
+    const elsewhere = context({
+      consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'motivoConsulta', label: 'Motivo', text: 'Control de la tiroides.' }] }), // prettier-ignore
+      patientHistory: (_patient, _except, sites, _limit, options) => {
+        // The screen's overview keeps the requester's reach (AS-027).
+        if (options?.definitiveOnly) asked.push(sites);
+        // Control positivo: the other site's diagnosis is there to be sent.
+        return Promise.resolve(
+          sites === 'all' || sites.includes('site-2')
+            ? [{ code: 'E07.9', times: 1, lastUsedOn: '2026-07-01' }]
+            : [],
+        ); // fecha-fija: dato del doble, no se compara con el reloj // prettier-ignore
+      },
+    });
 
-    const read = await serviceWith(controlNote, client).read('enc-1', requester({ readSites: ['site-2'], writeSites: 'all' })); // prettier-ignore
+    await serviceWith(elsewhere, client).read('enc-1', requester({ readSites: ['site-1', 'site-2'] })); // prettier-ignore
+    await serviceWith(elsewhere, client).read('enc-1', requester({ readSites: 'all' })); // prettier-ignore
+
+    expect(asked).toEqual([['site-1'], ['site-1']]);
+    expect(sent.filter((each) => each.purpose === PROBLEMS_PURPOSE).map(({ prompt }) => prompt)).toEqual(['<nota>\n## Motivo\nControl de la tiroides.\n</nota>', '<nota>\n## Motivo\nControl de la tiroides.\n</nota>']); // prettier-ignore
+  });
+
+  it("AS-474 AS-475 AS-567 without history at the attention's site, the text sent is the note alone and the order the model's", async () => {
+    const { client, sent } = model({
+      problems: [{ problem: 'HIPOTIROIDISMO, NO ESPECIFICADO', quote: 'Control de la tiroides' }], // prettier-ignore
+      codes: { 'HIPOTIROIDISMO, NO ESPECIFICADO': ['E07.9'] },
+    });
+    const empty = context({
+      consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'motivoConsulta', label: 'Motivo', text: 'Control de la tiroides.' }] }), // prettier-ignore
+      patientHistory: () => Promise.resolve([]),
+    });
+
+    const read = await serviceWith(empty, client).read('enc-1', requester({ readSites: ['site-1'] })); // prettier-ignore
 
     expect(sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!.prompt).toBe('<nota>\n## Motivo\nControl de la tiroides.\n</nota>'); // prettier-ignore
     expect(read.problems[0]!.candidates.map(({ code }) => code)).toEqual(['E07.9']); // prettier-ignore
@@ -965,7 +996,7 @@ describe('DiagnosisProposalService — a follow-up with more detail (AS-474, rev
     const read = await service.read('enc-1', requester());
 
     expect(read.problems[0]!.candidates.map(({ code }) => code)).toEqual(['E11.1', 'E11.9']); // prettier-ignore
-    expect(asked[0]).toEqual(['pat-1', 'enc-1', 'all', 5, { definitiveOnly: true }]); // prettier-ignore
+    expect(asked[0]).toEqual(['pat-1', 'enc-1', ['site-1'], 5, { definitiveOnly: true }]); // prettier-ignore
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/solo si la nota no dice más/);
   });
 });
