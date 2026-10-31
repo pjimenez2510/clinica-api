@@ -229,12 +229,13 @@ export class DiagnosisProposalService {
     const note = await this.context.consultationNote(encounter.id);
     if (!note || note.sections.length === 0)
       throw new AssistantNoteEmptyError();
-    // AS-474. The earlier diagnoses go after the note, marked as the chart's,
-    // within the sites the requester reads (the reach of the history, AS-027).
+    // AS-474, AS-567. The earlier diagnoses go after the note, marked as the
+    // chart's, read at the attention's site only, as the draft reads them:
+    // what leaves for a provider is not the requester's whole reach.
     // AS-545. The history summary of the draft, with its switch: read at the
     // attention's site, whatever the requester reads.
     const [earlier, summary] = await Promise.all([
-      earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, requester.readSites), // prettier-ignore
+      earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, [encounter.siteId]), // prettier-ignore
       this.charts.summary(encounter),
     ]);
     const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier, summary });

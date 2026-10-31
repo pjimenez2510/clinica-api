@@ -18,9 +18,11 @@ const phraseSchema = z.object({
   /** AS-480. Heard in Signos (the preparation's listening), with no minute of the conversation. */
   heardIn: z.enum(['preparation']).nullable(),
   /**
-   * AS-499. Why the phrase is amber: `not-said` (no line backs it),
+   * AS-499. Why the phrase is amber: `not-said` (no line backs it, or its
+   * line does not say more than one of a figure, a side and a period),
    * `impression`, `chart-only` (only the chart says it), `date` (a date nobody
-   * said), `signos` (heard in Signos outside the reason); null when said.
+   * said), `signos` (heard in Signos outside the reason); AS-568: `figure`,
+   * `side` or `period` (its line does not say that one thing); null when said.
    */
   doubt: z.enum(DRAFT_DOUBTS).nullable(),
 });
