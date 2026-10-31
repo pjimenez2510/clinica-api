@@ -315,13 +315,15 @@ export function readDraft(input: {
         // AS-561. The cited line, and the next one only when the recogniser
         // cut the sentence there, back the phrase as written.
         const cut = cutLines(line, input.markers);
-        if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber('date'); // prettier-ignore
+        // AS-561. A figure or a side its line does not say is nobody's;
+        // AS-568, said as what it is when it is one thing alone: with a date
+        // or another thing unsaid it is «Nadie lo dijo» (revisión clínica
+        // I-1, I-2; D-328).
+        const unsaid = unsaidKinds(text, cut);
+        if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber(unsaid.length > 0 ? 'not-said' : 'date'); // prettier-ignore
         if (impressionNotSaid(text, cut)) return amber('impression');
         // AS-472. What only the chart says is «Nadie lo dijo», whole.
         if (chartNotSaid(text, cut, facts)) return amber('chart-only');
-        // AS-561. A figure or a side its line does not say is nobody's;
-        // AS-568, said as what it is when it is one kind alone.
-        const unsaid = unsaidKinds(text, cut);
         if (unsaid.length === 1) return amber(unsaid[0]!);
         if (unsaid.length > 1) return amber('not-said');
         return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore

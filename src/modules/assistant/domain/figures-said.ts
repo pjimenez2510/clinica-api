@@ -68,6 +68,8 @@ const TIMES: Unit = { magnitude: 'times', factor: 1 };
 const TIMES_A_DAY: Unit = { magnitude: 'times/day', factor: 1 };
 const TIMES_A_WEEK: Unit = { magnitude: 'times/week', factor: 1 };
 const TIMES_A_MONTH: Unit = { magnitude: 'times/month', factor: 1 };
+/** AS-568. A count read with its period: a frequency. */
+const PER_PERIOD: readonly (Unit | null)[] = [TIMES_A_DAY, TIMES_A_WEEK, TIMES_A_MONTH]; // prettier-ignore
 const DAYS: Unit = { magnitude: 'time', factor: 1 };
 const METRES: Unit = { magnitude: 'length', factor: 100 };
 /** «tres medicamentos»: a figure that counts something that is no unit. */
@@ -168,24 +170,37 @@ export type UnsaidKind = 'figure' | 'side' | 'period';
 /**
  * AS-561. The figures and sides of a phrase that its line —and the next, if
  * the recogniser cut the sentence— does not say; as the phrase writes them.
- * The dates are judged by `datesNotSaid` and left out here.
+ * The dates are judged by `datesNotSaid` and left out here. The draft asks
+ * `unsaidKinds`; this one names what was caught, for its tests.
  */
 export function figuresNotSaid(phrase: string, said: string): string[] {
   const unsaid = unsaidOf(phrase, said);
-  return [...unsaid.figure, ...unsaid.side, ...unsaid.period];
+  return [...unsaid.figure.map(({ raw }) => raw), ...unsaid.side, ...unsaid.period]; // prettier-ignore
 }
 
 /**
- * AS-568. The kinds of what a phrase writes that its line does not say: a
- * figure (with its unit), a side (an eye too) or a period; none if it is all
- * said.
+ * AS-568. What a phrase writes that its line does not say, one kind per
+ * thing: each figure (with its unit), each side (an eye too) and each
+ * period; none if it is all said. The draft names the kind only when it is
+ * one thing alone (revisión clínica I-1, D-328).
  */
 export function unsaidKinds(phrase: string, said: string): UnsaidKind[] {
   const unsaid = unsaidOf(phrase, said);
-  return (['figure', 'side', 'period'] as const).filter((kind) => unsaid[kind].length > 0); // prettier-ignore
+  // Revisión de código: «una vez a la semana» over «una vez al día» is one
+  // frequency changed, not a count and a period: a count per period goes
+  // with the period it was read with.
+  const figures = unsaid.period.length > 0 ? unsaid.figure.filter(({ unit }) => !PER_PERIOD.includes(unit)) : unsaid.figure; // prettier-ignore
+  return [
+    ...figures.map(() => 'figure' as const),
+    ...unsaid.side.map(() => 'side' as const),
+    ...unsaid.period.map(() => 'period' as const),
+  ];
 }
 
-function unsaidOf(phrase: string, said: string): Record<UnsaidKind, string[]> {
+function unsaidOf(
+  phrase: string,
+  said: string,
+): { figure: Figure[]; side: string[]; period: string[] } {
   const written = tokensOf(withoutAnyDates(phrase));
   const heard = tokensOf(said);
   // A bare figure said is a weight in kg only in a phrase about a weight.
@@ -194,8 +209,7 @@ function unsaidOf(phrase: string, said: string): Record<UnsaidKind, string[]> {
   const figures = figuresOf(written, true)
     .filter(
       (figure) => !saidFigures.some((other) => same(figure, other, weighed)),
-    ) // prettier-ignore
-    .map((figure) => figure.raw);
+    ); // prettier-ignore
   const sides = sidesSaid(heard);
   const unsaidSides = written
     .filter((token, at) =>

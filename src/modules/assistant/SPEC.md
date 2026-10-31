@@ -983,7 +983,8 @@ lado o un periodo que su línea no dice lo dice así, no «Nadie lo dijo».
 una atención de la primera: lo enviado lleva el diagnóstico de esa sede y no
 el de la otra. «Amoxicilina 500 mg por 7 días» sobre «por diez días» se ve
 en ámbar con «Esa cifra nadie la dijo»; «dolor en rodilla derecha» sobre
-«me duele la rodilla», con «Ese lado nadie lo dijo».
+«me duele la rodilla», con «Ese lado nadie lo dijo»; «Amoxicilina 250 mg
+cada 12 horas por 7 días» sobre la misma línea, con «Nadie lo dijo».
 **Cubre:** AS-567, AS-568.
 **Solo servidor:** AS-567.
 
@@ -5823,8 +5824,11 @@ la cantidad a dispensar la escribe siempre el médico._
   en ámbar porque escribe lo que su línea no dice (AS-561), su motivo
   (`doubt`) DEBERÁ ser `figure` si solo es una cifra (con su unidad),
   `side` si solo es un lado (también un ojo) y `period` si solo es un
-  periodo («al día», «semanal»); SI escribe más de una de esas cosas,
-  ENTONCES DEBERÁ ser `not-said`. La pantalla DEBERÁ mostrar «Esa cifra
+  periodo («al día», «semanal»; una frecuencia cambiada —«una vez a la
+  semana» por «una vez al día»— es un periodo, no una cifra y un periodo);
+  SI escribe más de una cosa así —dos cifras, una cifra y un lado— o una
+  fecha que nadie dijo (`date`) con cualquiera de ellas, ENTONCES DEBERÁ ser
+  `not-said` (revisión clínica I-1, I-2; D-328). La pantalla DEBERÁ mostrar «Esa cifra
   nadie la dijo», «Ese lado nadie lo dijo» y «Esa frecuencia nadie la
   dijo», y «Nadie lo dijo» solo para `not-said`.
   > Antes toda frase así decía «Nadie lo dijo», aunque su línea existía y
