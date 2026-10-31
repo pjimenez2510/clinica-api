@@ -46,3 +46,33 @@ export function neutralisedData(text: string): string {
     'secciones',
   );
 }
+
+/** A mark of a block alone on its line, as `clinica-ai` keeps it (CAI-027). */
+const MARK_LINE = new RegExp(String.raw`^([ \t]*<\/?(?:${DATA_BLOCKS.join('|')})>[ \t]*\r?)$`, 'mu'); // prettier-ignore
+/**
+ * What `clinica-ai` takes for a tag (`_ANY_TAG`, `_COMMENT`): a letter, «/»
+ * and a letter, «!» or «?» right after «<». Each attempt ends at the next
+ * «<» or «>»: linear.
+ */
+const TAG = /<((?:\/?[A-Za-z]|[!?])[^<>]*)>/gu;
+const TAG_OPENING = /<(?=\/?[A-Za-z]|[!?])/gu;
+
+/**
+ * AS-566. The text with only the angles of what `clinica-ai` would take for
+ * a tag taken out, and what was inside kept as written: it removes the tag
+ * and its words. Breaking it (`‹Karen›`) kept them, but a sign between «hija»
+ * and the name hid the relative from the pseudonymizer. An opening left
+ * without its «>», or one that taking the inner angles out made, gets a
+ * space, so nothing of it is a tag any more. The marks of the blocks alone
+ * on their line stay.
+ */
+export function markupAsData(text: string): string {
+  return text
+    .split(MARK_LINE)
+    .map((piece, index) =>
+      index % 2 === 1
+        ? piece
+        : piece.replace(TAG, '$1').replace(TAG_OPENING, '< '),
+    )
+    .join('');
+}

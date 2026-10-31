@@ -6,7 +6,11 @@ import {
   EMPTY_CHART,
   type ChartFact,
 } from '../domain/chart-context';
-import { brokenDataMarks, DATA_BLOCKS } from '../domain/data-blocks';
+import {
+  brokenDataMarks,
+  DATA_BLOCKS,
+  markupAsData,
+} from '../domain/data-blocks';
 import { conversationOf, preparationOf } from '../domain/note-draft';
 import { noteBlock, questionsConversation } from '../domain/note-questions';
 
@@ -82,5 +86,48 @@ describe('AS-560 no datum writes the mark of a block', () => {
     ]);
 
     expect(text).toContain('[L1] 1½ tableta, 10 µg, 1.8 m² ‹nota›');
+  });
+});
+
+describe('AS-566 what was written between angles reaches the model as data', () => {
+  it.each([
+    ['me duele <mucho> la cabeza', 'me duele mucho la cabeza'],
+    ['su hija <Karen> vino', 'su hija Karen vino'],
+    ['<b>negrita</b> y </div>', 'bnegrita/b y /div'],
+    ['<!-- nota --> sigue', '!-- nota -- sigue'],
+    // Taking the inner angles out leaves a new tag: its «<» is opened too.
+    ['<<urgente>>', '< urgente>'],
+    ['dolor <fuerte y sin cierre', 'dolor < fuerte y sin cierre'],
+    ['<a<b> c>', '< ab c>'],
+    ['<varias\nlíneas>', 'varias\nlíneas'],
+  ])('%j keeps its words', (sent, kept) => {
+    expect(markupAsData(sent)).toBe(kept);
+  });
+
+  it.each([
+    'Sat < 90 y FC > 100',
+    'dolor desde hace <3 días, glucosa >200',
+    'TA 120/80 «normal» ‹nota›',
+  ])('leaves a comparison as written: %j', (text) => {
+    expect(markupAsData(text)).toBe(text);
+  });
+
+  it('keeps the marks of the blocks alone on their line, and breaks none of their data', () => {
+    const text =
+      '<nota>\nme duele <mucho>\n</nota>\n\n<ficha>\n[F1] Alergias: ninguna\n</ficha>';
+
+    expect(markupAsData(text)).toBe(
+      '<nota>\nme duele mucho\n</nota>\n\n<ficha>\n[F1] Alergias: ninguna\n</ficha>',
+    );
+  });
+
+  it('runs in linear time over a long text full of open angles', () => {
+    for (const text of ['<a'.repeat(100_000), '<a '.repeat(70_000) + '>']) {
+      const started = performance.now();
+
+      markupAsData(text);
+
+      expect(performance.now() - started).toBeLessThan(500);
+    }
   });
 });

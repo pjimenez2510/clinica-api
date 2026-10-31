@@ -954,7 +954,7 @@ adaptador y las nueve funciones; lo que un paciente o un médico escribió entre
 
 **Prueba independiente:** un seudonimizador que devuelve «llamar al (02)
 234-5678» o «CI 17 1234 5678» no deja salir nada; «Sat < 90 … FC > 100» y una
-fecha «05-10-2026» salen; «me duele <mucho>» llega como «me duele ‹mucho›».
+fecha «05-10-2026» salen; «me duele <mucho>» llega como «me duele mucho».
 **Cubre:** AS-565, AS-566.
 **Solo servidor:** AS-565, AS-566.
 
@@ -5672,14 +5672,18 @@ la cantidad a dispensar la escribe siempre el médico._
   > Antes la comprobación de las funciones solo veía las cifras seguidas, y la
   > del adaptador era otra; un teléfono fijo con espacios quedaba a `clinica-ai`.
 - **AS-566** _(amplía AS-560; CAI-027)_ — CUANDO el adaptador mande un texto a
-  `clinica-ai`, todo lo que este tomaría por una etiqueta —«<» seguido de una
-  letra, de «/» y una letra, de «!» o de «?»— que no sea una de las cinco
-  marcas de bloque sola en su línea DEBERÁ ir roto (`‹mucho›`): lo que un
-  paciente o un médico escribió entre «<» y «>» llega al modelo como dato y
-  no desaparece. Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ
+  `clinica-ai`, de todo lo que este tomaría por una etiqueta —«<» seguido de una
+  letra, de «/» y una letra, de «!» o de «?», hasta el «>»— que no sea una de
+  las cinco marcas de bloque sola en su línea DEBERÁN quitarse solo los dos
+  ángulos, y lo de dentro DEBERÁ llegar tal cual: «me duele <mucho>» llega como
+  «me duele mucho», y «su hija <Karen>» como «su hija Karen», que el
+  seudonimizador reconoce. Un «<» así sin su «>» DEBERÁ ir seguido de un
+  espacio. Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ
   cambiar.
   > `clinica-ai` borra toda etiqueta salvo las cinco marcas (CAI-027), y con
-  > ella lo que había dentro, sin rastro.
+  > ella lo que había dentro, sin rastro. Romperla en `‹Karen›` la conservaba,
+  > pero el signo entre «hija» y el nombre apaga la regla del familiar
+  > anunciado: el nombre llegaba al modelo.
 
 ---
 

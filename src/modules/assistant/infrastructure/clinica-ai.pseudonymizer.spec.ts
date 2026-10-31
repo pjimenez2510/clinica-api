@@ -402,6 +402,21 @@ describe('ClinicaAiPseudonymizer, identifiers in groups', () => {
   });
 });
 
+describe('ClinicaAiPseudonymizer, what was written between angles', () => {
+  it('AS-566 sends what was between angles without them, and the marks of the blocks as they are', async () => {
+    const fetcher = answering(200, ANSWER);
+
+    await adapter(fetcher).pseudonymize({
+      ...INPUT,
+      text: '<nota>\nsu hija <Karen> dice que Sat < 90\n</nota>',
+    });
+
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    const sent = JSON.parse(init?.body as string) as { text: string };
+    expect(sent.text).toBe('<nota>\nsu hija Karen dice que Sat < 90\n</nota>');
+  });
+});
+
 describe('pseudonymizerFor', () => {
   it('AS-031 without a secret it is the missing one, which refuses before any request', async () => {
     const fetcher = vi.fn();

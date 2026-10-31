@@ -8,6 +8,7 @@ import {
   type Pseudonymizer,
 } from '../application/pseudonymizer.port';
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { markupAsData } from '../domain/data-blocks';
 import { carriesAnIdentifier } from '../domain/identifiers';
 
 /** AS-030. What `clinica-ai` answers (`contracts/openapi.json` there). */
@@ -68,7 +69,8 @@ export class ClinicaAiPseudonymizer implements Pseudonymizer {
             'content-type': 'application/json',
           },
           body: JSON.stringify({
-            text: input.text,
+            // AS-566. clinica-ai removes a tag with what it holds.
+            text: markupAsData(input.text),
             subject: input.subject,
             names: input.names ?? [],
             places: input.places ?? [],
