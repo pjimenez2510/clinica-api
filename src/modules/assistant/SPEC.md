@@ -971,6 +971,22 @@ fecha «05-10-2026 10:30» salen; «me duele <mucho>» llega como «me duele < m
 **Cubre:** AS-565, AS-566.
 **Solo servidor:** AS-565, AS-566.
 
+### E43 — El CIE-10 solo con la sede de la atención, y el ámbar de una cifra dice por qué _(estudio `ia-lo-que-se-envia.md` §14, obs. 11; 30-10-2026)_
+
+La lectura de los problemas manda los diagnósticos anteriores de la sede de
+la atención, como el borrador y las preguntas, y no los de todas las sedes
+que lee quien la pide; y una frase del borrador en ámbar por una cifra, un
+lado o un periodo que su línea no dice lo dice así, no «Nadie lo dijo».
+`planes/fix-ia-minimizar-y-motivo-3010.md`.
+
+**Prueba independiente:** un médico que lee dos sedes pide los problemas de
+una atención de la primera: lo enviado lleva el diagnóstico de esa sede y no
+el de la otra. «Amoxicilina 500 mg por 7 días» sobre «por diez días» se ve
+en ámbar con «Esa cifra nadie la dijo»; «dolor en rodilla derecha» sobre
+«me duele la rodilla», con «Ese lado nadie lo dijo».
+**Cubre:** AS-567, AS-568.
+**Solo servidor:** AS-567.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5795,6 +5811,25 @@ la cantidad a dispensar la escribe siempre el médico._
   > «<P3» en «P3» y pegaba el nombre de una etiqueta a la palabra
   > («iKaren/i»), que ya nadie reconocía (revisiones de 30-10-2026).
 
+- **AS-567** _(enmienda AS-474; estudio §14, obs. 11)_ — Los diagnósticos
+  anteriores que recibe la lectura de los problemas (AS-474) DEBERÁN ser
+  solo los de la sede de la atención (EN-121), como en el borrador y las
+  preguntas (AS-470), cualesquiera que sean las sedes que lee quien la pide.
+  Lo que la pantalla muestra con el alcance de quien lee (AS-027) no cambia.
+  > Antes la lectura mandaba al proveedor los diagnósticos de todas las sedes
+  > que lee el médico: más de lo necesario para nombrar los problemas de
+  > esta atención (minimización de datos).
+- **AS-568** _(amplía AS-499 y AS-561)_ — CUANDO una frase del borrador vaya
+  en ámbar porque escribe lo que su línea no dice (AS-561), su motivo
+  (`doubt`) DEBERÁ ser `figure` si solo es una cifra (con su unidad),
+  `side` si solo es un lado (también un ojo) y `period` si solo es un
+  periodo («al día», «semanal»); SI escribe más de una de esas cosas,
+  ENTONCES DEBERÁ ser `not-said`. La pantalla DEBERÁ mostrar «Esa cifra
+  nadie la dijo», «Ese lado nadie lo dijo» y «Esa frecuencia nadie la
+  dijo», y «Nadie lo dijo» solo para `not-said`.
+  > Antes toda frase así decía «Nadie lo dijo», aunque su línea existía y
+  > solo cambiaba una cifra: el médico no sabía qué revisar.
+
 ---
 
 ## Códigos de error nuevos
@@ -5996,6 +6031,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
 | AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 | AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
+| AS-567, AS-568 | Unitarias: la lectura de problemas pide los diagnósticos anteriores con la sede de la atención y no con las de quien lee (falla antes); la barrera del borrador con una cifra, un lado, un periodo y dos a la vez, cada uno con su motivo. En la web, el motivo de cada uno. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 
