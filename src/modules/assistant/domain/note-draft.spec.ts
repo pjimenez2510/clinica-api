@@ -517,7 +517,7 @@ describe('readDraft — a phrase said over several lines (AS-561, revisión)', (
     expect(phrase(AMOXICILLIN, 'L1')).toMatchObject({
       unsaid: true,
       doubt: 'not-said',
-    }); // several figures (D-328) // prettier-ignore
+    }); // several figures (D-328)
     // Several markers are no citation: the line backing a figure is the one it cites (revisión, segunda ronda G-A).
     expect(phrase(AMOXICILLIN, 'L1, L3')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
     // Control: what L1 says alone is said.
@@ -529,7 +529,7 @@ describe('readDraft — a phrase said over several lines (AS-561, revisión)', (
     expect(phrase('Amoxicilina por 3 días cada 6 horas.', 'L4')).toMatchObject({
       unsaid: true,
       doubt: 'not-said',
-    }); // two figures (D-328) // prettier-ignore
+    }); // two figures (D-328)
     // Control: L3 runs into L4, which says the seven days.
     expect(phrase('Una cápsula cada 8 horas por 7 días.', 'L3')).toMatchObject({ unsaid: false }); // prettier-ignore
   });
