@@ -17,6 +17,7 @@ import {
   patientInstructionsAnswer,
 } from './patient-instructions.prompts';
 import {
+  DICTATION_INSTRUCTIONS,
   PREPARATION_INSTRUCTIONS,
   preparationAnswer,
 } from './preparation-reading.prompts';
@@ -45,6 +46,7 @@ const READINGS: Record<string, [string, z.ZodType]> = {
   exams: [EXAMS_INSTRUCTIONS, examsAnswer],
   chart: [CHART_INSTRUCTIONS, chartAnswer],
   preparation: [PREPARATION_INSTRUCTIONS, preparationAnswer],
+  dictation: [DICTATION_INSTRUCTIONS, preparationAnswer],
   vitals: [CONSULTATION_VITALS_INSTRUCTIONS, consultationVitalsAnswer],
   sheet: [PATIENT_INSTRUCTIONS_INSTRUCTIONS, patientInstructionsAnswer],
 };

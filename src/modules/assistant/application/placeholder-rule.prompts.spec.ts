@@ -10,7 +10,10 @@ import {
   PLACEHOLDER_KINDS,
   PLACEHOLDER_RULE,
 } from './placeholder-rule.prompts';
-import { PREPARATION_INSTRUCTIONS } from './preparation-reading.prompts';
+import {
+  DICTATION_INSTRUCTIONS,
+  PREPARATION_INSTRUCTIONS,
+} from './preparation-reading.prompts';
 import { LINES_INSTRUCTIONS } from './prescription-reading.prompts';
 import { PROBLEMS_INSTRUCTIONS } from './problem-coding.prompts';
 
@@ -22,6 +25,7 @@ const READINGS = {
   exams: EXAMS_INSTRUCTIONS,
   chart: CHART_INSTRUCTIONS,
   preparation: PREPARATION_INSTRUCTIONS,
+  dictation: DICTATION_INSTRUCTIONS,
   vitals: CONSULTATION_VITALS_INSTRUCTIONS,
   sheet: PATIENT_INSTRUCTIONS_INSTRUCTIONS,
 };

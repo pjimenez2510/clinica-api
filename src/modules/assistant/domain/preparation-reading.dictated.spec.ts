@@ -153,6 +153,22 @@ describe('AS-457 la barrera en modo dictado', () => {
   });
 });
 
+describe('AS-562 en un dictado toda línea es de quien mide', () => {
+  it('AS-562 una medida dictada en una línea que el modelo dio al paciente se propone', () => {
+    const proposal = read(SAID, VALUES, true, ['L1', 'L2']);
+    expect(proposal.values.systolicBp?.value).toBe(120);
+    expect(proposal.values.heartRate?.value).toBe(72);
+    expect(proposal.speakers).toEqual(['nursing', 'nursing']);
+  });
+
+  it('AS-562 control: en una conversación lo que dice el paciente sigue fuera', () => {
+    const said = 'La presión está en ciento veinte sobre ochenta.';
+    const values = [{ field: 'systolicBp', line: 'L1', quote: 'presión está en ciento veinte', said: 120 }]; // prettier-ignore
+    expect(read(said, values, false).values.systolicBp?.value).toBe(120);
+    expect(read(said, values, false, ['L1']).values.systolicBp).toBeUndefined(); // prettier-ignore
+  });
+});
+
 describe('AS-514 lo que el modelo copia de otro momento o lugar no se propone', () => {
   it('AS-514 «Temperatura en la casa treinta y nueve» copiada como 39 deja la casilla vacía', () => {
     const proposal = read(

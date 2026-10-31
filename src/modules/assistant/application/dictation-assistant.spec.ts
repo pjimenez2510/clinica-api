@@ -13,6 +13,12 @@ import { mergeDictation } from '../domain/dictation-merge';
 import { DictationAssistant } from './dictation-assistant';
 import type { DictationAssistant as Reader } from './dictation-assistant';
 import type { LlmClient } from './llm-client.port';
+import {
+  DICTATION_INSTRUCTIONS,
+  DICTATION_PROMPT_VERSION,
+  PREPARATION_INSTRUCTIONS,
+  PREPARATION_PROMPT_VERSION,
+} from './preparation-reading.prompts';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import { VitalsDictationService } from './vitals-dictation.service';
 
@@ -76,6 +82,18 @@ function dictation(reader: Reader) {
   );
 }
 
+describe('AS-562 la instrucción del dictado', () => {
+  it('AS-562 dice que solo habla quien mide y no pide descartar lo que dice el paciente; la de la preparación no cambia', () => {
+    expect(DICTATION_PROMPT_VERSION).not.toBe(PREPARATION_PROMPT_VERSION);
+    expect(DICTATION_INSTRUCTIONS).toMatch(/solo habla quien/);
+    expect(DICTATION_INSTRUCTIONS).toMatch(/"nursing"/);
+    expect(DICTATION_INSTRUCTIONS).not.toMatch(/"patient"|el paciente \(responde|No des las que dice el paciente/); // prettier-ignore
+    // Control: the conversation's still tells the patient apart.
+    expect(PREPARATION_INSTRUCTIONS).toMatch(/No des las que dice el paciente/);
+    expect(PREPARATION_INSTRUCTIONS).toMatch(/"patient" si es el paciente/);
+  });
+});
+
 describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
   it('AS-457 el asistente lee primero, y las reglas completan el signo que él no dio', async () => {
     const { reader, audit, generate } = assistant({});
@@ -89,6 +107,10 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     );
 
     expect(generate).toHaveBeenCalledTimes(1);
+    // AS-562. A dictation goes with its own instructions and version.
+    const request = generate.mock.calls[0]![0] as { system: string; promptVersion: string }; // prettier-ignore
+    expect(request.system).toBe(DICTATION_INSTRUCTIONS);
+    expect(request.promptVersion).toBe(DICTATION_PROMPT_VERSION);
     // The pulse the model left out comes from the rules.
     expect(read.signs).toEqual({ systolicBp: 120, diastolicBp: 80, heartRate: 72 }); // prettier-ignore
     expect(read.unclear).toEqual([]);

@@ -264,7 +264,9 @@ export function readPreparationAnswer(input: {
   const speakerOf = new Map(
     answer.lines.map((each) => [each.line.trim().replace(/^\[|\]$/g, '').toUpperCase(), each.speaker]), // prettier-ignore
   );
-  const speakers = lines.map((_, at) => speakerOf.get(`L${at + 1}`) ?? 'other');
+  // AS-562. A dictation has one voice, whoever measures: the model saying
+  // «patient» of one of its lines leaves nothing out.
+  const speakers = lines.map((_, at): Speaker => dictated === true ? 'nursing' : (speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
   // A dictation has one voice; in a conversation, one the model could not
