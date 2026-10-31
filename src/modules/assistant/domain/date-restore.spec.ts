@@ -20,7 +20,13 @@ describe('unshiftDates (AS-091)', () => {
     ['27-mar-2026', 12, '15-mar-2026'],
     ['FUM: 27/03', 12, 'FUM: 15/03'],
     ['05/01/2026', -20, '25/01/2026'],
-    ['FUM 2/4', 12, 'FUM 21/03'],
+    ['FUM 02/04', 12, 'FUM 21/03'],
+    // AS-558. A month and year comes back to a month whose 15th, moved on, is the month read
+    // (the 15th moved back is not always one: 15 Dec − 45 days is in October).
+    ['FUM: 12/2026', 45, 'FUM: 11/2026'], // fecha-fija: texto que el seudonimizador desplaza
+    ['diciembre de 2026', 45, 'noviembre de 2026'], // fecha-fija: texto que el seudonimizador desplaza
+    ['noviembre de 2026', 20, 'octubre de 2026'], // fecha-fija: texto que el seudonimizador desplaza
+    ['enero de 2027', 80, 'octubre de 2026'], // fecha-fija: texto que el seudonimizador desplaza
     ['el 7 de enero del 2026', 18, 'el 20 de diciembre del 2025'],
   ])('moves «%s» back by %d days', (moved, shift, real) => {
     expect(unshiftDates(moved, shift)).toBe(real);
@@ -29,6 +35,24 @@ describe('unshiftDates (AS-091)', () => {
   it('leaves alone what is not a date: a pressure, a dose and an impossible day', () => {
     const text = 'TA 130/80, losartán 50 mg, 31/02/2026';
     expect(unshiftDates(text, 12)).toBe(text);
+  });
+
+  // AS-558. What `clinica-ai` never moves is never moved back (`privacy/dates.py`,
+  // third to fifth review): a range, a scale, a score or a count after the date
+  // word, and a day and month not written with two digits each.
+  it.each([
+    'Alta en 2-3 días',
+    'Alta: TA 13/8',
+    'Ingresó con dolor 8/10',
+    'Ingreso con dolor 10/10',
+    'Nació con APGAR 8-9',
+    'Al alta: 1-2 tabletas',
+    'Alta con control en 1-2 semanas',
+    'Alta: 10-12 días de reposo',
+    'Ingresó: Killip 2/4',
+    'FUM 2/4',
+  ])('AS-558 leaves «%s» as written', (text) => {
+    expect(unshiftDates(text, 40)).toBe(text);
   });
 
   it('with no shift returns the text as it was', () => {

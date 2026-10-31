@@ -54,16 +54,27 @@ const MONTH_YEAR_IN_WORDS = new RegExp(
   String.raw`(?<!\d de )\b(${MONTH_NAME})( del? )(\d{4})\b`,
   'gi',
 );
-/** The words the service takes as announcing a date (`_DATE_WORD`), in short. */
-const DATE_WORD = String.raw`\b(?:FUM|FUR|FPP|FN|nacimiento|naci[oó]|ingres[oó]|egres[oó]|alta)\b[^\d\n]{0,20}?`;
+/**
+ * AS-558. Where `clinica-ai` takes a day and month, or a month and year, as a
+ * date (`privacy/dates.py`, third to fifth review), and nowhere else: after a
+ * word that announces it, with nothing between but a sign or what ends in
+ * «el», «del», «día», «fue»…; never after what says the numbers are a range, a
+ * scale or a score; never before a unit or a count. It writes both parts with
+ * two digits, so only those are moved back: «Alta en 2-3 días», «Alta: TA
+ * 13/8» or «Ingresó con dolor 10/10» were never moved.
+ */
+const UNIT = String.raw`(?:\s*(?:(?:mg|mcg|µg|ug|ml|cc|g|kg|ui|u\.i\.?|unidades|meq|mmol|gotas|gts|tab|tabletas?|comprimidos?|c[aá]psulas?|puffs?|inh|sc|im|iv|vo|sl)\b|%))`; // prettier-ignore
+const NOT_A_DATE_BETWEEN = String.raw`\b(?:con|por|hace|cada|apgar|eva|dolor|escala|fuerza|glasgow|puntos?|puntaje|score|ta|pa|killip|tanner|mallampati|daniels|nyha|ramsay|aldrete|silverman|lovett|tolera|bishop)\b`; // prettier-ignore
+const DATE_WORD = String.raw`\b(?:FUM|FUR|FPP|FN|F\.\s?N\.|F\.\s?Nac\.|nacimiento|naci[oó]|nacid[oa]|ingres[oó]|egres[oó]|alta)(?![\wáéíóúñ])(?:\s*[:=~()-]?\s*|(?:(?!${NOT_A_DATE_BETWEEN})[^\d\n]){0,20}?(?:\b(?:el|del|d[ií]a|aprox\.?|aproximada|probable|fue)\s+|[:=~()-]\s*))`; // prettier-ignore
+const A_COUNT_AFTER = String.raw`(?!\s*(?:de\s+(?:las?\s+|los\s+)?)?(?:d[ií]as?|semanas?|horas?|meses|a[nñ]os?|episodios?|deposiciones|veces|dosis|puntos?|gestas?|cm|mm)\b)`; // prettier-ignore
 /** «FUM: 15/03», a day and month a date word announces. */
 const DAY_MONTH_SAID = new RegExp(
-  String.raw`(${DATE_WORD})(\d{1,2})([/-])(\d{1,2})${ALONE_AFTER}`,
+  String.raw`(${DATE_WORD})(\d{2})([/-])(\d{2})${ALONE_AFTER}(?!${UNIT})${A_COUNT_AFTER}`,
   'gi',
 );
 /** «FUM: 10/2026», a month and year a date word announces (moved from the 15th). */
 const MONTH_YEAR_SAID = new RegExp(
-  String.raw`(${DATE_WORD})(\d{1,2})/(\d{4})${ALONE_AFTER}`,
+  String.raw`(${DATE_WORD})(\d{2})/(\d{4})${ALONE_AFTER}(?!${UNIT})`,
   'gi',
 );
 
@@ -98,13 +109,13 @@ export function unshiftDates(text: string, shiftDays: number): string {
       }) ?? whole;
     })
     .replace(MONTH_YEAR_IN_WORDS, (whole, name: string, of: string, year: string) =>
-      format(moved(+year, monthOf(name), 15, back), (real) => {
+      format(monthMovedBack(+year, monthOf(name), shiftDays), (real) => {
         const out = `${MONTHS[real.getUTCMonth()]}${of}${real.getUTCFullYear()}`;
         return whole === whole.toUpperCase() ? out.toUpperCase() : out;
       }) ?? whole,
     ) // prettier-ignore
     .replace(MONTH_YEAR_SAID, (whole, anchor: string, month: string, year: string) =>
-      format(moved(+year, +month, 15, back), (date) =>
+      format(monthMovedBack(+year, +month, shiftDays), (date) =>
         `${anchor}${pad(date.getUTCMonth() + 1)}/${date.getUTCFullYear()}`,
       ) ?? whole,
     ) // prettier-ignore
@@ -113,6 +124,57 @@ export function unshiftDates(text: string, shiftDays: number): string {
         `${anchor}${pad(date.getUTCDate())}${sep}${pad(date.getUTCMonth() + 1)}`,
       ) ?? whole,
     ); // prettier-ignore
+}
+
+/** AS-558. A month abbreviated as a note writes it: «nov», «sept.», «set». */
+const MONTH_SHORT = String.raw`(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)`;
+const MONTH_ANY = String.raw`(?:${MONTH_NAME}|${MONTH_SHORT}\.?)(?![\wáéíóúñ])`;
+const WEEKDAY = String.raw`(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)`;
+/**
+ * AS-558. A day of a month, as a physician or the pseudonymizer writes it:
+ * day, month and year in figures (either order, full stops too), or a month
+ * in words or abbreviated beside its day or year. Never a bare «N/N» or
+ * «N-N»: that is a range or a scale as often as a day.
+ */
+const FULL_DATE_FORMS = [
+  String.raw`${ALONE_BEFORE}\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})${ALONE_AFTER}`,
+  String.raw`${ALONE_BEFORE}\d{4}[/.-]\d{1,2}[/.-]\d{1,2}${ALONE_AFTER}`,
+  String.raw`${ALONE_BEFORE}\d{1,2}[/.-]${MONTH_SHORT}[/.-](?:\d{4}|\d{2})${ALONE_AFTER}`,
+  String.raw`\b\d{1,2}(?:\s+de)?\s+${MONTH_ANY}(?:\s+(?:del?\s+)?\d{4}\b)?`,
+  String.raw`\b${MONTH_ANY}\s+\d{1,2}\b(?:,?\s+\d{4}\b)?`,
+  String.raw`\b${MONTH_NAME}\s+del?\s+\d{4}\b`,
+];
+const FULL_DATE = new RegExp(FULL_DATE_FORMS.join('|'), 'giu');
+/**
+ * AS-558. And, for the receta, a bare day where the words around say it is
+ * one: «hasta el 5», «hasta el día 5», «desde el lunes 5», «del 1/11 al 5/11».
+ */
+const WRITTEN_DATE = new RegExp(
+  [
+    ...FULL_DATE_FORMS,
+    String.raw`\b(?:hasta|desde|al|del)\s+(?:el\s+)?(?:d[ií]a\s+)?(?:${WEEKDAY}\s+)?\d{1,2}[/-]\d{1,2}${ALONE_AFTER}`,
+    String.raw`\b(?:hasta|desde)\s+(?:el\s+(?:d[ií]a\s+)?(?:${WEEKDAY}\s+)?|(?:el\s+)?(?:d[ií]a|${WEEKDAY})\s+)\d{1,2}${ALONE_AFTER}`,
+  ].join('|'),
+  'giu',
+);
+
+/**
+ * AS-558. The text without the dates a physician writes, so their figures
+ * back nothing: «hasta el 5/11/2026» is not a course of 5 or 11 days. A bare
+ * «N/N» elsewhere stays: it is a dose as often as a day.
+ */
+export function withoutWrittenDates(text: string): string {
+  return text.replace(WRITTEN_DATE, ' ');
+}
+
+/** AS-558. The days of a month the text writes (`FULL_DATE`), as written. */
+export function fullDatesIn(text: string): string[] {
+  return [...text.matchAll(FULL_DATE)].map((match) => match[0]);
+}
+
+/** AS-558. The text without the days of a month it writes. */
+export function withoutFullDates(text: string): string {
+  return text.replace(FULL_DATE, ' ');
 }
 
 /**
@@ -184,6 +246,26 @@ function moved(year: number, month: number, day: number, offset: number): Date |
   date.setUTCDate(date.getUTCDate() + offset);
   return date;
 } // prettier-ignore
+
+/**
+ * AS-558. The month whose 15th, moved `shift` days on, falls in the month
+ * read: the service moves a month and year from the 15th, so the 15th moved
+ * back can land a month off when the shift ends on the 30th or 31st.
+ */
+function monthMovedBack(
+  year: number,
+  month: number,
+  shift: number,
+): Date | null {
+  const back = moved(year, month, 15, -shift);
+  if (back === null) return null;
+  for (const step of [0, 1, -1]) {
+    const candidate = new Date(Date.UTC(back.getUTCFullYear(), back.getUTCMonth() + step, 15)); // prettier-ignore
+    const forward = moved(candidate.getUTCFullYear(), candidate.getUTCMonth() + 1, 15, shift); // prettier-ignore
+    if (forward?.getUTCFullYear() === year && forward.getUTCMonth() === month - 1) return candidate; // prettier-ignore
+  }
+  return back;
+}
 
 function format(date: Date | null, write: (date: Date) => string): string | null {
   return date === null ? null : write(date);

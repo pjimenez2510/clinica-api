@@ -75,7 +75,7 @@ import {
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-  restorePlaceholders,
+  restoreOriginal,
 } from './pseudonymizer.port';
 import {
   type SuggestionRequester,
@@ -249,7 +249,7 @@ export class OrderProposalService {
       cleared: cleared.cleared,
       sections,
       transcript: spoken,
-      restore: (part) => restorePlaceholders(part, cleared.replacements),
+      restore: (part) => restoreOriginal(part, cleared),
     });
 
     // AS-492. What is sure, what is in ámbar and what is not asked for.

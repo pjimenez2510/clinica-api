@@ -1,3 +1,4 @@
+import { neutralisedData } from './data-blocks';
 import { conversationOf, lineOf, type TranscriptLine } from './note-draft';
 import { spokenIn } from './order-reading';
 import type { SuggestionStatus } from './suggestion';
@@ -248,7 +249,7 @@ export interface WrittenSection {
  */
 export function questionsConversation(lines: readonly TranscriptLine[]) {
   return conversationOf(
-    lines.map((line) => ({ ...line, text: withoutMarks(line.text) })),
+    lines.map((line) => ({ ...line, text: neutralisedData(line.text) })),
   );
 }
 
@@ -259,7 +260,7 @@ export function questionsConversation(lines: readonly TranscriptLine[]) {
  */
 export function noteBlock(sections: readonly WrittenSection[]): string {
   const flat = (text: string) =>
-    withoutMarks(text)
+    neutralisedData(text)
       .replace(/[\r\n]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -284,23 +285,6 @@ export function noteDigestInput(
     promptVersion,
     ...sections.map((section) => `${section.key}\u0000${section.text.trim()}`),
   ].join('\u0001');
-}
-
-/**
- * AS-124. The marks of the data broken where the text says them, also with an
- * accent or in full width: the data cannot close its own block (AS-095).
- */
-function withoutMarks(text: string): string {
-  // AS-473. The chart's block too: it goes after the note.
-  const mark = /<\s*(\/?)\s*(nota|conversaci[oó]n|ficha)\s*>/giu;
-  // Invisible format characters first: «</no\u200Bta>» is a mark too
-  // (security review of 12-10-2026).
-  const visible = text.replace(/\p{Cf}/gu, '');
-  // Only a text that says a mark is folded: «m²» or «½» stay as written.
-  const folded = visible.normalize('NFKC');
-  const unmarked = mark.test(folded) ? folded.replace(mark, '‹$1$2›') : visible;
-  // The heading of the template that follows the data (AS-095, C2's rule).
-  return unmarked.replace(/secciones de la nota/giu, 'secciones');
 }
 
 /** A question as `ai_suggestion` keeps it. */

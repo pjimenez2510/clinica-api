@@ -72,7 +72,7 @@ import {
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-  restorePlaceholders,
+  restoreOriginal,
 } from './pseudonymizer.port';
 import {
   type SuggestionRequester,
@@ -292,7 +292,7 @@ export class DiagnosisProposalService {
       named: named.value.problems.map((each) => ({ ...each, codes: [] })),
       cleared: cleared.cleared,
       sections: note.sections,
-      restore: (text) => restorePlaceholders(text, cleared.replacements),
+      restore: (text) => restoreOriginal(text, cleared),
     });
 
     // AS-545. With the summary, a problem its own sentence does not name is

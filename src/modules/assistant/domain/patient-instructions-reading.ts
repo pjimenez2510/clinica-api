@@ -1,3 +1,4 @@
+import { datesNotSaid, fullDatesIn, withoutFullDates } from './date-restore';
 import { sayingOf, type SheetText } from './patient-instructions';
 import { foldText } from './problem-coding';
 
@@ -130,10 +131,35 @@ function quoted(quote: string, source: string): boolean {
   return ` ${sayingOf(source)} `.includes(` ${said} `);
 }
 
-/** AS-413. Every figure of the sentence is in its quote. */
+/** AS-558. The words that name a day without a figure: months and weekdays. */
+const CALENDAR = new Set([
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+  'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre',
+  'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo',
+]); // prettier-ignore
+
+/**
+ * AS-413, AS-558. Every figure of the sentence is in its quote, and so is
+ * every month or weekday it names. A quote that says a day of a month says
+ * it once: the sentence carries those dates whole, no other date, and no
+ * figure the quote has only inside one. The dates of the quote come back moved back, but
+ * «en enero», «mañana» or «en 15 días» written over a moved date do not
+ * (clinical review G1, two rounds).
+ */
 function figuresBacked(sentence: ProposedSentence): boolean {
-  const backing = figuresIn(sentence.quote);
-  return [...figuresIn(sentence.text)].every((figure) => backing.has(figure));
+  const { text, quote } = sentence;
+  // Only a day of a month: a range or a scale («48-72 horas», «7/10») still
+  // backs its figures written in plain words (third clinical review).
+  const dates = fullDatesIn(quote);
+  const bare = dates.length > 0 ? withoutFullDates : (each: string) => each;
+  const backing = figuresIn(bare(quote));
+  const named = new Set(wordsOf(quote));
+  return (
+    [...figuresIn(bare(text))].every((figure) => backing.has(figure)) &&
+    wordsOf(text).every((word) => !CALENDAR.has(word) || named.has(word)) &&
+    datesNotSaid(text, quote).length === 0 &&
+    datesNotSaid(dates.join(' · '), text).length === 0
+  );
 }
 
 /** AS-414. No word of the sentence is a medicine. */

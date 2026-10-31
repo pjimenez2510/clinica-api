@@ -408,15 +408,31 @@ export function carriesAnIdentifier(text: string): boolean {
   return IDENTIFIERS.some((pattern) => pattern.test(text));
 }
 
-/** A date in a problem's name was moved by the pseudonymizer: never shown. */
-const DATE_LIKE = /\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?/;
+/**
+ * AS-558. A problem's name with a date, a month or weekday (also abbreviated),
+ * a year or a «N/N» figure is not a diagnosis: never shown (clinical review M2). The dates come back
+ * moved back (`restoreOriginal`), but only as a best effort, and a name has
+ * no place for one.
+ */
+const DATE_LIKE = new RegExp(
+  [
+    String.raw`\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?`,
+    // A full stop only with three parts: «8.5 semanas» is a decimal.
+    String.raw`\b\d{1,2}\.\d{1,2}\.\d{2,4}\b`,
+    String.raw`\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b`,
+    String.raw`\b(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|set|oct|nov|dic)\b\.?`,
+    String.raw`\b(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?![\wáéíóúñ])`,
+    String.raw`\b(?:19|20)\d{2}\b`,
+  ].join('|'),
+  'iu',
+);
 
 /**
  * AS-028. Keeps the problems whose phrase is in the cleared text the model
  * read AND, with the placeholders put back, in the note itself as whole
  * words and not denied there. What is kept carries the note's own sentence.
  * A problem without its phrase is a problem nobody wrote: it is dropped, and
- * counted; so is one whose name carries a date the pseudonymizer moved.
+ * counted; so is one whose name carries a date (AS-558).
  */
 export function backedProblems(input: {
   named: readonly NamedProblem[];

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { unshiftDates } from '../domain/date-restore';
+import { failedBarrier } from '../domain/patient-instructions-reading';
 
 import type { LlmClient } from './llm-client.port';
 import type { SheetSource } from './patient-instructions.port';
@@ -55,6 +57,26 @@ describe('AS-411 AS-025 one reading of the sheet', () => {
     expect(read.text).toContain('María debe beber abundante agua.');
   });
 
+  it('AS-558 AS-412 the dates come back moved back: the quote is found in the source, and the text says the day written', async () => {
+    const said = 'Control el 05/11/2026 en ayunas'; // fecha-fija: dato del texto, no se compara con el reloj
+    const moved = (text: string) => unshiftDates(text, -30);
+    const source = { ...SOURCE, plan: `${said}.` };
+    const pseudonymize = vi.fn().mockResolvedValue({ cleared: moved(`<fuente>\n## Plan\n${said}.\n</fuente>`), replacements: [], dateShiftDays: 30 }); // prettier-ignore
+    const generate = vi.fn().mockResolvedValue({
+      value: { condition: [], avoid: [], warningSigns: [], returnWhen: [{ text: moved('Vuelva el 05/11/2026 en ayunas.'), quote: moved(said) }] }, // prettier-ignore
+      runId: 'run-1',
+    });
+
+    const read = await readPatientSheet({ pseudonymizer: { pseudonymize }, llm: { generate } }, { ...input, source }); // prettier-ignore
+
+    const [sentence] = read.proposed.returnWhen;
+    expect(sentence).toEqual({
+      text: 'Vuelva el 05/11/2026 en ayunas.',
+      quote: said,
+    }); // fecha-fija: dato del texto
+    expect(failedBarrier(sentence!, read.text, new Set())).toBeNull();
+  });
+
   it('AS-447 asks with pi-3, and one signal bounds the pseudonymizer and the model', async () => {
     const pseudonymizer = clearing('[PERSONA_1] debe beber abundante agua.');
     const llm = answering();
@@ -63,6 +85,6 @@ describe('AS-411 AS-025 one reading of the sheet', () => {
     await readPatientSheet({ pseudonymizer: pseudonymizer.port, llm: llm.port }, { ...input, signal }); // prettier-ignore
 
     expect(pseudonymizer.pseudonymize.mock.calls[0]![1]).toBe(signal);
-    expect(llm.generate.mock.calls[0]![0]).toMatchObject({ promptVersion: 'pi-3', signal }); // prettier-ignore
+    expect(llm.generate.mock.calls[0]![0]).toMatchObject({ promptVersion: 'pi-4', signal }); // prettier-ignore
   });
 });

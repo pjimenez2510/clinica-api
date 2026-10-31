@@ -7,9 +7,9 @@ import type {
 } from '../../application/pseudonymizer.port';
 
 /**
- * AS-029. The pseudonymizer of the demonstration mode: it replaces the names
- * it is given with `[PERSONA_n]`, so the screen shows the placeholders being
- * put back, and nothing else.
+ * AS-029, AS-559. The pseudonymizer of the demonstration mode: it replaces
+ * the names it is given with `[NOMBRE_n]`, as `clinica-ai` does, so the screen
+ * shows the placeholders being put back, and nothing else.
  *
  * ⚠️ IT IS NOT A PSEUDONYMIZER. It knows no recogniser, no dates, no places.
  * It is safe ONLY because the demonstration mode has no road to a provider:
@@ -27,9 +27,9 @@ export class DemoPseudonymizer implements Pseudonymizer {
     let text = input.text;
     for (const original of names) {
       if (!text.includes(original)) continue;
-      const placeholder = `[PERSONA_${replacements.length + 1}]`;
+      const placeholder = `[NOMBRE_${replacements.length + 1}]`;
       text = text.split(original).join(placeholder);
-      replacements.push({ placeholder, original, kind: 'name' });
+      replacements.push({ placeholder, original, kind: 'nombre' });
     }
     return Promise.resolve({
       cleared: text as PseudonymizedText,

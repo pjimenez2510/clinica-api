@@ -183,7 +183,7 @@ describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
     await service.propose('enc-1', requester);
 
     const asked = generate.mock.calls[0]![0] as { promptVersion: string; system: string }; // prettier-ignore
-    expect(asked.promptVersion).toBe('pi-3');
+    expect(asked.promptVersion).toBe('pi-4');
     expect(asked.system).toMatch(/"avoid": qué hacer en casa/);
     expect(asked.system).toMatch(/sin coloquialismos/);
     expect(asked.system).toMatch(/Una idea por línea/);

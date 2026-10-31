@@ -90,7 +90,7 @@ describe('the demonstration script (AS-029)', () => {
     expect(answer.value.codes).toEqual([]);
   });
 
-  it('AS-029 the fake pseudonymizer replaces the names it is given and says how to put them back', async () => {
+  it('AS-029 AS-559 the fake pseudonymizer replaces the names it is given, as [NOMBRE_n], and says how to put them back', async () => {
     const cleared = await new DemoPseudonymizer().pseudonymize({
       text: 'Ana Pérez trae a su hija Ana',
       subject: 'p-1',
@@ -98,12 +98,13 @@ describe('the demonstration script (AS-029)', () => {
     });
 
     expect(cleared.cleared).toBe(
-      '[PERSONA_2] [PERSONA_1] trae a su hija [PERSONA_2]',
+      '[NOMBRE_2] [NOMBRE_1] trae a su hija [NOMBRE_2]',
     );
     expect(cleared.replacements.map((each) => each.original)).toEqual([
       'Pérez',
       'Ana',
     ]);
+    expect(new Set(cleared.replacements.map((each) => each.kind))).toEqual(new Set(['nombre'])); // prettier-ignore
   });
 
   it('AS-029 AS-063 reads the receta of the note from its own sentences, and a line the cuadro will not have', async () => {

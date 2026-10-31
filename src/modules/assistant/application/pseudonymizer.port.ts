@@ -1,4 +1,5 @@
 import { AssistantNotConfiguredError } from '../domain/assistant.errors';
+import { unshiftDates } from '../domain/date-restore';
 
 import type { PseudonymizedText } from './llm-client.port';
 
@@ -23,7 +24,7 @@ export interface PseudonymizeInput {
   staff?: string[];
 }
 
-/** One replacement the pseudonymizer made: `[PERSONA_1]` stood for a name. */
+/** One replacement the pseudonymizer made: `[NOMBRE_1]` stood for a name (AS-559). */
 export interface Replacement {
   placeholder: string;
   original: string;
@@ -38,10 +39,9 @@ export interface Pseudonymized {
   cleared: PseudonymizedText;
   replacements: readonly Replacement[];
   /**
-   * Dates are moved by this many days. Nothing moves them back yet: a quote
-   * of D1 that carries a moved date is not in the note, so it is dropped
-   * (AS-028), never shown with the wrong date. Whoever shows a dated phrase
-   * (C2) moves it back first.
+   * Dates are moved by this many days. Whoever reads what the model wrote
+   * moves them back first (`restoreOriginal`, AS-091, AS-558): a quote with
+   * a moved date is not in the note.
    */
   dateShiftDays: number;
 }
@@ -75,8 +75,8 @@ export class MissingPseudonymizer implements Pseudonymizer {
 
 /**
  * Puts the originals back in text the model wrote about cleared text: a quote
- * the physician reads must say what the note says, not `[PERSONA_1]`.
- * Longest placeholder first, so `[PERSONA_10]` is not read as `[PERSONA_1]`.
+ * the physician reads must say what the note says, not `[NOMBRE_1]`.
+ * Longest placeholder first, so `[NOMBRE_10]` is not read as `[NOMBRE_1]`.
  */
 export function restorePlaceholders(
   text: string,
@@ -89,4 +89,16 @@ export function restorePlaceholders(
         restored.split(placeholder).join(original),
       text,
     );
+}
+
+/**
+ * AS-091, AS-558. What the model wrote about cleared text, as the patient's
+ * own: the originals back and the dates moved back. Before a quote is looked
+ * for in the note: a moved date is not in it.
+ */
+export function restoreOriginal(text: string, cleared: Pseudonymized): string {
+  return unshiftDates(
+    restorePlaceholders(text, cleared.replacements),
+    cleared.dateShiftDays,
+  );
 }

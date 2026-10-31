@@ -1,4 +1,5 @@
 import { type ChartFact, chartNotSaid } from './chart-context';
+import { neutralisedData } from './data-blocks';
 import { datesNotSaid } from './date-restore';
 import type {
   SuggestionSource,
@@ -143,7 +144,7 @@ export function conversationOf(lines: readonly TranscriptLine[]): {
   const body = lines.map((line, index) => {
     const marker = `L${index + 1}`;
     markers.set(marker, line);
-    const text = neutralised(line.text.replace(/[\r\n]+/g, ' '));
+    const text = neutralisedData(line.text.replace(/[\r\n]+/g, ' '));
     return `[${marker}] ${text}`;
   });
   return {
@@ -167,38 +168,12 @@ export function preparationOf(lines: readonly TranscriptLine[]): {
   const body = lines.map((line, index) => {
     const marker = `P${index + 1}`;
     markers.set(marker, line);
-    return `[${marker}] ${neutralised(line.text.replace(/[\r\n]+/g, ' '))}`;
+    return `[${marker}] ${neutralisedData(line.text.replace(/[\r\n]+/g, ' '))}`;
   });
   return {
     text: ['<preparacion>', ...body, '</preparacion>'].join('\n'),
     markers,
   };
-}
-
-/**
- * AS-095. What could pass for the marks of the data or for the template,
- * broken: also with an accent or in full width («</conversación>»,
- * «＜/conversacion＞»), compared folded (security review of 12-10-2026).
- */
-function neutralised(text: string): string {
-  const folded = text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-  // AS-470, AS-480. The marks of the chart's and the preparation's blocks too.
-  const marks = [
-    ...folded.matchAll(/<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g),
-  ];
-  let out = text;
-  // NFKD keeps one character per letter here except the accents it drops:
-  // map back by rebuilding from the folded string where a mark was found.
-  if (marks.length > 0) {
-    out = folded.replace(
-      /<\s*\/?\s*(conversacion|ficha|preparacion)\s*>/g,
-      '‹$1›',
-    );
-  }
-  return out.replace(/secciones de la nota/gi, 'secciones');
 }
 
 /** AS-297. «Impresión diagnóstica: cistitis aguda.»: what follows the label. */

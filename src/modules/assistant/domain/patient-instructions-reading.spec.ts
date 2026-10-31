@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   backedSheet,
+  failedBarrier,
   recetaSignCoverage,
   figuresIn,
   namesAMedicine,
@@ -490,5 +491,70 @@ describe('AS-452 no warning sign of the receta is left out of the proposal (clin
     expect(backed.text.avoid.split('\n')).toHaveLength(6);
     expect(backed.beyond).toBe(2);
     expect(backed.dropped).toBe(0);
+  });
+});
+
+/**
+ * AS-558 (clinical review G1). With the dates moved back, a quote with a date
+ * is found in the source; a sentence that says it in other words — a month, a
+ * weekday, the day and month swapped — says only what its quote says.
+ */
+describe('AS-558 AS-413 a sentence says no day its quote does not say', () => {
+  const source = '## Plan\nControl el 15/11/2026 en ayunas.'; // fecha-fija: dato del texto, no se compara con el reloj
+  const quote = 'Control el 15/11/2026 en ayunas'; // fecha-fija: dato del texto
+
+  it.each([
+    'Regrese a control en enero.',
+    'Regrese a control el lunes.',
+    'Regrese a control el 11/15/2026.', // fecha-fija: dato del texto
+    // Second clinical review: any other way of saying when, over a quote with a date.
+    'Regrese a control en nov.',
+    'Regrese a control mañana en ayunas.',
+    'Regrese a control la próxima semana.',
+    'Regrese a control en 15 días.',
+    'Regrese a control en once días.',
+    'Regrese a control el 15.',
+    'Regrese a control en 2026.',
+    'Regrese a control el 15/11/2026, en 15 días.', // fecha-fija: dato del texto
+  ])('AS-558 «%s» is dropped', (text) => {
+    expect(failedBarrier({ text, quote }, source, new Set())).toBe('figure');
+  });
+
+  it('AS-558 a sentence that leaves out the date its quote says is dropped too: the day is said once, whole', () => {
+    expect(failedBarrier({ text: 'Regrese a control en ayunas.', quote }, source, new Set())).toBe('figure'); // prettier-ignore
+  });
+
+  it.each([
+    'Regrese a control el 15/11/2026 en ayunas.', // fecha-fija: dato del texto
+    'Vuelva a control el 15/11/2026.', // fecha-fija: dato del texto
+  ])('AS-558 «%s» passes: what it says of the day is its quote’s', (text) => {
+    expect(failedBarrier({ text, quote }, source, new Set())).toBeNull();
+  });
+
+  it('AS-558 a month its quote says, in words, passes', () => {
+    const said = 'Control en enero';
+    expect(failedBarrier({ text: 'Regrese a control en enero.', quote: said }, `## Plan\n${said}.`, new Set())).toBeNull(); // prettier-ignore
+  });
+});
+
+/**
+ * AS-558 (third clinical review). The rule of the whole date is for a date
+ * with its day and month; a range or a scale of the quote still backs its
+ * figures written in plain words: those are the warning signs.
+ */
+describe('AS-558 AS-413 a range or a scale is no date', () => {
+  it.each([
+    [
+      'Fiebre que persiste más de 48-72 horas',
+      'Acuda si la fiebre dura más de 48 a 72 horas.',
+    ],
+    ['Fiebre de 38-39 grados', 'Acuda si tiene fiebre de 38 a 39 grados.'],
+    [
+      'Lavado nasal 2-3 veces al día',
+      'Haga lavados nasales 2 o 3 veces al día.',
+    ],
+    ['Dolor mayor a 7/10', 'Acuda si el dolor es mayor a 7 de 10.'],
+  ])('AS-558 «%s» backs «%s»', (quote, text) => {
+    expect(failedBarrier({ text, quote }, `## Plan\n${quote}.`, new Set())).toBeNull(); // prettier-ignore
   });
 });

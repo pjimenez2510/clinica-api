@@ -11,6 +11,7 @@ import type {
   OrderableExam,
   OrderingContextReader,
 } from '../../../shared/clinical/ordering-context.port';
+import { unshiftDates } from '../domain/date-restore';
 import {
   AssistantEncounterClosedError,
   AssistantNoteEmptyError,
@@ -44,6 +45,16 @@ import type { SuggestionService } from './suggestion.service';
  * AS-103 to AS-113 with every dependency faked. All notes, conversations and
  * people are invented.
  */
+
+/** AS-558. Names out and every date moved `days` on, as `clinica-ai` does. */
+class ShiftingPseudonymizer implements Pseudonymizer {
+  constructor(private readonly days: number) {}
+  async pseudonymize(input: { text: string; names?: string[] }) {
+    const named = await new NamesPseudonymizer().pseudonymize(input);
+    const cleared = unshiftDates(named.cleared, -this.days) as PseudonymizedText; // prettier-ignore
+    return { ...named, cleared, dateShiftDays: this.days };
+  }
+}
 
 /** Replaces the names it is given, as the real one does. */
 class NamesPseudonymizer implements Pseudonymizer {
@@ -195,6 +206,7 @@ function build(input: {
   llm?: LlmClient;
   store?: ReturnType<typeof suggestions>;
   recorder?: AccessAuditRecorder;
+  pseudonymizer?: Pseudonymizer;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -203,7 +215,7 @@ function build(input: {
       input.reader ?? context(),
       input.orders ?? ordering(),
       listening(input.transcript),
-      new NamesPseudonymizer(),
+      input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model().client,
       store.service,
       input.recorder ?? audit,
@@ -245,6 +257,26 @@ describe('OrderProposalService — reading', () => {
     expect(kept.codes).toEqual(['LAB-BH', 'LAB-GLUCOSA-AYUNAS']);
     // Minimisation: the exam as the model named it is not kept.
     expect(kept).not.toHaveProperty('requested');
+  });
+
+  it('AS-558 AS-104 an exam asked for with a date is found in the note, with the date moved back', async () => {
+    const plan = 'Ana: glucosa en ayunas el 05/11/2026 antes del control.'; // fecha-fija: dato del texto, no se compara con el reloj
+    const reader = context({
+      consultationNote: () =>
+        Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text: plan }] }), // prettier-ignore
+    });
+    const quote = unshiftDates(
+      'glucosa en ayunas el 05/11/2026 antes del control',
+      -30,
+    ); // fecha-fija: dato del texto
+    const { client, sent } = model([{ requested: 'glucosa en ayunas', quote, candidates: [3] }]); // prettier-ignore
+    const { service } = build({ reader, llm: client, pseudonymizer: new ShiftingPseudonymizer(30) }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(sent[0]!.prompt).toContain(quote);
+    expect(reading.lines.map((line) => line.quote)).toEqual([plan]);
+    expect(reading.dropped).toBe(0);
   });
 
   it('AS-104 the names shown are the catalogue’s, never the model’s', async () => {
@@ -538,7 +570,7 @@ describe('OrderProposalService — lo que no es seguro, en ámbar (AS-492, AS-49
   });
 
   it('AS-492 the reading asks the model also for what is only mentioned, marked (d3-exams-3)', () => {
-    expect(EXAMS_PROMPT_VERSION).toBe('d3-exams-3');
+    expect(EXAMS_PROMPT_VERSION).toBe('d3-exams-4');
     expect(EXAMS_INSTRUCTIONS).toMatch(/va también en la lista, con "mentionedOnly": true/); // prettier-ignore
   });
 
