@@ -178,7 +178,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10|11)$/);
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -325,7 +325,7 @@ describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
   ];
 
   it('AS-480 the instructions take Signos only as the source of the reason, never its vitals (c2-draft-8)', () => {
-    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10|11)$/);
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/entre <preparacion> y <\/preparacion>/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/solo para el motivo de consulta/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/ni los signos/);
@@ -359,7 +359,7 @@ describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
 
 describe('what the physician withdraws or rules out is written (AS-502, c2-draft-9)', () => {
   it('AS-502 the instructions keep in the plan what is stopped, withdrawn or ruled out, each in its own sentence', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-11');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-10');
     expect(DRAFT_INSTRUCTIONS).toMatch(/Lo que el médico suspende, retira o descarta .* no se omite/); // prettier-ignore
   });
 });
@@ -393,7 +393,7 @@ describe('writeNoteDraft — with the history summary (AS-537, AS-543)', () => {
     const on = await sent(chartFacts({ ...EMPTY_CHART, summary }));
 
     expect(on.system).toBe(DRAFT_HISTORY_INSTRUCTIONS);
-    expect(on.promptVersion).toBe('c2-draft-11-history-1');
+    expect(on.promptVersion).toBe('c2-draft-10-history-1');
     expect(on.prompt).toContain('[F1] Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
   });
 });

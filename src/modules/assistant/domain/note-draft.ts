@@ -309,18 +309,16 @@ export function readDraft(input: {
             doubt: null,
           };
         }
-        const cited = linesOf(segment.source, input.markers);
-        const line = cited[0];
+        const line = lineOf(segment.source, input.markers);
         if (!line) return amber('not-said');
-        // AS-561. A phrase may cite every line it was said in («L1, L3»).
-        const own = cited.map((each) => ownLines(each, input.markers)).join('\n'); // prettier-ignore
-        const cut = cited.map((each) => cutLines(each, input.markers)).join('\n'); // prettier-ignore
-        if (datesNotSaid(text, input.said, own).length > 0) return amber('date'); // prettier-ignore
+        // AS-561. The cited line, and the next one only when the recogniser
+        // cut the sentence there, back the phrase as written.
+        const cut = cutLines(line, input.markers);
+        if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber('date'); // prettier-ignore
         if (impressionNotSaid(text, cut)) return amber('impression');
         // AS-472. What only the chart says is «Nadie lo dijo», whole.
         if (chartNotSaid(text, cut, facts)) return amber('chart-only');
-        // AS-561. Its lines back the phrase as written: a figure or a side
-        // they do not say is nobody's.
+        // AS-561. A figure or a side its line does not say is nobody's.
         if (figuresNotSaid(text, cut).length > 0) return amber('not-said');
         return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore
       })
@@ -442,18 +440,6 @@ export function lineOf(
     .replace(/^\[|\]$/g, '')
     .toUpperCase();
   return markers.get(marker) ?? null;
-}
-
-/**
- * AS-561. The lines a phrase cites, the first one first: «L3» or «L1, L3».
- * None when any of them is a marker the model was never given.
- */
-function linesOf(
-  source: string | null,
-  markers: ReadonlyMap<string, TranscriptLine>,
-): TranscriptLine[] {
-  const each = (source ?? '').split(',').map((marker) => lineOf(marker, markers)); // prettier-ignore
-  return each.every((line) => line !== null) ? each : [];
 }
 
 /**

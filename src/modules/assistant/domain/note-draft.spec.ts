@@ -474,15 +474,12 @@ describe('readDraft — a phrase said over several lines (AS-561, revisión)', (
   const AMOXICILLIN =
     'Amoxicilina 500 mg, una cápsula cada 8 horas por 7 días.';
 
-  it('AS-561 a phrase cites every line its figures were said in, and is said', () => {
-    expect(phrase(AMOXICILLIN, 'L1, L3')).toMatchObject({ unsaid: false, doubt: null, fromMs: 0, toMs: 3_000 }); // prettier-ignore
-    expect(phrase(AMOXICILLIN, '[L1], [L3]')).toMatchObject({ unsaid: false }); // prettier-ignore
-  });
-
-  it('AS-561 control: one line alone does not back the figures of another', () => {
+  it('AS-561 a medicine said over lines with a question between is amber, never green: the physician includes it with a tap', () => {
     expect(phrase(AMOXICILLIN, 'L1')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
-    // A marker the model was not given makes the citation no citation.
-    expect(phrase(AMOXICILLIN, 'L1, L9')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    // Several markers are no citation: the line backing a figure is the one it cites (revisión, segunda ronda G-A).
+    expect(phrase(AMOXICILLIN, 'L1, L3')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    // Control: what L1 says alone is said.
+    expect(phrase('Amoxicilina de 500.', 'L1')).toMatchObject({ unsaid: false }); // prettier-ignore
   });
 
   it('AS-561 (revisión G2) the next line backs only when the recogniser cut the sentence', () => {

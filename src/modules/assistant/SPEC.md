@@ -5657,37 +5657,42 @@ la cantidad a dispensar la escribe siempre el médico._
 > código, sin decisión clínica.
 
 - **AS-561** _(amplía AS-089, AS-499)_ — CUANDO una frase del borrador cite
-  líneas de la conversación —una, o varias separadas por coma («L3, L5»)
-  cuando lo que escribe se dijo en varias—, el sistema DEBERÁ proponerla en
-  ámbar (`not-said`) SI escribe una cifra —en dígitos, en palabras («diez»
-  es 10, «ciento veinte» 120, «treinta y siete y medio» 37,5), en fracción
-  («½», «un cuarto») o abreviada («x7d», «c/8h»)— o un lado («derecho»,
-  «izq.», «FID», «MII», «bilateral») que esas líneas no dicen. Cada línea
-  citada respalda con la siguiente solo si el reconocedor partió la frase
-  (`cutLines`). Una cifra DEBERÁ valer dicha:
-  - con el mismo valor y la misma unidad, o con el mismo valor cuando uno de
-    los dos lados no dice unidad («500 mg» y «de quinientos»);
-  - en otra unidad de la misma magnitud: masa (mcg, mg, g, kg), volumen (ml,
-    l), longitud (cm, m) y tiempo (minutos, horas, días, semanas). NUNCA
-    entre magnitudes: «1 g» no es «una tableta», «5 ml» no es «cinco
-    miligramos», «2 semanas» no es «dos días», y lo que se cuenta (tabletas,
-    cápsulas, gotas…) es cada uno su propia magnitud;
+  una línea de la conversación, el sistema DEBERÁ proponerla en ámbar
+  (`not-said`) SI escribe una cifra —en dígitos, en palabras («diez» es 10,
+  «ciento veinte» 120, «treinta y siete y medio» 37,5), en fracción («½»,
+  «un cuarto»), abreviada («x7d», «c/8h») o pegada a un signo («FC120»)— o
+  un lado («derecho», «izq.», «FID», «MII», «bilateral», «OD» en mayúsculas)
+  que su línea no dice. La línea siguiente respalda solo si el reconocedor
+  partió allí la frase (`cutLines`); una frase cita una sola línea, y la
+  dicha en varias con otra en medio queda en ámbar para que el médico la
+  incluya. Una cifra DEBERÁ valer dicha:
+  - con el mismo valor en una unidad de la misma magnitud: masa (mcg, mg, g,
+    kg), volumen (ml, l), longitud (cm, m) y tiempo (minutos, horas, días,
+    semanas); NUNCA entre magnitudes («1 g» no es «una tableta», «5 ml» no
+    es «cinco miligramos», «2 semanas» no es «dos días»), y lo que se cuenta
+    (tabletas, cápsulas, gotas…) es cada uno su propia magnitud;
+  - con el mismo valor dicho sin unidad, solo si la frase escribe la unidad
+    habitual (mg, ml, kg, una longitud, un tiempo, una cuenta): «500 mg» sobre
+    «de quinientos» sí, «500 g» no (D-325 §5);
+  - como cuenta de lo que se toma («tome una», «dos cada ocho horas», hasta
+    cuatro): vale solo por la misma cuenta, nunca por una masa ni un volumen;
+    y una «una», «uno» o «media» de dosis escrita así en la frase DEBERÁ
+    estar dicha;
   - como la dicta quien mide o la escribe el reconocedor: «uno sesenta» y
     «un metro sesenta» (1,60 m), «treinta y seis ocho» (36,8), «150 y 8»
     (158), «setenta kilos con quinientos» (70,5 kg), «ocho y media» (8:30),
-    «ocho de la noche» (20:00), «ayer» (1 día), «antier» (2 días); y lo
-    unido NO DEBERÁ respaldar sus partes sueltas.
-  «Un», «una», «medio» DEBERÁN contar como cifra en la frase solo delante de
-  una unidad («una cápsula», «una semana»); en lo dicho, también delante de
-  «cada», «al día»… o tras «tome»: un artículo no es una dosis. Un lado
-  negado en lo dicho («la izquierda no») NO DEBERÁ respaldar ese lado. Las
-  cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga AS-368
-  (`date`).
+    «ocho de la noche» (20:00, una hora y no un plazo), «ayer» (1 día),
+    «antier» (2 días); lo unido NO DEBERÁ respaldar sus partes sueltas.
+  «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
+  delante de otra cosa son artículos. Un lado negado en su cláusula («no me
+  duele la izquierda sino…», «la izquierda no.») NO DEBERÁ respaldar ese
+  lado. Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+  AS-368 (`date`).
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
   > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las
   > cifras de una línea se comparan como conjunto, y dos de la misma unidad
-  > intercambiadas («80 sobre 120» por «120 sobre 80») pasan. Lo que la barrera
-  > iguala o calla, y lo que es política clínica: D-325.
+  > intercambiadas («80 sobre 120» por «120 sobre 80») o la dosis del otro
+  > medicamento de la misma línea pasan (D-325 §6).
 - **AS-562** _(amplía AS-457)_ — CUANDO la lectura de la preparación lea un
   dictado de signos (AS-457), las instrucciones que recibe el modelo DEBERÁN
   ser las del dictado —solo habla quien mide; toda línea es suya

@@ -127,11 +127,3 @@ describe('AS-564 the choice of the presentation reads the form by its name', () 
     expect(MAPPING_INSTRUCTIONS).not.toMatch(/forma escrita|forma y la concentración escritas/); // prettier-ignore
   });
 });
-
-describe('AS-561 a draft phrase said over several lines cites them all', () => {
-  it('AS-561 the instructions ask for every marker, and the shape takes them', () => {
-    expect(DRAFT_INSTRUCTIONS).toMatch(/separados por coma \("L3, L5"\): cada cifra y cada lado/); // prettier-ignore
-    const answer = { sections: [{ section: 'clave', segments: [{ text: '...', source: 'L13, L15, L18' }] }] }; // prettier-ignore
-    expect(draftAnswerFor(['clave']).safeParse(answer).success).toBe(true);
-  });
-});

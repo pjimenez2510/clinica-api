@@ -128,4 +128,52 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Peso 70,5 kg.', 'Pesa setenta kilos con quinientos.')).toEqual([]); // prettier-ignore
     expect(figuresNotSaid('Fiebre en los dos últimos días.', 'Tiene fiebre hace dos días.')).toEqual([]); // prettier-ignore
   });
+
+  it('AS-561 (segunda ronda) a dose said as a count backs no mass, and one written as a count is judged', () => {
+    expect(figuresNotSaid('Paracetamol 1 g cada 8 horas por 3 días.', 'Paracetamol, tome una cada ocho horas por tres días.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 1 g cada 8 horas.', 'Paracetamol, uno cada ocho horas.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Dele una cada 8 horas.', 'Dele dos cada ocho horas.')).toEqual(['una']); // prettier-ignore
+    expect(figuresNotSaid('Tomar uno cada 8 horas.', 'Tome dos cada ocho horas.')).toEqual(['uno']); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg, media cada 8 horas.', 'Paracetamol de quinientos, una cada ocho horas.')).toEqual(['media']); // prettier-ignore
+    // Control: the same count, said and written.
+    expect(figuresNotSaid('Dele una cada 8 horas.', 'Dele una cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg, 1 tableta cada 8 horas.', 'Paracetamol de quinientos, tome una cada ocho horas.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (segunda ronda) a thousand is a thousand, and a mass nobody said is only the usual one', () => {
+    expect(figuresNotSaid('Paracetamol 1 mg cada 8 horas.', 'Paracetamol 1.000 mg cada ocho horas.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Enalapril 2,5 mg.', 'Enalapril 2.500 mg.')).toEqual(['2,5']); // prettier-ignore
+    expect(figuresNotSaid('Amoxicilina 500 g cada 8 horas.', 'Amoxicilina de quinientos cada ocho horas.')).toEqual(['500']); // prettier-ignore
+    // Control: the usual unit of a dose or a weight, said without it.
+    expect(figuresNotSaid('Amoxicilina 500 mg cada 8 horas.', 'Amoxicilina de quinientos cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Peso 70 kg.', 'Pesa setenta.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (segunda ronda) a figure is joined to the next only when neither has a unit', () => {
+    expect(figuresNotSaid('Losartán 50 mg una vez al día.', 'Losartán cincuenta una vez al día.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Atorvastatina 20 mg, 1 tableta en la noche.', 'Atorvastatina veinte una tableta en la noche.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Cada 12 horas, 1 tableta.', 'Cada doce una tableta.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (segunda ronda) an hour of the clock is no length of days', () => {
+    expect(figuresNotSaid('Por 20 días.', 'Tómela a las ocho de la noche por dos días.')).toEqual(['20']); // prettier-ignore
+  });
+
+  it('AS-561 (segunda ronda) sides: «oí» is no eye, a side denied in its clause, a «no» of the verb after it', () => {
+    expect(figuresNotSaid('Crepitantes en pulmón izquierdo.', 'Le oí unos crepitantes en el pulmón derecho.')).toEqual(['izquierdo']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en rodilla izquierda.', 'No me duele la izquierda sino la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en rodilla izquierda.', 'Sin dolor en la izquierda, dolor en la derecha.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Gotas en ojo derecho.', 'Gotas en los ojos, no en el derecho por ahora.')).toEqual(['derecho']); // prettier-ignore
+    expect(figuresNotSaid('Conjuntivitis OD.', 'Tiene el ojo izquierdo rojo.')).toEqual(['OD']); // prettier-ignore
+    // Control: said, they back it.
+    expect(figuresNotSaid('Ojo derecho rojo.', 'El ojo derecho no me deja ver bien.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Brazo izquierdo sin movilidad.', 'El brazo izquierdo no lo puedo mover.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Conjuntivitis OD.', 'Tiene el ojo derecho rojo.')).toEqual([]); // prettier-ignore
+  });
+
+  it("AS-561 (segunda ronda) a figure glued to a vital sign is the sign's figure", () => {
+    expect(figuresNotSaid('FC120 lpm.', 'Frecuencia cardiaca cien.')).toEqual(['120']); // prettier-ignore
+    expect(figuresNotSaid('PA150/90.', 'Presión ciento cuarenta sobre noventa.')).toEqual(['150']); // prettier-ignore
+    expect(figuresNotSaid('PA140/90.', 'Presión ciento cuarenta sobre noventa.')).toEqual([]); // prettier-ignore
+  });
 });
