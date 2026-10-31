@@ -360,7 +360,11 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
       const plain = await drafted();
       const phrases = plain.sections.find((each) => each.section === 'examenFisico')!.phrases; // prettier-ignore
-      expect(phrases[0]).toMatchObject({ text: 'PA 118/76 mmHg.', unsaid: true, doubt: 'not-said' }); // prettier-ignore
+      expect(phrases[0]).toMatchObject({
+        text: 'PA 118/76 mmHg.',
+        unsaid: true,
+        doubt: 'figure',
+      }); // AS-568 // prettier-ignore
       expect(phrases[1]).toMatchObject({ text: 'Faringe eritematosa.', unsaid: false, doubt: null }); // prettier-ignore
     } finally {
       draftAnswer = null;

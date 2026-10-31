@@ -162,12 +162,30 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
+/** AS-568. What a phrase writes that its line does not say: why it is amber. */
+export type UnsaidKind = 'figure' | 'side' | 'period';
+
 /**
  * AS-561. The figures and sides of a phrase that its line —and the next, if
  * the recogniser cut the sentence— does not say; as the phrase writes them.
  * The dates are judged by `datesNotSaid` and left out here.
  */
 export function figuresNotSaid(phrase: string, said: string): string[] {
+  const unsaid = unsaidOf(phrase, said);
+  return [...unsaid.figure, ...unsaid.side, ...unsaid.period];
+}
+
+/**
+ * AS-568. The kinds of what a phrase writes that its line does not say: a
+ * figure (with its unit), a side (an eye too) or a period; none if it is all
+ * said.
+ */
+export function unsaidKinds(phrase: string, said: string): UnsaidKind[] {
+  const unsaid = unsaidOf(phrase, said);
+  return (['figure', 'side', 'period'] as const).filter((kind) => unsaid[kind].length > 0); // prettier-ignore
+}
+
+function unsaidOf(phrase: string, said: string): Record<UnsaidKind, string[]> {
   const written = tokensOf(withoutAnyDates(phrase));
   const heard = tokensOf(said);
   // A bare figure said is a weight in kg only in a phrase about a weight.
@@ -194,7 +212,7 @@ export function figuresNotSaid(phrase: string, said: string): string[] {
     ([side, pattern]) =>
     [...phrase.matchAll(pattern)].filter(() => !sides.has(side)).map(([eye]) => eye.replace(/\.$/, '')), // prettier-ignore
   );
-  return [...figures, ...unsaidSides, ...unsaidEyes, ...unsaidPeriods];
+  return { figure: figures, side: [...unsaidSides, ...unsaidEyes], period: unsaidPeriods }; // prettier-ignore
 }
 
 /** Whether what the phrase writes is what was said (see the head of the file). */

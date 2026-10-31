@@ -1,7 +1,7 @@
 import { type ChartFact, chartNotSaid } from './chart-context';
 import { neutralisedData } from './data-blocks';
 import { datesNotSaid } from './date-restore';
-import { figuresNotSaid } from './figures-said';
+import { unsaidKinds } from './figures-said';
 import type {
   SuggestionSource,
   SuggestionStatus,
@@ -46,8 +46,9 @@ export interface DraftPhrase {
  * AS-499 (D-293). Why a phrase is proposed in amber: no line backs it, the
  * impression is not said as written (AS-462, AS-483), only the chart says it
  * (AS-472), a date nobody said, or heard in Signos outside the reason (AS-480).
+ * AS-568: a figure, a side or a period its line does not say (AS-561).
  */
-export const DRAFT_DOUBTS = ['not-said', 'impression', 'chart-only', 'date', 'signos'] as const; // prettier-ignore
+export const DRAFT_DOUBTS = ['not-said', 'impression', 'chart-only', 'date', 'signos', 'figure', 'side', 'period'] as const; // prettier-ignore
 export type DraftDoubt = (typeof DRAFT_DOUBTS)[number];
 
 /** AS-480. Figures, also in words: a vital sign is never a reason. Folded. */
@@ -318,8 +319,11 @@ export function readDraft(input: {
         if (impressionNotSaid(text, cut)) return amber('impression');
         // AS-472. What only the chart says is «Nadie lo dijo», whole.
         if (chartNotSaid(text, cut, facts)) return amber('chart-only');
-        // AS-561. A figure or a side its line does not say is nobody's.
-        if (figuresNotSaid(text, cut).length > 0) return amber('not-said');
+        // AS-561. A figure or a side its line does not say is nobody's;
+        // AS-568, said as what it is when it is one kind alone.
+        const unsaid = unsaidKinds(text, cut);
+        if (unsaid.length === 1) return amber(unsaid[0]!);
+        if (unsaid.length > 1) return amber('not-said');
         return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);

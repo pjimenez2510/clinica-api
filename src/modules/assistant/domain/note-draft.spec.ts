@@ -435,13 +435,25 @@ describe('readDraft — every figure of a phrase said in its line (AS-561)', () 
       said: said.map((line) => line.text).join('\n'),
     })[0]!.phrases[0]!;
 
-  it('AS-561 «por 7 días» citing «por diez días» is amber, «Nadie lo dijo», and stays out of the text', () => {
+  it('AS-561 «por 7 días» citing «por diez días» is amber, «Esa cifra nadie la dijo» (AS-568), and stays out of the text', () => {
     const read = phrase('Amoxicilina 500 mg cada 8 horas por 7 días.');
     expect(read).toMatchObject({
       unsaid: true,
-      doubt: 'not-said',
+      doubt: 'figure',
       fromMs: null,
     });
+  });
+
+  it('AS-568 a figure, a side or a period its line does not say is amber with its own reason', () => {
+    expect(phrase('Amoxicilina 500 mg cada 8 horas por 7 días.')).toMatchObject({ unsaid: true, doubt: 'figure' }); // prettier-ignore
+    expect(phrase('Amigdalitis bacteriana derecha.')).toMatchObject({ unsaid: true, doubt: 'side' }); // prettier-ignore
+    expect(phrase('Ojo: amigdalitis bacteriana, revisar OD.')).toMatchObject({ unsaid: true, doubt: 'side' }); // prettier-ignore
+    expect(phrase('Paracetamol 500 mg diario.')).toMatchObject({ unsaid: true, doubt: 'period' }); // prettier-ignore
+  });
+
+  it('AS-568 more than one of them, or no line at all, is «not-said»', () => {
+    expect(phrase('Amoxicilina por 7 días, amigdalitis derecha.')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    expect(phrase('Amoxicilina 500 mg por 7 días, una vez a la semana.')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
   });
 
   it('AS-561 control: the same phrase with the figure said, in digits or in words, is believed', () => {
@@ -475,7 +487,7 @@ describe('readDraft — a phrase said over several lines (AS-561, revisión)', (
     'Amoxicilina 500 mg, una cápsula cada 8 horas por 7 días.';
 
   it('AS-561 a medicine said over lines with a question between is amber, never green: the physician includes it with a tap', () => {
-    expect(phrase(AMOXICILLIN, 'L1')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    expect(phrase(AMOXICILLIN, 'L1')).toMatchObject({ unsaid: true, doubt: 'figure' }); // prettier-ignore
     // Several markers are no citation: the line backing a figure is the one it cites (revisión, segunda ronda G-A).
     expect(phrase(AMOXICILLIN, 'L1, L3')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
     // Control: what L1 says alone is said.
@@ -484,7 +496,7 @@ describe('readDraft — a phrase said over several lines (AS-561, revisión)', (
 
   it('AS-561 (revisión G2) the next line backs only when the recogniser cut the sentence', () => {
     // L4 closes its sentence: the paracetamol of L5 lends it nothing.
-    expect(phrase('Amoxicilina por 3 días cada 6 horas.', 'L4')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    expect(phrase('Amoxicilina por 3 días cada 6 horas.', 'L4')).toMatchObject({ unsaid: true, doubt: 'figure' }); // prettier-ignore
     // Control: L3 runs into L4, which says the seven days.
     expect(phrase('Una cápsula cada 8 horas por 7 días.', 'L3')).toMatchObject({ unsaid: false }); // prettier-ignore
   });
@@ -576,8 +588,8 @@ describe('readDraft — the chart is context only (AS-472, segunda revisión cl�
 
   it('AS-475 without the chart the same phrases are read as before', () => {
     expect(phraseOf('antecedentes', 'Antecedente personal de hipotiroidismo.', 'L1', [])).toMatchObject({ unsaid: false }); // prettier-ignore
-    // AS-561: the chart's barrier does not act, but a figure its line does not say is nobody's.
-    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3', [])).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    // AS-561: the chart's barrier does not act, but a figure its line does not say is nobody's (AS-568: «figure»).
+    expect(phraseOf('examenFisico', 'Dolor a la palpación en FID, FC 64 lpm.', 'L3', [])).toMatchObject({ unsaid: true, doubt: 'figure' }); // prettier-ignore
     expect(phraseOf('examenFisico', 'Dolor a la palpación en FID.', 'L3', [])).toMatchObject({ unsaid: false }); // prettier-ignore
     expect(phraseOf('examenFisico', 'FC 64 lpm.', 'L4', [])).toMatchObject({ unsaid: false }); // prettier-ignore
     // Without the chart a marker of the chart is no citation: «Nadie lo dijo», as any unknown marker.

@@ -851,9 +851,9 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
         // Control positivo: the other site's diagnosis is there to be sent.
         return Promise.resolve(
           sites === 'all' || sites.includes('site-2')
-            ? [{ code: 'E07.9', times: 1, lastUsedOn: '2026-07-01' }]
+            ? [{ code: 'E07.9', times: 1, lastUsedOn: '2026-07-01' }] // fecha-fija: dato del doble, no se compara con el reloj
             : [],
-        ); // fecha-fija: dato del doble, no se compara con el reloj // prettier-ignore
+        );
       },
     });
 
