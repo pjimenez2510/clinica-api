@@ -14,6 +14,8 @@ import type {
   PseudonymizedText,
 } from './llm-client.port';
 import {
+  DICTATION_INSTRUCTIONS,
+  DICTATION_PROMPT_VERSION,
   PREPARATION_INSTRUCTIONS,
   PREPARATION_MAX_TOKENS,
   PREPARATION_PROMPT_VERSION,
@@ -73,6 +75,7 @@ export async function readPreparation(
     preparationRequest(cleared.cleared, {
       signal: input.signal,
       encounterId: input.encounterId,
+      dictated: input.dictated,
     }),
   );
 
@@ -93,19 +96,23 @@ export async function readPreparation(
   };
 }
 
-/** AS-245. The one request of a reading; the harness sends this same one. */
+/**
+ * AS-245. The one request of a reading; the harness sends this same one. A
+ * dictation goes with its own instructions (AS-562).
+ */
 export function preparationRequest(
   cleared: PseudonymizedText,
-  extras: { signal?: AbortSignal; encounterId?: string } = {},
+  extras: { signal?: AbortSignal; encounterId?: string; dictated?: boolean } = {}, // prettier-ignore
 ) {
+  const { dictated, ...rest } = extras;
   return {
     tier: 'fast',
     purpose: PREPARATION_PURPOSE,
-    promptVersion: PREPARATION_PROMPT_VERSION,
-    system: PREPARATION_INSTRUCTIONS,
+    promptVersion: dictated ? DICTATION_PROMPT_VERSION : PREPARATION_PROMPT_VERSION, // prettier-ignore
+    system: dictated ? DICTATION_INSTRUCTIONS : PREPARATION_INSTRUCTIONS,
     prompt: cleared,
     answer: preparationAnswer,
     maxTokens: PREPARATION_MAX_TOKENS,
-    ...extras,
+    ...rest,
   } satisfies LlmRequest<typeof preparationAnswer>;
 }

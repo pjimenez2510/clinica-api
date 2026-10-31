@@ -246,7 +246,7 @@ describe('AS-467 the preparation proposes no reason for the visit (D-292 §1)', 
     const reading = await service.read(ENCOUNTER_ID, REQUESTER);
 
     const request = generate.mock.calls[0]![0] as { promptVersion: string; system: string }; // prettier-ignore
-    expect(request.promptVersion).toBe('b3-preparation-7');
+    expect(request.promptVersion).toBe('b3-preparation-8');
     expect(request.system).not.toMatch(/complaint|motivo/i);
     expect(reading).not.toHaveProperty('complaint');
   });

@@ -691,7 +691,7 @@ describe('the instructions of the receta reading (AS-272, AS-291)', () => {
 
 describe('what the note only names (AS-489, d2-lines-6)', () => {
   it('AS-489 the reading asks also for what the note names without prescribing it, marked, so it is seen', () => {
-    expect(LINES_PROMPT_VERSION).toBe('d2-lines-7');
+    expect(LINES_PROMPT_VERSION).toBe('d2-lines-8');
     expect(LINES_INSTRUCTIONS).toMatch(/se suspende, se retira o se descarta\) no es una línea para recetar: va también en la lista, con "mentionedOnly": true/); // prettier-ignore
     expect(LINES_INSTRUCTIONS).toMatch(/«siga con su losartán».*va con "mentionedOnly": true/); // prettier-ignore
   });
@@ -710,7 +710,7 @@ describe('the warning signs and the advice of the receta (AS-466)', () => {
     });
 
   it('AS-466 the reading asks for them as phrases copied from the note, never how to take a medicine its line says (since d2-lines-5)', () => {
-    expect(LINES_PROMPT_VERSION).toMatch(/^d2-lines-[567]$/);
+    expect(LINES_PROMPT_VERSION).toMatch(/^d2-lines-[5-8]$/);
     expect(LINES_INSTRUCTIONS).toMatch(
       /Cómo tomar un medicamento .* no es una recomendación/,
     );

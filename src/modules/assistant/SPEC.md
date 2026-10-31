@@ -945,6 +945,19 @@ al modelo con la marca rota.
 **Cubre:** AS-558 a AS-560.
 **Solo servidor:** AS-558 a AS-560.
 
+### E41 — Lo que el asistente comprueba y lo que sus instrucciones dicen _(estudio `ia-lo-que-se-envia.md` §14, 30-10-2026)_
+
+Una frase del borrador que cambia una cifra de su línea sale en ámbar; el
+dictado de signos tiene su propia instrucción; los JSON de ejemplo son
+respuestas válidas de su esquema; la elección de la presentación recibe la
+forma con su nombre. `planes/fix-ia-barrera-borrador-3010.md`.
+
+**Prueba independiente:** «Amoxicilina 500 mg cada 8 horas por 7 días» que
+cita «amoxicilina de quinientos cada ocho horas por diez días» se propone en
+ámbar; la misma frase con «por 10 días» o «por diez días», no.
+**Cubre:** AS-561 a AS-564.
+**Solo servidor:** AS-561 a AS-564.
+
 ### E42 — Ningún identificador sale, y lo escrito entre «<» y «>» tampoco se pierde _(estudio `ia-lo-que-se-envia.md` §14, obs. 12; 30-10-2026)_
 
 La comprobación final de lo que vuelve del seudonimizador reconoce también
@@ -5654,6 +5667,97 @@ la cantidad a dispensar la escribe siempre el médico._
   > `clinica-ai` conserva desde CAI-027 esas cinco marcas cuando van solas en
   > su línea: un dato que escribiera una cerraría su bloque ante el modelo.
 
+### 79. Lo que el asistente comprueba y lo que sus instrucciones dicen (estudio `ia-lo-que-se-envia.md` §14, 30-10-2026)
+
+> Observaciones 10, 9, 6 y 7 del estudio: hechos encontrados al leer el
+> código, sin decisión clínica.
+
+- **AS-561** _(amplía AS-089, AS-499)_ — CUANDO una frase del borrador cite
+  una línea de la conversación, el sistema DEBERÁ proponerla en ámbar
+  (`not-said`) SI escribe una cifra —en dígitos, en palabras («diez» es 10,
+  «ciento veinte» 120, «treinta y siete y medio» 37,5), en fracción («½»,
+  «un cuarto»), abreviada («x7d», «c/8h») o pegada a un signo («FC120»)— o
+  un lado («derecho», «izq.», «FID», «MII», «bilateral», y el ojo en
+  mayúsculas: «OD», «O.I.», «OS», «AO»)
+  que su línea no dice. La línea siguiente respalda solo si el reconocedor
+  partió allí la frase (`cutLines`); una frase cita una sola línea, y la
+  dicha en varias con otra en medio queda en ámbar para que el médico la
+  incluya. Una cifra DEBERÁ valer dicha:
+  - con el mismo valor en una unidad de la misma magnitud: masa (mcg, mg, g,
+    kg), volumen (ml, l), longitud (cm, m) y tiempo (minutos, horas, días,
+    semanas); NUNCA entre magnitudes («1 g» no es «una tableta», «5 ml» no
+    es «cinco miligramos», «2 semanas» no es «dos días»), y lo que se cuenta
+    (tabletas, cápsulas, gotas…) es cada uno su propia magnitud;
+  - dicha sin unidad, leída en la unidad habitual de lo que la frase
+    escribe (mg o ml para una dosis, kg para un peso, cm o m para una talla):
+    «500 mg» o «1 g» sobre «de quinientos» o «de mil» sí, «500 g» no
+    (D-325 §5);
+  - como cuenta de lo que se toma («dele seis», a cualquier tamaño tras
+    «tome» o «dele»; «dos cada ocho horas», hasta cuatro): vale solo por la
+    misma cuenta o una cosa entera (tableta, cápsula, sobre, aplicación),
+    nunca por una masa, un volumen, una cucharada ni unas gotas; «una al
+    día» vale también por «una vez al día» —pero «una vez al día» no vale por
+    «una vez a la semana»: la frecuencia lleva su periodo—; una cifra seguida
+    de otra cosa («tres medicamentos») no respalda ninguna unidad; y una
+    «una», «uno» o «media» de
+    dosis escrita así en la frase DEBERÁ estar dicha;
+  - como la dicta quien mide o la escribe el reconocedor: «uno sesenta» y
+    «un metro sesenta» (1,60 m), «treinta y seis ocho» (36,8), «150 y 8»
+    (158), «setenta kilos con quinientos» (70,5 kg), «ocho y media» (8:30),
+    «a las ocho» y «ocho de la noche» (8:00 y 20:00: una hora del reloj, que
+    solo respalda una hora; una unidad escrita detrás manda: «las 2
+    tabletas»); también «08h00», «8 am» y «a las ocho horas», «ayer» (1 día),
+    «antier» (2 días); lo unido NO DEBERÁ respaldar sus partes sueltas.
+  «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
+  delante de otra cosa son artículos; «2do», «T4», «B12» son nombres. Un
+  lado dicho en una cláusula —hasta la puntuación, «sino», «pero», «y»— con
+  una negación o un «está bien» en cualquier sitio («no», «sin»,
+  «tampoco», «niega», «normal»…; también la cláusula «, no» que la sigue)
+  NO DEBERÁ respaldar ningún lado: en la duda, ámbar, también para la frase
+  que niega ese lado; tampoco lo respalda si, pasadas las muletillas
+  («ah», «bueno», «doctor»), la cláusula siguiente es una negación corta o
+  nombra otro lado («¿La izquierda? No, la derecha»), una corrección
+  («perdón», «o sea», «mejor dicho»), ni si se dijo en una pregunta que no
+  responde un «sí». «Bilateral», «ambos ojos», «cada ojo», «MMII» y
+  «bibasal» escritos DEBERÁN estar dichos así, o con «ambos», «los dos» o
+  «cada» de un par: «derecho» e «izquierdo» sueltos no hacen «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+  AS-368 (`date`). Un periodo escrito («al día», «diaria», «/día», «cada
+  noche», «todas las mañanas», «semanal», «al mes», «día de por medio») DEBERÁ estar dicho con otras o
+  las mismas palabras: «3 tabletas diarias» sobre «tres a la semana» va en
+  ámbar.
+  > Antes una frase que citaba una línea existente pasaba aunque cambiara
+  > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las
+  > cifras de una línea se comparan como conjunto, y dos de la misma unidad
+  > intercambiadas («80 sobre 120» por «120 sobre 80») o la dosis del otro
+  > medicamento de la misma línea pasan (D-325 §6). La barrera lee palabras:
+  > seis rondas de revisión clínica encontraron siempre otra forma de
+  > rodearla, cada vez más rara; lo que queda y si se acepta: D-325 §8.
+- **AS-562** _(amplía AS-457)_ — CUANDO la lectura de la preparación lea un
+  dictado de signos (AS-457), las instrucciones que recibe el modelo DEBERÁN
+  ser las del dictado —solo habla quien mide; toda línea es suya
+  (`nursing`); no se descarta «lo que dice el paciente»— con su propia
+  versión (`ai_run.prompt_version`), y la barrera NO DEBERÁ dejar fuera una
+  medida porque el modelo atribuya su línea al paciente, salvo que esa línea
+  diga una estimación («como», «creo», «más o menos», «casi»…), que NO
+  DEBERÁ proponerse (revisión clínica M4; si debe ser duda: D-325 §4).
+  > Antes el dictado recibía las de la conversación de la preparación, que
+  > hablan de enfermera y paciente y piden no dar lo que dice el paciente.
+- **AS-563** — El JSON de ejemplo de cada instrucción que pide una respuesta
+  con esquema (borrador, preguntas, CIE-10, receta, exámenes, ficha,
+  preparación, dictado, signos de la consulta y hoja) DEBERÁ ser una
+  respuesta válida de ese esquema con todas sus claves, y la forma de cada
+  objeto anidado escrita: `heightPosition` como
+  `{"position", "line", "quote"}`. Cada clave del esquema de la receta
+  DEBERÁ tener su regla: `instructions` es cómo tomar el medicamento que la
+  nota escribe y ningún otro campo recoge, copiado de la nota.
+- **AS-564** _(amplía AS-064)_ — La elección del medicamento y la
+  presentación (AS-064) DEBERÁ recibir la forma de cada línea con el nombre
+  de la lista de formas de la receta («Cápsula»), no su código
+  (`CAPSULE`), y sus instrucciones DEBERÁN decir que esa forma es la de la
+  lista, no la escrita.
+  > El modelo de la lectura ya convirtió lo escrito en un código
+  > (`knownCodes`); lo escrito no se guarda.
+
 ### 80. Identificadores y texto entre ángulos (estudio `ia-lo-que-se-envia.md` §14, obs. 12, 30-10-2026)
 
 > Hechos encontrados al leer el código, sin decisión clínica. `clinica-ai`
@@ -5890,6 +5994,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-532 | Componente en la web (`DiagnosisProposals`/`DiagnosesPanel`/`PrincipalChoiceDialog`): «Aceptar los N» lleva la certeza y el «Principal» marcado de cada fila; sin principal pregunta con el sugerido marcado (la fila marcada, o la primera; también al reabrir), registra el elegido primero como principal y los demás como secundarios con su certeza; «Cancelar» no registra; un principal que llega con la pregunta abierta la cierra sin registrar; con principal no pregunta. Recorrido F-04 que use «Aceptar los N» en Diagnósticos, ajustado |
 | AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
 | AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
+| AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 | AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
