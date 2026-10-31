@@ -450,6 +450,49 @@ describe('readDraft — every figure of a phrase said in its line (AS-561)', () 
   });
 });
 
+describe('readDraft — a phrase said over several lines (AS-561, revisión)', () => {
+  const said = [
+    {
+      startMs: 0,
+      endMs: 3_000,
+      text: 'Le voy a dar amoxicilina de quinientos,',
+    },
+    { startMs: 3_000, endMs: 5_000, text: '¿Cómo la tomo doctor?' },
+    { startMs: 5_000, endMs: 8_000, text: 'Una cápsula cada ocho horas' },
+    { startMs: 8_000, endMs: 10_000, text: 'por siete días.' },
+    { startMs: 10_000, endMs: 14_000, text: 'Y el paracetamol de quinientos cada seis horas por tres días.' }, // prettier-ignore
+  ];
+  const { markers } = conversationOf(said);
+  const phrase = (text: string, source: string) =>
+    readDraft({
+      sections: [{ section: 'planTratamiento', segments: [{ text, source }] }], // prettier-ignore
+      markers,
+      template: [{ key: 'planTratamiento', title: 'Plan de tratamiento' }],
+      restore: same,
+      said: said.map((line) => line.text).join('\n'),
+    })[0]!.phrases[0]!;
+  const AMOXICILLIN =
+    'Amoxicilina 500 mg, una cápsula cada 8 horas por 7 días.';
+
+  it('AS-561 a phrase cites every line its figures were said in, and is said', () => {
+    expect(phrase(AMOXICILLIN, 'L1, L3')).toMatchObject({ unsaid: false, doubt: null, fromMs: 0, toMs: 3_000 }); // prettier-ignore
+    expect(phrase(AMOXICILLIN, '[L1], [L3]')).toMatchObject({ unsaid: false }); // prettier-ignore
+  });
+
+  it('AS-561 control: one line alone does not back the figures of another', () => {
+    expect(phrase(AMOXICILLIN, 'L1')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    // A marker the model was not given makes the citation no citation.
+    expect(phrase(AMOXICILLIN, 'L1, L9')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+  });
+
+  it('AS-561 (revisión G2) the next line backs only when the recogniser cut the sentence', () => {
+    // L4 closes its sentence: the paracetamol of L5 lends it nothing.
+    expect(phrase('Amoxicilina por 3 días cada 6 horas.', 'L4')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+    // Control: L3 runs into L4, which says the seven days.
+    expect(phrase('Una cápsula cada 8 horas por 7 días.', 'L3')).toMatchObject({ unsaid: false }); // prettier-ignore
+  });
+});
+
 describe('readDraft — the chart is context only (AS-472, segunda revisión clínica)', () => {
   const said = [
     { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },

@@ -161,6 +161,15 @@ describe('AS-562 en un dictado toda línea es de quien mide', () => {
     expect(proposal.speakers).toEqual(['nursing', 'nursing']);
   });
 
+  it('AS-562 (revisión clínica M4) una estimación que el modelo dio al paciente no entra como medida', () => {
+    const said = 'Pesa como setenta kilos.';
+    const values = [{ field: 'weightKg', line: 'L1', quote: 'como setenta kilos', said: 70 }]; // prettier-ignore
+    expect(read(said, values, true, ['L1']).values.weightKg).toBeUndefined();
+    // Control: la misma, dicha por quien mide, sí; y sin estimar, aunque el modelo la dé al paciente.
+    expect(read(said, values, true).values.weightKg?.value).toBe(70);
+    expect(read('Pesa setenta kilos.', [{ field: 'weightKg', line: 'L1', quote: 'setenta kilos', said: 70 }], true, ['L1']).values.weightKg?.value).toBe(70); // prettier-ignore
+  });
+
   it('AS-562 control: en una conversación lo que dice el paciente sigue fuera', () => {
     const said = 'La presión está en ciento veinte sobre ochenta.';
     const values = [{ field: 'systolicBp', line: 'L1', quote: 'presión está en ciento veinte', said: 120 }]; // prettier-ignore

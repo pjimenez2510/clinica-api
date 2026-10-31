@@ -5657,30 +5657,45 @@ la cantidad a dispensar la escribe siempre el médico._
 > código, sin decisión clínica.
 
 - **AS-561** _(amplía AS-089, AS-499)_ — CUANDO una frase del borrador cite
-  una línea de la conversación, el sistema DEBERÁ proponerla en ámbar
-  (`not-said`) SI escribe una cifra —en dígitos o en palabras: «diez» es 10,
-  «ciento veinte» 120, «treinta y siete y medio» 37,5— que su línea y la
-  siguiente (la frase que el reconocedor partió, AS-368) no dicen, o un lado
-  («derecho», «izquierda», «bilateral», «ambos») que no nombran. Una cifra
-  DEBERÁ valer dicha también:
-  - en otra unidad de la misma magnitud cuando la frase la escribe con su
-    unidad: gramos y miligramos (×1000), metros y centímetros (×100), y
-    semanas en días (×7);
-  - partida en palabras como la dicta quien mide: «uno sesenta» o «un metro
-    sesenta» es 1,60;
-  - con los miles separados por punto o coma («1.000 mg»).
-  «Un», «una» y «uno» DEBERÁN contar como cifra solo delante de una unidad
-  de dosis («una cápsula»), de «vez» o de una medida de tiempo («una
-  semana»): un artículo no es una dosis. Las cifras de una fecha escrita no
-  DEBERÁN juzgarse aquí: las juzga AS-368 (`date`).
+  líneas de la conversación —una, o varias separadas por coma («L3, L5»)
+  cuando lo que escribe se dijo en varias—, el sistema DEBERÁ proponerla en
+  ámbar (`not-said`) SI escribe una cifra —en dígitos, en palabras («diez»
+  es 10, «ciento veinte» 120, «treinta y siete y medio» 37,5), en fracción
+  («½», «un cuarto») o abreviada («x7d», «c/8h»)— o un lado («derecho»,
+  «izq.», «FID», «MII», «bilateral») que esas líneas no dicen. Cada línea
+  citada respalda con la siguiente solo si el reconocedor partió la frase
+  (`cutLines`). Una cifra DEBERÁ valer dicha:
+  - con el mismo valor y la misma unidad, o con el mismo valor cuando uno de
+    los dos lados no dice unidad («500 mg» y «de quinientos»);
+  - en otra unidad de la misma magnitud: masa (mcg, mg, g, kg), volumen (ml,
+    l), longitud (cm, m) y tiempo (minutos, horas, días, semanas). NUNCA
+    entre magnitudes: «1 g» no es «una tableta», «5 ml» no es «cinco
+    miligramos», «2 semanas» no es «dos días», y lo que se cuenta (tabletas,
+    cápsulas, gotas…) es cada uno su propia magnitud;
+  - como la dicta quien mide o la escribe el reconocedor: «uno sesenta» y
+    «un metro sesenta» (1,60 m), «treinta y seis ocho» (36,8), «150 y 8»
+    (158), «setenta kilos con quinientos» (70,5 kg), «ocho y media» (8:30),
+    «ocho de la noche» (20:00), «ayer» (1 día), «antier» (2 días); y lo
+    unido NO DEBERÁ respaldar sus partes sueltas.
+  «Un», «una», «medio» DEBERÁN contar como cifra en la frase solo delante de
+  una unidad («una cápsula», «una semana»); en lo dicho, también delante de
+  «cada», «al día»… o tras «tome»: un artículo no es una dosis. Un lado
+  negado en lo dicho («la izquierda no») NO DEBERÁ respaldar ese lado. Las
+  cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga AS-368
+  (`date`).
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
-  > una cifra: «por 7 días» con L8 «por diez días».
+  > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las
+  > cifras de una línea se comparan como conjunto, y dos de la misma unidad
+  > intercambiadas («80 sobre 120» por «120 sobre 80») pasan. Lo que la barrera
+  > iguala o calla, y lo que es política clínica: D-325.
 - **AS-562** _(amplía AS-457)_ — CUANDO la lectura de la preparación lea un
   dictado de signos (AS-457), las instrucciones que recibe el modelo DEBERÁN
   ser las del dictado —solo habla quien mide; toda línea es suya
   (`nursing`); no se descarta «lo que dice el paciente»— con su propia
   versión (`ai_run.prompt_version`), y la barrera NO DEBERÁ dejar fuera una
-  medida porque el modelo atribuya su línea al paciente.
+  medida porque el modelo atribuya su línea al paciente, salvo que esa línea
+  diga una estimación («como», «creo», «más o menos», «casi»…), que NO
+  DEBERÁ proponerse (revisión clínica M4; si debe ser duda: D-325 §4).
   > Antes el dictado recibía las de la conversación de la preparación, que
   > hablan de enfermera y paciente y piden no dar lo que dice el paciente.
 - **AS-563** — El JSON de ejemplo de cada instrucción que pide una respuesta

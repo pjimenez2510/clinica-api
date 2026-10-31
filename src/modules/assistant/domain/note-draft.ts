@@ -309,15 +309,19 @@ export function readDraft(input: {
             doubt: null,
           };
         }
-        const line = lineOf(segment.source, input.markers);
+        const cited = linesOf(segment.source, input.markers);
+        const line = cited[0];
         if (!line) return amber('not-said');
-        if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber('date'); // prettier-ignore
-        if (impressionNotSaid(text, cutLines(line, input.markers))) return amber('impression'); // prettier-ignore
+        // AS-561. A phrase may cite every line it was said in («L1, L3»).
+        const own = cited.map((each) => ownLines(each, input.markers)).join('\n'); // prettier-ignore
+        const cut = cited.map((each) => cutLines(each, input.markers)).join('\n'); // prettier-ignore
+        if (datesNotSaid(text, input.said, own).length > 0) return amber('date'); // prettier-ignore
+        if (impressionNotSaid(text, cut)) return amber('impression');
         // AS-472. What only the chart says is «Nadie lo dijo», whole.
-        if (chartNotSaid(text, cutLines(line, input.markers), facts)) return amber('chart-only'); // prettier-ignore
-        // AS-561. The line backs the phrase as written: a figure or a side it
-        // does not say is nobody's.
-        if (figuresNotSaid(text, ownLines(line, input.markers)).length > 0) return amber('not-said'); // prettier-ignore
+        if (chartNotSaid(text, cut, facts)) return amber('chart-only');
+        // AS-561. Its lines back the phrase as written: a figure or a side
+        // they do not say is nobody's.
+        if (figuresNotSaid(text, cut).length > 0) return amber('not-said');
         return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);
@@ -438,6 +442,18 @@ export function lineOf(
     .replace(/^\[|\]$/g, '')
     .toUpperCase();
   return markers.get(marker) ?? null;
+}
+
+/**
+ * AS-561. The lines a phrase cites, the first one first: «L3» or «L1, L3».
+ * None when any of them is a marker the model was never given.
+ */
+function linesOf(
+  source: string | null,
+  markers: ReadonlyMap<string, TranscriptLine>,
+): TranscriptLine[] {
+  const each = (source ?? '').split(',').map((marker) => lineOf(marker, markers)); // prettier-ignore
+  return each.every((line) => line !== null) ? each : [];
 }
 
 /**

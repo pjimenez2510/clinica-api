@@ -71,4 +71,61 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
   it('AS-561 a written date is judged by AS-368, not here', () => {
     expect(figuresNotSaid('Control el 15/11/2026.', 'Venga a control en quince días.')).toEqual([]); // prettier-ignore
   });
+
+  it('AS-561 (revisión G1) a half said backs no whole figure and no 30', () => {
+    expect(figuresNotSaid('Prednisona 30 mg.', 'Prednisona de 5 mg, media tableta.')).toEqual(['30']); // prettier-ignore
+    expect(figuresNotSaid('Amoxicilina 500 mg cada 8 horas por 30 días.', 'Amoxicilina de 500 mg cada ocho horas por cinco días.')).toEqual(['30']); // prettier-ignore
+    expect(figuresNotSaid('Temperatura 37 °C.', 'Temperatura treinta y siete y medio.')).toEqual(['37']); // prettier-ignore
+    expect(figuresNotSaid('Enalapril 2 mg al día.', 'Enalapril dos y medio miligramos al día.')).toEqual(['2']); // prettier-ignore
+    expect(figuresNotSaid('Temperatura 36 °C.', 'Temperatura treinta y seis ocho.')).toEqual(['36']); // prettier-ignore
+    expect(figuresNotSaid('Glucosa 150.', 'La glucosa salió en 150 y 8.')).toEqual(['150']); // prettier-ignore
+    expect(figuresNotSaid('Dar 15 mg.', 'Dar entre 5 y 10 mg.')).toEqual(['15']); // prettier-ignore
+    expect(figuresNotSaid('Por 7 días.', 'Entre tres y cuatro días.')).toEqual(['7']); // prettier-ignore
+  });
+
+  it('AS-561 (revisión G2) a figure is never said in another magnitude', () => {
+    expect(figuresNotSaid('Paracetamol 1 g cada 8 horas.', 'Paracetamol una tableta cada ocho horas.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg cada 8 horas.', 'Paracetamol, media tableta cada ocho horas.')).toEqual(['500']); // prettier-ignore
+    expect(figuresNotSaid('Levotiroxina 100 mg al día.', 'Levotiroxina de cien microgramos al día.')).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Jarabe 5 ml.', 'Jarabe cinco miligramos.')).toEqual(['5']); // prettier-ignore
+    expect(figuresNotSaid('Por 2 semanas.', 'Tómelo por dos días.')).toEqual(['2']); // prettier-ignore
+    expect(figuresNotSaid('Amoxicilina 500 g cada 8 horas.', 'Amoxicilina de quinientos miligramos cada ocho horas.')).toEqual(['500']); // prettier-ignore
+    expect(figuresNotSaid('Cada 7 horas por 8 días.', 'Cada ocho horas por siete días.')).toEqual(['7', '8']); // prettier-ignore
+    expect(figuresNotSaid('Una cápsula cada 8 horas.', 'Una tableta cada ocho horas.')).toEqual(['una']); // prettier-ignore
+  });
+
+  it('AS-561 (revisión G3) halves, quarters and counts written short are read', () => {
+    expect(figuresNotSaid('½ tableta cada 8 horas.', 'Una tableta cada ocho horas.')).toEqual(['0.5']); // prettier-ignore
+    expect(figuresNotSaid('1 tableta y media cada 8 horas.', 'Una tableta cada ocho horas.')).toEqual(['1']); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg c/8h x7d.', 'Paracetamol de quinientos cada ocho horas por cinco días.')).toEqual(['7']); // prettier-ignore
+    expect(figuresNotSaid('Un cuarto de tableta.', 'Media tableta.')).toEqual(['un cuarto']); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 1.000 mg.', 'Paracetamol un comprimido.')).toEqual(['1.000']); // prettier-ignore
+    expect(figuresNotSaid('2 años y medio de evolución.', 'Hace dos años.')).toEqual(['2']); // prettier-ignore
+    // Control: said the same way, they are said.
+    expect(figuresNotSaid('½ tableta cada 8 horas.', 'Media tableta cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('1 tableta y media cada 8 horas.', 'Una tableta y media cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg c/8h x5d.', 'Paracetamol de quinientos cada ocho horas por cinco días.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (revisión) sides written short, and a side denied', () => {
+    expect(figuresNotSaid('Dolor en FII.', 'Me duele aquí abajo a la derecha.')).toEqual(['fii']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en rodilla der.', 'Me duele la rodilla izquierda.')).toEqual(['der']); // prettier-ignore
+    expect(figuresNotSaid('Dolor en rodilla izquierda.', 'Me duele la rodilla derecha, la izquierda no.')).toEqual(['izquierda']); // prettier-ignore
+    expect(figuresNotSaid('Paciente derechohabiente del IESS.', 'Tiene seguro del IESS.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Ambos padres hipertensos.', 'Mis papás son hipertensos.')).toEqual([]); // prettier-ignore
+    // Control: said, abbreviated in the phrase.
+    expect(figuresNotSaid('Dolor en FID.', 'Me duele aquí abajo a la derecha.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-561 (revisión M3) what is said without a figure, or around one', () => {
+    expect(figuresNotSaid('Cuadro de 1 día de evolución.', 'Me empezó desde ayer.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Fiebre de 2 días.', 'Tiene fiebre desde antier.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('1 tableta cada 8 horas.', 'Se toma una cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Paracetamol 500 mg, 1 tableta cada 8 horas.', 'Paracetamol quinientos una tableta cada ocho horas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Ibuprofeno 400 mg 3 veces al día.', 'Ibuprofeno cuatrocientos tres veces al día.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Dormir a las 20:00.', 'Que duerma a las ocho de la noche.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Control una vez terminado el tratamiento.', 'Venga cuando termine el tratamiento.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Peso 70,5 kg.', 'Pesa setenta kilos con quinientos.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Fiebre en los dos últimos días.', 'Tiene fiebre hace dos días.')).toEqual([]); // prettier-ignore
+  });
 });

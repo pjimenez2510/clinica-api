@@ -265,8 +265,10 @@ export function readPreparationAnswer(input: {
     answer.lines.map((each) => [each.line.trim().replace(/^\[|\]$/g, '').toUpperCase(), each.speaker]), // prettier-ignore
   );
   // AS-562. A dictation has one voice, whoever measures: the model saying
-  // «patient» of one of its lines leaves nothing out.
+  // «patient» of one of its lines leaves out only an estimate (revisión
+  // clínica M4: «pesa como setenta» beside the scale is not the taking).
   const speakers = lines.map((_, at): Speaker => dictated === true ? 'nursing' : (speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
+  const estimated = lines.map((line, at) => dictated === true && speakerOf.get(`L${at + 1}`) === 'patient' && ESTIMATE.test(bareWords(line.text))); // prettier-ignore
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
   // A dictation has one voice; in a conversation, one the model could not
@@ -283,7 +285,8 @@ export function readPreparationAnswer(input: {
     // AS-247 (revisión M3). What the patient says («en la casa me tomé…»,
     // «peso como setenta») is not the taking: left out, so it neither fills a
     // box nor casts doubt on what whoever prepares measured and said.
-    if (line !== null && speakers[at] === 'patient') continue;
+    if (line !== null && (speakers[at] === 'patient' || estimated[at]))
+      continue;
     const from = line === null ? -1 : line.text.toLowerCase().indexOf(quote.toLowerCase()); // prettier-ignore
     const elsewhereSaid = line !== null && (from < 0 ? stretches[at]!.some((each) => each.referred) : referredBetween(stretches[at]!, from, from + quote.length)); // prettier-ignore
     if (elsewhereSaid) {
@@ -606,6 +609,9 @@ export function measuredText(
     .map((each) => each.text)
     .join(' ');
 }
+
+/** AS-562 (revisión clínica M4). Words that make a number an estimate. Folded. */
+const ESTIMATE = /\b(?:como|creo|mas o menos|aproximadamente|aproximado|casi|cerca de|calculo|me parece|unos|unas)\b/; // prettier-ignore
 
 /** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {
