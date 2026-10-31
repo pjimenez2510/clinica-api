@@ -22,6 +22,13 @@ describe('carriesAnIdentifier', () => {
     'su número +593 99 123 4567',
     'su número +593991234567',
     'su número +593 (2) 234 5678',
+    'su número +593 099 123 4567',
+    'su número +593 (0)99 123 4567',
+    'su número 593991234567',
+    'su número 593 99 123 4567',
+    'su número 00593 99 123 4567',
+    'su número ０９９ １２３ ４５６７',
+    'su número 099\u00a0123\u00a04567',
   ])(
     'AS-565 refuses a telephone with its prefix, however written: %s',
     (text) => {
@@ -35,6 +42,11 @@ describe('carriesAnIdentifier', () => {
     'CI 171234567-5 para el seguro',
     'factura a 1712345675-001',
     'factura a 17 1234 5675 001',
+    'CI 171 234 5675',
+    'CI 1712 345 675',
+    'CI 17.1234567.5',
+    'CI 17–1234567–5',
+    'CI ١٧١٢٣٤٥٦٧٥',
   ])('AS-565 refuses a cedula or a RUC written in groups: %s', (text) => {
     expect(carriesAnIdentifier(text)).toBe(true);
   });
@@ -48,6 +60,10 @@ describe('carriesAnIdentifier', () => {
     'Amoxicilina 500 mg cada 8 horas por 7 días, 0.5 ml',
     'lote 25 1234 5678',
     '[L12] [F3] glucosa 0.98 g/L',
+    'control el 20-10-2026 10:30 sin fiebre',
+    'FUM 16-02-2027 120 80',
+    'toma 06.02.2027 08 00',
+    'FUM 15 10 2026 12 semanas',
   ])('AS-565 lets the figures of a consultation through: %s', (text) => {
     expect(carriesAnIdentifier(text)).toBe(false);
   });

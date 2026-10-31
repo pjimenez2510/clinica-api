@@ -91,18 +91,32 @@ describe('AS-560 no datum writes the mark of a block', () => {
 
 describe('AS-566 what was written between angles reaches the model as data', () => {
   it.each([
-    ['me duele <mucho> la cabeza', 'me duele mucho la cabeza'],
-    ['su hija <Karen> vino', 'su hija Karen vino'],
-    ['<b>negrita</b> y </div>', 'bnegrita/b y /div'],
-    ['<!-- nota --> sigue', '!-- nota -- sigue'],
-    // Taking the inner angles out leaves a new tag: its «<» is opened too.
-    ['<<urgente>>', '< urgente>'],
-    ['dolor <fuerte y sin cierre', 'dolor < fuerte y sin cierre'],
-    ['<a<b> c>', '< ab c>'],
-    ['<varias\nlíneas>', 'varias\nlíneas'],
-  ])('%j keeps its words', (sent, kept) => {
+    ['me duele <mucho> la cabeza', 'me duele < mucho> la cabeza'],
+    ['su hija <Karen> vino', 'su hija < Karen> vino'],
+    ['su hija <Ángela> vino', 'su hija < Ángela> vino'],
+    ['su hija <Karen dice que', 'su hija < Karen dice que'],
+    ['<!-- nota --> sigue', '< !-- nota --> sigue'],
+    ['<?php ?> sigue', '< ?php ?> sigue'],
+    ['<<urgente>>', '<< urgente>>'],
+    ['TSH <LIN y T4 >LSN', 'TSH < LIN y T4 >LSN'],
+    ['peso <P3, talla >P97', 'peso < P3, talla >P97'],
+    ['Hb <Normal, FC >100', 'Hb < Normal, FC >100'],
+  ])('%j keeps its words and its signs', (sent, kept) => {
     expect(markupAsData(sent)).toBe(kept);
   });
+
+  it.each([
+    ['su hija <i>Karen</i> vino', 'su hija  Karen  vino'],
+    ['Paciente<br>Karen Quishpe', 'Paciente Karen Quishpe'],
+    ['vino con <p class="x">Pedro Pérez</p>', 'vino con  Pedro Pérez '],
+    ['<B>negrita</B> y </div>', ' negrita  y  '],
+    ['<a<b> c>', '< a  c>'],
+  ])(
+    'takes a tag of HTML out whole, never gluing its name to a word: %j',
+    (sent, kept) => {
+      expect(markupAsData(sent)).toBe(kept);
+    },
+  );
 
   it.each([
     'Sat < 90 y FC > 100',
@@ -117,7 +131,7 @@ describe('AS-566 what was written between angles reaches the model as data', () 
       '<nota>\nme duele <mucho>\n</nota>\n\n<ficha>\n[F1] Alergias: ninguna\n</ficha>';
 
     expect(markupAsData(text)).toBe(
-      '<nota>\nme duele mucho\n</nota>\n\n<ficha>\n[F1] Alergias: ninguna\n</ficha>',
+      '<nota>\nme duele < mucho>\n</nota>\n\n<ficha>\n[F1] Alergias: ninguna\n</ficha>',
     );
   });
 

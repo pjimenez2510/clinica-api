@@ -392,7 +392,7 @@ describe('ClinicaAiPseudonymizer, identifiers in groups', () => {
 
   it('AS-565 lets a shifted date and grouped counts through', async () => {
     const text =
-      'Control el 05-10-2026; plaquetas 250 000; carga viral 1 500 000';
+      'Control el 05-10-2026 10:30; FUM 16-02-2027 120 80; plaquetas 250 000; carga viral 1 500 000';
 
     const result = await adapter(
       answering(200, { ...ANSWER, text }),
@@ -403,17 +403,19 @@ describe('ClinicaAiPseudonymizer, identifiers in groups', () => {
 });
 
 describe('ClinicaAiPseudonymizer, what was written between angles', () => {
-  it('AS-566 sends what was between angles without them, and the marks of the blocks as they are', async () => {
+  it('AS-566 sends what was between angles opened, a tag of HTML out, and the marks of the blocks as they are', async () => {
     const fetcher = answering(200, ANSWER);
 
     await adapter(fetcher).pseudonymize({
       ...INPUT,
-      text: '<nota>\nsu hija <Karen> dice que Sat < 90\n</nota>',
+      text: '<nota>\nsu hija <Karen> dice que Sat < 90, <i>Ana</i>\n</nota>',
     });
 
     const [, init] = fetcher.mock.calls[0] ?? [];
     const sent = JSON.parse(init?.body as string) as { text: string };
-    expect(sent.text).toBe('<nota>\nsu hija Karen dice que Sat < 90\n</nota>');
+    expect(sent.text).toBe(
+      '<nota>\nsu hija < Karen> dice que Sat < 90,  Ana \n</nota>',
+    );
   });
 });
 

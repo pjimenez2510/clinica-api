@@ -953,8 +953,8 @@ adaptador y las nueve funciones; lo que un paciente o un médico escribió entre
 «<» y «>» llega al modelo como dato. `planes/fix-ia-identificadores-3010.md`.
 
 **Prueba independiente:** un seudonimizador que devuelve «llamar al (02)
-234-5678» o «CI 17 1234 5678» no deja salir nada; «Sat < 90 … FC > 100» y una
-fecha «05-10-2026» salen; «me duele <mucho>» llega como «me duele mucho».
+234-5678» o «CI 17 1234 5675» no deja salir nada; «Sat < 90 … FC > 100» y una
+fecha «05-10-2026 10:30» salen; «me duele <mucho>» llega como «me duele < mucho>».
 **Cubre:** AS-565, AS-566.
 **Solo servidor:** AS-565, AS-566.
 
@@ -5661,29 +5661,35 @@ la cantidad a dispensar la escribe siempre el médico._
 
 - **AS-565** _(amplía AS-025, AS-030)_ — SI el texto que devuelve el
   seudonimizador lleva todavía un correo, una cédula o un RUC —seguidos (diez
-  o trece cifras) o por grupos («17 1234 5678», «17-1234567-8»,
-  «1712345678-001»)—, un número de historia (HC y diez cifras) o un teléfono
+  o trece cifras) o por grupos desde la provincia con un mismo separador
+  («17 1234 5675», «171 234 5675», «17.1234567.5», «17-1234567-5»,
+  «1712345675-001»)—, un número de historia (HC y diez cifras) o un teléfono
   con su prefijo, como se escriba («(02) 234-5678», «099 123 4567»,
-  «+593 99 123 4567», «022345678»), ENTONCES el sistema NO DEBERÁ mandar nada
-  al modelo. La comprobación DEBERÁ ser una sola para el adaptador (AS-030) y
-  para las nueve funciones, y lineal en el largo del texto. Una fecha
-  («05-10-2026», «05.10.2026»), una presión, una dosis o un recuento
-  («250 000», «1 500 000») NO DEBERÁN tomarse por identificador.
-  > Antes la comprobación de las funciones solo veía las cifras seguidas, y la
-  > del adaptador era otra; un teléfono fijo con espacios quedaba a `clinica-ai`.
+  «+593 99 123 4567», «593 99 123 4567», «022345678»), también con cifras de
+  otra escritura o espacios no separables, ENTONCES el sistema NO DEBERÁ
+  mandar nada al modelo. La comprobación DEBERÁ ser una sola para el
+  adaptador (AS-030) y para las nueve funciones, y lineal en el largo del
+  texto. Una fecha y lo que la sigue («05-10-2026 10:30», «FUM 15 10 2026 12
+  semanas»), una presión, una dosis o un recuento («250 000», «1 500 000»)
+  NO DEBERÁN tomarse por identificador.
+  > Antes la comprobación de las funciones solo veía las cifras seguidas, era
+  > cuadrática (33 s para 200 000 caracteres) y la del adaptador era otra; un
+  > teléfono fijo con espacios quedaba a `clinica-ai` (que amplía lo suyo en
+  > CAI-028 y CAI-029).
 - **AS-566** _(amplía AS-560; CAI-027)_ — CUANDO el adaptador mande un texto a
-  `clinica-ai`, de todo lo que este tomaría por una etiqueta —«<» seguido de una
-  letra, de «/» y una letra, de «!» o de «?», hasta el «>»— que no sea una de
-  las cinco marcas de bloque sola en su línea DEBERÁN quitarse solo los dos
-  ángulos, y lo de dentro DEBERÁ llegar tal cual: «me duele <mucho>» llega como
-  «me duele mucho», y «su hija <Karen>» como «su hija Karen», que el
-  seudonimizador reconoce. Un «<» así sin su «>» DEBERÁ ir seguido de un
-  espacio. Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ
-  cambiar.
+  `clinica-ai`, toda etiqueta de HTML (`<i>`, `</p>`, `<br>`, con atributos o
+  sin ellos) DEBERÁ ir fuera entera, con un espacio en su lugar, y todo otro
+  «<» que `clinica-ai` tomaría por el comienzo de una etiqueta —seguido de una
+  letra de cualquier escritura, de «/» y una letra, de «!» o de «?»— DEBERÁ
+  ir seguido de un espacio, salvo las cinco marcas de bloque solas en su
+  línea: lo que un paciente o un médico escribió entre «<» y «>» llega al
+  modelo con sus palabras y sus signos («me duele < mucho>», «TSH < LIN y T4
+  >LSN»), y un nombre anunciado tras el signo sigue reconociéndose (CAI-029).
+  Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ cambiar.
   > `clinica-ai` borra toda etiqueta salvo las cinco marcas (CAI-027), y con
-  > ella lo que había dentro, sin rastro. Romperla en `‹Karen›` la conservaba,
-  > pero el signo entre «hija» y el nombre apaga la regla del familiar
-  > anunciado: el nombre llegaba al modelo.
+  > ella lo que había dentro, sin rastro. Quitar solo los ángulos convertía
+  > «<P3» en «P3» y pegaba el nombre de una etiqueta a la palabra
+  > («iKaren/i»), que ya nadie reconocía (revisiones de 30-10-2026).
 
 ---
 
