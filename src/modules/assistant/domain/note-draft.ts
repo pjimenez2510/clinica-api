@@ -1,6 +1,7 @@
 import { type ChartFact, chartNotSaid } from './chart-context';
 import { neutralisedData } from './data-blocks';
 import { datesNotSaid } from './date-restore';
+import { figuresNotSaid } from './figures-said';
 import type {
   SuggestionSource,
   SuggestionStatus,
@@ -314,6 +315,9 @@ export function readDraft(input: {
         if (impressionNotSaid(text, cutLines(line, input.markers))) return amber('impression'); // prettier-ignore
         // AS-472. What only the chart says is «Nadie lo dijo», whole.
         if (chartNotSaid(text, cutLines(line, input.markers), facts)) return amber('chart-only'); // prettier-ignore
+        // AS-561. The line backs the phrase as written: a figure or a side it
+        // does not say is nobody's.
+        if (figuresNotSaid(text, ownLines(line, input.markers)).length > 0) return amber('not-said'); // prettier-ignore
         return { text, fromMs: line.startMs, toMs: line.endMs, unsaid: false, doubt: null }; // prettier-ignore
       })
       .filter((phrase): phrase is DraftPhrase => phrase !== null);

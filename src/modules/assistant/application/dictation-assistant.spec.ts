@@ -108,7 +108,7 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
 
     expect(generate).toHaveBeenCalledTimes(1);
     // AS-562. A dictation goes with its own instructions and version.
-    const request = generate.mock.calls[0]![0] as { system: string; promptVersion: string }; // prettier-ignore
+    const request = (generate.mock.calls[0] as unknown[])[0] as { system: string; promptVersion: string }; // prettier-ignore
     expect(request.system).toBe(DICTATION_INSTRUCTIONS);
     expect(request.promptVersion).toBe(DICTATION_PROMPT_VERSION);
     // The pulse the model left out comes from the rules.

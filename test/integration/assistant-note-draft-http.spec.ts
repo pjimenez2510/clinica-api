@@ -355,10 +355,13 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, resourceType: 'assistant_note_draft_reading', action: 'EXPORT' } })).toBe(1); // prettier-ignore
 
       // AS-475. Control: the same answer for an attention without anything in
-      // the chart keeps the pressure as said, by the same path.
+      // the chart does not meet the chart's barrier, by the same path; the
+      // pressure its line does not say is nobody's (AS-561), the finding said.
       ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
       const plain = await drafted();
-      expect(plain.sections.find((each) => each.section === 'examenFisico')!.phrases[0]).toMatchObject({ text: 'PA 118/76 mmHg.', unsaid: false }); // prettier-ignore
+      const phrases = plain.sections.find((each) => each.section === 'examenFisico')!.phrases; // prettier-ignore
+      expect(phrases[0]).toMatchObject({ text: 'PA 118/76 mmHg.', unsaid: true, doubt: 'not-said' }); // prettier-ignore
+      expect(phrases[1]).toMatchObject({ text: 'Faringe eritematosa.', unsaid: false, doubt: null }); // prettier-ignore
     } finally {
       draftAnswer = null;
     }
