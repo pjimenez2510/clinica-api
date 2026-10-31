@@ -3403,9 +3403,11 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ marcarse «Nadie lo dijo» (AS-089). Nada se registra en Diagnósticos:
   lo registra el médico.
   > Enmendado por AS-462 (20-10-2026): o en la línea siguiente.
-- **AS-298** _(solo interfaz)_ — CUANDO el borrador de la nota se relee con
-  preguntas a la vista, la pantalla DEBERÁ pedir una revisión de las
-  preguntas (AS-119), para que la respondida se retire (AS-122).
+- **AS-298** _(solo interfaz)_ — MIENTRAS se escucha, CUANDO el borrador de la
+  nota se relee con preguntas a la vista, la pantalla DEBERÁ pedir una
+  revisión de las preguntas (AS-119), para que la respondida se retire
+  (AS-122). Detenida la escucha, el borrador que termina después NO DEBERÁ
+  pedir otra: la de AS-129 ya leyó la conversación entera.
 - **AS-299** — `GET …/assistant/certificate` DEBERÁ proponer, sin modelo y
   leyendo la conversación, el certificado dicho: el **tipo** (`MEDICAL_REST`
   por «certificado de reposo», `ATTENDANCE` por «certificado de asistencia»)
