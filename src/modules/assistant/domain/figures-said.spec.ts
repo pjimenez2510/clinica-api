@@ -401,3 +401,17 @@ describe('AS-569 a side said that the phrase leaves out', () => {
     expect(unsaidKinds('Dolor de rodilla desde hace 5 días.', KNEE)).toEqual(['figure', 'side-left-out']); // prettier-ignore
   });
 });
+
+describe('AS-571 a medicine dosed in micrograms with its unit unsaid', () => {
+  it('AS-571 «Levotiroxina 100 mg» or «100 mcg» over «levotiroxina de cien» is not said', () => {
+    const said = 'Siga con la levotiroxina de cien en ayunas.';
+    expect(figuresNotSaid('Levotiroxina 100 mg en ayunas.', said)).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Levotiroxina 100 mcg en ayunas.', said)).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Eutirox 100 mg en ayunas.', 'Siga con el Eutirox de cien.')).toEqual(['100']); // prettier-ignore
+  });
+
+  it('AS-571 control: with its unit said it is said; another medicine said bare still is', () => {
+    expect(figuresNotSaid('Levotiroxina 100 mcg en ayunas.', 'Levotiroxina cien microgramos en ayunas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Amoxicilina 500 mg cada 8 horas.', 'Amoxicilina de quinientos cada ocho horas.')).toEqual([]); // prettier-ignore
+  });
+});

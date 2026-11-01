@@ -267,10 +267,12 @@ function unsaidOf(
   const heard = tokensOf(said);
   // A bare figure said is a weight in kg only in a phrase about a weight.
   const weighed = written.some((token) => /^(?:peso|pesa|pesaba)$/.test(token.text)); // prettier-ignore
+  // AS-571. A medicine dosed in micrograms has no usual unit to read a bare figure in.
+  const micrograms = written.some((token) => IN_MICROGRAMS.test(token.text));
   const saidFigures = figuresOf(heard, false);
   const figures = figuresOf(written, true)
     .filter(
-      (figure) => !saidFigures.some((other) => same(figure, other, weighed)),
+      (figure) => !saidFigures.some((other) => same(figure, other, weighed, micrograms)),
     ); // prettier-ignore
   const sides = sidesSaid(heard);
   const unsaidSides = written
@@ -291,12 +293,25 @@ function unsaidOf(
   return { figure: figures, side: [...unsaidSides, ...unsaidEyes], period: unsaidPeriods }; // prettier-ignore
 }
 
+/**
+ * AS-571 (D-325 §5). What is dosed in micrograms, folded: its dose written in
+ * a mass is said only with its unit, in the whole phrase —«levotiroxina de
+ * cien» backs neither «100 mcg» nor «100 mg»—.
+ */
+const IN_MICROGRAMS = /^(?:levotiroxina|liotironina|eutirox|euthyrox|synthroid)$/; // prettier-ignore
+
 /** Whether what the phrase writes is what was said (see the head of the file). */
-function same(written: Figure, said: Figure, weighed: boolean): boolean {
+function same(
+  written: Figure,
+  said: Figure,
+  weighed: boolean,
+  micrograms: boolean,
+): boolean {
   const [a, b] = [written.unit, said.unit];
   const equal = close(written.value, said.value);
   // An hour backs only an hour.
   if (a === CLOCK || b === CLOCK) return a === b && equal;
+  if (b === null && micrograms && a?.magnitude === 'mass') return false;
   if (b === null) return a === null || a === PIECES ? equal : bareSaid(a, written.value, said.value, weighed); // prettier-ignore
   if (a === null) return equal;
   if (a === PIECES || b === PIECES) {
