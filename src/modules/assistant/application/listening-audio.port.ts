@@ -1,5 +1,5 @@
 import type { ListeningScope } from '../domain/listening';
-import type { AudioErasureReason } from '../domain/listening-audio';
+import type { AudioChunk, AudioErasureReason } from '../domain/listening-audio';
 
 /**
  * AS-575 to AS-580 (ADR-014 E1). The temporary audio of the listening: the
@@ -11,6 +11,27 @@ export const LISTENING_AUDIO_VAULT = Symbol('LISTENING_AUDIO_VAULT');
 export const LISTENING_AUDIO_STORE = Symbol('LISTENING_AUDIO_STORE');
 export const LISTENING_AUDIO_CLOCK = Symbol('LISTENING_AUDIO_CLOCK');
 export type ListeningAudioClock = () => Date;
+
+/**
+ * AS-575, AS-577. What one listening (its scope fixed) sees of the audio:
+ * neither call waits for the bucket nor throws to the listening.
+ * Absent —the switch off (AS-053)— nothing is written anywhere.
+ */
+export const LISTENING_AUDIO = Symbol('LISTENING_AUDIO');
+export const PREPARATION_LISTENING_AUDIO = Symbol(
+  'PREPARATION_LISTENING_AUDIO',
+);
+
+export interface ListeningAudio {
+  keep(encounterId: string, chunk: AudioChunk, actorId: string | null): void;
+  erase(
+    encounterId: string,
+    reason: AudioErasureReason,
+    actorId: string | null,
+  ): void;
+  /** Everything handed over has landed (the process is going down). */
+  settled(): Promise<void>;
+}
 
 /** The bucket. Encrypting is its business: the caller hands it audio. */
 export interface ListeningAudioVault {

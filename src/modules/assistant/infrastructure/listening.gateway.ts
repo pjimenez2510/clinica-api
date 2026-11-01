@@ -29,6 +29,7 @@ import {
   ListeningUnavailableError,
 } from '../domain/assistant.errors';
 import { MAX_FRAME_BYTES } from '../domain/listening';
+import type { AudioErasureReason } from '../domain/listening-audio';
 
 /** Where the browser opens the channel: no credential in it (AS-046). */
 export const LISTENING_PATH = '/api/v1/assistant/listening';
@@ -53,6 +54,17 @@ const DISCARD_HELD: ReadonlySet<string> = new Set([
   // AS-244 (B3). The consultation began: what was held is the consultation's.
   'ASSISTANT_PREPARATION_OVER',
 ]);
+
+/**
+ * AS-577. Why the audio of a listening stopped by its check is erased; any
+ * other refusal is an attention that no longer takes content.
+ */
+const AUDIO_ERASURE: Readonly<Record<string, AudioErasureReason>> = {
+  ASSISTANT_RECORDING_NOT_AUTHORIZED: 'authorization-revoked',
+  // AS-163. The site switched off (or the attention left the reach).
+  ASSISTANT_ENCOUNTER_NOT_FOUND: 'assistant-off',
+  ASSISTANT_PREPARATION_OVER: 'listening-stopped',
+};
 
 const LIVE_CHECK_MS = 5_000;
 /** Channels without a ticket yet, per address: what one client may hold open. */
@@ -339,7 +351,7 @@ export class ListeningGateway
         return;
       }
       case 'stop': {
-        const { offsetMs } = await listening.stop(encounterId, channel);
+        const { offsetMs } = await listening.stop(encounterId, channel, grant.userId); // prettier-ignore
         send(connection.socket, { type: 'stopped', offsetMs });
         return;
       }
@@ -347,7 +359,7 @@ export class ListeningGateway
         // AS-461. Only the preparation's run is ever discarded: what the
         // consultation heard is the note's source.
         if (grant.scope !== 'PREPARATION') throw new ListeningNotOpenError();
-        const { offsetMs, discarded } = await listening.discard(encounterId, channel); // prettier-ignore
+        const { offsetMs, discarded } = await listening.discard(encounterId, channel, grant.userId); // prettier-ignore
         if (discarded) await this.access.recordDiscard(grant, connection.address); // prettier-ignore
         send(connection.socket, { type: 'stopped', offsetMs, discarded });
         return;
@@ -375,9 +387,7 @@ export class ListeningGateway
       const discardHeld = DISCARD_HELD.has(error.code);
       const { offsetMs } = await this.serviceOf(grant).close(
         grant.encounterId,
-        {
-          discardHeld,
-        },
+        { discardHeld, erasure: AUDIO_ERASURE[error.code] },
       );
       send(connection.socket, {
         type: 'stopped',

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListeningNotOpenError } from '../domain/assistant.errors';
 import { BYTES_PER_MS, type PauseReason } from '../domain/listening';
 
+import type { ListeningAudio } from './listening-audio.port';
 import type { ListeningChannel } from './listening.service';
 import { ListeningService } from './listening.service';
 import type {
@@ -254,7 +255,7 @@ const PRINT: ListeningVoiceprint = {
   vector: [0.6, 0.8, 0],
 };
 
-function setup() {
+function setup(options: { audio?: ListeningAudio } = {}) {
   const recognizer = new FakeRecognizer();
   const store = new MemoryStore();
   const observer = new FakeObserver();
@@ -274,6 +275,7 @@ function setup() {
     () => new Date(clock),
     observer,
     voiceprints,
+    options.audio,
   );
   return {
     recognizer,
@@ -1109,5 +1111,207 @@ describe('AS-461 «Cancelar» discards what the run heard', () => {
     expect(answer).toEqual({ offsetMs: 3_000, discarded: false });
     expect(store.session?.state).toBe('STOPPED');
     expect(store.segments).toHaveLength(1);
+  });
+});
+
+/** AS-575, AS-577. What the listening hands to the temporary audio. */
+function audioSpy() {
+  const kept: { startMs: number; endMs: number; bytes: number; actorId: string | null }[] = []; // prettier-ignore
+  const erased: { reason: string; actorId: string | null }[] = [];
+  const audio: ListeningAudio = {
+    keep: (_e, chunk, actorId) =>
+      kept.push({ startMs: chunk.startMs, endMs: chunk.endMs, bytes: chunk.pcm.length, actorId }), // prettier-ignore
+    erase: (_e, reason, actorId) => erased.push({ reason, actorId }),
+    settled: () => Promise.resolve(),
+  };
+  return { audio, kept, erased };
+}
+
+describe('ListeningService and the temporary audio (ADR-014 E1)', () => {
+  it('AS-575: keeps what the recogniser took in chunks of 30 s, and the rest when it pauses', async () => {
+    const { audio, kept } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+
+    await speak(service, ch.events, 0, 70_000);
+    await service.pause(ENCOUNTER, ch.events);
+
+    expect(kept.map((k) => [k.startMs, k.endMs, k.actorId])).toEqual([
+      [0, 30_000, USER],
+      [30_000, 60_000, USER],
+      [60_000, 70_000, USER],
+    ]);
+  });
+
+  it('AS-575: what the screen resends after a reconnection is not kept twice', async () => {
+    const { audio, kept } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+
+    // The browser is not sure the last half second arrived: it sends it again.
+    await speak(service, ch.events, 500, 1_000);
+    await service.pause(ENCOUNTER, ch.events);
+
+    expect(kept).toEqual([
+      { startMs: 0, endMs: 1_500, bytes: 1_500 * BYTES_PER_MS, actorId: USER },
+    ]);
+  });
+
+  it('AS-575: the frames of a channel that does not hold the capture are not kept', async () => {
+    const { audio, kept } = audioSpy();
+    const { service } = setup({ audio });
+    const holder = channel();
+    const other = channel();
+    await service.start(ENCOUNTER, USER, 'computador', holder.events);
+
+    await expect(
+      service.receive(ENCOUNTER, other.events, frame(0)),
+    ).rejects.toBeInstanceOf(ListeningNotOpenError);
+    await service.pause(ENCOUNTER, holder.events);
+
+    expect(kept).toEqual([]);
+  });
+
+  it('AS-575: a cut of the channel keeps what was gathering', async () => {
+    const { audio, kept } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+
+    await service.disconnected(ch.events);
+
+    expect(kept.map((k) => [k.startMs, k.endMs])).toEqual([[0, 2_000]]);
+  });
+
+  it('AS-575: the process going down keeps what was gathering', async () => {
+    const { audio, kept } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+
+    await service.shutdown();
+
+    expect(kept.map((k) => [k.startMs, k.endMs])).toEqual([[0, 2_000]]);
+  });
+
+  it('AS-580: another person taking the capture keeps what the first heard as theirs', async () => {
+    const OTHER = '0199a000-0000-7000-8000-0000000000bb';
+    const { audio, kept } = audioSpy();
+    const { service } = setup({ audio });
+    const first = channel();
+    const second = channel();
+    await service.start(ENCOUNTER, USER, 'computador', first.events);
+    await speak(service, first.events, 0, 1_000);
+
+    await service.start(ENCOUNTER, OTHER, 'tableta', second.events);
+    await speak(service, second.events, 1_000, 1_000);
+    await service.pause(ENCOUNTER, second.events);
+
+    expect(kept.map((k) => [k.startMs, k.endMs, k.actorId])).toEqual([
+      [0, 1_000, USER],
+      [1_000, 2_000, OTHER],
+    ]);
+  });
+
+  it('AS-577: stopping erases the audio of the listening and does not write what was gathering', async () => {
+    const { audio, kept, erased } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+
+    await service.stop(ENCOUNTER, ch.events, USER);
+
+    expect(kept).toEqual([]);
+    expect(erased).toEqual([{ reason: 'listening-stopped', actorId: USER }]);
+  });
+
+  it('AS-577: stopping a listening paused before erases its audio too', async () => {
+    const { audio, kept, erased } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+    await service.pause(ENCOUNTER, ch.events);
+
+    await service.stop(ENCOUNTER, ch.events, USER);
+
+    expect(kept).toHaveLength(1);
+    expect(erased).toEqual([{ reason: 'listening-stopped', actorId: USER }]);
+  });
+
+  it('AS-577: a revocation erases at once and does not write what was gathering', async () => {
+    const { audio, kept, erased } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+
+    await service.close(ENCOUNTER, {
+      discardHeld: true,
+      erasure: 'authorization-revoked',
+    });
+
+    expect(kept).toEqual([]);
+    expect(erased).toEqual([
+      { reason: 'authorization-revoked', actorId: null },
+    ]);
+  });
+
+  it('AS-577: an attention closed erases the audio of its listening', async () => {
+    const { audio, erased } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+
+    await service.close(ENCOUNTER);
+
+    expect(erased).toEqual([{ reason: 'attention-closed', actorId: null }]);
+  });
+
+  it('AS-577: discarding the run erases its audio and does not write what was gathering', async () => {
+    const { audio, kept, erased } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+
+    await service.discard(ENCOUNTER, ch.events, USER);
+
+    expect(kept).toEqual([]);
+    expect(erased).toEqual([{ reason: 'listening-discarded', actorId: USER }]);
+  });
+
+  it('AS-577: the erasure comes after the last frame is refused, so no chunk lands after it', async () => {
+    const order: string[] = [];
+    const audio: ListeningAudio = {
+      keep: () => order.push('keep'),
+      erase: () => order.push('erase'),
+      settled: () => Promise.resolve(),
+    };
+    const { service, recognizer } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 29_900);
+    // The recogniser takes a while to hand over what it holds.
+    let release!: () => void;
+    recognizer.current.end = () =>
+      new Promise<void>((resolve) => (release = resolve));
+
+    const stopping = service.stop(ENCOUNTER, ch.events, USER);
+    await flush();
+    // A frame that would complete the chunk, after the stop began.
+    await expect(
+      service.receive(ENCOUNTER, ch.events, frame(29_900)),
+    ).rejects.toBeInstanceOf(ListeningNotOpenError);
+    release();
+    await stopping;
+
+    expect(order).toEqual(['erase']);
   });
 });

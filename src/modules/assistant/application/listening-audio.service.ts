@@ -16,6 +16,7 @@ import {
   LISTENING_AUDIO_STORE,
   LISTENING_AUDIO_VAULT,
   audioChunkName,
+  type ListeningAudio,
   type ListeningAudioClock,
   type ListeningAudioStore,
   type ListeningAudioVault,
@@ -53,6 +54,25 @@ export class ListeningAudioService {
     @Inject(RECORDING_AUTHORIZATION)
     private readonly authorization: RecordingAuthorization,
   ) {}
+
+  /** AS-575, AS-577. The audio as one listening sees it. */
+  of(scope: ListeningScope): ListeningAudio {
+    return {
+      keep: (encounterId, chunk, actorId) => {
+        void this.keep(encounterId, scope, chunk, actorId);
+      },
+      erase: (encounterId, reason, actorId) => {
+        this.erase(encounterId, scope, reason, actorId).catch(() => {
+          this.warn(
+            encounterId,
+            'listening-audio-erase',
+            'audio could not be marked for erasure',
+          );
+        });
+      },
+      settled: () => this.drain(),
+    };
+  }
 
   /** AS-580. The bucket and its one-day rule, at start. */
   prepare(): Promise<void> {

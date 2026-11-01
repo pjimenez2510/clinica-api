@@ -61,7 +61,7 @@ class FakeStore implements ListeningAudioStore {
         .filter((r) => r.reason === null)
         .filter((r) => r.startMs < toMs && r.endMs > fromMs)
         .sort((a, b) => a.startMs - b.startMs)
-        .map(({ storedAt: _, reason: __, ...ref }) => ref),
+        .map(refOf),
     );
   }
 
@@ -81,10 +81,7 @@ class FakeStore implements ListeningAudioStore {
           (r) =>
             !of || (r.encounterId === of.encounterId && r.scope === of.scope),
         )
-        .map(({ storedAt: _, reason, ...ref }) => ({
-          ...ref,
-          reason: reason!,
-        })),
+        .map((row) => ({ ...refOf(row), reason: row.reason! })),
     );
   }
 
@@ -111,6 +108,11 @@ class FakeStore implements ListeningAudioStore {
     }
     return Promise.resolve();
   }
+}
+
+function refOf(row: Row): AudioChunkRef {
+  const { id, encounterId, scope, startMs, endMs } = row;
+  return { id, encounterId, scope, startMs, endMs };
 }
 
 function matches(row: Row, selection: ChunkSelection): boolean {

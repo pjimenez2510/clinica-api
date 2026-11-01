@@ -13,6 +13,12 @@ import {
   type PauseReason,
   type Speaker,
 } from '../domain/listening';
+import {
+  AudioChunker,
+  type AudioErasureReason,
+} from '../domain/listening-audio';
+
+import { LISTENING_AUDIO, type ListeningAudio } from './listening-audio.port';
 
 import {
   LISTENING_STORE,
@@ -59,6 +65,12 @@ export interface ListeningChannel {
   onSpeakers?(changes: readonly SpeakerChange[]): void;
   /** AS-318. Voices cannot be told apart: said once per opening. */
   onAttributionUnavailable?(reason: string): void;
+}
+
+/** AS-577. Why and by whom the audio of a listening that ends is erased. */
+interface AudioErasure {
+  reason: AudioErasureReason;
+  actorId: string | null;
 }
 
 /** AS-049. The clock is written down at least this often while listening. */
@@ -110,6 +122,8 @@ interface Live {
   reopening: Promise<void> | null;
   /** AS-318. The reason was said already: a reopening does not repeat it. */
   attributionSaid: boolean;
+  /** AS-575. The audio forwarded, gathered into chunks; in memory only. */
+  chunker: AudioChunker;
 }
 
 /**
@@ -162,6 +176,11 @@ export class ListeningService {
     @Optional()
     @Inject(LISTENING_VOICEPRINTS)
     private readonly voiceprints?: ListeningVoiceprints,
+    // AS-575 (ADR-014 E1). The temporary audio; absent with the switch off,
+    // and then nothing is written anywhere (AS-053).
+    @Optional()
+    @Inject(LISTENING_AUDIO)
+    private readonly audio?: ListeningAudio | null,
   ) {}
 
   /**
@@ -186,6 +205,8 @@ export class ListeningService {
           // next frame opens one with THEIR voiceprint, or none. Nobody's
           // voiceprint is used in a listening they are no longer in.
           if (already.userId !== userId) {
+            // AS-580. What the previous one heard is kept as theirs.
+            this.keepAudio(already);
             already.userId = userId;
             this.handOver(already);
           }
@@ -213,6 +234,7 @@ export class ListeningService {
         unstored: [],
         reopening: null,
         attributionSaid: false,
+        chunker: new AudioChunker(),
       };
       // AS-048. Throws `ListeningUnavailableError` and opens nothing.
       live.recognition = await this.open(live);
@@ -248,6 +270,13 @@ export class ListeningService {
       live.offsetMs,
       frameEndMs(unheard.offsetMs, unheard.pcm),
     );
+    // AS-575. Only what the recogniser took: what repeats after a
+    // reconnection was dropped above (AS-049), so it is never kept twice.
+    if (this.audio) {
+      for (const chunk of live.chunker.add(unheard)) {
+        this.audio.keep(encounterId, chunk, live.userId);
+      }
+    }
     if (live.offsetMs - live.persistedMs >= PERSIST_EVERY_MS) {
       live.persistedMs = live.offsetMs;
       // Only over a listening that is still LISTENING: a pause that wrote
@@ -277,9 +306,13 @@ export class ListeningService {
   stop(
     encounterId: string,
     channel: ListeningChannel,
+    actorId: string | null = null,
   ): Promise<{ offsetMs: number }> {
     return this.inTurn(encounterId, async () => {
       this.runs.delete(encounterId);
+      // AS-577. Until the definitive transcript (ADR-014 E2) erases it when
+      // it is kept, stopping erases the audio of this listening.
+      const erasure = { reason: 'listening-stopped', actorId } as const;
       const live = this.live.get(encounterId);
       if (live) {
         // AS-151. Held by another channel —another tab, a device that lost
@@ -288,12 +321,13 @@ export class ListeningService {
         // is told, as when a start takes the capture over (AS-054). Refusing
         // it left a note nobody could sign (AS-140) with nothing to stop.
         if (live.channel !== channel) live.channel.onTakenOver();
-        const stopped = await this.finish(live, 'STOPPED', null);
+        const stopped = await this.finish(live, 'STOPPED', null, false, erasure); // prettier-ignore
         this.observer?.listeningStopped(encounterId);
         return stopped;
       }
       // AS-087. Paused first and stopped now (or after a cut): the last
       // stretch is drafted as well (review I1).
+      this.eraseAudio(encounterId, erasure);
       const before = await this.store.find(encounterId);
       const stopped = await this.stopWritten(encounterId);
       if (before && before.state !== 'STOPPED') {
@@ -313,14 +347,18 @@ export class ListeningService {
   discard(
     encounterId: string,
     channel: ListeningChannel,
+    actorId: string | null = null,
   ): Promise<{ offsetMs: number; discarded: boolean }> {
     return this.inTurn(encounterId, async () => {
+      // AS-577. The audio goes with the lines, whether they are known or not.
+      const erasure = { reason: 'listening-discarded', actorId } as const;
       const live = this.live.get(encounterId);
       let stopped: { offsetMs: number };
       if (live) {
         if (live.channel !== channel) live.channel.onTakenOver();
-        stopped = await this.finish(live, 'STOPPED', null, true);
+        stopped = await this.finish(live, 'STOPPED', null, true, erasure);
       } else {
+        this.eraseAudio(encounterId, erasure);
         stopped = await this.stopWritten(encounterId);
       }
       const fromMs = this.runs.get(encounterId);
@@ -342,14 +380,20 @@ export class ListeningService {
    */
   close(
     encounterId: string,
-    options: { discardHeld?: boolean } = {},
+    options: { discardHeld?: boolean; erasure?: AudioErasureReason } = {},
   ): Promise<{ offsetMs: number }> {
     return this.inTurn(encounterId, async () => {
       this.runs.delete(encounterId);
+      // AS-577. Revoked or switched off: at once, without what was gathering.
+      const erasure = {
+        reason: options.erasure ?? 'attention-closed',
+        actorId: null,
+      };
       const live = this.live.get(encounterId);
       if (live) {
-        return this.finish(live, 'STOPPED', null, options.discardHeld);
+        return this.finish(live, 'STOPPED', null, options.discardHeld, erasure); // prettier-ignore
       }
+      this.eraseAudio(encounterId, erasure);
       return this.stopWritten(encounterId);
     });
   }
@@ -419,12 +463,24 @@ export class ListeningService {
     await Promise.all(
       [...this.live.values()].map(async (live) => {
         this.live.delete(live.encounterId);
+        this.keepAudio(live);
         await settleWithin(live.recognition?.end(), SHUTDOWN_WAIT_MS);
         live.recognition?.abort();
         await live.keeping;
         await this.write(live, 'PAUSED', 'device-lost').catch(() => undefined);
       }),
     );
+    await settleWithin(this.audio?.settled(), SHUTDOWN_WAIT_MS);
+  }
+
+  private eraseAudio(encounterId: string, erasure: AudioErasure): void {
+    this.audio?.erase(encounterId, erasure.reason, erasure.actorId);
+  }
+
+  /** AS-575. The chunk being gathered, written now as it is. */
+  private keepAudio(live: Live): void {
+    const chunk = live.chunker.flush();
+    if (chunk) this.audio?.keep(live.encounterId, chunk, live.userId);
   }
 
   /** AS-049. A frame that starts far ahead, or audio faster than speech, is dropped. */
@@ -495,9 +551,16 @@ export class ListeningService {
     state: ListeningState,
     reason: PauseReason | null,
     discardHeld = false,
+    erasure?: AudioErasure,
   ): Promise<{ offsetMs: number }> {
     // Nothing more is accepted: frames that arrive while it ends are refused.
     this.live.delete(live.encounterId);
+    // AS-575, AS-577. A pause or a cut keeps what was gathering; a stop or
+    // a discarding drops it, and erases the audio now that no frame can
+    // add to it — before waiting for the recogniser.
+    if (discardHeld || state === 'STOPPED') live.chunker.drop();
+    else this.keepAudio(live);
+    if (erasure) this.eraseAudio(live.encounterId, erasure);
     if (live.reopening) await live.reopening.catch(() => undefined);
     if (discardHeld) {
       // AS-166. Nothing the recogniser holds becomes a segment.
