@@ -1,7 +1,7 @@
 import { datesNotSaid, fullDatesIn, withoutFullDates } from './date-restore';
 import { sayingOf, type SheetText } from './patient-instructions';
 import { foldText } from './problem-coding';
-import { CALENDAR, saysADay } from './sheet-control';
+import { CALENDAR, namesTheReturn, saysADay } from './sheet-control';
 
 /**
  * AS-411 to AS-414 (E22). What survives of the model's sheet: each sentence
@@ -203,10 +203,18 @@ export function keptSentences(
     const said = new Set<string>();
     for (const sentence of proposed[section]) {
       const saying = sayingOf(sentence.text);
-      // AS-574 (clinical review G2). With the system's control date, a day
-      // the model writes in any section goes, even one its quote says: one
-      // date on the paper. Without it, the barriers decide, as before (G1).
-      if (systemDates && saysADay(sentence.text)) dropped += 1;
+      // AS-574 (clinical review G2; second review G1, I3). With the system's
+      // date, a day the model writes in «Cuándo volver», or beside a return
+      // in another section, goes even when its quote says it: one date of
+      // return on the paper. A warning sign or home care with its term
+      // stays. Without the system's line, the barriers decide, as before.
+      if (
+        systemDates &&
+        saysADay(sentence.text) &&
+        section !== 'warningSigns' &&
+        (section === 'returnWhen' || namesTheReturn(sentence.text))
+      )
+        dropped += 1; // prettier-ignore
       else if (failedBarrier(sentence, source, medicines) !== null)
         dropped += 1;
       else if (said.has(saying)) repeated += 1;

@@ -602,3 +602,21 @@ describe('AS-574 the control date of «Cuándo volver» is not the model’s', (
     expect(backed).toMatchObject({ beyond: 1, text: { returnWhen: plan.join('\n') } }); // prettier-ignore
   });
 });
+
+describe('AS-574 second clinical review: what the system’s line drops', () => {
+  const quote = 'si la fiebre persiste hasta el lunes acudir a emergencia';
+  const source = `## Plan\n${quote}. No moje la herida hasta el martes.`;
+  const line = 'Su próxima cita es el lunes 12/01/2026 a las 10:00.'; // fecha-fija: dato del texto
+
+  it('AS-574 a warning sign with its term stays with the system’s line (G1)', () => {
+    const backed = backedSheet(sheet({ warningSigns: [{ text: 'Fiebre que persiste hasta el lunes: vaya a emergencias.', quote }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { warningSigns: 'Fiebre que persiste hasta el lunes: vaya a emergencias.' } }); // prettier-ignore
+  });
+
+  it('AS-574 home care with a day that is no coming back stays (I3); one that names the return goes (control)', () => {
+    const care = { text: 'No moje la herida hasta el martes.', quote: 'No moje la herida hasta el martes' }; // prettier-ignore
+    const back = { text: 'Regrese el martes.', quote: 'No moje la herida hasta el martes' }; // prettier-ignore
+    const backed = backedSheet(sheet({ avoid: [care, back] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { avoid: 'No moje la herida hasta el martes.' } }); // prettier-ignore
+  });
+});

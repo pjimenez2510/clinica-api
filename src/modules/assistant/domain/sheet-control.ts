@@ -23,37 +23,52 @@ export const CALENDAR = new Set([
   'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo',
 ]); // prettier-ignore
 
-/** AS-574. Months as a calendar abbreviates them: «en nov.» says a month too. */
-const ABBREVIATED_MONTHS = new Set(['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'sept', 'set', 'oct', 'nov', 'dic']); // prettier-ignore
+/**
+ * AS-574. Months and weekdays as a calendar abbreviates them: «en nov.», «el
+ * sáb.». Not «mar» nor «set», ordinary words alone (second review M1): they
+ * say a month only beside a day, as `fullDatesIn` reads them.
+ */
+const ABBREVIATED_DAYS = new Set(['ene', 'feb', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'sept', 'oct', 'nov', 'dic', 'lun', 'mie', 'jue', 'vie', 'sab', 'dom']); // prettier-ignore
 
 /** AS-574. What names the control or the coming back, folded (clinical review G1). */
 const CONTROL = new Set([
   'control', 'controles', 'ctrl', 'cita', 'consulta', 'reconsulta', 'seguimiento',
   'retorno', 'subsecuente', 'regrese', 'regresar', 'vuelva', 'volver', 'revision',
+  'venga', 'acuda', 'acudir',
 ]); // prettier-ignore
 
 /**
- * AS-574 (clinical review I2). What makes a sentence with a control word not
- * a coming back: a negation, going back to work or school.
+ * AS-574 (clinical review I2; second review G2). A control word is no coming
+ * back when a negation is just before it («no requiere control», «no
+ * regresar») or work or school just after it («volver a trabajar»), not
+ * anywhere in the sentence: «Retorno … sin falta» is one.
  */
-const NOT_A_RETURN = new Set([
-  'no', 'ni', 'sin', 'nunca', 'trabajar', 'trabajo', 'labores', 'colegio',
-  'escuela', 'clases', 'universidad', 'guarderia',
+const NEGATION = new Set(['no', 'ni', 'sin', 'nunca']);
+const NOT_A_PLACE_TO_RETURN = new Set([
+  'trabajar', 'trabajo', 'labores', 'colegio', 'escuela', 'clases',
+  'universidad', 'guarderia',
 ]); // prettier-ignore
+
+/** AS-574, AS-414 (second review I1). A dose: never copied from the Plan. */
+const DOSE =
+  /\d+(?:[.,]\d+)?\s*(?:mg|mcg|ug|g|ml|ui|gotas|tabletas?|c[aá]psulas?|comprimidos?)\b|\bc\/\s*\d+\s*h|\bcada\s+\d+\s*(?:h|horas)\b/iu;
 
 /**
  * AS-574. Words a period follows without ending the sentence: titles and
  * months as abbreviated. «Control con el Dr. Pérez el …» is one sentence.
  */
-const ABBREVIATIONS = new Set(['dr', 'dra', 'sr', 'sra', 'srta', 'lic', 'ing', 'ab', 'mg', 'mgs', ...ABBREVIATED_MONTHS]); // prettier-ignore
+const ABBREVIATIONS = new Set(['dr', 'dra', 'sr', 'sra', 'srta', 'lic', 'lcda', 'lcdo', 'ing', 'ab', 'mg', 'mgs', 'obst', 'odont', 'psic', 'enf', ...ABBREVIATED_DAYS]); // prettier-ignore
 
 const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] as const; // prettier-ignore
 
 const wordsOf = (text: string): string[] => foldText(text).match(/\p{L}+/gu) ?? []; // prettier-ignore
 
-/** AS-574. A day and month after a word that says it is one: «el 20/11». */
+/**
+ * AS-574. A day after a word that says it is one: «el 20/11», «el 15-11»,
+ * «el 10.11», «el día 10», «hasta el 10» (second review G3).
+ */
 const ANCHORED_DAY =
-  /\b(?:el|del|al|hasta|desde)\s+(?:d[ií]a\s+)?\d{1,2}\/\d{1,2}(?![\d/])/iu;
+  /\b(?:el|del|al|hasta|desde)\s+(?:d[ií]a\s+)?\d{1,2}(?:[/.-]\d{1,2})?(?![\d/]|[.-]\d|\p{L})/iu;
 
 /**
  * AS-574. Whether a text says a date, a month or a weekday. A range or a
@@ -63,7 +78,7 @@ export function saysADay(text: string): boolean {
   return (
     fullDatesIn(text).length > 0 ||
     ANCHORED_DAY.test(text) ||
-    wordsOf(text).some((word) => CALENDAR.has(word) || ABBREVIATED_MONTHS.has(word)) // prettier-ignore
+    wordsOf(text).some((word) => CALENDAR.has(word) || ABBREVIATED_DAYS.has(word)) // prettier-ignore
   );
 }
 
@@ -90,17 +105,27 @@ export function appointmentLine(startsAt: Date): string {
  */
 export function planControlLines(plan: string, today: ClinicalDate): string[] {
   return sentencesOf(plan.replace(/^[ \t]*[-*•][ \t]*/gmu, '')).filter(
-    (sentence) => {
-      const words = wordsOf(sentence);
-      // «Control de glicemia» is a measurement, not a coming back (I2).
-      const controls = words.some((word, at) => CONTROL.has(word) && !(word === 'control' && ['de', 'del'].includes(words[at + 1] ?? ''))); // prettier-ignore
-      return (
-        controls &&
-        !words.some((word) => NOT_A_RETURN.has(word)) &&
-        saysADay(sentence) &&
-        !onlyPastDates(sentence, today)
-      );
-    },
+    (sentence) =>
+      namesTheReturn(sentence) &&
+      saysADay(sentence) &&
+      !DOSE.test(sentence) &&
+      !onlyPastDates(sentence, today),
+  );
+}
+
+/**
+ * AS-574. Whether a sentence names the control or the coming back: a word of
+ * `CONTROL` not negated just before, not followed by work or school, and not
+ * «control de» something, which is a measurement (I2).
+ */
+export function namesTheReturn(sentence: string): boolean {
+  const words = wordsOf(sentence);
+  return words.some(
+    (word, at) =>
+      CONTROL.has(word) &&
+      !(word === 'control' && ['de', 'del'].includes(words[at + 1] ?? '')) &&
+      !words.slice(Math.max(0, at - 2), at).some((before) => NEGATION.has(before)) && // prettier-ignore
+      !words.slice(at + 1, at + 4).some((after) => NOT_A_PLACE_TO_RETURN.has(after)), // prettier-ignore
   );
 }
 
@@ -115,7 +140,10 @@ function sentencesOf(text: string): string[] {
     let start = 0;
     for (const end of line.matchAll(/[.!?]\s+(?=[¿¡«"]?\p{Lu})/gu)) {
       const before = foldText(line.slice(start, end.index)).match(/\p{L}+$/u)?.[0] ?? ''; // prettier-ignore
-      if (line[end.index] === '.' && (ABBREVIATIONS.has(before) || before.length === 1)) continue; // prettier-ignore
+      // A single letter after a space is an initial («a. m.»); after a
+      // figure or «/» it ends a dose («c/8h.»): second review I1.
+      const initial = before.length === 1 && /(?:^|\s)\p{L}$/u.test(line.slice(start, end.index)); // prettier-ignore
+      if (line[end.index] === '.' && (ABBREVIATIONS.has(before) || initial)) continue; // prettier-ignore
       sentences.push(line.slice(start, end.index + 1).trim());
       start = end.index + end[0].length;
     }
@@ -129,11 +157,19 @@ function sentencesOf(text: string): string[] {
  * figures is before `today`: a Plan copied from an earlier note.
  */
 function onlyPastDates(sentence: string, today: ClinicalDate): boolean {
-  const dates = [...sentence.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/gu)].map(
-    ([, day, month, year]) => `${year}-${month!.padStart(2, '0')}-${day!.padStart(2, '0')}`,
-  ); // prettier-ignore
+  const iso = (year: string, month: number, day: string) =>
+    `${year.length === 2 ? `20${year}` : year}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`; // prettier-ignore
+  const inFigures = [...sentence.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/gu)].map(([, day, month, year]) => iso(year!, Number(month), day!)); // prettier-ignore
+  // Second review I2: the month in words, with its year.
+  const inWords = [...foldText(sentence).matchAll(/\b(\d{1,2}) de (\p{L}+) del? (\d{4})\b/gu)]
+    .map(([, day, month, year]) => ({ day: day!, month: MONTHS.indexOf(month!) + 1, year: year! }))
+    .filter((date) => date.month > 0)
+    .map((date) => iso(date.year, date.month, date.day)); // prettier-ignore
+  const dates = [...inFigures, ...inWords];
   return dates.length > 0 && dates.every((date) => date < today);
 }
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']; // prettier-ignore
 
 /**
  * AS-574. The lines «Cuándo volver» starts with: the booked appointment's,

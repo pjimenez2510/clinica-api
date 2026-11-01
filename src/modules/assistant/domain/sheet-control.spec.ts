@@ -153,3 +153,57 @@ describe('AS-574 a sentence that says a day', () => {
     expect(saysADay(text)).toBe(false);
   });
 });
+
+/** AS-574, second clinical review: what the first corrections opened. */
+describe('AS-574 second clinical review', () => {
+  const today = clinicalDateOf(new Date());
+  const ahead = (days: number) => printed(addDays(today, days));
+
+  it('AS-574 a negation elsewhere in the sentence does not drop a second return (G2)', () => {
+    const plan = `Control el ${ahead(10)}. Retorno el ${ahead(24)} sin falta para retiro de puntos.`; // prettier-ignore
+    expect(planControlLines(plan, today)).toEqual([`Control el ${ahead(10)}.`, `Retorno el ${ahead(24)} sin falta para retiro de puntos.`]); // prettier-ignore
+  });
+
+  it.each([
+    ['Regrese a control el {d} con sus exámenes.', '-'],
+    ['Regrese a control el {d} con sus exámenes.', '.'],
+  ])(
+    'AS-574 «%s» with «%s» between day and month says a day (G3)',
+    (text, sign) => {
+      const [, month, day] = addDays(today, 15).split('-');
+      expect(saysADay(text.replace('{d}', `${day}${sign}${month}`))).toBe(true);
+    },
+  );
+
+  it.each([
+    'Regrese el día 10.',
+    'No moje la herida hasta el 10.',
+    'Regrese el sáb.',
+    'Regrese el lun 10.',
+  ])('AS-574 «%s» says a day (G3)', (text) => {
+    expect(saysADay(text)).toBe(true);
+  });
+
+  it.each([
+    'Evite nadar en el mar.',
+    'Evitar baños de mar. Control en 8 días.',
+  ])('AS-574 «%s» says no month (M1)', (text) => {
+    expect(saysADay(text)).toBe(false);
+  });
+
+  it('AS-574 a dose of the Plan is never copied, by brand or by form (I1)', () => {
+    expect(planControlLines('Tempra 500 mg c/8h. Control el lunes.', today)).toEqual(['Control el lunes.']); // prettier-ignore
+    expect(planControlLines('Control el lunes y tome 500 mg cada 8 horas.', today)).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-574 a past date with a two-digit year or the month in words with its year is not copied (I2)', () => {
+    const [year, month, day] = addDays(today, -11).split('-');
+    expect(planControlLines(`Control el ${day}/${month}/${year!.slice(2)}.`, today)).toEqual([]); // prettier-ignore
+    const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']; // prettier-ignore
+    expect(planControlLines(`Control el ${Number(day)} de ${months[Number(month) - 1]} de ${year}.`, today)).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-574 a title abbreviated does not cut the sentence (M2)', () => {
+    expect(planControlLines(`Control con Lcda. Ana el ${ahead(9)}.`, today)).toEqual([`Control con Lcda. Ana el ${ahead(9)}.`]); // prettier-ignore
+  });
+});

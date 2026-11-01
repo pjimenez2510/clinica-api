@@ -6026,22 +6026,29 @@ la cantidad a dispensar la escribe siempre el médico._
   - SI no la tiene, ENTONCES cada frase del Plan firmado que nombra el
     control o la vuelta («control», «ctrl», «cita», «consulta»,
     «reconsulta», «seguimiento», «retorno», «subsecuente», «regrese»,
-    «vuelva», «volver», «regresar», «revisión») y dice una fecha (día y mes,
-    o un día y mes tras «el», «del», «al», «hasta», «desde»), un mes o un día
-    de la semana, **tal cual** la escribió el médico, una por línea y en su
-    orden, sin la marca de lista. Una frase no se parte en una abreviatura
-    («Dr.», «nov.», «a. m.»). NO DEBERÁ copiarse la frase que dice «control
-    de» algo (una medición), la que lleva una negación («no», «ni», «sin»,
-    «nunca») o habla de volver al trabajo o a clases, la que solo dice fechas
-    anteriores al día de la propuesta, ni la que nombra un medicamento
-    (AS-414), que se cuenta en `dropped`;
+    «vuelva», «volver», «regresar», «revisión», «venga», «acuda») y dice una
+    fecha (día y mes, o un día tras «el», «del», «al», «hasta», «desde», con
+    «/», «-» o «.»), un mes o un día de la semana, **tal cual** la escribió
+    el médico, una por línea y en su orden, sin la marca de lista. Una frase
+    no se parte en un título ni un mes abreviados («Dr.», «Lcda.», «nov.»)
+    ni en una inicial («a. m.»), sí tras una dosis («c/8h.»). NO DEBERÁ
+    copiarse la frase que dice «control de» algo (una medición), la que
+    niega el control justo antes («no requiere control», «no regresar») o
+    habla de volver al trabajo o a clases, la que solo dice fechas
+    anteriores al día de la propuesta (en cifras, con año de dos o cuatro
+    cifras, o con el mes en palabras y su año), la que escribe una dosis, ni
+    la que nombra un medicamento (AS-414), que se cuenta en `dropped`;
   - SI no hay ninguna de las dos, ENTONCES el sistema NO DEBERÁ añadir
     línea, y las frases del modelo pasan por las barreras de AS-412 a AS-414
     y AS-558 como antes.
 
   CUANDO el sistema ponga su línea, una frase del modelo que diga una fecha,
-  un mes o un día de la semana, **en cualquier sección**, NO DEBERÁ
-  proponerse y DEBERÁ contarse en `dropped`: el papel dice una sola fecha.
+  un mes o un día de la semana en «Cuándo volver», o en «Lo que tiene» o
+  «Qué hacer en casa» junto a una palabra de vuelta, NO DEBERÁ proponerse y
+  DEBERÁ contarse en `dropped`: el papel dice una sola fecha de vuelta. Un
+  signo de alarma con su plazo («Fiebre que persiste hasta el lunes: vaya a
+  emergencias») y un cuidado con su día («No moje la herida hasta el
+  martes») se quedan.
   Un rango o una escala («48-72 horas», «7/10») no es una fecha, y un plazo
   sin fecha («Regrese en 15 días») sigue siendo del modelo. Las líneas del
   sistema van primero y cuentan en el tope de frases de la sección. Las
