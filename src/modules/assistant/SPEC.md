@@ -2676,6 +2676,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   esté redactando DEBERÁ cancelarse (`ASSISTANT_DRAFT_CANCELLED`).
   _Enmendado por AS-572 (31-10-2026): pedir los exámenes no depende de la
   autorización, pero la transcripción que leen sí._
+  _Enmendado por AS-573 (31-10-2026): se pregunta otra vez justo antes del
+  modelo, no solo al empezar._
   > D-254 §6: el CIE-10, la receta y los exámenes leen lo que el médico
   > escribió, no la voz del paciente (los exámenes, también la conversación
   > con la autorización: AS-572, D-330). Revisión clínica del 12-10-2026 (G1):
@@ -5949,6 +5951,38 @@ la cantidad a dispensar la escribe siempre el médico._
   > leída de la conversación (AS-106) y el certificado dicho (AS-299) leen la
   > transcripción sin enviarla y no cambian.
 
+### 82. La autorización de grabar, justo antes del modelo (AS-169, 31-10-2026)
+
+> Hecho encontrado en la revisión clínica de
+> `fix/ia-examenes-sin-autorizacion-3110` (I-2), sin decisión clínica: AS-169
+> ya dice que sin la autorización la conversación no llega al proveedor y que
+> el borrador que se está redactando se cancela. Lo que vuelve de las demás
+> lecturas tras revocar, y el `EXPORT` de lo que no salió, es D-333.
+
+- **AS-573** _(enmienda AS-169; como AS-572 para los exámenes)_ — CUANDO el
+  borrador (AS-086), la lectura de la ficha que lo sigue (AS-260), las
+  preguntas (AS-119), la preparación (AS-245), los signos de la consulta
+  (AS-427) o el dictado (AS-458) vayan a mandar al modelo la conversación o
+  lo dicho, el sistema DEBERÁ comprobar de nuevo la autorización de grabar
+  del paciente justo antes de llamarlo, además de al empezar, y otra vez
+  antes de pasar la petición al siguiente proveedor de la cadena (AS-007),
+  también en los exámenes (AS-572); SI se revocó entre medias, ENTONCES NO
+  DEBERÁ llamarlo y DEBERÁ responder como responde
+  sin ella: el borrador queda fallido con
+  `ASSISTANT_RECORDING_NOT_AUTHORIZED`, la ficha no se lee, las preguntas, la
+  preparación y los signos se rechazan con
+  `ASSISTANT_RECORDING_NOT_AUTHORIZED` (sin leerse por reglas) y el dictado
+  lo leen las reglas. Y SI se revoca mientras el modelo redacta el borrador,
+  ENTONCES el sistema DEBERÁ comprobarla al volver la respuesta y cancelarlo
+  (`ASSISTANT_DRAFT_CANCELLED`, AS-169) sin guardar nada de él ni leer la
+  ficha, aunque la escucha esté cerrada.
+  > Antes la autorización se preguntaba solo al empezar: la lectura de la
+  > ficha sale hasta 60 s después del borrador, y con la escucha cerrada
+  > nada la cancelaba al revocar. Lo que el modelo ya recibió antes de
+  > revocar no se recupera; lo que se lee de la transcripción solo para
+  > mostrarla (AS-106, AS-263, AS-299, el resumen del borrador) no sale y
+  > no cambia.
+
 ---
 
 ## Códigos de error nuevos
@@ -6153,6 +6187,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-567, AS-568 | Unitarias: la lectura de problemas pide los diagnósticos anteriores con la sede de la atención y no con las de quien lee (falla antes); la barrera del borrador con una cifra, un lado, un periodo y dos a la vez, cada uno con su motivo. En la web, el motivo de cada uno. Sin proveedor real ni arnés |
 | AS-569, AS-570, AS-571 | Unitarias: la barrera del borrador con la parte escrita sin su lado y sus controles (con el lado, otra cosa de la línea, negada, con otra cifra); la lectura del dictado con una línea del paciente, una estimación, el mismo signo de quien mide y la ruta con las reglas; la levotiroxina en mg y mcg sin unidad dicha. En la web, el motivo. Sin proveedor real ni arnés |
 | AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada mientras se prepara, el modelo no se llama; revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
+| AS-573 | Unitarias con el proveedor de prueba: la autorización revocada entre la primera comprobación y la llamada, el modelo no se llama, en el borrador, la ficha, las preguntas, la preparación, los signos y el dictado (falla antes); vigente, se llama (control positivo); la cadena con el primero en 503 y la revocación antes del segundo, el segundo no se llama (control: permitida, contesta); revocada mientras el modelo redacta, el borrador se cancela sin guardar nada. Integración contra PostgreSQL con la revocación escrita en la base mientras se prepara el borrador, mientras el modelo lo redacta y mientras se prepara la ficha: nada llega al modelo después, y el borrador redactado se cancela; sin revocar, el borrador y la ficha (control). Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

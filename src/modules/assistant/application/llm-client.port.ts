@@ -100,6 +100,11 @@ export interface LlmRequest<Shape extends z.ZodType> {
   signal?: AbortSignal;
   /** The encounter the call belongs to, if any: what the purge of AS-015 follows. */
   encounterId?: string;
+  /**
+   * AS-573. Run before the request passes to the next provider of the chain:
+   * a rejection stops it there and reaches the caller.
+   */
+  beforeRetry?: () => Promise<void>;
 }
 
 /**

@@ -62,7 +62,7 @@ function scene(
   over: {
     found?: CodingEncounter | null;
     lines?: HeardLine[];
-    authorized?: boolean;
+    authorized?: boolean | boolean[];
     assistant?: boolean;
     llm?: () => Promise<unknown>;
   } = {},
@@ -85,7 +85,15 @@ function scene(
     generate: vi.fn(over.llm ?? (() => Promise.resolve({ value: ANSWER, provider: 'fake', model: 'm', requestId: 'r', runId: 'run-1' }))), // prettier-ignore
   } as unknown as LlmClient;
   const audit = { record: vi.fn(() => Promise.resolve()) } as unknown as AccessAuditRecorder; // prettier-ignore
-  const recording = { isAuthorized: vi.fn(() => Promise.resolve(over.authorized ?? true)), grant: vi.fn() } as unknown as RecordingAuthorization; // prettier-ignore
+  const recording = {
+    isAuthorized: vi.fn(() => {
+      // AS-573. A list answers each check in turn, the last one after.
+      const answer = over.authorized ?? true;
+      if (!Array.isArray(answer)) return Promise.resolve(answer);
+      return Promise.resolve(answer.length > 1 ? answer.shift()! : answer[0]!);
+    }),
+    grant: vi.fn(),
+  } as unknown as RecordingAuthorization;
   const service = new ConsultationVitalsReadingService(context, store, pseudonymizer, llm, audit, recording, false, over.assistant ?? true); // prettier-ignore
   return {
     service,
@@ -130,6 +138,16 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     await expect(unauthorized.service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
     expect(unauthorized.generate).not.toHaveBeenCalled();
     await expect(scene({ lines: [{ startMs: 0, endMs: 1_000, text: ' ' }] }).service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantTranscriptEmptyError); // prettier-ignore
+  });
+
+  it('AS-573 revoked while the reading was prepared: the model is not called and it is refused as without it', async () => {
+    const revoked = scene({ authorized: [true, false] });
+    await expect(revoked.service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    expect(revoked.generate).not.toHaveBeenCalled();
+    // Control: standing at both checks, the assistant reads it.
+    const standing = scene({ authorized: [true, true] });
+    await expect(standing.service.read(ENCOUNTER_ID, REQUESTER)).resolves.toMatchObject({ reader: 'assistant' }); // prettier-ignore
+    expect(standing.generate).toHaveBeenCalledTimes(1);
   });
 
   it('AS-432 AS-433 without the assistant reads only the physician’s voice by the rules, sends nothing and trails the reading but no export', async () => {

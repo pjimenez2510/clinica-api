@@ -88,11 +88,14 @@ const pseudonymizer: Pseudonymizer & { current: Pseudonymizer } = {
 const sent: { purpose: string; prompt: string }[] = [];
 /** P2-3. What the model answers the draft instead of the script, when set: its attempt is still recorded. */
 let draftAnswer: unknown = null;
+/** AS-573. Run once the model answered the draft, before the chart is read. */
+let afterDraft: (() => Promise<void>) | null = null;
 function spying(client: LlmClient): LlmClient {
   return {
     generate: async (request) => {
       sent.push({ purpose: request.purpose, prompt: String(request.prompt) });
       const answer = await client.generate(request);
+      if (request.purpose === 'note-draft' && afterDraft) await afterDraft();
       return request.purpose === 'note-draft' && draftAnswer !== null
         ? { ...answer, value: draftAnswer as typeof answer.value }
         : answer;
@@ -135,6 +138,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     enableBigIntSerialisation();
     prisma = db();
     pseudonymizer.current = new DemoPseudonymizer();
+    afterDraft = null;
 
     if (!app) {
       const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -601,6 +605,88 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     // Positive control: the header comes from the policy (AU-061), and the
     // one route exempt from it carries none.
     await expectPublicTariffCacheable(app.getHttpServer());
+  });
+
+  /** AS-573. The patient revokes it: written in the base, as `privacy` does. */
+  async function revokeRecording() {
+    const standing = await prisma.patientAuthorization.findMany({
+      where: { patientId, purpose: 'ASSISTANT_RECORDING', revocation: null },
+    });
+    for (const each of standing) {
+      await prisma.patientAuthorizationRevocation.create({
+        data: { authorizationId: each.id, revokedAt: new Date(), revokedBy: doctor.userId }, // prettier-ignore
+      });
+    }
+  }
+
+  it('AS-573 AS-169 revoked in the base while the draft was prepared: the model never receives it and the draft fails with the authorization (control: authorized again, the same request writes it)', async () => {
+    const demo = new DemoPseudonymizer();
+    pseudonymizer.current = {
+      pseudonymize: async (input) => {
+        await revokeRecording();
+        return demo.pseudonymize(input);
+      },
+    };
+    sent.length = 0;
+
+    const failed = await drafted();
+
+    expect(failed.draft).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_RECORDING_NOT_AUTHORIZED' }); // prettier-ignore
+    expect(failed.sections).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(await prisma.aiRun.count({ where: { encounterId } })).toBe(0);
+
+    // Control: the authorization recorded again and nothing revoking, the
+    // same path reaches the model and writes the draft.
+    pseudonymizer.current = demo;
+    await authorizeRecording(prisma, patientId, doctor.userId);
+    const again = await drafted();
+
+    expect(again.draft).toMatchObject({ status: 'DONE', failureCode: null });
+    expect(sent.map((each) => each.purpose)).toContain('note-draft');
+  });
+
+  it('AS-169 AS-573 revoked in the base while the model wrote the draft: it is cancelled, nothing of it is kept and the chart is not read (control: without revoking, both are)', async () => {
+    // Control: another attention of the same patient, nothing revoked —
+    // the draft and then its chart reach the model.
+    const control = await attentionHeard(doctor.practitionerId);
+    await post(control.encounterId, '', doctor.token).expect(202);
+    await drafts.settled();
+    expect(await prisma.noteDraft.findFirstOrThrow({ where: { encounterId: control.encounterId } })).toMatchObject({ status: 'DONE' }); // prettier-ignore
+    expect(await prisma.aiRun.count({ where: { encounterId: control.encounterId, purpose: 'chart-background' } })).toBe(1); // prettier-ignore
+
+    afterDraft = revokeRecording;
+    sent.length = 0;
+    const cancelled = await drafted();
+
+    expect(cancelled.draft).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(cancelled.sections).toEqual([]);
+    expect(await prisma.aiSuggestion.count({ where: { encounterId } })).toBe(0);
+    expect(sent.map((each) => each.purpose)).not.toContain('chart-background');
+  });
+
+  it('AS-573 AS-260 revoked in the base while the chart reading was prepared, after the draft: the chart never reaches the model (control: the draft written before it does)', async () => {
+    const demo = new DemoPseudonymizer();
+    let revoked = false;
+    // The chart is cleared once the draft has been answered: revoked there.
+    pseudonymizer.current = {
+      pseudonymize: async (input) => {
+        if (!revoked && sent.some((each) => each.purpose === 'note-draft')) {
+          revoked = true;
+          await revokeRecording();
+        }
+        return demo.pseudonymize(input);
+      },
+    };
+    sent.length = 0;
+
+    const written = await drafted();
+
+    expect(revoked).toBe(true);
+    expect(written.draft).toMatchObject({ status: 'DONE' });
+    expect(sent.map((each) => each.purpose)).toContain('note-draft');
+    expect(sent.map((each) => each.purpose)).not.toContain('chart-background');
+    expect(await prisma.aiRun.count({ where: { encounterId, purpose: 'chart-background' } })).toBe(0); // prettier-ignore
   });
 
   it('AS-093 without pseudonymizer the draft fails with its code and keeps nothing; «Volver a pedir» writes it', async () => {

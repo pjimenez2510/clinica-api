@@ -55,6 +55,7 @@ import {
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
+import { whileAuthorized } from './authorized-llm';
 import { ChartContextService } from './chart-context.service';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
@@ -574,7 +575,9 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       const written = await writeNoteDraft(
         {
           pseudonymizer: this.pseudonymizer,
-          llm: this.llm,
+          // AS-573. Asked again right before the model: revoked while this
+          // was prepared, the draft fails as without it.
+          llm: whileAuthorized(this.llm, this.recording, encounter.patientId),
           lexicon: await this.lexicon.get(),
         },
         {
@@ -591,6 +594,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
       // AS-143, AS-147. Cancelled while the model answered: nothing is kept.
       if (stop.signal.aborted) throw new AssistantDraftCancelledError();
+      // AS-169, AS-573. Revoked while the model answered, with the listening
+      // closed too: the draft being written is cancelled, nothing is kept.
+      if (!(await this.recording.isAuthorized(encounter.patientId))) {
+        throw new AssistantDraftCancelledError();
+      }
       if (written.runId === null) throw new AssistantProposalNotKeptError();
       const runId = written.runId;
 

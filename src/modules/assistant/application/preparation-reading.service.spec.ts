@@ -66,7 +66,7 @@ function scene(
   over: {
     found?: CodingEncounter | null;
     lines?: TranscriptLine[];
-    authorized?: boolean;
+    authorized?: boolean | boolean[];
     assistant?: boolean;
     llm?: () => Promise<unknown>;
     pseudonymizer?: () => Promise<unknown>;
@@ -95,7 +95,12 @@ function scene(
   } as unknown as LlmClient;
   const audit = { record: vi.fn(() => Promise.resolve()) } as unknown as AccessAuditRecorder; // prettier-ignore
   const recording = {
-    isAuthorized: vi.fn(() => Promise.resolve(over.authorized ?? true)),
+    isAuthorized: vi.fn(() => {
+      // AS-573. A list answers each check in turn, the last one after.
+      const answer = over.authorized ?? true;
+      if (!Array.isArray(answer)) return Promise.resolve(answer);
+      return Promise.resolve(answer.length > 1 ? answer.shift()! : answer[0]!);
+    }),
     grant: vi.fn(),
   } as unknown as RecordingAuthorization;
   const service = new PreparationReadingService(
@@ -156,6 +161,16 @@ describe('AS-245 AS-251 AS-252 PreparationReadingService', () => {
     expect(unauthorized.generate).not.toHaveBeenCalled();
     const empty = scene({ lines: [{ startMs: 0, endMs: 1_000, text: '  ' }] });
     await expect(empty.service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantTranscriptEmptyError); // prettier-ignore
+  });
+
+  it('AS-573 revoked while the reading was prepared: the model is not called and it is refused as without it, not read by the rules', async () => {
+    const revoked = scene({ authorized: [true, false] });
+    await expect(revoked.service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    expect(revoked.generate).not.toHaveBeenCalled();
+    // Control: standing at both checks, the assistant reads it.
+    const standing = scene({ authorized: [true, true] });
+    await expect(standing.service.read(ENCOUNTER_ID, REQUESTER)).resolves.toMatchObject({ reader: 'assistant' }); // prettier-ignore
+    expect(standing.generate).toHaveBeenCalledTimes(1);
   });
 
   it('AS-251 without the assistant reads with the rules, sends nothing and trails no export', async () => {

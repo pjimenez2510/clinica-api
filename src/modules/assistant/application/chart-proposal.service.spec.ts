@@ -7,6 +7,7 @@ import type {
   ChartRecord,
 } from '../../../shared/clinical/chart-background.port';
 import type { PrescribingContextReader } from '../../../shared/clinical/prescribing-context.port';
+import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
 import type {
   CodingContextReader,
   CodingEncounter,
@@ -14,6 +15,7 @@ import type {
 import {
   AssistantEncounterClosedError,
   AssistantNotEncounterOwnerError,
+  AssistantRecordingNotAuthorizedError,
   PseudonymizerFailedError,
   SuggestionChartMismatchError,
   SuggestionInvalidError,
@@ -80,6 +82,14 @@ function model(value: unknown = ANSWER, runId: string | null = 'run-1') {
   return { client, sent };
 }
 
+/** AS-573. The authorization to record: each answer in turn, the last one after. */
+function standing(...answers: boolean[]): RecordingAuthorization {
+  return {
+    isAuthorized: () => Promise.resolve(answers.length > 1 ? answers.shift()! : answers[0]!), // prettier-ignore
+    grant: () => Promise.reject(new Error('the chart records nothing')),
+  };
+}
+
 function store() {
   const stored: SuggestionView[] = [];
   const proposed: NewSuggestion[] = [];
@@ -127,6 +137,9 @@ function build(
     allergies?: string[];
     encounter?: Partial<CodingEncounter>;
     transcript?: TranscriptLine[];
+    /** AS-573. The patient's authorization to record, asked as the service asks it. */
+    recording?: RecordingAuthorization;
+    pseudonymizer?: Pseudonymizer;
   } = {},
 ) {
   const suggestions = store();
@@ -162,11 +175,12 @@ function build(
     },
     { standingAbsenceFor: () => Promise.resolve(null) },
     transcripts,
-    pseudonymizer,
+    input.pseudonymizer ?? pseudonymizer,
     input.llm ?? model().client,
     suggestions.service,
     audit,
     false,
+    input.recording ?? standing(true),
   );
   return { service, suggestions, audits };
 }
@@ -248,6 +262,40 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
 
     await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(0); // prettier-ignore
     expect(suggestions.proposed).toHaveLength(0);
+  });
+});
+
+describe('ChartProposalService — the authorization to record (AS-573)', () => {
+  it('AS-573 revoked before the chart is read, after the draft: neither the pseudonymizer nor the model receives the conversation', async () => {
+    const { client, sent } = model();
+    const cleared: string[] = [];
+    const { service, suggestions } = build({
+      llm: client,
+      recording: standing(false),
+      pseudonymizer: { pseudonymize: (input, signal) => { cleared.push(input.text); return pseudonymizer.pseudonymize(input, signal); } }, // prettier-ignore
+    });
+
+    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    expect(cleared).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+    expect(suggestions.proposed).toHaveLength(0);
+  });
+
+  it('AS-573 revoked while the chart reading was prepared: the model is not called and nothing is proposed', async () => {
+    const { client, sent } = model();
+    const { service, suggestions } = build({ llm: client, recording: standing(true, false) }); // prettier-ignore
+
+    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    expect(sent).toHaveLength(0);
+    expect(suggestions.proposed).toHaveLength(0);
+  });
+
+  it('AS-573 standing at both checks: the chart is read and proposed (control)', async () => {
+    const { client, sent } = model();
+    const { service } = build({ llm: client, recording: standing(true, true) });
+
+    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(2); // prettier-ignore
+    expect(sent).toHaveLength(1);
   });
 });
 
