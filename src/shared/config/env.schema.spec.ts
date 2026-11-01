@@ -268,6 +268,65 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('AS-053 AS-580 the temporary audio of the listening', () => {
+    // 32 bytes of 0x01, so it is not the MFA key of `base`.
+    const AUDIO_KEY = Buffer.alloc(32, 1).toString('base64');
+    const on = {
+      ...base,
+      ASSISTANT_AUDIO_RETENTION: 'true',
+      ASSISTANT_AUDIO_KEY: AUDIO_KEY,
+    };
+
+    it('AS-053 is born off, with a bucket of its own', () => {
+      const env = validateEnv(base);
+      expect(env.ASSISTANT_AUDIO_RETENTION).toBe(false);
+      expect(env.ASSISTANT_AUDIO_BUCKET).not.toBe(env.S3_BUCKET);
+    });
+
+    it('AS-053 off, it needs no key', () => {
+      expect(() => validateEnv(base)).not.toThrow();
+    });
+
+    it('AS-580 on, with its key and the store, it starts (positive control)', () => {
+      const env = validateEnv(on);
+      expect(env.ASSISTANT_AUDIO_RETENTION).toBe(true);
+      expect(env.ASSISTANT_AUDIO_KEY).toBe(AUDIO_KEY);
+    });
+
+    it('AS-580 on without a key does not start', () => {
+      expect(() => validateEnv({ ...on, ASSISTANT_AUDIO_KEY: '' })).toThrow(
+        /ASSISTANT_AUDIO_KEY/,
+      );
+    });
+
+    it('AS-580 a key that is not 32 bytes does not start, and the message does not carry it', () => {
+      const short = Buffer.alloc(16, 7).toString('base64');
+      let message = '';
+      try {
+        validateEnv({ ...on, ASSISTANT_AUDIO_KEY: short });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toMatch(/ASSISTANT_AUDIO_KEY/);
+      expect(message).not.toContain(short);
+    });
+
+    it.each(['S3_ENDPOINT', 'S3_ACCESS_KEY', 'S3_SECRET_KEY'])(
+      'AS-580 on without %s does not start',
+      (key) => {
+        const env: Record<string, string> = { ...on };
+        delete env[key];
+        expect(() => validateEnv(env)).toThrow(new RegExp(key));
+      },
+    );
+
+    it('AS-580 the bucket of the attachments is refused', () => {
+      expect(() =>
+        validateEnv({ ...on, ASSISTANT_AUDIO_BUCKET: 'clinica' }),
+      ).toThrow(/ASSISTANT_AUDIO_BUCKET/);
+    });
+  });
+
   describe('AS-439 the consultation read for Signos never by the rules alone', () => {
     const on = { ...base, ASSISTANT_CONSULTATION_VITALS: 'true' };
 

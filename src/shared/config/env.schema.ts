@@ -387,6 +387,22 @@ export const envSchema = z.object({
     emptyAsUndefined,
     z.string().min(32).optional(),
   ),
+  /**
+   * AS-053, AS-575 (ADR-014 E1, D-336 §1). Keeps the audio of the listening,
+   * encrypted, in a bucket of its own until the definitive transcript; off
+   * by default, and off nothing is written nor any client of the store made.
+   */
+  ASSISTANT_AUDIO_RETENTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** AS-575. Never the attachments' bucket (`S3_BUCKET`). */
+  ASSISTANT_AUDIO_BUCKET: z.string().min(3).default('clinica-escucha-temporal'),
+  /**
+   * AS-575, AS-580. AES-256-GCM key of the audio, 32 bytes in base64.
+   * Required with the retention on; never logged nor echoed in an error.
+   */
+  ASSISTANT_AUDIO_KEY: z.preprocess(emptyAsUndefined, z.string().optional()),
   /** AS-033. How long one call to `clinica-ai` may take. */
   ASSISTANT_AI_SERVICE_TIMEOUT_MS: z.coerce
     .number()
@@ -576,6 +592,40 @@ export function validateEnv(raw: Record<string, unknown>): Env {
             code: 'custom',
             path: ['ASSISTANT_FAKE_PROVIDER'],
             message: `el modo de demostración no admite un camino a un proveedor real (${roads.join(', ')}): apáguelo o quite eso`,
+          });
+        }
+      }
+      // AS-580. The audio is kept only encrypted, in its own bucket. The
+      // messages name the variable, never its value.
+      if (env.ASSISTANT_AUDIO_RETENTION) {
+        const key = env.ASSISTANT_AUDIO_KEY;
+        if (key === undefined || Buffer.from(key, 'base64').length !== 32) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_AUDIO_KEY'],
+            message:
+              'con ASSISTANT_AUDIO_RETENTION=true hace falta una clave de 32 bytes en base64 (AES-256-GCM)',
+          });
+        }
+        for (const need of [
+          'S3_ENDPOINT',
+          'S3_ACCESS_KEY',
+          'S3_SECRET_KEY',
+        ] as const) {
+          if (env[need] === undefined) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [need],
+              message: `con ASSISTANT_AUDIO_RETENTION=true el audio va al almacén de objetos: falta ${need}`,
+            });
+          }
+        }
+        if (env.ASSISTANT_AUDIO_BUCKET === env.S3_BUCKET) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_AUDIO_BUCKET'],
+            message:
+              'el audio temporal va en un depósito propio, no en el de los adjuntos (S3_BUCKET)',
           });
         }
       }
