@@ -450,6 +450,27 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     expect((await route(said, ['nursing', 'nursing'], values)).signs).toEqual({ heartRate: 80, weightKg: 70 }); // prettier-ignore
   });
 
+  it('AS-570 (revisión) lo que las reglas leen uniendo una línea del paciente con otra tampoco se propone', async () => {
+    const pulse = [{ field: 'heartRate', line: 'L1', quote: 'Pulso ochenta', said: 80 }]; // prettier-ignore
+    for (const said of [
+      'Pulso ochenta. Peso. Setenta kilos.',
+      'Pulso ochenta. Temperatura. Treinta y ocho.',
+    ]) {
+      const read = await route(said, ['nursing', 'nursing', 'patient'], pulse);
+      expect(read.signs, said).toEqual({ heartRate: 80 });
+      expect(read.unclear.length, said).toBe(1);
+    }
+    const bare = await route('Peso. Como setenta kilos.', ['nursing', 'patient'], []); // prettier-ignore
+    expect(bare).toEqual({ heard: 'Peso. Como setenta kilos.', signs: {}, unclear: ['weightKg'] }); // prettier-ignore
+  });
+
+  it('AS-570 (revisión) control: lo que quien mide dice también en su línea se propone, aunque el paciente lo repita', async () => {
+    const said = 'Pulso ochenta. Peso setenta kilos. Pesa setenta kilos.';
+    const read = await route(said, ['nursing', 'nursing', 'patient'], [{ field: 'heartRate', line: 'L1', quote: 'Pulso ochenta', said: 80 }]); // prettier-ignore
+    expect(read.signs).toEqual({ heartRate: 80, weightKg: 70 });
+    expect(read.unclear).toEqual([]);
+  });
+
   it('AS-457 una frase quitada en medio no empalma el número de la siguiente con el signo anterior', async () => {
     const read = await route('Pulso. La saturación estaba igual que antes. Noventa y cuatro.', ['nursing', 'nursing', 'nursing'], [{ field: 'oxygenSaturation', line: 'L3', quote: 'Noventa y cuatro', said: 94 }]); // prettier-ignore
     expect(read.signs.heartRate).toBeUndefined();

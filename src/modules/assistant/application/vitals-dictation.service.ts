@@ -143,7 +143,8 @@ export class VitalsDictationService {
           readDictatedVitals(
             measuredText(
               sentencesOf([{ startMs: 0, endMs: Math.round(heard.seconds * 1000), text }]), // prettier-ignore
-              byAssistant.speakers,
+              // AS-570. Never the lines the model gives the patient.
+              byAssistant.speakers.map((speaker, at) => byAssistant.patientLines?.includes(at) ? 'patient' : speaker), // prettier-ignore
             ),
           ),
         )

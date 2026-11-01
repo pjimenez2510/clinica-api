@@ -113,6 +113,11 @@ export interface PreparationProposal {
    * dictation.
    */
   patientSaid?: DictatedVitalField[];
+  /**
+   * AS-570 (revisión). In a dictation, the lines —by index— the model gives
+   * the patient: what the rules read is never confirmed by them.
+   */
+  patientLines?: number[];
 }
 
 const POUND_KG = 0.45359237;
@@ -284,11 +289,7 @@ export function readPreparationAnswer(input: {
   const stretches = referredStretches(lines.map((each) => each.text), samePerson); // prettier-ignore
   const kept = stretches.map(nowOf);
   const elsewhere = new Set<DictatedVitalField>();
-  // AS-570. And what the rules read of a line given the patient, so they
-  // never complete it (`mergeDictation`): of now, as the rules read it.
-  const patientSaid = new Set<DictatedVitalField>(
-    lines.flatMap((_, at) => patientDictated[at] ? (Object.keys(readDictatedVitals(kept[at]!, { endAtUnknownWord: true }).signs) as DictatedVitalField[]) : []), // prettier-ignore
-  );
+  const patientSaid = new Set<DictatedVitalField>();
 
   for (const answered of answer.values) {
     const line = lineOf(answered.line, markers);
@@ -378,7 +379,7 @@ export function readPreparationAnswer(input: {
     doubtful,
     repeated,
     speakers,
-    ...(dictated === true ? { patientSaid: patients } : {}),
+    ...(dictated === true ? { patientSaid: patients, patientLines: lines.flatMap((_, at) => (patientDictated[at] ? [at] : [])) } : {}), // prettier-ignore
   };
 }
 
