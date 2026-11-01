@@ -26,6 +26,7 @@ import {
   AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
+  AssistantRecordingNotAuthorizedError,
   PseudonymizerFailedError,
   SuggestionAlreadyDecidedError,
   SuggestionInvalidError,
@@ -234,6 +235,14 @@ export class OrderProposalService {
     // AS-025 (P4). An identifier still in the cleared text: fail closed.
     if (carriesAnIdentifier(cleared.cleared)) {
       throw new PseudonymizerFailedError('invalid-answer');
+    }
+    // AS-572 (AS-169). Revoked while this was prepared: the conversation
+    // does not leave; asked again, the note alone is read.
+    if (
+      spoken.length > 0 &&
+      !(await this.recording.isAuthorized(encounter.patientId))
+    ) {
+      throw new AssistantRecordingNotAuthorizedError();
     }
 
     const answer = await this.llm.generate({

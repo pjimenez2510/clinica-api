@@ -491,7 +491,7 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
     expect(kept.map((each) => each.sources)).toEqual([[{ kind: 'chart', table: 'clinical_note', id: expect.any(String) }]]); // prettier-ignore
   });
 
-  it('AS-572 AS-103 with the authorization revoked and no note, the conversation does not make it readable: nothing is called', async () => {
+  it('AS-572 AS-103 without the authorization and with no note, the conversation does not make it readable: nothing is called', async () => {
     const said = await attentionWithNote(doctor.practitionerId, {});
     await prisma.transcriptSegment.createMany({
       data: [

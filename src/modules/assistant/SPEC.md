@@ -2662,7 +2662,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   _Enmendado por AS-572 (31-10-2026): pedir los exámenes no depende de la
   autorización, pero la transcripción que leen sí._
   > D-254 §6: el CIE-10, la receta y los exámenes leen lo que el médico
-  > escribió, no la voz del paciente. Revisión clínica del 12-10-2026 (G1):
+  > escribió, no la voz del paciente (los exámenes, también la conversación
+  > con la autorización: AS-572, D-330). Revisión clínica del 12-10-2026 (G1):
   > la transcripción guardada salía al proveedor después de revocar, por el
   > borrador automático y a mano, y por las preguntas.
 
@@ -5855,9 +5856,10 @@ la cantidad a dispensar la escribe siempre el médico._
 
 ### 81. Los exámenes y la autorización de grabar (D-254 §6, 31-10-2026)
 
-> Hecho encontrado en la revisión de `fix/privacidad-telefono-residual-3110`,
-> sin decisión clínica: D-254 §6 ya dice que los exámenes leen lo que el
-> médico escribió.
+> Hecho encontrado en la revisión de `fix/privacidad-telefono-residual-3110`.
+> D-254 §6 se aceptó creyendo que los exámenes solo leían la nota; si deben
+> leer la conversación con la autorización (lo construido) o nunca, y qué ve
+> el médico al revocarse, es D-330.
 
 - **AS-572** _(enmienda AS-103 y AS-169; D-254 §6)_ — CUANDO el profesional
   de la atención pida «Proponer exámenes» (AS-103), el sistema DEBERÁ
@@ -5867,7 +5869,11 @@ la cantidad a dispensar la escribe siempre el médico._
   de la conversación llegue al seudonimizador ni al modelo, y SI la nota no
   tiene texto, DEBERÁ rechazarlo con `ASSISTANT_NOTE_EMPTY` sin llamar a
   nadie, aunque haya transcripción. Pedirlos NO DEBERÁ rechazarse por falta
-  de la autorización (AS-169).
+  de la autorización (AS-169); pero SI la autorización se revoca mientras la
+  lectura se prepara, ENTONCES el sistema DEBERÁ comprobarla de nuevo justo
+  antes de llamar al modelo y rechazarla con
+  `ASSISTANT_RECORDING_NOT_AUTHORIZED` sin llamarlo; pedirla otra vez lee la
+  nota sola.
   > Antes «Proponer exámenes» mandaba al proveedor lo ya transcrito aunque
   > el paciente hubiera revocado: el borrador, las preguntas, la preparación
   > y los signos sí lo comprobaban. Mostrar al profesional una propuesta ya
@@ -6076,7 +6082,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 | AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
 | AS-567, AS-568 | Unitarias: la lectura de problemas pide los diagnósticos anteriores con la sede de la atención y no con las de quien lee (falla antes); la barrera del borrador con una cifra, un lado, un periodo y dos a la vez, cada uno con su motivo. En la web, el motivo de cada uno. Sin proveedor real ni arnés |
-| AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
+| AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada mientras se prepara, el modelo no se llama; revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

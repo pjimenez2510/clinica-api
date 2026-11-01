@@ -18,6 +18,7 @@ import {
   AssistantNoteEmptyError,
   AssistantNotEncounterOwnerError,
   AssistantReadingInProgressError,
+  AssistantRecordingNotAuthorizedError,
   SuggestionInvalidError,
   SuggestionOrderMismatchError,
 } from '../domain/assistant.errors';
@@ -218,6 +219,7 @@ function build(input: {
   pseudonymizer?: Pseudonymizer;
   /** AS-572. Whether the patient's authorization to record stands. */
   authorized?: boolean;
+  recording?: RecordingAuthorization;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -226,7 +228,7 @@ function build(input: {
       input.reader ?? context(),
       input.orders ?? ordering(),
       listening(input.transcript),
-      recording(input.authorized ?? true),
+      input.recording ?? recording(input.authorized ?? true),
       input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model().client,
       store.service,
@@ -483,6 +485,26 @@ describe('OrderProposalService — the authorization to record (AS-572)', () => 
     expect(cleared.texts.join('\n')).toContain('Le voy a pedir una radiografía de tórax'); // prettier-ignore
     expect(llm.sent[0]!.prompt).toContain('<conversacion>');
     expect(reading.lines.map((each) => each.origin.kind).sort()).toEqual(['note', 'transcript']); // prettier-ignore
+  });
+
+  it('AS-572 revoked while the reading was being prepared: the model is not called', async () => {
+    const llm = model(BOTH);
+    const answers = [true, false];
+    const { service, store } = build({
+      transcript: SAID,
+      llm: llm.client,
+      recording: {
+        isAuthorized: () => Promise.resolve(answers.shift() ?? false),
+        grant: () => Promise.reject(new Error('the exams record nothing')),
+      },
+    });
+
+    await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    expect(llm.sent).toHaveLength(0);
+    expect(store.proposed).toHaveLength(0);
+    // Asked again, the note alone is read.
+    await service.read('enc-1', requester());
+    expect(llm.sent[0]!.prompt).not.toContain('<conversacion>');
   });
 
   it('AS-572 AS-103 revoked with no note: refused as an empty note with nobody called, though there is a conversation', async () => {
