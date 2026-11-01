@@ -558,3 +558,29 @@ describe('AS-558 AS-413 a range or a scale is no date', () => {
     expect(failedBarrier({ text, quote }, `## Plan\n${quote}.`, new Set())).toBeNull(); // prettier-ignore
   });
 });
+
+/**
+ * AS-574 (D-324 b). The control date is the system's: a sentence of the
+ * model's «Cuándo volver» that says a date, a month or a weekday goes, even
+ * when its quote says it; the lines of the system go first.
+ */
+describe('AS-574 the control date of «Cuándo volver» is not the model’s', () => {
+  const said = 'Control en enero';
+  const source = `## Plan\n${said}. Control en 15 días.`;
+  const line = 'Su cita de control es el lunes 12/01/2026 a las 10:00.'; // fecha-fija: dato del texto
+
+  it('AS-574 a month its quote says, passing the barriers, is still dropped from «Cuándo volver» and counted', () => {
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { returnWhen: line } });
+  });
+
+  it('AS-574 a span without a day stays the model’s, after the system’s line (control)', () => {
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese en 15 días.', quote: 'Control en 15 días' }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { returnWhen: `${line}\nRegrese en 15 días.` } }); // prettier-ignore
+  });
+
+  it('AS-574 a month in another section is the barriers’ of AS-558, as before (control)', () => {
+    const backed = backedSheet(sheet({ avoid: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, []); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { avoid: 'Regrese a control en enero.', returnWhen: '' } }); // prettier-ignore
+  });
+});
