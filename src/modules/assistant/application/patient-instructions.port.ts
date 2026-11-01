@@ -90,6 +90,13 @@ export interface PatientInstructionsStore {
    * a medicine of the CNMB.
    */
   medicinesAmong(words: readonly string[]): Promise<Set<string>>;
+  /**
+   * AS-574 (D-334). When the patient's next appointment starts: the first
+   * booked or confirmed one, not released, after `after`, at the site and
+   * with the practitioner of the attention, other than its own, and booked
+   * once the attention had started; `null` when there is none.
+   */
+  nextControlAt(encounterId: string, after: Date): Promise<Date | null>;
   /** `null` when the attention does not exist or is outside `sites` (EN-121). */
   facts(encounterId: string, sites: SheetSites): Promise<SheetFacts | null>;
   stored(encounterId: string): Promise<StoredSheet | null>;

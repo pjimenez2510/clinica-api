@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
+
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
@@ -21,6 +23,7 @@ import {
   type BackedSheet,
 } from '../domain/patient-instructions-reading';
 import { initialText } from '../domain/patient-instructions';
+import { controlLines } from '../domain/sheet-control';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
@@ -30,6 +33,10 @@ import {
   PATIENT_INSTRUCTIONS_STORE,
   type PatientInstructionsStore,
 } from './patient-instructions.port';
+import {
+  PATIENT_INSTRUCTIONS_CLOCK,
+  type PatientInstructionsClock,
+} from './patient-instructions.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
 
@@ -41,7 +48,8 @@ const READING_LIMIT_MS = 90_000;
  * AS-411 to AS-415 (E22). «Redactar con el asistente»: the four prose sections
  * of the sheet in plain words, from the signed Plan, the diagnoses and the
  * receta's advice. Nothing is saved: the physician saves it (AS-408). The
- * medicines are never asked of the model (AS-406).
+ * medicines are never asked of the model (AS-406), nor the control date
+ * (AS-574): it is the booked appointment's, or the Plan's as written.
  */
 @Injectable()
 export class PatientInstructionsProposalService {
@@ -53,6 +61,7 @@ export class PatientInstructionsProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    @Inject(PATIENT_INSTRUCTIONS_CLOCK) private readonly clock: PatientInstructionsClock, // prettier-ignore
   ) {}
 
   async propose(
@@ -97,9 +106,15 @@ export class PatientInstructionsProposalService {
     );
     if (read.runId === null) throw new AssistantProposalNotKeptError();
     const proposed = read.proposed;
+    // AS-574. Never through the pseudonymizer nor the model: read after it,
+    // from the app's clock (the walks move it), never PostgreSQL's now().
+    const now = this.clock();
+    const appointmentAt = await this.store.nextControlAt(encounter.id, now);
+    const control = controlLines({ appointmentAt, plan: source.plan, today: clinicalDateOf(now) }); // prettier-ignore
     // AS-414 (review G1). A sentence naming any medicine goes, in the
-    // source or not: the CNMB's, and the receta's own names.
-    const words = proposedWords(proposed);
+    // source or not: the CNMB's, and the receta's own names. The Plan's
+    // lines of AS-574 too (clinical review I1).
+    const words = [...new Set([...proposedWords(proposed), ...proposedWords({ condition: [], avoid: [], warningSigns: [], returnWhen: control.map((line) => ({ text: line, quote: line })) })])]; // prettier-ignore
     const medicines = await this.store.medicinesAmong(words);
     const facts = await this.store.facts(encounter.id, requester.readSites);
     for (const word of recetaWords(
@@ -109,7 +124,7 @@ export class PatientInstructionsProposalService {
     }
     // AS-452. The receta's signs, one per line as the sheet starts with them.
     const recetaSigns = initialText(source.warningSigns).warningSigns.split('\n').filter(Boolean); // prettier-ignore
-    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES, recetaSigns); // prettier-ignore
+    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES, recetaSigns, control); // prettier-ignore
 
     // AS-449. How many colloquial words, never which: the log holds no text.
     this.logger.log({
@@ -119,6 +134,7 @@ export class PatientInstructionsProposalService {
       beyond: backed.beyond,
       addedSigns: backed.addedSigns,
       colloquial: backed.colloquial.length,
+      control: appointmentAt !== null ? 'appointment' : control.length > 0 ? 'plan' : 'none', // prettier-ignore
     });
     return backed;
   }

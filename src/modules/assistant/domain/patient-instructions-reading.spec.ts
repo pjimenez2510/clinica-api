@@ -558,3 +558,65 @@ describe('AS-558 AS-413 a range or a scale is no date', () => {
     expect(failedBarrier({ text, quote }, `## Plan\n${quote}.`, new Set())).toBeNull(); // prettier-ignore
   });
 });
+
+/**
+ * AS-574 (D-324 b). The control date is the system's: a sentence of the
+ * model's «Cuándo volver» that says a date, a month or a weekday goes, even
+ * when its quote says it; the lines of the system go first.
+ */
+describe('AS-574 the control date of «Cuándo volver» is not the model’s', () => {
+  const said = 'Control en enero';
+  const source = `## Plan\n${said}. Control en 15 días.`;
+  const line = 'Su próxima cita es el lunes 12/01/2026 a las 10:00.'; // fecha-fija: dato del texto
+
+  it('AS-574 with the system’s line, a month its quote says is dropped from «Cuándo volver» and counted', () => {
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { returnWhen: line } });
+  });
+
+  it('AS-574 with the system’s line, a day in any other section is dropped too: one date on the paper (clinical review G2)', () => {
+    const backed = backedSheet(sheet({ avoid: [{ text: 'Venga en ayunas en enero.', quote: said }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { avoid: '', returnWhen: line } }); // prettier-ignore
+  });
+
+  it('AS-574 without a line of the system, the model’s sentence with its quote’s month stays, as before (clinical review G1)', () => {
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, [], []); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { returnWhen: 'Regrese a control en enero.' } }); // prettier-ignore
+  });
+
+  it('AS-574 a span without a day stays the model’s, after the system’s line (control)', () => {
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese en 15 días.', quote: 'Control en 15 días' }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { returnWhen: `${line}\nRegrese en 15 días.` } }); // prettier-ignore
+  });
+
+  it('AS-574 AS-414 a line of the Plan that names a medicine is not copied, and counts (clinical review I1)', () => {
+    const plan =
+      'Control en enero; mientras tanto amoxicilina 500 mg cada 8 horas.';
+    const backed = backedSheet(sheet({}), source, new Set(['amoxicilina']), 6, [], [plan]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { returnWhen: '' } });
+  });
+
+  it('AS-574 the system’s lines count in the section’s cap, first', () => {
+    const plan = ['Control en enero.', 'Cita en febrero.', 'Retorno en marzo.'];
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese en 15 días.', quote: 'Control en 15 días' }] }), source, new Set(), 3, [], plan); // prettier-ignore
+    expect(backed).toMatchObject({ beyond: 1, text: { returnWhen: plan.join('\n') } }); // prettier-ignore
+  });
+});
+
+describe('AS-574 second clinical review: what the system’s line drops', () => {
+  const quote = 'si la fiebre persiste hasta el lunes acudir a emergencia';
+  const source = `## Plan\n${quote}. No moje la herida hasta el martes.`;
+  const line = 'Su próxima cita es el lunes 12/01/2026 a las 10:00.'; // fecha-fija: dato del texto
+
+  it('AS-574 a warning sign with its term stays with the system’s line (G1)', () => {
+    const backed = backedSheet(sheet({ warningSigns: [{ text: 'Fiebre que persiste hasta el lunes: vaya a emergencias.', quote }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { warningSigns: 'Fiebre que persiste hasta el lunes: vaya a emergencias.' } }); // prettier-ignore
+  });
+
+  it('AS-574 home care with a day that is no coming back stays (I3); one that names the return goes (control)', () => {
+    const care = { text: 'No moje la herida hasta el martes.', quote: 'No moje la herida hasta el martes' }; // prettier-ignore
+    const back = { text: 'Regrese el martes.', quote: 'No moje la herida hasta el martes' }; // prettier-ignore
+    const backed = backedSheet(sheet({ avoid: [care, back] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { avoid: 'No moje la herida hasta el martes.' } }); // prettier-ignore
+  });
+});

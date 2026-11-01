@@ -1,6 +1,7 @@
 import { datesNotSaid, fullDatesIn, withoutFullDates } from './date-restore';
 import { sayingOf, type SheetText } from './patient-instructions';
 import { foldText } from './problem-coding';
+import { CALENDAR, namesTheReturn, saysADay } from './sheet-control';
 
 /**
  * AS-411 to AS-414 (E22). What survives of the model's sheet: each sentence
@@ -131,13 +132,6 @@ function quoted(quote: string, source: string): boolean {
   return ` ${sayingOf(source)} `.includes(` ${said} `);
 }
 
-/** AS-558. The words that name a day without a figure: months and weekdays. */
-const CALENDAR = new Set([
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-  'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre',
-  'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo',
-]); // prettier-ignore
-
 /**
  * AS-413, AS-558. Every figure of the sentence is in its quote, and so is
  * every month or weekday it names. A quote that says a day of a month says
@@ -194,6 +188,8 @@ export function keptSentences(
   source: string,
   medicines: ReadonlySet<string>,
   mostPerSection: number,
+  /** AS-574. The system puts the control date: no sentence of the model says a day. */
+  systemDates = false,
 ): { kept: ProposedSheet; dropped: number; repeated: number; beyond: number } {
   let dropped = 0;
   let repeated = 0;
@@ -207,7 +203,20 @@ export function keptSentences(
     const said = new Set<string>();
     for (const sentence of proposed[section]) {
       const saying = sayingOf(sentence.text);
-      if (failedBarrier(sentence, source, medicines) !== null) dropped += 1;
+      // AS-574 (clinical review G2; second review G1, I3). With the system's
+      // date, a day the model writes in «Cuándo volver», or beside a return
+      // in another section, goes even when its quote says it: one date of
+      // return on the paper. A warning sign or home care with its term
+      // stays. Without the system's line, the barriers decide, as before.
+      if (
+        systemDates &&
+        saysADay(sentence.text) &&
+        section !== 'warningSigns' &&
+        (section === 'returnWhen' || namesTheReturn(sentence.text))
+      )
+        dropped += 1; // prettier-ignore
+      else if (failedBarrier(sentence, source, medicines) !== null)
+        dropped += 1;
       else if (said.has(saying)) repeated += 1;
       else if (kept[section].length >= most) beyond += 1;
       else {
@@ -334,7 +343,8 @@ function warningSignsWithReceta(
 /**
  * AS-412 to AS-414, AS-448, AS-449, AS-452. The sentences that pass the
  * barriers, each section one sentence per line, the receta's warning signs
- * the proposal left out added as written, and the colloquial words said.
+ * the proposal left out added as written, «Cuándo volver» after the
+ * system's control date (AS-574), and the colloquial words said.
  * `medicines`: the words of `proposedWords` that name a medicine of the CNMB
  * or of the receta; `recetaSigns`: the receta's signs one per line (AS-407).
  */
@@ -344,13 +354,28 @@ export function backedSheet(
   medicines: ReadonlySet<string>,
   mostPerSection: number,
   recetaSigns: readonly string[],
+  /** AS-574. The control date's lines, the system's: «Cuándo volver» starts with them. */
+  control: readonly string[] = [],
 ): BackedSheet {
-  const { kept, dropped, repeated, beyond } = keptSentences(proposed, source, medicines, mostPerSection); // prettier-ignore
+  // AS-574, AS-414 (clinical review I1). A line of the Plan naming a medicine
+  // could say another dose than the receta: it is not copied.
+  const lines = control.filter((line) => namesNoMedicine({ text: line, quote: line }, medicines)); // prettier-ignore
+  const result = keptSentences(proposed, source, medicines, mostPerSection, lines.length > 0); // prettier-ignore
+  const { kept, repeated } = result;
+  const dropped = result.dropped + control.length - lines.length;
+  let beyond = result.beyond;
   const signs = warningSignsWithReceta(kept, recetaSigns);
   const text = {} as SheetText;
   for (const section of SECTIONS) {
-    const lines = section === 'warningSigns' ? signs.lines : kept[section].map((sentence) => sentence.text.trim()); // prettier-ignore
-    text[section] = lines.join('\n');
+    const said = section === 'warningSigns' ? signs.lines : kept[section].map((sentence) => sentence.text.trim()); // prettier-ignore
+    if (section !== 'returnWhen') {
+      text[section] = said.join('\n');
+      continue;
+    }
+    // AS-574. The system's lines first, within the section's cap.
+    const all = [...lines, ...said];
+    beyond += Math.max(0, all.length - mostPerSection);
+    text[section] = all.slice(0, mostPerSection).join('\n');
   }
   // Over what is proposed, the receta's lines put back too (second round M-2).
   const colloquial = new Set(SECTIONS.flatMap((section) => colloquialIn(text[section]))); // prettier-ignore

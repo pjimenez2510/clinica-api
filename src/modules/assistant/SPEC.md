@@ -1018,6 +1018,22 @@ nadie.
 **Cubre:** AS-572.
 **Solo servidor:** AS-572.
 
+### E46 — La fecha de control de la hoja sale de la cita agendada _(D-324 b, 31-10-2026)_
+
+La hoja propuesta trae la fecha de la cita de control que el paciente ya
+tiene agendada; sin cita, las frases del Plan que la dicen, tal cual; y si no
+hay ninguna, no inventa una. El modelo ya no escribe fechas de control.
+`planes/feat-hoja-fecha-control-cita-3110.md`.
+
+**Prueba independiente:** con una cita reservada tras la atención para el
+paciente con el mismo médico en la misma sede, «Proponer» deja en «Cuándo
+volver» «Su próxima cita es el …» con su día, fecha y hora; sin cita, la
+frase del Plan «Control el 15/11/2026 en ayunas» tal cual; sin cita ni
+fecha en el Plan, ninguna línea de fecha. Con la línea del sistema, una
+frase del modelo «Regrese en noviembre» no se propone.
+**Cubre:** AS-574.
+**Solo servidor:** AS-574.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5155,7 +5171,6 @@ la cantidad a dispensar la escribe siempre el médico._
   > continuo el 12/05/2026: hoy, 27/10/2026, la de 100 mcg está en
   > «Terminados» con «sustituido por Levotiroxina 112 mcg el 12/05/2026».
 
-
 - **AS-536** _(D-306 §4, D-307 §8)_ — CUANDO la atención nazca de una llegada
   referida (AG-201), el contexto que recibe el asistente DEBERÁ decir que el
   paciente viene referido, con el establecimiento de origen y el motivo
@@ -5580,6 +5595,7 @@ la cantidad a dispensar la escribe siempre el médico._
   de `clinica-ai`: el seudonimizador es el falso. Una atención fuera del
   alcance responde 404 como las demás lecturas (EN-121), y sin
   `ASSISTANT_ENABLED`, 404 (AS-026).
+
   > No es un permiso ni una garantía: dice lo que se sabe ahora. El último
   > fallo real de una acción lo suma la pantalla (AS-550).
 
@@ -5595,6 +5611,7 @@ la cantidad a dispensar la escribe siempre el médico._
   quedar nada: ni la nota cambiada ni ninguna sección aceptada. DEBERÁ dejar
   una sola entrada `UPDATE` de la nota en la bitácora y la decisión de cada
   sección en su fila. Una sección repetida en la lista es un 422.
+
   > Antes eran 2N peticiones (guardar y enlazar cada sección) y un fallo a
   > medias dejaba la nota con secciones sin enlazar.
 
@@ -5636,6 +5653,7 @@ la cantidad a dispensar la escribe siempre el médico._
   reemplaza uno ya escrito («Propuesta · antes 38,5») DEBERÁ contar como
   ámbar hasta que se decida en su casilla: «Descartar» vuelve a lo escrito, o
   se escribe el valor (D-322).
+
   > Un reconocedor que oye «36,5» donde se midió «38,5» es el error plausible
   > de D-255 §7: la medida de quien midió gana hasta que esa persona decida.
 
@@ -5697,7 +5715,8 @@ la cantidad a dispensar la escribe siempre el médico._
     Un rango o una escala sin mes ni año («48-72 horas», «7/10») NO DEBERÁ
     tomarse por fecha: respalda sus cifras dichas con otras palabras.
     > La fecha de control dicha con otras palabras («en noviembre»,
-    > «mañana») se pierde de la hoja: D-324.
+    > «mañana») se perdía de la hoja (D-324): desde AS-574 la pone el
+    > sistema, desde la cita agendada o el Plan.
   > Antes solo se devolvían los nombres: una cita con una fecha corrida no
   > estaba en la nota y la frase se perdía; un texto con fecha salía corrido.
   > Revisión clínica del 30-10-2026 (G1, M1, M2): con la cita ya encontrada,
@@ -5762,23 +5781,23 @@ la cantidad a dispensar la escribe siempre el médico._
     solo respalda una hora; una unidad escrita detrás manda: «las 2
     tabletas»); también «08h00», «8 am» y «a las ocho horas», «ayer» (1 día),
     «antier» (2 días); lo unido NO DEBERÁ respaldar sus partes sueltas.
-  «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
-  delante de otra cosa son artículos; «2do», «T4», «B12» son nombres. Un
-  lado dicho en una cláusula —hasta la puntuación, «sino», «pero», «y»— con
-  una negación o un «está bien» en cualquier sitio («no», «sin»,
-  «tampoco», «niega», «normal»…; también la cláusula «, no» que la sigue)
-  NO DEBERÁ respaldar ningún lado: en la duda, ámbar, también para la frase
-  que niega ese lado; tampoco lo respalda si, pasadas las muletillas
-  («ah», «bueno», «doctor»), la cláusula siguiente es una negación corta o
-  nombra otro lado («¿La izquierda? No, la derecha»), una corrección
-  («perdón», «o sea», «mejor dicho»), ni si se dijo en una pregunta que no
-  responde un «sí». «Bilateral», «ambos ojos», «cada ojo», «MMII» y
-  «bibasal» escritos DEBERÁN estar dichos así, o con «ambos», «los dos» o
-  «cada» de un par: «derecho» e «izquierdo» sueltos no hacen «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
-  AS-368 (`date`). Un periodo escrito («al día», «diaria», «/día», «cada
-  noche», «todas las mañanas», «semanal», «al mes», «día de por medio») DEBERÁ estar dicho con otras o
-  las mismas palabras: «3 tabletas diarias» sobre «tres a la semana» va en
-  ámbar.
+    «1.000» DEBERÁ leerse mil, nunca uno. «Un», «una», «medio» sueltos
+    delante de otra cosa son artículos; «2do», «T4», «B12» son nombres. Un
+    lado dicho en una cláusula —hasta la puntuación, «sino», «pero», «y»— con
+    una negación o un «está bien» en cualquier sitio («no», «sin»,
+    «tampoco», «niega», «normal»…; también la cláusula «, no» que la sigue)
+    NO DEBERÁ respaldar ningún lado: en la duda, ámbar, también para la frase
+    que niega ese lado; tampoco lo respalda si, pasadas las muletillas
+    («ah», «bueno», «doctor»), la cláusula siguiente es una negación corta o
+    nombra otro lado («¿La izquierda? No, la derecha»), una corrección
+    («perdón», «o sea», «mejor dicho»), ni si se dijo en una pregunta que no
+    responde un «sí». «Bilateral», «ambos ojos», «cada ojo», «MMII» y
+    «bibasal» escritos DEBERÁN estar dichos así, o con «ambos», «los dos» o
+    «cada» de un par: «derecho» e «izquierdo» sueltos no hacen «bilateral». Las cifras de una fecha escrita no DEBERÁN juzgarse aquí: las juzga
+    AS-368 (`date`). Un periodo escrito («al día», «diaria», «/día», «cada
+    noche», «todas las mañanas», «semanal», «al mes», «día de por medio») DEBERÁ estar dicho con otras o
+    las mismas palabras: «3 tabletas diarias» sobre «tres a la semana» va en
+    ámbar.
   > Antes una frase que citaba una línea existente pasaba aunque cambiara
   > una cifra: «por 7 días» con L8 «por diez días». Límite conocido: las
   > cifras de una línea se comparan como conjunto, y dos de la misma unidad
@@ -5844,8 +5863,9 @@ la cantidad a dispensar la escribe siempre el médico._
   ir seguido de un espacio, salvo las cinco marcas de bloque solas en su
   línea: lo que un paciente o un médico escribió entre «<» y «>» llega al
   modelo con sus palabras y sus signos («me duele < mucho>», «TSH < LIN y T4
-  >LSN»), y un nombre anunciado tras el signo sigue reconociéndose (CAI-029).
-  Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ cambiar.
+
+  > LSN»), y un nombre anunciado tras el signo sigue reconociéndose (CAI-029).
+  > Una comparación («Sat < 90 … FC > 100», «<3 días») NO DEBERÁ cambiar.
   > `clinica-ai` borra toda etiqueta salvo las cinco marcas (CAI-027), y con
   > ella lo que había dentro, sin rastro. Quitar solo los ángulos convertía
   > «<P3» en «P3» y pegaba el nombre de una etiqueta a la palabra
@@ -5891,10 +5911,10 @@ la cantidad a dispensar la escribe siempre el médico._
     esa parte, DEBERÁ ir en ámbar (`side`), aunque ese lado se dijera de otra
     («Dolor en rodilla y tobillo derechos» sobre «la rodilla izquierda y el
     tobillo derecho») (revisión clínica G2).
-  Cada parte omitida o cambiada se cuenta como una cosa para AS-568 (D-328:
-  con otra, `not-said`). Un lado dicho en una cláusula negada o preguntada
-  DEBERÁ pedirse igual (D-325 §7: en la duda, ámbar). La pantalla DEBERÁ
-  mostrar «Falta el lado que se dijo»: «Ese lado nadie lo dijo» sería falso.
+    Cada parte omitida o cambiada se cuenta como una cosa para AS-568 (D-328:
+    con otra, `not-said`). Un lado dicho en una cláusula negada o preguntada
+    DEBERÁ pedirse igual (D-325 §7: en la duda, ámbar). La pantalla DEBERÁ
+    mostrar «Falta el lado que se dijo»: «Ese lado nadie lo dijo» sería falso.
   > Antes la barrera miraba lo que la frase escribe, no lo que calla: el
   > lado perdido al resumir pasaba en verde, y un lado dicho de otra parte
   > tapaba uno cambiado. Límites conocidos: una palabra que absorbe la parte
@@ -5982,6 +6002,67 @@ la cantidad a dispensar la escribe siempre el médico._
   > revocar no se recupera; lo que se lee de la transcripción solo para
   > mostrarla (AS-106, AS-263, AS-299, el resumen del borrador) no sale y
   > no cambia.
+
+### 83. La fecha de control de la hoja la pone el sistema (D-324 b, 31-10-2026)
+
+> El seudonimizador corre las fechas antes de mandarlas al modelo (AS-558):
+> la fecha de control que el modelo dice con otras palabras («en noviembre»,
+> «mañana») sale corrida, y la barrera la descartaba. Decidido por el autor el
+> 31-10-2026 (D-324 b): la fecha de control no pasa por el modelo. Qué cita
+> cuenta como control lo propone D-334; esto es lo prudente mientras tanto.
+
+- **AS-574** _(amplía AS-411; D-324 b)_ — CUANDO se proponga la hoja
+  (AS-411), «Cuándo volver» DEBERÁ empezar por la fecha que pone el sistema,
+  sin pasar por el seudonimizador ni por el modelo:
+  - SI el paciente tiene una **próxima cita** —su primera cita (no un
+    bloqueo) reservada o confirmada y sin liberar, que ocupa la agenda o es
+    un sobrecupo, que empieza después del instante de la propuesta (reloj de
+    la aplicación), en la sede y con el profesional de la atención, que no es
+    la cita de la propia atención y que se reservó **después de empezar la
+    atención**—, ENTONCES la línea «Su próxima cita es el {día de la semana}
+    DD/MM/AAAA a las HH:MM.», en `America/Guayaquil`, como la hoja escribe
+    sus fechas. «Próxima cita» y no «cita de control»: la agenda dice cuándo,
+    no para qué;
+  - SI no la tiene, ENTONCES cada frase del Plan firmado que nombra el
+    control o la vuelta («control», «ctrl», «cita», «consulta»,
+    «reconsulta», «seguimiento», «retorno», «subsecuente», «regrese»,
+    «vuelva», «volver», «regresar», «revisión», «venga», «acuda») y dice una
+    fecha (día y mes, o un día tras «el», «del», «al», «hasta», «desde», con
+    «/», «-» o «.»), un mes o un día de la semana, **tal cual** la escribió
+    el médico, una por línea y en su orden, sin la marca de lista. Una frase
+    no se parte en un título ni un mes abreviados («Dr.», «Lcda.», «nov.»)
+    ni en una inicial («a. m.»), sí tras una dosis («c/8h.»). NO DEBERÁ
+    copiarse la frase que dice «control de» algo (una medición), la que
+    niega el control justo antes («no requiere control», «no regresar») o
+    habla de volver al trabajo o a clases, la que solo dice fechas
+    anteriores al día de la propuesta (en cifras, con año de dos o cuatro
+    cifras, o con el mes en palabras y su año), la que escribe una dosis, ni
+    la que nombra un medicamento (AS-414), que se cuenta en `dropped`;
+  - SI no hay ninguna de las dos, ENTONCES el sistema NO DEBERÁ añadir
+    línea, y las frases del modelo pasan por las barreras de AS-412 a AS-414
+    y AS-558 como antes.
+
+  CUANDO el sistema ponga su línea, una frase del modelo que diga una fecha,
+  un mes o un día de la semana en «Cuándo volver», o en «Lo que tiene» o
+  «Qué hacer en casa» junto a una palabra de vuelta, NO DEBERÁ proponerse y
+  DEBERÁ contarse en `dropped`: el papel dice una sola fecha de vuelta. Un
+  signo de alarma con su plazo («Fiebre que persiste hasta el lunes: vaya a
+  emergencias») y un cuidado con su día («No moje la herida hasta el
+  martes») se quedan.
+  Un rango o una escala («48-72 horas», «7/10») no es una fecha, y un plazo
+  sin fecha («Regrese en 15 días») sigue siendo del modelo. Las líneas del
+  sistema van primero y cuentan en el tope de frases de la sección. Las
+  instrucciones de la hoja DEBERÁN pedir al modelo que no escriba fechas ni
+  días de una cita o un control en ninguna sección.
+  > Antes, «Regrese a control en noviembre» sobre una fecha corrida podía
+  > decir el mes equivocado, y la barrera de AS-558 la descartaba: la hoja
+  > quedaba sin fecha de control. Lo que la cita dice después de proponer la
+  > hoja (otra fecha, anulada) no la cambia, ni después de entregarla
+  > (AS-410): D-334 §3. Qué cita cuenta, y un plazo del modelo que no
+  > coincide con la cita: D-334 §1, §2. Revisión clínica y de código del
+  > 31-10-2026 (G1–G3, I1–I3): la frase del Plan con fecha no reconocida ya
+  > no se pierde frente a `main`, no salen dos fechas, y una cita reservada
+  > antes de la atención no se rotula como su control.
 
 ---
 
@@ -6188,6 +6269,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-569, AS-570, AS-571 | Unitarias: la barrera del borrador con la parte escrita sin su lado y sus controles (con el lado, otra cosa de la línea, negada, con otra cifra); la lectura del dictado con una línea del paciente, una estimación, el mismo signo de quien mide y la ruta con las reglas; la levotiroxina en mg y mcg sin unidad dicha. En la web, el motivo. Sin proveedor real ni arnés |
 | AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada mientras se prepara, el modelo no se llama; revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
 | AS-573 | Unitarias con el proveedor de prueba: la autorización revocada entre la primera comprobación y la llamada, el modelo no se llama, en el borrador, la ficha, las preguntas, la preparación, los signos y el dictado (falla antes); vigente, se llama (control positivo); la cadena con el primero en 503 y la revocación antes del segundo, el segundo no se llama (control: permitida, contesta); revocada mientras el modelo redacta, el borrador se cancela sin guardar nada. Integración contra PostgreSQL con la revocación escrita en la base mientras se prepara el borrador, mientras el modelo lo redacta y mientras se prepara la ficha: nada llega al modelo después, y el borrador redactado se cancela; sin revocar, el borrador y la ficha (control). Sin proveedor real ni arnés |
+| AS-574 | Unitarias del dominio: la línea de la cita con su día de la semana y su hora en Guayaquil con un instante pasada la medianoche UTC (falla antes); las frases del Plan con control y fecha tal cual, sin cortar en «Dr.», «nov.» ni «a. m.», y no la medición, la negación, la vuelta al trabajo o a clases, la fecha pasada ni el rango de horas; sin ninguna, nada (control); con la línea del sistema, la frase del modelo con fecha cuenta en `dropped` en cualquier sección, y sin ella pasa como antes (control); la línea del Plan con un medicamento no se copia; el tope. Servicio con almacén y modelo falsos: la cita gana al Plan y se lee después del modelo. Integración contra PostgreSQL (escrita; la corre la principal): la cita elegida frente a una anulada o no presentada con y sin liberar, una reservada liberada, otro paciente, otro médico, otra sede, la de la atención, una pasada, una reservada antes de empezar la atención y un sobrecupo, cada una con su control positivo. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

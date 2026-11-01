@@ -70,6 +70,10 @@ class MemoryStore implements PatientInstructionsStore {
     return Promise.resolve(new Set<string>());
   }
 
+  nextControlAt() {
+    return Promise.resolve(null);
+  }
+
   facts(_encounterId: string, sites: SheetSites) {
     this.asked.push(sites);
     if (this.found === null) return Promise.resolve(null);
