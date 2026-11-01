@@ -151,7 +151,10 @@ import {
   MissingVoiceprintEnroller,
 } from './infrastructure/clinica-ai.voiceprint-enroller';
 import { PrismaVoiceprintStore } from './infrastructure/prisma-voiceprint.store';
-import { PATIENT_INSTRUCTIONS_STORE } from './application/patient-instructions.port';
+import {
+  PATIENT_INSTRUCTIONS_PROPOSAL_CLOCK,
+  PATIENT_INSTRUCTIONS_STORE,
+} from './application/patient-instructions.port';
 import {
   PATIENT_INSTRUCTIONS_CLOCK,
   PatientInstructionsService,
@@ -479,6 +482,11 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: VOICEPRINT_STORE, useClass: PrismaVoiceprintStore },
     { provide: VOICEPRINT_CLOCK, useValue: () => new Date() },
     { provide: PATIENT_INSTRUCTIONS_STORE, useClass: PrismaPatientInstructionsStore }, // prettier-ignore
+    // AS-574. The app's clock: the walks move it, never PostgreSQL's now().
+    {
+      provide: PATIENT_INSTRUCTIONS_PROPOSAL_CLOCK,
+      useValue: () => new Date(),
+    },
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
     PatientInstructionsService,
     PatientInstructionsProposalService,

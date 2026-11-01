@@ -8,6 +8,7 @@ import {
   AssistantNotConfiguredError,
 } from '../domain/assistant.errors';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
+import { appointmentControlLine } from '../domain/sheet-control';
 
 import type { LlmClient } from './llm-client.port';
 import { PatientInstructionsProposalService } from './patient-instructions-proposal.service';
@@ -70,11 +71,19 @@ const ANSWER = {
 
 class Store implements PatientInstructionsStore {
   row: StoredSheet | null = null;
+  /** AS-574. The booked control appointment, and the instant it was asked from. */
+  control: Date | null = null;
+  controlAsked: Date[] = [];
+  plan = SOURCE.plan;
+  nextControlAt(_: string, after: Date) {
+    this.controlAsked.push(after);
+    return Promise.resolve(this.control);
+  }
   facts() {
     return Promise.resolve(FACTS);
   }
   source() {
-    return Promise.resolve(this.signed ? SOURCE : null);
+    return Promise.resolve(this.signed ? { ...SOURCE, plan: this.plan } : null);
   }
   medicinesAmong(words: readonly string[]) {
     return Promise.resolve(new Set(words.filter((w) => w === 'ibuprofeno')));
@@ -109,11 +118,15 @@ function llmAnswering(value: unknown): LlmClient {
   } as unknown as LlmClient;
 }
 
+/** AS-574. The app's clock, as the module injects it. */
+const NOW = new Date();
+const clock = () => NOW;
+
 const requester = { userId: DOCTOR, readSites: 'all' as const, writeSites: 'all' as const }; // prettier-ignore
 
 describe('AS-411 the proposal of the sheet', () => {
   it('AS-411 AS-413 AS-452 proposes the four prose sections from the source, drops the sentence with a dose its quote does not say, and gives back the receta sign it left out', async () => {
-    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
 
     const proposal = await service.propose('enc-1', requester);
 
@@ -136,7 +149,7 @@ describe('AS-411 the proposal of the sheet', () => {
 
   it('AS-406 AS-411 even saved and delivered after a model said another dose, the sheet says the dose of the receta', async () => {
     const store = new Store();
-    const proposal = await new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(ANSWER), audit).propose('enc-1', requester); // prettier-ignore
+    const proposal = await new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(ANSWER), audit, clock).propose('enc-1', requester); // prettier-ignore
     const sheets = new PatientInstructionsService(
       store,
       audit,
@@ -155,10 +168,10 @@ describe('AS-411 the proposal of the sheet', () => {
   });
 
   it('AS-411 only for the professional of the attention, and only once the note is signed', async () => {
-    const other = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit); // prettier-ignore
+    const other = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
     await expect(other.propose('enc-1', { ...requester, userId: 'someone' })).rejects.toBeInstanceOf(AssistantNotEncounterOwnerError); // prettier-ignore
 
-    const unsigned = new PatientInstructionsProposalService(context, new Store(false), pseudonymizer, llmAnswering(ANSWER), audit); // prettier-ignore
+    const unsigned = new PatientInstructionsProposalService(context, new Store(false), pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
     await expect(unsigned.propose('enc-1', requester)).rejects.toBeInstanceOf(PatientInstructionsNotAvailableError); // prettier-ignore
   });
 
@@ -166,7 +179,7 @@ describe('AS-411 the proposal of the sheet', () => {
     const store = new Store();
     store.row = { text: { condition: 'Lo escrito.', avoid: '', warningSigns: '', returnWhen: '' }, revision: 1, delivered: null, deliveredAt: null }; // prettier-ignore
     const failing = { generate: () => Promise.reject(new AssistantNotConfiguredError()) } as unknown as LlmClient; // prettier-ignore
-    const service = new PatientInstructionsProposalService(context, store, pseudonymizer, failing, audit); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, store, pseudonymizer, failing, audit, clock); // prettier-ignore
 
     await expect(service.propose('enc-1', requester)).rejects.toBeInstanceOf(AssistantNotConfiguredError); // prettier-ignore
     expect(store.row.text.condition).toBe('Lo escrito.');
@@ -178,12 +191,12 @@ describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
 
   it('AS-447 asks with pi-3, which asks for things to do at home, respectful words, one idea a line and the sign without its generic verb', async () => {
     const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
-    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, { generate }, audit); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, { generate }, audit, clock); // prettier-ignore
 
     await service.propose('enc-1', requester);
 
     const asked = generate.mock.calls[0]![0] as { promptVersion: string; system: string }; // prettier-ignore
-    expect(asked.promptVersion).toBe('pi-4');
+    expect(asked.promptVersion).toBe('pi-5');
     expect(asked.system).toMatch(/"avoid": qué hacer en casa/);
     expect(asked.system).toMatch(/sin coloquialismos/);
     expect(asked.system).toMatch(/Una idea por línea/);
@@ -208,7 +221,7 @@ describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
         { text: 'No aguante las ganas de hacer pis.', quote: 'Abundantes líquidos' }, // prettier-ignore
       ],
     };
-    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(answer), audit); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(answer), audit, clock); // prettier-ignore
 
     const proposal = await service.propose('enc-1', requester);
 
@@ -216,7 +229,81 @@ describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
     expect(proposal.colloquial).toEqual(['pis']);
     expect(proposal.text.avoid).toBe('Tome mucho líquido.\nNo aguante las ganas de hacer pis.'); // prettier-ignore
     const logged = log.mock.calls.map(([entry]) => entry as Record<string, unknown>); // prettier-ignore
-    expect(logged).toContainEqual({ event: 'assistant.patient_instructions.proposed', dropped: 0, repeated: 1, beyond: 0, addedSigns: 1, colloquial: 1 }); // prettier-ignore
+    expect(logged).toContainEqual({ event: 'assistant.patient_instructions.proposed', dropped: 0, repeated: 1, beyond: 0, addedSigns: 1, colloquial: 1, control: 'none' }); // prettier-ignore
     expect(JSON.stringify(logged)).not.toMatch(/pis|líquido/);
+  });
+});
+
+describe('AS-574 the control date of the sheet is the system’s (D-324 b)', () => {
+  const DAY_MS = 24 * 60 * 60_000;
+
+  it('AS-574 «Cuándo volver» starts with the booked appointment, asked from the app’s clock, and the model’s span after it', async () => {
+    const store = new Store();
+    store.control = new Date(NOW.getTime() + 12 * DAY_MS);
+    const service = new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
+
+    const proposal = await service.propose('enc-1', requester);
+
+    expect(store.controlAsked).toEqual([NOW]);
+    expect(proposal.text.returnWhen).toBe(`${appointmentControlLine(store.control)}\nVuelva en una semana.`); // prettier-ignore
+  });
+
+  it('AS-574 without an appointment, the Plan’s sentence with its date as written; a month the model wrote is dropped', async () => {
+    const store = new Store();
+    store.plan =
+      'Faringitis aguda. Abundantes líquidos. Control el 15/11/2026 en ayunas.'; // fecha-fija: dato del texto
+    const answer = {
+      ...ANSWER,
+      returnWhen: [
+        {
+          text: 'Regrese en noviembre.',
+          quote: 'Control el 15/11/2026 en ayunas',
+        },
+      ],
+    }; // fecha-fija: dato del texto
+    const service = new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(answer), audit, clock); // prettier-ignore
+
+    const proposal = await service.propose('enc-1', requester);
+
+    expect(proposal.text.returnWhen).toBe('Control el 15/11/2026 en ayunas.'); // fecha-fija: dato del texto
+    expect(proposal.dropped).toBe(2);
+  });
+
+  it('AS-574 with neither, no line of date: the model’s span alone (control)', async () => {
+    const service = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
+
+    const proposal = await service.propose('enc-1', requester);
+
+    expect(proposal.text.returnWhen).toBe('Vuelva en una semana.');
+  });
+
+  it('AS-574 the appointment goes neither to the pseudonymizer nor to the model, and the log says where the date came from', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined); // prettier-ignore
+    const store = new Store();
+    store.control = new Date(NOW.getTime() + 9 * DAY_MS);
+    const cleared: string[] = [];
+    const watching: Pseudonymizer = {
+      pseudonymize: (input) => {
+        cleared.push(input.text);
+        return Promise.resolve({ cleared: input.text, replacements: [] } as never); // prettier-ignore
+      },
+    };
+    const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, store, watching, { generate }, audit, clock); // prettier-ignore
+
+    await service.propose('enc-1', requester);
+
+    const asked = generate.mock.calls[0]![0] as {
+      prompt: string;
+      system: string;
+    };
+    expect(cleared.join('\n')).not.toMatch(/cita de control/i);
+    expect(asked.prompt).not.toMatch(/cita de control/i);
+    expect(asked.system).toMatch(
+      /"returnWhen": cuándo volver a control, sin fecha/,
+    );
+    const logged = log.mock.calls.map(([entry]) => entry as Record<string, unknown>); // prettier-ignore
+    expect(logged).toContainEqual(expect.objectContaining({ event: 'assistant.patient_instructions.proposed', control: 'appointment' })); // prettier-ignore
+    vi.restoreAllMocks();
   });
 });

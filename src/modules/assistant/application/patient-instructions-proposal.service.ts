@@ -21,12 +21,14 @@ import {
   type BackedSheet,
 } from '../domain/patient-instructions-reading';
 import { initialText } from '../domain/patient-instructions';
+import { controlLines } from '../domain/sheet-control';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { MOST_SENTENCES } from './patient-instructions.prompts';
 import {
+  PATIENT_INSTRUCTIONS_PROPOSAL_CLOCK,
   PATIENT_INSTRUCTIONS_STORE,
   type PatientInstructionsStore,
 } from './patient-instructions.port';
@@ -41,7 +43,8 @@ const READING_LIMIT_MS = 90_000;
  * AS-411 to AS-415 (E22). «Redactar con el asistente»: the four prose sections
  * of the sheet in plain words, from the signed Plan, the diagnoses and the
  * receta's advice. Nothing is saved: the physician saves it (AS-408). The
- * medicines are never asked of the model (AS-406).
+ * medicines are never asked of the model (AS-406), nor the control date
+ * (AS-574): it is the booked appointment's, or the Plan's as written.
  */
 @Injectable()
 export class PatientInstructionsProposalService {
@@ -53,6 +56,7 @@ export class PatientInstructionsProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    @Inject(PATIENT_INSTRUCTIONS_PROPOSAL_CLOCK) private readonly clock: () => Date, // prettier-ignore
   ) {}
 
   async propose(
@@ -109,7 +113,10 @@ export class PatientInstructionsProposalService {
     }
     // AS-452. The receta's signs, one per line as the sheet starts with them.
     const recetaSigns = initialText(source.warningSigns).warningSigns.split('\n').filter(Boolean); // prettier-ignore
-    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES, recetaSigns); // prettier-ignore
+    // AS-574. Never through the pseudonymizer nor the model: read after it.
+    const appointmentAt = await this.store.nextControlAt(encounter.id, this.clock()); // prettier-ignore
+    const control = controlLines({ appointmentAt, plan: source.plan });
+    const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES, recetaSigns, control); // prettier-ignore
 
     // AS-449. How many colloquial words, never which: the log holds no text.
     this.logger.log({
@@ -119,6 +126,7 @@ export class PatientInstructionsProposalService {
       beyond: backed.beyond,
       addedSigns: backed.addedSigns,
       colloquial: backed.colloquial.length,
+      control: appointmentAt !== null ? 'appointment' : control.length > 0 ? 'plan' : 'none', // prettier-ignore
     });
     return backed;
   }
