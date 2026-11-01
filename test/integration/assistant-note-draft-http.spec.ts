@@ -646,18 +646,43 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect(sent.map((each) => each.purpose)).toContain('note-draft');
   });
 
-  it('AS-573 AS-260 revoked in the base after the draft was written: the chart is not read from the conversation (control: without revoking, it is)', async () => {
+  it('AS-169 AS-573 revoked in the base while the model wrote the draft: it is cancelled, nothing of it is kept and the chart is not read (control: without revoking, both are)', async () => {
     // Control: another attention of the same patient, nothing revoked —
     // the draft and then its chart reach the model.
     const control = await attentionHeard(doctor.practitionerId);
     await post(control.encounterId, '', doctor.token).expect(202);
     await drafts.settled();
+    expect(await prisma.noteDraft.findFirstOrThrow({ where: { encounterId: control.encounterId } })).toMatchObject({ status: 'DONE' }); // prettier-ignore
     expect(await prisma.aiRun.count({ where: { encounterId: control.encounterId, purpose: 'chart-background' } })).toBe(1); // prettier-ignore
 
     afterDraft = revokeRecording;
     sent.length = 0;
+    const cancelled = await drafted();
+
+    expect(cancelled.draft).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(cancelled.sections).toEqual([]);
+    expect(await prisma.aiSuggestion.count({ where: { encounterId } })).toBe(0);
+    expect(sent.map((each) => each.purpose)).not.toContain('chart-background');
+  });
+
+  it('AS-573 AS-260 revoked in the base while the chart reading was prepared, after the draft: the chart never reaches the model (control: the draft written before it does)', async () => {
+    const demo = new DemoPseudonymizer();
+    let revoked = false;
+    // The chart is cleared once the draft has been answered: revoked there.
+    pseudonymizer.current = {
+      pseudonymize: async (input) => {
+        if (!revoked && sent.some((each) => each.purpose === 'note-draft')) {
+          revoked = true;
+          await revokeRecording();
+        }
+        return demo.pseudonymize(input);
+      },
+    };
+    sent.length = 0;
+
     const written = await drafted();
 
+    expect(revoked).toBe(true);
     expect(written.draft).toMatchObject({ status: 'DONE' });
     expect(sent.map((each) => each.purpose)).toContain('note-draft');
     expect(sent.map((each) => each.purpose)).not.toContain('chart-background');

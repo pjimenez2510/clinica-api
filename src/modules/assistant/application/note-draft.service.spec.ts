@@ -1150,6 +1150,27 @@ describe('NoteDraftService — the site switch and the authorization (A3)', () =
     expect(world.chartReads).toHaveLength(0);
   });
 
+  it('AS-169 AS-573 revoked while the model wrote the draft: it is cancelled, nothing of it is kept and the chart is not read', async () => {
+    const world = new World();
+    const writing = world.llm;
+    world.llm = {
+      generate: async (request) => {
+        const answer = await writing.generate(request);
+        world.authorized = false;
+        return answer;
+      },
+    };
+    const service = world.service();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.prompts).toHaveLength(1);
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(world.suggestions).toHaveLength(0);
+    expect(world.chartReads).toHaveLength(0);
+  });
+
   it('AS-573 standing through the draft: the same draft reaches the model and is written (control)', async () => {
     const world = new World();
     const service = world.service();

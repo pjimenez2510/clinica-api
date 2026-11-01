@@ -594,6 +594,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
       // AS-143, AS-147. Cancelled while the model answered: nothing is kept.
       if (stop.signal.aborted) throw new AssistantDraftCancelledError();
+      // AS-169, AS-573. Revoked while the model answered, with the listening
+      // closed too: the draft being written is cancelled, nothing is kept.
+      if (!(await this.recording.isAuthorized(encounter.patientId))) {
+        throw new AssistantDraftCancelledError();
+      }
       if (written.runId === null) throw new AssistantProposalNotKeptError();
       const runId = written.runId;
 
