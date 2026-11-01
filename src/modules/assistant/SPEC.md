@@ -1018,6 +1018,22 @@ nadie.
 **Cubre:** AS-572.
 **Solo servidor:** AS-572.
 
+### E46 — La fecha de control de la hoja sale de la cita agendada _(D-324 b, 31-10-2026)_
+
+La hoja propuesta trae la fecha de la cita de control que el paciente ya
+tiene agendada; sin cita, las frases del Plan que la dicen, tal cual; y si no
+hay ninguna, no inventa una. El modelo ya no escribe fechas de control.
+`planes/feat-hoja-fecha-control-cita-3110.md`.
+
+**Prueba independiente:** con una cita reservada para el paciente con el
+mismo médico en la misma sede dentro de 15 días, «Proponer» deja en «Cuándo
+volver» «Su cita de control es el …» con su día, fecha y hora; con la cita
+anulada, la frase del Plan «Control el 15/11/2026 en ayunas» tal cual; sin
+cita ni fecha en el Plan, ninguna línea de fecha. Una frase del modelo
+«Regrese en noviembre» no se propone.
+**Cubre:** AS-574.
+**Solo servidor:** AS-574.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -5697,7 +5713,8 @@ la cantidad a dispensar la escribe siempre el médico._
     Un rango o una escala sin mes ni año («48-72 horas», «7/10») NO DEBERÁ
     tomarse por fecha: respalda sus cifras dichas con otras palabras.
     > La fecha de control dicha con otras palabras («en noviembre»,
-    > «mañana») se pierde de la hoja: D-324.
+    > «mañana») se perdía de la hoja (D-324): desde AS-574 la pone el
+    > sistema, desde la cita agendada o el Plan.
   > Antes solo se devolvían los nombres: una cita con una fecha corrida no
   > estaba en la nota y la frase se perdía; un texto con fecha salía corrido.
   > Revisión clínica del 30-10-2026 (G1, M1, M2): con la cita ya encontrada,
@@ -5983,6 +6000,44 @@ la cantidad a dispensar la escribe siempre el médico._
   > mostrarla (AS-106, AS-263, AS-299, el resumen del borrador) no sale y
   > no cambia.
 
+### 83. La fecha de control de la hoja la pone el sistema (D-324 b, 31-10-2026)
+
+> El seudonimizador corre las fechas antes de mandarlas al modelo (AS-558):
+> la fecha de control que el modelo dice con otras palabras («en noviembre»,
+> «mañana») sale corrida, y la barrera la descartaba. Decidido por el autor el
+> 31-10-2026 (D-324 b): la fecha de control no pasa por el modelo. Qué cita
+> cuenta como control lo propone D-334; esto es lo prudente mientras tanto.
+
+- **AS-574** _(amplía AS-411; D-324 b)_ — CUANDO se proponga la hoja
+  (AS-411), «Cuándo volver» DEBERÁ empezar por la fecha de control que pone
+  el sistema, sin pasar por el seudonimizador ni por el modelo:
+  - SI el paciente tiene una **cita de control agendada** —su primera cita
+    (no un bloqueo) reservada o confirmada, que ocupa la agenda o es un
+    sobrecupo, que empieza después del instante de la propuesta, en la sede
+    y con el profesional de la atención, y que no es la cita de la propia
+    atención—, ENTONCES la línea «Su cita de control es el {día de la
+    semana} DD/MM/AAAA a las HH:MM.», en `America/Guayaquil`, como la hoja
+    escribe sus fechas;
+  - SI no la tiene, ENTONCES cada frase del Plan firmado que nombra el
+    control o la vuelta («control», «cita», «regrese», «vuelva», «volver»,
+    «regresar», «revisión») y dice una fecha, un mes o un día de la semana,
+    **tal cual** la escribió el médico, una por línea y en su orden;
+  - SI no hay ninguna de las dos, ENTONCES el sistema NO DEBERÁ añadir
+    línea: la sección lleva lo que el modelo propuso o queda vacía, como
+    cualquier sección de la que la fuente no dice nada.
+
+  Una frase que el modelo proponga en «Cuándo volver» y que diga una fecha,
+  un mes o un día de la semana NO DEBERÁ proponerse, y DEBERÁ contarse en
+  `dropped` (AS-414): la fecha de la hoja es la del sistema. Las
+  instrucciones de la hoja DEBERÁN pedir al modelo que no escriba fechas ni
+  días de control. Un plazo sin fecha («Regrese en 15 días») sigue siendo del
+  modelo y de las barreras de AS-412 a AS-414, que no cambian.
+  > Antes, «Regrese a control en noviembre» sobre una fecha corrida podía
+  > decir el mes equivocado, y la barrera de AS-558 la descartaba: la hoja
+  > quedaba sin fecha de control. Lo que la cita dice después de entregada la
+  > hoja (otra fecha, anulada) no la cambia: la hoja entregada es la que se
+  > imprimió (AS-410).
+
 ---
 
 ## Códigos de error nuevos
@@ -6188,6 +6243,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-569, AS-570, AS-571 | Unitarias: la barrera del borrador con la parte escrita sin su lado y sus controles (con el lado, otra cosa de la línea, negada, con otra cifra); la lectura del dictado con una línea del paciente, una estimación, el mismo signo de quien mide y la ruta con las reglas; la levotiroxina en mg y mcg sin unidad dicha. En la web, el motivo. Sin proveedor real ni arnés |
 | AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada mientras se prepara, el modelo no se llama; revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
 | AS-573 | Unitarias con el proveedor de prueba: la autorización revocada entre la primera comprobación y la llamada, el modelo no se llama, en el borrador, la ficha, las preguntas, la preparación, los signos y el dictado (falla antes); vigente, se llama (control positivo); la cadena con el primero en 503 y la revocación antes del segundo, el segundo no se llama (control: permitida, contesta); revocada mientras el modelo redacta, el borrador se cancela sin guardar nada. Integración contra PostgreSQL con la revocación escrita en la base mientras se prepara el borrador, mientras el modelo lo redacta y mientras se prepara la ficha: nada llega al modelo después, y el borrador redactado se cancela; sin revocar, el borrador y la ficha (control). Sin proveedor real ni arnés |
+| AS-574 | Unitarias del dominio: la línea de la cita con su día de la semana y su hora en Guayaquil con un instante pasada la medianoche UTC (falla antes); las frases del Plan con control y fecha tal cual, sin la que no nombra el control ni la que no dice fecha; sin ninguna, nada (control); la frase del modelo con mes o fecha en «Cuándo volver» cuenta en `dropped`, el plazo «en 15 días» pasa (control). Servicio con el proveedor de demostración: la cita gana al Plan. Integración contra PostgreSQL: la cita elegida entre una anulada, una de otro médico, otra sede, la de la atención y una pasada (cada una con su control positivo). Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 
