@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { figuresNotSaid } from './figures-said';
+import { figuresNotSaid, sidesLeftOut, unsaidKinds } from './figures-said';
 
 /** The line of the study (`ia-lo-que-se-envia.md` §14, obs. 10). */
 const L8 =
@@ -362,5 +362,42 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Atorvastatina 20 mg todas las noches.', 'Atorvastatina veinte, una a la semana.')).toEqual(['todas las noches']); // prettier-ignore
     // Control: said daily.
     expect(figuresNotSaid('Atorvastatina 20 mg cada noche.', 'Atorvastatina veinte todas las noches.')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-569 a side said that the phrase leaves out', () => {
+  const KNEE =
+    'Me duele la rodilla derecha desde hace tres días y tengo fiebre.';
+
+  it('AS-569 «Dolor de rodilla» over «la rodilla derecha» leaves the side out', () => {
+    expect(sidesLeftOut('Dolor de rodilla desde hace 3 días.', KNEE)).toEqual(['rodilla']); // prettier-ignore
+    expect(unsaidKinds('Dolor de rodilla desde hace 3 días.', KNEE)).toEqual(['side-left-out']); // prettier-ignore
+  });
+
+  it('AS-569 control: with its side, or about something else of the line, nothing is left out', () => {
+    expect(unsaidKinds('Dolor de rodilla derecha desde hace 3 días.', KNEE)).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Fiebre.', KNEE)).toEqual([]);
+    expect(unsaidKinds('Dolor en ambas rodillas.', 'Me duelen las dos rodillas.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 the part named before the side, past a comma, in the plural, or after «ambos»', () => {
+    expect(sidesLeftOut('Dolor de rodilla.', 'La rodilla, la derecha, me duele.')).toEqual(['rodilla']); // prettier-ignore
+    expect(sidesLeftOut('Edema de miembros inferiores.', 'Se le hincha el miembro inferior izquierdo.')).toEqual(['inferiores']); // prettier-ignore
+    expect(sidesLeftOut('Otalgia, dolor de oídos.', 'Me duelen ambos oídos.')).toEqual(['oidos']); // prettier-ignore
+  });
+
+  it('AS-569 a side said in a denied clause still asks for it (D-325 §7: towards amber)', () => {
+    expect(unsaidKinds('Niega dolor de rodilla.', 'No me duele la rodilla derecha.')).toEqual(['side-left-out']); // prettier-ignore
+    // Control: with the side written, the barrier of AS-561 judges it, as before.
+    expect(unsaidKinds('Niega dolor de rodilla derecha.', 'No me duele la rodilla derecha.')).toEqual(['side']); // prettier-ignore
+  });
+
+  it('AS-569 a denial or a filler before the side names no part', () => {
+    expect(unsaidKinds('No refiere dolor.', '¿La izquierda? No, la derecha.')).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Bueno, refiere dolor.', 'Bueno, la derecha.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 with another thing unsaid, each counts', () => {
+    expect(unsaidKinds('Dolor de rodilla desde hace 5 días.', KNEE)).toEqual(['figure', 'side-left-out']); // prettier-ignore
   });
 });

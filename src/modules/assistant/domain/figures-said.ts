@@ -164,8 +164,11 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-/** AS-568. What a phrase writes that its line does not say: why it is amber. */
-export type UnsaidKind = 'figure' | 'side' | 'period';
+/**
+ * AS-568. What a phrase writes that its line does not say: why it is amber.
+ * AS-569: or a side its line says that the phrase leaves out.
+ */
+export type UnsaidKind = 'figure' | 'side' | 'period' | 'side-left-out';
 
 /**
  * AS-561. The figures and sides of a phrase that its line —and the next, if
@@ -194,7 +197,66 @@ export function unsaidKinds(phrase: string, said: string): UnsaidKind[] {
     ...figures.map(() => 'figure' as const),
     ...unsaid.side.map(() => 'side' as const),
     ...unsaid.period.map(() => 'period' as const),
+    ...sidesLeftOut(phrase, said).map(() => 'side-left-out' as const),
   ];
+}
+
+/**
+ * AS-569 (D-325 §3). The parts of the body a phrase writes without the side
+ * its line says them with: «Dolor de rodilla» over «me duele la rodilla
+ * derecha». The part is the word before a side said —past a comma and the
+ * function words: «la rodilla, la derecha»—, or after «ambos», «los dos»,
+ * «cada»; every side said asks for it, in a denied clause too (towards
+ * amber, D-325 §7). Written so, the part goes with a side within its clause
+ * —two words before it, four after—, which AS-561 then judges. Known limit:
+ * a word that takes the part in («otalgia») or a side said abbreviated
+ * («FID») is not seen.
+ */
+export function sidesLeftOut(phrase: string, said: string): string[] {
+  const parts = partsWithASide(tokensOf(said));
+  const written = tokensOf(withoutAnyDates(phrase));
+  const leftOut = written.filter(
+    (token, at) =>
+      token.kind === 'word' &&
+      parts.some((part) => sameWord(part, token.text)) &&
+      !sidedNear(written, at),
+  );
+  return [...new Set(leftOut.map((token) => token.text))];
+}
+
+/** «rodilla» and «rodillas», «inferior» and «inferiores». */
+const sameWord = (a: string, b: string) =>
+  [a, `${a}s`, `${a}es`].includes(b) || [`${b}s`, `${b}es`].includes(a);
+
+/** The word an eye is written as, folded: «OD», «OI», «OS», «AO», «OU». */
+const EYE_WORDS = /^(?:od|oi|os|ao|ou)$/;
+
+/** AS-569. The parts of the body the sides said name (see `sidesLeftOut`). */
+function partsWithASide(tokens: readonly Token[]): string[] {
+  return tokens.flatMap((token, at) => {
+    if (bothOf(tokens, at)) return [wordAt(tokens, at + 1)!];
+    if (sideOf(token).length === 0) return [];
+    for (let back = at - 1; back >= 0; back -= 1) {
+      const before = tokens[back]!;
+      if (before.text === ',' || FUNCTION_WORDS.has(before.text)) continue;
+      // «¿La izquierda? No, la derecha», «Bueno, la derecha»: no part named.
+      if (before.kind !== 'word' || DOUBTING.test(before.text) || FILLERS.test(before.text)) return []; // prettier-ignore
+      return sideOf(before).length > 0 || cardinalAt(tokens, back) !== null ? [] : [before.text]; // prettier-ignore
+    }
+    return [];
+  });
+}
+
+/** AS-569. Whether a part written has a side in its clause, near it. */
+function sidedNear(tokens: readonly Token[], at: number): boolean {
+  const sided = (here: number) => {
+    const token = tokens[here]!;
+    return sideOf(token).length > 0 || bothOf(tokens, here) || EYE_WORDS.test(token.text) || /^(?:ambos|ambas)$/.test(token.text); // prettier-ignore
+  };
+  const ends = (here: number) => tokens[here]?.kind === 'mark' && /^[,.;:]$/.test(tokens[here]!.text); // prettier-ignore
+  for (let here = at - 1, words = 0; here >= 0 && words < 2 && !ends(here); here -= 1, words += 1) if (sided(here)) return true; // prettier-ignore
+  for (let here = at + 1, words = 0; here < tokens.length && words < 4 && !ends(here); here += 1, words += 1) if (sided(here)) return true; // prettier-ignore
+  return false;
 }
 
 function unsaidOf(
