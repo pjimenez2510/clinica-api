@@ -265,6 +265,7 @@ model User {
   listeningsStarted            ListeningSession[]
   transcriptSegmentsHeard      TranscriptSegment[]
   transcriptErasures           TranscriptErasure[]
+  listeningAudioActed          ListeningAudioEvent[]
   noteDraftsRequested          NoteDraft[]
   noteQuestionChecks           NoteQuestionCheck[]     @relation("NoteQuestionCheckRequestedBy")
   voiceprint                   ProfessionalVoiceprint?
@@ -2839,7 +2840,7 @@ model Encounter {
   careModality CareModality?
   /// DERIVED from `carePlace` by `trg_encounter_care_setting_from_place`
   /// (1 → INTRAMURAL, any other → EXTRAMURAL): never written by the API.
-  careSetting  CareSetting  @default(INTRAMURAL)
+  careSetting  CareSetting   @default(INTRAMURAL)
 
   /// EN-012. «Lugar de atención» of the RDACAA, as the form's code: 1 to 16,
   /// or 98 «Otros» (instructivo § 1.2.5), held by
@@ -2998,6 +2999,8 @@ model Encounter {
   listeningSessions   ListeningSession[]
   transcriptSegments  TranscriptSegment[]
   transcriptErasures  TranscriptErasureEncounter[]
+  listeningAudio      ListeningAudioChunk[]
+  listeningAudioTrail ListeningAudioEvent[]
   noteDrafts          NoteDraft[]
   noteQuestionChecks  NoteQuestionCheck[]
   patientInstructions PatientInstructions?
@@ -6711,6 +6714,51 @@ model TranscriptErasureEncounter {
   @@id([erasureId, encounterId])
   @@index([encounterId])
   @@map("transcript_erasure_encounter")
+}
+
+/// ADR-014 E1 (AS-575, AS-579). One chunk of the temporary audio of a
+/// listening: where it is on the clock, and whether it waits to be erased.
+/// The audio is NOT here (AS-053): it is in the bucket, encrypted, named
+/// `<scope>/<encounter_id>/<start_ms>`. The row is written before the object.
+model ListeningAudioChunk {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId      String    @map("encounter_id") @db.Uuid
+  encounter        Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  /// AS-241. `CONSULTATION` or `PREPARATION`.
+  scope            String    @db.VarChar(16)
+  startMs          Int       @map("start_ms")
+  endMs            Int       @map("end_ms")
+  /// The application's clock, never `now()`: the sweep compares it (AS-578).
+  storedAt         DateTime  @map("stored_at") @db.Timestamptz(6)
+  /// AS-579. Set, with its instant, when the erasure began and did not end.
+  eraseReason      String?   @map("erase_reason") @db.VarChar(32)
+  eraseRequestedAt DateTime? @map("erase_requested_at") @db.Timestamptz(6)
+
+  @@unique([encounterId, scope, startMs], map: "listening_audio_chunk_once")
+  @@index([storedAt])
+  @@map("listening_audio_chunk")
+}
+
+/// AS-580. What was stored and erased of the temporary audio, without the
+/// audio. Evidence: UPDATE, DELETE and TRUNCATE are refused.
+model ListeningAudioEvent {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId String    @map("encounter_id") @db.Uuid
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  scope       String    @db.VarChar(16)
+  /// `STORED` or `ERASED`.
+  action      String    @db.VarChar(8)
+  /// The erasure's code; null when stored.
+  reason      String?   @db.VarChar(32)
+  audioMs     Int       @map("audio_ms")
+  /// Who listened, or asked for the erasure; null for the sweep.
+  actorId     String?   @map("actor_id") @db.Uuid
+  actor       User?     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  /// The application's clock.
+  occurredAt  DateTime  @map("occurred_at") @db.Timestamptz(6)
+
+  @@index([encounterId, occurredAt])
+  @@map("listening_audio_event")
 }
 
 /// E17 (AS-310 to AS-313, D-265 §1, LOPDP art. 26). The professional's
