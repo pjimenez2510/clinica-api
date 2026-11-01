@@ -25,9 +25,13 @@ import { MissingPseudonymizer } from './application/pseudonymizer.port';
 import { AssistantNotConfiguredError } from './domain/assistant.errors';
 import {
   AssistantModule,
+  buildListeningAudio,
   buildLlmClient,
   buildPseudonymizer,
 } from './assistant.module';
+import type { ListeningAudioService } from './application/listening-audio.service';
+import type { ListeningAudioStore } from './application/listening-audio.port';
+import type { RecordingAuthorization } from '../../shared/clinical/recording-authorization.port';
 import { DemoPseudonymizer } from './infrastructure/demo/demo.pseudonymizer';
 
 const DAY_MS = 86_400_000;
@@ -288,5 +292,87 @@ describe('AS-439 the consultation vitals client, as the module builds it', () =>
     expect(await attempted(CONSULTATION_VITALS_LLM)).toEqual(['gemini']);
     // Control: the assistant's own client falls back through the chain.
     expect(await attempted(LLM_CLIENT)).toEqual(['gemini', 'anthropic', 'openai']); // prettier-ignore
+  });
+});
+
+describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => {
+  const HOUR_MS = 3_600_000;
+  const store = {} as ListeningAudioStore;
+  const authorization = {} as RecordingAuthorization;
+  const config = (values: Partial<Env>) =>
+    ({
+      get: (key: keyof Env) =>
+        ({
+          ASSISTANT_AUDIO_BUCKET: 'clinica-escucha-temporal',
+          S3_ENDPOINT: 'http://localhost:9000',
+          S3_ACCESS_KEY: 'k',
+          S3_SECRET_KEY: 's',
+          S3_REGION: 'us-east-1',
+          ASSISTANT_AUDIO_KEY: Buffer.alloc(32, 1).toString('base64'),
+          ...values,
+        })[key],
+    }) as unknown as ConfigService<Env, true>;
+
+  it('AS-053: with the switch off there is no audio service, so nothing is written', () => {
+    expect(
+      buildListeningAudio(config({ ASSISTANT_AUDIO_RETENTION: false }), store, authorization), // prettier-ignore
+    ).toBeNull();
+  });
+
+  it('AS-580: with the switch on there is one (positive control)', () => {
+    expect(
+      buildListeningAudio(config({ ASSISTANT_AUDIO_RETENTION: true }), store, authorization), // prettier-ignore
+    ).not.toBeNull();
+  });
+
+  function audio() {
+    const prepare = vi.fn(() => Promise.resolve());
+    const sweep = vi.fn(() => Promise.resolve());
+    const drain = vi.fn(() => Promise.resolve());
+    return {
+      service: { prepare, sweep, drain } as unknown as ListeningAudioService,
+      prepare,
+      sweep,
+    };
+  }
+
+  it('AS-578 AS-580: prepares the bucket, and sweeps at boot and every hour until destroyed', async () => {
+    vi.useFakeTimers();
+    const { store: runs } = storeWith(() => Promise.resolve(0));
+    const { service, prepare, sweep } = audio();
+    const module = new AssistantModule(runs, transcripts().store, signing().service, service); // prettier-ignore
+
+    module.onModuleInit();
+    await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
+    module.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
+
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(sweep).toHaveBeenCalledTimes(4);
+  });
+
+  it('AS-578: a failed sweep does not stop the API, and the next hour tries again', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { store: runs } = storeWith(() => Promise.resolve(0));
+    const { service, sweep } = audio();
+    sweep.mockImplementation(() => Promise.reject(new Error('down')));
+    const module = new AssistantModule(runs, transcripts().store, signing().service, service); // prettier-ignore
+
+    expect(() => module.onModuleInit()).not.toThrow();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    module.onModuleDestroy();
+
+    expect(sweep).toHaveBeenCalledTimes(2);
+  });
+
+  it('AS-053: with the switch off nothing is swept nor prepared', async () => {
+    vi.useFakeTimers();
+    const { store: runs } = storeWith(() => Promise.resolve(0));
+    const module = new AssistantModule(runs, transcripts().store, signing().service, null); // prettier-ignore
+
+    expect(() => module.onModuleInit()).not.toThrow();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    module.onModuleDestroy();
   });
 });

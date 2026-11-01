@@ -11,6 +11,7 @@ import {
   type NestModule,
   type OnModuleDestroy,
   type OnModuleInit,
+  Optional,
   RequestMethod,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,7 +24,10 @@ import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import { ASSISTANT_SITE_SWITCH } from '../../shared/clinical/assistant-site-switch.port';
 import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-switch.port';
-import { RECORDING_AUTHORIZATION } from '../../shared/clinical/recording-authorization.port';
+import {
+  RECORDING_AUTHORIZATION,
+  type RecordingAuthorization,
+} from '../../shared/clinical/recording-authorization.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
 import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port';
 import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
@@ -105,6 +109,16 @@ import {
   TranscriptErasureService,
 } from './application/transcript-erasure.service';
 import { PrismaTranscriptErasureStore } from './infrastructure/prisma-transcript-erasure.store';
+import { ListeningAudioService } from './application/listening-audio.service';
+import {
+  LISTENING_AUDIO,
+  LISTENING_AUDIO_STORE,
+  PREPARATION_LISTENING_AUDIO,
+  type ListeningAudio,
+  type ListeningAudioStore,
+} from './application/listening-audio.port';
+import { PrismaListeningAudioStore } from './infrastructure/prisma-listening-audio.store';
+import { S3ListeningAudioVault } from './infrastructure/s3-listening-audio.vault';
 import { AssistantHistoryController } from './assistant-history.controller';
 import {
   CLINICAL_HISTORY_CLOCK,
@@ -228,6 +242,8 @@ import { CONSULTATION_VITALS_PROVIDERS } from './infrastructure/model-routing';
  */
 /** AS-015. Once a day: the retention is counted in days. */
 const PURGE_EVERY_MS = 86_400_000;
+/** AS-578. The temporary audio is swept every hour. */
+const AUDIO_SWEEP_EVERY_MS = 3_600_000;
 
 const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
   consultationVitalsSwitches({
@@ -278,6 +294,27 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     },
     { provide: TRANSCRIPT_ERASURE_CLOCK, useValue: () => new Date() },
     TranscriptErasureService,
+    // AS-575 to AS-580 (ADR-014 E1). The temporary audio of the listening:
+    // `null` with `ASSISTANT_AUDIO_RETENTION` off, and then nothing is
+    // written anywhere and no client of the store is made (AS-053).
+    { provide: LISTENING_AUDIO_STORE, useClass: PrismaListeningAudioStore },
+    {
+      provide: ListeningAudioService,
+      inject: [ConfigService, LISTENING_AUDIO_STORE, RECORDING_AUTHORIZATION],
+      useFactory: buildListeningAudio,
+    },
+    {
+      provide: LISTENING_AUDIO,
+      inject: [ListeningAudioService],
+      useFactory: (audio: ListeningAudioService | null) =>
+        audio?.of('CONSULTATION') ?? null,
+    },
+    {
+      provide: PREPARATION_LISTENING_AUDIO,
+      inject: [ListeningAudioService],
+      useFactory: (audio: ListeningAudioService | null) =>
+        audio?.of('PREPARATION') ?? null,
+    },
     { provide: AI_RUN_STORE, useClass: PrismaAiRunStore },
     // AS-020 to AS-024. The provenance of each proposal.
     { provide: SUGGESTION_STORE, useClass: PrismaSuggestionStore },
@@ -383,15 +420,18 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         PREPARATION_LISTENING_STORE,
         LISTENING_CLOCK,
         LISTENING_VOICEPRINTS,
+        PREPARATION_LISTENING_AUDIO,
       ],
-      // AS-314. Nursing's voiceprint too, when theirs is on.
+      // AS-314. Nursing's voiceprint too, when theirs is on. AS-575: the
+      // preparation's audio, under its own scope.
       useFactory: (
         recognizer: SpeechRecognizer,
         store: ListeningStore,
         clock: ListeningClock,
         voiceprints: ListeningVoiceprints,
+        audio: ListeningAudio | null,
       ) =>
-        new ListeningService(recognizer, store, clock, undefined, voiceprints),
+        new ListeningService(recognizer, store, clock, undefined, voiceprints, audio), // prettier-ignore
     },
     ListeningAccess,
     ListeningGateway,
@@ -494,11 +534,15 @@ export class AssistantModule
 {
   private readonly logger = new Logger(AssistantModule.name);
   private timer: NodeJS.Timeout | undefined;
+  private audioTimer: NodeJS.Timeout | undefined;
 
   constructor(
     @Inject(AI_RUN_STORE) private readonly store: AiRunStore,
     @Inject(LISTENING_STORE) private readonly listening: ListeningStore,
     private readonly signing: SigningReviewService,
+    @Optional()
+    @Inject(ListeningAudioService)
+    private readonly audio?: ListeningAudioService | null,
   ) {}
 
   /** AS-026. The switch answers before the session and the permission do. */
@@ -549,10 +593,41 @@ export class AssistantModule
     void this.purge();
     this.timer = setInterval(() => void this.purge(), PURGE_EVERY_MS);
     this.timer.unref();
+    if (this.audio) {
+      void this.prepareAudio();
+      this.audioTimer = setInterval(() => void this.sweepAudio(), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
+      this.audioTimer.unref();
+    }
   }
 
   onModuleDestroy(): void {
     clearInterval(this.timer);
+    clearInterval(this.audioTimer);
+  }
+
+  /** AS-580, AS-578. The bucket and its rule, then the first sweep. */
+  private async prepareAudio(): Promise<void> {
+    try {
+      await this.audio?.prepare();
+    } catch (error) {
+      this.logger.warn(
+        { dependency: 'listening_audio_bucket', error_code: errorName(error) },
+        'the bucket of the temporary audio could not be prepared',
+      );
+    }
+    await this.sweepAudio();
+  }
+
+  /** AS-578. A failure does not stop the API: the next hour retries. */
+  private async sweepAudio(): Promise<void> {
+    try {
+      await this.audio?.sweep();
+    } catch (error) {
+      this.logger.warn(
+        { dependency: 'listening_audio', error_code: errorName(error) },
+        'the temporary audio could not be swept',
+      );
+    }
   }
 
   /**
@@ -606,6 +681,39 @@ export class AssistantModule
 }
 
 type Config = ConfigService<Env, true>;
+
+/** A code for the log, never a message that could carry text (AS-058). */
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'unknown';
+}
+
+/**
+ * AS-053, AS-575, AS-580. The temporary audio only with its switch on; the
+ * key and the store's credentials were checked at start (`validateEnv`).
+ */
+export function buildListeningAudio(
+  config: Config,
+  store: ListeningAudioStore,
+  authorization: RecordingAuthorization,
+): ListeningAudioService | null {
+  if (config.get('ASSISTANT_AUDIO_RETENTION', { infer: true }) !== true) {
+    return null;
+  }
+  const vault = new S3ListeningAudioVault({
+    endpoint: config.get('S3_ENDPOINT', { infer: true }) ?? '',
+    region: config.get('S3_REGION', { infer: true }),
+    accessKeyId: config.get('S3_ACCESS_KEY', { infer: true }) ?? '',
+    secretAccessKey: config.get('S3_SECRET_KEY', { infer: true }) ?? '',
+    bucket: config.get('ASSISTANT_AUDIO_BUCKET', { infer: true }),
+    key: Buffer.from(String(config.get('ASSISTANT_AUDIO_KEY', { infer: true }) ?? ''), 'base64'), // prettier-ignore
+  });
+  return new ListeningAudioService(
+    vault,
+    store,
+    () => new Date(),
+    authorization,
+  );
+}
 
 /** AS-186. Long enough for two minutes of speech on this machine's recogniser. */
 const DICTATION_TIMEOUT_MS = 60_000;

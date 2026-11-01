@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import type { Principal } from '../../../shared/authorisation/principal';
 import {
@@ -6,6 +6,7 @@ import {
   assertSiteInScope,
 } from '../../../shared/authorisation/site-scope';
 
+import { ListeningAudioService } from './listening-audio.service';
 import {
   TRANSCRIPT_ERASURE_STORE,
   type StoredTranscripts,
@@ -30,11 +31,17 @@ export interface ErasureRequester {
  */
 @Injectable()
 export class TranscriptErasureService {
+  private readonly logger = new Logger(TranscriptErasureService.name);
+
   constructor(
     @Inject(TRANSCRIPT_ERASURE_STORE)
     private readonly store: TranscriptErasureStore,
     @Inject(TRANSCRIPT_ERASURE_CLOCK)
     private readonly now: TranscriptErasureClock,
+    // AS-577 (ADR-014 E1). Absent with the audio switch off.
+    @Optional()
+    @Inject(ListeningAudioService)
+    private readonly audio?: ListeningAudioService | null,
   ) {}
 
   /** AS-524. */
@@ -52,11 +59,23 @@ export class TranscriptErasureService {
     requester: ErasureRequester,
   ): Promise<TranscriptErasure> {
     this.assertReach(siteId, requester.principal);
-    return this.store.erase(siteId, this.now(), {
+    const erased = await this.store.erase(siteId, this.now(), {
       userId: requester.principal.userId,
       ip: requester.ip,
       userAgent: requester.userAgent,
     });
+    // AS-577. The audio of the same attentions (AS-530). What the bucket
+    // does not take stays pending for the sweep (AS-579): the transcripts
+    // are erased all the same.
+    try {
+      await this.audio?.eraseSite(siteId, requester.principal.userId);
+    } catch {
+      this.logger.warn(
+        { dependency: 'listening_audio', error_code: 'listening-audio-erase' },
+        'the temporary audio of the site could not be erased now',
+      );
+    }
+    return erased;
   }
 
   /**
