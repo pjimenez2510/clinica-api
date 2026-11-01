@@ -481,6 +481,17 @@ function isLoopbackUrl(url: URL): boolean {
  * Validates and returns the configuration. Throws with a readable message when
  * it fails: a raw `ZodError` is unreadable at 3am during a deployment.
  */
+/**
+ * AS-580. 32 bytes in standard base64, written as such —Node decodes
+ * anything leniently—, and not one byte repeated (a key typed by hand or
+ * left as zeros).
+ */
+function isAudioKey(key: string | undefined): boolean {
+  if (key === undefined || !/^[A-Za-z0-9+/]{43}=$/.test(key)) return false;
+  const bytes = Buffer.from(key, 'base64');
+  return bytes.length === 32 && new Set(bytes).size > 1;
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const result = envSchema
     /**
@@ -598,13 +609,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       // AS-580. The audio is kept only encrypted, in its own bucket. The
       // messages name the variable, never its value.
       if (env.ASSISTANT_AUDIO_RETENTION) {
-        const key = env.ASSISTANT_AUDIO_KEY;
-        if (key === undefined || Buffer.from(key, 'base64').length !== 32) {
+        if (!isAudioKey(env.ASSISTANT_AUDIO_KEY)) {
           ctx.addIssue({
             code: 'custom',
             path: ['ASSISTANT_AUDIO_KEY'],
             message:
-              'con ASSISTANT_AUDIO_RETENTION=true hace falta una clave de 32 bytes en base64 (AES-256-GCM)',
+              'con ASSISTANT_AUDIO_RETENTION=true hace falta una clave de 32 bytes al azar, en base64 (AES-256-GCM): openssl rand -base64 32',
           });
         }
         for (const need of [
@@ -619,6 +629,27 @@ export function validateEnv(raw: Record<string, unknown>): Env {
               message: `con ASSISTANT_AUDIO_RETENTION=true el audio va al almacén de objetos: falta ${need}`,
             });
           }
+        }
+        // Two APIs on one MinIO with the same bucket —a branch with a copy
+        // of the database— would erase each other's audio (code review 3).
+        if (raw.ASSISTANT_AUDIO_BUCKET === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_AUDIO_BUCKET'],
+            message:
+              'con ASSISTANT_AUDIO_RETENTION=true el depósito se nombra, uno por instalación o rama',
+          });
+        }
+        if (
+          env.NODE_ENV === 'production' &&
+          env.S3_ENDPOINT !== undefined &&
+          new URL(env.S3_ENDPOINT).protocol !== 'https:'
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['S3_ENDPOINT'],
+            message: 'en producción el audio temporal va al almacén por https',
+          });
         }
         if (env.ASSISTANT_AUDIO_BUCKET === env.S3_BUCKET) {
           ctx.addIssue({

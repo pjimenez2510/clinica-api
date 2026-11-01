@@ -86,7 +86,6 @@ async function harness(
     bucket,
     key: randomBytes(32),
   });
-  await real.prepare();
   const clock = { at: Date.now() };
   const service = new ListeningAudioService(
     options.wrap ? options.wrap(real) : real,
@@ -94,6 +93,7 @@ async function harness(
     () => new Date(clock.at),
     new PrismaRecordingAuthorization(prisma as PrismaService),
   );
+  await service.prepare();
   return { prisma, service, bucket, clock };
 }
 
@@ -308,6 +308,7 @@ describe('the temporary audio of the listening (AS-575 to AS-580)', () => {
     const admin = await createUser(prisma);
 
     await service.eraseSite(here.siteId, admin.id);
+    await service.drain();
 
     expect(await objectsOf(bucket, here.encounter.id, 'CONSULTATION', [0])).toEqual([false]); // prettier-ignore
     expect(await objectsOf(bucket, openHere.encounter.id, 'CONSULTATION', [0])).toEqual([true]); // prettier-ignore
@@ -317,5 +318,52 @@ describe('the temporary audio of the listening (AS-575 to AS-580)', () => {
         where: { encounterId: here.encounter.id, action: 'ERASED' },
       }),
     ).toMatchObject({ reason: 'transcripts-erased', actorId: admin.id });
+  });
+
+  it('AS-580: an erasure finished by the sweep is recorded as whoever asked for it', async () => {
+    const down = { on: true };
+    const { prisma, service } = await harness({
+      wrap: (real) => ({
+        prepare: () => real.prepare(),
+        put: (name, audio) => real.put(name, audio),
+        get: (name) => real.get(name),
+        remove: (names) =>
+          down.on ? Promise.reject(new Error('down')) : real.remove(names),
+      }),
+    });
+    const { encounter, userId } = await anAttention(prisma);
+    await listen(service, encounter.id, 'CONSULTATION', 1_000, userId);
+    await service.erase(encounter.id, 'CONSULTATION', 'listening-stopped', userId); // prettier-ignore
+
+    down.on = false;
+    await service.sweep();
+
+    expect(
+      await prisma.listeningAudioEvent.findFirstOrThrow({
+        where: { encounterId: encounter.id, action: 'ERASED' },
+      }),
+    ).toMatchObject({ reason: 'listening-stopped', actorId: userId });
+  });
+
+  it('AS-575: what a restart resends over audio already kept is not kept twice', async () => {
+    const { prisma, service } = await harness();
+    const { encounter, userId } = await anAttention(prisma);
+    await listen(service, encounter.id, 'CONSULTATION', 30_000, userId);
+
+    await service.keep(encounter.id, 'CONSULTATION', { startMs: 25_000, endMs: 40_000, pcm: pcm(15_000, 25_000) }, userId); // prettier-ignore
+
+    const rows = await prisma.listeningAudioChunk.findMany({
+      where: { encounterId: encounter.id },
+      orderBy: { startMs: 'asc' },
+      select: { startMs: true, endMs: true },
+    });
+    expect(rows).toEqual([
+      { startMs: 0, endMs: 30_000 },
+      { startMs: 30_000, endMs: 40_000 },
+    ]);
+    const frames = await service.read(encounter.id, 'CONSULTATION', 0, 40_000);
+    expect(Buffer.concat(frames.map((f) => f.pcm)).equals(pcm(40_000))).toBe(
+      true,
+    );
   });
 });

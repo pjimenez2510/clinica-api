@@ -1,9 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:net';
 
 import {
   GetBucketLifecycleConfigurationCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutBucketVersioningCommand,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
@@ -181,5 +183,46 @@ describe('the bucket of the temporary audio (AS-575 to AS-580)', () => {
     });
 
     await expect(vault.remove([aName()])).rejects.toThrow();
+  });
+
+  it('AS-579: a bucket that accepts the connection and never answers fails within its timeout', async () => {
+    // Accepts and stays silent, as a MinIO stuck on a full disk.
+    const silent: Server = createServer(() => undefined);
+    await new Promise<void>((resolve) =>
+      silent.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = silent.address() as { port: number };
+    const vault = new S3ListeningAudioVault({
+      endpoint: `http://127.0.0.1:${port}`,
+      region: 'us-east-1',
+      accessKeyId: 'x',
+      secretAccessKey: 'y',
+      bucket: 'audio',
+      key: randomBytes(32),
+      timeouts: { connectionMs: 500, requestMs: 500 },
+    });
+    try {
+      const started = performance.now();
+      await expect(vault.put(aName(), audio(100))).rejects.toThrow();
+      await expect(vault.remove([aName()])).rejects.toThrow();
+      expect(performance.now() - started).toBeLessThan(10_000);
+    } finally {
+      silent.close();
+    }
+  });
+
+  it('AS-580: refuses a bucket that keeps versions, where a deletion would leave the audio', async () => {
+    const bucket = `audio-${randomUUID()}`;
+    // Positive control: a plain bucket is prepared.
+    await vaultOf(bucket).prepare();
+
+    await minio().raw.send(
+      new PutBucketVersioningCommand({
+        Bucket: bucket,
+        VersioningConfiguration: { Status: 'Enabled' },
+      }),
+    );
+
+    await expect(vaultOf(bucket).prepare()).rejects.toThrow(/versions/);
   });
 });

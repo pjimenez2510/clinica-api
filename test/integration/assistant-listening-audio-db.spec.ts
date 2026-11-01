@@ -81,7 +81,9 @@ describe('listening_audio_chunk (AS-575, AS-579)', () => {
 
     await expect(
       prisma.listeningAudioChunk.create({ data: chunk(encounter.id) }),
-    ).rejects.toThrow(/listening_audio_chunk_once|Unique constraint/);
+    ).rejects.toThrow(
+      /listening_audio_chunk_once|listening_audio_chunk_no_overlap|Unique constraint|conflicting key/,
+    );
   });
 
   it.each([
@@ -159,6 +161,51 @@ describe('listening_audio_chunk (AS-575, AS-579)', () => {
   });
 });
 
+describe('listening_audio_chunk keeps the audio once (AS-575, AS-580)', () => {
+  it('AS-575: refuses a chunk that overlaps another of the same listening', async () => {
+    const prisma = db();
+    const { encounter } = await anAttention(prisma);
+    await prisma.listeningAudioChunk.create({
+      data: chunk(encounter.id, { startMs: 0, endMs: 30_000 }),
+    });
+
+    // Positive controls: right after it, and the same span in the other scope.
+    await prisma.listeningAudioChunk.create({
+      data: chunk(encounter.id, { startMs: 30_000, endMs: 35_000 }),
+    });
+    await prisma.listeningAudioChunk.create({
+      data: chunk(encounter.id, { scope: 'PREPARATION', startMs: 10_000, endMs: 20_000 }), // prettier-ignore
+    });
+
+    await expect(
+      prisma.listeningAudioChunk.create({
+        data: chunk(encounter.id, { startMs: 25_000, endMs: 40_000 }),
+      }),
+    ).rejects.toThrow(/listening_audio_chunk_no_overlap|conflicting key/);
+  });
+
+  it('AS-580: who asked for an erasure only goes with the erasure', async () => {
+    const prisma = db();
+    const { encounter, userId } = await anAttention(prisma);
+
+    // Positive control: with its reason.
+    await prisma.listeningAudioChunk.create({
+      data: {
+        ...chunk(encounter.id),
+        eraseReason: 'listening-stopped',
+        eraseRequestedAt: new Date(),
+        eraseRequestedBy: userId,
+      },
+    });
+
+    await expect(
+      prisma.listeningAudioChunk.create({
+        data: { ...chunk(encounter.id, { startMs: 30_000, endMs: 31_000 }), eraseRequestedBy: userId }, // prettier-ignore
+      }),
+    ).rejects.toThrow(/listening_audio_chunk_requester_with_erasure/);
+  });
+});
+
 describe('listening_audio_event (AS-580)', () => {
   it('AS-580: keeps what was stored and what was erased (positive control)', async () => {
     const prisma = db();
@@ -197,6 +244,26 @@ describe('listening_audio_event (AS-580)', () => {
         data: event(encounter.id, { action: 'PLAYED' }),
       }),
     ).rejects.toThrow(/listening_audio_event_action/);
+  });
+
+  it('AS-580: refuses negative milliseconds and a scope that is not a listening', async () => {
+    const prisma = db();
+    const { encounter } = await anAttention(prisma);
+    // Positive control: zero milliseconds is a valid erasure of nothing.
+    await prisma.listeningAudioEvent.create({
+      data: event(encounter.id, { action: 'ERASED', reason: 'expired', audioMs: 0 }), // prettier-ignore
+    });
+
+    await expect(
+      prisma.listeningAudioEvent.create({
+        data: event(encounter.id, { audioMs: -1 }),
+      }),
+    ).rejects.toThrow(/listening_audio_event_audio_ms/);
+    await expect(
+      prisma.listeningAudioEvent.create({
+        data: { ...event(encounter.id), scope: 'BILLING' },
+      }),
+    ).rejects.toThrow(/listening_audio_event_scope/);
   });
 
   it('AS-580: the trail is not changed, deleted nor truncated', async () => {

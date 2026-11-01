@@ -24,9 +24,14 @@ CREATE TABLE "listening_audio_chunk" (
   "stored_at"          TIMESTAMPTZ(6) NOT NULL,
   "erase_reason"       VARCHAR(32),
   "erase_requested_at" TIMESTAMPTZ(6),
+  -- AS-580. Who asked for the erasure; NULL for the sweep. The trail writes
+  -- this one, not whoever happens to finish the erasure (review I2).
+  "erase_requested_by" UUID,
   CONSTRAINT "listening_audio_chunk_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "listening_audio_chunk_encounter_id_fkey" FOREIGN KEY ("encounter_id")
     REFERENCES "encounter" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT "listening_audio_chunk_erase_requested_by_fkey" FOREIGN KEY ("erase_requested_by")
+    REFERENCES "app_user" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "listening_audio_chunk_scope"
     CHECK ("scope" IN ('CONSULTATION', 'PREPARATION')),
   -- AS-575. A chunk is at most 30 s of audio, on the clock of the listening.
@@ -35,6 +40,17 @@ CREATE TABLE "listening_audio_chunk" (
   -- AS-579. A pending erasure says why and since when, both or neither.
   CONSTRAINT "listening_audio_chunk_erasure_whole"
     CHECK (("erase_reason" IS NULL) = ("erase_requested_at" IS NULL)),
+  -- Nobody asks for an erasure that was not requested.
+  CONSTRAINT "listening_audio_chunk_requester_with_erasure"
+    CHECK ("erase_requested_by" IS NULL OR "erase_reason" IS NOT NULL),
+  -- AS-575. The same audio is kept once: two chunks of a listening never
+  -- overlap on its clock, not even after a restart that resends from the
+  -- clock written down five seconds before (clinical review M5).
+  CONSTRAINT "listening_audio_chunk_no_overlap" EXCLUDE USING gist (
+    "encounter_id" WITH =,
+    "scope" WITH =,
+    int4range("start_ms", "end_ms") WITH &&
+  ),
   CONSTRAINT "listening_audio_chunk_erasure_reason"
     CHECK ("erase_reason" IS NULL OR "erase_reason" IN (
       'listening-stopped', 'attention-closed', 'authorization-revoked',

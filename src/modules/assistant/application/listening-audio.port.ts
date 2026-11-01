@@ -55,6 +55,8 @@ export interface AudioChunkRef {
 
 export interface PendingChunk extends AudioChunkRef {
   reason: AudioErasureReason;
+  /** AS-580. Who asked for it; null for the sweep. */
+  requestedBy: string | null;
 }
 
 /** An attention that holds audio, as the sweep and the site's erasure see it. */
@@ -70,16 +72,14 @@ export interface HeldAudio {
 export type ChunkSelection =
   | { chunkId: string }
   | { encounterId: string; scope: ListeningScope }
-  | { encounterId: string }
+  | { encounterIds: readonly string[] }
   | { storedBefore: Date };
 
 export interface ListeningAudioStore {
-  /** AS-575, AS-580. The row and its `STORED` trail, in one transaction. */
-  record(
-    chunk: Omit<AudioChunkRef, 'id'>,
-    actorId: string | null,
-    at: Date,
-  ): Promise<AudioChunkRef>;
+  /** AS-575. The row of a chunk, before its object is written. */
+  record(chunk: Omit<AudioChunkRef, 'id'>, at: Date): Promise<AudioChunkRef>;
+  /** AS-580. The `STORED` trail, once the bucket took the object. */
+  stored(chunk: AudioChunkRef, actorId: string | null, at: Date): Promise<void>;
   /** AS-576. Chunks overlapping `[fromMs, toMs)`, not pending, by start. */
   between(
     encounterId: string,
@@ -87,11 +87,22 @@ export interface ListeningAudioStore {
     fromMs: number,
     toMs: number,
   ): Promise<AudioChunkRef[]>;
-  /** AS-579. Marks for erasure what is not marked yet. */
+  /**
+   * AS-575. Where the audio already kept of this listening ends, among the
+   * chunks that overlap `[fromMs, toMs)`, pending or not; `null` when none.
+   */
+  keptUpTo(
+    encounterId: string,
+    scope: ListeningScope,
+    fromMs: number,
+    toMs: number,
+  ): Promise<number | null>;
+  /** AS-579, AS-580. Marks for erasure what is not marked yet, with who asked. */
   mark(
     selection: ChunkSelection,
     reason: AudioErasureReason,
     at: Date,
+    requestedBy: string | null,
   ): Promise<void>;
   /** AS-578, AS-579. What waits to be erased, of one listening or of all. */
   pending(of?: {
@@ -100,15 +111,14 @@ export interface ListeningAudioStore {
   }): Promise<PendingChunk[]>;
   /** AS-578. The attentions that hold any chunk. */
   held(): Promise<HeldAudio[]>;
+  /** AS-053. How many chunks the index holds (the switch off, at start). */
+  count(): Promise<number>;
   /**
    * AS-577, AS-580. Deletes the rows that still exist and leaves one
-   * `ERASED` per chunk it deleted: an erasure run twice records once.
+   * `ERASED` per chunk it deleted, by whoever asked for it: an erasure run
+   * twice records once.
    */
-  erased(
-    chunks: readonly PendingChunk[],
-    actorId: string | null,
-    at: Date,
-  ): Promise<void>;
+  erased(chunks: readonly PendingChunk[], at: Date): Promise<void>;
 }
 
 /** `<scope>/<encounterId>/<startMs>`: what the bucket calls a chunk. */

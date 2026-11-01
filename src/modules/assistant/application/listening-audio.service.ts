@@ -4,7 +4,11 @@ import {
   RECORDING_AUTHORIZATION,
   type RecordingAuthorization,
 } from '../../../shared/clinical/recording-authorization.port';
-import type { AudioFrame, ListeningScope } from '../domain/listening';
+import {
+  BYTES_PER_MS,
+  type AudioFrame,
+  type ListeningScope,
+} from '../domain/listening';
 import {
   trimToRange,
   type AudioChunk,
@@ -22,8 +26,11 @@ import {
   type ListeningAudioVault,
 } from './listening-audio.port';
 
-/** AS-578. Audio older than this goes, whatever else happened (D-336 §7). */
-export const AUDIO_KEPT_MS = 24 * 60 * 60 * 1_000;
+/**
+ * AS-578 (D-336 §7). Nothing is kept past 24 h: the sweep runs every hour,
+ * so it takes what will be older than that before the next one.
+ */
+export const AUDIO_SWEPT_AFTER_MS = 23 * 60 * 60 * 1_000;
 /** AS-579. Times the bucket is asked to remove before the chunks stay pending. */
 const REMOVE_ATTEMPTS = 3;
 
@@ -40,12 +47,22 @@ interface Listening {
  *
  * Every operation on one listening runs in its lane, in the order it came:
  * an erasure waits for the chunk being written, so nothing lands after it.
- * One process holds the listenings (D-247 §5), and so the lanes.
+ * One process holds the listenings (D-247 §5), and so the lanes: with two
+ * processes a chunk written while the other erases could outlive its row
+ * until the bucket's one-day rule.
  */
 @Injectable()
 export class ListeningAudioService {
   private readonly logger = new Logger(ListeningAudioService.name);
   private readonly lanes = new Map<string, Promise<unknown>>();
+  /** Work nobody awaits (the bucket's part of «borrar ahora»), for `drain`. */
+  private readonly background = new Set<Promise<unknown>>();
+  /**
+   * AS-580. Nothing is written until the bucket was prepared with its
+   * one-day rule and found without versions nor locks; the sweep retries.
+   */
+  private ready = false;
+  private sweeping: Promise<void> | null = null;
 
   constructor(
     @Inject(LISTENING_AUDIO_VAULT) private readonly vault: ListeningAudioVault,
@@ -74,15 +91,22 @@ export class ListeningAudioService {
     };
   }
 
-  /** AS-580. The bucket and its one-day rule, at start. */
-  prepare(): Promise<void> {
-    return this.vault.prepare();
+  /**
+   * AS-580. The bucket and its one-day rule. Until it is ready nothing is
+   * written: a chunk the bucket cannot keep, or could keep for ever, is
+   * better not kept.
+   */
+  async prepare(): Promise<void> {
+    await this.vault.prepare();
+    this.ready = true;
   }
 
   /**
-   * AS-575, AS-579. The index first, then the object: never an object
-   * without its row. A bucket that does not take it leaves the chunk to be
-   * erased; the listening never hears about it.
+   * AS-575, AS-579, AS-580. The index first, then the object, then the
+   * trail: never an object without its row, and `STORED` only for what the
+   * bucket took. What a restart resends over audio already kept is trimmed
+   * off. A bucket that does not take it leaves the chunk to be erased; the
+   * listening never hears about it.
    */
   keep(
     encounterId: string,
@@ -91,24 +115,34 @@ export class ListeningAudioService {
     actorId: string | null,
   ): Promise<void> {
     return this.inLane({ encounterId, scope }, async () => {
-      const { startMs, endMs } = chunk;
+      if (!this.ready) {
+        this.warn(
+          encounterId,
+          'listening-audio-not-ready',
+          'the bucket is not ready; a chunk of audio was not kept',
+        );
+        return;
+      }
       try {
+        const fresh = await this.unkept(encounterId, scope, chunk);
+        if (!fresh) return;
         const ref = await this.store.record(
-          { encounterId, scope, startMs, endMs },
-          actorId,
+          { encounterId, scope, startMs: fresh.startMs, endMs: fresh.endMs },
           this.now(),
         );
         try {
-          await this.vault.put(audioChunkName(ref), chunk.pcm);
+          await this.vault.put(audioChunkName(ref), fresh.pcm);
         } catch {
           this.warn(
             encounterId,
             'listening-audio-put',
             'a chunk of audio could not be written; it is erased',
           );
-          await this.store.mark({ chunkId: ref.id }, 'store-failed', this.now()); // prettier-ignore
-          await this.removePending({ encounterId, scope }, null);
+          await this.store.mark({ chunkId: ref.id }, 'store-failed', this.now(), null); // prettier-ignore
+          await this.removePending({ encounterId, scope });
+          return;
         }
+        await this.store.stored(ref, actorId, this.now());
       } catch {
         this.warn(
           encounterId,
@@ -138,7 +172,7 @@ export class ListeningAudioService {
     });
   }
 
-  /** AS-577. All the audio of one listening. */
+  /** AS-577. All the audio of one listening, as `actorId` asked. */
   erase(
     encounterId: string,
     scope: ListeningScope,
@@ -146,8 +180,8 @@ export class ListeningAudioService {
     actorId: string | null,
   ): Promise<void> {
     return this.inLane({ encounterId, scope }, async () => {
-      await this.store.mark({ encounterId, scope }, reason, this.now());
-      await this.removePending({ encounterId, scope }, actorId);
+      await this.store.mark({ encounterId, scope }, reason, this.now(), actorId); // prettier-ignore
+      await this.removePending({ encounterId, scope });
     });
   }
 
@@ -161,57 +195,109 @@ export class ListeningAudioService {
   }
 
   /**
-   * AS-577 with AS-520, AS-521 and AS-530. The audio of the attentions of a
-   * site —or every site— that no longer admit content, as the erasure of
-   * their transcripts reaches them.
+   * AS-577 with AS-520, AS-521 and AS-530. Marks the audio of the
+   * attentions of a site —or every site— that no longer admit content, as
+   * the erasure of their transcripts reaches them, and answers: the bucket
+   * is asked afterwards, and what it does not take the sweep finishes.
    */
   async eraseSite(siteId: string | null, actorId: string): Promise<void> {
-    const at = this.now();
-    for (const held of await this.store.held()) {
-      if (held.admitsContent) continue;
-      if (siteId !== null && held.siteId !== siteId) continue;
-      await this.store.mark({ encounterId: held.encounterId }, 'transcripts-erased', at); // prettier-ignore
-    }
-    await this.removeAllPending(actorId);
+    const reached = (await this.store.held())
+      .filter((held) => !held.admitsContent)
+      .filter((held) => siteId === null || held.siteId === siteId)
+      .map((held) => held.encounterId);
+    if (reached.length === 0) return;
+    await this.store.mark({ encounterIds: reached }, 'transcripts-erased', this.now(), actorId); // prettier-ignore
+    this.inBackground(this.removeAllPending());
   }
 
   /**
-   * AS-578. At start and every hour, by the application's clock: what is
-   * older than a day, what belongs to an attention that no longer admits
-   * content or to a patient without the authorization standing, and what
-   * waited to be erased.
+   * AS-578. At start and every hour, by the application's clock: what would
+   * pass 24 h before the next sweep, what belongs to an attention that no
+   * longer admits content or to a patient without the authorization
+   * standing, and what waited to be erased. One at a time; an attention
+   * that cannot be judged does not keep the others from being erased.
    */
-  async sweep(): Promise<void> {
-    const at = this.now();
-    await this.store.mark(
-      { storedBefore: new Date(at.getTime() - AUDIO_KEPT_MS) },
-      'expired',
-      at,
-    );
-    const authorized = new Map<string, boolean>();
-    for (const held of await this.store.held()) {
-      if (!held.admitsContent) {
-        await this.store.mark({ encounterId: held.encounterId }, 'attention-closed', at); // prettier-ignore
-        continue;
-      }
-      if (!authorized.has(held.patientId)) {
-        authorized.set(held.patientId, await this.authorization.isAuthorized(held.patientId)); // prettier-ignore
-      }
-      if (!authorized.get(held.patientId)) {
-        await this.store.mark({ encounterId: held.encounterId }, 'authorization-revoked', at); // prettier-ignore
-      }
-    }
-    await this.removeAllPending(null);
+  sweep(): Promise<void> {
+    this.sweeping ??= this.sweepOnce().finally(() => {
+      this.sweeping = null;
+    });
+    return this.sweeping;
   }
 
-  /** Every lane settled: the process is going down, or a test looks. */
+  /** Every lane and background work settled: going down, or a test looks. */
   async drain(): Promise<void> {
-    while (this.lanes.size > 0) {
-      await Promise.allSettled([...this.lanes.values()]);
+    while (this.lanes.size > 0 || this.background.size > 0) {
+      await Promise.allSettled([...this.lanes.values(), ...this.background]);
     }
   }
 
-  private async removeAllPending(actorId: string | null): Promise<void> {
+  private async sweepOnce(): Promise<void> {
+    try {
+      if (!this.ready) await this.prepare();
+    } catch {
+      this.warn(
+        null,
+        'listening-audio-bucket',
+        'the bucket of the temporary audio is not ready',
+      );
+    }
+    try {
+      const at = this.now();
+      await this.store.mark(
+        { storedBefore: new Date(at.getTime() - AUDIO_SWEPT_AFTER_MS) },
+        'expired',
+        at,
+        null,
+      );
+      const closed: string[] = [];
+      const revoked: string[] = [];
+      const authorized = new Map<string, boolean>();
+      for (const held of await this.store.held()) {
+        if (!held.admitsContent) {
+          closed.push(held.encounterId);
+          continue;
+        }
+        try {
+          if (!authorized.has(held.patientId)) {
+            authorized.set(held.patientId, await this.authorization.isAuthorized(held.patientId)); // prettier-ignore
+          }
+          if (!authorized.get(held.patientId)) revoked.push(held.encounterId);
+        } catch {
+          this.warn(
+            held.encounterId,
+            'listening-audio-authorization',
+            'the authorization could not be read; the next sweep asks again',
+          );
+        }
+      }
+      if (closed.length > 0) await this.store.mark({ encounterIds: closed }, 'attention-closed', at, null); // prettier-ignore
+      if (revoked.length > 0) await this.store.mark({ encounterIds: revoked }, 'authorization-revoked', at, null); // prettier-ignore
+    } finally {
+      await this.removeAllPending();
+    }
+  }
+
+  /**
+   * AS-575 (clinical review M5). The part of a chunk not kept yet: after a
+   * restart the screen resends from the clock written down, which may be
+   * before the end of the last chunk kept.
+   */
+  private async unkept(
+    encounterId: string,
+    scope: ListeningScope,
+    chunk: AudioChunk,
+  ): Promise<AudioChunk | null> {
+    const upTo = await this.store.keptUpTo(encounterId, scope, chunk.startMs, chunk.endMs); // prettier-ignore
+    if (upTo === null || upTo <= chunk.startMs) return chunk;
+    if (upTo >= chunk.endMs) return null;
+    return {
+      startMs: upTo,
+      endMs: chunk.endMs,
+      pcm: chunk.pcm.subarray((upTo - chunk.startMs) * BYTES_PER_MS),
+    };
+  }
+
+  private async removeAllPending(): Promise<void> {
     const listenings = new Map<string, Listening>();
     for (const chunk of await this.store.pending()) {
       listenings.set(laneOf(chunk), {
@@ -220,28 +306,24 @@ export class ListeningAudioService {
       });
     }
     for (const listening of listenings.values()) {
-      await this.inLane(listening, () =>
-        this.removePending(listening, actorId),
-      );
+      await this.inLane(listening, () => this.removePending(listening));
     }
   }
 
   /**
-   * AS-577, AS-579. What of this listening waits: from the bucket, asked
-   * again when it fails; then the rows and the trail. A bucket that does not
-   * answer leaves them pending for the sweep.
+   * AS-577, AS-579, AS-580. What of this listening waits: from the bucket,
+   * asked again when it fails; then the rows and the trail, each by whoever
+   * asked for it. A bucket that does not answer leaves them pending for the
+   * sweep.
    */
-  private async removePending(
-    listening: Listening,
-    actorId: string | null,
-  ): Promise<void> {
+  private async removePending(listening: Listening): Promise<void> {
     const pending = await this.store.pending(listening);
     if (pending.length === 0) return;
     const names = pending.map(audioChunkName);
     for (let attempt = 1; attempt <= REMOVE_ATTEMPTS; attempt++) {
       try {
         await this.vault.remove(names);
-        await this.store.erased(pending, actorId, this.now());
+        await this.store.erased(pending, this.now());
         return;
       } catch {
         // Asked again: the bucket may be restarting.
@@ -267,8 +349,21 @@ export class ListeningAudioService {
     return next;
   }
 
+  private inBackground(work: Promise<unknown>): void {
+    const tracked = work
+      .catch(() => {
+        this.warn(
+          null,
+          'listening-audio-erase',
+          'audio could not be erased now; the sweep finishes it',
+        );
+      })
+      .finally(() => this.background.delete(tracked));
+    this.background.add(tracked);
+  }
+
   /** AS-058. A code and the attention, never audio nor the key. */
-  private warn(encounterId: string, code: string, what: string): void {
+  private warn(encounterId: string | null, code: string, what: string): void {
     this.logger.warn({ encounter_id: encounterId, error_code: code }, what);
   }
 }

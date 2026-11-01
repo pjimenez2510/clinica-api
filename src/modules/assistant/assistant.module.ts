@@ -543,6 +543,9 @@ export class AssistantModule
     @Optional()
     @Inject(ListeningAudioService)
     private readonly audio?: ListeningAudioService | null,
+    @Optional()
+    @Inject(LISTENING_AUDIO_STORE)
+    private readonly audioIndex?: ListeningAudioStore,
   ) {}
 
   /** AS-026. The switch answers before the session and the permission do. */
@@ -593,6 +596,7 @@ export class AssistantModule
     void this.purge();
     this.timer = setInterval(() => void this.purge(), PURGE_EVERY_MS);
     this.timer.unref();
+    if (!this.audio) void this.warnAudioLeft();
     if (this.audio) {
       void this.prepareAudio();
       this.audioTimer = setInterval(() => void this.sweepAudio(), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
@@ -616,6 +620,29 @@ export class AssistantModule
       );
     }
     await this.sweepAudio();
+  }
+
+  /**
+   * AS-053 (clinical review I3). The switch off, nothing sweeps the bucket:
+   * audio kept while it was on is only gone by the bucket's own rule, and
+   * without its trail. Said at start, so it is switched on again until the
+   * index is empty.
+   */
+  private async warnAudioLeft(): Promise<void> {
+    try {
+      const left = (await this.audioIndex?.count()) ?? 0;
+      if (left === 0) return;
+      this.logger.warn(
+        {
+          dependency: 'listening_audio',
+          count: left,
+          error_code: 'listening-audio-left',
+        },
+        'temporary audio is left with ASSISTANT_AUDIO_RETENTION off: switch it on until it is erased',
+      );
+    } catch {
+      // Not knowing is not a reason not to start.
+    }
   }
 
   /** AS-578. A failure does not stop the API: the next hour retries. */

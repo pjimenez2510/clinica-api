@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { BYTES_PER_MS } from './listening';
-import { AUDIO_CHUNK_MS, AudioChunker, trimToRange } from './listening-audio';
+import {
+  AUDIO_CHUNK_MS,
+  AudioChunker,
+  audioErasureOfRefusal,
+  trimToRange,
+} from './listening-audio';
 
 /** `ms` of audio whose every byte says where it is, to check what is kept. */
 function pcm(ms: number, from = 0): Buffer {
@@ -98,5 +103,17 @@ describe('the audio of [t0, t1) (AS-576)', () => {
   it('AS-576: a chunk outside the range gives nothing', () => {
     expect(trimToRange(chunk, 60_000, 70_000)).toBeNull();
     expect(trimToRange(chunk, 0, 30_000)).toBeNull();
+  });
+});
+
+describe('why the audio of a listening stopped by its check is erased (AS-577)', () => {
+  it.each([
+    ['ASSISTANT_RECORDING_NOT_AUTHORIZED', 'authorization-revoked'],
+    ['ASSISTANT_ENCOUNTER_NOT_FOUND', 'assistant-off'],
+    ['ASSISTANT_NOT_ENCOUNTER_OWNER', 'listening-stopped'],
+    ['ASSISTANT_PREPARATION_OVER', 'listening-stopped'],
+    ['ASSISTANT_ENCOUNTER_CLOSED', 'attention-closed'],
+  ])('AS-577: %s is recorded as %s', (code, reason) => {
+    expect(audioErasureOfRefusal(code)).toBe(reason);
   });
 });

@@ -24,6 +24,24 @@ export type AudioErasureReason =
   | 'expired'
   | 'store-failed';
 
+/**
+ * AS-577. Why the audio of a listening its live check stopped is erased,
+ * from the refusal's code. Anything else is an attention that no longer
+ * takes content.
+ */
+const ERASURE_OF_REFUSAL: Readonly<Record<string, AudioErasureReason>> = {
+  ASSISTANT_RECORDING_NOT_AUTHORIZED: 'authorization-revoked',
+  // AS-163. The site switched off, or the attention left the reach.
+  ASSISTANT_ENCOUNTER_NOT_FOUND: 'assistant-off',
+  // The attention passed to another professional, or the consultation began.
+  ASSISTANT_NOT_ENCOUNTER_OWNER: 'listening-stopped',
+  ASSISTANT_PREPARATION_OVER: 'listening-stopped',
+};
+
+export function audioErasureOfRefusal(code: string): AudioErasureReason {
+  return ERASURE_OF_REFUSAL[code] ?? 'attention-closed';
+}
+
 /** Audio of the clock of the listening, from `startMs` to `endMs`. */
 export interface AudioChunk {
   startMs: number;

@@ -366,13 +366,32 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
     expect(sweep).toHaveBeenCalledTimes(2);
   });
 
-  it('AS-053: with the switch off nothing is swept nor prepared', async () => {
-    vi.useFakeTimers();
+  it('AS-053: with the switch off and audio left in the index, it says so at start', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
     const { store: runs } = storeWith(() => Promise.resolve(0));
-    const module = new AssistantModule(runs, transcripts().store, signing().service, null); // prettier-ignore
+    const left = { count: vi.fn(() => Promise.resolve(2)) } as unknown as ListeningAudioStore; // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, null, left); // prettier-ignore
 
-    expect(() => module.onModuleInit()).not.toThrow();
-    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    module.onModuleInit();
+    await vi.waitFor(() =>
+      expect(JSON.stringify(warn.mock.calls)).toContain('listening-audio-left'),
+    );
     module.onModuleDestroy();
+  });
+
+  it('AS-053: with the switch off and nothing left, it says nothing (control)', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
+    const { store: runs } = storeWith(() => Promise.resolve(0));
+    const count = vi.fn(() => Promise.resolve(0));
+    const empty = { count } as unknown as ListeningAudioStore;
+    const module = new AssistantModule(runs, transcripts().store, signing().service, null, empty); // prettier-ignore
+
+    module.onModuleInit();
+    await vi.waitFor(() => expect(count).toHaveBeenCalled());
+    module.onModuleDestroy();
+
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(
+      'listening-audio-left',
+    );
   });
 });

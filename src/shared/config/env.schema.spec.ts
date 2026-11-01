@@ -269,11 +269,14 @@ describe('validateEnv', () => {
   });
 
   describe('AS-053 AS-580 the temporary audio of the listening', () => {
-    // 32 bytes of 0x01, so it is not the MFA key of `base`.
-    const AUDIO_KEY = Buffer.alloc(32, 1).toString('base64');
+    // 32 different bytes, so it is neither trivial nor the MFA key of `base`.
+    const AUDIO_KEY = Buffer.from(
+      Array.from({ length: 32 }, (_, i) => i + 1),
+    ).toString('base64');
     const on = {
       ...base,
       ASSISTANT_AUDIO_RETENTION: 'true',
+      ASSISTANT_AUDIO_BUCKET: 'clinica-escucha-rama',
       ASSISTANT_AUDIO_KEY: AUDIO_KEY,
     };
 
@@ -319,6 +322,39 @@ describe('validateEnv', () => {
         expect(() => validateEnv(env)).toThrow(new RegExp(key));
       },
     );
+
+    it("AS-580 on, the bucket must be named: two APIs on one MinIO would erase each other's audio", () => {
+      const env: Record<string, string> = { ...on };
+      delete env.ASSISTANT_AUDIO_BUCKET;
+      expect(() => validateEnv(env)).toThrow(/ASSISTANT_AUDIO_BUCKET/);
+    });
+
+    it.each([
+      ['not base64', `${'a'.repeat(40)}!!!=`],
+      ['base64url', Buffer.alloc(32, 0xfb).toString('base64url')],
+      ['all its bytes the same', Buffer.alloc(32, 0).toString('base64')],
+    ])('AS-580 a key that is %s does not start', (_, key) => {
+      expect(() => validateEnv({ ...on, ASSISTANT_AUDIO_KEY: key })).toThrow(
+        /ASSISTANT_AUDIO_KEY/,
+      );
+    });
+
+    it('AS-580 in production the store is reached over https', () => {
+      const production = {
+        ...on,
+        NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '1',
+        WEB_BASE_URL: 'https://clinica.example.ec',
+      };
+      expect(() => validateEnv(production)).toThrow(/S3_ENDPOINT/);
+      // Positive control: over https it starts.
+      expect(() =>
+        validateEnv({
+          ...production,
+          S3_ENDPOINT: 'https://minio.clinica.example.ec',
+        }),
+      ).not.toThrow();
+    });
 
     it('AS-580 the bucket of the attachments is refused', () => {
       expect(() =>
