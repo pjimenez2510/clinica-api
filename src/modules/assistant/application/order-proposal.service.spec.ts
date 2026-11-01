@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
+import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
 import type {
   CodingContextReader,
   CodingEncounter,
@@ -199,6 +200,14 @@ function suggestions(stored: SuggestionView[] = []) {
 
 const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
 
+/** AS-165. Only asked whether it stands; asked of pat-1 alone. */
+function recording(authorized: boolean): RecordingAuthorization {
+  return {
+    isAuthorized: (patientId) => Promise.resolve(authorized && patientId === 'pat-1'), // prettier-ignore
+    grant: () => Promise.reject(new Error('the exams record nothing')),
+  };
+}
+
 function build(input: {
   reader?: CodingContextReader;
   orders?: OrderingContextReader;
@@ -207,6 +216,8 @@ function build(input: {
   store?: ReturnType<typeof suggestions>;
   recorder?: AccessAuditRecorder;
   pseudonymizer?: Pseudonymizer;
+  /** AS-572. Whether the patient's authorization to record stands. */
+  authorized?: boolean;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -215,6 +226,7 @@ function build(input: {
       input.reader ?? context(),
       input.orders ?? ordering(),
       listening(input.transcript),
+      recording(input.authorized ?? true),
       input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model().client,
       store.service,
@@ -409,6 +421,84 @@ describe('OrderProposalService — reading', () => {
     });
     await expect(closing.service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantEncounterClosedError); // prettier-ignore
     expect(closing.store.proposed).toHaveLength(0);
+  });
+});
+
+describe('OrderProposalService — the authorization to record (AS-572)', () => {
+  const SAID = [
+    { startMs: 0, endMs: 5_000, text: 'Le duele el abdomen desde ayer.' },
+    { startMs: 5_000, endMs: 9_000, text: 'Le voy a pedir una radiografía de tórax.' }, // prettier-ignore
+  ];
+  const BOTH = [
+    { requested: 'biometría hemática', quote: 'se solicita biometría hemática', candidates: [1] }, // prettier-ignore
+    { requested: 'rx de tórax', quote: 'pedir una radiografía de tórax', candidates: [4] }, // prettier-ignore
+  ];
+
+  /** Records what reaches the pseudonymizer: the first thing to leave. */
+  function clearing() {
+    const texts: string[] = [];
+    const pseudonymizer: Pseudonymizer = {
+      pseudonymize: (input) => {
+        texts.push(input.text);
+        return new NamesPseudonymizer().pseudonymize(input);
+      },
+    };
+    return { pseudonymizer, texts };
+  }
+
+  it('AS-572 AS-169 revoked: only the note is read, and nothing of the conversation reaches the pseudonymizer or the model', async () => {
+    const llm = model(BOTH);
+    const cleared = clearing();
+    const { service, store } = build({
+      transcript: SAID,
+      llm: llm.client,
+      pseudonymizer: cleared.pseudonymizer,
+      authorized: false,
+    });
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(cleared.texts.join('\n')).toContain('se solicita biometría hemática'); // prettier-ignore
+    expect(cleared.texts.join('\n')).not.toMatch(/radiografía|abdomen/);
+    expect(llm.sent).toHaveLength(1);
+    expect(llm.sent[0]!.prompt).not.toContain('<conversacion>');
+    expect(llm.sent[0]!.prompt).not.toMatch(/radiografía de tórax|abdomen/);
+    // What the model names from the conversation is backed by nothing.
+    expect(reading.lines.map((each) => each.origin.kind)).toEqual(['note']);
+    expect(store.proposed.map((each) => each.sources[0]!.kind)).toEqual(['chart']); // prettier-ignore
+  });
+
+  it('AS-572 standing: the conversation is read with the note (positive control)', async () => {
+    const llm = model(BOTH);
+    const cleared = clearing();
+    const { service } = build({
+      transcript: SAID,
+      llm: llm.client,
+      pseudonymizer: cleared.pseudonymizer,
+      authorized: true,
+    });
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(cleared.texts.join('\n')).toContain('Le voy a pedir una radiografía de tórax'); // prettier-ignore
+    expect(llm.sent[0]!.prompt).toContain('<conversacion>');
+    expect(reading.lines.map((each) => each.origin.kind).sort()).toEqual(['note', 'transcript']); // prettier-ignore
+  });
+
+  it('AS-572 AS-103 revoked with no note: refused as an empty note with nobody called, though there is a conversation', async () => {
+    const llm = model(BOTH);
+    const cleared = clearing();
+    const { service } = build({
+      reader: context({ consultationNote: () => Promise.resolve(null) }),
+      transcript: SAID,
+      llm: llm.client,
+      pseudonymizer: cleared.pseudonymizer,
+      authorized: false,
+    });
+
+    await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantNoteEmptyError); // prettier-ignore
+    expect(cleared.texts).toEqual([]);
+    expect(llm.sent).toHaveLength(0);
   });
 });
 

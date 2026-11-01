@@ -988,6 +988,21 @@ cada 12 horas por 7 días» sobre la misma línea, con «Nadie lo dijo».
 **Cubre:** AS-567, AS-568.
 **Solo servidor:** AS-567.
 
+### E45 — «Proponer exámenes» sin la autorización de grabar lee solo la nota _(D-254 §6; 31-10-2026)_
+
+Sin la autorización de grabar vigente, «Proponer exámenes» no manda la
+conversación al proveedor: lee solo la nota, como el CIE-10 y la receta.
+`planes/fix-ia-examenes-sin-autorizacion-3110.md`.
+
+**Prueba independiente:** con la autorización revocada, una atención cuya
+nota pide una biometría y cuya conversación pide una ecografía propone la
+biometría y no la ecografía, y lo enviado al proveedor no lleva la
+conversación; con la autorización vigente, propone las dos. Sin nota, con
+la autorización revocada, responde `ASSISTANT_NOTE_EMPTY` sin llamar a
+nadie.
+**Cubre:** AS-572.
+**Solo servidor:** AS-572.
+
 ### E32 — Las propuestas, iguales en todas partes; «talla 1 con 40» _(25-10-2026)_
 
 La talla dicha en metros con una palabra en medio se propone; la ficha no
@@ -2188,6 +2203,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   citadas; y SI ni la nota ni la transcripción
   tienen texto, ENTONCES DEBERÁ rechazarlo con `ASSISTANT_NOTE_EMPTY` sin
   llamar a nadie.
+  _Enmendado por AS-572 (D-254 §6, 31-10-2026): la transcripción solo va
+  con la autorización de grabar vigente; sin ella, solo la nota._
   > Un examen que sólo se menciona —un resultado que el paciente trae, uno que
   > se hizo antes, uno que no hace falta— no es una línea, aunque el modelo
   > cite sólo su nombre (revisión clínica del 12-10-2026, G1). La cláusula y
@@ -2642,6 +2659,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   autorización se revoca o la sede se apaga, ENTONCES ningún borrador
   pedido solo, en cola o pendiente DEBERÁ llegar al proveedor, y el que se
   esté redactando DEBERÁ cancelarse (`ASSISTANT_DRAFT_CANCELLED`).
+  _Enmendado por AS-572 (31-10-2026): pedir los exámenes no depende de la
+  autorización, pero la transcripción que leen sí._
   > D-254 §6: el CIE-10, la receta y los exámenes leen lo que el médico
   > escribió, no la voz del paciente. Revisión clínica del 12-10-2026 (G1):
   > la transcripción guardada salía al proveedor después de revocar, por el
@@ -5834,6 +5853,27 @@ la cantidad a dispensar la escribe siempre el médico._
   > Antes toda frase así decía «Nadie lo dijo», aunque su línea existía y
   > solo cambiaba una cifra: el médico no sabía qué revisar.
 
+### 81. Los exámenes y la autorización de grabar (D-254 §6, 31-10-2026)
+
+> Hecho encontrado en la revisión de `fix/privacidad-telefono-residual-3110`,
+> sin decisión clínica: D-254 §6 ya dice que los exámenes leen lo que el
+> médico escribió.
+
+- **AS-572** _(enmienda AS-103 y AS-169; D-254 §6)_ — CUANDO el profesional
+  de la atención pida «Proponer exámenes» (AS-103), el sistema DEBERÁ
+  incluir la transcripción solo si la autorización de grabar del paciente
+  está vigente (AS-165), con la misma comprobación que el borrador y las
+  preguntas; SI no lo está, ENTONCES DEBERÁ leer solo la nota, sin que nada
+  de la conversación llegue al seudonimizador ni al modelo, y SI la nota no
+  tiene texto, DEBERÁ rechazarlo con `ASSISTANT_NOTE_EMPTY` sin llamar a
+  nadie, aunque haya transcripción. Pedirlos NO DEBERÁ rechazarse por falta
+  de la autorización (AS-169).
+  > Antes «Proponer exámenes» mandaba al proveedor lo ya transcrito aunque
+  > el paciente hubiera revocado: el borrador, las preguntas, la preparación
+  > y los signos sí lo comprobaban. Mostrar al profesional una propuesta ya
+  > leída de la conversación (AS-106) y el certificado dicho (AS-299) leen la
+  > transcripción sin enviarla y no cambian.
+
 ---
 
 ## Códigos de error nuevos
@@ -6036,6 +6076,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 | AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
 | AS-567, AS-568 | Unitarias: la lectura de problemas pide los diagnósticos anteriores con la sede de la atención y no con las de quien lee (falla antes); la barrera del borrador con una cifra, un lado, un periodo y dos a la vez, cada uno con su motivo. En la web, el motivo de cada uno. Sin proveedor real ni arnés |
+| AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas
 

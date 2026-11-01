@@ -16,6 +16,10 @@ import {
   type OrderingContextReader,
 } from '../../../shared/clinical/ordering-context.port';
 import {
+  RECORDING_AUTHORIZATION,
+  type RecordingAuthorization,
+} from '../../../shared/clinical/recording-authorization.port';
+import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
@@ -141,6 +145,7 @@ export class OrderProposalService {
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(ORDERING_CONTEXT_READER) private readonly ordering: OrderingContextReader, // prettier-ignore
     @Inject(LISTENING_STORE) private readonly listening: ListeningStore,
+    @Inject(RECORDING_AUTHORIZATION) private readonly recording: RecordingAuthorization, // prettier-ignore
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
@@ -197,7 +202,7 @@ export class OrderProposalService {
   ): Promise<OrdersReadingResult> {
     const [note, transcript] = await Promise.all([
       this.context.consultationNote(encounter.id),
-      this.listening.transcript(encounter.id),
+      this.conversationOf(encounter),
     ]);
     const sections = note?.sections ?? [];
     const spoken = transcript.filter((each) => each.text.trim() !== '');
@@ -308,6 +313,17 @@ export class OrderProposalService {
       found: proposals.length,
       dropped: backed.dropped,
     };
+  }
+
+  /**
+   * AS-572 (AS-169). The conversation leaves for a provider only while the
+   * patient's authorization to record stands; without it, the note alone.
+   */
+  private async conversationOf(
+    encounter: CodingEncounter,
+  ): Promise<SpokenSegment[]> {
+    if (!(await this.recording.isAuthorized(encounter.patientId))) return [];
+    return this.listening.transcript(encounter.id);
   }
 
   /**
