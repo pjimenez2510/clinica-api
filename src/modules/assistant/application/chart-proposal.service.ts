@@ -142,7 +142,7 @@ export class ChartProposalService {
     const read = await readChart(
       { pseudonymizer: this.pseudonymizer, llm: whileAuthorized(this.llm, this.recording, patientId), lexicon: input.lexicon }, // prettier-ignore
       {
-        subject: input.encounter.patientId,
+        subject: patientId,
         names: people.patient,
         staff: people.staff,
         lines: input.lines,

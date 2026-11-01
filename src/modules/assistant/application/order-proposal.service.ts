@@ -26,7 +26,6 @@ import {
   AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
-  AssistantRecordingNotAuthorizedError,
   PseudonymizerFailedError,
   SuggestionAlreadyDecidedError,
   SuggestionInvalidError,
@@ -65,6 +64,7 @@ import {
   ASSISTANT_DEMO,
   type ProposalRequester,
 } from './diagnosis-proposal.service';
+import { whileAuthorized } from './authorized-llm';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
 import { LLM_CLIENT, withContext, type LlmClient } from './llm-client.port';
 import {
@@ -236,16 +236,15 @@ export class OrderProposalService {
     if (carriesAnIdentifier(cleared.cleared)) {
       throw new PseudonymizerFailedError('invalid-answer');
     }
-    // AS-572 (AS-169). Revoked while this was prepared: the conversation
-    // does not leave; asked again, the note alone is read.
-    if (
-      spoken.length > 0 &&
-      !(await this.recording.isAuthorized(encounter.patientId))
-    ) {
-      throw new AssistantRecordingNotAuthorizedError();
-    }
+    // AS-572, AS-573 (AS-169). Revoked while this was prepared, or before
+    // the next provider: the conversation does not leave; asked again, the
+    // note alone is read.
+    const llm =
+      spoken.length > 0
+        ? whileAuthorized(this.llm, this.recording, encounter.patientId)
+        : this.llm;
 
-    const answer = await this.llm.generate({
+    const answer = await llm.generate({
       tier: 'quality',
       purpose: EXAMS_PURPOSE,
       promptVersion: EXAMS_PROMPT_VERSION,

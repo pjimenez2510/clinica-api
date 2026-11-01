@@ -108,6 +108,8 @@ export class RoutingLlmClient implements LlmClient, LlmHeadroom {
       const model = provider.modelFor(request.tier);
       // AS-009. Whoever asked no longer wants the answer: nobody else is asked.
       if (request.signal?.aborted) throw cancelled(provider.name, model);
+      // AS-573. Before another provider, the caller may refuse it.
+      if (previous !== null) await request.beforeRetry?.();
 
       const startedAt = clock();
       const price = priceAt(prices, model, startedAt);

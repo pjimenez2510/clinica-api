@@ -199,6 +199,24 @@ describe('RoutingLlmClient', () => {
     expect(store.runs[1]!.costUsd).toBeCloseTo((100 * 1 + 20 * 5) / 1_000_000, 12); // prettier-ignore
   });
 
+  it('AS-573 AS-007 refused before the next provider: the fallback is not asked and the refusal reaches the caller (control: allowed, it answers)', async () => {
+    const refused = new Error('revoked meanwhile');
+    const gemini = new ScriptedProvider('gemini', { kind: 'status', status: 503 }); // prettier-ignore
+    const anthropic = new ScriptedProvider('anthropic', { kind: 'answer', text: RAW }); // prettier-ignore
+    const { client } = routing([gemini, anthropic]);
+
+    await expect(client.generate(request(undefined, { beforeRetry: () => Promise.reject(refused) }))).rejects.toBe(refused); // prettier-ignore
+    expect(gemini.calls).toHaveLength(1);
+    expect(anthropic.calls).toHaveLength(0);
+
+    const allowed = new ScriptedProvider('gemini', { kind: 'status', status: 503 }); // prettier-ignore
+    const answering = new ScriptedProvider('anthropic', { kind: 'answer', text: RAW }); // prettier-ignore
+    let asked = 0;
+    await expect(routing([allowed, answering]).client.generate(request(undefined, { beforeRetry: () => { asked += 1; return Promise.resolve(); } }))).resolves.toMatchObject({ provider: 'anthropic' }); // prettier-ignore
+    // Asked before the second provider only: the first is the caller's own.
+    expect(asked).toBe(1);
+  });
+
   it('AS-011 SC-090 keeps no text of the call in ai_run', async () => {
     const { client, store } = routing([
       new ScriptedProvider('gemini', { kind: 'status', status: 503 }),

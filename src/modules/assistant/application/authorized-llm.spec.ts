@@ -61,7 +61,19 @@ describe('whileAuthorized — the authorization asked right before the model (AS
 
     await expect(gated.generate(REQUEST)).resolves.toMatchObject({ runId: 'run-1' }); // prettier-ignore
     await gated.generate(REQUEST);
-    expect(llm.sent).toEqual([REQUEST, REQUEST]);
+    expect(llm.sent).toEqual([expect.objectContaining(REQUEST), expect.objectContaining(REQUEST)]); // prettier-ignore
     expect(standing.asked).toEqual(['pat-1', 'pat-1']);
+  });
+
+  it('AS-573 the routing asks it again before the next provider: revoked by then, it is refused there', async () => {
+    let authorized = true;
+    const llm = model();
+    const gated = whileAuthorized(llm.client, { isAuthorized: () => Promise.resolve(authorized), grant: () => Promise.reject(new Error('no')) }, 'pat-1'); // prettier-ignore
+
+    await gated.generate(REQUEST);
+    const beforeRetry = llm.sent[0]!.beforeRetry!;
+    await expect(beforeRetry()).resolves.toBeUndefined();
+    authorized = false;
+    await expect(beforeRetry()).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
   });
 });
