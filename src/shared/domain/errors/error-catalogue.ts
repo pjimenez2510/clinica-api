@@ -965,6 +965,8 @@ export const DOMAIN_ERROR_CODES = [
   // atención o redacta el borrador de su nota (409): la nota no está terminada.
   'NOTE_SIGN_WHILE_LISTENING',
   'NOTE_SIGN_WHILE_DRAFTING',
+  // EN-317 (D-326 a). Firmar el 002 con la atención en espera (409).
+  'NOTE_SIGN_WHILE_ON_HOLD',
   // EN-229 (D-139.5). Una sola cadena 002 por atención.
   'CLINICAL_NOTE_ALREADY_OPEN',
   'NOTE_CONTENT_INCOMPLETE',

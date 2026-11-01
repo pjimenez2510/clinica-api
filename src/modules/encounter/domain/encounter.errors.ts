@@ -1848,6 +1848,22 @@ export class NoteSignWhileListeningError extends ConflictError {
 }
 
 /**
+ * EN-317 (D-326 a). The patient stepped out and is expected back: signing the
+ * note that discharges would leave the attention signed, still on hold and
+ * with no discharge, because there is no `ON_HOLD → DISCHARGED`. Resuming it
+ * first is the answer.
+ */
+export class NoteSignWhileOnHoldError extends ConflictError {
+  readonly code = 'NOTE_SIGN_WHILE_ON_HOLD';
+  override readonly userTitle =
+    'La atención está en espera. Reanude la atención para firmar';
+
+  constructor() {
+    super('The encounter is on hold');
+  }
+}
+
+/**
  * AS-141. A draft of the note is queued or being written: the physician waits
  * for it or stops waiting (AS-147); signing does not decide for them.
  */

@@ -7,8 +7,11 @@ import {
   contentHashOf,
   type NoteContent,
 } from '../../src/modules/encounter/domain/clinical-note';
+import { PrismaEncounterExitRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter-exit.repository';
+import { planHold } from '../../src/modules/encounter/domain/encounter-state';
 import {
   ClinicalNoteAlreadyOpenError,
+  InvalidEncounterTransitionError,
   NoteAlreadySignedError,
   NoteNotAmendableError,
 } from '../../src/modules/encounter/domain/encounter.errors';
@@ -451,6 +454,34 @@ describe('la nota clínica firmada', () => {
     // `encounter_discharge_states_a_condition` obligan a los tres a la vez.
     expect(stored.endedAt).toEqual(SIGNED_AT);
     expect(stored.dischargeCondition).toBe('ALIVE');
+  });
+
+  it('EN-317 el adaptador no deja firmar la 002 que da el alta si la atención no pasa a DISCHARGED: en espera se rechaza y no queda nada firmado; abierta, sí', async () => {
+    const prisma = db();
+    const held = await aDraft(prisma);
+    await new PrismaEncounterExitRepository(
+      prisma as unknown as PrismaService,
+    ).hold(
+      { encounterId: held.encounter.id, sites: [held.site.id] },
+      (current) => planHold({ from: current.status, reason: 'Va a hacerse una imagen', now: SIGNED_AT }), // prettier-ignore
+      held.practitioner.userId,
+    );
+
+    // The service refuses it first (EN-317); this is the adapter on its own,
+    // so the refusal does not hang on one `if` of the service.
+    await expect(
+      sign(prisma, held, held.encounter.id, held.note.id),
+    ).rejects.toBeInstanceOf(InvalidEncounterTransitionError);
+    const note = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: held.note.id }, select: { status: true, signedAt: true } }); // prettier-ignore
+    expect(note).toEqual({ status: 'DRAFT', signedAt: null });
+    const encounter = await prisma.encounter.findUniqueOrThrow({ where: { id: held.encounter.id }, select: { status: true, endedAt: true } }); // prettier-ignore
+    expect(encounter).toEqual({ status: 'ON_HOLD', endedAt: null });
+
+    // Control: the same signature on an open attention discharges it.
+    const open = await aDraft(prisma);
+    await sign(prisma, open, open.encounter.id, open.note.id);
+    const discharged = await prisma.encounter.findUniqueOrThrow({ where: { id: open.encounter.id }, select: { status: true } }); // prettier-ignore
+    expect(discharged.status).toBe('DISCHARGED');
   });
 
   it('EN-229 una atención no abre una segunda nota 002, ni por el adaptador ni por SQL; otro formulario y otra atención, sí', async () => {

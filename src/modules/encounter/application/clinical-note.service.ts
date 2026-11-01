@@ -60,6 +60,7 @@ import {
   EncounterNotFoundError,
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
+  NoteSignWhileOnHoldError,
   PractitionerProfileRequiredError,
   VisitClassificationRequiredError,
   type VisitClassificationField,
@@ -400,6 +401,12 @@ export class ClinicalNoteService {
         this.assertEncounterAcceptsContent(encounter);
 
         const form = requireForm(note.formCode, note.formVersion);
+        // EN-317 (D-326 a). Read under the attention's lock: there is no
+        // `ON_HOLD → DISCHARGED`, so this signature would leave the attention
+        // on hold, signed and never discharged.
+        if (form.dischargesTheEncounter && encounter.status === 'ON_HOLD') {
+          throw new NoteSignWhileOnHoldError();
+        }
         // EN-206. What the doctor had in front of them goes inside what they
         // sign, before the digest.
         const content = withBackgroundSnapshot(note.content, background);

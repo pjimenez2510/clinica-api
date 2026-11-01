@@ -20,6 +20,7 @@ import {
   NoteAlreadySignedError,
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
+  NoteSignWhileOnHoldError,
   AnthropometryPendingError,
   NoteContentIncompleteError,
   NoteNotAmendableError,
@@ -567,6 +568,34 @@ describe('los casos de uso de la nota clínica', () => {
       service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
     ).rejects.toBeInstanceOf(NoteSignWhileDraftingError);
     expect(notes.stored.status).toBe('DRAFT');
+  });
+
+  it('EN-317 no firma el 002 con la atención en espera: la nota sigue en borrador y nadie oye un alta', async () => {
+    notes.encounter = anEncounterRead({ status: 'ON_HOLD' });
+
+    await expect(
+      service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester), // prettier-ignore
+    ).rejects.toBeInstanceOf(NoteSignWhileOnHoldError);
+    expect(notes.stored.status).toBe('DRAFT');
+    expect(heard).toEqual([]);
+    expect(assistant.told).toEqual([]);
+  });
+
+  it('EN-317 con la atención abierta, el mismo 002 se firma (control)', async () => {
+    notes.encounter = anEncounterRead({ status: 'OPEN' });
+
+    await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester); // prettier-ignore
+
+    expect(notes.stored.status).toBe('SIGNED');
+  });
+
+  it('EN-317 una nota que no da el alta se sigue firmando con la atención en espera', async () => {
+    notes.encounter = anEncounterRead({ status: 'ON_HOLD' });
+    notes.stored = aNote({ formCode: '005', content: { evolucion: 'Curación de la herida.' } }); // prettier-ignore
+
+    await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1 }, requester); // prettier-ignore
+
+    expect(notes.stored.status).toBe('SIGNED');
   });
 
   it('AS-143 firmada la 002, avisa al asistente una vez, después de guardar la firma', async () => {

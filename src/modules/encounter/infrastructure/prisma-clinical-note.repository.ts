@@ -12,6 +12,7 @@ import {
   ClinicalNoteNotFoundError,
   EncounterAlreadyClosedError,
   EncounterNotFoundError,
+  InvalidEncounterTransitionError,
 } from '../domain/encounter.errors';
 import { TERMINAL_STATUSES } from '../domain/encounter-state';
 import { subjectStatusAfter } from '../domain/patient-flow';
@@ -380,8 +381,14 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
          * attention somebody already discharged does not re-stamp `ended_at`
          * — which would move the instant the RDACAA reports as the end of the
          * consultation.
+         *
+         * EN-317 (D-326). AND IT MUST MOVE THE ROW. A discharge that moved
+         * nothing used to leave the 002 signed on an attention still on hold,
+         * with no discharge and billing told of one: the whole transaction
+         * goes back instead. The row is locked above, so its status is the
+         * one this read.
          */
-        await tx.encounter.updateMany({
+        const discharged = await tx.encounter.updateMany({
           where: { id: encounter.id, status: 'OPEN' },
           data: {
             status: 'DISCHARGED',
@@ -390,6 +397,9 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
               plan.dischargeCondition as DischargeCondition | null,
           },
         });
+        if (discharged.count !== 1) {
+          throw new InvalidEncounterTransitionError(row.status, 'DISCHARGED');
+        }
 
         await stampSubjectStatus(tx, row.agendaEntryId, 'NOTE_SIGNED');
       }
