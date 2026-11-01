@@ -107,6 +107,12 @@ export interface PreparationProposal {
   repeated?: Repeated[];
   /** AS-250. By line, in the order of the transcript; null when the rules read it. */
   speakers: (Speaker | null)[];
+  /**
+   * AS-570 (D-325 §4). In a dictation, the readings said only in a line the
+   * model gives the patient: a doubt in its box, never a measure. Only in a
+   * dictation.
+   */
+  patientSaid?: DictatedVitalField[];
 }
 
 const POUND_KG = 0.45359237;
@@ -264,11 +270,12 @@ export function readPreparationAnswer(input: {
   const speakerOf = new Map(
     answer.lines.map((each) => [each.line.trim().replace(/^\[|\]$/g, '').toUpperCase(), each.speaker]), // prettier-ignore
   );
-  // AS-562. A dictation has one voice, whoever measures: the model saying
-  // «patient» of one of its lines leaves out only an estimate (revisión
-  // clínica M4: «pesa como setenta» beside the scale is not the taking).
+  // AS-562. A dictation has one voice, whoever measures. AS-570 (D-325 §4):
+  // a line the model gives the patient —an estimate or not: «pesa como
+  // setenta» beside the scale is not the taking (revisión clínica M4)— is
+  // neither a measure nor dropped: a doubt in its box.
   const speakers = lines.map((_, at): Speaker => dictated === true ? 'nursing' : (speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
-  const estimated = lines.map((line, at) => dictated === true && speakerOf.get(`L${at + 1}`) === 'patient' && ESTIMATE.test(bareWords(line.text))); // prettier-ignore
+  const patientDictated = lines.map((_, at) => dictated === true && speakerOf.get(`L${at + 1}`) === 'patient'); // prettier-ignore
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
   // A dictation has one voice; in a conversation, one the model could not
@@ -277,20 +284,32 @@ export function readPreparationAnswer(input: {
   const stretches = referredStretches(lines.map((each) => each.text), samePerson); // prettier-ignore
   const kept = stretches.map(nowOf);
   const elsewhere = new Set<DictatedVitalField>();
+  // AS-570. And what the rules read of a line given the patient, so they
+  // never complete it (`mergeDictation`): of now, as the rules read it.
+  const patientSaid = new Set<DictatedVitalField>(
+    lines.flatMap((_, at) => patientDictated[at] ? (Object.keys(readDictatedVitals(kept[at]!, { endAtUnknownWord: true }).signs) as DictatedVitalField[]) : []), // prettier-ignore
+  );
 
   for (const answered of answer.values) {
     const line = lineOf(answered.line, markers);
     const at = line ? lines.indexOf(line) : -1;
     const quote = restore(answered.quote).trim();
     // AS-247 (revisión M3). What the patient says («en la casa me tomé…»,
-    // «peso como setenta») is not the taking: left out, so it neither fills a
-    // box nor casts doubt on what whoever prepares measured and said.
-    if (line !== null && (speakers[at] === 'patient' || estimated[at]))
-      continue;
+    // «peso como setenta») is not the taking: in a conversation, left out, so
+    // it neither fills a box nor casts doubt on what whoever prepares
+    // measured and said.
+    if (line !== null && speakers[at] === 'patient') continue;
     const from = line === null ? -1 : line.text.toLowerCase().indexOf(quote.toLowerCase()); // prettier-ignore
     const elsewhereSaid = line !== null && (from < 0 ? stretches[at]!.some((each) => each.referred) : referredBetween(stretches[at]!, from, from + quote.length)); // prettier-ignore
+    // AS-570. Of another moment, the patient's adds nothing: left out.
+    if (elsewhereSaid && patientDictated[at]) continue;
     if (elsewhereSaid) {
       elsewhere.add(answered.field);
+      continue;
+    }
+    if (patientDictated[at]) {
+      // AS-570. Only what its line says is held apart.
+      if (holds(line!.text, quote) && says(quote, answered.said, answered.field)) patientSaid.add(answered.field); // prettier-ignore
       continue;
     }
     const value =
@@ -349,6 +368,9 @@ export function readPreparationAnswer(input: {
       doubts.findIndex((each) => each.field === doubt.field) === at,
   );
 
+  // AS-570. A doubt only where nobody else's reading settles or doubts it.
+  const patients = [...patientSaid].filter((field) => values[field] === undefined && !unclear.has(field) && !repeated.some((each) => each.field === field) && !doubtful.some((each) => each.field === field)); // prettier-ignore
+
   return {
     values,
     heightPosition,
@@ -356,6 +378,7 @@ export function readPreparationAnswer(input: {
     doubtful,
     repeated,
     speakers,
+    ...(dictated === true ? { patientSaid: patients } : {}),
   };
 }
 
@@ -609,9 +632,6 @@ export function measuredText(
     .map((each) => each.text)
     .join(' ');
 }
-
-/** AS-562 (revisión clínica M4). Words that make a number an estimate. Folded. */
-const ESTIMATE = /\b(?:como|creo|mas o menos|aproximadamente|aproximado|casi|cerca de|calculo|me parece|unos|unas)\b/; // prettier-ignore
 
 /** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {

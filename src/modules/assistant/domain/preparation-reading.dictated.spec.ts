@@ -154,27 +154,64 @@ describe('AS-457 la barrera en modo dictado', () => {
 });
 
 describe('AS-562 en un dictado toda línea es de quien mide', () => {
-  it('AS-562 una medida dictada en una línea que el modelo dio al paciente se propone', () => {
-    const proposal = read(SAID, VALUES, true, ['L1', 'L2']);
+  it('AS-562 AS-570 las líneas de quien mide se proponen y todas se muestran de quien mide', () => {
+    const proposal = read(SAID, VALUES, true);
     expect(proposal.values.systolicBp?.value).toBe(120);
     expect(proposal.values.heartRate?.value).toBe(72);
     expect(proposal.speakers).toEqual(['nursing', 'nursing']);
   });
 
-  it('AS-562 (revisión clínica M4) una estimación que el modelo dio al paciente no entra como medida', () => {
-    const said = 'Pesa como setenta kilos.';
-    const values = [{ field: 'weightKg', line: 'L1', quote: 'como setenta kilos', said: 70 }]; // prettier-ignore
-    expect(read(said, values, true, ['L1']).values.weightKg).toBeUndefined();
-    // Control: la misma, dicha por quien mide, sí; y sin estimar, aunque el modelo la dé al paciente.
-    expect(read(said, values, true).values.weightKg?.value).toBe(70);
-    expect(read('Pesa setenta kilos.', [{ field: 'weightKg', line: 'L1', quote: 'setenta kilos', said: 70 }], true, ['L1']).values.weightKg?.value).toBe(70); // prettier-ignore
-  });
-
-  it('AS-562 control: en una conversación lo que dice el paciente sigue fuera', () => {
+  it('AS-562 control: en una conversación lo que dice el paciente sigue fuera, sin duda', () => {
     const said = 'La presión está en ciento veinte sobre ochenta.';
     const values = [{ field: 'systolicBp', line: 'L1', quote: 'presión está en ciento veinte', said: 120 }]; // prettier-ignore
     expect(read(said, values, false).values.systolicBp?.value).toBe(120);
-    expect(read(said, values, false, ['L1']).values.systolicBp).toBeUndefined(); // prettier-ignore
+    const patient = read(said, values, false, ['L1']);
+    expect(patient.values.systolicBp).toBeUndefined();
+    expect(patient.doubtful).toEqual([]);
+  });
+});
+
+describe('AS-570 lo que el modelo da al paciente en un dictado queda en duda (D-325 §4)', () => {
+  it('AS-570 una medida en una línea que el modelo dio al paciente no entra: queda en duda', () => {
+    const proposal = read(SAID, VALUES, true, ['L2']);
+    expect(proposal.values.heartRate).toBeUndefined();
+    expect(proposal.patientSaid).toEqual(['heartRate']);
+    // Control: la de quien mide, en la misma lectura, entra.
+    expect(proposal.values.systolicBp?.value).toBe(120);
+    expect(proposal.speakers).toEqual(['nursing', 'nursing']);
+  });
+
+  it('AS-570 (revisión clínica M4) una estimación que el modelo dio al paciente tampoco entra: duda', () => {
+    const said = 'Pesa como setenta kilos.';
+    const values = [{ field: 'weightKg', line: 'L1', quote: 'como setenta kilos', said: 70 }]; // prettier-ignore
+    const patient = read(said, values, true, ['L1']);
+    expect(patient.values.weightKg).toBeUndefined();
+    expect(patient.patientSaid).toEqual(['weightKg']);
+    // Control: la misma, dicha por quien mide, entra.
+    expect(read(said, values, true).values.weightKg?.value).toBe(70);
+    expect(read(said, values, true).patientSaid).toEqual([]);
+  });
+
+  it('AS-570 si quien mide dice el valor, no hay duda', () => {
+    const said = 'Pesa setenta kilos. Peso setenta kilos.';
+    const values = [
+      { field: 'weightKg', line: 'L1', quote: 'setenta kilos', said: 70 },
+      { field: 'weightKg', line: 'L2', quote: 'setenta kilos', said: 70 },
+    ];
+    const proposal = read(said, values, true, ['L2']);
+    expect(proposal.values.weightKg?.value).toBe(70);
+    expect(proposal.patientSaid).toEqual([]);
+  });
+
+  it('AS-570 lo que la línea no dice, o lo dicho de otro momento, no es duda', () => {
+    expect(read(SAID, [{ field: 'heartRate', line: 'L2', quote: 'le late a noventa', said: 90 }], true, ['L2']).patientSaid).toEqual([]); // prettier-ignore
+    const home = read('Temperatura en la casa treinta y nueve.', [{ field: 'temperatureC', line: 'L1', quote: 'Temperatura en la casa treinta y nueve', said: 39 }], true, ['L1']); // prettier-ignore
+    expect(home.patientSaid).toEqual([]);
+    expect(home.unclear).toEqual([]);
+  });
+
+  it('AS-570 control: en una conversación no hay lista: lo del paciente sigue fuera (AS-247)', () => {
+    expect(read(SAID, VALUES, false, ['L2']).patientSaid).toBeUndefined();
   });
 });
 
