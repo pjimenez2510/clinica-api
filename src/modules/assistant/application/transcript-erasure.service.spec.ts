@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Principal } from '../../../shared/authorisation/principal';
 import { SiteScopeDeniedError } from '../../../shared/authorisation/site-scope';
 
+import type { ListeningAudioService } from './listening-audio.service';
 import type { TranscriptErasureStore } from './transcript-erasure.port';
 import { TranscriptErasureService } from './transcript-erasure.service';
 
@@ -84,5 +85,74 @@ describe('TranscriptErasureService (AS-520 a AS-522)', () => {
       segments: 3,
     });
     expect(kept.stored).toHaveBeenCalledWith(NORTH);
+  });
+});
+
+describe('erasing now also erases the temporary audio (AS-577)', () => {
+  function audio(eraseSite = vi.fn().mockResolvedValue(undefined)) {
+    return {
+      eraseSite,
+      port: { eraseSite } as unknown as ListeningAudioService,
+    };
+  }
+
+  it('AS-577 erases the audio of the same site, as who asked, after the transcripts', async () => {
+    const kept = store();
+    const sound = audio();
+    const service = new TranscriptErasureService(
+      kept.port,
+      () => AT,
+      sound.port,
+    );
+
+    await service.erase(NORTH, { principal: admin(NORTH) });
+
+    expect(sound.eraseSite).toHaveBeenCalledWith(NORTH, 'u-1');
+    expect(kept.erase.mock.invocationCallOrder[0]).toBeLessThan(
+      sound.eraseSite.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('AS-577 every site, with no site named', async () => {
+    const kept = store();
+    const sound = audio();
+    const service = new TranscriptErasureService(
+      kept.port,
+      () => AT,
+      sound.port,
+    );
+
+    await service.erase(null, { principal: admin(null) });
+
+    expect(sound.eraseSite).toHaveBeenCalledWith(null, 'u-1');
+  });
+
+  it('AS-579 the audio failing does not undo nor fail the erasure of the transcripts', async () => {
+    const kept = store();
+    const sound = audio(vi.fn().mockRejectedValue(new Error('down')));
+    const service = new TranscriptErasureService(
+      kept.port,
+      () => AT,
+      sound.port,
+    );
+
+    await expect(
+      service.erase(NORTH, { principal: admin(NORTH) }),
+    ).resolves.toMatchObject({ segments: 3 });
+  });
+
+  it('AS-522 refused, the audio is not touched either', async () => {
+    const kept = store();
+    const sound = audio();
+    const service = new TranscriptErasureService(
+      kept.port,
+      () => AT,
+      sound.port,
+    );
+
+    await expect(
+      service.erase(SOUTH, { principal: admin(NORTH) }),
+    ).rejects.toBeInstanceOf(SiteScopeDeniedError);
+    expect(sound.eraseSite).not.toHaveBeenCalled();
   });
 });

@@ -387,6 +387,22 @@ export const envSchema = z.object({
     emptyAsUndefined,
     z.string().min(32).optional(),
   ),
+  /**
+   * AS-053, AS-575 (ADR-014 E1, D-336 §1). Keeps the audio of the listening,
+   * encrypted, in a bucket of its own until the definitive transcript; off
+   * by default, and off nothing is written nor any client of the store made.
+   */
+  ASSISTANT_AUDIO_RETENTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** AS-575. Never the attachments' bucket (`S3_BUCKET`). */
+  ASSISTANT_AUDIO_BUCKET: z.string().min(3).default('clinica-escucha-temporal'),
+  /**
+   * AS-575, AS-580. AES-256-GCM key of the audio, 32 bytes in base64.
+   * Required with the retention on; never logged nor echoed in an error.
+   */
+  ASSISTANT_AUDIO_KEY: z.preprocess(emptyAsUndefined, z.string().optional()),
   /** AS-033. How long one call to `clinica-ai` may take. */
   ASSISTANT_AI_SERVICE_TIMEOUT_MS: z.coerce
     .number()
@@ -465,6 +481,17 @@ function isLoopbackUrl(url: URL): boolean {
  * Validates and returns the configuration. Throws with a readable message when
  * it fails: a raw `ZodError` is unreadable at 3am during a deployment.
  */
+/**
+ * AS-580. 32 bytes in standard base64, written as such —Node decodes
+ * anything leniently—, and not one byte repeated (a key typed by hand or
+ * left as zeros).
+ */
+function isAudioKey(key: string | undefined): boolean {
+  if (key === undefined || !/^[A-Za-z0-9+/]{43}=$/.test(key)) return false;
+  const bytes = Buffer.from(key, 'base64');
+  return bytes.length === 32 && new Set(bytes).size > 1;
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const result = envSchema
     /**
@@ -576,6 +603,60 @@ export function validateEnv(raw: Record<string, unknown>): Env {
             code: 'custom',
             path: ['ASSISTANT_FAKE_PROVIDER'],
             message: `el modo de demostración no admite un camino a un proveedor real (${roads.join(', ')}): apáguelo o quite eso`,
+          });
+        }
+      }
+      // AS-580. The audio is kept only encrypted, in its own bucket. The
+      // messages name the variable, never its value.
+      if (env.ASSISTANT_AUDIO_RETENTION) {
+        if (!isAudioKey(env.ASSISTANT_AUDIO_KEY)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_AUDIO_KEY'],
+            message:
+              'con ASSISTANT_AUDIO_RETENTION=true hace falta una clave de 32 bytes al azar, en base64 (AES-256-GCM): openssl rand -base64 32',
+          });
+        }
+        for (const need of [
+          'S3_ENDPOINT',
+          'S3_ACCESS_KEY',
+          'S3_SECRET_KEY',
+        ] as const) {
+          if (env[need] === undefined) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [need],
+              message: `con ASSISTANT_AUDIO_RETENTION=true el audio va al almacén de objetos: falta ${need}`,
+            });
+          }
+        }
+        // Two APIs on one MinIO with the same bucket —a branch with a copy
+        // of the database— would erase each other's audio (code review 3).
+        if (raw.ASSISTANT_AUDIO_BUCKET === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_AUDIO_BUCKET'],
+            message:
+              'con ASSISTANT_AUDIO_RETENTION=true el depósito se nombra, uno por instalación o rama',
+          });
+        }
+        if (
+          env.NODE_ENV === 'production' &&
+          env.S3_ENDPOINT !== undefined &&
+          new URL(env.S3_ENDPOINT).protocol !== 'https:'
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['S3_ENDPOINT'],
+            message: 'en producción el audio temporal va al almacén por https',
+          });
+        }
+        if (env.ASSISTANT_AUDIO_BUCKET === env.S3_BUCKET) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ASSISTANT_AUDIO_BUCKET'],
+            message:
+              'el audio temporal va en un depósito propio, no en el de los adjuntos (S3_BUCKET)',
           });
         }
       }

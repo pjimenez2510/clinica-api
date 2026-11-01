@@ -268,6 +268,101 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('AS-053 AS-580 the temporary audio of the listening', () => {
+    // 32 different bytes, so it is neither trivial nor the MFA key of `base`.
+    const AUDIO_KEY = Buffer.from(
+      Array.from({ length: 32 }, (_, i) => i + 1),
+    ).toString('base64');
+    const on = {
+      ...base,
+      ASSISTANT_AUDIO_RETENTION: 'true',
+      ASSISTANT_AUDIO_BUCKET: 'clinica-escucha-rama',
+      ASSISTANT_AUDIO_KEY: AUDIO_KEY,
+    };
+
+    it('AS-053 is born off, with a bucket of its own', () => {
+      const env = validateEnv(base);
+      expect(env.ASSISTANT_AUDIO_RETENTION).toBe(false);
+      expect(env.ASSISTANT_AUDIO_BUCKET).not.toBe(env.S3_BUCKET);
+    });
+
+    it('AS-053 off, it needs no key', () => {
+      expect(() => validateEnv(base)).not.toThrow();
+    });
+
+    it('AS-580 on, with its key and the store, it starts (positive control)', () => {
+      const env = validateEnv(on);
+      expect(env.ASSISTANT_AUDIO_RETENTION).toBe(true);
+      expect(env.ASSISTANT_AUDIO_KEY).toBe(AUDIO_KEY);
+    });
+
+    it('AS-580 on without a key does not start', () => {
+      expect(() => validateEnv({ ...on, ASSISTANT_AUDIO_KEY: '' })).toThrow(
+        /ASSISTANT_AUDIO_KEY/,
+      );
+    });
+
+    it('AS-580 a key that is not 32 bytes does not start, and the message does not carry it', () => {
+      const short = Buffer.alloc(16, 7).toString('base64');
+      let message = '';
+      try {
+        validateEnv({ ...on, ASSISTANT_AUDIO_KEY: short });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toMatch(/ASSISTANT_AUDIO_KEY/);
+      expect(message).not.toContain(short);
+    });
+
+    it.each(['S3_ENDPOINT', 'S3_ACCESS_KEY', 'S3_SECRET_KEY'])(
+      'AS-580 on without %s does not start',
+      (key) => {
+        const env: Record<string, string> = { ...on };
+        delete env[key];
+        expect(() => validateEnv(env)).toThrow(new RegExp(key));
+      },
+    );
+
+    it("AS-580 on, the bucket must be named: two APIs on one MinIO would erase each other's audio", () => {
+      const env: Record<string, string> = { ...on };
+      delete env.ASSISTANT_AUDIO_BUCKET;
+      expect(() => validateEnv(env)).toThrow(/ASSISTANT_AUDIO_BUCKET/);
+    });
+
+    it.each([
+      ['not base64', `${'a'.repeat(40)}!!!=`],
+      ['base64url', Buffer.alloc(32, 0xfb).toString('base64url')],
+      ['all its bytes the same', Buffer.alloc(32, 0).toString('base64')],
+    ])('AS-580 a key that is %s does not start', (_, key) => {
+      expect(() => validateEnv({ ...on, ASSISTANT_AUDIO_KEY: key })).toThrow(
+        /ASSISTANT_AUDIO_KEY/,
+      );
+    });
+
+    it('AS-580 in production the store is reached over https', () => {
+      const production = {
+        ...on,
+        NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '1',
+        WEB_BASE_URL: 'https://clinica.example.ec',
+      };
+      expect(() => validateEnv(production)).toThrow(/S3_ENDPOINT/);
+      // Positive control: over https it starts.
+      expect(() =>
+        validateEnv({
+          ...production,
+          S3_ENDPOINT: 'https://minio.clinica.example.ec',
+        }),
+      ).not.toThrow();
+    });
+
+    it('AS-580 the bucket of the attachments is refused', () => {
+      expect(() =>
+        validateEnv({ ...on, ASSISTANT_AUDIO_BUCKET: 'clinica' }),
+      ).toThrow(/ASSISTANT_AUDIO_BUCKET/);
+    });
+  });
+
   describe('AS-439 the consultation read for Signos never by the rules alone', () => {
     const on = { ...base, ASSISTANT_CONSULTATION_VITALS: 'true' };
 

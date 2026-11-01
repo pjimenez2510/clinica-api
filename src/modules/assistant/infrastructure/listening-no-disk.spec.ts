@@ -3,13 +3,23 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-/** Every file the audio passes through, from the socket to `clinica-ai`. */
+/**
+ * Every file the audio passes through, from the socket to `clinica-ai` and,
+ * with `ASSISTANT_AUDIO_RETENTION` on, to its bucket (AS-575): the bucket is
+ * reached over the network, never through the local disk.
+ */
 const AUDIO_PATH = [
   '../domain/listening.ts',
+  '../domain/listening-audio.ts',
   '../application/listening.service.ts',
+  '../application/listening-audio.service.ts',
+  '../application/listening-audio.port.ts',
   '../application/speech-recognizer.port.ts',
   './listening.gateway.ts',
   './clinica-ai.speech-recognizer.ts',
+  './listening-audio.sealer.ts',
+  './s3-listening-audio.vault.ts',
+  './prisma-listening-audio.store.ts',
 ];
 
 const FILE_SYSTEM =

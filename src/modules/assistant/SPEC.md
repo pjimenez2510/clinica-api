@@ -1084,6 +1084,25 @@ respirando con dificultad, treinta y ocho» no propone frecuencia
 respiratoria.
 **Cubre:** AS-514, AS-515.
 
+### E47 — El audio temporal de la escucha _(ADR-014 E1, D-336 §1, 01-11-2026)_
+
+La pasada definitiva de ADR-014 (E2) necesita volver a oír la consulta entera.
+Esta entrega pone el almacén temporal y sus borrados, detrás de un interruptor
+apagado: con él apagado nada cambia. Encendido, el audio que la escucha ya
+acepta se guarda cifrado en un depósito propio del MinIO y se borra al
+detener, al revocar, al descartar, al borrar ahora y, en todo caso, a las
+24 h. Nada lo lee todavía salvo sus pruebas y la interfaz que usará E2.
+`planes/feat-escucha-audio-temporal.md`.
+
+**Prueba independiente:** con el interruptor encendido y un MinIO real, una
+escucha de 70 s deja tres trozos cifrados (lo que hay en el depósito no
+contiene el audio, y cambiado un byte no se descifra) que se leen de vuelta
+por intervalo; detenerla los borra del depósito y deja en la bitácora el
+guardado y el borrado; lo de otra atención y del otro ámbito sigue. Con el
+interruptor apagado, ninguna fila ni objeto.
+**Cubre:** AS-053, AS-575 a AS-580.
+**Solo servidor:** AS-053, AS-575 a AS-580. Esta entrega no tiene pantalla.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -1744,14 +1763,23 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   está.
   > Antes de E-031, reanudar en SigmAI reescribía la primera mitad de la
   > consulta. Aquí lo impide la base, no la disciplina.
-- **AS-053** — El sistema NO DEBERÁ escribir el audio en disco, en la base, en
-  un log ni en una cola: cada trama se reenvía y se suelta. Ninguna tabla de la
-  escucha DEBERÁ tener una columna binaria, y ningún archivo de la escucha
-  DEBERÁ importar el sistema de archivos. SI una trama trae más de **1 s** de
-  audio, ENTONCES el sistema DEBERÁ cerrar el canal con **1009**.
+- **AS-053** _(reescrito por ADR-014 E1, D-336 §1)_ — El sistema NO DEBERÁ
+  escribir el audio en el disco local, en la base, en un log ni en una cola:
+  ninguna tabla DEBERÁ tener una columna binaria, y ningún archivo de la
+  escucha DEBERÁ importar el sistema de archivos. MIENTRAS
+  `ASSISTANT_AUDIO_RETENTION` esté apagado —lo está por defecto—, cada trama
+  DEBERÁ reenviarse y soltarse sin escribirse en ningún sitio, y el sistema
+  NO DEBERÁ abrir un cliente del almacén de objetos. DONDE esté encendido,
+  el audio sólo DEBERÁ escribirse como dicen AS-575 a AS-580: cifrado, en su
+  depósito y por poco tiempo. SI una trama trae más de **1 s** de audio,
+  ENTONCES el sistema DEBERÁ cerrar el canal con **1009**.
   > P3 y SigmAI RF-E09. El tope es el de `clinica-ai` (CAI-015): una trama más
   > larga no la aceptaría el reconocedor, y aquí se corta antes de reservar
-  > memoria para ella.
+  > memoria para ella. La pasada definitiva de ADR-014 necesita volver a oír
+  > la consulta y sobrevivir a un reinicio de `clinica-ai`: por eso el audio
+  > se guarda, pero fuera de la base, cuyas copias de seguridad lo
+  > conservarían (D-336 §1, D-302). Al paciente no se le dice nada más que
+  > la autorización de grabar que el médico le pide (AS-164, D-336 §6).
 - **AS-054** — MIENTRAS una atención se escucha desde un canal, CUANDO otro
   canal del mismo profesional la inicie, el sistema DEBERÁ pasarle la captura,
   avisar al anterior (`taken-over`) e ignorar desde entonces sus tramas.
@@ -6067,6 +6095,108 @@ la cantidad a dispensar la escribe siempre el médico._
   > no se pierde frente a `main`, no salen dos fechas, y una cita reservada
   > antes de la atención no se rotula como su control.
 
+### 84. El audio temporal de la escucha (ADR-014 E1, D-336 §1, 01-11-2026)
+
+Todo lo de esta sección vale sólo DONDE `ASSISTANT_AUDIO_RETENTION` esté
+encendido; apagado, rige AS-053. Un **trozo** es audio seguido de una escucha
+(atención y ámbito, AS-241) de como mucho **30 s**, con su inicio y su fin en
+el reloj de la escucha (AS-049). El **depósito** es `ASSISTANT_AUDIO_BUCKET`
+del almacén de objetos (`S3_ENDPOINT`), distinto del de adjuntos
+(`S3_BUCKET`). Cada trozo tiene una fila en `listening_audio_chunk` —sin el
+audio— que dice que existe y si espera su borrado.
+
+- **AS-575** — CUANDO la escucha reenvíe a `clinica-ai` la parte nueva de una
+  trama (AS-049), el sistema DEBERÁ juntarla, en memoria, en el trozo en
+  curso, y escribir el trozo cuando llegue a 30 s, cuando lo siguiente no
+  empiece donde acaba, al pausar y al cortarse el canal (AS-050, AS-051) o
+  al apagarse la API; cada trozo DEBERÁ escribirse **una sola vez**,
+  **cifrado en la aplicación** con AES-256-GCM y la clave
+  `ASSISTANT_AUDIO_KEY`, con un nonce propio y su nombre como dato
+  autenticado, de modo que el almacén nunca vea el audio en claro ni se
+  pueda cambiar un trozo por otro. Lo que la escucha no reenvía —lo que ya
+  recibió, lo de un canal que no tiene la captura (AS-054), lo de una
+  escucha que no se abrió (AS-045, AS-165)— NO DEBERÁ escribirse.
+  > El audio que se repite tras una reconexión (AS-060) ya lo descarta
+  > AS-049 antes de llegar aquí; lo que un reinicio reenvía desde el reloj
+  > guardado (cada 5 s) sobre un trozo ya escrito se recorta, y la base
+  > rechaza dos trozos que se solapen (`listening_audio_chunk_no_overlap`):
+  > no se guarda dos veces. Mientras el depósito no esté listo (AS-580),
+  > no se escribe nada.
+- **AS-576** — CUANDO se pida el audio de una atención y un ámbito entre
+  `t0` y `t1` del reloj de la escucha, el sistema DEBERÁ dar, en orden de
+  inicio, los trozos que se solapan con ese intervalo, recortados a él y
+  descifrados, sin los que esperan su borrado; y SI un trozo no se puede
+  descifrar o no está en el depósito, ENTONCES DEBERÁ fallar sin dar audio
+  de otro sitio.
+  > Es la interfaz que leerá la pasada definitiva (ADR-014 E2). Un tramo
+  > que no se pudo guardar (AS-579) es un hueco: se ve en los inicios de lo
+  > devuelto.
+- **AS-577** — El sistema DEBERÁ borrar del depósito y de
+  `listening_audio_chunk` todo el audio de una atención y un ámbito:
+  - CUANDO se detenga su escucha (AS-050) —hasta que exista la
+    transcripción definitiva (ADR-014 E2), que lo borrará al quedar— o se
+    cierre porque la atención ya no admite contenido (AS-059);
+  - SI se revoca la autorización de grabar o se apaga el asistente de la
+    sede con la escucha abierta (AS-166, AS-163), ENTONCES de inmediato, sin
+    escribir antes lo que estaba juntando;
+  - CUANDO se descarte la escucha de la preparación (AS-461), también sin
+    escribir lo que estaba juntando;
+  - CUANDO se borren ahora las transcripciones (AS-520, AS-521), el de las
+    mismas atenciones que ese borrado alcanza (AS-530; D-337 §1): la
+    respuesta llega con el audio marcado, y lo que el depósito no borre en
+    ese momento lo termina el barrido.
+
+  NO DEBERÁ tocar el audio de otra atención ni el del otro ámbito. El
+  motivo de un cierre por la comprobación de la escucha sale de su código:
+  `authorization-revoked`, `assistant-off` (la sede apagada o la atención
+  fuera del alcance), `listening-stopped` (otro profesional, o empezó la
+  consulta) o `attention-closed`.
+- **AS-578** — Al arrancar y **cada hora**, con el reloj de la aplicación y
+  no `now()` de PostgreSQL, el sistema DEBERÁ borrar el audio guardado hace
+  más de **23 h** —así ninguno pasa de **24 h** antes del barrido
+  siguiente—, el de las atenciones que ya no admiten contenido, el de las
+  fichas sin la autorización de grabar vigente (AS-165) y el que espera su
+  borrado. Dos barridos NO DEBERÁN correr a la vez, y una atención cuya
+  autorización no se pueda leer NO DEBERÁ impedir borrar las demás.
+  > Recoge la escucha abandonada, la API caída y la autorización revocada
+  > con la escucha en pausa, cuando ningún canal la comprueba (a lo sumo una
+  > hora: D-337 §2). El plazo de 24 h lo decidió el autor (D-336 §7).
+- **AS-579** — SI el depósito no responde al borrar, ENTONCES el sistema
+  DEBERÁ reintentarlo y, si sigue sin responder, dejar los trozos marcados
+  en la base como pendientes —sin el audio—, no darlos en la lectura de
+  AS-576, y el barrido (AS-578) DEBERÁ volver a borrarlos. SI no responde al
+  escribir, ENTONCES la escucha DEBERÁ seguir sin pausarse ni decirlo a la
+  pantalla, y el trozo DEBERÁ quedar pendiente de borrar. Ninguna petición
+  al depósito DEBERÁ esperar más de **15 s** (**2 s** para conectar): uno
+  que acepta la conexión y no contesta no detiene los borrados de detrás.
+  > La pasada en vivo no depende del audio guardado; perderlo sólo deja a la
+  > definitiva sin ese tramo.
+- **AS-580** — Cada trozo que el depósito tomó y cada borrado DEBERÁN
+  dejar una fila en `listening_audio_event` con la atención, el ámbito, si
+  se guardó o se borró, el motivo (un código), cuántos milisegundos de
+  audio, quién —la cuenta que escuchaba, o la que **pidió** el borrado
+  aunque lo termine otro o el barrido; nadie, si lo pidió el barrido— y
+  cuándo, con el reloj de la aplicación; ninguna DEBERÁ llevar audio ni la
+  clave, y la base NO DEBERÁ admitir cambiarlas ni borrarlas. Un trozo cuyo
+  guardado falló deja sólo su `ERASED` con `store-failed`. Al arrancar con
+  el interruptor encendido, y en cada barrido hasta lograrlo, el sistema
+  DEBERÁ crear el depósito si no existe —una negativa no es «no existe»—,
+  darle una regla de ciclo de vida que borre todo objeto de más de **1
+  día** y rechazarlo si guarda versiones o bloquea objetos; hasta entonces
+  NO DEBERÁ escribir audio. SI falta la clave —32 bytes al azar en base64
+  estándar, no todos iguales—, faltan las credenciales del almacén, no se
+  nombra el depósito, el depósito es el de adjuntos o, en producción, el
+  almacén no es `https`, ENTONCES la API NO DEBERÁ arrancar, y el error NO
+  DEBERÁ incluir la clave. MIENTRAS el interruptor esté apagado y quede
+  audio en el índice, la API DEBERÁ decirlo en el log al arrancar.
+  > La regla del depósito es la red bajo el barrido: un trozo escrito cuya
+  > fila no llegó a la base se borra igual al día siguiente (S3 y MinIO lo
+  > hacen en su propio barrido: entre 24 y 48 h). Nombrar el depósito evita
+  > que dos API sobre el mismo MinIO —una rama con la base copiada— borren
+  > el audio de la otra. Con varias réplicas de la API el orden de guardar y
+  > borrar ya no está garantizado; hoy hay una (D-247 §5). Revisión del
+  > 01-11-2026 (código, clínica y seguridad).
+
 ---
 
 ## Códigos de error nuevos
@@ -6273,6 +6403,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada mientras se prepara, el modelo no se llama; revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
 | AS-573 | Unitarias con el proveedor de prueba: la autorización revocada entre la primera comprobación y la llamada, el modelo no se llama, en el borrador, la ficha, las preguntas, la preparación, los signos y el dictado (falla antes); vigente, se llama (control positivo); la cadena con el primero en 503 y la revocación antes del segundo, el segundo no se llama (control: permitida, contesta); revocada mientras el modelo redacta, el borrador se cancela sin guardar nada. Integración contra PostgreSQL con la revocación escrita en la base mientras se prepara el borrador, mientras el modelo lo redacta y mientras se prepara la ficha: nada llega al modelo después, y el borrador redactado se cancela; sin revocar, el borrador y la ficha (control). Sin proveedor real ni arnés |
 | AS-574 | Unitarias del dominio: la línea de la cita con su día de la semana y su hora en Guayaquil con un instante pasada la medianoche UTC (falla antes); las frases del Plan con control y fecha tal cual, sin cortar en «Dr.», «nov.» ni «a. m.», y no la medición, la negación, la vuelta al trabajo o a clases, la fecha pasada ni el rango de horas; sin ninguna, nada (control); con la línea del sistema, la frase del modelo con fecha cuenta en `dropped` en cualquier sección, y sin ella pasa como antes (control); la línea del Plan con un medicamento no se copia; el tope. Servicio con almacén y modelo falsos: la cita gana al Plan y se lee después del modelo. Integración contra PostgreSQL (escrita; la corre la principal): la cita elegida frente a una anulada o no presentada con y sin liberar, una reservada liberada, otro paciente, otro médico, otra sede, la de la atención, una pasada, una reservada antes de empezar la atención y un sobrecupo, cada una con su control positivo. Sin proveedor real ni arnés |
+| AS-575 a AS-580 | Unitarias del servicio de la escucha con un almacén espía (trozos de 30 s, cortes por hueco, pausa y corte; nada con el interruptor apagado; nada reenviado dos veces; lo retenido no se escribe al revocar ni al descartar), del servicio del audio con almacén y depósito falsos (borrado que falla queda pendiente y el barrido lo recoge; lectura recortada), del cifrado y de la configuración (sin clave, clave corta, depósito de adjuntos). Integración contra MinIO y PostgreSQL reales: lo del depósito no es el audio y cambiado un byte no se descifra; la regla de 1 día; cada borrado —detener, revocar, descartar, borrar ahora, barrido de 24 h con reloj inyectado— con control positivo (el objeto estaba) y negativo (lo de otra atención y del otro ámbito sigue); la bitácora no se cambia ni se borra; ninguna tabla con columna binaria |
 
 ## Preguntas abiertas
 

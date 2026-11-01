@@ -29,6 +29,7 @@ import {
   ListeningUnavailableError,
 } from '../domain/assistant.errors';
 import { MAX_FRAME_BYTES } from '../domain/listening';
+import { audioErasureOfRefusal } from '../domain/listening-audio';
 
 /** Where the browser opens the channel: no credential in it (AS-046). */
 export const LISTENING_PATH = '/api/v1/assistant/listening';
@@ -339,7 +340,7 @@ export class ListeningGateway
         return;
       }
       case 'stop': {
-        const { offsetMs } = await listening.stop(encounterId, channel);
+        const { offsetMs } = await listening.stop(encounterId, channel, grant.userId); // prettier-ignore
         send(connection.socket, { type: 'stopped', offsetMs });
         return;
       }
@@ -347,7 +348,7 @@ export class ListeningGateway
         // AS-461. Only the preparation's run is ever discarded: what the
         // consultation heard is the note's source.
         if (grant.scope !== 'PREPARATION') throw new ListeningNotOpenError();
-        const { offsetMs, discarded } = await listening.discard(encounterId, channel); // prettier-ignore
+        const { offsetMs, discarded } = await listening.discard(encounterId, channel, grant.userId); // prettier-ignore
         if (discarded) await this.access.recordDiscard(grant, connection.address); // prettier-ignore
         send(connection.socket, { type: 'stopped', offsetMs, discarded });
         return;
@@ -375,9 +376,7 @@ export class ListeningGateway
       const discardHeld = DISCARD_HELD.has(error.code);
       const { offsetMs } = await this.serviceOf(grant).close(
         grant.encounterId,
-        {
-          discardHeld,
-        },
+        { discardHeld, erasure: audioErasureOfRefusal(error.code) },
       );
       send(connection.socket, {
         type: 'stopped',
