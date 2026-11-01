@@ -5851,37 +5851,55 @@ la cantidad a dispensar la escribe siempre el médico._
   > Antes toda frase así decía «Nadie lo dijo», aunque su línea existía y
   > solo cambiaba una cifra: el médico no sabía qué revisar.
 - **AS-569** _(amplía AS-561 y AS-568; D-325 §3)_ — CUANDO la línea que
-  cita una frase del borrador diga un lado de una parte del cuerpo —la
-  palabra antes del lado, pasadas las comas y las palabras de función («la
-  rodilla, la derecha»), o la de después de «ambos», «los dos», «cada»— y
-  la frase escriba esa parte (igual o en plural) sin ningún lado en su
-  cláusula —hasta dos palabras antes y cuatro después—, ENTONCES el sistema
-  DEBERÁ proponerla en ámbar con el motivo `side-left-out` («Dolor de
-  rodilla» sobre «me duele la rodilla derecha»), que se cuenta como una
-  cosa más para AS-568 (D-328: con otra, `not-said`). Un lado dicho en una
-  cláusula negada o preguntada DEBERÁ pedirse igual (D-325 §7: en la duda,
-  ámbar). Un lado precedido de una negación o una muletilla («¿La
-  izquierda? No, la derecha») no nombra ninguna parte. La pantalla DEBERÁ
+  cita una frase del borrador diga un lado de una parte del cuerpo, el
+  sistema DEBERÁ exigir ese lado a esa parte. La parte es la palabra antes
+  del lado, pasando las comas, las palabras de función, las muletillas
+  («doctor», «bueno»), las negaciones, «sino», «pero», «sobre todo»,
+  «principalmente», «lado», «parte» y el otro lado («la rodilla, doctor, la
+  derecha», «la cabeza del lado izquierdo»); o la de después en «la parte
+  derecha de la barriga», «ambos», «los dos», «cada»; nunca más allá de una
+  pregunta o un punto. Las formas en plural y en diminutivo valen («rodillas»,
+  «rodillita»). ENTONCES:
+  - SI la frase escribe esa parte y ninguna de las veces que la escribe tiene
+    un lado cerca —hasta dos palabras antes y cuatro después, dentro de la
+    oración; «el otro ojo» cuenta—, DEBERÁ proponerla en ámbar con el motivo
+    `side-left-out` («Dolor de rodilla» sobre «me duele la rodilla
+    derecha»);
+  - SI el lado más cercano a esa parte en la frase no es uno de los dichos de
+    esa parte, DEBERÁ ir en ámbar (`side`), aunque ese lado se dijera de otra
+    («Dolor en rodilla y tobillo derechos» sobre «la rodilla izquierda y el
+    tobillo derecho») (revisión clínica G2).
+  Cada parte omitida o cambiada se cuenta como una cosa para AS-568 (D-328:
+  con otra, `not-said`). Un lado dicho en una cláusula negada o preguntada
+  DEBERÁ pedirse igual (D-325 §7: en la duda, ámbar). La pantalla DEBERÁ
   mostrar «Falta el lado que se dijo»: «Ese lado nadie lo dijo» sería falso.
   > Antes la barrera miraba lo que la frase escribe, no lo que calla: el
-  > lado perdido al resumir pasaba en verde. Límite conocido: una palabra que
-  > absorbe la parte («otalgia», «gonalgia») o un lado dicho abreviado
-  > («FID») no se ven.
+  > lado perdido al resumir pasaba en verde, y un lado dicho de otra parte
+  > tapaba uno cambiado. Límites conocidos: una palabra que absorbe la parte
+  > («otalgia», «dolor torácico» por «el pecho»), un lado dicho abreviado
+  > («FID») o en otra línea que no sea la citada ni la siguiente cortada
+  > («¿Cuál rodilla?» / «La derecha.») no se ven; una segunda mención de la
+  > parte sin lado en otra frase sale en ámbar (D-332).
 - **AS-570** _(enmienda AS-562; D-325 §4)_ — CUANDO la lectura de un
   dictado de signos (AS-457) reciba una línea que el modelo da al paciente,
   el sistema NO DEBERÁ proponer como medida ningún valor de esa línea —ni el
-  que da el modelo ni el que leen las reglas (AS-457)—, sea o no una
-  estimación, y DEBERÁ dejar su casilla vacía y marcada en duda (`unclear`
-  en la respuesta), salvo que quien mide diga ese signo en otra línea, que
-  se propone, o que la línea hable de otro momento (AS-514), que no cuenta.
-  En una conversación, lo que dice el paciente sigue fuera (AS-247).
+  que da el modelo ni el que leen las reglas, tampoco uniéndola con la línea
+  anterior («Peso.» / «Setenta kilos.»)—, sea o no una estimación, y DEBERÁ
+  dejar su casilla vacía y marcada en duda (`unclear` en la respuesta),
+  salvo que quien mide diga ese valor en su propia línea, que se propone, o
+  que la línea hable de otro momento (AS-514), que no cuenta. Las líneas del
+  paciente NO DEBERÁN confirmar lo que leen las reglas (`measuredText`). En
+  una conversación, lo que dice el paciente sigue fuera (AS-247).
   > Antes una medida que el modelo daba al paciente entraba como de quien
   > mide, y una estimación que él dejaba fuera la completaban las reglas.
 - **AS-571** _(amplía AS-561; D-325 §5)_ — SI una frase del borrador nombra
-  la levotiroxina —o la liotironina, «Eutirox», «Euthyrox», «Synthroid»— y
-  escribe una masa que su línea dice sin unidad, ENTONCES DEBERÁ proponerla
-  en ámbar (`figure`), en cualquier unidad escrita: «levotiroxina de cien»
-  no respalda «100 mcg» ni «100 mg». La regla vale para toda la frase.
+  la levotiroxina —o «tiroxina», «L-tiroxina», la liotironina, «Eutirox»,
+  «Euthyrox», «Synthroid»— y escribe en su misma cláusula (hasta una coma,
+  un «;», un punto o una «y») una masa que su línea dice sin unidad,
+  ENTONCES DEBERÁ proponerla en ámbar (`figure`), en cualquier unidad
+  escrita: «levotiroxina de cien» no respalda «100 mcg» ni «100 mg». Las
+  cifras de otra cláusula («y metformina 850 mg») se leen como antes. Qué
+  otros fármacos en microgramos y qué marcas entran: D-332.
   > Antes «100 mg» pasaba sobre «de cien», leído en la unidad habitual de
   > una dosis.
 
