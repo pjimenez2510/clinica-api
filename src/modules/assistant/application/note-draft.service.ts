@@ -165,8 +165,8 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
   private readonly inProgress = new Set<Promise<void>>();
   /** AS-087. Asked for while another was in flight: asked again after it. */
   private readonly again = new Map<string, string>();
-  /** AS-143, AS-147. The draft being written, and how to cut its call. */
-  private readonly writing = new Map<string, { encounterId: string; stop: AbortController }>(); // prettier-ignore
+  /** AS-143, AS-147. Each attempt being written, and how to cut its call. */
+  private readonly writing = new Set<{ encounterId: string; stop: AbortController }>(); // prettier-ignore
   private readonly lexicon: LexiconCache;
 
   constructor(
@@ -357,7 +357,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       new AssistantDraftCancelledError().code,
       this.clock(),
     );
-    for (const [, each] of this.writing) {
+    for (const each of this.writing) {
       if (each.encounterId === encounterId) each.stop.abort();
     }
     return cancelled.length;
@@ -525,9 +525,12 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
   private async write(draft: StoredNoteDraft): Promise<void> {
     let siteId: string | null = null;
     const stop = new AbortController();
-    this.writing.set(draft.id, { encounterId: draft.encounterId, stop });
+    // One entry per attempt: a cancelled one still finishing must not take
+    // away the entry of the one asked again since (AS-147).
+    const writing = { encounterId: draft.encounterId, stop };
+    this.writing.add(writing);
     try {
-      if (!(await this.drafts.start(draft.id, this.clock()))) return;
+      if (!(await this.drafts.start(draft.id, draft.attempts, this.clock()))) return; // prettier-ignore
       const encounter = await this.context.encounter(draft.encounterId, 'all');
       if (!encounter) throw new AssistantEncounterNotFoundError();
       siteId = encounter.siteId;
@@ -639,7 +642,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
         // AS-097. The fact of a change, never its content.
         if (proposed > 0) this.announce(encounter.siteId, draft.requestedBy);
       });
-      if (!(await this.drafts.succeed(draft.id, runId, this.clock()))) {
+      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock()))) { // prettier-ignore
         // It was failed meanwhile (a restart elsewhere): its proposals are
         // not shown, because only finished drafts are (AS-090).
         this.logger.warn({ encounter_id: encounter.id }, 'a draft finished after it was failed');
@@ -658,14 +661,14 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
     } catch (error) {
       await this.drafts
-        .fail(draft.id, codeOf(error), this.clock())
+        .fail(draft.id, draft.attempts, codeOf(error), this.clock())
         .catch(() => undefined);
       this.logger.warn(
         { encounter_id: draft.encounterId, error_code: codeOf(error) },
         'assistant note draft failed',
       );
     } finally {
-      this.writing.delete(draft.id);
+      this.writing.delete(writing);
       if (siteId !== null) this.announce(siteId, draft.requestedBy);
       const waiting = this.again.get(draft.encounterId);
       if (waiting !== undefined) {

@@ -2598,7 +2598,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   AS-143, publicar `assistant-draft` (AS-097) y responder lo que la Nota
   muestra (AS-096); sin ninguno en curso, DEBERÁ responder igual sin cambiar
   nada. Quién, dónde y la atención viva, como AS-039. Un borrador cancelado se
-  puede volver a pedir (AS-086).
+  puede volver a pedir (AS-086), y lo que aún termine del intento cancelado NO
+  DEBERÁ fallar, empezar ni terminar el intento pedido de nuevo, que se puede
+  volver a cancelar.
 
 ### 41. En la pestaña Nota (solo interfaz)
 

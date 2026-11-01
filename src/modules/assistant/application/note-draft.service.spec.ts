@@ -168,7 +168,8 @@ class World {
         finishedAt: null,
       };
       this.drafts.push(draft);
-      return Promise.resolve(draft);
+      // A copy, as the database answers: a later attempt does not change it.
+      return Promise.resolve({ ...draft });
     },
     doneIds: (e) => Promise.resolve(this.drafts.filter((d) => d.encounterId === e && d.status === 'DONE').map((d) => d.id)), // prettier-ignore
     requeue: (id, requestedBy, at, max) => {
@@ -177,23 +178,23 @@ class World {
       Object.assign(draft, { status: 'QUEUED', failureCode: null, attempts: draft.attempts + 1, requestedBy, requestedAt: at, startedAt: null, finishedAt: null }); // prettier-ignore
       return Promise.resolve({ ...draft });
     },
-    start: (id, at) => {
+    start: (id, attempt, at) => {
       if (this.startFails) return Promise.reject(this.startFails);
       const draft = this.drafts.find(
-        (d) => d.id === id && d.status === 'QUEUED',
+        (d) => d.id === id && d.attempts === attempt && d.status === 'QUEUED',
       );
       if (draft) Object.assign(draft, { status: 'RUNNING', startedAt: at });
       return Promise.resolve(Boolean(draft));
     },
-    succeed: (id, aiRunId, at) => {
-      const draft = this.drafts.find((d) => d.id === id && d.status === 'RUNNING'); // prettier-ignore
+    succeed: (id, attempt, aiRunId, at) => {
+      const draft = this.drafts.find((d) => d.id === id && d.attempts === attempt && d.status === 'RUNNING'); // prettier-ignore
       if (draft)
         Object.assign(draft, { status: 'DONE', aiRunId, finishedAt: at });
       return Promise.resolve(Boolean(draft));
     },
-    fail: (id, failureCode, at) => {
+    fail: (id, attempt, failureCode, at) => {
       // Only one in flight, as `note_draft` does: a cancelled one keeps its code.
-      const draft = this.drafts.find((d) => d.id === id && (d.status === 'QUEUED' || d.status === 'RUNNING')); // prettier-ignore
+      const draft = this.drafts.find((d) => d.id === id && d.attempts === attempt && (d.status === 'QUEUED' || d.status === 'RUNNING')); // prettier-ignore
       if (draft) Object.assign(draft, { status: 'FAILED', failureCode, finishedAt: at }); // prettier-ignore
       return Promise.resolve();
     },
@@ -550,6 +551,35 @@ describe('NoteDraftService — stopping waiting for it (AS-143, AS-147)', () => 
     await service.request(ENCOUNTER, doctor);
     await service.settled();
     expect(world.drafts[0]).toMatchObject({ status: 'DONE', attempts: 2 });
+  });
+
+  it('AS-147 asked again right after cancelling: the cancelled attempt, finishing late, leaves the new one cancellable and never fails it', async () => {
+    const world = new World();
+    const service = world.service();
+    let releaseOld!: () => void;
+    world.gate = new Promise((resolve) => (releaseOld = resolve));
+    await service.request(ENCOUNTER, doctor);
+    await vi.waitFor(() => expect(world.prompts).toHaveLength(1));
+    await service.stopWaiting(ENCOUNTER, doctor);
+    let releaseNew!: () => void;
+    world.gate = new Promise((resolve) => (releaseNew = resolve));
+    await service.request(ENCOUNTER, doctor);
+    await vi.waitFor(() => expect(world.prompts).toHaveLength(2));
+    world.events = [];
+
+    // The cancelled attempt finishes while the new one is being written:
+    // its trail ends telling the screen.
+    releaseOld();
+    await vi.waitFor(() => expect(world.events).not.toHaveLength(0));
+    expect(world.drafts[0]).toMatchObject({ status: 'RUNNING', attempts: 2, failureCode: null }); // prettier-ignore
+
+    // Cancelled again, the new one's call is cut too.
+    await service.stopWaiting(ENCOUNTER, doctor);
+    expect(world.signals[1]?.aborted).toBe(true);
+    releaseNew();
+    await service.settled();
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', attempts: 2, failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(world.suggestions).toHaveLength(0);
   });
 
   it('AS-147 with nothing in flight answers what the Nota shows and changes nothing', async () => {

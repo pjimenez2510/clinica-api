@@ -41,11 +41,16 @@ export interface NoteDraftStore {
    * flight.
    */
   requeue(id: string, requestedBy: string, at: Date, maxAttempts: number): Promise<StoredNoteDraft | null>; // prettier-ignore
+  /*
+   * The three below touch the draft only in `attempt` (its `attempts`): a
+   * cancelled attempt still finishing never moves the one asked again since
+   * (AS-147).
+   */
   /** `QUEUED` → `RUNNING`; false when it was not queued any more. */
-  start(id: string, at: Date): Promise<boolean>;
+  start(id: string, attempt: number, at: Date): Promise<boolean>;
   /** False when it was not running any more (it failed meanwhile). */
-  succeed(id: string, aiRunId: string, at: Date): Promise<boolean>;
-  fail(id: string, code: string, at: Date): Promise<void>;
+  succeed(id: string, attempt: number, aiRunId: string, at: Date): Promise<boolean>; // prettier-ignore
+  fail(id: string, attempt: number, code: string, at: Date): Promise<void>;
   /**
    * AS-143, AS-147. What the attention has queued or being written, failed
    * with `code`: answers their ids, so the calls out can be cut.

@@ -108,25 +108,25 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     return toStored(await this.prisma.noteDraft.findUniqueOrThrow({ where: { id } })); // prettier-ignore
   }
 
-  async start(id: string, at: Date) {
+  async start(id: string, attempt: number, at: Date) {
     const { count } = await this.prisma.noteDraft.updateMany({
-      where: { id, status: 'QUEUED' },
+      where: { id, attempts: attempt, status: 'QUEUED' },
       data: { status: 'RUNNING', startedAt: at },
     });
     return count === 1;
   }
 
-  async succeed(id: string, aiRunId: string, at: Date) {
+  async succeed(id: string, attempt: number, aiRunId: string, at: Date) {
     const { count } = await this.prisma.noteDraft.updateMany({
-      where: { id, status: 'RUNNING' },
+      where: { id, attempts: attempt, status: 'RUNNING' },
       data: { status: 'DONE', aiRunId, finishedAt: at },
     });
     return count === 1;
   }
 
-  async fail(id: string, code: string, at: Date) {
+  async fail(id: string, attempt: number, code: string, at: Date) {
     await this.prisma.noteDraft.updateMany({
-      where: { id, status: { in: IN_FLIGHT } },
+      where: { id, attempts: attempt, status: { in: IN_FLIGHT } },
       data: { status: 'FAILED', failureCode: code, finishedAt: at },
     });
   }
