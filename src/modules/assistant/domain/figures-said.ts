@@ -253,7 +253,7 @@ function sidedNear(tokens: readonly Token[], at: number): boolean {
     const token = tokens[here]!;
     return sideOf(token).length > 0 || bothOf(tokens, here) || EYE_WORDS.test(token.text) || /^(?:ambos|ambas)$/.test(token.text); // prettier-ignore
   };
-  const ends = (here: number) => tokens[here]?.kind === 'mark' && /^[,.;:]$/.test(tokens[here]!.text); // prettier-ignore
+  const ends = (here: number) => tokens[here]?.kind === 'mark' && /^[,.;:]$/.test(tokens[here].text); // prettier-ignore
   for (let here = at - 1, words = 0; here >= 0 && words < 2 && !ends(here); here -= 1, words += 1) if (sided(here)) return true; // prettier-ignore
   for (let here = at + 1, words = 0; here < tokens.length && words < 4 && !ends(here); here += 1, words += 1) if (sided(here)) return true; // prettier-ignore
   return false;
