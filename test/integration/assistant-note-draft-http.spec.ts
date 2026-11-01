@@ -677,7 +677,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect((await drafted()).draft).toMatchObject({ status: 'DONE' });
   });
 
-  it('AS-147 AS-090 cancelled once its sections were kept and asked again: only the sections of the attempt that finished it are shown (control: they were kept, and alone they are shown)', async () => {
+  it('AS-147 AS-090 cancelled once its sections were kept and asked again: only the attempt that finished it shows its sections and reads the chart (control: they were kept, and alone they are shown)', async () => {
     const suggestions = app.get(SuggestionService);
     const propose = suggestions.propose.bind(suggestions);
     let releaseOld!: () => void;
@@ -710,6 +710,8 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       // Control: the cancelled attempt's four sections are kept, under the same draft.
       const kept = await prisma.aiSuggestion.findMany({ where: { encounterId, kind: 'note-section' } }); // prettier-ignore
       expect(kept.filter((each) => (each.proposal as { draftId: string }).draftId === again.draft!.id)).toHaveLength(5); // prettier-ignore
+      // AS-260. Only the attempt that finished it read the chart.
+      expect(await prisma.aiRun.count({ where: { encounterId, purpose: 'chart-background' } })).toBe(1); // prettier-ignore
     } finally {
       draftAnswer = null;
     }

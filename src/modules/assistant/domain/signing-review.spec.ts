@@ -84,6 +84,19 @@ describe('reviewAtSigning (AS-144)', () => {
     expect(reviews.map((each) => each.suggestionId)).toEqual(['newer']);
   });
 
+  it("AS-144 AS-147 leaves out what an attempt cancelled after keeping its sections wrote under the draft another run finished (control: the finishing run's is reviewed)", () => {
+    const reviews = reviewAtSigning(
+      [
+        section({ id: 'cancelled', section: 'examenFisico', aiRunId: 'run-cancelled' }), // prettier-ignore
+        section({ id: 'finished' }),
+      ],
+      new Set(['run-draft-1']),
+      SIGNED,
+    );
+
+    expect(reviews.map((each) => each.suggestionId)).toEqual(['finished']);
+  });
+
   it('AS-144 a section the note keeps as something other than text is measured against nothing', () => {
     const [review] = reviewAtSigning(
       [section({ id: 'choice', section: 'tipo', text: 'Primera consulta.' })],

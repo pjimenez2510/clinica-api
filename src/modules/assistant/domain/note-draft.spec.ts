@@ -739,6 +739,18 @@ describe('shownSections (AS-090)', () => {
     expect(shown).toMatchObject({ section: { id: 'd2-enfermedadActual' }, acceptedBefore: 'Odinofagia.' }); // prettier-ignore
   });
 
+  it("AS-147 of a finished draft, only what the run that finished it wrote: an attempt cancelled after keeping its sections shows none (control: the finishing run's does)", () => {
+    const shown = shownSections(
+      [
+        stored({ draftId: 'd2', section: 'examenFisico', aiRunId: 'run-cancelled' }), // prettier-ignore
+        stored({ draftId: 'd2', section: 'motivoConsulta' }),
+      ],
+      done,
+    );
+
+    expect(ids(shown)).toEqual(['d2-motivoConsulta']);
+  });
+
   it('only finished drafts count: a failed one shows nothing', () => {
     expect(
       shownSections(

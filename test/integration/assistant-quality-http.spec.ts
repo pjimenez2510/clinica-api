@@ -268,8 +268,9 @@ describe('la calidad del asistente por HTTP (E19)', () => {
     // The scene is not trivial: every state, amber and a cost nobody reported.
     expect(expected.amber).toBe(3);
     expect(expected.withoutCost).toBe(1);
-    // Control: two proposals a later draft or reading replaced (AS-346).
-    expect(expected.superseded).toBe(2);
+    // Control: two proposals a later draft or reading replaced (AS-346), and
+    // the section a cancelled attempt kept under a finished draft (AS-147).
+    expect(expected.superseded).toBe(3);
 
     const response = await get(`/encounters/${assisted}`, doctor.token).expect(200); // prettier-ignore
     const body = response.body as {
@@ -327,11 +328,16 @@ describe('la calidad del asistente por HTTP (E19)', () => {
       (row) => row.kind === 'note-section',
     );
     expect(sectionRows.map((row) => row.section).sort()).toEqual([
+      'antecedentes',
       'enfermedadActual',
       'examenFisico',
       'motivoConsulta',
       'planTratamiento',
     ]);
+    // AS-147. What the cancelled attempt kept was never on screen: replaced,
+    // not «sin tocar», though its draft finished (with another run).
+    const cancelled = sectionRows.find((row) => row.section === 'antecedentes')!; // prettier-ignore
+    expect([cancelled.proposals, cancelled.untouched, cancelled.superseded]).toEqual([0, 0, 1]); // prettier-ignore
     // AS-347. A prescription line with an empty `unsaid` is not amber (control).
     const lines = body.proposals.find(
       (row) => row.kind === 'prescription-item',
