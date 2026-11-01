@@ -71,7 +71,7 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
     });
   });
 
-  it.each([404, 400, 401, 413, 422])(
+  it.each([404, 400, 413, 422])(
     'AS-586 a %i is a refusal: asked again it would answer the same',
     async (status) => {
       await expect(
@@ -80,7 +80,7 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
     },
   );
 
-  it.each([429, 500, 502, 503])(
+  it.each([401, 403, 429, 500, 502, 503])(
     'AS-586 a %i may answer later',
     async (status) => {
       await expect(
@@ -92,6 +92,10 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
   it.each([
     ['no words', { ...ANSWER, words: undefined }],
     ['a word without text', { ...ANSWER, words: [{ startMs: 1, endMs: 2 }] }],
+    [
+      'a blank word',
+      { ...ANSWER, words: [{ text: '  ', startMs: 1, endMs: 2 }] },
+    ],
     ['not JSON', 'oops'],
   ])(
     'AS-586 an answer with %s is out of contract: a refusal',

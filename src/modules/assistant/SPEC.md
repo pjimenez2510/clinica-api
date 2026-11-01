@@ -6248,6 +6248,10 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   > Lo que se manda es exactamente lo que respondió la llamada anterior
   > (`planes/feat-pasada-definitiva-palabras.md`, «Para E4»): el contexto y
   > las últimas palabras salen de las palabras guardadas, no de otra copia.
+  > Sin ninguna palabra aún —todo fue silencio— se pide desde lo confirmado,
+  > y las últimas palabras sólo van cuando el audio empieza antes de lo
+  > confirmado: `clinica-ai` rechaza lo primero sin ellas (422) y, sin solape,
+  > tomaría una primera palabra nueva por repetida (revisión del 01-11-2026).
 - **AS-583** — CUANDO se detenga la escucha (AS-050), el sistema DEBERÁ
   escribir el trozo en curso en vez de soltarlo, marcar el avance como
   pendiente de cierre y pedir una última pasada con `final` hasta donde se
@@ -6270,10 +6274,12 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   escucha detenida cuyo cierre no llegó a marcarse. Un reinicio en cualquier
   momento NO DEBERÁ duplicar ni perder palabras.
 - **AS-586** — SI `clinica-ai` no responde, tarda más de **120 s**, o
-  responde 429 o 5xx, ENTONCES la escucha en vivo DEBERÁ seguir igual, el
+  responde 401, 403, 429 o 5xx —un secreto cambiado es un fallo de la
+  instalación, no del audio—, ENTONCES la escucha en vivo DEBERÁ seguir igual, el
   avance NO DEBERÁ moverse, y se volverá a pedir con el trozo siguiente o,
-  pendiente de cierre, como dice AS-585, con el audio guardado hasta el
-  barrido (AS-578). SI responde otra negativa (404 con la pasada apagada
+  pendiente de cierre, como dice AS-585 —una escucha tras otra—, con el
+  audio guardado hasta el barrido (AS-578); y un tramo que no es el último y
+  no confirma nada se vuelve a pedir entero, con `final`. SI responde otra negativa (404 con la pasada apagada
   allí, 4xx), ENTONCES lo pedido DEBERÁ darse por perdido: el avance salta
   al final de lo pedido con el motivo `final-pass-refused`, y en el cierre
   el audio se borra. Ningún registro DEBERÁ llevar audio ni texto (AS-058).
@@ -6286,7 +6292,8 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   admite contenido (AS-059) y que la autorización de grabar sigue vigente
   (AS-165); SI no, ENTONCES NO DEBERÁ pedir nada más, el avance DEBERÁ
   terminar con `attention-closed` o `authorization-revoked` y su audio
-  borrarse. CUANDO la escucha se cierre por revocar, apagar la sede o cerrar
+  borrarse; y lo mismo DEBERÁ comprobar con la respuesta, antes de guardarla.
+  CUANDO la escucha se cierre por revocar, apagar la sede o cerrar
   la atención (AS-166, AS-163, AS-059), la petición en curso DEBERÁ
   cortarse y el avance terminar con ese motivo.
   > Un motivo, una vez puesto, no se quita: la definitiva de esa escucha

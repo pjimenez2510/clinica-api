@@ -57,6 +57,8 @@ const double = {
   url: '',
   asked: [] as Asked[],
   down: false,
+  /** Nothing is said before this instant of the clock. */
+  silentUntil: 0,
 };
 
 beforeAll(async () => {
@@ -75,17 +77,30 @@ beforeAll(async () => {
       const ask = JSON.parse(body) as Omit<Asked, 'audioMs'> & { audio: string }; // prettier-ignore
       const audioMs = Buffer.from(ask.audio, 'base64').length / 32;
       double.asked.push({ ...ask, audioMs });
+      // CAI-036: its 422s, before hearing anything.
+      if (
+        ask.audioStartMs > ask.confirmedUntilMs ||
+        (ask.audioStartMs < ask.confirmedUntilMs && ask.lastWords.length === 0)
+      ) {
+        response.writeHead(422).end();
+        return;
+      }
       const end = ask.audioStartMs + audioMs;
       const upTo = ask.final ? end : Math.max(ask.confirmedUntilMs, end - 1_500); // prettier-ignore
       const words: TimedWord[] = [];
       for (
-        let s = Math.ceil(ask.confirmedUntilMs / 1_000) * 1_000;
+        let s = Math.max(
+          double.silentUntil,
+          Math.ceil(ask.confirmedUntilMs / 1_000) * 1_000,
+        );
         s + 500 < upTo;
         s += 1_000
       ) {
+        // prettier-ignore
         words.push({ text: `w${s}`, startMs: s, endMs: s + 500 });
       }
-      const confirmed = words.at(-1)?.endMs ?? ask.confirmedUntilMs;
+      // A stretch with nothing said still moves what is confirmed (CAI-037).
+      const confirmed = words.at(-1)?.endMs ?? upTo;
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(
         JSON.stringify({
@@ -254,6 +269,25 @@ describe('the final pass driven by the API (ADR-014 E4a)', () => {
     ).toBe(8);
     // Control: the other attention's audio is still there, and its words.
     expect(await objectThere(bucket, `CONSULTATION/${other.encounterId}/0`)).toBe(true); // prettier-ignore
+  });
+
+  it('AS-582: a listening that starts in silence loses nothing said after it', async () => {
+    const { bucket, key } = aBucket();
+    const api = await aProcess(bucket, key);
+    const attention = await anAttention(api.prisma);
+    double.silentUntil = 20_000;
+    try {
+      await listen(api, attention.encounterId, attention.userId, 0, 40_000);
+      api.listening.close(attention.encounterId, 40_000, attention.userId);
+      await api.finalPass.drain();
+    } finally {
+      double.silentUntil = 0;
+    }
+
+    expect(await wordsOf(api.prisma, attention.encounterId)).toEqual(everySecond(40_000).slice(20)); // prettier-ignore
+    expect(
+      (await api.prisma.listeningFinalPass.findFirst({ where: { encounterId: attention.encounterId } }))?.missingReason, // prettier-ignore
+    ).toBeNull();
   });
 
   it('AS-585 AS-584: the API restarted halfway, and a write lost after clinica-ai answered: nothing twice, nothing lost', async () => {

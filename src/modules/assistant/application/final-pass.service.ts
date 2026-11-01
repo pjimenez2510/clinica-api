@@ -66,6 +66,8 @@ export class FinalPassService {
   /** Listenings ended while work of theirs waited: that work is dropped. */
   private readonly cut = new Set<string>();
   private retrying: Promise<void> | null = null;
+  /** The process is going down: no request starts any more. */
+  private stopping = false;
 
   constructor(
     @Inject(FINAL_PASS_RECOGNIZER)
@@ -86,7 +88,11 @@ export class FinalPassService {
       close: (encounterId, untilMs, actorId) => {
         this.quietly(this.close({ encounterId, scope }, untilMs, actorId), encounterId); // prettier-ignore
       },
-      end: (encounterId, ending) => this.end({ encounterId, scope }, ending),
+      // Never throws to the listening: a discard still forgets its lines.
+      end: (encounterId, ending) =>
+        this.end({ encounterId, scope }, ending).catch(() => {
+          this.warn({ encounterId, scope }, 'final-pass-end', 'the end of the final pass could not be written; it is asked again'); // prettier-ignore
+        }),
     };
   }
 
@@ -111,6 +117,7 @@ export class FinalPassService {
 
   /** The process is going down: requests in course are cut, nothing is kept of them. */
   async shutdown(): Promise<void> {
+    this.stopping = true;
     for (const request of this.requests.values()) request.abort();
     await this.drain();
   }
@@ -162,13 +169,18 @@ export class FinalPassService {
     });
   }
 
+  /**
+   * One after another: clinica-ai hears one request at a time (CAI-008), and
+   * a crowd of them would time out behind each other and starve the live
+   * listenings.
+   */
   private async retryOnce(): Promise<void> {
-    const owed = await this.store.owed();
-    await Promise.allSettled(
-      owed.map(({ untilMs, ...listening }) =>
-        this.close(listening, untilMs, null),
-      ),
-    );
+    for (const { untilMs, ...listening } of await this.store.owed()) {
+      if (this.stopping) return;
+      await this.close(listening, untilMs, null).catch(() => {
+        this.warn(listening, 'final-pass-retry', 'a closing pass could not be asked again'); // prettier-ignore
+      });
+    }
   }
 
   /**
@@ -181,8 +193,9 @@ export class FinalPassService {
     actorId: string | null,
   ): Promise<void> {
     const lane = laneOf(listening);
+    let wholeSlice = false;
     for (let turn = 0; turn < MAX_REQUESTS_PER_TURN; turn++) {
-      if (this.cut.has(lane)) return;
+      if (this.cut.has(lane) || this.stopping) return;
       const progress = await this.store.progress(listening);
       if (!progress || progress.phase === 'DONE') return;
       const closing = progress.phase === 'CLOSING';
@@ -192,8 +205,24 @@ export class FinalPassService {
       }
       if (!(await this.mayHear(listening, progress))) return;
 
-      const step = await this.request(listening, progress);
+      const step = await this.request(listening, progress, wholeSlice);
       if (step === null) return;
+      // AS-584, AS-587. Revoked or closed while it was heard: a stopped
+      // listening is told by nobody, so it is asked again here.
+      if (!(await this.mayHear(listening, progress))) return;
+      // A slice that is not the last and confirmed nothing —what was said
+      // fell in its held end—: asked again whole, or it would be asked the
+      // same for ever.
+      if (
+        !step.jumped &&
+        step.reached < progress.heardUntilMs &&
+        step.next.confirmedUntilMs === progress.confirmedUntilMs &&
+        step.next.resumeFromMs === progress.resumeFromMs
+      ) {
+        wholeSlice = true;
+        continue;
+      }
+      wholeSlice = false;
       const kept = await this.store.confirm(
         listening,
         progress,
@@ -257,13 +286,18 @@ export class FinalPassService {
   private async request(
     listening: ListeningRef,
     progress: FinalPassProgress,
+    wholeSlice: boolean,
   ): Promise<{
     words: TimedWord[];
     next: FinalPassStep;
     reached: number;
     jumped: boolean;
   } | null> {
-    const fromMs = progress.resumeFromMs;
+    const kept = await this.store.lastWords(listening, CONTEXT_WORDS);
+    // CAI-036 refuses audio before what is confirmed without the words it
+    // ends in: with none kept yet —it was all silence—, it starts there.
+    const fromMs =
+      kept.length === 0 ? progress.confirmedUntilMs : progress.resumeFromMs;
     const untilMs = Math.min(progress.heardUntilMs, fromMs + MAX_REQUEST_MS);
     const last = untilMs === progress.heardUntilMs;
     const closing = progress.phase === 'CLOSING';
@@ -274,7 +308,7 @@ export class FinalPassService {
       untilMs,
     );
     const run = continuousAudio(frames, fromMs, untilMs);
-    const final = (closing && last) || run.gap !== null;
+    const final = (closing && last) || run.gap !== null || wholeSlice;
     // Where the progress goes once all of the run is confirmed: past the
     // hole, when there is one (AS-587).
     const beyond = run.gap?.toMs ?? run.toMs;
@@ -293,7 +327,7 @@ export class FinalPassService {
       return { words: [], next: whole(hole), reached: untilMs, jumped: run.gap !== null }; // prettier-ignore
     }
 
-    const kept = await this.store.lastWords(listening, CONTEXT_WORDS);
+    if (this.stopping) return null;
     const request = new AbortController();
     const lane = laneOf(listening);
     this.requests.set(lane, request);
@@ -305,7 +339,10 @@ export class FinalPassService {
           audioStartMs: fromMs,
           confirmedUntilMs: progress.confirmedUntilMs,
           context: contextOf(kept),
-          lastWords: lastWordsOf(kept),
+          // CAI-038 anchors what is heard again on them: without an overlap
+          // they would only take a new first word for a repeat.
+          lastWords:
+            fromMs < progress.confirmedUntilMs ? lastWordsOf(kept) : [],
           final,
         },
         request.signal,

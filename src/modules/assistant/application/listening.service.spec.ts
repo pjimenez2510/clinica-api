@@ -1467,3 +1467,28 @@ describe('ListeningService and the final pass (ADR-014 E4a)', () => {
     expect(erased).toEqual([{ reason: 'listening-stopped', actorId: USER }]);
   });
 });
+
+describe('ListeningService and the final pass, after the review', () => {
+  it('AS-166 AS-587: a revocation cuts the recogniser without waiting for the final pass to end', async () => {
+    const { audio } = audioSpy();
+    let release!: () => void;
+    const finalPass: ListeningFinalPass = {
+      heard: () => undefined,
+      close: () => undefined,
+      end: () => new Promise<void>((resolve) => (release = resolve)),
+    };
+    const { service, recognizer } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+    const recognition = recognizer.current;
+
+    const closing = service.close(ENCOUNTER, {
+      discardHeld: true,
+      erasure: 'authorization-revoked',
+    });
+    await vi.waitFor(() => expect(recognition.closed).toBe(true));
+    release();
+    await closing;
+  });
+});

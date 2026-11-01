@@ -8,7 +8,11 @@ import type {
 
 /** CAI-036. What `clinica-ai` answers (`contracts/openapi.json`, `FinalPassAnswer`). */
 const timedWord = z.object({
-  text: z.string().min(1).max(200),
+  // `transcript_word_has_text`: a blank word would fail its slice for ever.
+  text: z
+    .string()
+    .max(200)
+    .refine((text) => text.trim().length > 0),
   startMs: z.number().int().nonnegative(),
   endMs: z.number().int().nonnegative(),
 });
@@ -18,8 +22,12 @@ const answerSchema = z.object({
   resumeFromMs: z.number().int().nonnegative(),
 });
 
-/** AS-586. What it answers when it may answer otherwise later. */
-const LATER = new Set([408, 429]);
+/**
+ * AS-586. What it answers when it may answer otherwise later: too busy, or
+ * the secret of either side being changed — a fault of the installation,
+ * not of the audio.
+ */
+const LATER = new Set([401, 403, 408, 429]);
 
 /**
  * AS-582, AS-586 (ADR-014 E4a). `clinica-ai`'s final pass on this machine

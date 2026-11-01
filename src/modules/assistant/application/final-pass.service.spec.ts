@@ -171,29 +171,42 @@ function pcm(ms: number): Buffer {
  * the end (all of it at the close), one word per second, and asks the next
  * request from 3 s before it.
  */
-function clinicaAi(): FinalPassRecognizer & { asks: FinalPassAsk[] } {
+function clinicaAi(
+  silentUntil = 0,
+): FinalPassRecognizer & { asks: FinalPassAsk[] } {
   const asks: FinalPassAsk[] = [];
   return {
     asks,
     hear: vi.fn((ask: FinalPassAsk) => {
       asks.push(ask);
-      return Promise.resolve(confirming(ask));
+      return Promise.resolve(confirming(ask, silentUntil));
     }),
   };
 }
 
-function confirming(ask: FinalPassAsk): FinalPassOutcome {
+function confirming(ask: FinalPassAsk, silentUntil = 0): FinalPassOutcome {
+  // CAI-036: its 422s.
+  if (
+    ask.audioStartMs > ask.confirmedUntilMs ||
+    (ask.audioStartMs < ask.confirmedUntilMs && ask.lastWords.length === 0)
+  ) {
+    return { kind: 'refused' };
+  }
   const end = ask.audioStartMs + ask.audio.length / BYTES_PER_MS;
   const upTo = ask.final ? end : Math.max(ask.confirmedUntilMs, end - 1_500);
   const words: TimedWord[] = [];
   for (
-    let s = Math.ceil(ask.confirmedUntilMs / 1_000) * 1_000;
+    let s = Math.max(
+      silentUntil,
+      Math.ceil(ask.confirmedUntilMs / 1_000) * 1_000,
+    );
     s + 500 < upTo;
     s += 1_000
   ) {
     words.push({ text: `w${s}`, startMs: s, endMs: s + 500 });
   }
-  const confirmed = words.at(-1)?.endMs ?? ask.confirmedUntilMs;
+  // A stretch with nothing said still moves what is confirmed (CAI-037).
+  const confirmed = words.at(-1)?.endMs ?? upTo;
   return {
     kind: 'heard',
     answer: {
@@ -617,5 +630,138 @@ describe('AS-584 AS-585 AS-588 what is kept, and once', () => {
       { missing: null, untilMs: 6_000, forgetFromMs: 1_000 },
     ]);
     expect((await store.progress(REF))?.missing).toBeNull();
+  });
+});
+
+describe('after the review (AS-582, AS-584, AS-586, AS-587)', () => {
+  it('AS-582: a listening that starts in silence asks from what is confirmed, and nothing said after it is lost', async () => {
+    const recognizer = clinicaAi(30_000);
+    const { finalPass, listening, store } = service({ recognizer });
+
+    for (let at = 5_000; at <= 45_000; at += 5_000) {
+      listening.heard(ENCOUNTER, at);
+      await settle(finalPass);
+    }
+    listening.close(ENCOUNTER, 45_000, DOCTOR);
+    await settle(finalPass);
+
+    expect((await store.progress(REF))?.missing).toBeNull();
+    expect(store.words.map((w) => w.text)).toEqual(
+      Array.from({ length: 15 }, (_, i) => `w${30_000 + i * 1_000}`),
+    );
+    // Before the first word, no request starts before what is confirmed.
+    for (const ask of recognizer.asks.filter((a) => a.lastWords.length === 0)) {
+      expect(ask.audioStartMs).toBe(ask.confirmedUntilMs);
+    }
+  });
+
+  it('AS-582: without an overlap, the last words do not go back: a new first word is not taken for a repeat', async () => {
+    const recognizer = clinicaAi();
+    const { finalPass, store } = service({ recognizer });
+    store.words = [{ text: 'bien', startMs: 6_000, endMs: 6_500 }];
+    store.progresses.set('CONSULTATION/e1', {
+      ...REF,
+      phase: 'DONE',
+      confirmedUntilMs: 7_000,
+      resumeFromMs: 7_000,
+      heardUntilMs: 7_000,
+      missing: null,
+    });
+
+    finalPass.of('CONSULTATION').heard(ENCOUNTER, 12_000);
+    await settle(finalPass);
+
+    expect(recognizer.asks[0]).toMatchObject({
+      audioStartMs: 7_000,
+      confirmedUntilMs: 7_000,
+      context: 'bien',
+      lastWords: [],
+    });
+  });
+
+  it('AS-584 AS-587: revoked while a stopped listening is heard, its answer keeps nothing and the audio goes', async () => {
+    const { recognizer, waiting } = held();
+    let standing = true;
+    const authorization: RecordingAuthorization = {
+      isAuthorized: vi.fn(() => Promise.resolve(standing)),
+      grant: vi.fn(),
+    };
+    const { finalPass, listening, store, audio } = service({ recognizer, authorization }); // prettier-ignore
+
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    standing = false;
+    waiting[0]!.answer(confirming(waiting[0]!.ask));
+    await settle(finalPass);
+
+    expect(store.words).toEqual([]);
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE', missing: 'authorization-revoked' }); // prettier-ignore
+    expect(audio.log).toEqual(['erase authorization-revoked']);
+  });
+
+  it('AS-586: a slice that is not the last and confirms nothing is asked again whole, never the same for ever', async () => {
+    const asks: FinalPassAsk[] = [];
+    const recognizer: FinalPassRecognizer = {
+      hear: (ask) => {
+        asks.push(ask);
+        // What was said fell in the held end: nothing confirmed unless final.
+        return Promise.resolve(
+          ask.final
+            ? confirming(ask)
+            : { kind: 'heard', answer: { words: [], confirmedUntilMs: ask.confirmedUntilMs, resumeFromMs: ask.audioStartMs } }, // prettier-ignore
+        );
+      },
+    };
+    const { finalPass, listening, store } = service({ recognizer });
+
+    listening.close(ENCOUNTER, 200_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(asks.length).toBeLessThan(6);
+    expect(asks[1]).toMatchObject({ audioStartMs: 0, final: true });
+    expect((await store.progress(REF))?.phase).toBe('DONE');
+  });
+
+  it('AS-585: what is owed is asked one listening after another', async () => {
+    const { recognizer, waiting } = held();
+    const { finalPass, store } = service({ recognizer });
+    store.owedRows = [
+      { ...REF, untilMs: 5_000 },
+      { encounterId: 'e2', scope: 'CONSULTATION', untilMs: 5_000 },
+    ];
+
+    const retried = finalPass.retryOwed();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(waiting).toHaveLength(1);
+    waiting[0]!.answer(confirming(waiting[0]!.ask));
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]!.answer(confirming(waiting[1]!.ask));
+    await retried;
+  });
+
+  it('AS-585: going down, no request starts any more', async () => {
+    const recognizer = clinicaAi();
+    const { finalPass, listening } = service({ recognizer });
+
+    await finalPass.shutdown();
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(recognizer.asks).toEqual([]);
+  });
+
+  it('AS-588: ending never throws to the listening, though its store fails', async () => {
+    const store = new FakeStore();
+    store.end = () => Promise.reject(new Error('database down'));
+    const { listening } = service({ store });
+
+    await expect(
+      listening.end(ENCOUNTER, {
+        missing: null,
+        untilMs: 1_000,
+        forgetFromMs: 0,
+      }),
+    ).resolves.toBeUndefined();
   });
 });
