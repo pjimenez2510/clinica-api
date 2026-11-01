@@ -489,6 +489,32 @@ describe('readDraft — every figure of a phrase said in its line (AS-561)', () 
   });
 });
 
+describe('readDraft — a side said that the phrase leaves out (AS-569)', () => {
+  const knee = [{ startMs: 0, endMs: 4_000, text: 'Me duele la rodilla derecha desde hace tres días.' }]; // prettier-ignore
+  const read = (text: string) =>
+    readDraft({
+      sections: [{ section: 'enfermedadActual', segments: [{ text, source: 'L1' }] }], // prettier-ignore
+      markers: conversationOf(knee).markers,
+      template: [{ key: 'enfermedadActual', title: 'Enfermedad actual' }],
+      restore: same,
+      said: knee[0]!.text,
+    })[0]!;
+
+  it('AS-569 «Dolor de rodilla» over «la rodilla derecha» is amber, «side-left-out», and stays out of the text', () => {
+    const section = read('Dolor de rodilla desde hace 3 días.');
+    expect(section.phrases[0]).toMatchObject({ unsaid: true, doubt: 'side-left-out', fromMs: null }); // prettier-ignore
+    expect(section.text).toBe('');
+  });
+
+  it('AS-569 control: the same phrase with its side is believed', () => {
+    expect(read('Dolor de rodilla derecha desde hace 3 días.').phrases[0]).toMatchObject({ unsaid: false, doubt: null, fromMs: 0 }); // prettier-ignore
+  });
+
+  it('AS-569 with another thing unsaid it is «not-said» (D-328)', () => {
+    expect(read('Dolor de rodilla desde hace 5 días.').phrases[0]).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
+  });
+});
+
 describe('readDraft — a phrase said over several lines (AS-561, revisión)', () => {
   const said = [
     {

@@ -164,8 +164,11 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-/** AS-568. What a phrase writes that its line does not say: why it is amber. */
-export type UnsaidKind = 'figure' | 'side' | 'period';
+/**
+ * AS-568. What a phrase writes that its line does not say: why it is amber.
+ * AS-569: or a side its line says that the phrase leaves out.
+ */
+export type UnsaidKind = 'figure' | 'side' | 'period' | 'side-left-out';
 
 /**
  * AS-561. The figures and sides of a phrase that its line —and the next, if
@@ -194,7 +197,132 @@ export function unsaidKinds(phrase: string, said: string): UnsaidKind[] {
     ...figures.map(() => 'figure' as const),
     ...unsaid.side.map(() => 'side' as const),
     ...unsaid.period.map(() => 'period' as const),
+    ...sidesLeftOut(phrase, said).map(() => 'side-left-out' as const),
   ];
+}
+
+/**
+ * AS-569 (D-325 §3). The parts of the body a phrase writes without the side
+ * its line says them with: «Dolor de rodilla» over «me duele la rodilla
+ * derecha». The part is the word before a side said, past what names no
+ * part —commas, function words, fillers, denials, «sino», «sobre todo»,
+ * «lado», the other side: «la rodilla, doctor, la derecha», «la cabeza del
+ * lado izquierdo»—, or the one after «la parte derecha de», «ambos», «los
+ * dos», «cada»; never across a question or a full stop. Every side said asks
+ * for it, in a denied clause too (towards amber, D-325 §7). The part is left
+ * out only when no time the phrase writes it has a side near —two words
+ * before, four after, within the sentence—; «el otro ojo» has one. Known
+ * limit: a word that takes the part in («otalgia», «dolor torácico» for
+ * «el pecho»), a side said abbreviated («FID») or in another line.
+ */
+export function sidesLeftOut(phrase: string, said: string): string[] {
+  return partSides(phrase, said).leftOut;
+}
+
+/**
+ * AS-569 (revisión clínica G2). Each part the line says with a side, and
+ * what the phrase writes of it: left out, or written with a side not said of
+ * that part —«Dolor en rodilla y tobillo derechos» over «la rodilla
+ * izquierda y el tobillo derecho»—.
+ */
+function partSides(
+  phrase: string,
+  said: string,
+): { leftOut: string[]; swapped: string[] } {
+  const parts = new Map<string, Set<string>>();
+  for (const { part, side } of partsWithASide(tokensOf(said))) {
+    const key = [...parts.keys()].find((each) => sameWord(each, part)) ?? part;
+    parts.set(key, (parts.get(key) ?? new Set()).add(side));
+  }
+  const written = tokensOf(withoutAnyDates(phrase));
+  const leftOut: string[] = [];
+  const swapped: string[] = [];
+  for (const [part, sides] of parts) {
+    const times = written.flatMap((token, at) => token.kind === 'word' && sameWord(part, token.text) ? [at] : []); // prettier-ignore
+    const near = times.map((at) => sideNear(written, at));
+    if (times.length > 0 && near.every((each) => each === null)) leftOut.push(written[times[0]!]!.text); // prettier-ignore
+    for (const each of near) if (each && each.sides.length > 0 && !each.sides.some((side) => sides.has(side))) swapped.push(each.raw); // prettier-ignore
+  }
+  return { leftOut, swapped };
+}
+
+/** «rodilla», «rodillas», «rodillita»; «inferior», «inferiores»; «pie», «pies». */
+function sameWord(a: string, b: string): boolean {
+  const stem = (word: string) => word.replace(/(?:es|s)$/, '').replace(/c?it[oa]$/, '').replace(/[aeo]$/, ''); // prettier-ignore
+  return stem(a).length >= 2 && stem(a) === stem(b);
+}
+
+/** The word an eye is written as, folded: «OD», «OI», «OS», «AO», «OU». */
+const EYE_WORDS = /^(?:od|oi|os|ao|ou)$/;
+/** «la parte derecha», «del lado izquierdo»: where a side is, no part. */
+const SIDE_NOUN = /^(?:lado|parte|costado|zona|mitad|area|region)$/;
+/** «sobre todo la derecha», «más que nada la derecha»: says no part either. */
+const STRESSING = /^(?:sobre|todo|sobretodo|principalmente|especialmente|predominio|mas|nada|solo|solamente|que)$/; // prettier-ignore
+
+/** AS-569. The parts of the body the sides said name, each with its side. */
+function partsWithASide(
+  tokens: readonly Token[],
+): { part: string; side: string }[] {
+  return tokens.flatMap((token, at) => {
+    if (bothOf(tokens, at)) return [{ part: wordAt(tokens, at + 1)!, side: 'both' }]; // prettier-ignore
+    const part = sideOf(token).length > 0 ? partOfSide(tokens, at) : null;
+    return part === null ? [] : sideOf(token).map((side) => ({ part, side }));
+  });
+}
+
+/** The part a side at `at` names (see `sidesLeftOut`), or null. */
+function partOfSide(tokens: readonly Token[], at: number): string | null {
+  for (let back = at - 1; back >= 0 && at - back <= 12; back -= 1) {
+    const before = tokens[back]!;
+    if (before.text === ',') continue;
+    if (before.kind !== 'word') return null;
+    if (SIDE_NOUN.test(before.text) && back === at - 1) {
+      // «la parte derecha de la barriga»: the part follows.
+      const after = partAfter(tokens, at);
+      if (after !== null) return after;
+    }
+    if (FUNCTION_WORDS.has(before.text) || DOUBTING.test(before.text) || FILLERS.test(before.text) || CLAUSE_WORDS.has(before.text) || STRESSING.test(before.text) || SIDE_NOUN.test(before.text) || sideOf(before).length > 0) continue; // prettier-ignore
+    return cardinalAt(tokens, back) !== null ? null : before.text;
+  }
+  return null;
+}
+
+/** «derecha de la barriga»: the word after «de», past the articles. */
+function partAfter(tokens: readonly Token[], at: number): string | null {
+  if (!/^(?:de|del)$/.test(wordAt(tokens, at + 1) ?? '')) return null;
+  for (let here = at + 2; here <= at + 4; here += 1) {
+    const word = wordAt(tokens, here);
+    if (word === null) return null;
+    if (!FUNCTION_WORDS.has(word)) return word;
+  }
+  return null;
+}
+
+/**
+ * AS-569. The side a part written has near it, within its sentence: the
+ * nearest after —«rodilla y tobillo derechos»—, else before —«ambas
+ * rodillas»—; `sides` empty when it is «el otro» or an eye, judged apart.
+ */
+function sideNear(
+  tokens: readonly Token[],
+  at: number,
+): { raw: string; sides: string[] } | null {
+  const sideAt = (here: number) => {
+    const token = tokens[here]!;
+    if (bothOf(tokens, here) || /^(?:ambos|ambas)$/.test(token.text)) return { raw: token.text, sides: ['both'] }; // prettier-ignore
+    if (sideOf(token).length > 0) return { raw: token.text, sides: sideOf(token) }; // prettier-ignore
+    return EYE_WORDS.test(token.text) || /^(?:otro|otra|otros|otras)$/.test(token.text) ? { raw: token.text, sides: [] } : null; // prettier-ignore
+  };
+  const ends = (here: number) => tokens[here]?.kind === 'mark' && /^[.;:?¿!¡]$/.test(tokens[here].text); // prettier-ignore
+  const words = (from: number, step: 1 | -1, most: number) => {
+    for (let here = from + step, count = 0; here >= 0 && here < tokens.length && count < most && !ends(here); here += step) {
+      const found = sideAt(here);
+      if (found) return found;
+      if (tokens[here]!.kind === 'word') count += 1;
+    } // prettier-ignore
+    return null;
+  };
+  return words(at, 1, 4) ?? words(at, -1, 2);
 }
 
 function unsaidOf(
@@ -208,7 +336,7 @@ function unsaidOf(
   const saidFigures = figuresOf(heard, false);
   const figures = figuresOf(written, true)
     .filter(
-      (figure) => !saidFigures.some((other) => same(figure, other, weighed)),
+      (figure) => !saidFigures.some((other) => same(figure, other, weighed, inMicrograms(written, figure.from))),
     ); // prettier-ignore
   const sides = sidesSaid(heard);
   const unsaidSides = written
@@ -226,15 +354,44 @@ function unsaidOf(
     ([side, pattern]) =>
     [...phrase.matchAll(pattern)].filter(() => !sides.has(side)).map(([eye]) => eye.replace(/\.$/, '')), // prettier-ignore
   );
-  return { figure: figures, side: [...unsaidSides, ...unsaidEyes], period: unsaidPeriods }; // prettier-ignore
+  // AS-569 (revisión clínica G2). A side said, but of another part.
+  const swapped = partSides(phrase, said).swapped.filter((raw) => !unsaidSides.includes(raw)); // prettier-ignore
+  return { figure: figures, side: [...unsaidSides, ...unsaidEyes, ...swapped], period: unsaidPeriods }; // prettier-ignore
+}
+
+/**
+ * AS-571 (D-325 §5). What is dosed in micrograms, folded: its dose written in
+ * a mass is said only with its unit —«levotiroxina de cien» backs neither
+ * «100 mcg» nor «100 mg»—. «L-tiroxina» is read «l», «tiroxina».
+ */
+const IN_MICROGRAMS = /^(?:levotiroxina|tiroxina|liotironina|eutirox|euthyrox|synthroid)$/; // prettier-ignore
+
+/**
+ * AS-571 (revisión M1). A figure of the clause that names a medicine dosed in
+ * micrograms —back to a comma, a «;», a «.» or an «y»—: «metformina 850 mg»
+ * after «Levotiroxina 100 mcg y» is read as before.
+ */
+function inMicrograms(tokens: readonly Token[], at: number): boolean {
+  for (let back = at - 1; back >= 0; back -= 1) {
+    const token = tokens[back]!;
+    if (/^[,;.]$/.test(token.text) || /^(?:y|e)$/.test(token.text)) return false; // prettier-ignore
+    if (IN_MICROGRAMS.test(token.text)) return true;
+  }
+  return false;
 }
 
 /** Whether what the phrase writes is what was said (see the head of the file). */
-function same(written: Figure, said: Figure, weighed: boolean): boolean {
+function same(
+  written: Figure,
+  said: Figure,
+  weighed: boolean,
+  micrograms: boolean,
+): boolean {
   const [a, b] = [written.unit, said.unit];
   const equal = close(written.value, said.value);
   // An hour backs only an hour.
   if (a === CLOCK || b === CLOCK) return a === b && equal;
+  if (b === null && micrograms && a?.magnitude === 'mass') return false;
   if (b === null) return a === null || a === PIECES ? equal : bareSaid(a, written.value, said.value, weighed); // prettier-ignore
   if (a === null) return equal;
   if (a === PIECES || b === PIECES) {

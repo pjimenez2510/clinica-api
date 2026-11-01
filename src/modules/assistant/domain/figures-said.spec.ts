@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { figuresNotSaid } from './figures-said';
+import { figuresNotSaid, sidesLeftOut, unsaidKinds } from './figures-said';
 
 /** The line of the study (`ia-lo-que-se-envia.md` §14, obs. 10). */
 const L8 =
@@ -362,5 +362,112 @@ describe('AS-561 every figure of a phrase is said in its line', () => {
     expect(figuresNotSaid('Atorvastatina 20 mg todas las noches.', 'Atorvastatina veinte, una a la semana.')).toEqual(['todas las noches']); // prettier-ignore
     // Control: said daily.
     expect(figuresNotSaid('Atorvastatina 20 mg cada noche.', 'Atorvastatina veinte todas las noches.')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-569 a side said that the phrase leaves out', () => {
+  const KNEE =
+    'Me duele la rodilla derecha desde hace tres días y tengo fiebre.';
+
+  it('AS-569 «Dolor de rodilla» over «la rodilla derecha» leaves the side out', () => {
+    expect(sidesLeftOut('Dolor de rodilla desde hace 3 días.', KNEE)).toEqual(['rodilla']); // prettier-ignore
+    expect(unsaidKinds('Dolor de rodilla desde hace 3 días.', KNEE)).toEqual(['side-left-out']); // prettier-ignore
+  });
+
+  it('AS-569 control: with its side, or about something else of the line, nothing is left out', () => {
+    expect(unsaidKinds('Dolor de rodilla derecha desde hace 3 días.', KNEE)).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Fiebre.', KNEE)).toEqual([]);
+    expect(unsaidKinds('Dolor en ambas rodillas.', 'Me duelen las dos rodillas.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 the part named before the side, past a comma, in the plural, or after «ambos»', () => {
+    expect(sidesLeftOut('Dolor de rodilla.', 'La rodilla, la derecha, me duele.')).toEqual(['rodilla']); // prettier-ignore
+    expect(sidesLeftOut('Edema de miembros inferiores.', 'Se le hincha el miembro inferior izquierdo.')).toEqual(['inferiores']); // prettier-ignore
+    expect(sidesLeftOut('Otalgia, dolor de oídos.', 'Me duelen ambos oídos.')).toEqual(['oidos']); // prettier-ignore
+  });
+
+  it('AS-569 a side said in a denied clause still asks for it (D-325 §7: towards amber)', () => {
+    expect(unsaidKinds('Niega dolor de rodilla.', 'No me duele la rodilla derecha.')).toEqual(['side-left-out']); // prettier-ignore
+    // Control: with the side written, the barrier of AS-561 judges it, as before.
+    expect(unsaidKinds('Niega dolor de rodilla derecha.', 'No me duele la rodilla derecha.')).toEqual(['side']); // prettier-ignore
+  });
+
+  it('AS-569 a denial or a filler before the side names no part', () => {
+    expect(unsaidKinds('No refiere dolor.', '¿La izquierda? No, la derecha.')).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Bueno, refiere dolor.', 'Bueno, la derecha.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 with another thing unsaid, each counts', () => {
+    expect(unsaidKinds('Dolor de rodilla desde hace 5 días.', KNEE)).toEqual(['figure', 'side-left-out']); // prettier-ignore
+  });
+});
+
+describe('AS-571 a medicine dosed in micrograms with its unit unsaid', () => {
+  it('AS-571 «Levotiroxina 100 mg» or «100 mcg» over «levotiroxina de cien» is not said', () => {
+    const said = 'Siga con la levotiroxina de cien en ayunas.';
+    expect(figuresNotSaid('Levotiroxina 100 mg en ayunas.', said)).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Levotiroxina 100 mcg en ayunas.', said)).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('Eutirox 100 mg en ayunas.', 'Siga con el Eutirox de cien.')).toEqual(['100']); // prettier-ignore
+  });
+
+  it('AS-571 control: with its unit said it is said; another medicine said bare still is', () => {
+    expect(figuresNotSaid('Levotiroxina 100 mcg en ayunas.', 'Levotiroxina cien microgramos en ayunas.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Amoxicilina 500 mg cada 8 horas.', 'Amoxicilina de quinientos cada ocho horas.')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-569 (revisión) how a side is said, and what side goes with each part', () => {
+  it('AS-569 a filler, a denial, a contrast or «sobre todo» between the part and its side still name the part', () => {
+    for (const said of [
+      'Me duele la rodilla, doctor, la derecha.',
+      'Me duele la rodilla, bueno, la derecha.',
+      'Me duele la rodilla, no, la derecha.',
+      'Me duele la rodilla, sobre todo la derecha.',
+      'Me duele la rodilla, principalmente la derecha.',
+      'Me duele la rodilla pero solo la derecha.',
+      'Me duele la rodilla, no la izquierda, la derecha.',
+    ]) expect(unsaidKinds('Dolor de rodilla.', said), said).toEqual(['side-left-out']); // prettier-ignore
+  });
+
+  it('AS-569 «del lado izquierdo», «en la parte derecha de», and a diminutive name the part', () => {
+    expect(unsaidKinds('Dolor de cabeza.', 'Me duele la cabeza del lado izquierdo.')).toEqual(['side-left-out']); // prettier-ignore
+    expect(unsaidKinds('Dolor de barriga.', 'Tengo un dolor en la parte derecha de la barriga.')).toEqual(['side-left-out']); // prettier-ignore
+    expect(unsaidKinds('Dolor de rodilla.', 'Me duele la rodillita derecha.')).toEqual(['side-left-out']); // prettier-ignore
+    // Control: with the side, believed.
+    expect(unsaidKinds('Dolor de cabeza izquierdo.', 'Me duele la cabeza del lado izquierdo.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 control: a question still names no part', () => {
+    expect(unsaidKinds('Refiere dolor.', '¿La izquierda? No, la derecha.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 a side written by a part is the one said of that part: a shared side does not hide a changed one', () => {
+    expect(unsaidKinds('Dolor en rodilla y tobillo derechos.', 'Me duele la rodilla izquierda y el tobillo derecho.')).toEqual(['side']); // prettier-ignore
+    expect(unsaidKinds('Dolor de mano y muñeca derecha.', 'Me duele la mano izquierda y la muñeca derecha.')).toEqual(['side']); // prettier-ignore
+    // Control: each with its own side, believed.
+    expect(unsaidKinds('Dolor en rodilla izquierda y tobillo derecho.', 'Me duele la rodilla izquierda y el tobillo derecho.')).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Dolor en rodilla y tobillo derechos.', 'Me duele la rodilla derecha y el tobillo derecho.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-569 no false amber: the part written again, an enumeration with one side, «el otro», «de predominio derecho»', () => {
+    const knee = 'Me duele la rodilla derecha y está hinchada.';
+    expect(unsaidKinds('Dolor en rodilla derecha que empeora al flexionar la rodilla.', knee)).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Dolor de rodilla, de predominio derecho.', knee)).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Dolor en hombro, rodilla y tobillo derechos.', 'Me duele el hombro derecho, la rodilla derecha y el tobillo derecho.')).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Visión borrosa en ojo derecho, el otro ojo normal.', 'Veo borroso del ojo derecho.')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('AS-571 (revisión) the microgram rule, by its drug', () => {
+  it('AS-571 «Tiroxina» and «L-tiroxina» are levothyroxine', () => {
+    expect(figuresNotSaid('Tiroxina 100 mg.', 'Siga con la tiroxina de cien.')).toEqual(['100']); // prettier-ignore
+    expect(figuresNotSaid('L-tiroxina 100 mg.', 'Siga con la L-tiroxina de cien.')).toEqual(['100']); // prettier-ignore
+  });
+
+  it('AS-571 only the figures of its own clause: another drug or a weight of the phrase are read as before', () => {
+    expect(figuresNotSaid('Levotiroxina 100 mcg y metformina 850 mg.', 'Levotiroxina de cien microgramos y metformina de ochocientos cincuenta.')).toEqual([]); // prettier-ignore
+    expect(figuresNotSaid('Levotiroxina 50 mcg, peso 70 kg.', 'Levotiroxina cincuenta microgramos, peso setenta.')).toEqual([]); // prettier-ignore
+    // Control: in its clause, still not said.
+    expect(figuresNotSaid('Levotiroxina 100 mg y metformina 850 mg.', 'Levotiroxina de cien y metformina de ochocientos cincuenta.')).toEqual(['100']); // prettier-ignore
   });
 });

@@ -988,6 +988,21 @@ cada 12 horas por 7 días» sobre la misma línea, con «Nadie lo dijo».
 **Cubre:** AS-567, AS-568.
 **Solo servidor:** AS-567.
 
+### E44 — El lado que la frase omite, la levotiroxina sin unidad y lo que el modelo da al paciente en un dictado _(D-325 §3 a §5; 31-10-2026)_
+
+Una frase del borrador que escribe la parte del cuerpo sin el lado que su
+línea dice sale en ámbar con su motivo; la levotiroxina sin unidad dicha
+también; y en un dictado de signos lo que el modelo da al paciente queda
+en duda en su casilla. `planes/fix-ia-barrera-lado-y-paciente-3110.md`.
+
+**Prueba independiente:** «Dolor de rodilla» sobre «me duele la rodilla
+derecha» se ve en ámbar con «Falta el lado que se dijo»; «Dolor de rodilla
+derecha», no. «Levotiroxina 100 mg» sobre «levotiroxina de cien», en ámbar.
+En un dictado, «Pesa como setenta kilos» dado al paciente deja el peso
+vacío y marcado; dado a quien mide, se propone.
+**Cubre:** AS-569 a AS-571.
+**Solo servidor:** AS-570, AS-571.
+
 ### E45 — «Proponer exámenes» sin la autorización de grabar lee solo la nota _(D-254 §6; 31-10-2026)_
 
 Sin la autorización de grabar vigente, «Proponer exámenes» no manda la
@@ -5777,6 +5792,8 @@ la cantidad a dispensar la escribe siempre el médico._
   medida porque el modelo atribuya su línea al paciente, salvo que esa línea
   diga una estimación («como», «creo», «más o menos», «casi»…), que NO
   DEBERÁ proponerse (revisión clínica M4; si debe ser duda: D-325 §4).
+  _Enmendado por AS-570 (D-325 §4, 31-10-2026): toda línea que el modelo
+  da al paciente queda en duda, sea o no una estimación._
   > Antes el dictado recibía las de la conversación de la preparación, que
   > hablan de enfermera y paciente y piden no dar lo que dice el paciente.
 - **AS-563** — El JSON de ejemplo de cada instrucción que pide una respuesta
@@ -5853,6 +5870,58 @@ la cantidad a dispensar la escribe siempre el médico._
   dijo», y «Nadie lo dijo» solo para `not-said`.
   > Antes toda frase así decía «Nadie lo dijo», aunque su línea existía y
   > solo cambiaba una cifra: el médico no sabía qué revisar.
+- **AS-569** _(amplía AS-561 y AS-568; D-325 §3)_ — CUANDO la línea que
+  cita una frase del borrador diga un lado de una parte del cuerpo, el
+  sistema DEBERÁ exigir ese lado a esa parte. La parte es la palabra antes
+  del lado, pasando las comas, las palabras de función, las muletillas
+  («doctor», «bueno»), las negaciones, «sino», «pero», «sobre todo»,
+  «principalmente», «lado», «parte» y el otro lado («la rodilla, doctor, la
+  derecha», «la cabeza del lado izquierdo»); o la de después en «la parte
+  derecha de la barriga», «ambos», «los dos», «cada»; nunca más allá de una
+  pregunta o un punto. Las formas en plural y en diminutivo valen («rodillas»,
+  «rodillita»). ENTONCES:
+  - SI la frase escribe esa parte y ninguna de las veces que la escribe tiene
+    un lado cerca —hasta dos palabras antes y cuatro después, dentro de la
+    oración; «el otro ojo» cuenta—, DEBERÁ proponerla en ámbar con el motivo
+    `side-left-out` («Dolor de rodilla» sobre «me duele la rodilla
+    derecha»);
+  - SI el lado más cercano a esa parte en la frase no es uno de los dichos de
+    esa parte, DEBERÁ ir en ámbar (`side`), aunque ese lado se dijera de otra
+    («Dolor en rodilla y tobillo derechos» sobre «la rodilla izquierda y el
+    tobillo derecho») (revisión clínica G2).
+  Cada parte omitida o cambiada se cuenta como una cosa para AS-568 (D-328:
+  con otra, `not-said`). Un lado dicho en una cláusula negada o preguntada
+  DEBERÁ pedirse igual (D-325 §7: en la duda, ámbar). La pantalla DEBERÁ
+  mostrar «Falta el lado que se dijo»: «Ese lado nadie lo dijo» sería falso.
+  > Antes la barrera miraba lo que la frase escribe, no lo que calla: el
+  > lado perdido al resumir pasaba en verde, y un lado dicho de otra parte
+  > tapaba uno cambiado. Límites conocidos: una palabra que absorbe la parte
+  > («otalgia», «dolor torácico» por «el pecho»), un lado dicho abreviado
+  > («FID») o en otra línea que no sea la citada ni la siguiente cortada
+  > («¿Cuál rodilla?» / «La derecha.») no se ven; una segunda mención de la
+  > parte sin lado en otra frase sale en ámbar (D-332).
+- **AS-570** _(enmienda AS-562; D-325 §4)_ — CUANDO la lectura de un
+  dictado de signos (AS-457) reciba una línea que el modelo da al paciente,
+  el sistema NO DEBERÁ proponer como medida ningún valor de esa línea —ni el
+  que da el modelo ni el que leen las reglas, tampoco uniéndola con la línea
+  anterior («Peso.» / «Setenta kilos.»)—, sea o no una estimación, y DEBERÁ
+  dejar su casilla vacía y marcada en duda (`unclear` en la respuesta),
+  salvo que quien mide diga ese valor en su propia línea, que se propone, o
+  que la línea hable de otro momento (AS-514), que no cuenta. Las líneas del
+  paciente NO DEBERÁN confirmar lo que leen las reglas (`measuredText`). En
+  una conversación, lo que dice el paciente sigue fuera (AS-247).
+  > Antes una medida que el modelo daba al paciente entraba como de quien
+  > mide, y una estimación que él dejaba fuera la completaban las reglas.
+- **AS-571** _(amplía AS-561; D-325 §5)_ — SI una frase del borrador nombra
+  la levotiroxina —o «tiroxina», «L-tiroxina», la liotironina, «Eutirox»,
+  «Euthyrox», «Synthroid»— y escribe en su misma cláusula (hasta una coma,
+  un «;», un punto o una «y») una masa que su línea dice sin unidad,
+  ENTONCES DEBERÁ proponerla en ámbar (`figure`), en cualquier unidad
+  escrita: «levotiroxina de cien» no respalda «100 mcg» ni «100 mg». Las
+  cifras de otra cláusula («y metformina 850 mg») se leen como antes. Qué
+  otros fármacos en microgramos y qué marcas entran: D-332.
+  > Antes «100 mg» pasaba sobre «de cien», leído en la unidad habitual de
+  > una dosis.
 
 ### 81. Los exámenes y la autorización de grabar (D-254 §6, 31-10-2026)
 
@@ -6082,6 +6151,7 @@ la cantidad a dispensar la escribe siempre el médico._
 | AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 | AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |
 | AS-567, AS-568 | Unitarias: la lectura de problemas pide los diagnósticos anteriores con la sede de la atención y no con las de quien lee (falla antes); la barrera del borrador con una cifra, un lado, un periodo y dos a la vez, cada uno con su motivo. En la web, el motivo de cada uno. Sin proveedor real ni arnés |
+| AS-569, AS-570, AS-571 | Unitarias: la barrera del borrador con la parte escrita sin su lado y sus controles (con el lado, otra cosa de la línea, negada, con otra cifra); la lectura del dictado con una línea del paciente, una estimación, el mismo signo de quien mide y la ruta con las reglas; la levotiroxina en mg y mcg sin unidad dicha. En la web, el motivo. Sin proveedor real ni arnés |
 | AS-572 | Unitarias con el proveedor de prueba: revocada, ni el seudonimizador ni el modelo reciben la conversación y la nota sí (falla antes); vigente, sí la reciben (control positivo); revocada mientras se prepara, el modelo no se llama; revocada y sin nota, `ASSISTANT_NOTE_EMPTY` sin llamar a nadie. Integración contra PostgreSQL con la autorización en la base: revocada, solo la nota; vigente, la ecografía dicha. Sin proveedor real ni arnés |
 
 ## Preguntas abiertas

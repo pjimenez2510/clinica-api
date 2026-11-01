@@ -47,8 +47,9 @@ export interface DraftPhrase {
  * impression is not said as written (AS-462, AS-483), only the chart says it
  * (AS-472), a date nobody said, or heard in Signos outside the reason (AS-480).
  * AS-568: a figure, a side or a period its line does not say (AS-561).
+ * AS-569: a side its line says that the phrase leaves out.
  */
-export const DRAFT_DOUBTS = ['not-said', 'impression', 'chart-only', 'date', 'signos', 'figure', 'side', 'period'] as const; // prettier-ignore
+export const DRAFT_DOUBTS = ['not-said', 'impression', 'chart-only', 'date', 'signos', 'figure', 'side', 'period', 'side-left-out'] as const; // prettier-ignore
 export type DraftDoubt = (typeof DRAFT_DOUBTS)[number];
 
 /** AS-480. Figures, also in words: a vital sign is never a reason. Folded. */
@@ -315,7 +316,8 @@ export function readDraft(input: {
         // AS-561. The cited line, and the next one only when the recogniser
         // cut the sentence there, back the phrase as written.
         const cut = cutLines(line, input.markers);
-        // AS-561. A figure or a side its line does not say is nobody's;
+        // AS-561. A figure or a side its line does not say is nobody's, and
+        // AS-569 a side it says that the phrase leaves out is amber too;
         // AS-568, said as what it is when it is one thing alone: with a date
         // or another thing unsaid it is «Nadie lo dijo» (revisión clínica
         // I-1, I-2; D-328).

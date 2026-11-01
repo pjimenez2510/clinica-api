@@ -34,6 +34,8 @@ export function mergeDictation(
     ...assistant.unclear,
     ...assistant.doubtful.map((each) => each.field),
     ...(assistant.repeated ?? []).map((each) => each.field),
+    // AS-570. What the model gives the patient in a dictation: a doubt.
+    ...(assistant.patientSaid ?? []),
     // The rules' doubt always counts: a hesitation or a second value the
     // model copied past is typed by hand (AS-182; revisión del 25-10-2026).
     // What they read only of before is no doubt on a reading of now (AS-514).
