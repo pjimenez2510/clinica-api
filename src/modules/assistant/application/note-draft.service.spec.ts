@@ -1130,6 +1130,37 @@ describe('NoteDraftService — the site switch and the authorization (A3)', () =
     }
   });
 
+  it('AS-573 revoked while the draft was prepared: the model is not called and the draft fails with the authorization', async () => {
+    const world = new World();
+    const clearing = world.pseudonymizer;
+    // Revoked once the draft had already asked, before the model.
+    world.pseudonymizer = {
+      pseudonymize: (input, signal) => {
+        world.authorized = false;
+        return clearing.pseudonymize(input, signal);
+      },
+    };
+    const service = world.service();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.prompts).toHaveLength(0);
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_RECORDING_NOT_AUTHORIZED' }); // prettier-ignore
+    expect(world.chartReads).toHaveLength(0);
+  });
+
+  it('AS-573 standing through the draft: the same draft reaches the model and is written (control)', async () => {
+    const world = new World();
+    const service = world.service();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.prompts).toHaveLength(1);
+    expect(world.drafts[0]).toMatchObject({ status: 'DONE' });
+  });
+
   it('AS-169 the conversation heard after a revocation asks for no draft', async () => {
     const world = new World();
     const service = world.service();

@@ -24,6 +24,10 @@ import {
   type PrescribingContextReader,
 } from '../../../shared/clinical/prescribing-context.port';
 import {
+  RECORDING_AUTHORIZATION,
+  type RecordingAuthorization,
+} from '../../../shared/clinical/recording-authorization.port';
+import {
   SURVIVING_CHART_ALLERGY_READER,
   type SurvivingChartAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
@@ -31,6 +35,7 @@ import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
+  AssistantRecordingNotAuthorizedError,
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
@@ -48,6 +53,7 @@ import type { Lexicon } from '../domain/lexicon';
 import type { TranscriptLine } from '../domain/note-draft';
 import type { SuggestionKind, SuggestionView } from '../domain/suggestion';
 
+import { whileAuthorized } from './authorized-llm';
 import { readChart } from './chart-reader';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
@@ -109,6 +115,8 @@ export class ChartProposalService {
     private readonly suggestions: SuggestionService,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
+    @Inject(RECORDING_AUTHORIZATION)
+    private readonly recording: RecordingAuthorization,
   ) {}
 
   /**
@@ -123,9 +131,16 @@ export class ChartProposalService {
     lexicon: Lexicon | null;
     signal?: AbortSignal;
   }): Promise<number> {
+    const patientId = input.encounter.patientId;
+    // AS-573 (AS-169). Read after the draft, up to a minute later: revoked
+    // meanwhile, the conversation does not leave, and it is asked again
+    // right before the model.
+    if (!(await this.recording.isAuthorized(patientId))) {
+      throw new AssistantRecordingNotAuthorizedError();
+    }
     const people = await this.context.people(input.encounter.id);
     const read = await readChart(
-      { pseudonymizer: this.pseudonymizer, llm: this.llm, lexicon: input.lexicon }, // prettier-ignore
+      { pseudonymizer: this.pseudonymizer, llm: whileAuthorized(this.llm, this.recording, patientId), lexicon: input.lexicon }, // prettier-ignore
       {
         subject: input.encounter.patientId,
         names: people.patient,
