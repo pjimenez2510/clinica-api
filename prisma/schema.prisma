@@ -3001,6 +3001,8 @@ model Encounter {
   transcriptSegments  TranscriptSegment[]
   transcriptErasures  TranscriptErasureEncounter[]
   listeningAudio      ListeningAudioChunk[]
+  listeningFinalPass  ListeningFinalPass[]
+  transcriptWords     TranscriptWord[]
   listeningAudioTrail ListeningAudioEvent[]
   noteDrafts          NoteDraft[]
   noteQuestionChecks  NoteQuestionCheck[]
@@ -6742,6 +6744,49 @@ model ListeningAudioChunk {
   @@unique([encounterId, scope, startMs], map: "listening_audio_chunk_once")
   @@index([storedAt])
   @@map("listening_audio_chunk")
+}
+
+/// ADR-014 E4a (AS-582 to AS-588). How far the final pass of one listening is
+/// confirmed and where its next request starts; no audio and no text. The
+/// trigger that keeps `missing_reason` once said lives in the migration.
+model ListeningFinalPass {
+  encounterId      String    @map("encounter_id") @db.Uuid
+  encounter        Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  /// AS-241. `CONSULTATION` or `PREPARATION`.
+  scope            String    @db.VarChar(16)
+  /// `OPEN`, `CLOSING` or `DONE`.
+  phase            String    @db.VarChar(16)
+  confirmedUntilMs Int       @map("confirmed_until_ms")
+  resumeFromMs     Int       @map("resume_from_ms")
+  heardUntilMs     Int       @map("heard_until_ms")
+  /// AS-586, AS-587. A code; null while nothing was missing.
+  missingReason    String?   @map("missing_reason") @db.VarChar(32)
+  /// The application's clock, never `now()`.
+  updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
+
+  @@id([encounterId, scope])
+  @@map("listening_final_pass")
+}
+
+/// ADR-014 E4a (AS-584). A word the final pass confirmed, on the clock of the
+/// listening, in order. Never rewritten (`transcript_word_is_kept_as_heard`);
+/// purged with the lines (AS-057, AS-588).
+model TranscriptWord {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId String    @map("encounter_id") @db.Uuid
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  scope       String    @db.VarChar(16)
+  seq         Int
+  startMs     Int       @map("start_ms")
+  endMs       Int       @map("end_ms")
+  text        String
+  /// ADR-014 E4b. Null until then.
+  speaker     String?   @db.VarChar(16)
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@unique([encounterId, scope, seq], map: "transcript_word_once")
+  @@index([createdAt])
+  @@map("transcript_word")
 }
 
 /// AS-580. What was stored and erased of the temporary audio, without the
