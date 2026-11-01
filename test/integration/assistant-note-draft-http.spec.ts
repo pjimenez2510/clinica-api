@@ -7,7 +7,15 @@ import { ThrottlerStorage } from '@nestjs/throttler';
 import type { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
@@ -22,6 +30,11 @@ import {
   type LlmClient,
 } from '../../src/modules/assistant/application/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
+import { SuggestionService } from '../../src/modules/assistant/application/suggestion.service';
+import {
+  NOTE_DRAFT_STORE,
+  type NoteDraftStore,
+} from '../../src/modules/assistant/application/note-draft.store';
 import {
   MissingPseudonymizer,
   PSEUDONYMIZER,
@@ -194,6 +207,10 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
         validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
       }, // fecha-fija: vigente desde siempre
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -605,6 +622,103 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     // Positive control: the header comes from the policy (AU-061), and the
     // one route exempt from it carries none.
     await expectPublicTariffCacheable(app.getHttpServer());
+  });
+
+  it('AS-147 AS-093 asked again right after cancelling: the cancelled attempt, finishing late, never fails the new one (control: alone, the new one writes it)', async () => {
+    const store = app.get<NoteDraftStore>(NOTE_DRAFT_STORE);
+    const fail = store.fail.bind(store);
+    let releaseOld!: () => void;
+    const oldHeld = new Promise<void>((resolve) => (releaseOld = resolve));
+    let oldFailed!: () => void;
+    const oldDone = new Promise<void>((resolve) => (oldFailed = resolve));
+    // The first `fail` is the cancelled attempt's: the new one is held until it.
+    vi.spyOn(store, 'fail').mockImplementation(async (...args) => {
+      await fail(...args);
+      oldFailed();
+    });
+    let firstAnswered!: () => void;
+    const answered = new Promise<void>((resolve) => (firstAnswered = resolve));
+    let calls = 0;
+    // The first attempt is held once the model answered; the second one, once
+    // the model answered it too, lets the first finish and waits for it.
+    afterDraft = async () => {
+      calls += 1;
+      if (calls === 1) {
+        firstAnswered();
+        return oldHeld;
+      }
+      releaseOld();
+      await oldDone;
+    };
+
+    await post(encounterId, '', doctor.token).expect(202);
+    await answered;
+    await post(encounterId, '/cancel', doctor.token).expect(200);
+    const again = await drafted();
+
+    expect(calls).toBe(2);
+    expect(again.draft).toMatchObject({ status: 'DONE', failureCode: null });
+    expect(again.sections.map((each) => each.section)).toEqual([
+      'motivoConsulta',
+      'enfermedadActual',
+      'examenFisico',
+      'planTratamiento',
+    ]);
+    const row = await prisma.noteDraft.findUniqueOrThrow({ where: { id: again.draft!.id } }); // prettier-ignore
+    expect(row).toMatchObject({ status: 'DONE', attempts: 2 });
+
+    // Control: nothing late, a cancelled draft asked again writes it.
+    vi.restoreAllMocks();
+    afterDraft = null;
+    ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+    await post(encounterId, '', doctor.token).expect(202);
+    await post(encounterId, '/cancel', doctor.token).expect(200);
+    await drafts.settled();
+    expect((await drafted()).draft).toMatchObject({ status: 'DONE' });
+  });
+
+  it('AS-147 AS-090 cancelled once its sections were kept and asked again: only the attempt that finished it shows its sections and reads the chart (control: they were kept, and alone they are shown)', async () => {
+    const suggestions = app.get(SuggestionService);
+    const propose = suggestions.propose.bind(suggestions);
+    let releaseOld!: () => void;
+    const oldHeld = new Promise<void>((resolve) => (releaseOld = resolve));
+    let oldProposed!: () => void;
+    const proposed = new Promise<void>((resolve) => (oldProposed = resolve));
+    let calls = 0;
+    // The first attempt is held right after keeping its sections, before it finishes.
+    vi.spyOn(suggestions, 'propose').mockImplementation(async (...args) => {
+      const kept = await propose(...args);
+      if (args[0][0]?.kind === 'note-section' && (calls += 1) === 1) {
+        oldProposed();
+        await oldHeld;
+      }
+      return kept;
+    });
+
+    await post(encounterId, '', doctor.token).expect(202);
+    await proposed;
+    await post(encounterId, '/cancel', doctor.token).expect(200);
+    releaseOld();
+    await drafts.settled();
+    // The second attempt writes the reason only.
+    draftAnswer = { sections: [{ section: 'motivoConsulta', segments: [{ text: 'Dolor de garganta y fiebre.', source: 'L1' }] }] }; // prettier-ignore
+    try {
+      const again = await drafted();
+
+      expect(again.draft).toMatchObject({ status: 'DONE', failureCode: null });
+      expect(again.sections.map((each) => [each.section, each.text])).toEqual([['motivoConsulta', 'Dolor de garganta y fiebre.']]); // prettier-ignore
+      // Control: the cancelled attempt's four sections are kept, under the same draft.
+      const kept = await prisma.aiSuggestion.findMany({ where: { encounterId, kind: 'note-section' } }); // prettier-ignore
+      expect(kept.filter((each) => (each.proposal as { draftId: string }).draftId === again.draft!.id)).toHaveLength(5); // prettier-ignore
+      // AS-260. Only the attempt that finished it read the chart.
+      expect(await prisma.aiRun.count({ where: { encounterId, purpose: 'chart-background' } })).toBe(1); // prettier-ignore
+    } finally {
+      draftAnswer = null;
+    }
+    // Control: alone, the first attempt's four sections are shown.
+    vi.restoreAllMocks();
+    ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+    expect((await drafted()).sections).toHaveLength(4);
   });
 
   /** AS-573. The patient revokes it: written in the base, as `privacy` does. */

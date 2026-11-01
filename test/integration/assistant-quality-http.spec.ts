@@ -205,8 +205,8 @@ describe('la calidad del asistente por HTTP (E19)', () => {
     // AS-346. What the physician had in front of them, by the product's own
     // rules: `sectionsToReview` (AS-090, AS-144) for the note's sections,
     // the decided and the current reading (AS-036) for every other class.
-    const doneDrafts = new Set(
-      (await prisma.noteDraft.findMany({ where: { encounterId: { in: encounterIds }, status: 'DONE' } })).map((draft) => draft.id), // prettier-ignore
+    const doneRuns = new Set(
+      (await prisma.noteDraft.findMany({ where: { encounterId: { in: encounterIds }, status: 'DONE' } })).map((draft) => draft.aiRunId!), // prettier-ignore
     );
     const shown = new Set<string>();
     for (const encounterId of encounterIds) {
@@ -219,10 +219,9 @@ describe('la calidad del asistente por HTTP (E19)', () => {
             section: string;
             text: string;
           };
-          return { id: row.id, draftId: proposal.draftId, section: proposal.section, text: proposal.text, status: row.status as SuggestionStatus, proposedAt: row.proposedAt }; // prettier-ignore
+          return { id: row.id, draftId: proposal.draftId, aiRunId: row.aiRunId, section: proposal.section, text: proposal.text, status: row.status as SuggestionStatus, proposedAt: row.proposedAt }; // prettier-ignore
         });
-      for (const note of sectionsToReview(notes, doneDrafts))
-        shown.add(note.id);
+      for (const note of sectionsToReview(notes, doneRuns)) shown.add(note.id);
       for (const kind of new Set(own.map((row) => row.kind))) {
         if (kind === 'note-section') continue;
         const ofKind = own.filter((row) => row.kind === kind);
@@ -269,8 +268,9 @@ describe('la calidad del asistente por HTTP (E19)', () => {
     // The scene is not trivial: every state, amber and a cost nobody reported.
     expect(expected.amber).toBe(3);
     expect(expected.withoutCost).toBe(1);
-    // Control: two proposals a later draft or reading replaced (AS-346).
-    expect(expected.superseded).toBe(2);
+    // Control: two proposals a later draft or reading replaced (AS-346), and
+    // the section a cancelled attempt kept under a finished draft (AS-147).
+    expect(expected.superseded).toBe(3);
 
     const response = await get(`/encounters/${assisted}`, doctor.token).expect(200); // prettier-ignore
     const body = response.body as {
@@ -328,11 +328,16 @@ describe('la calidad del asistente por HTTP (E19)', () => {
       (row) => row.kind === 'note-section',
     );
     expect(sectionRows.map((row) => row.section).sort()).toEqual([
+      'antecedentes',
       'enfermedadActual',
       'examenFisico',
       'motivoConsulta',
       'planTratamiento',
     ]);
+    // AS-147. What the cancelled attempt kept was never on screen: replaced,
+    // not «sin tocar», though its draft finished (with another run).
+    const cancelled = sectionRows.find((row) => row.section === 'antecedentes')!; // prettier-ignore
+    expect([cancelled.proposals, cancelled.untouched, cancelled.superseded]).toEqual([0, 0, 1]); // prettier-ignore
     // AS-347. A prescription line with an empty `unsaid` is not amber (control).
     const lines = body.proposals.find(
       (row) => row.kind === 'prescription-item',

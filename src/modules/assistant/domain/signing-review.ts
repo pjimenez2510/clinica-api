@@ -25,10 +25,10 @@ export interface SignedNote {
  */
 export function reviewAtSigning(
   stored: readonly StoredDraftSection[],
-  doneDraftIds: ReadonlySet<string>,
+  doneRunIds: ReadonlySet<string>,
   signed: SignedNote,
 ): SectionReview[] {
-  return sectionsToReview(stored, doneDraftIds).map((each) =>
+  return sectionsToReview(stored, doneRunIds).map((each) =>
     reviewOf(each, signed),
   );
 }
@@ -36,14 +36,14 @@ export function reviewAtSigning(
 /** AS-144. The sections the physician had in front of them (see above). */
 export function sectionsToReview<S extends StoredDraftSection>(
   stored: readonly S[],
-  doneDraftIds: ReadonlySet<string>,
+  doneRunIds: ReadonlySet<string>,
 ): S[] {
   const shown = new Set(
-    shownSections(stored, doneDraftIds).map((each) => each.section.id),
+    shownSections(stored, doneRunIds).map((each) => each.section.id),
   );
   return stored.filter(
     (each) =>
-      doneDraftIds.has(each.draftId) &&
+      doneRunIds.has(each.aiRunId) &&
       (each.status !== 'PROPOSED' || shown.has(each.id)),
   );
 }

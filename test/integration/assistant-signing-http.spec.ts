@@ -33,6 +33,10 @@ import {
   type Pseudonymizer,
 } from '../../src/modules/assistant/application/pseudonymizer.port';
 import { SigningReviewService } from '../../src/modules/assistant/application/signing-review.service';
+import {
+  SUGGESTION_REVIEW_STORE,
+  type SuggestionReviewStore,
+} from '../../src/modules/assistant/application/suggestion-review.store';
 import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
 import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
 import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
@@ -395,6 +399,32 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
     );
     expect(kept).toBeGreaterThan(0);
     expect(await app.get(SigningReviewService).sweep()).toBe(0);
+  });
+
+  it('AS-144 AS-147 the sweep leaves out an attention whose draft another run finished than the one that kept its sections (control: with its own run, it is swept)', async () => {
+    await postDraft('').expect(202);
+    await drafts.settled();
+    const draft = await prisma.noteDraft.findFirstOrThrow({ where: { encounterId, status: 'DONE' } }); // prettier-ignore
+    const own = draft.aiRunId!;
+    // The attempt that kept the sections was cancelled; another finished it.
+    const at = new Date();
+    const other = await prisma.aiRun.create({
+      data: { requestId: randomUUID(), attempt: 1, provider: 'fake', model: 'guion-de-demostracion', tier: 'quality', purpose: 'note-draft', promptVersion: 'v1', outcome: 'ok', costUsd: 0, worstCaseUsd: 0, priceValidFrom: at, latencyMs: 1, startedAt: at, encounterId }, // prettier-ignore
+    });
+    await prisma.noteDraft.update({ where: { id: draft.id }, data: { aiRunId: other.id } }); // prettier-ignore
+    const review = vi
+      .spyOn(app.get(SigningReviewService), 'review')
+      .mockRejectedValue(new Error('database down'));
+    await sign().expect(200);
+    await vi.waitFor(() => expect(review).toHaveBeenCalled());
+    review.mockRestore();
+    const store = app.get<SuggestionReviewStore>(SUGGESTION_REVIEW_STORE);
+
+    expect(await store.unreviewed()).not.toContain(encounterId);
+
+    // Control: finished by the run that kept them, the same attention is swept.
+    await prisma.noteDraft.update({ where: { id: draft.id }, data: { aiRunId: own } }); // prettier-ignore
+    expect(await store.unreviewed()).toContain(encounterId);
   });
 
   it('AS-142 AS-143 interrupting is not refused while drafting: it signs, cancels the draft and stops the listening', async () => {

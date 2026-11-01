@@ -165,8 +165,8 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
   private readonly inProgress = new Set<Promise<void>>();
   /** AS-087. Asked for while another was in flight: asked again after it. */
   private readonly again = new Map<string, string>();
-  /** AS-143, AS-147. The draft being written, and how to cut its call. */
-  private readonly writing = new Map<string, { encounterId: string; stop: AbortController }>(); // prettier-ignore
+  /** AS-143, AS-147. Each attempt being written, and how to cut its call. */
+  private readonly writing = new Set<{ id: string; attempts: number; stop: AbortController }>(); // prettier-ignore
   private readonly lexicon: LexiconCache;
 
   constructor(
@@ -357,8 +357,9 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       new AssistantDraftCancelledError().code,
       this.clock(),
     );
-    for (const [, each] of this.writing) {
-      if (each.encounterId === encounterId) each.stop.abort();
+    // Only the attempts this cancelled: one asked again meanwhile is written.
+    for (const each of this.writing) {
+      if (cancelled.some((one) => one.id === each.id && one.attempts === each.attempts)) each.stop.abort(); // prettier-ignore
     }
     return cancelled.length;
   }
@@ -525,9 +526,12 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
   private async write(draft: StoredNoteDraft): Promise<void> {
     let siteId: string | null = null;
     const stop = new AbortController();
-    this.writing.set(draft.id, { encounterId: draft.encounterId, stop });
+    // One entry per attempt: a cancelled one still finishing must not take
+    // away the entry of the one asked again since (AS-147).
+    const writing = { id: draft.id, attempts: draft.attempts, stop };
+    this.writing.add(writing);
     try {
-      if (!(await this.drafts.start(draft.id, this.clock()))) return;
+      if (!(await this.drafts.start(draft.id, draft.attempts, this.clock()))) return; // prettier-ignore
       const encounter = await this.context.encounter(draft.encounterId, 'all');
       if (!encounter) throw new AssistantEncounterNotFoundError();
       siteId = encounter.siteId;
@@ -625,6 +629,13 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
           { userId: draft.requestedBy, sites: 'all' },
         );
       }
+      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock()))) { // prettier-ignore
+        // It was failed meanwhile (cancelled, or a restart elsewhere): its
+        // proposals are not shown, because only those of the run that
+        // finished a draft are (AS-090, AS-147), and the chart is not read.
+        this.logger.warn({ encounter_id: encounter.id }, 'a draft finished after it was failed');
+        return;
+      } // prettier-ignore
       // AS-260. What the same stretch says of the chart, read apart: its
       // failure is logged and never costs the draft already kept.
       const lexicon = await this.lexicon.get();
@@ -639,11 +650,6 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
         // AS-097. The fact of a change, never its content.
         if (proposed > 0) this.announce(encounter.siteId, draft.requestedBy);
       });
-      if (!(await this.drafts.succeed(draft.id, runId, this.clock()))) {
-        // It was failed meanwhile (a restart elsewhere): its proposals are
-        // not shown, because only finished drafts are (AS-090).
-        this.logger.warn({ encounter_id: encounter.id }, 'a draft finished after it was failed');
-      } // prettier-ignore
       // AS-095. Counts only: no phrase, no section text reaches the log.
       this.logger.log(
         {
@@ -658,14 +664,14 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       );
     } catch (error) {
       await this.drafts
-        .fail(draft.id, codeOf(error), this.clock())
+        .fail(draft.id, draft.attempts, codeOf(error), this.clock())
         .catch(() => undefined);
       this.logger.warn(
         { encounter_id: draft.encounterId, error_code: codeOf(error) },
         'assistant note draft failed',
       );
     } finally {
-      this.writing.delete(draft.id);
+      this.writing.delete(writing);
       if (siteId !== null) this.announce(siteId, draft.requestedBy);
       const waiting = this.again.get(draft.encounterId);
       if (waiting !== undefined) {
@@ -679,15 +685,18 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     encounter: CodingEncounter,
     requester: DraftRequester,
   ): Promise<DraftOverview> {
-    const [latest, done, doneIds, lines, stored] = await Promise.all([
+    const [latest, done, doneRunIds, lines, stored] = await Promise.all([
       this.drafts.latest(encounter.id),
       this.drafts.latestDone(encounter.id),
-      this.drafts.doneIds(encounter.id),
+      this.drafts.doneRunIds(encounter.id),
       this.transcripts.transcript(encounter.id),
       this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
     ]);
     const views = new Map(stored.map((each) => [each.id, each]));
-    const shown = shownSections(stored.map(asStoredSection), new Set(doneIds));
+    const shown = shownSections(
+      stored.map(asStoredSection),
+      new Set(doneRunIds),
+    );
     return {
       draft: latest && {
         id: latest.id,
@@ -759,11 +768,14 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     suggestionId: string,
     requester: DraftRequester,
   ): Promise<SuggestionView> {
-    const [stored, doneIds] = await Promise.all([
+    const [stored, doneRunIds] = await Promise.all([
       this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
-      this.drafts.doneIds(encounter.id),
+      this.drafts.doneRunIds(encounter.id),
     ]);
-    const shown = shownSections(stored.map(asStoredSection), new Set(doneIds));
+    const shown = shownSections(
+      stored.map(asStoredSection),
+      new Set(doneRunIds),
+    );
     const found = shown.find(
       (each) => each.section.id === suggestionId && each.section.status === 'PROPOSED', // prettier-ignore
     );

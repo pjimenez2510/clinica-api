@@ -63,7 +63,9 @@ export class PrismaSuggestionReviewStore implements SuggestionReviewStore {
            SELECT 1 FROM ai_suggestion s
             WHERE s.encounter_id = n.encounter_id
               AND s.kind = 'note-section'
-              AND (s.proposal ->> 'draftId')::uuid = d.id)
+              AND (s.proposal ->> 'draftId')::uuid = d.id
+              -- AS-147. Only what the run that finished it wrote was shown.
+              AND s.ai_run_id = d.ai_run_id)
          AND NOT EXISTS (
            SELECT 1 FROM ai_suggestion o
              JOIN ai_suggestion_review r ON r.suggestion_id = o.id

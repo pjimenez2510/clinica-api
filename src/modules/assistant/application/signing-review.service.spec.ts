@@ -71,7 +71,7 @@ class World {
     },
   } as unknown as NoteDraftService;
 
-  draftStore = { doneIds: () => Promise.resolve(['draft-1']) } as unknown as NoteDraftStore; // prettier-ignore
+  draftStore = { doneRunIds: () => Promise.resolve(['run-1']) } as unknown as NoteDraftStore; // prettier-ignore
   suggestions = { listOfEncounter: () => Promise.resolve(this.stored) } as unknown as SuggestionStore; // prettier-ignore
   reviews: SuggestionReviewStore = {
     signedConsultation: (id) =>

@@ -43,12 +43,13 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     return row ? toStored(row) : null;
   }
 
-  async doneIds(encounterId: string) {
+  async doneRunIds(encounterId: string) {
     const rows = await this.prisma.noteDraft.findMany({
       where: { encounterId, status: 'DONE' },
-      select: { id: true },
+      select: { aiRunId: true },
     });
-    return rows.map(({ id }) => id);
+    // `note_draft_timeline_coherent`: a done draft always has its run.
+    return rows.flatMap(({ aiRunId }) => (aiRunId === null ? [] : [aiRunId]));
   }
 
   async inFlight(encounterId: string) {
@@ -108,25 +109,25 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     return toStored(await this.prisma.noteDraft.findUniqueOrThrow({ where: { id } })); // prettier-ignore
   }
 
-  async start(id: string, at: Date) {
+  async start(id: string, attempt: number, at: Date) {
     const { count } = await this.prisma.noteDraft.updateMany({
-      where: { id, status: 'QUEUED' },
+      where: { id, attempts: attempt, status: 'QUEUED' },
       data: { status: 'RUNNING', startedAt: at },
     });
     return count === 1;
   }
 
-  async succeed(id: string, aiRunId: string, at: Date) {
+  async succeed(id: string, attempt: number, aiRunId: string, at: Date) {
     const { count } = await this.prisma.noteDraft.updateMany({
-      where: { id, status: 'RUNNING' },
+      where: { id, attempts: attempt, status: 'RUNNING' },
       data: { status: 'DONE', aiRunId, finishedAt: at },
     });
     return count === 1;
   }
 
-  async fail(id: string, code: string, at: Date) {
+  async fail(id: string, attempt: number, code: string, at: Date) {
     await this.prisma.noteDraft.updateMany({
-      where: { id, status: { in: IN_FLIGHT } },
+      where: { id, attempts: attempt, status: { in: IN_FLIGHT } },
       data: { status: 'FAILED', failureCode: code, finishedAt: at },
     });
   }
@@ -134,13 +135,12 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
   async cancelInFlight(encounterId: string, code: string, at: Date) {
     // One statement: a draft that starts or finishes meanwhile is either
     // cancelled here or already out of flight, never half of each.
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+    return this.prisma.$queryRaw<{ id: string; attempts: number }[]>`
       UPDATE "note_draft"
          SET "status" = 'FAILED', "failure_code" = ${code}, "finished_at" = ${at}
        WHERE "encounter_id" = ${encounterId}::uuid
          AND "status" IN ('QUEUED', 'RUNNING')
-      RETURNING "id"`;
-    return rows.map(({ id }) => id);
+      RETURNING "id", "attempts"`;
   }
 
   async failInFlight(code: string, at: Date) {

@@ -377,6 +377,8 @@ export function draftDue(
 export interface StoredDraftSection {
   id: string;
   draftId: string;
+  /** The run of the attempt that wrote it (AS-147). */
+  aiRunId: string;
   section: string;
   text: string;
   status: SuggestionStatus;
@@ -389,6 +391,7 @@ export function asStoredSection(view: SuggestionView): StoredDraftSection {
   return {
     id: view.id,
     draftId: String(proposal.draftId ?? ''),
+    aiRunId: view.aiRunId,
     section: String(proposal.section ?? ''),
     text: String(proposal.text ?? ''),
     status: view.status,
@@ -404,19 +407,21 @@ export interface ShownSection<S> {
 }
 
 /**
- * AS-090. What the screen shows, section by section, among the drafts that
- * finished: the newest proposal of each section — so a later draft that
- * leaves a section out does not hide the one still waiting —, none when the
+ * AS-090. What the screen shows, section by section, among the sections the
+ * run that finished each draft wrote — an attempt cancelled after keeping its
+ * sections, the draft asked again, shows none of them (AS-147). The newest
+ * proposal of each section — so a later draft that leaves a section out does
+ * not hide the one still waiting —, none when the
  * newest was discarded, and none when it says what an earlier one the
  * physician already decided said.
  */
 export function shownSections<S extends StoredDraftSection>(
   stored: readonly S[],
-  doneDraftIds: ReadonlySet<string>,
+  doneRunIds: ReadonlySet<string>,
 ): ShownSection<S>[] {
   const bySection = new Map<string, S[]>();
   for (const each of stored) {
-    if (!doneDraftIds.has(each.draftId)) continue;
+    if (!doneRunIds.has(each.aiRunId)) continue;
     bySection.set(each.section, [...(bySection.get(each.section) ?? []), each]);
   }
   return [...bySection.values()].flatMap((all) => {

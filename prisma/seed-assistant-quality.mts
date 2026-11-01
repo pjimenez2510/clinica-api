@@ -7,8 +7,9 @@ import { PrismaClient } from '@prisma/client';
  * E19 (AS-345 to AS-356). What «Calidad del asistente» counts, registered as
  * the assistant would have left it in one consultation: its attempts by task
  * and its proposals in the four states, three of them in amber, two replaced
- * by a later draft or reading before anybody saw them, and the review
- * of each section of the draft at the signature.
+ * by a later draft or reading before anybody saw them, one kept by an attempt
+ * cancelled before it finished (AS-147), and the review of each section of
+ * the draft at the signature.
  *
  * `assistantQualityScene` is shared: the development seed puts it on a
  * consultation of `medico@` with a patient Carmen, and the integration test
@@ -118,6 +119,8 @@ export async function assistantQualityScene(
 
   // A first draft at minute 6, replaced by the one at minute 10 (AS-090).
   const earlyDraft = await run('note-draft', 6, { input: 700, output: 500, cacheRead: 1_200, cost: 0.0018, latencyMs: 3_100 }); // prettier-ignore
+  // An attempt of the second draft, cancelled once it kept a section (AS-147).
+  const cancelledAttempt = await run('note-draft', 8, { input: 1_100, output: 600, cacheRead: 2_800, cost: 0.0036, latencyMs: 3_700 }); // prettier-ignore
   const draft = await run('note-draft', 10, { input: 1_200, output: 800, cacheRead: 3_000, cacheWrite: 400, cost: 0.0042, latencyMs: 4_200 }); // prettier-ignore
   await run('note-draft', 14, { input: 300, output: 700, cacheRead: 3_400, cost: 0.0021, latencyMs: 3_900 }); // prettier-ignore
   const questions = await run('note-questions', 15, { tier: 'fast', input: 500, output: 120, cacheRead: 2_000, cost: 0.0009, latencyMs: 1_500 }); // prettier-ignore
@@ -195,6 +198,9 @@ export async function assistantQualityScene(
   await section('enfermedadActual', [said(SCENE_TEXTS[1]), unsaid('desde anteayer')], 'ACCEPTED_WITH_CHANGES', { decided: 0.25, signed: 0.3 }); // prettier-ignore
   await section('examenFisico', [said(SCENE_TEXTS[2])], 'DISCARDED', { decided: null, signed: 1 }); // prettier-ignore
   await section('planTratamiento', [unsaid(SCENE_TEXTS[3])], 'PROPOSED', { decided: null, signed: 0.6 }); // prettier-ignore
+  // Kept by the cancelled attempt under the draft another run finished:
+  // never on screen, never reviewed, and not «sin tocar» (AS-147, AS-346).
+  await section('antecedentes', [said(SCENE_TEXTS[0])], 'PROPOSED', { decided: null, signed: null }, { draftId: lastDraft.id, aiRunId: cancelledAttempt.id, minutes: 9 }); // prettier-ignore
 
   const other = (
     kind: string,

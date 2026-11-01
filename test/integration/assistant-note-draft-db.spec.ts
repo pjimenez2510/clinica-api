@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
@@ -213,8 +215,8 @@ describe('note_draft (AS-086)', () => {
     const { encounter, userId } = await anAttention(prisma);
     const at = new Date();
     const first = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, requestedBy: userId, at }))!; // prettier-ignore
-    await store.start(first.id, at);
-    await store.fail(first.id, 'ASSISTANT_PROVIDER_FAILED', at);
+    await store.start(first.id, 1, at);
+    await store.fail(first.id, 1, 'ASSISTANT_PROVIDER_FAILED', at);
 
     // Positive control: alone, it goes back, one attempt more.
     const again = await store.requeue(first.id, userId, at, 3);
@@ -223,8 +225,8 @@ describe('note_draft (AS-086)', () => {
       attempts: 2,
       failureCode: null,
     });
-    await store.start(first.id, at);
-    await store.fail(first.id, 'ASSISTANT_PROVIDER_FAILED', at);
+    await store.start(first.id, 2, at);
+    await store.fail(first.id, 2, 'ASSISTANT_PROVIDER_FAILED', at);
 
     // Another stretch in flight: the partial unique index refuses, and the store says null.
     const other = await store.queue({ encounterId: encounter.id, upToMs: 240_000, requestedBy: userId, at }); // prettier-ignore
@@ -232,9 +234,54 @@ describe('note_draft (AS-086)', () => {
     expect(await store.requeue(first.id, userId, at, 3)).toBeNull();
 
     // At its ceiling it does not go back.
-    await store.start(other!.id, at);
-    await store.fail(other!.id, 'ASSISTANT_PROVIDER_FAILED', at);
+    await store.start(other!.id, 1, at);
+    await store.fail(other!.id, 1, 'ASSISTANT_PROVIDER_FAILED', at);
     expect(await store.requeue(first.id, userId, at, 2)).toBeNull();
-    expect(await store.doneIds(encounter.id)).toEqual([]);
+    expect(await store.doneRunIds(encounter.id)).toEqual([]);
+  });
+
+  it('AS-147 AS-093 a cancelled attempt finishing late moves nothing of the one asked again: start, fail and succeed only in their attempt', async () => {
+    const prisma = db();
+    const store = new PrismaNoteDraftStore(prisma as unknown as PrismaService);
+    const { encounter, userId } = await anAttention(prisma);
+    const at = new Date();
+    const draft = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, requestedBy: userId, at }))!; // prettier-ignore
+    await store.cancelInFlight(encounter.id, 'ASSISTANT_DRAFT_CANCELLED', at);
+    const again = (await store.requeue(draft.id, userId, at, 3))!;
+    expect(again).toMatchObject({ status: 'QUEUED', attempts: 2 });
+
+    // The first attempt, cancelled before it started, finishes late.
+    expect(await store.start(draft.id, 1, at)).toBe(false);
+    await store.fail(draft.id, 1, 'ASSISTANT_DRAFT_CANCELLED', at);
+    expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'QUEUED', attempts: 2, failureCode: null }); // prettier-ignore
+
+    // Control: the attempt in force starts, the late one neither fails nor finishes it, and it finishes.
+    expect(await store.start(draft.id, 2, at)).toBe(true);
+    await store.fail(draft.id, 1, 'ASSISTANT_DRAFT_CANCELLED', at);
+    // The attempt that wrote it, as the demonstration script records one.
+    const run = await prisma.aiRun.create({
+      data: {
+        requestId: randomUUID(),
+        attempt: 1,
+        provider: 'fake',
+        model: 'guion-de-demostracion',
+        tier: 'quality',
+        purpose: 'note-draft',
+        promptVersion: 'v1',
+        outcome: 'ok',
+        costUsd: 0,
+        worstCaseUsd: 0,
+        priceValidFrom: at,
+        latencyMs: 1,
+        startedAt: at,
+        encounterId: encounter.id,
+      },
+    });
+    expect(await store.succeed(draft.id, 1, run.id, at)).toBe(false);
+    expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'RUNNING', attempts: 2 }); // prettier-ignore
+    expect(await store.succeed(draft.id, 2, run.id, at)).toBe(true);
+    expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'DONE', attempts: 2 }); // prettier-ignore
+    // AS-090. Only the run that finished it counts for what is shown.
+    expect(await store.doneRunIds(encounter.id)).toEqual([run.id]);
   });
 });

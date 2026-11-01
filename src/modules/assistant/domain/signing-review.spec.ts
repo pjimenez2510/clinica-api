@@ -18,6 +18,7 @@ function section(
     text: 'Dolor de garganta.',
     status: 'PROPOSED',
     proposedAt: at(1),
+    aiRunId: `run-${over.draftId ?? 'draft-1'}`,
     ...over,
   };
 }
@@ -44,7 +45,7 @@ describe('reviewAtSigning (AS-144)', () => {
         }),
         section({ id: 'waiting', section: 'planTratamiento', text: 'Reposo.' }),
       ],
-      new Set(['draft-1']),
+      new Set(['run-draft-1']),
       SIGNED,
     );
 
@@ -62,7 +63,7 @@ describe('reviewAtSigning (AS-144)', () => {
   it('AS-144 a discarded section is measured too: it says whether it was copied by hand', () => {
     const [review] = reviewAtSigning(
       [section({ id: 'discarded', status: 'DISCARDED' })],
-      new Set(['draft-1']),
+      new Set(['run-draft-1']),
       SIGNED,
     );
 
@@ -76,17 +77,30 @@ describe('reviewAtSigning (AS-144)', () => {
         section({ id: 'newer', draftId: 'draft-2', proposedAt: at(2) }),
         section({ id: 'unfinished', draftId: 'draft-3', section: 'enfermedadActual' }), // prettier-ignore
       ],
-      new Set(['draft-1', 'draft-2']),
+      new Set(['run-draft-1', 'run-draft-2']),
       SIGNED,
     );
 
     expect(reviews.map((each) => each.suggestionId)).toEqual(['newer']);
   });
 
+  it("AS-144 AS-147 leaves out what an attempt cancelled after keeping its sections wrote under the draft another run finished (control: the finishing run's is reviewed)", () => {
+    const reviews = reviewAtSigning(
+      [
+        section({ id: 'cancelled', section: 'examenFisico', aiRunId: 'run-cancelled' }), // prettier-ignore
+        section({ id: 'finished' }),
+      ],
+      new Set(['run-draft-1']),
+      SIGNED,
+    );
+
+    expect(reviews.map((each) => each.suggestionId)).toEqual(['finished']);
+  });
+
   it('AS-144 a section the note keeps as something other than text is measured against nothing', () => {
     const [review] = reviewAtSigning(
       [section({ id: 'choice', section: 'tipo', text: 'Primera consulta.' })],
-      new Set(['draft-1']),
+      new Set(['run-draft-1']),
       SIGNED,
     );
 

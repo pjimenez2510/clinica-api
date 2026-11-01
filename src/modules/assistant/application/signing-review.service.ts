@@ -80,14 +80,14 @@ export class SigningReviewService implements AssistantAtSigning {
   async review(encounterId: string): Promise<number> {
     const signed = await this.reviews.signedConsultation(encounterId);
     if (!signed) return 0;
-    const [stored, doneIds] = await Promise.all([
+    const [stored, doneRunIds] = await Promise.all([
       this.suggestions.listOfEncounter(encounterId, 'all', 'note-section'),
-      this.draftStore.doneIds(encounterId),
+      this.draftStore.doneRunIds(encounterId),
     ]);
     const reviewed = [];
     for (const section of sectionsToReview(
       stored.map(asStoredSection),
-      new Set(doneIds),
+      new Set(doneRunIds),
     )) {
       // prettier-ignore
       reviewed.push(reviewOf(section, signed));
