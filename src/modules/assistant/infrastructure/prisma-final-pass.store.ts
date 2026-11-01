@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { EncounterStatus } from '@prisma/client';
 
 import { acceptsNewContent } from '../../../shared/clinical/coding-context.port';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -197,7 +196,7 @@ export class PrismaFinalPassStore implements FinalPassStore {
     if (!row) return null;
     return {
       patientId: row.patientId,
-      admitsContent: acceptsNewContent(row.status as EncounterStatus),
+      admitsContent: acceptsNewContent(row.status),
     };
   }
 }

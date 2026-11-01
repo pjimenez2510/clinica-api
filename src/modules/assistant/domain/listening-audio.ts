@@ -7,7 +7,6 @@ import { BYTES_PER_MS, type AudioFrame } from './listening';
 
 /** AS-575. The longest chunk: 30 s, as `listening_audio_chunk_span` says. */
 export const AUDIO_CHUNK_MS = 30_000;
-const CHUNK_BYTES = AUDIO_CHUNK_MS * BYTES_PER_MS;
 
 /**
  * AS-577 to AS-579. Why audio is erased: codes, never sentences (AS-058),
@@ -51,13 +50,19 @@ export interface AudioChunk {
 
 /**
  * AS-575. Gathers the audio the listening forwarded into chunks of at most
- * 30 s of continuous clock. A frame that does not start where the chunk ends
+ * `chunkMs` of continuous clock. A frame that does not start where the chunk ends
  * —within the millisecond the clock rounds to— closes it.
  */
 export class AudioChunker {
+  private readonly chunkBytes: number;
   private startMs = 0;
   private parts: Buffer[] = [];
   private bytes = 0;
+
+  /** AS-575, AS-582. 30 s, or 5 s with the final pass on. */
+  constructor(private readonly chunkMs: number = AUDIO_CHUNK_MS) {
+    this.chunkBytes = chunkMs * BYTES_PER_MS;
+  }
 
   /** The chunks this frame completed, in order. */
   add(frame: AudioFrame): AudioChunk[] {
@@ -69,13 +74,13 @@ export class AudioChunker {
     if (this.bytes === 0) this.startMs = Math.round(frame.offsetMs);
     let rest = frame.pcm;
     while (rest.length > 0) {
-      const part = rest.subarray(0, CHUNK_BYTES - this.bytes);
+      const part = rest.subarray(0, this.chunkBytes - this.bytes);
       // A copy: the frame belongs to the socket.
       this.parts.push(Buffer.from(part));
       this.bytes += part.length;
       rest = rest.subarray(part.length);
-      if (this.bytes === CHUNK_BYTES) {
-        const next = this.startMs + AUDIO_CHUNK_MS;
+      if (this.bytes === this.chunkBytes) {
+        const next = this.startMs + this.chunkMs;
         done.push(this.take());
         this.startMs = next;
       }

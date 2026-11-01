@@ -1,4 +1,5 @@
 import { BYTES_PER_MS, type AudioFrame } from './listening';
+import type { AudioErasureReason } from './listening-audio';
 
 /**
  * ADR-014 E4a (AS-581 to AS-588). The final pass of `clinica-ai` (CAI-036)
@@ -101,4 +102,22 @@ export function continuousAudio(
     pcm: Buffer.concat(parts),
     gap: null,
   };
+}
+
+/**
+ * AS-587. What a listening closed for this reason leaves unheard: nothing
+ * for a stop (its closing pass hears it) or a discarded run (it is
+ * forgotten).
+ */
+export function missingOfErasure(
+  reason: AudioErasureReason,
+): FinalPassMissing | null {
+  switch (reason) {
+    case 'authorization-revoked':
+    case 'assistant-off':
+    case 'attention-closed':
+      return reason;
+    default:
+      return null;
+  }
 }

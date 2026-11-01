@@ -185,13 +185,21 @@ export class ListeningAudioService {
     });
   }
 
-  /** ADR-014 E2. The definitive transcript is kept: its audio goes. */
+  /**
+   * AS-583. The words of the definitive transcript are kept up to `upToMs`:
+   * the audio they came from goes, and what was heard after it —a run begun
+   * meanwhile— stays for its own pass.
+   */
   eraseFinal(
     encounterId: string,
     scope: ListeningScope,
+    upToMs: number,
     actorId: string | null,
   ): Promise<void> {
-    return this.erase(encounterId, scope, 'transcript-final', actorId);
+    return this.inLane({ encounterId, scope }, async () => {
+      await this.store.mark({ encounterId, scope, upToMs }, 'transcript-final', this.now(), actorId); // prettier-ignore
+      await this.removePending({ encounterId, scope });
+    });
   }
 
   /**
