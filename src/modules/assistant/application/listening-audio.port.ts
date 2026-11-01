@@ -81,7 +81,7 @@ export interface ListeningAudioStore {
   held(): Promise<HeldAudio[]>;
   /**
    * AS-577, AS-580. Deletes the rows that still exist and leaves one
-   * `ERASED` per listening and reason for what it deleted; nothing twice.
+   * `ERASED` per chunk it deleted: an erasure run twice records once.
    */
   erased(
     chunks: readonly PendingChunk[],
