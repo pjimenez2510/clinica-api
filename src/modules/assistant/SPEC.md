@@ -1103,6 +1103,24 @@ interruptor apagado, ninguna fila ni objeto.
 **Cubre:** AS-053, AS-575 a AS-580.
 **Solo servidor:** AS-053, AS-575 a AS-580. Esta entrega no tiene pantalla.
 
+### E48 — La API conduce la pasada definitiva y guarda las palabras _(ADR-014 E4a, 01-11-2026)_
+
+La pasada definitiva de `clinica-ai` (ADR-014 E2, CAI-036) vuelve a oír el
+audio guardado; esta entrega la pide mientras se escucha y al «Detener», guarda
+las palabras confirmadas y su avance, sobrevive a reinicios y borra el audio
+cuando lo definitivo queda guardado. Detrás de `ASSISTANT_FINAL_PASS`, apagado:
+con él apagado nada cambia, y nada de lo que se lee hoy lee las palabras (E5).
+`planes/feat-pasada-definitiva-api.md`.
+
+**Prueba independiente:** con el interruptor encendido, MinIO y PostgreSQL
+reales y un doble de `final-pass` con el contrato de `clinica-ai`, una escucha
+de 40 s pide la pasada cada 5 s, guarda sus palabras en orden y, al
+«Detener», pide el cierre, guarda las últimas y borra el audio; reiniciada la
+API a mitad, retoma sin duplicar ni perder palabras; revocada la autorización,
+no se pide ni se guarda nada más; sin el audio, queda `audio-missing`.
+**Cubre:** AS-581 a AS-588.
+**Solo servidor:** AS-581 a AS-588. Esta entrega no tiene pantalla.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -6107,7 +6125,8 @@ audio— que dice que existe y si espera su borrado.
 
 - **AS-575** — CUANDO la escucha reenvíe a `clinica-ai` la parte nueva de una
   trama (AS-049), el sistema DEBERÁ juntarla, en memoria, en el trozo en
-  curso, y escribir el trozo cuando llegue a 30 s, cuando lo siguiente no
+  curso, y escribir el trozo cuando llegue a 30 s (5 s con la pasada
+  definitiva encendida, AS-582), cuando lo siguiente no
   empiece donde acaba, al pausar y al cortarse el canal (AS-050, AS-051) o
   al apagarse la API; cada trozo DEBERÁ escribirse **una sola vez**,
   **cifrado en la aplicación** con AES-256-GCM y la clave
@@ -6133,9 +6152,9 @@ audio— que dice que existe y si espera su borrado.
   > devuelto.
 - **AS-577** — El sistema DEBERÁ borrar del depósito y de
   `listening_audio_chunk` todo el audio de una atención y un ámbito:
-  - CUANDO se detenga su escucha (AS-050) —hasta que exista la
-    transcripción definitiva (ADR-014 E2), que lo borrará al quedar— o se
-    cierre porque la atención ya no admite contenido (AS-059);
+  - CUANDO se detenga su escucha (AS-050) —con la pasada definitiva
+    encendida, cuando sus palabras queden guardadas (AS-583)— o se cierre
+    porque la atención ya no admite contenido (AS-059);
   - SI se revoca la autorización de grabar o se apaga el asistente de la
     sede con la escucha abierta (AS-166, AS-163), ENTONCES de inmediato, sin
     escribir antes lo que estaba juntando;
@@ -6196,6 +6215,89 @@ audio— que dice que existe y si espera su borrado.
   > el audio de la otra. Con varias réplicas de la API el orden de guardar y
   > borrar ya no está garantizado; hoy hay una (D-247 §5). Revisión del
   > 01-11-2026 (código, clínica y seguridad).
+
+### 85. La pasada definitiva conducida por la API (ADR-014 E4a, D-336 §1, 01-11-2026)
+
+Todo lo de esta sección vale sólo DONDE `ASSISTANT_FINAL_PASS` esté encendido;
+apagado —lo está por defecto— la escucha sigue como dicen AS-575 a AS-580. La
+**pasada definitiva** es `POST /v1/speech/final-pass` de `clinica-ai`
+(CAI-036): vuelve a oír el audio guardado (AS-576) con solape y contexto y
+responde **palabras confirmadas** `{text, startMs, endMs}` en el reloj de la
+escucha (AS-049). El **avance** de una escucha (atención y ámbito, AS-241) es
+hasta dónde está confirmado (`confirmedUntilMs`), desde dónde se pide el audio
+la próxima vez (`resumeFromMs`), hasta dónde hay audio oído, si queda la
+pasada de cierre y, si algo no se pudo volver a oír, por qué. Se guarda en
+`listening_final_pass`, sin audio ni texto. Nada de lo que lee hoy la escucha
+—la pantalla, el borrador, los signos, las preguntas, los exámenes— lee
+todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
+
+- **AS-581** — SI `ASSISTANT_FINAL_PASS` está encendido sin
+  `ASSISTANT_AUDIO_RETENTION` o sin `ASSISTANT_AI_SERVICE_SECRET`, ENTONCES
+  la API NO DEBERÁ arrancar. MIENTRAS esté apagado, el sistema NO DEBERÁ
+  llamar a la pasada definitiva ni escribir en `transcript_word` ni en
+  `listening_final_pass`.
+- **AS-582** — CUANDO la escucha guarde un trozo de audio (AS-575), el
+  sistema DEBERÁ pedir la pasada definitiva sobre el audio guardado desde
+  `resumeFromMs` hasta el final de lo oído, con `confirmedUntilMs`, el texto
+  de las últimas **200** palabras confirmadas como `context` y las últimas
+  **8** tal como se respondieron como `lastWords`, y como mucho **150 s** de
+  audio por petición (lo demás, en las siguientes). DEBERÁ haber como mucho
+  **una** petición en curso por escucha: lo que llega mientras tanto se pide
+  junto en la siguiente. Con la pasada encendida los trozos duran como mucho
+  **5 s**, que es cada cuánto se pide (CAI-041).
+  > Lo que se manda es exactamente lo que respondió la llamada anterior
+  > (`planes/feat-pasada-definitiva-palabras.md`, «Para E4»): el contexto y
+  > las últimas palabras salen de las palabras guardadas, no de otra copia.
+- **AS-583** — CUANDO se detenga la escucha (AS-050), el sistema DEBERÁ
+  escribir el trozo en curso en vez de soltarlo, marcar el avance como
+  pendiente de cierre y pedir una última pasada con `final` hasta donde se
+  detuvo; sólo con sus palabras guardadas DEBERÁ borrar el audio de lo
+  confirmado (`transcript-final`, AS-577), en vez de al detener. El
+  «Detener» NO DEBERÁ esperar a la pasada.
+- **AS-584** — Las palabras confirmadas DEBERÁN guardarse en
+  `transcript_word` —atención, ámbito, orden, inicio y fin en el reloj de la
+  escucha, texto, y una persona vacía que llenará E4b— en la **misma
+  transacción** que mueve el avance, y sólo SI el avance sigue como estaba
+  cuando se pidió y la escucha no se dio por terminada: una respuesta que
+  llega tarde, dos veces o después de revocar NO DEBERÁ guardar nada. La base
+  NO DEBERÁ admitir cambiar una palabra (AS-052), dos con el mismo orden en
+  una escucha, una sin texto o de más de 200 caracteres, una que termine
+  antes de empezar, ni un avance cuyo `resumeFromMs` pase de lo confirmado o
+  lo confirmado de lo oído.
+- **AS-585** — El avance DEBERÁ sobrevivir a un reinicio de la API y de
+  `clinica-ai`: la escucha reanudada sigue desde él, y lo pendiente de cierre
+  DEBERÁ volver a pedirse al arrancar y cada **5 min**, también el de una
+  escucha detenida cuyo cierre no llegó a marcarse. Un reinicio en cualquier
+  momento NO DEBERÁ duplicar ni perder palabras.
+- **AS-586** — SI `clinica-ai` no responde, tarda más de **120 s**, o
+  responde 429 o 5xx, ENTONCES la escucha en vivo DEBERÁ seguir igual, el
+  avance NO DEBERÁ moverse, y se volverá a pedir con el trozo siguiente o,
+  pendiente de cierre, como dice AS-585, con el audio guardado hasta el
+  barrido (AS-578). SI responde otra negativa (404 con la pasada apagada
+  allí, 4xx), ENTONCES lo pedido DEBERÁ darse por perdido: el avance salta
+  al final de lo pedido con el motivo `final-pass-refused`, y en el cierre
+  el audio se borra. Ningún registro DEBERÁ llevar audio ni texto (AS-058).
+- **AS-587** — SI el audio que toca pedir tiene un hueco de más de **2 s**
+  —un trozo que no se guardó (AS-579) o que ya se borró (AS-578)—,
+  ENTONCES el sistema DEBERÁ pedir con `final` lo que hay antes del hueco,
+  seguir desde donde vuelve a haber audio y dejar el motivo
+  `audio-missing`, sin inventar lo que falta; un hueco de hasta 2 s se manda
+  como silencio. ANTES de cada petición DEBERÁ comprobar que la atención
+  admite contenido (AS-059) y que la autorización de grabar sigue vigente
+  (AS-165); SI no, ENTONCES NO DEBERÁ pedir nada más, el avance DEBERÁ
+  terminar con `attention-closed` o `authorization-revoked` y su audio
+  borrarse. CUANDO la escucha se cierre por revocar, apagar la sede o cerrar
+  la atención (AS-166, AS-163, AS-059), la petición en curso DEBERÁ
+  cortarse y el avance terminar con ese motivo.
+  > Un motivo, una vez puesto, no se quita: la definitiva de esa escucha
+  > queda «incompleta», y E4b lo dirá en pantalla. Lo que no se confirmó
+  > antes de cerrar la atención (firmar con el alta) se pierde con el
+  > audio: en E5 la firma esperará al borrador, que lee la definitiva.
+- **AS-588** — CUANDO se descarte la escucha de la preparación (AS-461), el
+  sistema DEBERÁ cortar la petición en curso, borrar las palabras de esa
+  tanda como las líneas y llevar el avance al final de lo oído, sin motivo;
+  y la purga (AS-057) y «Borrar ahora» (AS-520, AS-530) DEBERÁN borrar las
+  palabras con las mismas reglas que las líneas.
 
 ---
 
@@ -6404,6 +6506,7 @@ audio— que dice que existe y si espera su borrado.
 | AS-573 | Unitarias con el proveedor de prueba: la autorización revocada entre la primera comprobación y la llamada, el modelo no se llama, en el borrador, la ficha, las preguntas, la preparación, los signos y el dictado (falla antes); vigente, se llama (control positivo); la cadena con el primero en 503 y la revocación antes del segundo, el segundo no se llama (control: permitida, contesta); revocada mientras el modelo redacta, el borrador se cancela sin guardar nada. Integración contra PostgreSQL con la revocación escrita en la base mientras se prepara el borrador, mientras el modelo lo redacta y mientras se prepara la ficha: nada llega al modelo después, y el borrador redactado se cancela; sin revocar, el borrador y la ficha (control). Sin proveedor real ni arnés |
 | AS-574 | Unitarias del dominio: la línea de la cita con su día de la semana y su hora en Guayaquil con un instante pasada la medianoche UTC (falla antes); las frases del Plan con control y fecha tal cual, sin cortar en «Dr.», «nov.» ni «a. m.», y no la medición, la negación, la vuelta al trabajo o a clases, la fecha pasada ni el rango de horas; sin ninguna, nada (control); con la línea del sistema, la frase del modelo con fecha cuenta en `dropped` en cualquier sección, y sin ella pasa como antes (control); la línea del Plan con un medicamento no se copia; el tope. Servicio con almacén y modelo falsos: la cita gana al Plan y se lee después del modelo. Integración contra PostgreSQL (escrita; la corre la principal): la cita elegida frente a una anulada o no presentada con y sin liberar, una reservada liberada, otro paciente, otro médico, otra sede, la de la atención, una pasada, una reservada antes de empezar la atención y un sobrecupo, cada una con su control positivo. Sin proveedor real ni arnés |
 | AS-575 a AS-580 | Unitarias del servicio de la escucha con un almacén espía (trozos de 30 s, cortes por hueco, pausa y corte; nada con el interruptor apagado; nada reenviado dos veces; lo retenido no se escribe al revocar ni al descartar), del servicio del audio con almacén y depósito falsos (borrado que falla queda pendiente y el barrido lo recoge; lectura recortada), del cifrado y de la configuración (sin clave, clave corta, depósito de adjuntos). Integración contra MinIO y PostgreSQL reales: lo del depósito no es el audio y cambiado un byte no se descifra; la regla de 1 día; cada borrado —detener, revocar, descartar, borrar ahora, barrido de 24 h con reloj inyectado— con control positivo (el objeto estaba) y negativo (lo de otra atención y del otro ámbito sigue); la bitácora no se cambia ni se borra; ninguna tabla con columna binaria |
+| AS-581 a AS-588 | Unitarias de la configuración; del adaptador con `fetch` falso (el contrato de `contracts/openapi.json` de `clinica-ai`, 404/422 como negativa, 5xx y tiempo agotado como transitorios, nada de texto en los errores); del dominio (audio con huecos, contexto y últimas palabras); del servicio con almacén, audio y `clinica-ai` falsos (una petición en curso, lo que llega se junta, cierre al detener y borrado sólo tras guardar, transitorio sin mover el avance, negativa que salta, hueco con `final` antes, revocar corta la petición en curso, respuesta tardía no guarda); de la escucha (trozos de 5 s, detener no borra y pide el cierre). Integración contra PostgreSQL: palabras inmutables, orden único, CHECK del avance y sus controles; guardado condicionado al avance; purga, «Borrar ahora» y «Cancelar» con las palabras. Integración contra MinIO, PostgreSQL y un doble HTTP de `final-pass`: escucha con cierre y borrado del audio, reinicio a mitad sin duplicar ni perder, revocación, audio barrido → `audio-missing` |
 
 ## Preguntas abiertas
 
