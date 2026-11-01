@@ -7,8 +7,9 @@ import { PrismaClient } from '@prisma/client';
  * E19 (AS-345 to AS-356). What «Calidad del asistente» counts, registered as
  * the assistant would have left it in one consultation: its attempts by task
  * and its proposals in the four states, three of them in amber, two replaced
- * by a later draft or reading before anybody saw them, and the review
- * of each section of the draft at the signature.
+ * by a later draft or reading before anybody saw them, one kept by an attempt
+ * cancelled before it finished (AS-147), and the review of each section of
+ * the draft at the signature.
  *
  * `assistantQualityScene` is shared: the development seed puts it on a
  * consultation of `medico@` with a patient Carmen, and the integration test

@@ -751,6 +751,18 @@ describe('shownSections (AS-090)', () => {
     expect(ids(shown)).toEqual(['d2-motivoConsulta']);
   });
 
+  it("AS-147 a section the cancelled attempt kept later than the finishing run's does not hide it", () => {
+    const shown = shownSections(
+      [
+        stored({ draftId: 'd2', section: 'planTratamiento' }),
+        stored({ id: 'late', draftId: 'd2', section: 'planTratamiento', aiRunId: 'run-cancelled', proposedAt: at(9), text: 'Otro.' }), // prettier-ignore
+      ],
+      done,
+    );
+
+    expect(ids(shown)).toEqual(['d2-planTratamiento']);
+  });
+
   it('only finished drafts count: a failed one shows nothing', () => {
     expect(
       shownSections(

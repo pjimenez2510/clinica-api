@@ -409,8 +409,9 @@ export interface ShownSection<S> {
 /**
  * AS-090. What the screen shows, section by section, among the sections the
  * run that finished each draft wrote — an attempt cancelled after keeping its
- * sections, the draft asked again, shows none of them (AS-147). The newest proposal of each section — so a later draft that
- * leaves a section out does not hide the one still waiting —, none when the
+ * sections, the draft asked again, shows none of them (AS-147). The newest
+ * proposal of each section — so a later draft that leaves a section out does
+ * not hide the one still waiting —, none when the
  * newest was discarded, and none when it says what an earlier one the
  * physician already decided said.
  */
