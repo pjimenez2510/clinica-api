@@ -70,6 +70,7 @@ import {
   NoteAlreadySignedError,
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
+  NoteSignWhileOnHoldError,
   NoteContentIncompleteError,
   NoteNotAmendableError,
   NoteTemplateInvalidError,
@@ -713,6 +714,16 @@ describe('el contrato de errores de la atención', () => {
     expect(error).toBeInstanceOf(ConflictError);
     expect(error.userTitle).toBe(
       'El asistente está escuchando la consulta. Detenga la escucha para firmar',
+    );
+  });
+
+  it('EN-317 firmar el 002 con la atención en espera es un 409 que dice qué hacer', () => {
+    const error = new NoteSignWhileOnHoldError();
+
+    expect(error.code).toBe('NOTE_SIGN_WHILE_ON_HOLD');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.userTitle).toBe(
+      'La atención está en espera. Reanude la atención para firmar',
     );
   });
 

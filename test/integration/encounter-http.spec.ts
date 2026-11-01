@@ -14,6 +14,8 @@ import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
+import type { LiveEvent } from '../../src/shared/events/live-event';
+import { LiveEventBus } from '../../src/shared/events/live-event-bus';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { contentHashOf } from '../../src/modules/encounter/domain/clinical-note';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
@@ -2814,6 +2816,57 @@ describe('la atención por HTTP', () => {
         status: before.status,
         subjectStatus: 'RECEIVING_CARE',
       });
+    });
+
+    it('EN-317 con la atención en espera no se firma el 002: la nota sigue en borrador, la atención en espera y caja no oye un alta; reanudada, se firma y da el alta', async () => {
+      const encounterId = await openEncounter();
+      const draft = await post(
+        `/encounters/${encounterId}/notes`,
+        doctorToken,
+        {
+          formCode: '002',
+          content: COMPLETE_002,
+        },
+      ).expect(201);
+      const noteId = (draft.body as NoteBody).id;
+      await createDiagnosis(prisma, encounterId, 'J00');
+      await post(`/encounters/${encounterId}/hold`, doctorToken, { reason: 'Va a hacerse una imagen' }).expect(200); // prettier-ignore
+      const heard: LiveEvent[] = [];
+      const stop = app
+        .get(LiveEventBus)
+        .subscribe((event) => heard.push(event));
+      const path = `/encounters/${encounterId}/notes/${noteId}/sign`;
+
+      try {
+        const refused = await post(path, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(409); // prettier-ignore
+        expect(refused.body).toMatchObject({
+          code: 'NOTE_SIGN_WHILE_ON_HOLD',
+          title: 'La atención está en espera. Reanude la atención para firmar',
+        });
+        const note = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId }, select: { status: true, signedAt: true, contentHash: true } }); // prettier-ignore
+        expect(note).toEqual({ status: 'DRAFT', signedAt: null, contentHash: null }); // prettier-ignore
+        const held = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId }, select: { status: true, endedAt: true, dischargeCondition: true } }); // prettier-ignore
+        expect(held).toEqual({ status: 'ON_HOLD', endedAt: null, dischargeCondition: null }); // prettier-ignore
+
+        // Control: the same note, the same body, once resumed.
+        await post(`/encounters/${encounterId}/resume`, doctorToken).expect(
+          200,
+        );
+        const signed = await post(path, doctorToken, { dischargeCondition: 'ALIVE', ...CONFIRMED }).expect(200); // prettier-ignore
+        expect((signed.body as NoteBody).status).toBe('SIGNED');
+        const after = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId }, select: { status: true, endedAt: true, dischargeCondition: true } }); // prettier-ignore
+        expect(after.status).toBe('DISCHARGED');
+        expect(after.endedAt).not.toBeNull();
+        expect(after.dischargeCondition).toBe('ALIVE');
+        // Caja hears the discharge once, the control's. The bus reaches its
+        // listeners through Redis, in publishing order: an event of the
+        // refused signature would have arrived before this one.
+        const billing = () => heard.filter((event) => event.kind === 'billing');
+        await expect.poll(() => billing().length).toBeGreaterThan(0);
+        expect(billing()).toHaveLength(1);
+      } finally {
+        stop();
+      }
     });
 
     it('EN-128 una segunda salida guarda su propio motivo: el historial conserva las dos', async () => {
