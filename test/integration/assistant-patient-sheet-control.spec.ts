@@ -13,10 +13,11 @@ import {
 } from './setup/fixtures';
 
 /**
- * AS-574 (D-324 b, D-334). The booked control appointment the patient's sheet
- * takes its date from, against PostgreSQL: the first booked or confirmed one
- * after now, at the site and with the practitioner of the attention, never its
- * own. Each one left out beside the one taken, which is the positive control.
+ * AS-574 (D-324 b, D-334). The next appointment the patient's sheet takes its
+ * date from, against PostgreSQL: the first booked or confirmed one, not
+ * released, after now, at the site and with the practitioner of the
+ * attention, never its own nor one booked before it started. Each one left
+ * out beside the one taken, which is the positive control.
  */
 const db = useDatabase();
 
@@ -44,11 +45,20 @@ async function anAttention(prisma: PrismaClient) {
     practitionerId: practitioner.id,
     patientId: patient.id,
     agendaEntryId: own.id,
+    startedAt: new Date(now.getTime() - 60 * 60_000),
   });
-  const book = (
-    days: number,
-    over: Partial<{ siteId: string; practitionerId: string; status: 'BOOKED' | 'CONFIRMED' | 'CANCELLED'; releasedAt: Date }> = {}, // prettier-ignore
-  ) =>
+  type Over = Partial<{
+    siteId: string;
+    practitionerId: string;
+    patientId: string;
+    status: 'BOOKED' | 'CONFIRMED' | 'CANCELLED' | 'NO_SHOW';
+    releasedAt: Date;
+    createdAt: Date;
+    blocksCalendar: boolean;
+    overbookingAuthorisedById: string;
+    overbookingReason: string;
+  }>;
+  const book = (days: number, over: Over = {}) =>
     prisma.agendaEntry.create({
       data: {
         kind: 'APPOINTMENT',
@@ -83,8 +93,11 @@ describe('AS-574 the booked control appointment of the patient’s sheet', () =>
     await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
   });
 
-  it('AS-574 leaves out a cancelled one (control: the booked one after it is taken)', async () => {
+  it('AS-574 leaves out a cancelled or a no-show one, released or not, and a released booked one (control: the booked one after them is taken)', async () => {
     const { encounter, book, store, now } = await anAttention(db());
+    await book(2, { status: 'CANCELLED' });
+    await book(3, { status: 'NO_SHOW' });
+    await book(4, { status: 'BOOKED', releasedAt: now });
     await book(5, { status: 'CANCELLED', releasedAt: now });
     const control = await book(12);
 
@@ -111,5 +124,33 @@ describe('AS-574 the booked control appointment of the patient’s sheet', () =>
     await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
     const before = new Date(past.startsAt.getTime() - 60_000);
     await expect(store.nextControlAt(encounter.id, before)).resolves.toEqual(past.startsAt); // prettier-ignore
+  });
+
+  it('AS-574 leaves out another patient’s appointment with the same practitioner and site (control: the patient’s own is taken)', async () => {
+    const prisma = db();
+    const { encounter, book, store, now } = await anAttention(prisma);
+    const other = await createPatient(prisma);
+    await book(3, { patientId: other.id });
+
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
+    const control = await book(8);
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
+  });
+
+  it('AS-574 leaves out one booked before the attention started: not this attention’s next visit (control: one booked after it is taken)', async () => {
+    const { encounter, book, store, now } = await anAttention(db());
+    await book(3, { createdAt: new Date(encounter.startedAt.getTime() - 60_000) }); // prettier-ignore
+
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
+    const control = await book(9, { createdAt: encounter.startedAt });
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
+  });
+
+  it('AS-574 takes an authorised overbooking as the next appointment', async () => {
+    const { encounter, practitioner, book, store, now } =
+      await anAttention(db());
+    const control = await book(6, { blocksCalendar: false, overbookingAuthorisedById: practitioner.userId, overbookingReason: 'Control post operatorio' }); // prettier-ignore
+
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
   });
 });

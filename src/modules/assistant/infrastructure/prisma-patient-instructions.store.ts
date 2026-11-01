@@ -123,10 +123,14 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
   async nextControlAt(encounterId: string, after: Date): Promise<Date | null> {
     const encounter = await this.prisma.encounter.findUnique({
       where: { id: encounterId },
-      select: { patientId: true, siteId: true, practitionerId: true, agendaEntryId: true }, // prettier-ignore
+      select: { patientId: true, siteId: true, practitionerId: true, agendaEntryId: true, startedAt: true }, // prettier-ignore
     });
     if (!encounter) return null;
-    // AS-574 (D-334): the same site and practitioner, never its own appointment.
+    // AS-574 (D-334): the same site and practitioner, never its own
+    // appointment, and booked once the attention had started: one booked
+    // before, for something else, is not this attention's next visit
+    // (clinical review G3). «Alive» as the agenda reads it: booked or
+    // confirmed, not released.
     const appointment = await this.prisma.agendaEntry.findFirst({
       where: {
         kind: 'APPOINTMENT',
@@ -136,6 +140,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
         status: { in: ['BOOKED', 'CONFIRMED'] },
         releasedAt: null,
         startsAt: { gt: after },
+        createdAt: { gte: encounter.startedAt },
         ...(encounter.agendaEntryId ? { id: { not: encounter.agendaEntryId } } : {}), // prettier-ignore
       },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],

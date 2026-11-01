@@ -8,7 +8,8 @@ import {
   AssistantNotConfiguredError,
 } from '../domain/assistant.errors';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
-import { appointmentControlLine } from '../domain/sheet-control';
+import { appointmentLine } from '../domain/sheet-control';
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 
 import type { LlmClient } from './llm-client.port';
 import { PatientInstructionsProposalService } from './patient-instructions-proposal.service';
@@ -236,8 +237,11 @@ describe('AS-447 to AS-449 the wording of the sheet (D-290)', () => {
 
 describe('AS-574 the control date of the sheet is the system’s (D-324 b)', () => {
   const DAY_MS = 24 * 60 * 60_000;
+  /** «DD/MM/AAAA» of the clinical day `days` from the clock. */
+  const printedIn = (days: number) => clinicalDateOf(new Date(NOW.getTime() + days * DAY_MS)).split('-').reverse().join('/'); // prettier-ignore
+  afterEach(() => vi.restoreAllMocks());
 
-  it('AS-574 «Cuándo volver» starts with the booked appointment, asked from the app’s clock, and the model’s span after it', async () => {
+  it('AS-574 «Cuándo volver» starts with the next appointment, asked from the app’s clock', async () => {
     const store = new Store();
     store.control = new Date(NOW.getTime() + 12 * DAY_MS);
     const service = new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
@@ -245,28 +249,32 @@ describe('AS-574 the control date of the sheet is the system’s (D-324 b)', () 
     const proposal = await service.propose('enc-1', requester);
 
     expect(store.controlAsked).toEqual([NOW]);
-    expect(proposal.text.returnWhen).toBe(`${appointmentControlLine(store.control)}\nVuelva en una semana.`); // prettier-ignore
+    // The model's span stays under the appointment: whether it goes when
+    // they disagree is D-334 §2, pending the author.
+    expect(proposal.text.returnWhen).toBe(`${appointmentLine(store.control)}\nVuelva en una semana.`); // prettier-ignore
   });
 
-  it('AS-574 without an appointment, the Plan’s sentence with its date as written; a month the model wrote is dropped', async () => {
+  it('AS-574 without an appointment, the Plan’s sentence with its date as written; the model’s with a month is dropped', async () => {
     const store = new Store();
-    store.plan =
-      'Faringitis aguda. Abundantes líquidos. Control el 15/11/2026 en ayunas.'; // fecha-fija: dato del texto
-    const answer = {
-      ...ANSWER,
-      returnWhen: [
-        {
-          text: 'Regrese en noviembre.',
-          quote: 'Control el 15/11/2026 en ayunas',
-        },
-      ],
-    }; // fecha-fija: dato del texto
+    const day = printedIn(15);
+    store.plan = `Faringitis aguda. Abundantes líquidos. Control el ${day} en ayunas.`; // prettier-ignore
+    const answer = { ...ANSWER, returnWhen: [{ text: 'Regrese en noviembre.', quote: `Control el ${day} en ayunas` }] }; // prettier-ignore
     const service = new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(answer), audit, clock); // prettier-ignore
 
     const proposal = await service.propose('enc-1', requester);
 
-    expect(proposal.text.returnWhen).toBe('Control el 15/11/2026 en ayunas.'); // fecha-fija: dato del texto
+    expect(proposal.text.returnWhen).toBe(`Control el ${day} en ayunas.`);
     expect(proposal.dropped).toBe(2);
+  });
+
+  it('AS-574 AS-414 a Plan line naming a medicine of the CNMB is not copied (clinical review I1)', async () => {
+    const store = new Store();
+    store.plan = `Control el ${printedIn(15)}; mientras tanto ibuprofeno 400 mg cada 8 horas.`; // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
+
+    const proposal = await service.propose('enc-1', requester);
+
+    expect(proposal.text.returnWhen).not.toMatch(/ibuprofeno/);
   });
 
   it('AS-574 with neither, no line of date: the model’s span alone (control)', async () => {
@@ -277,33 +285,26 @@ describe('AS-574 the control date of the sheet is the system’s (D-324 b)', () 
     expect(proposal.text.returnWhen).toBe('Vuelva en una semana.');
   });
 
-  it('AS-574 the appointment goes neither to the pseudonymizer nor to the model, and the log says where the date came from', async () => {
+  it('AS-574 the appointment is read only after the model answered, and the log says where the date came from', async () => {
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined); // prettier-ignore
     const store = new Store();
     store.control = new Date(NOW.getTime() + 9 * DAY_MS);
-    const cleared: string[] = [];
-    const watching: Pseudonymizer = {
-      pseudonymize: (input) => {
-        cleared.push(input.text);
-        return Promise.resolve({ cleared: input.text, replacements: [] } as never); // prettier-ignore
-      },
-    };
-    const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
-    const service = new PatientInstructionsProposalService(context, store, watching, { generate }, audit, clock); // prettier-ignore
+    const askedBefore: number[] = [];
+    const generate = vi.fn().mockImplementation(() => {
+      askedBefore.push(store.controlAsked.length);
+      return Promise.resolve({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+    });
+    const service = new PatientInstructionsProposalService(context, store, pseudonymizer, { generate }, audit, clock); // prettier-ignore
 
     await service.propose('enc-1', requester);
 
-    const asked = generate.mock.calls[0]![0] as {
-      prompt: string;
-      system: string;
-    };
-    expect(cleared.join('\n')).not.toMatch(/cita de control/i);
-    expect(asked.prompt).not.toMatch(/cita de control/i);
-    expect(asked.system).toMatch(
-      /"returnWhen": cuándo volver a control, sin fecha/,
-    );
+    // Nothing of the appointment was known when the model was called.
+    expect(askedBefore).toEqual([0]);
+    expect(store.controlAsked).toHaveLength(1);
+    const asked = generate.mock.calls[0]![0] as { system: string };
+    expect(asked.system).toMatch(/"returnWhen": cuándo volver a control, sin fecha/); // prettier-ignore
+    expect(asked.system).toMatch(/En ninguna sección escribas fechas/);
     const logged = log.mock.calls.map(([entry]) => entry as Record<string, unknown>); // prettier-ignore
     expect(logged).toContainEqual(expect.objectContaining({ event: 'assistant.patient_instructions.proposed', control: 'appointment' })); // prettier-ignore
-    vi.restoreAllMocks();
   });
 });

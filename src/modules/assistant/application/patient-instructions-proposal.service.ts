@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
+
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
@@ -28,10 +30,13 @@ import type { ProposalRequester } from './diagnosis-proposal.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { MOST_SENTENCES } from './patient-instructions.prompts';
 import {
-  PATIENT_INSTRUCTIONS_PROPOSAL_CLOCK,
   PATIENT_INSTRUCTIONS_STORE,
   type PatientInstructionsStore,
 } from './patient-instructions.port';
+import {
+  PATIENT_INSTRUCTIONS_CLOCK,
+  type PatientInstructionsClock,
+} from './patient-instructions.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
 
@@ -56,7 +61,7 @@ export class PatientInstructionsProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
-    @Inject(PATIENT_INSTRUCTIONS_PROPOSAL_CLOCK) private readonly clock: () => Date, // prettier-ignore
+    @Inject(PATIENT_INSTRUCTIONS_CLOCK) private readonly clock: PatientInstructionsClock, // prettier-ignore
   ) {}
 
   async propose(
@@ -101,9 +106,15 @@ export class PatientInstructionsProposalService {
     );
     if (read.runId === null) throw new AssistantProposalNotKeptError();
     const proposed = read.proposed;
+    // AS-574. Never through the pseudonymizer nor the model: read after it,
+    // from the app's clock (the walks move it), never PostgreSQL's now().
+    const now = this.clock();
+    const appointmentAt = await this.store.nextControlAt(encounter.id, now);
+    const control = controlLines({ appointmentAt, plan: source.plan, today: clinicalDateOf(now) }); // prettier-ignore
     // AS-414 (review G1). A sentence naming any medicine goes, in the
-    // source or not: the CNMB's, and the receta's own names.
-    const words = proposedWords(proposed);
+    // source or not: the CNMB's, and the receta's own names. The Plan's
+    // lines of AS-574 too (clinical review I1).
+    const words = [...new Set([...proposedWords(proposed), ...proposedWords({ condition: [], avoid: [], warningSigns: [], returnWhen: control.map((line) => ({ text: line, quote: line })) })])]; // prettier-ignore
     const medicines = await this.store.medicinesAmong(words);
     const facts = await this.store.facts(encounter.id, requester.readSites);
     for (const word of recetaWords(
@@ -113,9 +124,6 @@ export class PatientInstructionsProposalService {
     }
     // AS-452. The receta's signs, one per line as the sheet starts with them.
     const recetaSigns = initialText(source.warningSigns).warningSigns.split('\n').filter(Boolean); // prettier-ignore
-    // AS-574. Never through the pseudonymizer nor the model: read after it.
-    const appointmentAt = await this.store.nextControlAt(encounter.id, this.clock()); // prettier-ignore
-    const control = controlLines({ appointmentAt, plan: source.plan });
     const backed = backedSheet(proposed, read.text, medicines, MOST_SENTENCES, recetaSigns, control); // prettier-ignore
 
     // AS-449. How many colloquial words, never which: the log holds no text.
