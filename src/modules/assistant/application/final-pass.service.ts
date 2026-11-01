@@ -63,8 +63,11 @@ export class FinalPassService {
   /** How far the last request of a listening reached, in this process. */
   private readonly asked = new Map<string, number>();
   private readonly requests = new Map<string, AbortController>();
-  /** Listenings ended while work of theirs waited: that work is dropped. */
-  private readonly cut = new Set<string>();
+  /**
+   * AS-587. Bumped when a listening is ended: work taken before that —in
+   * course or waiting in the lane— sees it changed and drops what it has.
+   */
+  private readonly generations = new Map<string, number>();
   private retrying: Promise<void> | null = null;
   /** The process is going down: no request starts any more. */
   private stopping = false;
@@ -128,12 +131,13 @@ export class FinalPassService {
     const waiting = this.waiting.get(lane);
     this.waiting.set(lane, Math.max(waiting ?? 0, untilMs));
     if (waiting !== undefined) return;
+    const generation = this.generation(lane);
     const turn = this.inLane(listening, async () => {
       const heardUntil = this.waiting.get(lane) ?? untilMs;
       this.waiting.delete(lane);
-      if (this.cut.has(lane)) return;
+      if (this.generation(lane) !== generation) return;
       await this.store.heard(listening, heardUntil, this.now());
-      await this.advance(listening, null);
+      await this.advance(listening, null, generation);
     });
     this.quietly(turn, listening.encounterId);
   }
@@ -144,29 +148,32 @@ export class FinalPassService {
     untilMs: number,
     actorId: string | null,
   ): Promise<void> {
+    const lane = laneOf(listening);
+    const generation = this.generation(lane);
     return this.inLane(listening, async () => {
-      if (this.cut.has(laneOf(listening))) return;
+      if (this.generation(lane) !== generation) return;
       await this.store.closing(listening, untilMs, this.now());
-      await this.advance(listening, actorId);
+      await this.advance(listening, actorId, generation);
     });
   }
 
   /**
-   * AS-587, AS-588. The request in course is cut now; what waits in the
-   * lane is dropped; and then nothing more is owed.
+   * AS-587, AS-588. The request in course is cut now, what waits in the
+   * lane is dropped, and nothing more is owed — without waiting for the
+   * lane, which may be reading audio from a bucket that does not answer: an
+   * answer that lands after this finds the progress DONE and keeps nothing
+   * (AS-584).
    */
-  private end(listening: ListeningRef, ending: Ending): Promise<void> {
+  private async end(listening: ListeningRef, ending: Ending): Promise<void> {
     const lane = laneOf(listening);
-    this.cut.add(lane);
+    this.generations.set(lane, this.generation(lane) + 1);
     this.requests.get(lane)?.abort();
-    return this.inLane(listening, async () => {
-      try {
-        await this.store.end(listening, ending, this.now());
-      } finally {
-        this.cut.delete(lane);
-        this.asked.delete(lane);
-      }
-    });
+    this.asked.delete(lane);
+    await this.store.end(listening, ending, this.now());
+  }
+
+  private generation(lane: string): number {
+    return this.generations.get(lane) ?? 0;
   }
 
   /**
@@ -175,9 +182,14 @@ export class FinalPassService {
    * listenings.
    */
   private async retryOnce(): Promise<void> {
-    for (const { untilMs, ...listening } of await this.store.owed()) {
+    for (const { untilMs, done, ...listening } of await this.store.owed()) {
       if (this.stopping) return;
-      await this.close(listening, untilMs, null).catch(() => {
+      // AS-583. Its words were kept and the process went down before its
+      // audio went.
+      const work = done
+        ? this.audio.eraseFinal(listening.encounterId, listening.scope, untilMs, null) // prettier-ignore
+        : this.close(listening, untilMs, null);
+      await work.catch(() => {
         this.warn(listening, 'final-pass-retry', 'a closing pass could not be asked again'); // prettier-ignore
       });
     }
@@ -191,11 +203,12 @@ export class FinalPassService {
   private async advance(
     listening: ListeningRef,
     actorId: string | null,
+    generation: number,
   ): Promise<void> {
     const lane = laneOf(listening);
     let wholeSlice = false;
     for (let turn = 0; turn < MAX_REQUESTS_PER_TURN; turn++) {
-      if (this.cut.has(lane) || this.stopping) return;
+      if (this.generation(lane) !== generation || this.stopping) return;
       const progress = await this.store.progress(listening);
       if (!progress || progress.phase === 'DONE') return;
       const closing = progress.phase === 'CLOSING';
@@ -205,7 +218,7 @@ export class FinalPassService {
       }
       if (!(await this.mayHear(listening, progress))) return;
 
-      const step = await this.request(listening, progress, wholeSlice);
+      const step = await this.request(listening, progress, wholeSlice, generation); // prettier-ignore
       if (step === null) return;
       // AS-584, AS-587. Revoked or closed while it was heard: a stopped
       // listening is told by nobody, so it is asked again here.
@@ -287,6 +300,7 @@ export class FinalPassService {
     listening: ListeningRef,
     progress: FinalPassProgress,
     wholeSlice: boolean,
+    generation: number,
   ): Promise<{
     words: TimedWord[];
     next: FinalPassStep;
@@ -301,6 +315,43 @@ export class FinalPassService {
     const untilMs = Math.min(progress.heardUntilMs, fromMs + MAX_REQUEST_MS);
     const last = untilMs === progress.heardUntilMs;
     const closing = progress.phase === 'CLOSING';
+    const lane = laneOf(listening);
+    // AS-587. Registered before the audio is read: ended meanwhile, nothing
+    // of it goes to clinica-ai.
+    const request = new AbortController();
+    this.requests.set(lane, request);
+    try {
+      return await this.hearSlice(listening, progress, { kept, fromMs, untilMs, last, closing, wholeSlice, generation, request }); // prettier-ignore
+    } finally {
+      if (this.requests.get(lane) === request) this.requests.delete(lane);
+    }
+  }
+
+  private async hearSlice(
+    listening: ListeningRef,
+    progress: FinalPassProgress,
+    slice: {
+      kept: TimedWord[];
+      fromMs: number;
+      untilMs: number;
+      last: boolean;
+      closing: boolean;
+      wholeSlice: boolean;
+      generation: number;
+      request: AbortController;
+    },
+  ): Promise<{
+    words: TimedWord[];
+    next: FinalPassStep;
+    reached: number;
+    jumped: boolean;
+  } | null> {
+    const { kept, fromMs, untilMs, last, closing, wholeSlice, request } = slice; // prettier-ignore
+    const lane = laneOf(listening);
+    const cut = () =>
+      request.signal.aborted ||
+      this.stopping ||
+      this.generation(lane) !== slice.generation;
     const frames = await this.audio.read(
       listening.encounterId,
       listening.scope,
@@ -327,30 +378,21 @@ export class FinalPassService {
       return { words: [], next: whole(hole), reached: untilMs, jumped: run.gap !== null }; // prettier-ignore
     }
 
-    if (this.stopping) return null;
-    const request = new AbortController();
-    const lane = laneOf(listening);
-    this.requests.set(lane, request);
-    let outcome;
-    try {
-      outcome = await this.recognizer.hear(
-        {
-          audio: run.pcm,
-          audioStartMs: fromMs,
-          confirmedUntilMs: progress.confirmedUntilMs,
-          context: contextOf(kept),
-          // CAI-038 anchors what is heard again on them: without an overlap
-          // they would only take a new first word for a repeat.
-          lastWords:
-            fromMs < progress.confirmedUntilMs ? lastWordsOf(kept) : [],
-          final,
-        },
-        request.signal,
-      );
-    } finally {
-      if (this.requests.get(lane) === request) this.requests.delete(lane);
-    }
-    if (request.signal.aborted || this.cut.has(lane)) return null;
+    if (cut()) return null;
+    const outcome = await this.recognizer.hear(
+      {
+        audio: run.pcm,
+        audioStartMs: fromMs,
+        confirmedUntilMs: progress.confirmedUntilMs,
+        context: contextOf(kept),
+        // CAI-038 anchors what is heard again on them: without an overlap
+        // they would only take a new first word for a repeat.
+        lastWords: fromMs < progress.confirmedUntilMs ? lastWordsOf(kept) : [],
+        final,
+      },
+      request.signal,
+    );
+    if (cut()) return null;
     if (outcome.kind === 'unavailable') {
       this.warn(listening, 'final-pass-unavailable', 'clinica-ai did not answer the final pass; it is asked again'); // prettier-ignore
       return null;
@@ -436,7 +478,13 @@ function inStep(
     answer.confirmedUntilMs <= toMs &&
     answer.resumeFromMs >= fromMs &&
     answer.resumeFromMs <= answer.confirmedUntilMs &&
-    answer.words.every((word) => word.endMs >= word.startMs)
+    // In order, and inside the audio sent: never a word twice in the order.
+    answer.words.every(
+      (word, i) =>
+        word.endMs >= word.startMs &&
+        word.endMs <= toMs &&
+        word.startMs >= (answer.words[i - 1]?.startMs ?? fromMs),
+    )
   );
 }
 

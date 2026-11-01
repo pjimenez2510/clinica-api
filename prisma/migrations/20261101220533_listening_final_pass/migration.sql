@@ -44,7 +44,7 @@ CREATE TABLE "listening_final_pass" (
   CONSTRAINT "listening_final_pass_missing_reason"
     CHECK ("missing_reason" IS NULL OR "missing_reason" IN (
       'audio-missing', 'final-pass-refused', 'authorization-revoked',
-      'attention-closed', 'assistant-off'))
+      'attention-closed', 'assistant-off', 'listening-discarded'))
 );
 
 -- AS-587. What could not be heard again stays said: a later run of the same

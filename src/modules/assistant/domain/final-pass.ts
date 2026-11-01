@@ -43,7 +43,9 @@ export type FinalPassMissing =
   | 'final-pass-refused'
   | 'authorization-revoked'
   | 'attention-closed'
-  | 'assistant-off';
+  | 'assistant-off'
+  /** AS-588. Discarded before all that was heard before the run was confirmed. */
+  | 'listening-discarded';
 
 /** AS-582. The confirmed text that goes back as `context`. */
 export function contextOf(words: readonly TimedWord[]): string {

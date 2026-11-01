@@ -230,8 +230,8 @@ describe('PrismaFinalPassStore (AS-583, AS-585)', () => {
     expect(ours).toHaveLength(2);
     expect(ours).toEqual(
       expect.arrayContaining([
-        { ...ref(closing), untilMs: 7_000 },
-        { ...ref(stoppedOpen), untilMs: 6_000 },
+        { ...ref(closing), untilMs: 7_000, done: false },
+        { ...ref(stoppedOpen), untilMs: 6_000, done: false },
       ]),
     );
   });
@@ -257,5 +257,49 @@ describe('PrismaFinalPassStore (AS-583, AS-585)', () => {
       patientId,
       admitsContent: false,
     });
+  });
+});
+
+describe('PrismaFinalPassStore after the clinical review (AS-583, AS-588)', () => {
+  it('AS-588: a discarded run says so only if what came before it was still owed', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'PREPARATION' }; // prettier-ignore
+    await store.heard(ref, 12_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, words(1_000), { confirmedUntilMs: 9_000, resumeFromMs: 6_000, phase: 'OPEN' }, new Date()); // prettier-ignore
+
+    // Confirmed past where the run began: nothing before it was lost.
+    await store.end(ref, { missing: 'listening-discarded', untilMs: 12_000, forgetFromMs: 8_000 }, new Date()); // prettier-ignore
+    expect((await store.progress(ref))?.missing).toBeNull();
+
+    // A run that began after what was still owed: that is lost with it.
+    await store.closing(ref, 20_000, new Date());
+    await store.end(ref, { missing: 'listening-discarded', untilMs: 25_000, forgetFromMs: 22_000 }, new Date()); // prettier-ignore
+    expect(await store.progress(ref)).toMatchObject({
+      phase: 'DONE',
+      confirmedUntilMs: 25_000,
+      missing: 'listening-discarded',
+    });
+  });
+
+  it('AS-583: a completed listening that still holds audio up to what is confirmed is owed its erasure; erased, it is not', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.closing(ref, 10_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, words(1_000), { confirmedUntilMs: 10_000, resumeFromMs: 10_000, phase: 'DONE' }, new Date()); // prettier-ignore
+    const chunk = await prisma.listeningAudioChunk.create({
+      data: { ...ref, startMs: 5_000, endMs: 10_000, storedAt: new Date() },
+    });
+    const mine = async () =>
+      (await store.owed()).filter((o) => o.encounterId === encounter.id);
+
+    expect(await mine()).toEqual([{ ...ref, untilMs: 10_000, done: true }]);
+
+    await prisma.listeningAudioChunk.update({
+      where: { id: chunk.id },
+      data: { eraseReason: 'transcript-final', eraseRequestedAt: new Date() },
+    });
+    expect(await mine()).toEqual([]);
   });
 });

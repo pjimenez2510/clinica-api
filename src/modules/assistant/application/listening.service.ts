@@ -381,7 +381,7 @@ export class ListeningService {
       // AS-588. Its words go with its lines: the request in course is cut
       // first, so none of the run lands after.
       await this.finalPass?.end(encounterId, {
-        missing: null,
+        missing: 'listening-discarded',
         untilMs: stopped.offsetMs,
         ...(fromMs === undefined ? {} : { forgetFromMs: fromMs }),
       });

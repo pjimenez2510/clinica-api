@@ -1832,7 +1832,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Antes de esos días, administración puede borrarlas de una sede de una vez
   > (AS-520, D-294 §3).
 - **AS-058** — Ninguna línea de log, mensaje de error ni fila fuera de
-  `transcript_segment` DEBERÁ contener texto de la transcripción ni audio: los
+  `transcript_segment` y `transcript_word` (AS-584) DEBERÁ contener texto de
+  la transcripción ni audio: los
   motivos son códigos, y el canal sólo manda la transcripción al profesional
   que escucha.
   > SigmAI A-03 (26 sitios registraban la transcripción en `error.message`).
@@ -5446,6 +5447,10 @@ la cantidad a dispensar la escribe siempre el médico._
   cambiarlas ni borrarlas. En la misma transacción DEBERÁ escribir en
   `access_audit` una fila `DELETE` del recurso `transcript_erasure` con quién
   lo pidió: un borrado que no se puede registrar no ocurre.
+  > Las palabras de la pasada definitiva (AS-588) se borran con las frases
+  > de las mismas atenciones, que cuentan como tocadas; no se cuentan como
+  > frases. El recuento de AS-524 tampoco las cuenta: van siempre con las
+  > frases de su escucha (revisión del 01-11-2026).
 
 - **AS-524** — CUANDO alguien con `assistant:erase-transcripts` pida cuánto
   hay guardado en una sede (o, con el permiso en todas, en todas), el sistema
@@ -6257,7 +6262,9 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   pendiente de cierre y pedir una última pasada con `final` hasta donde se
   detuvo; sólo con sus palabras guardadas DEBERÁ borrar el audio de lo
   confirmado (`transcript-final`, AS-577), en vez de al detener. El
-  «Detener» NO DEBERÁ esperar a la pasada.
+  «Detener» NO DEBERÁ esperar a la pasada. SI el proceso cae entre guardar
+  las palabras y borrar su audio, ENTONCES el reintento de AS-585 DEBERÁ
+  borrarlo.
 - **AS-584** — Las palabras confirmadas DEBERÁN guardarse en
   `transcript_word` —atención, ámbito, orden, inicio y fin en el reloj de la
   escucha, texto, y una persona vacía que llenará E4b— en la **misma
@@ -6299,11 +6306,14 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   > Un motivo, una vez puesto, no se quita: la definitiva de esa escucha
   > queda «incompleta», y E4b lo dirá en pantalla. Lo que no se confirmó
   > antes de cerrar la atención (firmar con el alta) se pierde con el
-  > audio: en E5 la firma esperará al borrador, que lee la definitiva.
+  > audio: qué hacer lo decide el autor (D-338; recomendación: en E5 la
+  > firma espera a la definitiva).
 - **AS-588** — CUANDO se descarte la escucha de la preparación (AS-461), el
   sistema DEBERÁ cortar la petición en curso, borrar las palabras de esa
-  tanda como las líneas y llevar el avance al final de lo oído, sin motivo;
-  y la purga (AS-057) y «Borrar ahora» (AS-520, AS-530) DEBERÁN borrar las
+  tanda como las líneas y llevar el avance al final de lo oído; SI lo
+  anterior a la tanda no estaba confirmado aún —o no se sabe dónde empezó
+  la tanda—, ENTONCES DEBERÁ dejar el motivo `listening-discarded`, porque
+  eso se pierde con el audio. Y la purga (AS-057) y «Borrar ahora» (AS-520, AS-530) DEBERÁN borrar las
   palabras con las mismas reglas que las líneas.
 
 ---

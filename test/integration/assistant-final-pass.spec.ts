@@ -59,6 +59,9 @@ const double = {
   down: false,
   /** Nothing is said before this instant of the clock. */
   silentUntil: 0,
+  /** While set, answers wait for it: a request in course. */
+  gate: null as Promise<void> | null,
+  waiting: 0,
 };
 
 beforeAll(async () => {
@@ -66,6 +69,14 @@ beforeAll(async () => {
     let body = '';
     request.on('data', (part: Buffer) => (body += part.toString()));
     request.on('end', () => {
+      const gate = double.gate;
+      if (gate) double.waiting++;
+      void (gate ?? Promise.resolve()).then(() => {
+        if (gate) double.waiting--;
+        answer();
+      });
+    });
+    const answer = () => {
       if (request.headers.authorization !== `Bearer ${SECRET}`) {
         response.writeHead(401).end();
         return;
@@ -110,7 +121,7 @@ beforeAll(async () => {
           resumeFromMs: Math.max(ask.audioStartMs, confirmed - 3_000),
         }),
       );
-    });
+    };
   });
   await new Promise<void>((resolve) => double.server!.listen(0, '127.0.0.1', resolve)); // prettier-ignore
   double.url = `http://127.0.0.1:${(double.server.address() as AddressInfo).port}`;
@@ -365,6 +376,32 @@ describe('the final pass driven by the API (ADR-014 E4a)', () => {
       await api.prisma.listeningFinalPass.findFirst({ where: { encounterId: attention.encounterId } }), // prettier-ignore
     ).toMatchObject({ phase: 'DONE', missingReason: 'authorization-revoked' });
     expect(await objectThere(bucket, `CONSULTATION/${attention.encounterId}/0`)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-584 AS-587: revoked while the closing pass of a stopped listening is in course: its answer keeps nothing and the audio goes', async () => {
+    const { bucket, key } = aBucket();
+    const api = await aProcess(bucket, key);
+    const attention = await anAttention(api.prisma);
+    await listen(api, attention.encounterId, attention.userId, 0, 10_000);
+    const kept = await wordsOf(api.prisma, attention.encounterId);
+    let open!: () => void;
+    double.gate = new Promise((resolve) => (open = resolve));
+    try {
+      api.listening.close(attention.encounterId, 10_000, attention.userId);
+      await expect.poll(() => double.waiting).toBe(1);
+      await attention.revoke();
+    } finally {
+      double.gate = null;
+      open();
+    }
+    await api.finalPass.drain();
+    await api.audio.drain();
+
+    expect(await wordsOf(api.prisma, attention.encounterId)).toEqual(kept);
+    expect(
+      await api.prisma.listeningFinalPass.findFirst({ where: { encounterId: attention.encounterId } }), // prettier-ignore
+    ).toMatchObject({ phase: 'DONE', missingReason: 'authorization-revoked' });
+    expect(await objectThere(bucket, `CONSULTATION/${attention.encounterId}/5000`)).toBe(false); // prettier-ignore
   });
 
   it('AS-587: the audio swept before its closing pass: nothing is asked, and it says `audio-missing`', async () => {

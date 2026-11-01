@@ -116,10 +116,11 @@ export interface FinalPassStore {
   /** AS-582. The last confirmed words, in order: what goes back. */
   lastWords(listening: ListeningRef, count: number): Promise<TimedWord[]>;
   /**
-   * AS-585. What still owes its closing pass: CLOSING, or OPEN with its
-   * listening stopped; with the clock it stopped at.
+   * AS-583, AS-585. What still owes its closing pass —CLOSING, or OPEN with
+   * its listening stopped— with the clock it stopped at; and, `done`, what
+   * was completed and still holds audio up to `untilMs`.
    */
-  owed(): Promise<(ListeningRef & { untilMs: number })[]>;
+  owed(): Promise<(ListeningRef & { untilMs: number; done: boolean })[]>;
   /** AS-587. The attention, as the final pass judges it; null if absent. */
   subject(encounterId: string): Promise<FinalPassSubject | null>;
 }

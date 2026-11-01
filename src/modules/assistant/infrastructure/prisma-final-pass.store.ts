@@ -127,7 +127,10 @@ export class PrismaFinalPassStore implements FinalPassStore {
 
   /**
    * AS-587, AS-588. Confirmed up to what was heard; the reason only if
-   * something was still owed, and never over one already said.
+   * something was still owed —for a discarded run, only if it was owed
+   * before the run began—, and never over one already said. The progress
+   * first: its row lock makes an answer in course either land before, and
+   * have its words forgotten, or find it DONE and keep nothing.
    */
   async end(
     listening: ListeningRef,
@@ -138,18 +141,15 @@ export class PrismaFinalPassStore implements FinalPassStore {
     },
     at: Date,
   ): Promise<void> {
+    const forgetFromMs = ending.forgetFromMs ?? null;
     await this.prisma.$transaction(async (tx) => {
-      if (ending.forgetFromMs !== undefined) {
-        await tx.transcriptWord.deleteMany({
-          where: { ...listening, startMs: { gte: ending.forgetFromMs } },
-        });
-      }
       await tx.$executeRaw`
         UPDATE "listening_final_pass" SET
           "missing_reason" = CASE
             WHEN "missing_reason" IS NULL
              AND ("phase" <> 'DONE'
                   OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
+             AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
             THEN ${ending.missing} ELSE "missing_reason" END,
           "phase" = 'DONE',
           "heard_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
@@ -158,6 +158,11 @@ export class PrismaFinalPassStore implements FinalPassStore {
           "updated_at" = ${at}
         WHERE "encounter_id" = ${listening.encounterId}::uuid
           AND "scope" = ${listening.scope}`;
+      if (forgetFromMs !== null) {
+        await tx.transcriptWord.deleteMany({
+          where: { ...listening, startMs: { gte: forgetFromMs } },
+        });
+      }
     });
   }
 
@@ -174,18 +179,28 @@ export class PrismaFinalPassStore implements FinalPassStore {
     return rows.reverse();
   }
 
-  /** AS-585. Owed: CLOSING, or OPEN with its listening already stopped. */
-  async owed(): Promise<(ListeningRef & { untilMs: number })[]> {
-    const rows = await this.prisma.$queryRaw<
-      { encounterId: string; scope: ListeningScope; untilMs: number }[]
+  /**
+   * AS-585. Owed: CLOSING, or OPEN with its listening already stopped. And
+   * AS-583: DONE with audio not marked for erasure up to what is confirmed.
+   */
+  async owed(): Promise<(ListeningRef & { untilMs: number; done: boolean })[]> {
+    return this.prisma.$queryRaw<
+      { encounterId: string; scope: ListeningScope; untilMs: number; done: boolean }[] // prettier-ignore
     >`
       SELECT p."encounter_id"::text AS "encounterId", p."scope",
-             GREATEST(p."heard_until_ms", COALESCE(s."offset_ms", 0)) AS "untilMs"
+             p."phase" = 'DONE' AS "done",
+             CASE WHEN p."phase" = 'DONE' THEN p."confirmed_until_ms"
+                  ELSE GREATEST(p."heard_until_ms", COALESCE(s."offset_ms", 0)) END AS "untilMs"
       FROM "listening_final_pass" AS p
       LEFT JOIN "listening_session" AS s
         ON s."encounter_id" = p."encounter_id" AND s."scope" = p."scope"
-      WHERE p."phase" = 'CLOSING' OR (p."phase" = 'OPEN' AND s."state" = 'STOPPED')`;
-    return rows;
+      WHERE p."phase" = 'CLOSING'
+         OR (p."phase" = 'OPEN' AND s."state" = 'STOPPED')
+         OR (p."phase" = 'DONE' AND EXISTS (
+              SELECT 1 FROM "listening_audio_chunk" AS c
+              WHERE c."encounter_id" = p."encounter_id" AND c."scope" = p."scope"
+                AND c."end_ms" <= p."confirmed_until_ms"
+                AND c."erase_reason" IS NULL))`;
   }
 
   async subject(encounterId: string): Promise<FinalPassSubject | null> {

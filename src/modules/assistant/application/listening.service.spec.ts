@@ -1450,7 +1450,7 @@ describe('ListeningService and the final pass (ADR-014 E4a)', () => {
 
     expect(answer.discarded).toBe(true);
     expect(erased).toEqual([{ reason: 'listening-discarded', actorId: USER }]);
-    expect(told.at(-1)).toBe('end null 7000 from 0');
+    expect(told.at(-1)).toBe('end listening-discarded 7000 from 0');
     expect(store.session?.state).toBe('STOPPED');
   });
 
