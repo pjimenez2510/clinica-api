@@ -30,6 +30,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 
 import { useDatabase } from './setup/database';
 import {
+  authorizeRecording,
   createEncounter,
   createExamService,
   createPatient,
@@ -441,6 +442,8 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
         { encounterId: quiet.id, startMs: 6_000, endMs: 11_000, text: 'Le voy a pedir una ecografía abdominal.', createdAt: new Date() }, // prettier-ignore
       ],
     });
+    // AS-572. The conversation is read only with the patient's authorization.
+    await authorizeRecording(prisma, patientId, doctor.userId);
 
     const lines = await readLines(quiet.id);
     expect(lines).toHaveLength(1);
@@ -460,5 +463,48 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
     expect((theirs.body as { lines: Line[] }).lines).toEqual([]);
     const mine = await get(quiet.id, doctor.token).expect(200);
     expect((mine.body as { lines: Line[] }).lines).toHaveLength(1);
+  });
+
+  it('AS-572 AS-169 with the authorization revoked only the note is read: the exam said aloud is no longer proposed', async () => {
+    const both = await attentionWithNote(doctor.practitionerId, { planTratamiento: 'Se solicita biometría hemática.' }); // prettier-ignore
+    await prisma.transcriptSegment.createMany({
+      data: [
+        { encounterId: both.id, startMs: 0, endMs: 6_000, text: 'Le voy a pedir una ecografía abdominal.', createdAt: new Date() }, // prettier-ignore
+      ],
+    });
+    const authorization = await authorizeRecording(prisma, patientId, doctor.userId); // prettier-ignore
+
+    // Control: standing, the same request reads the note and the conversation.
+    const standing = await readLines(both.id);
+    expect(standing.map((each) => `${each.origin.kind}:${each.candidates[0]?.code}`).sort()).toEqual(['note:LAB-BH', 'transcript:IMG-ECO-ABDOMINAL']); // prettier-ignore
+
+    await prisma.patientAuthorizationRevocation.create({
+      data: { authorizationId: authorization.id, revokedAt: new Date(), revokedBy: doctor.userId }, // prettier-ignore
+    });
+    const runs = await prisma.aiRun.count();
+    const revoked = await readLines(both.id);
+
+    // Read again, by the model, from the note alone.
+    expect(await prisma.aiRun.count()).toBe(runs + 1);
+    expect(revoked.map((each) => `${each.origin.kind}:${each.candidates[0]?.code}`)).toEqual(['note:LAB-BH']); // prettier-ignore
+    const kept = await prisma.aiSuggestion.findMany({ where: { id: { in: revoked.map((each) => each.id) } } }); // prettier-ignore
+    expect(kept.map((each) => each.sources)).toEqual([[{ kind: 'chart', table: 'clinical_note', id: expect.any(String) }]]); // prettier-ignore
+  });
+
+  it('AS-572 AS-103 without the authorization and with no note, the conversation does not make it readable: nothing is called', async () => {
+    const said = await attentionWithNote(doctor.practitionerId, {});
+    await prisma.transcriptSegment.createMany({
+      data: [
+        { encounterId: said.id, startMs: 0, endMs: 6_000, text: 'Le voy a pedir una ecografía abdominal.', createdAt: new Date() }, // prettier-ignore
+      ],
+    });
+
+    const refused = await post(said.id, '/read', doctor.token).expect(422);
+
+    expect((refused.body as Problem).code).toBe('ASSISTANT_NOTE_EMPTY');
+    expect(await prisma.aiRun.count()).toBe(0);
+    // Control: with the authorization, the same attention is read.
+    await authorizeRecording(prisma, patientId, doctor.userId);
+    expect((await readLines(said.id)).map((each) => each.origin.kind)).toEqual(['transcript']); // prettier-ignore
   });
 });
