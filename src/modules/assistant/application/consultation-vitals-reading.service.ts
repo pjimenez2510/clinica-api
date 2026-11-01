@@ -29,6 +29,7 @@ import {
   type HeardLine,
 } from '../domain/consultation-vitals';
 
+import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import type { LlmClient } from './llm-client.port';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
@@ -191,7 +192,8 @@ export class ConsultationVitalsReadingService {
         userAgent: requester.userAgent,
       });
       const { proposal } = await readConsultationVitals(
-        { pseudonymizer: this.pseudonymizer, llm: this.llm },
+        // AS-573. Asked again right before the model, not only on asking.
+        { pseudonymizer: this.pseudonymizer, llm: whileAuthorized(this.llm, this.recording, encounter.patientId) }, // prettier-ignore
         {
           subject: encounter.patientId,
           names: people.patient,
@@ -203,6 +205,8 @@ export class ConsultationVitalsReadingService {
       );
       return proposal;
     } catch (error) {
+      // AS-573. Revoked meanwhile: refused as without it.
+      if (error instanceof AssistantRecordingNotAuthorizedError) throw error;
       this.logger.warn(
         {
           encounter_id: encounter.id,

@@ -16,6 +16,7 @@ import {
 import { DomainError } from '../../../shared/domain/errors/domain-error';
 import type { PreparationProposal } from '../domain/preparation-reading';
 
+import { whileAuthorized } from './authorized-llm';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
@@ -92,7 +93,9 @@ export class DictationAssistant {
         userAgent: author.userAgent,
       });
       const { proposal } = await readPreparation(
-        { pseudonymizer: this.pseudonymizer, llm: this.llm },
+        // AS-573. Asked again right before the model: revoked meanwhile,
+        // the rules read, as without it.
+        { pseudonymizer: this.pseudonymizer, llm: whileAuthorized(this.llm, this.recording, encounter.patientId) }, // prettier-ignore
         {
           subject: encounter.patientId,
           names: people.patient,

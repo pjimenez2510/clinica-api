@@ -45,7 +45,8 @@ function answer(values: { field: string; quote: string; said: number }[]) {
 
 function assistant(options: {
   on?: boolean;
-  authorized?: boolean;
+  /** AS-573. A list answers each check in turn, the last one after. */
+  authorized?: boolean | boolean[];
   generate?: () => Promise<unknown>;
 }) {
   const audit = { record: vi.fn(() => Promise.resolve()) };
@@ -63,7 +64,13 @@ function assistant(options: {
   const reader = new DictationAssistant(
     options.on ?? true,
     { people: () => Promise.resolve({ patient: [], staff: [] }) } as unknown as CodingContextReader, // prettier-ignore
-    { isAuthorized: () => Promise.resolve(options.authorized ?? true) } as unknown as RecordingAuthorization, // prettier-ignore
+    {
+      isAuthorized: () => {
+        const answer = options.authorized ?? true;
+        if (!Array.isArray(answer)) return Promise.resolve(answer);
+        return Promise.resolve(answer.length > 1 ? answer.shift()! : answer[0]!); // prettier-ignore
+      },
+    } as unknown as RecordingAuthorization,
     audit,
     {
       pseudonymize: ({ text }: { text: string }) =>
@@ -195,6 +202,17 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
     const { reader, generate } = assistant({});
     await dictation(reader).dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all' }); // prettier-ignore
     expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('AS-573 revocada mientras se prepara la lectura, el modelo no se llama y leen las reglas, como sin ella', async () => {
+    const revoked = assistant({ authorized: [true, false] });
+    const read = await dictation(revoked.reader).dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+    expect(revoked.generate).not.toHaveBeenCalled();
+    expect(read.signs).toEqual(readDictatedVitals(HEARD).signs);
+    // Control: vigente en las dos comprobaciones, el modelo lee el dictado.
+    const standing = assistant({ authorized: [true, true] });
+    await dictation(standing.reader).dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+    expect(standing.generate).toHaveBeenCalledTimes(1);
   });
 
   it('AS-457 un signo que el asistente aparta por dicho dos veces no se completa con las reglas', () => {

@@ -20,6 +20,7 @@ import {
   AssistantNoteNotOpenError,
   AssistantNotEncounterOwnerError,
   AssistantReadingInProgressError,
+  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   SuggestionNotFoundError,
@@ -430,6 +431,32 @@ describe('NoteQuestionService — the review on screen (AS-122, AS-123, AS-125)'
     await service.check(ENCOUNTER, doctor);
 
     await expect(service.discard({ encounterId: ENCOUNTER, suggestionId: 'q-99' }, doctor)).rejects.toBeInstanceOf(SuggestionNotFoundError); // prettier-ignore
+  });
+});
+
+describe('NoteQuestionService — the authorization right before the model (AS-573)', () => {
+  it('AS-573 revoked while the questions were prepared: the model is not called and they are refused as without it', async () => {
+    const world = new World();
+    const clearing = world.pseudonymizer;
+    world.pseudonymizer = {
+      pseudonymize: (input, signal) => {
+        world.authorized = false;
+        return clearing.pseudonymize(input, signal);
+      },
+    };
+    const service = world.service();
+
+    await expect(service.check(ENCOUNTER, doctor)).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    expect(world.prompts).toHaveLength(0);
+    expect(world.suggestions).toHaveLength(0);
+  });
+
+  it('AS-573 standing through the questions: the same request reaches the model (control)', async () => {
+    const world = new World();
+    const service = world.service();
+
+    await service.check(ENCOUNTER, doctor);
+    expect(world.prompts).toHaveLength(1);
   });
 });
 

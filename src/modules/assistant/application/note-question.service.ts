@@ -46,6 +46,7 @@ import {
 } from '../domain/note-questions';
 import { type SuggestionView, validSources } from '../domain/suggestion';
 
+import { whileAuthorized } from './authorized-llm';
 import { ChartContextService } from './chart-context.service';
 import { instructionsFor } from './history-summary.prompts';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
@@ -218,7 +219,8 @@ export class NoteQuestionService {
     const asked = await askNoteQuestions(
       {
         pseudonymizer: this.pseudonymizer,
-        llm: this.llm,
+        // AS-573. Asked again right before the model, not only on asking.
+        llm: whileAuthorized(this.llm, this.recording, encounter.patientId),
         lexicon: await this.lexicon.get(),
       },
       {
