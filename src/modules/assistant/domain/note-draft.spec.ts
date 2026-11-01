@@ -676,12 +676,13 @@ describe('shownSections (AS-090)', () => {
       status: 'PROPOSED',
       text: 'Texto.',
       proposedAt: at(over.draftId === 'd1' ? 0 : 3),
+      aiRunId: `run-${over.draftId}`,
       ...over,
     };
   }
   const ids = (shown: { section: StoredDraftSection }[]) =>
     shown.map((each) => each.section.id);
-  const done = new Set(['d1', 'd2']);
+  const done = new Set(['run-d1', 'run-d2']);
 
   it('shows the newest proposal of each section, and none of an older draft for the same section', () => {
     const shown = shownSections(

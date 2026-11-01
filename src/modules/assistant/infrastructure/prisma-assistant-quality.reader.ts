@@ -39,10 +39,14 @@ const AMBER = Prisma.sql`(
     AND s.proposal -> 'unsaid' <> '[]'::jsonb)
 )`;
 
-/** A note draft that finished: only its sections reached the screen (AS-090). */
+/**
+ * A note draft that finished: only the sections of the run that finished it
+ * reached the screen (AS-090, AS-147).
+ */
 const DONE_DRAFT = (alias: string) => Prisma.sql`EXISTS (
   SELECT 1 FROM note_draft d
   WHERE d.id::text = ${Prisma.raw(alias)}.proposal ->> 'draftId' AND d.status = 'DONE'
+    AND d.ai_run_id = ${Prisma.raw(alias)}.ai_run_id
 )`;
 
 /**

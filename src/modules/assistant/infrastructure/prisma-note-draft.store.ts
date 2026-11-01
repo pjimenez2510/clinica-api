@@ -43,12 +43,13 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     return row ? toStored(row) : null;
   }
 
-  async doneIds(encounterId: string) {
+  async doneRunIds(encounterId: string) {
     const rows = await this.prisma.noteDraft.findMany({
       where: { encounterId, status: 'DONE' },
-      select: { id: true },
+      select: { aiRunId: true },
     });
-    return rows.map(({ id }) => id);
+    // `note_draft_timeline_coherent`: a done draft always has its run.
+    return rows.flatMap(({ aiRunId }) => (aiRunId === null ? [] : [aiRunId]));
   }
 
   async inFlight(encounterId: string) {
@@ -134,13 +135,12 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
   async cancelInFlight(encounterId: string, code: string, at: Date) {
     // One statement: a draft that starts or finishes meanwhile is either
     // cancelled here or already out of flight, never half of each.
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+    return this.prisma.$queryRaw<{ id: string; attempts: number }[]>`
       UPDATE "note_draft"
          SET "status" = 'FAILED', "failure_code" = ${code}, "finished_at" = ${at}
        WHERE "encounter_id" = ${encounterId}::uuid
          AND "status" IN ('QUEUED', 'RUNNING')
-      RETURNING "id"`;
-    return rows.map(({ id }) => id);
+      RETURNING "id", "attempts"`;
   }
 
   async failInFlight(code: string, at: Date) {

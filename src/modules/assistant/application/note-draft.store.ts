@@ -21,8 +21,11 @@ export interface NoteDraftStore {
   /** The newest asked for, whatever its state. */
   latest(encounterId: string): Promise<StoredNoteDraft | null>;
   latestDone(encounterId: string): Promise<StoredNoteDraft | null>;
-  /** AS-090. The drafts of the attention that finished: only their sections are shown. */
-  doneIds(encounterId: string): Promise<string[]>;
+  /**
+   * AS-090, AS-147. The runs that finished the attention's drafts: only their
+   * sections are shown — not those an attempt cancelled before finishing kept.
+   */
+  doneRunIds(encounterId: string): Promise<string[]>;
   inFlight(encounterId: string): Promise<StoredNoteDraft | null>;
   /**
    * AS-086. Queues a new draft; null when the database refused it because
@@ -53,9 +56,9 @@ export interface NoteDraftStore {
   fail(id: string, attempt: number, code: string, at: Date): Promise<void>;
   /**
    * AS-143, AS-147. What the attention has queued or being written, failed
-   * with `code`: answers their ids, so the calls out can be cut.
+   * with `code`: answers each with its attempt, so only those calls are cut.
    */
-  cancelInFlight(encounterId: string, code: string, at: Date): Promise<string[]>; // prettier-ignore
+  cancelInFlight(encounterId: string, code: string, at: Date): Promise<{ id: string; attempts: number }[]>; // prettier-ignore
   /** AS-093. At boot, what was in flight failed: answers how many. */
   failInFlight(code: string, at: Date): Promise<number>;
 }

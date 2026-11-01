@@ -237,7 +237,7 @@ describe('note_draft (AS-086)', () => {
     await store.start(other!.id, 1, at);
     await store.fail(other!.id, 1, 'ASSISTANT_PROVIDER_FAILED', at);
     expect(await store.requeue(first.id, userId, at, 2)).toBeNull();
-    expect(await store.doneIds(encounter.id)).toEqual([]);
+    expect(await store.doneRunIds(encounter.id)).toEqual([]);
   });
 
   it('AS-147 AS-093 a cancelled attempt finishing late moves nothing of the one asked again: start, fail and succeed only in their attempt', async () => {
@@ -281,5 +281,7 @@ describe('note_draft (AS-086)', () => {
     expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'RUNNING', attempts: 2 }); // prettier-ignore
     expect(await store.succeed(draft.id, 2, run.id, at)).toBe(true);
     expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'DONE', attempts: 2 }); // prettier-ignore
+    // AS-090. Only the run that finished it counts for what is shown.
+    expect(await store.doneRunIds(encounter.id)).toEqual([run.id]);
   });
 });

@@ -110,6 +110,8 @@ class World {
   llmFails: Error | null = null;
   /** Lets a test hold the model's answer to see the draft in flight. */
   gate: Promise<void> | null = null;
+  /** Lets a test hold a cancellation once the database recorded it. */
+  cancelGate: Promise<void> | null = null;
   clock = 0;
 
   context: CodingContextReader = {
@@ -171,7 +173,7 @@ class World {
       // A copy, as the database answers: a later attempt does not change it.
       return Promise.resolve({ ...draft });
     },
-    doneIds: (e) => Promise.resolve(this.drafts.filter((d) => d.encounterId === e && d.status === 'DONE').map((d) => d.id)), // prettier-ignore
+    doneRunIds: (e) => Promise.resolve(this.drafts.filter((d) => d.encounterId === e && d.status === 'DONE').map((d) => d.aiRunId!)), // prettier-ignore
     requeue: (id, requestedBy, at, max) => {
       const draft = this.drafts.find((d) => d.id === id && d.status === 'FAILED' && d.attempts < max); // prettier-ignore
       if (!draft) return Promise.resolve(null);
@@ -198,10 +200,12 @@ class World {
       if (draft) Object.assign(draft, { status: 'FAILED', failureCode, finishedAt: at }); // prettier-ignore
       return Promise.resolve();
     },
-    cancelInFlight: (e, code, at) => {
+    cancelInFlight: async (e, code, at) => {
       const open = this.drafts.filter((d) => d.encounterId === e && (d.status === 'QUEUED' || d.status === 'RUNNING')); // prettier-ignore
       for (const draft of open) Object.assign(draft, { status: 'FAILED', failureCode: code, finishedAt: at }); // prettier-ignore
-      return Promise.resolve(open.map((d) => d.id));
+      const cancelled = open.map((d) => ({ id: d.id, attempts: d.attempts }));
+      if (this.cancelGate) await this.cancelGate;
+      return cancelled;
     },
     failInFlight: (code, at) => {
       const open = this.drafts.filter((d) => d.status === 'QUEUED' || d.status === 'RUNNING'); // prettier-ignore
@@ -580,6 +584,36 @@ describe('NoteDraftService — stopping waiting for it (AS-143, AS-147)', () => 
     await service.settled();
     expect(world.drafts[0]).toMatchObject({ status: 'FAILED', attempts: 2, failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
     expect(world.suggestions).toHaveLength(0);
+  });
+
+  it('AS-147 a cancellation cuts only what it cancelled: an attempt asked again before it returns is written', async () => {
+    const world = new World();
+    const service = world.service();
+    let releaseOld!: () => void;
+    world.gate = new Promise((resolve) => (releaseOld = resolve));
+    await service.request(ENCOUNTER, doctor);
+    await vi.waitFor(() => expect(world.prompts).toHaveLength(1));
+    // The cancellation is recorded, and is slow to come back.
+    let releaseCancel!: () => void;
+    world.cancelGate = new Promise((resolve) => (releaseCancel = resolve));
+    const stopping = service.stopWaiting(ENCOUNTER, doctor);
+    await vi.waitFor(() => expect(world.drafts[0]).toMatchObject({ status: 'FAILED' })); // prettier-ignore
+    world.cancelGate = null;
+    // Asked again meanwhile: the new attempt is being written.
+    let releaseNew!: () => void;
+    world.gate = new Promise((resolve) => (releaseNew = resolve));
+    await service.request(ENCOUNTER, doctor);
+    await vi.waitFor(() => expect(world.prompts).toHaveLength(2));
+
+    releaseCancel();
+    await stopping;
+
+    expect(world.signals[0]?.aborted).toBe(true);
+    expect(world.signals[1]?.aborted).toBe(false);
+    releaseOld();
+    releaseNew();
+    await service.settled();
+    expect(world.drafts[0]).toMatchObject({ status: 'DONE', attempts: 2, failureCode: null }); // prettier-ignore
   });
 
   it('AS-147 with nothing in flight answers what the Nota shows and changes nothing', async () => {

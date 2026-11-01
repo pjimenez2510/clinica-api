@@ -7,7 +7,15 @@ import { ThrottlerStorage } from '@nestjs/throttler';
 import type { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
@@ -22,6 +30,7 @@ import {
   type LlmClient,
 } from '../../src/modules/assistant/application/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
+import { SuggestionService } from '../../src/modules/assistant/application/suggestion.service';
 import {
   NOTE_DRAFT_STORE,
   type NoteDraftStore,
@@ -198,6 +207,10 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
         validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
       }, // fecha-fija: vigente desde siempre
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -662,6 +675,48 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     await post(encounterId, '/cancel', doctor.token).expect(200);
     await drafts.settled();
     expect((await drafted()).draft).toMatchObject({ status: 'DONE' });
+  });
+
+  it('AS-147 AS-090 cancelled once its sections were kept and asked again: only the sections of the attempt that finished it are shown (control: they were kept, and alone they are shown)', async () => {
+    const suggestions = app.get(SuggestionService);
+    const propose = suggestions.propose.bind(suggestions);
+    let releaseOld!: () => void;
+    const oldHeld = new Promise<void>((resolve) => (releaseOld = resolve));
+    let oldProposed!: () => void;
+    const proposed = new Promise<void>((resolve) => (oldProposed = resolve));
+    let calls = 0;
+    // The first attempt is held right after keeping its sections, before it finishes.
+    vi.spyOn(suggestions, 'propose').mockImplementation(async (...args) => {
+      const kept = await propose(...args);
+      if (args[0][0]?.kind === 'note-section' && (calls += 1) === 1) {
+        oldProposed();
+        await oldHeld;
+      }
+      return kept;
+    });
+
+    await post(encounterId, '', doctor.token).expect(202);
+    await proposed;
+    await post(encounterId, '/cancel', doctor.token).expect(200);
+    releaseOld();
+    await drafts.settled();
+    // The second attempt writes the reason only.
+    draftAnswer = { sections: [{ section: 'motivoConsulta', segments: [{ text: 'Dolor de garganta y fiebre.', source: 'L1' }] }] }; // prettier-ignore
+    try {
+      const again = await drafted();
+
+      expect(again.draft).toMatchObject({ status: 'DONE', failureCode: null });
+      expect(again.sections.map((each) => [each.section, each.text])).toEqual([['motivoConsulta', 'Dolor de garganta y fiebre.']]); // prettier-ignore
+      // Control: the cancelled attempt's four sections are kept, under the same draft.
+      const kept = await prisma.aiSuggestion.findMany({ where: { encounterId, kind: 'note-section' } }); // prettier-ignore
+      expect(kept.filter((each) => (each.proposal as { draftId: string }).draftId === again.draft!.id)).toHaveLength(5); // prettier-ignore
+    } finally {
+      draftAnswer = null;
+    }
+    // Control: alone, the first attempt's four sections are shown.
+    vi.restoreAllMocks();
+    ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+    expect((await drafted()).sections).toHaveLength(4);
   });
 
   /** AS-573. The patient revokes it: written in the base, as `privacy` does. */
