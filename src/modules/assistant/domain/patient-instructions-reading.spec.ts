@@ -567,11 +567,21 @@ describe('AS-558 AS-413 a range or a scale is no date', () => {
 describe('AS-574 the control date of «Cuándo volver» is not the model’s', () => {
   const said = 'Control en enero';
   const source = `## Plan\n${said}. Control en 15 días.`;
-  const line = 'Su cita de control es el lunes 12/01/2026 a las 10:00.'; // fecha-fija: dato del texto
+  const line = 'Su próxima cita es el lunes 12/01/2026 a las 10:00.'; // fecha-fija: dato del texto
 
-  it('AS-574 a month its quote says, passing the barriers, is still dropped from «Cuándo volver» and counted', () => {
+  it('AS-574 with the system’s line, a month its quote says is dropped from «Cuándo volver» and counted', () => {
     const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, [], [line]); // prettier-ignore
     expect(backed).toMatchObject({ dropped: 1, text: { returnWhen: line } });
+  });
+
+  it('AS-574 with the system’s line, a day in any other section is dropped too: one date on the paper (clinical review G2)', () => {
+    const backed = backedSheet(sheet({ avoid: [{ text: 'Venga en ayunas en enero.', quote: said }] }), source, new Set(), 6, [], [line]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { avoid: '', returnWhen: line } }); // prettier-ignore
+  });
+
+  it('AS-574 without a line of the system, the model’s sentence with its quote’s month stays, as before (clinical review G1)', () => {
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, [], []); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 0, text: { returnWhen: 'Regrese a control en enero.' } }); // prettier-ignore
   });
 
   it('AS-574 a span without a day stays the model’s, after the system’s line (control)', () => {
@@ -579,8 +589,16 @@ describe('AS-574 the control date of «Cuándo volver» is not the model’s', (
     expect(backed).toMatchObject({ dropped: 0, text: { returnWhen: `${line}\nRegrese en 15 días.` } }); // prettier-ignore
   });
 
-  it('AS-574 a month in another section is the barriers’ of AS-558, as before (control)', () => {
-    const backed = backedSheet(sheet({ avoid: [{ text: 'Regrese a control en enero.', quote: said }] }), source, new Set(), 6, []); // prettier-ignore
-    expect(backed).toMatchObject({ dropped: 0, text: { avoid: 'Regrese a control en enero.', returnWhen: '' } }); // prettier-ignore
+  it('AS-574 AS-414 a line of the Plan that names a medicine is not copied, and counts (clinical review I1)', () => {
+    const plan =
+      'Control en enero; mientras tanto amoxicilina 500 mg cada 8 horas.';
+    const backed = backedSheet(sheet({}), source, new Set(['amoxicilina']), 6, [], [plan]); // prettier-ignore
+    expect(backed).toMatchObject({ dropped: 1, text: { returnWhen: '' } });
+  });
+
+  it('AS-574 the system’s lines count in the section’s cap, first', () => {
+    const plan = ['Control en enero.', 'Cita en febrero.', 'Retorno en marzo.'];
+    const backed = backedSheet(sheet({ returnWhen: [{ text: 'Regrese en 15 días.', quote: 'Control en 15 días' }] }), source, new Set(), 3, [], plan); // prettier-ignore
+    expect(backed).toMatchObject({ beyond: 1, text: { returnWhen: plan.join('\n') } }); // prettier-ignore
   });
 });
