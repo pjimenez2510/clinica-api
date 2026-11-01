@@ -6117,14 +6117,20 @@ audio— que dice que existe y si espera su borrado.
   recibió, lo de un canal que no tiene la captura (AS-054), lo de una
   escucha que no se abrió (AS-045, AS-165)— NO DEBERÁ escribirse.
   > El audio que se repite tras una reconexión (AS-060) ya lo descarta
-  > AS-049 antes de llegar aquí: no se guarda dos veces.
+  > AS-049 antes de llegar aquí; lo que un reinicio reenvía desde el reloj
+  > guardado (cada 5 s) sobre un trozo ya escrito se recorta, y la base
+  > rechaza dos trozos que se solapen (`listening_audio_chunk_no_overlap`):
+  > no se guarda dos veces. Mientras el depósito no esté listo (AS-580),
+  > no se escribe nada.
 - **AS-576** — CUANDO se pida el audio de una atención y un ámbito entre
   `t0` y `t1` del reloj de la escucha, el sistema DEBERÁ dar, en orden de
   inicio, los trozos que se solapan con ese intervalo, recortados a él y
   descifrados, sin los que esperan su borrado; y SI un trozo no se puede
   descifrar o no está en el depósito, ENTONCES DEBERÁ fallar sin dar audio
   de otro sitio.
-  > Es la interfaz que leerá la pasada definitiva (ADR-014 E2).
+  > Es la interfaz que leerá la pasada definitiva (ADR-014 E2). Un tramo
+  > que no se pudo guardar (AS-579) es un hueco: se ve en los inicios de lo
+  > devuelto.
 - **AS-577** — El sistema DEBERÁ borrar del depósito y de
   `listening_audio_chunk` todo el audio de una atención y un ámbito:
   - CUANDO se detenga su escucha (AS-050) —hasta que exista la
@@ -6136,14 +6142,22 @@ audio— que dice que existe y si espera su borrado.
   - CUANDO se descarte la escucha de la preparación (AS-461), también sin
     escribir lo que estaba juntando;
   - CUANDO se borren ahora las transcripciones (AS-520, AS-521), el de las
-    mismas atenciones que ese borrado alcanza (AS-530; D-337 §1).
+    mismas atenciones que ese borrado alcanza (AS-530; D-337 §1): la
+    respuesta llega con el audio marcado, y lo que el depósito no borre en
+    ese momento lo termina el barrido.
 
-  NO DEBERÁ tocar el audio de otra atención ni el del otro ámbito.
+  NO DEBERÁ tocar el audio de otra atención ni el del otro ámbito. El
+  motivo de un cierre por la comprobación de la escucha sale de su código:
+  `authorization-revoked`, `assistant-off` (la sede apagada o la atención
+  fuera del alcance), `listening-stopped` (otro profesional, o empezó la
+  consulta) o `attention-closed`.
 - **AS-578** — Al arrancar y **cada hora**, con el reloj de la aplicación y
   no `now()` de PostgreSQL, el sistema DEBERÁ borrar el audio guardado hace
-  más de **24 h**, el de las atenciones que ya no admiten contenido, el de
-  las fichas sin la autorización de grabar vigente (AS-165) y el que espera
-  su borrado.
+  más de **23 h** —así ninguno pasa de **24 h** antes del barrido
+  siguiente—, el de las atenciones que ya no admiten contenido, el de las
+  fichas sin la autorización de grabar vigente (AS-165) y el que espera su
+  borrado. Dos barridos NO DEBERÁN correr a la vez, y una atención cuya
+  autorización no se pueda leer NO DEBERÁ impedir borrar las demás.
   > Recoge la escucha abandonada, la API caída y la autorización revocada
   > con la escucha en pausa, cuando ningún canal la comprueba (a lo sumo una
   > hora: D-337 §2). El plazo de 24 h lo decidió el autor (D-336 §7).
@@ -6152,22 +6166,36 @@ audio— que dice que existe y si espera su borrado.
   en la base como pendientes —sin el audio—, no darlos en la lectura de
   AS-576, y el barrido (AS-578) DEBERÁ volver a borrarlos. SI no responde al
   escribir, ENTONCES la escucha DEBERÁ seguir sin pausarse ni decirlo a la
-  pantalla, y el trozo DEBERÁ quedar pendiente de borrar.
+  pantalla, y el trozo DEBERÁ quedar pendiente de borrar. Ninguna petición
+  al depósito DEBERÁ esperar más de **15 s** (**2 s** para conectar): uno
+  que acepta la conexión y no contesta no detiene los borrados de detrás.
   > La pasada en vivo no depende del audio guardado; perderlo sólo deja a la
   > definitiva sin ese tramo.
-- **AS-580** — Cada trozo escrito y cada borrado DEBERÁN dejar una fila en
-  `listening_audio_event` con la atención, el ámbito, si se guardó o se
-  borró, el motivo (un código), cuántos milisegundos de audio, quién —la
-  cuenta que escuchaba o pidió el borrado; nadie, si fue el barrido— y
+- **AS-580** — Cada trozo que el depósito tomó y cada borrado DEBERÁN
+  dejar una fila en `listening_audio_event` con la atención, el ámbito, si
+  se guardó o se borró, el motivo (un código), cuántos milisegundos de
+  audio, quién —la cuenta que escuchaba, o la que **pidió** el borrado
+  aunque lo termine otro o el barrido; nadie, si lo pidió el barrido— y
   cuándo, con el reloj de la aplicación; ninguna DEBERÁ llevar audio ni la
-  clave, y la base NO DEBERÁ admitir cambiarlas ni borrarlas. Al arrancar
-  con el interruptor encendido, el sistema DEBERÁ crear el depósito si no
-  existe y darle una regla de ciclo de vida que borre todo objeto de más de
-  **1 día**; SI falta la clave —32 bytes en base64—, faltan las credenciales
-  del almacén o el depósito es el de adjuntos, ENTONCES la API NO DEBERÁ
-  arrancar, y el error NO DEBERÁ incluir la clave.
+  clave, y la base NO DEBERÁ admitir cambiarlas ni borrarlas. Un trozo cuyo
+  guardado falló deja sólo su `ERASED` con `store-failed`. Al arrancar con
+  el interruptor encendido, y en cada barrido hasta lograrlo, el sistema
+  DEBERÁ crear el depósito si no existe —una negativa no es «no existe»—,
+  darle una regla de ciclo de vida que borre todo objeto de más de **1
+  día** y rechazarlo si guarda versiones o bloquea objetos; hasta entonces
+  NO DEBERÁ escribir audio. SI falta la clave —32 bytes al azar en base64
+  estándar, no todos iguales—, faltan las credenciales del almacén, no se
+  nombra el depósito, el depósito es el de adjuntos o, en producción, el
+  almacén no es `https`, ENTONCES la API NO DEBERÁ arrancar, y el error NO
+  DEBERÁ incluir la clave. MIENTRAS el interruptor esté apagado y quede
+  audio en el índice, la API DEBERÁ decirlo en el log al arrancar.
   > La regla del depósito es la red bajo el barrido: un trozo escrito cuya
-  > fila no llegó a la base se borra igual al día siguiente.
+  > fila no llegó a la base se borra igual al día siguiente (S3 y MinIO lo
+  > hacen en su propio barrido: entre 24 y 48 h). Nombrar el depósito evita
+  > que dos API sobre el mismo MinIO —una rama con la base copiada— borren
+  > el audio de la otra. Con varias réplicas de la API el orden de guardar y
+  > borrar ya no está garantizado; hoy hay una (D-247 §5). Revisión del
+  > 01-11-2026 (código, clínica y seguridad).
 
 ---
 
