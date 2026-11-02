@@ -5172,9 +5172,17 @@ la cantidad a dispensar la escribe siempre el médico._
     retirar…», «Completar el tratamiento.», «En caso de dolor.», «SOS.»,
     «P.R.N.»), o SI después se dice cualquier dosis (otra pauta u otro
     medicamento). La cita sola («Control en tres meses.») y el tramo de un
-    signo de alarma desde su «si…» o «presenta…» no cuentan. Lo que rodea a
+    signo de alarma desde su «si…» o «presenta…» no cuentan. Tampoco cuenta
+    una cláusula (hasta «.», «;» o el renglón) que sea **solo** un consejo
+    de dieta o hábitos —«reducir el consumo de sal», «dieta baja en sodio»,
+    «bajar de peso», «dejar de fumar»— y cuyas palabras sean todas de su
+    lista cerrada (alimentos y hábitos, y conectores); si nombra cualquier
+    otra cosa («… y del losartán», «su consumo», «la pastilla»), cuenta
+    (prueba del autor del 02-11-2026, D-344). Lo que rodea a
     la línea solo puede quitar la marca, nunca ponerla.
     «Continuar», «siga con» o «mantener» NO DEBERÁN bastar.
+  Marcada, sus instrucciones NO DEBERÁN repetir la expresión («por la
+  mañana de uso continuo» → «por la mañana»): la marca la dice.
 
   > **Lo permitido, y no lo excluido** (ocho rondas de revisión clínica de
   > la rama): una lista de exclusiones nunca está completa, así que se exige

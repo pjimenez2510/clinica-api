@@ -1386,6 +1386,30 @@ const PATIENT_WARNING =
   /\b(?:acud|regres|consult|emergencia|alarma)\p{L}*[^,;.:\n]*?\b(?:si|presenta|presentara)\b[^,;.:\n]*?(?=\s+y\s+|[,;.:\n]|$)/gu;
 
 /**
+ * AS-503 (prueba del autor, 02-11-2026). Advice on the way of life, no step
+ * of the medicine: «reducir el consumo de sal», «dieta baja en sodio», «bajar
+ * de peso», «dejar de fumar». A clause (up to «.», «;» or a line) is set aside
+ * only when it says one of these AND every word of it is of the closed list
+ * below: «reducir el consumo de sal y del losartán», «… y la pastilla», «su
+ * consumo a la mitad» keep a word outside it and still win (revisiones de
+ * código y clínica: what is allowed is listed, never what is excluded).
+ */
+const LIFESTYLE_SAID =
+  /\b(?:(?:reduc|disminu|baj|dej|evit|limit|modera)\p{L}*\s+(?:(?:el|la|su)\s+)?(?:consumo|ingesta)\s+de|dieta\s+(?:baja|pobre|reducida)\s+en|baj\p{L}*\s+de\s+peso|dej\p{L}*\s+de\s+(?:fumar|beber))\b/u;
+const LIFESTYLE_WORDS = new Set(['sal', 'sodio', 'azucar', 'azucares', 'dulces', 'grasa', 'grasas', 'frituras', 'harinas', 'carbohidratos', 'alcohol', 'licor', 'cerveza', 'cafe', 'cafeina', 'tabaco', 'cigarrillo', 'cigarrillos', 'gaseosas', 'bebidas', 'azucaradas', 'embutidos', 'enlatados', 'chatarra', 'rapida', 'carnes', 'rojas', 'condimentos', 'abundante', 'abundantes', 'liquidos', 'agua', 'consumo', 'ingesta', 'dieta', 'baja', 'bajo', 'pobre', 'reducida', 'peso', 'fumar', 'beber', 'comida', 'comidas', 'servida', 'alimentos', 'agregar', 'anadir', 'mesa', 'no', 'y', 'e', 'o', 'ni', 'de', 'del', 'el', 'la', 'los', 'las', 'a', 'al', 'en', 'con', 'su', 'sus']); // prettier-ignore
+const LIFESTYLE_VERBS = ['reduc', 'disminu', 'baj', 'dej', 'evit', 'limit', 'modera']; // prettier-ignore
+
+/** The clauses of a folded text that are lifestyle advice and nothing else, set aside. */
+function lifestyleCleared(text: string): string {
+  return text.replace(/[^.;\n]+/gu, (clause) => {
+    if (!LIFESTYLE_SAID.test(clause)) return clause;
+    const words = clause.split(/[^\p{L}]+/u).filter(Boolean);
+    const only = words.every((word) => LIFESTYLE_WORDS.has(word) || LIFESTYLE_VERBS.some((stem) => word.startsWith(stem))); // prettier-ignore
+    return only ? ' ' : clause;
+  });
+}
+
+/**
  * AS-503 (quinta a séptima rondas clínicas). Everything the note says after
  * the line —across lines, sections and other medicines, the safe side— is
  * read: a term (also beside the visit, also written tight), a withdrawal, a
@@ -1412,7 +1436,7 @@ function endsOrDependsAfter(
   const before = folded.slice(sectionStart < 0 ? 0 : Math.max(heading, sectionStart), at); // prettier-ignore
   const after = folded.slice(at + ownFolded.length);
   const plain = (text: string) =>
-    text
+    lifestyleCleared(text)
       .replace(PATIENT_WARNING, ' ')
       .replace(VISIT_SAID, ' ')
       .replace(HOW_OFTEN_SAID, ' ');
@@ -1487,6 +1511,30 @@ function continuousUseOf(
     return true;
   }
   return false;
+}
+
+/**
+ * AS-503 (prueba del autor, 02-11-2026). The instructions beside a line
+ * marked «Uso continuo»: the expression is the mark, not repeated in them
+ * («por la mañana de uso continuo» → «por la mañana»). Unmarked, they stay
+ * as the note wrote them; nothing left, none.
+ */
+export function instructionsBeside(
+  instructions: string | null,
+  continuousUse: boolean,
+): string | null {
+  if (instructions === null || !continuousUse) return instructions;
+  const rest = instructions
+    .replace(
+      // The expressions of CONTINUOUS_USE, accents kept (these are not folded).
+      /(?:,\s*|\s+)?(?<![\p{L}])(?:(?:de\s+)?(?:uso|tratamiento|tiempo)\s+(?:continuo|cr[oó]nico|permanente|indefinido)|de\s+(?:forma|manera)\s+(?:continua|permanente)|de\s+por\s+vida|permanentemente|indefinidamente)(?![\p{L}])/giu,
+      '',
+    )
+    .replace(/^[\s,;.]+|[\s,;.]+$/gu, '')
+    .replace(/\s{2,}/gu, ' ')
+    // Revisión clínica: «sin suspender el tratamiento crónico» leaves no «el».
+    .replace(/(?:\s+(?:el|la|los|las|un|una|de|del|y|o|con|sin))+$/iu, '');
+  return rest === '' ? null : rest;
 }
 
 /**
