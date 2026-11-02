@@ -389,6 +389,30 @@ describe('los resultados por HTTP', () => {
     ).toBe(1);
   });
 
+  it('ORD-189 por HTTP, la ficha elegida enseña el nombre y deja una fila; con la cédula a la vez, se rechaza', async () => {
+    const chosen = await get(`/orders/pending?patientId=${patientId}`).expect(
+      200,
+    );
+    expect(
+      (chosen.body as { items: { patientName: string | null }[] }).items[0]
+        ?.patientName,
+    ).toBe('María Guamán');
+    expect(
+      await prisma.accessAudit.count({
+        where: { resourceType: 'patient', resourceId: patientId, userId: doctorUserId }, // prettier-ignore
+      }),
+    ).toBe(1);
+
+    // Dos formas de nombrar a la ficha no se combinan.
+    const both = await get(`/orders/pending?patientId=${patientId}&cedula=${CEDULA}`).expect(422); // prettier-ignore
+    expect((both.body as Problem).code).toBe('VALIDATION_FAILED');
+
+    const unknown = await get(`/orders/pending?patientId=${crypto.randomUUID()}`).expect(404); // prettier-ignore
+    expect((unknown.body as Problem).code).toBe('ORDER_PATIENT_NOT_FOUND');
+    // Ni la combinada ni la desconocida dejan rastro: sólo la primera.
+    expect(await prisma.accessAudit.count({ where: { resourceType: 'patient' } })).toBe(1); // prettier-ignore
+  });
+
   it('ORD-030 un informe sin fecha de emisión no entra: ningún «ahora» la sustituye', async () => {
     const response = await post(`/orders/${orderId}/reports`, {
       results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: 25 }],

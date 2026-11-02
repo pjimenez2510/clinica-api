@@ -198,6 +198,13 @@ export interface PendingOrdersQuery {
   category?: ServiceOrderCategory;
   examCode?: string;
   chartId?: string;
+  /**
+   * ORD-189. The chart the patient search picked, read as the PERSON's whole
+   * scope in the same statement (`chartScopeOfSurvivor`): a merge landing
+   * between resolving its survivor and listing would leave a stale id.
+   * Never together with `chartId`.
+   */
+  personChartId?: string;
   /** ORD-026. Whether each entry carries the patient's name. */
   includePatientName?: boolean;
   /** ORD-021. Injected so the ageing of a listing is one consistent instant. */
@@ -326,6 +333,13 @@ export interface ServiceOrderRepository {
    * port or anywhere in this module, and the absence IS ORD-080.
    */
   chartByCedula(cedula: string): Promise<string | undefined>;
+
+  /**
+   * ORD-189. The chart the patient search picked, as the chart its orders are
+   * read through: itself when live, its survivor when a merge absorbed it, or
+   * `undefined` when it does not exist. Reads only, like `chartByCedula`.
+   */
+  liveChartOf(patientId: string): Promise<string | undefined>;
 
   /**
    * ORD-115. The caller's drafts left behind: still `DRAFT`, signed by them,

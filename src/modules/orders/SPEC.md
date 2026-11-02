@@ -540,6 +540,17 @@ ayunas» y leer su ayuno en «Preparación para la paciente»; «Emitir orden».
 **Cubre:** ORD-186, ORD-187, y ORD-188: «Descartar borrador» se confirma
 (D-304 §2, D-308). **Solo interfaz:** ORD-186 a ORD-188.
 
+### E26 — La cola busca al paciente como el resto del sistema _(P1, 02-11-2026)_
+
+El autor, 02-11-2026: en «Órdenes y resultados» solo se buscaba por la cédula
+completa; en Facturación ya busca por apellido, nombres, documento o historia.
+La cola usa ahora el mismo buscador de pacientes y pide sus órdenes por la
+ficha elegida.
+**Prueba independiente:** dos pacientes con órdenes pendientes; elegir a uno
+por su apellido: la cola trae solo las suyas, con su nombre, y deja una fila en
+`access_audit`; quitarlo devuelve la cola entera, sin nombre y sin bitácora.
+**Cubre:** ORD-189.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -792,6 +803,28 @@ cuando la gráfica exista.
   un acceso a datos de salud identificados (LOPDP): deja rastro por búsqueda,
   no por refresco de la cola sin filtro, que ORD-092 deja fuera. El nombre es
   el completo, con los dos apellidos: es lo que distingue a dos homónimos.
+
+- **ORD-189** — CUANDO la cola se consulta por una ficha elegida en el buscador
+  de pacientes (`patientId`), el sistema DEBERÁ devolver las órdenes pendientes
+  de esa ficha **y de las que absorbió una fusión**, dentro de las sedes de
+  quien consulta, con el nombre del paciente en cada entrada y **una** fila en
+  `access_audit` sobre esa ficha por búsqueda, como en ORD-026; SI la ficha
+  elegida fue absorbida por una fusión ENTONCES DEBERÁ resolverse a la
+  superviviente, y SI no existe ENTONCES DEBERÁ responder
+  `ORDER_PATIENT_NOT_FOUND`, sin crear ninguna (ORD-080).
+
+  Es el mismo buscador de Agenda, Atención y Facturación (PA-016, PA-018,
+  PA-073): apellido, nombres, documento o número de historia. Elegir a la
+  persona es lo mismo que teclear su cédula —quien busca ya la tiene
+  identificada—, así que el nombre no le revela nada nuevo y la búsqueda es un
+  acceso a datos de salud identificados, con su rastro. Cédula y `patientId`
+  no se combinan: son dos formas de nombrar a la misma ficha.
+
+  La cola se lee desde la ficha elegida con el alcance de la PERSONA
+  (`chartScopeOfSurvivor`) en una sola consulta: una fusión que cayera entre
+  resolver la superviviente y listar no esconde sus órdenes. Pendientes del
+  autor: si la cédula completa debe elegir sola la ficha ecuatoriana (D-346) y
+  si el nombre vale también al elegir por nombre (D-347).
 
 ---
 

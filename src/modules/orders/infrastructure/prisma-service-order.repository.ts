@@ -4,7 +4,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { assertRevision } from '../../../shared/domain/errors/record-changed.error';
 import { CLINIC_TIME_ZONE } from '../../../shared/domain/clinic-time';
-import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import {
+  chartScope,
+  chartScopeOfSurvivor,
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import {
   ExamCategoryMismatchError,
   ExamNotOrderableError,
@@ -481,6 +484,9 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         ...siteFilter(query.sites),
         ...(query.category ? { category: query.category } : {}),
         ...(query.chartId ? { encounter: chartScope(query.chartId) } : {}),
+        ...(query.personChartId
+          ? { encounter: chartScopeOfSurvivor(query.personChartId) }
+          : {}),
         items: {
           some: {
             completedAt: null,
@@ -782,6 +788,15 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
       select: { patientId: true },
     });
     return row?.patientId;
+  }
+
+  async liveChartOf(patientId: string): Promise<string | undefined> {
+    const row = await this.prisma.patient.findUnique({
+      where: { id: patientId },
+      select: { id: true, mergedIntoId: true },
+    });
+    // ONE LEVEL: `trg_patient_merge_not_chained` forbids A→B→C (PA-046).
+    return row ? (row.mergedIntoId ?? row.id) : undefined;
   }
 }
 

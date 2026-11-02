@@ -30,6 +30,7 @@ import {
   OrderDraftOfAnotherPractitionerError,
   OrderNotFoundError,
   OrderOfAnotherPractitionerError,
+  OrderPatientNotFoundError,
   ResultChartUnmatchedError,
 } from '../domain/orders.errors';
 import type {
@@ -74,6 +75,8 @@ export interface PendingOrdersRequest {
   examCode?: string;
   /** ORD-081. The cedula the paper report carries. Resolved to a chart first. */
   cedula?: string;
+  /** ORD-189. The chart picked in the patient search. Never with `cedula`. */
+  patientId?: string;
   limit: number;
 }
 
@@ -415,9 +418,23 @@ export class ServiceOrderService {
      * they would read as «ya llegó todo».
      */
     let chartId: string | undefined;
+    let personChartId: string | undefined;
     if (request.cedula !== undefined) {
       chartId = await this.orders.chartByCedula(request.cedula);
       if (chartId === undefined) throw new ResultChartUnmatchedError();
+    }
+    /**
+     * ORD-189. The chart picked in the patient search: the same as typing its
+     * cedula, so the same name and the same ONE audit row, on its survivor.
+     * The listing reads the PERSON's scope from the picked id in one
+     * statement, so a merge landing in between cannot hide her orders.
+     */
+    // The DTO refuses both at once; here the cedula wins and the id is ignored.
+    let audited = chartId;
+    if (request.cedula === undefined && request.patientId !== undefined) {
+      audited = await this.orders.liveChartOf(request.patientId);
+      if (audited === undefined) throw new OrderPatientNotFoundError();
+      personChartId = request.patientId;
     }
 
     /**
@@ -426,11 +443,11 @@ export class ServiceOrderService {
      * so it leaves ONE row per search — not per refresh of the plain worklist,
      * which ORD-092 keeps out of the trail.
      */
-    if (chartId !== undefined) {
+    if (audited !== undefined) {
       await this.audit.record({
         userId: requester.userId,
         resourceType: 'patient',
-        resourceId: chartId,
+        resourceId: audited,
         action: 'READ',
         ip: requester.ip,
         userAgent: requester.userAgent,
@@ -442,13 +459,14 @@ export class ServiceOrderService {
       category: request.category,
       examCode: request.examCode,
       chartId,
+      personChartId,
       /**
        * ORD-026, D-068 C. The name travels ONLY on the cedula path: whoever
        * searches by it holds the person's document already, so the name tells
        * them nothing new — and it is what lets them see that «RN de …» with
        * the mother's cedula is not the mother's own pending blood count.
        */
-      includePatientName: chartId !== undefined,
+      includePatientName: audited !== undefined,
       now,
       limit: request.limit,
     });
