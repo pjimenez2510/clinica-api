@@ -33,7 +33,7 @@ const PASSWORD = 'el caballo come alfalfa';
 
 type Problem = { code: string };
 
-describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
+describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', () => {
   const db = useDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
@@ -127,6 +127,20 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
         createdAt: new Date(),
       },
     });
+    // AS-598: a word of the final pass, counted and erased with the lines.
+    await prisma.transcriptWord.create({
+      data: {
+        encounterId: encounter.id,
+        scope: 'CONSULTATION',
+        seq: 0,
+        startMs: 0,
+        endMs: 600,
+        text: 'fiebre',
+        speaker: 'other-1',
+        speakerSource: 'MODEL',
+        createdAt: new Date(),
+      },
+    });
     // AS-530: only an attention that no longer admits content is erased.
     await prisma.encounter.update({
       where: { id: encounter.id },
@@ -152,14 +166,17 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
       .send({ siteId });
   const phrasesAt = (siteId: string) =>
     prisma.transcriptSegment.count({ where: { encounter: { siteId } } });
+  const wordsAt = (siteId: string) =>
+    prisma.transcriptWord.count({ where: { encounter: { siteId } } });
 
-  it('AS-520 AS-524 the administrator of a site counts and erases it, with the assistant off, and the other site keeps its phrases', async () => {
+  it('AS-520 AS-524 AS-598 the administrator of a site counts and erases it, with the assistant off, and the other site keeps its phrases and words', async () => {
     const before = await count(siteAdmin, north).expect(200);
     expect(before.headers['cache-control']).toBe('no-store');
     expect(before.body).toEqual({
       encounters: 1,
       segments: 1,
       exchanges: 0,
+      words: 1,
       inProgress: 0,
       lastErasedAt: null,
     });
@@ -169,9 +186,12 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
     expect(erased.body).toMatchObject({ encounters: 1, segments: 1, exchanges: 0 }); // prettier-ignore
     expect(await phrasesAt(north)).toBe(0);
     expect(await phrasesAt(south)).toBe(1);
+    expect(await wordsAt(north)).toBe(0);
+    expect(await wordsAt(south)).toBe(1);
     const after = await count(siteAdmin, north).expect(200);
     expect(after.body).toMatchObject({
       segments: 0,
+      words: 0,
       lastErasedAt: (erased.body as { erasedAt: string }).erasedAt,
     });
   });
@@ -201,12 +221,14 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
     expect(await phrasesAt(north)).toBe(1);
 
     const everything = await count(clinicAdmin).expect(200);
-    expect(everything.body).toMatchObject({ encounters: 2, segments: 2 });
+    expect(everything.body).toMatchObject({ encounters: 2, segments: 2, words: 2 }); // prettier-ignore
     const erased = await erase(clinicAdmin).expect(200);
 
     expect(erased.body).toMatchObject({ encounters: 2, segments: 2 });
     expect(await phrasesAt(north)).toBe(0);
     expect(await phrasesAt(south)).toBe(0);
+    expect(await wordsAt(north)).toBe(0);
+    expect(await wordsAt(south)).toBe(0);
   });
 
   it('AS-521 never takes a missing or misspelt site for every site: 422, and nothing is erased', async () => {
