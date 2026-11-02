@@ -2,6 +2,8 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+
 import argon2 from 'argon2';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -54,6 +56,7 @@ describe('los resultados por HTTP', () => {
   let encounterId: string;
   let glucoseExamId: string;
   let glucoseAnalyteId: string;
+  let siteId: string;
 
   beforeEach(async () => {
     enableBigIntSerialisation();
@@ -96,6 +99,7 @@ describe('los resultados por HTTP', () => {
     registry.invalidate();
 
     const site = await createSite(prisma);
+    siteId = site.id;
     const user = await prisma.user.create({
       data: {
         email: 'medico@clinica.ec',
@@ -143,6 +147,38 @@ describe('los resultados por HTTP', () => {
     encounterId = encounter.id;
     glucoseExamId = exams.glucose.id;
     orderId = await anIssuedGlucoseOrder();
+  }
+
+  /** ORD-190. Another account with a role at the scene's site, signed in. */
+  async function anotherAccountAtTheSite(
+    email: string,
+    roleCode: string,
+  ): Promise<{ userId: string; token: string }> {
+    const user = await prisma.user.create({
+      data: {
+        email,
+        firstName: 'Rosa',
+        lastName: 'Enríquez',
+        passwordHash: await argon2.hash(PASSWORD, {
+          type: argon2.argon2id,
+          memoryCost: PASSWORD_HASHING.memoryCost,
+          timeCost: PASSWORD_HASHING.timeCost,
+          parallelism: PASSWORD_HASHING.parallelism,
+        }),
+      },
+    });
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } }); // prettier-ignore
+    await prisma.userRoleGrant.create({
+      data: { userId: user.id, roleId: role.id, siteId },
+    });
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    return {
+      userId: user.id,
+      token: (login.body as { accessToken: string }).accessToken,
+    };
   }
 
   /** ORD-098. Composed as a draft; a result only comes back for an issued one. */
@@ -562,5 +598,129 @@ describe('los resultados por HTTP', () => {
       },
     ).expect(404);
     expect((missing.body as Problem).code).toBe('CRITICAL_NOTICE_NOT_FOUND');
+  });
+
+  it('ORD-190 el informe guarda la cuenta de la sesión al registrarlo y al corregirlo, y la base no deja cambiarla', async () => {
+    const registered = await post(`/orders/${orderId}/reports`, {
+      issuedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: 92 }],
+    }).expect(201);
+    const reportId = (registered.body as { id: string }).id;
+    // A second account with `result:write` corrects it: neither who placed
+    // the order nor who recorded the first report.
+    const nurse = await anotherAccountAtTheSite('enfermeria@clinica.ec', 'ENFERMERIA'); // prettier-ignore
+    const corrected = await withReadRevision(
+      prisma,
+      `/orders/reports/${reportId}/correct`,
+      request(app.getHttpServer())
+        .post(`/api/v1/orders/reports/${reportId}/correct`)
+        .set('Authorization', `Bearer ${nurse.token}`)
+        .send({
+          issuedAt: new Date(Date.now() - 1_800_000).toISOString(),
+          results: [
+            { analyteDefinitionId: glucoseAnalyteId, valueNumeric: 95 },
+          ],
+        }),
+    ).expect(201);
+    const correctionId = (corrected.body as { id: string }).id;
+
+    const byId = new Map(
+      (
+        await prisma.diagnosticReport.findMany({
+          where: { id: { in: [reportId, correctionId] } },
+          select: { id: true, recordedById: true },
+        })
+      ).map((row) => [row.id, row.recordedById]),
+    );
+    expect(byId.get(reportId)).toBe(doctorUserId);
+    expect(byId.get(correctionId)).toBe(nurse.userId);
+    // And a new report without an account does not get in (the trigger).
+    await expect(
+      prisma.$executeRaw`
+        INSERT INTO "diagnostic_report" ("service_order_id", "status", "issued_at", "updated_at")
+        VALUES (${orderId}::uuid, 'PARTIAL', now(), now())`,
+    ).rejects.toThrow(/diagnostic_report_recorded_by_required/);
+
+    // Control positivo: la misma fila admite cambiar otra columna.
+    await prisma.$executeRaw`
+      UPDATE "diagnostic_report" SET "conclusion" = 'Revisado' WHERE "id" = ${reportId}::uuid
+    `;
+    const colleague = await createUser(prisma);
+    await expect(
+      prisma.$executeRaw`
+        UPDATE "diagnostic_report" SET "recorded_by_id" = ${colleague.id}::uuid WHERE "id" = ${reportId}::uuid
+      `,
+    ).rejects.toThrow(/diagnostic_report_recorded_by_frozen/);
+    await expect(
+      prisma.$executeRaw`
+        UPDATE "diagnostic_report" SET "recorded_by_id" = NULL WHERE "id" = ${reportId}::uuid
+      `,
+    ).rejects.toThrow(/diagnostic_report_recorded_by_frozen/);
+  });
+
+  it('ORD-190 un informe de antes de la regla toma de la bitácora quién lo registró; sin su fila, queda sin nadie', async () => {
+    const first = await post(`/orders/${orderId}/reports`, {
+      issuedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: 92 }],
+    }).expect(201);
+    const withTrail = (first.body as { id: string }).id;
+    // The earliest `CREATE` with an account names who transcribed it: a later
+    // one by somebody else does not, and an earlier one with no account (a
+    // deleted user) is skipped rather than leaving the report without one.
+    const colleague = await createUser(prisma);
+    const [original] = await prisma.accessAudit.findMany({
+      where: { resourceType: 'diagnostic_report', resourceId: withTrail, action: 'CREATE' }, // prettier-ignore
+    });
+    await prisma.accessAudit.createMany({
+      data: [
+        { resourceType: 'diagnostic_report', resourceId: withTrail, action: 'CREATE', userId: colleague.id, occurredAt: new Date(original!.occurredAt.getTime() + 60_000) }, // prettier-ignore
+        { resourceType: 'diagnostic_report', resourceId: withTrail, action: 'CREATE', userId: null, occurredAt: new Date(original!.occurredAt.getTime() - 60_000) }, // prettier-ignore
+      ],
+    });
+    // Written straight into the table: no service, so no `CREATE` row.
+    const withoutTrail = (
+      await prisma.diagnosticReport.create({
+        data: {
+          serviceOrderId: await anIssuedGlucoseOrder(),
+          status: 'PARTIAL',
+          issuedAt: new Date(Date.now() - 3_600_000),
+          // ORD-190. A new report names an account (the trigger); the fill
+          // below starts from NULL, as before the rule.
+          recordedById: doctorUserId,
+        },
+      })
+    ).id;
+
+    // As before the rule: no account on either. The fill is the migration's
+    // own statement, run as the migration runs it, before its trigger exists.
+    const migration = readFileSync(
+      'prisma/migrations/20261102190000_diagnostic_report_recorded_by/migration.sql',
+      'utf8',
+    );
+    const fill = /UPDATE "diagnostic_report" AS report[\s\S]*?;/.exec(
+      migration,
+    )?.[0];
+    expect(fill).toBeDefined();
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "diagnostic_report" DISABLE TRIGGER "trg_diagnostic_report_recorded_by_frozen"',
+      );
+      await tx.$executeRaw`UPDATE "diagnostic_report" SET "recorded_by_id" = NULL`;
+      await tx.$executeRawUnsafe(fill!);
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "diagnostic_report" ENABLE TRIGGER "trg_diagnostic_report_recorded_by_frozen"',
+      );
+    });
+
+    const byId = new Map(
+      (
+        await prisma.diagnosticReport.findMany({
+          where: { id: { in: [withTrail, withoutTrail] } },
+          select: { id: true, recordedById: true },
+        })
+      ).map((row) => [row.id, row.recordedById]),
+    );
+    expect(byId.get(withTrail)).toBe(doctorUserId);
+    expect(byId.get(withoutTrail)).toBeNull();
   });
 });

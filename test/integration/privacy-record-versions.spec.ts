@@ -553,7 +553,8 @@ async function aCriticalNotice(
       issuedAt: new Date(Date.now() - 3_600_000),
       results: [{ analyteDefinitionId: scene.glu.id, valueNumeric: 25 }],
     },
-    { userId: 'user-1', sites: 'all' },
+    // ORD-190. The report records who transcribed it: a real account.
+    { userId: (await createUser(prisma)).id, sites: 'all' },
   );
   return prisma.criticalResultNotice.create({
     data: {

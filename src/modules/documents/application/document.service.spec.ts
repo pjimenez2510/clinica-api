@@ -11,6 +11,7 @@ import {
   DocumentSubjectNotIssuableError,
   DocumentTemplateNotPublishedError,
   EncounterSummaryNotAvailableError,
+  OrderResultsNotAvailableError,
 } from '../domain/document.errors';
 import { sampleSubject } from '../domain/document-samples';
 import { CLINICAL_DOCUMENT_KINDS } from '../domain/document-kind';
@@ -1125,6 +1126,59 @@ describe('DOC-111 el resumen de la atención', () => {
       Promise.reject(new Error('bitácora caída'));
 
     await expect(service.encounterSummary('encounter-1', requester)).rejects.toThrow('bitácora caída'); // prettier-ignore
+  });
+});
+
+describe('DOC-125 los resultados de una orden', () => {
+  const results = (
+    data: Partial<Extract<DocumentSubject, { kind: 'ORDER_RESULTS' }>['data']> = {}, // prettier-ignore
+  ): DocumentSubject => {
+    const base = sampleSubject('ORDER_RESULTS', new Date());
+    if (base.kind !== 'ORDER_RESULTS') throw new Error('sample');
+    return { kind: 'ORDER_RESULTS', data: { ...base.data, ...data } };
+  };
+
+  beforeEach(() => {
+    repository.templates = [
+      ...repository.templates,
+      { ...template, id: 'template-summary', kind: 'ENCOUNTER_SUMMARY' },
+    ];
+  });
+
+  it('DOC-125 compone el PDF con la plantilla del resumen, no archiva nada y deja la fila de acceso sobre la orden', async () => {
+    sources.subject = results();
+    const rendered = await service.orderResults('order-1', requester);
+
+    expect(rendered.mimeType).toBe('application/pdf');
+    expect(rendered.fileName).toMatch(
+      /^resultados-orden-1-\d{4}-\d{2}-\d{2}\.pdf$/,
+    );
+    expect(sources.queries[0]).toMatchObject({ kind: 'ORDER_RESULTS', subjectId: 'order-1' }); // prettier-ignore
+    expect(repository.renders).toHaveLength(0);
+    expect(repository.disclosures).toEqual([
+      { userId: 'user-1', resourceId: 'order-1', action: 'PRINT', resourceType: 'diagnostic_report' }, // prettier-ignore
+    ]);
+  });
+
+  it('DOC-125 una orden sin ningún informe vigente no tiene resultados, ni deja fila', async () => {
+    sources.subject = results({ reports: [] });
+
+    await expect(service.orderResults('order-1', requester)).rejects.toBeInstanceOf(OrderResultsNotAvailableError); // prettier-ignore
+    expect(repository.disclosures).toEqual([]);
+  });
+
+  it('DOC-125 fuera del alcance, la misma respuesta que si no existiera', async () => {
+    sources.subject = null;
+
+    await expect(service.orderResults('order-1', requester)).rejects.toBeInstanceOf(DocumentSubjectNotFoundError); // prettier-ignore
+  });
+
+  it('DOC-125 si la fila de acceso no se puede escribir, los resultados no se sirven', async () => {
+    sources.subject = results();
+    repository.recordDisclosure = () =>
+      Promise.reject(new Error('bitácora caída'));
+
+    await expect(service.orderResults('order-1', requester)).rejects.toThrow('bitácora caída'); // prettier-ignore
   });
 });
 

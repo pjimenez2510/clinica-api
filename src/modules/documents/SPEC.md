@@ -395,6 +395,31 @@ que incluye el tamizaje, verlo; sin él, no.
 **Solo servidor:** DOC-120 a DOC-123. El PDF lo compone el servidor; la
 pantalla sólo lo pide (PD-057).
 
+### H15 — Los resultados de una orden en un PDF (D-348) _(P1, 02-11-2026)_
+
+El autor, 02-11-2026, en la página de la orden: «debería poder descargar un
+documento con los resultados médicos». Desde el bloque «Documento PDF» de la
+orden, «Descargar los resultados» da un PDF con la forma del 010B: cada examen
+con su valor, unidad, referencia y bandera, quién lo transcribió, el examen que
+falta, la corrección y el aviso del crítico. Se genera cada vez y queda en la
+bitácora de accesos.
+
+**Prueba independiente:** transcribir a una orden de dos exámenes un informe
+que sólo trae uno, con un valor fuera de rango, y descargar los resultados:
+el texto extraído lleva el valor, su unidad, su referencia y «Alto», «Pendiente»
+en el otro examen, el paciente en el pie de cada hoja, «Transcrito por» con el nombre, la leyenda de la
+transcripción y CONFIDENCIAL; `document_render` no ganó fila y `access_audit`
+ganó una; pedirlos de una orden sin informe y ver
+`ORDER_RESULTS_NOT_AVAILABLE`; desde otra sede, `DOCUMENT_SUBJECT_NOT_FOUND`.
+
+**Cubre:** DOC-124 a DOC-127, ORD-190.
+
+**Solo servidor:** DOC-125 (la bitácora y la base: la pantalla sólo pide el
+PDF), DOC-126 (lo que dice el papel lo compone el servidor; se comprueba sobre
+el PDF que descarga `clinica-web/e2e/flujos/f07-resultados-pdf.spec.ts`).
+
+**Solo interfaz:** DOC-127.
+
 ---
 
 ## Criterios de éxito
@@ -1429,6 +1454,123 @@ solo PDF, completo, generado al momento._
   DEBERÁ decir cuál de los dos.
   > **D-203 §6 (aceptada), D-188 §3:** sólo tras revisión humana.
 
+## 5 ter. Los resultados de una orden en PDF (D-348, 02-11-2026)
+
+_Pedido del autor del 02-11-2026. Lo legal y lo clínico está en D-348, y se
+construye con sus recomendaciones mientras decide._
+
+> **La norma, leída.** A.M. 00002393 art. 42: el informe del laboratorio
+> cumple la historia clínica única —el **010B** del A.M. 00115-2021— y, si se
+> emite por vía electrónica, garantiza su integridad y confidencialidad. El
+> 010B trae cuatro bloques: A paciente y establecimiento, B servicio,
+> diagnóstico y prioridad, C los exámenes por sección en tres columnas
+> (EXAMEN · RESULTADO · VALORES DE REFERENCIA) y D el profesional responsable
+> con fecha, hora y firma. **Este PDF no es el 010B del laboratorio**: la
+> clínica no ejecuta los exámenes (supuesto 2 de `orders`) y el informe
+> legalmente emitido es el original firmado (ORD-070). Lleva los bloques A a C
+> en su forma, y del D lo que es cierto: quién transcribió y cuándo emitió el
+> laboratorio (D-348 §1, §2).
+
+- **DOC-124** — CUANDO quien tenga `record:read` pida los **resultados de una
+  orden emitida** de su alcance de sedes que tenga al menos un informe no
+  anulado, el sistema DEBERÁ componer **al momento** un PDF/A con el marco
+  común (DOC-080 a DOC-085) y la plantilla vigente del resumen de la atención
+  (DOC-113), titulado «RESULTADOS DE EXÁMENES», que lleve, en este orden: el
+  instante en que se compuso («Resultados vigentes al <fecha y hora>»); el
+  paciente como lo imprime la solicitud —la ficha que la orden nombra y el
+  sexo que congeló (ORD-159, ORD-161), con la edad de la atención— y la sede;
+  la orden —número, fecha y hora del pedido en `America/Guayaquil`, prioridad,
+  tipo, quién la pidió y los diagnósticos que congeló (ORD-121)—; y cada
+  examen no anulado de la orden, en el orden de la solicitud y bajo su
+  sección del 010 (ORD-126), con cada determinación del informe **vigente**
+  que lo responde —determinación, resultado, unidad, valor de referencia y la
+  bandera en palabras: «Normal», «Bajo», «Alto», «Crítico bajo», «Crítico
+  alto», y «Sin rango de referencia» cuando no la hay (ORD-038)—. SI un
+  examen no tiene todavía ningún valor, ENTONCES DEBERÁ decir «Pendiente: el
+  laboratorio aún no lo ha informado.» y **NO DEBERÁ** imprimir un valor; y
+  SI tiene algunos y su línea no está completa (ORD-039), ENTONCES DEBERÁ
+  decir bajo ellos «Parcial: el laboratorio aún no ha informado todas sus
+  determinaciones.». Los valores de un informe que no responden a ningún
+  examen pedido (ORD-040) DEBERÁN ir aparte, bajo «Otros resultados del
+  informe». Bajo cada valor DEBERÁ decir, si los hay: «<determinación>:
+  corregido el <fecha y hora>.» CUANDO cambió su valor, unidad o bandera
+  respecto de la versión que sustituyó; «valor de referencia para <sexo>, el
+  sexo de la ficha al registrarlo.» SI el rango se eligió por sexo y no es
+  el de la cabecera (ORD-036, ORD-176); y cada aviso **dado** de ese valor
+  (`outcome = NOTIFIED`), también los dados sobre versiones anteriores que
+  la corrección sustituyó (ORD-055), con su fecha y hora, el destinatario
+  por su clase —«al médico que pidió el examen» (también cuando el
+  destinatario lleva su nombre, ORD-146), «a otro profesional», «al
+  paciente», «a su representante»—, **sin su nombre**, y el canal; SI el
+  aviso fue sobre otro valor, ENTONCES DEBERÁ decir cuál («sobre el valor
+  anterior, 25 mg/dL»); y la constancia del médico que pidió a sí mismo
+  (ORD-062, D-113 b) DEBERÁ decir que lo es y que **no es un aviso al
+  paciente**. El papel **NO DEBERÁ** afirmar que un valor está «sin aviso»
+  ni que el aviso está hecho o pendiente: eso es la cola de la pantalla
+  (ORD-143 a ORD-146), y cambia. De cada informe vigente DEBERÁ decir cuándo
+  lo emitió el laboratorio, quién lo transcribió y cuándo (ORD-190) y su
+  conclusión; y SI sustituye a otro, «Corrige el informe emitido el <fecha>.»
+  CUANDO cambió algún valor, y «Completa el informe parcial emitido el
+  <fecha>.» CUANDO sólo añadió los que faltaban (ORD-119, ORD-151), sin los
+  valores anteriores. Un informe anulado o sustituido **NO DEBERÁ**
+  imprimirse.
+  > **D-348 §1, §4, §5, §6 y §8 (recomendaciones; §4 y §5 revisadas tras la
+  > revisión clínica de la rama).** La bandera es la que calculó el servidor
+  > al registrar (ORD-035) y se dice con las palabras de la pantalla
+  > (`clinica-web/app/shared/lab/result-format.ts`, REQ-186). Un intento sin
+  > respuesta no es un aviso (ORD-067). El estado del informe no dice si
+  > hubo corrección: una corrección de un informe aún incompleto sigue
+  > `PARTIAL` (ORD-119); se mira si cambió un valor.
+
+- **DOC-125** — El sistema **NO DEBERÁ** guardar el PDF de DOC-124, y DEBERÁ
+  dejar **antes de servirlo** una fila en la bitácora de accesos —quién,
+  cuándo, desde qué IP, sobre qué orden (`diagnostic_report`, como la lectura
+  de ORD-091)— y SI no se puede escribir, ENTONCES **NO DEBERÁ** servirlo. SI
+  la orden no existe, es un borrador o está descartada, o es de una sede fuera
+  del alcance de `record:read` de quien pide, ENTONCES DEBERÁ responder
+  `DOCUMENT_SUBJECT_NOT_FOUND`, lo mismo en los cuatro casos; y SI está emitida
+  sin ningún informe no anulado, `ORDER_RESULTS_NOT_AVAILABLE` (409). La ruta
+  es `GET /v1/documents/orders/<id>/results`.
+  > **D-348 §3 y §7 (recomendaciones).** Un informe no se edita nunca
+  > (ORD-050): dos descargas dicen lo mismo, y la integridad del art. 42 la da
+  > la base. Es una clase de documento propia, `ORDER_RESULTS`, compuesta al
+  > momento como el resumen.
+  >
+  > **Garantía de la base:** que no se archive lo garantiza
+  > `document_render_kind_matches_subject`, que no admite la clase
+  > `ORDER_RESULTS` en ninguna fila, ni con `service_order_id`. Se prueba con
+  > un `INSERT` directo, con control positivo (la misma fila como
+  > `SERVICE_ORDER` sí entra).
+
+- **DOC-126** — El PDF de DOC-124 DEBERÁ llevar en **cada página** los
+  apellidos y nombres del paciente y su historia clínica (en el pie),
+  **CONFIDENCIAL** (DOC-082) siempre y la leyenda «Transcripción de los informes del laboratorio
+  registrados en la historia clínica. El informe original, firmado por su
+  responsable, es el que emitió el laboratorio.»; y **NO DEBERÁ** llevar el
+  recuadro de firma, el sello del profesional ni un código de verificación.
+  > La leyenda entera va en el cuerpo, antes de los valores; el pie de cada
+  > página la dice corta —«Transcripción: el original es el informe firmado
+  > del laboratorio»—, porque el pie imprime una línea por nota y corta lo que
+  > no cabe.
+  >
+  >
+  > **Revisión clínica de la rama (02-11-2026):** el número de la orden es
+  > correlativo por sede, y una segunda hoja separada de la primera no decía
+  > de quién era (ISO 15189 §7.4.1.6 pide la identificación del paciente en
+  > cada página).
+  >
+  > **D-348 §1 y §2 (recomendaciones), como DOC-114 y DOC-115.** Nadie firma
+  > un papel que se compone al descargarlo, y un código que verifica la orden
+  > diría que el papel vale como el original del laboratorio.
+
+- **DOC-127** _(solo interfaz)_ — MIENTRAS la orden tenga al menos un informe
+  no anulado, el bloque «Documento PDF» de su página DEBERÁ ofrecer
+  «Descargar los resultados», que pide el PDF de DOC-124 y lo abre; sin
+  informes **NO DEBERÁ** ofrecerlo. SI el servidor lo rechaza, ENTONCES el
+  bloque DEBERÁ decirlo con el título del error, como a los demás documentos.
+  > **Solo interfaz.** Es el mismo bloque y la misma página
+  > (`DocumentPage`, fix/documentos-mismo-ancho), sin pieza nueva.
+
 ---
 
 ## 6. Con qué se genera, y la trampa que hay que resolver
@@ -1554,6 +1696,7 @@ Por qué no se construye hoy:
 | `DOCUMENT_VERIFICATION_NOT_FOUND` | 404 | DOC-096. Ningún documento con ese código. **El mismo cuerpo** para todos |
 | `ENCOUNTER_SUMMARY_NOT_AVAILABLE` | 409 | DOC-111. La atención no tiene nota 002 firmada, o está anulada: no hay nada que resumir |
 | `CLINICAL_RECORD_COPY_NOT_AVAILABLE` | 409 | DOC-118. La solicitud no es de copia de la historia clínica, o no está atendida: nadie autorizó la entrega |
+| `ORDER_RESULTS_NOT_AVAILABLE` | 409 | DOC-125. La orden está emitida y todavía no tiene ningún informe: no hay resultados que imprimir |
 
 ## 9. Niveles de prueba
 
@@ -1566,6 +1709,8 @@ Por qué no se construye hoy:
 | DOC-020 a DOC-025, DOC-070 a DOC-085 | Unitarias sobre los bytes generados: el PDF se inspecciona, no se cree; y veraPDF (`pnpm pdfa:check`) al cerrar |
 | DOC-116 | Unitaria del layout (las tres frases, ninguna en rojo salvo las alergias) e **integración contra PostgreSQL real** del lector: la afirmación en pie, retirada, superada por una alergia posterior, hecha sobre una ficha absorbida, y la receta de una ficha que después se absorbió (no se imprime) |
 | DOC-117 | **Integración contra PostgreSQL real con la fusión real** (`PatientMergeService`): el lector de la receta, el resumen y la orden emitida tras unificar, en la atención de una duplicada sin documento, da nombre, cédula y `mrn` de la vigente con la edad de la atención; control positivo: sin unificar, los de su ficha, y la orden de antes sigue con los suyos; deshecha la unificación, la receta y el resumen vuelven a los suyos |
+| DOC-124, DOC-126 | Unitaria del layout (cada bloque, la bandera en palabras, «Pendiente», «Otros resultados», la corrección, el aviso sin nombre, la leyenda, CONFIDENCIAL y sin firma ni código) y **integración contra PostgreSQL real** del lector: sólo el informe vigente, ni el anulado ni el sustituido, y los avisos dados y no los intentos |
+| DOC-125 | **Integración por HTTP** (`order-results-document-http.spec.ts`): la fila de la bitácora, otra sede y otra orden que existen y no salen (control positivo: la misma orden desde su sede sí), el borrador, la orden sin informe; y un `INSERT` directo de la clase en `document_render`, con control positivo |
 | DOC-038, DOC-039, DOC-061, DOC-094 a DOC-096 | Integración por HTTP: permiso, transacción y cuerpo de la respuesta reales |
 | DOC-050 a DOC-056 | Unitarias sobre el normalizador de imagen, con ficheros sintéticos |
 | DOC-013, DOC-079, DOC-100 | **Sin prueba, porque no hay código.** Están declarados y no construidos, y el `Estado: borrador` de este documento es lo que lo hace legítimo |

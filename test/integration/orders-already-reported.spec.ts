@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
 import type { Requester } from '../../src/modules/orders/application/service-order.service';
@@ -12,6 +12,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
+import { createAccount } from './setup/fixtures';
 
 /**
  * ORD-170 (D-168 §1) against PostgreSQL: a report that corrects nothing does
@@ -22,9 +23,16 @@ import { useDatabase } from './setup/database';
  * arrives by any other road —an import, a psql, two submissions at once—.
  */
 const db = useDatabase();
+/** ORD-190. A real account: the report records it. */
+const TRANSCRIBER_ID = '00000000-0000-4000-8000-0000000000a1';
+
+// ORD-190. The requester's account exists: a report records who transcribed it.
+beforeEach(async () => {
+  await createAccount(db(), TRANSCRIBER_ID);
+});
 
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
-const requester: Requester = { userId: 'user-1', sites: 'all' };
+const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
 const noopLogger = {
   setContext: () => undefined,
   info: () => undefined,
@@ -81,8 +89,8 @@ async function insertByHand(
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const [report] = await tx.$queryRaw<{ id: string }[]>`
-      INSERT INTO "diagnostic_report" ("service_order_id", "status", "issued_at", "updated_at")
-      VALUES (${orderId}::uuid, 'PARTIAL', now(), now())
+      INSERT INTO "diagnostic_report" ("service_order_id", "status", "issued_at", "updated_at", "recorded_by_id")
+      VALUES (${orderId}::uuid, 'PARTIAL', now(), now(), ${TRANSCRIBER_ID}::uuid)
       RETURNING "id"::text AS "id"`;
     await tx.$executeRaw`
       INSERT INTO "observation_result" ("report_id", "analyte_display", "value_numeric", "unit")
@@ -214,8 +222,8 @@ describe('ORD-170, el informe que repite una determinación vigente', () => {
     await expect(
       prisma.$transaction(async (tx) => {
         const [report] = await tx.$queryRaw<{ id: string }[]>`
-          INSERT INTO "diagnostic_report" ("service_order_id", "status", "issued_at", "supersedes_id", "updated_at")
-          VALUES (${scene.order.id}::uuid, 'CORRECTED', now(), ${scene.first.id}::uuid, now())
+          INSERT INTO "diagnostic_report" ("service_order_id", "status", "issued_at", "supersedes_id", "updated_at", "recorded_by_id")
+          VALUES (${scene.order.id}::uuid, 'CORRECTED', now(), ${scene.first.id}::uuid, now(), ${TRANSCRIBER_ID}::uuid)
           RETURNING "id"::text AS "id"`;
         await tx.$executeRaw`
           INSERT INTO "observation_result" ("report_id", "analyte_display", "value_numeric", "unit")

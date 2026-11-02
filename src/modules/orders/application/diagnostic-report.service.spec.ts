@@ -327,6 +327,25 @@ describe('el registro y la corrección de un resultado', () => {
     results,
   });
 
+  it('ORD-190 guarda en el informe la cuenta de la sesión que lo registró, también al corregirlo', async () => {
+    // D-348 §2. Quien transcribió es lo que el PDF de los resultados imprime,
+    // y no es un campo de la petición: un cliente no elige a quién se atribuye.
+    await service.register(
+      aRequest([{ analyteDefinitionId: HAEMOGLOBIN.id, valueNumeric: 13 }]),
+      requester,
+    );
+    reports.existing.set('report-0', aReport());
+    await service.correct(
+      { reportId: 'report-0', performedById: null, issuedAt: new Date(), results: [{ analyteDefinitionId: HAEMOGLOBIN.id, valueNumeric: 9.1 }] }, // prettier-ignore
+      { ...requester, userId: 'user-2' },
+    );
+
+    expect(reports.written.map((entry) => entry.report.recordedById)).toEqual([
+      'user-1',
+      'user-2',
+    ]);
+  });
+
   it('ORD-035 rechaza la bandera enviada por el laboratorio en vez de ignorarla', async () => {
     // Descartarla en silencio dejaría a quien la tecleó creyendo que su marca
     // es la del expediente, y aquí esa marca decide si alguien llama esta noche.

@@ -24,6 +24,9 @@ export const DOCUMENT_KINDS = [
   // AS-410 (E22). The patient's sheet, composed on demand from the version
   // delivered and NEVER archived here: `patient_instructions` keeps it.
   'PATIENT_INSTRUCTIONS',
+  // DOC-124, DOC-125 (D-348). The results of an order, composed on demand and
+  // NEVER archived, like the summary.
+  'ORDER_RESULTS',
 ] as const;
 
 /** One of `DOCUMENT_KINDS`, as `document_render.kind` stores it. */
@@ -66,6 +69,7 @@ export const DOCUMENT_TITLE: Readonly<Record<DocumentKind, string>> = {
   // EN-243. The composer names the act: «REFERENCIA», «INTERCONSULTA»…
   CLINICAL_FORM: 'FORMULARIO CLÍNICO',
   PATIENT_INSTRUCTIONS: 'INDICACIONES PARA EL PACIENTE',
+  ORDER_RESULTS: 'RESULTADOS DE EXÁMENES',
 };
 
 /**
@@ -97,7 +101,12 @@ export function templateKindOf(kind: DocumentKind): TemplateKind {
   // EN-243. The 053 and the 007 are clinical papers composed on demand, like
   // the summary, and wear its template: one more template would be one more
   // place for the clinic to publish the same identity.
-  if (kind === 'CLINICAL_FORM' || kind === 'PATIENT_INSTRUCTIONS') {
+  // DOC-124. The results of an order too.
+  if (
+    kind === 'CLINICAL_FORM' ||
+    kind === 'PATIENT_INSTRUCTIONS' ||
+    kind === 'ORDER_RESULTS'
+  ) {
     return 'ENCOUNTER_SUMMARY';
   }
   return kind;

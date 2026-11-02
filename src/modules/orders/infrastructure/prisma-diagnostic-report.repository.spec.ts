@@ -153,6 +153,7 @@ const aReport = (overrides: Partial<NewReport> = {}): NewReport => ({
   serviceOrderId: ORDER,
   status: 'FINAL',
   performedById: null,
+  recordedById: 'user-1',
   issuedAt: new Date('2026-09-16T13:00:00Z'),
   sites: 'all',
   results: [

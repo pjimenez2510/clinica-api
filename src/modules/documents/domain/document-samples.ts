@@ -356,5 +356,38 @@ export function sampleSubject(
           },
         },
       };
+    case 'ORDER_RESULTS':
+      // DOC-124. Borrows the summary's template, like the sheet.
+      return {
+        kind,
+        data: {
+          subjectId: 'sample',
+          siteId: 'sample',
+          number: 1,
+          requestedAt: issuedAt,
+          category: 'LABORATORY',
+          priority: 'ROUTINE',
+          generatedAt: issuedAt,
+          patient,
+          patientSex: 'FEMALE',
+          diagnoses,
+          orderedBy: practitioner,
+          exams: [
+            {
+              code: 'GLU',
+              display: SAMPLE_MARK,
+              section: 'QUÍMICA SANGUÍNEA',
+              complete: true,
+              values: [
+                { analyte: 'Glucosa en ayunas', value: '92', unit: 'mg/dL', reference: '70 – 100', flag: 'NORMAL', notices: [], report: 0, correctedAt: null, rangeSex: null }, // prettier-ignore
+              ],
+            },
+          ],
+          unmatched: [],
+          reports: [
+            { issuedAt, recordedAt: issuedAt, recordedBy: practitioner.fullName, conclusion: null, replaces: null }, // prettier-ignore
+          ],
+        },
+      };
   }
 }
