@@ -75,6 +75,26 @@ async function anAttention(prisma: PrismaClient) {
   return { site, practitioner, patient, encounter, own, book, store, now };
 }
 
+function mergeInto(
+  prisma: PrismaClient,
+  absorbedId: string,
+  survivorId: string,
+  at: Date,
+) {
+  return prisma.patient.update({
+    where: { id: absorbedId },
+    data: { mergedIntoId: survivorId, mergedAt: at },
+  });
+}
+
+/** PA-055. Another person who also has two charts: a scope too wide takes hers. */
+async function anotherMergedPerson(prisma: PrismaClient, at: Date) {
+  const survivor = await createPatient(prisma);
+  const absorbed = await createPatient(prisma);
+  await mergeInto(prisma, absorbed.id, survivor.id, at);
+  return { survivor, absorbed };
+}
+
 describe('AS-574 the booked control appointment of the patient’s sheet', () => {
   it('AS-574 takes the first booked one after now at the site and with the practitioner, not its own', async () => {
     const { encounter, book, store, now } = await anAttention(db());
@@ -154,32 +174,33 @@ describe('AS-574 the booked control appointment of the patient’s sheet', () =>
     await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
   });
 
-  it('AS-574 PA-055 takes the one booked on the absorbed chart, seen from the survivor’s attention (control: another patient’s is not)', async () => {
+  it('AS-574 PA-055 takes the one booked on the absorbed chart, seen from the survivor’s attention, and not once the merge is undone (control: another person’s absorbed chart is not)', async () => {
     const prisma = db();
     const { patient, encounter, book, store, now } = await anAttention(prisma);
     const absorbed = await createPatient(prisma);
-    const other = await createPatient(prisma);
-    await prisma.patient.update({
-      where: { id: absorbed.id },
-      data: { mergedIntoId: patient.id, mergedAt: now },
-    });
-    await book(3, { patientId: other.id });
+    const control = await book(7, { patientId: absorbed.id });
+    const other = await anotherMergedPerson(prisma, now);
+    await book(3, { patientId: other.absorbed.id });
+    await book(4, { patientId: other.survivor.id });
 
     await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
-    const control = await book(7, { patientId: absorbed.id });
+    await mergeInto(prisma, absorbed.id, patient.id, now);
     await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
+    await prisma.patient.update({
+      where: { id: absorbed.id },
+      data: { mergedIntoId: null, mergedAt: null },
+    });
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
   });
 
-  it('AS-574 PA-055 an attention opened on the absorbed chart before the merge takes the one booked on the survivor (D-169.2; control: another patient’s is not)', async () => {
+  it('AS-574 PA-055 an attention opened on the absorbed chart before the merge takes the one booked on the survivor (D-169.2; control: another person’s charts are not)', async () => {
     const prisma = db();
     const { patient, encounter, book, store, now } = await anAttention(prisma);
     const survivor = await createPatient(prisma);
-    const other = await createPatient(prisma);
-    await prisma.patient.update({
-      where: { id: patient.id },
-      data: { mergedIntoId: survivor.id, mergedAt: now },
-    });
-    await book(3, { patientId: other.id });
+    await mergeInto(prisma, patient.id, survivor.id, now);
+    const other = await anotherMergedPerson(prisma, now);
+    await book(3, { patientId: other.absorbed.id });
+    await book(4, { patientId: other.survivor.id });
 
     await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
     const control = await book(7, { patientId: survivor.id });
