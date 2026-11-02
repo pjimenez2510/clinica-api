@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
@@ -15,7 +15,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/orders/infrastructure/orders.constraints';
 
 import { useDatabase } from './setup/database';
-import { createUser } from './setup/fixtures';
+import { createAccount, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
@@ -29,9 +29,16 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
  * antes se podía anular dejando sus valores bajo una línea anulada.
  */
 const db = useDatabase();
+/** ORD-190. A real account: the report records it. */
+const TRANSCRIBER_ID = '00000000-0000-4000-8000-0000000000a1';
+
+// ORD-190. The requester's account exists: a report records who transcribed it.
+beforeEach(async () => {
+  await createAccount(db(), TRANSCRIBER_ID);
+});
 
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
-const requester: Requester = { userId: 'user-1', sites: 'all' };
+const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
 const noopLogger = {
   setContext: () => undefined,
   info: () => undefined,

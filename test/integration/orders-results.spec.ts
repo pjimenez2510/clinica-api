@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
@@ -11,7 +11,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { placeIssued, aScene } from './orders-fixtures';
 import { useDatabase } from './setup/database';
-import { createSite, createUser } from './setup/fixtures';
+import { createAccount, createSite, createUser } from './setup/fixtures';
 import { OrderItemNotPendingError } from '../../src/modules/orders/domain/orders.errors';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 
@@ -42,11 +42,20 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
  * the same 12,5 g/dL comes back `NORMAL` for one patient and `LOW` for another.
  */
 const db = useDatabase();
+/** ORD-190. Real accounts: the report records who transcribed it. */
+const TRANSCRIBER_ID = '00000000-0000-4000-8000-0000000000a1';
+const OUTSIDER_ID = '00000000-0000-4000-8000-0000000000a2';
+
+// ORD-190. The requester's account exists: a report records who transcribed it.
+beforeEach(async () => {
+  await createAccount(db(), TRANSCRIBER_ID);
+  await createAccount(db(), OUTSIDER_ID);
+});
 
 /** ORD-092. The worklists write nothing here; the reads do. */
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
 
-const requester: Requester = { userId: 'user-1', sites: 'all' };
+const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
 
 const noopLogger = {
   setContext: () => undefined,
@@ -415,7 +424,7 @@ describe('el resultado de laboratorio contra PostgreSQL', () => {
     );
     const orphan = (await store.unmatched({ sites: 'all', limit: 50 }))[0];
 
-    const outsider: Requester = { userId: 'user-2', sites: [elsewhere.id] };
+    const outsider: Requester = { userId: OUTSIDER_ID, sites: [elsewhere.id] };
 
     await expect(
       reports.match(
@@ -759,9 +768,9 @@ describe('el resultado de laboratorio contra PostgreSQL', () => {
     await expect(
       prisma.$executeRaw`
         INSERT INTO "diagnostic_report"
-          ("service_order_id", "status", "supersedes_id", "updated_at")
+          ("service_order_id", "status", "supersedes_id", "updated_at", "recorded_by_id")
         VALUES (${scene.order.id}::uuid, 'CORRECTED', ${original.id}::uuid,
-                CURRENT_TIMESTAMP)`,
+                CURRENT_TIMESTAMP, ${TRANSCRIBER_ID}::uuid)`,
     ).rejects.toThrow();
   });
 

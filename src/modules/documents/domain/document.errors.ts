@@ -96,6 +96,22 @@ export class EncounterSummaryNotAvailableError extends ConflictError {
 }
 
 /**
+ * DOC-125 (D-348). An issued order with no standing report yet: there are no
+ * results to print. 409 like the summary without its signed note
+ * (`ENCOUNTER_SUMMARY_NOT_AVAILABLE`): the order exists, it is its state that
+ * does not allow it yet.
+ */
+export class OrderResultsNotAvailableError extends ConflictError {
+  readonly code = 'ORDER_RESULTS_NOT_AVAILABLE';
+  override readonly userTitle =
+    'Esta orden todavía no tiene resultados: transcriba el informe del laboratorio para descargarlos';
+
+  constructor() {
+    super('The order has no standing report to print');
+  }
+}
+
+/**
  * AS-410. The patient's sheet of an attention that was never handed over: the
  * PDF is the delivered version, and there is none yet. 404, as the sheet the
  * caller asks to print does not exist as a delivered paper.

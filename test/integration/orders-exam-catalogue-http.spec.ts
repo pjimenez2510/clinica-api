@@ -33,13 +33,18 @@ import {
   createEncounter,
   createExamService,
   createPatient,
+  createAccount,
   createPractitioner,
   createSite,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 
-/** An account id with no row behind it: `user_role_grant.user_id` is a uuid (ORD-167). */
+/**
+ * An account with no role behind it: `user_role_grant.user_id` is a uuid
+ * (ORD-167). It exists as a row because a report records who transcribed it
+ * (ORD-190).
+ */
 const SOMEONE = randomUUID();
 
 /**
@@ -106,6 +111,7 @@ describe('el catálogo de exámenes, administrado (E10)', () => {
   beforeEach(async () => {
     enableBigIntSerialisation();
     prisma = db();
+    await createAccount(prisma, SOMEONE);
 
     if (!app) {
       const moduleRef = await Test.createTestingModule({ imports: [AppModule] })

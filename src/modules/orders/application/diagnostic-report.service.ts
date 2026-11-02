@@ -289,6 +289,8 @@ export class DiagnosticReportService {
         serviceOrderId: request.orderId,
         status: prepared.status,
         performedById: request.performedById,
+        // ORD-190. The session, never the request.
+        recordedById: requester.userId,
         conclusion: request.conclusion,
         issuedAt: request.issuedAt,
         results: prepared.results,
@@ -374,6 +376,8 @@ export class DiagnosticReportService {
           prepared.status,
         ),
         performedById: request.performedById,
+        // ORD-190. The session, never the request.
+        recordedById: requester.userId,
         conclusion: request.conclusion,
         issuedAt: request.issuedAt,
         supersedesId: previous.id,

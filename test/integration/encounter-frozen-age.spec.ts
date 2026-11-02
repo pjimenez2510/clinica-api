@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
@@ -11,7 +11,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
-import { createEncounter, createUser } from './setup/fixtures';
+import { createAccount, createEncounter, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
@@ -20,7 +20,13 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
  * range by them. Against PostgreSQL: the trigger is what freezes them.
  */
 const db = useDatabase();
-const requester: Requester = { userId: 'user-1', sites: 'all' };
+/** ORD-190. A real account: a report records who transcribed it. */
+const TRANSCRIBER_ID = '00000000-0000-4000-8000-0000000000a1';
+const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
+
+beforeEach(async () => {
+  await createAccount(db(), TRANSCRIBER_ID);
+});
 const noopLogger = {
   setContext: () => undefined,
   info: () => undefined,

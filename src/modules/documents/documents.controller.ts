@@ -212,6 +212,26 @@ export class DocumentsController {
   }
 
   /**
+   * DOC-124, DOC-125 (D-348). The results of an issued order, composed now
+   * from its standing reports and never archived.
+   */
+  @Get('orders/:orderId/results')
+  @RequirePermission('record:read', 'query')
+  @ApiOperation({ summary: 'Descargar los resultados de una orden (se genera al momento y no se archiva)' }) // prettier-ignore
+  @ApiProduces('application/pdf')
+  async orderResults(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const rendered = await this.documents.orderResults(
+      orderId,
+      this.requester(req, 'record:read'),
+    );
+    sendPdf(res, rendered);
+  }
+
+  /**
    * DOC-092. The metadata. DELIBERATELY NOT AUDITED.
    *
    * What comes back is a class, a size, a hash, an instant and an author —

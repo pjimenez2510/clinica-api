@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
@@ -20,7 +20,12 @@ import {
 import { useDatabase } from './setup/database';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
-import { createScheduleRule, createSite, createUser } from './setup/fixtures';
+import {
+  createAccount,
+  createScheduleRule,
+  createSite,
+  createUser,
+} from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
@@ -34,9 +39,15 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
  */
 const db = useDatabase();
 
+// ORD-190. The requester's account exists: a report records who transcribed it.
+beforeEach(async () => {
+  await createAccount(db(), SOMEONE);
+});
+
 /**
- * An account id with no row behind it: the worklist asks which roles it holds
- * (ORD-167), and `user_role_grant.user_id` is a uuid.
+ * An account with no role behind it: the worklist asks which roles it holds
+ * (ORD-167), and `user_role_grant.user_id` is a uuid. It exists as a row
+ * (`beforeEach`) because a report records who transcribed it (ORD-190).
  */
 const SOMEONE = randomUUID();
 
@@ -1101,6 +1112,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
             status: 'CORRECTED',
             supersedesId: scene.report.id,
             issuedAt: new Date(realNow.getTime() - 60_000),
+            recordedById: SOMEONE,
           },
         });
         markLocked();

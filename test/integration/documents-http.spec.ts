@@ -2606,6 +2606,8 @@ describe('los documentos por HTTP', () => {
           status: 'FINAL',
           conclusion: 'Anemia leve',
           issuedAt: new Date(),
+          // ORD-190. Whoever transcribed it: any account of the scene.
+          recordedById: (await prisma.user.findFirstOrThrow()).id,
           results: {
             create: [{ analyteDisplay: 'Hemoglobina', valueNumeric: '10.2', unit: 'g/dL', referenceLow: '12', referenceHigh: '15.5', abnormalFlag: 'LOW' }], // prettier-ignore
           },
@@ -2624,6 +2626,7 @@ describe('los documentos por HTTP', () => {
           status: 'CORRECTED',
           conclusion: 'Valor corregido',
           issuedAt: new Date(),
+          recordedById: report.recordedById,
           supersedesId: report.id,
           results: { create: [{ analyteDisplay: 'Hemoglobina', valueNumeric: '13.1', unit: 'g/dL' }] }, // prettier-ignore
         },

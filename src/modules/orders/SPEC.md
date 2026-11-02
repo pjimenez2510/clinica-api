@@ -551,6 +551,16 @@ por su apellido: la cola trae solo las suyas, con su nombre, y deja una fila en
 `access_audit`; quitarlo devuelve la cola entera, sin nombre y sin bitácora.
 **Cubre:** ORD-189.
 
+### E27 — Quién transcribió cada informe _(P1, 02-11-2026)_
+
+D-348 §2: el PDF de los resultados (documents/H15) dice quién transcribió cada
+informe, y el informe no lo guardaba: sólo quedaba en la bitácora.
+**Prueba independiente:** transcribir un informe y corregirlo con dos cuentas
+distintas: cada informe guarda la suya; un informe de antes de la regla la
+toma de su fila de la bitácora.
+**Cubre:** ORD-190. **Solo servidor:** ORD-190 (la pantalla lo lee en el PDF,
+DOC-124).
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -1048,6 +1058,25 @@ cuando la gráfica exista.
   `unmatched_result_deadline_hours`. El plazo se cuenta desde
   `observation_result.observed_at`, que es cuando el informe dice haberse
   emitido.
+
+
+- **ORD-190** — CUANDO se registra un informe contra una orden, también al
+  corregirlo o completarlo (ORD-050, ORD-151), el sistema DEBERÁ guardar en
+  él **la cuenta de la sesión que lo registró**, nunca un campo de la
+  petición; y la base **NO DEBERÁ** admitir que cambie después, ni un informe
+  nuevo sin ella. Los informes
+  registrados antes de esta regla DEBERÁN tomarla de su fila `CREATE` de la
+  bitácora (`access_audit`, `diagnostic_report`), y SI no la tienen, quedar sin
+  ella.
+  > **D-348 §2.** Es quién transcribió, que el PDF de los resultados imprime
+  > (DOC-124); no es `performed_by_id`, que es quien lo emitió en el
+  > laboratorio y la transcripción no conoce.
+  >
+  > **Falta esquema:** `diagnostic_report.recorded_by_id` (`User`, nulable por
+  > los anteriores), con su relleno desde la bitácora en la misma migración,
+  > un disparador que lo congela (`diagnostic_report_recorded_by_frozen`) y
+  > otro que lo exige al insertar (`diagnostic_report_recorded_by_required`;
+  > no un `CHECK`: hasta `NOT VALID` rechazaría anular un informe viejo).
 
 ---
 

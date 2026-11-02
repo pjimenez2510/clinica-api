@@ -230,6 +230,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
           serviceOrderId: report.serviceOrderId,
           status: report.status,
           performedById: report.performedById,
+          recordedById: report.recordedById,
           conclusion: report.conclusion ?? null,
           issuedAt: report.issuedAt,
           supersedesId: report.supersedesId ?? null,

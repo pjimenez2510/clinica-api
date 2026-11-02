@@ -226,12 +226,14 @@ model User {
   noticesRead NoticeRead[]
 
   /// ORD-062. The critical-value notices this account recorded having given.
-  criticalNoticesGiven    CriticalResultNotice[] @relation("CriticalNoticeGiver")
-  criticalNoticesEdited   CriticalResultNotice[] @relation("CriticalNoticeEditor")
+  criticalNoticesGiven      CriticalResultNotice[] @relation("CriticalNoticeGiver")
+  criticalNoticesEdited     CriticalResultNotice[] @relation("CriticalNoticeEditor")
   /// ORD-175. Notices whose call this account made, chosen from the site.
-  criticalNoticesCalled   CriticalResultNotice[] @relation("CriticalNoticeCaller")
+  criticalNoticesCalled     CriticalResultNotice[] @relation("CriticalNoticeCaller")
+  /// ORD-190. The reports this account transcribed.
+  diagnosticReportsRecorded DiagnosticReport[]     @relation("DiagnosticReportRecordedBy")
   /// ORD-179. Sites that name this account as their on-call for critical values.
-  criticalEscalationSites SiteParameter[]        @relation("CriticalEscalationUser")
+  criticalEscalationSites   SiteParameter[]        @relation("CriticalEscalationUser")
 
   /// EN-212, D-127. The diagnoses this account edited last.
   diagnosesEdited               EncounterDiagnosis[]           @relation("DiagnosisEditor")
@@ -4152,6 +4154,13 @@ model DiagnosticReport {
   performedById String?       @map("performed_by_id") @db.Uuid
   performedBy   Practitioner? @relation(fields: [performedById], references: [id], onDelete: Restrict)
 
+  /// ORD-190 (D-348 §2). The account that transcribed it: the session's,
+  /// never a field of the request, and frozen by
+  /// `diagnostic_report_recorded_by_frozen`. NULL only on a report recorded
+  /// before the rule whose `CREATE` row of `access_audit` was not there.
+  recordedById String? @map("recorded_by_id") @db.Uuid
+  recordedBy   User?   @relation("DiagnosticReportRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "diagnostic_report_recorded_by_fk")
+
   conclusion String?   @db.Text
   issuedAt   DateTime? @map("issued_at") @db.Timestamptz(6)
 
@@ -5633,6 +5642,9 @@ enum DocumentKind {
   /// AS-410 (E22). The patient's sheet, composed on demand from the version
   /// `patient_instructions` delivered and never archived, on the summary's template.
   PATIENT_INSTRUCTIONS
+  /// DOC-124, DOC-125 (D-348). The results of an order, composed on demand
+  /// and never archived, on the summary's template.
+  ORDER_RESULTS
 
   @@map("document_kind")
 }

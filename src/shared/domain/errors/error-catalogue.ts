@@ -1563,6 +1563,8 @@ export const DOMAIN_ERROR_CODES = [
   //     nota 002 firmada, o está anulada: no hay nada que resumir.
   'CLINICAL_RECORD_COPY_NOT_AVAILABLE',
   'ENCOUNTER_SUMMARY_NOT_AVAILABLE',
+  // DOC-125 (D-348): la orden emitida todavía no tiene ningún informe (409).
+  'ORDER_RESULTS_NOT_AVAILABLE',
   // Protección de datos (`privacy`, PD-001..PD-075).
   //   * `DATA_SUBJECT_NOT_FOUND` (404) — la ficha no existe. Propio y no
   //     `PATIENT_NOT_FOUND`, que es de `patients`: un código lo declara una sola
