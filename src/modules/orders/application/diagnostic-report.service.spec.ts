@@ -336,7 +336,7 @@ describe('el registro y la corrección de un resultado', () => {
     );
     reports.existing.set('report-0', aReport());
     await service.correct(
-      { reportId: 'report-0', performedById: null, issuedAt: new Date('2026-09-16T13:00:00Z'), results: [{ analyteDefinitionId: HAEMOGLOBIN.id, valueNumeric: 9.1 }] }, // prettier-ignore
+      { reportId: 'report-0', performedById: null, issuedAt: new Date(), results: [{ analyteDefinitionId: HAEMOGLOBIN.id, valueNumeric: 9.1 }] }, // prettier-ignore
       { ...requester, userId: 'user-2' },
     );
 

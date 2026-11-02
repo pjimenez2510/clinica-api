@@ -56,10 +56,13 @@ const RIDE_NOTES = [
 /**
  * DOC-126 (D-348 §1). The results PDF is a transcription: the report legally
  * issued is the laboratory's, signed by its responsible (A.M. 00002393 art.
- * 42, ORD-070).
+ * 42, ORD-070). The whole sentence is in the body; the footer, which prints
+ * one line per note and cuts the rest, says it short on every page.
  */
 export const ORDER_RESULTS_LEGEND =
   'Transcripción de los informes del laboratorio registrados en la historia clínica. El informe original, firmado por su responsable, es el que emitió el laboratorio.';
+const ORDER_RESULTS_FOOTER_NOTE =
+  'Transcripción: el original es el informe firmado del laboratorio';
 
 const FOOTER_NOTES: Readonly<Record<DocumentKind, readonly string[]>> = {
   PRESCRIPTION: [],
@@ -71,7 +74,7 @@ const FOOTER_NOTES: Readonly<Record<DocumentKind, readonly string[]>> = {
   // AS-410. A paper for the patient, not a legal document.
   PATIENT_INSTRUCTIONS: [],
   // DOC-126 (D-348 §1). On every page: it is not the laboratory's report.
-  ORDER_RESULTS: [ORDER_RESULTS_LEGEND],
+  ORDER_RESULTS: [ORDER_RESULTS_FOOTER_NOTE],
   INVOICE_RIDE: RIDE_NOTES,
   // SRI-089. A RIDE too: the same two lines.
   CREDIT_NOTE_RIDE: RIDE_NOTES,

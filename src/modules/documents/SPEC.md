@@ -1527,6 +1527,11 @@ construye con sus recomendaciones mientras decide._
   registrados en la historia clínica. El informe original, firmado por su
   responsable, es el que emitió el laboratorio.»; y **NO DEBERÁ** llevar el
   recuadro de firma, el sello del profesional ni un código de verificación.
+  > La leyenda entera va en el cuerpo, antes de los valores; el pie de cada
+  > página la dice corta —«Transcripción: el original es el informe firmado
+  > del laboratorio»—, porque el pie imprime una línea por nota y corta lo que
+  > no cabe.
+  >
   > **D-348 §1 y §2 (recomendaciones), como DOC-114 y DOC-115.** Nadie firma
   > un papel que se compone al descargarlo, y un código que verifica la orden
   > diría que el papel vale como el original del laboratorio.

@@ -11,7 +11,7 @@ import {
 
 import { allergyHistoryOf } from '../../../shared/clinical/allergy-history';
 import { contactLines } from '../../../shared/domain/patient-contact';
-import { composeFrame } from './document-frame';
+import { ORDER_RESULTS_LEGEND, composeFrame } from './document-frame';
 import {
   OUTPATIENT_VALIDITY_DAYS,
   ageText,
@@ -2348,6 +2348,8 @@ export function composeOrderResultsLayout(
       { label: 'Médico solicitante', value: data.orderedBy.fullName },
       { label: 'Sede', value: context.siteName },
     ]),
+    // DOC-126 (D-348 §1). Before the values: what this paper is, and is not.
+    { kind: 'box', light: true, blocks: [{ kind: 'paragraph', text: ORDER_RESULTS_LEGEND }] }, // prettier-ignore
     { kind: 'heading', text: 'Resultados' },
     ...ordered.flatMap((section): Block[] => [
       { kind: 'caption', text: section },

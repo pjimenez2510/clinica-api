@@ -2932,9 +2932,13 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
 
     expect(layout.frame.confidential).toBe(true);
     expect(layout.frame.footer.verification).toBeNull();
-    expect(layout.frame.footer.notes).toContain(
+    expect(textOf(layout.blocks)).toContain(
       'Transcripción de los informes del laboratorio registrados en la historia clínica. El informe original, firmado por su responsable, es el que emitió el laboratorio.',
     );
+    // En cada página, corta para que el pie no la recorte.
+    expect(layout.frame.footer.notes).toEqual([
+      'Transcripción: el original es el informe firmado del laboratorio',
+    ]);
     expect(layout.blocks.some((block) => block.kind === 'signature')).toBe(false); // prettier-ignore
   });
 });
