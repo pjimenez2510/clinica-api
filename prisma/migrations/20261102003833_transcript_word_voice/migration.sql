@@ -15,7 +15,8 @@
 --   - The word stays as heard (AS-052): only its speaker and source change,
 --     the model's only while the listening's final pass is not DONE.
 --   - `listening_final_pass.voices_available`: whether the last answer had
---     the voices (AS-593 says it); null until one says.
+--     the voices (AS-593 says it); null until one says. `voice_cuts`: where
+--     the voices were named again (AS-592).
 
 ALTER TABLE "transcript_word" DROP CONSTRAINT "transcript_word_speaker_later";
 
@@ -36,6 +37,15 @@ ALTER TABLE "transcript_word"
     CHECK ("speaker_source" IS DISTINCT FROM 'PROFESSIONAL' OR "speaker" <> 'unsure');
 
 ALTER TABLE "listening_final_pass" ADD COLUMN "voices_available" BOOLEAN;
+
+-- AS-590, AS-592. Where clinica-ai lost the listening's voices and named them
+-- again (`voices.fromMs` > 0: a restart, an expiry, a listening too long):
+-- `other-N` before and after a cut are not the same person, so no turn
+-- crosses one. In order, each once.
+ALTER TABLE "listening_final_pass"
+  ADD COLUMN "voice_cuts" INTEGER[] NOT NULL DEFAULT '{}',
+  ADD CONSTRAINT "listening_final_pass_voice_cuts_positive"
+    CHECK (0 < ALL ("voice_cuts"));
 
 -- AS-052, AS-590. What was heard is never rewritten: the text, the times,
 -- the order, the listening and the instant stay. Only who said it may change:

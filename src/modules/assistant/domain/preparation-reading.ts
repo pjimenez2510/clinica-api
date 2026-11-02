@@ -319,9 +319,9 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
-        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) ||
-          ownUnit(answered.field, answered.said, quote, line, lines[at - 1])) && // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lineBefore(lines, at), dictation) // prettier-ignore
+        : ownedBy(answered.field, answered.said, quote, line, lineBefore(lines, at)) ||
+          ownUnit(answered.field, answered.said, quote, line, lineBefore(lines, at))) && // prettier-ignore
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
         : null;
@@ -332,7 +332,7 @@ export function readPreparationAnswer(input: {
         holds(line.text, quote) &&
         says(quote, answered.said, answered.field) &&
         unitSaid(answered.field, answered.said, answered.unit, line.text)
-          ? namedInstead(answered.field, answered.said, quote, line, lines[at - 1]) // prettier-ignore
+          ? namedInstead(answered.field, answered.said, quote, line, lineBefore(lines, at)) // prettier-ignore
           : null;
       if (named !== null) {
         const taken = measured(answered.field, answered.said, answered.unit);
@@ -489,7 +489,7 @@ function repeatedIn(
       // too, owned as `ownedBy` owns it — but never for a pressure, whose topic
       // owns both of its numbers.
       const values = alone !== undefined ? [alone] : [...new Set(saidIn(now.text, field))]
-        .filter((said) => singleOwner(field, said, now, lines[at - 1]))
+        .filter((said) => singleOwner(field, said, now, lineBefore(lines, at)))
         .map((said) => measured(field, said, 'none'))
         .filter((value): value is number => value !== null); // prettier-ignore
       return values
@@ -504,6 +504,20 @@ function repeatedIn(
     });
   }
   return repeated;
+}
+
+/**
+ * AS-247 (revisión G1), AS-596. The line whose sentence may own a number of
+ * this one —a question answered, a topic named before—. Not across a turn of
+ * the definitive transcript: a turn holds its whole sentence, and the one
+ * before is somebody else's or after a silence.
+ */
+function lineBefore(
+  lines: readonly TranscriptLine[],
+  at: number,
+): TranscriptLine | undefined {
+  const before = lines[at - 1];
+  return lines[at]?.definitive || before?.definitive ? undefined : before;
 }
 
 /** Revisión G1. `ownedBy`, for a sign whose topic owns that sign alone. */

@@ -14,6 +14,7 @@ const ASK: FinalPassAsk = {
   context: 'la presión',
   lastWords: [{ text: 'presión', startMs: 11_000, endMs: 11_600 }],
   final: false,
+  voices: { sessionId: 'consultation-e1', voiceprint: null },
 };
 const ANSWER = {
   words: [{ text: SAID, startMs: 12_100, endMs: 12_900 }],
@@ -46,9 +47,11 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
     await expect(adapter(fetcher).hear(ASK, signal())).resolves.toEqual({
       kind: 'heard',
       answer: {
-        words: ANSWER.words,
+        words: [{ ...ANSWER.words[0], voice: null }],
         confirmedUntilMs: 12_900,
         resumeFromMs: 9_900,
+        voiceChanges: [],
+        voices: null,
       },
     });
 
@@ -68,7 +71,66 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
       context: 'la presión',
       lastWords: [{ text: 'presión', startMs: 11_000, endMs: 11_600 }],
       final: false,
+      voices: { sessionId: 'consultation-e1' },
     });
+  });
+
+  it('AS-589 sends the voiceprint with its model while it is valid, and keeps each word\'s voice', async () => {
+    const fetcher = answering(200, {
+      ...ANSWER,
+      words: [
+        { text: 'presión', startMs: 12_100, endMs: 12_500, voice: 'profesional' },
+        { text: 'sí', startMs: 12_600, endMs: 12_700, voice: 'otra-4' },
+        { text: 'eh', startMs: 12_800, endMs: 12_900, voice: 'no-se' },
+      ],
+      voiceChanges: [{ startMs: 11_000, endMs: 11_600, voice: 'otra-1' }],
+      voices: { available: true, found: 2, fromMs: 4_000, professional: true },
+    });
+
+    const outcome = await adapter(fetcher).hear(
+      { ...ASK, voices: { sessionId: 'consultation-e1', voiceprint: { model: 'ecapa', vector: [0.5, -0.25] } } }, // prettier-ignore
+      signal(),
+    );
+
+    expect(JSON.parse(fetcher.mock.calls[0]![1]?.body as string).voices).toEqual({
+      sessionId: 'consultation-e1',
+      model: 'ecapa',
+      voiceprint: [0.5, -0.25],
+    });
+    expect(outcome).toEqual({
+      kind: 'heard',
+      answer: {
+        words: [
+          { text: 'presión', startMs: 12_100, endMs: 12_500, voice: 'professional' },
+          { text: 'sí', startMs: 12_600, endMs: 12_700, voice: 'other-4' },
+          { text: 'eh', startMs: 12_800, endMs: 12_900, voice: 'unsure' },
+        ],
+        confirmedUntilMs: 12_900,
+        resumeFromMs: 9_900,
+        voiceChanges: [{ startMs: 11_000, endMs: 11_600, voice: 'other-1' }],
+        voices: { available: true, fromMs: 4_000 },
+      },
+    });
+  });
+
+  it('AS-589 a voice out of the contract is a refusal', async () => {
+    await expect(
+      adapter(
+        answering(200, { ...ANSWER, words: [{ ...ANSWER.words[0], voice: 'paciente' }] }), // prettier-ignore
+      ).hear(ASK, signal()),
+    ).resolves.toEqual({ kind: 'refused' });
+  });
+
+  it('AS-591 forgets the voices of a session with the shared secret, and never throws', async () => {
+    const fetcher = answering(204, '');
+    await adapter(fetcher).forget('consultation-e1');
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url).toBe(`${URL_}/v1/speech/final-pass/consultation-e1`);
+    expect(init?.method).toBe('DELETE');
+    expect(init?.headers).toMatchObject({ authorization: `Bearer ${SECRET}` });
+
+    const down = vi.fn<typeof fetch>(() => Promise.reject(new Error(SAID)));
+    await expect(adapter(down).forget('consultation-e1')).resolves.toBeUndefined();
   });
 
   it.each([404, 400, 413, 422])(

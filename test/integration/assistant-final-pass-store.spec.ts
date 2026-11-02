@@ -40,8 +40,15 @@ function setup() {
   return { prisma, store: new PrismaFinalPassStore(prisma as PrismaService) };
 }
 
-const words = (...at: number[]) =>
+const timed = (...at: number[]) =>
   at.map((ms) => ({ text: `w${ms}`, startMs: ms, endMs: ms + 400 }));
+const words = (...at: number[]) =>
+  at.map((ms) => ({
+    text: `w${ms}`,
+    startMs: ms,
+    endMs: ms + 400,
+    voice: null,
+  }));
 
 describe('PrismaFinalPassStore (AS-584)', () => {
   it('AS-584: keeps the words in order after the last ones, with the progress, from where it was asked', async () => {
@@ -66,7 +73,7 @@ describe('PrismaFinalPassStore (AS-584)', () => {
       [1, 'w1000'],
       [2, 'w2000'],
     ]);
-    expect(await store.lastWords(ref, 2)).toEqual(words(1_000, 2_000));
+    expect(await store.lastWords(ref, 2)).toEqual(timed(1_000, 2_000));
     expect(await store.progress(ref)).toMatchObject({
       phase: 'OPEN',
       confirmedUntilMs: 2_400,
@@ -154,8 +161,8 @@ describe('PrismaFinalPassStore (AS-584)', () => {
 
     await store.end(ref, { missing: null, untilMs: 11_000, forgetFromMs: 5_000 }, new Date()); // prettier-ignore
 
-    expect(await store.lastWords(ref, 10)).toEqual(words(1_000));
-    expect(await store.lastWords(other, 10)).toEqual(words(1_000, 6_000));
+    expect(await store.lastWords(ref, 10)).toEqual(timed(1_000));
+    expect(await store.lastWords(other, 10)).toEqual(timed(1_000, 6_000));
     expect(await store.progress(ref)).toMatchObject({
       phase: 'DONE',
       confirmedUntilMs: 11_000,
@@ -241,6 +248,7 @@ describe('PrismaFinalPassStore (AS-583, AS-585)', () => {
     const { encounter, patientId } = await anAttention(prisma);
     expect(await store.subject(encounter.id)).toEqual({
       patientId,
+      siteId: encounter.siteId,
       admitsContent: true,
     });
 
@@ -255,6 +263,7 @@ describe('PrismaFinalPassStore (AS-583, AS-585)', () => {
 
     expect(await store.subject(encounter.id)).toEqual({
       patientId,
+      siteId: encounter.siteId,
       admitsContent: false,
     });
   });
@@ -301,5 +310,98 @@ describe('PrismaFinalPassStore after the clinical review (AS-583, AS-588)', () =
       data: { eraseReason: 'transcript-final', eraseRequestedAt: new Date() },
     });
     expect(await mine()).toEqual([]);
+  });
+});
+
+describe('PrismaFinalPassStore and the voices (AS-589, AS-590, AS-594)', () => {
+  const said = (ms: number, voice: string | null) => ({
+    text: `w${ms}`,
+    startMs: ms,
+    endMs: ms + 400,
+    voice: voice as never,
+  });
+
+  it('AS-589 AS-590: keeps each voice, changes those answered before in the same transaction, never before fromMs nor one set by hand, and says the voices', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 20_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, 'other-1'), said(1_000, 'unsure'), said(2_000, 'other-1'), said(3_000, null)], { confirmedUntilMs: 3_400, resumeFromMs: 0, phase: 'OPEN' }, new Date()); // prettier-ignore
+    expect(await store.label(ref, [2], 'professional')).toBe('labelled');
+
+    await store.confirm(
+      ref,
+      { confirmedUntilMs: 3_400, resumeFromMs: 0 },
+      [said(4_000, 'professional')],
+      { confirmedUntilMs: 4_400, resumeFromMs: 0, phase: 'OPEN' },
+      new Date(),
+      {
+        changes: [
+          { startMs: 0, endMs: 400, voice: 'professional' }, // before fromMs: kept
+          { startMs: 1_000, endMs: 1_400, voice: 'other-2' }, // changed
+          { startMs: 2_000, endMs: 2_400, voice: 'other-3' }, // by hand: kept
+          { startMs: 3_000, endMs: 3_400, voice: 'other-1' }, // none before: changed
+          { startMs: 9_000, endMs: 9_400, voice: 'other-1' }, // no such word
+        ],
+        heard: { available: true, fromMs: 500 },
+      },
+    );
+
+    expect(
+      (await store.words(ref)).map((w) => [w.text, w.voice, w.source]),
+    ).toEqual([
+      ['w0', 'other-1', 'MODEL'],
+      ['w1000', 'other-2', 'MODEL'],
+      ['w2000', 'professional', 'PROFESSIONAL'],
+      ['w3000', 'other-1', 'MODEL'],
+      ['w4000', 'professional', 'MODEL'],
+    ]);
+    expect(await store.progress(ref)).toMatchObject({ voicesAvailable: true });
+  });
+
+  it('AS-590: the answer that completes the pass still changes the voices, and then they are final', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.closing(ref, 2_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, 'other-1')], { confirmedUntilMs: 500, resumeFromMs: 0, phase: 'CLOSING' }, new Date()); // prettier-ignore
+
+    expect(
+      await store.confirm(ref, { confirmedUntilMs: 500, resumeFromMs: 0 }, [said(1_000, 'professional')], { confirmedUntilMs: 2_000, resumeFromMs: 2_000, phase: 'DONE' }, new Date(), { changes: [{ startMs: 0, endMs: 400, voice: 'professional' }], heard: { available: true, fromMs: 0 } }), // prettier-ignore
+    ).toBe(true);
+    expect((await store.words(ref)).map((w) => w.voice)).toEqual(['professional', 'professional']); // prettier-ignore
+    expect(await store.progress(ref)).toMatchObject({ phase: 'DONE' });
+
+    // DONE: a late change of the model is refused by the table; by hand, still.
+    await expect(
+      prisma.transcriptWord.updateMany({ where: { encounterId: encounter.id, seq: 0 }, data: { speaker: 'other-1' } }), // prettier-ignore
+    ).rejects.toThrow(/the voices are final once the pass is done/);
+    expect(await store.label(ref, [0], 'other-1')).toBe('labelled');
+  });
+
+  it('AS-593: an answer without voices says them unavailable, and one that says nothing keeps what was said', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 9_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, null)], { confirmedUntilMs: 500, resumeFromMs: 0, phase: 'OPEN' }, new Date(), { changes: [], heard: { available: false, fromMs: 0 } }); // prettier-ignore
+    expect(await store.progress(ref)).toMatchObject({ voicesAvailable: false });
+    await store.confirm(ref, { confirmedUntilMs: 500, resumeFromMs: 0 }, [], { confirmedUntilMs: 900, resumeFromMs: 0, phase: 'OPEN' }, new Date(), { changes: [], heard: null }); // prettier-ignore
+    expect(await store.progress(ref)).toMatchObject({ voicesAvailable: false });
+  });
+
+  it('AS-592: each cut of the voices is kept once and in order, and a cut at 0 is none', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 30_000, new Date());
+    const at = [0, 1_000, 2_000, 3_000];
+    for (const [i, fromMs] of [0, 4_000, 4_000, 9_000].entries()) {
+      await store.confirm(ref, { confirmedUntilMs: at[i]!, resumeFromMs: 0 }, [], { confirmedUntilMs: at[i]! + 1_000, resumeFromMs: 0, phase: 'OPEN' }, new Date(), { changes: [], heard: { available: true, fromMs } }); // prettier-ignore
+    }
+    expect((await store.progress(ref))?.voiceCuts).toEqual([4_000, 9_000]);
+    await expect(
+      prisma.listeningFinalPass.update({ where: { encounterId_scope: ref }, data: { voiceCuts: [0] } }), // prettier-ignore
+    ).rejects.toThrow(/listening_final_pass_voice_cuts_positive/);
   });
 });

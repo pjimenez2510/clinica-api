@@ -366,6 +366,7 @@ class World {
       this.charts,
       this.preparation,
       this.noteWriter,
+      this.transcripts,
     );
   }
 }

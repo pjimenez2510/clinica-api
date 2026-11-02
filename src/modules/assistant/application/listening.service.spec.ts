@@ -5,7 +5,7 @@ import { ListeningNotOpenError } from '../domain/assistant.errors';
 import { BYTES_PER_MS, type PauseReason } from '../domain/listening';
 
 import type { ListeningAudio } from './listening-audio.port';
-import type { ListeningFinalPass } from './final-pass.port';
+import type { FinalPassObserver, ListeningFinalPass } from './final-pass.port';
 import type { ListeningChannel } from './listening.service';
 import { ListeningService } from './listening.service';
 import type {
@@ -1490,5 +1490,29 @@ describe('ListeningService and the final pass, after the review', () => {
     await vi.waitFor(() => expect(recognition.closed).toBe(true));
     release();
     await closing;
+  });
+});
+
+describe('ListeningService and the final pass notices (ADR-014 E4b)', () => {
+  it('AS-595: a saved progress goes to the channel that holds the listening, and without one nobody took it', async () => {
+    let observer: FinalPassObserver | undefined;
+    const { finalPass } = finalPassSpy();
+    const { service } = setup({
+      finalPass: { ...finalPass, observe: (o) => (observer = o) },
+    });
+    const finals: unknown[] = [];
+    const ch = channel();
+    const events = { ...ch.events, onFinal: (n: unknown) => finals.push(n) };
+    await service.start(ENCOUNTER, USER, 'computador', events);
+
+    const notice = { confirmedUntilMs: 4_000, state: 'pending' as const };
+    expect(observer?.(ENCOUNTER, notice)).toBe(true);
+    expect(finals).toEqual([notice]);
+    // Another attention: no channel holds it.
+    expect(observer?.('another', notice)).toBe(false);
+
+    await service.stop(ENCOUNTER, events);
+    expect(observer?.(ENCOUNTER, notice)).toBe(false);
+    expect(finals).toHaveLength(1);
   });
 });

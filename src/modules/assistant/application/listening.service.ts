@@ -22,6 +22,7 @@ import { FINAL_PASS_CHUNK_MS, missingOfErasure } from '../domain/final-pass';
 
 import {
   LISTENING_FINAL_PASS,
+  type FinalPassNotice,
   type ListeningFinalPass,
 } from './final-pass.port';
 import { LISTENING_AUDIO, type ListeningAudio } from './listening-audio.port';
@@ -71,6 +72,8 @@ export interface ListeningChannel {
   onSpeakers?(changes: readonly SpeakerChange[]): void;
   /** AS-318. Voices cannot be told apart: said once per opening. */
   onAttributionUnavailable?(reason: string): void;
+  /** AS-595. A progress of the final pass was saved: no text in it. */
+  onFinal?(notice: FinalPassNotice): void;
 }
 
 /** AS-577. Why and by whom the audio of a listening that ends is erased. */
@@ -192,7 +195,15 @@ export class ListeningService {
     @Optional()
     @Inject(LISTENING_FINAL_PASS)
     private readonly finalPass?: ListeningFinalPass | null,
-  ) {}
+  ) {
+    // AS-595. Told to the channel that holds the listening, if one does.
+    this.finalPass?.observe?.((encounterId, notice) => {
+      const channel = this.live.get(encounterId)?.channel;
+      if (!channel?.onFinal) return false;
+      channel.onFinal(notice);
+      return true;
+    });
+  }
 
   /**
    * AS-049, AS-054. Starts, resumes, or takes the capture over. Answers the

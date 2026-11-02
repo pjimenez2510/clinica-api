@@ -1,0 +1,332 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { TranscriptSignedError } from '../domain/assistant.errors';
+import {
+  heardSentencesOf,
+  readConsultationByRules,
+  type HeardLine,
+} from '../domain/consultation-vitals';
+import type { FinalPassMissing, WordVoice } from '../domain/final-pass';
+
+import { ConversationService, voiceByHand } from './conversation.service';
+import type {
+  FinalPassProgress,
+  FinalPassStore,
+  StoredWord,
+} from './final-pass.port';
+import type { TranscriptLine } from './listening.store';
+
+const ENCOUNTER = 'e1';
+
+/** A word of 400 ms, from `startMs`, said by `voice`. */
+function word(
+  seq: number,
+  text: string,
+  startMs: number,
+  voice: WordVoice | null,
+): StoredWord {
+  return {
+    seq,
+    text,
+    startMs,
+    endMs: startMs + 400,
+    voice,
+    source: voice === null ? null : 'MODEL',
+  };
+}
+
+const live = (
+  startMs: number,
+  endMs: number,
+  text: string,
+): TranscriptLine => ({
+  startMs,
+  endMs,
+  text,
+  speaker: 'PROFESSIONAL',
+  speakerSource: 'MODEL',
+});
+
+function progress(over: Partial<FinalPassProgress> = {}): FinalPassProgress {
+  return {
+    encounterId: ENCOUNTER,
+    scope: 'CONSULTATION',
+    phase: 'OPEN',
+    confirmedUntilMs: 0,
+    resumeFromMs: 0,
+    heardUntilMs: 0,
+    missing: null,
+    voicesAvailable: true,
+    ...over,
+  };
+}
+
+function setup(
+  options: {
+    lines?: TranscriptLine[];
+    words?: StoredWord[];
+    progress?: FinalPassProgress | null;
+    pass?: boolean;
+    reading?: boolean;
+    signed?: boolean;
+  } = {},
+) {
+  const label = vi.fn(
+    () =>
+    Promise.resolve(options.signed ? ('signed' as const) : ('labelled' as const)), // prettier-ignore
+  );
+  const store = {
+    progress: () => Promise.resolve(options.progress ?? null),
+    words: () => Promise.resolve(options.words ?? []),
+    label,
+  } as unknown as FinalPassStore;
+  const service = new ConversationService(
+    'CONSULTATION',
+    { transcript: () => Promise.resolve(options.lines ?? []) },
+    options.pass === false ? null : store,
+    options.reading ?? true,
+  );
+  return { service, label };
+}
+
+/** The physician's vitals the rules read in a conversation (AS-432). */
+const vitalsOf = (lines: TranscriptLine[]) =>
+  readConsultationByRules(heardSentencesOf(lines as HeardLine[]));
+
+describe('AS-596 one conversation for every reader', () => {
+  const split = [
+    live(0, 900, 'frecuencia'),
+    live(900, 1_500, 'cardíaca'),
+    live(1_500, 2_000, '90'),
+  ];
+  const said = [
+    word(0, 'frecuencia', 0, 'professional'),
+    word(1, 'cardíaca', 500, 'professional'),
+    word(2, '90', 1_000, 'professional'),
+  ];
+
+  it('AS-596 «frecuencia» | «cardíaca» | «90» split in three live lines are one turn, and the sign is read', async () => {
+    const { service } = setup({
+      lines: split,
+      words: said,
+      progress: progress({ confirmedUntilMs: 2_000 }),
+    });
+
+    const lines = await service.transcript(ENCOUNTER);
+
+    expect(lines).toEqual([
+      {
+        startMs: 0,
+        endMs: 1_400,
+        text: 'frecuencia cardíaca 90',
+        speaker: 'PROFESSIONAL',
+        speakerSource: 'MODEL',
+        definitive: true,
+      },
+    ]);
+    expect(vitalsOf(lines).values.heartRate).toMatchObject({ value: 90, voice: 'PHYSICIAN' }); // prettier-ignore
+    // Off, the same reading needs the look-back of AS-247 across three lines.
+    expect(vitalsOf(split).values.heartRate).toMatchObject({ value: 90 });
+  });
+
+  it('AS-596 a sentence of the patient is not taken as dictated', async () => {
+    const { service } = setup({
+      words: [
+        word(0, 'la', 0, 'other-1'),
+        word(1, 'presión', 500, 'other-1'),
+        word(2, '150', 1_000, 'other-1'),
+        word(3, 'sobre', 1_500, 'other-1'),
+        word(4, '90', 2_000, 'other-1'),
+      ],
+      progress: progress({ confirmedUntilMs: 2_400 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.speaker)).toEqual(['PATIENT']);
+    expect(vitalsOf(lines).values).toEqual({});
+  });
+
+  it('AS-596 D-339 «no-se» in a turn of the professional is never dictation: the number is not read', async () => {
+    const { service } = setup({
+      words: [...said.slice(0, 2), word(2, '90', 1_000, 'unsure')],
+      progress: progress({ confirmedUntilMs: 1_400 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => [l.text, l.speaker])).toEqual([
+      ['frecuencia cardíaca', 'PROFESSIONAL'],
+      ['90', null],
+    ]);
+    expect(vitalsOf(lines).values.heartRate).toBeUndefined();
+  });
+
+  it('AS-596 a live line across the edge keeps only what the confirmed words do not say: one 90, no conflict', async () => {
+    const { service } = setup({
+      // Confirmed up to 1 400; the live line runs to 4 000.
+      lines: [live(0, 4_000, 'Frecuencia cardíaca, 90. Temperatura 37')],
+      words: said,
+      progress: progress({ confirmedUntilMs: 1_400 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => [l.text, l.definitive ?? false])).toEqual([
+      ['frecuencia cardíaca 90', true],
+      ['Temperatura 37', false],
+    ]);
+    const read = vitalsOf(lines);
+    expect(read.values.heartRate).toMatchObject({ value: 90 });
+    expect(read.values.temperatureC).toMatchObject({ value: 37 });
+    expect(read.repeated).toEqual([]);
+    expect(read.unclear).toEqual([]);
+  });
+
+  it('AS-596 the same sentence written otherwise live is kept, and read twice it never gives two values', async () => {
+    const { service } = setup({
+      lines: [live(0, 2_000, 'frecuencia cardiaca noventa')],
+      words: said,
+      progress: progress({ confirmedUntilMs: 1_400 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines).toHaveLength(2);
+    const read = vitalsOf(lines);
+    // The same 90 twice: one value, or the box left for the hand; never a
+    // second value nor a repetition offered.
+    expect(read.repeated).toEqual([]);
+    if (read.values.heartRate) expect(read.values.heartRate.value).toBe(90);
+    else expect(read.unclear).toContain('heartRate');
+  });
+
+  it('AS-596 a live line before the edge that definitive words cover is replaced; one in a hole is kept', async () => {
+    const { service } = setup({
+      lines: [
+        live(0, 1_500, 'frecuencia cardíaca 90'),
+        live(5_000, 6_000, 'temperatura 37'),
+        live(9_000, 9_500, 'ya'),
+      ],
+      words: said,
+      // Confirmed past the hole at 5–6 s (audio missing), up to 8 s.
+      progress: progress({ confirmedUntilMs: 8_000, missing: 'audio-missing' }), // prettier-ignore
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.text)).toEqual([
+      'frecuencia cardíaca 90',
+      'temperatura 37',
+      'ya',
+    ]);
+    expect(lines.map((l) => l.definitive ?? false)).toEqual([true, false, false]); // prettier-ignore
+  });
+
+  it.each([
+    ['the switch off', { reading: false }],
+    ['the final pass off', { pass: false }],
+  ])('AS-596 with %s, the lines as the store gives them', async (_, over) => {
+    const { service } = setup({ lines: split, words: said, progress: progress({ confirmedUntilMs: 2_000 }), ...over }); // prettier-ignore
+    expect(await service.transcript(ENCOUNTER)).toEqual(split);
+  });
+});
+
+describe('AS-593 the definitive transcript for the screen', () => {
+  it('AS-593 with the final pass off, the field does not exist', async () => {
+    const { service } = setup({ pass: false });
+    expect(await service.final(ENCOUNTER, { open: true })).toBeNull();
+  });
+
+  it('AS-593 gives the turns with their voice and their unsure spans, the edge and the voices', async () => {
+    const { service } = setup({
+      words: [
+        word(0, 'la', 0, 'professional'),
+        word(1, 'presión', 500, 'professional'),
+        word(2, 'eh', 1_000, 'unsure'),
+        word(3, 'sí', 3_000, 'other-4'),
+      ],
+      progress: progress({ confirmedUntilMs: 3_400 }),
+    });
+    expect(await service.final(ENCOUNTER, { open: true })).toEqual({
+      state: 'pending',
+      reason: null,
+      confirmedUntilMs: 3_400,
+      voices: 'available',
+      turns: [
+        {
+          order: 0,
+          voice: 'professional',
+          startMs: 0,
+          endMs: 1_400,
+          text: 'la presión eh',
+          unsure: [{ startMs: 1_000, endMs: 1_400, from: 11, to: 13 }],
+        },
+        { order: 1, voice: 'other-4', startMs: 3_000, endMs: 3_400, text: 'sí', unsure: [] }, // prettier-ignore
+      ],
+    });
+  });
+
+  it.each([
+    ['DONE', null, 'complete', null],
+    ['DONE', 'audio-missing', 'incomplete', 'audio-missing'],
+    ['DONE', 'listening-discarded', 'incomplete', 'audio-missing'],
+    ['DONE', 'final-pass-refused', 'incomplete', 'service-unavailable'],
+    ['DONE', 'assistant-off', 'incomplete', 'service-unavailable'],
+    ['DONE', 'attention-closed', 'incomplete', 'attention-closed'],
+    ['DONE', 'authorization-revoked', 'incomplete', 'revoked'],
+    ['CLOSING', null, 'pending', null],
+    ['OPEN', null, 'pending', null],
+  ] as const)(
+    'AS-593 %s with %s is %s (%s)',
+    async (phase, missing, state, reason) => {
+      const { service } = setup({
+        progress: progress({ phase, missing: missing as FinalPassMissing | null }), // prettier-ignore
+      });
+      expect(await service.final(ENCOUNTER, { open: false })).toMatchObject({ state, reason }); // prettier-ignore
+    },
+  );
+
+  it('AS-593 voices unavailable when the last answer had none, or none said yet', async () => {
+    for (const voicesAvailable of [false, null]) {
+      const { service } = setup({ progress: progress({ voicesAvailable }) });
+      expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({ voices: 'unavailable' }); // prettier-ignore
+    }
+  });
+
+  it('AS-593 without a progress yet: pending while it listens, complete and empty otherwise', async () => {
+    const { service } = setup({ progress: null });
+    expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({ state: 'pending', turns: [], confirmedUntilMs: 0 }); // prettier-ignore
+    expect(await service.final(ENCOUNTER, { open: false })).toMatchObject({ state: 'complete', turns: [] }); // prettier-ignore
+  });
+});
+
+describe('AS-594 a definitive turn corrected by hand', () => {
+  const words = [
+    word(0, 'tengo', 0, 'professional'),
+    word(1, 'dolor', 500, 'unsure'),
+    word(2, 'sí', 5_000, 'other-2'),
+  ];
+
+  it('AS-594 the start of a turn labels all its words', async () => {
+    const { service, label } = setup({ words });
+    expect(await service.label(ENCOUNTER, 0, 'PATIENT')).toBe(true);
+    expect(label).toHaveBeenCalledWith(
+      { encounterId: ENCOUNTER, scope: 'CONSULTATION' },
+      [0, 1],
+      'other-1',
+    );
+  });
+
+  it("AS-594 a start that is no turn's is left to the live line (AS-317)", async () => {
+    const { service, label } = setup({ words });
+    expect(await service.label(ENCOUNTER, 500, 'PATIENT')).toBe(false);
+    expect(await setup({ pass: false }).service.label(ENCOUNTER, 0, 'PATIENT')).toBe(false); // prettier-ignore
+    expect(label).not.toHaveBeenCalled();
+  });
+
+  it('AS-594 AS-424 once the 002 is signed, refused', async () => {
+    const { service } = setup({ words, signed: true });
+    await expect(service.label(ENCOUNTER, 5_000, 'PROFESSIONAL')).rejects.toThrow(TranscriptSignedError); // prettier-ignore
+  });
+
+  it.each([
+    ['professional', 'PROFESSIONAL', 'professional'],
+    ['other-3', 'PROFESSIONAL', 'professional'],
+    ['professional', 'PATIENT', 'other-1'],
+    [null, 'PATIENT', 'other-1'],
+    ['other-3', 'PATIENT', 'other-3'],
+  ] as const)('AS-594 a turn of %s said %s is %s', (voice, speaker, kept) => {
+    expect(voiceByHand(voice, speaker)).toBe(kept);
+  });
+});

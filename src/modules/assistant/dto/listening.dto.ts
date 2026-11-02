@@ -53,6 +53,41 @@ const listeningSchema = z.object({
   recordingAuthorized: z.boolean(),
   /** AS-525. When its transcript was last erased by hand; null if never. */
   erasedAt: z.iso.datetime().nullable(),
+  /**
+   * AS-593. The definitive transcript, in turns: only with
+   * `ASSISTANT_FINAL_PASS` on; off, absent.
+   */
+  final: z
+    .object({
+      state: z.enum(['pending', 'complete', 'incomplete']),
+      reason: z
+        .enum(['audio-missing', 'service-unavailable', 'attention-closed', 'revoked']) // prettier-ignore
+        .nullable(),
+      /** On the clock of the listening: the live lines go on from here. */
+      confirmedUntilMs: z.number().int(),
+      voices: z.enum(['available', 'unavailable']),
+      turns: z.array(
+        z.object({
+          order: z.number().int(),
+          voice: z
+            .enum(['professional', 'other-1', 'other-2', 'other-3', 'other-4'])
+            .nullable(),
+          startMs: z.number().int(),
+          endMs: z.number().int(),
+          text: z.string(),
+          /** AS-592. Where the voice was not clear; `from`/`to` index `text`. */
+          unsure: z.array(
+            z.object({
+              startMs: z.number().int(),
+              endMs: z.number().int(),
+              from: z.number().int(),
+              to: z.number().int(),
+            }),
+          ),
+        }),
+      ),
+    })
+    .optional(),
 });
 
 /** AS-168. What registering the authorization from the attention answers. */

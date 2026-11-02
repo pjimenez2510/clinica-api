@@ -6381,7 +6381,10 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   misma distancia; si ninguno, un turno sin voz— y su tramo DEBERÁ darse en
   `unsure` con su inicio, su fin y los índices de carácter que ocupa en el
   texto del turno (`from` inclusivo, `to` exclusivo); las seguidas, en un
-  solo tramo. El texto de un turno es el de sus palabras separadas por un
+  solo tramo. Ningún turno —ni una palabra `unsure`— DEBERÁ cruzar un
+  **corte de voces**: donde `clinica-ai` respondió `voices.fromMs` > 0
+  (reinicio, caducidad o escucha demasiado larga), porque las `other-N` de
+  antes y de después no son la misma persona; el avance guarda cada corte. El texto de un turno es el de sus palabras separadas por un
   espacio. (D-339 §1, recomendación, provisional.)
 - **AS-593** — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, la lectura de
   la escucha de la consulta y de la preparación (AS-056, AS-243) DEBERÁ dar
@@ -6392,8 +6395,10 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   `attention-closed`, `revoked`, o nulo—; `confirmedUntilMs`; `voices`
   —`available` sólo si la última respuesta trajo las voces—; y los turnos
   de AS-592 en orden, con su voz (`professional`, `other-1` a `other-4` o
-  nula; nunca `unsure`). Sin avance todavía: `pending` con la escucha
-  abierta y, si no, `complete` sin turnos y con `confirmedUntilMs` 0.
+  nula; nunca `unsure`). `pending` dura toda la escucha (mientras se
+  escucha siempre queda algo por confirmar) y hasta que termina la pasada
+  de cierre. Sin avance todavía: `pending` con la escucha abierta y, si no,
+  `complete` sin turnos y con `confirmedUntilMs` 0.
   Apagado, el campo NO DEBERÁ existir.
 - **AS-594** — CUANDO quien puede corregir una línea (AS-317) mande el
   `startMs` de un turno definitivo —el de su primera palabra—, el sistema
@@ -6414,14 +6419,24 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   encendido, la lectura de signos de la consulta (AS-430) y de la
   preparación (AS-250), el borrador (AS-086), las preguntas (AS-119) y las
   órdenes, recetas y certificados DEBERÁN leer **una sola conversación**,
-  hecha por una sola función: los turnos de AS-592 y, desde
-  `confirmedUntilMs`, las líneas en vivo que empiezan allí o después. La
+  hecha por una sola función: los turnos de AS-592 y las líneas en vivo
+  que terminan después de `confirmedUntilMs` —el mismo borde que la
+  pantalla: una línea que lo cruza conserva su cola, y unas palabras pueden
+  leerse dos veces, lo que NO DEBERÁ dar dos valores ni un valor en
+  conflicto consigo mismo— o que ninguna palabra confirmada cubre (un hueco
+  que la pasada no pudo oír conserva lo oído en vivo), en orden. La
   persona DEBERÁ salir de la voz: `professional` → `PROFESSIONAL` con la
   fuente de sus palabras, `other-n` → `PATIENT`, nula → ninguna; y las
   palabras `unsure` de un turno del profesional DEBERÁN leerse aparte y sin
   persona, de modo que «no-se» y nula **nunca** cuenten como dictado del
   profesional (AS-431, D-339 §1). Entre un turno y lo anterior NO DEBERÁ
-  usarse la línea anterior de AS-247 (revisión G1). Apagado, todo como hoy.
+  usarse la línea anterior de AS-247 (revisión G1), ni la duda de dos
+  voces en una línea de AS-431: la voz del turno es palabra a palabra.
+  MIENTRAS la definitiva no esté terminada, la voz de un turno puede cambiar
+  todavía (AS-590), como la etiqueta de una línea en vivo (AS-316): lo que
+  se lea de él como dictado del profesional DEBERÁ seguir siendo una
+  propuesta que el profesional confirma (AS-257), como hoy, y nunca un valor
+  firme (D-339 §5, recomendación). Apagado, todo como hoy.
 - **AS-597** — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, CUANDO se
   firme la nota que da el alta (EN-138) con la definitiva de la escucha de
   la consulta pendiente, el sistema DEBERÁ esperarla hasta **20 s** antes de

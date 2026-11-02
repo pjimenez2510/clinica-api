@@ -60,10 +60,11 @@ import { ChartContextService } from './chart-context.service';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
 import {
-  LISTENING_STORE,
-  type ListeningStore,
-  PREPARATION_LISTENING_STORE,
-} from './listening.store';
+  LISTENING_CONVERSATION,
+  PREPARATION_LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
+import { LISTENING_STORE, type ListeningStore } from './listening.store';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import {
   NOTE_DRAFT_STORE,
@@ -172,7 +173,9 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(NOTE_DRAFT_CONTEXT_READER) private readonly notes: NoteDraftContextReader, // prettier-ignore
-    @Inject(LISTENING_STORE) private readonly transcripts: ListeningStore,
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly transcripts: ListeningConversation,
     @Inject(NOTE_DRAFT_STORE) private readonly drafts: NoteDraftStore,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
@@ -187,9 +190,12 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     private readonly recording: RecordingAuthorization,
     private readonly chart: ChartProposalService,
     private readonly charts: ChartContextService,
-    @Inject(PREPARATION_LISTENING_STORE)
-    private readonly preparation: ListeningStore,
+    @Inject(PREPARATION_LISTENING_CONVERSATION)
+    private readonly preparation: ListeningConversation,
     @Inject(NOTE_DRAFT_WRITER) private readonly noteWriter: NoteDraftWriter,
+    // Who opened the listening (the conversation reads only its words).
+    @Inject(LISTENING_STORE)
+    private readonly sessions: Pick<ListeningStore, 'find'>,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -474,7 +480,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     if (!(await this.notes.consultationDraft(encounterId))) return;
     // Only for the professional who listens: a listening started by someone
     // else, or an attention handed over since, asks for nothing (review).
-    const listening = await this.transcripts.find(encounterId);
+    const listening = await this.sessions.find(encounterId);
     if (listening?.startedBy !== encounter.practitionerUserId) return;
     try {
       await this.ask(encounter, encounter.practitionerUserId);

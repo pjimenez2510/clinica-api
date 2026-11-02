@@ -6763,6 +6763,8 @@ model ListeningFinalPass {
   missingReason    String?   @map("missing_reason") @db.VarChar(32)
   /// AS-593. Whether the last answer had the voices; null until one says.
   voicesAvailable  Boolean?  @map("voices_available")
+  /// AS-592. Where `other-N` were named again: no turn crosses one.
+  voiceCuts        Int[]     @default([]) @map("voice_cuts")
   /// The application's clock, never `now()`.
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 

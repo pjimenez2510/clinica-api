@@ -33,9 +33,9 @@ import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import {
-  PREPARATION_LISTENING_STORE,
-  type ListeningStore,
-} from './listening.store';
+  PREPARATION_LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPreparation } from './read-preparation';
 
@@ -94,7 +94,9 @@ export class PreparationReadingService {
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
-    @Inject(PREPARATION_LISTENING_STORE) private readonly transcripts: ListeningStore, // prettier-ignore
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(PREPARATION_LISTENING_CONVERSATION)
+    private readonly transcripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,

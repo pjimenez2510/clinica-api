@@ -15,6 +15,42 @@ export interface TimedWord {
 }
 
 /**
+ * AS-589. Who said a word, as kept: the professional by the voiceprint,
+ * another voice in the order it first spoke, or `unsure` (layer C's
+ * `no-se`).
+ */
+export const WORD_VOICES = [
+  'professional',
+  'other-1',
+  'other-2',
+  'other-3',
+  'other-4',
+  'unsure',
+] as const;
+export type WordVoice = (typeof WORD_VOICES)[number];
+
+/** AS-589. A confirmed word with who said it; null: nobody is said to. */
+export interface VoicedWord extends TimedWord {
+  voice: WordVoice | null;
+}
+
+/** AS-590. A word answered before whose voice changed, by its times. */
+export interface VoiceChange {
+  startMs: number;
+  endMs: number;
+  voice: WordVoice;
+}
+
+/**
+ * AS-590, AS-593. What layer C said of the voices: whether it gave them, and
+ * from where on the clock of the listening they count.
+ */
+export interface VoicesHeard {
+  available: boolean;
+  fromMs: number;
+}
+
+/**
  * AS-582. How often the final pass is asked, in audio: the chunks last this
  * much, and CAI-041 measured the pass called every 5 s of audio.
  */

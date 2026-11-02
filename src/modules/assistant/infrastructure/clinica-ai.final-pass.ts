@@ -5,6 +5,20 @@ import type {
   FinalPassOutcome,
   FinalPassRecognizer,
 } from '../application/final-pass.port';
+import type { WordVoice } from '../domain/final-pass';
+
+/** CAI-042. Layer C's voices, as this side keeps them (AS-589). */
+const VOICES: Record<string, WordVoice> = {
+  profesional: 'professional',
+  'otra-1': 'other-1',
+  'otra-2': 'other-2',
+  'otra-3': 'other-3',
+  'otra-4': 'other-4',
+  'no-se': 'unsure',
+};
+const voice = z
+  .enum(Object.keys(VOICES) as [string, ...string[]])
+  .transform((said) => VOICES[said]!);
 
 /** CAI-036. What `clinica-ai` answers (`contracts/openapi.json`, `FinalPassAnswer`). */
 const timedWord = z.object({
@@ -17,9 +31,29 @@ const timedWord = z.object({
   endMs: z.number().int().nonnegative(),
 });
 const answerSchema = z.object({
-  words: z.array(timedWord),
+  words: z.array(
+    timedWord.extend({ voice: voice.nullish().transform((v) => v ?? null) }),
+  ),
   confirmedUntilMs: z.number().int().nonnegative(),
   resumeFromMs: z.number().int().nonnegative(),
+  // AS-590. Absent without voices.
+  voiceChanges: z
+    .array(
+      z.object({
+        startMs: z.number().int().nonnegative(),
+        endMs: z.number().int().nonnegative(),
+        voice,
+      }),
+    )
+    .nullish()
+    .transform((changes) => changes ?? []),
+  voices: z
+    .object({
+      available: z.boolean(),
+      fromMs: z.number().int().nonnegative().default(0),
+    })
+    .nullish()
+    .transform((voices) => voices ?? null),
 });
 
 /**
@@ -74,6 +108,16 @@ export class ClinicaAiFinalPass implements FinalPassRecognizer {
             context: ask.context,
             lastWords: ask.lastWords,
             final: ask.final,
+            // AS-589 (CAI-042). The voiceprint only while it is valid.
+            voices: {
+              sessionId: ask.voices.sessionId,
+              ...(ask.voices.voiceprint
+                ? {
+                    model: ask.voices.voiceprint.model,
+                    voiceprint: ask.voices.voiceprint.vector,
+                  }
+                : {}),
+            },
           }),
           signal: AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]), // prettier-ignore
         },
@@ -91,6 +135,23 @@ export class ClinicaAiFinalPass implements FinalPassRecognizer {
     const answer = answerSchema.safeParse(parseJson(body));
     if (!answer.success) return { kind: 'refused' };
     return { kind: 'heard', answer: answer.data };
+  }
+
+  /** AS-591 (CAI-046). 204 whether or not there were any; never throws. */
+  async forget(sessionId: string): Promise<void> {
+    try {
+      await this.fetcher(
+        new URL(`v1/speech/final-pass/${encodeURIComponent(sessionId)}`, withTrailingSlash(this.baseUrl)).toString(), // prettier-ignore
+        {
+          method: 'DELETE',
+          redirect: 'manual',
+          headers: { authorization: `Bearer ${this.#secret}` },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        },
+      );
+    } catch {
+      // Unreachable: the voices expire there (D-339 §3).
+    }
   }
 }
 

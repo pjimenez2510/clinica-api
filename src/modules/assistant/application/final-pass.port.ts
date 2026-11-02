@@ -1,10 +1,20 @@
-import type { AudioFrame, ListeningScope } from '../domain/listening';
+import type {
+  AudioFrame,
+  ListeningScope,
+  SpeakerSource,
+} from '../domain/listening';
 import type { AudioErasureReason } from '../domain/listening-audio';
 import type {
   FinalPassMissing,
   FinalPassPhase,
   TimedWord,
+  VoiceChange,
+  VoicedWord,
+  VoicesHeard,
+  WordVoice,
 } from '../domain/final-pass';
+
+import type { ListeningVoiceprint } from './speech-recognizer.port';
 
 /**
  * AS-582 to AS-587 (ADR-014 E4a). `clinica-ai`'s final pass
@@ -26,12 +36,21 @@ export interface FinalPassAsk {
   context: string;
   lastWords: readonly TimedWord[];
   final: boolean;
+  /**
+   * AS-589. Who said each word (CAI-042): the listening's session, and the
+   * voiceprint of whoever opened it while it is valid for a listening.
+   */
+  voices: { sessionId: string; voiceprint: ListeningVoiceprint | null };
 }
 
 export interface FinalPassAnswer {
-  words: TimedWord[];
+  words: VoicedWord[];
   confirmedUntilMs: number;
   resumeFromMs: number;
+  /** AS-590. Empty without voices. */
+  voiceChanges: VoiceChange[];
+  /** AS-590, AS-593. Null when the answer said nothing of the voices. */
+  voices: VoicesHeard | null;
 }
 
 /**
@@ -46,6 +65,11 @@ export type FinalPassOutcome =
 
 export interface FinalPassRecognizer {
   hear(ask: FinalPassAsk, signal: AbortSignal): Promise<FinalPassOutcome>;
+  /**
+   * AS-591 (CAI-046). The voices of the session go now. Never throws: they
+   * expire there anyway.
+   */
+  forget(sessionId: string): Promise<void>;
 }
 
 /** One listening: an attention and its scope (AS-241). */
@@ -61,13 +85,36 @@ export interface FinalPassProgress extends ListeningRef {
   resumeFromMs: number;
   heardUntilMs: number;
   missing: FinalPassMissing | null;
+  /** AS-593. Whether the last answer had the voices; null until one says. */
+  voicesAvailable?: boolean | null;
+  /** AS-592. Where `other-N` were named again: no turn crosses one. */
+  voiceCuts?: number[];
 }
 
 /** AS-587. Whether the attention may still be heard. */
 export interface FinalPassSubject {
   patientId: string;
+  /** AS-595, AS-598. The attention's site. */
+  siteId: string;
   /** `OPEN` or `ON_HOLD` (AS-059). */
   admitsContent: boolean;
+}
+
+/**
+ * AS-590, AS-593. What an answer said of the voices: its changes to words
+ * kept before —never before `heard.fromMs`, never one set by hand— and
+ * whether it had them.
+ */
+export interface FinalPassVoices {
+  changes: readonly VoiceChange[];
+  heard: VoicesHeard | null;
+}
+
+/** AS-592, AS-594. A word as it is kept. */
+export interface StoredWord extends VoicedWord {
+  seq: number;
+  /** AS-594. `PROFESSIONAL` once set by hand; null with no voice. */
+  source: SpeakerSource | null;
 }
 
 /** AS-584. Where the progress moves to with the words a request confirmed. */
@@ -95,10 +142,24 @@ export interface FinalPassStore {
   confirm(
     listening: ListeningRef,
     expected: Pick<FinalPassProgress, 'confirmedUntilMs' | 'resumeFromMs'>,
-    words: readonly TimedWord[],
+    words: readonly VoicedWord[],
     step: FinalPassStep,
     at: Date,
+    voices?: FinalPassVoices,
   ): Promise<boolean>;
+  /** AS-589. Who opened the listening; null if it is not there. */
+  starter(listening: ListeningRef): Promise<string | null>;
+  /** AS-592, AS-594. The words of the listening, in order, with who said them. */
+  words(listening: ListeningRef): Promise<StoredWord[]>;
+  /**
+   * AS-594. Who said these words, by hand (source `PROFESSIONAL`); AS-424:
+   * never once the 002 is signed.
+   */
+  label(
+    listening: ListeningRef,
+    seqs: readonly number[],
+    voice: WordVoice,
+  ): Promise<'labelled' | 'signed'>;
   /**
    * AS-587, AS-588. Nothing more is owed: confirmed up to what was heard
    * —at least `untilMs`— and `missing` said, if something was still owed.
@@ -158,7 +219,27 @@ export const PREPARATION_LISTENING_FINAL_PASS = Symbol(
   'PREPARATION_LISTENING_FINAL_PASS',
 );
 
+/** AS-595. What a saved progress tells the listening's channel: no text. */
+export interface FinalPassNotice {
+  confirmedUntilMs: number;
+  state: FinalState;
+}
+
+/** AS-593. The definitive transcript, as the screen is told. */
+export type FinalState = 'pending' | 'complete' | 'incomplete';
+
+/**
+ * AS-595. Told to the listening of one scope; answers whether a channel was
+ * open to take it.
+ */
+export type FinalPassObserver = (
+  encounterId: string,
+  notice: FinalPassNotice,
+) => boolean;
+
 export interface ListeningFinalPass {
+  /** AS-595. Who hears the progress while its channel is open. */
+  observe?(observer: FinalPassObserver): void;
   /** AS-582. A chunk up to `untilMs` was handed to the audio. */
   heard(encounterId: string, untilMs: number): void;
   /** AS-583. Stopped at `untilMs`: the closing pass, then the audio goes. */

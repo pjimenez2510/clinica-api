@@ -7,14 +7,20 @@ import type {
   FinalPassStep,
   FinalPassStore,
   FinalPassSubject,
+  FinalPassVoices,
   ListeningRef,
+  StoredWord,
 } from '../application/final-pass.port';
 import type {
   FinalPassMissing,
   FinalPassPhase,
   TimedWord,
+  VoicedWord,
+  WordVoice,
 } from '../domain/final-pass';
-import type { ListeningScope } from '../domain/listening';
+import type { ListeningScope, SpeakerSource } from '../domain/listening';
+
+import { SIGNED_002 } from './prisma-listening.store';
 
 /**
  * AS-582 to AS-588 (ADR-014 E4a). The progress of the final pass
@@ -40,6 +46,8 @@ export class PrismaFinalPassStore implements FinalPassStore {
       resumeFromMs: row.resumeFromMs,
       heardUntilMs: row.heardUntilMs,
       missing: row.missingReason as FinalPassMissing | null,
+      voicesAvailable: row.voicesAvailable,
+      voiceCuts: row.voiceCuts,
     };
   }
 
@@ -87,17 +95,27 @@ export class PrismaFinalPassStore implements FinalPassStore {
   confirm(
     listening: ListeningRef,
     expected: Pick<FinalPassProgress, 'confirmedUntilMs' | 'resumeFromMs'>,
-    words: readonly TimedWord[],
+    words: readonly VoicedWord[],
     step: FinalPassStep,
     at: Date,
+    voices?: FinalPassVoices,
   ): Promise<boolean> {
+    // AS-590. DONE only once the voices are changed: after it, the table
+    // refuses the model's (`transcript_word_is_kept_as_heard`).
+    const done = step.phase === 'DONE';
+    // AS-592. clinica-ai named the voices again from here.
+    const cut = voices?.heard?.fromMs ?? 0;
     return this.prisma.$transaction(async (tx) => {
       const moved = await tx.$executeRaw`
         UPDATE "listening_final_pass" SET
           "confirmed_until_ms" = ${step.confirmedUntilMs},
           "resume_from_ms" = ${step.resumeFromMs},
-          "phase" = ${step.phase},
+          "phase" = CASE WHEN ${done} THEN "phase" ELSE ${step.phase} END,
           "missing_reason" = COALESCE("missing_reason", ${step.missing ?? null}),
+          "voices_available" = COALESCE(${voices?.heard?.available ?? null}::boolean, "voices_available"),
+          "voice_cuts" = CASE
+            WHEN ${cut}::int > 0 AND NOT (${cut}::int = ANY("voice_cuts"))
+            THEN array_append("voice_cuts", ${cut}::int) ELSE "voice_cuts" END,
           "updated_at" = ${at}
         WHERE "encounter_id" = ${listening.encounterId}::uuid
           AND "scope" = ${listening.scope}
@@ -105,24 +123,95 @@ export class PrismaFinalPassStore implements FinalPassStore {
           AND "confirmed_until_ms" = ${expected.confirmedUntilMs}
           AND "resume_from_ms" = ${expected.resumeFromMs}`;
       if (moved === 0) return false;
-      if (words.length === 0) return true;
-      const last = await tx.transcriptWord.aggregate({
-        where: listening,
-        _max: { seq: true },
-      });
-      const first = (last._max.seq ?? -1) + 1;
-      await tx.transcriptWord.createMany({
-        data: words.map((word, i) => ({
-          ...listening,
-          seq: first + i,
-          startMs: word.startMs,
-          endMs: word.endMs,
-          text: word.text,
-          createdAt: at,
-        })),
-      });
+      // AS-590. Before the new words: a change names a word answered before.
+      const fromMs = voices?.heard?.fromMs ?? 0;
+      for (const change of voices?.changes ?? []) {
+        if (change.startMs < fromMs) continue;
+        await tx.transcriptWord.updateMany({
+          where: {
+            ...listening,
+            startMs: change.startMs,
+            endMs: change.endMs,
+            // A word set by hand is never the model's again (AS-594).
+            OR: [{ speakerSource: null }, { speakerSource: 'MODEL' }],
+          },
+          data: { speaker: change.voice, speakerSource: 'MODEL' },
+        });
+      }
+      if (words.length > 0) {
+        const last = await tx.transcriptWord.aggregate({
+          where: listening,
+          _max: { seq: true },
+        });
+        const first = (last._max.seq ?? -1) + 1;
+        await tx.transcriptWord.createMany({
+          data: words.map((word, i) => ({
+            ...listening,
+            seq: first + i,
+            startMs: word.startMs,
+            endMs: word.endMs,
+            text: word.text,
+            speaker: word.voice,
+            speakerSource: word.voice === null ? null : 'MODEL',
+            createdAt: at,
+          })),
+        });
+      }
+      if (done) {
+        await tx.$executeRaw`
+          UPDATE "listening_final_pass" SET "phase" = 'DONE'
+          WHERE "encounter_id" = ${listening.encounterId}::uuid
+            AND "scope" = ${listening.scope}`;
+      }
       return true;
     });
+  }
+
+  async starter(listening: ListeningRef): Promise<string | null> {
+    const row = await this.prisma.listeningSession.findUnique({
+      where: { encounterId_scope: listening },
+      select: { startedBy: true },
+    });
+    return row?.startedBy ?? null;
+  }
+
+  async words(listening: ListeningRef): Promise<StoredWord[]> {
+    const rows = await this.prisma.transcriptWord.findMany({
+      where: listening,
+      orderBy: { seq: 'asc' },
+      select: {
+        seq: true,
+        text: true,
+        startMs: true,
+        endMs: true,
+        speaker: true,
+        speakerSource: true,
+      },
+    });
+    return rows.map((row) => ({
+      seq: row.seq,
+      text: row.text,
+      startMs: row.startMs,
+      endMs: row.endMs,
+      voice: row.speaker as WordVoice | null,
+      source: row.speakerSource as SpeakerSource | null,
+    }));
+  }
+
+  async label(
+    listening: ListeningRef,
+    seqs: readonly number[],
+    voice: WordVoice,
+  ): Promise<'labelled' | 'signed'> {
+    const { count } = await this.prisma.transcriptWord.updateMany({
+      where: {
+        ...listening,
+        seq: { in: [...seqs] },
+        encounter: { notes: { none: SIGNED_002 } },
+      },
+      data: { speaker: voice, speakerSource: 'PROFESSIONAL' },
+    });
+    return count > 0 ? 'labelled' : 'signed';
   }
 
   /**
@@ -206,11 +295,12 @@ export class PrismaFinalPassStore implements FinalPassStore {
   async subject(encounterId: string): Promise<FinalPassSubject | null> {
     const row = await this.prisma.encounter.findUnique({
       where: { id: encounterId },
-      select: { patientId: true, status: true },
+      select: { patientId: true, status: true, siteId: true },
     });
     if (!row) return null;
     return {
       patientId: row.patientId,
+      siteId: row.siteId,
       admitsContent: acceptsNewContent(row.status),
     };
   }

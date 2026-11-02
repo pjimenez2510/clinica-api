@@ -51,7 +51,10 @@ import { ChartContextService } from './chart-context.service';
 import { instructionsFor } from './history-summary.prompts';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { NOTE_DRAFT_CLOCK } from './note-draft.service';
 import {
@@ -109,7 +112,9 @@ export class NoteQuestionService {
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(NOTE_DRAFT_CONTEXT_READER) private readonly notes: NoteDraftContextReader, // prettier-ignore
-    @Inject(LISTENING_STORE) private readonly transcripts: ListeningStore,
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly transcripts: ListeningConversation,
     @Inject(NOTE_QUESTION_CHECK_STORE) private readonly checks: NoteQuestionCheckStore, // prettier-ignore
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,

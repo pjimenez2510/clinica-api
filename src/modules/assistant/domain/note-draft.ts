@@ -26,6 +26,8 @@ export interface TranscriptLine {
   startMs: number;
   endMs: number;
   text: string;
+  /** AS-596. A turn of the definitive transcript (no look-back of AS-247). */
+  definitive?: true;
 }
 
 /** One phrase of a proposed section and the line that backs it, if any. */
