@@ -107,6 +107,16 @@ export interface PrescriptionDocument {
   patient: {
     /** PR-024. Art. 5.b.i — «Apellidos y nombres completos». In that order. */
     fullName: string;
+    /**
+     * PR-024. The parts, so a screen writes «Apellidos, Nombres» as the order
+     * and the certificate do.
+     */
+    familyName: string;
+    /** `null` when the chart has no second surname. */
+    secondFamilyName: string | null;
+    givenName: string;
+    /** `null` when the chart has no second given name. */
+    secondGivenName: string | null;
     /** PR-025. Art. 5.b.ii — with months under five. `null` if never frozen. */
     age: PrescriptionAge | null;
   };
@@ -162,6 +172,11 @@ function labelOf(routeCode: string | null): string | null {
     : null;
 }
 
+/** A second surname or name the chart left empty is no part of the name. */
+function present(part: string | null): string | null {
+  return part === null || part.trim() === '' ? null : part;
+}
+
 /**
  * PR-020 to PR-053. The document, composed from what storage answered.
  *
@@ -213,8 +228,21 @@ export function composeDocument(
     patient: {
       // Art. 5.b.i names them in this order, and it is the order every
       // Ecuadorian official document uses. Reversing it is how a prescription
-      // gets filed under the wrong letter.
-      fullName: `${patient.familyName} ${patient.givenName}`,
+      // gets filed under the wrong letter. BOTH surnames and both names: the
+      // second surname is what tells namesakes apart, and the PDF
+      // (`documents`, `fullNameOf`) already printed all four.
+      fullName: [
+        patient.familyName,
+        present(patient.secondFamilyName),
+        patient.givenName,
+        present(patient.secondGivenName),
+      ]
+        .filter((part): part is string => part !== null)
+        .join(' '),
+      familyName: patient.familyName,
+      secondFamilyName: present(patient.secondFamilyName),
+      givenName: patient.givenName,
+      secondGivenName: present(patient.secondGivenName),
       age: prescriptionAgeOf({
         years: patient.ageYears,
         months: patient.ageMonths,

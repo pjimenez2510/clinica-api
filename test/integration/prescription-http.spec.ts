@@ -78,7 +78,14 @@ interface DocumentBody {
   city: string | null;
   establishment: { name: string; mspUnicode: string };
   validity: { days: number; through: string } | null;
-  patient: { fullName: string; age: { text: string } | null };
+  patient: {
+    fullName: string;
+    familyName: string;
+    secondFamilyName: string | null;
+    givenName: string;
+    secondGivenName: string | null;
+    age: { text: string } | null;
+  };
   diagnoses: { code: string; display: string }[];
   allergies: string[];
   prescriber: { fullName: string; acessRegistration: string | null };
@@ -430,6 +437,38 @@ describe('la receta por HTTP', () => {
     expect(document.items[0]?.route).toBe('Vía oral'); // PR-029, sin siglas
     expect(document.prescriber.fullName).toBe('Villacís Ana'); // PR-033
     expect(document.prescriber.acessRegistration).toBe('ACESS-1710034065'); // PR-034
+  });
+
+  it('PR-024 el documento lleva los dos apellidos y los dos nombres de la ficha, y sus partes', async () => {
+    const composed = await composeAsDoctor();
+    const read = async () =>
+      (await get(`/prescriptions/${composed.prescription.id}`, doctorToken).expect(200)) // prettier-ignore
+      .body as DocumentBody;
+
+    // Control: la ficha sin segundos, el nombre sin huecos.
+    const before = await read();
+    expect(before.patient.fullName).toBe('Guamán María');
+    expect(before.patient.secondFamilyName).toBeNull();
+
+    await prisma.patient.update({
+      where: { id: patientId },
+      data: { secondFamilyName: 'Tipán', secondGivenName: 'José' },
+    });
+    try {
+      const after = await read();
+      expect(after.patient.fullName).toBe('Guamán Tipán María José');
+      expect(after.patient).toMatchObject({
+        familyName: 'Guamán',
+        secondFamilyName: 'Tipán',
+        givenName: 'María',
+        secondGivenName: 'José',
+      });
+    } finally {
+      await prisma.patient.update({
+        where: { id: patientId },
+        data: { secondFamilyName: null, secondGivenName: null },
+      });
+    }
   });
 
   it('PR-105 con «Dosis única» se emite sin duración y el documento no la dice; con duración se rechaza', async () => {

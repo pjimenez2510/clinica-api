@@ -370,10 +370,12 @@ export interface PrescriptionDocumentSource {
   prescription: PrescriptionView;
   /** PR-022. The establishment, and PR-021 its city. */
   site: { id: string; name: string; mspUnicode: string; city: string | null };
-  /** PR-024, PR-025. */
+  /** PR-024, PR-025. The four parts of the name, as the chart holds them. */
   patient: {
     familyName: string;
+    secondFamilyName: string | null;
     givenName: string;
+    secondGivenName: string | null;
     /** PR-025. The FROZEN age of the attention, never today's. */
     ageYears: number | null;
     ageMonths: number | null;

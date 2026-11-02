@@ -66,8 +66,10 @@ const source = (
     city: 'Quito',
   },
   patient: {
-    familyName: 'Guamán Tipán',
-    givenName: 'María José',
+    familyName: 'Guamán',
+    secondFamilyName: 'Tipán',
+    givenName: 'María',
+    secondGivenName: 'José',
     ageYears: 1,
     ageMonths: 2,
     ageDays: 5,
@@ -188,6 +190,36 @@ describe('la receta como documento', () => {
     const document = composeDocument(source(), { context: 'AMBULATORY' });
 
     expect(document.patient.fullName).toBe('Guamán Tipán María José');
+  });
+
+  it('PR-024 lleva los dos apellidos y los dos nombres de la ficha, y sus partes para la pantalla', () => {
+    // Antes sólo el primero de cada uno: «Guamán María», que no distingue a
+    // una homónima. El PDF ya los imprimía todos (`documents`, `fullNameOf`).
+    const document = composeDocument(source(), { context: 'AMBULATORY' });
+
+    expect(document.patient).toMatchObject({
+      familyName: 'Guamán',
+      secondFamilyName: 'Tipán',
+      givenName: 'María',
+      secondGivenName: 'José',
+    });
+  });
+
+  it('PR-024 sin segundo apellido ni segundo nombre, sin huecos', () => {
+    const document = composeDocument(
+      source({
+        patient: {
+          ...source().patient,
+          secondFamilyName: null,
+          secondGivenName: '',
+        },
+      }),
+      { context: 'AMBULATORY' },
+    );
+
+    expect(document.patient.fullName).toBe('Guamán María');
+    expect(document.patient.secondFamilyName).toBeNull();
+    expect(document.patient.secondGivenName).toBeNull();
   });
 
   it('PR-025 da la edad en años y meses porque el paciente es menor de cinco', () => {

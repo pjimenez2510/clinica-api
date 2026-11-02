@@ -3836,8 +3836,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   cortos en una fila y «+ Indicaciones» que se abre al tocarlo; sin tarjetas
   dentro de tarjetas.
 - **AS-377** _(solo interfaz)_ — La propuesta del asistente en Receta,
-  Exámenes y Diagnósticos DEBERÁ ofrecerse en una línea («✦ Proponer la receta
-  desde la nota · Proponer») y no en una tarjeta.
+  Exámenes y Diagnósticos DEBERÁ ofrecerse como la acción «Proponer» en la
+  cabecera de la pestaña, y no en una tarjeta. _(Enmendado el 02-11-2026,
+  fix/cabeceras-de-seccion: antes, una línea «✦ Proponer la receta desde la
+  nota · Proponer» sobre la pestaña.)_
 
 ### 66. Lo que enseñó la batería de libretos (D-266 §4, D-270 §1, P1, P5)
 

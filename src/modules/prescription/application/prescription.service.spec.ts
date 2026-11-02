@@ -1051,7 +1051,9 @@ describe('el servicio de recetas', () => {
       site: { id: SITE, name: 'Sede', mspUnicode: 'U1', city: 'Quito' },
       patient: {
         familyName: 'Guamán',
+        secondFamilyName: null,
         givenName: 'María',
+        secondGivenName: null,
         ageYears: 34,
         ageMonths: 2,
         ageDays: 1,
@@ -1078,7 +1080,9 @@ describe('el servicio de recetas', () => {
       site: { id: SITE, name: 'Sede', mspUnicode: 'U1', city: 'Quito' },
       patient: {
         familyName: 'Guamán',
+        secondFamilyName: null,
         givenName: 'María',
+        secondGivenName: null,
         ageYears: 34,
         ageMonths: 2,
         ageDays: 1,
