@@ -3168,7 +3168,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Es lo que hacía preferir las reglas: el modelo puede elegir de qué frase
   > sale un número y a qué casilla va, nunca escribirlo.
   > Con `ASSISTANT_FINAL_TURNS_READING` (AS-596), la frase anterior sólo se
-  > mira entre dos líneas en vivo: un turno definitivo trae su frase entera.
+  > mira entre dos líneas en vivo, o de una en vivo a la confirmada de la
+  > misma persona justo antes: un turno definitivo, como lo leen los
+  > lectores, trae su frase entera.
 - **AS-248** — SI un valor que pasa AS-247 está fuera de lo que una persona
   puede medir —los límites de B2 (`vitals-plausibility.ts`) y, para los
   campos que B2 no tenía, los de la base: perímetro cefálico 20–80 cm,
@@ -6467,9 +6469,18 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   fuente de sus palabras, `other-n` → `PATIENT`, nula → ninguna; y las
   palabras `unsure` de un turno del profesional DEBERÁN leerse aparte y sin
   persona, de modo que «no-se» y nula **nunca** cuenten como dictado del
-  profesional (AS-431, D-339 §1). Entre un turno y lo anterior NO DEBERÁ
-  usarse la línea anterior de AS-247 (revisión G1), ni la duda de dos
-  voces en una línea de AS-431: la voz del turno es palabra a palabra.
+  profesional (AS-431, D-339 §1). Para los lectores, dos turnos seguidos
+  de la misma voz y la misma fuente —con voz, nunca dos sin ella— DEBERÁN
+  leerse como uno, salvo que entre ellos caiga un corte de voces (AS-592) o
+  un tramo que la pasada no pudo oír (AS-587): una pausa de la misma
+  persona (al tomar la presión) cierra un turno en pantalla, pero NO DEBERÁ
+  partir una frase para un lector («presión» | «150 con 100» se lee
+  «presión 150 con 100»); la pantalla (AS-593) y la corrección por turno
+  (AS-594) siguen con los turnos de AS-592. Entre un turno así leído y lo
+  anterior NO DEBERÁ usarse la línea anterior de AS-247 (revisión G1), ni
+  la duda de dos voces en una línea de AS-431: la voz del turno es palabra
+  a palabra. Una línea en vivo tras el borde SÍ DEBERÁ leer la confirmada
+  de justo antes cuando ambas tienen la misma persona (AS-247).
   MIENTRAS la definitiva no esté terminada, la voz de un turno puede cambiar
   todavía (AS-590), como la etiqueta de una línea en vivo (AS-316): lo que
   se lea de él como dictado del profesional DEBERÁ seguir siendo una

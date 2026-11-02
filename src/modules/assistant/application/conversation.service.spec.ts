@@ -9,6 +9,7 @@ import {
 } from '../domain/consultation-vitals';
 import { conversationOf } from '../domain/note-draft';
 import {
+  readPreparationAnswer,
   readPreparationByRules,
   sentencesOf,
 } from '../domain/preparation-reading';
@@ -616,5 +617,53 @@ describe('AS-596 a sign whose name and value fall in two turns of the same voice
     });
     const read = readByModel(await service.transcript(ENCOUNTER));
     expect(read.values.systolicBp).toBeUndefined();
+  });
+});
+
+describe('AS-596 the author\'s preparation of 02-11-2026, word by word as the final pass gave it', () => {
+  // The words of that listening (an invented dictation): «presión» ends at
+  // 18,64 s and «150» starts at 20,26 s — two turns of the professional —,
+  // and the pass was not sure who said «saturación».
+  const RAW = 'Peso 5810 6560|80 6560 7820|kilos, 7820 9450|talla 9450 10530|1.80 9050 11480|medido 11480 14890|de 14890 15020|pie, 15020 16970|presión 16970 18640|150 20260 23640|con 23640 23960|100, 23960 29090|respira 29090 30990|16 30990 32060|por 32060 32440|minuto, 31560 32860|frecuencia 32860 36930|cardíaca 36930 38920|80, 38920 41610|temperatura 41610 43570|37.5, 43570 47040|saturación 47040 50810 unsure|92. 50810 61410|Perímetro 61410 62630|abdominal 61390 63390|65. 63390 66250'; // prettier-ignore
+  const words: StoredWord[] = RAW.split('|').map((each, seq) => {
+    const [text, startMs, endMs, voice] = each.split(' ');
+    return { seq, text: text!, startMs: Number(startMs), endMs: Number(endMs), voice: (voice ?? 'professional') as WordVoice, source: 'MODEL' }; // prettier-ignore
+  });
+
+  it('AS-596 AS-247 read again with the turns, the pressure is read with the rest: the model\'s answer of that day, replayed', async () => {
+    const { service } = setup({
+      words,
+      progress: progress({ scope: 'PREPARATION', phase: 'DONE', confirmedUntilMs: 66_700, heardUntilMs: 66_700 }), // prettier-ignore
+    });
+    const lines = sentencesOf(await service.transcript(ENCOUNTER));
+    const value = (field: string, line: string, quote: string, said: number) => ({ field, line, quote, said, unit: 'none' }) as const; // prettier-ignore
+    const read = readPreparationAnswer({
+      // What the provider answered for these sentences (sonda del 02-11-2026).
+      answer: {
+        lines: lines.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })), // prettier-ignore
+        values: [
+          value('weightKg', 'L1', 'Peso 80 kilos', 80),
+          value('heightCm', 'L1', 'talla 1.80', 1.8),
+          value('systolicBp', 'L1', 'presión 150 con 100', 150),
+          value('diastolicBp', 'L1', 'presión 150 con 100', 100),
+          value('respiratoryRate', 'L1', 'respira 16 por minuto', 16),
+          value('heartRate', 'L1', 'frecuencia cardíaca 80', 80),
+          value('temperatureC', 'L1', 'temperatura 37.5', 37.5),
+          value('oxygenSaturation', 'L3', '92', 92),
+          value('abdominalCircumferenceCm', 'L4', 'Perímetro abdominal 65', 65),
+        ],
+        heightPosition: null,
+      },
+      lines,
+      markers: conversationOf(lines).markers,
+      restore: (text) => text,
+    });
+    expect(lines.map((l) => l.text)).toEqual([
+      'Peso 80 kilos, talla 1.80 medido de pie, presión 150 con 100, respira 16 por minuto, frecuencia cardíaca 80, temperatura 37.5,', // prettier-ignore
+      'saturación',
+      '92.',
+      'Perímetro abdominal 65.',
+    ]);
+    expect(Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each!.value]))).toEqual(EVERY_SIGN); // prettier-ignore
   });
 });
