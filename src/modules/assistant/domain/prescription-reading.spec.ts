@@ -644,7 +644,7 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     ).fields;
 
   it('AS-503 «Reducir el consumo de sal» after the line is diet, no tapering: «… de uso continuo» still proposes «Uso continuo»', () => {
-    const note = `${LOSARTAN} Se explican signos de alarma para acudir a emergencias de inmediato: dolor de pecho, falta de aire. Reducir el consumo de sal, no agregar sal a la comida servida y evitar alimentos enlatados y embutidos. Continuar con el automonitoreo de la presión arterial en el hogar y registrar los valores. Dieta baja en sodio. Bajar de peso y dejar de fumar.`; // prettier-ignore
+    const note = `${LOSARTAN} Se explican signos de alarma para acudir a emergencias de inmediato: dolor de pecho, falta de aire. Reducir el consumo de sal, no agregar sal a la comida servida y evitar alimentos enlatados y embutidos. Continuar con el automonitoreo de la presión arterial en el hogar y registrar los valores. Dieta baja en sodio. Reducir el consumo de sal y abundantes líquidos. Bajar de peso y dejar de fumar.`; // prettier-ignore
 
     expect(losartan(note)).toMatchObject({ continuousUse: true, durationDays: null, quantity: null }); // prettier-ignore
   });
