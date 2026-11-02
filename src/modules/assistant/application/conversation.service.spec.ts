@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { TranscriptSignedError } from '../domain/assistant.errors';
 import {
   heardSentencesOf,
+  readConsultationAnswer,
   readConsultationByRules,
+  type AnsweredConsultation,
 } from '../domain/consultation-vitals';
+import { conversationOf } from '../domain/note-draft';
 import {
   readPreparationByRules,
   sentencesOf,
@@ -257,8 +260,9 @@ describe('AS-596 one conversation for every reader', () => {
       progress: progress({ confirmedUntilMs: 4_200, missing: 'audio-missing', unheard: [{ fromMs: 20_000, toMs: 25_000 }] }), // prettier-ignore
     });
     const lines = await service.transcript(ENCOUNTER);
-    // Two turns (a pause of 1,6 s), and the live line read in neither.
-    expect(lines.map((l) => l.text)).toEqual(['frecuencia cardíaca 90', 'temperatura 39']); // prettier-ignore
+    // Two turns of one voice (a pause of 1,6 s), read as one, and the live
+    // line read nowhere.
+    expect(lines.map((l) => l.text)).toEqual(['frecuencia cardíaca 90 temperatura 39']); // prettier-ignore
   });
 
   it('AS-587 AS-596 a stretch the pass could not hear keeps what the live line says there', async () => {
@@ -472,5 +476,124 @@ describe('AS-594 a definitive turn corrected by hand', () => {
     ['other-3', 'PATIENT', 'other-3'],
   ] as const)('AS-594 a turn of %s said %s is %s', (voice, speaker, kept) => {
     expect(voiceByHand(voice, speaker)).toBe(kept);
+  });
+});
+
+/**
+ * The author's dictation of 02-11-2026, said at a stretch and cut by the
+ * final pass into two turns of the professional between «presión» and
+ * «150 con 100» (the pause of taking it).
+ */
+const FIRST = 'Peso 80 kilos, talla 1.80 medido de pie, presión';
+const SECOND = '150 con 100, respira 16 por minuto, frecuencia cardíaca 80, temperatura 37.5, saturación 92. Perímetro abdominal 65.'; // prettier-ignore
+
+/** Its words, 500 ms apart, from `startMs`, by `voice`. */
+function wordsOf(text: string, startMs: number, seq: number, voice: WordVoice | null) { // prettier-ignore
+  return text.split(' ').map((each, at) => word(seq + at, each, startMs + at * 500, voice)); // prettier-ignore
+}
+
+/** What a model answers, each value on the sentence that holds its quote. */
+const ANSWERED: [AnsweredConsultation['values'][number]['field'], string, number][] = [ // prettier-ignore
+  ['weightKg', 'Peso 80 kilos', 80],
+  ['heightCm', 'talla 1.80', 1.8],
+  ['systolicBp', '150 con 100', 150],
+  ['diastolicBp', '150 con 100', 100],
+  ['respiratoryRate', 'respira 16', 16],
+  ['heartRate', 'frecuencia cardíaca 80', 80],
+  ['temperatureC', 'temperatura 37.5', 37.5],
+  ['oxygenSaturation', 'saturación 92', 92],
+  ['abdominalCircumferenceCm', 'Perímetro abdominal 65', 65],
+];
+
+function readByModel(lines: TranscriptLine[]) {
+  const sentences = heardSentencesOf(lines);
+  const at = (quote: string) => `L${sentences.findIndex((each) => each.text.includes(quote)) + 1}`; // prettier-ignore
+  return readConsultationAnswer({
+    answer: {
+      lines: sentences.map((_, i) => ({ line: `L${i + 1}`, role: 'physician' as const })), // prettier-ignore
+      values: ANSWERED.map(([field, quote, said]) => ({ field, line: at(quote), quote, said, unit: 'none' as const, kind: 'now' as const })), // prettier-ignore
+      heightPosition: { position: 'STANDING', line: at('medido de pie'), quote: 'medido de pie' },
+    },
+    lines: sentences,
+    markers: conversationOf(sentences).markers,
+    restore: (text) => text,
+  });
+}
+
+const EVERY_SIGN = {
+  weightKg: 80,
+  heightCm: 180,
+  systolicBp: 150,
+  diastolicBp: 100,
+  respiratoryRate: 16,
+  heartRate: 80,
+  temperatureC: 37.5,
+  oxygenSaturation: 92,
+  abdominalCircumferenceCm: 65,
+};
+
+const valuesOf = (read: ReturnType<typeof readByModel>) =>
+  Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each!.value])); // prettier-ignore
+
+describe('AS-596 a sign whose name and value fall in two turns of the same voice', () => {
+  const first = wordsOf(FIRST, 5_000, 0, 'professional');
+  const second = wordsOf(SECOND, 20_000, first.length, 'professional');
+
+  it('AS-596 «presión» | «150 con 100» cut into two turns of the professional: every sign is read, the pressure too', async () => {
+    const { service } = setup({
+      words: [...first, ...second],
+      progress: progress({ confirmedUntilMs: 40_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    const read = readByModel(lines);
+    expect(valuesOf(read)).toEqual(EVERY_SIGN);
+    expect(read.unclear).toEqual([]);
+    expect(vitalsOf(lines).values.systolicBp).toMatchObject({ value: 150 });
+  });
+
+  it('AS-596 the two turns are read as one line: nothing said twice, the order kept', async () => {
+    const { service } = setup({
+      words: [...first, ...second],
+      progress: progress({ confirmedUntilMs: 40_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.text)).toEqual([`${FIRST} ${SECOND}`]);
+    expect(lines[0]).toMatchObject({ startMs: 5_000, turnStartMs: 5_000, speaker: 'PROFESSIONAL' }); // prettier-ignore
+  });
+
+  it('AS-596 the screen still shows the two turns as the pass gave them', async () => {
+    const { service } = setup({
+      words: [...first, ...second],
+      progress: progress({ confirmedUntilMs: 40_000 }),
+    });
+    const final = await service.final(ENCOUNTER, { open: false });
+    expect(final!.turns.map((t) => t.text)).toEqual([FIRST, SECOND]);
+  });
+
+  it('AS-596 another voice between them keeps them apart (control): the patient is never joined to the dictation', async () => {
+    const between = wordsOf('ajá', 15_000, 200, 'other-1');
+    const { service } = setup({
+      words: [...first, ...between, ...second.map((w) => ({ ...w, seq: w.seq + 300 }))], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 40_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.speaker)).toEqual(['PROFESSIONAL', 'PATIENT', 'PROFESSIONAL']); // prettier-ignore
+  });
+
+  it('AS-592 AS-596 a cut of voices between two turns of `other-1` keeps them apart: not the same person', async () => {
+    const { service } = setup({
+      words: [...wordsOf('me duele', 0, 0, 'other-1'), ...wordsOf('la cabeza', 10_000, 5, 'other-1')], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 20_000, voiceCuts: [5_000] }),
+    });
+    expect((await service.transcript(ENCOUNTER)).map((l) => l.text)).toEqual(['me duele', 'la cabeza']); // prettier-ignore
+  });
+
+  it('AS-587 AS-596 a stretch the pass could not hear between them keeps them apart: what was said there is between', async () => {
+    const { service } = setup({
+      lines: [live(13_000, 14_000, 'ajá')],
+      words: [...first, ...second],
+      progress: progress({ confirmedUntilMs: 40_000, missing: 'audio-missing', unheard: [{ fromMs: 12_000, toMs: 15_000 }] }), // prettier-ignore
+    });
+    expect((await service.transcript(ENCOUNTER)).map((l) => l.text)).toEqual([FIRST, 'ajá', SECOND]); // prettier-ignore
   });
 });

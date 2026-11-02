@@ -3,6 +3,7 @@ import {
   linesOfTurn,
   liveTail,
   liveWithin,
+  readerTurnsOf,
   turnsOf,
   type Turn,
   type TurnVoice,
@@ -87,7 +88,10 @@ export class ConversationService implements ListeningConversation {
     const live = await this.lines.transcript(encounterId);
     if (!this.store || !this.turnsReading) return live;
     const { progress, words } = await this.store.snapshot({ encounterId, scope: this.scope }); // prettier-ignore
-    const all = turnsOf(words, progress?.voiceCuts);
+    // AS-587. What the pass jumped (audio missing, refused), never a silence.
+    const unheard = progress?.unheard ?? [];
+    // AS-596. A pause of the same voice cuts no sentence for a reader.
+    const all = readerTurnsOf(turnsOf(words, progress?.voiceCuts), progress?.voiceCuts, unheard); // prettier-ignore
     const edge = edgeOf(progress, words);
     // AS-596. A turn without voices (layer C off or down) knows nobody: where
     // the live lines it covers were labelled —by the voiceprint or by hand—,
@@ -103,8 +107,6 @@ export class ConversationService implements ListeningConversation {
       return under.some((line) => line.speaker != null) && !under.some((line) => voiced.some((v) => overlaps(line, v))); // prettier-ignore
     });
     const turns = all.filter((turn) => !instead.includes(turn));
-    // AS-587. What the pass jumped (audio missing, refused), never a silence.
-    const unheard = progress?.unheard ?? [];
     const kept = live.flatMap((line) => {
       if (line.startMs >= edge) return [line];
       if (instead.some((turn) => overlaps(line, turn))) return [line];
