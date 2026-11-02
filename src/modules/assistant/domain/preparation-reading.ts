@@ -525,8 +525,8 @@ function repeatedIn(
 /**
  * AS-247 (revisión G1), AS-596. The line whose sentence may own a number of
  * this one —a question answered, a topic named before—. Not across a turn of
- * the definitive transcript: a turn holds its whole sentence, and the one
- * before is somebody else's or after a silence.
+ * the definitive transcript: as the readers read it (`readerTurnsOf`) a turn
+ * holds its whole sentence, and the one before is somebody else's.
  */
 function lineBefore(
   lines: readonly TranscriptLine[],
@@ -535,6 +535,9 @@ function lineBefore(
   const now = lines[at];
   const before = lines[at - 1];
   if (!now?.definitive && !before?.definitive) return before;
+  // A live line past the edge goes on what the same person said confirmed:
+  // «presión» confirmed, «150 con 100» still live.
+  if (now && !now.definitive && now.speaker != null && now.speaker === before?.speaker) return before; // prettier-ignore
   // Sentences of one turn read each other, as one line's did.
   return now?.turnStartMs !== undefined && now.turnStartMs === before?.turnStartMs ? before : undefined; // prettier-ignore
 }

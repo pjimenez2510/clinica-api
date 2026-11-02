@@ -596,4 +596,25 @@ describe('AS-596 a sign whose name and value fall in two turns of the same voice
     });
     expect((await service.transcript(ENCOUNTER)).map((l) => l.text)).toEqual([FIRST, 'ajá', SECOND]); // prettier-ignore
   });
+
+  it('AS-596 «presión» confirmed and «150 con 100» still live after the edge, by the same voice: the pressure is read', async () => {
+    const { service } = setup({
+      lines: [live(19_000, 30_000, SECOND)],
+      words: first,
+      progress: progress({ confirmedUntilMs: 12_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.text)).toEqual([FIRST, SECOND]);
+    expect(valuesOf(readByModel(lines))).toEqual(EVERY_SIGN);
+  });
+
+  it('AS-596 «presión» live, and the value said by another voice: the pressure is not the dictation (control)', async () => {
+    const { service } = setup({
+      lines: [{ ...live(19_000, 30_000, SECOND), speaker: 'PATIENT' }],
+      words: first,
+      progress: progress({ confirmedUntilMs: 12_000 }),
+    });
+    const read = readByModel(await service.transcript(ENCOUNTER));
+    expect(read.values.systolicBp).toBeUndefined();
+  });
 });
