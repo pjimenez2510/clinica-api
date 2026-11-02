@@ -11,6 +11,7 @@ import {
   chosenIsWritten,
   cnmbSearchName,
   cuadroStrength,
+  instructionsBeside,
   knownCodes,
   nearNames,
   oneLetterApart,
@@ -630,6 +631,42 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     );
 
     expect(fields.continuousUse).toBe(false);
+  });
+
+  // Prueba del autor (02-11-2026): the plan with its warning signs and its
+  // non-pharmacological advice, as the note writes them.
+  const LOSARTAN = 'Losartán 50 mg tabletas, una tableta al día por la mañana de uso continuo.'; // prettier-ignore
+  const losartan = (note: string) =>
+    proposedFields(
+      backed({ drug: 'Losartán', strength: '50 mg', durationDays: null, frequency: 'ONCE_DAILY', quote: LOSARTAN, instructions: 'por la mañana de uso continuo' }), // prettier-ignore
+      presentationFor({ ...LEVO, concentration: '50 mg' }, { form: 'TABLET', strength: '50 mg' }), // prettier-ignore
+      note,
+    ).fields;
+
+  it('AS-503 «Reducir el consumo de sal» after the line is diet, no tapering: «… de uso continuo» still proposes «Uso continuo»', () => {
+    const note = `${LOSARTAN} Se explican signos de alarma para acudir a emergencias de inmediato: dolor de pecho, falta de aire. Reducir el consumo de sal, no agregar sal a la comida servida y evitar alimentos enlatados y embutidos. Continuar con el automonitoreo de la presión arterial en el hogar y registrar los valores. Bajar de peso y dejar de fumar.`; // prettier-ignore
+
+    expect(losartan(note)).toMatchObject({ continuousUse: true, durationDays: null, quantity: null }); // prettier-ignore
+  });
+
+  it('AS-503 a tapering of the medicine after the line still wins over the mark (control)', () => {
+    for (const after of [
+      'Reducir la dosis a media tableta en un mes.',
+      'Reducir el losartán si la presión baja de 100.',
+      'Reducir el consumo de losartán a la mitad.',
+      'Dejar de tomar si hay mareo.',
+    ]) {
+      expect(losartan(`${LOSARTAN} ${after}`).continuousUse, after).toBe(false);
+    }
+  });
+
+  it('AS-503 the instructions do not repeat the continuous use the line already marks', () => {
+    expect(instructionsBeside('por la mañana de uso continuo', true)).toBe('por la mañana'); // prettier-ignore
+    expect(instructionsBeside('De uso continuo.', true)).toBeNull();
+    expect(instructionsBeside('en ayunas, uso continuo, sin suspender', true)).toBe('en ayunas, sin suspender'); // prettier-ignore
+    // Not marked: what the note wrote stays as written.
+    expect(instructionsBeside('por la mañana de uso continuo', false)).toBe('por la mañana de uso continuo'); // prettier-ignore
+    expect(instructionsBeside(null, true)).toBeNull();
   });
 
   it('AS-504 the canonical line carries the mark only when set: a line of days reads as before', () => {

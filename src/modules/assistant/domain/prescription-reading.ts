@@ -1386,6 +1386,26 @@ const PATIENT_WARNING =
   /\b(?:acud|regres|consult|emergencia|alarma)\p{L}*[^,;.:\n]*?\b(?:si|presenta|presentara)\b[^,;.:\n]*?(?=\s+y\s+|[,;.:\n]|$)/gu;
 
 /**
+ * AS-503 (prueba del autor, 02-11-2026). Advice on the way of life, no step
+ * of the medicine: «reducir el consumo de sal», «disminuir la ingesta de
+ * azúcar», «bajar de peso», «dejar de fumar». Only these shapes: the object is
+ * a consumption or an intake of something, the weight, or smoking and
+ * drinking; one of the medicine itself is never cleared (`lifestyleCleared`).
+ */
+const LIFESTYLE_SAID =
+  /\b(?:reduc|disminu|baj|dej|evit|limit|modera)\p{L}*\s+(?:(?:el|la|los|las|su)\s+)?(?:consumo|ingesta)\s+(?:de\s+)?(?:(?:el|la|los|las)\s+)?(\p{L}+)|\bbaj\p{L}*\s+de\s+peso\b|\bdej\p{L}*\s+de\s+(?:fumar|beber)\b/gu;
+
+/** The lifestyle advice cleared from a folded text, unless it names the medicine. */
+function lifestyleCleared(text: string, drug: string): string {
+  const own = foldText(drug).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
+  return text.replace(LIFESTYLE_SAID, (whole, object?: string) =>
+    object !== undefined && own.some((name) => object.startsWith(name.slice(0, Math.max(4, name.length - 2)))) // prettier-ignore
+      ? whole
+      : ' ',
+  );
+}
+
+/**
  * AS-503 (quinta a séptima rondas clínicas). Everything the note says after
  * the line —across lines, sections and other medicines, the safe side— is
  * read: a term (also beside the visit, also written tight), a withdrawal, a
@@ -1412,7 +1432,7 @@ function endsOrDependsAfter(
   const before = folded.slice(sectionStart < 0 ? 0 : Math.max(heading, sectionStart), at); // prettier-ignore
   const after = folded.slice(at + ownFolded.length);
   const plain = (text: string) =>
-    text
+    lifestyleCleared(text, drug)
       .replace(PATIENT_WARNING, ' ')
       .replace(VISIT_SAID, ' ')
       .replace(HOW_OFTEN_SAID, ' ');
@@ -1487,6 +1507,27 @@ function continuousUseOf(
     return true;
   }
   return false;
+}
+
+/**
+ * AS-503 (prueba del autor, 02-11-2026). The instructions beside a line
+ * marked «Uso continuo»: the expression is the mark, not repeated in them
+ * («por la mañana de uso continuo» → «por la mañana»). Unmarked, they stay
+ * as the note wrote them; nothing left, none.
+ */
+export function instructionsBeside(
+  instructions: string | null,
+  continuousUse: boolean,
+): string | null {
+  if (instructions === null || !continuousUse) return instructions;
+  const rest = instructions
+    .replace(
+      /(?:,\s*|\s+)?\b(?:de\s+)?(?:uso|tratamiento)\s+(?:continuo|cr[oó]nico|permanente|indefinido)\b/giu,
+      '',
+    )
+    .replace(/^[\s,;.]+|[\s,;.]+$/gu, '')
+    .replace(/\s{2,}/gu, ' ');
+  return rest === '' ? null : rest;
 }
 
 /**

@@ -61,6 +61,7 @@ import {
   chosenIsWritten,
   cnmbSearchName,
   heardIn,
+  instructionsBeside,
   type AdviceField,
   type BackedAdvice,
   type BackedLine,
@@ -439,7 +440,8 @@ export class PrescriptionProposalService {
           : null,
         controlled: medicine?.controlled ?? false,
         fields,
-        instructions: medicine ? line.instructions : null,
+        // AS-503. «Uso continuo» is the mark, not repeated in the instructions.
+        instructions: medicine ? instructionsBeside(line.instructions, fields.continuousUse) : null, // prettier-ignore
         unsaid,
         doseByWeight,
         presentationGap: presentation?.gap ?? null,
