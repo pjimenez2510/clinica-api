@@ -992,6 +992,27 @@ describe('PrescriptionProposalService — revisión clínica del 24-10-2026 (AS-
   });
 });
 
+describe('PrescriptionProposalService — «de uso continuo» con recomendaciones de dieta (AS-503, prueba del autor del 02-11-2026)', () => {
+  it('AS-503 the proposal of «… por la mañana de uso continuo» with «Reducir el consumo de sal» after it is «Uso continuo», and its instructions do not repeat it', async () => {
+    const quote = 'Losartán 50 mg tabletas, una tableta al día por la mañana de uso continuo'; // prettier-ignore
+    const text = `${quote}. Reducir el consumo de sal, no agregar sal a la comida servida y evitar alimentos enlatados y embutidos.`; // prettier-ignore
+    const reader = context({ consultationNote: () => Promise.resolve({ id: 'note-1', sections: [{ key: 'planTratamiento', label: 'Plan', text }] }) }); // prettier-ignore
+    const losartan: CnmbMedicine = { conceptId: 'c-los', code: 'C09CA01', display: 'Losartán', presentations: [{ form: 'TABLET', forms: ['TABLET'], concentration: '50 mg', route: 'O - Oral' }], controlled: false }; // prettier-ignore
+    const prescribingReader = prescribing({ searchCnmb: (name) => Promise.resolve(/losart/i.test(name) ? [losartan] : []) }); // prettier-ignore
+    const line = { ...LINE, drug: 'Losartán', strength: '50 mg', frequency: 'ONCE_DAILY', durationDays: null, instructions: 'por la mañana de uso continuo', quote }; // prettier-ignore
+    const { service } = build({ reader, prescribingReader, llm: model({ lines: [line], choices: [{ line: 1, medicine: 1, presentation: 1 }] }).client }); // prettier-ignore
+
+    const reading = await service.read('enc-1', requester());
+
+    expect(reading.lines).toHaveLength(1);
+    expect(reading.lines[0]).toMatchObject({
+      medicine: { conceptId: 'c-los' },
+      fields: { continuousUse: true, durationDays: null, quantity: null },
+      instructions: 'por la mañana',
+    });
+  });
+});
+
 describe('PrescriptionProposalService — dos líneas de una oración (AS-481, revisión de código G3)', () => {
   it('AS-481 a newer reading never hides an undecided line of the same sentence because another one of it was decided', async () => {
     const text = 'Legotiroxina 50 mcg y metformna 500 mg cada 12 horas.';

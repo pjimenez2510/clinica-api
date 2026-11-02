@@ -1388,22 +1388,20 @@ const PATIENT_WARNING =
 /**
  * AS-503 (prueba del autor, 02-11-2026). Advice on the way of life, no step
  * of the medicine: «reducir el consumo de sal», «disminuir la ingesta de
- * azúcar», «dieta baja en sodio», «bajar de peso», «dejar de fumar». Only these shapes: the object is
- * a consumption or an intake of something, the weight, or smoking and
- * drinking; one of the medicine itself is never cleared (`lifestyleCleared`).
+ * azúcar», «dieta baja en sodio», «bajar de peso», «dejar de fumar». What is
+ * reduced is a closed list of foods and habits, said after «de»: «reducir su
+ * consumo», «el consumo de la medicación» or of a brand name is a tapering
+ * and still wins (revisión de código, a list of what to exclude is never
+ * complete; this one says what is allowed).
  */
-const LIFESTYLE_SAID =
-  /\b(?:reduc|disminu|baj|dej|evit|limit|modera)\p{L}*\s+(?:(?:el|la|los|las|su)\s+)?(?:consumo|ingesta)\s+(?:de\s+)?(?:(?:el|la|los|las)\s+)?(\p{L}+)|\bbaj\p{L}*\s+de\s+peso\b|\bdieta\s+(?:baja|pobre|reducida)\s+en\s+\p{L}+|\bdej\p{L}*\s+de\s+(?:fumar|beber)\b/gu;
-
-/** The lifestyle advice cleared from a folded text, unless it names the medicine. */
-function lifestyleCleared(text: string, drug: string): string {
-  const own = foldText(drug).split(/[^\p{L}]+/u).filter((word) => word.length >= 4); // prettier-ignore
-  return text.replace(LIFESTYLE_SAID, (whole, object?: string) =>
-    object !== undefined && own.some((name) => object.startsWith(name.slice(0, Math.max(4, name.length - 2)))) // prettier-ignore
-      ? whole
-      : ' ',
-  );
-}
+const LIFESTYLE_ITEM =
+  '(?:la |el |los |las )?(?:sal|sodio|azucar(?:es)?|dulces|grasas?|frituras|harinas|carbohidratos|alcohol|licor|cerveza|cafe|cafeina|tabaco|cigarrillos?|gaseosas|bebidas azucaradas|embutidos|enlatados|comida chatarra|comida rapida|carnes rojas|condimentos)';
+const LIFESTYLE_SAID = new RegExp(
+  `\\b(?:reduc|disminu|baj|dej|evit|limit|modera)\\p{L}*\\s+(?:(?:el|la|su)\\s+)?(?:consumo|ingesta)\\s+de\\s+${LIFESTYLE_ITEM}\\b` +
+    `|\\bdieta\\s+(?:baja|pobre|reducida)\\s+en\\s+${LIFESTYLE_ITEM}\\b` +
+    '|\\bbaj\\p{L}*\\s+de\\s+peso\\b|\\bdej\\p{L}*\\s+de\\s+(?:fumar|beber)\\b',
+  'gu',
+);
 
 /**
  * AS-503 (quinta a séptima rondas clínicas). Everything the note says after
@@ -1432,7 +1430,8 @@ function endsOrDependsAfter(
   const before = folded.slice(sectionStart < 0 ? 0 : Math.max(heading, sectionStart), at); // prettier-ignore
   const after = folded.slice(at + ownFolded.length);
   const plain = (text: string) =>
-    lifestyleCleared(text, drug)
+    text
+      .replace(LIFESTYLE_SAID, ' ')
       .replace(PATIENT_WARNING, ' ')
       .replace(VISIT_SAID, ' ')
       .replace(HOW_OFTEN_SAID, ' ');
@@ -1522,7 +1521,8 @@ export function instructionsBeside(
   if (instructions === null || !continuousUse) return instructions;
   const rest = instructions
     .replace(
-      /(?:,\s*|\s+)?\b(?:de\s+)?(?:uso|tratamiento)\s+(?:continuo|cr[oó]nico|permanente|indefinido)\b/giu,
+      // The expressions of CONTINUOUS_USE, accents kept (these are not folded).
+      /(?:,\s*|\s+)?(?<![\p{L}])(?:(?:de\s+)?(?:uso|tratamiento|tiempo)\s+(?:continuo|cr[oó]nico|permanente|indefinido)|de\s+(?:forma|manera)\s+(?:continua|permanente)|de\s+por\s+vida|permanentemente|indefinidamente)(?![\p{L}])/giu,
       '',
     )
     .replace(/^[\s,;.]+|[\s,;.]+$/gu, '')
