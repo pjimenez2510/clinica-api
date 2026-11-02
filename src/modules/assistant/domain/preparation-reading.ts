@@ -539,8 +539,11 @@ function lineBefore(
   // A live line past the edge goes on what the professional said confirmed
   // just before: «presión» confirmed, «150 con 100» still live (D-343 §1).
   if (now && !now.definitive && now.speaker === 'PROFESSIONAL' && before?.speaker === 'PROFESSIONAL' && now.startMs - before.endMs < READER_JOIN_GAP_MS) return before; // prettier-ignore
-  // Sentences of one turn read each other, as one line's did.
-  return now?.turnStartMs !== undefined && now.turnStartMs === before?.turnStartMs ? before : undefined; // prettier-ignore
+  // Sentences of one turn read each other, as one line's did; and, while the
+  // pass runs, the professional's live line right after its last piece
+  // (AS-596), even an unsure one.
+  // A live line is never the start of a definitive one's sentence.
+  return before?.definitive && now?.turnStartMs !== undefined && now.turnStartMs === before.turnStartMs ? before : undefined; // prettier-ignore
 }
 
 /**

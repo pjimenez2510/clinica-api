@@ -867,6 +867,27 @@ describe('AS-596 the live line after the last turn, a piece of it while the pass
     expect(lines.map((l) => [l.text, l.definitive ?? false, l.turnStartMs ?? null])).toEqual([['signos vitales', true, 0], ['presión 120', false, null], ['36.5', false, null]]); // prettier-ignore
   });
 
+  it('AS-587 AS-596 a live line kept in a stretch not heard before the last turn is never taken for the tail; the tail is (revisión 2, I1)', async () => {
+    const { service } = setup({
+      lines: [live(600, 1_400, 'ajá'), live(3_200, 4_000, '36.5')],
+      words: [...wordsOf('peso', 0, 0, 'professional'), ...wordsOf('signos vitales temperatura', 2_000, 1, 'professional')], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 3_000, heardUntilMs: 3_000, unheard: [{ fromMs: 500, toMs: 1_500 }] }), // prettier-ignore
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => [l.text, l.turnStartMs ?? null])).toEqual([['peso', 0], ['ajá', null], ['signos vitales temperatura', 2_000], ['36.5', 2_000]]); // prettier-ignore
+  });
+
+  it("AS-596 D-343 a turn of the patient and a live line labelled the professional's: never a piece of the patient's turn (revisión 2, I2)", async () => {
+    const { service } = setup({ lines: [live(2_000, 4_000, 'ochenta')], words: wordsOf('y cuánto peso', 0, 0, 'other-1'), progress: running }); // prettier-ignore
+    expect((await service.transcript(ENCOUNTER)).map((l) => l.turnStartMs ?? null)).toEqual([0, null]); // prettier-ignore
+  });
+
+  it('AS-592 AS-596 a cut of voices between where a line across the edge begins and the edge: not a piece of the turn (revisión 2, M5)', async () => {
+    const crossing = [live(1_000, 4_000, 'temperatura 36.5')];
+    expect(await read(crossing)).toEqual([['signos vitales temperatura', true, 0], ['36.5', false, 0]]); // prettier-ignore
+    expect(await read(crossing, { progress: progress({ confirmedUntilMs: 1_400, voiceCuts: [1_400] }) })).toEqual(apart('36.5')); // prettier-ignore
+  });
+
   it("AS-431 AS-247 AS-596 «¿Cuánto pesa?» confirmed and «Ochenta kilos.» still live under the professional's label: the model's «patient» stands, no weight (revisión G1)", async () => {
     const asked = [word(0, '¿Cuánto', 0, 'professional'), word(1, 'pesa?', 400, 'professional')]; // prettier-ignore
     const { service } = setup({ lines: [live(0, 3_000, '¿Cuánto pesa? Ochenta kilos.')], words: asked, progress: progress({ scope: 'PREPARATION', confirmedUntilMs: 900 }) }); // prettier-ignore

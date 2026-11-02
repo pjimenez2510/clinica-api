@@ -1,11 +1,11 @@
 import { TranscriptSignedError } from '../domain/assistant.errors';
 import {
+  goesOnTurn,
   linesOfTurn,
   liveTail,
   liveWithin,
   readerTurnsOf,
   turnsOf,
-  goesOnTurn,
   type Turn,
   type TurnVoice,
 } from '../domain/conversation';

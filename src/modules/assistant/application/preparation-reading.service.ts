@@ -124,8 +124,9 @@ export class PreparationReadingService {
     const sentences = sentencesOf(lines);
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
     // AS-245, AS-596. Nothing new said AND the lines are the same: the final
-    // pass joins and confirms turns without moving the end.
-    const heard = `${upToMs}|${lines.map((line) => `${line.startMs}:${line.endMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}:${line.definitive ? 'd' : ''}`).join(',')}`; // prettier-ignore
+    // pass joins and confirms turns without moving the end, and a live line
+    // stops being a piece of a turn once the pass is done.
+    const heard = `${upToMs}|${lines.map((line) => `${line.startMs}:${line.endMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}:${line.definitive ? 'd' : ''}:${line.turnStartMs ?? ''}`).join(',')}`; // prettier-ignore
     const proposal = this.assistant
       ? (this.keptFor(encounter.id, heard) ??
         (await this.byAssistant(encounter, lines, requester)))

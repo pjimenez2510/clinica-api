@@ -209,7 +209,9 @@ export function readerTurnsOf(
  * between them. It stays a live line —who said it is still the model's to
  * say, never the turn's voice (AS-431)—; only the readers read the turn's last
  * piece as the start of its sentence, even when that piece is `unsure`.
- * `atMs` is where the line is read from: the edge, for one across it.
+ * `atMs` is where the line is read from: the edge, for one across it, so a
+ * cut between its start and the edge counts. A cut inside the turn cannot
+ * be (turns are split at cuts): counting from its start only errs apart.
  */
 export function goesOnTurn(
   turn: Turn,
