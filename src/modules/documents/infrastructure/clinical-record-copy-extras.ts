@@ -157,7 +157,7 @@ export async function copyExtrasOf(
   return extras;
 }
 
-function decimal(value: Prisma.Decimal | null): string | null {
+export function decimal(value: Prisma.Decimal | null): string | null {
   return value === null ? null : Number(value).toString();
 }
 
@@ -174,7 +174,8 @@ function valueText(result: {
     : value;
 }
 
-function referenceText(result: {
+/** The reference as frozen with the value: its text, or its range and unit. */
+export function referenceText(result: {
   referenceLow: Prisma.Decimal | null;
   referenceHigh: Prisma.Decimal | null;
   referenceText: string | null;

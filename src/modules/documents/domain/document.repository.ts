@@ -117,6 +117,8 @@ export interface DisclosureRecord {
     | 'encounter_summary'
     // AS-410. The patient's sheet as delivered.
     | 'patient_instructions'
+    // DOC-125. The results of an order, by the order's id (as ORD-091 reads them).
+    | 'diagnostic_report'
     | 'clinical_note'
     // DOC-119. The chart whose data left, and the request that justified it.
     | 'patient'

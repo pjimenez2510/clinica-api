@@ -122,7 +122,9 @@ describe('DOC-090 qué clases sirve cada permiso', () => {
     // DOC-113: the fifth is the summary of the attention, never archived.
     // SRI-089: the sixth is the RIDE of the credit note.
     // EN-243: the seventh is the 053 or 007, never archived.
-    expect(DOCUMENT_KINDS).toHaveLength(8);
+    // AS-410: the eighth is the patient's sheet; DOC-124: the ninth, the
+    // results of an order, never archived either.
+    expect(DOCUMENT_KINDS).toHaveLength(9);
     expect(DOCUMENT_KINDS.join(',')).not.toMatch(/CONTROLLED|ESTUPEFACIENTE/i);
   });
 

@@ -5642,6 +5642,9 @@ enum DocumentKind {
   /// AS-410 (E22). The patient's sheet, composed on demand from the version
   /// `patient_instructions` delivered and never archived, on the summary's template.
   PATIENT_INSTRUCTIONS
+  /// DOC-124, DOC-125 (D-348). The results of an order, composed on demand
+  /// and never archived, on the summary's template.
+  ORDER_RESULTS
 
   @@map("document_kind")
 }

@@ -24,6 +24,8 @@ import type {
   CertificatePrintData,
   ClinicalFormPrintData,
   PatientInstructionsPrintData,
+  OrderResultsPrintData,
+  OrderResultValue,
   CreditNotePrintData,
   DocumentContext,
   DocumentSubject,
@@ -2161,6 +2163,229 @@ export function composePatientInstructionsLayout(
   };
 }
 
+/**
+ * DOC-124 (D-348 §1). The flag in the words of the screen
+ * (`clinica-web/app/shared/lab/result-format.ts`, REQ-186). No flag is «Sin
+ * rango de referencia», never «Normal» (ORD-038).
+ */
+const RESULT_FLAG_LABEL: Readonly<Record<string, string>> = {
+  NORMAL: 'Normal',
+  LOW: 'Bajo',
+  HIGH: 'Alto',
+  CRITICAL_LOW: 'Crítico bajo',
+  CRITICAL_HIGH: 'Crítico alto',
+};
+
+/** DOC-124 (D-348 §5). Who was told, by kind and never by name. */
+const NOTICE_RECIPIENT_TEXT: Readonly<Record<string, string>> = {
+  ORDERING_PRACTITIONER: 'al médico que pidió el examen',
+  OTHER_PRACTITIONER: 'a otro médico',
+  PATIENT: 'al paciente',
+  REPRESENTATIVE: 'a un familiar o representante',
+};
+
+const NOTICE_CHANNEL_TEXT: Readonly<Record<string, string>> = {
+  PHONE: 'por teléfono',
+  IN_PERSON: 'en persona',
+  VIDEO_CALL: 'por videollamada',
+  WHATSAPP: 'por WhatsApp',
+};
+
+/** DOC-124. «Pendiente», by exam: never an invented value. */
+const RESULT_PENDING = 'Pendiente: el laboratorio aún no lo ha informado.';
+
+/**
+ * DOC-124. The 010B's columns —EXAMEN · RESULTADO · VALORES DE REFERENCIA—
+ * with the unit and the flag apart, and the report each value comes from
+ * when the order has more than one.
+ */
+function resultsTable(
+  values: readonly OrderResultValue[],
+  severalReports: boolean,
+): Block[] {
+  const critical = values.filter(
+    (value) => value.flag === 'CRITICAL_LOW' || value.flag === 'CRITICAL_HIGH',
+  );
+  return [
+    {
+      kind: 'table',
+      dense: true,
+      columns: [
+        { header: 'Determinación', width: severalReports ? 0.28 : 0.3 },
+        { header: 'Resultado', width: 0.16 },
+        { header: 'Unidad', width: 0.12 },
+        { header: 'Valor de referencia', width: severalReports ? 0.2 : 0.24 },
+        { header: 'Bandera', width: 0.18 },
+        ...(severalReports ? [{ header: 'Informe', width: 0.06 }] : []),
+      ],
+      rows: values.map((value) => [
+        value.analyte,
+        value.value,
+        value.unit ?? '—',
+        value.reference ?? '—',
+        value.flag === null
+          ? 'Sin rango de referencia'
+          : (RESULT_FLAG_LABEL[value.flag] ?? value.flag),
+        ...(severalReports ? [String(value.report + 1)] : []),
+      ]),
+    },
+    // D-348 §5. A critical value says whether somebody was told, and how.
+    ...critical.flatMap((value): Block[] =>
+      value.notices.length === 0
+        ? [{ kind: 'paragraph', text: `${value.analyte}: sin aviso registrado.`, emphasis: true }] // prettier-ignore
+        : value.notices.map((notice): Block => ({
+            kind: 'paragraph',
+            text: `${value.analyte}: avisado el ${ecuadorianDateAndMinute(notice.notifiedAt)} ${NOTICE_RECIPIENT_TEXT[notice.recipientKind] ?? 'a otra persona'}, ${NOTICE_CHANNEL_TEXT[notice.channel] ?? 'por otro medio'}.`,
+          })),
+    ),
+  ];
+}
+
+/** DOC-124, ORD-190. Each standing report: issue, transcription and kind. */
+function reportBlocks(reports: OrderResultsPrintData['reports']): Block[] {
+  return reports.flatMap((report, index): Block[] => [
+    ...(reports.length > 1
+      ? ([{ kind: 'caption', text: `INFORME ${index + 1}` }] as Block[])
+      : []),
+    {
+      kind: 'fields',
+      columns: 2,
+      entries: [
+        {
+          label: 'Emitido por el laboratorio',
+          value:
+            report.issuedAt === null
+              ? '—'
+              : ecuadorianDateAndMinute(report.issuedAt),
+        },
+        // ORD-190. Without an account, the instant and nobody invented.
+        report.recordedBy === null
+          ? {
+              label: 'Transcrito el',
+              value: ecuadorianDateAndMinute(report.recordedAt),
+            }
+          : {
+              label: 'Transcrito por',
+              value: `${report.recordedBy}, el ${ecuadorianDateAndMinute(report.recordedAt)}`,
+            },
+        ...(report.conclusion === null
+          ? []
+          : [{ label: 'Conclusión', value: report.conclusion, span: 2 }]),
+      ],
+    },
+    ...(report.partial
+      ? ([{ kind: 'paragraph', text: 'Informe parcial: pueden llegar más valores.' }] as Block[]) // prettier-ignore
+      : []),
+    // D-348 §4. The revision is identified; the old values are not reprinted.
+    ...(report.corrects === null
+      ? []
+      : ([
+          {
+            kind: 'paragraph',
+            text:
+              report.corrects.issuedAt === null
+                ? 'Corrige un informe anterior.'
+                : `Corrige el informe emitido el ${ecuadorianDate(report.corrects.issuedAt)}.`,
+          },
+        ] as Block[])),
+  ]);
+}
+
+/**
+ * DOC-124, DOC-126 (D-348). The results of an order, in the shape of form
+ * 010B —A the patient, B the order, C each exam under its section— and,
+ * of block D, only what is true: when the laboratory issued each report and
+ * who transcribed it. A transcription, not the laboratory's report: no
+ * signature, no verification code, CONFIDENCIAL always and the legend on
+ * every page (`ORDER_RESULTS_LEGEND`).
+ */
+export function composeOrderResultsLayout(
+  data: OrderResultsPrintData,
+  context: DocumentContext,
+  template: DocumentTemplate,
+): DocumentLayout {
+  const severalReports = data.reports.length > 1;
+  const OTHERS = 'OTROS EXÁMENES';
+  const sections = new Map<string, OrderResultsPrintData['exams'][number][]>();
+  for (const exam of data.exams) {
+    const section = exam.section?.trim() || OTHERS;
+    sections.set(section, [...(sections.get(section) ?? []), exam]);
+  }
+  const ordered = [
+    ...[...sections.keys()].filter((section) => section !== OTHERS),
+    ...(sections.has(OTHERS) ? [OTHERS] : []),
+  ];
+
+  const blocks: Block[] = [
+    {
+      kind: 'strip',
+      entries: [
+        {
+          label: 'Fecha de solicitud',
+          value: ecuadorianDateAndMinute(data.requestedAt),
+        },
+        {
+          label: 'Tipo',
+          value: ORDER_CATEGORY_LABEL[data.category] ?? data.category,
+        },
+        {
+          label: 'Prioridad',
+          value: ORDER_PRIORITY_LABEL[data.priority] ?? data.priority,
+        },
+        { label: 'Historia clínica', value: data.patient.mrn },
+      ],
+    },
+    { kind: 'heading', text: 'Paciente' },
+    patientBlock(data.patient, [
+      { label: 'Sexo', value: SEX_LABEL[data.patientSex] ?? '—' },
+      {
+        label: 'Diagnóstico presuntivo',
+        value:
+          data.diagnoses.length === 0
+            ? '—'
+            : data.diagnoses.map((d) => `${d.code} · ${d.display}`).join(' | '),
+      },
+      { label: 'Médico solicitante', value: data.orderedBy.fullName },
+      { label: 'Sede', value: context.siteName },
+    ]),
+    { kind: 'heading', text: 'Resultados' },
+    ...ordered.flatMap((section): Block[] => [
+      { kind: 'caption', text: section },
+      ...(sections.get(section) ?? []).flatMap((exam): Block[] => [
+        { kind: 'paragraph', text: exam.display, emphasis: true },
+        ...(exam.values.length === 0
+          ? ([{ kind: 'paragraph', text: RESULT_PENDING }] as Block[])
+          : resultsTable(exam.values, severalReports)),
+      ]),
+    ]),
+    // ORD-040. What came back without an ordered exam that explains it.
+    ...(data.unmatched.length === 0
+      ? []
+      : ([
+          { kind: 'heading', text: 'Otros resultados del informe' },
+          ...resultsTable(data.unmatched, severalReports),
+        ] as Block[])),
+    {
+      kind: 'heading',
+      text: severalReports
+        ? 'Informes del laboratorio'
+        : 'Informe del laboratorio',
+    },
+    ...reportBlocks(data.reports),
+  ];
+
+  return {
+    frame: composeFrame(context, template, {
+      kind: 'ORDER_RESULTS',
+      reference: `Orden N.º ${data.number}`,
+      confidential: true,
+      verificationCode: null,
+    }),
+    blocks,
+    instructionsSheet: null,
+  };
+}
+
 /** The one entry point: a subject and a template in, a layout out. */
 export function composeLayout(
   subject: DocumentSubject,
@@ -2184,5 +2409,7 @@ export function composeLayout(
       return composeClinicalFormLayout(subject.data, context, template);
     case 'PATIENT_INSTRUCTIONS':
       return composePatientInstructionsLayout(subject.data, context, template); // prettier-ignore
+    case 'ORDER_RESULTS':
+      return composeOrderResultsLayout(subject.data, context, template);
   }
 }

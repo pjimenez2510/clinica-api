@@ -18,6 +18,7 @@ import type {
   ClinicalRecordCopyPrintData,
   DocumentContext,
   DocumentSubject,
+  OrderResultsPrintData,
   PatientIdentity,
   PractitionerIdentity,
   ServiceOrderPrintData,
@@ -2023,6 +2024,7 @@ describe('DOC-107 el pintado no cambia lo que dice el documento', () => {
       | 'CREDIT_NOTE_RIDE'
       | 'CLINICAL_FORM'
       | 'PATIENT_INSTRUCTIONS'
+      | 'ORDER_RESULTS'
     >,
     string[]
   > = {
@@ -2727,5 +2729,212 @@ describe('AS-445 AS-446 la hoja dice qué hacer en casa y a quién acudir (D-290
     const said = texts(composeLayout(sheetWith({ warningSigns: '  ', contact: { phone: '0991112233', address: null } }), context, template)); // prettier-ignore
 
     expect(said.join('\n')).not.toMatch(/911|0991112233/);
+  });
+});
+
+describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
+  const now = new Date();
+  const minutesAgo = (minutes: number) =>
+    new Date(now.getTime() - minutes * 60_000);
+  const value = (
+    over: Partial<OrderResultsPrintData['unmatched'][number]> = {},
+  ): OrderResultsPrintData['unmatched'][number] => ({
+    analyte: 'Glucosa en ayunas',
+    value: '182',
+    unit: 'mg/dL',
+    reference: '70 – 100 mg/dL',
+    flag: 'HIGH',
+    notices: [],
+    report: 0,
+    ...over,
+  });
+  const results = (
+    over: Partial<OrderResultsPrintData> = {},
+  ): DocumentSubject => ({
+    kind: 'ORDER_RESULTS',
+    data: {
+      subjectId: 'order-1',
+      siteId: 'site-1',
+      number: 12,
+      requestedAt: minutesAgo(3 * 24 * 60),
+      category: 'LABORATORY',
+      priority: 'URGENT',
+      patient,
+      patientSex: 'FEMALE',
+      diagnoses: [{ code: 'E11.9', display: 'Diabetes mellitus tipo 2' }],
+      orderedBy: prescriber,
+      exams: [
+        {
+          code: 'GLU',
+          display: 'Glucosa en ayunas',
+          section: 'QUÍMICA SANGUÍNEA',
+          values: [value()],
+        },
+        {
+          code: 'HB-A1C',
+          display: 'Hemoglobina glicosilada',
+          section: 'QUÍMICA SANGUÍNEA',
+          values: [],
+        },
+        {
+          code: 'EMO',
+          display: 'Elemental y microscópico de orina',
+          section: 'UROANÁLISIS',
+          values: [
+            value({ analyte: 'Nitritos', value: 'NEG', unit: null, reference: null, flag: null }), // prettier-ignore
+          ],
+        },
+      ],
+      unmatched: [],
+      reports: [
+        {
+          issuedAt: minutesAgo(26 * 60),
+          recordedAt: minutesAgo(24 * 60),
+          recordedBy: 'Villacís Ana',
+          partial: true,
+          conclusion: null,
+          corrects: null,
+        },
+      ],
+      ...over,
+    },
+  });
+  const textOfResults = (subject: DocumentSubject) => {
+    const layout = composeLayout(subject, context, template);
+    return { layout, text: textOf(layout.blocks) };
+  };
+
+  it('DOC-124 cada examen bajo su sección del 010, con determinación, resultado, unidad, referencia y la bandera en palabras', () => {
+    const { layout, text } = textOfResults(results());
+
+    expect(layout.frame.title).toBe('RESULTADOS DE EXÁMENES');
+    expect(layout.frame.reference).toBe('Orden N.º 12');
+    expect(text).toMatch(/QUÍMICA SANGUÍNEA[\s\S]*Glucosa en ayunas[\s\S]*UROANÁLISIS/); // prettier-ignore
+    expect(text).toContain('Determinación|Resultado|Unidad|Valor de referencia|Bandera'); // prettier-ignore
+    expect(text).toContain('Glucosa en ayunas|182|mg/dL|70 – 100 mg/dL|Alto');
+    // ORD-038. Sin rango no es «Normal».
+    expect(text).toContain('Nitritos|NEG|—|—|Sin rango de referencia');
+    expect(text).toContain('Sexo=Mujer');
+    expect(text).toContain('E11.9 · Diabetes mellitus tipo 2');
+    expect(text).toContain('Prioridad=Urgente');
+  });
+
+  it('DOC-124 cada bandera con las palabras de la pantalla', () => {
+    const flags = ['NORMAL', 'LOW', 'HIGH', 'CRITICAL_LOW', 'CRITICAL_HIGH'] as const; // prettier-ignore
+    const { text } = textOfResults(
+      results({
+        exams: [
+          {
+            code: 'GLU',
+            display: 'Glucosa en ayunas',
+            section: null,
+            values: flags.map((flag) => value({ analyte: flag, flag })),
+          },
+        ],
+      }),
+    );
+
+    for (const [flag, words] of [
+      ['NORMAL', 'Normal'],
+      ['LOW', 'Bajo'],
+      ['HIGH', 'Alto'],
+      ['CRITICAL_LOW', 'Crítico bajo'],
+      ['CRITICAL_HIGH', 'Crítico alto'],
+    ]) {
+      expect(text).toContain(`${flag}|182|mg/dL|70 – 100 mg/dL|${words}`);
+    }
+  });
+
+  it('DOC-124 el examen que no volvió dice «Pendiente» y no imprime ningún valor', () => {
+    const { text } = textOfResults(results());
+
+    expect(text).toMatch(
+      /Hemoglobina glicosilada\nPendiente: el laboratorio aún no lo ha informado\./,
+    );
+    expect(text).not.toMatch(/Hemoglobina glicosilada\|/);
+  });
+
+  it('DOC-124 cada informe dice cuándo lo emitió el laboratorio, quién lo transcribió y cuándo, si es parcial y a cuál corrige', () => {
+    const { text } = textOfResults(
+      results({
+        reports: [
+          {
+            issuedAt: minutesAgo(26 * 60),
+            recordedAt: minutesAgo(24 * 60),
+            recordedBy: 'Villacís Ana',
+            partial: true,
+            conclusion: 'Muestra levemente hemolizada.',
+            corrects: { issuedAt: minutesAgo(30 * 60) },
+          },
+          {
+            issuedAt: minutesAgo(60),
+            recordedAt: minutesAgo(30),
+            recordedBy: null,
+            partial: false,
+            conclusion: null,
+            corrects: null,
+          },
+        ],
+      }),
+    );
+    const date = (instant: Date) => clinicalDateOf(instant).split('-').reverse().join('/'); // prettier-ignore
+
+    expect(text).toContain(`Emitido por el laboratorio=${date(minutesAgo(26 * 60))}`); // prettier-ignore
+    expect(text).toContain(`Transcrito por=Villacís Ana, el ${date(minutesAgo(24 * 60))}`); // prettier-ignore
+    expect(text).toContain('Informe parcial: pueden llegar más valores.');
+    expect(text).toContain('Conclusión=Muestra levemente hemolizada.');
+    expect(text).toContain(`Corrige el informe emitido el ${date(minutesAgo(30 * 60))}.`); // prettier-ignore
+    // ORD-190. Uno de antes de la regla, sin cuenta: no se inventa nadie.
+    expect(text).toContain(`Transcrito el=${date(minutesAgo(30))}`);
+  });
+
+  it('DOC-124 bajo un valor crítico, cada aviso dado por la clase de quien lo recibió y sin su nombre; sin aviso, lo dice', () => {
+    const critical = (
+      notices: OrderResultsPrintData['unmatched'][number]['notices'],
+    ) =>
+      // prettier-ignore
+      results({
+        exams: [
+          {
+            code: 'GLU',
+            display: 'Glucosa en ayunas',
+            section: null,
+            values: [value({ value: '25', flag: 'CRITICAL_LOW', notices })],
+          },
+        ],
+      });
+    const notified = textOfResults(
+      critical([
+        { notifiedAt: minutesAgo(90), recipientKind: 'PATIENT', channel: 'PHONE' }, // prettier-ignore
+        { notifiedAt: minutesAgo(80), recipientKind: 'ORDERING_PRACTITIONER', channel: 'WHATSAPP' }, // prettier-ignore
+      ]),
+    ).text;
+
+    expect(notified).toMatch(/Glucosa en ayunas: avisado el \d{2}\/\d{2}\/\d{4} · \d{2}:\d{2} al paciente, por teléfono\./); // prettier-ignore
+    expect(notified).toMatch(/al médico que pidió el examen, por WhatsApp\./);
+    expect(textOfResults(critical([])).text).toContain('Glucosa en ayunas: sin aviso registrado.'); // prettier-ignore
+    // Control: un valor alto, no crítico, no lleva línea de aviso.
+    expect(textOfResults(results()).text).not.toMatch(/aviso/i);
+  });
+
+  it('DOC-124 lo que llegó sin examen pedido va aparte, en «Otros resultados del informe»', () => {
+    const { text } = textOfResults(
+      results({ unmatched: [value({ analyte: 'Colesterol total', value: '240', flag: 'HIGH' })] }), // prettier-ignore
+    );
+
+    expect(text).toMatch(/Otros resultados del informe[\s\S]*Colesterol total\|240/); // prettier-ignore
+    // Control: sin ellos no hay ese bloque.
+    expect(textOfResults(results()).text).not.toContain('Otros resultados');
+  });
+
+  it('DOC-126 CONFIDENCIAL siempre, la leyenda de la transcripción, y sin firma, sello ni código de verificación', () => {
+    const { layout } = textOfResults(results({ diagnoses: [] }));
+
+    expect(layout.frame.confidential).toBe(true);
+    expect(layout.frame.footer.verification).toBeNull();
+    expect(layout.frame.footer.notes).toContain(
+      'Transcripción de los informes del laboratorio registrados en la historia clínica. El informe original, firmado por su responsable, es el que emitió el laboratorio.',
+    );
+    expect(layout.blocks.some((block) => block.kind === 'signature')).toBe(false); // prettier-ignore
   });
 });

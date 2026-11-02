@@ -41,6 +41,7 @@ export function supersedeReasonOf(
     case 'ENCOUNTER_SUMMARY':
     case 'CLINICAL_FORM':
     case 'PATIENT_INSTRUCTIONS':
+    case 'ORDER_RESULTS':
       return NEW_VERSION_REASON;
   }
 }
@@ -61,6 +62,7 @@ function correctionOf(subject: DocumentSubject): string | null {
     case 'ENCOUNTER_SUMMARY':
     case 'PATIENT_INSTRUCTIONS':
     case 'CLINICAL_FORM':
+    case 'ORDER_RESULTS':
       return null;
   }
 }

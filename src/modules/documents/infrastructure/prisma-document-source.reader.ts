@@ -26,7 +26,11 @@ import {
   toStandingAllergyAbsence,
 } from '../../../shared/infrastructure/clinical/standing-allergy-absence';
 import type { SiteScopeFilter } from '../domain/document-kind';
-import { copyExtrasOf } from './clinical-record-copy-extras';
+import {
+  copyExtrasOf,
+  decimal,
+  referenceText,
+} from './clinical-record-copy-extras';
 import type {
   AllowedImageMimeType,
   StoredImage,
@@ -539,6 +543,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         return this.findClinicalForm(query.subjectId, query.sites);
       case 'PATIENT_INSTRUCTIONS':
         return this.findPatientInstructions(query.subjectId, query.sites);
+      case 'ORDER_RESULTS':
+        return this.findOrderResults(query.subjectId, query.sites);
     }
   }
 
@@ -1700,6 +1706,181 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
                   instructions: maybe(m.instructions),
                 })),
               },
+      },
+    };
+  }
+
+  // ── results of an order ──────────────────────────────────────────────────
+
+  /**
+   * DOC-124 (D-348). An issued order of the scope, with the standing report
+   * of each exam: never a cancelled one, never one a correction replaced
+   * (ORD-050). Each critical value with the notices GIVEN —an unanswered
+   * call is not one (ORD-067)— by the kind of who was told, never by name.
+   * An order with no standing report comes back with `reports: []`: the
+   * service says so with its own error, not this adapter.
+   */
+  private async findOrderResults(
+    orderId: string,
+    sites: SiteScopeFilter,
+  ): Promise<DocumentSubject | null> {
+    const row = await this.prisma.serviceOrder.findFirst({
+      where: {
+        id: orderId,
+        // ORD-100. A draft or a discarded order has no results.
+        status: 'ISSUED',
+        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+      },
+      select: {
+        id: true,
+        siteId: true,
+        number: true,
+        requestedAt: true,
+        category: true,
+        priority: true,
+        diagnoses: true,
+        patientSex: true,
+        encounter: {
+          select: {
+            ageYears: true,
+            ageMonths: true,
+            patient: { select: PATIENT_SELECT },
+          },
+        },
+        chartOfRecord: { select: PATIENT_SELECT },
+        orderedBy: { select: PRACTITIONER_SELECT },
+        items: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, testCode: true, testDisplay: true, status: true },
+        },
+        reports: {
+          where: { status: { not: 'CANCELLED' }, supersededBy: null },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            status: true,
+            issuedAt: true,
+            createdAt: true,
+            conclusion: true,
+            // ORD-190. Who transcribed it; `null` on an old one nobody is known for.
+            recordedBy: { select: { firstName: true, lastName: true } },
+            supersedes: { select: { issuedAt: true } },
+            results: {
+              orderBy: { id: 'asc' },
+              select: {
+                orderItemId: true,
+                analyteDisplay: true,
+                valueNumeric: true,
+                valueText: true,
+                valueCode: true,
+                unit: true,
+                referenceLow: true,
+                referenceHigh: true,
+                referenceText: true,
+                abnormalFlag: true,
+                notices: {
+                  where: { outcome: 'NOTIFIED' },
+                  orderBy: { notifiedAt: 'asc' },
+                  select: {
+                    notifiedAt: true,
+                    recipientKind: true,
+                    channel: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (row === null) return null;
+
+    // ORD-126. The section of form 010, read at print time like the order's.
+    const sections = new Map(
+      (
+        await this.prisma.service.findMany({
+          where: { code: { in: row.items.map((item) => item.testCode) } },
+          select: { code: true, exam: { select: { form010Section: true } } },
+        })
+      ).map((service) => [service.code, service.exam?.form010Section ?? null]),
+    );
+
+    const values = row.reports.flatMap((report, index) =>
+      report.results.map((result) => ({
+        orderItemId: result.orderItemId,
+        value: {
+          analyte: result.analyteDisplay,
+          // `observation_result_one_value`: exactly one of the three is there.
+          value:
+            decimal(result.valueNumeric) ??
+            result.valueCode ??
+            result.valueText ??
+            '—',
+          unit: result.unit,
+          reference: referenceText(result),
+          flag: result.abnormalFlag,
+          notices: result.notices,
+          report: index,
+        },
+      })),
+    );
+    const live = row.items.filter((item) => item.status !== 'CANCELLED');
+    const liveIds = new Set(live.map((item) => item.id));
+
+    return {
+      kind: 'ORDER_RESULTS',
+      data: {
+        subjectId: row.id,
+        siteId: row.siteId,
+        number:
+          row.number ??
+          (() => {
+            throw new Error('Issued service order without a number');
+          })(),
+        requestedAt: row.requestedAt,
+        category: row.category,
+        priority: row.priority,
+        patient: toPatient(
+          row.chartOfRecord ?? row.encounter.patient,
+          row.encounter.ageYears,
+          row.encounter.ageMonths,
+        ),
+        patientSex:
+          row.patientSex ??
+          (() => {
+            throw new Error('Issued service order without its frozen sex');
+          })(),
+        diagnoses: frozenDiagnoses(row.diagnoses) ?? [],
+        orderedBy: toPractitioner(row.orderedBy),
+        exams: live.map((item) => ({
+          code: item.testCode,
+          display: item.testDisplay,
+          section: sections.get(item.testCode) ?? null,
+          values: values
+            .filter((entry) => entry.orderItemId === item.id)
+            .map((entry) => entry.value),
+        })),
+        // ORD-040. What answers no live exam of the order.
+        unmatched: values
+          .filter(
+            (entry) =>
+              entry.orderItemId === null || !liveIds.has(entry.orderItemId),
+          )
+          .map((entry) => entry.value),
+        reports: row.reports.map((report) => ({
+          issuedAt: report.issuedAt,
+          recordedAt: report.createdAt,
+          // Art. 5.d.i. Surnames first, like the practitioner's.
+          recordedBy:
+            report.recordedBy === null
+              ? null
+              : `${report.recordedBy.lastName} ${report.recordedBy.firstName}`,
+          partial: report.status === 'PARTIAL',
+          conclusion: report.conclusion?.trim() || null,
+          corrects:
+            report.supersedes === null
+              ? null
+              : { issuedAt: report.supersedes.issuedAt },
+        })),
       },
     };
   }

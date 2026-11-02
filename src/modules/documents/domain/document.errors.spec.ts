@@ -9,6 +9,7 @@ import {
   DocumentImageNotFoundError,
   DocumentVerificationNotFoundError,
   EncounterSummaryNotAvailableError,
+  OrderResultsNotAvailableError,
   PatientInstructionsNotDeliveredError,
   PatientInstructionsOutdatedError,
 } from './document.errors';
@@ -64,5 +65,14 @@ describe('los errores nuevos de documents', () => {
     expect(error.code).toBe('PATIENT_INSTRUCTIONS_OUTDATED');
     expect(error).toBeInstanceOf(ConflictError);
     expect(error.userTitle).toMatch(/de nuevo/);
+  });
+
+  it('DOC-125 ORDER_RESULTS_NOT_AVAILABLE es un 409 que dice que la orden no tiene resultados todavía', () => {
+    const error = new OrderResultsNotAvailableError();
+    expect(error.code).toBe('ORDER_RESULTS_NOT_AVAILABLE');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.userTitle).toBe(
+      'Esta orden todavía no tiene resultados: transcriba el informe del laboratorio para descargarlos',
+    );
   });
 });

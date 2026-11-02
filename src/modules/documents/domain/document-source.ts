@@ -417,6 +417,84 @@ export interface PatientInstructionsPrintData {
 }
 
 /**
+ * DOC-124 (D-348 §5). A notice given of a critical value: when, to which
+ * kind of person —never their name— and how. An attempt nobody answered is
+ * not a notice (ORD-067) and never gets here.
+ */
+export interface OrderResultNotice {
+  notifiedAt: Date;
+  /** `ORDERING_PRACTITIONER`, `OTHER_PRACTITIONER`, `PATIENT`, `REPRESENTATIVE`. */
+  recipientKind: string;
+  /** `PHONE`, `IN_PERSON`, `VIDEO_CALL`, `WHATSAPP`. */
+  channel: string;
+}
+
+/** DOC-124. One determination of a standing report, as it was reported. */
+export interface OrderResultValue {
+  /** `DETERMINACIÓN`, frozen in the row (ORD-031). */
+  analyte: string;
+  /** `RESULTADO`: the number, the code or the text, whichever the row holds. */
+  value: string;
+  /** `UNIDAD DE MEDIDA`. */
+  unit: string | null;
+  /** `VALOR DE REFERENCIA`, as frozen with the value; `null` without one. */
+  reference: string | null;
+  /** ORD-035. The server's flag; `null` when there was no range (ORD-038). */
+  flag: 'NORMAL' | 'LOW' | 'HIGH' | 'CRITICAL_LOW' | 'CRITICAL_HIGH' | null;
+  notices: readonly OrderResultNotice[];
+  /** Which of `reports` it comes from, by position. */
+  report: number;
+}
+
+/** DOC-124, ORD-190. A standing report of the order: who, when, what kind. */
+export interface OrderResultsReport {
+  /** ORD-030. When the laboratory issued it. */
+  issuedAt: Date | null;
+  /** When it was transcribed. */
+  recordedAt: Date;
+  /** ORD-190. Surnames first; `null` on an old report nobody is known for. */
+  recordedBy: string | null;
+  /** ORD-119. More values may come. */
+  partial: boolean;
+  conclusion: string | null;
+  /** ORD-050. The report it corrects, by its issue date. */
+  corrects: { issuedAt: Date | null } | null;
+}
+
+/**
+ * DOC-124 (D-348). The results of an issued order: who and what was asked,
+ * and the standing reports of each exam —never one cancelled or replaced—.
+ */
+export interface OrderResultsPrintData {
+  /** The order's id. */
+  subjectId: string;
+  siteId: string;
+  number: number;
+  requestedAt: Date;
+  category: string;
+  priority: string;
+  /** ORD-161. The chart the order names, with the attention's age. */
+  patient: PatientIdentity;
+  /** ORD-158. The sex the order froze. */
+  patientSex: string;
+  /** ORD-121. Frozen at the issue. */
+  diagnoses: readonly { code: string; display: string }[];
+  orderedBy: PractitionerIdentity;
+  /** The live exams, in the order's order, each with its standing values. */
+  exams: readonly {
+    code: string;
+    display: string;
+    /** ORD-126. Its section of form 010, as the catalogue holds it today. */
+    section: string | null;
+    values: readonly OrderResultValue[];
+  }[];
+  /** ORD-040. Values of a standing report that answer no ordered exam. */
+  unmatched: readonly OrderResultValue[];
+  /** The standing reports, oldest first. */
+  reports: readonly OrderResultsReport[];
+}
+
+/**
  * DOC-121 (D-203 §4). One report of an exam of the attention, as it stood when
  * the copy was authorised: its values and its conclusion; and whether it was
  * corrected afterwards — the correction is not part of what was authorised.
@@ -513,7 +591,8 @@ export type DocumentSubject =
   | { kind: 'ENCOUNTER_SUMMARY'; data: EncounterSummaryPrintData }
   | { kind: 'CREDIT_NOTE_RIDE'; data: CreditNotePrintData }
   | { kind: 'CLINICAL_FORM'; data: ClinicalFormPrintData }
-  | { kind: 'PATIENT_INSTRUCTIONS'; data: PatientInstructionsPrintData };
+  | { kind: 'PATIENT_INSTRUCTIONS'; data: PatientInstructionsPrintData }
+  | { kind: 'ORDER_RESULTS'; data: OrderResultsPrintData };
 
 /** One subject, looked up within the caller's own site scope (DOC-012). */
 export interface SubjectQuery {

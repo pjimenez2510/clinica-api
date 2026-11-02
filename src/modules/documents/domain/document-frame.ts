@@ -53,6 +53,14 @@ const RIDE_NOTES = [
   'Consulte su validez en srienlinea.sri.gob.ec con la clave de acceso',
 ] as const;
 
+/**
+ * DOC-126 (D-348 §1). The results PDF is a transcription: the report legally
+ * issued is the laboratory's, signed by its responsible (A.M. 00002393 art.
+ * 42, ORD-070).
+ */
+export const ORDER_RESULTS_LEGEND =
+  'Transcripción de los informes del laboratorio registrados en la historia clínica. El informe original, firmado por su responsable, es el que emitió el laboratorio.';
+
 const FOOTER_NOTES: Readonly<Record<DocumentKind, readonly string[]>> = {
   PRESCRIPTION: [],
   SERVICE_ORDER: [],
@@ -62,6 +70,8 @@ const FOOTER_NOTES: Readonly<Record<DocumentKind, readonly string[]>> = {
   CLINICAL_FORM: [],
   // AS-410. A paper for the patient, not a legal document.
   PATIENT_INSTRUCTIONS: [],
+  // DOC-126 (D-348 §1). On every page: it is not the laboratory's report.
+  ORDER_RESULTS: [ORDER_RESULTS_LEGEND],
   INVOICE_RIDE: RIDE_NOTES,
   // SRI-089. A RIDE too: the same two lines.
   CREDIT_NOTE_RIDE: RIDE_NOTES,
