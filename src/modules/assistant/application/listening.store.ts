@@ -52,6 +52,11 @@ export interface TranscriptLine {
    * the line before is not read with it (no look-back of AS-247).
    */
   definitive?: true;
+  /**
+   * AS-596. The start of the turn it is a piece of: the turn's own lines and,
+   * while the pass runs, the professional's live line right after it.
+   */
+  turnStartMs?: number;
 }
 
 /** AS-317, AS-424. What came of labelling a line by hand. */

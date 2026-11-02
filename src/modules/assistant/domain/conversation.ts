@@ -201,6 +201,33 @@ export function readerTurnsOf(
   return joined.map((turn, order) => ({ ...turn, order }));
 }
 
+/**
+ * AS-596 (D-343 §1). Whether the live line read right after the last confirmed
+ * turn goes on it —«temperatura» confirmed, «36.5» still live—: a turn of the
+ * professional and a line the live label gives the professional, with no pause
+ * of `READER_JOIN_GAP_MS`, cut of voices nor stretch the pass could not hear
+ * between them. It stays a live line —who said it is still the model's to
+ * say, never the turn's voice (AS-431)—; only the readers read the turn's last
+ * piece as the start of its sentence, even when that piece is `unsure`.
+ * `atMs` is where the line is read from: the edge, for one across it, so a
+ * cut between its start and the edge counts. A cut inside the turn cannot
+ * be (turns are split at cuts): counting from its start only errs apart.
+ */
+export function goesOnTurn(
+  turn: Turn,
+  line: { atMs: number; endMs: number; speaker: Speaker | null },
+  cuts: readonly number[] = [],
+  unheard: readonly { fromMs: number; toMs: number }[] = [],
+): boolean {
+  return (
+    turn.voice === 'professional' &&
+    line.speaker === 'PROFESSIONAL' &&
+    line.atMs - turn.endMs < READER_JOIN_GAP_MS &&
+    !cuts.some((cut) => turn.startMs < cut && cut <= line.atMs) &&
+    !unheard.some((u) => u.fromMs < line.endMs && turn.endMs < u.toMs)
+  );
+}
+
 /** AS-596. A line of the one conversation, as every reader reads it. */
 export interface ConversationLine {
   startMs: number;

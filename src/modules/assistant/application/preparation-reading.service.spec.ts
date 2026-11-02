@@ -258,6 +258,21 @@ describe('PreparationReadingService, revisión', () => {
     await service.read(ENCOUNTER_ID, REQUESTER);
     expect(generate).toHaveBeenCalledTimes(2);
   });
+
+  it('AS-245 AS-596 the same lines, but the live one no longer a piece of the turn (the pass done): read again, not from memory', async () => {
+    const running = [
+      { startMs: 0, endMs: 3_000, text: 'temperatura', speaker: null, speakerSource: null, definitive: true as const, turnStartMs: 0 }, // prettier-ignore
+      { startMs: 2_000, endMs: 5_000, text: '36.5', speaker: 'PROFESSIONAL' as const, speakerSource: 'MODEL' as const, turnStartMs: 0 }, // prettier-ignore
+    ];
+    const { service, generate, transcript } = scene({ lines: running });
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    // Control: the very same lines again cost nothing.
+    expect(generate).toHaveBeenCalledTimes(1);
+    transcript.mockResolvedValue([running[0]!, { ...running[1]!, turnStartMs: undefined }]); // prettier-ignore
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('AS-467 the preparation proposes no reason for the visit (D-292 §1)', () => {

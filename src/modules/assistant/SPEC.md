@@ -6491,7 +6491,17 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   anterior NO DEBERÁ usarse la línea anterior de AS-247 (revisión G1), ni
   la duda de dos voces en una línea de AS-431: la voz del turno es palabra
   a palabra. Una línea en vivo que cruza el borde DEBERÁ leerse después de
-  las confirmadas, empiece donde empiece; y una línea en vivo del
+  las confirmadas, empiece donde empiece. MIENTRAS la pasada no esté
+  terminada, la línea en vivo del profesional que se lee justo después de un
+  último turno del profesional, sin una pausa de 30 s o más, un corte de voces
+  ni un tramo no oído entre los dos, DEBERÁ leerse como pieza de ese turno, lo
+  que la pasada hará con ella: su frase empieza en la última pieza del turno,
+  aunque esas palabras sean `unsure` («temperatura» confirmada y «36.5»
+  todavía en vivo). DEBERÁ seguir siendo una línea en vivo: quién la dijo lo
+  sigue diciendo el modelo, nunca la voz del turno («¿Cuánto pesa?»
+  confirmada y «Ochenta kilos.» en vivo no es la toma si el modelo dice que
+  habló el paciente, AS-431). De otra persona, sin persona o con la pasada
+  terminada, NO DEBERÁ leerse como pieza del turno. Y una línea en vivo del
   profesional SÍ DEBERÁ leer la confirmada del profesional de justo antes,
   a menos de 30 s (AS-247, D-343 §1). Volver a pedir la lectura de la
   preparación DEBERÁ leer de nuevo, sin memoria (AS-245), cuando cambian las

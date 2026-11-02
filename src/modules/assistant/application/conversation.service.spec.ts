@@ -761,3 +761,147 @@ describe("AS-596 the author's preparation of 02-11-2026, word by word as the fin
     expect(Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each.value]))).toEqual(EVERY_SIGN); // prettier-ignore
   });
 });
+
+describe("AS-596 the author's preparation of 02-11-2026 at 10:08, read 2.3 s before the final pass ended", () => {
+  // The words confirmed when the reading was asked (seq 0–26: «minuto,
+  // temperatura» not sure whose) and the live lines of that instant.
+  const RAW = 'Peso 2150 2800|80 2800 5190|kilos, 5190 6840|talla 6840 7920|1.80, 7920 12050|perímetro 12050 13510|caminal 13510 14420|65, 14420 15860|medido 15860 16690|de 16690 17050|pie, 15630 16380|signos 16380 20860|vitales, 20860 22480|presión 22480 23450|sistólica 23450 26170|120, 26170 28010|presión 28010 29180|diastólica 29180 31580|90, 31210 32800|frecuencia 32800 35550|cardíaca 35550 36690|80, 36690 38160|respira 38160 39440|16 39440 41500|por 41500 41870|minuto, 41870 45410 unsure|temperatura 45410 47200 unsure'; // prettier-ignore
+  const words: StoredWord[] = RAW.split('|').map((each, seq) => {
+    const [text, startMs, endMs, voice] = each.split(' ');
+    return { seq, text: text!, startMs: Number(startMs), endMs: Number(endMs), voice: (voice ?? 'professional') as WordVoice, source: 'MODEL' }; // prettier-ignore
+  });
+  const LIVE: [number, number, string][] = [[2150, 9780, 'peso 80 kilos talla 1.80'], [11950, 21530, 'perímetro terminal 65, medido de pie, signos'], [21530, 24670, 'vitales, presión sistólica,'], [26170, 35430, '120 con presión diastólica y 90 frecuencia'], [35430, 40110, 'cardíaca 80 respira'], [41500, 51250, '16 por minuto, temperatura 36.5,'], [51250, 52700, 'saturación'], [57120, 62070, 'saturación 99']]; // prettier-ignore
+  const lines = LIVE.map(([startMs, endMs, text]) =>
+    live(startMs, endMs, text),
+  );
+  const closing = progress({ scope: 'PREPARATION', phase: 'CLOSING', confirmedUntilMs: 47_200, heardUntilMs: 47_200 }); // prettier-ignore
+
+  /** What the provider answered for these lines (sonda del 02-11-2026, 3 de 3): «36.5» on its own line. */
+  function readThatDay(read: TranscriptLine[]) {
+    const sentences = sentencesOf(read);
+    const on = (said: string) => `L${sentences.findIndex((each) => each.text.includes(said)) + 1}`; // prettier-ignore
+    const value = (field: AnsweredConsultation['values'][number]['field'], quote: string, said: number) => ({ field, line: on(quote), quote, said, unit: 'none' }) as const; // prettier-ignore
+    return readPreparationAnswer({
+      answer: {
+        lines: sentences.map((_, at) => ({ line: `L${at + 1}`, speaker: 'nursing' as const })), // prettier-ignore
+        values: [value('respiratoryRate', 'respira 16 por', 16), value('temperatureC', '36.5', 36.5), value('oxygenSaturation', 'saturación 99', 99)], // prettier-ignore
+        heightPosition: null,
+      },
+      lines: sentences,
+      markers: conversationOf(sentences).markers,
+      restore: (text) => text,
+    });
+  }
+
+  it('AS-596 AS-247 AS-250 «temperatura» confirmed (not sure whose) and «36.5» still live: the temperature is read', async () => {
+    const { service } = setup({ lines, words, progress: closing });
+    const read = await service.transcript(ENCOUNTER);
+    expect(read.map((l) => l.text)).toEqual([
+      'Peso 80 kilos, talla 1.80, perímetro caminal 65, medido de pie, signos vitales, presión sistólica 120, presión diastólica 90, frecuencia cardíaca 80, respira 16 por', // prettier-ignore
+      'minuto, temperatura',
+      '36.5,',
+      'saturación',
+      'saturación 99',
+    ]);
+    // A piece of the turn it goes on, as the pass will make it; still live:
+    // who said it is the model's to say.
+    expect(read[2]).toMatchObject({ turnStartMs: 2_150, speaker: 'PROFESSIONAL' }); // prettier-ignore
+    expect(read[2]!.definitive).toBeUndefined();
+    const answer = readThatDay(read);
+    expect(answer.values.temperatureC).toMatchObject({ value: 36.5 });
+    expect(answer.unclear).not.toContain('temperatureC');
+  });
+
+  it('AS-596 the same, once the pass is done (control): the temperature was read on «Proponer de nuevo»', async () => {
+    const done = [...words.slice(0, 27), word(27, '36.5,', 47_730, 'professional'), word(28, 'saturación', 51_250, 'professional'), word(29, 'saturación', 57_170, 'professional'), word(30, '99', 59_070, 'professional')]; // prettier-ignore
+    const { service } = setup({ lines, words: done, progress: progress({ scope: 'PREPARATION', phase: 'DONE', confirmedUntilMs: 63_800, heardUntilMs: 63_800 }) }); // prettier-ignore
+    expect(readThatDay(await service.transcript(ENCOUNTER)).values.temperatureC).toMatchObject({ value: 36.5 }); // prettier-ignore
+  });
+});
+
+describe('AS-596 the live line after the last turn, a piece of it while the pass runs, and when not', () => {
+  const said = wordsOf('signos vitales temperatura', 0, 0, 'professional');
+  const running = progress({ confirmedUntilMs: 1_400 });
+  const read = async (lines: TranscriptLine[], over: Parameters<typeof setup>[0] = {}) => (await setup({ lines, words: said, progress: running, ...over }).service.transcript(ENCOUNTER)).map((l) => [l.text, l.definitive ?? false, l.turnStartMs ?? null]); // prettier-ignore
+  const apart = (text: string) => [['signos vitales temperatura', true, 0], [text, false, null]]; // prettier-ignore
+
+  it('AS-596 the same person right after: a piece of the turn, still live, nothing said twice (control)', async () => {
+    expect(await read([live(2_000, 4_000, '36.5')])).toEqual([['signos vitales temperatura', true, 0], ['36.5', false, 0]]); // prettier-ignore
+  });
+
+  it('AS-596 D-343 the patient after the professional, nobody, or the patient after the patient: never a piece of the turn', async () => {
+    expect(await read([{ ...live(2_000, 4_000, '36.5'), speaker: 'PATIENT' }])).toEqual(apart('36.5')); // prettier-ignore
+    expect(await read([{ ...live(2_000, 4_000, '36.5'), speaker: null, speakerSource: null }])).toEqual(apart('36.5')); // prettier-ignore
+    const patient = setup({ lines: [{ ...live(2_000, 4_000, 'desde ayer'), speaker: 'PATIENT' }], words: wordsOf('me duele la cabeza', 0, 0, 'other-1'), progress: running }); // prettier-ignore
+    expect((await patient.service.transcript(ENCOUNTER)).map((l) => l.turnStartMs ?? null)).toEqual([0, null]); // prettier-ignore
+  });
+
+  it('AS-596 another voice in between: only the line right after the turn could go on it, and it is not the same person', async () => {
+    expect(await read([{ ...live(2_000, 3_000, 'ajá'), speaker: 'PATIENT' }, live(3_000, 4_000, '36.5')])).toEqual([...apart('ajá'), ['36.5', false, null]]); // prettier-ignore
+  });
+
+  it('AS-592 AS-587 AS-596 a cut of voices, or a stretch not heard the line falls in: not a piece of the turn', async () => {
+    expect(await read([live(2_000, 4_000, '36.5')], { progress: progress({ confirmedUntilMs: 1_400, voiceCuts: [1_800] }) })).toEqual(apart('36.5')); // prettier-ignore
+    expect(await read([live(2_000, 4_000, '36.5')], { progress: progress({ confirmedUntilMs: 1_400, unheard: [{ fromMs: 1_500, toMs: 1_900 }] }) })).toEqual(apart('36.5')); // prettier-ignore
+    // Begun with the line, the stretch is still between them (revisión I1).
+    expect(await read([live(2_000, 4_000, '36.5')], { progress: progress({ confirmedUntilMs: 1_400, unheard: [{ fromMs: 2_000, toMs: 4_000 }] }) })).toEqual(apart('36.5')); // prettier-ignore
+  });
+
+  it('AS-596 D-343 a pause of READER_JOIN_GAP_MS: not a piece of the turn; just under it, it is', async () => {
+    const end = said.at(-1)!.endMs;
+    expect(await read([live(end + READER_JOIN_GAP_MS, end + READER_JOIN_GAP_MS + 1_000, '36.5')])).toEqual(apart('36.5')); // prettier-ignore
+    expect((await read([live(end + READER_JOIN_GAP_MS - 1, end + READER_JOIN_GAP_MS + 1_000, '36.5')]))[1]![2]).toBe(0); // prettier-ignore
+  });
+
+  it('AS-593 AS-596 the pass done: it joins nothing more, nor does the reader', async () => {
+    expect(await read([live(2_000, 4_000, '36.5')], { progress: progress({ phase: 'DONE', missing: 'attention-closed', confirmedUntilMs: 1_400 }) })).toEqual(apart('36.5')); // prettier-ignore
+  });
+
+  it('AS-587 AS-596 a live line before the edge, kept for a stretch not heard, is never taken for the tail (revisión I2)', async () => {
+    const { service } = setup({
+      lines: [live(1_000, 2_000, 'presión 120'), live(5_500, 6_500, '36.5')],
+      words: wordsOf('signos vitales', 0, 0, 'professional'),
+      progress: progress({ confirmedUntilMs: 5_000, heardUntilMs: 5_000, unheard: [{ fromMs: 1_000, toMs: 5_000 }] }), // prettier-ignore
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => [l.text, l.definitive ?? false, l.turnStartMs ?? null])).toEqual([['signos vitales', true, 0], ['presión 120', false, null], ['36.5', false, null]]); // prettier-ignore
+  });
+
+  it('AS-587 AS-596 a live line kept in a stretch not heard before the last turn is never taken for the tail; the tail is (revisión 2, I1)', async () => {
+    const { service } = setup({
+      lines: [live(600, 1_400, 'ajá'), live(3_200, 4_000, '36.5')],
+      words: [...wordsOf('peso', 0, 0, 'professional'), ...wordsOf('signos vitales temperatura', 2_000, 1, 'professional')], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 3_000, heardUntilMs: 3_000, unheard: [{ fromMs: 500, toMs: 1_500 }] }), // prettier-ignore
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => [l.text, l.turnStartMs ?? null])).toEqual([['peso', 0], ['ajá', null], ['signos vitales temperatura', 2_000], ['36.5', 2_000]]); // prettier-ignore
+  });
+
+  it("AS-596 D-343 a turn of the patient and a live line labelled the professional's: never a piece of the patient's turn (revisión 2, I2)", async () => {
+    const { service } = setup({ lines: [live(2_000, 4_000, 'ochenta')], words: wordsOf('y cuánto peso', 0, 0, 'other-1'), progress: running }); // prettier-ignore
+    expect((await service.transcript(ENCOUNTER)).map((l) => l.turnStartMs ?? null)).toEqual([0, null]); // prettier-ignore
+  });
+
+  it('AS-592 AS-596 a cut of voices between where a line across the edge begins and the edge: not a piece of the turn (revisión 2, M5)', async () => {
+    const crossing = [live(1_000, 4_000, 'temperatura 36.5')];
+    expect(await read(crossing)).toEqual([['signos vitales temperatura', true, 0], ['36.5', false, 0]]); // prettier-ignore
+    expect(await read(crossing, { progress: progress({ confirmedUntilMs: 1_400, voiceCuts: [1_400] }) })).toEqual(apart('36.5')); // prettier-ignore
+  });
+
+  it("AS-431 AS-247 AS-596 «¿Cuánto pesa?» confirmed and «Ochenta kilos.» still live under the professional's label: the model's «patient» stands, no weight (revisión G1)", async () => {
+    const asked = [word(0, '¿Cuánto', 0, 'professional'), word(1, 'pesa?', 400, 'professional')]; // prettier-ignore
+    const { service } = setup({ lines: [live(0, 3_000, '¿Cuánto pesa? Ochenta kilos.')], words: asked, progress: progress({ scope: 'PREPARATION', confirmedUntilMs: 900 }) }); // prettier-ignore
+    const lines = sentencesOf(await service.transcript(ENCOUNTER));
+    expect(lines.map((l) => [l.text, l.definitive ?? false])).toEqual([['¿Cuánto pesa?', true], ['Ochenta kilos.', false]]); // prettier-ignore
+    const answered = (speaker: 'patient' | 'nursing') =>
+      readPreparationAnswer({
+        answer: { lines: [{ line: 'L1', speaker: 'nursing' }, { line: 'L2', speaker }], values: [{ field: 'weightKg', line: 'L2', quote: 'Ochenta kilos', said: 80, unit: 'kg' }], heightPosition: null }, // prettier-ignore
+        lines,
+        markers: conversationOf(lines).markers,
+        restore: (text) => text,
+      });
+    expect(answered('patient').values.weightKg).toBeUndefined();
+    // Control: the same answer said by whoever prepares is read.
+    expect(answered('nursing').values.weightKg).toMatchObject({ value: 80 });
+  });
+});
