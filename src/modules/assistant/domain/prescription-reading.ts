@@ -1388,12 +1388,12 @@ const PATIENT_WARNING =
 /**
  * AS-503 (prueba del autor, 02-11-2026). Advice on the way of life, no step
  * of the medicine: «reducir el consumo de sal», «disminuir la ingesta de
- * azúcar», «bajar de peso», «dejar de fumar». Only these shapes: the object is
+ * azúcar», «dieta baja en sodio», «bajar de peso», «dejar de fumar». Only these shapes: the object is
  * a consumption or an intake of something, the weight, or smoking and
  * drinking; one of the medicine itself is never cleared (`lifestyleCleared`).
  */
 const LIFESTYLE_SAID =
-  /\b(?:reduc|disminu|baj|dej|evit|limit|modera)\p{L}*\s+(?:(?:el|la|los|las|su)\s+)?(?:consumo|ingesta)\s+(?:de\s+)?(?:(?:el|la|los|las)\s+)?(\p{L}+)|\bbaj\p{L}*\s+de\s+peso\b|\bdej\p{L}*\s+de\s+(?:fumar|beber)\b/gu;
+  /\b(?:reduc|disminu|baj|dej|evit|limit|modera)\p{L}*\s+(?:(?:el|la|los|las|su)\s+)?(?:consumo|ingesta)\s+(?:de\s+)?(?:(?:el|la|los|las)\s+)?(\p{L}+)|\bbaj\p{L}*\s+de\s+peso\b|\bdieta\s+(?:baja|pobre|reducida)\s+en\s+\p{L}+|\bdej\p{L}*\s+de\s+(?:fumar|beber)\b/gu;
 
 /** The lifestyle advice cleared from a folded text, unless it names the medicine. */
 function lifestyleCleared(text: string, drug: string): string {
