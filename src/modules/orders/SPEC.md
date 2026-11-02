@@ -820,6 +820,12 @@ cuando la gráfica exista.
   acceso a datos de salud identificados, con su rastro. Cédula y `patientId`
   no se combinan: son dos formas de nombrar a la misma ficha.
 
+  La cola se lee desde la ficha elegida con el alcance de la PERSONA
+  (`chartScopeOfSurvivor`) en una sola consulta: una fusión que cayera entre
+  resolver la superviviente y listar no esconde sus órdenes. Pendientes del
+  autor: si la cédula completa debe elegir sola la ficha ecuatoriana (D-346) y
+  si el nombre vale también al elegir por nombre (D-347).
+
 ---
 
 ## 3. El resultado estructurado y su bandera (ORD-030 a ORD-042)

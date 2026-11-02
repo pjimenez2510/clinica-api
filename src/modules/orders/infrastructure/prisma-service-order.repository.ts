@@ -4,7 +4,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { assertRevision } from '../../../shared/domain/errors/record-changed.error';
 import { CLINIC_TIME_ZONE } from '../../../shared/domain/clinic-time';
-import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import {
+  chartScope,
+  chartScopeOfSurvivor,
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import {
   ExamCategoryMismatchError,
   ExamNotOrderableError,
@@ -481,6 +484,9 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         ...siteFilter(query.sites),
         ...(query.category ? { category: query.category } : {}),
         ...(query.chartId ? { encounter: chartScope(query.chartId) } : {}),
+        ...(query.personChartId
+          ? { encounter: chartScopeOfSurvivor(query.personChartId) }
+          : {}),
         items: {
           some: {
             completedAt: null,

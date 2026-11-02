@@ -450,17 +450,19 @@ describe('la emisión y el seguimiento de una orden', () => {
     await service.pending({ patientId: 'chart-1', limit: 50 }, requester, new Date()); // prettier-ignore
 
     expect(orders.pendingQueries[0]).toMatchObject({
-      chartId: 'chart-1',
+      personChartId: 'chart-1',
       includePatientName: true,
     });
+    expect(orders.pendingQueries[0]?.chartId).toBeUndefined();
     expect(audited).toEqual(['chart-1']);
   });
 
   it('ORD-189 una ficha absorbida por una fusión se resuelve a la superviviente', async () => {
     await service.pending({ patientId: 'absorbed-1', limit: 50 }, requester, new Date()); // prettier-ignore
 
-    expect(orders.pendingQueries[0]?.chartId).toBe('chart-1');
-    // La bitácora nombra la ficha que se leyó: la superviviente.
+    // La cola lee a la PERSONA desde la ficha elegida, en una sola consulta.
+    expect(orders.pendingQueries[0]?.personChartId).toBe('absorbed-1');
+    // La bitácora nombra la ficha superviviente.
     expect(audited).toEqual(['chart-1']);
   });
 
@@ -502,6 +504,8 @@ describe('la emisión y el seguimiento de una orden', () => {
       'includePatientName',
       'limit',
       'now',
+      // ORD-189: la persona desde la ficha elegida, tampoco un canal.
+      'personChartId',
       'sites',
     ]);
   });

@@ -198,6 +198,13 @@ export interface PendingOrdersQuery {
   category?: ServiceOrderCategory;
   examCode?: string;
   chartId?: string;
+  /**
+   * ORD-189. The chart the patient search picked, read as the PERSON's whole
+   * scope in the same statement (`chartScopeOfSurvivor`): a merge landing
+   * between resolving its survivor and listing would leave a stale id.
+   * Never together with `chartId`.
+   */
+  personChartId?: string;
   /** ORD-026. Whether each entry carries the patient's name. */
   includePatientName?: boolean;
   /** ORD-021. Injected so the ageing of a listing is one consistent instant. */
