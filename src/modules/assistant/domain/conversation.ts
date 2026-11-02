@@ -155,6 +155,52 @@ function extend(turn: Turn, at: Placed): void {
   }
 }
 
+/**
+ * AS-596 (D-343 §1, recomendación, provisional). The longest silence of one
+ * voice a reader reads across: the time of taking a sign. Longer, what comes
+ * after is another sentence —«Le tomo la presión» … «80 kilos» is never a
+ * systolic of 80—.
+ */
+export const READER_JOIN_GAP_MS = 30_000;
+
+/**
+ * AS-596. The turns as the readers read them: two in a row of the same voice
+ * and source —a voice, never none— are one, when they are less than
+ * `READER_JOIN_GAP_MS` apart and no cut of voices (AS-592) nor a stretch the
+ * pass could not hear (AS-587) falls between them. A pause
+ * of the same person (taking the pressure) closes a turn for the screen, but
+ * never cuts a sentence for a reader: «presión» | «150 con 100» is read
+ * «presión 150 con 100». The screen keeps the turns as they are.
+ */
+export function readerTurnsOf(
+  turns: readonly Turn[],
+  cuts: readonly number[] = [],
+  unheard: readonly { fromMs: number; toMs: number }[] = [],
+): Turn[] {
+  const joined: Turn[] = [];
+  for (const turn of turns) {
+    const last = joined.at(-1);
+    const apart =
+      last === undefined ||
+      turn.voice === null ||
+      turn.voice !== last.voice ||
+      turn.source !== last.source ||
+      turn.startMs - last.endMs >= READER_JOIN_GAP_MS ||
+      cuts.some((cut) => last.startMs < cut && cut <= turn.startMs) ||
+      unheard.some((u) => u.fromMs < turn.startMs && last.endMs < u.toMs);
+    if (apart) {
+      joined.push({ ...turn, unsure: [...turn.unsure], seqs: [...turn.seqs] });
+      continue;
+    }
+    const shift = last.text.length + 1;
+    last.text = `${last.text} ${turn.text}`;
+    last.endMs = Math.max(last.endMs, turn.endMs);
+    last.unsure.push(...turn.unsure.map((span) => ({ ...span, from: span.from + shift, to: span.to + shift }))); // prettier-ignore
+    last.seqs.push(...turn.seqs);
+  }
+  return joined.map((turn, order) => ({ ...turn, order }));
+}
+
 /** AS-596. A line of the one conversation, as every reader reads it. */
 export interface ConversationLine {
   startMs: number;

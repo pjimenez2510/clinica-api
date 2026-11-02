@@ -90,7 +90,7 @@ export interface PreparationReading extends Omit<
 export class PreparationReadingService {
   private readonly logger = new Logger(PreparationReadingService.name);
   /** By attention: the last reading by the assistant, the stretch it read, and when. */
-  private readonly kept = new Map<string, { upToMs: number; at: number; proposal: PreparationProposal }>(); // prettier-ignore
+  private readonly kept = new Map<string, { heard: string; at: number; proposal: PreparationProposal }>(); // prettier-ignore
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
@@ -123,11 +123,14 @@ export class PreparationReadingService {
     // AS-250. Read by sentence: a line of the recogniser holds more than one turn.
     const sentences = sentencesOf(lines);
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
+    // AS-245, AS-596. Nothing new said AND the lines are the same: the final
+    // pass joins and confirms turns without moving the end.
+    const heard = `${upToMs}|${lines.map((line) => `${line.startMs}:${line.endMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}:${line.definitive ? 'd' : ''}`).join(',')}`; // prettier-ignore
     const proposal = this.assistant
-      ? (this.keptFor(encounter.id, upToMs) ??
+      ? (this.keptFor(encounter.id, heard) ??
         (await this.byAssistant(encounter, lines, requester)))
       : null;
-    if (proposal) this.keep(encounter.id, upToMs, proposal);
+    if (proposal) this.keep(encounter.id, heard, proposal);
     const read = proposal ?? readPreparationByRules(sentences);
     // AS-252. Counts and the reader: never a line, a phrase or a value.
     this.logger.log(
@@ -204,22 +207,22 @@ export class PreparationReadingService {
 
   private keptFor(
     encounterId: string,
-    upToMs: number,
+    heard: string,
   ): PreparationProposal | null {
     // prettier-ignore
     const kept = this.kept.get(encounterId);
-    if (!kept || kept.upToMs !== upToMs) return null;
+    if (!kept || kept.heard !== heard) return null;
     return Date.now() - kept.at <= KEPT_READING_MS ? kept.proposal : null;
   }
 
   private keep(
     encounterId: string,
-    upToMs: number,
+    heard: string,
     proposal: PreparationProposal,
   ): void {
     // prettier-ignore
     this.kept.delete(encounterId);
-    this.kept.set(encounterId, { upToMs, at: Date.now(), proposal });
+    this.kept.set(encounterId, { heard, at: Date.now(), proposal });
     // The oldest go first: a map, kept in the order of insertion.
     while (this.kept.size > KEPT_READINGS) {
       this.kept.delete(this.kept.keys().next().value!);
