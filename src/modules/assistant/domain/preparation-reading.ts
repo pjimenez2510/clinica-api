@@ -4,6 +4,7 @@ import {
   type DictatedVitalField,
   GRAMS_AFTER,
 } from './dictated-vitals';
+import { READER_JOIN_GAP_MS } from './conversation';
 import { lineOf, type TranscriptLine } from './note-draft';
 import { foldText } from './problem-coding';
 import { nowOf, referredBetween, referredStretches } from './referred-reading';
@@ -535,9 +536,9 @@ function lineBefore(
   const now = lines[at];
   const before = lines[at - 1];
   if (!now?.definitive && !before?.definitive) return before;
-  // A live line past the edge goes on what the same person said confirmed:
-  // «presión» confirmed, «150 con 100» still live.
-  if (now && !now.definitive && now.speaker != null && now.speaker === before?.speaker) return before; // prettier-ignore
+  // A live line past the edge goes on what the professional said confirmed
+  // just before: «presión» confirmed, «150 con 100» still live (D-343 §1).
+  if (now && !now.definitive && now.speaker === 'PROFESSIONAL' && before?.speaker === 'PROFESSIONAL' && now.startMs - before.endMs < READER_JOIN_GAP_MS) return before; // prettier-ignore
   // Sentences of one turn read each other, as one line's did.
   return now?.turnStartMs !== undefined && now.turnStartMs === before?.turnStartMs ? before : undefined; // prettier-ignore
 }

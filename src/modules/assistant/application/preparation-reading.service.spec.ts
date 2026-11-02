@@ -118,6 +118,7 @@ function scene(
     pseudonymize: pseudonymizer.pseudonymize as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     generate: llm.generate as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     record: audit.record as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
+    transcript: store.transcript as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
   };
 }
 
@@ -241,6 +242,21 @@ describe('PreparationReadingService, revisión', () => {
     await service.read(ENCOUNTER_ID, REQUESTER);
     await expect(service.read(ENCOUNTER_ID, REQUESTER)).resolves.toMatchObject({ reader: 'assistant' }); // prettier-ignore
     expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('AS-245 AS-596 the same end, but the lines changed (the final pass joined two turns): read again, not from memory', async () => {
+    const before = [
+      { startMs: 0, endMs: 3_000, text: 'presión', speaker: 'PROFESSIONAL' as const, speakerSource: 'MODEL' as const, definitive: true as const, turnStartMs: 0 }, // prettier-ignore
+      { startMs: 4_000, endMs: 6_000, text: '150 con 100', speaker: 'PROFESSIONAL' as const, speakerSource: 'MODEL' as const, definitive: true as const, turnStartMs: 4_000 }, // prettier-ignore
+    ];
+    const joined = [
+      { ...before[0]!, endMs: 6_000, text: 'presión 150 con 100' },
+    ];
+    const { service, generate, transcript } = scene({ lines: before });
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    transcript.mockResolvedValue(joined);
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 });
 

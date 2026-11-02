@@ -15,6 +15,8 @@ import {
 } from '../domain/preparation-reading';
 import type { WordVoice } from '../domain/final-pass';
 
+import { READER_JOIN_GAP_MS } from '../domain/conversation';
+
 import { ConversationService, voiceByHand } from './conversation.service';
 import type {
   FinalPassProgress,
@@ -632,6 +634,83 @@ describe('AS-596 a sign whose name and value fall in two turns of the same voice
     });
     const read = readByModel(await service.transcript(ENCOUNTER));
     expect(read.values.systolicBp).toBeUndefined();
+  });
+});
+
+describe('AS-596 D-343 what is joined for a reader, and what is not', () => {
+  const first = wordsOf(FIRST, 5_000, 0, 'professional');
+  const after = (gapMs: number) => wordsOf(SECOND, first.at(-1)!.endMs + gapMs, first.length, 'professional'); // prettier-ignore
+
+  it('AS-596 D-343 a pause of the same voice under READER_JOIN_GAP_MS is joined; that long, the turns stay apart and the pressure is not read', async () => {
+    const near = setup({ words: [...first, ...after(READER_JOIN_GAP_MS - 1)], progress: progress({ confirmedUntilMs: 200_000 }) }); // prettier-ignore
+    expect(await near.service.transcript(ENCOUNTER)).toHaveLength(1);
+    const far = setup({ words: [...first, ...after(READER_JOIN_GAP_MS)], progress: progress({ confirmedUntilMs: 200_000 }) }); // prettier-ignore
+    const lines = await far.service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.text)).toEqual([FIRST, SECOND]);
+    expect(readByModel(lines).values.systolicBp).toBeUndefined();
+  });
+
+  it('AS-596 D-343 «Ahora le tomo la presión», minutes of silence, «80 kilos»: never a systolic of 80', async () => {
+    const { service } = setup({
+      words: [...wordsOf('Ahora le tomo la presión', 0, 0, 'professional'), ...wordsOf('80 kilos', 150_000, 10, 'professional')], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 200_000 }),
+    });
+    const lines = heardSentencesOf(await service.transcript(ENCOUNTER));
+    const read = readConsultationAnswer({
+      answer: {
+        lines: lines.map((_, at) => ({ line: `L${at + 1}`, role: 'physician' as const })), // prettier-ignore
+        values: [{ field: 'systolicBp', line: `L${lines.length}`, quote: '80', said: 80, unit: 'none', kind: 'now' }], // prettier-ignore
+        heightPosition: null,
+      },
+      lines,
+      markers: conversationOf(lines).markers,
+      restore: (text) => text,
+    });
+    expect(read.values.systolicBp).toBeUndefined();
+  });
+
+  it('AS-596 a turn corrected by hand and the next by the voiceprint, same voice: not joined (sources differ)', async () => {
+    const { service } = setup({
+      words: [...first.map((w) => ({ ...w, source: 'PROFESSIONAL' as const })), ...after(1_600)], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 40_000 }),
+    });
+    expect((await service.transcript(ENCOUNTER)).map((l) => l.speakerSource)).toEqual(['PROFESSIONAL', 'MODEL']); // prettier-ignore
+  });
+
+  it('AS-596 a live line across the edge that began before the confirmed turn is read after it: the pressure is read', async () => {
+    const { service } = setup({
+      lines: [live(4_800, 30_000, `${FIRST} ${SECOND}`)],
+      words: first,
+      progress: progress({ confirmedUntilMs: 12_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.definitive ?? false)).toEqual([true, false]);
+    expect(valuesOf(readByModel(lines))).toEqual(EVERY_SIGN);
+  });
+
+  it('AS-596 a live line of the patient never reads a confirmed line of the patient before it', async () => {
+    const { service } = setup({
+      lines: [{ ...live(19_000, 30_000, SECOND), speaker: 'PATIENT' }],
+      words: wordsOf(FIRST, 5_000, 0, 'other-1'),
+      progress: progress({ confirmedUntilMs: 12_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.speaker)).toEqual(['PATIENT', 'PATIENT']);
+    const read = readByModel(lines.map((l) => ({ ...l, speaker: 'PROFESSIONAL' as const, definitive: l.definitive }))); // prettier-ignore
+    // Control: said by the professional, only the look-back owns «150».
+    expect(read.values.systolicBp).toBeDefined();
+    expect(readByModel(lines).values.systolicBp).toBeUndefined();
+  });
+
+  it('AS-596 D-343 a live line that long after the confirmed one of the same person does not read it', async () => {
+    const { service } = setup({
+      lines: [live(first.at(-1)!.endMs + READER_JOIN_GAP_MS, 200_000, SECOND)],
+      words: first,
+      progress: progress({ confirmedUntilMs: 12_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines).toHaveLength(2);
+    expect(readByModel(lines).values.systolicBp).toBeUndefined();
   });
 });
 

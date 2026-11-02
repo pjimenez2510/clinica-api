@@ -117,9 +117,10 @@ export class ConversationService implements ListeningConversation {
       const within = liveWithin(line, unheard, words);
       return within === null ? [] : [{ ...line, text: within }];
     });
-    return [...turns.flatMap(linesOfTurn), ...kept].sort(
-      (a, b) => a.startMs - b.startMs,
-    );
+    // A live line across the edge says what comes after it: read after the
+    // confirmed lines, wherever it began.
+    const at = (line: TranscriptLine) => (!line.definitive && line.startMs < edge && line.endMs > edge ? edge : line.startMs); // prettier-ignore
+    return [...turns.flatMap(linesOfTurn), ...kept].sort((a, b) => at(a) - at(b)); // prettier-ignore
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */
