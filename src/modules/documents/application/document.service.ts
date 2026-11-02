@@ -419,20 +419,15 @@ export class DocumentService {
     if (subject.kind !== 'ORDER_RESULTS') {
       throw new DocumentSubjectNotFoundError();
     }
-    const { reports } = subject.data;
-    const last = reports.at(-1);
-    if (last === undefined) throw new OrderResultsNotAvailableError();
+    if (subject.data.reports.length === 0) {
+      throw new OrderResultsNotAvailableError();
+    }
 
     const content = await this.renderer.render(layout, images, {
       title: layout.frame.title,
       author: layout.frame.establishmentName,
-      // The last transcription: until another report lands, two downloads
-      // are the same paper, down to its metadata.
-      createdAt: reports.reduce(
-        (latest, report) =>
-          report.recordedAt > latest ? report.recordedAt : latest,
-        last.recordedAt,
-      ),
+      // D-348 §3. The instant the paper says its results are current at.
+      createdAt: subject.data.generatedAt,
     });
 
     // REQ-110. Recorded before it is served, and it throws if it cannot be.

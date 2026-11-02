@@ -2736,17 +2736,51 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
   const now = new Date();
   const minutesAgo = (minutes: number) =>
     new Date(now.getTime() - minutes * 60_000);
-  const value = (
-    over: Partial<OrderResultsPrintData['unmatched'][number]> = {},
-  ): OrderResultsPrintData['unmatched'][number] => ({
+  const date = (instant: Date) =>
+    clinicalDateOf(instant).split('-').reverse().join('/');
+  type Value = OrderResultsPrintData['unmatched'][number];
+  type Notice = Value['notices'][number];
+  const value = (over: Partial<Value> = {}): Value => ({
     analyte: 'Glucosa en ayunas',
     value: '182',
     unit: 'mg/dL',
-    reference: '70 – 100 mg/dL',
+    reference: '70 – 100',
     flag: 'HIGH',
     notices: [],
     report: 0,
+    correctedAt: null,
+    rangeSex: null,
     ...over,
+  });
+  const notice = (over: Partial<Notice> = {}): Notice => ({
+    notifiedAt: minutesAgo(90),
+    recipientKind: 'PATIENT',
+    channel: 'PHONE',
+    selfNotice: false,
+    toOrderer: false,
+    aboutValue: null,
+    ...over,
+  });
+  const report = (
+    over: Partial<OrderResultsPrintData['reports'][number]> = {},
+  ): OrderResultsPrintData['reports'][number] => ({
+    issuedAt: minutesAgo(26 * 60),
+    recordedAt: minutesAgo(24 * 60),
+    recordedBy: 'Villacís Ana',
+    conclusion: null,
+    replaces: null,
+    ...over,
+  });
+  const glucoseWith = (values: Value[]) => ({
+    exams: [
+      {
+        code: 'GLU',
+        display: 'Glucosa en ayunas',
+        section: null,
+        complete: true,
+        values,
+      },
+    ],
   });
   const results = (
     over: Partial<OrderResultsPrintData> = {},
@@ -2759,6 +2793,7 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
       requestedAt: minutesAgo(3 * 24 * 60),
       category: 'LABORATORY',
       priority: 'URGENT',
+      generatedAt: minutesAgo(5),
       patient,
       patientSex: 'FEMALE',
       diagnoses: [{ code: 'E11.9', display: 'Diabetes mellitus tipo 2' }],
@@ -2768,34 +2803,28 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
           code: 'GLU',
           display: 'Glucosa en ayunas',
           section: 'QUÍMICA SANGUÍNEA',
+          complete: true,
           values: [value()],
         },
         {
           code: 'HB-A1C',
           display: 'Hemoglobina glicosilada',
           section: 'QUÍMICA SANGUÍNEA',
+          complete: false,
           values: [],
         },
         {
           code: 'EMO',
           display: 'Elemental y microscópico de orina',
           section: 'UROANÁLISIS',
+          complete: true,
           values: [
             value({ analyte: 'Nitritos', value: 'NEG', unit: null, reference: null, flag: null }), // prettier-ignore
           ],
         },
       ],
       unmatched: [],
-      reports: [
-        {
-          issuedAt: minutesAgo(26 * 60),
-          recordedAt: minutesAgo(24 * 60),
-          recordedBy: 'Villacís Ana',
-          partial: true,
-          conclusion: null,
-          corrects: null,
-        },
-      ],
+      reports: [report()],
       ...over,
     },
   });
@@ -2811,27 +2840,20 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
     expect(layout.frame.reference).toBe('Orden N.º 12');
     expect(text).toMatch(/QUÍMICA SANGUÍNEA[\s\S]*Glucosa en ayunas[\s\S]*UROANÁLISIS/); // prettier-ignore
     expect(text).toContain('Determinación|Resultado|Unidad|Valor de referencia|Bandera'); // prettier-ignore
-    expect(text).toContain('Glucosa en ayunas|182|mg/dL|70 – 100 mg/dL|Alto');
+    expect(text).toContain('Glucosa en ayunas|182|mg/dL|70 – 100|Alto');
     // ORD-038. Sin rango no es «Normal».
     expect(text).toContain('Nitritos|NEG|—|—|Sin rango de referencia');
     expect(text).toContain('Sexo=Mujer');
     expect(text).toContain('E11.9 · Diabetes mellitus tipo 2');
     expect(text).toContain('Prioridad=Urgente');
+    // D-348 §3. Cuándo se compuso: una corrección después lo deja viejo.
+    expect(text).toContain(`Resultados vigentes al=${date(minutesAgo(5))}`);
   });
 
   it('DOC-124 cada bandera con las palabras de la pantalla', () => {
     const flags = ['NORMAL', 'LOW', 'HIGH', 'CRITICAL_LOW', 'CRITICAL_HIGH'] as const; // prettier-ignore
     const { text } = textOfResults(
-      results({
-        exams: [
-          {
-            code: 'GLU',
-            display: 'Glucosa en ayunas',
-            section: null,
-            values: flags.map((flag) => value({ analyte: flag, flag })),
-          },
-        ],
-      }),
+      results(glucoseWith(flags.map((flag) => value({ analyte: flag, flag })))),
     );
 
     for (const [flag, words] of [
@@ -2841,80 +2863,122 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
       ['CRITICAL_LOW', 'Crítico bajo'],
       ['CRITICAL_HIGH', 'Crítico alto'],
     ]) {
-      expect(text).toContain(`${flag}|182|mg/dL|70 – 100 mg/dL|${words}`);
+      expect(text).toContain(`${flag}|182|mg/dL|70 – 100|${words}`);
     }
   });
 
-  it('DOC-124 el examen que no volvió dice «Pendiente» y no imprime ningún valor', () => {
-    const { text } = textOfResults(results());
+  it('DOC-124 el examen que no volvió dice «Pendiente» y no imprime ningún valor; el que volvió a medias dice «Parcial» bajo sus valores', () => {
+    const { text } = textOfResults(
+      results({
+        exams: [
+          { code: 'HB-A1C', display: 'Hemoglobina glicosilada', section: null, complete: false, values: [] }, // prettier-ignore
+          { code: 'BH', display: 'Biometría hemática', section: null, complete: false, values: [value({ analyte: 'Hemoglobina', value: '13.1', unit: 'g/dL' })] }, // prettier-ignore
+        ],
+      }),
+    );
 
     expect(text).toMatch(
       /Hemoglobina glicosilada\nPendiente: el laboratorio aún no lo ha informado\./,
     );
     expect(text).not.toMatch(/Hemoglobina glicosilada\|/);
+    expect(text).toMatch(
+      /Hemoglobina\|13\.1\|g\/dL[\s\S]*Parcial: el laboratorio aún no ha informado todas sus determinaciones\./,
+    );
+    // Control: el examen completo no lleva «Parcial».
+    expect(textOfResults(results(glucoseWith([value()]))).text).not.toContain('Parcial'); // prettier-ignore
   });
 
-  it('DOC-124 cada informe dice cuándo lo emitió el laboratorio, quién lo transcribió y cuándo, si es parcial y a cuál corrige', () => {
+  it('DOC-124 cada informe dice cuándo lo emitió el laboratorio, quién lo transcribió y cuándo, y a cuál corrige o completa', () => {
     const { text } = textOfResults(
       results({
         reports: [
-          {
-            issuedAt: minutesAgo(26 * 60),
-            recordedAt: minutesAgo(24 * 60),
-            recordedBy: 'Villacís Ana',
-            partial: true,
+          report({
             conclusion: 'Muestra levemente hemolizada.',
-            corrects: { issuedAt: minutesAgo(30 * 60) },
-          },
-          {
+            replaces: { issuedAt: minutesAgo(30 * 60), completes: false },
+          }),
+          report({
             issuedAt: minutesAgo(60),
             recordedAt: minutesAgo(30),
             recordedBy: null,
-            partial: false,
-            conclusion: null,
-            corrects: null,
-          },
+            replaces: { issuedAt: minutesAgo(40 * 60), completes: true },
+          }),
         ],
       }),
     );
-    const date = (instant: Date) => clinicalDateOf(instant).split('-').reverse().join('/'); // prettier-ignore
 
     expect(text).toContain(`Emitido por el laboratorio=${date(minutesAgo(26 * 60))}`); // prettier-ignore
     expect(text).toContain(`Transcrito por=Villacís Ana, el ${date(minutesAgo(24 * 60))}`); // prettier-ignore
-    expect(text).toContain('Informe parcial: pueden llegar más valores.');
     expect(text).toContain('Conclusión=Muestra levemente hemolizada.');
     expect(text).toContain(`Corrige el informe emitido el ${date(minutesAgo(30 * 60))}.`); // prettier-ignore
+    // ORD-119, ORD-151. Completar un parcial no es corregirlo.
+    expect(text).toContain(`Completa el informe parcial emitido el ${date(minutesAgo(40 * 60))}.`); // prettier-ignore
     // ORD-190. Uno de antes de la regla, sin cuenta: no se inventa nadie.
     expect(text).toContain(`Transcrito el=${date(minutesAgo(30))}`);
   });
 
-  it('DOC-124 bajo un valor crítico, cada aviso dado por la clase de quien lo recibió y sin su nombre; sin aviso, lo dice', () => {
-    const critical = (
-      notices: OrderResultsPrintData['unmatched'][number]['notices'],
-    ) =>
-      // prettier-ignore
-      results({
-        exams: [
-          {
-            code: 'GLU',
-            display: 'Glucosa en ayunas',
-            section: null,
-            values: [value({ value: '25', flag: 'CRITICAL_LOW', notices })],
-          },
-        ],
-      });
-    const notified = textOfResults(
-      critical([
-        { notifiedAt: minutesAgo(90), recipientKind: 'PATIENT', channel: 'PHONE' }, // prettier-ignore
-        { notifiedAt: minutesAgo(80), recipientKind: 'ORDERING_PRACTITIONER', channel: 'WHATSAPP' }, // prettier-ignore
-      ]),
-    ).text;
+  it('DOC-124 bajo cada valor, cada aviso dado por la clase de quien lo recibió y sin su nombre; nunca «sin aviso»', () => {
+    const { text } = textOfResults(
+      results(
+        glucoseWith([
+          value({
+            value: '25',
+            flag: 'CRITICAL_LOW',
+            notices: [
+              notice(),
+              notice({ notifiedAt: minutesAgo(80), recipientKind: 'OTHER_PRACTITIONER', toOrderer: true, channel: 'WHATSAPP' }), // prettier-ignore
+              notice({ notifiedAt: minutesAgo(70), recipientKind: 'REPRESENTATIVE', channel: 'IN_PERSON' }), // prettier-ignore
+            ],
+          }),
+        ]),
+      ),
+    );
 
-    expect(notified).toMatch(/Glucosa en ayunas: avisado el \d{2}\/\d{2}\/\d{4} · \d{2}:\d{2} al paciente, por teléfono\./); // prettier-ignore
-    expect(notified).toMatch(/al médico que pidió el examen, por WhatsApp\./);
-    expect(textOfResults(critical([])).text).toContain('Glucosa en ayunas: sin aviso registrado.'); // prettier-ignore
-    // Control: un valor alto, no crítico, no lleva línea de aviso.
-    expect(textOfResults(results()).text).not.toMatch(/aviso/i);
+    expect(text).toMatch(/Glucosa en ayunas: avisado el \d{2}\/\d{2}\/\d{4} · \d{2}:\d{2} al paciente, por teléfono\./); // prettier-ignore
+    // ORD-146. Quien lleva el nombre del que pidió es el que pidió.
+    expect(text).toMatch(/al médico que pidió el examen, por WhatsApp\./);
+    expect(text).toMatch(/a su representante, en persona\./);
+    // Sin avisos, el papel no afirma nada del aviso: eso es la cola.
+    const silent = textOfResults(results(glucoseWith([value({ value: '25', flag: 'CRITICAL_LOW' })]))).text; // prettier-ignore
+    expect(silent).not.toMatch(/aviso|avisado/i);
+  });
+
+  it('DOC-124 la constancia del médico que pidió a sí mismo no se imprime como aviso (ORD-062, D-113 b)', () => {
+    const { text } = textOfResults(
+      results(glucoseWith([value({ value: '25', flag: 'CRITICAL_LOW', notices: [notice({ selfNotice: true, recipientKind: 'ORDERING_PRACTITIONER', toOrderer: true })] })])), // prettier-ignore
+    );
+
+    expect(text).toMatch(/Glucosa en ayunas: constancia del médico que pidió el examen el .*; no es un aviso al paciente\./); // prettier-ignore
+    expect(text).not.toMatch(/avisado el/);
+  });
+
+  it('DOC-124 el valor que cambió una corrección dice «corregido», y el aviso que se dio del anterior dice de qué valor fue', () => {
+    const { text } = textOfResults(
+      results(
+        glucoseWith([
+          value({
+            value: '95',
+            flag: 'NORMAL',
+            correctedAt: minutesAgo(20),
+            notices: [notice({ aboutValue: '25 mg/dL' })],
+          }),
+        ]),
+      ),
+    );
+
+    expect(text).toContain(`Glucosa en ayunas: corregido el ${date(minutesAgo(20))}`); // prettier-ignore
+    expect(text).toMatch(/avisado el .* al paciente, por teléfono \(sobre el valor anterior, 25 mg\/dL\)\./); // prettier-ignore
+    // Control: un valor que nadie corrigió no lo dice.
+    expect(textOfResults(results()).text).not.toContain('corregido');
+  });
+
+  it('DOC-124 un rango elegido con otro sexo que el de la cabecera se dice junto al valor (ORD-036, ORD-176)', () => {
+    const { text } = textOfResults(
+      results(glucoseWith([value({ analyte: 'Hemoglobina', value: '12.8', unit: 'g/dL', flag: 'LOW', rangeSex: 'MALE' })])), // prettier-ignore
+    );
+
+    expect(text).toContain('Hemoglobina: valor de referencia para hombre, el sexo de la ficha al registrarlo.'); // prettier-ignore
+    // Control: con el mismo sexo de la cabecera, nada.
+    expect(textOfResults(results(glucoseWith([value({ rangeSex: 'FEMALE' })]))).text).not.toContain('valor de referencia para'); // prettier-ignore
   });
 
   it('DOC-124 lo que llegó sin examen pedido va aparte, en «Otros resultados del informe»', () => {
@@ -2927,7 +2991,7 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
     expect(textOfResults(results()).text).not.toContain('Otros resultados');
   });
 
-  it('DOC-126 CONFIDENCIAL siempre, la leyenda de la transcripción, y sin firma, sello ni código de verificación', () => {
+  it('DOC-126 CONFIDENCIAL siempre, la leyenda de la transcripción, el paciente en el pie de cada página, y sin firma, sello ni código de verificación', () => {
     const { layout } = textOfResults(results({ diagnoses: [] }));
 
     expect(layout.frame.confidential).toBe(true);
@@ -2935,8 +2999,9 @@ describe('DOC-124 DOC-126 los resultados de una orden en papel (D-348)', () => {
     expect(textOf(layout.blocks)).toContain(
       'Transcripción de los informes del laboratorio registrados en la historia clínica. El informe original, firmado por su responsable, es el que emitió el laboratorio.',
     );
-    // En cada página, corta para que el pie no la recorte.
+    // En cada página: quién es el paciente (ISO 15189 §7.4.1.6) y la leyenda corta.
     expect(layout.frame.footer.notes).toEqual([
+      `Paciente: ${patient.fullName} · Historia clínica ${patient.mrn}`,
       'Transcripción: el original es el informe firmado del laboratorio',
     ]);
     expect(layout.blocks.some((block) => block.kind === 'signature')).toBe(false); // prettier-ignore

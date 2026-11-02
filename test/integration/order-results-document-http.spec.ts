@@ -20,12 +20,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 import { aTariffConcept, seedExams } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { withReadRevision } from './setup/read-revision';
-import {
-  createEncounter,
-  createPatient,
-  createSite,
-  createUser,
-} from './setup/fixtures';
+import { createEncounter, createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -60,6 +55,7 @@ describe('los resultados de una orden en PDF por HTTP', () => {
   let glucoseExamId: string;
   let bloodCountExamId: string;
   let glucoseAnalyteId: string;
+  let haemoglobinAnalyteId: string;
 
   beforeEach(async () => {
     enableBigIntSerialisation();
@@ -138,6 +134,7 @@ describe('los resultados de una orden en PDF por HTTP', () => {
     glucoseExamId = exams.glucose.id;
     bloodCountExamId = exams.bh.id;
     glucoseAnalyteId = exams.glu.id;
+    haemoglobinAnalyteId = exams.hb.id;
 
     // DOC-113. The results wear the summary's template (DOC-124).
     await prisma.documentTemplate.create({
@@ -184,10 +181,10 @@ describe('los resultados de una orden en PDF por HTTP', () => {
         .send(body),
     );
 
-  const results = (id: string) =>
+  const results = (id: string, as = token) =>
     request(app.getHttpServer())
       .get(`/api/v1/documents/orders/${id}/results`)
-      .set('Authorization', `Bearer ${token}`)
+      .set('Authorization', `Bearer ${as}`)
       .buffer()
       .parse((res, callback) => {
         const chunks: Buffer[] = [];
@@ -202,6 +199,69 @@ describe('los resultados de una orden en PDF por HTTP', () => {
 
   const problemOf = (body: Buffer) =>
     JSON.parse(body.toString('utf8')) as Problem;
+
+  /** A doctor with `MEDICO` at `site`, signed in, and its practitioner. */
+  async function aDoctorAt(
+    site: string,
+    email: string,
+  ): Promise<{ token: string; practitionerId: string }> {
+    const user = await prisma.user.create({
+      data: {
+        email,
+        firstName: 'Jorge',
+        lastName: 'Montalvo',
+        passwordHash: await argon2.hash(PASSWORD, {
+          type: argon2.argon2id,
+          memoryCost: PASSWORD_HASHING.memoryCost,
+          timeCost: PASSWORD_HASHING.timeCost,
+          parallelism: PASSWORD_HASHING.parallelism,
+        }),
+      },
+    });
+    const practitioner = await prisma.practitioner.create({
+      data: { userId: user.id },
+    });
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: 'MEDICO' } }); // prettier-ignore
+    await prisma.userRoleGrant.create({
+      data: { userId: user.id, roleId: role.id, siteId: site },
+    });
+    const login = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    return {
+      token: (login.body as { accessToken: string }).accessToken,
+      practitionerId: practitioner.id,
+    };
+  }
+
+  /** An issued glucose order with one report, by `as`, in `encounter`. */
+  async function anOrderWithResultBy(
+    as: string,
+    encounter: string,
+    value: number,
+  ): Promise<string> {
+    const send = (path: string, body: object) =>
+      withReadRevision(
+        prisma,
+        path,
+        request(app.getHttpServer())
+          .post(`/api/v1${path}`)
+          .set('Authorization', `Bearer ${as}`)
+          .send(body),
+      );
+    const order = await send(`/encounters/${encounter}/orders`, {
+      category: 'LABORATORY',
+      items: [{ serviceId: glucoseExamId }],
+    }).expect(201);
+    const id = (order.body as { id: string }).id;
+    await send(`/orders/${id}/issue`, {}).expect(200);
+    await send(`/orders/${id}/reports`, {
+      issuedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: value }],
+    }).expect(201);
+    return id;
+  }
 
   async function aGlucose(value: number, target = orderId): Promise<string> {
     const report = await post(`/orders/${target}/reports`, {
@@ -220,7 +280,7 @@ describe('los resultados de una orden en PDF por HTTP', () => {
     const text = await textOf(response.body as Buffer);
     expect(text).toMatch(/RESULTADOS DE\s+EXÁMENES/);
     expect(text).toContain('CONFIDENCIAL');
-    expect(text).toMatch(/Glucosa en ayunas\s+182\s+mg\/dL\s+70 – 100 mg\/dL\s+Alto/); // prettier-ignore
+    expect(text).toMatch(/Glucosa en ayunas\s+182\s+mg\/dL\s+70 – 100\s+Alto/); // prettier-ignore
     expect(text).toMatch(/Biometría hemática completa\s+Pendiente: el laboratorio aún no lo ha informado\./); // prettier-ignore
     expect(text).toMatch(/Transcrito por\s+Villacís Ana/);
     expect(text.replace(/\s+/g, ' ')).toContain(LEGEND);
@@ -263,40 +323,47 @@ describe('los resultados de una orden en PDF por HTTP', () => {
 
     const text = await textOf((await results(orderId).expect(200)).body as Buffer); // prettier-ignore
 
-    expect(text).toMatch(/Glucosa en ayunas\s+25\s+mg\/dL\s+70 – 100 mg\/dL\s+Crítico bajo/); // prettier-ignore
+    expect(text).toMatch(/Glucosa en ayunas\s+25\s+mg\/dL\s+70 – 100\s+Crítico bajo/); // prettier-ignore
     expect(text).not.toMatch(/\b182\b/);
     expect(text).toMatch(/Corrige el informe emitido el \d{2}\/\d{2}\/\d{4}\./);
-    expect(text).toMatch(/avisado el .* al paciente, por teléfono\./);
+    expect(text).toMatch(/Glucosa en ayunas: corregido el/);
+    expect(text).toMatch(
+      /Glucosa en ayunas: avisado el .* al paciente, por teléfono\./,
+    );
     expect(text).not.toContain('Rosa Paciente Tercera');
     expect(text).not.toMatch(/videollamada|representante/);
+    expect(text).not.toMatch(/sin aviso/i);
   });
 
-  it('DOC-125 otra sede y otra orden existen y no salen; el borrador tampoco; la orden emitida sin informe da ORDER_RESULTS_NOT_AVAILABLE', async () => {
+  it('DOC-125 la orden de otra sede existe y es servible, y no sale; la de otro paciente de la sede no se mezcla; el borrador tampoco; la emitida sin informe da ORDER_RESULTS_NOT_AVAILABLE', async () => {
     // Control positivo: la orden propia, con informe, sí sale.
     await aGlucose(92);
-    await results(orderId).expect(200);
+    const own = await textOf((await results(orderId).expect(200)).body as Buffer); // prettier-ignore
 
-    const elsewhere = await createSite(prisma, 'Sede Norte');
-    const stranger = await createUser(prisma);
-    const strangerPractitioner = await prisma.practitioner.create({
-      data: { userId: stranger.id },
-    });
-    const foreignEncounter = await createEncounter(prisma, {
-      siteId: elsewhere.id,
-      practitionerId: strangerPractitioner.id,
+    // Another site's order, issued and with a report: whoever holds
+    // `record:read` there gets it (control), and the scene's doctor does not.
+    const north = await createSite(prisma, 'Sede Norte');
+    const theirs = await aDoctorAt(north.id, 'norte@clinica.ec');
+    const northEncounter = await createEncounter(prisma, {
+      siteId: north.id,
+      practitionerId: theirs.practitionerId,
       patientId: (await createPatient(prisma)).id,
     });
-    const foreign = await prisma.serviceOrder.create({
-      data: {
-        encounterId: foreignEncounter.id,
-        siteId: elsewhere.id,
-        orderedById: strangerPractitioner.id,
-        category: 'LABORATORY',
-      },
-    });
-    expect(foreign.siteId).not.toBe(siteId);
-    const outOfScope = await results(foreign.id).expect(404);
+    const foreign = await anOrderWithResultBy(theirs.token, northEncounter.id, 140); // prettier-ignore
+    await results(foreign, theirs.token).expect(200);
+    const outOfScope = await results(foreign).expect(404);
     expect(problemOf(outOfScope.body as Buffer).code).toBe('DOCUMENT_SUBJECT_NOT_FOUND'); // prettier-ignore
+
+    // Another patient's order at the scene's own site: its value is not in
+    // this order's paper.
+    const neighbour = await createEncounter(prisma, {
+      siteId,
+      practitionerId: (await prisma.practitioner.findFirstOrThrow({ where: { user: { email: 'medico@clinica.ec' } } })).id, // prettier-ignore
+      patientId: (await createPatient(prisma)).id,
+    });
+    await anOrderWithResultBy(token, neighbour.id, 333);
+    expect(own).not.toMatch(/\b(140|333)\b/);
+    expect(await textOf((await results(orderId).expect(200)).body as Buffer)).not.toMatch(/\b(140|333)\b/); // prettier-ignore
 
     const draft = await aDraftOrder([glucoseExamId]);
     const asDraft = await results(draft).expect(404);
@@ -306,12 +373,90 @@ describe('los resultados de una orden en PDF por HTTP', () => {
     const withoutReport = await results(empty).expect(409);
     expect(problemOf(withoutReport.body as Buffer).code).toBe('ORDER_RESULTS_NOT_AVAILABLE'); // prettier-ignore
 
-    // Ninguno de los rechazados dejó fila: sólo el control positivo.
+    // Los rechazados no dejaron fila: las dos del control propio y la del
+    // médico de la otra sede.
     expect(
       await prisma.accessAudit.count({
         where: { resourceType: 'diagnostic_report', action: 'PRINT' },
       }),
-    ).toBe(1);
+    ).toBe(3);
+  });
+
+  it('DOC-124 un informe anulado no sale: su examen vuelve a «Pendiente»', async () => {
+    const reportId = await aGlucose(182);
+    // Control: vigente, sí sale.
+    expect(await textOf((await results(orderId).expect(200)).body as Buffer)).toMatch(/\b182\b/); // prettier-ignore
+    await prisma.diagnosticReport.update({
+      where: { id: reportId },
+      data: { status: 'CANCELLED' },
+    });
+
+    // Sin informe vigente, no hay resultados que imprimir.
+    const response = await results(orderId).expect(409);
+    expect(problemOf(response.body as Buffer).code).toBe('ORDER_RESULTS_NOT_AVAILABLE'); // prettier-ignore
+
+    // Con otro vigente en el otro examen, el anulado sigue sin salir.
+    await post(`/orders/${orderId}/reports`, {
+      issuedAt: new Date(Date.now() - 1_800_000).toISOString(),
+      results: [
+        { analyteDefinitionId: haemoglobinAnalyteId, valueNumeric: 13 },
+      ],
+    }).expect(201);
+    const text = await textOf((await results(orderId).expect(200)).body as Buffer); // prettier-ignore
+    expect(text).not.toMatch(/\b182\b/);
+    expect(text).toMatch(/Glucosa en ayunas\s+Pendiente: el laboratorio aún no lo ha informado\./); // prettier-ignore
+  });
+
+  it('DOC-124 el aviso de un crítico sigue saliendo cuando una corrección de otro valor lo vuelve a escribir igual', async () => {
+    const registered = await post(`/orders/${orderId}/reports`, {
+      issuedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      results: [
+        { analyteDefinitionId: glucoseAnalyteId, valueNumeric: 25 },
+        { analyteDefinitionId: haemoglobinAnalyteId, valueNumeric: 13 },
+      ],
+    }).expect(201);
+    const body = registered.body as { id: string; results: { id: string; analyteDisplay: string }[] }; // prettier-ignore
+    const glucoseRow = body.results.find((r) => r.analyteDisplay === 'Glucosa en ayunas')!; // prettier-ignore
+    await post(`/orders/results/${glucoseRow.id}/notices`, {
+      outcome: 'NOTIFIED',
+      readBack: true,
+      recipientKind: 'PATIENT',
+      recipientName: 'La paciente',
+      channel: 'PHONE',
+    }).expect(201);
+    // ORD-055. The correction writes every value again: the glucose, unchanged.
+    await post(`/orders/reports/${body.id}/correct`, {
+      issuedAt: new Date(Date.now() - 1_800_000).toISOString(),
+      results: [
+        { analyteDefinitionId: glucoseAnalyteId, valueNumeric: 25 },
+        { analyteDefinitionId: haemoglobinAnalyteId, valueNumeric: 11 },
+      ],
+    }).expect(201);
+
+    const text = await textOf((await results(orderId).expect(200)).body as Buffer); // prettier-ignore
+
+    expect(text).toMatch(/Glucosa en ayunas: avisado el .* al paciente, por teléfono\./); // prettier-ignore
+    expect(text).not.toMatch(/sobre el valor anterior/);
+    // The haemoglobin changed and says so; the glucose did not.
+    expect(text).toMatch(/Hemoglobina: corregido el/);
+    expect(text).not.toMatch(/Glucosa en ayunas: corregido/);
+  });
+
+  it('DOC-124 completar un parcial sin cambiar nada no es corregirlo: dice «Completa», y ningún valor sale «corregido» (ORD-119, ORD-151)', async () => {
+    const partial = await aGlucose(92);
+    await post(`/orders/reports/${partial}/correct`, {
+      issuedAt: new Date(Date.now() - 1_800_000).toISOString(),
+      results: [
+        { analyteDefinitionId: glucoseAnalyteId, valueNumeric: 92 },
+        { analyteDefinitionId: haemoglobinAnalyteId, valueNumeric: 13 },
+      ],
+    }).expect(201);
+
+    const text = await textOf((await results(orderId).expect(200)).body as Buffer); // prettier-ignore
+
+    expect(text).toMatch(/Completa el informe parcial emitido el \d{2}\/\d{2}\/\d{4}\./); // prettier-ignore
+    expect(text).not.toMatch(/Corrige|corregido/);
+    expect(text).not.toContain('Pendiente');
   });
 
   it('DOC-125 la base no archiva la clase ORDER_RESULTS ni con la orden al lado; la misma fila como SERVICE_ORDER sí entra', async () => {

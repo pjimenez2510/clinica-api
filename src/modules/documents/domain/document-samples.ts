@@ -367,6 +367,7 @@ export function sampleSubject(
           requestedAt: issuedAt,
           category: 'LABORATORY',
           priority: 'ROUTINE',
+          generatedAt: issuedAt,
           patient,
           patientSex: 'FEMALE',
           diagnoses,
@@ -376,14 +377,15 @@ export function sampleSubject(
               code: 'GLU',
               display: SAMPLE_MARK,
               section: 'QUÍMICA SANGUÍNEA',
+              complete: true,
               values: [
-                { analyte: 'Glucosa en ayunas', value: '92', unit: 'mg/dL', reference: '70 – 100 mg/dL', flag: 'NORMAL', notices: [], report: 0 }, // prettier-ignore
+                { analyte: 'Glucosa en ayunas', value: '92', unit: 'mg/dL', reference: '70 – 100', flag: 'NORMAL', notices: [], report: 0, correctedAt: null, rangeSex: null }, // prettier-ignore
               ],
             },
           ],
           unmatched: [],
           reports: [
-            { issuedAt, recordedAt: issuedAt, recordedBy: practitioner.fullName, partial: false, conclusion: null, corrects: null }, // prettier-ignore
+            { issuedAt, recordedAt: issuedAt, recordedBy: practitioner.fullName, conclusion: null, replaces: null }, // prettier-ignore
           ],
         },
       };

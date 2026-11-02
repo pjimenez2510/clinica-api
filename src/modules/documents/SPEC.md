@@ -407,7 +407,7 @@ bitácora de accesos.
 **Prueba independiente:** transcribir a una orden de dos exámenes un informe
 que sólo trae uno, con un valor fuera de rango, y descargar los resultados:
 el texto extraído lleva el valor, su unidad, su referencia y «Alto», «Pendiente»
-en el otro examen, «Transcrito por» con el nombre, la leyenda de la
+en el otro examen, el paciente en el pie de cada hoja, «Transcrito por» con el nombre, la leyenda de la
 transcripción y CONFIDENCIAL; `document_render` no ganó fila y `access_audit`
 ganó una; pedirlos de una orden sin informe y ver
 `ORDER_RESULTS_NOT_AVAILABLE`; desde otra sede, `DOCUMENT_SUBJECT_NOT_FOUND`.
@@ -1476,31 +1476,51 @@ construye con sus recomendaciones mientras decide._
   anulado, el sistema DEBERÁ componer **al momento** un PDF/A con el marco
   común (DOC-080 a DOC-085) y la plantilla vigente del resumen de la atención
   (DOC-113), titulado «RESULTADOS DE EXÁMENES», que lleve, en este orden: el
+  instante en que se compuso («Resultados vigentes al <fecha y hora>»); el
   paciente como lo imprime la solicitud —la ficha que la orden nombra y el
   sexo que congeló (ORD-159, ORD-161), con la edad de la atención— y la sede;
   la orden —número, fecha y hora del pedido en `America/Guayaquil`, prioridad,
-  quién la pidió y los diagnósticos que congeló (ORD-121)—; y cada examen no
-  anulado de la orden, en el orden de la solicitud y bajo su sección del 010
-  (ORD-126), con cada determinación del informe **vigente** que lo responde
-  —determinación, resultado, unidad, valor de referencia y la bandera en
-  palabras: «Normal», «Bajo», «Alto», «Crítico bajo», «Crítico alto», y «Sin
-  rango de referencia» cuando no la hay (ORD-038)—. SI un examen no tiene
-  todavía ningún valor, ENTONCES DEBERÁ decir «Pendiente: el laboratorio aún
-  no lo ha informado.» y **NO DEBERÁ** imprimir un valor. Los valores de un
-  informe que no responden a ningún examen pedido (ORD-040) DEBERÁN ir aparte,
-  bajo «Otros resultados del informe». De cada informe vigente DEBERÁ decir
-  cuándo lo emitió el laboratorio, quién lo transcribió y cuándo (ORD-190), si
-  es parcial, su conclusión, y SI corrige a otro, «Corrige el informe emitido
-  el <fecha>.» sin los valores anteriores. Bajo cada valor crítico DEBERÁ
-  decir «Avisado el <fecha y hora> a <destinatario>, por <canal>.» por cada
-  aviso dado (`outcome = NOTIFIED`), con el destinatario por su clase —el
-  médico que pidió, otro profesional, el paciente, su representante— y **sin
-  su nombre**; y SI no tiene ninguno, «Sin aviso registrado.». Un informe
-  anulado o sustituido **NO DEBERÁ** imprimirse.
-  > **D-348 §1, §4, §5 y §6 (recomendaciones).** La bandera es la que calculó
-  > el servidor al registrar (ORD-035) y se dice con las palabras de la
-  > pantalla (`clinica-web/app/shared/lab/result-format.ts`, REQ-186). Un
-  > intento sin respuesta no es un aviso (ORD-067).
+  tipo, quién la pidió y los diagnósticos que congeló (ORD-121)—; y cada
+  examen no anulado de la orden, en el orden de la solicitud y bajo su
+  sección del 010 (ORD-126), con cada determinación del informe **vigente**
+  que lo responde —determinación, resultado, unidad, valor de referencia y la
+  bandera en palabras: «Normal», «Bajo», «Alto», «Crítico bajo», «Crítico
+  alto», y «Sin rango de referencia» cuando no la hay (ORD-038)—. SI un
+  examen no tiene todavía ningún valor, ENTONCES DEBERÁ decir «Pendiente: el
+  laboratorio aún no lo ha informado.» y **NO DEBERÁ** imprimir un valor; y
+  SI tiene algunos y su línea no está completa (ORD-039), ENTONCES DEBERÁ
+  decir bajo ellos «Parcial: el laboratorio aún no ha informado todas sus
+  determinaciones.». Los valores de un informe que no responden a ningún
+  examen pedido (ORD-040) DEBERÁN ir aparte, bajo «Otros resultados del
+  informe». Bajo cada valor DEBERÁ decir, si los hay: «<determinación>:
+  corregido el <fecha y hora>.» CUANDO cambió su valor, unidad o bandera
+  respecto de la versión que sustituyó; «valor de referencia para <sexo>, el
+  sexo de la ficha al registrarlo.» SI el rango se eligió por sexo y no es
+  el de la cabecera (ORD-036, ORD-176); y cada aviso **dado** de ese valor
+  (`outcome = NOTIFIED`), también los dados sobre versiones anteriores que
+  la corrección sustituyó (ORD-055), con su fecha y hora, el destinatario
+  por su clase —«al médico que pidió el examen» (también cuando el
+  destinatario lleva su nombre, ORD-146), «a otro profesional», «al
+  paciente», «a su representante»—, **sin su nombre**, y el canal; SI el
+  aviso fue sobre otro valor, ENTONCES DEBERÁ decir cuál («sobre el valor
+  anterior, 25 mg/dL»); y la constancia del médico que pidió a sí mismo
+  (ORD-062, D-113 b) DEBERÁ decir que lo es y que **no es un aviso al
+  paciente**. El papel **NO DEBERÁ** afirmar que un valor está «sin aviso»
+  ni que el aviso está hecho o pendiente: eso es la cola de la pantalla
+  (ORD-143 a ORD-146), y cambia. De cada informe vigente DEBERÁ decir cuándo
+  lo emitió el laboratorio, quién lo transcribió y cuándo (ORD-190) y su
+  conclusión; y SI sustituye a otro, «Corrige el informe emitido el <fecha>.»
+  CUANDO cambió algún valor, y «Completa el informe parcial emitido el
+  <fecha>.» CUANDO sólo añadió los que faltaban (ORD-119, ORD-151), sin los
+  valores anteriores. Un informe anulado o sustituido **NO DEBERÁ**
+  imprimirse.
+  > **D-348 §1, §4, §5, §6 y §8 (recomendaciones; §4 y §5 revisadas tras la
+  > revisión clínica de la rama).** La bandera es la que calculó el servidor
+  > al registrar (ORD-035) y se dice con las palabras de la pantalla
+  > (`clinica-web/app/shared/lab/result-format.ts`, REQ-186). Un intento sin
+  > respuesta no es un aviso (ORD-067). El estado del informe no dice si
+  > hubo corrección: una corrección de un informe aún incompleto sigue
+  > `PARTIAL` (ORD-119); se mira si cambió un valor.
 
 - **DOC-125** — El sistema **NO DEBERÁ** guardar el PDF de DOC-124, y DEBERÁ
   dejar **antes de servirlo** una fila en la bitácora de accesos —quién,
@@ -1522,8 +1542,9 @@ construye con sus recomendaciones mientras decide._
   > un `INSERT` directo, con control positivo (la misma fila como
   > `SERVICE_ORDER` sí entra).
 
-- **DOC-126** — El PDF de DOC-124 DEBERÁ llevar **CONFIDENCIAL** (DOC-082)
-  siempre y la leyenda «Transcripción de los informes del laboratorio
+- **DOC-126** — El PDF de DOC-124 DEBERÁ llevar en **cada página** los
+  apellidos y nombres del paciente y su historia clínica (en el pie),
+  **CONFIDENCIAL** (DOC-082) siempre y la leyenda «Transcripción de los informes del laboratorio
   registrados en la historia clínica. El informe original, firmado por su
   responsable, es el que emitió el laboratorio.»; y **NO DEBERÁ** llevar el
   recuadro de firma, el sello del profesional ni un código de verificación.
@@ -1531,6 +1552,12 @@ construye con sus recomendaciones mientras decide._
   > página la dice corta —«Transcripción: el original es el informe firmado
   > del laboratorio»—, porque el pie imprime una línea por nota y corta lo que
   > no cabe.
+  >
+  >
+  > **Revisión clínica de la rama (02-11-2026):** el número de la orden es
+  > correlativo por sede, y una segunda hoja separada de la primera no decía
+  > de quién era (ISO 15189 §7.4.1.6 pide la identificación del paciente en
+  > cada página).
   >
   > **D-348 §1 y §2 (recomendaciones), como DOC-114 y DOC-115.** Nadie firma
   > un papel que se compone al descargarlo, y un código que verifica la orden

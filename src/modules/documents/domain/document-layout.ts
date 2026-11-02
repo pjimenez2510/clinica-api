@@ -2179,9 +2179,9 @@ const RESULT_FLAG_LABEL: Readonly<Record<string, string>> = {
 /** DOC-124 (D-348 §5). Who was told, by kind and never by name. */
 const NOTICE_RECIPIENT_TEXT: Readonly<Record<string, string>> = {
   ORDERING_PRACTITIONER: 'al médico que pidió el examen',
-  OTHER_PRACTITIONER: 'a otro médico',
+  OTHER_PRACTITIONER: 'a otro profesional',
   PATIENT: 'al paciente',
-  REPRESENTATIVE: 'a un familiar o representante',
+  REPRESENTATIVE: 'a su representante',
 };
 
 const NOTICE_CHANNEL_TEXT: Readonly<Record<string, string>> = {
@@ -2193,30 +2193,57 @@ const NOTICE_CHANNEL_TEXT: Readonly<Record<string, string>> = {
 
 /** DOC-124. «Pendiente», by exam: never an invented value. */
 const RESULT_PENDING = 'Pendiente: el laboratorio aún no lo ha informado.';
+/** DOC-124. An exam with some of its determinations in, by exam. */
+const RESULT_PARTIAL =
+  'Parcial: el laboratorio aún no ha informado todas sus determinaciones.';
+
+/**
+ * DOC-124 (D-348 §5). What was recorded about telling somebody, as a fact:
+ * never «sin aviso» nor «avisado» as a state of the value, which only the
+ * screen's worklist can say (ORD-143 to ORD-146) and which changes. A note
+ * of the orderer to themselves says what it is (ORD-062, D-113 b), and a
+ * notice given before a correction says which value it was about.
+ */
+function noticeText(
+  analyte: string,
+  notice: OrderResultValue['notices'][number],
+): string {
+  // prettier-ignore
+  const when = ecuadorianDateAndMinute(notice.notifiedAt);
+  const how = NOTICE_CHANNEL_TEXT[notice.channel] ?? 'por otro medio';
+  const about = notice.aboutValue === null ? '' : ` (sobre el valor anterior, ${notice.aboutValue})`; // prettier-ignore
+  if (notice.selfNotice) {
+    return `${analyte}: constancia del médico que pidió el examen el ${when}, ${how}${about}; no es un aviso al paciente.`; // prettier-ignore
+  }
+  const whom = notice.toOrderer
+    ? NOTICE_RECIPIENT_TEXT.ORDERING_PRACTITIONER
+    : (NOTICE_RECIPIENT_TEXT[notice.recipientKind] ?? 'a otra persona');
+  return `${analyte}: avisado el ${when} ${whom}, ${how}${about}.`;
+}
 
 /**
  * DOC-124. The 010B's columns —EXAMEN · RESULTADO · VALORES DE REFERENCIA—
  * with the unit and the flag apart, and the report each value comes from
- * when the order has more than one.
+ * when the order has more than one; under the table, per value, what the
+ * paper must not leave out: a correction, a range chosen for another sex
+ * than the header's, and every notice recorded.
  */
 function resultsTable(
   values: readonly OrderResultValue[],
   severalReports: boolean,
+  headerSex: string,
 ): Block[] {
-  const critical = values.filter(
-    (value) => value.flag === 'CRITICAL_LOW' || value.flag === 'CRITICAL_HIGH',
-  );
   return [
     {
       kind: 'table',
       dense: true,
       columns: [
-        { header: 'Determinación', width: severalReports ? 0.28 : 0.3 },
+        { header: 'Determinación', width: severalReports ? 0.27 : 0.3 },
         { header: 'Resultado', width: 0.16 },
         { header: 'Unidad', width: 0.12 },
         { header: 'Valor de referencia', width: severalReports ? 0.2 : 0.24 },
         { header: 'Bandera', width: 0.18 },
-        ...(severalReports ? [{ header: 'Informe', width: 0.06 }] : []),
+        ...(severalReports ? [{ header: 'Informe', width: 0.07 }] : []),
       ],
       rows: values.map((value) => [
         value.analyte,
@@ -2229,15 +2256,18 @@ function resultsTable(
         ...(severalReports ? [String(value.report + 1)] : []),
       ]),
     },
-    // D-348 §5. A critical value says whether somebody was told, and how.
-    ...critical.flatMap((value): Block[] =>
-      value.notices.length === 0
-        ? [{ kind: 'paragraph', text: `${value.analyte}: sin aviso registrado.`, emphasis: true }] // prettier-ignore
-        : value.notices.map((notice): Block => ({
-            kind: 'paragraph',
-            text: `${value.analyte}: avisado el ${ecuadorianDateAndMinute(notice.notifiedAt)} ${NOTICE_RECIPIENT_TEXT[notice.recipientKind] ?? 'a otra persona'}, ${NOTICE_CHANNEL_TEXT[notice.channel] ?? 'por otro medio'}.`,
-          })),
-    ),
+    ...values.flatMap((value): Block[] => [
+      // ORD-050. The value changed: the paper says so, by value.
+      ...(value.correctedAt === null
+        ? []
+        : ([{ kind: 'paragraph', text: `${value.analyte}: corregido el ${ecuadorianDateAndMinute(value.correctedAt)}.`, emphasis: true }] as Block[])), // prettier-ignore
+      // ORD-036, ORD-176. The range is the chart's sex when the value was
+      // recorded; when it is not the header's, the paper says which.
+      ...(value.rangeSex === null || value.rangeSex === headerSex
+        ? []
+        : ([{ kind: 'paragraph', text: `${value.analyte}: valor de referencia para ${(SEX_LABEL[value.rangeSex] ?? 'otro sexo').toLowerCase()}, el sexo de la ficha al registrarlo.` }] as Block[])), // prettier-ignore
+      ...value.notices.map((notice): Block => ({ kind: 'paragraph', text: noticeText(value.analyte, notice) })), // prettier-ignore
+    ]),
   ];
 }
 
@@ -2273,19 +2303,14 @@ function reportBlocks(reports: OrderResultsPrintData['reports']): Block[] {
           : [{ label: 'Conclusión', value: report.conclusion, span: 2 }]),
       ],
     },
-    ...(report.partial
-      ? ([{ kind: 'paragraph', text: 'Informe parcial: pueden llegar más valores.' }] as Block[]) // prettier-ignore
-      : []),
-    // D-348 §4. The revision is identified; the old values are not reprinted.
-    ...(report.corrects === null
+    // D-348 §4, ORD-151. A correction is identified; completing a partial is
+    // not one, and saying «corrige» of it is the false alarm ORD-119 forbids.
+    ...(report.replaces === null
       ? []
       : ([
           {
             kind: 'paragraph',
-            text:
-              report.corrects.issuedAt === null
-                ? 'Corrige un informe anterior.'
-                : `Corrige el informe emitido el ${ecuadorianDate(report.corrects.issuedAt)}.`,
+            text: `${report.replaces.completes ? 'Completa el informe parcial emitido' : 'Corrige el informe emitido'} ${report.replaces.issuedAt === null ? 'antes' : `el ${ecuadorianDate(report.replaces.issuedAt)}`}.`,
           },
         ] as Block[])),
   ]);
@@ -2296,8 +2321,12 @@ function reportBlocks(reports: OrderResultsPrintData['reports']): Block[] {
  * 010B —A the patient, B the order, C each exam under its section— and,
  * of block D, only what is true: when the laboratory issued each report and
  * who transcribed it. A transcription, not the laboratory's report: no
- * signature, no verification code, CONFIDENCIAL always and the legend on
- * every page (`ORDER_RESULTS_LEGEND`).
+ * signature, no verification code, CONFIDENCIAL always and the legend.
+ *
+ * ⚠️ THE PATIENT ON EVERY PAGE (ISO 15189 §7.4.1.6): the footer, which every
+ * page prints, names them with their chart. The order's number alone is
+ * consecutive per site, and a second sheet separated from the first would
+ * otherwise belong to nobody.
  */
 export function composeOrderResultsLayout(
   data: OrderResultsPrintData,
@@ -2325,14 +2354,15 @@ export function composeOrderResultsLayout(
           value: ecuadorianDateAndMinute(data.requestedAt),
         },
         {
-          label: 'Tipo',
-          value: ORDER_CATEGORY_LABEL[data.category] ?? data.category,
-        },
-        {
           label: 'Prioridad',
           value: ORDER_PRIORITY_LABEL[data.priority] ?? data.priority,
         },
         { label: 'Historia clínica', value: data.patient.mrn },
+        // D-348 §3. A correction afterwards makes this an old paper.
+        {
+          label: 'Resultados vigentes al',
+          value: ecuadorianDateAndMinute(data.generatedAt),
+        },
       ],
     },
     { kind: 'heading', text: 'Paciente' },
@@ -2347,6 +2377,10 @@ export function composeOrderResultsLayout(
       },
       { label: 'Médico solicitante', value: data.orderedBy.fullName },
       { label: 'Sede', value: context.siteName },
+      {
+        label: 'Tipo',
+        value: ORDER_CATEGORY_LABEL[data.category] ?? data.category,
+      },
     ]),
     // DOC-126 (D-348 §1). Before the values: what this paper is, and is not.
     { kind: 'box', light: true, blocks: [{ kind: 'paragraph', text: ORDER_RESULTS_LEGEND }] }, // prettier-ignore
@@ -2357,7 +2391,12 @@ export function composeOrderResultsLayout(
         { kind: 'paragraph', text: exam.display, emphasis: true },
         ...(exam.values.length === 0
           ? ([{ kind: 'paragraph', text: RESULT_PENDING }] as Block[])
-          : resultsTable(exam.values, severalReports)),
+          : [
+              ...resultsTable(exam.values, severalReports, data.patientSex),
+              ...(exam.complete
+                ? []
+                : ([{ kind: 'paragraph', text: RESULT_PARTIAL }] as Block[])),
+            ]),
       ]),
     ]),
     // ORD-040. What came back without an ordered exam that explains it.
@@ -2365,7 +2404,7 @@ export function composeOrderResultsLayout(
       ? []
       : ([
           { kind: 'heading', text: 'Otros resultados del informe' },
-          ...resultsTable(data.unmatched, severalReports),
+          ...resultsTable(data.unmatched, severalReports, data.patientSex),
         ] as Block[])),
     {
       kind: 'heading',
@@ -2376,13 +2415,23 @@ export function composeOrderResultsLayout(
     ...reportBlocks(data.reports),
   ];
 
+  const frame = composeFrame(context, template, {
+    kind: 'ORDER_RESULTS',
+    reference: `Orden N.º ${data.number}`,
+    confidential: true,
+    verificationCode: null,
+  });
   return {
-    frame: composeFrame(context, template, {
-      kind: 'ORDER_RESULTS',
-      reference: `Orden N.º ${data.number}`,
-      confidential: true,
-      verificationCode: null,
-    }),
+    frame: {
+      ...frame,
+      footer: {
+        ...frame.footer,
+        notes: [
+          `Paciente: ${data.patient.fullName} · Historia clínica ${data.patient.mrn}`,
+          ...frame.footer.notes,
+        ],
+      },
+    },
     blocks,
     instructionsSheet: null,
   };

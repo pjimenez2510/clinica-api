@@ -1715,8 +1715,16 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
   /**
    * DOC-124 (D-348). An issued order of the scope, with the standing report
    * of each exam: never a cancelled one, never one a correction replaced
-   * (ORD-050). Each critical value with the notices GIVEN —an unanswered
-   * call is not one (ORD-067)— by the kind of who was told, never by name.
+   * (ORD-050) —the same rule as ORD-170 and the screen's `currentReports`—.
+   *
+   * ⚠️ EACH VALUE IS READ WITH ITS CHAIN. A correction writes every value
+   * again in a new row (ORD-055), and a notice hangs from the row it was
+   * given about: read from the standing row only, a critical value told
+   * before an unrelated correction would print as never told. So the
+   * earlier versions are walked back through `supersedes_id`, and each of
+   * their notices GIVEN —an unanswered call is not one (ORD-067)— comes
+   * with the value it was about when that is not the standing one.
+   *
    * An order with no standing report comes back with `reports: []`: the
    * service says so with its own error, not this adapter.
    */
@@ -1753,17 +1761,18 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
           orderBy: { createdAt: 'asc' },
           select: { id: true, testCode: true, testDisplay: true, status: true },
         },
+        // Every report, the cancelled ones too: they say who replaced whom.
         reports: {
-          where: { status: { not: 'CANCELLED' }, supersededBy: null },
           orderBy: { createdAt: 'asc' },
           select: {
+            id: true,
+            supersedesId: true,
             status: true,
             issuedAt: true,
             createdAt: true,
             conclusion: true,
             // ORD-190. Who transcribed it; `null` on an old one nobody is known for.
             recordedBy: { select: { firstName: true, lastName: true } },
-            supersedes: { select: { issuedAt: true } },
             results: {
               orderBy: { id: 'asc' },
               select: {
@@ -1777,6 +1786,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
                 referenceHigh: true,
                 referenceText: true,
                 abnormalFlag: true,
+                classifiedSex: true,
+                sexSpecificRanges: true,
                 notices: {
                   where: { outcome: 'NOTIFIED' },
                   orderBy: { notifiedAt: 'asc' },
@@ -1784,6 +1795,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
                     notifiedAt: true,
                     recipientKind: true,
                     channel: true,
+                    selfNotice: true,
+                    namesOrderingPractitioner: true,
                   },
                 },
               },
@@ -1804,25 +1817,101 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
       ).map((service) => [service.code, service.exam?.form010Section ?? null]),
     );
 
-    const values = row.reports.flatMap((report, index) =>
-      report.results.map((result) => ({
-        orderItemId: result.orderItemId,
-        value: {
-          analyte: result.analyteDisplay,
-          // `observation_result_one_value`: exactly one of the three is there.
-          value:
-            decimal(result.valueNumeric) ??
-            result.valueCode ??
-            result.valueText ??
-            '—',
-          unit: result.unit,
-          reference: referenceText(result),
-          flag: result.abnormalFlag,
-          notices: result.notices,
-          report: index,
-        },
-      })),
+    type ReportRow = (typeof row.reports)[number];
+    type ResultRow = ReportRow['results'][number];
+    const byId = new Map(row.reports.map((report) => [report.id, report]));
+    const replaced = new Set(
+      row.reports.flatMap((report) =>
+        report.supersedesId === null ? [] : [report.supersedesId],
+      ),
     );
+    const standing = row.reports.filter(
+      (report) => report.status !== 'CANCELLED' && !replaced.has(report.id),
+    );
+    // `observation_result_one_value`: exactly one of the three is there.
+    const shown = (result: ResultRow): string =>
+      decimal(result.valueNumeric) ?? result.valueCode ?? result.valueText ?? '—'; // prettier-ignore
+    const said = (result: ResultRow): string =>
+      [shown(result), result.unit].filter(Boolean).join(' ');
+    /**
+     * ORD-050, ORD-119. What a version changed from the one it replaced: a
+     * value, unit or flag that is not the same, or a value it no longer has.
+     * The STATUS does not say it: a correction of a report still incomplete
+     * stays `PARTIAL`, and only completing one is `FINAL`.
+     */
+    const differs = (before: ResultRow, after: ResultRow): boolean =>
+      said(before) !== said(after) ||
+      before.abnormalFlag !== after.abnormalFlag;
+    const changes = (report: ReportRow, previous: ReportRow): boolean =>
+      previous.results.some((before) => {
+        const after = report.results.find(
+          (result) => result.analyteDisplay === before.analyteDisplay,
+        );
+        return after === undefined || differs(before, after);
+      });
+    /** The earlier versions of a report, newest first. */
+    const earlier = (report: ReportRow): ReportRow[] => {
+      const chain: ReportRow[] = [];
+      let previous = report.supersedesId ? byId.get(report.supersedesId) : undefined; // prettier-ignore
+      while (previous !== undefined && !chain.includes(previous)) {
+        chain.push(previous);
+        previous = previous.supersedesId ? byId.get(previous.supersedesId) : undefined; // prettier-ignore
+      }
+      return chain;
+    };
+
+    const values = standing.flatMap((report, index) => {
+      const versions = earlier(report);
+      return report.results.map((result) => {
+        const sameAnalyte = (version: ReportRow) =>
+          version.results.find(
+            (other) => other.analyteDisplay === result.analyteDisplay,
+          );
+        const before = versions[0] ? sameAnalyte(versions[0]) : undefined;
+        const notices = [
+          ...result.notices.map((notice) => ({ notice, about: null })),
+          ...versions.flatMap((version) => {
+            const old = sameAnalyte(version);
+            if (old === undefined) return [];
+            const about = said(old) === said(result) ? null : said(old);
+            return old.notices.map((notice) => ({ notice, about }));
+          }),
+        ].sort(
+          (left, right) =>
+            left.notice.notifiedAt.getTime() -
+            right.notice.notifiedAt.getTime(),
+        );
+        return {
+          orderItemId: result.orderItemId,
+          value: {
+            analyte: result.analyteDisplay,
+            value: shown(result),
+            unit: result.unit,
+            // The unit has its own column.
+            reference: referenceText({ ...result, unit: null }),
+            flag: result.abnormalFlag,
+            notices: notices.map(({ notice, about }) => ({
+              notifiedAt: notice.notifiedAt,
+              recipientKind: notice.recipientKind,
+              channel: notice.channel,
+              selfNotice: notice.selfNotice,
+              toOrderer:
+                notice.recipientKind === 'ORDERING_PRACTITIONER' ||
+                notice.namesOrderingPractitioner,
+              aboutValue: about,
+            })),
+            report: index,
+            // ORD-050. Changed from the version it replaced; a value only
+            // added when completing a partial was not corrected.
+            correctedAt:
+              before !== undefined && differs(before, result)
+                ? report.createdAt
+                : null,
+            rangeSex: result.sexSpecificRanges ? result.classifiedSex : null,
+          },
+        };
+      });
+    });
     const live = row.items.filter((item) => item.status !== 'CANCELLED');
     const liveIds = new Set(live.map((item) => item.id));
 
@@ -1839,6 +1928,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         requestedAt: row.requestedAt,
         category: row.category,
         priority: row.priority,
+        // Composed on demand: the clock is the instant it was produced.
+        generatedAt: new Date(),
         patient: toPatient(
           row.chartOfRecord ?? row.encounter.patient,
           row.encounter.ageYears,
@@ -1855,6 +1946,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
           code: item.testCode,
           display: item.testDisplay,
           section: sections.get(item.testCode) ?? null,
+          // ORD-039. The line closes when every determination is in.
+          complete: item.status === 'COMPLETED',
           values: values
             .filter((entry) => entry.orderItemId === item.id)
             .map((entry) => entry.value),
@@ -1866,21 +1959,29 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
               entry.orderItemId === null || !liveIds.has(entry.orderItemId),
           )
           .map((entry) => entry.value),
-        reports: row.reports.map((report) => ({
-          issuedAt: report.issuedAt,
-          recordedAt: report.createdAt,
-          // Art. 5.d.i. Surnames first, like the practitioner's.
-          recordedBy:
-            report.recordedBy === null
-              ? null
-              : `${report.recordedBy.lastName} ${report.recordedBy.firstName}`,
-          partial: report.status === 'PARTIAL',
-          conclusion: report.conclusion?.trim() || null,
-          corrects:
-            report.supersedes === null
-              ? null
-              : { issuedAt: report.supersedes.issuedAt },
-        })),
+        reports: standing.map((report) => {
+          const previous = report.supersedesId
+            ? byId.get(report.supersedesId)
+            : undefined;
+          return {
+            issuedAt: report.issuedAt,
+            recordedAt: report.createdAt,
+            // Art. 5.d.i. Surnames first, like the practitioner's.
+            recordedBy:
+              report.recordedBy === null
+                ? null
+                : `${report.recordedBy.lastName} ${report.recordedBy.firstName}`,
+            conclusion: report.conclusion?.trim() || null,
+            replaces:
+              previous === undefined
+                ? null
+                : {
+                    issuedAt: previous.issuedAt,
+                    // ORD-119, ORD-151. Only completing a partial: not a correction.
+                    completes: !changes(report, previous),
+                  },
+          };
+        }),
       },
     };
   }

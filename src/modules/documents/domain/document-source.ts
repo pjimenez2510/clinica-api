@@ -417,9 +417,12 @@ export interface PatientInstructionsPrintData {
 }
 
 /**
- * DOC-124 (D-348 §5). A notice given of a critical value: when, to which
- * kind of person —never their name— and how. An attempt nobody answered is
- * not a notice (ORD-067) and never gets here.
+ * DOC-124 (D-348 §5). A notice given about a determination —on its standing
+ * row or on an earlier version of it the corrections replaced—: when, to
+ * which kind of person —never their name— and how. An attempt nobody
+ * answered is not a notice (ORD-067) and never gets here. The paper states
+ * what was recorded, never whether a notice is still due: that is the
+ * screen's worklist, and it changes.
  */
 export interface OrderResultNotice {
   notifiedAt: Date;
@@ -427,6 +430,15 @@ export interface OrderResultNotice {
   recipientKind: string;
   /** `PHONE`, `IN_PERSON`, `VIDEO_CALL`, `WHATSAPP`. */
   channel: string;
+  /** ORD-062 (D-113 b). The orderer's record to themselves: not a notice. */
+  selfNotice: boolean;
+  /** ORD-146. The recipient carries the orderer's name, whatever its kind. */
+  toOrderer: boolean;
+  /**
+   * The value the notice was about, «95 mg/dL», when it is not the standing
+   * one: a notice given before a correction changed it (ORD-143).
+   */
+  aboutValue: string | null;
 }
 
 /** DOC-124. One determination of a standing report, as it was reported. */
@@ -444,6 +456,16 @@ export interface OrderResultValue {
   notices: readonly OrderResultNotice[];
   /** Which of `reports` it comes from, by position. */
   report: number;
+  /**
+   * ORD-050. When a correction changed this value —its value, unit or flag—
+   * from the version it replaced; `null` when it was not changed.
+   */
+  correctedAt: Date | null;
+  /**
+   * ORD-036, ORD-176. The sex its range was chosen with, when the analyte
+   * has ranges by sex; `null` otherwise.
+   */
+  rangeSex: string | null;
 }
 
 /** DOC-124, ORD-190. A standing report of the order: who, when, what kind. */
@@ -454,11 +476,13 @@ export interface OrderResultsReport {
   recordedAt: Date;
   /** ORD-190. Surnames first; `null` on an old report nobody is known for. */
   recordedBy: string | null;
-  /** ORD-119. More values may come. */
-  partial: boolean;
   conclusion: string | null;
-  /** ORD-050. The report it corrects, by its issue date. */
-  corrects: { issuedAt: Date | null } | null;
+  /**
+   * ORD-050, ORD-119. The version it replaced, by its issue date: a
+   * correction, or the completion of a partial with nothing it said changed
+   * (`completes`), which is not a correction (ORD-151).
+   */
+  replaces: { issuedAt: Date | null; completes: boolean } | null;
 }
 
 /**
@@ -473,6 +497,11 @@ export interface OrderResultsPrintData {
   requestedAt: Date;
   category: string;
   priority: string;
+  /**
+   * D-348 §3. The instant it was composed: «Resultados vigentes al …». A
+   * correction afterwards makes this paper an old one, and it says when.
+   */
+  generatedAt: Date;
   /** ORD-161. The chart the order names, with the attention's age. */
   patient: PatientIdentity;
   /** ORD-158. The sex the order froze. */
@@ -486,6 +515,8 @@ export interface OrderResultsPrintData {
     display: string;
     /** ORD-126. Its section of form 010, as the catalogue holds it today. */
     section: string | null;
+    /** ORD-039. Every determination it promises is in. */
+    complete: boolean;
     values: readonly OrderResultValue[];
   }[];
   /** ORD-040. Values of a standing report that answer no ordered exam. */

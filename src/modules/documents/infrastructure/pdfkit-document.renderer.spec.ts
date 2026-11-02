@@ -1443,3 +1443,72 @@ describe('DOC-101 DOC-071 los trozos de un recuadro firmado', () => {
     expect(pages[1]?.some((item) => item.text.includes('Indicaciones al paciente (continuación)'))).toBe(true); // prettier-ignore
   });
 });
+
+describe('DOC-126 los resultados de una orden en dos hojas', () => {
+  it('DOC-126 cada hoja dice de qué paciente es: la segunda, separada de la primera, no queda sin dueño (ISO 15189 §7.4.1.6)', async () => {
+    const issuedAt = new Date();
+    const sample = sampleSubject('ORDER_RESULTS', issuedAt);
+    if (sample.kind !== 'ORDER_RESULTS') throw new Error('muestra');
+    const first = sample.data.exams[0]!;
+    const many = {
+      ...sample,
+      data: {
+        ...sample.data,
+        exams: [
+          {
+            ...first,
+            values: Array.from({ length: 40 }, (_, index) => ({
+              ...first.values[0]!,
+              analyte: `Determinación ${index + 1}`,
+            })),
+          },
+        ],
+      },
+    };
+    const composed = composeLayout(
+      many,
+      {
+        siteName: 'Sede Centro',
+        siteLine: null,
+        verificationBaseUrl: 'https://clinica.example/verificar',
+        establishment: {
+          name: 'Centro de Especialidades Bahía',
+          ruc: '0993123456001',
+          addressLine: 'Av. 9 de Octubre 123',
+          phone: '04-2345678',
+          logo: null,
+          keepsAccounting: true,
+          specialTaxpayerResolution: null,
+          withholdingAgentResolution: null,
+          rimpeRegime: 'NONE',
+          tradeName: null,
+          email: null,
+          operatingPermit: null,
+          headOfficeAddress: null,
+        },
+      },
+      {
+        id: 'template-1',
+        kind: 'ENCOUNTER_SUMMARY',
+        version: 1,
+        accentColour: '#1f6f8b',
+        footerText: null,
+        headerFields: [],
+        showEstablishmentRuc: false,
+        showEstablishmentAddress: false,
+        showEstablishmentPhone: false,
+        publishedAt: issuedAt,
+      },
+    );
+
+    const pdf = await renderer.render(composed, images, metadata);
+    const proxy = await getDocumentProxy(new Uint8Array(pdf));
+    const pages = (await extractText(proxy, { mergePages: false })).text;
+
+    expect(pages.length).toBeGreaterThanOrEqual(2);
+    const who = `Paciente: ${sample.data.patient.fullName} · Historia clínica ${sample.data.patient.mrn}`; // prettier-ignore
+    for (const page of pages) {
+      expect(page.replace(/\s+/g, ' ')).toContain(who);
+    }
+  });
+});
