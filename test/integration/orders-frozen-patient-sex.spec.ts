@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
@@ -16,7 +16,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { revisionNow } from './setup/read-revision';
-import { createPatient, createUser } from './setup/fixtures';
+import { createAccount, createPatient, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
@@ -33,9 +33,16 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
  * refusal has its positive control beside it: the chart DID change.
  */
 const db = useDatabase();
+/** ORD-190. A real account: the report records it. */
+const TRANSCRIBER_ID = '00000000-0000-4000-8000-0000000000a1';
+
+// ORD-190. The requester's account exists: a report records who transcribed it.
+beforeEach(async () => {
+  await createAccount(db(), TRANSCRIBER_ID);
+});
 
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
-const requester: Requester = { userId: 'user-1', sites: 'all' };
+const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
 const noopLogger = {
   setContext: () => undefined,
   info: () => undefined,

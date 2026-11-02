@@ -1063,7 +1063,8 @@ cuando la gráfica exista.
 - **ORD-190** — CUANDO se registra un informe contra una orden, también al
   corregirlo o completarlo (ORD-050, ORD-151), el sistema DEBERÁ guardar en
   él **la cuenta de la sesión que lo registró**, nunca un campo de la
-  petición; y la base **NO DEBERÁ** admitir que cambie después. Los informes
+  petición; y la base **NO DEBERÁ** admitir que cambie después, ni un informe
+  nuevo sin ella. Los informes
   registrados antes de esta regla DEBERÁN tomarla de su fila `CREATE` de la
   bitácora (`access_audit`, `diagnostic_report`), y SI no la tienen, quedar sin
   ella.
@@ -1072,8 +1073,10 @@ cuando la gráfica exista.
   > laboratorio y la transcripción no conoce.
   >
   > **Falta esquema:** `diagnostic_report.recorded_by_id` (`User`, nulable por
-  > los anteriores), con su relleno desde la bitácora en la misma migración y
-  > un disparador que lo congela.
+  > los anteriores), con su relleno desde la bitácora en la misma migración,
+  > un disparador que lo congela (`diagnostic_report_recorded_by_frozen`) y
+  > otro que lo exige al insertar (`diagnostic_report_recorded_by_required`;
+  > no un `CHECK`: hasta `NOT VALID` rechazaría anular un informe viejo).
 
 ---
 

@@ -126,6 +126,24 @@ export async function createUser(prisma: PrismaClient) {
 }
 
 /**
+ * ORD-190. The account a test's requester names, under the id the test fixed:
+ * a report records who transcribed it (`diagnostic_report.recorded_by_id`,
+ * a foreign key), so the session's account has to exist. The catalogue is
+ * truncated between tests, so it is made in each one's `beforeEach`.
+ */
+export async function createAccount(prisma: PrismaClient, id: string) {
+  return prisma.user.create({
+    data: {
+      id,
+      email: `cuenta-${id}@clinica.ec`,
+      passwordHash: 'not-a-real-hash',
+      firstName: 'Lucía',
+      lastName: 'Transcriptora',
+    },
+  });
+}
+
+/**
  * AS-422. A role holding `permission` (by default `assistant:voiceprint`),
  * granted to the person at every site. The catalogue is truncated between
  * tests, so the permission row is made here too.
