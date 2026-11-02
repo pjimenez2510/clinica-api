@@ -174,25 +174,33 @@ export class ServiceOrderListDto extends createZodDto(serviceOrderListSchema) {}
  * needs the orders of THAT chart. It resolves to a chart first and refuses
  * when none holds it — it never creates one (ORD-080).
  */
-export const pendingOrdersQuerySchema = z.object({
-  category: CATEGORY.optional(),
-  examCode: z
-    .string()
-    .trim()
-    .max(32, 'El código del examen es demasiado largo')
-    .optional(),
-  cedula: z
-    .string()
-    .trim()
-    .regex(/^\d{10}$/, 'La cédula tiene diez dígitos')
-    .optional(),
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(200, 'No se pueden listar más de 200 pendientes de una vez')
-    .default(100),
-});
+export const pendingOrdersQuerySchema = z
+  .object({
+    category: CATEGORY.optional(),
+    examCode: z
+      .string()
+      .trim()
+      .max(32, 'El código del examen es demasiado largo')
+      .optional(),
+    cedula: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, 'La cédula tiene diez dígitos')
+      .optional(),
+    /** ORD-189. The chart picked in the patient search. */
+    patientId: z.uuid('La historia clínica no es válida').optional(),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(200, 'No se pueden listar más de 200 pendientes de una vez')
+      .default(100),
+  })
+  // ORD-189. Two ways of naming the same chart are not combined.
+  .refine((query) => !(query.cedula && query.patientId), {
+    path: ['patientId'],
+    message: 'Busque por la cédula o por el paciente, no por los dos',
+  });
 /** Query of GET /orders/pending. */
 export class PendingOrdersQueryDto extends createZodDto(
   pendingOrdersQuerySchema,

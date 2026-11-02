@@ -168,6 +168,14 @@ class FakeOrders implements ServiceOrderRepository {
   chartByCedula(cedula: string): Promise<string | undefined> {
     return Promise.resolve(this.charts.get(cedula));
   }
+  /** ORD-189. A live chart answers itself; an absorbed one, its survivor. */
+  survivors = new Map<string, string>([
+    ['chart-1', 'chart-1'],
+    ['absorbed-1', 'chart-1'],
+  ]);
+  liveChartOf(patientId: string): Promise<string | undefined> {
+    return Promise.resolve(this.survivors.get(patientId));
+  }
 
   staleDrafts(): Promise<never[]> {
     return Promise.resolve([]);
@@ -212,6 +220,7 @@ describe('la emisión y el seguimiento de una orden', () => {
   let archived: AnnulledDocument[];
   /** DOC-109. What the port answers about the PDF; `true` unless a test moves it. */
   let archiveAnswer: boolean | null;
+  let audited: string[];
 
   beforeEach(() => {
     orders = new FakeOrders();
@@ -230,11 +239,17 @@ describe('la emisión y el seguimiento de una orden', () => {
         return Promise.resolve(archiveAnswer);
       },
     };
+    audited = [];
     service = new ServiceOrderService(
       orders,
       catalogue,
       logger,
-      { record: () => Promise.resolve() },
+      {
+        record: (entry: { resourceId: string }) => {
+          audited.push(entry.resourceId);
+          return Promise.resolve();
+        },
+      },
       documents,
     );
   });
@@ -429,6 +444,40 @@ describe('la emisión y el seguimiento de una orden', () => {
     expect(Object.getOwnPropertyNames(FakeOrders.prototype)).not.toContain(
       'createChart',
     );
+  });
+
+  it('ORD-189 la ficha elegida en el buscador trae sus órdenes con nombre y deja UNA fila de bitácora', async () => {
+    await service.pending({ patientId: 'chart-1', limit: 50 }, requester, new Date()); // prettier-ignore
+
+    expect(orders.pendingQueries[0]).toMatchObject({
+      chartId: 'chart-1',
+      includePatientName: true,
+    });
+    expect(audited).toEqual(['chart-1']);
+  });
+
+  it('ORD-189 una ficha absorbida por una fusión se resuelve a la superviviente', async () => {
+    await service.pending({ patientId: 'absorbed-1', limit: 50 }, requester, new Date()); // prettier-ignore
+
+    expect(orders.pendingQueries[0]?.chartId).toBe('chart-1');
+    // La bitácora nombra la ficha que se leyó: la superviviente.
+    expect(audited).toEqual(['chart-1']);
+  });
+
+  it('ORD-189 una ficha que no existe responde ORDER_PATIENT_NOT_FOUND, sin listar ni auditar', async () => {
+    await expect(
+      service.pending({ patientId: 'nadie', limit: 50 }, requester, new Date()),
+    ).rejects.toMatchObject({ code: 'ORDER_PATIENT_NOT_FOUND' });
+
+    expect(orders.pendingQueries).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it('ORD-189 ORD-024 la cola sin ficha ni cédula no lleva nombre ni deja bitácora', async () => {
+    await service.pending({ limit: 50 }, requester, new Date());
+
+    expect(orders.pendingQueries[0]?.includePatientName).toBe(false);
+    expect(audited).toEqual([]);
   });
 
   it('ORD-021 envejece todo el listado contra UN solo instante', async () => {

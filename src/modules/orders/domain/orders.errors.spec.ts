@@ -29,6 +29,7 @@ import {
   OrderItemHasResultsError,
   OrderItemNotPendingError,
   OrderNotFoundError,
+  OrderPatientNotFoundError,
   ReportAlreadyCorrectedError,
   ResultAlreadyReportedError,
   CriticalNoticeCallerIncompleteError,
@@ -81,6 +82,7 @@ const EVERY_ERROR: readonly DomainError[] = [
   new ResultValueNotAllowedError('EMO-NITRITOS', ['Negativo', 'Positivo']),
   new ResultFlagIsDerivedError(),
   new ResultChartUnmatchedError(),
+  new OrderPatientNotFoundError(),
   new ResultNotFoundError(),
   new ResultAlreadyMatchedError(),
   new OrderItemNotMatchableError(),
@@ -337,5 +339,13 @@ describe('el contrato de errores de las órdenes', () => {
     expect(error).toBeInstanceOf(NotFoundError);
     expect(error.userTitle).toContain('Busque a la persona en Pacientes');
     expect(error.userTitle).toContain('antes de registrarla');
+  });
+
+  it('ORD-189 una ficha elegida que no existe es 404 y manda a buscar de nuevo, sin ofrecer registrarla', () => {
+    const error = new OrderPatientNotFoundError();
+    expect(error).toBeInstanceOf(NotFoundError);
+    expect(error.code).toBe('ORDER_PATIENT_NOT_FOUND');
+    expect(error.userTitle).toContain('Búsquela de nuevo');
+    expect(error.userTitle).not.toContain('registr');
   });
 });

@@ -552,6 +552,91 @@ describe('la orden de exámenes contra PostgreSQL', () => {
     expect(trail.map((row) => row.resourceId)).toEqual([mother.patient.id]);
   });
 
+  it('ORD-189 la ficha elegida trae sus órdenes y las de su absorbida, sólo de las sedes de quien mira, con nombre y una fila de bitácora', async () => {
+    const prisma = db();
+    const chosen = await aScene(prisma);
+    await prisma.patient.update({
+      where: { id: chosen.patient.id },
+      data: { givenName: 'María', familyName: 'Loor', secondFamilyName: 'Pilco' }, // prettier-ignore
+    });
+    const encounterOf = (patientId: string, siteId: string) =>
+      prisma.encounter.create({
+        data: {
+          siteId,
+          practitionerId: chosen.practitioner.id,
+          patientId,
+          startedAt: new Date(),
+          careModality: 'MORBIDITY',
+          visitSequence: 'FIRST_TIME',
+        },
+      });
+    const place = (encounterId: string) =>
+      placeIssued(ordersOf(prisma), {
+        encounterId,
+        category: 'LABORATORY',
+        priority: 'ROUTINE',
+        lines: [{ serviceId: chosen.bh.id }],
+        sites: 'all',
+      });
+    const site = chosen.site.id;
+    const otherSite = (await createSite(prisma)).id;
+    // La suya en la sede de quien mira, la suya en OTRA sede, la de la ficha
+    // que una fusión le absorbió, y la de otra paciente.
+    const own = await place(chosen.encounter.id);
+    const elsewhere = await place((await encounterOf(chosen.patient.id, otherSite)).id); // prettier-ignore
+    const absorbed = await createPatient(prisma);
+    const absorbedOrder = await place((await encounterOf(absorbed.id, site)).id); // prettier-ignore
+    await prisma.patient.update({
+      where: { id: absorbed.id },
+      data: { mergedIntoId: chosen.patient.id, mergedAt: new Date() },
+    });
+    const other = await createPatient(prisma);
+    const others = await place((await encounterOf(other.id, site)).id);
+
+    const logger = {
+      setContext: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    };
+    const service = new ServiceOrderService(
+      ordersOf(prisma),
+      catalogueOf(prisma),
+      logger as never,
+      new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never), // prettier-ignore
+      { archiveAnnulled: () => Promise.resolve(null) },
+    );
+    const reader = await createUser(prisma);
+    const scoped = { userId: reader.id, sites: [site] };
+    const now = new Date();
+
+    // Control positivo: sin filtro, quien mira ve las tres de su sede, y no la
+    // de la otra, que sí existe.
+    const unfiltered = await service.pending({ limit: 50 }, scoped, now);
+    expect(unfiltered.map((entry) => entry.orderId).sort()).toEqual([own.id, absorbedOrder.id, others.id].sort()); // prettier-ignore
+
+    const chosenRows = await service.pending({ patientId: chosen.patient.id, limit: 50 }, scoped, now); // prettier-ignore
+    expect(chosenRows.map((entry) => entry.orderId).sort()).toEqual([own.id, absorbedOrder.id].sort()); // prettier-ignore
+    expect(chosenRows.find((entry) => entry.orderId === own.id)?.patientName).toBe('María Loor Pilco'); // prettier-ignore
+
+    // Elegir la ficha absorbida lleva a la superviviente: la misma cola.
+    const viaAbsorbed = await service.pending({ patientId: absorbed.id, limit: 50 }, scoped, now); // prettier-ignore
+    expect(viaAbsorbed.map((entry) => entry.orderId).sort()).toEqual([own.id, absorbedOrder.id].sort()); // prettier-ignore
+
+    // Con todas las sedes, la de la otra sede también es suya.
+    const everywhere = await service.pending({ patientId: chosen.patient.id, limit: 50 }, { userId: reader.id, sites: 'all' }, now); // prettier-ignore
+    expect(everywhere.map((entry) => entry.orderId)).toContain(elsewhere.id);
+
+    // Una fila de bitácora por búsqueda, sobre la superviviente; la cola sin
+    // filtro no deja ninguna.
+    const trail = await prisma.accessAudit.findMany({ where: { resourceType: 'patient' } }); // prettier-ignore
+    expect(trail.map((row) => row.resourceId)).toEqual([chosen.patient.id, chosen.patient.id, chosen.patient.id]); // prettier-ignore
+
+    await expect(
+      service.pending({ patientId: crypto.randomUUID(), limit: 50 }, scoped, now), // prettier-ignore
+    ).rejects.toMatchObject({ code: 'ORDER_PATIENT_NOT_FOUND' });
+  });
+
   it('ORD-081 encuentra la ficha por su cédula, y ninguna por una que nadie lleva', async () => {
     const prisma = db();
     const scene = await aScene(prisma);

@@ -489,6 +489,22 @@ export class ResultChartUnmatchedError extends NotFoundError {
 }
 
 /**
+ * ORD-189. The chart picked in the patient search does not exist. Its own
+ * code and not `PATIENT_NOT_FOUND`, which belongs to `patients`: a code is
+ * declared by one class, and no module imports another. Like ORD-080, it never
+ * offers to register the person.
+ */
+export class OrderPatientNotFoundError extends NotFoundError {
+  readonly code = 'ORDER_PATIENT_NOT_FOUND';
+  override readonly userTitle =
+    'Esa historia clínica ya no está en el fichero. Búsquela de nuevo por su nombre, su documento o su número de historia';
+
+  constructor() {
+    super('No patient chart with that id');
+  }
+}
+
+/**
  * ORD-120. The notice named is not one of THIS value's — it does not exist,
  * or it belongs to another result.
  *

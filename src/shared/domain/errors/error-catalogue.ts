@@ -1357,6 +1357,10 @@ export const DOMAIN_ERROR_CODES = [
   'RESULT_ALREADY_REPORTED',
   'RESULT_ANALYTE_UNKNOWN',
   'RESULT_CHART_UNMATCHED',
+  //   * `ORDER_PATIENT_NOT_FOUND` (404) — ORD-189. La ficha elegida en el
+  //     buscador no existe. Propio y no `PATIENT_NOT_FOUND`, que es de
+  //     `patients`; tampoco ofrece registrarla (ORD-080).
+  'ORDER_PATIENT_NOT_FOUND',
   'RESULT_FLAG_IS_DERIVED',
   'RESULT_VALUE_NOT_ALLOWED',
   'RESULT_VALUE_TYPE_MISMATCH',

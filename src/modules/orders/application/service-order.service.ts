@@ -30,6 +30,7 @@ import {
   OrderDraftOfAnotherPractitionerError,
   OrderNotFoundError,
   OrderOfAnotherPractitionerError,
+  OrderPatientNotFoundError,
   ResultChartUnmatchedError,
 } from '../domain/orders.errors';
 import type {
@@ -74,6 +75,8 @@ export interface PendingOrdersRequest {
   examCode?: string;
   /** ORD-081. The cedula the paper report carries. Resolved to a chart first. */
   cedula?: string;
+  /** ORD-189. The chart picked in the patient search. Never with `cedula`. */
+  patientId?: string;
   limit: number;
 }
 
@@ -418,6 +421,15 @@ export class ServiceOrderService {
     if (request.cedula !== undefined) {
       chartId = await this.orders.chartByCedula(request.cedula);
       if (chartId === undefined) throw new ResultChartUnmatchedError();
+    }
+    /**
+     * ORD-189. The chart picked in the patient search: the same as typing its
+     * cedula, so the same name and the same ONE audit row. An absorbed chart
+     * reads as its survivor, whose scope already holds the absorbed orders.
+     */
+    if (request.patientId !== undefined) {
+      chartId = await this.orders.liveChartOf(request.patientId);
+      if (chartId === undefined) throw new OrderPatientNotFoundError();
     }
 
     /**

@@ -328,6 +328,13 @@ export interface ServiceOrderRepository {
   chartByCedula(cedula: string): Promise<string | undefined>;
 
   /**
+   * ORD-189. The chart the patient search picked, as the chart its orders are
+   * read through: itself when live, its survivor when a merge absorbed it, or
+   * `undefined` when it does not exist. Reads only, like `chartByCedula`.
+   */
+  liveChartOf(patientId: string): Promise<string | undefined>;
+
+  /**
    * ORD-115. The caller's drafts left behind: still `DRAFT`, signed by them,
    * in attentions that are neither open nor on hold — or saved more than
    * `STALE_DRAFT_AFTER_MS` before `now` in one that still is (D-130.3) —

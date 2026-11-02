@@ -107,6 +107,7 @@ export class ServiceOrderController {
         category: query.category,
         examCode: query.examCode,
         cedula: query.cedula,
+        patientId: query.patientId,
         limit: query.limit,
       },
       this.requester(req, 'record:read'),

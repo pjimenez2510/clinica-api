@@ -783,6 +783,15 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
     });
     return row?.patientId;
   }
+
+  async liveChartOf(patientId: string): Promise<string | undefined> {
+    const row = await this.prisma.patient.findUnique({
+      where: { id: patientId },
+      select: { id: true, mergedIntoId: true },
+    });
+    // ONE LEVEL: `trg_patient_merge_not_chained` forbids A→B→C (PA-046).
+    return row ? (row.mergedIntoId ?? row.id) : undefined;
+  }
 }
 
 /**
