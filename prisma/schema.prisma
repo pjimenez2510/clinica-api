@@ -6761,6 +6761,12 @@ model ListeningFinalPass {
   heardUntilMs     Int       @map("heard_until_ms")
   /// AS-586, AS-587. A code; null while nothing was missing.
   missingReason    String?   @map("missing_reason") @db.VarChar(32)
+  /// AS-593. Whether the last answer had the voices; null until one says.
+  voicesAvailable  Boolean?  @map("voices_available")
+  /// AS-592. Where `other-N` were named again: no turn crosses one.
+  voiceCuts        Int[]     @default([]) @map("voice_cuts")
+  /// AS-587, AS-596. What could not be heard again, as pairs [from, to).
+  unheardMs        Int[]     @default([]) @map("unheard_ms")
   /// The application's clock, never `now()`.
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 
@@ -6772,20 +6778,23 @@ model ListeningFinalPass {
 /// listening, in order. Never rewritten (`transcript_word_is_kept_as_heard`);
 /// purged with the lines (AS-057, AS-588).
 model TranscriptWord {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  encounterId String    @map("encounter_id") @db.Uuid
-  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
-  scope       String    @db.VarChar(16)
-  seq         Int
-  startMs     Int       @map("start_ms")
-  endMs       Int       @map("end_ms")
-  text        String
-  /// ADR-014 E4b. Null until then.
-  speaker     String?   @db.VarChar(16)
-  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId   String    @map("encounter_id") @db.Uuid
+  encounter     Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  scope         String    @db.VarChar(16)
+  seq           Int
+  startMs       Int       @map("start_ms")
+  endMs         Int       @map("end_ms")
+  text          String
+  /// AS-589. `professional`, `other-1` to `other-4` or `unsure`; null: nobody.
+  speaker       String?   @db.VarChar(16)
+  /// AS-590, AS-594. `MODEL` (layer C) or `PROFESSIONAL` (by hand, AS-317).
+  speakerSource String?   @map("speaker_source") @db.VarChar(16)
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([encounterId, scope, seq], map: "transcript_word_once")
   @@index([createdAt])
+  @@index([encounterId, scope, startMs], map: "transcript_word_by_time_idx")
   @@map("transcript_word")
 }
 

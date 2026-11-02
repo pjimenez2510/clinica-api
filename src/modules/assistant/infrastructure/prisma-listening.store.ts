@@ -26,7 +26,7 @@ import { transcriptPurgeCutoffs } from '../domain/transcript-retention';
  * of its own scope, so the consultation's readers never see the preparation.
  */
 /** AS-424. The consultation note of the attention, signed. */
-const SIGNED_002 = { formCode: '002', signedAt: { not: null } } as const;
+export const SIGNED_002 = { formCode: '002', signedAt: { not: null } } as const;
 
 export class PrismaListeningStore implements ListeningStore {
   constructor(

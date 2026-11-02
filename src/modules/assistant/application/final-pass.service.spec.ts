@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import type { TimedWord } from '../domain/final-pass';
+import type { LiveEventBus } from '../../../shared/events/live-event-bus';
+import type { VoicedWord } from '../domain/final-pass';
 import { BYTES_PER_MS, type AudioFrame } from '../domain/listening';
 
 import type {
@@ -13,20 +14,30 @@ import type {
   FinalPassStep,
   FinalPassStore,
   FinalPassSubject,
+  FinalPassAnswer,
+  FinalPassVoices,
   ListeningRef,
 } from './final-pass.port';
-import { FinalPassService } from './final-pass.service';
+import { FinalPassService, type FinalPassExtras } from './final-pass.service';
 
 const ENCOUNTER = 'e1';
 const REF: ListeningRef = { encounterId: ENCOUNTER, scope: 'CONSULTATION' };
 const DOCTOR = 'u1';
+const SITE = 's1';
 
 /** The progress and the words, as the database keeps them (AS-584). */
 class FakeStore implements FinalPassStore {
   progresses = new Map<string, FinalPassProgress>();
-  words: TimedWord[] = [];
+  kept: VoicedWord[] = [];
+  changes: unknown[] = [];
+  steps: FinalPassStep[] = [];
+  starterOf: string | null = DOCTOR;
   ended: unknown[] = [];
-  subjectOf: FinalPassSubject | null = { patientId: 'p1', admitsContent: true };
+  subjectOf: FinalPassSubject | null = {
+    patientId: 'p1',
+    siteId: SITE,
+    admitsContent: true,
+  };
   owedRows: (ListeningRef & { untilMs: number; done: boolean })[] = [];
   /** Moves the progress behind the service's back, as another process would. */
   beforeConfirm: (() => void) | null = null;
@@ -68,8 +79,10 @@ class FakeStore implements FinalPassStore {
   confirm(
     ref: ListeningRef,
     expected: Pick<FinalPassProgress, 'confirmedUntilMs' | 'resumeFromMs'>,
-    words: readonly TimedWord[],
+    words: readonly VoicedWord[],
     step: FinalPassStep,
+    _at?: Date,
+    voices?: FinalPassVoices,
   ) {
     this.beforeConfirm?.();
     const now = this.progresses.get(this.key(ref));
@@ -81,7 +94,17 @@ class FakeStore implements FinalPassStore {
     ) {
       return Promise.resolve(false);
     }
-    this.words.push(...words);
+    this.kept.push(...words);
+    this.steps.push(step);
+    if (voices) this.changes.push(voices);
+    for (const change of voices?.changes ?? []) {
+      if (change.startMs < (voices?.heard?.fromMs ?? 0)) continue;
+      this.kept = this.kept.map((w) =>
+        w.startMs === change.startMs && w.endMs === change.endMs
+          ? { ...w, voice: change.voice }
+          : w,
+      );
+    }
     this.progresses.set(this.key(ref), {
       ...now,
       confirmedUntilMs: step.confirmedUntilMs,
@@ -120,7 +143,29 @@ class FakeStore implements FinalPassStore {
   }
 
   lastWords(_: ListeningRef, count: number) {
-    return Promise.resolve(this.words.slice(-count));
+    return Promise.resolve(this.kept.slice(-count));
+  }
+
+  starter() {
+    return Promise.resolve(this.starterOf);
+  }
+
+  words() {
+    return Promise.resolve(
+      this.kept.map((w, seq) => ({ ...w, seq, source: w.voice === null ? null : ('MODEL' as const) })), // prettier-ignore
+    );
+  }
+
+  labelSpan() {
+    return Promise.resolve();
+  }
+
+  async snapshot(ref: ListeningRef) {
+    return { progress: await this.progress(ref), words: await this.words() };
+  }
+
+  labelTurn() {
+    return Promise.resolve('not-a-turn' as const);
   }
 
   owed() {
@@ -188,6 +233,7 @@ function clinicaAi(
       asks.push(ask);
       return Promise.resolve(confirming(ask, silentUntil));
     }),
+    forget: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -201,7 +247,7 @@ function confirming(ask: FinalPassAsk, silentUntil = 0): FinalPassOutcome {
   }
   const end = ask.audioStartMs + ask.audio.length / BYTES_PER_MS;
   const upTo = ask.final ? end : Math.max(ask.confirmedUntilMs, end - 1_500);
-  const words: TimedWord[] = [];
+  const words: VoicedWord[] = [];
   for (
     let s = Math.max(
       silentUntil,
@@ -210,7 +256,7 @@ function confirming(ask: FinalPassAsk, silentUntil = 0): FinalPassOutcome {
     s + 500 < upTo;
     s += 1_000
   ) {
-    words.push({ text: `w${s}`, startMs: s, endMs: s + 500 });
+    words.push({ text: `w${s}`, startMs: s, endMs: s + 500, voice: null });
   }
   // A stretch with nothing said still moves what is confirmed (CAI-037).
   const confirmed = words.at(-1)?.endMs ?? upTo;
@@ -220,6 +266,8 @@ function confirming(ask: FinalPassAsk, silentUntil = 0): FinalPassOutcome {
       words,
       confirmedUntilMs: confirmed,
       resumeFromMs: Math.max(ask.audioStartMs, confirmed - 3_000),
+      voiceChanges: [],
+      voices: null,
     },
   };
 }
@@ -237,6 +285,7 @@ function service(
     audio: FakeAudio;
     recognizer: FinalPassRecognizer;
     authorization: RecordingAuthorization;
+    extras: FinalPassExtras;
   }> = {},
 ) {
   const store = over.store ?? new FakeStore();
@@ -248,6 +297,7 @@ function service(
     audio,
     () => new Date(),
     over.authorization ?? authorized(),
+    over.extras,
   );
   return { finalPass, store, audio, recognizer, listening: finalPass.of('CONSULTATION') }; // prettier-ignore
 }
@@ -256,6 +306,7 @@ function service(
 function held(answersAbort = true) {
   const waiting: { ask: FinalPassAsk; signal: AbortSignal; answer: (o: FinalPassOutcome) => void }[] = []; // prettier-ignore
   const recognizer: FinalPassRecognizer = {
+    forget: () => Promise.resolve(),
     hear: (ask, signal) =>
       new Promise((answer) => {
         waiting.push({ ask, signal, answer });
@@ -288,7 +339,7 @@ describe('AS-582 the final pass is asked while listening', () => {
       final: false,
     });
     expect(asks[0]!.audio.length).toBe(5_000 * BYTES_PER_MS);
-    expect(store.words.map((w) => w.text)).toEqual(['w0', 'w1000', 'w2000']);
+    expect(store.kept.map((w) => w.text)).toEqual(['w0', 'w1000', 'w2000']);
     expect(await store.progress(REF)).toMatchObject({
       phase: 'OPEN',
       confirmedUntilMs: 2_500,
@@ -380,7 +431,7 @@ describe('AS-583 the closing pass at «Detener»', () => {
     const last = (recognizer as ReturnType<typeof clinicaAi>).asks.at(-1)!;
     expect(last).toMatchObject({ final: true, confirmedUntilMs: 2_500 });
     expect(last.audioStartMs + last.audio.length / BYTES_PER_MS).toBe(7_000);
-    expect(store.words.map((w) => w.text)).toEqual([
+    expect(store.kept.map((w) => w.text)).toEqual([
       'w0',
       'w1000',
       'w2000',
@@ -423,6 +474,7 @@ describe('AS-586 when clinica-ai does not hear it', () => {
     let down = true;
     const asks: FinalPassAsk[] = [];
     const recognizer: FinalPassRecognizer = {
+      forget: () => Promise.resolve(),
       hear: (ask) => {
         asks.push(ask);
         return Promise.resolve(
@@ -451,6 +503,7 @@ describe('AS-586 when clinica-ai does not hear it', () => {
 
   it('AS-586 refused: what was asked is given up as `final-pass-refused`, and at the close the audio goes', async () => {
     const recognizer: FinalPassRecognizer = {
+      forget: () => Promise.resolve(),
       hear: () => Promise.resolve({ kind: 'refused' }),
     };
     const { finalPass, listening, store, audio } = service({ recognizer });
@@ -465,17 +518,24 @@ describe('AS-586 when clinica-ai does not hear it', () => {
 
     listening.close(ENCOUNTER, 10_000, DOCTOR);
     await settle(finalPass);
-    expect(store.words).toEqual([]);
+    expect(store.kept).toEqual([]);
     expect((await store.progress(REF))?.phase).toBe('DONE');
     expect(audio.log).toEqual(['erase-final 10000 u1']);
   });
 
   it('AS-586 an answer out of step with what was asked is a refusal', async () => {
     const recognizer: FinalPassRecognizer = {
+      forget: () => Promise.resolve(),
       hear: () =>
         Promise.resolve({
           kind: 'heard',
-          answer: { words: [], confirmedUntilMs: 99_000, resumeFromMs: 0 },
+          answer: {
+            words: [],
+            confirmedUntilMs: 99_000,
+            resumeFromMs: 0,
+            voiceChanges: [],
+            voices: null,
+          },
         }),
     };
     const { finalPass, listening, store } = service({ recognizer });
@@ -507,8 +567,8 @@ describe('AS-587 what cannot be heard again', () => {
       confirmedUntilMs: 20_000,
       final: false,
     });
-    expect(store.words.map((w) => w.text)).toContain('w9000');
-    expect(store.words.some((w) => w.startMs >= 10_000 && w.startMs < 20_000)).toBe(false); // prettier-ignore
+    expect(store.kept.map((w) => w.text)).toContain('w9000');
+    expect(store.kept.some((w) => w.startMs >= 10_000 && w.startMs < 20_000)).toBe(false); // prettier-ignore
     expect((await store.progress(REF))?.missing).toBe('audio-missing');
   });
 
@@ -529,9 +589,9 @@ describe('AS-587 what cannot be heard again', () => {
   });
 
   it.each([
-    ['the attention no longer admits content', { patientId: 'p1', admitsContent: false }, true, 'attention-closed'], // prettier-ignore
+    ['the attention no longer admits content', { patientId: 'p1', siteId: SITE, admitsContent: false }, true, 'attention-closed'], // prettier-ignore
     ['the attention is gone', null, true, 'attention-closed'],
-    ['the authorization was revoked', { patientId: 'p1', admitsContent: true }, false, 'authorization-revoked'], // prettier-ignore
+    ['the authorization was revoked', { patientId: 'p1', siteId: SITE, admitsContent: true }, false, 'authorization-revoked'], // prettier-ignore
   ] as const)(
     'AS-587 %s: nothing is asked, it ends with its reason and the audio goes',
     async (_, subject, standing, reason) => {
@@ -570,7 +630,7 @@ describe('AS-587 what cannot be heard again', () => {
     await settle(finalPass);
 
     expect(waiting[0]!.signal.aborted).toBe(true);
-    expect(store.words).toEqual([]);
+    expect(store.kept).toEqual([]);
     expect(await store.progress(REF)).toMatchObject({
       phase: 'DONE',
       missing: 'authorization-revoked',
@@ -607,7 +667,7 @@ describe('AS-584 AS-585 AS-588 what is kept, and once', () => {
     listening.heard(ENCOUNTER, 5_000);
     await settle(finalPass);
 
-    expect(store.words).toEqual([]);
+    expect(store.kept).toEqual([]);
     expect((recognizer as ReturnType<typeof clinicaAi>).asks).toHaveLength(1);
   });
 
@@ -618,7 +678,7 @@ describe('AS-584 AS-585 AS-588 what is kept, and once', () => {
     await finalPass.retryOwed();
 
     expect((await store.progress(REF))?.phase).toBe('DONE');
-    expect(store.words.at(-1)?.text).toBe('w6000');
+    expect(store.kept.at(-1)?.text).toBe('w6000');
     expect(audio.log).toEqual(['erase-final 7000 null']);
   });
 
@@ -653,7 +713,7 @@ describe('after the review (AS-582, AS-584, AS-586, AS-587)', () => {
     await settle(finalPass);
 
     expect((await store.progress(REF))?.missing).toBeNull();
-    expect(store.words.map((w) => w.text)).toEqual(
+    expect(store.kept.map((w) => w.text)).toEqual(
       Array.from({ length: 15 }, (_, i) => `w${30_000 + i * 1_000}`),
     );
     // Before the first word, no request starts before what is confirmed.
@@ -665,7 +725,7 @@ describe('after the review (AS-582, AS-584, AS-586, AS-587)', () => {
   it('AS-582: without an overlap, the last words do not go back: a new first word is not taken for a repeat', async () => {
     const recognizer = clinicaAi();
     const { finalPass, store } = service({ recognizer });
-    store.words = [{ text: 'bien', startMs: 6_000, endMs: 6_500 }];
+    store.kept = [{ text: 'bien', startMs: 6_000, endMs: 6_500, voice: null }];
     store.progresses.set('CONSULTATION/e1', {
       ...REF,
       phase: 'DONE',
@@ -701,7 +761,7 @@ describe('after the review (AS-582, AS-584, AS-586, AS-587)', () => {
     waiting[0]!.answer(confirming(waiting[0]!.ask));
     await settle(finalPass);
 
-    expect(store.words).toEqual([]);
+    expect(store.kept).toEqual([]);
     expect(await store.progress(REF)).toMatchObject({ phase: 'DONE', missing: 'authorization-revoked' }); // prettier-ignore
     expect(audio.log).toEqual(['erase authorization-revoked']);
   });
@@ -709,13 +769,14 @@ describe('after the review (AS-582, AS-584, AS-586, AS-587)', () => {
   it('AS-586: a slice that is not the last and confirms nothing is asked again whole, never the same for ever', async () => {
     const asks: FinalPassAsk[] = [];
     const recognizer: FinalPassRecognizer = {
+      forget: () => Promise.resolve(),
       hear: (ask) => {
         asks.push(ask);
         // What was said fell in the held end: nothing confirmed unless final.
         return Promise.resolve(
           ask.final
             ? confirming(ask)
-            : { kind: 'heard', answer: { words: [], confirmedUntilMs: ask.confirmedUntilMs, resumeFromMs: ask.audioStartMs } }, // prettier-ignore
+            : { kind: 'heard', answer: { words: [], confirmedUntilMs: ask.confirmedUntilMs, resumeFromMs: ask.audioStartMs, voiceChanges: [], voices: null } }, // prettier-ignore
         );
       },
     };
@@ -789,7 +850,7 @@ describe('after the clinical review (AS-583, AS-586, AS-587, AS-588)', () => {
     await settle(finalPass);
 
     expect(recognizer.asks).toEqual([]);
-    expect(store.words).toEqual([]);
+    expect(store.kept).toEqual([]);
   });
 
   it('AS-582 AS-587: a chunk of the next run, heard while a turn of the ended one waits, is not dropped with it', async () => {
@@ -827,6 +888,7 @@ describe('after the clinical review (AS-583, AS-586, AS-587, AS-588)', () => {
 
   it('AS-586: words out of order or past the audio are out of contract, and nothing of the answer is kept', async () => {
     const recognizer: FinalPassRecognizer = {
+      forget: () => Promise.resolve(),
       hear: (ask) => {
         const heard = confirming(ask);
         if (heard.kind !== 'heard') return Promise.resolve(heard);
@@ -841,7 +903,7 @@ describe('after the clinical review (AS-583, AS-586, AS-587, AS-588)', () => {
     listening.heard(ENCOUNTER, 5_000);
     await settle(finalPass);
 
-    expect(store.words).toEqual([]);
+    expect(store.kept).toEqual([]);
     expect((await store.progress(REF))?.missing).toBe('final-pass-refused');
   });
 
@@ -856,5 +918,339 @@ describe('after the clinical review (AS-583, AS-586, AS-587, AS-588)', () => {
     store.progresses.set('CONSULTATION/e1', { ...REF, phase: 'CLOSING', confirmedUntilMs: 9_000, resumeFromMs: 6_000, heardUntilMs: 20_000, missing: null }); // prettier-ignore
     await listening.end(ENCOUNTER, { missing: 'listening-discarded', untilMs: 20_000, forgetFromMs: 15_000 }); // prettier-ignore
     expect((await store.progress(REF))?.missing).toBe('listening-discarded');
+  });
+});
+
+/** clinica-ai with layer C: the voice of each word, and its changes. */
+function withVoices(
+  answer: (ask: FinalPassAsk) => Partial<FinalPassAnswer>,
+): FinalPassRecognizer & { asks: FinalPassAsk[]; forgotten: string[] } {
+  const asks: FinalPassAsk[] = [];
+  const forgotten: string[] = [];
+  return {
+    asks,
+    forgotten,
+    hear: (ask) => {
+      asks.push(ask);
+      const heard = confirming(ask);
+      if (heard.kind !== 'heard') return Promise.resolve(heard);
+      return Promise.resolve({ kind: 'heard', answer: { ...heard.answer, ...answer(ask) } }); // prettier-ignore
+    },
+    forget: (sessionId) => {
+      forgotten.push(sessionId);
+      return Promise.resolve();
+    },
+  };
+}
+
+function events() {
+  const published: unknown[] = [];
+  return {
+    published,
+    bus: { publish: (event: unknown) => published.push(event) } as unknown as LiveEventBus, // prettier-ignore
+  };
+}
+
+describe('AS-589 to AS-591 who said each word', () => {
+  it('AS-589 asks with the session of the listening and the voiceprint of whoever opened it, read on every request', async () => {
+    const recognizer = withVoices(() => ({}));
+    let valid = true;
+    const forListening = vi.fn(
+      (userId: string) =>
+      Promise.resolve(valid && userId === DOCTOR ? { model: 'ecapa', vector: [0.5] } : null), // prettier-ignore
+    );
+    const { finalPass, listening } = service({
+      recognizer,
+      extras: { voiceprints: { forListening } },
+    });
+
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    valid = false; // D-277: withdrawn midway.
+    listening.heard(ENCOUNTER, 10_000);
+    await settle(finalPass);
+
+    expect(recognizer.asks.map((a) => a.voices)).toEqual([
+      { sessionId: `consultation-${ENCOUNTER}`, voiceprint: { model: 'ecapa', vector: [0.5] } }, // prettier-ignore
+      { sessionId: `consultation-${ENCOUNTER}`, voiceprint: null },
+    ]);
+  });
+
+  it('AS-589 a voiceprint that cannot be read does not stop the pass: it asks without it', async () => {
+    const recognizer = withVoices(() => ({}));
+    const { finalPass, listening, store } = service({
+      recognizer,
+      extras: { voiceprints: { forListening: () => Promise.reject(new Error('db')) } }, // prettier-ignore
+    });
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    expect(recognizer.asks[0]?.voices.voiceprint).toBeNull();
+    expect(store.kept.length).toBeGreaterThan(0);
+  });
+
+  it('AS-589 AS-590 keeps the voice of each word and hands the changes and the voices to the store', async () => {
+    const recognizer = withVoices((ask) => ({
+      words:
+        confirming(ask).kind === 'heard'
+          ? (confirming(ask) as { answer: FinalPassAnswer }).answer.words.map((w) => ({ ...w, voice: 'other-1' as const })) // prettier-ignore
+          : [],
+      voiceChanges: ask.confirmedUntilMs > 0 ? [{ startMs: 0, endMs: 500, voice: 'professional' }] : [], // prettier-ignore
+      voices: { available: true, fromMs: 0 },
+    }));
+    const { finalPass, listening, store } = service({ recognizer });
+
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    listening.heard(ENCOUNTER, 10_000);
+    await settle(finalPass);
+
+    expect(store.kept[0]).toMatchObject({ text: 'w0', voice: 'professional' });
+    expect(store.kept[1]).toMatchObject({ voice: 'other-1' });
+    expect(store.changes.at(-1)).toEqual({
+      changes: [{ startMs: 0, endMs: 500, voice: 'professional' }],
+      heard: { available: true, fromMs: 0 },
+    });
+  });
+
+  it.each([
+    ['revoked', 'authorization-revoked', true],
+    ['discarded', 'listening-discarded', true],
+    ['closed with the attention', 'attention-closed', true],
+    ['switched off at the site', 'assistant-off', true],
+    ['discarded with nothing owed', null, false],
+  ] as const)(
+    'AS-591 %s, the voices of the session are forgotten: %s',
+    async (_, missing, forgets) => {
+      const recognizer = withVoices(() => ({}));
+      const { listening } = service({ recognizer });
+      await listening.end(ENCOUNTER, { missing, untilMs: 5_000 });
+      expect(recognizer.forgotten).toEqual(forgets ? [`consultation-${ENCOUNTER}`] : []); // prettier-ignore
+    },
+  );
+
+  it('AS-591 found revoked before a request, the voices are forgotten too', async () => {
+    const recognizer = withVoices(() => ({}));
+    const { finalPass, listening } = service({ recognizer, authorization: authorized(false) }); // prettier-ignore
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    expect(recognizer.asks).toEqual([]);
+    expect(recognizer.forgotten).toEqual([`consultation-${ENCOUNTER}`]);
+  });
+});
+
+describe('AS-598 the site switch', () => {
+  it('AS-598 switched off at its site, nothing is asked, the progress ends with assistant-off and the audio goes', async () => {
+    const recognizer = withVoices(() => ({}));
+    const sites = { enabledSites: vi.fn(() => Promise.resolve(['other'])) };
+    const { finalPass, listening, store, audio } = service({ recognizer, extras: { sites } }); // prettier-ignore
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    expect(recognizer.asks).toEqual([]);
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE', missing: 'assistant-off' }); // prettier-ignore
+    expect(audio.log).toContain('erase assistant-off');
+
+    // Positive control: switched on at its site, it asks.
+    const on = withVoices(() => ({}));
+    const again = service({ recognizer: on, extras: { sites: { enabledSites: () => Promise.resolve([SITE]) } } }); // prettier-ignore
+    again.listening.heard(ENCOUNTER, 5_000);
+    await settle(again.finalPass);
+    expect(on.asks).toHaveLength(1);
+  });
+});
+
+describe('AS-595 what each saved progress tells', () => {
+  it('AS-595 with the channel open, every saved progress is told to it, and the site hears nothing', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening } = service({ extras: { events: bus } });
+    const told: unknown[] = [];
+    listening.observe?.((encounterId, notice) => {
+      told.push({ encounterId, ...notice });
+      return true;
+    });
+
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    listening.heard(ENCOUNTER, 10_000);
+    await settle(finalPass);
+
+    expect(told).toEqual([
+      { encounterId: ENCOUNTER, confirmedUntilMs: 2_500, state: 'pending' },
+      { encounterId: ENCOUNTER, confirmedUntilMs: 7_500, state: 'pending' },
+    ]);
+    expect(published).toEqual([]);
+  });
+
+  it('AS-595 with the channel closed, the site hears a change of state and the closing pass, never each chunk (EN-287)', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening } = service({ extras: { events: bus } });
+    listening.observe?.(() => false);
+
+    // Three chunks while nobody holds the channel: still pending, nothing.
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    listening.heard(ENCOUNTER, 10_000);
+    await settle(finalPass);
+    listening.heard(ENCOUNTER, 15_000);
+    await settle(finalPass);
+    expect(published).toEqual([]);
+
+    // The closing pass, in one request: told once, with the state it leaves.
+    listening.close(ENCOUNTER, 15_000, DOCTOR);
+    await settle(finalPass);
+    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+  });
+
+  it('AS-595 a closing pass of several requests, with the channel closed, is told to the site once', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening, recognizer } = service({ extras: { events: bus } }); // prettier-ignore
+    listening.observe?.(() => false);
+
+    // 400 s owed at the stop: three requests of up to 150 s (AS-582).
+    listening.close(ENCOUNTER, 400_000, DOCTOR);
+    await settle(finalPass);
+
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks.length).toBeGreaterThanOrEqual(3); // prettier-ignore
+    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+  });
+
+  it('AS-595 an end that changes nothing tells nobody', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening } = service({ extras: { events: bus } });
+    listening.close(ENCOUNTER, 5_000, DOCTOR);
+    await settle(finalPass);
+    published.length = 0;
+    await listening.end(ENCOUNTER, { missing: 'attention-closed', untilMs: 5_000 }); // prettier-ignore
+    expect(published).toEqual([]);
+  });
+
+  it('AS-595 a revocation is told once to the site', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening } = service({ extras: { events: bus } });
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    published.length = 0;
+    await listening.end(ENCOUNTER, { missing: 'authorization-revoked', untilMs: 5_000 }); // prettier-ignore
+    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+  });
+});
+
+describe('AS-597 a signature waits for the closing pass, with a cap', () => {
+  it('AS-597 nothing in course: settles at once', async () => {
+    const { finalPass } = service();
+    await expect(finalPass.settle(REF, 60_000)).resolves.toBeUndefined();
+  });
+
+  it('AS-597 waits for the closing pass in course, and is let go once it is kept', async () => {
+    const { recognizer, waiting } = held();
+    const { finalPass, listening, store } = service({ recognizer });
+    listening.close(ENCOUNTER, 5_000, DOCTOR);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+
+    let settled = false;
+    const wait = finalPass.settle(REF, 60_000).then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    waiting[0]!.answer(confirming(waiting[0]!.ask));
+    await wait;
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE' });
+  });
+
+  it('AS-597 clinica-ai that does not answer is waited for no longer than the cap', async () => {
+    vi.useFakeTimers();
+    try {
+      const { recognizer, waiting } = held();
+      const { finalPass, listening } = service({ recognizer });
+      listening.close(ENCOUNTER, 5_000, DOCTOR);
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+
+      let settled = false;
+      const wait = finalPass.settle(REF, 20_000).then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await wait;
+      expect(settled).toBe(true);
+      await finalPass.shutdown();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('AS-597 a closing pass owed with nothing in course', () => {
+  it('AS-597 left CLOSING by a restart, the signature asks it again now and waits for it', async () => {
+    const { finalPass, store, recognizer } = service();
+    await store.closing(REF, 5_000);
+
+    await finalPass.settle(REF, 60_000);
+
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks).toHaveLength(1);
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE', missing: null }); // prettier-ignore
+  });
+
+  it('AS-597 clinica-ai down: asked a few times within the cap, then the signature goes on', async () => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      const recognizer: FinalPassRecognizer = {
+        hear: () => {
+          asked += 1;
+          return Promise.resolve({ kind: 'unavailable' });
+        },
+        forget: () => Promise.resolve(),
+      };
+      const { finalPass, store } = service({ recognizer });
+      await store.closing(REF, 5_000);
+
+      const wait = finalPass.settle(REF, 20_000);
+      await vi.advanceTimersByTimeAsync(20_000);
+      await wait;
+
+      expect(asked).toBe(3);
+      expect(await store.progress(REF)).toMatchObject({ phase: 'CLOSING' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('AS-597 left OPEN with its listening stopped by a restart, it is asked as the retry would', async () => {
+    const { finalPass, store, recognizer } = service();
+    await store.heard(REF, 5_000);
+    store.owedRows = [{ ...REF, untilMs: 6_000, done: false }];
+
+    await finalPass.settle(REF, 60_000);
+
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks.at(-1)).toMatchObject({ final: true }); // prettier-ignore
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE', heardUntilMs: 6_000 }); // prettier-ignore
+  });
+
+  it('AS-597 still listening (paused), nothing is asked nor waited for', async () => {
+    const { finalPass, store, recognizer } = service();
+    await store.heard(REF, 5_000);
+    await finalPass.settle(REF, 60_000);
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks).toEqual([]);
+  });
+});
+
+describe('AS-587 AS-596 what the pass could not hear is kept as a stretch', () => {
+  it('AS-596 refused: the stretch it gave up', async () => {
+    const recognizer: FinalPassRecognizer = {
+      hear: () => Promise.resolve({ kind: 'refused' }),
+      forget: () => Promise.resolve(),
+    };
+    const { finalPass, listening, store } = service({ recognizer });
+    listening.close(ENCOUNTER, 5_000, DOCTOR);
+    await settle(finalPass);
+    expect(store.steps.map((s) => s.unheard)).toEqual([{ fromMs: 0, toMs: 5_000 }]); // prettier-ignore
+  });
+
+  it('AS-596 audio missing: the hole, and nothing for what was heard', async () => {
+    const audio = new FakeAudio();
+    audio.holes = [[1_000, 4_000]];
+    const { finalPass, listening, store } = service({ audio });
+    listening.close(ENCOUNTER, 6_000, DOCTOR);
+    await settle(finalPass);
+    expect(store.steps.flatMap((s) => (s.unheard ? [s.unheard] : []))).toEqual([{ fromMs: 1_000, toMs: 4_000 }]); // prettier-ignore
   });
 });

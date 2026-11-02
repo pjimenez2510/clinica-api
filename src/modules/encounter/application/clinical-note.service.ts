@@ -617,6 +617,13 @@ export class ClinicalNoteService {
       sites: requester.sites,
     });
     if (note?.status !== 'DRAFT') return;
+    // AS-597 (D-338 a). The discharge closes the attention to the closing
+    // pass of its listening (AS-587): what was said before signing is waited
+    // for, up to a cap — before asking what runs, so nothing that started
+    // meanwhile slips past. A form this does not know is refused right after.
+    if (dischargesTheEncounter(note.formCode, note.formVersion)) {
+      await this.assistant.awaitTranscript(request.encounterId);
+    }
     const activity = await this.assistant.activity(request.encounterId);
     if (activity.listening) throw new NoteSignWhileListeningError();
     if (activity.drafting) throw new NoteSignWhileDraftingError();
@@ -958,4 +965,13 @@ function classificationCorrection(
       request.careModality !== encounter.careModality,
   };
   return corrected.visitSequence || corrected.careModality ? corrected : null;
+}
+
+/** AS-597. Whether signing this form discharges; an unknown one, refused later. */
+function dischargesTheEncounter(code: string, version: string): boolean {
+  try {
+    return requireForm(code, version).dischargesTheEncounter;
+  } catch {
+    return false;
+  }
 }

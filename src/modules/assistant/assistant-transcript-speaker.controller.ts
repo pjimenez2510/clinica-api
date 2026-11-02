@@ -28,6 +28,11 @@ import {
   type ListeningRequester,
 } from './application/listening-access';
 import {
+  ConversationService,
+  LISTENING_CONVERSATION,
+  PREPARATION_LISTENING_CONVERSATION,
+} from './application/conversation.service';
+import {
   ListeningService,
   PREPARATION_LISTENING,
 } from './application/listening.service';
@@ -55,6 +60,11 @@ export class AssistantTranscriptSpeakerController {
     private readonly currentUser: CurrentUserService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
+    // AS-594. A definitive turn is corrected whole, in its words.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly conversation: ConversationService,
+    @Inject(PREPARATION_LISTENING_CONVERSATION)
+    private readonly preparationConversation: ConversationService,
   ) {}
 
   @Put('listening/lines/:startMs/speaker')
@@ -75,7 +85,11 @@ export class AssistantTranscriptSpeakerController {
       this.requester(req, withAssistant(principal, 'record:write', enabled)),
       'UPDATE',
     );
+    // AS-594. The start of a definitive turn; otherwise a live line (AS-317).
+    if (await this.conversation.label(encounterId, startMs, body.speaker)) return; // prettier-ignore
     await this.listening.label(encounterId, startMs, body.speaker);
+    // AS-594. The definitive words of that line say the same.
+    await this.conversation.labelled(encounterId, startMs);
   }
 
   @Put('preparation-listening/lines/:startMs/speaker')
@@ -96,7 +110,9 @@ export class AssistantTranscriptSpeakerController {
       this.requester(req, withDictation(principal, enabled)),
       'UPDATE',
     );
+    if (await this.preparationConversation.label(encounterId, startMs, body.speaker)) return; // prettier-ignore
     await this.preparation.label(encounterId, startMs, body.speaker);
+    await this.preparationConversation.labelled(encounterId, startMs);
   }
 
   private requester(req: Request, writeSites: SiteScope): ListeningRequester {

@@ -247,12 +247,16 @@ const PROFESSIONALS = new Set<ConsultationRole>([
  * line. A line with a question and another sentence, in either order, may
  * hold two voices («¿Cuánto pesa? Ochenta kilos.», «Peso 92 kilos. ¿Está
  * bien, doctor?»): none of its sentences takes the line's label, so nothing
- * in it is called the physician's by a guess.
+ * in it is called the physician's by a guess. A definitive turn (AS-596)
+ * keeps its voice: layer C gave it word by word.
  */
 export function heardSentencesOf(lines: readonly HeardLine[]): HeardLine[] {
   return lines.flatMap((line, turn) => {
     const sentences = sentencesOf([line]);
+    // AS-596. A definitive turn has one voice, word by word: the guess of
+    // two voices in one line is the live line's patch, not needed here.
     const twoVoices =
+      !line.definitive &&
       sentences.length > 1 &&
       sentences.some((sentence) => QUESTION.test(sentence.text));
     return sentences.map((sentence) => ({

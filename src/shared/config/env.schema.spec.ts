@@ -301,6 +301,36 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('AS-596 the readers read the definitive turns', () => {
+    const pass = {
+      ...base,
+      ASSISTANT_AUDIO_RETENTION: 'true',
+      ASSISTANT_AUDIO_BUCKET: 'clinica-escucha-rama',
+      ASSISTANT_AUDIO_KEY: Buffer.from(
+        Array.from({ length: 32 }, (_, i) => i + 1),
+      ).toString('base64'),
+      ASSISTANT_AI_SERVICE_SECRET: 'b'.repeat(64),
+      ASSISTANT_FINAL_PASS: 'true',
+    };
+
+    it('AS-596 is born off', () => {
+      expect(validateEnv(pass).ASSISTANT_FINAL_TURNS_READING).toBe(false);
+    });
+
+    it('AS-596 on with the final pass, it starts (positive control)', () => {
+      expect(
+        validateEnv({ ...pass, ASSISTANT_FINAL_TURNS_READING: 'true' })
+          .ASSISTANT_FINAL_TURNS_READING,
+      ).toBe(true);
+    });
+
+    it('AS-596 on without the final pass does not start', () => {
+      expect(() =>
+        validateEnv({ ...base, ASSISTANT_FINAL_TURNS_READING: 'true' }),
+      ).toThrow(/ASSISTANT_FINAL_TURNS_READING/);
+    });
+  });
+
   describe('AS-053 AS-580 the temporary audio of the listening', () => {
     // 32 different bytes, so it is neither trivial nor the MFA key of `base`.
     const AUDIO_KEY = Buffer.from(

@@ -28,6 +28,10 @@ import {
   ListeningAccess,
   type ListeningRequester,
 } from './application/listening-access';
+import {
+  ConversationService,
+  LISTENING_CONVERSATION,
+} from './application/conversation.service';
 import { ListeningService } from './application/listening.service';
 import { withAssistant } from './assistant-sites';
 import {
@@ -56,6 +60,9 @@ export class AssistantListeningController {
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
     private readonly erasures: TranscriptErasureService,
+    // AS-593. The definitive transcript, with the final pass on.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly conversation: ConversationService,
   ) {}
 
   /**
@@ -102,6 +109,9 @@ export class AssistantListeningController {
       // AS-525. «La transcripción se borró el …».
       this.erasures.erasedAt(encounterId),
     ]);
+    const final = await this.conversation.final(encounterId, {
+      open: session !== null && session.state !== 'STOPPED',
+    });
     return {
       session: session && {
         state: session.state,
@@ -115,6 +125,7 @@ export class AssistantListeningController {
       segments,
       recordingAuthorized,
       erasedAt: erasedAt?.toISOString() ?? null,
+      ...(final ? { final } : {}),
     };
   }
 

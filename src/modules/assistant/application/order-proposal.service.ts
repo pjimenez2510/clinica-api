@@ -65,7 +65,10 @@ import {
   type ProposalRequester,
 } from './diagnosis-proposal.service';
 import { whileAuthorized } from './authorized-llm';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
 import { LLM_CLIENT, withContext, type LlmClient } from './llm-client.port';
 import {
   catalogueContext,
@@ -145,7 +148,9 @@ export class OrderProposalService {
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(ORDERING_CONTEXT_READER) private readonly ordering: OrderingContextReader, // prettier-ignore
-    @Inject(LISTENING_STORE) private readonly listening: ListeningStore,
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly listening: ListeningConversation,
     @Inject(RECORDING_AUTHORIZATION) private readonly recording: RecordingAuthorization, // prettier-ignore
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,

@@ -56,7 +56,10 @@ import type { SuggestionKind, SuggestionView } from '../domain/suggestion';
 import { whileAuthorized } from './authorized-llm';
 import { readChart } from './chart-reader';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import {
@@ -109,7 +112,9 @@ export class ChartProposalService {
     @Inject(PRESCRIBING_CONTEXT_READER) private readonly prescribing: PrescribingContextReader, // prettier-ignore
     @Inject(SURVIVING_CHART_ALLERGY_READER) private readonly allergies: SurvivingChartAllergyReader, // prettier-ignore
     @Inject(ALLERGY_ABSENCE_READER) private readonly absences: AllergyAbsenceReader, // prettier-ignore
-    @Inject(LISTENING_STORE) private readonly transcripts: ListeningStore,
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly transcripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,

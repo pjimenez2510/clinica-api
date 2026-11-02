@@ -27,6 +27,10 @@ import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 
 import { TranscriptErasureService } from './application/transcript-erasure.service';
 import {
+  ConversationService,
+  PREPARATION_LISTENING_CONVERSATION,
+} from './application/conversation.service';
+import {
   ListeningAccess,
   type ListeningRequester,
 } from './application/listening-access';
@@ -61,6 +65,9 @@ export class AssistantPreparationController {
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
     private readonly erasures: TranscriptErasureService,
+    // AS-593. The definitive transcript, with the final pass on.
+    @Inject(PREPARATION_LISTENING_CONVERSATION)
+    private readonly conversation: ConversationService,
   ) {}
 
   /** AS-240. A single-use ticket for the channel, alive for 30 s. */
@@ -106,6 +113,9 @@ export class AssistantPreparationController {
       // AS-525. «La transcripción se borró el …».
       this.erasures.erasedAt(encounterId),
     ]);
+    const final = await this.conversation.final(encounterId, {
+      open: session !== null && session.state !== 'STOPPED',
+    });
     return {
       session: session && {
         state: session.state,
@@ -119,6 +129,7 @@ export class AssistantPreparationController {
       segments,
       recordingAuthorized,
       erasedAt: erasedAt?.toISOString() ?? null,
+      ...(final ? { final } : {}),
     };
   }
 

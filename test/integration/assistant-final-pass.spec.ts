@@ -14,6 +14,7 @@ import {
   type TimedWord,
 } from '../../src/modules/assistant/domain/final-pass';
 import { AudioChunker } from '../../src/modules/assistant/domain/listening-audio';
+import { ConversationService } from '../../src/modules/assistant/application/conversation.service';
 import { ClinicaAiFinalPass } from '../../src/modules/assistant/infrastructure/clinica-ai.final-pass';
 import { PrismaFinalPassStore } from '../../src/modules/assistant/infrastructure/prisma-final-pass.store';
 import { PrismaListeningAudioStore } from '../../src/modules/assistant/infrastructure/prisma-listening-audio.store';
@@ -49,6 +50,7 @@ interface Asked {
   context: string;
   lastWords: TimedWord[];
   final: boolean;
+  voices?: { sessionId: string; voiceprint?: number[]; model?: string };
 }
 
 /** The double of clinica-ai, and what it was asked. */
@@ -62,6 +64,10 @@ const double = {
   /** While set, answers wait for it: a request in course. */
   gate: null as Promise<void> | null,
   waiting: 0,
+  /** AS-591. The sessions whose voices were asked to go. */
+  forgotten: [] as string[],
+  /** AS-589. Whether layer C answers who said each word. */
+  voices: false,
 };
 
 beforeAll(async () => {
@@ -79,6 +85,12 @@ beforeAll(async () => {
     const answer = () => {
       if (request.headers.authorization !== `Bearer ${SECRET}`) {
         response.writeHead(401).end();
+        return;
+      }
+      // AS-591 (CAI-046). The voices of a session go: 204 either way.
+      if (request.method === 'DELETE') {
+        double.forgotten.push(request.url ?? '');
+        response.writeHead(204).end();
         return;
       }
       if (double.down) {
@@ -108,7 +120,7 @@ beforeAll(async () => {
         s += 1_000
       ) {
         // prettier-ignore
-        words.push({ text: `w${s}`, startMs: s, endMs: s + 500 });
+        words.push({ text: `w${s}`, startMs: s, endMs: s + 500, ...(double.voices && ask.voices ? { voice: 'profesional' } : {}) });
       }
       // A stretch with nothing said still moves what is confirmed (CAI-037).
       const confirmed = words.at(-1)?.endMs ?? upTo;
@@ -119,6 +131,10 @@ beforeAll(async () => {
           tail: [],
           confirmedUntilMs: confirmed,
           resumeFromMs: Math.max(ask.audioStartMs, confirmed - 3_000),
+          // AS-589 (CAI-042). Layer C on: who said each word.
+          ...(double.voices && ask.voices
+            ? { voices: { available: true, fromMs: 0, found: 1, professional: true }, voiceChanges: [] } // prettier-ignore
+            : {}),
         }),
       );
     };
@@ -436,8 +452,82 @@ function bind(store: FinalPassStore): FinalPassStore {
     closing: store.closing.bind(store),
     confirm: store.confirm.bind(store),
     end: store.end.bind(store),
+    starter: store.starter.bind(store),
+    words: store.words.bind(store),
+    snapshot: store.snapshot.bind(store),
+    labelSpan: store.labelSpan.bind(store),
+    labelTurn: store.labelTurn.bind(store),
     lastWords: store.lastWords.bind(store),
     owed: store.owed.bind(store),
     subject: store.subject.bind(store),
   };
 }
+
+describe('the final pass with who said each word (ADR-014 E4b)', () => {
+  it('AS-589 AS-593: with layer C on, every word keeps its voice, and the screen gets one turn of the professional, complete', async () => {
+    const { bucket, key } = aBucket();
+    const api = await aProcess(bucket, key);
+    const attention = await anAttention(api.prisma);
+    double.voices = true;
+    try {
+      await listen(api, attention.encounterId, attention.userId, 0, 10_000);
+      api.listening.close(attention.encounterId, 10_000, attention.userId);
+      await api.finalPass.drain();
+    } finally {
+      double.voices = false;
+    }
+
+    const rows = await api.prisma.transcriptWord.findMany({
+      where: { encounterId: attention.encounterId },
+      select: { speaker: true, speakerSource: true },
+    });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.speaker === 'professional' && r.speakerSource === 'MODEL')).toBe(true); // prettier-ignore
+
+    const conversation = new ConversationService(
+      'CONSULTATION',
+      { transcript: () => Promise.resolve([]) },
+      new PrismaFinalPassStore(api.prisma as PrismaService),
+      true,
+    );
+    const final = await conversation.final(attention.encounterId, { open: false }); // prettier-ignore
+    expect(final).toMatchObject({ state: 'complete', reason: null, confirmedUntilMs: 10_000, voices: 'available' }); // prettier-ignore
+    expect(final?.turns.map((t) => t.voice)).toEqual(['professional']);
+    expect(final?.turns[0]?.text.split(' ')).toHaveLength(rows.length);
+  });
+
+  it('AS-589 AS-593: with layer C off there, the words say nobody and the voices are unavailable', async () => {
+    const { bucket, key } = aBucket();
+    const api = await aProcess(bucket, key);
+    const attention = await anAttention(api.prisma);
+    await listen(api, attention.encounterId, attention.userId, 0, 5_000);
+    const rows = await api.prisma.transcriptWord.findMany({
+      where: { encounterId: attention.encounterId },
+      select: { speaker: true },
+    });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.speaker === null)).toBe(true);
+    expect(
+      await api.prisma.listeningFinalPass.findFirst({ where: { encounterId: attention.encounterId } }), // prettier-ignore
+    ).toMatchObject({ voicesAvailable: null });
+  });
+
+  it('AS-591: revoked, the voices of its session are asked to go', async () => {
+    const { bucket, key } = aBucket();
+    const api = await aProcess(bucket, key);
+    const attention = await anAttention(api.prisma);
+    await listen(api, attention.encounterId, attention.userId, 0, 5_000);
+    double.forgotten = [];
+
+    await attention.revoke();
+    await listen(api, attention.encounterId, attention.userId, 5_000, 10_000);
+    await api.audio.drain();
+    // Not awaited by the pass: let the request land.
+    await new Promise((resolve) => setImmediate(resolve));
+    await api.finalPass.drain();
+
+    expect(double.forgotten).toEqual([
+      `/v1/speech/final-pass/consultation-${attention.encounterId}`,
+    ]);
+  });
+});

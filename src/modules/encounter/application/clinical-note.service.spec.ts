@@ -320,6 +320,7 @@ describe('los casos de uso de la nota clínica', () => {
   let assistant: AssistantAtSigning & {
     now: AssistantActivity;
     told: string[];
+    waited: string[];
   };
 
   beforeEach(() => {
@@ -328,7 +329,12 @@ describe('los casos de uso de la nota clínica', () => {
     assistant = {
       now: { listening: false, drafting: false },
       told: [],
+      waited: [],
       activity: () => Promise.resolve(assistant.now),
+      awaitTranscript: (encounterId) => {
+        assistant.waited.push(encounterId);
+        return Promise.resolve();
+      },
       signed: (encounterId) => {
         assistant.told.push(encounterId);
         return Promise.resolve();
@@ -595,6 +601,31 @@ describe('los casos de uso de la nota clínica', () => {
 
     await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1 }, requester); // prettier-ignore
 
+    expect(notes.stored.status).toBe('SIGNED');
+  });
+
+  it('AS-597 la 002, que da el alta, espera la transcripción definitiva antes de firmar', async () => {
+    let release: () => void = () => undefined;
+    assistant.awaitTranscript = (encounterId) => {
+      assistant.waited.push(encounterId);
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+
+    const signing = service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, requester); // prettier-ignore
+    await vi.waitFor(() => expect(assistant.waited).toEqual([ENCOUNTER]));
+    expect(notes.stored.status).toBe('DRAFT');
+
+    release();
+    await signing;
+    expect(notes.stored.status).toBe('SIGNED');
+  });
+
+  it('AS-597 una nota que no da el alta no espera la transcripción', async () => {
+    notes.stored = aNote({ formCode: '005', content: { evolucion: 'Curación de la herida.' } }); // prettier-ignore
+
+    await service.sign({ encounterId: ENCOUNTER, noteId: 'note-1', revision: 1 }, requester); // prettier-ignore
+
+    expect(assistant.waited).toEqual([]);
     expect(notes.stored.status).toBe('SIGNED');
   });
 

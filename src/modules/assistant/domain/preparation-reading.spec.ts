@@ -783,3 +783,69 @@ describe('AS-247 the weight said with its kilos, after the scale', () => {
     expect(proposal.values.heartRate).toBeUndefined();
   });
 });
+
+describe('AS-596 the preparation read from definitive turns', () => {
+  const turn = (
+    startMs: number,
+    text: string,
+    speaker: 'PROFESSIONAL' | 'PATIENT' | null,
+    extra: Partial<TranscriptLine> = {},
+  ): TranscriptLine => ({
+    startMs,
+    endMs: startMs + 2_000,
+    text,
+    speaker,
+    speakerSource: speaker === null ? null : 'MODEL',
+    definitive: true,
+    turnStartMs: startMs,
+    ...extra,
+  });
+
+  it('AS-596 a turn of whoever opened the listening is the taking; the same said by another voice is not', () => {
+    expect(
+      readPreparationByRules(sentencesOf([turn(0, 'Pesa ochenta kilos.', 'PROFESSIONAL')])).values.weightKg, // prettier-ignore
+    ).toMatchObject({ value: 80 });
+    expect(
+      readPreparationByRules(sentencesOf([turn(0, 'Pesa ochenta kilos.', 'PATIENT')])).values.weightKg, // prettier-ignore
+    ).toBeUndefined();
+  });
+
+  it('AS-596 D-339 words whose voice was not clear are never the taking', () => {
+    expect(
+      readPreparationByRules(sentencesOf([turn(0, 'Temperatura 39.', null, { unsure: true })])).values, // prettier-ignore
+    ).toEqual({});
+    // Control: no voices at all (layer C off), the rules read as before.
+    expect(
+      readPreparationByRules(sentencesOf([turn(0, 'Temperatura 39.', null)])).values.temperatureC, // prettier-ignore
+    ).toMatchObject({ value: 39 });
+  });
+
+  it('AS-596 with the model, the voice of the turn says who over what the model says', () => {
+    const asked = (speaker: 'PROFESSIONAL' | 'PATIENT') => {
+      const lines = [turn(0, 'Pesa ochenta kilos.', speaker)];
+      return readPreparationAnswer({
+        answer: answer({
+          lines: [{ line: 'L1', speaker: 'nursing' }],
+          values: [{ field: 'weightKg', line: 'L1', quote: 'Pesa ochenta kilos', said: 80, unit: 'none' }], // prettier-ignore
+        }),
+        lines,
+        markers: conversationOf(lines).markers,
+        restore: (text) => text,
+      });
+    };
+    expect(asked('PATIENT').values.weightKg).toBeUndefined();
+    // Control: the professional's turn, the model agreeing.
+    expect(asked('PROFESSIONAL').values.weightKg).toMatchObject({ value: 80 });
+  });
+
+  it('AS-596 the sentences of one turn keep it, so a question and its answer in one turn read together', () => {
+    const sentences = sentencesOf([turn(0, '¿Cuánto pesa? Setenta kilos.', 'PROFESSIONAL')]); // prettier-ignore
+    expect(
+      sentences.map((s) => [s.text, s.definitive, s.turnStartMs, s.speaker]),
+    ).toEqual([
+      // prettier-ignore
+      ['¿Cuánto pesa?', true, 0, 'PROFESSIONAL'],
+      ['Setenta kilos.', true, 0, 'PROFESSIONAL'],
+    ]);
+  });
+});

@@ -198,6 +198,8 @@ export class ListeningGateway
         onSpeakers: (changes) => send(socket, { type: 'speakers', changes }),
         onAttributionUnavailable: (reason) =>
           send(socket, { type: 'attribution', available: false, reason }),
+        // AS-595. The definitive transcript moved: the screen reads it again.
+        onFinal: (notice) => send(socket, { type: 'final', ...notice }),
       },
       queue: Promise.resolve(),
       timers: [],

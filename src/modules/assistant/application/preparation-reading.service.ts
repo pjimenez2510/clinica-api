@@ -33,9 +33,9 @@ import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import {
-  PREPARATION_LISTENING_STORE,
-  type ListeningStore,
-} from './listening.store';
+  PREPARATION_LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPreparation } from './read-preparation';
 
@@ -76,7 +76,7 @@ export interface PreparationReading extends Omit<
   repeated: NonNullable<PreparationProposal['repeated']>;
   reader: 'assistant' | 'rules';
   demo: boolean;
-  lines: (TranscriptLine & { speaker: Speaker | null })[];
+  lines: (Pick<TranscriptLine, 'startMs' | 'endMs' | 'text'> & { speaker: Speaker | null })[]; // prettier-ignore
   upToMs: number;
 }
 
@@ -94,7 +94,9 @@ export class PreparationReadingService {
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
-    @Inject(PREPARATION_LISTENING_STORE) private readonly transcripts: ListeningStore, // prettier-ignore
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(PREPARATION_LISTENING_CONVERSATION)
+    private readonly transcripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
@@ -144,7 +146,8 @@ export class PreparationReadingService {
       repeated: rest.repeated ?? [],
       reader: proposal ? 'assistant' : 'rules',
       demo: proposal !== null && this.demo,
-      lines: sentences.map((line, at) => ({ ...line, speaker: speakers[at] ?? null })), // prettier-ignore
+      // The screen gets the sentence and who said it: nothing of the turn.
+      lines: sentences.map((line, at) => ({ startMs: line.startMs, endMs: line.endMs, text: line.text, speaker: speakers[at] ?? null })), // prettier-ignore
       upToMs,
     };
   }

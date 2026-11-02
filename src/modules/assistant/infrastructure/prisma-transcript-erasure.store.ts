@@ -30,16 +30,23 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         encounters: number;
         segments: number;
         exchanges: number;
+        words: number;
         inProgress: number;
       }[]
     >`
       WITH kept AS (
-        SELECT s."encounter_id", 1 AS seg, 0 AS ex, ${inProgress()} AS open
+        SELECT s."encounter_id", 1 AS seg, 0 AS ex, 0 AS wd, ${inProgress()} AS open
         FROM "transcript_segment" AS s
         JOIN "encounter" AS e ON e."id" = s."encounter_id"
         WHERE ${onSite(siteId)}
         UNION ALL
-        SELECT r."encounter_id", 0, 1, ${inProgress()}
+        -- AS-598. The words of the final pass are erased too (AS-588).
+        SELECT w."encounter_id", 0, 0, 1, ${inProgress()}
+        FROM "transcript_word" AS w
+        JOIN "encounter" AS e ON e."id" = w."encounter_id"
+        WHERE ${onSite(siteId)}
+        UNION ALL
+        SELECT r."encounter_id", 0, 1, 0, ${inProgress()}
         FROM "ai_exchange" AS x
         JOIN "ai_run" AS r ON r."id" = x."ai_run_id"
         LEFT JOIN "encounter" AS e ON e."id" = r."encounter_id"
@@ -49,6 +56,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         (count(DISTINCT "encounter_id") FILTER (WHERE NOT open))::int AS encounters,
         (COALESCE(sum(seg) FILTER (WHERE NOT open), 0))::int AS segments,
         (COALESCE(sum(ex) FILTER (WHERE NOT open), 0))::int AS exchanges,
+        (COALESCE(sum(wd) FILTER (WHERE NOT open), 0))::int AS words,
         (count(DISTINCT "encounter_id") FILTER (WHERE open))::int AS "inProgress"
       FROM kept`;
     const last = await this.prisma.transcriptErasure.findFirst({
@@ -65,6 +73,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
       encounters: counts?.encounters ?? 0,
       segments: counts?.segments ?? 0,
       exchanges: counts?.exchanges ?? 0,
+      words: counts?.words ?? 0,
       inProgress: counts?.inProgress ?? 0,
       lastErasedAt: last?.erasedAt ?? null,
     };

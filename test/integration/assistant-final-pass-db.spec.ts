@@ -37,6 +37,7 @@ function word(
     endMs: number;
     text: string;
     speaker: string | null;
+    speakerSource: string | null;
   }> = {},
 ) {
   return {
@@ -124,7 +125,11 @@ describe('transcript_word (AS-584)', () => {
     ['before the clock', { startMs: -1, endMs: 10 }, /transcript_word_span/],
     ['out of the order', { seq: -1 }, /transcript_word_seq_non_negative/],
     ['of another scope', { scope: 'BILLING' }, /transcript_word_scope/],
-    ['said by someone already', { speaker: 'PATIENT' }, /transcript_word_speaker_later/], // prettier-ignore
+    ['said by an unknown voice', { speaker: 'PATIENT', speakerSource: 'MODEL' }, /transcript_word_speaker(?!_)/], // prettier-ignore
+    ['with an unknown source', { speaker: 'other-1', speakerSource: 'NURSE' }, /transcript_word_speaker_source/], // prettier-ignore
+    ['said by someone without a source', { speaker: 'other-1' }, /transcript_word_speaker_has_source/], // prettier-ignore
+    ['with a source and nobody', { speakerSource: 'MODEL' }, /transcript_word_speaker_has_source/], // prettier-ignore
+    ['set «unsure» by hand', { speaker: 'unsure', speakerSource: 'PROFESSIONAL' }, /transcript_word_by_hand_is_someone/], // prettier-ignore
   ])('AS-584: refuses a word %s', async (_, over, constraint) => {
     const prisma = db();
     const encounter = await anAttention(prisma);
@@ -139,6 +144,96 @@ describe('transcript_word (AS-584)', () => {
     await expect(
       prisma.transcriptWord.create({ data: word(encounter.id, over) }),
     ).rejects.toThrow(constraint);
+  });
+});
+
+describe('transcript_word speaker (AS-589, AS-590, AS-594)', () => {
+  it.each([
+    ['professional', 'MODEL'],
+    ['other-4', 'MODEL'],
+    ['unsure', 'MODEL'],
+    ['other-1', 'PROFESSIONAL'],
+  ])('AS-589: keeps a word said by %s (%s)', async (speaker, speakerSource) => {
+    const prisma = db();
+    const encounter = await anAttention(prisma);
+    const kept = await prisma.transcriptWord.create({
+      data: word(encounter.id, { speaker, speakerSource }),
+    });
+    expect(kept.speaker).toBe(speaker);
+  });
+
+  it('AS-590: the model changes who said it while the pass is not done, and only that', async () => {
+    const prisma = db();
+    const encounter = await anAttention(prisma);
+    await prisma.listeningFinalPass.create({ data: progress(encounter.id) });
+    const kept = await prisma.transcriptWord.create({
+      data: word(encounter.id, { speaker: 'other-1', speakerSource: 'MODEL' }),
+    });
+
+    // Positive control: OPEN, the speaker changes.
+    await prisma.transcriptWord.update({
+      where: { id: kept.id },
+      data: { speaker: 'professional' },
+    });
+    // The text still does not, with the speaker or without it.
+    await expect(
+      prisma.transcriptWord.update({
+        where: { id: kept.id },
+        data: { speaker: 'other-2', text: 'presiona' },
+      }),
+    ).rejects.toThrow(/transcript_word_is_kept_as_heard/);
+
+    await prisma.listeningFinalPass.update({
+      where: { encounterId_scope: { encounterId: encounter.id, scope: 'CONSULTATION' } }, // prettier-ignore
+      data: { phase: 'DONE', confirmedUntilMs: 15_000, resumeFromMs: 15_000 },
+    });
+    await expect(
+      prisma.transcriptWord.update({
+        where: { id: kept.id },
+        data: { speaker: 'other-1' },
+      }),
+    ).rejects.toThrow(/the voices are final once the pass is done/);
+    // Nor without any progress at all.
+    const orphan = await prisma.transcriptWord.create({
+      data: word(encounter.id, { scope: 'PREPARATION', speaker: 'other-1', speakerSource: 'MODEL' }), // prettier-ignore
+    });
+    await expect(
+      prisma.transcriptWord.update({
+        where: { id: orphan.id },
+        data: { speaker: 'professional' },
+      }),
+    ).rejects.toThrow(/the voices are final once the pass is done/);
+  });
+
+  it('AS-594: by hand at any time, and never back to the model', async () => {
+    const prisma = db();
+    const encounter = await anAttention(prisma);
+    await prisma.listeningFinalPass.create({
+      data: progress(encounter.id, { phase: 'DONE', confirmedUntilMs: 15_000, resumeFromMs: 15_000 }), // prettier-ignore
+    });
+    const kept = await prisma.transcriptWord.create({
+      data: word(encounter.id, { speaker: 'unsure', speakerSource: 'MODEL' }),
+    });
+
+    // Positive control: DONE, by hand it changes.
+    await prisma.transcriptWord.update({
+      where: { id: kept.id },
+      data: { speaker: 'professional', speakerSource: 'PROFESSIONAL' },
+    });
+    await prisma.transcriptWord.update({
+      where: { id: kept.id },
+      data: { speaker: 'other-1' },
+    });
+    await prisma.listeningFinalPass.update({
+      where: { encounterId_scope: { encounterId: encounter.id, scope: 'CONSULTATION' } }, // prettier-ignore
+      data: { phase: 'OPEN' },
+    });
+    await expect(
+      prisma.transcriptWord.update({
+        where: { id: kept.id },
+        data: { speaker: 'other-2', speakerSource: 'MODEL' },
+      }),
+    ).rejects.toThrow(/a speaker set by hand stays/);
   });
 });
 

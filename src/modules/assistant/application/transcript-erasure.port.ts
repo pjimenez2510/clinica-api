@@ -17,6 +17,8 @@ export interface StoredTranscripts {
   segments: number;
   /** `ai_exchange` rows: what the assistant sent and received. */
   exchanges: number;
+  /** AS-598. Words of the definitive transcript (`transcript_word`). */
+  words: number;
   /** AS-530. Attentions still in progress, whose text is not erased now. */
   inProgress: number;
   /** The last erasure of this site (or of every site), if any. */

@@ -47,6 +47,11 @@ export interface TranscriptLine {
   speakerSource?: SpeakerSource | null;
   /** AS-529. Who was listening when it was heard; null on older lines. */
   heardBy?: PersonName | null;
+  /**
+   * AS-596. A turn of the definitive transcript: its sentence is whole, and
+   * the line before is not read with it (no look-back of AS-247).
+   */
+  definitive?: true;
 }
 
 /** AS-317, AS-424. What came of labelling a line by hand. */

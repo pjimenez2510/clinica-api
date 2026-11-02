@@ -23,6 +23,8 @@ const storedSchema = z.object({
   segments: z.number().int(),
   /** What the assistant sent and received. */
   exchanges: z.number().int(),
+  /** AS-598. Words of the definitive transcript. */
+  words: z.number().int(),
   /** AS-530. Attentions in progress: their text is not erased now. */
   inProgress: z.number().int(),
   /** The last erasure that reached this site, or null. */

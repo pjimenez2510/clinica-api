@@ -8,6 +8,7 @@ import { DomainError } from '../../../shared/domain/errors/domain-error';
 import { asStoredSection } from '../domain/note-draft';
 import { reviewOf, sectionsToReview } from '../domain/signing-review';
 
+import { FinalPassService } from './final-pass.service';
 import { ListeningService, PREPARATION_LISTENING } from './listening.service';
 import { NoteDraftService } from './note-draft.service';
 import { NOTE_DRAFT_STORE, type NoteDraftStore } from './note-draft.store';
@@ -18,6 +19,12 @@ import {
 import { SUGGESTION_STORE, type SuggestionStore } from './suggestion.store';
 
 export const SIGNING_REVIEW_CLOCK = Symbol('SIGNING_REVIEW_CLOCK');
+
+/**
+ * AS-597 (D-338 a, provisional). How long a signature that discharges waits
+ * for the definitive transcript: inside the 30 s of the signature's route.
+ */
+export const SIGN_WAITS_FOR_TRANSCRIPT_MS = 20_000;
 
 /**
  * AS-140 to AS-144 (E1). What the assistant has to do with a signature: say
@@ -44,7 +51,23 @@ export class SigningReviewService implements AssistantAtSigning {
     @Optional()
     @Inject(PREPARATION_LISTENING)
     private readonly preparation?: ListeningService,
+    // AS-597. Absent with `ASSISTANT_FINAL_PASS` off: nothing to wait for.
+    @Optional()
+    @Inject(FinalPassService)
+    private readonly finalPass?: FinalPassService | null,
   ) {}
+
+  /**
+   * AS-597. The closing pass of the consultation, if one is in course, before
+   * the discharge closes the attention to it (AS-587).
+   */
+  async awaitTranscript(encounterId: string): Promise<void> {
+    try {
+      await this.finalPass?.settle({ encounterId, scope: 'CONSULTATION' }, SIGN_WAITS_FOR_TRANSCRIPT_MS); // prettier-ignore
+    } catch {
+      // Never: `settle` does not throw. The signature goes on regardless.
+    }
+  }
 
   /** AS-140, AS-141. The capture held by this process, and the drafts in flight. */
   async activity(encounterId: string): Promise<AssistantActivity> {

@@ -22,7 +22,10 @@ import { CIE10_LOOKUP } from '../../shared/clinical/cie10-lookup.port';
 import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
 import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
-import { ASSISTANT_SITE_SWITCH } from '../../shared/clinical/assistant-site-switch.port';
+import {
+  ASSISTANT_SITE_SWITCH,
+  type AssistantSiteSwitch,
+} from '../../shared/clinical/assistant-site-switch.port';
 import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-switch.port';
 import {
   RECORDING_AUTHORIZATION,
@@ -36,6 +39,7 @@ import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-al
 import { ORDERING_CONTEXT_READER } from '../../shared/clinical/ordering-context.port';
 import { PRESCRIBING_CONTEXT_READER } from '../../shared/clinical/prescribing-context.port';
 import type { Env } from '../../shared/config/env.schema';
+import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { PrismaCie10Lookup } from '../../shared/infrastructure/clinical/prisma-cie10.lookup';
@@ -119,6 +123,11 @@ import {
 } from './application/listening-audio.port';
 import { PrismaListeningAudioStore } from './infrastructure/prisma-listening-audio.store';
 import { S3ListeningAudioVault } from './infrastructure/s3-listening-audio.vault';
+import {
+  ConversationService,
+  LISTENING_CONVERSATION,
+  PREPARATION_LISTENING_CONVERSATION,
+} from './application/conversation.service';
 import { FinalPassService } from './application/final-pass.service';
 import {
   FINAL_PASS_AUDIO,
@@ -207,6 +216,7 @@ import {
   type SpeechRecognizer,
 } from './application/speech-recognizer.port';
 import { ListeningUnavailableError } from './domain/assistant.errors';
+import type { ListeningScope } from './domain/listening';
 import { ClinicaAiSpeechRecognizer } from './infrastructure/clinica-ai.speech-recognizer';
 import { ClinicaAiStatusProbe } from './infrastructure/clinica-ai.status-probe';
 import {
@@ -351,6 +361,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         FINAL_PASS_AUDIO,
         FINAL_PASS_CLOCK,
         RECORDING_AUTHORIZATION,
+        LISTENING_VOICEPRINTS,
+        ASSISTANT_SITE_SWITCH,
+        LiveEventBus,
       ],
       useFactory: (
         config: Config,
@@ -359,9 +372,12 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         audio: FinalPassAudio | null,
         clock: () => Date,
         authorization: RecordingAuthorization,
+        voiceprints: ListeningVoiceprints,
+        sites: AssistantSiteSwitch,
+        events: LiveEventBus,
       ) =>
         config.get('ASSISTANT_FINAL_PASS', { infer: true }) && recognizer && audio // prettier-ignore
-          ? new FinalPassService(recognizer, store, audio, clock, authorization)
+          ? new FinalPassService(recognizer, store, audio, clock, authorization, { voiceprints, sites, events }) // prettier-ignore
           : null,
     },
     {
@@ -369,6 +385,31 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
       inject: [FinalPassService],
       useFactory: (finalPass: FinalPassService | null) =>
         finalPass?.of('CONSULTATION') ?? null,
+    },
+    // AS-592 to AS-596 (ADR-014 E4b, E5). One listening as turns: for the
+    // screen (`final`, with the final pass on), and for every reader (with
+    // `ASSISTANT_FINAL_TURNS_READING` on; off, the live lines as before).
+    {
+      provide: LISTENING_CONVERSATION,
+      inject: [ConfigService, LISTENING_STORE, FINAL_PASS_STORE],
+      useFactory: (
+        config: Config,
+        lines: ListeningStore,
+        store: FinalPassStore,
+      ) =>
+        // prettier-ignore
+        conversationOf('CONSULTATION', config, lines, store),
+    },
+    {
+      provide: PREPARATION_LISTENING_CONVERSATION,
+      inject: [ConfigService, PREPARATION_LISTENING_STORE, FINAL_PASS_STORE],
+      useFactory: (
+        config: Config,
+        lines: ListeningStore,
+        store: FinalPassStore,
+      ) =>
+        // prettier-ignore
+        conversationOf('PREPARATION', config, lines, store),
     },
     {
       provide: PREPARATION_LISTENING_FINAL_PASS,
@@ -836,6 +877,22 @@ export function buildListeningAudio(
 const FINAL_PASS_TIMEOUT_MS = 120_000;
 
 /** AS-581. Only with its switch on; the secret was checked at start. */
+/** AS-593, AS-596. Without the final pass, no turns: the lines as before. */
+function conversationOf(
+  scope: ListeningScope,
+  config: Config,
+  lines: ListeningStore,
+  store: FinalPassStore,
+): ConversationService {
+  const pass = config.get('ASSISTANT_FINAL_PASS', { infer: true });
+  return new ConversationService(
+    scope,
+    lines,
+    pass ? store : null,
+    pass && config.get('ASSISTANT_FINAL_TURNS_READING', { infer: true }),
+  );
+}
+
 export function buildFinalPassRecognizer(
   config: Config,
 ): FinalPassRecognizer | null {

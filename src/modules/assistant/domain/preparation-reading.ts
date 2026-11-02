@@ -279,7 +279,9 @@ export function readPreparationAnswer(input: {
   // a line the model gives the patient —an estimate or not: «pesa como
   // setenta» beside the scale is not the taking (revisión clínica M4)— is
   // neither a measure nor dropped: a doubt in its box.
-  const speakers = lines.map((_, at): Speaker => dictated === true ? 'nursing' : (speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
+  // AS-596. A definitive turn says who by its voice; the model only where it
+  // does not.
+  const speakers = lines.map((line, at): Speaker => dictated === true ? 'nursing' : (byVoice(line) ?? speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
   const patientDictated = lines.map((_, at) => dictated === true && speakerOf.get(`L${at + 1}`) === 'patient'); // prettier-ignore
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
@@ -319,9 +321,21 @@ export function readPreparationAnswer(input: {
       says(quote, answered.said, answered.field) &&
       !gramsLeftOut(answered.field, answered.said, quote) &&
       (dictated
-        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lines[at - 1], dictation) // prettier-ignore
-        : ownedBy(answered.field, answered.said, quote, line, lines[at - 1]) ||
-          ownUnit(answered.field, answered.said, quote, line, lines[at - 1])) && // prettier-ignore
+        ? unnamedOrOwnedBy(answered.field, answered.said, quote, line, lineBefore(lines, at), dictation) // prettier-ignore
+        : ownedBy(
+            answered.field,
+            answered.said,
+            quote,
+            line,
+            lineBefore(lines, at),
+          ) ||
+          ownUnit(
+            answered.field,
+            answered.said,
+            quote,
+            line,
+            lineBefore(lines, at),
+          )) && // prettier-ignore
       unitSaid(answered.field, answered.said, answered.unit, line.text)
         ? measured(answered.field, answered.said, answered.unit)
         : null;
@@ -332,7 +346,7 @@ export function readPreparationAnswer(input: {
         holds(line.text, quote) &&
         says(quote, answered.said, answered.field) &&
         unitSaid(answered.field, answered.said, answered.unit, line.text)
-          ? namedInstead(answered.field, answered.said, quote, line, lines[at - 1]) // prettier-ignore
+          ? namedInstead(answered.field, answered.said, quote, line, lineBefore(lines, at)) // prettier-ignore
           : null;
       if (named !== null) {
         const taken = measured(answered.field, answered.said, answered.unit);
@@ -392,7 +406,9 @@ export function readPreparationByRules(
   lines: readonly TranscriptLine[],
 ): PreparationProposal {
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
-  const texts = lines.map((line) => line.text);
+  // AS-596. A definitive turn of the patient, or of a voice not clear, is
+  // not the taking: a stop no reading crosses.
+  const texts = lines.map((line) => (byVoice(line) === 'patient' ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
   // nor repeats a value: only what it says of now counts.
@@ -489,7 +505,7 @@ function repeatedIn(
       // too, owned as `ownedBy` owns it — but never for a pressure, whose topic
       // owns both of its numbers.
       const values = alone !== undefined ? [alone] : [...new Set(saidIn(now.text, field))]
-        .filter((said) => singleOwner(field, said, now, lines[at - 1]))
+        .filter((said) => singleOwner(field, said, now, lineBefore(lines, at)))
         .map((said) => measured(field, said, 'none'))
         .filter((value): value is number => value !== null); // prettier-ignore
       return values
@@ -504,6 +520,37 @@ function repeatedIn(
     });
   }
   return repeated;
+}
+
+/**
+ * AS-247 (revisión G1), AS-596. The line whose sentence may own a number of
+ * this one —a question answered, a topic named before—. Not across a turn of
+ * the definitive transcript: a turn holds its whole sentence, and the one
+ * before is somebody else's or after a silence.
+ */
+function lineBefore(
+  lines: readonly TranscriptLine[],
+  at: number,
+): TranscriptLine | undefined {
+  const now = lines[at];
+  const before = lines[at - 1];
+  if (!now?.definitive && !before?.definitive) return before;
+  // Sentences of one turn read each other, as one line's did.
+  return now?.turnStartMs !== undefined && now.turnStartMs === before?.turnStartMs ? before : undefined; // prettier-ignore
+}
+
+/**
+ * AS-596. Who said a sentence of a definitive turn, by its voice: whoever
+ * opened the listening measures; another voice is the patient's side; words
+ * whose voice was not clear are never the taking (D-339 §1). `null` for a
+ * live line or a turn without voices: the model, or nobody, says.
+ */
+function byVoice(line: TranscriptLine): Speaker | null {
+  if (!line.definitive) return null;
+  if (line.unsure) return 'patient';
+  if (line.speaker === 'PROFESSIONAL') return 'nursing';
+  if (line.speaker === 'PATIENT') return 'patient';
+  return null;
 }
 
 /** Revisión G1. `ownedBy`, for a sign whose topic owns that sign alone. */
@@ -859,7 +906,9 @@ export function sentencesOf(
     for (let at = 1; at < starts.length; at++) {
       starts[at] = Math.max(starts[at]!, starts[at - 1]! + 1);
     }
+    // AS-596. Each sentence keeps what its line says of who and of its turn.
     return pieces.map((text, at) => ({
+      ...line,
       startMs: starts[at]!,
       endMs: starts[at + 1] ?? Math.max(line.endMs, starts[at]! + 1),
       text,

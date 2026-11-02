@@ -18,6 +18,15 @@ export interface AssistantAtSigning {
   /** AS-140, AS-141. What would keep a note of the attention from being signed. */
   activity(encounterId: string): Promise<AssistantActivity>;
   /**
+   * AS-597 (D-338 a, provisional). A signature that discharges waits, up to
+   * a declared cap, for the definitive transcript of the consultation still
+   * being finished; past it, it signs anyway, and the transcript says its
+   * end was not heard again. Settles at once when nothing is in course.
+   *
+   * ⚠️ NEVER THROWS: the signature goes on whatever happens here.
+   */
+  awaitTranscript(encounterId: string): Promise<void>;
+  /**
    * AS-143, AS-144. The consultation note was signed or the attention
    * interrupted, and the signature is already stored: stop the listening,
    * cancel the drafts, review the proposals.

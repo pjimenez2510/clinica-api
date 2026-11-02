@@ -32,7 +32,10 @@ import {
 import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import type { LlmClient } from './llm-client.port';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_CONVERSATION,
+  type ListeningConversation,
+} from './conversation.service';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readConsultationVitals } from './read-consultation-vitals';
@@ -99,7 +102,9 @@ export class ConsultationVitalsReadingService {
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
-    @Inject(LISTENING_STORE) private readonly transcripts: ListeningStore,
+    // AS-596. One conversation: the turns, with the switch on.
+    @Inject(LISTENING_CONVERSATION)
+    private readonly transcripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(CONSULTATION_VITALS_LLM) private readonly llm: LlmClient,
     @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
