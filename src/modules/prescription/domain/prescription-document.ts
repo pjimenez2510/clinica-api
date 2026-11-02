@@ -109,11 +109,13 @@ export interface PrescriptionDocument {
     fullName: string;
     /**
      * PR-024. The parts, so a screen writes «Apellidos, Nombres» as the order
-     * and the certificate do. `null` when the chart has no second one.
+     * and the certificate do.
      */
     familyName: string;
+    /** `null` when the chart has no second surname. */
     secondFamilyName: string | null;
     givenName: string;
+    /** `null` when the chart has no second given name. */
     secondGivenName: string | null;
     /** PR-025. Art. 5.b.ii — with months under five. `null` if never frozen. */
     age: PrescriptionAge | null;
