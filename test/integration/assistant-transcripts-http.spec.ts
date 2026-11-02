@@ -33,7 +33,7 @@ const PASSWORD = 'el caballo come alfalfa';
 
 type Problem = { code: string };
 
-describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524)', () => {
+describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', () => {
   const db = useDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
