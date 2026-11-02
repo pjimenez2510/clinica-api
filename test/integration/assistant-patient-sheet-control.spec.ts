@@ -153,4 +153,36 @@ describe('AS-574 the booked control appointment of the patient’s sheet', () =>
 
     await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
   });
+
+  it('AS-574 PA-055 takes the one booked on the absorbed chart, seen from the survivor’s attention (control: another patient’s is not)', async () => {
+    const prisma = db();
+    const { patient, encounter, book, store, now } = await anAttention(prisma);
+    const absorbed = await createPatient(prisma);
+    const other = await createPatient(prisma);
+    await prisma.patient.update({
+      where: { id: absorbed.id },
+      data: { mergedIntoId: patient.id, mergedAt: now },
+    });
+    await book(3, { patientId: other.id });
+
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
+    const control = await book(7, { patientId: absorbed.id });
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
+  });
+
+  it('AS-574 PA-055 an attention opened on the absorbed chart before the merge takes the one booked on the survivor (D-169.2; control: another patient’s is not)', async () => {
+    const prisma = db();
+    const { patient, encounter, book, store, now } = await anAttention(prisma);
+    const survivor = await createPatient(prisma);
+    const other = await createPatient(prisma);
+    await prisma.patient.update({
+      where: { id: patient.id },
+      data: { mergedIntoId: survivor.id, mergedAt: now },
+    });
+    await book(3, { patientId: other.id });
+
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toBeNull();
+    const control = await book(7, { patientId: survivor.id });
+    await expect(store.nextControlAt(encounter.id, now)).resolves.toEqual(control.startsAt); // prettier-ignore
+  });
 });
