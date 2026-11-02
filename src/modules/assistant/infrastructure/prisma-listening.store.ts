@@ -164,12 +164,18 @@ export class PrismaListeningStore implements ListeningStore {
     return there > 0 ? 'signed' : 'not-found';
   }
 
-  /** AS-461. The cancelled run's lines, of this store's scope only. */
+  /**
+   * AS-461. The cancelled run's lines, of this store's scope only. AS-588:
+   * and its words, here too — so they go even when ending the final pass
+   * failed. Counts the lines.
+   */
   async forget(encounterId: string, fromMs: number): Promise<number> {
-    const { count } = await this.prisma.transcriptSegment.deleteMany({
-      where: { encounterId, scope: this.scope, startMs: { gte: fromMs } },
-    });
-    return count;
+    const run = { encounterId, scope: this.scope, startMs: { gte: fromMs } };
+    const [lines] = await this.prisma.$transaction([
+      this.prisma.transcriptSegment.deleteMany({ where: run }),
+      this.prisma.transcriptWord.deleteMany({ where: run }),
+    ]);
+    return lines.count;
   }
 
   async transcript(encounterId: string): Promise<TranscriptLine[]> {

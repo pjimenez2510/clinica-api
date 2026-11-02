@@ -792,6 +792,28 @@ describe('after the clinical review (AS-583, AS-586, AS-587, AS-588)', () => {
     expect(store.words).toEqual([]);
   });
 
+  it('AS-582 AS-587: a chunk of the next run, heard while a turn of the ended one waits, is not dropped with it', async () => {
+    const audio = new FakeAudio();
+    let release!: () => void;
+    audio.hold = new Promise((resolve) => (release = resolve));
+    const recognizer = clinicaAi();
+    const { finalPass, listening, store } = service({ audio, recognizer });
+
+    listening.heard(ENCOUNTER, 5_000);
+    await vi.waitFor(() => expect(audio.reads).toHaveLength(1));
+    listening.heard(ENCOUNTER, 10_000); // waits behind the read
+    await listening.end(ENCOUNTER, { missing: null, untilMs: 10_000 });
+    listening.heard(ENCOUNTER, 15_000); // the next run
+    audio.hold = null;
+    release();
+    await settle(finalPass);
+
+    expect((await store.progress(REF))?.heardUntilMs).toBe(15_000);
+    expect(recognizer.asks.map((ask) => ask.confirmedUntilMs)).toEqual([
+      10_000,
+    ]);
+  });
+
   it('AS-583: what was completed and still holds its audio has it erased on the retry', async () => {
     const { finalPass, store, audio, recognizer } = service();
     store.owedRows = [{ ...REF, untilMs: 30_000, done: true }];

@@ -6315,6 +6315,8 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   la tanda—, ENTONCES DEBERÁ dejar el motivo `listening-discarded`, porque
   eso se pierde con el audio. Y la purga (AS-057) y «Borrar ahora» (AS-520, AS-530) DEBERÁN borrar las
   palabras con las mismas reglas que las líneas.
+  SI no se pudo escribir el final de la pasada, ENTONCES el sistema DEBERÁ
+  borrar igualmente las palabras de la tanda junto con sus líneas.
 
 ---
 

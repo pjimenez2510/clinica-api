@@ -150,4 +150,28 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
       }),
     ).toEqual([{ encounterId: closed.encounter.id }]);
   });
+
+  it("AS-588 AS-461: «Cancelar» forgets the run's words from where it began, of its scope only, even when the final pass did not end", async () => {
+    const prisma = db();
+    const site = await createSite(prisma);
+    const { encounter } = await anAttention(prisma, site.id);
+    const at = new Date();
+    // seq 0,2,4 are CONSULTATION at 0, 2 and 4 s; 1,3 are PREPARATION.
+    await prisma.transcriptWord.createMany({
+      data: [0, 1, 2, 3, 4].map((seq) => word(encounter.id, seq, at)),
+    });
+
+    const lines = await new PrismaListeningStore(
+      prisma as PrismaService,
+      'CONSULTATION',
+    ).forget(encounter.id, 2_000);
+
+    expect(lines).toBe(0);
+    const left = await prisma.transcriptWord.findMany({
+      where: { encounterId: encounter.id },
+      orderBy: { seq: 'asc' },
+      select: { seq: true },
+    });
+    expect(left.map((w) => w.seq)).toEqual([0, 1, 3]);
+  });
 });

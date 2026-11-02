@@ -58,7 +58,7 @@ interface Ending {
 export class FinalPassService {
   private readonly logger = new Logger(FinalPassService.name);
   private readonly lanes = new Map<string, Promise<unknown>>();
-  /** The audio heard of a listening whose turn is waiting in its lane. */
+  /** The audio heard of a listening —and run— whose turn waits in its lane. */
   private readonly waiting = new Map<string, number>();
   /** How far the last request of a listening reached, in this process. */
   private readonly asked = new Map<string, number>();
@@ -128,13 +128,15 @@ export class FinalPassService {
   /** AS-582. Chunks heard while a turn waits go in that turn. */
   private heard(listening: ListeningRef, untilMs: number): void {
     const lane = laneOf(listening);
-    const waiting = this.waiting.get(lane);
-    this.waiting.set(lane, Math.max(waiting ?? 0, untilMs));
-    if (waiting !== undefined) return;
     const generation = this.generation(lane);
+    // A turn of an ended run never takes the chunks of the next one.
+    const key = `${lane}#${generation}`;
+    const waiting = this.waiting.get(key);
+    this.waiting.set(key, Math.max(waiting ?? 0, untilMs));
+    if (waiting !== undefined) return;
     const turn = this.inLane(listening, async () => {
-      const heardUntil = this.waiting.get(lane) ?? untilMs;
-      this.waiting.delete(lane);
+      const heardUntil = this.waiting.get(key) ?? untilMs;
+      this.waiting.delete(key);
       if (this.generation(lane) !== generation) return;
       await this.store.heard(listening, heardUntil, this.now());
       await this.advance(listening, null, generation);
