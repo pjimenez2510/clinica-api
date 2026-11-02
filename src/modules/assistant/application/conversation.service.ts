@@ -5,6 +5,7 @@ import {
   liveWithin,
   readerTurnsOf,
   turnsOf,
+  withLiveTail,
   type Turn,
   type TurnVoice,
 } from '../domain/conversation';
@@ -120,7 +121,16 @@ export class ConversationService implements ListeningConversation {
     // A live line across the edge says what comes after it: read after the
     // confirmed lines, wherever it began.
     const at = (line: TranscriptLine) => (!line.definitive && line.startMs < edge && line.endMs > edge ? edge : line.startMs); // prettier-ignore
-    return [...turns.flatMap(linesOfTurn), ...kept].sort((a, b) => at(a) - at(b)); // prettier-ignore
+    // AS-596. While the pass still runs, the live line read right after the
+    // last turn goes on it, as the pass will put it: «temperatura» confirmed
+    // and «36.5» still live. Done, the pass joins nothing more.
+    const byAt = (a: TranscriptLine, b: TranscriptLine) => at(a) - at(b);
+    const last = turns.reduce<Turn | undefined>((latest, turn) => (latest === undefined || turn.endMs > latest.endMs ? turn : latest), undefined); // prettier-ignore
+    const next = last && progress?.phase !== 'DONE' && [...kept].sort(byAt).find((line) => at(line) >= last.endMs); // prettier-ignore
+    const joined = last && next ? withLiveTail(last, { atMs: at(next), endMs: next.endMs, text: next.text, speaker: next.speaker ?? null }, progress?.voiceCuts, unheard) : null; // prettier-ignore
+    const read = joined === null ? turns : turns.map((turn) => (turn === last ? joined : turn)); // prettier-ignore
+    const rest = joined === null ? kept : kept.filter((line) => line !== next);
+    return [...read.flatMap(linesOfTurn), ...rest].sort(byAt);
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */

@@ -201,6 +201,46 @@ export function readerTurnsOf(
   return joined.map((turn, order) => ({ ...turn, order }));
 }
 
+/**
+ * AS-596. The last confirmed turn with the live line that is read right after
+ * it —what the pass will join to it—, as the readers read it: «temperatura»
+ * confirmed and «36.5» still live are one sentence, not two lines. `null`
+ * when it is not the same person (a voice, never none), when a pause of
+ * `READER_JOIN_GAP_MS`, a cut of voices or a stretch the pass could not hear
+ * falls between them, or when the line holds more than one sentence or a
+ * question: a definitive line loses the guess of two voices (AS-431), so
+ * «¿Cuánto pesa? Ochenta kilos.» never takes the turn's voice. `atMs` is
+ * where the line is read from: the edge, for one across it.
+ */
+export function withLiveTail(
+  turn: Turn,
+  line: { atMs: number; endMs: number; text: string; speaker: Speaker | null },
+  cuts: readonly number[] = [],
+  unheard: readonly { fromMs: number; toMs: number }[] = [],
+): Turn | null {
+  const speaker = turn.voice === null ? null : turn.voice === 'professional' ? 'PROFESSIONAL' : 'PATIENT'; // prettier-ignore
+  const text = line.text.trim();
+  if (
+    speaker === null ||
+    line.speaker !== speaker ||
+    text === '' ||
+    line.atMs - turn.endMs >= READER_JOIN_GAP_MS ||
+    cuts.some((cut) => turn.startMs < cut && cut <= line.atMs) ||
+    unheard.some((u) => u.fromMs < line.atMs && turn.endMs < u.toMs) ||
+    /[¿?]/u.test(text) ||
+    /[.!…]\s+\S/u.test(text)
+  ) {
+    return null;
+  }
+  return {
+    ...turn,
+    text: `${turn.text} ${text}`,
+    endMs: Math.max(turn.endMs, line.endMs),
+    unsure: [...turn.unsure],
+    seqs: [...turn.seqs],
+  };
+}
+
 /** AS-596. A line of the one conversation, as every reader reads it. */
 export interface ConversationLine {
   startMs: number;
