@@ -409,7 +409,12 @@ describe('validateEnv', () => {
         TRUST_PROXY_HOPS: '1',
         WEB_BASE_URL: 'https://clinica.example.ec',
       };
-      expect(() => validateEnv(production)).toThrow(/S3_ENDPOINT/);
+      expect(() =>
+        validateEnv({
+          ...production,
+          S3_ENDPOINT: 'http://minio.clinica.example.ec',
+        }),
+      ).toThrow(/S3_ENDPOINT/);
       // Positive control: over https it starts.
       expect(() =>
         validateEnv({
@@ -417,6 +422,38 @@ describe('validateEnv', () => {
           S3_ENDPOINT: 'https://minio.clinica.example.ec',
         }),
       ).not.toThrow();
+    });
+
+    describe('AS-580 in production a store on this machine may be reached over http', () => {
+      const production = {
+        ...on,
+        NODE_ENV: 'production',
+        TRUST_PROXY_HOPS: '1',
+        WEB_BASE_URL: 'https://clinica.example.ec',
+      };
+
+      it.each([
+        'http://localhost:9000',
+        'http://127.0.0.1:9000',
+        'http://[::1]:9000',
+      ])('%s starts', (endpoint) => {
+        expect(() =>
+          validateEnv({ ...production, S3_ENDPOINT: endpoint }),
+        ).not.toThrow();
+      });
+
+      it.each([
+        'http://minio.clinica.example.ec:9000',
+        'http://minio.localhost:9000',
+        'http://10.0.0.5:9000',
+        'http://localhost@minio.clinica.example.ec:9000',
+        'http://127.0.0.2:9000',
+        'http://localhost.:9000',
+      ])('%s on another host does not start', (endpoint) => {
+        expect(() =>
+          validateEnv({ ...production, S3_ENDPOINT: endpoint }),
+        ).toThrow(/en producción el audio temporal va al almacén por https/);
+      });
     });
 
     it('AS-580 the bucket of the attachments is refused', () => {

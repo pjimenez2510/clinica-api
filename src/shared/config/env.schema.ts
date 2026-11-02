@@ -685,10 +685,15 @@ export function validateEnv(raw: Record<string, unknown>): Env {
               'con ASSISTANT_AUDIO_RETENTION=true el depósito se nombra, uno por instalación o rama',
           });
         }
+        // A store on this machine (AS-032's loopback rule) is reached without
+        // crossing a network: http is enough. Anywhere else, only TLS.
+        const store =
+          env.S3_ENDPOINT === undefined ? undefined : new URL(env.S3_ENDPOINT);
         if (
           env.NODE_ENV === 'production' &&
-          env.S3_ENDPOINT !== undefined &&
-          new URL(env.S3_ENDPOINT).protocol !== 'https:'
+          store !== undefined &&
+          store.protocol !== 'https:' &&
+          !(store.protocol === 'http:' && isLoopbackUrl(store))
         ) {
           ctx.addIssue({
             code: 'custom',

@@ -6240,8 +6240,9 @@ audio— que dice que existe y si espera su borrado.
   NO DEBERÁ escribir audio. SI falta la clave —32 bytes al azar en base64
   estándar, no todos iguales—, faltan las credenciales del almacén, no se
   nombra el depósito, el depósito es el de adjuntos o, en producción, el
-  almacén no es `https`, ENTONCES la API NO DEBERÁ arrancar, y el error NO
-  DEBERÁ incluir la clave. MIENTRAS el interruptor esté apagado y quede
+  almacén no es `https` —salvo `http` a esta máquina: `localhost`,
+  `127.0.0.1`, `::1`, los mismos hosts que AS-032—, ENTONCES la API NO
+  DEBERÁ arrancar, y el error NO DEBERÁ incluir la clave. MIENTRAS el interruptor esté apagado y quede
   audio en el índice, la API DEBERÁ decirlo en el log al arrancar.
   > La regla del depósito es la red bajo el barrido: un trozo escrito cuya
   > fila no llegó a la base se borra igual al día siguiente (S3 y MinIO lo
@@ -6249,7 +6250,11 @@ audio— que dice que existe y si espera su borrado.
   > que dos API sobre el mismo MinIO —una rama con la base copiada— borren
   > el audio de la otra. Con varias réplicas de la API el orden de guardar y
   > borrar ya no está garantizado; hoy hay una (D-247 §5). Revisión del
-  > 01-11-2026 (código, clínica y seguridad).
+  > 01-11-2026 (código, clínica y seguridad). El almacén en la misma máquina
+  > por `http` no cruza ninguna red —el audio ya va cifrado (AS-575)—; lo
+  > exige una instalación de un solo equipo con MinIO local, como la del
+  > autor (fix/audio-almacen-local, 01-11-2026). Un nombre `.localhost` u
+  > otro host por `http` siguen sin arrancar.
 
 ### 85. La pasada definitiva conducida por la API (ADR-014 E4a, D-336 §1, 01-11-2026)
 
