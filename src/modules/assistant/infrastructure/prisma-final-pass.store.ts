@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import { acceptsNewContent } from '../../../shared/clinical/coding-context.port';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -21,6 +22,15 @@ import type {
 import type { ListeningScope, SpeakerSource } from '../domain/listening';
 
 import { SIGNED_002 } from './prisma-listening.store';
+
+/**
+ * AS-594. A live line's label by hand as a word's voice: the professional's,
+ * or —the patient— the other voice the word had, or the first other voice.
+ */
+const BY_HAND = Prisma.sql`CASE
+  WHEN s."speaker" = 'PROFESSIONAL' THEN 'professional'
+  WHEN w."speaker" IN ('other-1', 'other-2', 'other-3', 'other-4') THEN w."speaker"
+  ELSE 'other-1' END`;
 
 /**
  * AS-582 to AS-588 (ADR-014 E4a). The progress of the final pass
@@ -63,6 +73,12 @@ export class PrismaFinalPassStore implements FinalPassStore {
       VALUES (${listening.encounterId}::uuid, ${listening.scope}, 'OPEN', 0, 0, ${untilMs}, ${at})
       ON CONFLICT ("encounter_id", "scope") DO UPDATE SET
         "phase" = 'OPEN',
+        -- AS-592. A run after a completed pass is heard by clinica-ai anew:
+        -- its voices are not the earlier run's, and those stay as they were.
+        "voice_cuts" = CASE
+          WHEN p."phase" = 'DONE' AND p."heard_until_ms" > 0
+           AND NOT (p."heard_until_ms" = ANY(p."voice_cuts"))
+          THEN array_append(p."voice_cuts", p."heard_until_ms") ELSE p."voice_cuts" END,
         "heard_until_ms" = GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms"),
         "updated_at" = EXCLUDED."updated_at"`;
   }
@@ -124,19 +140,28 @@ export class PrismaFinalPassStore implements FinalPassStore {
           AND "resume_from_ms" = ${expected.resumeFromMs}`;
       if (moved === 0) return false;
       // AS-590. Before the new words: a change names a word answered before.
-      const fromMs = voices?.heard?.fromMs ?? 0;
-      for (const change of voices?.changes ?? []) {
-        if (change.startMs < fromMs) continue;
-        await tx.transcriptWord.updateMany({
-          where: {
-            ...listening,
-            startMs: change.startMs,
-            endMs: change.endMs,
-            // A word set by hand is never the model's again (AS-594).
-            OR: [{ speakerSource: null }, { speakerSource: 'MODEL' }],
-          },
-          data: { speaker: change.voice, speakerSource: 'MODEL' },
-        });
+      // One statement for all of them; never before `fromMs` nor the last
+      // cut (`transcript_word_is_kept_as_heard` refuses it too), never one
+      // set by hand (AS-594).
+      const changes = voices?.changes ?? [];
+      if (changes.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "transcript_word" AS w
+          SET "speaker" = c."voice", "speaker_source" = 'MODEL'
+          FROM unnest(
+            ${changes.map((c) => c.startMs)}::int[],
+            ${changes.map((c) => c.endMs)}::int[],
+            ${changes.map((c) => c.voice)}::text[]
+          ) AS c("start_ms", "end_ms", "voice"),
+          "listening_final_pass" AS p
+          WHERE w."encounter_id" = ${listening.encounterId}::uuid
+            AND w."scope" = ${listening.scope}
+            AND p."encounter_id" = w."encounter_id" AND p."scope" = w."scope"
+            AND w."start_ms" = c."start_ms" AND w."end_ms" = c."end_ms"
+            AND w."start_ms" >= ${voices?.heard?.fromMs ?? 0}
+            AND w."start_ms" >= COALESCE((SELECT max(x) FROM unnest(p."voice_cuts") AS x), 0)
+            AND w."speaker_source" IS DISTINCT FROM 'PROFESSIONAL'
+            AND w."speaker" IS DISTINCT FROM c."voice"`;
       }
       if (words.length > 0) {
         const last = await tx.transcriptWord.aggregate({
@@ -156,6 +181,18 @@ export class PrismaFinalPassStore implements FinalPassStore {
             createdAt: at,
           })),
         });
+        // AS-594. Said by hand on the live line it was heard in (AS-317):
+        // the professional's word stands over the model's voice.
+        await tx.$executeRaw`
+          UPDATE "transcript_word" AS w
+          SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
+          FROM "transcript_segment" AS s
+          WHERE w."encounter_id" = ${listening.encounterId}::uuid
+            AND w."scope" = ${listening.scope}
+            AND w."seq" >= ${first}
+            AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
+            AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
+            AND w."start_ms" < s."end_ms" AND s."start_ms" < w."end_ms"`;
       }
       if (done) {
         await tx.$executeRaw`
@@ -173,6 +210,20 @@ export class PrismaFinalPassStore implements FinalPassStore {
       select: { startedBy: true },
     });
     return row?.startedBy ?? null;
+  }
+
+  snapshot(
+    listening: ListeningRef,
+  ): Promise<{ progress: FinalPassProgress | null; words: StoredWord[] }> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const scoped = new PrismaFinalPassStore(tx as unknown as PrismaService);
+        const progress = await scoped.progress(listening);
+        const words = await scoped.words(listening);
+        return { progress, words };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
 
   async words(listening: ListeningRef): Promise<StoredWord[]> {
@@ -198,20 +249,45 @@ export class PrismaFinalPassStore implements FinalPassStore {
     }));
   }
 
+  /**
+   * AS-594. A live line labelled by hand (AS-317): the definitive words heard
+   * during it say the same. AS-424: never once the 002 is signed.
+   */
+  async labelSpan(
+    listening: ListeningRef,
+    span: { startMs: number; endMs: number },
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE "transcript_word" AS w
+      SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
+      FROM "transcript_segment" AS s
+      WHERE w."encounter_id" = ${listening.encounterId}::uuid
+        AND w."scope" = ${listening.scope}
+        AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
+        AND s."start_ms" = ${span.startMs}
+        AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
+        AND w."start_ms" < ${span.endMs} AND ${span.startMs} < w."end_ms"
+        AND NOT EXISTS (
+          SELECT 1 FROM "clinical_note" AS n
+          WHERE n."encounter_id" = w."encounter_id"
+            AND n."form_code" = '002' AND n."signed_at" IS NOT NULL)`;
+  }
+
   async label(
     listening: ListeningRef,
     seqs: readonly number[],
     voice: WordVoice,
-  ): Promise<'labelled' | 'signed'> {
+  ): Promise<'labelled' | 'signed' | 'gone'> {
+    const words = { ...listening, seq: { in: [...seqs] } };
     const { count } = await this.prisma.transcriptWord.updateMany({
-      where: {
-        ...listening,
-        seq: { in: [...seqs] },
-        encounter: { notes: { none: SIGNED_002 } },
-      },
+      where: { ...words, encounter: { notes: { none: SIGNED_002 } } },
       data: { speaker: voice, speakerSource: 'PROFESSIONAL' },
     });
-    return count > 0 ? 'labelled' : 'signed';
+    if (count > 0) return 'labelled';
+    // Erased meanwhile (purge, «Borrar ahora», «Cancelar»): not a signature.
+    return (await this.prisma.transcriptWord.count({ where: words })) > 0
+      ? 'signed'
+      : 'gone';
   }
 
   /**

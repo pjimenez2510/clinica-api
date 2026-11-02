@@ -463,6 +463,29 @@ describe('NoteDraftService — asking for it (AS-086)', () => {
     expect(world.drafts.every((d) => d.status === 'DONE')).toBe(true);
   });
 
+  it.each([
+    ['a definitive turn that grew after it was asked goes whole', true, true],
+    [
+      'a live line that ends after it does not (control, as before)',
+      false,
+      false,
+    ],
+  ])('AS-596 the stretch of a draft: %s', async (_, definitive, sent) => {
+    const world = new World();
+    const service = world.service();
+    const asked = [...SAID, { startMs: 11_000, endMs: 15_000, text: 'Y me duele.' }]; // prettier-ignore
+    // The closing pass lengthens the last turn once the stretch is fixed.
+    const grown = [...SAID, { startMs: 11_000, endMs: 19_000, text: 'Y me duele al tragar.', ...(definitive ? { definitive: true as const } : {}) }]; // prettier-ignore
+    let reads = 0;
+    world.transcripts.transcript = () => Promise.resolve(reads++ === 0 ? asked : grown); // prettier-ignore
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts.map((d) => d.upToMs)).toEqual([15_000]);
+    expect(world.prompts[0]!.includes('tragar')).toBe(sent);
+  });
+
   it('AS-086 refuses without transcript and without the note open, calling nobody', async () => {
     const world = new World();
     const service = world.service();

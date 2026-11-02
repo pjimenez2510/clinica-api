@@ -454,6 +454,8 @@ function bind(store: FinalPassStore): FinalPassStore {
     end: store.end.bind(store),
     starter: store.starter.bind(store),
     words: store.words.bind(store),
+    snapshot: store.snapshot.bind(store),
+    labelSpan: store.labelSpan.bind(store),
     label: store.label.bind(store),
     lastWords: store.lastWords.bind(store),
     owed: store.owed.bind(store),

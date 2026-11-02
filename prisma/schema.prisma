@@ -6792,6 +6792,7 @@ model TranscriptWord {
 
   @@unique([encounterId, scope, seq], map: "transcript_word_once")
   @@index([createdAt])
+  @@index([encounterId, scope, startMs], map: "transcript_word_by_time_idx")
   @@map("transcript_word")
 }
 

@@ -404,4 +404,72 @@ describe('PrismaFinalPassStore and the voices (AS-589, AS-590, AS-594)', () => {
       prisma.listeningFinalPass.update({ where: { encounterId_scope: ref }, data: { voiceCuts: [0] } }), // prettier-ignore
     ).rejects.toThrow(/listening_final_pass_voice_cuts_positive/);
   });
+
+  it('AS-594: a live line labelled by hand gives its label to the definitive words heard in it, and the model does not take it back', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await prisma.transcriptSegment.createMany({
+      data: [
+        { encounterId: encounter.id, startMs: 0, endMs: 2_000, text: 'ciento cincuenta sobre noventa', speaker: 'PATIENT', speakerSource: 'PROFESSIONAL', createdAt: new Date() }, // prettier-ignore
+        { encounterId: encounter.id, startMs: 3_000, endMs: 4_000, text: 'bien', speaker: 'PROFESSIONAL', speakerSource: 'MODEL', createdAt: new Date() }, // prettier-ignore
+      ],
+    });
+    await store.heard(ref, 10_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, 'professional'), said(1_000, 'professional'), said(3_000, 'professional')], { confirmedUntilMs: 3_400, resumeFromMs: 0, phase: 'OPEN' }, new Date()); // prettier-ignore
+
+    // By hand on its live line: the patient's; the model's label alone: the model's voice.
+    expect((await store.words(ref)).map((w) => [w.voice, w.source])).toEqual([
+      ['other-1', 'PROFESSIONAL'],
+      ['other-1', 'PROFESSIONAL'],
+      ['professional', 'MODEL'],
+    ]);
+    await store.confirm(ref, { confirmedUntilMs: 3_400, resumeFromMs: 0 }, [], { confirmedUntilMs: 3_500, resumeFromMs: 0, phase: 'OPEN' }, new Date(), { changes: [{ startMs: 0, endMs: 400, voice: 'professional' }], heard: { available: true, fromMs: 0 } }); // prettier-ignore
+    expect((await store.words(ref))[0]?.voice).toBe('other-1');
+
+    // Labelled by hand after its words were kept: they follow.
+    await prisma.transcriptSegment.updateMany({ where: { encounterId: encounter.id, startMs: 3_000 }, data: { speaker: 'PATIENT', speakerSource: 'PROFESSIONAL' } }); // prettier-ignore
+    await store.labelSpan(ref, { startMs: 3_000, endMs: 4_000 });
+    expect((await store.words(ref))[2]).toMatchObject({ voice: 'other-1', source: 'PROFESSIONAL' }); // prettier-ignore
+  });
+
+  it('AS-592: a run after a completed pass opens a cut, and the model changes nothing before it', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.closing(ref, 2_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, 'other-1')], { confirmedUntilMs: 2_000, resumeFromMs: 2_000, phase: 'DONE' }, new Date()); // prettier-ignore
+
+    // «Reanudar»: heard again after DONE.
+    await store.heard(ref, 8_000, new Date());
+    expect(await store.progress(ref)).toMatchObject({ phase: 'OPEN', voiceCuts: [2_000] }); // prettier-ignore
+
+    await store.confirm(ref, { confirmedUntilMs: 2_000, resumeFromMs: 2_000 }, [said(3_000, 'other-1')], { confirmedUntilMs: 3_400, resumeFromMs: 2_000, phase: 'OPEN' }, new Date()); // prettier-ignore
+    // A change to each side of the cut: only the one after it is taken.
+    await store.confirm(ref, { confirmedUntilMs: 3_400, resumeFromMs: 2_000 }, [], { confirmedUntilMs: 3_500, resumeFromMs: 2_000, phase: 'OPEN' }, new Date(), { changes: [{ startMs: 0, endMs: 400, voice: 'professional' }, { startMs: 3_000, endMs: 3_400, voice: 'other-2' }], heard: { available: true, fromMs: 0 } }); // prettier-ignore
+    expect((await store.words(ref)).map((w) => w.voice)).toEqual(['other-1', 'other-2']); // prettier-ignore
+    // The table refuses it too.
+    await expect(
+      prisma.transcriptWord.updateMany({ where: { encounterId: encounter.id, seq: 0 }, data: { speaker: 'professional' } }), // prettier-ignore
+    ).rejects.toThrow(/the voices are final once the pass is done/);
+  });
+
+  it('AS-593 AS-596: progress and words are read in one snapshot', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 5_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, 'professional')], { confirmedUntilMs: 400, resumeFromMs: 0, phase: 'OPEN' }, new Date()); // prettier-ignore
+    expect(await store.snapshot(ref)).toMatchObject({
+      progress: { confirmedUntilMs: 400 },
+      words: [{ text: 'w0', voice: 'professional' }],
+    });
+  });
+
+  it('AS-594: a turn corrected after its words were erased is no signature', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    expect(await store.label(ref, [0], 'professional')).toBe('gone');
+  });
 });

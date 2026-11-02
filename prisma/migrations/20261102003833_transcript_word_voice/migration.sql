@@ -47,9 +47,14 @@ ALTER TABLE "listening_final_pass"
   ADD CONSTRAINT "listening_final_pass_voice_cuts_positive"
     CHECK (0 < ALL ("voice_cuts"));
 
+-- AS-590. A change of voice names a word by its times: found by them.
+CREATE INDEX "transcript_word_by_time_idx"
+  ON "transcript_word" ("encounter_id", "scope", "start_ms");
+
 -- AS-052, AS-590. What was heard is never rewritten: the text, the times,
 -- the order, the listening and the instant stay. Only who said it may change:
--- by the model while the final pass of its listening is not DONE, and by hand
+-- by the model while the final pass of its listening is not DONE and the word
+-- is not before a cut of the voices (AS-592), and by hand
 -- (AS-317) at any time; a word corrected by hand never goes back to the
 -- model.
 CREATE OR REPLACE FUNCTION transcript_word_is_kept_as_heard()
@@ -82,7 +87,9 @@ BEGIN
        SELECT 1 FROM "listening_final_pass" AS p
        WHERE p."encounter_id" = NEW."encounter_id"
          AND p."scope" = NEW."scope"
-         AND p."phase" <> 'DONE') THEN
+         AND p."phase" <> 'DONE'
+         -- AS-592. What came before a cut of the voices is final too.
+         AND NEW."start_ms" >= COALESCE((SELECT max(x) FROM unnest(p."voice_cuts") AS x), 0)) THEN
     RAISE EXCEPTION 'transcript_word_is_kept_as_heard: the voices are final once the pass is done'
       USING ERRCODE = 'check_violation',
             CONSTRAINT = 'transcript_word_is_kept_as_heard';

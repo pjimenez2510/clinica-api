@@ -166,6 +166,10 @@ export interface ConversationLine {
    * sentence (no look-back of AS-247).
    */
   definitive: true;
+  /** AS-596. The start of its turn: the pieces of one turn share it. */
+  turnStartMs: number;
+  /** AS-596 (D-339 §1). Its words' voice was not clear. */
+  unsure?: true;
 }
 
 /**
@@ -195,9 +199,13 @@ export function linesOfTurn(turn: Turn): ConversationLine[] {
     speaker: who,
     speakerSource: who === null ? null : turn.source,
     definitive: true,
+    turnStartMs: turn.startMs,
   });
   if (speaker !== 'PROFESSIONAL' || turn.unsure.length === 0) {
-    return [whole(turn.text, turn.startMs, turn.endMs, speaker)];
+    const line = whole(turn.text, turn.startMs, turn.endMs, speaker);
+    // A turn of nothing but «no-se» words, with nobody close to it.
+    const allUnsure = turn.unsure.length === 1 && turn.unsure[0]!.from === 0 && turn.unsure[0]!.to === turn.text.length; // prettier-ignore
+    return [speaker === null && allUnsure ? { ...line, unsure: true } : line];
   }
   const lines: ConversationLine[] = [];
   let at = 0;
@@ -205,7 +213,7 @@ export function linesOfTurn(turn: Turn): ConversationLine[] {
   for (const span of turn.unsure) {
     const said = turn.text.slice(at, span.from).trim();
     if (said !== '') lines.push(whole(said, atMs, span.startMs, speaker));
-    lines.push(whole(turn.text.slice(span.from, span.to), span.startMs, span.endMs, null)); // prettier-ignore
+    lines.push({ ...whole(turn.text.slice(span.from, span.to), span.startMs, span.endMs, null), unsure: true }); // prettier-ignore
     at = span.to;
     atMs = span.endMs;
   }
@@ -215,31 +223,44 @@ export function linesOfTurn(turn: Turn): ConversationLine[] {
 }
 
 /**
- * AS-596. What a live line says that the definitive words heard during it do
- * not: the words of its start that the confirmed ones end with —compared
- * without case, accents nor punctuation— are taken off, so a line across the
- * edge does not say them twice. Written otherwise by the recogniser, nothing
- * is taken off: read twice, the rules leave the sign unclear, never two
- * values. `null` when nothing is left.
+ * AS-596. What a live line across the edge says that the definitive words do
+ * not. First by its words: those of its start that the confirmed ones end with
+ * —compared without case, accents nor punctuation— go. Written otherwise by
+ * the recogniser (a number in figures here, in words there), by its clock:
+ * each of its words is placed where its characters fall in the line, and
+ * every one that starts before the edge goes — so what was confirmed is never
+ * read again from the live line with another value. `null` when nothing is
+ * left.
  */
 export function liveTail(
   line: { startMs: number; endMs: number; text: string },
   confirmed: readonly TimedWord[],
+  edgeMs: number,
 ): string | null {
   const heard = confirmed
     .filter((w) => w.endMs > line.startMs && w.startMs < line.endMs)
     .map((w) => bare(w.text))
     .filter((w) => w !== '');
-  const raw = line.text.split(/\s+/u).filter((w) => w !== '');
-  const said = raw.map(bare);
-  for (let k = Math.min(heard.length, said.length); k > 0; k--) {
+  const tokens = [...line.text.matchAll(/\S+/gu)];
+  const said = tokens.map((t) => bare(t[0]));
+  let from = -1;
+  for (let k = Math.min(heard.length, said.length); k > 0 && from < 0; k--) {
     const end = heard.slice(heard.length - k);
-    if (end.every((w, i) => w === said[i])) {
-      const rest = raw.slice(k).join(' ');
-      return rest === '' ? null : rest;
-    }
+    if (end.every((w, i) => w === said[i])) from = k;
   }
-  return line.text;
+  if (from < 0) {
+    const span = line.endMs - line.startMs;
+    const length = Math.max(line.text.length, 1);
+    from = tokens.findIndex(
+      (t) => line.startMs + (span * t.index) / length >= edgeMs,
+    );
+    if (from < 0) return null;
+  }
+  const rest = tokens
+    .slice(from)
+    .map((t) => t[0])
+    .join(' ');
+  return rest === '' ? null : rest;
 }
 
 function bare(text: string): string {

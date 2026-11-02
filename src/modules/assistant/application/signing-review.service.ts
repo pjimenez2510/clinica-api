@@ -55,7 +55,6 @@ export class SigningReviewService implements AssistantAtSigning {
     @Optional()
     @Inject(FinalPassService)
     private readonly finalPass?: FinalPassService | null,
-    private readonly waitMs: number = SIGN_WAITS_FOR_TRANSCRIPT_MS,
   ) {}
 
   /**
@@ -64,7 +63,7 @@ export class SigningReviewService implements AssistantAtSigning {
    */
   async awaitTranscript(encounterId: string): Promise<void> {
     try {
-      await this.finalPass?.settle({ encounterId, scope: 'CONSULTATION' }, this.waitMs); // prettier-ignore
+      await this.finalPass?.settle({ encounterId, scope: 'CONSULTATION' }, SIGN_WAITS_FOR_TRANSCRIPT_MS); // prettier-ignore
     } catch {
       // Never: `settle` does not throw. The signature goes on regardless.
     }

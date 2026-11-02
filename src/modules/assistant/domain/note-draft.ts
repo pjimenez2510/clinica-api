@@ -1,3 +1,4 @@
+import type { Speaker, SpeakerSource } from './listening';
 import { type ChartFact, chartNotSaid } from './chart-context';
 import { neutralisedData } from './data-blocks';
 import { datesNotSaid } from './date-restore';
@@ -28,6 +29,13 @@ export interface TranscriptLine {
   text: string;
   /** AS-596. A turn of the definitive transcript (no look-back of AS-247). */
   definitive?: true;
+  /** AS-596. The start of the turn it is of: its sentences share it. */
+  turnStartMs?: number;
+  /** AS-596. Who said it, by the voice of its turn (AS-315 on a live line). */
+  speaker?: Speaker | null;
+  speakerSource?: SpeakerSource | null;
+  /** AS-596 (D-339 §1). Words whose voice was not clear: nobody's dictation. */
+  unsure?: true;
 }
 
 /** One phrase of a proposed section and the line that backs it, if any. */

@@ -51,11 +51,15 @@ export interface FinalPassExtras {
   events?: LiveEventBus | null;
 }
 
-/** AS-591. Why the voices of a listening are forgotten at once. */
-const FORGETS: ReadonlySet<FinalPassMissing> = new Set([
-  'authorization-revoked',
-  'listening-discarded',
-]);
+/** AS-597. How often a signature asks again a closing pass that failed. */
+const SETTLE_ATTEMPTS = 3;
+const SETTLE_RETRY_MS = 1_000;
+
+const noop = (): void => undefined;
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms).unref());
+}
 
 /** AS-582. A bound on the requests of one turn: never a loop that does not end. */
 const MAX_REQUESTS_PER_TURN = 100;
@@ -144,24 +148,33 @@ export class FinalPassService {
   }
 
   /**
-   * AS-597. What one listening has in course —its closing pass— settled, or
-   * `maxMs` passed; whichever first. Never throws.
+   * AS-597. Until the closing pass of one listening is kept, or `maxMs`
+   * passed; whichever first. What owes its close and has nothing in course
+   * —the API restarted, clinica-ai failed a moment ago— is asked again now,
+   * not at the next retry (AS-585), a few times within the cap. Never throws.
    */
   async settle(listening: ListeningRef, maxMs: number): Promise<void> {
-    const lane = this.lanes.get(laneOf(listening));
-    if (!lane) return;
+    let over = false;
     let timer: NodeJS.Timeout | undefined;
     const cap = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, maxMs);
+      timer = setTimeout(() => {
+        over = true;
+        resolve();
+      }, maxMs);
       timer.unref();
     });
-    await Promise.race([
-      lane.then(
-        () => undefined,
-        () => undefined,
-      ),
-      cap,
-    ]);
+    const work = (async () => {
+      for (let attempt = 0; attempt < SETTLE_ATTEMPTS && !over; attempt++) {
+        await this.lanes.get(laneOf(listening))?.then(noop, noop);
+        const progress = await this.store.progress(listening);
+        // DONE, or still listening (paused): nothing to wait for.
+        if (over || progress?.phase !== 'CLOSING' || this.stopping) return;
+        if (attempt > 0) await pause(SETTLE_RETRY_MS);
+        if (over) return;
+        await this.close(listening, progress.heardUntilMs, null).catch(noop);
+      }
+    })().catch(noop);
+    await Promise.race([work, cap]);
     clearTimeout(timer);
   }
 
@@ -227,10 +240,14 @@ export class FinalPassService {
     this.asked.delete(lane);
     const before = await this.store.progress(listening);
     await this.store.end(listening, ending, this.now());
-    if (ending.missing !== null && FORGETS.has(ending.missing)) {
+    // AS-591. Ended with something unheard, no closing pass tells
+    // clinica-ai to let them go: they go now, and again once what was cut
+    // settles — a request still landing there would keep them.
+    if (ending.missing !== null) {
       this.forget(listening);
+      void this.lanes.get(lane)?.then(() => this.forget(listening), () => this.forget(listening)); // prettier-ignore
     }
-    await this.tell(listening, before, true);
+    await this.tell(listening, before);
   }
 
   private generation(lane: string): number {
@@ -306,8 +323,8 @@ export class FinalPassService {
         step.voices,
       );
       if (!kept) return;
-      // AS-595. The closing pass is said even with nothing new in it.
-      await this.tell(listening, progress, closing);
+      // AS-595. The channel hears each one; the site, a change of state.
+      await this.tell(listening, progress);
       if (step.next.phase === 'DONE') {
         await this.audio.eraseFinal(
           listening.encounterId,
@@ -352,8 +369,8 @@ export class FinalPassService {
       { missing, untilMs: progress.heardUntilMs },
       this.now(),
     );
-    if (FORGETS.has(missing)) this.forget(listening);
-    await this.tell(listening, progress, true);
+    this.forget(listening);
+    await this.tell(listening, progress);
     await this.audio.erase(
       listening.encounterId,
       listening.scope,
@@ -518,14 +535,14 @@ export class FinalPassService {
 
   /**
    * AS-595. The open channel of the listening hears every saved progress;
-   * without one, the site hears only a change of state or the closing pass
-   * —each `encounter` event makes the open attention read itself again
+   * without one, the site hears only a change of state —the closing pass
+   * kept is one: pending to complete or incomplete—, never each request:
+   * each `encounter` event makes the open attention read itself again
    * (EN-287). Never throws: the screen reads it anyway at its next look.
    */
   private async tell(
     listening: ListeningRef,
     before: FinalPassProgress | null,
-    closing: boolean,
   ): Promise<void> {
     try {
       const after = await this.store.progress(listening);
@@ -537,7 +554,7 @@ export class FinalPassService {
       const observer = this.observers.get(listening.scope);
       if (observer?.(listening.encounterId, notice)) return;
       const changed = before === null || finalStateOf(before) !== notice.state;
-      if (!changed && !closing) return;
+      if (!changed) return;
       if (!this.extras.events) return;
       const subject = await this.store.subject(listening.encounterId);
       if (subject) this.extras.events.publish({ kind: 'encounter', siteId: subject.siteId }); // prettier-ignore

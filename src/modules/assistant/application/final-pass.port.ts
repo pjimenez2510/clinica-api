@@ -152,6 +152,14 @@ export interface FinalPassStore {
   /** AS-592, AS-594. The words of the listening, in order, with who said them. */
   words(listening: ListeningRef): Promise<StoredWord[]>;
   /**
+   * AS-593, AS-596. The progress and the words as one answer saw them: a
+   * confirmation landing between two reads would move the edge past words
+   * not read yet.
+   */
+  snapshot(
+    listening: ListeningRef,
+  ): Promise<{ progress: FinalPassProgress | null; words: StoredWord[] }>;
+  /**
    * AS-594. Who said these words, by hand (source `PROFESSIONAL`); AS-424:
    * never once the 002 is signed.
    */
@@ -159,7 +167,15 @@ export interface FinalPassStore {
     listening: ListeningRef,
     seqs: readonly number[],
     voice: WordVoice,
-  ): Promise<'labelled' | 'signed'>;
+  ): Promise<'labelled' | 'signed' | 'gone'>;
+  /**
+   * AS-594. The words heard during a live line labelled by hand say the
+   * same; AS-424: not once the 002 is signed.
+   */
+  labelSpan(
+    listening: ListeningRef,
+    span: { startMs: number; endMs: number },
+  ): Promise<void>;
   /**
    * AS-587, AS-588. Nothing more is owed: confirmed up to what was heard
    * —at least `untilMs`— and `missing` said, if something was still owed.

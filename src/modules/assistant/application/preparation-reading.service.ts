@@ -76,7 +76,7 @@ export interface PreparationReading extends Omit<
   repeated: NonNullable<PreparationProposal['repeated']>;
   reader: 'assistant' | 'rules';
   demo: boolean;
-  lines: (TranscriptLine & { speaker: Speaker | null })[];
+  lines: (Pick<TranscriptLine, 'startMs' | 'endMs' | 'text'> & { speaker: Speaker | null })[]; // prettier-ignore
   upToMs: number;
 }
 
@@ -146,7 +146,8 @@ export class PreparationReadingService {
       repeated: rest.repeated ?? [],
       reader: proposal ? 'assistant' : 'rules',
       demo: proposal !== null && this.demo,
-      lines: sentences.map((line, at) => ({ ...line, speaker: speakers[at] ?? null })), // prettier-ignore
+      // The screen gets the sentence and who said it: nothing of the turn.
+      lines: sentences.map((line, at) => ({ startMs: line.startMs, endMs: line.endMs, text: line.text, speaker: speakers[at] ?? null })), // prettier-ignore
       upToMs,
     };
   }

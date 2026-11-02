@@ -155,6 +155,14 @@ class FakeStore implements FinalPassStore {
     );
   }
 
+  labelSpan() {
+    return Promise.resolve();
+  }
+
+  async snapshot(ref: ListeningRef) {
+    return { progress: await this.progress(ref), words: await this.words() };
+  }
+
   label(_: ListeningRef, seqs: readonly number[], voice: WordVoice) {
     this.labelled.push({ seqs, voice });
     return Promise.resolve('labelled' as const);
@@ -1007,7 +1015,9 @@ describe('AS-589 to AS-591 who said each word', () => {
   it.each([
     ['revoked', 'authorization-revoked', true],
     ['discarded', 'listening-discarded', true],
-    ['closed with the attention', 'attention-closed', false],
+    ['closed with the attention', 'attention-closed', true],
+    ['switched off at the site', 'assistant-off', true],
+    ['discarded with nothing owed', null, false],
   ] as const)(
     'AS-591 %s, the voices of the session are forgotten: %s',
     async (_, missing, forgets) => {
@@ -1090,6 +1100,29 @@ describe('AS-595 what each saved progress tells', () => {
     expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
   });
 
+  it('AS-595 a closing pass of several requests, with the channel closed, is told to the site once', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening, recognizer } = service({ extras: { events: bus } }); // prettier-ignore
+    listening.observe?.(() => false);
+
+    // 400 s owed at the stop: three requests of up to 150 s (AS-582).
+    listening.close(ENCOUNTER, 400_000, DOCTOR);
+    await settle(finalPass);
+
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks.length).toBeGreaterThanOrEqual(3); // prettier-ignore
+    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+  });
+
+  it('AS-595 an end that changes nothing tells nobody', async () => {
+    const { bus, published } = events();
+    const { finalPass, listening } = service({ extras: { events: bus } });
+    listening.close(ENCOUNTER, 5_000, DOCTOR);
+    await settle(finalPass);
+    published.length = 0;
+    await listening.end(ENCOUNTER, { missing: 'attention-closed', untilMs: 5_000 }); // prettier-ignore
+    expect(published).toEqual([]);
+  });
+
   it('AS-595 a revocation is told once to the site', async () => {
     const { bus, published } = events();
     const { finalPass, listening } = service({ extras: { events: bus } });
@@ -1142,5 +1175,49 @@ describe('AS-597 a signature waits for the closing pass, with a cap', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('AS-597 a closing pass owed with nothing in course', () => {
+  it('AS-597 left CLOSING by a restart, the signature asks it again now and waits for it', async () => {
+    const { finalPass, store, recognizer } = service();
+    await store.closing(REF, 5_000);
+
+    await finalPass.settle(REF, 60_000);
+
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks).toHaveLength(1);
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE', missing: null }); // prettier-ignore
+  });
+
+  it('AS-597 clinica-ai down: asked a few times within the cap, then the signature goes on', async () => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      const recognizer: FinalPassRecognizer = {
+        hear: () => {
+          asked += 1;
+          return Promise.resolve({ kind: 'unavailable' });
+        },
+        forget: () => Promise.resolve(),
+      };
+      const { finalPass, store } = service({ recognizer });
+      await store.closing(REF, 5_000);
+
+      const wait = finalPass.settle(REF, 20_000);
+      await vi.advanceTimersByTimeAsync(20_000);
+      await wait;
+
+      expect(asked).toBe(3);
+      expect(await store.progress(REF)).toMatchObject({ phase: 'CLOSING' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('AS-597 still listening (paused), nothing is asked nor waited for', async () => {
+    const { finalPass, store, recognizer } = service();
+    await store.heard(REF, 5_000);
+    await finalPass.settle(REF, 60_000);
+    expect((recognizer as ReturnType<typeof clinicaAi>).asks).toEqual([]);
   });
 });

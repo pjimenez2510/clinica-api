@@ -556,7 +556,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
       const note = await this.notes.consultationDraft(encounter.id);
       if (!note) throw new AssistantNoteNotOpenError();
       const lines = (await this.transcripts.transcript(encounter.id)).filter(
-        (line: TranscriptLine) => line.endMs <= draft.upToMs,
+        // AS-596. A definitive turn grows as its words are confirmed: one
+        // begun within the stretch goes whole, or the end of a consultation
+        // whose last turn grew after the draft was asked would be left out.
+        (line: TranscriptLine) =>
+          line.definitive ? line.startMs < draft.upToMs : line.endMs <= draft.upToMs, // prettier-ignore
       );
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
       const people = await this.context.people(encounter.id);

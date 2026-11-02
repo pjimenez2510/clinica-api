@@ -88,6 +88,8 @@ export class AssistantTranscriptSpeakerController {
     // AS-594. The start of a definitive turn; otherwise a live line (AS-317).
     if (await this.conversation.label(encounterId, startMs, body.speaker)) return; // prettier-ignore
     await this.listening.label(encounterId, startMs, body.speaker);
+    // AS-594. The definitive words of that line say the same.
+    await this.conversation.labelled(encounterId, startMs);
   }
 
   @Put('preparation-listening/lines/:startMs/speaker')
@@ -110,6 +112,7 @@ export class AssistantTranscriptSpeakerController {
     );
     if (await this.preparationConversation.label(encounterId, startMs, body.speaker)) return; // prettier-ignore
     await this.preparation.label(encounterId, startMs, body.speaker);
+    await this.preparationConversation.labelled(encounterId, startMs);
   }
 
   private requester(req: Request, writeSites: SiteScope): ListeningRequester {

@@ -6376,7 +6376,9 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   admitir que el modelo cambie una voz; y una palabra corregida a mano NO
   DEBERÁ volver a la del modelo.
 - **AS-591** — CUANDO la escucha se cierre por revocar la autorización de
-  grabar (AS-166) o se descarte (AS-461, AS-588), el sistema DEBERÁ pedir a
+  grabar (AS-166), se descarte (AS-461, AS-588) o su definitiva termine
+  con cualquier otro motivo (sin pasada de cierre que se lo diga), el
+  sistema DEBERÁ pedir a
   `clinica-ai` que olvide las voces de esa sesión
   (`DELETE /v1/speech/final-pass/{sessionId}`, CAI-046) sin que la escucha
   lo espere; SI no responde, ENTONCES nada más: caducan allí (D-339 §3).
@@ -6392,15 +6394,21 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   solo tramo. Ningún turno —ni una palabra `unsure`— DEBERÁ cruzar un
   **corte de voces**: donde `clinica-ai` respondió `voices.fromMs` > 0
   (reinicio, caducidad o escucha demasiado larga), porque las `other-N` de
-  antes y de después no son la misma persona; el avance guarda cada corte. El texto de un turno es el de sus palabras separadas por un
+  antes y de después no son la misma persona; y donde la escucha se reanuda
+  tras una pasada terminada (`clinica-ai` la oye de nuevo). El avance guarda
+  cada corte, y la base NO DEBERÁ admitir que el modelo cambie la voz de una
+  palabra anterior al último corte. El texto de un turno es el de sus palabras separadas por un
   espacio. (D-339 §1, recomendación, provisional.)
 - **AS-593** — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, la lectura de
   la escucha de la consulta y de la preparación (AS-056, AS-243) DEBERÁ dar
   `final` con: `state` —`pending` mientras quede algo por confirmar,
   `complete` terminada sin motivo, `incomplete` terminada con motivo—;
-  `reason` —`audio-missing` (también para `listening-discarded`),
+  `confirmedUntilMs` —en una `incomplete`, el fin de su última palabra, no
+  hasta dónde saltó el avance, para que se sigan viendo las líneas en vivo
+  de lo que no se volvió a oír—; `reason` —`audio-missing` (también para
+  `listening-discarded`),
   `service-unavailable` (para `final-pass-refused` y `assistant-off`),
-  `attention-closed`, `revoked`, o nulo—; `confirmedUntilMs`; `voices`
+  `attention-closed`, `revoked`, o nulo—; `voices`
   —`available` sólo si la última respuesta trajo las voces—; y los turnos
   de AS-592 en orden, con su voz (`professional`, `other-1` a `other-4` o
   nula; nunca `unsure`). `pending` dura toda la escucha (mientras se
@@ -6413,26 +6421,39 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   DEBERÁ poner la persona a todas las palabras del turno con fuente
   `PROFESSIONAL`: `PROFESSIONAL` → `professional`; `PATIENT` → `other-1`
   sobre un turno `professional` o sin voz, y la que tenía sobre uno
-  `other-n`. La capa C NO DEBERÁ volver a tocarlas (AS-590). Con el
-  `startMs` de una línea en vivo, como AS-317; con los mismos permisos y
-  rechazos (AS-424).
+  `other-n`; las palabras «no-se» del turno NO DEBERÁN cambiar con él: se
+  corrigen aparte (D-342, recomendación, provisional). La capa C NO DEBERÁ
+  volver a tocarlas (AS-590). Con el `startMs` de una línea en vivo, como
+  AS-317, y además las palabras definitivas oídas durante esa línea DEBERÁN
+  tomar esa persona —también las que se confirmen después—, para que los
+  turnos no deshagan lo corregido; con los mismos permisos y rechazos
+  (AS-424).
 - **AS-595** — CUANDO se guarde un avance de la pasada definitiva, MIENTRAS
-  el canal de esa escucha esté abierto, el sistema DEBERÁ mandar por él
-  `{ type: 'final', confirmedUntilMs, state }`, sin texto; con el canal
-  cerrado DEBERÁ publicar el aviso `encounter` de la sede (EN-285) **sólo**
-  cuando cambie `state` o se guarde la pasada de cierre, nunca por cada
-  trozo (EN-287: cada aviso hace releer la atención abierta).
+  un canal tenga la escucha en curso, el sistema DEBERÁ mandar por él
+  `{ type: 'final', confirmedUntilMs, state }`, sin texto; sin él —detenida
+  o en pausa— DEBERÁ publicar el aviso `encounter` de la sede (EN-285)
+  **sólo** cuando cambie `state` (la pasada de cierre guardada lo cambia una
+  vez, la hagan una o varias peticiones), nunca por cada trozo ni por un
+  final que no cambia nada (EN-287: cada aviso hace releer la atención
+  abierta).
 - **AS-596** — SI `ASSISTANT_FINAL_TURNS_READING` está encendido sin
   `ASSISTANT_FINAL_PASS`, ENTONCES la API NO DEBERÁ arrancar. MIENTRAS esté
   encendido, la lectura de signos de la consulta (AS-430) y de la
   preparación (AS-250), el borrador (AS-086), las preguntas (AS-119) y las
   órdenes, recetas y certificados DEBERÁN leer **una sola conversación**,
   hecha por una sola función: los turnos de AS-592 y las líneas en vivo
-  que terminan después de `confirmedUntilMs` —el mismo borde que la
-  pantalla: una línea que lo cruza conserva su cola, y unas palabras pueden
-  leerse dos veces, lo que NO DEBERÁ dar dos valores ni un valor en
-  conflicto consigo mismo— o que ninguna palabra confirmada cubre (un hueco
-  que la pasada no pudo oír conserva lo oído en vivo), en orden. La
+  que terminan después del borde de AS-593 —el mismo que la pantalla: de
+  una línea que lo cruza se quitan las palabras que ya dicen las
+  confirmadas y, si el reconocedor las escribió distinto, las que por su
+  reloj caen antes del borde, de modo que nada leído dos veces dé dos
+  valores ni un valor en conflicto consigo mismo—, y, en una definitiva con
+  motivo, lo que de una línea en vivo queda tras lo que cubren sus
+  palabras (un hueco conserva lo oído en vivo); en orden. Un turno sin voz
+  (capa C apagada o caída) NO DEBERÁ borrar la etiqueta de las líneas en
+  vivo que cubre: si alguna la tenía, se leen esas líneas. En la
+  preparación, la persona de un turno DEBERÁ mandar sobre la que diga el
+  modelo. El borrador DEBERÁ llevar entero el turno que empezó dentro de
+  su tramo aunque haya crecido después. La
   persona DEBERÁ salir de la voz: `professional` → `PROFESSIONAL` con la
   fuente de sus palabras, `other-n` → `PATIENT`, nula → ninguna; y las
   palabras `unsure` de un turno del profesional DEBERÁN leerse aparte y sin
@@ -6447,10 +6468,15 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   firme (D-339 §5, recomendación). Apagado, todo como hoy.
 - **AS-597** — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, CUANDO se
   firme la nota que da el alta (EN-138) con la definitiva de la escucha de
-  la consulta pendiente, el sistema DEBERÁ esperarla hasta **20 s** antes de
-  firmar; SI no termina en ese plazo, ENTONCES DEBERÁ firmar igual, y la
-  definitiva queda `incomplete` con `attention-closed` (AS-587): queda dicho
-  que el final no se transcribió. (D-338 (a), recomendación, provisional.)
+  la consulta pendiente de cierre, el sistema DEBERÁ esperarla hasta
+  **20 s** antes de firmar —volviendo a pedir el cierre si nada lo está
+  pidiendo (un reinicio, un fallo pasajero), unas pocas veces dentro del
+  plazo— y sólo después comprobar AS-140 y AS-141; SI no termina en ese
+  plazo, ENTONCES DEBERÁ firmar igual, y la definitiva queda `incomplete`
+  con `attention-closed` (AS-587): queda dicho que el final no se
+  transcribió. La ruta de firma admite 30 s. (D-338 (a), recomendación,
+  provisional; lo que pasa con la nota cuando la definitiva termina antes
+  de firmar es D-341.)
 - **AS-598** — La vista previa de «Borrar ahora» (AS-524) DEBERÁ contar
   también las atenciones con sólo palabras de la pasada definitiva, y dar
   cuántas (`words`). ANTES de cada petición a la pasada definitiva —también

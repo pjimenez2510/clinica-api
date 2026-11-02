@@ -1,5 +1,6 @@
 import { TranscriptSignedError } from '../domain/assistant.errors';
 import {
+  TURN_GAP_MS,
   linesOfTurn,
   liveTail,
   turnsOf,
@@ -9,7 +10,11 @@ import {
 import type { FinalPassMissing, WordVoice } from '../domain/final-pass';
 import type { ListeningScope, Speaker } from '../domain/listening';
 
-import type { FinalPassStore, FinalState } from './final-pass.port';
+import type {
+  FinalPassProgress,
+  FinalPassStore,
+  FinalState,
+} from './final-pass.port';
 import { finalStateOf } from './final-pass.service';
 import type { ListeningStore, TranscriptLine } from './listening.store';
 
@@ -73,30 +78,40 @@ export class ConversationService implements ListeningConversation {
 
   /**
    * AS-596. The turns and, as the screen shows them, the live lines that end
-   * after `confirmedUntilMs` —a line across the edge keeps only what the
+   * after the edge (`edgeOf`) —a line across it keeps only what the
    * confirmed words do not already say (`liveTail`)—, and, in a pass that
-   * could not hear everything, those no turn covers —a hole keeps what was
+   * could not hear everything, those no turn touches —a hole keeps what was
    * heard live—; in order of start. Off, the lines as the store gives them.
    */
   async transcript(encounterId: string): Promise<TranscriptLine[]> {
     const live = await this.lines.transcript(encounterId);
     if (!this.store || !this.turnsReading) return live;
-    const ref = { encounterId, scope: this.scope };
-    const [progress, words] = await Promise.all([
-      this.store.progress(ref),
-      this.store.words(ref),
-    ]);
-    const turns = turnsOf(words, progress?.voiceCuts);
-    const edge = progress?.confirmedUntilMs ?? 0;
+    const { progress, words } = await this.store.snapshot({ encounterId, scope: this.scope }); // prettier-ignore
+    const all = turnsOf(words, progress?.voiceCuts);
+    const edge = edgeOf(progress, words);
+    // AS-596. A turn without voices (layer C off or down) knows nobody: where
+    // the live lines it covers were labelled —by the voiceprint or by hand—,
+    // those are read instead, as before, and their labels stand.
+    const overlaps = (a: Span, b: Span) => a.startMs < b.endMs && b.startMs < a.endMs; // prettier-ignore
+    const nobodys = (turn: Turn) => turn.voice === null && turn.unsure.length === 0; // prettier-ignore
+    const instead = all.filter((turn) => nobodys(turn) && live.some((line) => line.speaker != null && overlaps(line, turn))); // prettier-ignore
+    const turns = all.filter((turn) => !instead.includes(turn));
     // AS-587. Only a pass that could not hear everything leaves holes.
     const holes = progress?.missing != null;
     const kept = live.flatMap((line) => {
-      if (line.endMs <= edge) {
-        const covered = turns.some((t) => t.startMs < line.endMs && line.startMs < t.endMs); // prettier-ignore
-        return holes && !covered ? [line] : [];
-      }
       if (line.startMs >= edge) return [line];
-      const tail = liveTail(line, words);
+      if (instead.some((turn) => overlaps(line, turn))) return [line];
+      if (line.endMs > edge) {
+        const tail = liveTail(line, words, edge);
+        return tail === null ? [] : [{ ...line, text: tail }];
+      }
+      if (!holes) return [];
+      // AS-587. A hole the pass could not hear inside or after what its words
+      // cover: the live line keeps what comes from there on.
+      const coveredUntil = heardFrom(line, words);
+      // Nothing of it heard again: kept whole. Partly: past a real silence.
+      if (coveredUntil > line.startMs && line.endMs - coveredUntil < TURN_GAP_MS) return []; // prettier-ignore
+      const tail = liveTail(line, words, coveredUntil);
       return tail === null ? [] : [{ ...line, text: tail }];
     });
     return [...turns.flatMap(linesOfTurn), ...kept].sort(
@@ -110,8 +125,7 @@ export class ConversationService implements ListeningConversation {
     listening: { open: boolean },
   ): Promise<FinalTranscript | null> {
     if (!this.store) return null;
-    const ref = { encounterId, scope: this.scope };
-    const progress = await this.store.progress(ref);
+    const { progress, words } = await this.store.snapshot({ encounterId, scope: this.scope }); // prettier-ignore
     if (!progress) {
       return {
         state: listening.open ? 'pending' : 'complete',
@@ -121,13 +135,12 @@ export class ConversationService implements ListeningConversation {
         turns: [],
       };
     }
-    const turns = await this.turnsOf(encounterId, progress.voiceCuts);
     return {
       state: finalStateOf(progress),
       reason: progress.missing ? REASONS[progress.missing] : null,
-      confirmedUntilMs: progress.confirmedUntilMs,
+      confirmedUntilMs: edgeOf(progress, words),
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
-      turns: turns.map((turn) => ({
+      turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
         voice: turn.voice,
         startMs: turn.startMs,
@@ -149,28 +162,74 @@ export class ConversationService implements ListeningConversation {
     speaker: Speaker,
   ): Promise<boolean> {
     if (!this.store) return false;
-    const turn = (await this.turnsOf(encounterId)).find(
+    const ref = { encounterId, scope: this.scope };
+    const { progress, words } = await this.store.snapshot(ref);
+    const turn = turnsOf(words, progress?.voiceCuts).find(
       (t) => t.startMs === startMs,
     );
     if (!turn) return false;
-    const outcome = await this.store.label(
-      { encounterId, scope: this.scope },
-      turn.seqs,
-      voiceByHand(turn.voice, speaker),
-    );
+    // D-339 (recomendación, provisional): the words whose voice was not clear
+    // are corrected on their own, not with the turn they were put in.
+    const unsure = new Set(words.filter((w) => w.voice === 'unsure').map((w) => w.seq)); // prettier-ignore
+    const seqs = turn.seqs.filter((seq) => !unsure.has(seq));
+    if (seqs.length === 0) return false;
+    const outcome = await this.store.label(ref, seqs, voiceByHand(turn.voice, speaker)); // prettier-ignore
     if (outcome === 'signed') throw new TranscriptSignedError();
-    return true;
+    return outcome === 'labelled';
   }
 
-  private async turnsOf(
-    encounterId: string,
-    cuts?: readonly number[],
-  ): Promise<Turn[]> {
-    const ref = { encounterId, scope: this.scope };
-    const words = await this.store!.words(ref);
-    const voiceCuts = cuts ?? (await this.store!.progress(ref))?.voiceCuts;
-    return turnsOf(words, voiceCuts);
+  /**
+   * AS-594. A live line was labelled by hand (AS-317): the definitive words
+   * heard during it take that label, so the turns do not undo it.
+   */
+  async labelled(encounterId: string, startMs: number): Promise<void> {
+    if (!this.store) return;
+    const line = (await this.lines.transcript(encounterId)).find(
+      (each) => each.startMs === startMs,
+    );
+    if (!line) return;
+    await this.store.labelSpan(
+      { encounterId, scope: this.scope },
+      { startMs: line.startMs, endMs: line.endMs },
+    );
   }
+}
+
+interface Span {
+  startMs: number;
+  endMs: number;
+}
+
+/**
+ * AS-596. How far from its start the definitive words cover a live line
+ * without a silence of `TURN_GAP_MS`: past there, nothing was heard again.
+ */
+function heardFrom(
+  line: { startMs: number; endMs: number },
+  words: readonly { startMs: number; endMs: number }[],
+): number {
+  let at = line.startMs;
+  for (const word of words) {
+    if (word.endMs <= at || word.startMs >= line.endMs) continue;
+    if (word.startMs - at >= TURN_GAP_MS) break;
+    at = Math.max(at, word.endMs);
+  }
+  return at;
+}
+
+/**
+ * AS-593, AS-596. Where the definitive transcript ends for the screen and the
+ * readers: what is confirmed; but for one that ended incomplete —its end cut
+ * by a signature, a revocation, a refusal— the end of its last word, so the
+ * live lines of what was never heard again are still shown and read.
+ */
+export function edgeOf(
+  progress: Pick<FinalPassProgress, 'phase' | 'missing' | 'confirmedUntilMs'> | null, // prettier-ignore
+  words: readonly { endMs: number }[],
+): number {
+  if (!progress) return 0;
+  if (finalStateOf(progress) !== 'incomplete') return progress.confirmedUntilMs; // prettier-ignore
+  return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
 }
 
 /**
