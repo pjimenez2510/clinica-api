@@ -6424,10 +6424,12 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   `other-n`; las palabras «no-se» del turno NO DEBERÁN cambiar con él: se
   corrigen aparte (D-342, recomendación, provisional). La capa C NO DEBERÁ
   volver a tocarlas (AS-590). Con el `startMs` de una línea en vivo, como
-  AS-317, y además las palabras definitivas oídas durante esa línea DEBERÁN
-  tomar esa persona —también las que se confirmen después—, para que los
-  turnos no deshagan lo corregido; con los mismos permisos y rechazos
-  (AS-424).
+  AS-317, y además las palabras definitivas oídas durante esa línea —las
+  que tienen dentro de ella su punto medio— DEBERÁN tomar esa persona,
+  también las que se confirmen después, para que los turnos no deshagan lo
+  corregido; con los mismos permisos y rechazos (AS-424). La corrección y la
+  confirmación de palabras NO DEBERÁN cruzarse: el turno se toma tal como
+  está con el avance bloqueado.
 - **AS-595** — CUANDO se guarde un avance de la pasada definitiva, MIENTRAS
   un canal tenga la escucha en curso, el sistema DEBERÁ mandar por él
   `{ type: 'final', confirmedUntilMs, state }`, sin texto; sin él —detenida
@@ -6445,10 +6447,12 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   que terminan después del borde de AS-593 —el mismo que la pantalla: de
   una línea que lo cruza se quitan las palabras que ya dicen las
   confirmadas y, si el reconocedor las escribió distinto, las que por su
-  reloj caen antes del borde, de modo que nada leído dos veces dé dos
-  valores ni un valor en conflicto consigo mismo—, y, en una definitiva con
-  motivo, lo que de una línea en vivo queda tras lo que cubren sus
-  palabras (un hueco conserva lo oído en vivo); en orden. Un turno sin voz
+  reloj caen antes del borde, sin partir nunca un número dicho («setenta y
+  cinco» nunca se lee «y cinco»), de modo que nada leído dos veces dé dos
+  valores ni un valor en conflicto consigo mismo—, y, de lo que la pasada
+  no pudo volver a oír (audio que falta, negativa: tramos que el avance
+  guarda, nunca un silencio), lo que las líneas en vivo dicen allí, cada
+  número entero; en orden. Un turno sin voz
   (capa C apagada o caída) NO DEBERÁ borrar la etiqueta de las líneas en
   vivo que cubre: si alguna la tenía, se leen esas líneas. En la
   preparación, la persona de un turno DEBERÁ mandar sobre la que diga el
@@ -6470,7 +6474,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   firme la nota que da el alta (EN-138) con la definitiva de la escucha de
   la consulta pendiente de cierre, el sistema DEBERÁ esperarla hasta
   **20 s** antes de firmar —volviendo a pedir el cierre si nada lo está
-  pidiendo (un reinicio, un fallo pasajero), unas pocas veces dentro del
+  pidiendo (un reinicio, también entre «Detener» y marcar el cierre; un fallo pasajero), unas pocas veces dentro del
   plazo— y sólo después comprobar AS-140 y AS-141; SI no termina en ese
   plazo, ENTONCES DEBERÁ firmar igual, y la definitiva queda `incomplete`
   con `attention-closed` (AS-587): queda dicho que el final no se

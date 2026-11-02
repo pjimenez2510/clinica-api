@@ -166,12 +166,16 @@ export class FinalPassService {
     const work = (async () => {
       for (let attempt = 0; attempt < SETTLE_ATTEMPTS && !over; attempt++) {
         await this.lanes.get(laneOf(listening))?.then(noop, noop);
-        const progress = await this.store.progress(listening);
+        // Owed as the retry finds it (AS-585): CLOSING, or OPEN with its
+        // listening stopped — a restart between «Detener» and marking it.
+        const owed = (await this.store.owed()).find(
+          (row) => !row.done && row.encounterId === listening.encounterId && row.scope === listening.scope, // prettier-ignore
+        );
         // DONE, or still listening (paused): nothing to wait for.
-        if (over || progress?.phase !== 'CLOSING' || this.stopping) return;
+        if (over || !owed || this.stopping) return;
         if (attempt > 0) await pause(SETTLE_RETRY_MS);
         if (over) return;
-        await this.close(listening, progress.heardUntilMs, null).catch(noop);
+        await this.close(listening, owed.untilMs, null).catch(noop);
       }
     })().catch(noop);
     await Promise.race([work, cap]);
@@ -443,18 +447,25 @@ export class FinalPassService {
     // hole, when there is one (AS-587).
     const beyond = run.gap?.toMs ?? run.toMs;
     const done = closing && last && beyond >= progress.heardUntilMs;
-    const whole = (missing?: FinalPassMissing): FinalPassStep => ({
+    const whole = (
+      missing?: FinalPassMissing,
+      unheard?: FinalPassStep['unheard'],
+    ): FinalPassStep => ({
+      // prettier-ignore
       confirmedUntilMs: Math.max(beyond, progress.confirmedUntilMs),
       resumeFromMs: Math.max(beyond, progress.confirmedUntilMs),
       phase: done ? 'DONE' : progress.phase,
       ...(missing ? { missing } : {}),
+      // AS-596. Where the live lines are still read.
+      ...(unheard && unheard.toMs > unheard.fromMs ? { unheard } : {}),
     });
+    const gap = run.gap ?? undefined;
     const hole = run.gap ? 'audio-missing' : undefined;
 
     // Nothing new before the hole or the end: nothing to ask.
     if (run.toMs <= progress.confirmedUntilMs) {
       if (!final) return null;
-      return { words: [], next: whole(hole), reached: untilMs, jumped: run.gap !== null }; // prettier-ignore
+      return { words: [], next: whole(hole, gap), reached: untilMs, jumped: run.gap !== null }; // prettier-ignore
     }
 
     if (cut()) return null;
@@ -487,7 +498,7 @@ export class FinalPassService {
       this.warn(listening, 'final-pass-refused', 'clinica-ai refused the final pass; that audio is given up'); // prettier-ignore
       return {
         words: [],
-        next: whole('final-pass-refused'),
+        next: whole('final-pass-refused', { fromMs: progress.confirmedUntilMs, toMs: beyond }), // prettier-ignore
         reached: untilMs,
         jumped: true,
       };
@@ -497,7 +508,7 @@ export class FinalPassService {
       heard: outcome.answer.voices,
     };
     if (final) {
-      return { words: outcome.answer.words, next: whole(hole), reached: untilMs, jumped: run.gap !== null, voices }; // prettier-ignore
+      return { words: outcome.answer.words, next: whole(hole, gap), reached: untilMs, jumped: run.gap !== null, voices }; // prettier-ignore
     }
     return {
       voices,

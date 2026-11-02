@@ -47,6 +47,14 @@ ALTER TABLE "listening_final_pass"
   ADD CONSTRAINT "listening_final_pass_voice_cuts_positive"
     CHECK (0 < ALL ("voice_cuts"));
 
+-- AS-587, AS-596. The stretches the pass could not hear again —audio missing,
+-- refused—, as pairs [from, to) on the clock of the listening: there, what was
+-- heard live is still read. Only what was jumped, never a silence.
+ALTER TABLE "listening_final_pass"
+  ADD COLUMN "unheard_ms" INTEGER[] NOT NULL DEFAULT '{}',
+  ADD CONSTRAINT "listening_final_pass_unheard_in_pairs"
+    CHECK (cardinality("unheard_ms") % 2 = 0);
+
 -- AS-590. A change of voice names a word by its times: found by them.
 CREATE INDEX "transcript_word_by_time_idx"
   ON "transcript_word" ("encounter_id", "scope", "start_ms");

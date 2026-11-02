@@ -1,13 +1,13 @@
 import { TranscriptSignedError } from '../domain/assistant.errors';
 import {
-  TURN_GAP_MS,
   linesOfTurn,
   liveTail,
+  liveWithin,
   turnsOf,
   type Turn,
   type TurnVoice,
 } from '../domain/conversation';
-import type { FinalPassMissing, WordVoice } from '../domain/final-pass';
+import type { FinalPassMissing } from '../domain/final-pass';
 import type { ListeningScope, Speaker } from '../domain/listening';
 
 import type {
@@ -94,10 +94,17 @@ export class ConversationService implements ListeningConversation {
     // those are read instead, as before, and their labels stand.
     const overlaps = (a: Span, b: Span) => a.startMs < b.endMs && b.startMs < a.endMs; // prettier-ignore
     const nobodys = (turn: Turn) => turn.voice === null && turn.unsure.length === 0; // prettier-ignore
-    const instead = all.filter((turn) => nobodys(turn) && live.some((line) => line.speaker != null && overlaps(line, turn))); // prettier-ignore
+    const voiced = all.filter((turn) => !nobodys(turn));
+    const instead = all.filter((turn) => {
+      if (!nobodys(turn)) return false;
+      const under = live.filter((line) => overlaps(line, turn));
+      // Never when a line under it also holds a turn with a voice: read
+      // whole, the voiced words would be read twice.
+      return under.some((line) => line.speaker != null) && !under.some((line) => voiced.some((v) => overlaps(line, v))); // prettier-ignore
+    });
     const turns = all.filter((turn) => !instead.includes(turn));
-    // AS-587. Only a pass that could not hear everything leaves holes.
-    const holes = progress?.missing != null;
+    // AS-587. What the pass jumped (audio missing, refused), never a silence.
+    const unheard = progress?.unheard ?? [];
     const kept = live.flatMap((line) => {
       if (line.startMs >= edge) return [line];
       if (instead.some((turn) => overlaps(line, turn))) return [line];
@@ -105,14 +112,8 @@ export class ConversationService implements ListeningConversation {
         const tail = liveTail(line, words, edge);
         return tail === null ? [] : [{ ...line, text: tail }];
       }
-      if (!holes) return [];
-      // AS-587. A hole the pass could not hear inside or after what its words
-      // cover: the live line keeps what comes from there on.
-      const coveredUntil = heardFrom(line, words);
-      // Nothing of it heard again: kept whole. Partly: past a real silence.
-      if (coveredUntil > line.startMs && line.endMs - coveredUntil < TURN_GAP_MS) return []; // prettier-ignore
-      const tail = liveTail(line, words, coveredUntil);
-      return tail === null ? [] : [{ ...line, text: tail }];
+      const within = liveWithin(line, unheard, words);
+      return within === null ? [] : [{ ...line, text: within }];
     });
     return [...turns.flatMap(linesOfTurn), ...kept].sort(
       (a, b) => a.startMs - b.startMs,
@@ -162,18 +163,11 @@ export class ConversationService implements ListeningConversation {
     speaker: Speaker,
   ): Promise<boolean> {
     if (!this.store) return false;
-    const ref = { encounterId, scope: this.scope };
-    const { progress, words } = await this.store.snapshot(ref);
-    const turn = turnsOf(words, progress?.voiceCuts).find(
-      (t) => t.startMs === startMs,
+    const outcome = await this.store.labelTurn(
+      { encounterId, scope: this.scope },
+      startMs,
+      speaker,
     );
-    if (!turn) return false;
-    // D-339 (recomendación, provisional): the words whose voice was not clear
-    // are corrected on their own, not with the turn they were put in.
-    const unsure = new Set(words.filter((w) => w.voice === 'unsure').map((w) => w.seq)); // prettier-ignore
-    const seqs = turn.seqs.filter((seq) => !unsure.has(seq));
-    if (seqs.length === 0) return false;
-    const outcome = await this.store.label(ref, seqs, voiceByHand(turn.voice, speaker)); // prettier-ignore
     if (outcome === 'signed') throw new TranscriptSignedError();
     return outcome === 'labelled';
   }
@@ -201,23 +195,6 @@ interface Span {
 }
 
 /**
- * AS-596. How far from its start the definitive words cover a live line
- * without a silence of `TURN_GAP_MS`: past there, nothing was heard again.
- */
-function heardFrom(
-  line: { startMs: number; endMs: number },
-  words: readonly { startMs: number; endMs: number }[],
-): number {
-  let at = line.startMs;
-  for (const word of words) {
-    if (word.endMs <= at || word.startMs >= line.endMs) continue;
-    if (word.startMs - at >= TURN_GAP_MS) break;
-    at = Math.max(at, word.endMs);
-  }
-  return at;
-}
-
-/**
  * AS-593, AS-596. Where the definitive transcript ends for the screen and the
  * readers: what is confirmed; but for one that ended incomplete —its end cut
  * by a signature, a revocation, a refusal— the end of its last word, so the
@@ -232,15 +209,4 @@ export function edgeOf(
   return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
 }
 
-/**
- * AS-594. `PROFESSIONAL` is the professional's voice; `PATIENT` keeps another
- * voice the turn had, and is the first other voice —in a consultation, almost
- * always the patient— on a turn of the professional or of nobody.
- */
-export function voiceByHand(
-  voice: TurnVoice | null,
-  speaker: Speaker,
-): WordVoice {
-  if (speaker === 'PROFESSIONAL') return 'professional';
-  return voice === null || voice === 'professional' ? 'other-1' : voice;
-}
+export { voiceByHand } from '../domain/conversation';

@@ -1,6 +1,7 @@
 import type {
   AudioFrame,
   ListeningScope,
+  Speaker,
   SpeakerSource,
 } from '../domain/listening';
 import type { AudioErasureReason } from '../domain/listening-audio';
@@ -11,7 +12,6 @@ import type {
   VoiceChange,
   VoicedWord,
   VoicesHeard,
-  WordVoice,
 } from '../domain/final-pass';
 
 import type { ListeningVoiceprint } from './speech-recognizer.port';
@@ -89,6 +89,8 @@ export interface FinalPassProgress extends ListeningRef {
   voicesAvailable?: boolean | null;
   /** AS-592. Where `other-N` were named again: no turn crosses one. */
   voiceCuts?: number[];
+  /** AS-587, AS-596. What the pass jumped: audio missing, refused. */
+  unheard?: { fromMs: number; toMs: number }[];
 }
 
 /** AS-587. Whether the attention may still be heard. */
@@ -119,6 +121,8 @@ export interface StoredWord extends VoicedWord {
 
 /** AS-584. Where the progress moves to with the words a request confirmed. */
 export interface FinalPassStep {
+  /** AS-587, AS-596. The stretch this step jumps without hearing it. */
+  unheard?: { fromMs: number; toMs: number };
   confirmedUntilMs: number;
   resumeFromMs: number;
   phase: FinalPassPhase;
@@ -160,14 +164,15 @@ export interface FinalPassStore {
     listening: ListeningRef,
   ): Promise<{ progress: FinalPassProgress | null; words: StoredWord[] }>;
   /**
-   * AS-594. Who said these words, by hand (source `PROFESSIONAL`); AS-424:
-   * never once the 002 is signed.
+   * AS-594. The turn that starts at `startMs`, as it is when the progress is
+   * locked —no confirmation runs meanwhile—, said by hand to be `speaker`'s,
+   * but for its «no-se» words (D-342). AS-424: never once the 002 is signed.
    */
-  label(
+  labelTurn(
     listening: ListeningRef,
-    seqs: readonly number[],
-    voice: WordVoice,
-  ): Promise<'labelled' | 'signed' | 'gone'>;
+    startMs: number,
+    speaker: Speaker,
+  ): Promise<'labelled' | 'signed' | 'not-a-turn'>;
   /**
    * AS-594. The words heard during a live line labelled by hand say the
    * same; AS-424: not once the 002 is signed.

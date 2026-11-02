@@ -5,6 +5,10 @@ import {
   heardSentencesOf,
   readConsultationByRules,
 } from '../domain/consultation-vitals';
+import {
+  readPreparationByRules,
+  sentencesOf,
+} from '../domain/preparation-reading';
 import type { WordVoice } from '../domain/final-pass';
 
 import { ConversationService, voiceByHand } from './conversation.service';
@@ -70,9 +74,14 @@ function setup(
     signed?: boolean;
   } = {},
 ) {
-  const label = vi.fn(
-    () =>
-    Promise.resolve(options.signed ? ('signed' as const) : ('labelled' as const)), // prettier-ignore
+  const label = vi.fn((...args: [unknown, number, unknown]) =>
+    Promise.resolve(
+      options.signed
+        ? ('signed' as const)
+        : (options.words ?? []).some((w) => w.startMs === args[1])
+          ? ('labelled' as const)
+          : ('not-a-turn' as const),
+    ),
   );
   const store = {
     snapshot: () =>
@@ -80,7 +89,7 @@ function setup(
         progress: options.progress ?? null,
         words: options.words ?? [],
       }),
-    label,
+    labelTurn: label,
   } as unknown as FinalPassStore;
   const service = new ConversationService(
     'CONSULTATION',
@@ -224,6 +233,50 @@ describe('AS-596 one conversation for every reader', () => {
     expect(read.values).toMatchObject({ heartRate: { value: 90 }, temperatureC: { value: 39 }, oxygenSaturation: { value: 88 } }); // prettier-ignore
   });
 
+  it('AS-596 a number across the edge is never read in part: «el peso es» and «peso setenta y cinco kilos» never give 5', async () => {
+    const { service } = setup({
+      lines: [live(0, 4_000, 'peso setenta y cinco kilos')],
+      words: [word(0, 'el', 0, 'professional'), word(1, 'peso', 300, 'professional'), word(2, 'es', 600, 'professional')], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 1_300 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.text)).toEqual(['el peso es', 'setenta y cinco kilos']); // prettier-ignore
+    for (const read of [
+      readPreparationByRules(sentencesOf(lines)),
+      vitalsOf(lines),
+    ]) {
+      expect(read.values.weightKg?.value ?? 75).toBe(75);
+    }
+  });
+
+  it('AS-587 AS-596 a natural pause between confirmed words is no hole: nothing read twice', async () => {
+    const { service } = setup({
+      lines: [live(0, 4_200, 'frecuencia cardíaca noventa temperatura 39')],
+      words: [...said, word(3, 'temperatura', 3_000, 'professional'), word(4, '39', 3_500, 'professional')], // prettier-ignore
+      // A chunk lost elsewhere in the listening: the reason is set.
+      progress: progress({ confirmedUntilMs: 4_200, missing: 'audio-missing', unheard: [{ fromMs: 20_000, toMs: 25_000 }] }), // prettier-ignore
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    // Two turns (a pause of 1,6 s), and the live line read in neither.
+    expect(lines.map((l) => l.text)).toEqual(['frecuencia cardíaca 90', 'temperatura 39']); // prettier-ignore
+  });
+
+  it('AS-587 AS-596 a stretch the pass could not hear keeps what the live line says there', async () => {
+    const { service } = setup({
+      lines: [
+        live(0, 6_000, 'frecuencia cardíaca 90 temperatura 39 saturación 88'),
+      ],
+      words: [...said, word(3, 'saturación', 5_000, 'professional'), word(4, '88', 5_500, 'professional')], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 6_000, unheard: [{ fromMs: 2_000, toMs: 4_200 }] }), // prettier-ignore
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => [l.text, l.definitive ?? false])).toEqual([
+      ['frecuencia cardíaca 90', true],
+      ['temperatura 39', false],
+      ['saturación 88', true],
+    ]);
+  });
+
   it('AS-596 without voices, the live lines labelled are read instead of the turn, with their labels', async () => {
     const lines = [live(0, 2_000, 'presión 120 sobre 80')];
     const { service } = setup({
@@ -234,6 +287,17 @@ describe('AS-596 one conversation for every reader', () => {
     const read = await service.transcript(ENCOUNTER);
     expect(read).toEqual(lines);
     expect(vitalsOf(read).values.systolicBp).toMatchObject({ value: 120, voice: 'PHYSICIAN' }); // prettier-ignore
+  });
+
+  it('AS-596 a voiceless turn under one live line with a voiced turn is not swapped: nothing read twice', async () => {
+    const { service } = setup({
+      lines: [live(0, 4_000, 'frecuencia cardíaca noventa temperatura 39')],
+      words: [...said, word(3, 'temperatura', 2_500, null), word(4, '39', 3_000, null)], // prettier-ignore
+      progress: progress({ confirmedUntilMs: 4_000 }),
+    });
+    const lines = await service.transcript(ENCOUNTER);
+    expect(lines.map((l) => l.text)).toEqual(['frecuencia cardíaca 90', 'temperatura 39']); // prettier-ignore
+    expect(vitalsOf(lines).repeated).toEqual([]);
   });
 
   it('AS-596 without voices nor labels, the turn is read (control)', async () => {
@@ -254,7 +318,7 @@ describe('AS-596 one conversation for every reader', () => {
       ],
       words: said,
       // Confirmed past the hole at 5–6 s (audio missing), up to 8 s.
-      progress: progress({ confirmedUntilMs: 8_000, missing: 'audio-missing' }), // prettier-ignore
+      progress: progress({ confirmedUntilMs: 8_000, missing: 'audio-missing', unheard: [{ fromMs: 4_500, toMs: 6_500 }] }), // prettier-ignore
     });
     const lines = await service.transcript(ENCOUNTER);
     expect(lines.map((l) => l.text)).toEqual([
@@ -381,21 +445,18 @@ describe('AS-594 a definitive turn corrected by hand', () => {
     word(2, 'sí', 5_000, 'other-2'),
   ];
 
-  it('AS-594 D-339 the start of a turn labels all its words but those whose voice was not clear', async () => {
+  it('AS-594 the start of a turn is corrected in the store, as the turn is there and then', async () => {
     const { service, label } = setup({ words });
     expect(await service.label(ENCOUNTER, 0, 'PATIENT')).toBe(true);
-    expect(label).toHaveBeenCalledWith(
-      { encounterId: ENCOUNTER, scope: 'CONSULTATION' },
-      [0],
-      'other-1',
-    );
+    expect(label).toHaveBeenCalledWith({ encounterId: ENCOUNTER, scope: 'CONSULTATION' }, 0, 'PATIENT'); // prettier-ignore
   });
 
   it("AS-594 a start that is no turn's is left to the live line (AS-317)", async () => {
-    const { service, label } = setup({ words });
-    expect(await service.label(ENCOUNTER, 500, 'PATIENT')).toBe(false);
-    expect(await setup({ pass: false }).service.label(ENCOUNTER, 0, 'PATIENT')).toBe(false); // prettier-ignore
-    expect(label).not.toHaveBeenCalled();
+    const { service } = setup({ words });
+    expect(await service.label(ENCOUNTER, 500_000, 'PATIENT')).toBe(false);
+    const off = setup({ pass: false });
+    expect(await off.service.label(ENCOUNTER, 0, 'PATIENT')).toBe(false);
+    expect(off.label).not.toHaveBeenCalled();
   });
 
   it('AS-594 AS-424 once the 002 is signed, refused', async () => {
