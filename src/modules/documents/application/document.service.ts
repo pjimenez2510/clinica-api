@@ -31,6 +31,7 @@ import {
   DocumentSubjectNotFoundError,
   DocumentSubjectNotIssuableError,
   EncounterSummaryNotAvailableError,
+  OrderResultsNotAvailableError,
   PatientInstructionsNotDeliveredError,
   PatientInstructionsOutdatedError,
   DocumentTemplateNotPublishedError,
@@ -402,6 +403,53 @@ export class DocumentService {
   }
 
   /**
+   * DOC-124, DOC-125 (D-348). The results of an issued order: composed now
+   * from its standing reports, served, never archived. What leaves is what
+   * a person's blood said, so the access is recorded FIRST —on the order, as
+   * reading its reports is (ORD-091)— and nothing is served if it cannot be.
+   */
+  async orderResults(
+    orderId: string,
+    requester: Requester,
+  ): Promise<RenderedDocument> {
+    const { subject, images, layout } = await this.prepare(
+      { kind: 'ORDER_RESULTS', subjectId: orderId },
+      requester.sites,
+    );
+    if (subject.kind !== 'ORDER_RESULTS') {
+      throw new DocumentSubjectNotFoundError();
+    }
+    const { reports } = subject.data;
+    const last = reports.at(-1);
+    if (last === undefined) throw new OrderResultsNotAvailableError();
+
+    const content = await this.renderer.render(layout, images, {
+      title: layout.frame.title,
+      author: layout.frame.establishmentName,
+      // The last transcription: until another report lands, two downloads
+      // are the same paper, down to its metadata.
+      createdAt: reports.reduce(
+        (latest, report) =>
+          report.recordedAt > latest ? report.recordedAt : latest,
+        last.recordedAt,
+      ),
+    });
+
+    // REQ-110. Recorded before it is served, and it throws if it cannot be.
+    await this.documents.recordDisclosure({
+      ...disclosureOf(requester, orderId, 'PRINT'),
+      resourceType: 'diagnostic_report',
+    });
+
+    return {
+      content,
+      mimeType: 'application/pdf',
+      sha256: sha256Of(content),
+      fileName: `resultados-orden-${subject.data.number}-${clinicalDateOf(subject.data.requestedAt)}.pdf`,
+    };
+  }
+
+  /**
    * DOC-002, DOC-007, DOC-014. Emits the artefact: composes it once and files
    * the bytes.
    *
@@ -753,6 +801,8 @@ function signerOf(subject: DocumentSubject) {
       return subject.data.issuedBy;
     case 'ENCOUNTER_SUMMARY':
     case 'PATIENT_INSTRUCTIONS':
+    case 'ORDER_RESULTS':
+      // DOC-126 (D-348 §2). Nobody signs the results: a transcription.
       // AS-410. The patient's sheet is a paper to read at home, not signed.
       // DOC-115 (D-139.4). Nobody signs the summary: no seal travels with it.
       return null;
