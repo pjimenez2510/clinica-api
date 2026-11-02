@@ -676,7 +676,9 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
     expect(instructionsBeside('por la mañana de uso continuo', false)).toBe('por la mañana de uso continuo'); // prettier-ignore
     expect(instructionsBeside(null, true)).toBeNull();
     expect(instructionsBeside('en ayunas de por vida', true)).toBe('en ayunas');
-    expect(instructionsBeside('Tomar de forma permanente.', true)).toBe('Tomar');
+    expect(instructionsBeside('Tomar de forma permanente.', true)).toBe(
+      'Tomar',
+    );
     expect(instructionsBeside('con el desayuno, indefinidamente', true)).toBe('con el desayuno'); // prettier-ignore
   });
 
