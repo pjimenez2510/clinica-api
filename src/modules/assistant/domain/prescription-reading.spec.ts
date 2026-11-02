@@ -663,6 +663,15 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
       'Dejar el consumo del fármaco.',
       'Reducir el consumo de Cozaar.',
       'Dieta baja en dosis de la pastilla.',
+      // Revisión clínica: the medicine coordinated with the diet.
+      'Reducir el consumo de sal y del losartán progresivamente.',
+      'Reducir el consumo de sal y de losartán.',
+      'Reducir el consumo de sal y la pastilla poco a poco.',
+      'Reducir el consumo de sal, el losartán gradualmente.',
+      'Reducir el consumo de alcohol y del medicamento.',
+      'Reducir el consumo de sal y de la medicación de la presión.',
+      'Reducir el consumo de sal, embutidos y la tableta.',
+      'Bajar de peso y la pastilla.',
     ]) {
       expect(losartan(`${LOSARTAN} ${after}`).continuousUse, after).toBe(false);
     }
@@ -680,6 +689,7 @@ describe('«Uso continuo» when the note says it (AS-503, AS-504)', () => {
       'Tomar',
     );
     expect(instructionsBeside('con el desayuno, indefinidamente', true)).toBe('con el desayuno'); // prettier-ignore
+    expect(instructionsBeside('en ayunas sin suspender el tratamiento crónico', true)).toBe('en ayunas sin suspender'); // prettier-ignore
   });
 
   it('AS-504 the canonical line carries the mark only when set: a line of days reads as before', () => {
