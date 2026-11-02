@@ -446,6 +446,9 @@ describe('validateEnv', () => {
         'http://minio.clinica.example.ec:9000',
         'http://minio.localhost:9000',
         'http://10.0.0.5:9000',
+        'http://localhost@minio.clinica.example.ec:9000',
+        'http://127.0.0.2:9000',
+        'http://localhost.:9000',
       ])('%s on another host does not start', (endpoint) => {
         expect(() =>
           validateEnv({ ...production, S3_ENDPOINT: endpoint }),

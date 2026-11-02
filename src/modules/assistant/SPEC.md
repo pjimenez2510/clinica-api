@@ -6241,8 +6241,8 @@ audio— que dice que existe y si espera su borrado.
   estándar, no todos iguales—, faltan las credenciales del almacén, no se
   nombra el depósito, el depósito es el de adjuntos o, en producción, el
   almacén no es `https` —salvo `http` a esta máquina: `localhost`,
-  `127.0.0.1`, `::1`, como AS-032—, ENTONCES la API NO DEBERÁ arrancar, y el error NO
-  DEBERÁ incluir la clave. MIENTRAS el interruptor esté apagado y quede
+  `127.0.0.1`, `::1`, los mismos hosts que AS-032—, ENTONCES la API NO
+  DEBERÁ arrancar, y el error NO DEBERÁ incluir la clave. MIENTRAS el interruptor esté apagado y quede
   audio en el índice, la API DEBERÁ decirlo en el log al arrancar.
   > La regla del depósito es la red bajo el barrido: un trozo escrito cuya
   > fila no llegó a la base se borra igual al día siguiente (S3 y MinIO lo
