@@ -143,6 +143,28 @@ export class FinalPassService {
     return this.retrying;
   }
 
+  /**
+   * AS-597. What one listening has in course —its closing pass— settled, or
+   * `maxMs` passed; whichever first. Never throws.
+   */
+  async settle(listening: ListeningRef, maxMs: number): Promise<void> {
+    const lane = this.lanes.get(laneOf(listening));
+    if (!lane) return;
+    let timer: NodeJS.Timeout | undefined;
+    const cap = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, maxMs);
+      timer.unref();
+    });
+    await Promise.race([
+      lane.then(
+        () => undefined,
+        () => undefined,
+      ),
+      cap,
+    ]);
+    clearTimeout(timer);
+  }
+
   /** Every lane settled: going down, or a test looks. */
   async drain(): Promise<void> {
     while (this.lanes.size > 0) {

@@ -401,6 +401,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       encounters: 1,
       segments: 2,
       exchanges: 1,
+      words: 0,
       inProgress: 0,
       lastErasedAt: null,
     });
@@ -417,6 +418,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       encounters: 0,
       segments: 0,
       exchanges: 0,
+      words: 0,
       inProgress: 0,
       lastErasedAt: at,
     });

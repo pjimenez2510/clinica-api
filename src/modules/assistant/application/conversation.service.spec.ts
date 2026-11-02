@@ -4,9 +4,8 @@ import { TranscriptSignedError } from '../domain/assistant.errors';
 import {
   heardSentencesOf,
   readConsultationByRules,
-  type HeardLine,
 } from '../domain/consultation-vitals';
-import type { FinalPassMissing, WordVoice } from '../domain/final-pass';
+import type { WordVoice } from '../domain/final-pass';
 
 import { ConversationService, voiceByHand } from './conversation.service';
 import type {
@@ -91,7 +90,7 @@ function setup(
 
 /** The physician's vitals the rules read in a conversation (AS-432). */
 const vitalsOf = (lines: TranscriptLine[]) =>
-  readConsultationByRules(heardSentencesOf(lines as HeardLine[]));
+  readConsultationByRules(heardSentencesOf(lines));
 
 describe('AS-596 one conversation for every reader', () => {
   const split = [
@@ -271,7 +270,7 @@ describe('AS-593 the definitive transcript for the screen', () => {
     'AS-593 %s with %s is %s (%s)',
     async (phase, missing, state, reason) => {
       const { service } = setup({
-        progress: progress({ phase, missing: missing as FinalPassMissing | null }), // prettier-ignore
+        progress: progress({ phase, missing: missing }), // prettier-ignore
       });
       expect(await service.final(ENCOUNTER, { open: false })).toMatchObject({ state, reason }); // prettier-ignore
     },

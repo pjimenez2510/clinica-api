@@ -75,11 +75,16 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
     });
   });
 
-  it('AS-589 sends the voiceprint with its model while it is valid, and keeps each word\'s voice', async () => {
+  it("AS-589 sends the voiceprint with its model while it is valid, and keeps each word's voice", async () => {
     const fetcher = answering(200, {
       ...ANSWER,
       words: [
-        { text: 'presión', startMs: 12_100, endMs: 12_500, voice: 'profesional' },
+        {
+          text: 'presión',
+          startMs: 12_100,
+          endMs: 12_500,
+          voice: 'profesional',
+        },
         { text: 'sí', startMs: 12_600, endMs: 12_700, voice: 'otra-4' },
         { text: 'eh', startMs: 12_800, endMs: 12_900, voice: 'no-se' },
       ],
@@ -92,7 +97,9 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
       signal(),
     );
 
-    expect(JSON.parse(fetcher.mock.calls[0]![1]?.body as string).voices).toEqual({
+    expect(
+      (JSON.parse(fetcher.mock.calls[0]![1]?.body as string) as { voices: unknown }).voices, // prettier-ignore
+    ).toEqual({
       sessionId: 'consultation-e1',
       model: 'ecapa',
       voiceprint: [0.5, -0.25],
@@ -101,7 +108,12 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
       kind: 'heard',
       answer: {
         words: [
-          { text: 'presión', startMs: 12_100, endMs: 12_500, voice: 'professional' },
+          {
+            text: 'presión',
+            startMs: 12_100,
+            endMs: 12_500,
+            voice: 'professional',
+          },
           { text: 'sí', startMs: 12_600, endMs: 12_700, voice: 'other-4' },
           { text: 'eh', startMs: 12_800, endMs: 12_900, voice: 'unsure' },
         ],
@@ -130,7 +142,9 @@ describe('AS-582 AS-586 ClinicaAiFinalPass', () => {
     expect(init?.headers).toMatchObject({ authorization: `Bearer ${SECRET}` });
 
     const down = vi.fn<typeof fetch>(() => Promise.reject(new Error(SAID)));
-    await expect(adapter(down).forget('consultation-e1')).resolves.toBeUndefined();
+    await expect(
+      adapter(down).forget('consultation-e1'),
+    ).resolves.toBeUndefined();
   });
 
   it.each([404, 400, 413, 422])(

@@ -69,6 +69,7 @@ const db = useDatabase();
 /** AS-143. The assistant is not what these tests look at: it is told, and does nothing. */
 const quietAssistant: AssistantAtSigning = {
   activity: () => Promise.resolve({ listening: false, drafting: false }),
+  awaitTranscript: () => Promise.resolve(),
   signed: () => Promise.resolve(),
 };
 

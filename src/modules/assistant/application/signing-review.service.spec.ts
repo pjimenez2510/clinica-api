@@ -7,7 +7,11 @@ import type { SuggestionView } from '../domain/suggestion';
 import type { ListeningService } from './listening.service';
 import type { NoteDraftService } from './note-draft.service';
 import type { NoteDraftStore } from './note-draft.store';
-import { SigningReviewService } from './signing-review.service';
+import type { FinalPassService } from './final-pass.service';
+import {
+  SIGN_WAITS_FOR_TRANSCRIPT_MS,
+  SigningReviewService,
+} from './signing-review.service';
 import type { SuggestionReviewStore } from './suggestion-review.store';
 import type { SuggestionStore } from './suggestion.store';
 
@@ -172,5 +176,34 @@ describe('SigningReviewService (E1)', () => {
     expect(await service.sweep()).toBe(2);
     expect(await service.sweep()).toBe(0);
     expect(world.kept).toHaveLength(2);
+  });
+});
+
+describe('AS-597 SigningReviewService.awaitTranscript', () => {
+  it("AS-597 waits for the consultation's closing pass with the declared cap, and without the final pass at once", async () => {
+    const settle = vi.fn(() => Promise.resolve());
+    const finalPass = { settle } as unknown as FinalPassService;
+    const signing = new SigningReviewService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      () => new Date(),
+      undefined,
+      finalPass, // prettier-ignore
+    );
+    await signing.awaitTranscript('e1');
+    expect(settle).toHaveBeenCalledWith({ encounterId: 'e1', scope: 'CONSULTATION' }, SIGN_WAITS_FOR_TRANSCRIPT_MS); // prettier-ignore
+    expect(SIGN_WAITS_FOR_TRANSCRIPT_MS).toBe(20_000);
+
+    const off = new SigningReviewService({} as never, {} as never, {} as never, {} as never, {} as never, () => new Date()); // prettier-ignore
+    await expect(off.awaitTranscript('e1')).resolves.toBeUndefined();
+  });
+
+  it('AS-597 never throws: the signature goes on', async () => {
+    const finalPass = { settle: () => Promise.reject(new Error('x')) } as unknown as FinalPassService; // prettier-ignore
+    const signing = new SigningReviewService({} as never, {} as never, {} as never, {} as never, {} as never, () => new Date(), undefined, finalPass); // prettier-ignore
+    await expect(signing.awaitTranscript('e1')).resolves.toBeUndefined();
   });
 });

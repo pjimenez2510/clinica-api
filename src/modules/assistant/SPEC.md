@@ -3167,6 +3167,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   midió en casa, lo que cree que pesa) NO DEBERÁ proponerse: no es la toma.
   > Es lo que hacía preferir las reglas: el modelo puede elegir de qué frase
   > sale un número y a qué casilla va, nunca escribirlo.
+  > Con `ASSISTANT_FINAL_TURNS_READING` (AS-596), la frase anterior sólo se
+  > mira entre dos líneas en vivo: un turno definitivo trae su frase entera.
 - **AS-248** — SI un valor que pasa AS-247 está fuera de lo que una persona
   puede medir —los límites de B2 (`vitals-plausibility.ts`) y, para los
   campos que B2 no tenía, los de la base: perímetro cefálico 20–80 cm,
@@ -3728,6 +3730,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   que no existe DEBERÁ responder 404 `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND`.
   Con los mismos permisos y rechazos que la lectura de su transcripción
   (AS-056, AS-243).
+  > Con la pasada definitiva, el `startMs` de un turno corrige el turno
+  > entero, en sus palabras (AS-594).
 - **AS-318** — SI `clinica-ai` dice que no puede distinguir las voces
   (`attribution` no disponible: sin modelo, huella de otro modelo o de otra
   dimensión), ENTONCES la escucha DEBERÁ seguir sin etiquetas, sin pausarse,
@@ -4211,6 +4215,10 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > **Falta esquema.** «Enfermería» y «Otro profesional» necesitan la huella
   > de esas personas en la escucha de la consulta; hoy sólo va la de quien la
   > abre (AS-314). Hasta entonces, sus valores van sin etiqueta.
+  > Con `ASSISTANT_FINAL_TURNS_READING` (AS-596), la etiqueta sale de la voz
+  > del turno definitivo: `professional` es `PROFESSIONAL` por la huella; las
+  > palabras «no-se» y sin voz nunca son del profesional, y un turno no se
+  > parte por llevar una pregunta.
 - **AS-432** — SI el asistente está encendido para esto y no puede leer
   (plazo, seudonimizador, proveedor), ENTONCES NO DEBERÁ proponerse nada:
   las reglas no lo sustituyen, porque leen peor lo que no es de ahora
@@ -6659,6 +6667,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
 | AS-574 | Unitarias del dominio: la línea de la cita con su día de la semana y su hora en Guayaquil con un instante pasada la medianoche UTC (falla antes); las frases del Plan con control y fecha tal cual, sin cortar en «Dr.», «nov.» ni «a. m.», y no la medición, la negación, la vuelta al trabajo o a clases, la fecha pasada ni el rango de horas; sin ninguna, nada (control); con la línea del sistema, la frase del modelo con fecha cuenta en `dropped` en cualquier sección, y sin ella pasa como antes (control); la línea del Plan con un medicamento no se copia; el tope. Servicio con almacén y modelo falsos: la cita gana al Plan y se lee después del modelo. Integración contra PostgreSQL (escrita; la corre la principal): la cita elegida frente a una anulada o no presentada con y sin liberar, una reservada liberada, otro paciente, otro médico, otra sede, la de la atención, una pasada, una reservada antes de empezar la atención y un sobrecupo, cada una con su control positivo. Sin proveedor real ni arnés |
 | AS-575 a AS-580 | Unitarias del servicio de la escucha con un almacén espía (trozos de 30 s, cortes por hueco, pausa y corte; nada con el interruptor apagado; nada reenviado dos veces; lo retenido no se escribe al revocar ni al descartar), del servicio del audio con almacén y depósito falsos (borrado que falla queda pendiente y el barrido lo recoge; lectura recortada), del cifrado y de la configuración (sin clave, clave corta, depósito de adjuntos). Integración contra MinIO y PostgreSQL reales: lo del depósito no es el audio y cambiado un byte no se descifra; la regla de 1 día; cada borrado —detener, revocar, descartar, borrar ahora, barrido de 24 h con reloj inyectado— con control positivo (el objeto estaba) y negativo (lo de otra atención y del otro ámbito sigue); la bitácora no se cambia ni se borra; ninguna tabla con columna binaria |
 | AS-581 a AS-588 | Unitarias de la configuración; del adaptador con `fetch` falso (el contrato de `contracts/openapi.json` de `clinica-ai`, 404/422 como negativa, 5xx y tiempo agotado como transitorios, nada de texto en los errores); del dominio (audio con huecos, contexto y últimas palabras); del servicio con almacén, audio y `clinica-ai` falsos (una petición en curso, lo que llega se junta, cierre al detener y borrado sólo tras guardar, transitorio sin mover el avance, negativa que salta, hueco con `final` antes, revocar corta la petición en curso, respuesta tardía no guarda); de la escucha (trozos de 5 s, detener no borra y pide el cierre). Integración contra PostgreSQL: palabras inmutables, orden único, CHECK del avance y sus controles; guardado condicionado al avance; purga, «Borrar ahora» y «Cancelar» con las palabras. Integración contra MinIO, PostgreSQL y un doble HTTP de `final-pass`: escucha con cierre y borrado del audio, reinicio a mitad sin duplicar ni perder, revocación, audio barrido → `audio-missing` |
+| AS-589 a AS-598 | Unitarias del adaptador (voces, `voiceChanges`, `DELETE`, contrato de E3); del dominio de turnos (voz, silencio de 1 200 ms, «no-se» dentro con índices exactos, cortes de voces, lectura aparte de «no-se»); de la conversación (un turno de tres líneas se lee como un signo, el paciente no es dictado, línea que cruza el borde sin doble valor, huecos, apagado igual, `final`, corrección por turno); del servicio de la pasada (huella vigente, olvido, avisos contados, interruptor de la sede, espera con tope); de la firma (espera sólo con alta). Integración contra PostgreSQL: persona y fuente con sus CHECK y el disparador (modelo sólo hasta DONE, a mano nunca de vuelta), cambios de voz en la transacción, cortes; contra PostgreSQL, MinIO y el doble HTTP de `final-pass` con voces: persona guardada, `final` completo, `DELETE` al revocar; «Borrar ahora» cuenta palabras |
 
 ## Preguntas abiertas
 

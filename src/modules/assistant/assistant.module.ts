@@ -392,13 +392,23 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     {
       provide: LISTENING_CONVERSATION,
       inject: [ConfigService, LISTENING_STORE, FINAL_PASS_STORE],
-      useFactory: (config: Config, lines: ListeningStore, store: FinalPassStore) => // prettier-ignore
+      useFactory: (
+        config: Config,
+        lines: ListeningStore,
+        store: FinalPassStore,
+      ) =>
+        // prettier-ignore
         conversationOf('CONSULTATION', config, lines, store),
     },
     {
       provide: PREPARATION_LISTENING_CONVERSATION,
       inject: [ConfigService, PREPARATION_LISTENING_STORE, FINAL_PASS_STORE],
-      useFactory: (config: Config, lines: ListeningStore, store: FinalPassStore) => // prettier-ignore
+      useFactory: (
+        config: Config,
+        lines: ListeningStore,
+        store: FinalPassStore,
+      ) =>
+        // prettier-ignore
         conversationOf('PREPARATION', config, lines, store),
     },
     {

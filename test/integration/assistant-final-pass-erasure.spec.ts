@@ -114,7 +114,7 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
     expect(left).toHaveLength(2);
   });
 
-  it('AS-588 AS-520 AS-530: «Borrar ahora» takes the words of the closed attentions of the site, and not of one in progress nor of another site', async () => {
+  it('AS-588 AS-520 AS-530 AS-598: «Borrar ahora» counts and takes the words of the closed attentions of the site, and not of one in progress nor of another site', async () => {
     const prisma = db();
     const north = await createSite(prisma, 'Sede Norte');
     const south = await createSite(prisma, 'Sede Sur');
@@ -131,6 +131,11 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
         word(a.encounter.id, 1, at),
       ]),
     });
+
+    // AS-598. The preview counts them, and the attention with only words.
+    expect(
+      await new PrismaTranscriptErasureStore(prisma as PrismaService).stored(north.id), // prettier-ignore
+    ).toMatchObject({ encounters: 1, segments: 0, words: 2, inProgress: 1 });
 
     const erasure = await new PrismaTranscriptErasureStore(
       prisma as PrismaService,

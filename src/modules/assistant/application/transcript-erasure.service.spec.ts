@@ -17,6 +17,7 @@ function store() {
       encounters: 1,
       segments: 3,
       exchanges: 1,
+      words: 0,
       inProgress: 0,
       lastErasedAt: null,
     }),

@@ -171,7 +171,6 @@ export class ConversationService implements ListeningConversation {
     const voiceCuts = cuts ?? (await this.store!.progress(ref))?.voiceCuts;
     return turnsOf(words, voiceCuts);
   }
-
 }
 
 /**

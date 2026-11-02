@@ -1100,3 +1100,47 @@ describe('AS-595 what each saved progress tells', () => {
     expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
   });
 });
+
+describe('AS-597 a signature waits for the closing pass, with a cap', () => {
+  it('AS-597 nothing in course: settles at once', async () => {
+    const { finalPass } = service();
+    await expect(finalPass.settle(REF, 60_000)).resolves.toBeUndefined();
+  });
+
+  it('AS-597 waits for the closing pass in course, and is let go once it is kept', async () => {
+    const { recognizer, waiting } = held();
+    const { finalPass, listening, store } = service({ recognizer });
+    listening.close(ENCOUNTER, 5_000, DOCTOR);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+
+    let settled = false;
+    const wait = finalPass.settle(REF, 60_000).then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    waiting[0]!.answer(confirming(waiting[0]!.ask));
+    await wait;
+    expect(await store.progress(REF)).toMatchObject({ phase: 'DONE' });
+  });
+
+  it('AS-597 clinica-ai that does not answer is waited for no longer than the cap', async () => {
+    vi.useFakeTimers();
+    try {
+      const { recognizer, waiting } = held();
+      const { finalPass, listening } = service({ recognizer });
+      listening.close(ENCOUNTER, 5_000, DOCTOR);
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+
+      let settled = false;
+      const wait = finalPass.settle(REF, 20_000).then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await wait;
+      expect(settled).toBe(true);
+      await finalPass.shutdown();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

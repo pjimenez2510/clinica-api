@@ -21,6 +21,7 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ALL_SITES } from '../../shared/authorisation/principal';
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { MeasuredTask } from '../../shared/telemetry/measured-task';
 import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
@@ -178,6 +179,9 @@ export class ClinicalNoteController {
    * a clinical fact rather than a guess.
    */
   @Post(':noteId/sign')
+  // AS-597 (D-338 a). The signature that discharges may wait up to 20 s for
+  // the definitive transcript: above the global 15 s.
+  @Timeout(30_000)
   @MeasuredTask('note', { encounter: 'encounterId' })
   @RequirePermission('record:sign', 'query')
   @HttpCode(HttpStatus.OK)

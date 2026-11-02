@@ -61,7 +61,12 @@ const listeningSchema = z.object({
     .object({
       state: z.enum(['pending', 'complete', 'incomplete']),
       reason: z
-        .enum(['audio-missing', 'service-unavailable', 'attention-closed', 'revoked']) // prettier-ignore
+        .enum([
+          'audio-missing',
+          'service-unavailable',
+          'attention-closed',
+          'revoked',
+        ]) // prettier-ignore
         .nullable(),
       /** On the clock of the listening: the live lines go on from here. */
       confirmedUntilMs: z.number().int(),
