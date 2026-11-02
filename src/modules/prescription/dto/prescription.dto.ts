@@ -588,6 +588,11 @@ export const prescriptionDocumentSchema = z.object({
   patient: z.object({
     /** PR-024. «Apellidos y nombres completos», in that order. */
     fullName: z.string(),
+    /** PR-024. The parts, for «Apellidos, Nombres» on screen. */
+    familyName: z.string(),
+    secondFamilyName: z.string().nullable(),
+    givenName: z.string(),
+    secondGivenName: z.string().nullable(),
     /** PR-025. Months are present exactly under five years. */
     age: z
       .object({

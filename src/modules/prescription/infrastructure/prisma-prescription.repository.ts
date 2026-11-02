@@ -859,11 +859,20 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
             patient: {
               select: {
                 familyName: true,
+                secondFamilyName: true,
                 givenName: true,
+                secondGivenName: true,
                 // PR-119 (D-169.2 c). The person of the chart in force: an
                 // attention opened on a duplicate merged afterwards still
                 // hangs off the duplicate (D-031). One level (PA-046).
-                mergedInto: { select: { familyName: true, givenName: true } },
+                mergedInto: {
+                  select: {
+                    familyName: true,
+                    secondFamilyName: true,
+                    givenName: true,
+                    secondGivenName: true,
+                  },
+                },
               },
             },
           },
@@ -899,7 +908,9 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       },
       patient: {
         familyName: chart.familyName,
+        secondFamilyName: chart.secondFamilyName,
         givenName: chart.givenName,
+        secondGivenName: chart.secondGivenName,
         // PR-025. The FROZEN age of the attention, never today's.
         ageYears: row.encounter.ageYears,
         ageMonths: row.encounter.ageMonths,
