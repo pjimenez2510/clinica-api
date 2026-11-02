@@ -267,6 +267,11 @@ export interface NewReport {
   serviceOrderId: string;
   status: DiagnosticReportStatus;
   performedById: string | null;
+  /**
+   * ORD-190. The session's account that transcribed it, never a field of the
+   * request: who the results PDF says transcribed it (DOC-124).
+   */
+  recordedById: string;
   conclusion?: string;
   issuedAt: Date;
   /** ORD-050. Present only on a correction. */

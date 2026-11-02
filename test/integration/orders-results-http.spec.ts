@@ -2,6 +2,8 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+
 import argon2 from 'argon2';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -562,5 +564,93 @@ describe('los resultados por HTTP', () => {
       },
     ).expect(404);
     expect((missing.body as Problem).code).toBe('CRITICAL_NOTICE_NOT_FOUND');
+  });
+
+  it('ORD-190 el informe guarda la cuenta de la sesión al registrarlo y al corregirlo, y la base no deja cambiarla', async () => {
+    const registered = await post(`/orders/${orderId}/reports`, {
+      issuedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: 92 }],
+    }).expect(201);
+    const reportId = (registered.body as { id: string }).id;
+    const corrected = await post(`/orders/reports/${reportId}/correct`, {
+      issuedAt: new Date(Date.now() - 1_800_000).toISOString(),
+      results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: 95 }],
+    }).expect(201);
+    const correctionId = (corrected.body as { id: string }).id;
+
+    const rows = await prisma.diagnosticReport.findMany({
+      where: { id: { in: [reportId, correctionId] } },
+      select: { recordedById: true },
+    });
+    expect(rows.map((row) => row.recordedById)).toEqual([
+      doctorUserId,
+      doctorUserId,
+    ]);
+
+    // Control positivo: la misma fila admite cambiar otra columna.
+    await prisma.$executeRaw`
+      UPDATE "diagnostic_report" SET "conclusion" = 'Revisado' WHERE "id" = ${reportId}::uuid
+    `;
+    const colleague = await createUser(prisma);
+    await expect(
+      prisma.$executeRaw`
+        UPDATE "diagnostic_report" SET "recorded_by_id" = ${colleague.id}::uuid WHERE "id" = ${reportId}::uuid
+      `,
+    ).rejects.toThrow(/diagnostic_report_recorded_by_frozen/);
+    await expect(
+      prisma.$executeRaw`
+        UPDATE "diagnostic_report" SET "recorded_by_id" = NULL WHERE "id" = ${reportId}::uuid
+      `,
+    ).rejects.toThrow(/diagnostic_report_recorded_by_frozen/);
+  });
+
+  it('ORD-190 un informe de antes de la regla toma de la bitácora quién lo registró; sin su fila, queda sin nadie', async () => {
+    const first = await post(`/orders/${orderId}/reports`, {
+      issuedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      results: [{ analyteDefinitionId: glucoseAnalyteId, valueNumeric: 92 }],
+    }).expect(201);
+    const withTrail = (first.body as { id: string }).id;
+    // Written straight into the table: no service, so no `CREATE` row.
+    const withoutTrail = (
+      await prisma.diagnosticReport.create({
+        data: {
+          serviceOrderId: await anIssuedGlucoseOrder(),
+          status: 'PARTIAL',
+          issuedAt: new Date(Date.now() - 3_600_000),
+        },
+      })
+    ).id;
+
+    // As before the rule: no account on either. The fill is the migration's
+    // own statement, run as the migration runs it, before its trigger exists.
+    const migration = readFileSync(
+      'prisma/migrations/20261102190000_diagnostic_report_recorded_by/migration.sql',
+      'utf8',
+    );
+    const fill = /UPDATE "diagnostic_report" AS report[\s\S]*?;/.exec(
+      migration,
+    )?.[0];
+    expect(fill).toBeDefined();
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "diagnostic_report" DISABLE TRIGGER "trg_diagnostic_report_recorded_by_frozen"',
+      );
+      await tx.$executeRaw`UPDATE "diagnostic_report" SET "recorded_by_id" = NULL`;
+      await tx.$executeRawUnsafe(fill!);
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "diagnostic_report" ENABLE TRIGGER "trg_diagnostic_report_recorded_by_frozen"',
+      );
+    });
+
+    const byId = new Map(
+      (
+        await prisma.diagnosticReport.findMany({
+          where: { id: { in: [withTrail, withoutTrail] } },
+          select: { id: true, recordedById: true },
+        })
+      ).map((row) => [row.id, row.recordedById]),
+    );
+    expect(byId.get(withTrail)).toBe(doctorUserId);
+    expect(byId.get(withoutTrail)).toBeNull();
   });
 });
