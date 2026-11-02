@@ -188,6 +188,10 @@ function whereOf(
   if ('storedBefore' in selection) {
     return { storedAt: { lt: selection.storedBefore } };
   }
+  if ('upToMs' in selection) {
+    const { upToMs, ...listening } = selection;
+    return { ...listening, endMs: { lte: upToMs } };
+  }
   return selection;
 }
 

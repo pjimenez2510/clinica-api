@@ -95,7 +95,15 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         WHERE r."id" = x."ai_run_id" AND ${onSite(siteId)}
           AND NOT ${inProgress()}
         RETURNING r."encounter_id" AS "encounterId"`;
-        const deleted = [...segments, ...exchanges];
+        // AS-588. The words of the final pass go with the lines; they are
+        // not lines, so they are not counted as such.
+        const words = await tx.$queryRaw<Deleted[]>`
+        DELETE FROM "transcript_word" AS w
+        USING "encounter" AS e
+        WHERE e."id" = w."encounter_id" AND ${onSite(siteId)}
+          AND NOT ${inProgress()}
+        RETURNING w."encounter_id" AS "encounterId"`;
+        const deleted = [...segments, ...exchanges, ...words];
         const touched = [
           ...new Set(
             deleted

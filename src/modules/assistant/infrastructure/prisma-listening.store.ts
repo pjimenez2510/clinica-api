@@ -164,12 +164,18 @@ export class PrismaListeningStore implements ListeningStore {
     return there > 0 ? 'signed' : 'not-found';
   }
 
-  /** AS-461. The cancelled run's lines, of this store's scope only. */
+  /**
+   * AS-461. The cancelled run's lines, of this store's scope only. AS-588:
+   * and its words, here too — so they go even when ending the final pass
+   * failed. Counts the lines.
+   */
   async forget(encounterId: string, fromMs: number): Promise<number> {
-    const { count } = await this.prisma.transcriptSegment.deleteMany({
-      where: { encounterId, scope: this.scope, startMs: { gte: fromMs } },
-    });
-    return count;
+    const run = { encounterId, scope: this.scope, startMs: { gte: fromMs } };
+    const [lines] = await this.prisma.$transaction([
+      this.prisma.transcriptSegment.deleteMany({ where: run }),
+      this.prisma.transcriptWord.deleteMany({ where: run }),
+    ]);
+    return lines.count;
   }
 
   async transcript(encounterId: string): Promise<TranscriptLine[]> {
@@ -201,13 +207,20 @@ export class PrismaListeningStore implements ListeningStore {
    * signature (D-247 §8, recommendation awaiting the author).
    *
    * Every scope at once (AS-242): the preparation is purged by the same rule.
+   * AS-588: the words of the final pass go by the same rule as the lines.
    */
-  purge(now: Date): Promise<number> {
+  async purge(now: Date): Promise<number> {
     const { retention, maximum } = transcriptPurgeCutoffs(now);
-    return this.prisma.$executeRaw`
+    const segments = await this.prisma.$executeRaw`
       DELETE FROM "transcript_segment" AS s
       WHERE s."created_at" <= ${maximum}
          OR (SELECT MIN(n."signed_at") FROM "clinical_note" AS n
               WHERE n."encounter_id" = s."encounter_id") <= ${retention}`;
+    const words = await this.prisma.$executeRaw`
+      DELETE FROM "transcript_word" AS w
+      WHERE w."created_at" <= ${maximum}
+         OR (SELECT MIN(n."signed_at") FROM "clinical_note" AS n
+              WHERE n."encounter_id" = w."encounter_id") <= ${retention}`;
+    return segments + words;
   }
 }

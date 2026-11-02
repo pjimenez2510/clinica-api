@@ -5,6 +5,7 @@ import { ListeningNotOpenError } from '../domain/assistant.errors';
 import { BYTES_PER_MS, type PauseReason } from '../domain/listening';
 
 import type { ListeningAudio } from './listening-audio.port';
+import type { ListeningFinalPass } from './final-pass.port';
 import type { ListeningChannel } from './listening.service';
 import { ListeningService } from './listening.service';
 import type {
@@ -255,7 +256,9 @@ const PRINT: ListeningVoiceprint = {
   vector: [0.6, 0.8, 0],
 };
 
-function setup(options: { audio?: ListeningAudio } = {}) {
+function setup(
+  options: { audio?: ListeningAudio; finalPass?: ListeningFinalPass } = {},
+) {
   const recognizer = new FakeRecognizer();
   const store = new MemoryStore();
   const observer = new FakeObserver();
@@ -276,6 +279,7 @@ function setup(options: { audio?: ListeningAudio } = {}) {
     observer,
     voiceprints,
     options.audio,
+    options.finalPass,
   );
   return {
     recognizer,
@@ -1313,5 +1317,178 @@ describe('ListeningService and the temporary audio (ADR-014 E1)', () => {
     await stopping;
 
     expect(order).toEqual(['erase']);
+  });
+});
+
+/** AS-582, AS-583, AS-587. What the listening tells the final pass. */
+function finalPassSpy() {
+  const told: string[] = [];
+  const finalPass: ListeningFinalPass = {
+    heard: (_e, untilMs) => told.push(`heard ${untilMs}`),
+    close: (_e, untilMs, actorId) => told.push(`close ${untilMs} ${actorId}`),
+    end: (_e, ending) => {
+      told.push(
+        `end ${ending.missing} ${ending.untilMs}${ending.forgetFromMs === undefined ? '' : ` from ${ending.forgetFromMs}`}`,
+      );
+      return Promise.resolve();
+    },
+  };
+  return { finalPass, told };
+}
+
+describe('ListeningService and the final pass (ADR-014 E4a)', () => {
+  it('AS-582: with the final pass, chunks of 5 s, each one told once it was handed to the audio', async () => {
+    const { audio, kept } = audioSpy();
+    const { finalPass, told } = finalPassSpy();
+    const { service } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+
+    await speak(service, ch.events, 0, 12_000);
+    await service.pause(ENCOUNTER, ch.events);
+
+    expect(kept.map((k) => [k.startMs, k.endMs])).toEqual([
+      [0, 5_000],
+      [5_000, 10_000],
+      [10_000, 12_000],
+    ]);
+    expect(told).toEqual(['heard 5000', 'heard 10000', 'heard 12000']);
+  });
+
+  it('AS-583: stopping keeps what was gathering, does not erase the audio, and asks the closing pass with who stopped', async () => {
+    const { audio, kept, erased } = audioSpy();
+    const { finalPass, told } = finalPassSpy();
+    const { service } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 7_000);
+
+    await service.stop(ENCOUNTER, ch.events, USER);
+
+    expect(kept.map((k) => [k.startMs, k.endMs])).toEqual([
+      [0, 5_000],
+      [5_000, 7_000],
+    ]);
+    expect(erased).toEqual([]);
+    expect(told).toEqual(['heard 5000', 'heard 7000', `close 7000 ${USER}`]);
+  });
+
+  it('AS-583: stopping a listening paused before asks its closing pass from where it stopped', async () => {
+    const { audio, erased } = audioSpy();
+    const { finalPass, told } = finalPassSpy();
+    const { service } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+    await service.pause(ENCOUNTER, ch.events);
+
+    await service.stop(ENCOUNTER, ch.events, USER);
+
+    expect(erased).toEqual([]);
+    expect(told).toEqual(['heard 2000', `close 2000 ${USER}`]);
+  });
+
+  it('AS-583: the preparation over (the consultation began) closes it with its pass too', async () => {
+    const { audio, erased } = audioSpy();
+    const { finalPass, told } = finalPassSpy();
+    const { service } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+
+    await service.close(ENCOUNTER, { erasure: 'listening-stopped' });
+
+    expect(erased).toEqual([]);
+    expect(told).toEqual(['heard 2000', 'close 2000 null']);
+  });
+
+  it.each([
+    ['authorization-revoked', true],
+    ['assistant-off', true],
+    ['attention-closed', false],
+  ] as const)(
+    'AS-587: closed with %s, the audio is erased and the pass ends with that reason',
+    async (reason, discardHeld) => {
+      const { audio, erased } = audioSpy();
+      const { finalPass, told } = finalPassSpy();
+      const { service } = setup({ audio, finalPass });
+      const ch = channel();
+      await service.start(ENCOUNTER, USER, 'computador', ch.events);
+      await speak(service, ch.events, 0, 7_000);
+
+      await service.close(ENCOUNTER, { discardHeld, erasure: reason });
+
+      expect(erased).toEqual([{ reason, actorId: null }]);
+      expect(told.at(-1)).toBe(`end ${reason} 7000`);
+      expect(told.some((t) => t.startsWith('close'))).toBe(false);
+    },
+  );
+
+  it('AS-587: an attention closed with the listening paused ends its pass too', async () => {
+    const { audio } = audioSpy();
+    const { finalPass, told } = finalPassSpy();
+    const { service } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+    await service.pause(ENCOUNTER, ch.events);
+
+    await service.close(ENCOUNTER);
+
+    expect(told.at(-1)).toBe('end attention-closed 2000');
+  });
+
+  it('AS-588: discarding the run forgets its words from where it began, before its lines', async () => {
+    const { audio, erased } = audioSpy();
+    const { finalPass, told } = finalPassSpy();
+    const { service, store } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 7_000);
+
+    const answer = await service.discard(ENCOUNTER, ch.events, USER);
+
+    expect(answer.discarded).toBe(true);
+    expect(erased).toEqual([{ reason: 'listening-discarded', actorId: USER }]);
+    expect(told.at(-1)).toBe('end listening-discarded 7000 from 0');
+    expect(store.session?.state).toBe('STOPPED');
+  });
+
+  it('AS-581: without the final pass, stopping erases at once and the chunks are of 30 s (control)', async () => {
+    const { audio, kept, erased } = audioSpy();
+    const { service } = setup({ audio });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 7_000);
+
+    await service.stop(ENCOUNTER, ch.events, USER);
+
+    expect(kept).toEqual([]);
+    expect(erased).toEqual([{ reason: 'listening-stopped', actorId: USER }]);
+  });
+});
+
+describe('ListeningService and the final pass, after the review', () => {
+  it('AS-166 AS-587: a revocation cuts the recogniser without waiting for the final pass to end', async () => {
+    const { audio } = audioSpy();
+    let release!: () => void;
+    const finalPass: ListeningFinalPass = {
+      heard: () => undefined,
+      close: () => undefined,
+      end: () => new Promise<void>((resolve) => (release = resolve)),
+    };
+    const { service, recognizer } = setup({ audio, finalPass });
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 2_000);
+    const recognition = recognizer.current;
+
+    const closing = service.close(ENCOUNTER, {
+      discardHeld: true,
+      erasure: 'authorization-revoked',
+    });
+    await vi.waitFor(() => expect(recognition.closed).toBe(true));
+    release();
+    await closing;
   });
 });

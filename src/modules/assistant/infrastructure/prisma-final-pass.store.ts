@@ -1,0 +1,217 @@
+import { Injectable } from '@nestjs/common';
+
+import { acceptsNewContent } from '../../../shared/clinical/coding-context.port';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type {
+  FinalPassProgress,
+  FinalPassStep,
+  FinalPassStore,
+  FinalPassSubject,
+  ListeningRef,
+} from '../application/final-pass.port';
+import type {
+  FinalPassMissing,
+  FinalPassPhase,
+  TimedWord,
+} from '../domain/final-pass';
+import type { ListeningScope } from '../domain/listening';
+
+/**
+ * AS-582 to AS-588 (ADR-014 E4a). The progress of the final pass
+ * (`listening_final_pass`) and the words it confirmed (`transcript_word`).
+ * What the tables guarantee —a word never rewritten, one per place of the
+ * order, a coherent progress, a reason kept once said— is theirs
+ * (`20261101220533_listening_final_pass`).
+ */
+@Injectable()
+export class PrismaFinalPassStore implements FinalPassStore {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async progress(listening: ListeningRef): Promise<FinalPassProgress | null> {
+    const row = await this.prisma.listeningFinalPass.findUnique({
+      where: { encounterId_scope: listening },
+    });
+    if (!row) return null;
+    return {
+      encounterId: row.encounterId,
+      scope: row.scope as ListeningScope,
+      phase: row.phase as FinalPassPhase,
+      confirmedUntilMs: row.confirmedUntilMs,
+      resumeFromMs: row.resumeFromMs,
+      heardUntilMs: row.heardUntilMs,
+      missing: row.missingReason as FinalPassMissing | null,
+    };
+  }
+
+  /** AS-582. Audio heard again opens what a closing pass had finished. */
+  async heard(
+    listening: ListeningRef,
+    untilMs: number,
+    at: Date,
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      INSERT INTO "listening_final_pass" AS p
+        ("encounter_id", "scope", "phase", "confirmed_until_ms", "resume_from_ms", "heard_until_ms", "updated_at")
+      VALUES (${listening.encounterId}::uuid, ${listening.scope}, 'OPEN', 0, 0, ${untilMs}, ${at})
+      ON CONFLICT ("encounter_id", "scope") DO UPDATE SET
+        "phase" = 'OPEN',
+        "heard_until_ms" = GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms"),
+        "updated_at" = EXCLUDED."updated_at"`;
+  }
+
+  /** AS-583. A listening already confirmed up to there stays DONE. */
+  async closing(
+    listening: ListeningRef,
+    untilMs: number,
+    at: Date,
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      INSERT INTO "listening_final_pass" AS p
+        ("encounter_id", "scope", "phase", "confirmed_until_ms", "resume_from_ms", "heard_until_ms", "updated_at")
+      VALUES (${listening.encounterId}::uuid, ${listening.scope}, 'CLOSING', 0, 0, ${untilMs}, ${at})
+      ON CONFLICT ("encounter_id", "scope") DO UPDATE SET
+        "phase" = CASE
+          WHEN p."phase" = 'DONE'
+           AND p."confirmed_until_ms" >= GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms")
+          THEN 'DONE' ELSE 'CLOSING' END,
+        "heard_until_ms" = GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms"),
+        "updated_at" = EXCLUDED."updated_at"`;
+  }
+
+  /**
+   * AS-584. The progress moves first, only from where it was asked and
+   * while something is owed; the row it locks keeps a second answer for the
+   * same listening waiting, and then finding it moved. Then the words, after
+   * the last ones kept.
+   */
+  confirm(
+    listening: ListeningRef,
+    expected: Pick<FinalPassProgress, 'confirmedUntilMs' | 'resumeFromMs'>,
+    words: readonly TimedWord[],
+    step: FinalPassStep,
+    at: Date,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const moved = await tx.$executeRaw`
+        UPDATE "listening_final_pass" SET
+          "confirmed_until_ms" = ${step.confirmedUntilMs},
+          "resume_from_ms" = ${step.resumeFromMs},
+          "phase" = ${step.phase},
+          "missing_reason" = COALESCE("missing_reason", ${step.missing ?? null}),
+          "updated_at" = ${at}
+        WHERE "encounter_id" = ${listening.encounterId}::uuid
+          AND "scope" = ${listening.scope}
+          AND "phase" <> 'DONE'
+          AND "confirmed_until_ms" = ${expected.confirmedUntilMs}
+          AND "resume_from_ms" = ${expected.resumeFromMs}`;
+      if (moved === 0) return false;
+      if (words.length === 0) return true;
+      const last = await tx.transcriptWord.aggregate({
+        where: listening,
+        _max: { seq: true },
+      });
+      const first = (last._max.seq ?? -1) + 1;
+      await tx.transcriptWord.createMany({
+        data: words.map((word, i) => ({
+          ...listening,
+          seq: first + i,
+          startMs: word.startMs,
+          endMs: word.endMs,
+          text: word.text,
+          createdAt: at,
+        })),
+      });
+      return true;
+    });
+  }
+
+  /**
+   * AS-587, AS-588. Confirmed up to what was heard; the reason only if
+   * something was still owed —for a discarded run, only if it was owed
+   * before the run began—, and never over one already said. The progress
+   * first: its row lock makes an answer in course either land before, and
+   * have its words forgotten, or find it DONE and keep nothing.
+   */
+  async end(
+    listening: ListeningRef,
+    ending: {
+      missing: FinalPassMissing | null;
+      untilMs: number;
+      forgetFromMs?: number;
+    },
+    at: Date,
+  ): Promise<void> {
+    const forgetFromMs = ending.forgetFromMs ?? null;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        UPDATE "listening_final_pass" SET
+          "missing_reason" = CASE
+            WHEN "missing_reason" IS NULL
+             AND ("phase" <> 'DONE'
+                  OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
+             AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
+            THEN ${ending.missing} ELSE "missing_reason" END,
+          "phase" = 'DONE',
+          "heard_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
+          "confirmed_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
+          "resume_from_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
+          "updated_at" = ${at}
+        WHERE "encounter_id" = ${listening.encounterId}::uuid
+          AND "scope" = ${listening.scope}`;
+      if (forgetFromMs !== null) {
+        await tx.transcriptWord.deleteMany({
+          where: { ...listening, startMs: { gte: forgetFromMs } },
+        });
+      }
+    });
+  }
+
+  async lastWords(
+    listening: ListeningRef,
+    count: number,
+  ): Promise<TimedWord[]> {
+    const rows = await this.prisma.transcriptWord.findMany({
+      where: listening,
+      orderBy: { seq: 'desc' },
+      take: count,
+      select: { text: true, startMs: true, endMs: true },
+    });
+    return rows.reverse();
+  }
+
+  /**
+   * AS-585. Owed: CLOSING, or OPEN with its listening already stopped. And
+   * AS-583: DONE with audio not marked for erasure up to what is confirmed.
+   */
+  async owed(): Promise<(ListeningRef & { untilMs: number; done: boolean })[]> {
+    return this.prisma.$queryRaw<
+      { encounterId: string; scope: ListeningScope; untilMs: number; done: boolean }[] // prettier-ignore
+    >`
+      SELECT p."encounter_id"::text AS "encounterId", p."scope",
+             p."phase" = 'DONE' AS "done",
+             CASE WHEN p."phase" = 'DONE' THEN p."confirmed_until_ms"
+                  ELSE GREATEST(p."heard_until_ms", COALESCE(s."offset_ms", 0)) END AS "untilMs"
+      FROM "listening_final_pass" AS p
+      LEFT JOIN "listening_session" AS s
+        ON s."encounter_id" = p."encounter_id" AND s."scope" = p."scope"
+      WHERE p."phase" = 'CLOSING'
+         OR (p."phase" = 'OPEN' AND s."state" = 'STOPPED')
+         OR (p."phase" = 'DONE' AND EXISTS (
+              SELECT 1 FROM "listening_audio_chunk" AS c
+              WHERE c."encounter_id" = p."encounter_id" AND c."scope" = p."scope"
+                AND c."end_ms" <= p."confirmed_until_ms"
+                AND c."erase_reason" IS NULL))`;
+  }
+
+  async subject(encounterId: string): Promise<FinalPassSubject | null> {
+    const row = await this.prisma.encounter.findUnique({
+      where: { id: encounterId },
+      select: { patientId: true, status: true },
+    });
+    if (!row) return null;
+    return {
+      patientId: row.patientId,
+      admitsContent: acceptsNewContent(row.status),
+    };
+  }
+}

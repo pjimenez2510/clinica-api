@@ -92,7 +92,8 @@ export interface ListeningStore {
   purge(now: Date): Promise<number>;
   /**
    * AS-461. «Cancelar»: deletes the lines heard from `fromMs` of the clock
-   * on —the run that was cancelled—; answers how many.
+   * on —the run that was cancelled—, and its words (AS-588); answers how
+   * many lines.
    */
   forget(encounterId: string, fromMs: number): Promise<number>;
 }

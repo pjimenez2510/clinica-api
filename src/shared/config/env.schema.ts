@@ -396,6 +396,15 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  /**
+   * AS-581 (ADR-014 E4a). Asks `clinica-ai`'s final pass over the kept audio
+   * and keeps the confirmed words; off by default, and off nothing is asked
+   * nor written.
+   */
+  ASSISTANT_FINAL_PASS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   /** AS-575. Never the attachments' bucket (`S3_BUCKET`). */
   ASSISTANT_AUDIO_BUCKET: z.string().min(3).default('clinica-escucha-temporal'),
   /**
@@ -604,6 +613,24 @@ export function validateEnv(raw: Record<string, unknown>): Env {
             path: ['ASSISTANT_FAKE_PROVIDER'],
             message: `el modo de demostración no admite un camino a un proveedor real (${roads.join(', ')}): apáguelo o quite eso`,
           });
+        }
+      }
+      // AS-581. The final pass hears the kept audio, through clinica-ai.
+      if (env.ASSISTANT_FINAL_PASS) {
+        for (const [need, there] of [
+          ['ASSISTANT_AUDIO_RETENTION', env.ASSISTANT_AUDIO_RETENTION],
+          [
+            'ASSISTANT_AI_SERVICE_SECRET',
+            env.ASSISTANT_AI_SERVICE_SECRET !== undefined,
+          ],
+        ] as const) {
+          if (!there) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['ASSISTANT_FINAL_PASS'],
+              message: `con ASSISTANT_FINAL_PASS=true hace falta ${need}`,
+            });
+          }
         }
       }
       // AS-580. The audio is kept only encrypted, in its own bucket. The

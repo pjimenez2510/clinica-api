@@ -14,10 +14,16 @@ import {
   type Speaker,
 } from '../domain/listening';
 import {
+  AUDIO_CHUNK_MS,
   AudioChunker,
   type AudioErasureReason,
 } from '../domain/listening-audio';
+import { FINAL_PASS_CHUNK_MS, missingOfErasure } from '../domain/final-pass';
 
+import {
+  LISTENING_FINAL_PASS,
+  type ListeningFinalPass,
+} from './final-pass.port';
 import { LISTENING_AUDIO, type ListeningAudio } from './listening-audio.port';
 
 import {
@@ -181,6 +187,11 @@ export class ListeningService {
     @Optional()
     @Inject(LISTENING_AUDIO)
     private readonly audio?: ListeningAudio | null,
+    // AS-582 (ADR-014 E4a). The final pass over that audio; absent with its
+    // switch off, and then the audio goes at the stop (AS-577).
+    @Optional()
+    @Inject(LISTENING_FINAL_PASS)
+    private readonly finalPass?: ListeningFinalPass | null,
   ) {}
 
   /**
@@ -234,7 +245,9 @@ export class ListeningService {
         unstored: [],
         reopening: null,
         attributionSaid: false,
-        chunker: new AudioChunker(),
+        chunker: new AudioChunker(
+          this.finalPass ? FINAL_PASS_CHUNK_MS : AUDIO_CHUNK_MS,
+        ),
       };
       // AS-048. Throws `ListeningUnavailableError` and opens nothing.
       live.recognition = await this.open(live);
@@ -275,6 +288,7 @@ export class ListeningService {
     if (this.audio) {
       for (const chunk of live.chunker.add(unheard)) {
         this.audio.keep(encounterId, chunk, live.userId);
+        this.finalPass?.heard(encounterId, chunk.endMs);
       }
     }
     if (live.offsetMs - live.persistedMs >= PERSIST_EVERY_MS) {
@@ -327,9 +341,10 @@ export class ListeningService {
       }
       // AS-087. Paused first and stopped now (or after a cut): the last
       // stretch is drafted as well (review I1).
-      this.eraseAudio(encounterId, erasure);
+      this.eraseUnlessClosing(encounterId, erasure);
       const before = await this.store.find(encounterId);
       const stopped = await this.stopWritten(encounterId);
+      await this.endPass(encounterId, erasure, stopped.offsetMs);
       if (before && before.state !== 'STOPPED') {
         this.observer?.listeningStopped(encounterId);
       }
@@ -363,6 +378,13 @@ export class ListeningService {
       }
       const fromMs = this.runs.get(encounterId);
       this.runs.delete(encounterId);
+      // AS-588. Its words go with its lines: the request in course is cut
+      // first, so none of the run lands after.
+      await this.finalPass?.end(encounterId, {
+        missing: 'listening-discarded',
+        untilMs: stopped.offsetMs,
+        ...(fromMs === undefined ? {} : { forgetFromMs: fromMs }),
+      });
       if (fromMs === undefined) return { ...stopped, discarded: false };
       await this.store.forget(encounterId, fromMs);
       return { ...stopped, discarded: true };
@@ -393,8 +415,10 @@ export class ListeningService {
       if (live) {
         return this.finish(live, 'STOPPED', null, options.discardHeld, erasure); // prettier-ignore
       }
-      this.eraseAudio(encounterId, erasure);
-      return this.stopWritten(encounterId);
+      this.eraseUnlessClosing(encounterId, erasure);
+      const stopped = await this.stopWritten(encounterId);
+      await this.endPass(encounterId, erasure, stopped.offsetMs);
+      return stopped;
     });
   }
 
@@ -480,7 +504,44 @@ export class ListeningService {
   /** AS-575. The chunk being gathered, written now as it is. */
   private keepAudio(live: Live): void {
     const chunk = live.chunker.flush();
-    if (chunk) this.audio?.keep(live.encounterId, chunk, live.userId);
+    if (!chunk) return;
+    this.audio?.keep(live.encounterId, chunk, live.userId);
+    this.finalPass?.heard(live.encounterId, chunk.endMs);
+  }
+
+  /**
+   * AS-577, AS-583. A stop with the final pass on keeps its audio for the
+   * closing pass, which erases it once its words are kept; anything else
+   * erases it now.
+   */
+  private eraseUnlessClosing(encounterId: string, erasure: AudioErasure): void {
+    if (!this.closesWithPass(erasure)) this.eraseAudio(encounterId, erasure);
+  }
+
+  /**
+   * AS-583, AS-587. The closing pass of a stop, or the end of the pass with
+   * what was left unheard. A discarded run is ended by `discard`, which
+   * knows where it began (AS-588). Never throws.
+   */
+  private async endPass(
+    encounterId: string,
+    erasure: AudioErasure,
+    untilMs: number,
+  ): Promise<void> {
+    if (this.closesWithPass(erasure)) {
+      this.finalPass?.close(encounterId, untilMs, erasure.actorId);
+      return;
+    }
+    if (erasure.reason === 'listening-discarded') return;
+    await this.finalPass?.end(encounterId, {
+      missing: missingOfErasure(erasure.reason),
+      untilMs,
+    });
+  }
+
+  /** AS-583. Stopped —by the professional, or another took the attention—. */
+  private closesWithPass(erasure: AudioErasure | undefined): boolean {
+    return !!this.finalPass && erasure?.reason === 'listening-stopped';
   }
 
   /** AS-049. A frame that starts far ahead, or audio faster than speech, is dropped. */
@@ -557,16 +618,24 @@ export class ListeningService {
     this.live.delete(live.encounterId);
     // AS-575, AS-577. A pause or a cut keeps what was gathering; a stop or
     // a discarding drops it, and erases the audio now that no frame can
-    // add to it — before waiting for the recogniser.
-    if (discardHeld || state === 'STOPPED') live.chunker.drop();
+    // add to it — before waiting for the recogniser. AS-583: a stop with
+    // the final pass on keeps it, for its closing pass.
+    const closing = !discardHeld && this.closesWithPass(erasure);
+    if (!closing && (discardHeld || state === 'STOPPED')) live.chunker.drop();
     else this.keepAudio(live);
-    if (erasure) this.eraseAudio(live.encounterId, erasure);
+    if (erasure) this.eraseUnlessClosing(live.encounterId, erasure);
+    // Not awaited before the recogniser is cut: ending the pass waits for
+    // its lane, and meanwhile nothing heard after a revocation is kept.
+    const passEnded = erasure
+      ? this.endPass(live.encounterId, erasure, live.offsetMs)
+      : Promise.resolve();
     if (live.reopening) await live.reopening.catch(() => undefined);
     if (discardHeld) {
       // AS-166. Nothing the recogniser holds becomes a segment.
       live.recognition?.abort();
       await live.keeping;
       live.unstored.length = 0;
+      await passEnded;
       await this.write(live, state, reason);
       return { offsetMs: live.offsetMs };
     }
@@ -584,6 +653,7 @@ export class ListeningService {
     // AS-050. What the store refused before is tried once more: «every
     // segment is kept» holds for the lines of a passing blip too.
     if (live.unstored.length > 0) await this.keepHeld(live);
+    await passEnded;
     await this.write(live, state, reason);
     return { offsetMs: live.offsetMs };
   }

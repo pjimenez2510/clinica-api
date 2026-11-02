@@ -161,7 +161,9 @@ function matches(row: Row, selection: ChunkSelection): boolean {
     return selection.encounterIds.includes(row.encounterId);
   }
   return (
-    row.encounterId === selection.encounterId && row.scope === selection.scope
+    row.encounterId === selection.encounterId &&
+    row.scope === selection.scope &&
+    ('upToMs' in selection ? row.endMs <= selection.upToMs : true)
   );
 }
 
@@ -577,5 +579,29 @@ describe('ListeningAudioService after the reviews', () => {
     await Promise.all([service.sweep(), service.sweep()]);
 
     expect(calls).toBe(1);
+  });
+});
+
+describe('ListeningAudioService and the final pass (ADR-014 E4a)', () => {
+  it('AS-583: the audio confirmed goes once its words are kept, and what was heard after it stays', async () => {
+    const { service, store, vault } = await harness();
+    await service.keep('enc-1', 'CONSULTATION', chunk(0, 5_000), 'u');
+    await service.keep('enc-1', 'CONSULTATION', chunk(5_000, 5_000), 'u');
+    // A new run began before the closing pass of the last one was kept.
+    await service.keep('enc-1', 'CONSULTATION', chunk(10_000, 5_000), 'u');
+    await service.keep('enc-1', 'PREPARATION', chunk(0, 5_000), 'u');
+
+    await service.eraseFinal('enc-1', 'CONSULTATION', 10_000, 'doctor');
+
+    expect([...vault.objects.keys()].sort()).toEqual([
+      name('enc-1', 'CONSULTATION', 10_000),
+      name('enc-1', 'PREPARATION', 0),
+    ]);
+    expect(
+      store.trail.filter((t) => t.action === 'ERASED').map((t) => [t.reason, t.audioMs, t.actorId]), // prettier-ignore
+    ).toEqual([
+      ['transcript-final', 5_000, 'doctor'],
+      ['transcript-final', 5_000, 'doctor'],
+    ]);
   });
 });

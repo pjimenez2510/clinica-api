@@ -25,11 +25,14 @@ import { MissingPseudonymizer } from './application/pseudonymizer.port';
 import { AssistantNotConfiguredError } from './domain/assistant.errors';
 import {
   AssistantModule,
+  buildFinalPassRecognizer,
   buildListeningAudio,
   buildLlmClient,
   buildPseudonymizer,
 } from './assistant.module';
 import type { ListeningAudioService } from './application/listening-audio.service';
+import type { FinalPassService } from './application/final-pass.service';
+import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
 import type { ListeningAudioStore } from './application/listening-audio.port';
 import type { RecordingAuthorization } from '../../shared/clinical/recording-authorization.port';
 import { DemoPseudonymizer } from './infrastructure/demo/demo.pseudonymizer';
@@ -88,7 +91,7 @@ describe('AssistantModule', () => {
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(2 * DAY_MS);
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
     await vi.advanceTimersByTimeAsync(2 * DAY_MS);
 
     expect(purgeExchanges).toHaveBeenCalledTimes(3);
@@ -107,7 +110,7 @@ describe('AssistantModule', () => {
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Persona_1');
   });
@@ -123,7 +126,7 @@ describe('the purge of transcripts (AS-057)', () => {
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(DAY_MS);
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(purgeTranscripts).toHaveBeenCalledTimes(2);
   });
@@ -138,7 +141,7 @@ describe('the purge of transcripts (AS-057)', () => {
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('garganta');
   });
@@ -162,7 +165,7 @@ describe('the review of signed notes (AS-144)', () => {
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(DAY_MS);
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(sweepSigned).toHaveBeenCalledTimes(2);
   });
@@ -177,7 +180,7 @@ describe('the review of signed notes (AS-144)', () => {
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Odinofagia');
   });
@@ -344,7 +347,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
     await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
 
     expect(prepare).toHaveBeenCalledTimes(1);
@@ -361,7 +364,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.advanceTimersByTimeAsync(HOUR_MS);
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(sweep).toHaveBeenCalledTimes(2);
   });
@@ -376,7 +379,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
     await vi.waitFor(() =>
       expect(JSON.stringify(warn.mock.calls)).toContain('listening-audio-left'),
     );
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
   });
 
   it('AS-053: with the switch off and nothing left, it says nothing (control)', async () => {
@@ -388,10 +391,75 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
 
     module.onModuleInit();
     await vi.waitFor(() => expect(count).toHaveBeenCalled());
-    module.onModuleDestroy();
+    await module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain(
       'listening-audio-left',
     );
+  });
+});
+
+describe('the final pass driven by the API (AS-581, AS-585)', () => {
+  const MINUTE_MS = 60_000;
+  const config = (values: Partial<Env>) =>
+    ({
+      get: (key: keyof Env) =>
+        ({
+          ASSISTANT_AI_SERVICE_URL: 'http://127.0.0.1:8100',
+          ASSISTANT_AI_SERVICE_SECRET: 's'.repeat(64),
+          ...values,
+        })[key],
+    }) as unknown as ConfigService<Env, true>;
+
+  it('AS-581: with the switch off nothing asks clinica-ai', () => {
+    expect(
+      buildFinalPassRecognizer(config({ ASSISTANT_FINAL_PASS: false })),
+    ).toBeNull();
+  });
+
+  it('AS-581: with the switch on, clinica-ai is asked (positive control)', () => {
+    expect(
+      buildFinalPassRecognizer(config({ ASSISTANT_FINAL_PASS: true })),
+    ).toBeInstanceOf(ClinicaAiFinalPass);
+  });
+
+  function finalPass() {
+    const retryOwed = vi.fn(() => Promise.resolve());
+    const shutdown = vi.fn(() => Promise.resolve());
+    return {
+      service: { retryOwed, shutdown } as unknown as FinalPassService,
+      retryOwed,
+      shutdown,
+    };
+  }
+
+  it('AS-585: asks again what owes its closing pass at boot and every 5 min until destroyed, and cuts what is in course', async () => {
+    vi.useFakeTimers();
+    const { store: runs } = storeWith(() => Promise.resolve(0));
+    const { service, retryOwed, shutdown } = finalPass();
+    const module = new AssistantModule(runs, transcripts().store, signing().service, null, undefined, service); // prettier-ignore
+
+    module.onModuleInit();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
+    await module.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
+
+    expect(retryOwed).toHaveBeenCalledTimes(3);
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('AS-585: a failed retry does not stop the API, and the next one asks again', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { store: runs } = storeWith(() => Promise.resolve(0));
+    const { service, retryOwed } = finalPass();
+    retryOwed.mockImplementation(() => Promise.reject(new Error('down')));
+    const module = new AssistantModule(runs, transcripts().store, signing().service, null, undefined, service); // prettier-ignore
+
+    expect(() => module.onModuleInit()).not.toThrow();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE_MS);
+    await module.onModuleDestroy();
+
+    expect(retryOwed).toHaveBeenCalledTimes(2);
   });
 });

@@ -268,6 +268,39 @@ describe('validateEnv', () => {
     });
   });
 
+  describe('AS-581 the final pass driven by the API', () => {
+    const on = {
+      ...base,
+      ASSISTANT_AUDIO_RETENTION: 'true',
+      ASSISTANT_AUDIO_BUCKET: 'clinica-escucha-rama',
+      ASSISTANT_AUDIO_KEY: Buffer.from(
+        Array.from({ length: 32 }, (_, i) => i + 1),
+      ).toString('base64'),
+      ASSISTANT_AI_SERVICE_SECRET: 'b'.repeat(64),
+      ASSISTANT_FINAL_PASS: 'true',
+    };
+
+    it('AS-581 is born off', () => {
+      expect(validateEnv(base).ASSISTANT_FINAL_PASS).toBe(false);
+    });
+
+    it('AS-581 on, with the temporary audio and the secret, it starts (positive control)', () => {
+      expect(validateEnv(on).ASSISTANT_FINAL_PASS).toBe(true);
+    });
+
+    it('AS-581 on without the temporary audio does not start', () => {
+      expect(() =>
+        validateEnv({ ...on, ASSISTANT_AUDIO_RETENTION: 'false' }),
+      ).toThrow(/ASSISTANT_FINAL_PASS/);
+    });
+
+    it('AS-581 on without the secret of clinica-ai does not start', () => {
+      const env: Record<string, string> = { ...on };
+      delete env.ASSISTANT_AI_SERVICE_SECRET;
+      expect(() => validateEnv(env)).toThrow(/ASSISTANT_FINAL_PASS/);
+    });
+  });
+
   describe('AS-053 AS-580 the temporary audio of the listening', () => {
     // 32 different bytes, so it is neither trivial nor the MFA key of `base`.
     const AUDIO_KEY = Buffer.from(

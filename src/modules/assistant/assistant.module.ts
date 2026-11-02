@@ -119,6 +119,21 @@ import {
 } from './application/listening-audio.port';
 import { PrismaListeningAudioStore } from './infrastructure/prisma-listening-audio.store';
 import { S3ListeningAudioVault } from './infrastructure/s3-listening-audio.vault';
+import { FinalPassService } from './application/final-pass.service';
+import {
+  FINAL_PASS_AUDIO,
+  FINAL_PASS_CLOCK,
+  FINAL_PASS_RECOGNIZER,
+  FINAL_PASS_STORE,
+  LISTENING_FINAL_PASS,
+  PREPARATION_LISTENING_FINAL_PASS,
+  type FinalPassAudio,
+  type FinalPassRecognizer,
+  type FinalPassStore,
+  type ListeningFinalPass,
+} from './application/final-pass.port';
+import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
+import { PrismaFinalPassStore } from './infrastructure/prisma-final-pass.store';
 import { AssistantHistoryController } from './assistant-history.controller';
 import {
   CLINICAL_HISTORY_CLOCK,
@@ -244,6 +259,8 @@ import { CONSULTATION_VITALS_PROVIDERS } from './infrastructure/model-routing';
 const PURGE_EVERY_MS = 86_400_000;
 /** AS-578. The temporary audio is swept every hour. */
 const AUDIO_SWEEP_EVERY_MS = 3_600_000;
+/** AS-585. How often what still owes its closing pass is asked again. */
+const FINAL_PASS_RETRY_EVERY_MS = 300_000;
 
 const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
   consultationVitalsSwitches({
@@ -314,6 +331,50 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
       inject: [ListeningAudioService],
       useFactory: (audio: ListeningAudioService | null) =>
         audio?.of('PREPARATION') ?? null,
+    },
+    // AS-581 to AS-588 (ADR-014 E4a). The final pass over that audio: `null`
+    // with `ASSISTANT_FINAL_PASS` off, and then nothing is asked nor kept.
+    { provide: FINAL_PASS_STORE, useClass: PrismaFinalPassStore },
+    { provide: FINAL_PASS_CLOCK, useValue: () => new Date() },
+    { provide: FINAL_PASS_AUDIO, useExisting: ListeningAudioService },
+    {
+      provide: FINAL_PASS_RECOGNIZER,
+      inject: [ConfigService],
+      useFactory: buildFinalPassRecognizer,
+    },
+    {
+      provide: FinalPassService,
+      inject: [
+        ConfigService,
+        FINAL_PASS_RECOGNIZER,
+        FINAL_PASS_STORE,
+        FINAL_PASS_AUDIO,
+        FINAL_PASS_CLOCK,
+        RECORDING_AUTHORIZATION,
+      ],
+      useFactory: (
+        config: Config,
+        recognizer: FinalPassRecognizer | null,
+        store: FinalPassStore,
+        audio: FinalPassAudio | null,
+        clock: () => Date,
+        authorization: RecordingAuthorization,
+      ) =>
+        config.get('ASSISTANT_FINAL_PASS', { infer: true }) && recognizer && audio // prettier-ignore
+          ? new FinalPassService(recognizer, store, audio, clock, authorization)
+          : null,
+    },
+    {
+      provide: LISTENING_FINAL_PASS,
+      inject: [FinalPassService],
+      useFactory: (finalPass: FinalPassService | null) =>
+        finalPass?.of('CONSULTATION') ?? null,
+    },
+    {
+      provide: PREPARATION_LISTENING_FINAL_PASS,
+      inject: [FinalPassService],
+      useFactory: (finalPass: FinalPassService | null) =>
+        finalPass?.of('PREPARATION') ?? null,
     },
     { provide: AI_RUN_STORE, useClass: PrismaAiRunStore },
     // AS-020 to AS-024. The provenance of each proposal.
@@ -421,6 +482,7 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         LISTENING_CLOCK,
         LISTENING_VOICEPRINTS,
         PREPARATION_LISTENING_AUDIO,
+        PREPARATION_LISTENING_FINAL_PASS,
       ],
       // AS-314. Nursing's voiceprint too, when theirs is on. AS-575: the
       // preparation's audio, under its own scope.
@@ -430,8 +492,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         clock: ListeningClock,
         voiceprints: ListeningVoiceprints,
         audio: ListeningAudio | null,
+        finalPass: ListeningFinalPass | null,
       ) =>
-        new ListeningService(recognizer, store, clock, undefined, voiceprints, audio), // prettier-ignore
+        new ListeningService(recognizer, store, clock, undefined, voiceprints, audio, finalPass), // prettier-ignore
     },
     ListeningAccess,
     ListeningGateway,
@@ -535,6 +598,7 @@ export class AssistantModule
   private readonly logger = new Logger(AssistantModule.name);
   private timer: NodeJS.Timeout | undefined;
   private audioTimer: NodeJS.Timeout | undefined;
+  private finalPassTimer: NodeJS.Timeout | undefined;
 
   constructor(
     @Inject(AI_RUN_STORE) private readonly store: AiRunStore,
@@ -546,6 +610,9 @@ export class AssistantModule
     @Optional()
     @Inject(LISTENING_AUDIO_STORE)
     private readonly audioIndex?: ListeningAudioStore,
+    @Optional()
+    @Inject(FinalPassService)
+    private readonly finalPass?: FinalPassService | null,
   ) {}
 
   /** AS-026. The switch answers before the session and the permission do. */
@@ -602,11 +669,30 @@ export class AssistantModule
       this.audioTimer = setInterval(() => void this.sweepAudio(), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
       this.audioTimer.unref();
     }
+    if (this.finalPass) {
+      void this.retryFinalPass();
+      this.finalPassTimer = setInterval(() => void this.retryFinalPass(), FINAL_PASS_RETRY_EVERY_MS); // prettier-ignore
+      this.finalPassTimer.unref();
+    }
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     clearInterval(this.timer);
     clearInterval(this.audioTimer);
+    clearInterval(this.finalPassTimer);
+    await this.finalPass?.shutdown();
+  }
+
+  /** AS-585. A failure does not stop the API: the next retry asks again. */
+  private async retryFinalPass(): Promise<void> {
+    try {
+      await this.finalPass?.retryOwed();
+    } catch (error) {
+      this.logger.warn(
+        { dependency: 'listening_final_pass', error_code: errorName(error) },
+        'what owes its closing pass could not be asked again',
+      );
+    }
   }
 
   /** AS-580, AS-578. The bucket and its rule, then the first sweep. */
@@ -739,6 +825,28 @@ export function buildListeningAudio(
     store,
     () => new Date(),
     authorization,
+  );
+}
+
+/**
+ * AS-586. A request carries at most 150 s of audio and waits in `clinica-ai`'s
+ * queue behind the live listenings (CAI-008): two minutes before it is
+ * taken for unanswered and asked again.
+ */
+const FINAL_PASS_TIMEOUT_MS = 120_000;
+
+/** AS-581. Only with its switch on; the secret was checked at start. */
+export function buildFinalPassRecognizer(
+  config: Config,
+): FinalPassRecognizer | null {
+  const secret = config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true });
+  if (!config.get('ASSISTANT_FINAL_PASS', { infer: true }) || !secret) {
+    return null;
+  }
+  return new ClinicaAiFinalPass(
+    config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
+    secret,
+    FINAL_PASS_TIMEOUT_MS,
   );
 }
 

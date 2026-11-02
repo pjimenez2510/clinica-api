@@ -72,6 +72,8 @@ export interface HeldAudio {
 export type ChunkSelection =
   | { chunkId: string }
   | { encounterId: string; scope: ListeningScope }
+  /** AS-583. The chunks of a listening that end by `upToMs`. */
+  | { encounterId: string; scope: ListeningScope; upToMs: number }
   | { encounterIds: readonly string[] }
   | { storedBefore: Date };
 
