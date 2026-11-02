@@ -489,12 +489,23 @@ const FIRST = 'Peso 80 kilos, talla 1.80 medido de pie, presión';
 const SECOND = '150 con 100, respira 16 por minuto, frecuencia cardíaca 80, temperatura 37.5, saturación 92. Perímetro abdominal 65.'; // prettier-ignore
 
 /** Its words, 500 ms apart, from `startMs`, by `voice`. */
-function wordsOf(text: string, startMs: number, seq: number, voice: WordVoice | null) { // prettier-ignore
+function wordsOf(
+  text: string,
+  startMs: number,
+  seq: number,
+  voice: WordVoice | null,
+) {
+  // prettier-ignore
   return text.split(' ').map((each, at) => word(seq + at, each, startMs + at * 500, voice)); // prettier-ignore
 }
 
 /** What a model answers, each value on the sentence that holds its quote. */
-const ANSWERED: [AnsweredConsultation['values'][number]['field'], string, number][] = [ // prettier-ignore
+const ANSWERED: [
+  AnsweredConsultation['values'][number]['field'],
+  string,
+  number,
+][] = [
+  // prettier-ignore
   ['weightKg', 'Peso 80 kilos', 80],
   ['heightCm', 'talla 1.80', 1.8],
   ['systolicBp', '150 con 100', 150],
@@ -513,7 +524,11 @@ function readByModel(lines: TranscriptLine[]) {
     answer: {
       lines: sentences.map((_, i) => ({ line: `L${i + 1}`, role: 'physician' as const })), // prettier-ignore
       values: ANSWERED.map(([field, quote, said]) => ({ field, line: at(quote), quote, said, unit: 'none' as const, kind: 'now' as const })), // prettier-ignore
-      heightPosition: { position: 'STANDING', line: at('medido de pie'), quote: 'medido de pie' },
+      heightPosition: {
+        position: 'STANDING',
+        line: at('medido de pie'),
+        quote: 'medido de pie',
+      },
     },
     lines: sentences,
     markers: conversationOf(sentences).markers,
@@ -534,7 +549,7 @@ const EVERY_SIGN = {
 };
 
 const valuesOf = (read: ReturnType<typeof readByModel>) =>
-  Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each!.value])); // prettier-ignore
+  Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each.value])); // prettier-ignore
 
 describe('AS-596 a sign whose name and value fall in two turns of the same voice', () => {
   const first = wordsOf(FIRST, 5_000, 0, 'professional');
@@ -620,7 +635,7 @@ describe('AS-596 a sign whose name and value fall in two turns of the same voice
   });
 });
 
-describe('AS-596 the author\'s preparation of 02-11-2026, word by word as the final pass gave it', () => {
+describe("AS-596 the author's preparation of 02-11-2026, word by word as the final pass gave it", () => {
   // The words of that listening (an invented dictation): «presión» ends at
   // 18,64 s and «150» starts at 20,26 s — two turns of the professional —,
   // and the pass was not sure who said «saturación».
@@ -630,13 +645,13 @@ describe('AS-596 the author\'s preparation of 02-11-2026, word by word as the fi
     return { seq, text: text!, startMs: Number(startMs), endMs: Number(endMs), voice: (voice ?? 'professional') as WordVoice, source: 'MODEL' }; // prettier-ignore
   });
 
-  it('AS-596 AS-247 read again with the turns, the pressure is read with the rest: the model\'s answer of that day, replayed', async () => {
+  it("AS-596 AS-247 read again with the turns, the pressure is read with the rest: the model's answer of that day, replayed", async () => {
     const { service } = setup({
       words,
       progress: progress({ scope: 'PREPARATION', phase: 'DONE', confirmedUntilMs: 66_700, heardUntilMs: 66_700 }), // prettier-ignore
     });
     const lines = sentencesOf(await service.transcript(ENCOUNTER));
-    const value = (field: string, line: string, quote: string, said: number) => ({ field, line, quote, said, unit: 'none' }) as const; // prettier-ignore
+    const value = (field: AnsweredConsultation['values'][number]['field'], line: string, quote: string, said: number) => ({ field, line, quote, said, unit: 'none' }) as const; // prettier-ignore
     const read = readPreparationAnswer({
       // What the provider answered for these sentences (sonda del 02-11-2026).
       answer: {
@@ -664,6 +679,6 @@ describe('AS-596 the author\'s preparation of 02-11-2026, word by word as the fi
       '92.',
       'Perímetro abdominal 65.',
     ]);
-    expect(Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each!.value]))).toEqual(EVERY_SIGN); // prettier-ignore
+    expect(Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each.value]))).toEqual(EVERY_SIGN); // prettier-ignore
   });
 });
