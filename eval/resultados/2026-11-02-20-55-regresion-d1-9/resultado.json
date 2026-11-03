@@ -1,0 +1,594 @@
+{
+  "label": "regresion-d1-9",
+  "ledger": "~/.clinica-eval/gasto",
+  "fake": false,
+  "startedAt": "2026-11-02 20:55:09",
+  "finishedAt": "2026-11-02 20:56:06",
+  "commit": "682b482c+cambios",
+  "seed": 42,
+  "ceilingUsd": 100,
+  "providers": [
+    {
+      "name": "gemini",
+      "model": "gemini-3.8-flash"
+    }
+  ],
+  "withoutKey": [],
+  "judge": null,
+  "tasks": [
+    {
+      "name": "sintomas",
+      "promptVersions": {
+        "D": "d1-problems-9+d1-codes-2"
+      }
+    },
+    {
+      "name": "problemas-historia",
+      "promptVersions": {
+        "D": "d1-problems-9"
+      }
+    }
+  ],
+  "catalogues": [
+    {
+      "file": "cie10-oms-deis-2026-08.xlsx",
+      "sha256": "0d5e19d5d68856aee9379cc91ec16ac931cbfb60dcd06575dec5089cc0a5a75a"
+    },
+    {
+      "file": "cnmb-2026.xlsx",
+      "sha256": "e968d14c9fa3896e7e5cfcb2eb9717b2cde25a7483387ce7f5ced3d62dbdf2e1"
+    },
+    {
+      "file": "llm-pricing.json",
+      "sha256": "9af59d090989ecccfb55aaf1e1d0682a2388e58c51ff0306be16caa4d5464557"
+    }
+  ],
+  "cases": [
+    {
+      "task": "sintomas",
+      "source": "sintomas.json",
+      "sha256": "836eb2659744b57c2855f546665f86de320a5fc60b169dfc44b7eb3fa44235f6",
+      "n": 4
+    },
+    {
+      "task": "problemas-historia",
+      "source": "nota-historia.json",
+      "sha256": "e7a11ff0d1b06d6f732152074fc9f7225a6617772d4992d6547836fa3b77cb2c",
+      "n": 7
+    }
+  ],
+  "codiesp": null,
+  "stopped": null,
+  "calls": [
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-libreto",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": [
+        {
+          "problem": "FARINGOAMIGDALITIS AGUDA",
+          "codes": [
+            "J06.8",
+            "J03.9",
+            "J02.9",
+            "J03.0",
+            "J02.0"
+          ],
+          "symptoms": []
+        }
+      ],
+      "scores": {
+        "symptomCodes": 0,
+        "diagnosis": 1,
+        "symptomProblems": 0
+      }
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-ivu",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": [
+        {
+          "problem": "INFECCIÓN DE VÍAS URINARIAS BAJA",
+          "codes": [
+            "N39.0",
+            "N30.0",
+            "N30.9",
+            "N34.1",
+            "N34.2"
+          ],
+          "symptoms": []
+        }
+      ],
+      "scores": {
+        "symptomCodes": 0,
+        "diagnosis": 1,
+        "symptomProblems": 0
+      }
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-gastroenteritis",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": [
+        {
+          "problem": "GASTROENTERITIS AGUDA",
+          "codes": [
+            "A09.0",
+            "A09.9",
+            "K52.9"
+          ],
+          "symptoms": []
+        }
+      ],
+      "scores": {
+        "symptomCodes": 0,
+        "diagnosis": 1,
+        "symptomProblems": 0
+      }
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-bronquitis",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": [
+        {
+          "problem": "BRONQUITIS AGUDA",
+          "codes": [
+            "J20.9",
+            "J20.8",
+            "J40.X",
+            "J21.9",
+            "J22.X"
+          ],
+          "symptoms": []
+        }
+      ],
+      "scores": {
+        "symptomCodes": 0,
+        "diagnosis": 1,
+        "symptomProblems": 0
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-metformina-suspende",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 2,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-glucosa-normalizada",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 1,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-lumbalgia-plan-distinto",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 1,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-motivo-nuevo-conjuntivitis",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 1,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-inr-sigla",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 1,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-plan-sin-receta",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 1,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-mismo-dia",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "problems": 1,
+        "carried": 0,
+        "found": 1
+      },
+      "scores": {
+        "carried": 0,
+        "found": 1
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-libreto",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 8585,
+      "startedAtMs": 1793670909868,
+      "costUsd": 0.0012442500000000001,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas",
+      "inputTokens": 1244,
+      "outputTokens": 83,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-libreto",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "follow-up",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2353,
+      "startedAtMs": 1793670918456,
+      "costUsd": 0.0002895,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas-codigos",
+      "inputTokens": 196,
+      "outputTokens": 38,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-ivu",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2325,
+      "startedAtMs": 1793670920809,
+      "costUsd": 0.0011715,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas",
+      "inputTokens": 1242,
+      "outputTokens": 64,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-ivu",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "follow-up",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2218,
+      "startedAtMs": 1793670923137,
+      "costUsd": 0.000291,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas-codigos",
+      "inputTokens": 198,
+      "outputTokens": 38,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-gastroenteritis",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5574,
+      "startedAtMs": 1793670925355,
+      "costUsd": 0.001113,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas",
+      "inputTokens": 1219,
+      "outputTokens": 53,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-gastroenteritis",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "follow-up",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2033,
+      "startedAtMs": 1793670930934,
+      "costUsd": 0.0002235,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas-codigos",
+      "inputTokens": 193,
+      "outputTokens": 21,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-bronquitis",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2461,
+      "startedAtMs": 1793670932967,
+      "costUsd": 0.0011085000000000001,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas",
+      "inputTokens": 1218,
+      "outputTokens": 52,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "sintomas",
+      "caseId": "sintomas-bronquitis",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "follow-up",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2149,
+      "startedAtMs": 1793670935429,
+      "costUsd": 0.00028724999999999996,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-sintomas-codigos",
+      "inputTokens": 193,
+      "outputTokens": 38,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-metformina-suspende",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 7476,
+      "startedAtMs": 1793670937579,
+      "costUsd": 0.00141,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1280,
+      "outputTokens": 120,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-glucosa-normalizada",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2673,
+      "startedAtMs": 1793670945057,
+      "costUsd": 0.0012435,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1278,
+      "outputTokens": 76,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-lumbalgia-plan-distinto",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 7562,
+      "startedAtMs": 1793670947731,
+      "costUsd": 0.00116025,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1282,
+      "outputTokens": 53,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-motivo-nuevo-conjuntivitis",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2256,
+      "startedAtMs": 1793670955294,
+      "costUsd": 0.0011790000000000001,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1277,
+      "outputTokens": 59,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-inr-sigla",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2473,
+      "startedAtMs": 1793670957552,
+      "costUsd": 0.0011175,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1210,
+      "outputTokens": 56,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-plan-sin-receta",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2844,
+      "startedAtMs": 1793670960027,
+      "costUsd": 0.00112425,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1214,
+      "outputTokens": 57,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "problemas-historia",
+      "caseId": "historia-mismo-dia",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3277,
+      "startedAtMs": 1793670962872,
+      "costUsd": 0.00113625,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-problemas-historia",
+      "inputTokens": 1205,
+      "outputTokens": 62,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    }
+  ]
+}

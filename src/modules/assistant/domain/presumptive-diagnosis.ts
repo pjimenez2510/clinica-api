@@ -132,7 +132,9 @@ export function evidenceOf(
   facts: readonly ChartFact[],
 ): ResultEvidence | null {
   if (!said) return null;
-  const marker = said.marker.replace(/[[\]\s]/g, '').toUpperCase();
+  // The first marker it names: «F2», «[F2]», «F2, F3» (measured: a result
+  // and its companion cited together).
+  const marker = /F\d+/i.exec(said.marker)?.[0]?.toUpperCase();
   const fact = facts.find((each) => each.marker === marker);
   if (!fact || fact.kind !== 'order-result') return null;
   return { line: fact.text, verdict: said.verdict };
@@ -165,8 +167,10 @@ export function confirmingTestOf(
   sections: readonly { key: string; text: string }[],
   ordered: readonly string[],
 ): string | null {
+  // One word is a test too («Urocultivo», «Coproparasitario»: measured);
+  // shorter than eight letters it would match anything (AS-028).
   const folded = said === null ? '' : foldText(said);
-  if (folded.length < 8 || folded.split(' ').length < 2) return null;
+  if (folded.length < 8) return null;
   const order = ordered.find((name) => {
     const own = foldText(name);
     return own === folded || own.includes(folded) || folded.includes(own);

@@ -194,6 +194,7 @@ describe('evidenceOf and withEvidence (AS-603)', () => {
   it("AS-603 keeps the result's line and the verdict when the marker is a result's", () => {
     expect(evidenceOf({ marker: 'F2', verdict: 'confirms' }, facts)).toEqual({ line: 'Influenza A, antígeno Positivo (referencia Negativo; de esta atención)', verdict: 'confirms' }); // prettier-ignore
     expect(evidenceOf({ marker: '[F2]', verdict: 'against' }, facts)?.verdict).toBe('against'); // prettier-ignore
+    expect(evidenceOf({ marker: 'F2, F1', verdict: 'confirms' }, facts)?.verdict).toBe('confirms'); // prettier-ignore
   });
 
   it("AS-603 ignores a marker that is not a result's, or none", () => {
@@ -220,6 +221,11 @@ describe('confirmingTestOf (AS-604)', () => {
 
   it('AS-604 keeps a test the note orders, with the sentence of the note', () => {
     expect(confirmingTestOf('hisopado para influenza', SECTIONS, ordered)).toBe('Hisopado para influenza o COVID.'); // prettier-ignore
+  });
+
+  it('AS-604 keeps a test the note writes in one word', () => {
+    const urine = [{ key: 'plan', text: 'Elemental y microscópico de orina. Urocultivo.' }]; // prettier-ignore
+    expect(confirmingTestOf('Urocultivo', urine, [])).toBe('Urocultivo.');
   });
 
   it("AS-604 keeps a test of the attention's orders, by its name", () => {

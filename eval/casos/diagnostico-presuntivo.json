@@ -159,7 +159,7 @@
       ],
       "expected": {
         "suggestion": ["urinari", "cistitis", "ivu"],
-        "test": "orina"
+        "test": "urocultivo"
       }
     },
     {
