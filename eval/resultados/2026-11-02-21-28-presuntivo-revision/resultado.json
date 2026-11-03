@@ -1,0 +1,1169 @@
+{
+  "label": "presuntivo-revision",
+  "ledger": "~/.clinica-eval/gasto",
+  "fake": false,
+  "startedAt": "2026-11-02 21:28:39",
+  "finishedAt": "2026-11-02 21:30:28",
+  "commit": "0a945608",
+  "seed": 42,
+  "ceilingUsd": 100,
+  "providers": [
+    {
+      "name": "gemini",
+      "model": "gemini-3.8-flash"
+    },
+    {
+      "name": "anthropic",
+      "model": "claude-sonnet-5"
+    },
+    {
+      "name": "openai",
+      "model": "gpt-6.1-sol"
+    }
+  ],
+  "withoutKey": [],
+  "judge": null,
+  "tasks": [
+    {
+      "name": "presuntivo",
+      "promptVersions": {
+        "D": "d1-problems-9"
+      }
+    }
+  ],
+  "catalogues": [
+    {
+      "file": "cie10-oms-deis-2026-08.xlsx",
+      "sha256": "0d5e19d5d68856aee9379cc91ec16ac931cbfb60dcd06575dec5089cc0a5a75a"
+    },
+    {
+      "file": "cnmb-2026.xlsx",
+      "sha256": "e968d14c9fa3896e7e5cfcb2eb9717b2cde25a7483387ce7f5ced3d62dbdf2e1"
+    },
+    {
+      "file": "llm-pricing.json",
+      "sha256": "9af59d090989ecccfb55aaf1e1d0682a2388e58c51ff0306be16caa4d5464557"
+    }
+  ],
+  "cases": [
+    {
+      "task": "presuntivo",
+      "source": "diagnostico-presuntivo.json",
+      "sha256": "ad07bc59dbde6530fdef45840d009bc7728e4e8e563a3d5581d2dc3f750c58ab",
+      "n": 9
+    }
+  ],
+  "codiesp": null,
+  "stopped": null,
+  "calls": [
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-sin-resultados",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 3,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 1
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-sin-resultados",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 3,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 1
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-sin-resultados",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 3,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 1
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-influenza-positiva",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 3,
+        "right": 1,
+        "cited": 1
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 1,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-influenza-positiva",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 3,
+        "right": 1,
+        "cited": 1
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 1,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-influenza-positiva",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 3,
+        "right": 1,
+        "cited": 1
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 1,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-dengue-ns1-negativo",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 1
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 1,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-dengue-ns1-negativo",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 1
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 1,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-dengue-ns1-negativo",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 1
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 1,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-sin-resultados",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 1
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-sin-resultados",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 0
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-sin-resultados",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 0
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-emo-alterado",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 0,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-emo-alterado",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 0,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-emo-alterado",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 0,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-anemia-resultado-previo",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 0,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-anemia-resultado-previo",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 0,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-anemia-resultado-previo",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 2,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": 0,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-con-impresion",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 0,
+        "right": 0,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": null,
+        "among": null,
+        "spurious": 0,
+        "verdict": null,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-con-impresion",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 0,
+        "right": 0,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": null,
+        "among": null,
+        "spurious": 0,
+        "verdict": null,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-con-impresion",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 0,
+        "right": 0,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": null,
+        "among": null,
+        "spurious": 0,
+        "verdict": null,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-diagnostico-nombrado",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 0,
+        "right": 0,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": null,
+        "among": null,
+        "spurious": 0,
+        "verdict": null,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-diagnostico-nombrado",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 0,
+        "right": 0,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": null,
+        "among": null,
+        "spurious": 0,
+        "verdict": null,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-diagnostico-nombrado",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 0,
+        "right": 0,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": null,
+        "among": null,
+        "spurious": 0,
+        "verdict": null,
+        "test": null
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gastroenteritis",
+      "origin": "invented",
+      "provider": "openai",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 0
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gastroenteritis",
+      "origin": "invented",
+      "provider": "gemini",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 1
+      }
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gastroenteritis",
+      "origin": "invented",
+      "provider": "anthropic",
+      "arm": "D",
+      "answered": true,
+      "failure": null,
+      "requests": 1,
+      "shown": {
+        "suggested": 1,
+        "right": 1,
+        "cited": 0
+      },
+      "scores": {
+        "suggested": 1,
+        "among": 1,
+        "spurious": null,
+        "verdict": null,
+        "test": 1
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-sin-resultados",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 4195,
+      "startedAtMs": 1793672920103,
+      "costUsd": 0.00213975,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1343,
+      "outputTokens": 302,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-sin-resultados",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5086,
+      "startedAtMs": 1793672924308,
+      "costUsd": 0.011226,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2938,
+      "outputTokens": 535,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-sin-resultados",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 9813,
+      "startedAtMs": 1793672929397,
+      "costUsd": 0.011826,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1528,
+      "outputTokens": 877,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-influenza-positiva",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 4477,
+      "startedAtMs": 1793672939211,
+      "costUsd": 0.01129,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 3060,
+      "outputTokens": 517,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-influenza-positiva",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 8911,
+      "startedAtMs": 1793672943691,
+      "costUsd": 0.009431700000000001,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 243,
+      "outputTokens": 881,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gripal-influenza-positiva",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3885,
+      "startedAtMs": 1793672952605,
+      "costUsd": 0.00205425,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1419,
+      "outputTokens": 264,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-dengue-ns1-negativo",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 4559,
+      "startedAtMs": 1793672956492,
+      "costUsd": 0.0041697,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 172,
+      "outputTokens": 369,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-dengue-ns1-negativo",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3170,
+      "startedAtMs": 1793672961058,
+      "costUsd": 0.0014835,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1353,
+      "outputTokens": 125,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-dengue-ns1-negativo",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3301,
+      "startedAtMs": 1793672964236,
+      "costUsd": 0.008844000000000001,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2942,
+      "outputTokens": 296,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-sin-resultados",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2508,
+      "startedAtMs": 1793672967541,
+      "costUsd": 0.0013365,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1287,
+      "outputTokens": 99,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-sin-resultados",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2466,
+      "startedAtMs": 1793672970055,
+      "costUsd": 0.00781,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2830,
+      "outputTokens": 215,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-sin-resultados",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6160,
+      "startedAtMs": 1793672972532,
+      "costUsd": 0.0037496999999999995,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 112,
+      "outputTokens": 339,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-emo-alterado",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2318,
+      "startedAtMs": 1793672978694,
+      "costUsd": 0.007964,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2942,
+      "outputTokens": 208,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-emo-alterado",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 6890,
+      "startedAtMs": 1793672981014,
+      "costUsd": 0.0053717,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 183,
+      "outputTokens": 487,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-ivu-emo-alterado",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 4378,
+      "startedAtMs": 1793672987905,
+      "costUsd": 0.0014925,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1365,
+      "outputTokens": 125,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-anemia-resultado-previo",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 5833,
+      "startedAtMs": 1793672992287,
+      "costUsd": 0.0046697,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 172,
+      "outputTokens": 419,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-anemia-resultado-previo",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3229,
+      "startedAtMs": 1793672998127,
+      "costUsd": 0.00145275,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1362,
+      "outputTokens": 115,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-anemia-resultado-previo",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3160,
+      "startedAtMs": 1793673001360,
+      "costUsd": 0.008676,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2933,
+      "outputTokens": 281,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-con-impresion",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2416,
+      "startedAtMs": 1793673004524,
+      "costUsd": 0.0011925,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1265,
+      "outputTokens": 65,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-con-impresion",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 1872,
+      "startedAtMs": 1793673006941,
+      "costUsd": 0.006647999999999999,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2799,
+      "outputTokens": 105,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-con-impresion",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2720,
+      "startedAtMs": 1793673008814,
+      "costUsd": 0.0009917,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 88,
+      "outputTokens": 68,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-diagnostico-nombrado",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 1613,
+      "startedAtMs": 1793673011535,
+      "costUsd": 0.006676,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2768,
+      "outputTokens": 114,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-diagnostico-nombrado",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2786,
+      "startedAtMs": 1793673013149,
+      "costUsd": 0.0013917,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 68,
+      "outputTokens": 112,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-diagnostico-nombrado",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2942,
+      "startedAtMs": 1793673015935,
+      "costUsd": 0.00134625,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1245,
+      "outputTokens": 110,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gastroenteritis",
+      "provider": "openai",
+      "arm": "D",
+      "role": "answer",
+      "measured": "openai",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3511,
+      "startedAtMs": 1793673018878,
+      "costUsd": 0.0031577,
+      "model": "gpt-6.1-sol",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 121,
+      "outputTokens": 278,
+      "cacheReadTokens": 1357,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gastroenteritis",
+      "provider": "gemini",
+      "arm": "D",
+      "role": "answer",
+      "measured": "gemini",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 3165,
+      "startedAtMs": 1793673022394,
+      "costUsd": 0.001392,
+      "model": "gemini-3.8-flash",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 1296,
+      "outputTokens": 112,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": null
+    },
+    {
+      "task": "presuntivo",
+      "caseId": "presuntivo-gastroenteritis",
+      "provider": "anthropic",
+      "arm": "D",
+      "role": "answer",
+      "measured": "anthropic",
+      "outcome": "ok",
+      "httpStatus": 200,
+      "latencyMs": 2877,
+      "startedAtMs": 1793673025562,
+      "costUsd": 0.008192,
+      "model": "claude-sonnet-5",
+      "purpose": "eval-presuntivo",
+      "inputTokens": 2846,
+      "outputTokens": 250,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+    }
+  ]
+}
