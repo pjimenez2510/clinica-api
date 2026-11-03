@@ -1143,7 +1143,23 @@ paciente no se toma como dictado; apagados, todo como hoy.
 **Solo servidor:** AS-589 a AS-598, AS-322. La pantalla es de `clinica-web`
 (`feat/conversacion-definitiva-web`).
 
-### E50 — El diagnóstico probable de la consulta, contrastado con los resultados _(D-350, 02-11-2026)_
+### E50 — «Proponer de nuevo» igual en toda la atención, y el ámbar que quedó fuera _(autor, 02-11-2026)_
+
+El autor vio «Proponer de nuevo» de dos formas —un botón de contorno sin
+icono encima de la transcripción en Signos, y la acción del asistente en la
+línea «Asistente · …» de la Nota— y creyó que «Aceptar» no funcionaba porque
+lo marcado en ámbar no entró y desapareció. Solo interfaz; la regla del ámbar
+no cambia (D-349). `planes/fix-proponer-de-nuevo-igual.md`.
+
+**Prueba independiente:** en Signos con una lectura, «Proponer de nuevo» sale
+con el destello del asistente en la línea «Asistente», a la derecha, como en la
+Nota; en la Nota, aceptar una sección con dos frases en ámbar sin tocar deja
+dicho en la sección que quedaron fuera, con las dos frases a la vista, y
+tocar una la añade a lo aceptado.
+**Cubre:** AS-599, AS-600.
+**Solo interfaz:** AS-599, AS-600.
+
+### E51 — El diagnóstico probable de la consulta, contrastado con los resultados _(D-350, 02-11-2026)_
 
 Cuando la nota no da la impresión diagnóstica, «Proponer por problema» deja de
 proponer un código por síntoma: propone el diagnóstico presuntivo que los
@@ -6551,6 +6567,34 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   DEBERÁ pedir nada más, el avance DEBERÁ terminar con `assistant-off` y su
   audio borrarse.
 
+### 87. «Proponer de nuevo» igual en toda la atención, y el ámbar que quedó fuera (autor, 02-11-2026)
+
+- **AS-599** _(solo interfaz; enmienda AS-552)_ — Toda acción «Proponer» o
+  «Proponer de nuevo» de la atención —la Nota, los Signos y la preparación,
+  los diagnósticos, la receta y los exámenes, también tras un error— DEBERÁ
+  ser la acción del asistente (`AssistantAction` con el destello), nunca un
+  botón ni un enlace sin él. Donde la acción no esté en la cabecera de la
+  pestaña, DEBERÁ ir en una sola fila: la marca «Asistente» y su estado a la
+  izquierda, la acción a la derecha.
+
+  > En Signos era un botón de contorno sin icono encima de la transcripción, y
+  > en la Nota la acción del asistente a la derecha de su línea: el autor
+  > preguntó qué pasó con la consistencia (02-11-2026).
+
+- **AS-600** _(solo interfaz; enmienda AS-500 y AS-101)_ — CUANDO se acepte
+  una sección de la nota con frases en ámbar sin tocar, la sección aceptada
+  DEBERÁ decir cuántas quedaron fuera —«Se aceptó lo dicho. N frases en ámbar
+  quedaron fuera: tóquelas para incluirlas»— y mostrar esas frases, cada una
+  con su motivo, MIENTRAS la nota no esté firmada y no se haya deshecho lo
+  aceptado. Tocar una DEBERÁ añadirla a lo aceptado en la sección, en el
+  orden de las frases propuestas, y dejar de mostrarla fuera. Una frase cuyo
+  texto ya está en la sección no DEBERÁ contarse como fuera. El ámbar sigue
+  sin entrar sin tocarlo (D-349).
+
+  > Al aceptar, las frases en ámbar desaparecían con la propuesta: no se
+  > podían incluir después, y nada decía que quedaron fuera. El autor creyó
+  > que «Aceptar» no había funcionado (02-11-2026).
+
 ---
 
 ### 87. El diagnóstico probable y los resultados (D-350, 02-11-2026)
@@ -6834,7 +6878,8 @@ vista (D-350, criterio 4 de la guía de la FDA sobre CDS).
 | AS-575 a AS-580 | Unitarias del servicio de la escucha con un almacén espía (trozos de 30 s, cortes por hueco, pausa y corte; nada con el interruptor apagado; nada reenviado dos veces; lo retenido no se escribe al revocar ni al descartar), del servicio del audio con almacén y depósito falsos (borrado que falla queda pendiente y el barrido lo recoge; lectura recortada), del cifrado y de la configuración (sin clave, clave corta, depósito de adjuntos). Integración contra MinIO y PostgreSQL reales: lo del depósito no es el audio y cambiado un byte no se descifra; la regla de 1 día; cada borrado —detener, revocar, descartar, borrar ahora, barrido de 24 h con reloj inyectado— con control positivo (el objeto estaba) y negativo (lo de otra atención y del otro ámbito sigue); la bitácora no se cambia ni se borra; ninguna tabla con columna binaria |
 | AS-581 a AS-588 | Unitarias de la configuración; del adaptador con `fetch` falso (el contrato de `contracts/openapi.json` de `clinica-ai`, 404/422 como negativa, 5xx y tiempo agotado como transitorios, nada de texto en los errores); del dominio (audio con huecos, contexto y últimas palabras); del servicio con almacén, audio y `clinica-ai` falsos (una petición en curso, lo que llega se junta, cierre al detener y borrado sólo tras guardar, transitorio sin mover el avance, negativa que salta, hueco con `final` antes, revocar corta la petición en curso, respuesta tardía no guarda); de la escucha (trozos de 5 s, detener no borra y pide el cierre). Integración contra PostgreSQL: palabras inmutables, orden único, CHECK del avance y sus controles; guardado condicionado al avance; purga, «Borrar ahora» y «Cancelar» con las palabras. Integración contra MinIO, PostgreSQL y un doble HTTP de `final-pass`: escucha con cierre y borrado del audio, reinicio a mitad sin duplicar ni perder, revocación, audio barrido → `audio-missing` |
 | AS-589 a AS-598 | Unitarias del adaptador (voces, `voiceChanges`, `DELETE`, contrato de E3); del dominio de turnos (voz, silencio de 1 200 ms, «no-se» dentro con índices exactos, cortes de voces, lectura aparte de «no-se»); de la conversación (un turno de tres líneas se lee como un signo, el paciente no es dictado, línea que cruza el borde sin doble valor, huecos, apagado igual, `final`, corrección por turno); del servicio de la pasada (huella vigente, olvido, avisos contados, interruptor de la sede, espera con tope); de la firma (espera sólo con alta). Integración contra PostgreSQL: persona y fuente con sus CHECK y el disparador (modelo sólo hasta DONE, a mano nunca de vuelta), cambios de voz en la transacción, cortes; contra PostgreSQL, MinIO y el doble HTTP de `final-pass` con voces: persona guardada, `final` completo, `DELETE` al revocar; «Borrar ahora» cuenta palabras |
-| AS-601 a AS-605 | Unitarias del dominio (sugeridos con y sin frase en la nota, con un problema nombrado de código no R —ninguno sugerido— y con sólo síntomas —sugeridos—, tope de tres, fecha en el nombre; marca de resultado ajena ignorada; `confirms` → definitivo, `against` → ámbar sin descartar; examen confirmatorio de la nota, de la orden y ajeno); de la ficha (resultados tras su marca, sin resultados byte a byte igual); del servicio con proveedor de prueba (resultados de la atención y de 14 días, la vista con los campos nuevos, aceptar un sugerido sin `confirmed` rechazado y con él aceptado). Los resultados se leen con el lector de AS-200 y AS-201, cuya integración contra PostgreSQL ya cubre el alcance de la ficha absorbida, el informe sustituido o anulado y la orden no emitida; la sede y los 14 días, en unitarias con su control. Arnés `presuntivo` con casos inventados |
+| AS-599, AS-600 | Solo interfaz (`clinica-web`): la guarda del estándar —ningún «Proponer» fuera de `AssistantAction`— que falla antes; pruebas de componente de la fila de Signos y de la sección aceptada con ámbar fuera (aviso, frases, tocar añade en su orden, firmada o deshecha sin aviso); recorrido F-04 con capturas |
+| AS-601 a AS-605 | Unitarias del dominio (sugeridos con y sin frase en la nota, con un problema nombrado de código no R —ninguno sugerido— y con sólo síntomas —sugeridos—, tope de tres, fecha en el nombre; marca de resultado ajena o de otro examen ignorada; `confirms` sólo de esta atención y positivo, siempre presuntivo; `against` → ámbar sin descartar; impresión escrita o problema sin código → ninguno sugerido; el código no especificado primero; examen de la orden, de la nota no negada y ajeno); de la ficha (resultados tras su marca, sin resultados byte a byte igual; los de otras atenciones sólo con el resumen encendido, de la ficha superviviente); del servicio con proveedor de prueba (resultados de la atención, síntomas en su fila, el apoyado primero, la fila `EXPORT` de la historia con resultados de otra atención, la evidencia retirada de un resultado ya no vigente, AS-475 byte a byte con control, aceptar un sugerido sin `confirmed` rechazado y con él aceptado). Los resultados se leen con el lector de AS-200 y AS-201, cuya integración contra PostgreSQL ya cubre el alcance de la ficha absorbida, el informe sustituido o anulado y la orden no emitida; la sede y los 14 días, en unitarias con su control. Arnés `presuntivo` con casos inventados |
 
 ## Preguntas abiertas
 
