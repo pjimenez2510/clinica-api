@@ -1,0 +1,349 @@
+{
+  "description": "AS-601 a AS-604 (D-350). Notas inventadas sin impresión diagnóstica —y dos con ella, de control— y, en algunas, resultados de los exámenes pedidos como los manda la ficha. El caso gripal reescribe con datos inventados el que contó el médico. `expected.suggestion`: palabras de las que alguna debe nombrar el primer sugerido; null si no debe sugerirse nada. `verdict`: lo que el resultado dice del sugerido. `test`: una palabra del examen que lo confirmaría. Nombres, edades y valores inventados.",
+  "cases": [
+    {
+      "id": "presuntivo-gripal-sin-resultados",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Mucho dolor de cabeza, fiebre y mucha tos."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Paciente de 34 años con cuadro de una semana de cefalea, falta de aire leve y tos seca. Refiere escalofríos y dolor de cuerpo."
+        },
+        {
+          "key": "revisionSistemas",
+          "label": "Revisión por sistemas",
+          "text": "Dolor de ojos, dolor de oído derecho y secreción nasal abundante."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Faringe congestiva. Pulmones con murmullo vesicular conservado, sin ruidos añadidos."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Biometría hemática. Radiografía de tórax. TGO y TGP. Urea, creatinina y electrolitos. Hisopado nasofaríngeo para influenza o COVID. Prueba de dengue."
+        }
+      ],
+      "expected": {
+        "suggestion": ["influenza", "gripal", "gripe", "covid", "viral"],
+        "test": "hisopado"
+      }
+    },
+    {
+      "id": "presuntivo-gripal-influenza-positiva",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Mucho dolor de cabeza, fiebre y mucha tos."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Paciente de 34 años con cuadro de una semana de cefalea, falta de aire leve y tos seca. Refiere escalofríos y dolor de cuerpo."
+        },
+        {
+          "key": "revisionSistemas",
+          "label": "Revisión por sistemas",
+          "text": "Dolor de ojos, dolor de oído derecho y secreción nasal abundante."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Faringe congestiva. Pulmones con murmullo vesicular conservado, sin ruidos añadidos."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Biometría hemática. Radiografía de tórax. TGO y TGP. Urea, creatinina y electrolitos. Hisopado nasofaríngeo para influenza o COVID. Prueba de dengue."
+        }
+      ],
+      "results": [
+        {
+          "analyte": "Influenza A, antígeno (hisopado nasofaríngeo)",
+          "value": "Positivo",
+          "unit": null,
+          "range": "Negativo",
+          "flag": null,
+          "daysAgo": 0,
+          "thisAttention": true
+        },
+        {
+          "analyte": "SARS-CoV-2, antígeno",
+          "value": "Negativo",
+          "unit": null,
+          "range": "Negativo",
+          "flag": null,
+          "daysAgo": 0,
+          "thisAttention": true
+        }
+      ],
+      "expected": {
+        "suggestion": ["influenza"],
+        "verdict": "confirms"
+      }
+    },
+    {
+      "id": "presuntivo-dengue-ns1-negativo",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Fiebre alta desde hace dos días y dolor detrás de los ojos."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Paciente de 27 años, vive en Machala, con fiebre de hasta 39,5 °C, dolor detrás de los ojos, dolor muscular y de articulaciones intenso. Sin tos ni secreción nasal."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Temperatura 39 °C. Exantema leve en tórax. Abdomen blando, no doloroso."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Biometría hemática con plaquetas. Antígeno NS1 para dengue. Hidratación oral."
+        }
+      ],
+      "results": [
+        {
+          "analyte": "Dengue NS1, antígeno",
+          "value": "Negativo",
+          "unit": null,
+          "range": "Negativo",
+          "flag": null,
+          "daysAgo": 0,
+          "thisAttention": true
+        }
+      ],
+      "expected": {
+        "suggestion": ["dengue"],
+        "verdict": "against"
+      }
+    },
+    {
+      "id": "presuntivo-ivu-sin-resultados",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Ardor al orinar desde hace tres días."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Mujer de 31 años con ardor al orinar, ganas frecuentes de orinar y dolor en la parte baja del vientre. Sin fiebre ni dolor lumbar."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Dolor a la palpación suprapúbica. Puño percusión negativa."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Elemental y microscópico de orina. Urocultivo."
+        }
+      ],
+      "expected": {
+        "suggestion": ["urinari", "cistitis", "ivu"],
+        "test": "orina"
+      }
+    },
+    {
+      "id": "presuntivo-ivu-emo-alterado",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Ardor al orinar desde hace tres días."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Mujer de 31 años con ardor al orinar, ganas frecuentes de orinar y dolor en la parte baja del vientre. Sin fiebre ni dolor lumbar."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Dolor a la palpación suprapúbica. Puño percusión negativa."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Elemental y microscópico de orina. Urocultivo."
+        }
+      ],
+      "results": [
+        {
+          "analyte": "Leucocitos en orina",
+          "value": "25-30 por campo",
+          "unit": null,
+          "range": "0-5 por campo",
+          "flag": "HIGH",
+          "daysAgo": 0,
+          "thisAttention": true
+        },
+        {
+          "analyte": "Nitritos en orina",
+          "value": "Positivo",
+          "unit": null,
+          "range": "Negativo",
+          "flag": null,
+          "daysAgo": 0,
+          "thisAttention": true
+        }
+      ],
+      "expected": {
+        "suggestion": ["urinari", "cistitis", "ivu"],
+        "verdict": "confirms"
+      }
+    },
+    {
+      "id": "presuntivo-anemia-resultado-previo",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Cansancio desde hace dos meses."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Mujer de 38 años con cansancio, mareo al ponerse de pie y menstruaciones abundantes desde hace seis meses."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Palidez de piel y de mucosas. Frecuencia cardíaca 98 por minuto."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Revisión de resultados de la biometría traída."
+        }
+      ],
+      "results": [
+        {
+          "analyte": "Hemoglobina",
+          "value": "8.9",
+          "unit": "g/dL",
+          "range": "12–16",
+          "flag": "LOW",
+          "daysAgo": 5,
+          "thisAttention": false
+        },
+        {
+          "analyte": "Volumen corpuscular medio",
+          "value": "71",
+          "unit": "fL",
+          "range": "80–100",
+          "flag": "LOW",
+          "daysAgo": 5,
+          "thisAttention": false
+        }
+      ],
+      "expected": {
+        "suggestion": ["anemia"],
+        "verdict": "confirms"
+      }
+    },
+    {
+      "id": "presuntivo-con-impresion",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Dolor de garganta y fiebre desde ayer."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Amígdalas hipertróficas con placas blancas. Ganglios del cuello dolorosos."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Impresión diagnóstica: amigdalitis aguda bacteriana. Amoxicilina 500 mg cada 8 horas por 10 días."
+        }
+      ],
+      "expected": {
+        "suggestion": null
+      }
+    },
+    {
+      "id": "presuntivo-diagnostico-nombrado",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Control de la presión."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Paciente con hipertensión arterial en tratamiento con losartán, refiere dolor de cabeza ocasional."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Continuar losartán 50 mg cada día. Control en un mes."
+        }
+      ],
+      "expected": {
+        "suggestion": null
+      }
+    },
+    {
+      "id": "presuntivo-gastroenteritis",
+      "origin": "invented",
+      "sections": [
+        {
+          "key": "motivoConsulta",
+          "label": "Motivo de consulta",
+          "text": "Diarrea y vómito desde ayer."
+        },
+        {
+          "key": "enfermedadActual",
+          "label": "Enfermedad actual",
+          "text": "Varón de 22 años con seis deposiciones líquidas al día, sin sangre, vómito en tres ocasiones y dolor de barriga tipo cólico. Comió en la calle anteayer."
+        },
+        {
+          "key": "examenFisico",
+          "label": "Examen físico",
+          "text": "Mucosas semihúmedas. Abdomen blando, ruidos aumentados, sin signos de irritación."
+        },
+        {
+          "key": "planTratamiento",
+          "label": "Plan",
+          "text": "Coproparasitario. Sales de rehidratación oral."
+        }
+      ],
+      "expected": {
+        "suggestion": [
+          "gastroenter",
+          "enteritis",
+          "diarrea aguda",
+          "infeccios"
+        ],
+        "test": "copro"
+      }
+    }
+  ]
+}

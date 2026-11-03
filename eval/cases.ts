@@ -287,6 +287,43 @@ export const chartCaseSchema = z.object({
   optional: z.array(chartEntrySchema).optional(),
 });
 
+/**
+ * AS-601 to AS-604 (D-350). An invented note with no diagnostic impression
+ * (or, as control, with one), the results the chart sends, and what the
+ * reading should suggest: words of the first suggestion, or null for none.
+ */
+export const presumptiveCaseSchema = z.object({
+  id: z.string().min(1),
+  origin: invented,
+  sections: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        text: z.string().min(1),
+      }),
+    ) // prettier-ignore
+    .min(1),
+  results: z
+    .array(
+      z.object({
+        analyte: z.string().min(1),
+        value: z.string().min(1),
+        unit: z.string().nullable(),
+        range: z.string().nullable(),
+        flag: z.enum(['NORMAL', 'LOW', 'HIGH', 'CRITICAL_LOW', 'CRITICAL_HIGH']).nullable(), // prettier-ignore
+        daysAgo: z.number().int().min(0),
+        thisAttention: z.boolean(),
+      }),
+    )
+    .optional(),
+  expected: z.object({
+    suggestion: z.array(z.string().min(1)).min(1).nullable(),
+    verdict: z.enum(['confirms', 'against']).optional(),
+    test: z.string().min(1).optional(),
+  }),
+});
+
 const SCHEMAS = {
   cie10: cie10CaseSchema,
   prescription: prescriptionCaseSchema,
@@ -296,6 +333,7 @@ const SCHEMAS = {
   prescriptionFields: prescriptionFieldsCaseSchema,
   symptoms: symptomsCaseSchema,
   chart: chartCaseSchema,
+  presumptive: presumptiveCaseSchema,
 } as const;
 type Kind = keyof typeof SCHEMAS;
 
@@ -310,6 +348,7 @@ export type PrescriptionFieldsCase = z.infer<
 export type SymptomsCase = z.infer<typeof symptomsCaseSchema>;
 export type ChartCase = z.infer<typeof chartCaseSchema>;
 export type ChartEntry = z.infer<typeof chartEntrySchema>;
+export type PresumptiveCase = z.infer<typeof presumptiveCaseSchema>;
 
 export interface CaseSet<Case> {
   file: string;
@@ -368,6 +407,8 @@ export function loadInventedCases(dir = CASES_DIR) {
     prescriptionFields: loadCaseFile(join(dir, 'receta-campos.json'), 'prescriptionFields'), // prettier-ignore
     symptoms: loadCaseFile(join(dir, 'sintomas.json'), 'symptoms'),
     chart: loadCaseFile(join(dir, 'ficha.json'), 'chart'),
+    /** AS-601 to AS-604. Notes with no impression, and their results. */
+    presumptive: loadCaseFile(join(dir, 'diagnostico-presuntivo.json'), 'presumptive'), // prettier-ignore
   };
 }
 
