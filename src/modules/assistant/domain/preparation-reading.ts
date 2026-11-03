@@ -633,8 +633,9 @@ function onlyCorrects(line: TranscriptLine): boolean {
 }
 
 // Revisión M2: a word that takes back, and «ah», «eh» or «no» only before
-// one: a «No.» alone answers a question, an «Eh,» hesitates.
-const CORRECTION_ONLY = /^(?:(?:ah|eh|no)\s+)*(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me confundi|rectifico)(?:\s+(?:perdon|perdone|disculpe|disculpa|digo|corrijo))*$/u; // prettier-ignore
+// one: a «No.» alone answers a question, an «Eh,» hesitates, a «Mejor.»
+// says how one feels; «o sea» only ever corrects.
+const CORRECTION_ONLY = /^(?:(?:ah|eh|no)\s+)*(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|o sea|me equivoque|me confundi|rectifico)(?:\s+(?:perdon|perdone|disculpe|disculpa|digo|corrijo))*$/u; // prettier-ignore
 
 /** AS-607. Whether a definitive turn of the listening is the professional's. */
 function professionalHeard(lines: readonly TranscriptLine[]): boolean {

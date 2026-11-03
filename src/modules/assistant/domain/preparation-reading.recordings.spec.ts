@@ -58,6 +58,12 @@ describe('the preparations of the recordings (E53)', () => {
     ]);
     expect(proposal.values.heartRate).toMatchObject({ value: 86 });
     expect(proposal.values.oxygenSaturation).toMatchObject({ value: 92 });
+    // «O sea,» is no stop either (verificación P1): the value it takes back is
+    // never proposed; the dictation does not read «o sea» as its correction,
+    // so the sign is in doubt and typed by hand.
+    const meant = read([['professional', 'Frecuencia cardíaca 88.'], ['unsure', 'O sea,'], ['professional', '86.']]); // prettier-ignore
+    expect(meant.values.heartRate).toBeUndefined();
+    expect(meant.unclear).toContain('heartRate');
     // The same, the whole turn the nurse's.
     expect(
       read([['professional', 'Frecuencia cardíaca 88. Perdón, 86. Saturación 92%.']]).values.heartRate, // prettier-ignore
