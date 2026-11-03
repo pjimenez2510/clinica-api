@@ -110,7 +110,7 @@ const CATALOGUE = new Set([
   'R10.3',
   'R51.X',
   'J11.1',
-  'A90.X',
+  'A97.9',
 ]);
 
 /** AS-369. The titles a test reads; the rest are «Nombre de <code>». */
@@ -1141,7 +1141,7 @@ describe('DiagnosisProposalService — the probable diagnosis and the results (A
       { problem: 'DENGUE', quote: 'Prueba de dengue y algo más', ruledOut: false, suggested: true, support: ['fiebre y mucha tos'], result: { marker: 'F2', verdict: 'against' }, confirmingTest: null }, // prettier-ignore
       ...over,
     ],
-    codes: { CEFALEA: ['R51.X'], INFLUENZA: ['J11.1'], DENGUE: ['A90.X'], 'FARINGITIS AGUDA': ['J02.9'] }, // prettier-ignore
+    codes: { CEFALEA: ['R51.X'], INFLUENZA: ['J11.1'], DENGUE: ['A97.9'], 'FARINGITIS AGUDA': ['J02.9'] }, // prettier-ignore
   });
 
   it("AS-601 AS-602 AS-603 AS-604 suggests the probable diagnosis with the note's sentences, the symptoms inside it, and what its results say", async () => {
