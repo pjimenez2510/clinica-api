@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   TURN_GAP_MS,
+  UNSURE_JOIN_WORDS,
   linesOfTurn,
   liveTail,
   liveWithin,
@@ -97,6 +98,34 @@ describe('turnsOf (AS-592)', () => {
       [null, 'eh'],
       ['other-1', 'sí'],
     ]);
+  });
+
+  it('AS-592 D-351 «unsure» between two persons is never pasted to either: a turn without a voice', () => {
+    const turns = turnsOf([
+      w('sí', 0, 'other-1'),
+      w('peso', 500, 'unsure'),
+      w('56', 1_000, 'professional'),
+    ]);
+    expect(said(turns)).toEqual([
+      ['other-1', 'sí'],
+      [null, 'peso'],
+      ['professional', '56'],
+    ]);
+  });
+
+  it("AS-592 D-351 more «unsure» words in a row than UNSURE_JOIN_WORDS are nobody's, even between the same voice", () => {
+    // The case of 03-11-2026: the nurse's words «no-se», the patient's «other-1» around them.
+    const nurse = ['peso', '56', 'kilos', 'talla'].map((text, k) => w(text, 500 * (k + 1), 'unsure')); // prettier-ignore
+    expect(nurse).toHaveLength(UNSURE_JOIN_WORDS + 1);
+    const turns = turnsOf([w('sí', 0, 'other-1'), ...nurse, w('ya', 2_500, 'other-1')]); // prettier-ignore
+    expect(said(turns)).toEqual([
+      ['other-1', 'sí'],
+      [null, 'peso 56 kilos talla'],
+      ['other-1', 'ya'],
+    ]);
+    // Positive control: UNSURE_JOIN_WORDS of them stay inside, as the edge of a turn.
+    const fewer = turnsOf([w('sí', 0, 'other-1'), ...nurse.slice(0, UNSURE_JOIN_WORDS), w('ya', 2_000, 'other-1')]); // prettier-ignore
+    expect(said(fewer)).toEqual([['other-1', 'sí peso 56 kilos ya']]);
   });
 
   it('AS-592 «unsure» in the middle keeps two spans apart, each exact', () => {

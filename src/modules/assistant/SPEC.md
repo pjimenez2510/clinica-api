@@ -1177,6 +1177,23 @@ aguda», nada sugerido (control). Registrar uno sugerido exige `confirmed: true`
 **Cubre:** AS-601 a AS-606.
 **Solo servidor:** AS-601 a AS-605. AS-606 es de `clinica-web`.
 
+### E52 — La huella nombra al profesional como en vivo, y la voz dudosa no es de nadie _(D-351, 03-11-2026)_
+
+La pasada definitiva nombra al profesional por cercanía relativa a la huella
+(CAI-044 corregido, en `clinica-ai`), y la API deja de pegar una palabra
+«no-se» al turno de otra persona (AS-592) y de leerla como de la paciente en
+la preparación (AS-607). `planes/fix-huella-relativa.md`.
+
+**Prueba independiente:** con palabras `other-1` | `unsure` | `professional`,
+lo dudoso es un turno sin voz, que se corrige a mano; cuatro dudosas entre dos
+de la paciente, también (tres, dentro: control). Una preparación sin turno del
+profesional y con «peso 56 kilos» propone el peso; con la enfermera
+reconocida, «¿Cuánto pesa?» | «Setenta kilos.» dudoso no propone nada. Una preparación con todas sus líneas
+«no-se» que dicen «peso 56 kilos» propone el peso; la misma frase en un turno
+`other-1`, nada (control).
+**Cubre:** AS-592, AS-594, AS-607.
+**Solo servidor:** AS-592, AS-594, AS-607.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -6437,9 +6454,16 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   en orden: una palabra sigue en el turno de la anterior si tienen la misma
   voz y la misma fuente y empieza menos de **1 200 ms** (`TURN_GAP_MS`, el
   del banco) después de que la anterior terminó; si no, abre otro. Una
-  palabra `unsure` DEBERÁ ir dentro del turno de al lado sin cambiarle la
-  voz —el anterior si está a menos de 1 200 ms; si no, el siguiente en esa
-  misma distancia; si ninguno, un turno sin voz— y su tramo DEBERÁ darse en
+  palabras `unsure` seguidas DEBERÁN ir dentro del turno de al lado sin
+  cambiarle la voz —el anterior si está a menos de 1 200 ms, el siguiente en
+  esa misma distancia, o los dos si son de la misma voz y fuente— y DEBERÁN
+  formar un turno sin voz propio SI los dos lados son de voz o fuente
+  distintas, si ninguno está cerca o si son más de **3** (`UNSURE_JOIN_WORDS`):
+  una palabra
+  dudosa NO DEBERÁ pasar a una persona lo que dijo otra (D-351 §1,
+  recomendación, provisional; antes iban siempre con el turno anterior y,
+  con casi todo «no-se», todo lo de la enfermera quedó en el de la
+  paciente). Su tramo DEBERÁ darse en
   `unsure` con su inicio, su fin y los índices de carácter que ocupa en el
   texto del turno (`from` inclusivo, `to` exclusivo); las seguidas, en un
   solo tramo. Ningún turno —ni una palabra `unsure`— DEBERÁ cruzar un
@@ -6473,7 +6497,8 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   `PROFESSIONAL`: `PROFESSIONAL` → `professional`; `PATIENT` → `other-1`
   sobre un turno `professional` o sin voz, y la que tenía sobre uno
   `other-n`; las palabras «no-se» del turno NO DEBERÁN cambiar con él: se
-  corrigen aparte (D-342, recomendación, provisional). La capa C NO DEBERÁ
+  corrigen aparte (D-342, recomendación, provisional), y un turno hecho solo
+  de palabras «no-se» (AS-592) es ese aparte: DEBERÁN tomar la persona. La capa C NO DEBERÁ
   volver a tocarlas (AS-590). Con el `startMs` de una línea en vivo, como
   AS-317, y además las palabras definitivas oídas durante esa línea —las
   que tienen dentro de ella su punto medio— DEBERÁN tomar esa persona,
@@ -6670,6 +6695,25 @@ vista (D-350, criterio 4 de la guía de la FDA sobre CDS).
   <línea>. Por sí solo no lo descarta.» o «Examen pedido para estudiarlo:
   <examen>»; y el registro desde la propuesta DEBERÁ llegar con la certeza
   propuesta, que el médico cambia antes de registrar.
+
+### 89. La voz dudosa no es de nadie (D-351, 03-11-2026)
+
+La preparación de Carmen (03-11) salió con casi todas sus palabras «no-se»
+porque la pasada definitiva no reconoció la huella; la lectura de signos tomó
+cada línea dudosa como de la paciente y no propuso nada, aunque las reglas
+sacaban peso, talla, pulso y temperatura de esa misma transcripción.
+
+- **AS-607** _(enmienda AS-596; D-351 §1, recomendación, provisional)_ —
+  MIENTRAS `ASSISTANT_FINAL_TURNS_READING` esté encendido, en la preparación,
+  SI ningún turno definitivo es del profesional (sin huella, o con una que ese
+  día no se reconoció), ENTONCES las voces NO DEBERÁN decir quién: los turnos
+  `other-n` y las palabras `unsure` DEBERÁN leerse como la lectura sin voces
+  (AS-250), de modo que sus valores se propongan y la enfermera confirme cada
+  uno (AS-257), sin la voz del profesional (AS-431); una línea marcada a mano
+  como de la paciente sigue fuera. MIENTRAS haya un turno del profesional, un
+  turno `other-n` y una línea `unsure` NO DEBERÁN ser la toma (como AS-596):
+  lo dudoso cae sobre todo en el borde de un turno, donde va la respuesta de
+  la paciente («¿Cuánto pesa?» | «Setenta kilos.», revisión clínica G1).
 
 ## Códigos de error nuevos
 

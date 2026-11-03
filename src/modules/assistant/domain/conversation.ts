@@ -56,11 +56,22 @@ interface Placed {
 }
 
 /**
+ * AS-592 (D-351 §1). More `unsure` words in a row than this are a turn
+ * without a voice of their own: so many are not the first or last word of
+ * a turn (what layer C leaves in doubt, ADR-014 E3) but a voice it did not
+ * know, and in a neighbour's turn they would be that person's words.
+ */
+export const UNSURE_JOIN_WORDS = 3;
+
+/**
  * AS-592. The words, in order, into turns: a word goes on the turn before
  * when it has the same voice and source and starts less than `TURN_GAP_MS`
- * after the last one ended. An `unsure` word takes the voice of the word next
- * to it —the one before if it is that close; if not, the next one that close;
- * if neither, none— without changing it (D-339 §1).
+ * after the last one ended. `unsure` words in a row go inside the turn next
+ * to them without changing its voice —the one before, or the one after,
+ * whichever is that close; both, when they are of the same voice— and are a
+ * turn without a voice when the two sides are of different voices, when
+ * neither is close, or when they are more than `UNSURE_JOIN_WORDS`: a word in
+ * doubt never passes one person's words to another (D-351 §1).
  */
 export function turnsOf(
   words: readonly TurnWord[],
@@ -71,18 +82,22 @@ export function turnsOf(
     near(before, after) &&
     !cuts.some((cut) => before.startMs < cut && cut <= after.startMs);
   const placed: Placed[] = [];
-  for (let i = 0; i < words.length; i++) {
+  for (let i = 0; i < words.length;) {
     const word = words[i]!;
     if (word.voice !== 'unsure') {
       placed.push({ word, voice: word.voice, source: word.source });
+      i++;
       continue;
     }
-    const before = placed[i - 1];
-    if (before && close(before.word, word)) {
-      placed.push({ word, voice: before.voice, source: before.source });
-      continue;
-    }
-    placed.push({ word, ...nextVoice(words, i, close) });
+    let end = i + 1;
+    while (end < words.length && words[end]!.voice === 'unsure' && close(words[end - 1]!, words[end]!)) end++; // prettier-ignore
+    const before = i > 0 && close(words[i - 1]!, word) ? placed[i - 1] : undefined; // prettier-ignore
+    const next = words[end];
+    const after = next && next.voice !== 'unsure' && close(words[end - 1]!, next) ? { voice: next.voice, source: next.source } : undefined; // prettier-ignore
+    const sides = [before, after].filter((side) => side !== undefined);
+    const agree = sides.length > 0 && sides.every((side) => side.voice === sides[0]!.voice && side.source === sides[0]!.source); // prettier-ignore
+    const into = agree && end - i <= UNSURE_JOIN_WORDS ? { voice: sides[0]!.voice, source: sides[0]!.source } : { voice: null, source: null }; // prettier-ignore
+    for (; i < end; i++) placed.push({ word: words[i]!, ...into });
   }
 
   const turns: Turn[] = [];
@@ -100,23 +115,6 @@ export function turnsOf(
     previous = at;
   }
   return turns;
-}
-
-/**
- * AS-592. The next word that is not `unsure`, reached through `unsure` words
- * each closer than `TURN_GAP_MS` to the one before.
- */
-function nextVoice(
-  words: readonly TurnWord[],
-  i: number,
-  close: (before: VoicedWord, after: VoicedWord) => boolean,
-): Pick<Placed, 'voice' | 'source'> {
-  for (let j = i + 1; j < words.length; j++) {
-    if (!close(words[j - 1]!, words[j]!)) break;
-    const next = words[j]!;
-    if (next.voice !== 'unsure') return { voice: next.voice, source: next.source }; // prettier-ignore
-  }
-  return { voice: null, source: null };
 }
 
 function near(before: VoicedWord, after: VoicedWord): boolean {

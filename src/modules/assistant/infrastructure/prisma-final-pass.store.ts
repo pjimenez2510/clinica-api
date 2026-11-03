@@ -329,10 +329,11 @@ export class PrismaFinalPassStore implements FinalPassStore {
       const turn = turnsOf(words, cuts).find((t) => t.startMs === startMs);
       if (!turn) return 'not-a-turn';
       // D-342 (recomendación, provisional): the «no-se» words are corrected
-      // on their own, not with the turn they were put in.
+      // on their own, not with the turn they were put in. A turn of nothing
+      // but «no-se» words (AS-592, D-351 §1) is that «on their own».
       const unsure = new Set(words.filter((w) => w.voice === 'unsure').map((w) => w.seq)); // prettier-ignore
-      const seqs = turn.seqs.filter((seq) => !unsure.has(seq));
-      if (seqs.length === 0) return 'not-a-turn';
+      const voiced = turn.seqs.filter((seq) => !unsure.has(seq));
+      const seqs = voiced.length > 0 ? voiced : turn.seqs;
       const { count } = await tx.transcriptWord.updateMany({
         where: {
           ...listening,
