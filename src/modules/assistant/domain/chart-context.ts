@@ -32,6 +32,7 @@ export type ChartFactKind =
   | 'medications'
   | 'attentions'
   | 'results'
+  | 'order-result'
   | 'referral';
 
 /** AS-470. How each datum is named in the block the model reads. */
@@ -43,6 +44,7 @@ export const CHART_LABELS: Readonly<Record<ChartFactKind, string>> = {
   medications: 'Medicamentos activos según las recetas',
   attentions: 'Consultas anteriores firmadas',
   results: 'Resultados alterados (último de cada examen)',
+  'order-result': 'Resultado de un examen pedido',
   referral: 'Referencia de la llegada',
 };
 
@@ -94,6 +96,24 @@ export interface ChartContext {
    * none.
    */
   arrivalReferral?: { origin: string; reason: string | null } | null;
+  /**
+   * AS-602 (D-350 §3). The results of the tests of this attention and of
+   * the last days, one fact each, so a problem can cite one. Only the
+   * reading of problems sends them; absent or empty, nothing changes.
+   */
+  orderResults?: readonly OrderResult[] | null;
+}
+
+/** AS-602. One result as the reading of problems puts it to the model. */
+export interface OrderResult {
+  analyte: string;
+  value: string;
+  unit: string | null;
+  range: string | null;
+  flag: SummaryResult['flag'] | 'NORMAL' | null;
+  daysAgo: number;
+  /** Of an order of THIS attention. */
+  thisAttention: boolean;
 }
 
 export const EMPTY_CHART: ChartContext = {
@@ -208,6 +228,10 @@ export function chartFacts(context: ChartContext): ChartFact[] {
     worded.push({ kind: 'diagnoses', text: diagnoses.join('; '), terms: coded }); // prettier-ignore
   }
   if (context.summary) worded.push(...summaryFacts(context.summary));
+  // AS-602. One fact per result: what a problem cites is one line.
+  for (const each of context.orderResults ?? []) {
+    worded.push({ kind: 'order-result', text: orderResultText(each), terms: [...meaningful(each.analyte), ...figured(each.value)] }); // prettier-ignore
+  }
   // AS-536. Last, and only when the attention was born from a referral.
   const referral = context.arrivalReferral;
   const origin = referral ? flat(referral.origin) : '';
@@ -652,6 +676,13 @@ function visitText(each: SummaryVisit): string {
 const resultText = (each: SummaryResult) =>
   `${flat(each.analyte)} ${flat(each.value)}${each.unit ? ` ${flat(each.unit)}` : ''} ` + // prettier-ignore
   `(${each.range ? `referencia ${flat(each.range)}; ` : ''}${FLAG_WORDS[each.flag]}; ${ago(each.daysAgo)})`; // prettier-ignore
+
+/** AS-602. «Hemoglobina 10.1 g/dL (referencia 12–16; bajo; hace 3 días)». */
+function orderResultText(each: OrderResult): string {
+  const flag = each.flag && each.flag !== 'NORMAL' ? `${FLAG_WORDS[each.flag]}; ` : ''; // prettier-ignore
+  const when = each.thisAttention ? 'de esta atención' : ago(each.daysAgo, 'hoy, en otra atención'); // prettier-ignore
+  return `${flat(each.analyte)} ${flat(each.value)}${each.unit ? ` ${flat(each.unit)}` : ''} (${each.range ? `referencia ${flat(each.range)}; ` : ''}${flag}${when})`; // prettier-ignore
+}
 
 /**
  * AS-538 to AS-541, AS-544. The three blocks of the summary, worded, with
