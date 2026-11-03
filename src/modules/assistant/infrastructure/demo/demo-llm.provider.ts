@@ -96,7 +96,13 @@ export class DemoLlmProvider implements LlmProvider {
   }
 
   private answerFor(purpose: string, prompt: string): unknown {
-    if (purpose === PROBLEMS_PURPOSE) return { problems: problemsIn(prompt) };
+    if (purpose === PROBLEMS_PURPOSE) {
+      // AS-601 (D-350 §1). A suggestion only while the note names no diagnosis.
+      const named = problemsIn(prompt);
+      const codes = script.codes as Record<string, string[] | undefined>;
+      const diagnosis = named.some(({ problem }) => !/^R/.test(codes[problem]?.[0] ?? 'R')); // prettier-ignore
+      return { problems: diagnosis ? named : [...named, ...suggestedIn(prompt)] }; // prettier-ignore
+    }
     if (purpose === DRAFT_PURPOSE) return { sections: draftOf(prompt) };
     if (purpose === CODES_PURPOSE) {
       const problem = /«(.+)»/.exec(prompt)?.[1] ?? '';
@@ -115,6 +121,47 @@ export class DemoLlmProvider implements LlmProvider {
     if (purpose === PATIENT_INSTRUCTIONS_PURPOSE) return sheetOf(prompt);
     return {};
   }
+}
+
+/** The sentence of `text` that holds `phrase`, as written; null without one. */
+function sentenceOf(text: string, phrase: string): string | null {
+  const found = text.split(/[.;\n]/).find((part) => part.toLowerCase().includes(phrase)); // prettier-ignore
+  return found && found.trim().split(/\s+/).length >= 2 ? found.trim() : null;
+}
+
+/**
+ * AS-601. A suggestion when the note says two of its phrases, with the
+ * sentences that hold them; the test the note orders for it; and what the
+ * result of the chart that names its test says («positivo», «negativo»).
+ */
+function suggestedIn(prompt: string) {
+  const note = prompt.split('</nota>')[0] ?? '';
+  const lower = note.toLowerCase();
+  return (
+    script.suggested as {
+      problem: string;
+      phrases: string[];
+      test: string;
+      result: string;
+    }[]
+  ).flatMap(
+    // prettier-ignore
+    ({ problem, phrases, test, result }) => {
+      const support = [...new Set(phrases.filter((phrase) => lower.includes(phrase)).map((phrase) => sentenceOf(note, phrase)).filter((each): each is string => each !== null))]; // prettier-ignore
+      if (support.length === 0 || phrases.filter((phrase) => lower.includes(phrase)).length < 2) return []; // prettier-ignore
+      const line = prompt.split('\n').find((each) => /^\[F\d+\] Resultado de un examen pedido:/.test(each) && each.toLowerCase().includes(result)); // prettier-ignore
+      const verdict = !line ? null : /no detectad|negativ/i.test(line) ? 'against' : /positiv|detectad|reactiv/i.test(line) ? 'confirms' : null; // prettier-ignore
+      return [{
+        problem,
+        quote: support[0]!,
+        ruledOut: false,
+        suggested: true,
+        support: support.slice(1),
+        result: verdict && line ? { marker: /^\[(F\d+)\]/.exec(line)![1]!, verdict } : null, // prettier-ignore
+        confirmingTest: lower.includes(test) ? sentenceOf(note, test) : null,
+      }];
+    },
+  );
 }
 
 /**

@@ -47,6 +47,18 @@ const ask = <
 });
 
 describe('the demonstration script (AS-029)', () => {
+  it('AS-029 AS-601 suggests the probable diagnosis of a note of symptoms, with its test and the verdict of its result', async () => {
+    const note = '<nota>\n## Motivo de consulta\nMucho dolor de cabeza, fiebre y mucha tos.\n\n## Plan\nHisopado para influenza o COVID.\n</nota>'; // prettier-ignore
+    const chart = '\n\n<ficha>\n[F1] Resultado de un examen pedido: Influenza A, antígeno Positivo (de esta atención)\n</ficha>'; // prettier-ignore
+    const answer = await new DemoLlmProvider().generate(ask(PROBLEMS_PURPOSE, note + chart, problemsAnswer)); // prettier-ignore
+    const influenza = answer.value.problems.find(({ problem }) => problem === 'INFLUENZA'); // prettier-ignore
+
+    expect(influenza).toMatchObject({ suggested: true, quote: 'Mucho dolor de cabeza, fiebre y mucha tos', result: { marker: 'F1', verdict: 'confirms' }, confirmingTest: 'Hisopado para influenza o COVID' }); // prettier-ignore
+    // D-350 §1. A note that names a diagnosis gets no suggestion (control).
+    const named = await new DemoLlmProvider().generate(ask(PROBLEMS_PURPOSE, '<nota>\nOdinofagia de tres días, fiebre y mucha tos.\n</nota>', problemsAnswer)); // prettier-ignore
+    expect(named.value.problems.some((each) => (each as { suggested?: boolean }).suggested)).toBe(false); // prettier-ignore
+  });
+
   it('AS-029 AS-278 names the problems the note contains, quoting it as written, and nothing else', async () => {
     const provider = new DemoLlmProvider();
 

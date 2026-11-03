@@ -1,5 +1,5 @@
 {
-  "about": "AS-029. Guion del modo de demostración: lo que el proveedor falso contesta, sin modelo. Datos inventados. Cada problema se nombra si la nota contiene su frase; los códigos incluyen uno que no existe en la CIE-10 OMS (J02.7) para que se vea que la barrera no lo muestra. Receta (D2): cada medicamento se lee si la nota contiene su nombre; la concentración, la dosis, la frecuencia y la duración se toman de la propia frase. «Jarabe de miel con limón» no está en el CNMB, para que se vea que la barrera no muestra ningún nombre fuera del cuadro. El borrador de la nota (AS-099): cada línea de la conversación que contiene una frase va a su sección con su marcador; la frase de «unsaid» no lleva marcador, para que se vea «Nadie lo dijo». Libreto de la amigdalitis (AS-278): «placas blancas» nombra la amigdalitis, que deja fuera la faringitis; el dolor de garganta y la fiebre traen sus códigos R para que se vea que la barrera de AS-267 los vuelve frases. La receta lee la cápsula y la dosis «una cápsula», y el paracetamol «de 500» sin unidad, que la presentación única del cuadro completa.",
+  "about": "AS-029. Guion del modo de demostración: lo que el proveedor falso contesta, sin modelo. Datos inventados. Cada problema se nombra si la nota contiene su frase; los códigos incluyen uno que no existe en la CIE-10 OMS (J02.7) para que se vea que la barrera no lo muestra. Receta (D2): cada medicamento se lee si la nota contiene su nombre; la concentración, la dosis, la frecuencia y la duración se toman de la propia frase. «Jarabe de miel con limón» no está en el CNMB, para que se vea que la barrera no muestra ningún nombre fuera del cuadro. El borrador de la nota (AS-099): cada línea de la conversación que contiene una frase va a su sección con su marcador; la frase de «unsaid» no lleva marcador, para que se vea «Nadie lo dijo». Libreto de la amigdalitis (AS-278): «placas blancas» nombra la amigdalitis, que deja fuera la faringitis; el dolor de garganta y la fiebre traen sus códigos R para que se vea que la barrera de AS-267 los vuelve frases. La receta lee la cápsula y la dosis «una cápsula», y el paracetamol «de 500» sin unidad, que la presentación única del cuadro completa. Diagnóstico probable (AS-601): si la nota dice dos de las frases de un sugerido, lo propone con las oraciones que las contienen, con «Lo confirmaría» si la nota pide su examen y con el veredicto del resultado de la ficha que nombra su examen («positivo» confirma, «negativo» va en contra).",
   "problems": [
     {
       "phrase": "placas blancas",
@@ -46,6 +46,10 @@
     {
       "phrase": "fiebre",
       "problem": "FIEBRE"
+    },
+    {
+      "phrase": "dolor de cabeza",
+      "problem": "CEFALEA"
     }
   ],
   "codes": {
@@ -56,7 +60,10 @@
     "HIPERGLUCEMIA": ["R73.9", "E11.9"],
     "AMIGDALITIS AGUDA": ["J03.9", "J02.9"],
     "DOLOR DE GARGANTA": ["R07.0"],
-    "FIEBRE": ["R50.9"]
+    "FIEBRE": ["R50.9"],
+    "INFLUENZA": ["J11.1", "J11.8"],
+    "DENGUE": ["A90", "A91"],
+    "CEFALEA": ["R51"]
   },
   "aboutExams": "Exámenes (D3, AS-103): cada examen se pide si la nota o la conversación contiene su frase, citada hasta el final de su oración; sus candidatos son nombres del catálogo de la clínica, en este orden, y el guion contesta su número en la lista que recibió. «Perfil tiroideo» no está en el catálogo sembrado, para que se vea que sale sólo con su frase; la biometría pide además un número que no se ofreció (999), y la barrera no lo muestra.",
   "exams": [
@@ -285,6 +292,20 @@
       "history": "PERSONAL",
       "description": "Diabetes mellitus",
       "relative": null
+    }
+  ],
+  "suggested": [
+    {
+      "problem": "INFLUENZA",
+      "phrases": ["dolor de cabeza", "fiebre", "tos", "cefalea"],
+      "test": "influenza",
+      "result": "influenza"
+    },
+    {
+      "problem": "DENGUE",
+      "phrases": ["fiebre", "dolor de cabeza", "dolor de ojos", "dengue"],
+      "test": "dengue",
+      "result": "dengue"
     }
   ]
 }
