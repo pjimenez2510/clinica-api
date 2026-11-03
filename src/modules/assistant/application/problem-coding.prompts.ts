@@ -69,10 +69,10 @@ Reglas:
 - Un síntoma o un signo que forma parte de un diagnóstico que la nota plantea no es un problema aparte: va dentro de ese diagnóstico. En una amigdalitis, el dolor de garganta, la fiebre y los ganglios del cuello son de la amigdalitis. Escribe el síntoma como problema solo si la nota no plantea ningún diagnóstico que lo explique.
 - Si la nota dice «Impresión diagnóstica: …», ese diagnóstico es el problema, con esa frase en "quote", y los síntomas que explica (en una cistitis, el ardor al orinar, la frecuencia y el dolor bajo del vientre) no se escriben aparte.
 - Sugeridos: solo si la nota no plantea ningún diagnóstico (ni impresión diagnóstica, ni una enfermedad nombrada, sino solo síntomas y signos), añade el diagnóstico más probable al que apuntan los síntomas, el examen físico y los exámenes que la nota pide, y como mucho dos más que el médico estaría estudiando, del más al menos probable, cada uno con "suggested": true. Cada sugerido lleva en "support" de dos a cuatro frases COPIADAS LITERALMENTE de la nota que lo apoyan (síntomas, hallazgos, el examen pedido para él), y en "quote" la primera de ellas. Si los síntomas no apuntan a nada concreto, no sugieras nada. Si la nota plantea algún diagnóstico, no sugieras ninguno. Los demás problemas llevan "suggested": false y "support": [].
-- Resultados: un resultado de la ficha nunca es un problema por sí solo. Si un resultado confirma un problema (también un sugerido), escribe en "result" su marca y "confirms" ({"marker": "F2", "verdict": "confirms"}); si va en contra de él, "against"; si ninguno habla de él, null. No digas que confirma lo que el resultado solo hace más probable.
+- Resultados: un resultado de la ficha nunca es un problema por sí solo. Si un resultado confirma un problema (también un sugerido), escribe en "result" su marca y "confirms" ({"marker": "F2", "verdict": "confirms"}); si va en contra de él, "against"; si ninguno habla de él, null. Solo un resultado «de esta atención» puede confirmar, y solo si es positivo o está fuera de rango y es del examen que estudia ese problema; no digas que confirma lo que el resultado solo hace más probable.
 - Examen que lo confirmaría: si ningún resultado confirma un problema y la nota pide un examen que lo confirmaría, cópialo de la nota en "confirmingTest" («hisopado para influenza»); si no, null.
 
-Responde solo con JSON: {"problems": [{"problem": "...", "quote": "...", "ruledOut": false, "suggested": false, "support": [], "result": {"marker": "F2", "verdict": "confirms"}, "confirmingTest": null}]}`);
+Responde solo con JSON: {"problems": [{"problem": "...", "quote": "...", "ruledOut": false, "suggested": false, "support": [], "result": {"marker": "F0", "verdict": "against"}, "confirmingTest": null}]}`);
 
 export const problemsAnswer = z.object({
   problems: z
@@ -84,17 +84,18 @@ export const problemsAnswer = z.object({
         ruledOut: z.boolean().nullable().default(null),
         /** AS-601 (`d1-problems-9`). Not in the note: the probable one. */
         suggested: z.boolean().nullable().default(null),
-        support: z.array(z.string().min(1).max(300)).max(4).nullable().default(null), // prettier-ignore
+        // Revisión de código 9: a fifth phrase is cut, not the whole answer refused.
+        support: z.array(z.string().min(1).max(300)).max(8).nullable().default(null), // prettier-ignore
         /** AS-603. What a result of the chart says of it. */
         result: z
           .object({
-            marker: z.string().min(1).max(8),
+            marker: z.string().min(1).max(40),
             verdict: z.enum(['confirms', 'against']),
           })
           .nullable()
           .default(null),
         /** AS-604. The ordered test that would confirm it. */
-        confirmingTest: z.string().min(1).max(200).nullable().default(null),
+        confirmingTest: z.string().max(200).nullable().default(null),
       }),
     )
     // AS-495, AS-601. Room for what is ruled out and suggested besides the eight problems.

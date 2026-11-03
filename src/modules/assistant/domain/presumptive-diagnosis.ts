@@ -83,19 +83,52 @@ export function suggestedProblems(input: {
 const definite = (proposal: DiagnosisProposal) =>
   proposal.candidates.length > 0 && !SYMPTOM.test(proposal.candidates[0]!.code); // prettier-ignore
 
+/** AS-601 (D-350 §1). The note writes its diagnostic impression. */
+const IMPRESSION = /impresi[oó]n\s+diagn[oó]stica\s*:/iu;
+
+/** AS-601 (revisión de código 6). Whether any section writes «Impresión diagnóstica: …». */
+export function writesImpression(
+  sections: readonly { text: string }[],
+): boolean {
+  return sections.some(({ text }) => IMPRESSION.test(text));
+}
+
 /**
- * AS-601 (D-350 §1). The suggestions go only while what the note names —
- * sure or in ámbar, not ruled out— is no diagnosis; and a suggestion that
- * is itself a symptom is no probable diagnosis.
+ * AS-601 (D-350 §1). The suggestions go only while the note names no
+ * diagnosis: no impression written, and nothing it names —sure or in
+ * ámbar, not ruled out— coded outside chapter XVIII or left with no code
+ * (revisión de código 6: a diagnosis the coder failed is still one). A
+ * suggestion that is itself a symptom, or that the note rules out
+ * (revisión clínica M1), is no probable diagnosis.
  */
 export function suggestionsFor(
   named: readonly DiagnosisProposal[],
   suggested: readonly DiagnosisProposal[],
+  impression: boolean,
 ): DiagnosisProposal[] {
-  if (named.some((each) => each.withdrawn !== true && definite(each))) return []; // prettier-ignore
+  const live = named.filter((each) => each.withdrawn !== true);
+  if (impression || live.some((each) => definite(each) || each.candidates.length === 0)) return []; // prettier-ignore
+  const ruledOut = named.filter((each) => each.withdrawn === true).map(({ problem }) => foldText(problem)); // prettier-ignore
   return suggested
     .filter((each) => each.candidates.length === 0 || definite(each))
-    .slice(0, SUGGESTED_AT_MOST);
+    .filter((each) => !ruledOut.some((name) => name.includes(foldText(each.problem)) || foldText(each.problem).includes(name))) // prettier-ignore
+    .slice(0, SUGGESTED_AT_MOST)
+    .map((each) => ({ ...each, candidates: unspecifiedFirst(each.candidates), codes: unspecifiedFirst(each.candidates).map(({ code }) => code) })); // prettier-ignore
+}
+
+/**
+ * AS-601 (revisión clínica G3). A suggestion is the probable diagnosis,
+ * not its form: the unspecified code first, never one that says more than
+ * the note does («sin datos de alarma»).
+ */
+function unspecifiedFirst<C extends { display: string }>(
+  candidates: readonly C[],
+): C[] {
+  const vague = (each: C) => /no especificad/iu.test(each.display);
+  return [
+    ...candidates.filter(vague),
+    ...candidates.filter((each) => !vague(each)),
+  ];
 }
 
 /**
@@ -115,7 +148,7 @@ export function orderResultsFor(input: {
     const daysAgo = Math.max(0, clinicalDaySpan(clinicalDateOf(each.observedAt), input.today) - 1); // prettier-ignore
     const thisAttention = each.encounterId === input.encounterId;
     if (!thisAttention && daysAgo > RESULT_DAYS) return [];
-    return [{ analyte: each.analyteDisplay.trim(), value: value.trim(), unit: each.unit, range: rangeOf(each), flag: each.abnormalFlag, daysAgo, thisAttention }]; // prettier-ignore
+    return [{ id: each.id, analyte: each.analyteDisplay.trim(), value: value.trim(), unit: each.unit, range: rangeOf(each), flag: each.abnormalFlag, daysAgo, thisAttention }]; // prettier-ignore
   });
   return [
     ...worded.filter((each) => each.thisAttention),
@@ -123,27 +156,61 @@ export function orderResultsFor(input: {
   ].slice(0, RESULTS_READ);
 }
 
+/** Words of a test's name that name no test of their own. */
+const TEST_EMPTY = new Set('antigeno antigenos anticuerpo anticuerpos contra examen prueba rapida rapido serico serica sangre orina total nivel valor cualitativo cuantitativo deteccion'.split(' ')); // prettier-ignore
+const rootsOf = (text: string) =>
+  foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 4 && !TEST_EMPTY.has(word))
+    .map((word) => word.slice(0, 5));
+
+/** A qualitative positive, or a value out of range: what may confirm. */
+const POSITIVE = /\b(?:positiv\p{L}*|reactiv\p{L}*|detectad\p{L}*)/u;
+const NEGATIVE = /\b(?:negativ\p{L}*|no reactiv\p{L}*|no detectad\p{L}*)/u;
+function mayConfirm(result: OrderResult): boolean {
+  const value = foldText(result.value);
+  if (NEGATIVE.test(value)) return false;
+  return (
+    POSITIVE.test(value) || (result.flag !== null && result.flag !== 'NORMAL')
+  );
+}
+
 /**
  * AS-603. What the model said a result says of a problem, kept only when
- * its marker is a result's (AS-602): the line the chart sent, as it was.
+ * its marker is a result's (AS-602) and the result speaks of the problem:
+ * a word of its test in the problem's name or in what backs it (revisión
+ * de código 2: a haemoglobin «confirmed» influenza). «Confirma» only from a
+ * result of THIS attention that is positive or out of range (revisión
+ * clínica G1, I1); otherwise nothing is said.
  */
 export function evidenceOf(
   said: { marker: string; verdict: ResultEvidence['verdict'] } | null,
   facts: readonly ChartFact[],
+  results: readonly OrderResult[],
+  about: readonly string[],
 ): ResultEvidence | null {
   if (!said) return null;
   // The first marker it names: «F2», «[F2]», «F2, F3» (measured: a result
   // and its companion cited together).
   const marker = /F\d+/i.exec(said.marker)?.[0]?.toUpperCase();
-  const fact = facts.find((each) => each.marker === marker);
-  if (!fact || fact.kind !== 'order-result') return null;
-  return { line: fact.text, verdict: said.verdict };
+  const ofResults = facts.filter((each) => each.kind === 'order-result');
+  const at = ofResults.findIndex((each) => each.marker === marker);
+  const result = results[at];
+  if (at < 0 || !result) return null;
+  const problem = about.flatMap((text) => foldText(text).split(/[^\p{L}\p{N}]+/u)); // prettier-ignore
+  if (!rootsOf(result.analyte).some((root) => problem.some((word) => word.startsWith(root)))) return null; // prettier-ignore
+  if (said.verdict === 'confirms' && !(result.thisAttention && mayConfirm(result))) return null; // prettier-ignore
+  return {
+    line: ofResults[at]!.text,
+    verdict: said.verdict,
+    resultId: result.id,
+  };
 }
 
 /**
- * AS-603 (D-350 §4). The certainty the record is proposed with: definitive
- * only with a result that confirms it. A result against it never rules it
- * out: in ámbar, if it was not already.
+ * AS-603 (D-350 §4, revisión clínica G1). The record is always proposed
+ * «Presuntivo»: what confirms is the physician's to say. A result against
+ * it never rules it out: in ámbar, if it was not already.
  */
 export function withEvidence(
   proposal: DiagnosisProposal,
@@ -152,15 +219,19 @@ export function withEvidence(
   return {
     ...proposal,
     evidence,
-    certainty: evidence?.verdict === 'confirms' ? 'DEFINITIVE' : 'PRESUMPTIVE',
+    certainty: 'PRESUMPTIVE',
     doubt: evidence?.verdict === 'against' ? (proposal.doubt ?? 'against-result') : proposal.doubt, // prettier-ignore
   };
 }
 
+/** Words that make a phrase of the note a test, besides the catalogue's. */
+const TEST_WORDS = ['hisop', 'prueb', 'culti', 'urocu', 'copro', 'antig', 'antic', 'serol', 'biome', 'radio', 'ecogr', 'exame', 'elect', 'perfi']; // prettier-ignore
+
 /**
- * AS-604 (D-350 §5). The test that would confirm a problem, only when the
- * attention orders it: a test of its orders, by its name; or the sentence of
- * the note that holds the phrase.
+ * AS-604 (D-350 §5). The test that would study a problem, only when the
+ * attention orders it: a test of its orders, by its name; or the sentence
+ * of the note that holds the phrase, not denied (AS-028) and naming a test
+ * (revisión de código 8).
  */
 export function confirmingTestOf(
   said: string | null,
@@ -173,8 +244,13 @@ export function confirmingTestOf(
   if (folded.length < 8) return null;
   const order = ordered.find((name) => {
     const own = foldText(name);
-    return own === folded || own.includes(folded) || folded.includes(own);
+    return own.length >= 8 && (own === folded || folded.includes(own) || own.includes(folded)); // prettier-ignore
   });
   if (order) return order;
-  return locateSentence(said!, sections)?.sentence ?? null;
+  const tests = [...TEST_WORDS, ...ordered.flatMap(rootsOf)];
+  const words = folded.split(/[^\p{L}\p{N}]+/u);
+  if (!words.some((word) => tests.some((root) => word.startsWith(root)))) return null; // prettier-ignore
+  // Whole words and not denied: locateQuote, then its sentence.
+  const located = locateQuote(said!, sections);
+  return located?.sentence ?? (words.length === 1 ? (locateSentence(said!, sections)?.sentence ?? null) : null); // prettier-ignore
 }

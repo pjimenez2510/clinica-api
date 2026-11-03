@@ -60,18 +60,14 @@ import {
   confirmingTestOf,
   evidenceOf,
   orderResultsFor,
-  RESULTS_READ,
   suggestedProblems,
   suggestionsFor,
   withEvidence,
+  writesImpression,
 } from '../domain/presumptive-diagnosis';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
 import { ChartContextService } from './chart-context.service';
-import {
-  CLINICAL_HISTORY_READER,
-  type ClinicalHistoryReader,
-} from './clinical-history.reader';
 import { earlierDiagnoses } from './earlier-diagnoses';
 import { instructionsFor } from './history-summary.prompts';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
@@ -197,7 +193,6 @@ export class DiagnosisProposalService {
     @Inject(DIAGNOSIS_PROPOSAL_CLOCK) private readonly clock: () => Date,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
     private readonly charts: ChartContextService,
-    @Inject(CLINICAL_HISTORY_READER) private readonly history: ClinicalHistoryReader, // prettier-ignore
     @Inject(ORDERING_CONTEXT_READER) private readonly ordering: OrderingContextReader, // prettier-ignore
   ) {}
 
@@ -269,7 +264,7 @@ export class DiagnosisProposalService {
     const [earlier, summary, results, orderedCodes, exams] = await Promise.all([
       earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, [encounter.siteId]), // prettier-ignore
       this.charts.summary(encounter),
-      this.history.results({ patientId: encounter.patientId, sites: [encounter.siteId] }, RESULTS_READ * 3), // prettier-ignore
+      this.charts.orderResults(encounter),
       this.ordering.orderedCodes(encounter.id),
       this.ordering.orderableExams(),
     ]);
@@ -281,7 +276,8 @@ export class DiagnosisProposalService {
     // EN-122. The note leaves for a provider: who asked is in the trail first.
     await this.audit.record({
       userId: requester.userId,
-      resourceType: exportResourceOf(READING_RESOURCE_TYPE, chart),
+      // Revisión clínica I5: results of other attentions are the history too.
+      resourceType: orderResults.some((each) => !each.thisAttention) ? `${READING_RESOURCE_TYPE}_with_history` : exportResourceOf(READING_RESOURCE_TYPE, chart), // prettier-ignore
       resourceId: encounter.id,
       action: 'EXPORT',
       ip: requester.ip,
@@ -337,13 +333,19 @@ export class DiagnosisProposalService {
       restore,
     });
     const suggested = suggestedProblems({
-      named: named.value.problems.filter((each) => each.suggested === true).map((each) => ({ problem: each.problem, support: [each.quote, ...(each.support ?? [])] })), // prettier-ignore
+      // Revisión de código 12: a suggestion is never ruled out; four phrases at most.
+      named: named.value.problems.filter((each) => each.suggested === true && each.ruledOut !== true).map((each) => ({ problem: each.problem, support: [each.quote, ...(each.support ?? []).slice(0, 3)] })), // prettier-ignore
       cleared: cleared.cleared,
       sections: note.sections,
       restore,
     });
     // AS-603, AS-604. What the model said of each problem, by its name.
-    const said = new Map(named.value.problems.map((each) => [restore(each.problem).trim(), each] as const)); // prettier-ignore
+    // The first one named so wins: a repeated name never overwrites it.
+    const said = new Map<string, (typeof named.value.problems)[number]>();
+    for (const each of named.value.problems) {
+      const key = restore(each.problem).trim();
+      if (!said.has(key)) said.set(key, each);
+    }
 
     // AS-545. With the summary, a problem its own sentence does not name is
     // the summary's, not the note's.
@@ -410,22 +412,31 @@ export class DiagnosisProposalService {
       return proposal;
     });
     const withdrawn = backed.withdrawn.map((problem): DiagnosisProposal => ({ problem: problem.problem, quote: problem.quote, section: problem.section, codes: [], candidates: [], demo: this.demo, doubt: null, withdrawn: true })); // prettier-ignore
-    const fromTheNote = all.filter((each) => each.suggested !== true);
+    // Revisión de código 1 (a diagnosis the model infers but gives as the
+    // note's) is D-350 §7: today's behaviour (AS-028), so the author decides.
+    const marked = all;
+    const fromTheNote = marked.filter((each) => each.suggested !== true);
     // AS-601 (D-350 §1). Only while the note names no diagnosis.
-    const suggestions = suggestionsFor([...fromTheNote, ...withdrawn], all.filter((each) => each.suggested === true)); // prettier-ignore
-    const sure = fromTheNote.filter((each) => !each.doubt);
+    const suggestions = suggestionsFor([...fromTheNote, ...withdrawn], marked.filter((each) => each.suggested === true), writesImpression(note.sections)); // prettier-ignore
     // AS-495. The ámbar is not folded into a diagnosis (AS-267): each is its
-    // own; AS-601, the symptoms go inside the first suggestion.
-    const folded = suggestions.length > 0 ? withoutSymptoms([suggestions[0]!, ...sure]) : withoutSymptoms(sure); // prettier-ignore
-    // AS-603, AS-604. What the results say of each, and the test that would confirm it.
+    // own. Revisión clínica I3: nor are the note's symptoms folded into a
+    // suggestion nobody confirmed; they keep their rows.
+    const folded = withoutSymptoms(fromTheNote.filter((each) => !each.doubt));
+    // AS-603, AS-604. What the results say of each, and the test that
+    // would study it, only while no result speaks of it (revisión clínica G2).
     const judged = (proposal: DiagnosisProposal): DiagnosisProposal => {
       const model = said.get(proposal.problem);
-      const evidence = evidenceOf(model?.result ?? null, chart);
-      const test = evidence?.verdict === 'confirms' ? null : confirmingTestOf(model?.confirmingTest ? restore(model.confirmingTest) : null, note.sections, ordered); // prettier-ignore
-      return { ...withEvidence(proposal, evidence), confirmingTest: test };
+      const about = [proposal.problem, proposal.quote, ...(proposal.support ?? []).map(({ quote }) => quote)]; // prettier-ignore
+      const evidence = evidenceOf(model?.result ?? null, chart, orderResults, about); // prettier-ignore
+      const asked = model?.confirmingTest ? restore(model.confirmingTest) : null; // prettier-ignore
+      return { ...withEvidence(proposal, evidence), confirmingTest: evidence ? null : confirmingTestOf(asked, note.sections, ordered) }; // prettier-ignore
     };
+    // D-350 §6 (revisión de código 11, revisión clínica I4): the presumptive
+    // and the «en estudio» together, the one a result backs first.
+    const ranked = suggestions.map(judged).sort((a, b) => Number(b.evidence?.verdict === 'confirms') - Number(a.evidence?.verdict === 'confirms')); // prettier-ignore
     const proposals = [
-      ...[...folded, ...suggestions.slice(1), ...fromTheNote.filter((each) => each.doubt)].map(judged), // prettier-ignore
+      ...ranked,
+      ...[...folded, ...fromTheNote.filter((each) => each.doubt)].map(judged),
       ...withdrawn,
     ];
 
@@ -454,7 +465,7 @@ export class DiagnosisProposalService {
         assistant_problems_ruled_out: backed.withdrawn.length,
         // AS-605. Counts only.
         assistant_problems_suggested: suggestions.length,
-        assistant_suggestions_dropped: suggested.dropped + suggested.kept.length - suggestions.length, // prettier-ignore
+        assistant_suggestions_dropped: suggested.dropped + marked.filter((each) => each.suggested === true).length - suggestions.length, // prettier-ignore
         assistant_results_sent: orderResults.length,
         assistant_results_cited: proposals.filter((each) => each.evidence).length, // prettier-ignore
         assistant_codes_written: coded.reduce((sum, each) => sum + each.written.length, 0), // prettier-ignore
@@ -537,12 +548,16 @@ export class DiagnosisProposalService {
   ): Promise<DiagnosisOverview> {
     const reader = { userId: requester.userId, sites: requester.readSites };
     const since = new Date(this.clock().getTime() - FREQUENCY_WINDOW_MS);
-    const [history, frequency, recorded, stored] = await Promise.all([
+    const [history, frequency, recorded, stored, current] = await Promise.all([
       this.context.patientHistory(encounter.patientId, encounter.id, requester.readSites, FROM_HISTORY), // prettier-ignore
       this.context.clinicFrequency(since, FROM_FREQUENCY),
       this.context.recordedCodes(encounter.id),
       this.suggestions.ofEncounter(encounter.id, reader, 'diagnosis'),
+      // AS-603 (revisión clínica I2). A corrected or cancelled result no
+      // longer backs anything: its evidence is not shown.
+      this.charts.orderResults(encounter),
     ]);
+    const currentResults = new Set(current.map(({ id }) => id));
     const codes = [...new Set([...history, ...frequency].map(({ code }) => code))]; // prettier-ignore
     const entries = await this.catalogue.resolveWritten(
       codes,
@@ -567,7 +582,7 @@ export class DiagnosisProposalService {
 
     return {
       baseline: baselineOf({ history, frequency, recorded, resolved }),
-      problems: shown.map((suggestion) => problemView(suggestion, taken, sections)), // prettier-ignore
+      problems: shown.map((suggestion) => problemView(suggestion, taken, sections, currentResults)), // prettier-ignore
       readAt: shown[0]?.proposedAt ?? null,
       demo: this.demo,
     };
@@ -635,6 +650,7 @@ function problemView(
   suggestion: SuggestionView,
   recorded: ReadonlySet<string>,
   sections: readonly { key: string; text: string }[],
+  currentResults: ReadonlySet<string>,
 ): ProblemView {
   const proposal = suggestion.proposal as unknown as DiagnosisProposal;
   return {
@@ -658,7 +674,7 @@ function problemView(
     withdrawn: proposal.withdrawn === true,
     suggested: proposal.suggested === true,
     support: proposal.support ?? [],
-    evidence: proposal.evidence ?? null,
+    evidence: proposal.evidence && (proposal.evidence.resultId === undefined || currentResults.has(proposal.evidence.resultId)) ? { line: proposal.evidence.line, verdict: proposal.evidence.verdict } : null, // prettier-ignore
     certainty: proposal.certainty ?? 'PRESUMPTIVE',
     confirmingTest: proposal.confirmingTest ?? null,
   };

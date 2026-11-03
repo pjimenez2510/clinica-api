@@ -62,7 +62,7 @@
     "DOLOR DE GARGANTA": ["R07.0"],
     "FIEBRE": ["R50.9"],
     "INFLUENZA": ["J11.1", "J11.8"],
-    "DENGUE": ["A97.0", "A97.9"],
+    "DENGUE": ["A97.9", "A97.0"],
     "CEFALEA": ["R51"]
   },
   "aboutExams": "Exámenes (D3, AS-103): cada examen se pide si la nota o la conversación contiene su frase, citada hasta el final de su oración; sus candidatos son nombres del catálogo de la clínica, en este orden, y el guion contesta su número en la lista que recibió. «Perfil tiroideo» no está en el catálogo sembrado, para que se vea que sale sólo con su frase; la biometría pide además un número que no se ofreció (999), y la barrera no lo muestra.",

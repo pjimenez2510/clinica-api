@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 
-import { chartBlock, chartFacts, EMPTY_CHART } from './chart-context';
+import {
+  chartBlock,
+  chartFacts,
+  EMPTY_CHART,
+  type OrderResult,
+} from './chart-context';
 import type { HistoryResult } from './clinical-history';
 import type { DiagnosisProposal } from './problem-coding';
 import {
@@ -15,6 +20,7 @@ import {
   SUGGESTED_AT_MOST,
   suggestionsFor,
   withEvidence,
+  writesImpression,
 } from './presumptive-diagnosis';
 
 /**
@@ -25,11 +31,11 @@ const SECTIONS = [
   { key: 'motivo', text: 'Mucho dolor de cabeza, fiebre y mucha tos.' },
   {
     key: 'enfermedad',
-    text: 'Desde hace una semana cefalea, falta de aire y tos seca. Sin vómito.',
+    text: 'Desde hace una semana cefalea, falta de aire y tos seca. Sin vómito persistente.',
   },
   {
     key: 'plan',
-    text: 'Biometría hemática. Hisopado para influenza o COVID. Prueba de dengue.',
+    text: 'Biometría hemática. Hisopado para influenza o COVID. Prueba de dengue. No se solicita urocultivo.',
   },
 ];
 const NOTE = SECTIONS.map(({ text }) => text).join('\n');
@@ -38,15 +44,17 @@ const same = (text: string) => text;
 const read = (named: { problem: string; support: string[] }[]) =>
   suggestedProblems({ named, cleared: NOTE, sections: SECTIONS, restore: same }); // prettier-ignore
 
+const candidate = (code: string, display: string) => ({ conceptId: `c-${code}`, code, display }); // prettier-ignore
 const proposal = (over: Partial<DiagnosisProposal>): DiagnosisProposal => ({
   problem: 'CEFALEA',
   quote: 'Mucho dolor de cabeza, fiebre y mucha tos.',
   section: 'motivo',
   codes: ['R51.X'],
-  candidates: [{ conceptId: 'c-r51', code: 'R51.X', display: 'Cefalea' }],
+  candidates: [candidate('R51.X', 'Cefalea')],
   demo: false,
   ...over,
 });
+const influenza = proposal({ problem: 'INFLUENZA', codes: ['J11.1'], candidates: [candidate('J11.1', 'Influenza con otras manifestaciones respiratorias, virus no identificado')], doubt: 'suggested', suggested: true }); // prettier-ignore
 
 describe('suggestedProblems (AS-601)', () => {
   it('AS-601 keeps a suggested diagnosis with the sentences of the note that back it', () => {
@@ -67,15 +75,14 @@ describe('suggestedProblems (AS-601)', () => {
     ]);
   });
 
-  it('AS-601 drops, and counts, a suggestion with no phrase the note holds; a phrase it lacks or denies is left out', () => {
+  it('AS-601 drops, and counts, a suggestion with no phrase the note holds; a phrase the note denies backs nothing', () => {
     const { kept, dropped } = read([
       { problem: 'NEUMONÍA', support: ['crepitantes en base derecha'] },
-      {
-        problem: 'DENGUE',
-        support: ['vómito persistente', 'Prueba de dengue'],
-      }, // «Sin vómito»: denied
+      // «Sin vómito persistente»: in the note, and denied there.
+      { problem: 'GASTROENTERITIS', support: ['vómito persistente'] },
+      { problem: 'DENGUE', support: ['vómito persistente', 'Prueba de dengue'] }, // prettier-ignore
     ]);
-    expect(dropped).toBe(1);
+    expect(dropped).toBe(2);
     expect(kept.map(({ problem, support }) => [problem, support.length])).toEqual([['DENGUE', 1]]); // prettier-ignore
   });
 
@@ -92,24 +99,36 @@ describe('suggestedProblems (AS-601)', () => {
 });
 
 describe('suggestionsFor (AS-601, D-350 §1)', () => {
-  const influenza = proposal({ problem: 'INFLUENZA', codes: ['J11.1'], candidates: [{ conceptId: 'c-j11', code: 'J11.1', display: 'Influenza con otras manifestaciones respiratorias' }], doubt: 'suggested', suggested: true }); // prettier-ignore
-
   it('AS-601 keeps the suggestions while the note only names symptoms', () => {
-    expect(suggestionsFor([proposal({})], [influenza])).toEqual([influenza]);
+    expect(suggestionsFor([proposal({})], [influenza], false)).toEqual([influenza]); // prettier-ignore
   });
 
   it('AS-601 proposes no suggestion when the note names a diagnosis outside chapter XVIII (AS-297)', () => {
-    const pharyngitis = proposal({ problem: 'FARINGITIS AGUDA', codes: ['J02.9'], candidates: [{ conceptId: 'c-j02', code: 'J02.9', display: 'Faringitis aguda, no especificada' }] }); // prettier-ignore
-    expect(suggestionsFor([pharyngitis, proposal({})], [influenza])).toEqual([]); // prettier-ignore
+    const pharyngitis = proposal({ problem: 'FARINGITIS AGUDA', codes: ['J02.9'], candidates: [candidate('J02.9', 'Faringitis aguda, no especificada')] }); // prettier-ignore
+    expect(suggestionsFor([pharyngitis, proposal({})], [influenza], false)).toEqual([]); // prettier-ignore
   });
 
-  it('AS-601 still suggests when the only diagnosis named is ruled out in the note (control)', () => {
+  it('AS-601 proposes none either when the note writes its impression, coded as a symptom, or names a problem the coder left without code', () => {
+    // «Impresión diagnóstica: síndrome febril» is coded R50.9.
+    expect(suggestionsFor([proposal({})], [influenza], true)).toEqual([]);
+    expect(suggestionsFor([proposal({ problem: 'SÍNDROME X', codes: [], candidates: [] })], [influenza], false)).toEqual([]); // prettier-ignore
+    expect(writesImpression([{ text: 'Plan. Impresión diagnóstica: síndrome febril.' }])).toBe(true); // prettier-ignore
+    expect(writesImpression(SECTIONS)).toBe(false);
+  });
+
+  it('AS-601 still suggests when the only diagnosis named is ruled out, but never the one ruled out (control)', () => {
     const ruledOut = proposal({ problem: 'NEUMONÍA', codes: [], candidates: [], withdrawn: true }); // prettier-ignore
-    expect(suggestionsFor([ruledOut], [influenza])).toEqual([influenza]);
+    const pneumonia = { ...influenza, problem: 'NEUMONIA' };
+    expect(suggestionsFor([ruledOut], [influenza, pneumonia], false)).toEqual([influenza]); // prettier-ignore
   });
 
   it('AS-601 drops a suggestion that is itself a symptom code', () => {
-    expect(suggestionsFor([], [proposal({ problem: 'FIEBRE', doubt: 'suggested', suggested: true })])).toEqual([]); // prettier-ignore
+    expect(suggestionsFor([], [proposal({ problem: 'FIEBRE', doubt: 'suggested', suggested: true })], false)).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-601 (revisión clínica G3) puts the unspecified code of a suggestion first', () => {
+    const dengue = { ...influenza, problem: 'DENGUE', candidates: [candidate('A97.0', 'Dengue sin datos de alarma'), candidate('A97.9', 'Dengue, no especificado')] }; // prettier-ignore
+    expect(suggestionsFor([], [dengue], false)[0]!.codes).toEqual(['A97.9', 'A97.0']); // prettier-ignore
   });
 });
 
@@ -132,11 +151,14 @@ const result = (over: Partial<HistoryResult>): HistoryResult => ({
   criticalLow: null,
   criticalHigh: null,
   abnormalFlag: null,
-  observedAt: new Date(NOW.getTime() - DAY / 4),
+  // Revisión de código 4: now, so the clinical day is today at any hour.
+  observedAt: NOW,
   corrected: false,
   fromMergedChart: false,
   ...over,
 });
+const flu: OrderResult = { id: '2', analyte: 'Influenza A, antígeno', value: 'Positivo', unit: null, range: 'Negativo', flag: null, daysAgo: 0, thisAttention: true }; // prettier-ignore
+const haemoglobin: OrderResult = { id: '3', analyte: 'Hemoglobina', value: '10.1', unit: 'g/dL', range: '12–16', flag: 'LOW', daysAgo: 3, thisAttention: false }; // prettier-ignore
 
 describe('orderResultsFor (AS-602)', () => {
   it(`AS-602 sends the attention's results first, then those of the last ${RESULT_DAYS} days, newest first`, () => {
@@ -149,10 +171,7 @@ describe('orderResultsFor (AS-602)', () => {
       encounterId: 'enc-1',
       today,
     });
-    expect(results).toEqual([
-      { analyte: 'Influenza A, antígeno', value: 'Positivo', unit: null, range: 'Negativo', flag: null, daysAgo: 0, thisAttention: true }, // prettier-ignore
-      { analyte: 'Hemoglobina', value: '10.1', unit: 'g/dL', range: '12–16', flag: 'LOW', daysAgo: 3, thisAttention: false }, // prettier-ignore
-    ]);
+    expect(results).toEqual([flu, haemoglobin]);
   });
 
   it(`AS-602 sends ${RESULTS_READ} at most, and none without a value`, () => {
@@ -162,14 +181,8 @@ describe('orderResultsFor (AS-602)', () => {
   });
 
   it('AS-602 puts each result behind its own marker of the chart, and nothing without them (AS-475)', () => {
-    const facts = chartFacts({
-      ...EMPTY_CHART,
-      diagnoses: [{ code: 'J45.9', display: 'Asma, no especificada', times: 2 }], // prettier-ignore
-      orderResults: [
-        { analyte: 'Influenza A, antígeno', value: 'Positivo', unit: null, range: 'Negativo', flag: null, daysAgo: 0, thisAttention: true }, // prettier-ignore
-        { analyte: 'Hemoglobina', value: '10.1', unit: 'g/dL', range: '12–16', flag: 'LOW', daysAgo: 3, thisAttention: false }, // prettier-ignore
-      ],
-    });
+    const diagnoses = [{ code: 'J45.9', display: 'Asma, no especificada', times: 2 }]; // prettier-ignore
+    const facts = chartFacts({ ...EMPTY_CHART, diagnoses, orderResults: [flu, haemoglobin] }); // prettier-ignore
     expect(chartBlock(facts)).toBe(
       [
         '<ficha>',
@@ -179,33 +192,40 @@ describe('orderResultsFor (AS-602)', () => {
         '</ficha>',
       ].join('\n'),
     );
-    const without = chartFacts({ ...EMPTY_CHART, diagnoses: [{ code: 'J45.9', display: 'Asma, no especificada', times: 2 }] }); // prettier-ignore
-    expect(chartFacts({ ...EMPTY_CHART, diagnoses: [{ code: 'J45.9', display: 'Asma, no especificada', times: 2 }], orderResults: [] })).toEqual(without); // prettier-ignore
+    expect(chartFacts({ ...EMPTY_CHART, diagnoses, orderResults: [] })).toEqual(chartFacts({ ...EMPTY_CHART, diagnoses })); // prettier-ignore
   });
 });
 
 describe('evidenceOf and withEvidence (AS-603)', () => {
-  const facts = chartFacts({
-    ...EMPTY_CHART,
-    diagnoses: [{ code: 'J45.9', display: 'Asma, no especificada', times: 2 }], // prettier-ignore
-    orderResults: [{ analyte: 'Influenza A, antígeno', value: 'Positivo', unit: null, range: 'Negativo', flag: null, daysAgo: 0, thisAttention: true }], // prettier-ignore
+  const negative: OrderResult = { ...flu, id: '4', analyte: 'Antígeno NS1 de dengue', value: 'Negativo', range: null }; // prettier-ignore
+  const results = [flu, haemoglobin, negative];
+  const facts = chartFacts({ ...EMPTY_CHART, diagnoses: [{ code: 'J45.9', display: 'Asma, no especificada', times: 2 }], orderResults: results }); // prettier-ignore
+  const fluWords = ['INFLUENZA', 'Mucho dolor de cabeza, fiebre y mucha tos.'];
+
+  it("AS-603 keeps the result's line, the verdict and the result it is when the marker is a result's that speaks of the problem", () => {
+    expect(evidenceOf({ marker: 'F2', verdict: 'confirms' }, facts, results, fluWords)).toEqual({ line: 'Influenza A, antígeno Positivo (referencia Negativo; de esta atención)', verdict: 'confirms', resultId: '2' }); // prettier-ignore
+    expect(evidenceOf({ marker: 'F2, F3', verdict: 'confirms' }, facts, results, fluWords)?.resultId).toBe('2'); // prettier-ignore
+    expect(evidenceOf({ marker: '[F4]', verdict: 'against' }, facts, results, ['DENGUE'])?.verdict).toBe('against'); // prettier-ignore
   });
 
-  it("AS-603 keeps the result's line and the verdict when the marker is a result's", () => {
-    expect(evidenceOf({ marker: 'F2', verdict: 'confirms' }, facts)).toEqual({ line: 'Influenza A, antígeno Positivo (referencia Negativo; de esta atención)', verdict: 'confirms' }); // prettier-ignore
-    expect(evidenceOf({ marker: '[F2]', verdict: 'against' }, facts)?.verdict).toBe('against'); // prettier-ignore
-    expect(evidenceOf({ marker: 'F2, F1', verdict: 'confirms' }, facts)?.verdict).toBe('confirms'); // prettier-ignore
+  it("AS-603 ignores a marker that is not a result's, none, or a result of another test (revisión de código 2)", () => {
+    expect(evidenceOf({ marker: 'F1', verdict: 'confirms' }, facts, results, fluWords)).toBeNull(); // prettier-ignore
+    expect(evidenceOf({ marker: 'F9', verdict: 'confirms' }, facts, results, fluWords)).toBeNull(); // prettier-ignore
+    expect(evidenceOf(null, facts, results, fluWords)).toBeNull();
+    // A haemoglobin does not «confirm» influenza.
+    expect(evidenceOf({ marker: 'F3', verdict: 'confirms' }, facts, results, fluWords)).toBeNull(); // prettier-ignore
   });
 
-  it("AS-603 ignores a marker that is not a result's, or none", () => {
-    expect(evidenceOf({ marker: 'F1', verdict: 'confirms' }, facts)).toBeNull(); // prettier-ignore
-    expect(evidenceOf({ marker: 'F9', verdict: 'confirms' }, facts)).toBeNull(); // prettier-ignore
-    expect(evidenceOf(null, facts)).toBeNull();
+  it('AS-603 (revisión clínica G1, I1) «confirma» only from a positive or out-of-range result of THIS attention', () => {
+    expect(evidenceOf({ marker: 'F4', verdict: 'confirms' }, facts, results, ['DENGUE'])).toBeNull(); // prettier-ignore
+    const anaemia = ['ANEMIA', 'Hemoglobina baja'];
+    expect(evidenceOf({ marker: 'F3', verdict: 'confirms' }, facts, results, anaemia)).toBeNull(); // prettier-ignore
+    expect(evidenceOf({ marker: 'F3', verdict: 'against' }, facts, results, anaemia)?.verdict).toBe('against'); // prettier-ignore
   });
 
-  it('AS-603 proposes «definitivo» only with a result that confirms it', () => {
-    const confirmed = withEvidence(proposal({ doubt: 'suggested', suggested: true }), { line: 'x', verdict: 'confirms' }); // prettier-ignore
-    expect([confirmed.certainty, confirmed.doubt]).toEqual(['DEFINITIVE', 'suggested']); // prettier-ignore
+  it('AS-603 (D-350 §4) the record is always proposed «Presuntivo», also with a result that confirms it', () => {
+    const confirmed = withEvidence(influenza, { line: 'x', verdict: 'confirms' }); // prettier-ignore
+    expect([confirmed.certainty, confirmed.doubt, confirmed.evidence?.verdict]).toEqual(['PRESUMPTIVE', 'suggested', 'confirms']); // prettier-ignore
     expect(withEvidence(proposal({}), null).certainty).toBe('PRESUMPTIVE');
   });
 
@@ -232,9 +252,11 @@ describe('confirmingTestOf (AS-604)', () => {
     expect(confirmingTestOf('influenza a y b, antigeno', SECTIONS, ordered)).toBe('Influenza A y B, antígeno'); // prettier-ignore
   });
 
-  it('AS-604 keeps nothing the note does not order', () => {
+  it('AS-604 keeps nothing the note does not order, a phrase that is no test, or a test the note denies (revisión de código 8)', () => {
     expect(confirmingTestOf('PCR para SARS-CoV-2', SECTIONS, ordered)).toBeNull(); // prettier-ignore
     expect(confirmingTestOf(null, SECTIONS, ordered)).toBeNull();
     expect(confirmingTestOf('tos', SECTIONS, ordered)).toBeNull();
+    expect(confirmingTestOf('dolor de cabeza, fiebre', SECTIONS, ordered)).toBeNull(); // prettier-ignore
+    expect(confirmingTestOf('solicita urocultivo', SECTIONS, ordered)).toBeNull(); // prettier-ignore
   });
 });

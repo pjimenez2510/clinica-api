@@ -606,6 +606,8 @@ export interface DiagnosisProposal {
 export interface ResultEvidence {
   line: string;
   verdict: 'confirms' | 'against';
+  /** AS-603 (revisión clínica I2). Shown only while that result is current. */
+  resultId?: string;
 }
 
 /**

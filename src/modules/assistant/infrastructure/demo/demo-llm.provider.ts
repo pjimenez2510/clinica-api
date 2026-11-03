@@ -150,7 +150,7 @@ function suggestedIn(prompt: string) {
       const support = [...new Set(phrases.filter((phrase) => lower.includes(phrase)).map((phrase) => sentenceOf(note, phrase)).filter((each): each is string => each !== null))]; // prettier-ignore
       if (support.length === 0 || phrases.filter((phrase) => lower.includes(phrase)).length < 2) return []; // prettier-ignore
       const line = prompt.split('\n').find((each) => /^\[F\d+\] Resultado de un examen pedido:/.test(each) && each.toLowerCase().includes(result)); // prettier-ignore
-      const verdict = !line ? null : /no detectad|negativ/i.test(line) ? 'against' : /positiv|detectad|reactiv/i.test(line) ? 'confirms' : null; // prettier-ignore
+      const verdict = !line ? null : /no detectad|no reactiv|negativ/i.test(line) ? 'against' : /positiv|detectad|reactiv/i.test(line) ? 'confirms' : null; // prettier-ignore
       return [{
         problem,
         quote: support[0]!,

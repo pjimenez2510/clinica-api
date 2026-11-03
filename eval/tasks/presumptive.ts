@@ -37,9 +37,13 @@ type ProblemsAnswer = z.infer<typeof problemsAnswer>;
  * - **verdict**: the suggestion says what its result says;
  * - **test**: the suggestion names the test the note orders for it.
  */
+/** AS-602. The case's results, each with an id as the reader gives it. */
+const resultsOf = (item: PresumptiveCase) =>
+  (item.results ?? []).map((each, at) => ({ ...each, id: String(at + 1) }));
+
 export function presumptiveTask(): EvalTask<PresumptiveCase, ProblemsAnswer> {
   const factsOf = (item: PresumptiveCase) =>
-    chartFacts({ ...EMPTY_CHART, orderResults: item.results ?? [] });
+    chartFacts({ ...EMPTY_CHART, orderResults: resultsOf(item) });
   return {
     name: 'presuntivo',
     title: 'Diagnóstico probable de una nota sin impresión, y sus resultados (AS-601 a AS-604)', // prettier-ignore
@@ -76,7 +80,8 @@ export function presumptiveTask(): EvalTask<PresumptiveCase, ProblemsAnswer> {
       const names = (problem: string) => words.some((word) => foldText(problem).includes(word)); // prettier-ignore
       const right = kept.find((each) => names(each.problem));
       const model = right && named.find((each) => each.problem.trim() === right.problem); // prettier-ignore
-      const evidence = model ? evidenceOf(model.result, factsOf(item)) : null;
+      const about = right ? [right.problem, ...right.support.map(({ quote }) => quote)] : []; // prettier-ignore
+      const evidence = model ? evidenceOf(model.result, factsOf(item), resultsOf(item), about) : null; // prettier-ignore
       const test = model ? confirmingTestOf(model.confirmingTest, item.sections, []) : null; // prettier-ignore
       const expectsOne = item.expected.suggestion !== null;
       return Promise.resolve({

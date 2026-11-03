@@ -1154,10 +1154,10 @@ la atención y de los últimos 14 días. `planes/feat-diagnostico-presuntivo.md`
 
 **Prueba independiente:** con el proveedor de prueba, una nota con cefalea,
 fiebre y tos y un hisopado de influenza pedido, sin impresión diagnóstica,
-propone «Influenza» sugerida con sus frases y «Lo confirmaría: hisopado»; con
-el resultado positivo registrado, «Lo confirma: <línea>» y certeza propuesta
-definitiva; con «Impresión diagnóstica: faringitis aguda», nada sugerido
-(control). Registrar uno sugerido exige `confirmed: true`.
+propone «Influenza» sugerida con sus frases y el hisopado pedido para
+estudiarla; con el resultado positivo de la atención, la línea que la apoya y,
+aun así, certeza propuesta presuntiva; con «Impresión diagnóstica: faringitis
+aguda», nada sugerido (control). Registrar uno sugerido exige `confirmed: true`.
 **Cubre:** AS-601 a AS-606.
 **Solo servidor:** AS-601 a AS-605. AS-606 es de `clinica-web`.
 
@@ -6572,15 +6572,24 @@ vista (D-350, criterio 4 de la guía de la FDA sobre CDS).
   XVIII (R00–R99), ENTONCES NO DEBERÁ proponerse ninguno sugerido (D-350 §1,
   AS-297). Un sugerido sin al menos una frase que la nota contenga, o cuyo
   nombre lleve una fecha (AS-558), DEBERÁ descartarse y contarse.
-  > Los síntomas que explica van dentro del primero (AS-267), como con un
-  > diagnóstico escrito. Enlazarlo (AS-037) exige `confirmed: true`, como el
-  > resto del ámbar (AS-495). Un sugerido nunca va `ruledOut`.
+  > Revisión de 02-11-2026: SI la nota escribe «Impresión diagnóstica: …», o
+  > nombra un problema que la codificación dejó sin código, ENTONCES NO
+  > DEBERÁ proponerse ninguno sugerido; tampoco uno que la nota descarta. Los
+  > síntomas de la nota NO DEBERÁN plegarse en un sugerido (AS-267 sólo con
+  > un diagnóstico de la nota): conservan su fila, para que descartar el
+  > sugerido no deje la consulta sin nada que codificar. Entre los códigos de
+  > un sugerido, el «no especificado» DEBERÁ ir primero. Enlazarlo (AS-037)
+  > exige `confirmed: true`, como el resto del ámbar (AS-495). Un sugerido
+  > nunca va `ruledOut`: el que el modelo marca así se descarta.
 - **AS-602** _(enmienda AS-474 y AS-475)_ — La lectura de problemas DEBERÁ
   recibir, como datos de la ficha y cada uno tras su propia marca `[F#]` con
   la etiqueta «Resultado de un examen pedido», los resultados vigentes (AS-201)
-  de las órdenes de laboratorio emitidas de la atención y de las de ese
-  paciente, en la sede de la atención, observados en los 14 días anteriores
-  (D-350 §3), seudonimizados con la nota, con el examen, el valor, la unidad,
+  de las órdenes de laboratorio emitidas de la atención y —sólo DONDE la sede
+  tenga encendido el resumen de la historia (AS-537)— de las de ese paciente
+  (su ficha superviviente), en la sede de la atención, observados en los 14
+  días anteriores (D-350 §3); con alguno de otra atención, la fila `EXPORT`
+  DEBERÁ ser la de la historia (`assistant_diagnosis_reading_with_history`,
+  AS-542); seudonimizados con la nota, con el examen, el valor, la unidad,
   la referencia y su bandera, a lo más 20, los de la atención primero; y SI no
   hay ninguno, ENTONCES el texto que va al modelo DEBERÁ ser byte a byte el de
   antes (AS-475). Un resultado NO DEBERÁ ser nunca un problema por sí solo: la
@@ -6588,29 +6597,35 @@ vista (D-350, criterio 4 de la guía de la FDA sobre CDS).
   > La lectura cuelga de `chartScope` (PA-055): los resultados de una ficha
   > absorbida van también. Los de imagen no llevan valores: fuera (D-350 §3).
 - **AS-603** — CUANDO el modelo diga de un problema que un resultado lo
-  confirma (`confirms`) o no lo apoya (`against`), citando su marca, el
-  sistema DEBERÁ guardar con la propuesta la línea de ese resultado, con los
-  originales devueltos, y el veredicto (`evidence`); y SI la marca no es la de
-  un resultado de AS-602, ENTONCES DEBERÁ ignorarlo. Con `confirms`, la
-  propuesta DEBERÁ llevar `certainty: 'DEFINITIVE'`; con `against` o sin
-  resultado, `'PRESUMPTIVE'` (D-350 §4). `against` NO DEBERÁ hacer descartado
-  un problema (AS-495): queda en ámbar con el motivo `against-result` si no lo
-  estaba ya.
-- **AS-604** — CUANDO un problema no tenga resultado que lo confirme, el
-  modelo DEBERÁ poder decir qué examen pedido lo confirmaría
-  (`confirmingTest`), y el sistema DEBERÁ guardarlo sólo si es una frase de la
-  nota (AS-028) o el nombre de un examen de una orden no anulada de la
-  atención; si no, nada (D-350 §5).
+  apoya (`confirms`) o no lo apoya (`against`), citando su marca, el sistema
+  DEBERÁ guardar con la propuesta la línea de ese resultado, el veredicto y el
+  resultado que es (`evidence`); SI la marca no es la de un resultado de
+  AS-602, o ninguna palabra del examen está en el nombre del problema ni en
+  sus frases, ENTONCES DEBERÁ ignorarlo; y `confirms` SÓLO DEBERÁ guardarse de
+  un resultado de ESTA atención positivo, reactivo, detectado o fuera de
+  rango. La propuesta DEBERÁ llevar siempre `certainty: 'PRESUMPTIVE'`: lo que
+  confirma lo dice el médico (D-350 §4, revisión clínica G1). `against` NO
+  DEBERÁ hacer descartado un problema (AS-495): queda en ámbar con el motivo
+  `against-result` si no lo estaba ya. La vista NO DEBERÁ mostrar la
+  evidencia de un resultado que ya no está vigente (corregido o anulado).
+  Entre los sugeridos, el que un resultado apoya DEBERÁ ir primero.
+- **AS-604** — CUANDO ningún resultado hable de un problema, el modelo
+  DEBERÁ poder decir qué examen pedido lo estudiaría (`confirmingTest`), y el
+  sistema DEBERÁ guardarlo sólo si es el nombre de un examen de una orden no
+  anulada de la atención, o una frase de la nota no negada (AS-028) que nombra
+  un examen; si no, nada (D-350 §5). Con un resultado que hable de él, nada:
+  no se propone repetir el examen que ya volvió.
 - **AS-605** — `certainty`, `evidence`, `support` y `confirmingTest` DEBERÁN
   salir en la vista de cada problema (`GET …/assistant/diagnoses`), y NO
   DEBERÁN llegar a ningún log ni a `ai_run` más que como cuentas (AS-041):
   sugeridos propuestos, sugeridos descartados, resultados enviados, veredictos.
 - **AS-606** _(solo interfaz)_ — Diagnósticos DEBERÁ mostrar el sugerido en
-  ámbar con «Sugerido por el asistente: la nota no lo dice», sus frases («Lo
-  apoyan: …»), «Confirmar y registrar» y, si los hay, «Lo confirma: <línea>»,
-  «Un resultado no lo apoya: <línea>» o «Lo confirmaría: <examen>»; y el
-  registro desde la propuesta DEBERÁ llegar con la certeza propuesta
-  (Definitivo sólo con `confirms`), que el médico cambia antes de registrar.
+  ámbar con «Sugerido por el asistente: la nota no lo dice» (desde el segundo,
+  «En estudio. …»), sus otras frases («Lo apoyan también: …»), «Confirmar» y,
+  si los hay, «Lo apoya el resultado: <línea>», «Un resultado no lo apoya:
+  <línea>. Por sí solo no lo descarta.» o «Examen pedido para estudiarlo:
+  <examen>»; y el registro desde la propuesta DEBERÁ llegar con la certeza
+  propuesta, que el médico cambia antes de registrar.
 
 ## Códigos de error nuevos
 

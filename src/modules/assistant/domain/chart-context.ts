@@ -106,6 +106,8 @@ export interface ChartContext {
 
 /** AS-602. One result as the reading of problems puts it to the model. */
 export interface OrderResult {
+  /** `observation_result.id`: what a proposal's evidence is checked against later. */
+  id: string;
   analyte: string;
   value: string;
   unit: string | null;
