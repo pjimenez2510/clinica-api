@@ -1143,6 +1143,24 @@ paciente no se toma como dictado; apagados, todo como hoy.
 **Solo servidor:** AS-589 a AS-598, AS-322. La pantalla es de `clinica-web`
 (`feat/conversacion-definitiva-web`).
 
+### E50 — El diagnóstico probable de la consulta, contrastado con los resultados _(D-350, 02-11-2026)_
+
+Cuando la nota no da la impresión diagnóstica, «Proponer por problema» deja de
+proponer un código por síntoma: propone el diagnóstico presuntivo que los
+síntomas y los exámenes pedidos apuntan, y hasta dos más «en estudio», cada uno
+con las frases de la nota que lo respaldan y marcado como sugerido por el
+asistente; y lo contrasta con los resultados ya registrados de las órdenes de
+la atención y de los últimos 14 días. `planes/feat-diagnostico-presuntivo.md`.
+
+**Prueba independiente:** con el proveedor de prueba, una nota con cefalea,
+fiebre y tos y un hisopado de influenza pedido, sin impresión diagnóstica,
+propone «Influenza» sugerida con sus frases y «Lo confirmaría: hisopado»; con
+el resultado positivo registrado, «Lo confirma: <línea>» y certeza propuesta
+definitiva; con «Impresión diagnóstica: faringitis aguda», nada sugerido
+(control). Registrar uno sugerido exige `confirmed: true`.
+**Cubre:** AS-601 a AS-606.
+**Solo servidor:** AS-601 a AS-605. AS-606 es de `clinica-web`.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -6535,6 +6553,65 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
 
 ---
 
+### 87. El diagnóstico probable y los resultados (D-350, 02-11-2026)
+
+Un médico que usó el asistente pidió «el posible problema por el que vino», no
+sus molestias, y que se contraste con los exámenes. La regla de siempre sigue:
+nada se registra sin el médico, y el fundamento de cada propuesta está a la
+vista (D-350, criterio 4 de la guía de la FDA sobre CDS).
+
+- **AS-601** _(enmienda AS-028 y AS-297; `d1-problems-9`)_ — CUANDO la nota no
+  plantee ningún diagnóstico, la lectura de problemas DEBERÁ poder devolver,
+  marcados `suggested`, el diagnóstico presuntivo que los síntomas, el examen
+  y los exámenes pedidos de la nota apuntan y hasta dos alternativos «en
+  estudio», cada uno con dos a cuatro frases COPIADAS de la nota que lo
+  respaldan (`support`); y el sistema DEBERÁ proponerlos en ámbar con el
+  motivo `suggested`, sus códigos y las frases que la nota contiene de verdad
+  (AS-028), en el orden del modelo y a lo más tres (D-350 §2). SI algún
+  problema que la nota sí nombra tiene un primer código fuera del capítulo
+  XVIII (R00–R99), ENTONCES NO DEBERÁ proponerse ninguno sugerido (D-350 §1,
+  AS-297). Un sugerido sin al menos una frase que la nota contenga, o cuyo
+  nombre lleve una fecha (AS-558), DEBERÁ descartarse y contarse.
+  > Los síntomas que explica van dentro del primero (AS-267), como con un
+  > diagnóstico escrito. Enlazarlo (AS-037) exige `confirmed: true`, como el
+  > resto del ámbar (AS-495). Un sugerido nunca va `ruledOut`.
+- **AS-602** _(enmienda AS-474 y AS-475)_ — La lectura de problemas DEBERÁ
+  recibir, como datos de la ficha y cada uno tras su propia marca `[F#]` con
+  la etiqueta «Resultado de un examen pedido», los resultados vigentes (AS-201)
+  de las órdenes de laboratorio emitidas de la atención y de las de ese
+  paciente, en la sede de la atención, observados en los 14 días anteriores
+  (D-350 §3), seudonimizados con la nota, con el examen, el valor, la unidad,
+  la referencia y su bandera, a lo más 20, los de la atención primero; y SI no
+  hay ninguno, ENTONCES el texto que va al modelo DEBERÁ ser byte a byte el de
+  antes (AS-475). Un resultado NO DEBERÁ ser nunca un problema por sí solo: la
+  frase de un problema sigue siendo de la nota (AS-028).
+  > La lectura cuelga de `chartScope` (PA-055): los resultados de una ficha
+  > absorbida van también. Los de imagen no llevan valores: fuera (D-350 §3).
+- **AS-603** — CUANDO el modelo diga de un problema que un resultado lo
+  confirma (`confirms`) o no lo apoya (`against`), citando su marca, el
+  sistema DEBERÁ guardar con la propuesta la línea de ese resultado, con los
+  originales devueltos, y el veredicto (`evidence`); y SI la marca no es la de
+  un resultado de AS-602, ENTONCES DEBERÁ ignorarlo. Con `confirms`, la
+  propuesta DEBERÁ llevar `certainty: 'DEFINITIVE'`; con `against` o sin
+  resultado, `'PRESUMPTIVE'` (D-350 §4). `against` NO DEBERÁ hacer descartado
+  un problema (AS-495): queda en ámbar con el motivo `against-result` si no lo
+  estaba ya.
+- **AS-604** — CUANDO un problema no tenga resultado que lo confirme, el
+  modelo DEBERÁ poder decir qué examen pedido lo confirmaría
+  (`confirmingTest`), y el sistema DEBERÁ guardarlo sólo si es una frase de la
+  nota (AS-028) o el nombre de un examen de una orden no anulada de la
+  atención; si no, nada (D-350 §5).
+- **AS-605** — `certainty`, `evidence`, `support` y `confirmingTest` DEBERÁN
+  salir en la vista de cada problema (`GET …/assistant/diagnoses`), y NO
+  DEBERÁN llegar a ningún log ni a `ai_run` más que como cuentas (AS-041):
+  sugeridos propuestos, sugeridos descartados, resultados enviados, veredictos.
+- **AS-606** _(solo interfaz)_ — Diagnósticos DEBERÁ mostrar el sugerido en
+  ámbar con «Sugerido por el asistente: la nota no lo dice», sus frases («Lo
+  apoyan: …»), «Confirmar y registrar» y, si los hay, «Lo confirma: <línea>»,
+  «Un resultado no lo apoya: <línea>» o «Lo confirmaría: <examen>»; y el
+  registro desde la propuesta DEBERÁ llegar con la certeza propuesta
+  (Definitivo sólo con `confirms`), que el médico cambia antes de registrar.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -6742,6 +6819,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
 | AS-575 a AS-580 | Unitarias del servicio de la escucha con un almacén espía (trozos de 30 s, cortes por hueco, pausa y corte; nada con el interruptor apagado; nada reenviado dos veces; lo retenido no se escribe al revocar ni al descartar), del servicio del audio con almacén y depósito falsos (borrado que falla queda pendiente y el barrido lo recoge; lectura recortada), del cifrado y de la configuración (sin clave, clave corta, depósito de adjuntos). Integración contra MinIO y PostgreSQL reales: lo del depósito no es el audio y cambiado un byte no se descifra; la regla de 1 día; cada borrado —detener, revocar, descartar, borrar ahora, barrido de 24 h con reloj inyectado— con control positivo (el objeto estaba) y negativo (lo de otra atención y del otro ámbito sigue); la bitácora no se cambia ni se borra; ninguna tabla con columna binaria |
 | AS-581 a AS-588 | Unitarias de la configuración; del adaptador con `fetch` falso (el contrato de `contracts/openapi.json` de `clinica-ai`, 404/422 como negativa, 5xx y tiempo agotado como transitorios, nada de texto en los errores); del dominio (audio con huecos, contexto y últimas palabras); del servicio con almacén, audio y `clinica-ai` falsos (una petición en curso, lo que llega se junta, cierre al detener y borrado sólo tras guardar, transitorio sin mover el avance, negativa que salta, hueco con `final` antes, revocar corta la petición en curso, respuesta tardía no guarda); de la escucha (trozos de 5 s, detener no borra y pide el cierre). Integración contra PostgreSQL: palabras inmutables, orden único, CHECK del avance y sus controles; guardado condicionado al avance; purga, «Borrar ahora» y «Cancelar» con las palabras. Integración contra MinIO, PostgreSQL y un doble HTTP de `final-pass`: escucha con cierre y borrado del audio, reinicio a mitad sin duplicar ni perder, revocación, audio barrido → `audio-missing` |
 | AS-589 a AS-598 | Unitarias del adaptador (voces, `voiceChanges`, `DELETE`, contrato de E3); del dominio de turnos (voz, silencio de 1 200 ms, «no-se» dentro con índices exactos, cortes de voces, lectura aparte de «no-se»); de la conversación (un turno de tres líneas se lee como un signo, el paciente no es dictado, línea que cruza el borde sin doble valor, huecos, apagado igual, `final`, corrección por turno); del servicio de la pasada (huella vigente, olvido, avisos contados, interruptor de la sede, espera con tope); de la firma (espera sólo con alta). Integración contra PostgreSQL: persona y fuente con sus CHECK y el disparador (modelo sólo hasta DONE, a mano nunca de vuelta), cambios de voz en la transacción, cortes; contra PostgreSQL, MinIO y el doble HTTP de `final-pass` con voces: persona guardada, `final` completo, `DELETE` al revocar; «Borrar ahora» cuenta palabras |
+| AS-601 a AS-605 | Unitarias del dominio (sugeridos con y sin frase en la nota, con un problema nombrado de código no R —ninguno sugerido— y con sólo síntomas —sugeridos—, tope de tres, fecha en el nombre; marca de resultado ajena ignorada; `confirms` → definitivo, `against` → ámbar sin descartar; examen confirmatorio de la nota, de la orden y ajeno); de la ficha (resultados tras su marca, sin resultados byte a byte igual); del servicio con proveedor de prueba (resultados de la atención y de 14 días, la vista con los campos nuevos, aceptar un sugerido sin `confirmed` rechazado y con él aceptado). Los resultados se leen con el lector de AS-200 y AS-201, cuya integración contra PostgreSQL ya cubre el alcance de la ficha absorbida, el informe sustituido o anulado y la orden no emitida; la sede y los 14 días, en unitarias con su control. Arnés `presuntivo` con casos inventados |
 
 ## Preguntas abiertas
 
@@ -6771,3 +6849,6 @@ En **D-255**: el permiso propio de enfermería, el interruptor de la sede sin
 la autorización de grabar, la temperatura axilar en la única casilla, los
 límites de SigmAI frente a los de la base, lo que no mide la voz sintética,
 reemplazar lo ya tecleado y los graves que deja el reconocedor.
+En **D-350**: cuándo y cuántos diagnósticos sugiere el asistente, qué
+resultados recibe, si un resultado propone «definitivo» y el texto que ve el
+médico.
