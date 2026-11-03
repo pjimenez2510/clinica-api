@@ -1177,6 +1177,21 @@ aguda», nada sugerido (control). Registrar uno sugerido exige `confirmed: true`
 **Cubre:** AS-601 a AS-606.
 **Solo servidor:** AS-601 a AS-605. AS-606 es de `clinica-web`.
 
+### E52 — La huella nombra al profesional como en vivo, y la voz dudosa no es de nadie _(D-351, 03-11-2026)_
+
+La pasada definitiva nombra al profesional por cercanía relativa a la huella
+(CAI-044 corregido, en `clinica-ai`), y la API deja de pegar una palabra
+«no-se» al turno de otra persona (AS-592) y de leerla como de la paciente en
+la preparación (AS-607). `planes/fix-huella-relativa.md`.
+
+**Prueba independiente:** con palabras `professional` | `unsure` | `other-1`,
+lo dudoso es un turno sin voz y no se suma al de la paciente; entre dos del
+profesional, tampoco los une. Una preparación con todas sus líneas
+«no-se» que dicen «peso 56 kilos» propone el peso; la misma frase en un turno
+`other-1`, nada (control).
+**Cubre:** AS-592, AS-607.
+**Solo servidor:** AS-592, AS-607.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -6437,9 +6452,12 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   en orden: una palabra sigue en el turno de la anterior si tienen la misma
   voz y la misma fuente y empieza menos de **1 200 ms** (`TURN_GAP_MS`, el
   del banco) después de que la anterior terminó; si no, abre otro. Una
-  palabra `unsure` DEBERÁ ir dentro del turno de al lado sin cambiarle la
-  voz —el anterior si está a menos de 1 200 ms; si no, el siguiente en esa
-  misma distancia; si ninguno, un turno sin voz— y su tramo DEBERÁ darse en
+  palabra `unsure` NO DEBERÁ tomar la voz de nadie ni entrar en un turno con
+  voz: las seguidas, a menos de 1 200 ms, DEBERÁN formar un turno sin voz
+  propio, que tampoco une el turno de antes con el de después (D-351 §1,
+  recomendación, provisional; antes iba dentro del turno de al lado y, con
+  casi todo «no-se», todo lo de la enfermera quedaba en el de la paciente).
+  Su tramo DEBERÁ darse en
   `unsure` con su inicio, su fin y los índices de carácter que ocupa en el
   texto del turno (`from` inclusivo, `to` exclusivo); las seguidas, en un
   solo tramo. Ningún turno —ni una palabra `unsure`— DEBERÁ cruzar un
@@ -6670,6 +6688,22 @@ vista (D-350, criterio 4 de la guía de la FDA sobre CDS).
   <línea>. Por sí solo no lo descarta.» o «Examen pedido para estudiarlo:
   <examen>»; y el registro desde la propuesta DEBERÁ llegar con la certeza
   propuesta, que el médico cambia antes de registrar.
+
+### 89. La voz dudosa no es de nadie (D-351, 03-11-2026)
+
+La preparación de Carmen (03-11) salió con casi todas sus palabras «no-se»
+porque la pasada definitiva no reconoció la huella; la lectura de signos tomó
+cada línea dudosa como de la paciente y no propuso nada, aunque las reglas
+sacaban peso, talla, pulso y temperatura de esa misma transcripción.
+
+- **AS-607** _(enmienda AS-596; D-351 §1, recomendación, provisional)_ —
+  MIENTRAS `ASSISTANT_FINAL_TURNS_READING` esté encendido, en la preparación
+  una línea definitiva de palabras `unsure` DEBERÁ leerse como una línea sin
+  persona: por reglas, como la lectura sin voces (AS-250), de modo que sus
+  valores se propongan y la enfermera confirme cada uno (AS-257); con el
+  modelo, la persona la dice el modelo. NO DEBERÁ contar como de la paciente
+  ni como dictado del profesional: sus valores van sin voz (AS-431, D-339 §1).
+  Un turno `other-n` sigue siendo de la paciente.
 
 ## Códigos de error nuevos
 
