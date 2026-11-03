@@ -1184,9 +1184,9 @@ La pasada definitiva nombra al profesional por cercanía relativa a la huella
 «no-se» al turno de otra persona (AS-592) y de leerla como de la paciente en
 la preparación (AS-607). `planes/fix-huella-relativa.md`.
 
-**Prueba independiente:** con palabras `professional` | `unsure` | `other-1`,
-lo dudoso es un turno sin voz y no se suma al de la paciente; entre dos del
-profesional, tampoco los une. Una preparación con todas sus líneas
+**Prueba independiente:** con palabras `other-1` | `unsure` | `professional`,
+lo dudoso es un turno sin voz; cuatro dudosas entre dos de la paciente, también
+(tres, dentro: control); y se leen sin persona en cualquier turno. Una preparación con todas sus líneas
 «no-se» que dicen «peso 56 kilos» propone el peso; la misma frase en un turno
 `other-1`, nada (control).
 **Cubre:** AS-592, AS-607.
@@ -6452,12 +6452,15 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   en orden: una palabra sigue en el turno de la anterior si tienen la misma
   voz y la misma fuente y empieza menos de **1 200 ms** (`TURN_GAP_MS`, el
   del banco) después de que la anterior terminó; si no, abre otro. Una
-  palabra `unsure` NO DEBERÁ tomar la voz de nadie ni entrar en un turno con
-  voz: las seguidas, a menos de 1 200 ms, DEBERÁN formar un turno sin voz
-  propio, que tampoco une el turno de antes con el de después (D-351 §1,
-  recomendación, provisional; antes iba dentro del turno de al lado y, con
-  casi todo «no-se», todo lo de la enfermera quedaba en el de la paciente).
-  Su tramo DEBERÁ darse en
+  palabras `unsure` seguidas DEBERÁN ir dentro del turno de al lado sin
+  cambiarle la voz —el anterior si está a menos de 1 200 ms, el siguiente en
+  esa misma distancia, o los dos si son de la misma voz y fuente— y DEBERÁN
+  formar un turno sin voz propio SI los dos lados son de voces distintas, si
+  ninguno está cerca o si son más de **3** (`UNSURE_JOIN_WORDS`): una palabra
+  dudosa NO DEBERÁ pasar a una persona lo que dijo otra (D-351 §1,
+  recomendación, provisional; antes iban siempre con el turno anterior y,
+  con casi todo «no-se», todo lo de la enfermera quedó en el de la
+  paciente). Su tramo DEBERÁ darse en
   `unsure` con su inicio, su fin y los índices de carácter que ocupa en el
   texto del turno (`from` inclusivo, `to` exclusivo); las seguidas, en un
   solo tramo. Ningún turno —ni una palabra `unsure`— DEBERÁ cruzar un
@@ -6703,7 +6706,8 @@ sacaban peso, talla, pulso y temperatura de esa misma transcripción.
   valores se propongan y la enfermera confirme cada uno (AS-257); con el
   modelo, la persona la dice el modelo. NO DEBERÁ contar como de la paciente
   ni como dictado del profesional: sus valores van sin voz (AS-431, D-339 §1).
-  Un turno `other-n` sigue siendo de la paciente.
+  Un turno `other-n` sigue siendo de la paciente, salvo sus palabras `unsure`,
+  que se leen aparte y sin persona como las de un turno del profesional.
 
 ## Códigos de error nuevos
 
