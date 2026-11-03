@@ -69,7 +69,7 @@ function service(
     results?: HistoryResult[];
   } = {},
 ) {
-  const asked: { history: unknown[]; absence: string[]; background: string[]; referral: string[]; switch: string[]; summary: ClinicalHistoryQuery[] } = { history: [], absence: [], background: [], referral: [], switch: [], summary: [] }; // prettier-ignore
+  const asked: { history: unknown[]; absence: string[]; background: string[]; referral: string[]; switch: string[]; summary: ClinicalHistoryQuery[]; results: ClinicalHistoryQuery[] } = { history: [], absence: [], background: [], referral: [], switch: [], summary: [], results: [] }; // prettier-ignore
   const vitals: EncounterVitalsReader = { savedFor: () => Promise.resolve(over.vitals ?? null) }; // prettier-ignore
   const allergies = {
     activeForSurvivorOf: (chart: string) => Promise.resolve(chart === 'chart-absorbed' ? (over.allergies ?? []).map((each, index) => ({ id: `a${index}`, patientId: 'chart-survivor', substanceConceptId: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...each })) : []), // prettier-ignore
@@ -115,7 +115,10 @@ function service(
       return Promise.resolve(over.lines ?? []);
     },
     summaryAttentions: () => Promise.resolve(over.attentions ?? []),
-    results: () => Promise.resolve(over.results ?? []),
+    results: (query: ClinicalHistoryQuery) => {
+      asked.results.push(query);
+      return Promise.resolve(over.results ?? []);
+    },
   } as unknown as ClinicalHistoryReader;
   return { charts: new ChartContextService(vitals, allergies, absences, background, context, catalogue, summarySwitch, history, () => NOW, referrals), asked }; // prettier-ignore
 }
@@ -245,5 +248,26 @@ describe('ChartContextService with the history summary (AS-537 to AS-539)', () =
     expect(await service().charts.summary(encounter)).toBeNull();
     const on = await service({ summaryOn: true, lines: [LINE] }).charts.summary(encounter); // prettier-ignore
     expect(on?.medications.map((each) => each.name)).toEqual(['Losartán']);
+  });
+});
+
+describe('ChartContextService — the results the reading of problems sends (AS-602)', () => {
+  const ofThisOne = { id: '1', encounterId: encounter.id } as HistoryResult;
+  const ofAnother = { id: '2', encounterId: 'enc-earlier' } as HistoryResult;
+
+  it("AS-602 reads the surviving chart at the attention's site, and with the summary off sends only this attention's", async () => {
+    const { charts, asked } = service({ results: [ofThisOne, ofAnother] });
+
+    expect(await charts.orderResults(encounter)).toEqual([ofThisOne]);
+    expect(asked.results).toEqual([{ patientId: 'chart-survivor', sites: ['site-1'] }]); // prettier-ignore
+  });
+
+  it('AS-602 with the summary on, those of other attentions go too (control)', async () => {
+    const { charts } = service({ summaryOn: true, results: [ofThisOne, ofAnother] }); // prettier-ignore
+
+    expect(await charts.orderResults(encounter)).toEqual([
+      ofThisOne,
+      ofAnother,
+    ]);
   });
 });

@@ -30,6 +30,9 @@ import { unshiftDates } from '../domain/date-restore';
 import type { HistorySummary } from '../domain/history-summary';
 import type { SuggestionView } from '../domain/suggestion';
 
+import type { OrderingContextReader } from '../../../shared/clinical/ordering-context.port';
+import type { HistoryResult } from '../domain/clinical-history';
+
 import type { ChartContextService } from './chart-context.service';
 import {
   DiagnosisProposalService,
@@ -104,6 +107,9 @@ const CATALOGUE = new Set([
   'N30.9',
   'R30.0',
   'R10.3',
+  'R51.X',
+  'J11.1',
+  'A97.9',
 ]);
 
 /** AS-369. The titles a test reads; the rest are «Nombre de <code>». */
@@ -170,7 +176,7 @@ const catalogue: Cie10Lookup = {
 
 /** The model, played by purpose; records what it was sent. */
 function model(answers: {
-  problems?: { problem: string; quote: string }[];
+  problems?: ({ problem: string; quote: string } & Record<string, unknown>)[];
   codes?: Record<string, string[]>;
   fail?: LlmCallFailed;
   runId?: string | null;
@@ -235,9 +241,23 @@ function suggestions(stored: SuggestionView[] = []) {
 
 const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
 
+/** AS-602. The results the reading sends; none by default (AS-475). */
+const noHistory = (results: HistoryResult[] = []) => results;
+/** AS-604. What the attention orders; nothing by default. */
+const noOrders = (ordered: { code: string; name: string }[] = []) =>
+  ({
+    orderedCodes: () => Promise.resolve(ordered.map(({ code }) => code)),
+    orderableExams: () => Promise.resolve(ordered.map(({ code, name }) => ({ serviceId: code, code, name, category: 'LABORATORY' as const }))), // prettier-ignore
+  }) as unknown as OrderingContextReader;
+
 /** AS-545. The summary the chart reads: none, as with the site off. */
-const charts = (summary: HistorySummary | null = null) =>
-  ({ summary: () => Promise.resolve(summary) }) as unknown as ChartContextService; // prettier-ignore
+const charts = (
+  summary: HistorySummary | null = null,
+  results: HistoryResult[] = [],
+) => {
+  const read = vi.fn(() => Promise.resolve(results));
+  return Object.assign({ summary: () => Promise.resolve(summary), orderResults: read } as unknown as ChartContextService, { askedResults: read }); // prettier-ignore
+};
 
 function build(input: {
   reader?: CodingContextReader;
@@ -245,6 +265,9 @@ function build(input: {
   pseudonymizer?: Pseudonymizer;
   store?: ReturnType<typeof suggestions>;
   demo?: boolean;
+  history?: HistoryResult[];
+  charts?: ChartContextService;
+  orders?: OrderingContextReader;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -258,7 +281,8 @@ function build(input: {
       audit,
       () => new Date(),
       input.demo ?? false,
-      charts(),
+      input.charts ?? charts(null, input.history ?? []),
+      input.orders ?? noOrders(),
     ),
   };
 }
@@ -676,7 +700,7 @@ describe('DiagnosisProposalService', () => {
 
 describe('DiagnosisProposalService — symptoms (AS-267)', () => {
   it('AS-267 the model is told a symptom of a diagnosis of the note is not a problem of its own (d1-problems-4)', () => {
-    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-8');
+    expect(PROBLEMS_PROMPT_VERSION).toBe('d1-problems-9');
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/no es un problema aparte/);
   });
 
@@ -809,7 +833,7 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
       ),
   });
   const serviceWith = (reader: CodingContextReader, llm: LlmClient, summary: HistorySummary | null = null) =>
-    new DiagnosisProposalService(reader, hypoCatalogue, new NamesPseudonymizer(), llm, suggestions().service, audit, () => new Date(), false, charts(summary)); // prettier-ignore
+    new DiagnosisProposalService(reader, hypoCatalogue, new NamesPseudonymizer(), llm, suggestions().service, audit, () => new Date(), false, charts(summary), noOrders()); // prettier-ignore
 
   it('AS-474 the reading of the problems gets the earlier diagnoses after the note; the coder does not', async () => {
     const { client, sent } = model({
@@ -820,7 +844,7 @@ describe('DiagnosisProposalService — the earlier diagnoses of the chart (AS-47
     await serviceWith(controlNote, client).read('enc-1', requester({ readSites: ['site-1'] })); // prettier-ignore
 
     const problems = sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!;
-    expect(problems.promptVersion).toBe('d1-problems-8');
+    expect(problems.promptVersion).toBe('d1-problems-9');
     expect(problems.prompt).toContain('</nota>\n\n<ficha>\n[F1] Diagnósticos anteriores: E03.9 Hipotiroidismo, no especificado (en 2 atenciones)\n</ficha>'); // prettier-ignore
     expect(sent.find((each) => each.purpose === CODES_PURPOSE)!.prompt).not.toContain('ficha'); // prettier-ignore
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/nómbralo con el nombre que tiene en la ficha/); // prettier-ignore
@@ -897,7 +921,7 @@ describe('DiagnosisProposalService — the history summary (AS-537, AS-545)', ()
   };
   const read = async (summary: HistorySummary | null) => {
     const { client, sent } = model({ problems: [] });
-    await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+    await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary), noOrders()).read('enc-1', requester()); // prettier-ignore
     return sent.find((each) => each.purpose === PROBLEMS_PURPOSE)!;
   };
 
@@ -932,7 +956,7 @@ describe('DiagnosisProposalService — the history summary (AS-537, AS-545)', ()
     };
     const problemsOf = async (summary: HistorySummary | null) => {
       const { client } = model(answer);
-      const read = await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+      const read = await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(summary), noOrders()).read('enc-1', requester()); // prettier-ignore
       return read.problems.map((each) => each.problem);
     };
 
@@ -945,7 +969,7 @@ describe('DiagnosisProposalService — the history summary (AS-537, AS-545)', ()
     const exported = async (summary: HistorySummary | null) => {
       const rows: string[] = [];
       const trail: AccessAuditRecorder = { record: (entry) => { if (entry.action === 'EXPORT') rows.push(entry.resourceType); return Promise.resolve(); } }; // prettier-ignore
-      await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), model({ problems: [] }).client, suggestions().service, trail, () => new Date(), false, charts(summary)).read('enc-1', requester()); // prettier-ignore
+      await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), model({ problems: [] }).client, suggestions().service, trail, () => new Date(), false, charts(summary), noOrders()).read('enc-1', requester()); // prettier-ignore
       return rows;
     };
 
@@ -991,7 +1015,7 @@ describe('DiagnosisProposalService — a follow-up with more detail (AS-474, rev
       problems: [{ problem: 'DIABETES TIPO 2 DESCOMPENSADA CON CETOACIDOSIS', quote: 'diabetes tipo 2 descompensada con cetoacidosis' }], // prettier-ignore
       codes: { 'DIABETES TIPO 2 DESCOMPENSADA CON CETOACIDOSIS': ['E11.1', 'E11.9'] }, // prettier-ignore
     });
-    const service = new DiagnosisProposalService(reader, diabetesCatalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts()); // prettier-ignore
+    const service = new DiagnosisProposalService(reader, diabetesCatalogue, new NamesPseudonymizer(), client, suggestions().service, audit, () => new Date(), false, charts(), noOrders()); // prettier-ignore
 
     const read = await service.read('enc-1', requester());
 
@@ -1071,5 +1095,169 @@ describe('DiagnosisProposalService — lo que no es seguro, en ámbar (AS-495, D
 
   it('AS-495 the reading asks also for what the note rules out, marked (d1-problems-7)', () => {
     expect(PROBLEMS_INSTRUCTIONS).toMatch(/descarta expresamente .* sí va, con "ruledOut": true/); // prettier-ignore
+  });
+});
+
+describe('DiagnosisProposalService — the probable diagnosis and the results (AS-601 to AS-605)', () => {
+  const MOTIVE = 'Mucho dolor de cabeza, fiebre y mucha tos.';
+  const PLAN = 'Hisopado para influenza o COVID. Prueba de dengue.';
+  const flu = () =>
+    context({
+      consultationNote: () =>
+        Promise.resolve({
+          id: 'note-1',
+          sections: [
+            { key: 'motivoConsulta', label: 'Motivo de consulta', text: MOTIVE }, // prettier-ignore
+            { key: 'planTratamiento', label: 'Plan', text: PLAN },
+          ],
+        }),
+    });
+  const result = (over: Partial<HistoryResult> = {}): HistoryResult => ({
+    id: '7',
+    orderId: 'ord-1',
+    encounterId: 'enc-1',
+    analyteConceptId: null,
+    analyteDisplay: 'Dengue NS1, antígeno',
+    valueNumeric: null,
+    valueText: 'Negativo',
+    valueCode: null,
+    unit: null,
+    referenceLow: null,
+    referenceHigh: null,
+    referenceText: null,
+    criticalLow: null,
+    criticalHigh: null,
+    abnormalFlag: null,
+    observedAt: new Date(),
+    corrected: false,
+    fromMergedChart: false,
+    ...over,
+  });
+  const answers = (
+    over: ({ problem: string; quote: string } & Record<string, unknown>)[] = [],
+  ) => ({
+    problems: [
+      { problem: 'CEFALEA', quote: 'Mucho dolor de cabeza, fiebre y mucha tos', ruledOut: false, suggested: false, support: [], result: null, confirmingTest: null }, // prettier-ignore
+      { problem: 'INFLUENZA', quote: 'dolor de cabeza, fiebre y mucha tos', ruledOut: false, suggested: true, support: ['Hisopado para influenza o COVID'], result: null, confirmingTest: 'hisopado para influenza' }, // prettier-ignore
+      { problem: 'DENGUE', quote: 'Prueba de dengue y algo más', ruledOut: false, suggested: true, support: ['fiebre y mucha tos'], result: { marker: 'F2', verdict: 'against' }, confirmingTest: null }, // prettier-ignore
+      ...over,
+    ],
+    codes: { CEFALEA: ['R51.X'], INFLUENZA: ['J11.1'], DENGUE: ['A97.9'], 'FARINGITIS AGUDA': ['J02.9'] }, // prettier-ignore
+  });
+
+  it("AS-601 AS-602 AS-603 AS-604 suggests the probable diagnosis with the note's sentences, apart from the symptoms, and what its results say", async () => {
+    const reader = charts(null, [result()]);
+    const { client, sent } = model(answers());
+    const { service } = build({ reader: flu(), llm: client, charts: reader });
+
+    const reading = await service.read('enc-1', requester());
+
+    // AS-602. The attention's results, read through the chart's service, each
+    // behind its marker (F1: the earlier diagnoses).
+    expect(reader.askedResults).toHaveBeenCalledWith(ENCOUNTER);
+    expect(sent[0]!.prompt).toContain('[F2] Resultado de un examen pedido: Dengue NS1, antígeno Negativo (de esta atención)'); // prettier-ignore
+    expect(sent[0]!.promptVersion).toBe('d1-problems-9');
+    expect(
+      reading.problems.map((each) => ({
+        problem: each.problem,
+        doubt: each.doubt,
+        suggested: each.suggested,
+        support: each.support.map(({ quote }) => quote),
+        symptoms: each.symptoms.map(({ problem }) => problem),
+        evidence: each.evidence,
+        certainty: each.certainty,
+        confirmingTest: each.confirmingTest,
+      })),
+    ).toEqual([
+      // prettier-ignore
+      { problem: 'INFLUENZA', doubt: 'suggested', suggested: true, support: [MOTIVE, 'Hisopado para influenza o COVID.'], symptoms: [], evidence: null, certainty: 'PRESUMPTIVE', confirmingTest: 'Hisopado para influenza o COVID.' }, // prettier-ignore
+      // «Prueba de dengue y algo más» is not in the note: its other phrase
+      // backs it. Revisión clínica G2: with a result, no test to repeat.
+      { problem: 'DENGUE', doubt: 'suggested', suggested: true, support: [MOTIVE], symptoms: [], evidence: { line: 'Dengue NS1, antígeno Negativo (de esta atención)', verdict: 'against' }, certainty: 'PRESUMPTIVE', confirmingTest: null }, // prettier-ignore
+      // Revisión clínica I3: the note's symptom keeps its own row.
+      { problem: 'CEFALEA', doubt: null, suggested: false, support: [], symptoms: [], evidence: null, certainty: 'PRESUMPTIVE', confirmingTest: null }, // prettier-ignore
+    ]);
+  });
+
+  it('AS-603 (D-350 §4) with a result that confirms it, it is said and goes first, and the record is still proposed «Presuntivo»', async () => {
+    const confirmed = answers();
+    confirmed.problems[2] = { ...confirmed.problems[2]!, result: { marker: '[F2]', verdict: 'confirms' } }; // prettier-ignore
+    const history = noHistory([result({ valueText: 'Positivo' })]);
+    const { service } = build({ reader: flu(), llm: model(confirmed).client, history }); // prettier-ignore
+
+    const [first] = (await service.read('enc-1', requester())).problems;
+
+    expect([first!.problem, first!.certainty, first!.evidence?.verdict, first!.confirmingTest]).toEqual(['DENGUE', 'PRESUMPTIVE', 'confirms', null]); // prettier-ignore
+  });
+
+  it('AS-601 suggests nothing when the note names a diagnosis (AS-297), and the symptoms stay as they were without one (control)', async () => {
+    const withImpression = answers([{ problem: 'FARINGITIS AGUDA', quote: 'Mucho dolor de cabeza, fiebre', ruledOut: false, suggested: false, support: [], result: null, confirmingTest: null }]); // prettier-ignore
+    const named = await build({ reader: flu(), llm: model(withImpression).client }).service.read('enc-1', requester()); // prettier-ignore
+    expect(named.problems.some((each) => each.suggested)).toBe(false);
+    expect(named.problems.map(({ problem }) => problem)).toEqual(['FARINGITIS AGUDA']); // prettier-ignore
+
+    const onlySymptoms = answers();
+    onlySymptoms.problems = [onlySymptoms.problems[0]!];
+    const alone = await build({ reader: flu(), llm: model(onlySymptoms).client }).service.read('enc-1', requester()); // prettier-ignore
+    expect(alone.problems.map(({ problem, suggested, certainty }) => [problem, suggested, certainty])).toEqual([['CEFALEA', false, 'PRESUMPTIVE']]); // prettier-ignore
+  });
+
+  it('AS-602 (AS-475) with no result the text to the model is the one before, byte for byte', async () => {
+    const withAnEmptyReader = model(answers());
+    await build({ reader: flu(), llm: withAnEmptyReader.client }).service.read('enc-1', requester()); // prettier-ignore
+    const withOne = model(answers());
+    await build({ reader: flu(), llm: withOne.client, history: noHistory([result()]) }).service.read('enc-1', requester()); // prettier-ignore
+    // Control: the reader does reach the prompt; without results, nothing is added after the chart.
+    const before = withOne.sent[0]!.prompt.replace(/\n\[F2\] Resultado de un examen pedido:[^\n]*/u, ''); // prettier-ignore
+    expect(withOne.sent[0]!.prompt).not.toBe(before);
+    expect(withAnEmptyReader.sent[0]!.prompt).toBe(before);
+  });
+
+  it('AS-602 (revisión clínica I5) a result of another attention leaves the export marked as the history', async () => {
+    const trail: { resourceType: string; action: string }[] = [];
+    const recorder: AccessAuditRecorder = { record: (entry) => { trail.push(entry); return Promise.resolve(); } }; // prettier-ignore
+    const earlierOne = charts(null, [result({ encounterId: 'enc-0', observedAt: new Date(Date.now() - 3 * 86_400_000) })]); // prettier-ignore
+    await new DiagnosisProposalService(flu(), catalogue, new NamesPseudonymizer(), model(answers()).client, suggestions().service, recorder, () => new Date(), false, earlierOne, noOrders()).read('enc-1', requester()); // prettier-ignore
+    await new DiagnosisProposalService(flu(), catalogue, new NamesPseudonymizer(), model(answers()).client, suggestions().service, recorder, () => new Date(), false, charts(null, [result()]), noOrders()).read('enc-1', requester()); // prettier-ignore
+
+    expect(trail.filter(({ action }) => action === 'EXPORT').map(({ resourceType }) => resourceType)).toEqual(['assistant_diagnosis_reading_with_history', 'assistant_diagnosis_reading']); // prettier-ignore
+  });
+
+  it('AS-603 (revisión clínica I2) a result no longer current takes its evidence off the view', async () => {
+    const results = [result()];
+    const { service } = build({ reader: flu(), llm: model(answers()).client, charts: charts(null, results) }); // prettier-ignore
+    const read = await service.read('enc-1', requester());
+    expect(read.problems.find(({ problem }) => problem === 'DENGUE')!.evidence).not.toBeNull(); // prettier-ignore
+
+    results.splice(0); // the report was corrected or cancelled
+    const view = await service.overview('enc-1', requester());
+    expect(view.problems.find(({ problem }) => problem === 'DENGUE')!.evidence).toBeNull(); // prettier-ignore
+  });
+
+  it("AS-604 keeps a test of the attention's orders by its name", async () => {
+    const byOrder = answers();
+    byOrder.problems[1] = { ...byOrder.problems[1]!, confirmingTest: 'Influenza A y B, antígeno' }; // prettier-ignore
+    const orders = noOrders([{ code: 'LAB-FLU', name: 'Influenza A y B, antígeno' }, { code: 'LAB-OTRO', name: 'Otro examen no pedido' }]); // prettier-ignore
+    const [influenza] = (await build({ reader: flu(), llm: model(byOrder).client, orders }).service.read('enc-1', requester())).problems; // prettier-ignore
+    expect(influenza!.confirmingTest).toBe('Influenza A y B, antígeno');
+  });
+
+  it('AS-601 a suggestion is linked only with its own tap (AS-495)', async () => {
+    const { service, store } = build({ reader: flu(), llm: model(answers()).client }); // prettier-ignore
+    const [influenza] = (await service.read('enc-1', requester())).problems;
+
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: influenza!.id, diagnosisId: 'diag-1' }, requester())).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    expect(store.raw.accept).not.toHaveBeenCalled();
+    await service.accept({ encounterId: 'enc-1', suggestionId: influenza!.id, diagnosisId: 'diag-1', confirmed: true }, requester()); // prettier-ignore
+    expect(store.raw.accept).toHaveBeenCalledWith({ suggestionId: influenza!.id, recordId: 'diag-1' }, expect.anything()); // prettier-ignore
+  });
+
+  it('AS-605 logs only counts of the suggestions and the results', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined); // prettier-ignore
+    await build({ reader: flu(), llm: model(answers()).client, history: noHistory([result()]) }).service.read('enc-1', requester()); // prettier-ignore
+    const [fields] = log.mock.calls.find(([, message]) => message === 'assistant problems read')!; // prettier-ignore
+    expect(fields).toMatchObject({ assistant_problems_suggested: 2, assistant_suggestions_dropped: 0, assistant_results_sent: 1, assistant_results_cited: 1 }); // prettier-ignore
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/INFLUENZA|Dengue|dolor de cabeza/i); // prettier-ignore
+    log.mockRestore();
   });
 });

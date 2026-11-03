@@ -94,8 +94,8 @@ describe('sintomas (AS-277, SC-103)', () => {
       'D',
       {
         problems: [
-          { problem: 'AMIGDALITIS AGUDA', quote: 'placas blancas en las amígdalas', ruledOut: null }, // prettier-ignore
-          { problem: 'FIEBRE', quote: 'con fiebre desde ayer de hasta 38,5 °C', ruledOut: null }, // prettier-ignore
+          { problem: 'AMIGDALITIS AGUDA', quote: 'placas blancas en las amígdalas', ruledOut: null, suggested: null, support: null, result: null, confirmingTest: null }, // prettier-ignore
+          { problem: 'FIEBRE', quote: 'con fiebre desde ayer de hasta 38,5 °C', ruledOut: null, suggested: null, support: null, result: null, confirmingTest: null }, // prettier-ignore
         ],
       },
       null,

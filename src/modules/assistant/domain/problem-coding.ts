@@ -32,7 +32,11 @@ export type ProblemDoubt =
   /** The model copied one word: too little to back it alone. */
   | 'short-quote'
   /** The note doubts it: «probable», «posible», «a descartar», «dudo». */
-  | 'doubted';
+  | 'doubted'
+  /** AS-601. The note does not name it: the assistant suggests it. */
+  | 'suggested'
+  /** AS-603. A result of its tests does not back it. */
+  | 'against-result';
 
 /**
  * AS-495 (revisión clínica del 24-10-2026, G1). What rules a problem out in
@@ -400,7 +404,7 @@ export { carriesAnIdentifier } from './identifiers';
  * moved back (`restoreOriginal`), but only as a best effort, and a name has
  * no place for one.
  */
-const DATE_LIKE = new RegExp(
+export const DATE_LIKE = new RegExp(
   [
     String.raw`\d{1,4}\s*[/-]\s*\d{1,2}(\s*[/-]\s*\d{1,4})?`,
     // A full stop only with three parts: «8.5 semanas» is a decimal.
@@ -587,6 +591,23 @@ export interface DiagnosisProposal {
   doubt?: ProblemDoubt | null;
   /** AS-495. Ruled out in the note: seen, never recorded. */
   withdrawn?: boolean;
+  /** AS-601. Not named by the note: suggested, with the sentences that back it. */
+  suggested?: boolean;
+  support?: { quote: string; section: string }[];
+  /** AS-603. What a result of its tests says of it; absent or null without one. */
+  evidence?: ResultEvidence | null;
+  /** AS-603. The certainty the record is proposed with. Absent before D-350. */
+  certainty?: 'PRESUMPTIVE' | 'DEFINITIVE';
+  /** AS-604. The ordered test that would confirm it; absent or null without one. */
+  confirmingTest?: string | null;
+}
+
+/** AS-603. A result's line, as the chart sent it, and what it says of the problem. */
+export interface ResultEvidence {
+  line: string;
+  verdict: 'confirms' | 'against';
+  /** AS-603 (revisión clínica I2). Shown only while that result is current. */
+  resultId?: string;
 }
 
 /**
@@ -718,7 +739,7 @@ export function followUpOccurrence(input: {
 }
 
 /** AS-267. Chapter XVIII of the ICD-10: symptoms, signs and abnormal findings. */
-const SYMPTOM = /^R\d/i;
+export const SYMPTOM = /^R\d/i;
 
 /**
  * AS-267. With a definite diagnosis among the problems — one whose proposed

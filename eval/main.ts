@@ -65,6 +65,7 @@ import {
   historyProblemsCases,
   historyProblemsTask,
 } from './tasks/history-problems.ts';
+import { presumptiveTask } from './tasks/presumptive.ts';
 
 export const USAGE = `Arnés de evaluación del asistente (PLAN-ASISTENTE-IA §5, D-239 §5)
 
@@ -72,7 +73,7 @@ export const USAGE = `Arnés de evaluación del asistente (PLAN-ASISTENTE-IA §5
   pnpm eval -- --codiesp <carpeta train_dev> corrida real con las claves del .env
 
 Opciones:
-  --tareas cie10,receta,nota   qué tareas (por defecto, las tres); libretos mide la consulta completa contra el modelo a pelo (AS-331…AS-337); cie10-problema mide D1 (AS-042), problemas-historia mide D1 con y sin el resumen de la historia (AS-547), receta-nota mide D2 (AS-079), borrador mide C2 (AS-098), examenes-nota mide D3 (AS-114), preguntas mide C3 (AS-126), receta-campos, sintomas y ficha miden SC-102 a SC-104 (AS-277)
+  --tareas cie10,receta,nota   qué tareas (por defecto, las tres); libretos mide la consulta completa contra el modelo a pelo (AS-331…AS-337); cie10-problema mide D1 (AS-042), problemas-historia mide D1 con y sin el resumen de la historia (AS-547), presuntivo mide el diagnóstico sugerido y sus resultados (AS-601 a AS-604), receta-nota mide D2 (AS-079), borrador mide C2 (AS-098), examenes-nota mide D3 (AS-114), preguntas mide C3 (AS-126), receta-campos, sintomas y ficha miden SC-102 a SC-104 (AS-277)
   --codiesp <carpeta>          CodiEsp train_dev (CC BY 4.0, Zenodo 3837305); sin ella, la CIE-10 usa sólo el set propio
   --muestra <n>                frases de CodiEsp (por defecto 200)
   --casos <n>                  como mucho n casos de cada set propio (por defecto, todos)
@@ -146,6 +147,7 @@ type TaskKey =
   | 'receta-campos'
   | 'sintomas'
   | 'problemas-historia'
+  | 'presuntivo'
   | 'ficha'
   | 'libretos';
 
@@ -281,6 +283,7 @@ export async function runFromArgs(
         'receta-campos',
         'sintomas',
         'problemas-historia',
+        'presuntivo',
         'ficha',
         'libretos',
       ].includes(t),
@@ -460,6 +463,13 @@ export async function runFromArgs(
       sha256: invented.noteHistory.sha256,
       n: own.length,
     });
+  }
+
+  // AS-601 to AS-604 (D-350). Notes with no impression, and their results.
+  if (wanted.includes('presuntivo')) {
+    const own = invented.presumptive.cases.slice(0, limit);
+    add(presumptiveTask(), own);
+    casesMeta.push({ task: 'presuntivo', source: 'diagnostico-presuntivo.json', sha256: invented.presumptive.sha256, n: own.length }); // prettier-ignore
   }
 
   // AS-126 (C3). The product's review on the same consultations, each with

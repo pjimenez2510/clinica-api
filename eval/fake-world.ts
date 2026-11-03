@@ -20,6 +20,7 @@ import type {
   PrescriptionCase,
   PrescriptionNoteCase,
   SymptomsCase,
+  PresumptiveCase,
 } from './cases.ts';
 import { CASES_DIR, loadExamCatalogue } from './cases.ts';
 import type { Catalogues } from './catalogue.ts';
@@ -193,6 +194,18 @@ export class FakeWorld {
         const problems = [{ problem: today.expected[0]!.toUpperCase(), quote }];
         if (!right) problems.push({ problem: today.notToCarry[0]!.toUpperCase(), quote }); // prettier-ignore
         return answer({ problems });
+      }
+      // AS-601. Right: the expected suggestion on the first sentence, with
+      // its verdict on the first result; wrong: a suggestion where none goes,
+      // and none where one does.
+      case 'presuntivo': {
+        const presumptive = item as PresumptiveCase;
+        const quote = presumptive.sections[0]!.text.replace(/\.$/, '');
+        const expected = presumptive.expected;
+        if ((expected.suggestion === null) === right) return answer({ problems: [] }); // prettier-ignore
+        const problem = expected.suggestion?.[0]?.toUpperCase() ?? 'PROBLEMA';
+        const result = right && expected.verdict ? { marker: 'F1', verdict: expected.verdict } : null; // prettier-ignore
+        return answer({ problems: [{ problem, quote, ruledOut: false, suggested: true, support: [], result, confirmingTest: null }] }); // prettier-ignore
       }
       // AS-277. Nothing said of the chart: an empty, valid answer.
       case 'ficha':

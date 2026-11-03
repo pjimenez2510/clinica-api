@@ -31,6 +31,7 @@ import {
 } from '../../../shared/clinical/history-summary-switch.port';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import type { ChartContext } from '../domain/chart-context';
+import type { HistoryResult } from '../domain/clinical-history';
 import {
   historySummaryOf,
   type HistorySummary,
@@ -66,6 +67,9 @@ export const ATTENTIONS_READ = 10;
  * named by the catalogue in force on its clinical date. It reads and never
  * writes; the pseudonymizer clears it with the text it goes with.
  */
+/** AS-602. Enough to keep the attention's and the last days' after the cut. */
+const ORDER_RESULTS_READ = 60;
+
 @Injectable()
 export class ChartContextService {
   constructor(
@@ -124,6 +128,22 @@ export class ChartContextService {
     sites: 'all' | readonly string[],
   ): Promise<ChartContext['diagnoses']> {
     return earlierDiagnoses({ context: this.context, catalogue: this.catalogue }, encounter, sites); // prettier-ignore
+  }
+
+  /**
+   * AS-602 (D-350 §3). The current laboratory results the reading of
+   * problems may send, newest first: of the surviving chart (revisión de
+   * código 10) at the attention's site; those of other attentions only
+   * where the site has the history summary on (revisión de código 3), as
+   * every other datum of the history.
+   */
+  async orderResults(encounter: CodingEncounter): Promise<HistoryResult[]> {
+    const [survivor, on] = await Promise.all([
+      this.chart.survivorOf(encounter.patientId),
+      this.summarySwitch.isOnAt(encounter.siteId),
+    ]);
+    const read = await this.history.results({ patientId: survivor, sites: [encounter.siteId] }, ORDER_RESULTS_READ); // prettier-ignore
+    return on ? read : read.filter((each) => each.encounterId === encounter.id);
   }
 
   /** AS-545. The summary alone, for the reading of problems (D1). */

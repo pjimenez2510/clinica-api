@@ -24,8 +24,27 @@ const problemSchema = z.object({
   id: z.uuid(),
   /** AS-495. In ámbar, and why; null when sure. */
   doubt: z
-    .enum(['negation', 'copied-with-more', 'short-quote', 'doubted'])
+    .enum([
+      'negation',
+      'copied-with-more',
+      'short-quote',
+      'doubted',
+      'suggested',
+      'against-result',
+    ])
     .nullable(),
+  /** AS-601. Not named by the note: suggested by the assistant. */
+  suggested: z.boolean(),
+  /** AS-601. The sentences of the note that back a suggestion. */
+  support: z.array(z.object({ quote: z.string(), section: z.string() })),
+  /** AS-603. What a result of its tests says of it. */
+  evidence: z
+    .object({ line: z.string(), verdict: z.enum(['confirms', 'against']) })
+    .nullable(),
+  /** AS-603. The certainty the record is proposed with. */
+  certainty: z.enum(['PRESUMPTIVE', 'DEFINITIVE']),
+  /** AS-604. The ordered test that would confirm it. */
+  confirmingTest: z.string().nullable(),
   /** AS-495. Ruled out in the note: seen, never recorded. */
   withdrawn: z.boolean(),
   problem: z.string(),

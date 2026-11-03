@@ -213,7 +213,7 @@ function cut(text: string | null, characters = PLAN_CHARACTERS): string | null {
 }
 
 /** AS-540. The range the report froze, as the screen of Historia says it. */
-function rangeOf(result: HistoryResult): string | null {
+export function rangeOf(result: HistoryResult): string | null {
   const { referenceLow: low, referenceHigh: high } = result;
   if (low !== null && high !== null) return `${low}–${high}`;
   if (high !== null) return `≤ ${high}`;
