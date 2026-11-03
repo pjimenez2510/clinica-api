@@ -247,9 +247,9 @@ export interface ConversationLine {
 /**
  * AS-596. A turn as the readers read it. The voice gives the speaker: the
  * professional's is `PROFESSIONAL`, another voice is `PATIENT`, none is
- * nobody. The `unsure` words of a turn with a voice are read apart and as
+ * nobody. The `unsure` words of a professional's turn are read apart and as
  * nobody's, so they never count as dictated by the professional (AS-431,
- * D-339 §1) nor as said by the patient (AS-607, D-351 §1).
+ * D-339 §1).
  */
 export function linesOfTurn(turn: Turn): ConversationLine[] {
   const speaker: Speaker | null =
@@ -273,7 +273,7 @@ export function linesOfTurn(turn: Turn): ConversationLine[] {
     definitive: true,
     turnStartMs: turn.startMs,
   });
-  if (speaker === null || turn.unsure.length === 0) {
+  if (speaker !== 'PROFESSIONAL' || turn.unsure.length === 0) {
     const line = whole(turn.text, turn.startMs, turn.endMs, speaker);
     // A turn of nothing but «no-se» words, with nobody close to it.
     const allUnsure = turn.unsure.length === 1 && turn.unsure[0]!.from === 0 && turn.unsure[0]!.to === turn.text.length; // prettier-ignore

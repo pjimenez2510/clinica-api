@@ -228,14 +228,9 @@ describe('linesOfTurn (AS-596)', () => {
     ]);
   });
 
-  it("AS-596 AS-607 «unsure» words of a patient's turn are read apart and as nobody's too", () => {
+  it("AS-596 «unsure» words of a patient's turn stay in it: it is not the professional either way", () => {
     const [turn] = turnsOf([w('me', 0, 'other-1'), w('duele', 500, 'unsure')]);
-    expect(
-      linesOfTurn(turn!).map((l) => [l.text, l.speaker, l.unsure]),
-    ).toEqual([
-      ['me', 'PATIENT', undefined],
-      ['duele', null, true],
-    ]);
+    expect(linesOfTurn(turn!).map((l) => [l.text, l.speaker])).toEqual([['me duele', 'PATIENT']]); // prettier-ignore
   });
 });
 

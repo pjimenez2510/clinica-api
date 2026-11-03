@@ -282,7 +282,8 @@ export function readPreparationAnswer(input: {
   // neither a measure nor dropped: a doubt in its box.
   // AS-596. A definitive turn says who by its voice; the model only where it
   // does not.
-  const speakers = lines.map((line, at): Speaker => dictated === true ? 'nursing' : (byVoice(line) ?? speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
+  const heard = professionalHeard(lines);
+  const speakers = lines.map((line, at): Speaker => dictated === true ? 'nursing' : (byVoice(line, heard) ?? speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
   const patientDictated = lines.map((_, at) => dictated === true && speakerOf.get(`L${at + 1}`) === 'patient'); // prettier-ignore
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
@@ -407,9 +408,10 @@ export function readPreparationByRules(
   lines: readonly TranscriptLine[],
 ): PreparationProposal {
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
-  // AS-596. A definitive turn of the patient is not the taking: a stop no
-  // reading crosses. One whose voice was not clear is read (AS-607).
-  const texts = lines.map((line) => (byVoice(line) === 'patient' ? '¶' : line.text)); // prettier-ignore
+  // AS-596. A definitive turn of the patient, or of a voice not clear while
+  // the professional was heard, is not the taking: a stop no reading crosses.
+  const heard = professionalHeard(lines);
+  const texts = lines.map((line) => (byVoice(line, heard) === 'patient' ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
   // nor repeats a value: only what it says of now counts.
@@ -549,16 +551,31 @@ function lineBefore(
 /**
  * AS-596. Who said a sentence of a definitive turn, by its voice: whoever
  * opened the listening measures; another voice is the patient's side. `null`
- * for a live line, a turn without voices or words whose voice was not clear
- * (AS-607, D-351 §1): the model, or nobody, says, and what they hold is
- * proposed for whoever prepares to confirm (AS-257), never with the voice
- * of the professional (AS-431).
+ * for a live line or a turn without voices: the model, or nobody, says.
+ *
+ * AS-607 (D-351 §1). Only while the professional was heard: words whose voice
+ * was not clear are then never the taking —they are mostly the edge of a
+ * turn, where the patient's answer falls (revisión clínica G1)—. With nobody
+ * heard as the professional —no voiceprint, or one not known that day, the
+ * case of 03-11-2026— «other-N» says a voice, not who: the turns are read as
+ * a listening without voices, each value proposed to confirm (AS-257), but
+ * for a line whoever prepares set by hand.
  */
-function byVoice(line: TranscriptLine): Speaker | null {
-  if (!line.definitive || line.unsure) return null;
+function byVoice(
+  line: TranscriptLine,
+  professionalHeard: boolean,
+): Speaker | null {
+  if (!line.definitive) return null;
   if (line.speaker === 'PROFESSIONAL') return 'nursing';
-  if (line.speaker === 'PATIENT') return 'patient';
+  if (line.speaker === 'PATIENT' && line.speakerSource === 'PROFESSIONAL') return 'patient'; // prettier-ignore
+  if (!professionalHeard) return null;
+  if (line.unsure || line.speaker === 'PATIENT') return 'patient';
   return null;
+}
+
+/** AS-607. Whether a definitive turn of the listening is the professional's. */
+function professionalHeard(lines: readonly TranscriptLine[]): boolean {
+  return lines.some((line) => line.definitive === true && line.speaker === 'PROFESSIONAL'); // prettier-ignore
 }
 
 /** Revisión G1. `ownedBy`, for a sign whose topic owns that sign alone. */

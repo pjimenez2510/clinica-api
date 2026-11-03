@@ -482,6 +482,21 @@ describe('PrismaFinalPassStore and the voices (AS-589, AS-590, AS-594)', () => {
     ]);
   });
 
+  it('AS-594 AS-592 D-351: a turn of nothing but «no-se» words, between two persons, takes the label by hand', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 5_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, [said(0, 'other-1'), said(500, 'unsure'), said(1_000, 'professional')], { confirmedUntilMs: 1_400, resumeFromMs: 0, phase: 'OPEN' }, new Date()); // prettier-ignore
+
+    expect(await store.labelTurn(ref, 500, 'PROFESSIONAL')).toBe('labelled');
+    expect((await store.words(ref)).map((w) => [w.voice, w.source])).toEqual([
+      ['other-1', 'MODEL'],
+      ['professional', 'PROFESSIONAL'],
+      ['professional', 'MODEL'],
+    ]);
+  });
+
   it('AS-587 AS-596: the stretches not heard again are kept in pairs, in order', async () => {
     const { prisma, store } = setup();
     const { encounter } = await anAttention(prisma);
