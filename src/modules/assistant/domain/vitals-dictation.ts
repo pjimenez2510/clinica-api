@@ -714,6 +714,11 @@ function topicsIn(tokens: Token[], endAtUnknownWord: boolean): TopicSpan[] {
       continue;
     }
     const match = topicAt(tokens, at);
+    if (match === null && open === null && inDegrees(tokens, at)) {
+      ended = null;
+      open = { topic: 'temperatureC', body: [] };
+      spans.push(open);
+    }
     if (match === null) {
       const token = tokens[at]!;
       if (open === null && ended !== null) {
@@ -745,6 +750,17 @@ function topicsIn(tokens: Token[], endAtUnknownWord: boolean): TopicSpan[] {
   }
 
   return spans;
+}
+
+/**
+ * AS-610. «Termómetro. 36 grados con 8.» (prep-02): with no sign open, a
+ * number said in degrees is a temperature, never a number after the reading
+ * before («Respira 20 por minuto.») that puts it in doubt. The instrument
+ * itself names nothing («Le pongo el termómetro, 38 de pulso»).
+ */
+function inDegrees(tokens: Token[], at: number): boolean {
+  const unit = wordAt(tokens, at + 1);
+  return tokens[at]?.kind === 'number' && (unit === 'grados' || unit === 'centigrados'); // prettier-ignore
 }
 
 /**
@@ -840,7 +856,10 @@ function topicAt(
       const after = tokens[at + 2];
       return said?.kind === 'number' && !(after?.kind === 'word' && after.text === 'de') ? { topic: 'respiratoryRate', length: 1 } : null; // prettier-ignore
     }
+    // AS-610 (D-352 §3). «suturación», how whisper heard «saturación» in
+    // prep-03: not a word of its own, so it names nothing else.
     case 'saturacion':
+    case 'suturacion':
     case 'saturando':
     case 'satura':
     case 'sat':

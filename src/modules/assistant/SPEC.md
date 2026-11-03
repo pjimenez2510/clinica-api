@@ -1194,6 +1194,24 @@ reconocida, «¿Cuánto pesa?» | «Setenta kilos.» dudoso no propone nada. Una
 **Cubre:** AS-592, AS-594, AS-607.
 **Solo servidor:** AS-592, AS-594, AS-607.
 
+### E53 — Lo que enseñaron las 10 grabaciones: la corrección, los valores iguales y los grados _(D-352, 03-11-2026)_
+
+El autor grabó en vivo, con dos personas más, los 10 guiones del consultorio.
+En la preparación, «Frecuencia cardíaca 88.» | «Perdón,» (voz dudosa) | «86.»
+proponía 88; dos signos con el mismo número (peso 78 y pulso 78; diastólica 92
+y saturación 92) quedaban en duda; «Termómetro. 36 grados con 8.» ponía en duda
+la respiración de antes y no leía la temperatura; y «suturación», como oyó
+whisper «saturación», daba su 96 al pulso. `planes/fix-turnos-y-lectura.md`; en
+`clinica-ai`, CAI-043 corregido y CAI-050 (los bordes de turno).
+
+**Prueba independiente:** con las palabras de `prep-02` tal como las da la
+pasada definitiva, la lectura propone pulso 86, diastólica 92, saturación 92,
+respiración 20 y temperatura 36,8; una línea dudosa con un número («Perdón,
+70.») sigue sin ser la toma (control); «Frecuencia cardíaca 88.» y «Frecuencia
+cardíaca 86.» sin nada entre ellas siguen pidiendo elegir (control).
+**Cubre:** AS-608, AS-609, AS-610.
+**Solo servidor:** AS-608, AS-609, AS-610.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -6714,6 +6732,33 @@ sacaban peso, talla, pulso y temperatura de esa misma transcripción.
   turno `other-n` y una línea `unsure` NO DEBERÁN ser la toma (como AS-596):
   lo dudoso cae sobre todo en el borde de un turno, donde va la respuesta de
   la paciente («¿Cuánto pesa?» | «Setenta kilos.», revisión clínica G1).
+
+### 90. Lo que enseñaron las 10 grabaciones del consultorio (D-352, 03-11-2026)
+
+Las 10 grabaciones en vivo del 03-11 (`clinica-ai/evaluation/voz/banco/
+referencias/consultorio/`), leídas como lee la API, dejaron cuatro fallos de la
+lectura de la preparación que no eran de la voz.
+
+- **AS-608** _(D-352 §1, recomendación, provisional; amplía AS-607)_ — En la
+  lectura por reglas, una línea dudosa (`unsure`) que no dice más que una
+  corrección («Perdón,», «no, digo») NO DEBERÁ cortar la lectura: no da número
+  a nadie, así que se lee como la palabra que es. Y CUANDO la frase de un valor
+  empiece corrigiendo, o venga justo después de una línea así, ENTONCES el
+  mismo signo dicho en la frase anterior —por quien hace la toma, sin un corte
+  entre ellas— DEBERÁ quedar retirado y NO DEBERÁ ofrecerse como segundo valor
+  (AS-365), como en la lectura del modelo (AS-440). Una línea dudosa con un
+  número sigue sin ser la toma (AS-607).
+- **AS-609** — CUANDO un mismo número esté en dos frases y cada una nombre un
+  signo distinto («Peso 78 kilos.» … «La frecuencia cardíaca, 78 por
+  minuto.»), cada signo DEBERÁ tomar la frase cuyo nombre es dueño del número
+  (AS-247), y NO DEBERÁ quedar en duda (REQ-187 pide una frase por valor, y la
+  tiene). Un número sin nombre al lado de un signo de ese número sigue en duda.
+- **AS-610** — Sin un signo abierto, un número dicho en grados («36 grados con
+  8») DEBERÁ ser una temperatura —el instrumento («termómetro») sigue sin
+  nombrar nada—, y no un número que pone en duda la toma de antes; en la
+  temperatura, «N grados con M» o «N con M» al final de la frase DEBERÁ ser
+  N,M. «suturación», como oyó whisper «saturación», DEBERÁ nombrar la
+  saturación (D-352 §3: no es una palabra propia, no nombra otra cosa).
 
 ## Códigos de error nuevos
 
