@@ -407,8 +407,8 @@ export function readPreparationByRules(
   lines: readonly TranscriptLine[],
 ): PreparationProposal {
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
-  // AS-596. A definitive turn of the patient, or of a voice not clear, is
-  // not the taking: a stop no reading crosses.
+  // AS-596. A definitive turn of the patient is not the taking: a stop no
+  // reading crosses. One whose voice was not clear is read (AS-607).
   const texts = lines.map((line) => (byVoice(line) === 'patient' ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
@@ -548,13 +548,14 @@ function lineBefore(
 
 /**
  * AS-596. Who said a sentence of a definitive turn, by its voice: whoever
- * opened the listening measures; another voice is the patient's side; words
- * whose voice was not clear are never the taking (D-339 §1). `null` for a
- * live line or a turn without voices: the model, or nobody, says.
+ * opened the listening measures; another voice is the patient's side. `null`
+ * for a live line, a turn without voices or words whose voice was not clear
+ * (AS-607, D-351 §1): the model, or nobody, says, and what they hold is
+ * proposed for whoever prepares to confirm (AS-257), never with the voice
+ * of the professional (AS-431).
  */
 function byVoice(line: TranscriptLine): Speaker | null {
-  if (!line.definitive) return null;
-  if (line.unsure) return 'patient';
+  if (!line.definitive || line.unsure) return null;
   if (line.speaker === 'PROFESSIONAL') return 'nursing';
   if (line.speaker === 'PATIENT') return 'patient';
   return null;

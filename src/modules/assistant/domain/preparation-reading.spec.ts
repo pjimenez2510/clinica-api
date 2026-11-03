@@ -810,11 +810,19 @@ describe('AS-596 the preparation read from definitive turns', () => {
     ).toBeUndefined();
   });
 
-  it('AS-596 D-339 words whose voice was not clear are never the taking', () => {
+  it('AS-607 D-351 words whose voice was not clear are read as a line without a speaker: proposed, to confirm', () => {
+    // The case of 03-11-2026: the voiceprint not known, every line «no-se».
+    const said = [turn(0, 'Peso 56 kilos, talla 140, pulso 72.', null, { unsure: true }), turn(3_000, 'Temperatura 36.5.', null, { unsure: true })]; // prettier-ignore
+    const { values } = readPreparationByRules(sentencesOf(said));
+    expect(values.weightKg).toMatchObject({ value: 56 });
+    expect(values.heightCm).toMatchObject({ value: 140 });
+    expect(values.heartRate).toMatchObject({ value: 72 });
+    expect(values.temperatureC).toMatchObject({ value: 36.5 });
+    // Control: the same said by another voice is the patient's, never the taking.
     expect(
-      readPreparationByRules(sentencesOf([turn(0, 'Temperatura 39.', null, { unsure: true })])).values, // prettier-ignore
+      readPreparationByRules(sentencesOf([turn(0, 'Peso 56 kilos, talla 140, pulso 72.', 'PATIENT')])).values, // prettier-ignore
     ).toEqual({});
-    // Control: no voices at all (layer C off), the rules read as before.
+    // And as with no voices at all (layer C off).
     expect(
       readPreparationByRules(sentencesOf([turn(0, 'Temperatura 39.', null)])).values.temperatureC, // prettier-ignore
     ).toMatchObject({ value: 39 });
