@@ -6597,7 +6597,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
 
 ---
 
-### 87. El diagnóstico probable y los resultados (D-350, 02-11-2026)
+### 88. El diagnóstico probable y los resultados (D-350, 02-11-2026)
 
 Un médico que usó el asistente pidió «el posible problema por el que vino», no
 sus molestias, y que se contraste con los exámenes. La regla de siempre sigue:
