@@ -217,14 +217,11 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
   }
   // AS-610. «36 grados con 8», «36 con 8»: a temperature's tenth after its
   // whole, as the dictation reads it (prep-02): a single digit that ends the
-  // phrase, never «38 grados con 2 días».
+  // phrase or its clause, never «38 grados con 2 días». Only the reading it
+  // makes: the phrase's other numbers are already said (revisión m8).
   if (field === 'temperatureC' && TENTH_AFTER.test(phrase)) {
-    for (const run of spokenNumberRuns(
-      phrase.replace(new RegExp(TENTH_AFTER, 'giu'), '$1 coma '),
-    )) {
-      // prettier-ignore
-      said.push(...run.map((number) => number.value));
-    }
+    const joined = spokenNumberRuns(phrase.replace(new RegExp(TENTH_AFTER, 'giu'), '$1 coma ')); // prettier-ignore
+    said.push(...joined.flat().map((number) => number.value).filter((value) => !Number.isInteger(value))); // prettier-ignore
   }
   // «Siete kilos con doscientos», «70 kilos con 500 gramos»: the grams after
   // the kilos are its decimals (D-286 §9). Never «70 kilos y medio».
@@ -238,7 +235,7 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
   return said;
 }
 
-const TENTH_AFTER = /(\d|[a-zñ])\s+(?:grados?\s+)?con\s+(?=(?:\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\s*(?:[.;:!?]|$))/iu; // prettier-ignore
+const TENTH_AFTER = /(\d|[a-zñáéíóú])\s+(?:grados?\s+)?con\s+(?=(?:\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\s*(?:[,.;:!?]|$))/iu; // prettier-ignore
 
 /** «Siete kilos con doscientos» given as 7: the grams were said, and dropped (D-286 §9). */
 function gramsLeftOut(
@@ -456,7 +453,7 @@ export function readPreparationByRules(
     lines,
     lines.map(() => 'other'),
     [],
-    correctedBefore(values, lines, texts),
+    correctedBefore(values, lines, texts, kept),
     kept,
   );
   // AS-365 (revisión). What the whole reading left unclear may be a reading
@@ -603,18 +600,19 @@ function correctedBefore(
   values: PreparationProposal['values'],
   lines: readonly TranscriptLine[],
   texts: readonly string[],
+  /** AS-514. By line, what it says of now. */
+  kept: readonly string[],
 ): Map<DictatedVitalField, Set<number>> {
   const takenBack = new Map<DictatedVitalField, Set<number>>();
   for (const [field, believed] of Object.entries(values) as [
     DictatedVitalField,
     Provenanced<number>,
   ][]) {
-    // prettier-ignore
-    const at = lines.findIndex((line) => line.startMs === believed.startMs);
+    const at = lines.findIndex((line) => line.startMs === believed.startMs && line.text === believed.quote); // prettier-ignore
     const opens = at > 0 && OPENS_CORRECTING.test(bareWords(texts[at]!));
     const from = opens ? at - 1 : at > 1 && onlyCorrects(lines[at - 1]!) && texts[at - 1] !== '¶' ? at - 2 : -1; // prettier-ignore
     if (from < 0 || texts[from] === '¶') continue;
-    const before = readDictatedVitals(texts[from]!, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+    const before = readDictatedVitals(kept[from]!, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
     if (before === undefined || before === believed.value) continue;
     takenBack.set(field, (takenBack.get(field) ?? new Set()).add(lines[from]!.startMs)); // prettier-ignore
   }
@@ -634,7 +632,9 @@ function onlyCorrects(line: TranscriptLine): boolean {
   return line.unsure === true && CORRECTION_ONLY.test(bareWords(line.text));
 }
 
-const CORRECTION_ONLY = /^(?:(?:ah|eh|no|perdon|perdone|disculpe|disculpa|digo|corrijo|mejor|o sea|me equivoque|me confundi|rectifico)\s*)+$/u; // prettier-ignore
+// Revisión M2: a word that takes back, and «ah», «eh» or «no» only before
+// one: a «No.» alone answers a question, an «Eh,» hesitates.
+const CORRECTION_ONLY = /^(?:(?:ah|eh|no)\s+)*(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me confundi|rectifico)(?:\s+(?:perdon|perdone|disculpe|disculpa|digo|corrijo))*$/u; // prettier-ignore
 
 /** AS-607. Whether a definitive turn of the listening is the professional's. */
 function professionalHeard(lines: readonly TranscriptLine[]): boolean {

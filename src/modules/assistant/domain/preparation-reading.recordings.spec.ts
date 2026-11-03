@@ -109,4 +109,51 @@ describe('the preparations of the recordings (E53)', () => {
       valuesOf(read([['professional', 'Te pongo en el dedo. La frecuencia cardíaca 108. La suturación 96.']])), // prettier-ignore
     ).toEqual({ heartRate: 108, oxygenSaturation: 96 });
   });
+
+  it('AS-608 a «No.» or an «Eh,» alone is no correction: the stop stays, and the value before it with it', () => {
+    // Revisión M2: «No.» answers «¿Tiene tos?»; «Eh,» hesitates.
+    const answered = read([
+      ['professional', 'Frecuencia cardíaca 88. ¿Tiene tos?'],
+      ['unsure', 'No.'],
+      ['professional', 'Y 96 de saturación.'],
+    ]);
+    expect(answered.values.heartRate).toMatchObject({ value: 88 });
+    const hesitated = read([
+      ['professional', 'Frecuencia cardíaca 88.'],
+      ['unsure', 'Eh,'],
+      ['professional', '86.'],
+    ]);
+    expect(hesitated.values.heartRate).toMatchObject({ value: 88 });
+  });
+
+  it("AS-607 the patient's short answer after a question whisper did not close stays out: «Cuánto pesa | setenta kilos.»", () => {
+    // Revisión clínica G1: what layer C leaves in doubt (CAI-050 never gives
+    // it to the professional) is never the taking.
+    const proposal = read([
+      ['professional', 'Ahora el peso. Cuánto pesa'],
+      ['unsure', 'setenta kilos.'],
+      ['professional', 'Talla 160.'],
+    ]);
+    expect(proposal.values.weightKg).toBeUndefined();
+    expect(proposal.values.heightCm).toMatchObject({ value: 160 });
+  });
+
+  it('AS-610 degrees outside a body are an angle, never a temperature', () => {
+    // Revisión G1: «Rodilla flexionada 45 grados», «la cabecera a 30 grados».
+    expect(
+      read([['professional', 'Peso 70 kilos. Rodilla flexionada 45 grados.']]).values.temperatureC, // prettier-ignore
+    ).toBeUndefined();
+    expect(
+      read([['professional', 'Le subo la cabecera. 30 grados.']]).values.temperatureC, // prettier-ignore
+    ).toBeUndefined();
+    // Control: the body's degrees, with no sign named.
+    expect(
+      read([['professional', 'Termómetro. 37 grados.']]).values.temperatureC,
+    ).toMatchObject({ value: 37 });
+  });
+
+  it('AS-610 the tenth may end a clause, and joins only its own reading', () => {
+    expect(saidIn('Temperatura 36 grados con 8, normal.', 'temperatureC')).toContain(36.8); // prettier-ignore
+    expect(saidIn('Respira 20, 36 grados con 8.', 'temperatureC').filter((each) => each === 20)).toHaveLength(1); // prettier-ignore
+  });
 });

@@ -6741,7 +6741,9 @@ lectura de la preparación que no eran de la voz.
 
 - **AS-608** _(D-352 §1, recomendación, provisional; amplía AS-607)_ — En la
   lectura por reglas, una línea dudosa (`unsure`) que no dice más que una
-  corrección («Perdón,», «no, digo») NO DEBERÁ cortar la lectura: no da número
+  palabra de corrección («Perdón,», «no, digo», «disculpe»; «no», «ah» o «eh»
+  solo delante de una de ellas: un «No.» suelto contesta, un «Eh,» duda) NO
+  DEBERÁ cortar la lectura: no da número
   a nadie, así que se lee como la palabra que es. Y CUANDO la frase de un valor
   empiece corrigiendo, o venga justo después de una línea así, ENTONCES el
   mismo signo dicho en la frase anterior —por quien hace la toma, sin un corte
@@ -6753,11 +6755,12 @@ lectura de la preparación que no eran de la voz.
   minuto.»), cada signo DEBERÁ tomar la frase cuyo nombre es dueño del número
   (AS-247), y NO DEBERÁ quedar en duda (REQ-187 pide una frase por valor, y la
   tiene). Un número sin nombre al lado de un signo de ese número sigue en duda.
-- **AS-610** — Sin un signo abierto, un número dicho en grados («36 grados con
-  8») DEBERÁ ser una temperatura —el instrumento («termómetro») sigue sin
-  nombrar nada—, y no un número que pone en duda la toma de antes; en la
-  temperatura, «N grados con M» o «N con M» al final de la frase DEBERÁ ser
-  N,M. «suturación», como oyó whisper «saturación», DEBERÁ nombrar la
+- **AS-610** — Sin un signo abierto, un número de 34 a 43 dicho en grados
+  («36 grados con 8») DEBERÁ ser una temperatura —el instrumento
+  («termómetro») sigue sin nombrar nada, y fuera de ese rango es un ángulo:
+  «rodilla flexionada 45 grados»—, y no un número que pone en duda la toma de
+  antes; en la temperatura, «N grados con M» o «N con M» con M de una cifra al
+  final de la frase o de su inciso DEBERÁ ser N,M. «suturación», como oyó whisper «saturación», DEBERÁ nombrar la
   saturación (D-352 §3: no es una palabra propia, no nombra otra cosa).
 
 ## Códigos de error nuevos
