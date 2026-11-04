@@ -122,7 +122,7 @@ describe('E54 the voice does not filter what is read (D-353 §1)', () => {
     expect(apart).toHaveLength(5);
   });
 
-  it("AS-611 a voice not clear or another voice is read: the patient's answer is proposed, to confirm", () => {
+  it("AS-611 a voice not clear or another voice is read: the patient's answer is proposed, to confirm (AS-607 is retired)", () => {
     const asked = [turn(0, '¿Cuánto pesa?', 'PROFESSIONAL'), turn(2_000, 'Setenta kilos.', null, { unsure: true }), turn(4_000, 'Talla 160.', 'PROFESSIONAL')]; // prettier-ignore
     expect(valuesOf(readPreparationByRules(sentencesOf(readingLinesOf(asked))).values)).toEqual({ weightKg: 70, heightCm: 160 }); // prettier-ignore
     expect(
