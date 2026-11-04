@@ -6,6 +6,8 @@ import {
 import type { Speaker as VoiceLabel, SpeakerSource } from './listening';
 import { lineOf, type TranscriptLine } from './note-draft';
 import {
+  onlyFiller,
+  readingLinesOf,
   readPreparationAnswer,
   readPreparationByRules,
   saidIn,
@@ -251,7 +253,8 @@ const PROFESSIONALS = new Set<ConsultationRole>([
  * keeps its voice: layer C gave it word by word.
  */
 export function heardSentencesOf(lines: readonly HeardLine[]): HeardLine[] {
-  return lines.flatMap((line, turn) => {
+  // AS-612. A sentence the voice cut in pieces is one line.
+  return readingLinesOf(lines).flatMap((line, turn) => {
     const sentences = sentencesOf([line]);
     // AS-596. A definitive turn has one voice, word by word: the guess of
     // two voices in one line is the live line's patch, not needed here.
@@ -635,24 +638,25 @@ function widened(
 }
 
 /**
- * AS-432. Without the assistant: the rules of AS-251 over the sentences the
- * voiceprint gives the physician, and that the professional did not label
- * the patient's nor the list leaves out. Without a voiceprint, nothing: the
- * rules cannot tell who spoke.
+ * AS-432, AS-611 (D-353 §1). Without the assistant: the rules of AS-251 over
+ * every sentence the professional did not label the patient's nor the list
+ * leaves out, whatever its voice.
  */
 export function readConsultationByRules(
   lines: readonly HeardLine[],
 ): ConsultationVitalsProposal {
   // AS-514. Placed elsewhere by the next sentence of the same voice.
   const referred = referredStretches(lines.map((each) => each.text), (a, b) => voiceOf(lines[a]!) === voiceOf(lines[b]!)).map((each) => each.some((stretch) => stretch.referred)); // prettier-ignore
-  // A sentence of the physician left out leaves a stop (`¶`) no reading
-  // crosses: the ones around it are never read together (segunda ronda,
-  // G-D). The patient's are only skipped: «Temperatura. | Ajá. | Treinta y
+  // A sentence left out leaves a stop (`¶`) no reading crosses: the ones
+  // around it are never read together (segunda ronda, G-D). The ones labelled
+  // the patient's by hand are only skipped: «Temperatura. | Ajá. | Treinta y
   // siete.» is read, and so is a taking back across them (tercera ronda).
+  // AS-611: as is one left out that says no number («¿Está bien?»): what it
+  // says gives nothing, whoever asked it.
   const left = (at: number) => trapped(lines, at) || takenBackNext(lines, at) || referred[at]; // prettier-ignore
   const read = lines.flatMap(
     (line, at) =>
-    voiceOf(line) !== 'PHYSICIAN' ? [] : left(at) ? [{ ...line, text: '¶' }] : [line], // prettier-ignore
+    labelledPatient(line) || onlyFiller(line.text) || (left(at) && spokenNumberRuns(line.text).length === 0) ? [] : left(at) ? [{ ...line, text: '¶' }] : [line], // prettier-ignore
   );
   const proposal = readPreparationByRules(read);
   return voiced(

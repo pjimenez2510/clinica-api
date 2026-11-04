@@ -1212,6 +1212,25 @@ cardíaca 86.» sin nada entre ellas siguen pidiendo elegir (control).
 **Cubre:** AS-608, AS-609, AS-610.
 **Solo servidor:** AS-608, AS-609, AS-610.
 
+### E54 — La voz deja de filtrar lo que se lee _(D-353 §1, 03-11-2026)_
+
+La preparación del autor del 03-11 (habló él solo) salió con «el peso tiene 65
+kilos» y «el perímetro abdominal está en 65» oídos bien, pero con trozos «no-se»
+y «otra voz 1»: la lectura los borraba por su voz y no propuso ni el peso ni el
+perímetro. Desde D-353 §1 ninguna frase se deja de leer por quién la dijo, y una
+frase que la voz partió en trozos se lee entera. `planes/fix-lectura-sin-filtro-voz.md`.
+
+**Prueba independiente:** con las palabras de esa preparación tal como las dio la
+pasada definitiva, las reglas proponen peso 65, talla 170, perímetro abdominal
+65, presión 120/90, pulso 80, respiración 16, temperatura 36,5 y saturación 98,
+cada uno citando su frase entera; la misma frase en un turno marcado a mano como
+de la paciente no propone nada (control); «Me tomé 38 en la casa» de otra voz
+sigue apartado por lo que dice (AS-514, control); y la respuesta del modelo que
+da un valor de una línea «no-se» o `other-n` se cree si el modelo no la dio a la
+paciente.
+**Cubre:** AS-611, AS-612.
+**Solo servidor:** AS-611, AS-612.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -6550,7 +6569,8 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   (capa C apagada o caída) NO DEBERÁ borrar la etiqueta de las líneas en
   vivo que cubre: si alguna la tenía, se leen esas líneas. En la
   preparación, la persona de un turno DEBERÁ mandar sobre la que diga el
-  modelo. El borrador DEBERÁ llevar entero el turno que empezó dentro de
+  modelo _(enmendado por AS-611: manda el modelo; sólo la marca a mano manda
+  sobre él)_. El borrador DEBERÁ llevar entero el turno que empezó dentro de
   su tramo aunque haya crecido después. La
   persona DEBERÁ salir de la voz: `professional` → `PROFESSIONAL` con la
   fuente de sus palabras, `other-n` → `PATIENT`, nula → ninguna; y las
@@ -6721,7 +6741,7 @@ porque la pasada definitiva no reconoció la huella; la lectura de signos tomó
 cada línea dudosa como de la paciente y no propuso nada, aunque las reglas
 sacaban peso, talla, pulso y temperatura de esa misma transcripción.
 
-- **AS-607** _(enmienda AS-596; D-351 §1, recomendación, provisional)_ —
+- **AS-607** _(retirado por D-353 §1 y AS-611, 03-11-2026; enmienda AS-596; D-351 §1)_ —
   MIENTRAS `ASSISTANT_FINAL_TURNS_READING` esté encendido, en la preparación,
   SI ningún turno definitivo es del profesional (sin huella, o con una que ese
   día no se reconoció), ENTONCES las voces NO DEBERÁN decir quién: los turnos
@@ -6739,7 +6759,9 @@ Las 10 grabaciones en vivo del 03-11 (`clinica-ai/evaluation/voz/banco/
 referencias/consultorio/`), leídas como lee la API, dejaron cuatro fallos de la
 lectura de la preparación que no eran de la voz.
 
-- **AS-608** _(D-352 §1, recomendación, provisional; amplía AS-607)_ — En la
+- **AS-608** _(D-352 §1, recomendación, provisional; amplía AS-607; enmendado
+  por AS-611: ninguna línea dudosa corta ya la lectura, y una con número se lee
+  como lo que dice)_ — En la
   lectura por reglas, una línea dudosa (`unsure`) que no dice más que una
   palabra de corrección («Perdón,», «no, digo», «disculpe»; «no», «ah» o «eh»
   solo delante de una de ellas: un «No.» suelto contesta, un «Eh,» duda) NO
@@ -6762,6 +6784,41 @@ lectura de la preparación que no eran de la voz.
   antes; en la temperatura, «N grados con M» o «N con M» con M de una cifra al
   final de la frase o de su inciso DEBERÁ ser N,M. «suturación», como oyó whisper «saturación», DEBERÁ nombrar la
   saturación (D-352 §3: no es una palabra propia, no nombra otra cosa).
+
+### 91. La voz no filtra lo que se lee (D-353 §1, 03-11-2026)
+
+La capa C pone «no-se» u otra voz a palabras de quien prepara (la preparación
+del autor del 03-11, una sola persona): leer por la voz borraba lo que se dijo.
+El autor: «no hay que ser tan restrictivo con la IA».
+
+- **AS-611** _(D-353 §1; enmienda AS-596, AS-608 y AS-432; retira AS-607)_ —
+  En la lectura de signos de la preparación y de la consulta, por reglas y por
+  el modelo, NINGUNA frase DEBERÁ borrarse, cortar la lectura, saltarse ni
+  darse a la paciente por la voz de su turno (`professional`, `other-n`,
+  `unsure` o ninguna, ni que el profesional se haya oído o no): todo el texto
+  llega a las reglas y al modelo. Quién dijo una frase lo DEBERÁ decir el
+  modelo por lo que dice (AS-247), y la voz DEBERÁ quedar con cada frase sólo
+  como dato (la pantalla la muestra). Sólo una frase que el profesional marcó
+  a mano como de la paciente (AS-317) DEBERÁ seguir fuera. Lo de otro momento
+  o lugar se aparta por lo que dice (AS-514), no por quién. Un valor que dijo
+  la paciente puede proponerse: es propuesta, y quien prepara lo confirma o
+  lo cambia (AS-257). En la consulta por reglas (arnés, AS-439), se leen todas
+  las frases que AS-430 (b) y (d) no excluyen, con huella o sin ella. En las
+  reglas, lo que una frase dice decide en lugar de su voz: una que sólo
+  contesta, asiente o duda («Ajá.», «No.», «Eh,») NO DEBERÁ dar número ni
+  cortar la lectura —«Temperatura 39.» | «Ajá.» | «No, perdón, 38.» corrige—;
+  en la preparación, una pregunta sin número que no nombra un signo («¿Tiene
+  tos?») DEBERÁ cerrar el signo abierto antes de ella; y en la consulta, una
+  frase que AS-430 aparta y no dice número se salta sin cortar.
+- **AS-612** _(D-353 §1)_ — Los trozos seguidos de turnos definitivos que la
+  voz partió —uno no termina la frase (`.`, `?`, `!`, `…`) y el siguiente
+  empieza menos de `TURN_GAP_MS` después: «el perímetro» | «abdominal está» |
+  «en» | «65.»— DEBERÁN leerse, por reglas y por el modelo, como **una sola
+  línea**, partida luego en frases (AS-250), de modo que el valor cite la
+  frase entera (REQ-187) y su nombre sea dueño de su número (AS-247, AS-609).
+  La línea unida DEBERÁ llevar la voz de sus trozos si todos la tienen igual,
+  y ninguna si no. Un trozo marcado a mano NO DEBERÁ unirse a uno de otra
+  persona o fuente, ni una línea en vivo a nada.
 
 ## Códigos de error nuevos
 

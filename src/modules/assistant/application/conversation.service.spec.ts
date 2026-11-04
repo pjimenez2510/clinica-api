@@ -147,7 +147,7 @@ describe('AS-596 one conversation for every reader', () => {
     expect(vitalsOf(split).values.heartRate).toMatchObject({ value: 90 });
   });
 
-  it('AS-596 a sentence of the patient is not taken as dictated', async () => {
+  it('AS-596 AS-611 a sentence of another voice is read, never as dictated by the physician', async () => {
     const { service } = setup({
       words: [
         word(0, 'la', 0, 'other-1'),
@@ -160,10 +160,10 @@ describe('AS-596 one conversation for every reader', () => {
     });
     const lines = await service.transcript(ENCOUNTER);
     expect(lines.map((l) => l.speaker)).toEqual(['PATIENT']);
-    expect(vitalsOf(lines).values).toEqual({});
+    expect(vitalsOf(lines).values).toMatchObject({ systolicBp: { value: 150, voice: null }, diastolicBp: { value: 90 } }); // prettier-ignore
   });
 
-  it('AS-596 D-339 «no-se» in a turn of the professional is never dictation: the number is not read', async () => {
+  it("AS-596 D-339 AS-611 «no-se» in a turn of the professional is never dictation: the number is read as nobody's", async () => {
     const { service } = setup({
       words: [...said.slice(0, 2), word(2, '90', 1_000, 'unsure')],
       progress: progress({ confirmedUntilMs: 1_400 }),
@@ -173,7 +173,7 @@ describe('AS-596 one conversation for every reader', () => {
       ['frecuencia cardíaca', 'PROFESSIONAL'],
       ['90', null],
     ]);
-    expect(vitalsOf(lines).values.heartRate).toBeUndefined();
+    expect(vitalsOf(lines).values.heartRate).toMatchObject({ value: 90, voice: null }); // prettier-ignore
   });
 
   it('AS-596 a live line across the edge keeps only what the confirmed words do not say: one 90, no conflict', async () => {

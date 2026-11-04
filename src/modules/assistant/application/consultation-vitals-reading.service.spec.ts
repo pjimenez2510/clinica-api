@@ -150,15 +150,15 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     expect(standing.generate).toHaveBeenCalledTimes(1);
   });
 
-  it('AS-432 AS-433 without the assistant reads only the physician’s voice by the rules, sends nothing and trails the reading but no export', async () => {
+  it('AS-432 AS-433 AS-611 without the assistant reads by the rules whatever the voice, sends nothing and trails the reading but no export', async () => {
     const { service, generate, record } = scene({ assistant: false });
 
     const reading = await service.read(ENCOUNTER_ID, REQUESTER);
 
     expect(reading.reader).toBe('rules');
     expect(reading.values).toMatchObject({ systolicBp: { value: 130, voice: 'PHYSICIAN' }, diastolicBp: { value: 85 } }); // prettier-ignore
-    // The nurse's pulse has no voiceprint of the physician: not read by the rules.
-    expect(reading.values.heartRate).toBeUndefined();
+    // D-353 §1: the nurse's pulse, another voice, is read too, as nobody's.
+    expect(reading.values.heartRate).toMatchObject({ voice: null });
     expect(generate).not.toHaveBeenCalled();
     expect(record).toHaveBeenCalledTimes(1);
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ action: 'READ', resourceType: 'assistant_listening', resourceId: ENCOUNTER_ID, userId: DOCTOR })); // prettier-ignore

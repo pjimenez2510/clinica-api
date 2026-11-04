@@ -23,6 +23,7 @@ import {
 } from '../domain/assistant.errors';
 import type { TranscriptLine } from '../domain/note-draft';
 import {
+  readingLinesOf,
   readPreparationByRules,
   sentencesOf,
   type PreparationProposal,
@@ -120,8 +121,9 @@ export class PreparationReadingService {
     );
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
 
-    // AS-250. Read by sentence: a line of the recogniser holds more than one turn.
-    const sentences = sentencesOf(lines);
+    // AS-250. Read by sentence: a line of the recogniser holds more than one
+    // turn. AS-612: and a sentence the voice cut is one.
+    const sentences = sentencesOf(readingLinesOf(lines));
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
     // AS-245, AS-596. Nothing new said AND the lines are the same: the final
     // pass joins and confirms turns without moving the end, and a live line

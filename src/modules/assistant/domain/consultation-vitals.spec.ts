@@ -325,21 +325,26 @@ describe('AS-434 a value disputed by a sentence left out', () => {
 });
 
 describe('AS-432 readConsultationByRules', () => {
-  it('AS-432 reads only the sentences of the physician by the voiceprint, without the closed list', () => {
+  it('AS-432 AS-611 reads every sentence whatever its voice, without the closed list nor what is of another place', () => {
     const proposal = readConsultationByRules(heardSentencesOf(LINES));
     expect(proposal.values.systolicBp).toMatchObject({ value: 130, voice: 'PHYSICIAN' }); // prettier-ignore
     expect(proposal.values.diastolicBp).toMatchObject({ value: 85 });
-    // The patient's 150 (PATIENT), the nurse's pulse (PATIENT) and the
-    // unlabelled temperature are not read; the target is on the list.
-    expect(proposal.values.heartRate).toBeUndefined();
-    expect(proposal.values.temperatureC).toBeUndefined();
+    // D-353 §1: the pulse another voice said and the unlabelled temperature
+    // are read, to confirm; the voice stays with them as a datum.
+    expect(proposal.values.heartRate).toMatchObject({ value: 78, voice: null });
+    expect(proposal.values.temperatureC).toMatchObject({ value: 36.8 });
+    // Control: the patient's 150 is of the house (AS-514) and the target is on
+    // the list (AS-430): neither is a value nor a second one.
     expect(proposal.repeated).toEqual([]);
   });
 
-  it('AS-432 without any voiceprint nothing is proposed', () => {
+  it('AS-432 AS-611 without any voiceprint the rules read too', () => {
     const unlabelled = LINES.map((line) => ({ ...line, speaker: null }));
     const proposal = readConsultationByRules(heardSentencesOf(unlabelled));
-    expect(proposal.values).toEqual({});
+    expect(proposal.values.systolicBp).toMatchObject({ value: 130, voice: null }); // prettier-ignore
+    // Control: one the professional labelled the patient's by hand stays out.
+    const byHand = LINES.map((line, at) => (at === 3 ? { ...line, speakerSource: 'PROFESSIONAL' as const } : line)); // prettier-ignore
+    expect(readConsultationByRules(heardSentencesOf(byHand)).values.heartRate).toBeUndefined(); // prettier-ignore
   });
 });
 
@@ -370,12 +375,12 @@ describe('heardSentencesOf', () => {
     expect(readConsultationByRules(sentences).values).toEqual({});
   });
 
-  it('AS-431 the question after the answer too: «Peso 92 kilos. ¿Está bien, doctor?» takes no label and gives no value', () => {
+  it("AS-431 AS-611 the question after the answer too: «Peso 92 kilos. ¿Está bien, doctor?» takes no label, and its value is read as nobody's", () => {
     const sentences = heardSentencesOf([
       { startMs: 0, endMs: 4_000, text: 'Peso 92 kilos. ¿Está bien eso, doctor?', speaker: 'PROFESSIONAL', speakerSource: 'MODEL' }, // prettier-ignore
     ]);
     expect(sentences.every((each) => each.speaker === null)).toBe(true);
-    expect(readConsultationByRules(sentences).values).toEqual({});
+    expect(readConsultationByRules(sentences).values.weightKg).toMatchObject({ value: 92, voice: null }); // prettier-ignore
   });
 
   it('AS-431 control positivo: a line of statements alone keeps the voiceprint label on each sentence', () => {

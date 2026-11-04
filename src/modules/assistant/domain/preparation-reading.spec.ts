@@ -801,16 +801,16 @@ describe('AS-596 the preparation read from definitive turns', () => {
     ...extra,
   });
 
-  it('AS-596 a turn of whoever opened the listening is the taking; the same said by another voice is not', () => {
+  it('AS-596 AS-611 a turn of whoever opened the listening is the taking, and so is the same said by another voice', () => {
     expect(
       readPreparationByRules(sentencesOf([turn(0, 'Pesa ochenta kilos.', 'PROFESSIONAL')])).values.weightKg, // prettier-ignore
     ).toMatchObject({ value: 80 });
     expect(
       readPreparationByRules(sentencesOf([turn(0, 'Buenos días.', 'PROFESSIONAL'), turn(2_000, 'Pesa ochenta kilos.', 'PATIENT')])).values.weightKg, // prettier-ignore
-    ).toBeUndefined();
+    ).toMatchObject({ value: 80 });
   });
 
-  it('AS-607 D-351 with nobody heard as the professional, another voice says a voice, not who: read as without voices', () => {
+  it('AS-611 with nobody heard as the professional, another voice says a voice, not who: read as without voices', () => {
     // No voiceprint, or one not known that day: every voice is «other-N».
     expect(
       readPreparationByRules(sentencesOf([turn(0, 'Pesa ochenta kilos.', 'PATIENT')])).values.weightKg, // prettier-ignore
@@ -821,7 +821,7 @@ describe('AS-596 the preparation read from definitive turns', () => {
     ).toBeUndefined();
   });
 
-  it('AS-607 D-351 words whose voice was not clear are read as a line without a speaker: proposed, to confirm', () => {
+  it('AS-611 words whose voice was not clear are read as a line without a speaker: proposed, to confirm', () => {
     // The case of 03-11-2026: the voiceprint not known, every line «no-se».
     const said = [turn(0, 'Peso 56 kilos, talla 140, pulso 72.', null, { unsure: true }), turn(3_000, 'Temperatura 36.5.', null, { unsure: true })]; // prettier-ignore
     const { values } = readPreparationByRules(sentencesOf(said));
@@ -829,30 +829,32 @@ describe('AS-596 the preparation read from definitive turns', () => {
     expect(values.heightCm).toMatchObject({ value: 140 });
     expect(values.heartRate).toMatchObject({ value: 72 });
     expect(values.temperatureC).toMatchObject({ value: 36.5 });
-    // Control: the same said by another voice, the professional heard, is the
-    // patient's, never the taking.
+    // D-353 §1: the same said by another voice, the professional heard, is
+    // read too.
     expect(
-      readPreparationByRules(sentencesOf([turn(0, 'Buenos días.', 'PROFESSIONAL'), turn(2_000, 'Peso 56 kilos, talla 140, pulso 72.', 'PATIENT')])).values, // prettier-ignore
-    ).toEqual({});
+      readPreparationByRules(sentencesOf([turn(0, 'Buenos días.', 'PROFESSIONAL'), turn(2_000, 'Peso 56 kilos, talla 140, pulso 72.', 'PATIENT')])).values.weightKg, // prettier-ignore
+    ).toMatchObject({ value: 56 });
     // And as with no voices at all (layer C off).
     expect(
       readPreparationByRules(sentencesOf([turn(0, 'Temperatura 39.', null)])).values.temperatureC, // prettier-ignore
     ).toMatchObject({ value: 39 });
   });
 
-  it("AS-607 D-351 with the professional heard, a line not clear is never the taking: the patient's answer at the edge of a turn", () => {
-    // Revisión clínica G1: the nurse known, the patient answers «setenta kilos»
-    // and layer C leaves those two words «no-se» (where its errors fall).
+  it("AS-611 with the professional heard, a line not clear is read: the patient's answer at the edge of a turn is proposed, to confirm", () => {
+    // Revisión clínica G1 (D-351) left it out; D-353 §1 reads it: a proposal
+    // whoever prepares confirms or changes (AS-257).
     const asked = [turn(0, '¿Cuánto pesa?', 'PROFESSIONAL'), turn(2_000, 'Setenta kilos.', null, { unsure: true }), turn(4_000, 'Talla 160.', 'PROFESSIONAL')]; // prettier-ignore
     const { values } = readPreparationByRules(sentencesOf(asked));
-    expect(values.weightKg).toBeUndefined();
+    expect(values.weightKg).toMatchObject({ value: 70 });
     expect(values.heightCm).toMatchObject({ value: 160 });
-    expect(
-      readPreparationByRules(sentencesOf([turn(0, 'Peso 70.', 'PROFESSIONAL'), turn(2_000, 'Peso como setenta.', null, { unsure: true })])).values.weightKg, // prettier-ignore
-    ).toMatchObject({ value: 70 });
+    // Said again in another sentence, the same value has two phrases: typed
+    // by hand (REQ-187), as with no voices.
+    const echoed = readPreparationByRules(sentencesOf([turn(0, 'Peso 70.', 'PROFESSIONAL'), turn(2_000, 'Peso como setenta.', null, { unsure: true })])); // prettier-ignore
+    expect(echoed.values.weightKg).toBeUndefined();
+    expect(echoed.unclear).toContain('weightKg');
   });
 
-  it('AS-607 with the model and the professional heard, a line not clear is not the taking whatever the model says', () => {
+  it('AS-611 with the model and the professional heard, a line not clear is what the model says it is', () => {
     const lines = [turn(0, '¿Cuánto pesa?', 'PROFESSIONAL'), turn(2_000, 'Setenta kilos.', null, { unsure: true })]; // prettier-ignore
     const read = readPreparationAnswer({
       answer: answer({
@@ -863,10 +865,10 @@ describe('AS-596 the preparation read from definitive turns', () => {
       markers: conversationOf(sentencesOf(lines)).markers,
       restore: (text) => text,
     });
-    expect(read.values.weightKg).toBeUndefined();
+    expect(read.values.weightKg).toMatchObject({ value: 70 });
   });
 
-  it('AS-596 with the model, the voice of the turn says who over what the model says', () => {
+  it('AS-611 with the model, what the model says says who, over the voice of the turn', () => {
     const asked = (speaker: 'PROFESSIONAL' | 'PATIENT') => {
       const lines = [turn(0, 'Buenos días.', 'PROFESSIONAL'), turn(2_000, 'Pesa ochenta kilos.', speaker)]; // prettier-ignore
       return readPreparationAnswer({
@@ -879,8 +881,8 @@ describe('AS-596 the preparation read from definitive turns', () => {
         restore: (text) => text,
       });
     };
-    expect(asked('PATIENT').values.weightKg).toBeUndefined();
-    // Control: the professional's turn, the model agreeing.
+    expect(asked('PATIENT').values.weightKg).toMatchObject({ value: 80 });
+    // And the professional's turn, the model agreeing.
     expect(asked('PROFESSIONAL').values.weightKg).toMatchObject({ value: 80 });
   });
 
