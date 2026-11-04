@@ -4,7 +4,7 @@ import {
   type DictatedVitalField,
   GRAMS_AFTER,
 } from './dictated-vitals';
-import { READER_JOIN_GAP_MS } from './conversation';
+import { READER_JOIN_GAP_MS, TURN_GAP_MS } from './conversation';
 import { lineOf, type TranscriptLine } from './note-draft';
 import { foldText } from './problem-coding';
 import { nowOf, referredBetween, referredStretches } from './referred-reading';
@@ -290,10 +290,9 @@ export function readPreparationAnswer(input: {
   // a line the model gives the patient —an estimate or not: «pesa como
   // setenta» beside the scale is not the taking (revisión clínica M4)— is
   // neither a measure nor dropped: a doubt in its box.
-  // AS-596. A definitive turn says who by its voice; the model only where it
-  // does not.
-  const heard = professionalHeard(lines);
-  const speakers = lines.map((line, at): Speaker => dictated === true ? 'nursing' : (byVoice(line, heard) ?? speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
+  // AS-611 (D-353 §1). Who said it is the model's to say by what is said,
+  // never the voice of its turn; only a label set by hand stands over it.
+  const speakers = lines.map((line, at): Speaker => dictated === true ? 'nursing' : (byHand(line) ?? speakerOf.get(`L${at + 1}`) ?? 'other')); // prettier-ignore
   const patientDictated = lines.map((_, at) => dictated === true && speakerOf.get(`L${at + 1}`) === 'patient'); // prettier-ignore
   // AS-514. Of another moment or place, by its own sentence or the next one
   // of the same person: never a value, nor a second one.
@@ -415,13 +414,18 @@ export function readPreparationAnswer(input: {
  * No speakers: the rules cannot tell who speaks.
  */
 export function readPreparationByRules(
-  lines: readonly TranscriptLine[],
+  heard: readonly TranscriptLine[],
 ): PreparationProposal {
+  // AS-611. «Ajá.», «No.», «Eh,» alone give no number to anybody: skipped,
+  // never a stop, so «Temperatura 39. | Ajá. | No, perdón, 38.» corrects. A
+  // «No.» right before a number takes back (revisión 4): it stays.
+  const lines = heard.filter((line, at) => !onlyFiller(line.text) || (bareWords(line.text) === 'no' && startsWithNumber(heard[at + 1]?.text))); // prettier-ignore
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
-  // AS-596. A definitive turn of the patient, or of a voice not clear while
-  // the professional was heard, is not the taking: a stop no reading crosses.
-  const heard = professionalHeard(lines);
-  const texts = lines.map((line) => (byVoice(line, heard) === 'patient' && !onlyCorrects(line) ? '¶' : line.text)); // prettier-ignore
+  // AS-611 (D-353 §1). Nothing is left out by its voice: only a sentence set
+  // by hand as the patient's is a stop no reading crosses, and, by what it
+  // says, a question that names no sign («¿Tiene tos?», the echo «¿38?»):
+  // it measures nothing, and the sign before it is no longer open.
+  const texts = lines.map((line, at) => (byHand(line) === 'patient' || asksElse(line.text, lines[at - 1]?.text) ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
   // nor repeats a value: only what it says of now counts.
@@ -432,9 +436,11 @@ export function readPreparationByRules(
     DictatedVitalField,
     number,
   ][]) {
+    // AS-611 (revisión clínica I2). A sentence whose number its own name
+    // gives to another sign («Tengo 37 de temperatura.») is never this one's.
     const said = lines.flatMap(
       (line, at) =>
-      saidIn(kept[at]!, field).some((each) => sameAsSaid(field, value, each)) ? [{ line, at }] : [], // prettier-ignore
+      saidIn(kept[at]!, field).some((each) => sameAsSaid(field, value, each) && !ownedElsewhere(field, each, kept[at]!)) ? [{ line, at }] : [], // prettier-ignore
     );
     // AS-609. «Peso 78 kilos. … Frecuencia cardíaca 78.»: the same number in
     // two signs is each one's where its own name owns it.
@@ -475,7 +481,7 @@ export function readPreparationByRules(
     unclear: [...unclear],
     doubtful: [],
     repeated,
-    speakers: lines.map(() => null),
+    speakers: heard.map(() => null),
   };
 }
 
@@ -564,28 +570,14 @@ function lineBefore(
 }
 
 /**
- * AS-596. Who said a sentence of a definitive turn, by its voice: whoever
- * opened the listening measures; another voice is the patient's side. `null`
- * for a live line or a turn without voices: the model, or nobody, says.
- *
- * AS-607 (D-351 §1). Only while the professional was heard: words whose voice
- * was not clear are then never the taking —they are mostly the edge of a
- * turn, where the patient's answer falls (revisión clínica G1)—. With nobody
- * heard as the professional —no voiceprint, or one not known that day, the
- * case of 03-11-2026— «other-N» says a voice, not who: the turns are read as
- * a listening without voices, each value proposed to confirm (AS-257), but
- * for a line whoever prepares set by hand.
+ * AS-611 (D-353 §1, retires AS-607). Who said a sentence of a definitive
+ * turn, only where whoever prepares set it by hand (AS-317): its voice is a
+ * datum, never who. `null` for the rest: the model, or nobody, says.
  */
-function byVoice(
-  line: TranscriptLine,
-  professionalHeard: boolean,
-): Speaker | null {
-  if (!line.definitive) return null;
-  if (line.speaker === 'PROFESSIONAL') return 'nursing';
-  if (line.speaker === 'PATIENT' && line.speakerSource === 'PROFESSIONAL') return 'patient'; // prettier-ignore
-  if (!professionalHeard) return null;
-  if (line.unsure || line.speaker === 'PATIENT') return 'patient';
-  return null;
+function byHand(line: TranscriptLine): Speaker | null {
+  if (!line.definitive || line.speakerSource !== 'PROFESSIONAL') return null;
+  if (line.speaker === 'PATIENT') return 'patient';
+  return line.speaker === 'PROFESSIONAL' ? 'nursing' : null;
 }
 
 /**
@@ -622,25 +614,18 @@ function correctedBefore(
 const OPENS_CORRECTING = /^(?:ah |eh |no )?(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me confundi|rectifico)\b/u; // prettier-ignore
 
 /**
- * AS-608 (D-352 §1). A line whose voice was not clear that says nothing but a
- * correction —«Perdón,» between «Frecuencia cardíaca 88.» and «86.», the case
- * of prep-02— gives no number to anybody: it is read as the word it is, so the
- * correction takes back the value before it, and is no stop. One with a number
- * is still never the taking (AS-607).
+ * AS-608 (D-352 §1). A line that says nothing but a correction —«Perdón,»
+ * between «Frecuencia cardíaca 88.» and «86.», the case of prep-02— gives no
+ * number to anybody: the correction takes back the value before it.
  */
 function onlyCorrects(line: TranscriptLine): boolean {
-  return line.unsure === true && CORRECTION_ONLY.test(bareWords(line.text));
+  return CORRECTION_ONLY.test(bareWords(line.text));
 }
 
 // Revisión M2: a word that takes back, and «ah», «eh» or «no» only before
 // one: a «No.» alone answers a question, an «Eh,» hesitates, a «Mejor.»
 // says how one feels; «o sea» only ever corrects.
 const CORRECTION_ONLY = /^(?:(?:ah|eh|no)\s+)*(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|o sea|me equivoque|me confundi|rectifico)(?:\s+(?:perdon|perdone|disculpe|disculpa|digo|corrijo))*$/u; // prettier-ignore
-
-/** AS-607. Whether a definitive turn of the listening is the professional's. */
-function professionalHeard(lines: readonly TranscriptLine[]): boolean {
-  return lines.some((line) => line.definitive === true && line.speaker === 'PROFESSIONAL'); // prettier-ignore
-}
 
 /** Revisión G1. `ownedBy`, for a sign whose topic owns that sign alone. */
 function singleOwner(
@@ -768,6 +753,58 @@ export function measuredText(
     ) // prettier-ignore
     .map((each) => each.text)
     .join(' ');
+}
+
+/**
+ * AS-611 (D-353 §1). A line that says nothing but an answer, an assent or a
+ * hesitation: what it says gives no number, whoever said it.
+ */
+export function onlyFiller(text: string): boolean {
+  return FILLER_ONLY.test(bareWords(text));
+}
+
+const FILLER_ONLY = /^(?:(?:si|no|aja|aha|ajam|aham|mm+|mhm|eh+|ah+|ok|okay|bueno|ya|claro|vale|listo|gracias|ajap)(?:\s+|$))+$/u; // prettier-ignore
+
+function startsWithNumber(text: string | undefined): boolean {
+  const first = text === undefined ? '' : (bareWords(text).split(' ')[0] ?? '');
+  return spokenNumberRuns(first).length > 0;
+}
+
+/**
+ * AS-611. A question that measures nothing, after a sentence that said its
+ * number: one that neither names a sign nor asks how much («Frecuencia
+ * cardíaca 88. ¿Tiene tos?»), or one that only says back a number just said
+ * («Temperatura 38.5.» | «¿38?», prep-03). «Le tomo la presión. ¿Está
+ * cómoda?», «¿Cuánto le salió?», «¿Ya pitó?» and «Saturación ¿98?» leave the
+ * sign open.
+ */
+function asksElse(text: string, before: string | undefined): boolean {
+  if (!/[¿?]/u.test(text)) return false;
+  const words = bareWords(text);
+  const numbers = spokenNumberRuns(text)
+    .flat()
+    .map((each) => each.value);
+  const said = before === undefined ? [] : spokenNumberRuns(before).flat().map((each) => each.value); // prettier-ignore
+  if (numbers.length > 0) return numbers.every((number) => said.some((each) => each === number || Math.trunc(each) === number)); // prettier-ignore
+  return said.length > 0 && !NAMES_A_SIGN.test(words) && !ASKS_HOW_MUCH.test(words); // prettier-ignore
+}
+
+/** A sentence that names a sign, its instrument or its unit (folded). */
+const NAMES_A_SIGN = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|saturacion|suturacion|oxigeno|peso|pesa|talla|mide|estatura|perimetro|cintura|hemoglobina|respiracion|respira|termometro|tensiometro|oximetro|balanza|grados|kilos)\b/u; // prettier-ignore
+
+const ASKS_HOW_MUCH = /\b(?:cuant[oa]s?|sale|salio|marca|marco|pito|dio|da)\b/u;
+
+/**
+ * AS-611 (revisión clínica I2). Whether the sentence's own words give this
+ * number to other signs only.
+ */
+function ownedElsewhere(
+  field: DictatedVitalField,
+  said: number,
+  text: string,
+): boolean {
+  const owners = ownersOf(text, said);
+  return owners.length > 0 && !owners.some((owner) => owner.fields.some((each) => FIELD_OF[each] === field)); // prettier-ignore
 }
 
 /** Folded, without punctuation, single-spaced. */
@@ -965,6 +1002,52 @@ function positionOf(
   if (!POSITION_WORDS[said.position].test(plain(quote))) return null;
   return { value: said.position, startMs: line.startMs, quote };
 }
+
+/**
+ * AS-612 (D-353 §1). The pieces of definitive turns the voice cut in one
+ * sentence —«el perímetro» | «abdominal está» | «en» | «65.»— as one line:
+ * one piece does not end its sentence and the next starts less than
+ * `TURN_GAP_MS` after it, as two words of one turn. The line keeps the voice
+ * its pieces share, or none. A piece set by hand joins only one of the same
+ * person and source; a live line, nothing.
+ */
+export function readingLinesOf<Line extends TranscriptLine>(
+  lines: readonly Line[],
+): Line[] {
+  const joined: Line[] = [];
+  for (const line of lines) {
+    const last = joined.at(-1);
+    if (!last || !joins(last, line)) {
+      joined.push({ ...line });
+      continue;
+    }
+    const same = last.speaker === line.speaker && last.speakerSource === line.speakerSource; // prettier-ignore
+    last.text = `${last.text} ${line.text}`;
+    last.endMs = Math.max(last.endMs, line.endMs);
+    // Revisión 3: what comes after is of the last piece's turn.
+    last.turnStartMs = line.turnStartMs ?? last.turnStartMs;
+    if (!same) {
+      last.speaker = null;
+      last.speakerSource = null;
+    }
+    if (!line.unsure) delete last.unsure;
+  }
+  return joined;
+}
+
+function joins(last: TranscriptLine, line: TranscriptLine): boolean {
+  const setByHand = (each: TranscriptLine) =>
+    each.speakerSource === 'PROFESSIONAL';
+  return (
+    last.definitive === true &&
+    line.definitive === true &&
+    !SENTENCE_END.test(last.text) &&
+    line.startMs - last.endMs < TURN_GAP_MS &&
+    (!(setByHand(last) || setByHand(line)) || (last.speaker === line.speaker && last.speakerSource === line.speakerSource)) // prettier-ignore
+  );
+}
+
+const SENTENCE_END = /[.?!…]["»”)]*\s*$/u;
 
 /**
  * AS-250. The recogniser cuts by silences, not by turns: one line of the

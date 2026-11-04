@@ -8,6 +8,7 @@ import {
 } from './conversation';
 import type { WordVoice } from './final-pass';
 import {
+  readingLinesOf,
   readPreparationByRules,
   saidIn,
   sentencesOf,
@@ -18,7 +19,7 @@ import {
  * E53. The preparations of the ten recordings of 03-11-2026 (invented
  * patients), read the way the service reads them: the words of the final pass
  * with their voice, into turns (AS-592), as the readers join them (AS-596),
- * into lines and sentences. Each piece is said in a row, 300 ms a word, with a
+ * into lines (AS-612) and sentences. Each piece is said in a row, 300 ms a word, with a
  * pause of `gapMs` before it.
  */
 function read(
@@ -41,7 +42,7 @@ function read(
     }
   }
   const lines = readerTurnsOf(turnsOf(words)).flatMap(linesOfTurn);
-  return readPreparationByRules(sentencesOf(lines));
+  return readPreparationByRules(sentencesOf(readingLinesOf(lines)));
 }
 
 const valuesOf = (proposal: PreparationProposal) =>
@@ -76,15 +77,16 @@ describe('the preparations of the recordings (E53)', () => {
     expect(twice.values.heartRate).toBeUndefined();
   });
 
-  it('AS-608 a line not clear that says a number is still never the taking, correction or not', () => {
-    // The patient's «Perdón, 70» at the edge of the nurse's turn (AS-607):
-    // the nurse's 74 stands.
+  it('AS-608 AS-611 a line not clear that corrects with a number is read as what it says: «Perdón, 70» corrects', () => {
+    // D-353 §1: whoever said «Perdón, 70», it takes back the 74; the 70 is a
+    // proposal to confirm (AS-257).
     const proposal = read([
       ['professional', 'Peso 74 kilos.'],
       ['unsure', 'Perdón, 70.'],
       ['professional', 'Talla 175 centímetros.'],
     ]);
-    expect(proposal.values.weightKg).toMatchObject({ value: 74 });
+    expect(proposal.values.weightKg).toMatchObject({ value: 70 });
+    expect(proposal.repeated).toEqual([]);
     expect(proposal.values.heightCm).toMatchObject({ value: 175 });
   });
 
@@ -116,8 +118,9 @@ describe('the preparations of the recordings (E53)', () => {
     ).toEqual({ heartRate: 108, oxygenSaturation: 96 });
   });
 
-  it('AS-608 a «No.» or an «Eh,» alone is no correction: the stop stays, and the value before it with it', () => {
-    // Revisión M2: «No.» answers «¿Tiene tos?»; «Eh,» hesitates.
+  it('AS-608 AS-611 a «No.» or an «Eh,» alone is no correction, whoever says it', () => {
+    // Revisión M2: «No.» answers «¿Tiene tos?»; «Eh,» hesitates. D-353 §1:
+    // they are read by what they say, never left out by their voice.
     const answered = read([
       ['professional', 'Frecuencia cardíaca 88. ¿Tiene tos?'],
       ['unsure', 'No.'],
@@ -129,18 +132,20 @@ describe('the preparations of the recordings (E53)', () => {
       ['unsure', 'Eh,'],
       ['professional', '86.'],
     ]);
-    expect(hesitated.values.heartRate).toMatchObject({ value: 88 });
+    // Nothing took the 88 back: neither is proposed alone, nor the 88 lost.
+    expect(hesitated.values.heartRate).toBeUndefined();
+    expect(hesitated.unclear).toContain('heartRate');
   });
 
-  it("AS-607 the patient's short answer after a question whisper did not close stays out: «Cuánto pesa | setenta kilos.»", () => {
-    // Revisión clínica G1: what layer C leaves in doubt (CAI-050 never gives
-    // it to the professional) is never the taking.
+  it('AS-611 the short answer after a question whisper did not close is read, to confirm: «Cuánto pesa | setenta kilos.»', () => {
+    // Revisión clínica G1 (D-351) left it out; D-353 §1: a proposal whoever
+    // prepares confirms or changes (AS-257).
     const proposal = read([
       ['professional', 'Ahora el peso. Cuánto pesa'],
       ['unsure', 'setenta kilos.'],
       ['professional', 'Talla 160.'],
     ]);
-    expect(proposal.values.weightKg).toBeUndefined();
+    expect(proposal.values.weightKg).toMatchObject({ value: 70 });
     expect(proposal.values.heightCm).toMatchObject({ value: 160 });
   });
 

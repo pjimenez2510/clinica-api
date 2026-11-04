@@ -2,6 +2,7 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { unshiftDates } from '../domain/date-restore';
 import { conversationOf, type TranscriptLine } from '../domain/note-draft';
 import {
+  readingLinesOf,
   readPreparationAnswer,
   sentencesOf,
   type PreparationProposal,
@@ -59,7 +60,8 @@ export async function readPreparation(
   lines: TranscriptLine[];
   runId: string | null;
 }> {
-  const lines = sentencesOf(input.lines);
+  // AS-612. The sentence the voice cut, whole, as the service shows it.
+  const lines = sentencesOf(readingLinesOf(input.lines));
   const { text, markers } = conversationOf(lines);
   const cleared = await deps.pseudonymizer.pseudonymize(
     { text, subject: input.subject, names: input.names, staff: input.staff },
