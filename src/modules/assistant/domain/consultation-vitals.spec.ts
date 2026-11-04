@@ -1123,3 +1123,17 @@ describe('AS-514 séptima ronda, en la consulta', () => {
     expect(proposal.values).not.toHaveProperty('temperatureC');
   });
 });
+
+describe('AS-611 sin asistente, lo que dice cada frase y no su voz', () => {
+  const said = (texts: readonly [string, 'PROFESSIONAL' | 'PATIENT'][]): HeardLine[] => texts.map(([text, speaker], at) => ({ startMs: at * 10_000, endMs: at * 10_000 + 9_000, text, turn: at, speaker, speakerSource: 'MODEL' as const })); // prettier-ignore
+
+  it('AS-611 a question after a value said closes its sign: «Frecuencia respiratoria 18.» | «¿Cuántos días con fiebre?» | «Tres.»', () => {
+    expect(readConsultationByRules(said([['Frecuencia respiratoria 18.', 'PROFESSIONAL'], ['¿Cuántos días con fiebre?', 'PROFESSIONAL'], ['Tres.', 'PATIENT']])).values).toMatchObject({ respiratoryRate: { value: 18 } }); // prettier-ignore
+  });
+
+  it('AS-611 «No.» right before a number still takes back: both, to choose', () => {
+    const proposal = readConsultationByRules(said([['Peso 65.', 'PROFESSIONAL'], ['No.', 'PATIENT'], ['Sesenta y ocho.', 'PROFESSIONAL']])); // prettier-ignore
+    expect(proposal.values.weightKg).toBeUndefined();
+    expect(proposal.repeated.map((each) => each.field)).toEqual(['weightKg']);
+  });
+});

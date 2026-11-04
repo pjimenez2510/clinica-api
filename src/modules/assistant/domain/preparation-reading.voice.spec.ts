@@ -202,8 +202,11 @@ describe('E54 after the review: read by what it says', () => {
     for (const said of ['Antes pesaba 80.', 'Temperatura, 37 grados tuve.']) {
       expect(rules(at([['¿Y usted?', 'PROFESSIONAL'], [said, 'PATIENT']])).values).toEqual({}); // prettier-ignore
     }
-    // Control: said of now.
+    expect(rules(at([['¿Y la temperatura?', 'PROFESSIONAL'], ['Tuve 39.', 'PATIENT']])).values).toEqual({}); // prettier-ignore
+    // Control: said of now, and a past that is not of a reading.
     expect(rules(at([['Peso 70.', 'PROFESSIONAL']])).values.weightKg).toMatchObject({ value: 70 }); // prettier-ignore
+    expect(valuesOf(rules(at([['Presión.', 'PROFESSIONAL'], ['Tuve que repetirla: 120 sobre 80.', 'PROFESSIONAL']])).values)).toEqual({ systolicBp: 120, diastolicBp: 80 }); // prettier-ignore
+    expect(rules(at([['Saturación, el oxímetro marcaba 98.', 'PROFESSIONAL']])).values.oxygenSaturation).toMatchObject({ value: 98 }); // prettier-ignore
   });
 
   it('AS-612 the joined line takes the turn of its last piece, and the lines given are not changed', () => {

@@ -6,7 +6,6 @@ import {
 import type { Speaker as VoiceLabel, SpeakerSource } from './listening';
 import { lineOf, type TranscriptLine } from './note-draft';
 import {
-  onlyFiller,
   readingLinesOf,
   readPreparationAnswer,
   readPreparationByRules,
@@ -651,13 +650,18 @@ export function readConsultationByRules(
   // around it are never read together (segunda ronda, G-D). The ones labelled
   // the patient's by hand are only skipped: «Temperatura. | Ajá. | Treinta y
   // siete.» is read, and so is a taking back across them (tercera ronda).
-  // AS-611: as is one left out that says no number («¿Está bien?»): what it
-  // says gives nothing, whoever asked it.
+  // AS-611: as is one left out that says no number («¿Está bien?») before a
+  // correction or while the sign is still open: what it says gives nothing,
+  // whoever asked it. After a value said, it closes the sign: «Frecuencia
+  // respiratoria 18.» | «¿Cuántos días con fiebre?» | «Tres.» is no second
+  // breathing. «Ajá.», «No.» are the preparation's reading's to skip.
   const read = lines.flatMap((line, at) => {
-    if (labelledPatient(line) || onlyFiller(line.text)) return [];
+    if (labelledPatient(line)) return [];
     const left = trapped(lines, at) || takenBackNext(lines, at) || referred[at]; // prettier-ignore
     if (!left) return [line];
-    return spokenNumberRuns(line.text).length === 0 ? [] : [{ ...line, text: '¶' }]; // prettier-ignore
+    if (spokenNumberRuns(line.text).length > 0) return [{ ...line, text: '¶' }];
+    const closes = spokenNumberRuns(lines[at - 1]?.text ?? '').length > 0 && !CORRECTING.test(plainWords(lines[at + 1]?.text ?? '')); // prettier-ignore
+    return closes ? [{ ...line, text: '¶' }] : [];
   });
   const proposal = readPreparationByRules(read);
   return voiced(

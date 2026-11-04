@@ -6817,8 +6817,11 @@ El autor: «no hay que ser tan restrictivo con la IA».
   cierra nada; una frase cuyo propio nombre da su número a otro signo («Tengo
   37 de temperatura.») NO DEBERÁ dárselo al signo abierto; un «No.» suelto
   justo antes de un número sigue retirando; y la lista de AS-514 crece con
-  la lectura dicha en pasado («pesaba», «tuve», «marcaba», «salía»…; «tenía»
-  sigue siendo de ahora, el control de AS-514, pendiente de decidir); y en la consulta, una
+  la lectura dicha en pasado junto a su número («pesaba», «tuve 39», «37
+  grados tuve»; no «tuve que repetirla» ni «el oxímetro marcaba 98»; «tenía»
+  sigue siendo de ahora, el control de AS-514, pendiente en D-354); en la
+  consulta, una pregunta apartada tras un valor dicho cierra su signo, salvo
+  que lo siguiente corrija; y en la consulta, una
   frase que AS-430 aparta y no dice número se salta sin cortar.
 - **AS-612** _(D-353 §1)_ — Los trozos seguidos de turnos definitivos que la
   voz partió —uno no termina la frase (`.`, `?`, `!`, `…`) y el siguiente
