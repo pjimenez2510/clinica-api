@@ -714,6 +714,11 @@ function topicsIn(tokens: Token[], endAtUnknownWord: boolean): TopicSpan[] {
       continue;
     }
     const match = topicAt(tokens, at);
+    if (match === null && open === null && inDegrees(tokens, at)) {
+      ended = null;
+      open = { topic: 'temperatureC', body: [] };
+      spans.push(open);
+    }
     if (match === null) {
       const token = tokens[at]!;
       if (open === null && ended !== null) {
@@ -746,6 +751,23 @@ function topicsIn(tokens: Token[], endAtUnknownWord: boolean): TopicSpan[] {
 
   return spans;
 }
+
+/**
+ * AS-610. «Termómetro. 36 grados con 8.» (prep-02): with no sign open, a
+ * number of a body's degrees said in degrees is a temperature, never a number after the reading
+ * before («Respira 20 por minuto.») that puts it in doubt. The instrument
+ * itself names nothing («Le pongo el termómetro, 38 de pulso»).
+ */
+function inDegrees(tokens: Token[], at: number): boolean {
+  const token = tokens[at];
+  const unit = wordAt(tokens, at + 1);
+  if (token?.kind !== 'number' || (unit !== 'grados' && unit !== 'centigrados')) return false; // prettier-ignore
+  // Revisión G1: «Rodilla flexionada 45 grados», «la cabecera a 30 grados» are angles.
+  return token.value >= BODY_DEGREES.min && token.value <= BODY_DEGREES.max;
+}
+
+/** AS-610. The degrees a body has: what is said outside them is an angle, never a temperature. */
+const BODY_DEGREES = { min: 34, max: 43 };
 
 /**
  * AS-253. «130 con 85, o mejor dicho, 130 con 80»: words before a correction still belong to the
@@ -840,7 +862,10 @@ function topicAt(
       const after = tokens[at + 2];
       return said?.kind === 'number' && !(after?.kind === 'word' && after.text === 'de') ? { topic: 'respiratoryRate', length: 1 } : null; // prettier-ignore
     }
+    // AS-610 (D-352 §3). «suturación», how whisper heard «saturación» in
+    // prep-03: not a word of its own, so it names nothing else.
     case 'saturacion':
+    case 'suturacion':
     case 'saturando':
     case 'satura':
     case 'sat':

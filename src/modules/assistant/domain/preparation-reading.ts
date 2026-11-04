@@ -215,6 +215,14 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
       });
     }
   }
+  // AS-610. «36 grados con 8», «36 con 8»: a temperature's tenth after its
+  // whole, as the dictation reads it (prep-02): a single digit that ends the
+  // phrase or its clause, never «38 grados con 2 días». Only the reading it
+  // makes: the phrase's other numbers are already said (revisión m8).
+  if (field === 'temperatureC' && TENTH_AFTER.test(phrase)) {
+    const joined = spokenNumberRuns(phrase.replace(new RegExp(TENTH_AFTER, 'giu'), '$1 coma ')); // prettier-ignore
+    said.push(...joined.flat().map((number) => number.value).filter((value) => !Number.isInteger(value))); // prettier-ignore
+  }
   // «Siete kilos con doscientos», «70 kilos con 500 gramos»: the grams after
   // the kilos are its decimals (D-286 §9). Never «70 kilos y medio».
   if (field === 'weightKg' && GRAMS_AFTER.test(phrase)) {
@@ -226,6 +234,8 @@ export function saidIn(phrase: string, field?: DictatedVitalField): number[] {
   }
   return said;
 }
+
+const TENTH_AFTER = /(\d|[a-zñáéíóú])\s+(?:grados?\s+)?con\s+(?=(?:\d|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\s*(?:[,.;:!?]|$))/iu; // prettier-ignore
 
 /** «Siete kilos con doscientos» given as 7: the grams were said, and dropped (D-286 §9). */
 function gramsLeftOut(
@@ -411,7 +421,7 @@ export function readPreparationByRules(
   // AS-596. A definitive turn of the patient, or of a voice not clear while
   // the professional was heard, is not the taking: a stop no reading crosses.
   const heard = professionalHeard(lines);
-  const texts = lines.map((line) => (byVoice(line, heard) === 'patient' ? '¶' : line.text)); // prettier-ignore
+  const texts = lines.map((line) => (byVoice(line, heard) === 'patient' && !onlyCorrects(line) ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
   // nor repeats a value: only what it says of now counts.
@@ -422,9 +432,14 @@ export function readPreparationByRules(
     DictatedVitalField,
     number,
   ][]) {
-    const saying = lines.filter((_, at) =>
-      saidIn(kept[at]!, field).some((said) => sameAsSaid(field, value, said)),
+    const said = lines.flatMap(
+      (line, at) =>
+      saidIn(kept[at]!, field).some((each) => sameAsSaid(field, value, each)) ? [{ line, at }] : [], // prettier-ignore
     );
+    // AS-609. «Peso 78 kilos. … Frecuencia cardíaca 78.»: the same number in
+    // two signs is each one's where its own name owns it.
+    const owned = said.filter(({ line, at }) => saidIn(kept[at]!, field).some((each) => sameAsSaid(field, value, each) && ownedBy(field, each, kept[at]!, { ...line, text: kept[at]! }, lineBefore(lines, at)))); // prettier-ignore
+    const saying = (said.length > 1 && owned.length === 1 ? owned : said).map(({ line }) => line); // prettier-ignore
     // REQ-187 (revisión M3): every value cites its phrase; one no single
     // sentence holds is typed by hand.
     if (saying.length !== 1) {
@@ -438,7 +453,7 @@ export function readPreparationByRules(
     lines,
     lines.map(() => 'other'),
     [],
-    undefined,
+    correctedBefore(values, lines, texts, kept),
     kept,
   );
   // AS-365 (revisión). What the whole reading left unclear may be a reading
@@ -572,6 +587,55 @@ function byVoice(
   if (line.unsure || line.speaker === 'PATIENT') return 'patient';
   return null;
 }
+
+/**
+ * AS-608 (D-352 §1). «Frecuencia cardíaca 88.» «Perdón, 86.»: a value whose
+ * sentence opens correcting —or comes right after a line that says nothing
+ * but a correction— takes back the same sign said in the sentence just
+ * before it, so that sentence never offers it as a second value (AS-365), as
+ * the model's reading does (AS-440). Only between two sentences read as the
+ * taking; never across a stop.
+ */
+function correctedBefore(
+  values: PreparationProposal['values'],
+  lines: readonly TranscriptLine[],
+  texts: readonly string[],
+  /** AS-514. By line, what it says of now. */
+  kept: readonly string[],
+): Map<DictatedVitalField, Set<number>> {
+  const takenBack = new Map<DictatedVitalField, Set<number>>();
+  for (const [field, believed] of Object.entries(values) as [
+    DictatedVitalField,
+    Provenanced<number>,
+  ][]) {
+    const at = lines.findIndex((line) => line.startMs === believed.startMs && line.text === believed.quote); // prettier-ignore
+    const opens = at > 0 && OPENS_CORRECTING.test(bareWords(texts[at]!));
+    const from = opens ? at - 1 : at > 1 && onlyCorrects(lines[at - 1]!) && texts[at - 1] !== '¶' ? at - 2 : -1; // prettier-ignore
+    if (from < 0 || texts[from] === '¶') continue;
+    const before = readDictatedVitals(kept[from]!, { endAtUnknownWord: true }).signs[field]; // prettier-ignore
+    if (before === undefined || before === believed.value) continue;
+    takenBack.set(field, (takenBack.get(field) ?? new Set()).add(lines[from]!.startMs)); // prettier-ignore
+  }
+  return takenBack;
+}
+
+const OPENS_CORRECTING = /^(?:ah |eh |no )?(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|me equivoque|me confundi|rectifico)\b/u; // prettier-ignore
+
+/**
+ * AS-608 (D-352 §1). A line whose voice was not clear that says nothing but a
+ * correction —«Perdón,» between «Frecuencia cardíaca 88.» and «86.», the case
+ * of prep-02— gives no number to anybody: it is read as the word it is, so the
+ * correction takes back the value before it, and is no stop. One with a number
+ * is still never the taking (AS-607).
+ */
+function onlyCorrects(line: TranscriptLine): boolean {
+  return line.unsure === true && CORRECTION_ONLY.test(bareWords(line.text));
+}
+
+// Revisión M2: a word that takes back, and «ah», «eh» or «no» only before
+// one: a «No.» alone answers a question, an «Eh,» hesitates, a «Mejor.»
+// says how one feels; «o sea» only ever corrects.
+const CORRECTION_ONLY = /^(?:(?:ah|eh|no)\s+)*(?:perdon|perdone|disculpe|disculpa|digo|corrijo|mejor dicho|o sea|me equivoque|me confundi|rectifico)(?:\s+(?:perdon|perdone|disculpe|disculpa|digo|corrijo))*$/u; // prettier-ignore
 
 /** AS-607. Whether a definitive turn of the listening is the professional's. */
 function professionalHeard(lines: readonly TranscriptLine[]): boolean {
