@@ -3776,12 +3776,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   disco, en la base, en la bitácora ni en un log; sin `consent=true`
   DEBERÁ responder 422 `ASSISTANT_VOICEPRINT_CONSENT_REQUIRED` sin mandar
   nada a `clinica-ai`.
-- **AS-311** — SI `clinica-ai` oyó menos de diez frases con voz, ENTONCES el
-  sistema DEBERÁ responder 422 `ASSISTANT_VOICE_NOT_HEARD` con «No se oyó voz
-  suficiente. Lee el texto completo, a la distancia de una consulta.» sin
-  guardar nada; y SI el servicio de voz o su modelo no están, ENTONCES 503
-  `ASSISTANT_VOICE_UNAVAILABLE` con el motivo, sin guardar nada. La huella
-  que ya existía DEBERÁ quedar como estaba.
+- **AS-311** — SI `clinica-ai` oyó menos de seis frases con voz (CAI-016),
+  ENTONCES el sistema DEBERÁ responder 422 `ASSISTANT_VOICE_NOT_HEARD` con
+  «No se oyó voz suficiente. Lee el texto completo, a la distancia de una
+  consulta.» sin guardar nada; y SI el servicio de voz o su modelo no están,
+  ENTONCES 503 `ASSISTANT_VOICE_UNAVAILABLE` con el motivo, sin guardar nada.
+  La huella que ya existía DEBERÁ quedar como estaba.
 - **AS-312** — Registrar de nuevo DEBERÁ **reemplazar** la huella (el
   interruptor conserva su posición); y CUANDO su dueño la borre
   (`DELETE /v1/me/voiceprint`), la fila DEBERÁ desaparecer de la base —sin
@@ -3831,15 +3831,16 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   etiqueta. La huella guardada NO DEBERÁ salir en ninguna respuesta de la API.
 - **AS-320** _(solo interfaz; enmendado por `fix/mi-voz-lectura-larga`, autor
   03-11-2026, D-353 §6)_ — En «Mi cuenta», a quien tenga
-  `assistant:voiceprint`, «Mi voz» DEBERÁ mostrar entero, sin desplazar en el
-  teléfono, un texto inventado para leer —frases de consulta y de toma de
-  signos con números, en oraciones cortas— que leído a ritmo normal dé al
-  menos 25 s de voz y de sobra las frases que pide el registro (CAI-016), la casilla de consentimiento y **«Grabar»** / **«Detener y
-  guardar»**; registrada, «Voz registrada el dd/mm», **«Volver a grabar»**,
-  **«Borrar mi voz»** (con confirmación) y el interruptor; los mensajes de
-  AS-311 tal cual; y SI el servicio no puede distinguir voces, ENTONCES el
-  motivo. Con la web de los recorridos (AS-061), graba el audio de prueba en
-  lugar del micrófono.
+  `assistant:voiceprint`, «Mi voz» DEBERÁ mostrar un texto inventado para
+  leer, entero a la vista sin desplazarse dentro de él, de 90 a 110 palabras
+  en 20 a 25 oraciones de no más de 10 palabras —preguntas de consulta y
+  signos dichos en números, sin cifras escritas—, que leído a ritmo normal da
+  unos 25–30 s de voz y más de tres veces las frases de CAI-016; la
+  casilla de consentimiento y **«Grabar»** / **«Detener y guardar»**;
+  registrada, «Voz registrada el dd/mm», **«Volver a grabar»**, **«Borrar mi
+  voz»** (con confirmación) y el interruptor; los mensajes de AS-311 tal cual;
+  y SI el servicio no puede distinguir voces, ENTONCES el motivo. Con la web
+  de los recorridos (AS-061), graba el audio de prueba en lugar del micrófono.
 - **AS-321** _(solo interfaz; enmendado por `fix/escucha-etiquetas-nombre`,
   autor 26-10-2026)_ — En la escucha de la consulta y de la preparación —la
   línea de lo último oído y la hoja «Ver todo»—, cada línea con etiqueta
