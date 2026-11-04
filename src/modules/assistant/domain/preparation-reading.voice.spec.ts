@@ -88,6 +88,16 @@ describe('E54 the voice does not filter what is read (D-353 §1)', () => {
     expect(cut[piece - 1]?.text).toBe('caso el peso');
   });
 
+  it('AS-611 a question that names no sign measures nothing: prep-03 keeps «Temperatura 38.5.» after the echo «¿38?»', () => {
+    const said = [turn(38_210, 'no hable un momento. Temperatura 38.5.', 'PROFESSIONAL', { endMs: 48_470 }), turn(48_470, '¿38?', null, { unsure: true, endMs: 49_780 }), turn(52_780, 'tienes fiebre, ahora la presión. Presión 110 sobre 70.', 'PROFESSIONAL')]; // prettier-ignore
+    const { values, unclear } = readPreparationByRules(sentencesOf(readingLinesOf(said))); // prettier-ignore
+    expect(valuesOf(values)).toEqual({ temperatureC: 38.5, systolicBp: 110, diastolicBp: 70 }); // prettier-ignore
+    expect(unclear).toEqual([]);
+    // Control: a question that names the sign is still read with it.
+    const asked = [turn(0, '¿Cuánto pesa?', 'PROFESSIONAL'), turn(2_000, 'Setenta kilos.', 'PATIENT')]; // prettier-ignore
+    expect(readPreparationByRules(sentencesOf(readingLinesOf(asked))).values.weightKg).toMatchObject({ value: 70 }); // prettier-ignore
+  });
+
   it('AS-612 the pieces the voice cut are one line, with the voice they share or none', () => {
     const lines = readingLinesOf([
       turn(0, 'Peso', 'PROFESSIONAL'),

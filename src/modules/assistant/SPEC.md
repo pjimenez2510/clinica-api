@@ -6807,8 +6807,9 @@ El autor: «no hay que ser tan restrictivo con la IA».
   reglas, lo que una frase dice decide en lugar de su voz: una que sólo
   contesta, asiente o duda («Ajá.», «No.», «Eh,») NO DEBERÁ dar número ni
   cortar la lectura —«Temperatura 39.» | «Ajá.» | «No, perdón, 38.» corrige—;
-  en la preparación, una pregunta sin número que no nombra un signo («¿Tiene
-  tos?») DEBERÁ cerrar el signo abierto antes de ella; y en la consulta, una
+  en la preparación, una pregunta que no nombra un signo («¿Tiene tos?», el
+  eco «¿38?» tras «Temperatura 38.5.», prep-03) NO DEBERÁ dar número y DEBERÁ
+  cerrar el signo abierto antes de ella; y en la consulta, una
   frase que AS-430 aparta y no dice número se salta sin cortar.
 - **AS-612** _(D-353 §1)_ — Los trozos seguidos de turnos definitivos que la
   voz partió —uno no termina la frase (`.`, `?`, `!`, `…`) y el siguiente

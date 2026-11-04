@@ -422,8 +422,8 @@ export function readPreparationByRules(
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
   // AS-611 (D-353 §1). Nothing is left out by its voice: only a sentence set
   // by hand as the patient's is a stop no reading crosses, and, by what it
-  // says, a question of something else («¿Tiene tos?»): the sign before it is
-  // no longer open.
+  // says, a question that names no sign («¿Tiene tos?», the echo «¿38?»):
+  // it measures nothing, and the sign before it is no longer open.
   const texts = lines.map((line) => (byHand(line) === 'patient' || asksElse(line.text) ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
@@ -761,9 +761,9 @@ export function onlyFiller(text: string): boolean {
   return FILLER_ONLY.test(bareWords(text));
 }
 
-/** AS-611. A question with no number that names no sign. */
+/** AS-611. A question that names no sign: it asks, it measures nothing. */
 function asksElse(text: string): boolean {
-  return /[¿?]/u.test(text) && spokenNumberRuns(text).length === 0 && !NAMES_A_SIGN.test(bareWords(text)); // prettier-ignore
+  return /[¿?]/u.test(text) && !NAMES_A_SIGN.test(bareWords(text));
 }
 
 /** A sentence that names a sign of its own, not only its number (folded). */
