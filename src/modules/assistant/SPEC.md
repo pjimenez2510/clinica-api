@@ -4311,7 +4311,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > del turno definitivo: `professional` es `PROFESSIONAL` por la huella; las
   > palabras «no-se» y sin voz nunca son del profesional, y un turno no se
   > parte por llevar una pregunta.
-- **AS-432** — SI el asistente está encendido para esto y no puede leer
+- **AS-432** _(enmendado por AS-611: sin asistente, las reglas leen toda
+  frase que AS-430 (b) y (d) no excluyen, con huella o sin ella)_ — SI el
+  asistente está encendido para esto y no puede leer
   (plazo, seudonimizador, proveedor), ENTONCES NO DEBERÁ proponerse nada:
   las reglas no lo sustituyen, porque leen peor lo que no es de ahora
   (revisión del 18-10-2026). SI está apagado para esto
@@ -6807,9 +6809,16 @@ El autor: «no hay que ser tan restrictivo con la IA».
   reglas, lo que una frase dice decide en lugar de su voz: una que sólo
   contesta, asiente o duda («Ajá.», «No.», «Eh,») NO DEBERÁ dar número ni
   cortar la lectura —«Temperatura 39.» | «Ajá.» | «No, perdón, 38.» corrige—;
-  en la preparación, una pregunta que no nombra un signo («¿Tiene tos?», el
-  eco «¿38?» tras «Temperatura 38.5.», prep-03) NO DEBERÁ dar número y DEBERÁ
-  cerrar el signo abierto antes de ella; y en la consulta, una
+  en la preparación, tras una frase que ya dijo su número, una pregunta que no
+  nombra un signo ni pide cuánto («Frecuencia cardíaca 88. ¿Tiene tos?») o
+  que sólo repite ese número (el eco «¿38?» tras «Temperatura 38.5.»,
+  prep-03) NO DEBERÁ dar número y DEBERÁ cerrar el signo; con el signo aún
+  sin número («Le tomo la presión. ¿Está cómoda?», «¿Cuánto le salió?») no
+  cierra nada; una frase cuyo propio nombre da su número a otro signo («Tengo
+  37 de temperatura.») NO DEBERÁ dárselo al signo abierto; un «No.» suelto
+  justo antes de un número sigue retirando; y la lista de AS-514 crece con
+  la lectura dicha en pasado («pesaba», «tuve», «marcaba», «salía»…; «tenía»
+  sigue siendo de ahora, el control de AS-514, pendiente de decidir); y en la consulta, una
   frase que AS-430 aparta y no dice número se salta sin cortar.
 - **AS-612** _(D-353 §1)_ — Los trozos seguidos de turnos definitivos que la
   voz partió —uno no termina la frase (`.`, `?`, `!`, `…`) y el siguiente

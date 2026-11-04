@@ -38,6 +38,10 @@ const ELSEWHERE: readonly RegExp[] = [
   // reposo», «fontanela anterior», «medicación habitual» are of now.
   /\b(?:presion|tension|peso|temperatura|pulso|saturacion|glucosa|glicemia|talla|toma|valor|medida) (?:anterior|anteriores|previa|previo|habitual|de siempre)\b/,
   /\b(?:normalmente|habitualmente|usualmente|siempre) (?:tiene|tenia|anda|andaba|esta|estaba|es|era|sale|salia|marca|marcaba)\b/,
+  // AS-611 (revisión clínica I1). A reading said in the past —«Antes pesaba
+  // 80», «37 grados tuve»—: whoever measures now never says it so. «Tenía»
+  // stays of now (the control of AS-514), pending a decision.
+  /\b(?:tuve|tuviste|pesaba|pesabas|andaba|marcaba|salia|registraba|respiraba)\b/,
   /\bantes (?:de venir|de llegar|de salir|del|de la|de tomar)\b/,
   /\b(?:la|el|su|mi) ultim[oa] (?:vez|control|consulta|cita|toma)\b/,
   /\b(?:vez|consulta|cita|control|semana|mes|ano) (?:pasad[oa]|anterior)\b/,

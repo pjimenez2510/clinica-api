@@ -417,14 +417,15 @@ export function readPreparationByRules(
   heard: readonly TranscriptLine[],
 ): PreparationProposal {
   // AS-611. «Ajá.», «No.», «Eh,» alone give no number to anybody: skipped,
-  // never a stop, so «Temperatura 39. | Ajá. | No, perdón, 38.» corrects.
-  const lines = heard.filter((line) => !onlyFiller(line.text));
+  // never a stop, so «Temperatura 39. | Ajá. | No, perdón, 38.» corrects. A
+  // «No.» right before a number takes back (revisión 4): it stays.
+  const lines = heard.filter((line, at) => !onlyFiller(line.text) || (bareWords(line.text) === 'no' && startsWithNumber(heard[at + 1]?.text))); // prettier-ignore
   // Each sentence, so a value's phrase is the sentence that says it (AS-251).
   // AS-611 (D-353 §1). Nothing is left out by its voice: only a sentence set
   // by hand as the patient's is a stop no reading crosses, and, by what it
   // says, a question that names no sign («¿Tiene tos?», the echo «¿38?»):
   // it measures nothing, and the sign before it is no longer open.
-  const texts = lines.map((line) => (byHand(line) === 'patient' || asksElse(line.text) ? '¶' : line.text)); // prettier-ignore
+  const texts = lines.map((line, at) => (byHand(line) === 'patient' || asksElse(line.text, lines[at - 1]?.text) ? '¶' : line.text)); // prettier-ignore
   const read = readDictatedVitals(texts, { endAtUnknownWord: true });
   // AS-514. What a sentence says of another moment or place neither says
   // nor repeats a value: only what it says of now counts.
@@ -435,9 +436,11 @@ export function readPreparationByRules(
     DictatedVitalField,
     number,
   ][]) {
+    // AS-611 (revisión clínica I2). A sentence whose number its own name
+    // gives to another sign («Tengo 37 de temperatura.») is never this one's.
     const said = lines.flatMap(
       (line, at) =>
-      saidIn(kept[at]!, field).some((each) => sameAsSaid(field, value, each)) ? [{ line, at }] : [], // prettier-ignore
+      saidIn(kept[at]!, field).some((each) => sameAsSaid(field, value, each) && !ownedElsewhere(field, each, kept[at]!)) ? [{ line, at }] : [], // prettier-ignore
     );
     // AS-609. «Peso 78 kilos. … Frecuencia cardíaca 78.»: the same number in
     // two signs is each one's where its own name owns it.
@@ -752,7 +755,6 @@ export function measuredText(
     .join(' ');
 }
 
-/** Folded, without punctuation, single-spaced. */
 /**
  * AS-611 (D-353 §1). A line that says nothing but an answer, an assent or a
  * hesitation: what it says gives no number, whoever said it.
@@ -761,16 +763,51 @@ export function onlyFiller(text: string): boolean {
   return FILLER_ONLY.test(bareWords(text));
 }
 
-/** AS-611. A question that names no sign: it asks, it measures nothing. */
-function asksElse(text: string): boolean {
-  return /[¿?]/u.test(text) && !NAMES_A_SIGN.test(bareWords(text));
-}
-
-/** A sentence that names a sign of its own, not only its number (folded). */
-export const NAMES_A_SIGN = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|saturacion|suturacion|oxigeno|peso|pesa|talla|mide|estatura|perimetro|cintura|hemoglobina|respiracion|respira)\b/u; // prettier-ignore
-
 const FILLER_ONLY = /^(?:(?:si|no|aja|aha|ajam|aham|mm+|mhm|eh+|ah+|ok|okay|bueno|ya|claro|vale|listo|gracias|ajap)(?:\s+|$))+$/u; // prettier-ignore
 
+function startsWithNumber(text: string | undefined): boolean {
+  const first = text === undefined ? '' : (bareWords(text).split(' ')[0] ?? '');
+  return spokenNumberRuns(first).length > 0;
+}
+
+/**
+ * AS-611. A question that measures nothing, after a sentence that said its
+ * number: one that neither names a sign nor asks how much («Frecuencia
+ * cardíaca 88. ¿Tiene tos?»), or one that only says back a number just said
+ * («Temperatura 38.5.» | «¿38?», prep-03). «Le tomo la presión. ¿Está
+ * cómoda?», «¿Cuánto le salió?», «¿Ya pitó?» and «Saturación ¿98?» leave the
+ * sign open.
+ */
+function asksElse(text: string, before: string | undefined): boolean {
+  if (!/[¿?]/u.test(text)) return false;
+  const words = bareWords(text);
+  const numbers = spokenNumberRuns(text)
+    .flat()
+    .map((each) => each.value);
+  const said = before === undefined ? [] : spokenNumberRuns(before).flat().map((each) => each.value); // prettier-ignore
+  if (numbers.length > 0) return numbers.every((number) => said.some((each) => each === number || Math.trunc(each) === number)); // prettier-ignore
+  return said.length > 0 && !NAMES_A_SIGN.test(words) && !ASKS_HOW_MUCH.test(words); // prettier-ignore
+}
+
+/** A sentence that names a sign, its instrument or its unit (folded). */
+const NAMES_A_SIGN = /\b(?:presion|tension|pulso|frecuencia|temperatura|fiebre|saturacion|suturacion|oxigeno|peso|pesa|talla|mide|estatura|perimetro|cintura|hemoglobina|respiracion|respira|termometro|tensiometro|oximetro|balanza|grados|kilos)\b/u; // prettier-ignore
+
+const ASKS_HOW_MUCH = /\b(?:cuant[oa]s?|sale|salio|marca|marco|pito|dio|da)\b/u;
+
+/**
+ * AS-611 (revisión clínica I2). Whether the sentence's own words give this
+ * number to other signs only.
+ */
+function ownedElsewhere(
+  field: DictatedVitalField,
+  said: number,
+  text: string,
+): boolean {
+  const owners = ownersOf(text, said);
+  return owners.length > 0 && !owners.some((owner) => owner.fields.some((each) => FIELD_OF[each] === field)); // prettier-ignore
+}
+
+/** Folded, without punctuation, single-spaced. */
 function bareWords(text: string): string {
   return foldText(text)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -987,6 +1024,8 @@ export function readingLinesOf<Line extends TranscriptLine>(
     const same = last.speaker === line.speaker && last.speakerSource === line.speakerSource; // prettier-ignore
     last.text = `${last.text} ${line.text}`;
     last.endMs = Math.max(last.endMs, line.endMs);
+    // Revisión 3: what comes after is of the last piece's turn.
+    last.turnStartMs = line.turnStartMs ?? last.turnStartMs;
     if (!same) {
       last.speaker = null;
       last.speakerSource = null;
@@ -997,14 +1036,14 @@ export function readingLinesOf<Line extends TranscriptLine>(
 }
 
 function joins(last: TranscriptLine, line: TranscriptLine): boolean {
-  const byHand = (each: TranscriptLine) =>
+  const setByHand = (each: TranscriptLine) =>
     each.speakerSource === 'PROFESSIONAL';
   return (
     last.definitive === true &&
     line.definitive === true &&
     !SENTENCE_END.test(last.text) &&
     line.startMs - last.endMs < TURN_GAP_MS &&
-    (!(byHand(last) || byHand(line)) || (last.speaker === line.speaker && last.speakerSource === line.speakerSource)) // prettier-ignore
+    (!(setByHand(last) || setByHand(line)) || (last.speaker === line.speaker && last.speakerSource === line.speakerSource)) // prettier-ignore
   );
 }
 

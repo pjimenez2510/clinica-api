@@ -66,7 +66,7 @@ export type Voice = 'PHYSICIAN';
 export interface HeardLine extends TranscriptLine {
   speaker?: VoiceLabel | null;
   speakerSource?: SpeakerSource | null;
-  /** AS-440. The line of the recogniser a sentence was cut from (`heardSentencesOf`). */
+  /** AS-440. The line a sentence was cut from (`heardSentencesOf`): the pieces the voice cut, joined (AS-612). */
   turn?: number;
 }
 
@@ -653,11 +653,12 @@ export function readConsultationByRules(
   // siete.» is read, and so is a taking back across them (tercera ronda).
   // AS-611: as is one left out that says no number («¿Está bien?»): what it
   // says gives nothing, whoever asked it.
-  const left = (at: number) => trapped(lines, at) || takenBackNext(lines, at) || referred[at]; // prettier-ignore
-  const read = lines.flatMap(
-    (line, at) =>
-    labelledPatient(line) || onlyFiller(line.text) || (left(at) && spokenNumberRuns(line.text).length === 0) ? [] : left(at) ? [{ ...line, text: '¶' }] : [line], // prettier-ignore
-  );
+  const read = lines.flatMap((line, at) => {
+    if (labelledPatient(line) || onlyFiller(line.text)) return [];
+    const left = trapped(lines, at) || takenBackNext(lines, at) || referred[at]; // prettier-ignore
+    if (!left) return [line];
+    return spokenNumberRuns(line.text).length === 0 ? [] : [{ ...line, text: '¶' }]; // prettier-ignore
+  });
   const proposal = readPreparationByRules(read);
   return voiced(
     proposal,

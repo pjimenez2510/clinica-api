@@ -165,3 +165,52 @@ describe('E54 the voice does not filter what is read (D-353 §1)', () => {
     expect(read(byHand, 'nursing').values.weightKg).toBeUndefined();
   });
 });
+
+describe('E54 after the review: read by what it says', () => {
+  const rules = (lines: TranscriptLine[]) =>
+    readPreparationByRules(sentencesOf(readingLinesOf(lines)));
+  const at = (said: readonly [string, 'PROFESSIONAL' | 'PATIENT' | null][]) =>
+    said.map(([text, speaker], each) => turn(each * 3_000, text, speaker));
+
+  it('AS-611 «Ajá.» between a value and its correction neither cuts nor gives a number: 38, not 39', () => {
+    const proposal = rules(at([['Temperatura 39.', 'PROFESSIONAL'], ['Ajá.', 'PATIENT'], ['No, perdón, 38.', 'PROFESSIONAL']])); // prettier-ignore
+    expect(proposal.values.temperatureC).toMatchObject({ value: 38 });
+    // Control: «No.» right before a number still takes back: both, to choose.
+    const taken = rules(at([['Peso 65.', 'PROFESSIONAL'], ['No.', 'PATIENT'], ['Sesenta y ocho.', 'PROFESSIONAL']])); // prettier-ignore
+    expect(taken.values.weightKg).toBeUndefined();
+    expect(taken.repeated?.map((each) => each.field)).toEqual(['weightKg']);
+  });
+
+  it('AS-611 a question after a value said closes its sign; one while it is open does not', () => {
+    const closed = rules(at([['Frecuencia cardíaca 88. ¿Tiene tos?', 'PROFESSIONAL'], ['No.', null], ['Y 96 de saturación.', 'PROFESSIONAL']])); // prettier-ignore
+    expect(closed.values.heartRate).toMatchObject({ value: 88 });
+    expect(closed.unclear).not.toContain('heartRate');
+    for (const asked of ['¿Está cómoda?', '¿Cuánto le salió?', '¿Ya pitó?']) {
+      expect(valuesOf(rules(at([['La temperatura.', 'PROFESSIONAL'], [asked, 'PROFESSIONAL'], ['Treinta y seis ocho.', 'PROFESSIONAL']])).values)).toEqual({ temperatureC: 36.8 }); // prettier-ignore
+    }
+    expect(rules(at([['Saturación ¿98?', 'PROFESSIONAL']])).values.oxygenSaturation).toMatchObject({ value: 98 }); // prettier-ignore
+  });
+
+  it('AS-611 a number its own sentence gives to another sign is never the open one: «Frecuencia cardíaca.» | «Tengo 37 de temperatura.»', () => {
+    const proposal = rules(at([['Frecuencia cardíaca.', 'PROFESSIONAL'], ['Tengo 37 de temperatura.', 'PATIENT']])); // prettier-ignore
+    expect(proposal.values.heartRate).toBeUndefined();
+    // Control: the number its sentence gives to no sign is the open one's.
+    expect(rules(at([['Frecuencia cardíaca.', 'PROFESSIONAL'], ['Ochenta.', 'PROFESSIONAL']])).values.heartRate).toMatchObject({ value: 80 }); // prettier-ignore
+  });
+
+  it('AS-611 AS-514 a reading said in the past is of another moment: «Antes pesaba 80», «37 grados tuve»', () => {
+    for (const said of ['Antes pesaba 80.', 'Temperatura, 37 grados tuve.']) {
+      expect(rules(at([['¿Y usted?', 'PROFESSIONAL'], [said, 'PATIENT']])).values).toEqual({}); // prettier-ignore
+    }
+    // Control: said of now.
+    expect(rules(at([['Peso 70.', 'PROFESSIONAL']])).values.weightKg).toMatchObject({ value: 70 }); // prettier-ignore
+  });
+
+  it('AS-612 the joined line takes the turn of its last piece, and the lines given are not changed', () => {
+    const given = [turn(0, '¿Cuánto', 'PROFESSIONAL', { endMs: 500 }), turn(600, 'pesa? Ochenta.', 'PATIENT', { turnStartMs: 600, endMs: 1_500 }), turn(1_600, 'kilos.', 'PATIENT', { turnStartMs: 600 })]; // prettier-ignore
+    const copy = structuredClone(given);
+    const sentences = sentencesOf(readingLinesOf(given));
+    expect(sentences.map((each) => [each.text, each.turnStartMs])).toEqual([['¿Cuánto pesa?', 600], ['Ochenta.', 600], ['kilos.', 600]]); // prettier-ignore
+    expect(given).toEqual(copy);
+  });
+});
