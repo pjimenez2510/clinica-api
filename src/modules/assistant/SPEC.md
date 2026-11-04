@@ -3829,9 +3829,12 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-319** — Ningún vector de la escucha —del profesional ni del
   paciente— DEBERÁ salir de `clinica-ai`: la API recibe y guarda sólo la
   etiqueta. La huella guardada NO DEBERÁ salir en ninguna respuesta de la API.
-- **AS-320** _(solo interfaz)_ — En «Mi cuenta», a quien tenga
-  `assistant:voiceprint`, «Mi voz» DEBERÁ mostrar un texto de un minuto para
-  leer, la casilla de consentimiento y **«Grabar»** / **«Detener y
+- **AS-320** _(solo interfaz; enmendado por `fix/mi-voz-lectura-larga`, autor
+  03-11-2026, D-353 §6)_ — En «Mi cuenta», a quien tenga
+  `assistant:voiceprint`, «Mi voz» DEBERÁ mostrar entero, sin desplazar en el
+  teléfono, un texto inventado para leer —frases de consulta y de toma de
+  signos con números, en oraciones cortas— que leído a ritmo normal dé al
+  menos 25 s de voz y de sobra las frases que pide el registro (CAI-016), la casilla de consentimiento y **«Grabar»** / **«Detener y
   guardar»**; registrada, «Voz registrada el dd/mm», **«Volver a grabar»**,
   **«Borrar mi voz»** (con confirmación) y el interruptor; los mensajes de
   AS-311 tal cual; y SI el servicio no puede distinguir voces, ENTONCES el
