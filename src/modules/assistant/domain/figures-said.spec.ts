@@ -550,3 +550,11 @@ describe('segunda revisión de AS-614 (05-11)', () => {
     expect(unsaidKinds('Lasègue negativo bilateral, fuerza y reflejos conservados.', 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.')).toEqual([]); // prettier-ignore
   });
 });
+
+describe('cuarta revisión clínica de AS-614 (05-11)', () => {
+  it('AS-614 any line after the copy but a question says something of it: ámbar', () => {
+    for (const next of ['Discretamente positiva.', 'Dudosa.', 'Leve dolor a la percusión.', 'Bueno, sí le duele.', 'Sí me duele.', 'Doctor, ahí sí me dolió.', 'Me duele de este lado.', 'A ver, otra vez. Ahí sí duele.', 'Con rebote.', 'Un momento, repitamos.']) // prettier-ignore
+      expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', next), next).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', '¿Es algo grave, doctor?')).toEqual([]); // prettier-ignore
+  });
+});

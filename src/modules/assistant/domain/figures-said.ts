@@ -912,16 +912,18 @@ function copiedWhole(
 }
 
 /**
- * AS-614 (revisión). The line heard right after a copied denied clause takes
- * it back when it names a side or opens, past «ah», «uy», «bueno» and the
- * like, with a denial, a correction or the other finding («Ah no, la
- * derecha es positiva», «Perdón, positivo»). Towards ámbar.
+ * AS-614 (cuarta revisión). The line heard right after a copied denied
+ * clause takes it back unless it is a question that names no side and no
+ * pain («¿Es algo grave, doctor?», L01): whatever else follows the finding
+ * —«Sí duele», «Ah no, positiva», the next finding dictated— leaves it
+ * ámbar. On purpose, the narrowest rule: no list of words to slip past.
  */
 function takesBack(tokens: readonly Token[]): boolean {
-  if (tokens.some((token, at) => bothOf(tokens, at) || sideOf(token).length > 0)) return true; // prettier-ignore
-  const words = tokens.filter((token) => token.kind === 'word').map((token) => token.text); // prettier-ignore
-  const from = words.findIndex((word) => !FILLERS.test(word) && !/^(?:uy|ay|oh|mm+|eh+)$/.test(word)); // prettier-ignore
-  return from >= 0 && /^(?:no|ni|perdon|disculp\p{L}*|corrij\p{L}*|me corrijo|o sea|mejor|en realidad|realmente|espere|espera|positiv\p{L}*|negativ\p{L}*|retiro)\b/u.test(words.slice(from).join(' ')); // prettier-ignore
+  if (!tokens.some((token) => token.kind === 'word')) return false;
+  const question = tokens.some((token) => token.text === '?' || token.text === '¿'); // prettier-ignore
+  const sided = tokens.some((token, at) => bothOf(tokens, at) || sideOf(token).length > 0); // prettier-ignore
+  const pain = tokens.some((token) => token.kind === 'word' && /^(?:duel\p{L}*|dolor\p{L}*|molest\p{L}*|ay|ahi|si)$/u.test(token.text)); // prettier-ignore
+  return !question || sided || pain;
 }
 
 type WordClause = Clause & { words: string[] };

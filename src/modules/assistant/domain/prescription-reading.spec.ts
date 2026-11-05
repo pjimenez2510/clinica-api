@@ -2296,3 +2296,19 @@ describe('tercera revisión de AS-613 (05-11)', () => {
       expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(true);
   });
 });
+
+describe('cuarta revisión de AS-613 (05-11)', () => {
+  it('AS-613 «pausas activas» with a resumption, a term or a check-up keeps the ámbar of «pausa»', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Pausas activas y retomar en una semana.',
+      'Pausas activas hasta el control.',
+      'Pausa activa de dos días.',
+    ]) {
+      // prettier-ignore
+      const text = `${first} ${second}`;
+      const result = backedLines({ read: [read({ drug: 'Ibuprofeno', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+      expect(result.kept, second).toHaveLength(0);
+    }
+  });
+});

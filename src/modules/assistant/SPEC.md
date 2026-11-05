@@ -6851,7 +6851,9 @@ regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
   de una línea que no la nombra NO DEBERÁ dejarla en ámbar por la locución
   «pausa(s) activa(s)» («Pausas activas, dormir ocho horas»); cualquier otra
   «pausa» o «pausar» sigue siendo un cambio de tratamiento, también en la
-  oración que la nombra.
+  oración que la nombra, y la locución misma lo es SI la oración trae además
+  una cifra, una duración, un «retomar», un «hasta», un «no» o algo de la
+  propia línea («Pausas activas; y no lo tome», «Pausa activa de dos días»).
 
   Y la retirada con objeto propio de AS-488 (segunda ronda: «No consumir
   café», «Evitar el abrigo excesivo») solo DEBERÁ poder adelantar el ámbar,
@@ -6880,10 +6882,10 @@ regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
   no pregunta nada y la cláusula no la corrige ni la niega la siguiente
   (AS-561). Así una corrección dicha después y dejada fuera de la frase
   («…, la derecha positiva», «Ah no, positivo», «…, dudoso») la deshace
-  siempre, se diga como se diga; y también la línea que se oyó justo después
-  SI nombra un lado o empieza, pasadas las muletillas, por una negación, una
-  corrección o el hallazgo contrario («Ah no, la derecha es positiva»,
-  «Perdón, positivo»). Cualquier otra frase con ese lado en una cláusula
+  siempre, se diga como se diga; y también la línea que se oyó justo después,
+  salvo que sea una pregunta que no nombra un lado ni un dolor («¿Es algo
+  grave, doctor?», L01): «Sí duele», «Ah no, positiva», «Dudosa» o el
+  hallazgo siguiente dictado la dejan en ámbar. Cualquier otra frase con ese lado en una cláusula
   negada sigue en ámbar como dice AS-561.
 
 ## Códigos de error nuevos

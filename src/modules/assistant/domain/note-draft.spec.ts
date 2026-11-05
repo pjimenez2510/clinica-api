@@ -995,3 +995,31 @@ describe('la línea siguiente deshace la copia de una cláusula negada (AS-614)'
     expect(draftOf('Puño percusión negativa bilateral.', '¿Es algo grave, doctor?')).toBe(false); // prettier-ignore
   });
 });
+
+describe('cuarta revisión de AS-614 (05-11)', () => {
+  const draftOf = (after: string) => {
+    const heard = [
+      { startMs: 0, endMs: 4_000, text: 'Abdomen blando, puño percusión negativa bilateral.' }, // prettier-ignore
+      { startMs: 4_000, endMs: 8_000, text: after },
+    ];
+    const { markers } = conversationOf(heard);
+    const [section] = readDraft({ sections: [{ section: 'enfermedadActual', segments: [{ text: 'Puño percusión negativa bilateral.', source: 'L1' }] }], markers, template, restore: same, said: heard.map((line) => line.text).join('\n') }); // prettier-ignore
+    return section!.phrases[0]!.unsaid;
+  };
+
+  it('AS-614 the patient answering the manoeuvre, or anything but a question, right after the copy leaves it ámbar', () => {
+    for (const after of [
+      'Sí duele.',
+      'Duele un poquito.',
+      'Ah, bueno, sí duele un poco.',
+      'Ay, ahí sí.',
+      'Bueno, me duele aquí atrás.',
+      'Murphy negativo.',
+      '¿Le duele aquí?',
+    ])
+      // prettier-ignore
+      expect(draftOf(after), after).toBe(true);
+    // Control: L06 — a question of the patient that says nothing of it.
+    expect(draftOf('¿Me tienen que tomar una placa?')).toBe(false);
+  });
+});
