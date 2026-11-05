@@ -471,3 +471,20 @@ describe('AS-571 (revisión) the microgram rule, by its drug', () => {
     expect(figuresNotSaid('Levotiroxina 100 mg y metformina 850 mg.', 'Levotiroxina de cien y metformina de ochocientos cincuenta.')).toEqual(['100']); // prettier-ignore
   });
 });
+
+describe('lo que la batería del 05-11 mostró (AS-614)', () => {
+  it('AS-614 a denied clause copied word for word backs its side (L01, L06)', () => {
+    expect(unsaidKinds('Puño percusión negativa bilateral.', 'Al examen, abdomen blando, dolor leve a la palpación en hipogastrio, puño percusión negativa bilateral.')).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.', 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-614 any other phrase with a side in a denied clause stays ámbar (control)', () => {
+    const said = 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.'; // prettier-ignore
+    expect(unsaidKinds('Lasègue negativo izquierdo.', said)).toEqual(['side']);
+    expect(unsaidKinds('Lasègue positivo bilateral.', said)).toEqual(['side']);
+    expect(unsaidKinds('Lasègue bilateral.', said)).toEqual(['side']);
+    // A question, a correction or another side after it: never backed.
+    expect(unsaidKinds('No me duele la rodilla izquierda.', '¿No me duele la rodilla izquierda? Ah, no, la derecha.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda, perdón, la derecha.')).not.toEqual([]); // prettier-ignore
+  });
+});
