@@ -6842,41 +6842,43 @@ El autor: «no hay que ser tan restrictivo con la IA».
 La batería de libretos del 05-11 (`fix/regresiones-bateria-0511`) dejó en
 ámbar, con los tres proveedores, medicamentos recetados en verde el 16-10, y
 marcó como «sección que nadie dijo» exámenes físicos copiados tal cual. Las
-dos son palabras sueltas que las rondas clínicas de AS-488 y AS-561 leen de
-más; ninguna regla de seguridad se quita.
+dos revisiones de la rama mostraron que cada lista de palabras que abría el
+verde dejaba pasar una variante cercana (D-325 §8): solo se abre donde la
+regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
+ámbar.
 
 - **AS-613** _(enmienda AS-488; `d2-lines-8`)_ — La oración siguiente a la
-  de una línea que no la nombra NO DEBERÁ dejarla en ámbar por:
-  - la locución «pausa(s) activa(s)» («Pausas activas, dormir ocho horas»):
-    cualquier otra «pausa» («Hacer una pausa de tres días», «Pausa del
-    tratamiento si…») o «pausar» sigue siendo un cambio de tratamiento,
-    también en la oración que la nombra;
-  - una retirada con objeto propio cuyo objeto es «el uso de» algo
-    («Suspender el uso del detergente», «Evitar el uso de jabones»), como
-    cualquier otro consejo con objeto propio de AS-488 (segunda ronda).
+  de una línea que no la nombra NO DEBERÁ dejarla en ámbar por la locución
+  «pausa(s) activa(s)» («Pausas activas, dormir ocho horas»); cualquier otra
+  «pausa» o «pausar» sigue siendo un cambio de tratamiento, también en la
+  oración que la nombra.
 
-  SI el objeto puede ser la propia línea —un pronombre o «mismo», el
-  medicamento en general («medicamento», «tratamiento», «fármaco»), una
-  forma («pastillas», «crema», «inhalador») o una clase («antiinflamatorios»,
-  «AINES», «antibióticos»)—, ENTONCES NO DEBERÁ valer como objeto propio, con
-  «uso de» o sin él: «Suspender el uso del mismo», «Suspender las
-  pastillas», «Suspender el tratamiento» la dejan en ámbar (revisión del
-  05-11). Lo demás de AS-488 sigue igual: «suspender», «quítalo», un
-  embarazo, una alergia o la lactancia (D-355 §1) dichos después la dejan en
-  ámbar, y la que la nombra y la retira, no para recetar.
+  Y la retirada con objeto propio de AS-488 (segunda ronda: «No consumir
+  café», «Evitar el abrigo excesivo») NO DEBERÁ valer como consejo SI,
+  desde su objeto, la oración dice algo que puede ser la propia línea —un
+  pronombre, «mismo», un cuantificador («cualquier», «otros», «ninguno»,
+  «nada»), el medicamento en general, la dosis o la toma, una forma
+  («pastillas», «crema», «puffs»), una clase («AINES», «antibióticos»),
+  «uso»—, no tiene objeto («Suspender temporalmente», «Suspender hasta el
+  control») o trae otro cambio («Evitar el sol y suspender»): entonces la
+  línea DEBERÁ quedar en ámbar, también con «evitar» y «no tomar/dar/usar»
+  («Evitar los AINES», «No tomar las pastillas»). Una marca comercial o una
+  clase que la lista no tiene son límite declarado (D-355 §3). «Suspender el
+  uso del detergente» (L10) queda por eso en ámbar. Lo demás de AS-488 sigue
+  igual: un embarazo, una alergia o la lactancia (D-355 §1) dichos después la
+  dejan en ámbar, y la que la nombra y la retira, no para recetar.
 
 - **AS-614** _(enmienda AS-561; D-325 §7 y §8, D-355 §2)_ — Un lado escrito
   en una cláusula de la frase DEBERÁ valer dicho cuando esa cláusula, palabra
   por palabra, es una cláusula de su línea, aunque tenga una negación o un
-  «normal» («Puño percusión negativa bilateral», «Lasègue negativo
-  bilateral» copiados tal cual): copiada entera, no puede cambiar el lado.
-  NO DEBERÁ valer si en la línea esa cláusula es una pregunta —contestada o
-  no—, si la siguiente la corrige o la niega (AS-561), ni si en cualquier
-  cláusula posterior de su misma oración se nombra un lado o se dice un giro,
-  una corrección o una excepción («no», «ni», «sino», «pero», «mejor», «en
-  realidad», «me corrijo», «espere», «excepto», «salvo», «menos»). Cualquier
-  otra frase con ese lado en una cláusula negada sigue en ámbar como dice
-  AS-561.
+  «normal» («Puño percusión negativa bilateral» al final de su línea), SOLO
+  si la copia llega al final de la línea: cada cláusula que la sigue en la
+  línea está también en la frase, ninguna anterior nombra un lado, la línea
+  no pregunta nada y la cláusula no la corrige ni la niega la siguiente
+  (AS-561). Así una corrección dicha después y dejada fuera de la frase
+  («…, la derecha positiva», «Ah no, positivo», «…, dudoso») la deshace
+  siempre, se diga como se diga. Cualquier otra frase con ese lado en una
+  cláusula negada sigue en ámbar como dice AS-561.
 
 ## Códigos de error nuevos
 

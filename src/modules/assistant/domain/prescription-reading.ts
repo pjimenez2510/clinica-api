@@ -614,10 +614,18 @@ function changeSaid(sentence: string): boolean {
   if (isHowItIsTaken(sentence, '')) return false;
   const folded = withoutKeepTaking(sentence);
   // «No dar ibuprofeno por la gastritis»: a denial with its own object is
-  // of that object, not of the line before. AS-613: «Suspender el uso del
-  // detergente» too; never when the object may be the line itself.
-  const own = /^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?(?:uso (?:de |del )(?:el |la |los |las )?)?(\p{L}{4,})/u.exec(folded.replace(/^se /, '')); // prettier-ignore
-  if (own && !MEDICATION_ITSELF.test(own[1]!)) return false;
+  // of that object, not of the line before. AS-613 (revisión): never when
+  // anything from the object on may be the line itself —«Evitar los AINES»,
+  // «Suspender la dosis de la noche», «No tomar las pastillas»—: that is
+  // said against it, ámbar.
+  const own = /^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?(\p{L}{3,}.*)$/u.exec(folded.replace(/^se /, '')); // prettier-ignore
+  if (own) {
+    const words = own[1]!.split(/[^\p{L}]+/u);
+    // «Suspender temporalmente», «Suspender hasta el control»: no object at all.
+    if (/mente$|^(?:hasta|desde|durante|antes|luego|inmediat\p{L}*)$/u.test(words[0]!)) return true; // prettier-ignore
+    // «Evitar el sol y suspender las pastillas»: a second change after it.
+    return words.some((word) => MEDICATION_ITSELF.test(word)) || saysChange(words.slice(1).join(' ')); // prettier-ignore
+  }
   // A bare «no», said of what came before: «No, no, no.», «Ah no, espera».
   if (/^(?:ah |eh |pero |bueno )?(?:mejor no|ya no|eso no|no)\s*(?:[,.;!]|$)/u.test(folded)) return true; // prettier-ignore
   if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b|\bpensandolo bien\b|\b(?:es|son|soy|esta) alergic\p{L}*|\bembarazada\b/u.test(folded)) return true; // prettier-ignore
@@ -642,13 +650,15 @@ function saysChange(folded: string): boolean {
 }
 
 /**
- * AS-613 (revisión). An object that may be the line itself: a pronoun or
- * «mismo», the medicine in general, a form or a class. «Suspender el uso
- * del mismo», «Suspender las pastillas», «Evitar los AINES» are no advice
- * of their own. Folded, the whole word.
+ * AS-613 (revisión). A word that may make the object the line itself: a
+ * pronoun, «mismo» or a quantifier, the medicine in general, a dose or a
+ * take, a form or a class, or «uso». «Suspender el uso del mismo», «Suspender las pastillas»,
+ * «Evitar los AINES» are no advice of their own. A closed list towards
+ * ámbar: a brand («Advil») or a class not listed is a known limit
+ * (D-355 §3). Folded, the whole word.
  */
 const MEDICATION_ITSELF =
-  /^(?:este|esta|estos|estas|esto|ese|esa|esos|esas|eso|aquel\p{L}*|mismo|misma|mismos|mismas|dicho|dicha|todo|toda|todos|todas|medic\p{L}*|farmac\p{L}*|droga\p{L}*|tratamiento\p{L}*|terapia\p{L}*|receta\p{L}*|pastilla\p{L}*|tableta\p{L}*|capsula\p{L}*|comprimido\p{L}*|grageas?|jarabes?|suspension\p{L}*|cremas?|pomadas?|unguentos?|geles|locion\p{L}*|gotas|colirio\p{L}*|inhalador\p{L}*|spray\p{L}*|sobres?|ampolla\p{L}*|inyecc\p{L}*|parches?|ovulos?|supositorio\p{L}*|antiinflam\p{L}*|aines?|analgesic\p{L}*|antibiotic\p{L}*|antialergic\p{L}*|antihistamin\p{L}*|corticoi\p{L}*|esteroid\p{L}*|antihipertens\p{L}*|antiacid\p{L}*|antimicotic\p{L}*|antiparasit\p{L}*|anticoagula\p{L}*|vitamina\p{L}*|suplemento\p{L}*)$/u; // prettier-ignore
+  /^(?:este|esta|estos|estas|esto|ese|esa|esos|esas|eso|aquel\p{L}*|mismo|misma|mismos|mismas|dicho|dicha|todo|toda|todos|todas|medic\p{L}*|farmac\p{L}*|droga\p{L}*|tratamiento\p{L}*|terapia\p{L}*|receta\p{L}*|pastilla\p{L}*|tableta\p{L}*|capsula\p{L}*|comprimido\p{L}*|grageas?|jarabes?|suspension\p{L}*|cremas?|pomadas?|unguentos?|geles|locion\p{L}*|gotas|colirio\p{L}*|inhalador\p{L}*|spray\p{L}*|sobres?|ampolla\p{L}*|inyecc\p{L}*|parches?|ovulos?|supositorio\p{L}*|antiinflam\p{L}*|aines?|analgesic\p{L}*|antibiotic\p{L}*|antialergic\p{L}*|antihistamin\p{L}*|corticoi\p{L}*|esteroid\p{L}*|antihipertens\p{L}*|antiacid\p{L}*|antimicotic\p{L}*|antiparasit\p{L}*|anticoagula\p{L}*|vitamina\p{L}*|suplemento\p{L}*|cualquier\p{L}*|otro|otra|otros|otras|ambos|ambas|ningun\p{L}*|nada|dosis|tomas?|tomar\p{L}+|darle|darl[oa]s?|usarl[oa]s?|aplicacion\p{L}*|esquema\p{L}*|ciclos?|puffs?|nebuliz\p{L}*|sales|suero\p{L}*|hierro|antigrip\p{L}*|antidiabet\p{L}*|insulina\p{L}*|anticoncep\p{L}*|antiespasm\p{L}*|antiemet\p{L}*|uso)$/u; // prettier-ignore
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head

@@ -516,3 +516,37 @@ describe('revisión de AS-614 (05-11)', () => {
     expect(unsaidKinds('No le duele la rodilla izquierda.', '¿No le duele la rodilla izquierda? Sí me duele.')).not.toEqual([]); // prettier-ignore
   });
 });
+
+describe('segunda revisión de AS-614 (05-11)', () => {
+  it('AS-614 a denied clause copied whole backs its side only when the copy reaches the end of its line', () => {
+    const copy = 'Puño percusión negativa bilateral.';
+    for (const said of [
+      'Puño percusión negativa bilateral. La derecha sí duele.',
+      'Puño percusión negativa bilateral. Ah no, la derecha positiva.',
+      'Puño percusión negativa bilateral. Bueno, en realidad la derecha positiva.',
+      'Puño percusión negativa bilateral. Espere, la derecha duele.',
+      'Puño percusión negativa bilateral. Positiva derecha.',
+      'Puño percusión negativa bilateral... positiva derecha.',
+      'Puño percusión negativa bilateral. Disculpe, la derecha positiva.',
+      'Puño percusión negativa bilateral, dice la enfermera, pero yo la veo positiva.',
+      'Puño percusión negativa bilateral. Repito, puño percusión negativa bilateral, la derecha positiva.',
+      'Le duele del lado derecho. Puño percusión negativa bilateral.',
+    ])
+      expect(unsaidKinds(copy, said), said).not.toEqual([]);
+    for (const said of [
+      'McBurney negativo derecho, uy, positivo.',
+      'McBurney negativo derecho. Uy, positivo.',
+      'McBurney negativo derecho, disculpe, positivo.',
+      'McBurney negativo derecho, este, positivo.',
+      'McBurney negativo derecho, mm, positivo.',
+      'McBurney negativo derecho, o más bien positivo.',
+      'McBurney negativo derecho, retiro lo dicho, positivo.',
+      'McBurney negativo derecho, dudoso.',
+      'McBurney negativo derecho, ¿o positivo?',
+    ])
+      expect(unsaidKinds('McBurney negativo derecho.', said), said).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda. Ahora sí, desde ayer.')).not.toEqual([]); // prettier-ignore
+    // Control: the whole line copied, in one phrase, backs its side.
+    expect(unsaidKinds('Lasègue negativo bilateral, fuerza y reflejos conservados.', 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.')).toEqual([]); // prettier-ignore
+  });
+});

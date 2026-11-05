@@ -821,9 +821,8 @@ function sidesSaid(tokens: readonly Token[]): Set<string> {
 
 /** The clauses of a text, up to a mark or a clause word, with their words. */
 function clausesOf(tokens: readonly Token[]): WordClause[] {
-  const clauses: Clause[] = [{ tokens: [], question: false, sentence: 0 }];
+  const clauses: Clause[] = [{ tokens: [], question: false }];
   let asking = false;
-  let sentence = 0;
   tokens.forEach((token) => {
     if (token.text === '¿') asking = true;
     const ends = (token.kind === 'mark' && /^[,;.:!?¿¡]$/.test(token.text)) || (token.kind === 'word' && CLAUSE_WORDS.has(token.text)); // prettier-ignore
@@ -836,8 +835,7 @@ function clausesOf(tokens: readonly Token[]): WordClause[] {
       clauses.at(-1)!.question = true;
       asking = false;
     }
-    if (/^[.?!]$/.test(token.text)) sentence += 1;
-    clauses.push({ tokens: [], question: asking, sentence });
+    clauses.push({ tokens: [], question: asking });
   });
   return clauses
     .map((clause) => ({
@@ -867,40 +865,42 @@ function standingClauses(full: readonly WordClause[]): WordClause[] {
 }
 
 /**
- * AS-614. What, anywhere in a later clause of the same sentence, may take
- * back a denied clause copied whole: a turn, a correction or an exception
- * («ah no», «en realidad», «espere», «excepto»). Towards amber. Folded.
- */
-const TAKES_BACK = /\b(?:no|ni|sino|pero|mejor|realidad|corrijo|espere|espera|excepto|salvo|menos)\b/; // prettier-ignore
-
-/**
- * AS-614. The tokens of the phrase in a clause that its line says word for
- * word —no question there, and nothing after it in its sentence that names
- * a side or takes it back—: copied whole, it cannot change a side (D-325
- * §8, D-355 §2). Known limit: the clause is matched anywhere in the line.
+ * AS-614. The tokens of the phrase in a denied clause that its line says
+ * word for word, when the copy reaches the end of the line: every clause
+ * after it in the line is in the phrase too, no clause before it names a
+ * side, the line asks nothing, and the clause stands (AS-561). A correction
+ * said after it and left out of the phrase —«…, la derecha positiva», «Ah
+ * no, positivo»— then always undoes the copy, however it is said; copied
+ * whole, it cannot change a side (D-325 §8, D-355 §2).
  */
 function copiedWhole(
   written: readonly Token[],
   heard: readonly Token[],
 ): Set<Token> {
+  if (heard.some((token) => token.text === '?' || token.text === '¿')) return new Set(); // prettier-ignore
   const clauses = clausesOf(heard);
   const standing = new Set(standingClauses(clauses));
+  const writtenClauses = clausesOf(written).filter((clause) => !clause.question); // prettier-ignore
+  const inPhrase = new Set(writtenClauses.map((clause) => clause.words.join(' '))); // prettier-ignore
   const sided = (clause: WordClause) =>
     clause.tokens.some(
       (token, at) => bothOf(clause.tokens, at) || sideOf(token).length > 0,
     );
   const said = new Set(
     clauses
-      .filter((clause, at) => {
-        if (clause.question || !standing.has(clause)) return false;
-        const later = clauses.slice(at + 1).filter((other) => other.sentence === clause.sentence); // prettier-ignore
-        return !later.some((other) => sided(other) || TAKES_BACK.test(other.words.join(' ')) || CORRECTIONS.test(other.words.join(' '))); // prettier-ignore
-      })
+      .filter(
+        (clause, at) =>
+          standing.has(clause) &&
+          clauses
+            .slice(at + 1)
+            .every((other) => inPhrase.has(other.words.join(' '))) && // prettier-ignore
+          !clauses.slice(0, at).some(sided),
+      )
       .map((clause) => clause.words.join(' ')),
   );
   return new Set(
-    clausesOf(written)
-      .filter((clause) => !clause.question && said.has(clause.words.join(' ')))
+    writtenClauses
+      .filter((clause) => said.has(clause.words.join(' ')))
       .flatMap((clause) => clause.tokens),
   );
 }
@@ -910,8 +910,6 @@ type WordClause = Clause & { words: string[] };
 interface Clause {
   tokens: Token[];
   question: boolean;
-  /** AS-614. Which sentence of the text, counted at «.», «?» and «!». */
-  sentence: number;
 }
 
 /** A side in doubt in its own clause: a denial, «está bien», «bien nomás». */
