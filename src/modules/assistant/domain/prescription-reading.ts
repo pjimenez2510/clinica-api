@@ -615,18 +615,28 @@ function changeSaid(sentence: string): boolean {
   const folded = withoutKeepTaking(sentence);
   // «No dar ibuprofeno por la gastritis»: a denial with its own object is
   // of that object, not of the line before.
-  if (/^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?\p{L}{4,}/u.test(folded.replace(/^se /, ''))) return false; // prettier-ignore
+  // AS-613: «Suspender el uso del detergente» too.
+  if (/^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?(?:uso (?:de |del )(?:el |la |los |las )?)?\p{L}{4,}/u.test(folded.replace(/^se /, ''))) return false; // prettier-ignore
   // A bare «no», said of what came before: «No, no, no.», «Ah no, espera».
   if (/^(?:ah |eh |pero |bueno )?(?:mejor no|ya no|eso no|no)\s*(?:[,.;!]|$)/u.test(folded)) return true; // prettier-ignore
   if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b|\bpensandolo bien\b|\b(?:es|son|soy|esta) alergic\p{L}*|\bembarazada\b/u.test(folded)) return true; // prettier-ignore
   if (WORTH_A_LOOK.test(folded) || WITHDRAWAL_PHRASES.test(folded)) return true;
   // Segunda ronda (G-e): a negation with an object of its own —«No consumir
   // café», «Niega alergias», «No cargar peso»— is advice, not a change.
-  return folded.split(/[^\p{L}]+/u).some((token) => CHANGE_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
+  return folded.split(/[^\p{L}]+/u).some(isChangeWord);
 }
 
 /** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
 const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib', 'reemplaz', 'sustitu', 'omit', 'deten', 'elimin', 'ignor', 'paus']; // prettier-ignore
+
+/**
+ * AS-488, AS-613. A folded word that says a change of treatment; the noun
+ * «pausa» (pausas activas) is advice, only the verb «pausar» is a change.
+ */
+function isChangeWord(token: string): boolean {
+  if (/^pausas?$/.test(token)) return false;
+  return CHANGE_STEMS.some((stem) => token.startsWith(stem));
+}
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head
@@ -712,15 +722,13 @@ function doubtOf(
     // that does («Suspender amoxicilina y acudir si presenta ronchas»), or
     // anything said against it, is ámbar (L02, L08).
     // Cuarta ronda (K2): only when its firm part says nothing against it.
-    if (names && WARNING_SAID.test(foldText(after)) && !CHANGE_STEMS.some((stem) => withoutKeepTaking(after).split(/[^\p{L}]+/u).some((token) => token.startsWith(stem))) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
+    if (names && WARNING_SAID.test(foldText(after)) && !withoutKeepTaking(after).split(/[^\p{L}]+/u).some(isChangeWord) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
     // A change named with it, even on a condition, is never left green.
     if (
       names &&
-      CHANGE_STEMS.some((stem) =>
-        withoutKeepTaking(after)
-          .split(/[^\p{L}]+/u)
-          .some((token) => token.startsWith(stem)),
-      )
+      withoutKeepTaking(after)
+        .split(/[^\p{L}]+/u)
+        .some(isChangeWord)
     ) {
       // prettier-ignore
       saidAfter = after;

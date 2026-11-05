@@ -2110,3 +2110,34 @@ describe('cuarta ronda de la revisión clínica (AS-488)', () => {
     }
   });
 });
+
+describe('lo que la batería del 05-11 mostró (AS-613)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reasonAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    const result = backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    return result.kept.length === 1 ? 'kept' : result.withdrawn.length === 1 ? 'withdrawn' : (result.doubtful[0]?.reason ?? 'dropped'); // prettier-ignore
+  };
+
+  it('AS-613 «pausas activas» and «suspender el uso del detergente» said after a line are advice, not a change of its treatment (L09, L10)', () => {
+    expect(reasonAfter('Paracetamol 500 dos tabletas cada 8 horas por 3 días cuando duela.', 'Se indican pausas activas y dormir ocho horas.', 'Paracetamol')).toBe('kept'); // prettier-ignore
+    expect(reasonAfter('Loratadina 10 mg, una tableta al día por 7 días para la picazón.', 'Suspender el uso del detergente nuevo.', 'Loratadina')).toBe('kept'); // prettier-ignore
+    expect(reasonAfter('Loratadina 10 mg, una tableta al día por 7 días.', 'Evitar el uso de jabones perfumados.', 'Loratadina')).toBe('kept'); // prettier-ignore
+  });
+
+  it('AS-613 a pause, a suspension or a lactation said after a line still makes it ámbar (control)', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Pausar el tratamiento si hay dolor de estómago.',
+      'Lo pausamos.',
+      'Suspender.',
+      'Suspender el uso.',
+      'Está embarazada.',
+    ])
+      // prettier-ignore
+      expect(reasonAfter(first, second, 'Ibuprofeno'), second).not.toBe('kept');
+    // L23: the lactation stays worth a look (D-355 §1).
+    expect(reasonAfter('Sulfato de zinc 20 miligramos en 5 mililitros, 5 mililitros una vez al día por 10 días.', 'Continuar con lactancia materna y su alimentación normal.', 'Sulfato de zinc')).toBe('said-after'); // prettier-ignore
+  });
+});

@@ -6837,6 +6837,37 @@ El autor: «no hay que ser tan restrictivo con la IA».
   y ninguna si no. Un trozo marcado a mano NO DEBERÁ unirse a uno de otra
   persona o fuente, ni una línea en vivo a nada.
 
+### 92. Lo que la batería del 05-11 mostró que el ámbar escondía (05-11-2026)
+
+La batería de libretos del 05-11 (`fix/regresiones-bateria-0511`) dejó en
+ámbar, con los tres proveedores, medicamentos recetados en verde el 16-10, y
+marcó como «sección que nadie dijo» exámenes físicos copiados tal cual. Las
+dos son palabras sueltas que las rondas clínicas de AS-488 y AS-561 leen de
+más; ninguna regla de seguridad se quita.
+
+- **AS-613** _(enmienda AS-488; `d2-lines-8`)_ — La oración siguiente a la
+  de una línea que no la nombra NO DEBERÁ dejarla en ámbar por:
+  - el sustantivo «pausa» o «pausas» («Pausas activas, dormir ocho horas»):
+    solo el verbo («pausar», «pausamos», «pause») es un cambio de
+    tratamiento;
+  - una retirada con objeto propio cuyo objeto es «el uso de» algo
+    («Suspender el uso del detergente», «Evitar el uso de jabones»), como
+    cualquier otro consejo con objeto propio de AS-488 (segunda ronda).
+
+  Lo demás de AS-488 sigue igual: «suspender», «quítalo», «pausar el
+  ibuprofeno», un embarazo, una alergia o la lactancia (D-355 §1) dichos
+  después la dejan en ámbar, y la que la nombra y la retira, no para recetar.
+
+- **AS-614** _(enmienda AS-561; D-325 §7 y §8, D-355 §2)_ — Un lado escrito
+  en una cláusula de la frase DEBERÁ valer dicho cuando esa cláusula, palabra
+  por palabra, es una cláusula de su línea, aunque tenga una negación o un
+  «normal» («Puño percusión negativa bilateral», «Lasègue negativo
+  bilateral» copiados tal cual): copiada entera, no puede cambiar el lado.
+  NO DEBERÁ valer si en la línea esa cláusula es una pregunta, o la sigue
+  una corrección, una negación corta u otro lado (las excepciones de
+  AS-561); y cualquier otra frase con ese lado en una cláusula negada sigue
+  en ámbar como dice AS-561.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
