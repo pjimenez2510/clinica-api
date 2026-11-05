@@ -976,3 +976,50 @@ describe('readDraft — every amber phrase says why (AS-499)', () => {
     expect(doubtOf('motivoConsulta', 'Control de la tiroides.', 'P9')).toMatchObject({ unsaid: true, doubt: 'not-said' }); // prettier-ignore
   });
 });
+
+describe('la línea siguiente deshace la copia de una cláusula negada (AS-614)', () => {
+  const draftOf = (exam: string, after: string) => {
+    const heard = [
+      { startMs: 0, endMs: 4_000, text: exam },
+      { startMs: 4_000, endMs: 8_000, text: after },
+    ];
+    const { markers } = conversationOf(heard);
+    const [section] = readDraft({ sections: [{ section: 'enfermedadActual', segments: [{ text: 'Puño percusión negativa bilateral.', source: 'L1' }] }], markers, template, restore: same, said: heard.map((line) => line.text).join('\n') }); // prettier-ignore
+    return section!.phrases[0]!.unsaid;
+  };
+
+  it('AS-614 a copy whose next line names a side or corrects it stays ámbar; one followed by something else backs its side', () => {
+    expect(draftOf('Puño percusión negativa bilateral.', 'Ah no, la derecha es positiva.')).toBe(true); // prettier-ignore
+    expect(draftOf('Puño percusión negativa bilateral.', 'Perdón, positiva.')).toBe(true); // prettier-ignore
+    // Control: the question of the patient after it (L01) takes nothing back.
+    expect(draftOf('Puño percusión negativa bilateral.', '¿Es algo grave, doctor?')).toBe(false); // prettier-ignore
+  });
+});
+
+describe('cuarta revisión de AS-614 (05-11)', () => {
+  const draftOf = (after: string) => {
+    const heard = [
+      { startMs: 0, endMs: 4_000, text: 'Abdomen blando, puño percusión negativa bilateral.' }, // prettier-ignore
+      { startMs: 4_000, endMs: 8_000, text: after },
+    ];
+    const { markers } = conversationOf(heard);
+    const [section] = readDraft({ sections: [{ section: 'enfermedadActual', segments: [{ text: 'Puño percusión negativa bilateral.', source: 'L1' }] }], markers, template, restore: same, said: heard.map((line) => line.text).join('\n') }); // prettier-ignore
+    return section!.phrases[0]!.unsaid;
+  };
+
+  it('AS-614 the patient answering the manoeuvre, or anything but a question, right after the copy leaves it ámbar', () => {
+    for (const after of [
+      'Sí duele.',
+      'Duele un poquito.',
+      'Ah, bueno, sí duele un poco.',
+      'Ay, ahí sí.',
+      'Bueno, me duele aquí atrás.',
+      'Murphy negativo.',
+      '¿Le duele aquí?',
+    ])
+      // prettier-ignore
+      expect(draftOf(after), after).toBe(true);
+    // Control: L06 — a question of the patient that says nothing of it.
+    expect(draftOf('¿Me tienen que tomar una placa?')).toBe(false);
+  });
+});

@@ -471,3 +471,99 @@ describe('AS-571 (revisión) the microgram rule, by its drug', () => {
     expect(figuresNotSaid('Levotiroxina 100 mg y metformina 850 mg.', 'Levotiroxina de cien y metformina de ochocientos cincuenta.')).toEqual(['100']); // prettier-ignore
   });
 });
+
+describe('lo que la batería del 05-11 mostró (AS-614)', () => {
+  it('AS-614 a denied clause copied word for word backs its side (L01, L06)', () => {
+    expect(unsaidKinds('Puño percusión negativa bilateral.', 'Al examen, abdomen blando, dolor leve a la palpación en hipogastrio, puño percusión negativa bilateral.')).toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.', 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.')).toEqual([]); // prettier-ignore
+  });
+
+  it('AS-614 any other phrase with a side in a denied clause stays ámbar (control)', () => {
+    const said = 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.'; // prettier-ignore
+    expect(unsaidKinds('Lasègue negativo izquierdo.', said)).toEqual(['side']);
+    expect(unsaidKinds('Lasègue positivo bilateral.', said)).toEqual(['side']);
+    expect(unsaidKinds('Lasègue bilateral.', said)).toEqual(['side']);
+    // A question, a correction or another side after it: never backed.
+    expect(unsaidKinds('No me duele la rodilla izquierda.', '¿No me duele la rodilla izquierda? Ah, no, la derecha.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda, perdón, la derecha.')).not.toEqual([]); // prettier-ignore
+  });
+});
+
+describe('revisión de AS-614 (05-11)', () => {
+  it('AS-614 a denied clause copied whole backs nothing when its sentence turns, corrects or names a side after it', () => {
+    const copy = 'Puño percusión negativa bilateral.';
+    for (const said of [
+      'Puño percusión negativa bilateral, la derecha positiva.',
+      'Puño percusión negativa bilateral pero la derecha duele.',
+      'Puño percusión negativa bilateral, bueno, la derecha positiva.',
+      'Puño percusión negativa bilateral, ah, espere, la derecha sí le duele.',
+      'Puño percusión negativa bilateral, uy no, la derecha positiva.',
+      'Puño percusión negativa bilateral, no espere, la derecha positiva.',
+      'Puño percusión negativa bilateral, me corrijo, positiva derecha.',
+      'Puño percusión negativa bilateral, en realidad positiva a la derecha.',
+      'Puño percusión negativa bilateral, excepto la derecha.',
+      'Puño percusión negativa bilateral, menos la derecha.',
+    ])
+      expect(unsaidKinds(copy, said), said).not.toEqual([]);
+    expect(unsaidKinds('Murphy negativo, Blumberg negativo, McBurney negativo derecho.', 'Murphy negativo, Blumberg negativo, McBurney negativo derecho, ah no, positivo.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Lasègue negativo bilateral.', 'Lasègue negativo bilateral, o mejor, positivo a la izquierda a los cuarenta grados.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Lasègue negativo bilateral.', 'Lasègue negativo bilateral, bueno, en realidad positivo izquierdo.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda, el tobillo tampoco, perdón, la derecha.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No hay edema en el miembro inferior izquierdo.', 'No hay edema en el miembro inferior izquierdo sino en el derecho.')).not.toEqual([]); // prettier-ignore
+  });
+
+  it('AS-614 a negative question answered «sí» backs no copy of the denial', () => {
+    expect(unsaidKinds('No le duele la rodilla izquierda.', '¿No le duele la rodilla izquierda? Sí me duele.')).not.toEqual([]); // prettier-ignore
+  });
+});
+
+describe('segunda revisión de AS-614 (05-11)', () => {
+  it('AS-614 a denied clause copied whole backs its side only when the copy reaches the end of its line', () => {
+    const copy = 'Puño percusión negativa bilateral.';
+    for (const said of [
+      'Puño percusión negativa bilateral. La derecha sí duele.',
+      'Puño percusión negativa bilateral. Ah no, la derecha positiva.',
+      'Puño percusión negativa bilateral. Bueno, en realidad la derecha positiva.',
+      'Puño percusión negativa bilateral. Espere, la derecha duele.',
+      'Puño percusión negativa bilateral. Positiva derecha.',
+      'Puño percusión negativa bilateral... positiva derecha.',
+      'Puño percusión negativa bilateral. Disculpe, la derecha positiva.',
+      'Puño percusión negativa bilateral, dice la enfermera, pero yo la veo positiva.',
+      'Puño percusión negativa bilateral. Repito, puño percusión negativa bilateral, la derecha positiva.',
+      'Le duele del lado derecho. Puño percusión negativa bilateral.',
+    ])
+      expect(unsaidKinds(copy, said), said).not.toEqual([]);
+    for (const said of [
+      'McBurney negativo derecho, uy, positivo.',
+      'McBurney negativo derecho. Uy, positivo.',
+      'McBurney negativo derecho, disculpe, positivo.',
+      'McBurney negativo derecho, este, positivo.',
+      'McBurney negativo derecho, mm, positivo.',
+      'McBurney negativo derecho, o más bien positivo.',
+      'McBurney negativo derecho, retiro lo dicho, positivo.',
+      'McBurney negativo derecho, dudoso.',
+      'McBurney negativo derecho, ¿o positivo?',
+    ])
+      expect(unsaidKinds('McBurney negativo derecho.', said), said).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda. Ahora sí, desde ayer.')).not.toEqual([]); // prettier-ignore
+    // Control: the whole line copied, in one phrase, backs its side.
+    expect(unsaidKinds('Lasègue negativo bilateral, fuerza y reflejos conservados.', 'Contractura paravertebral lumbar, Lasègue negativo bilateral, fuerza y reflejos conservados.')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('cuarta revisión clínica de AS-614 (05-11)', () => {
+  it('AS-614 any line after the copy but a question says something of it: ámbar', () => {
+    for (const next of ['Discretamente positiva.', 'Dudosa.', 'Leve dolor a la percusión.', 'Bueno, sí le duele.', 'Sí me duele.', 'Doctor, ahí sí me dolió.', 'Me duele de este lado.', 'A ver, otra vez. Ahí sí duele.', 'Con rebote.', 'Un momento, repitamos.']) // prettier-ignore
+      expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', next), next).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', '¿Es algo grave, doctor?')).toEqual([]); // prettier-ignore
+  });
+});
+
+describe('quinta revisión de AS-614 (05-11)', () => {
+  it('AS-614 a question after the copy that doubts the finding leaves it ámbar', () => {
+    for (const next of ['¿No era positiva?', '¿No será al revés?', '¿O positiva?', '¿Puño percusión positiva?', '¿Le pongo positiva?', '¿Seguro que negativa?', '¿Está seguro?', '¿Repetimos?', '¿Positiva entonces?', '¿Mejor dicho positiva?', '¿O sea que no?']) // prettier-ignore
+      expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', next), next).not.toEqual([]); // prettier-ignore
+    for (const next of ['¿Es algo grave, doctor?', '¿Me tienen que tomar una placa?']) // prettier-ignore
+      expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', next), next).toEqual([]); // prettier-ignore
+  });
+});

@@ -6837,6 +6837,63 @@ El autor: «no hay que ser tan restrictivo con la IA».
   y ninguna si no. Un trozo marcado a mano NO DEBERÁ unirse a uno de otra
   persona o fuente, ni una línea en vivo a nada.
 
+### 92. Lo que la batería del 05-11 mostró que el ámbar escondía (05-11-2026)
+
+La batería de libretos del 05-11 (`fix/regresiones-bateria-0511`) dejó en
+ámbar, con los tres proveedores, medicamentos recetados en verde el 16-10, y
+marcó como «sección que nadie dijo» exámenes físicos copiados tal cual. Las
+dos revisiones de la rama mostraron que cada lista de palabras que abría el
+verde dejaba pasar una variante cercana (D-325 §8): solo se abre donde la
+regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
+ámbar.
+
+- **AS-613** _(enmienda AS-488; `d2-lines-8`)_ — La oración siguiente a la
+  de una línea que no la nombra NO DEBERÁ dejarla en ámbar por la locución
+  «pausa(s) activa(s)» («Pausas activas, dormir ocho horas»); cualquier otra
+  «pausa» o «pausar» sigue siendo un cambio de tratamiento, también en la
+  oración que la nombra, y la locución misma lo es SI la oración trae además
+  una cifra en dígitos, «día», «semana», «mes», «año», «control»,
+  «retomar», «reanudar», «hasta», «mientras», «momento», «a partir»,
+  «luego», «tiempo», «seguimos», «mañana», «no», «ni», «nunca», «basta»,
+  «tome» o algo de la propia línea («Pausas activas; y no lo tome», «Pausa
+  activa de dos días»). Una duración en horas o en palabras no cuenta («y
+  dormir ocho horas», L09): límite declarado.
+
+  Y la retirada con objeto propio de AS-488 (segunda ronda: «No consumir
+  café», «Evitar el abrigo excesivo») solo DEBERÁ poder adelantar el ámbar,
+  nunca dar verde a lo que antes era ámbar: se juzga después del «no» suelto,
+  «mejor», «más bien», «en vez», la alergia, el embarazo y lo de
+  `WORTH_A_LOOK` («Evitar el sol, es alérgica a la aspirina» y «Evitar el
+  sol, mejor paracetamol» quedan en ámbar), y NO DEBERÁ valer nunca para
+  «suspender», que es un cambio sea cual sea su objeto («Suspender por
+  ahora», «Suspender el Advil»). Tampoco DEBERÁ valer SI la oración, tras
+  «evitar» o «no tomar/dar/usar», dice algo que puede ser la propia línea
+  —un pronombre, «mismo», un cuantificador, el medicamento en general, la
+  dosis o la toma, una forma («pastillas», «puffs»), una clase («AINES»),
+  «uso»—, no tiene objeto («Evitar temporalmente») o trae otro cambio
+  («Evitar el sol y suspender»): entonces la línea DEBERÁ quedar en ámbar
+  («Evitar los AINES», «No tomar las pastillas», «No tomar más», «Que no lo
+  tome»). Una clase que la lista no tiene o un cambio de duración sin raíz
+  de cambio son límite declarado (D-355 §3). «Suspender el uso del
+  detergente» (L10) queda por eso en ámbar. Lo demás de AS-488 sigue igual.
+
+- **AS-614** _(enmienda AS-561; D-325 §7 y §8, D-355 §2)_ — Un lado escrito
+  en una cláusula de la frase DEBERÁ valer dicho cuando esa cláusula, palabra
+  por palabra, es una cláusula de su línea, aunque tenga una negación o un
+  «normal» («Puño percusión negativa bilateral» al final de su línea), SOLO
+  si la copia llega al final de la línea: cada cláusula que la sigue en la
+  línea está también en la frase, ninguna anterior nombra un lado, la línea
+  no pregunta nada y la cláusula no la corrige ni la niega la siguiente
+  (AS-561). Así una corrección dicha después y dejada fuera de la frase
+  («…, la derecha positiva», «Ah no, positivo», «…, dudoso») la deshace
+  siempre, se diga como se diga; y también la línea que se oyó justo después,
+  salvo que sea una pregunta que no nombra un lado ni un dolor, no repite
+  palabras de la línea y no pone en duda el hallazgo («¿Es algo grave,
+  doctor?», L01; «¿No era positiva?», «¿Está seguro?» la dejan en ámbar): «Sí duele», «Ah no, positiva», «Dudosa» o el
+  hallazgo siguiente dictado la dejan en ámbar.
+  Cualquier otra frase con ese lado en una cláusula
+  negada sigue en ámbar como dice AS-561.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |

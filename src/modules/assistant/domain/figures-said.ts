@@ -187,8 +187,13 @@ export function figuresNotSaid(phrase: string, said: string): string[] {
  * period; none if it is all said. The draft names the kind only when it is
  * one thing alone (revisión clínica I-1, D-328).
  */
-export function unsaidKinds(phrase: string, said: string): UnsaidKind[] {
-  const unsaid = unsaidOf(phrase, said);
+export function unsaidKinds(
+  phrase: string,
+  said: string,
+  /** AS-614. The line heard right after, which may take a copy back. */
+  next = '',
+): UnsaidKind[] {
+  const unsaid = unsaidOf(phrase, said, next);
   // Revisión de código: «una vez a la semana» over «una vez al día» is one
   // frequency changed, not a count and a period: a count per period goes
   // with the period it was read with.
@@ -328,6 +333,7 @@ function sideNear(
 function unsaidOf(
   phrase: string,
   said: string,
+  next = '',
 ): { figure: Figure[]; side: string[]; period: string[] } {
   const written = tokensOf(withoutAnyDates(phrase));
   const heard = tokensOf(said);
@@ -339,11 +345,14 @@ function unsaidOf(
       (figure) => !saidFigures.some((other) => same(figure, other, weighed, inMicrograms(written, figure.from))),
     ); // prettier-ignore
   const sides = sidesSaid(heard);
+  const copied = takesBack(tokensOf(next), heard) ? new Set<Token>() : copiedWhole(written, heard); // prettier-ignore
   const unsaidSides = written
-    .filter((token, at) =>
-      (bothOf(written, at) ? ['both'] : sideOf(token)).some(
-        (side) => !sides.has(side),
-      ),
+    .filter(
+      (token, at) =>
+        !copied.has(token) &&
+        (bothOf(written, at) ? ['both'] : sideOf(token)).some(
+          (side) => !sides.has(side),
+        ),
     ) // prettier-ignore
     .map((token) => token.text);
   const saidPeriods = new Set(periodsOf(said).map(([period]) => period));
@@ -809,6 +818,15 @@ function sideOf(token: Token): string[] {
  * and both when right and left are said.
  */
 function sidesSaid(tokens: readonly Token[]): Set<string> {
+  return new Set(
+    standingClauses(clausesOf(tokens))
+      .filter((clause) => !doubting(clause.tokens))
+      .flatMap((clause) => clause.tokens.flatMap((token, at) => (bothOf(clause.tokens, at) ? ['both'] : sideOf(token)))), // prettier-ignore
+  );
+}
+
+/** The clauses of a text, up to a mark or a clause word, with their words. */
+function clausesOf(tokens: readonly Token[]): WordClause[] {
   const clauses: Clause[] = [{ tokens: [], question: false }];
   let asking = false;
   tokens.forEach((token) => {
@@ -825,7 +843,7 @@ function sidesSaid(tokens: readonly Token[]): Set<string> {
     }
     clauses.push({ tokens: [], question: asking });
   });
-  const full = clauses
+  return clauses
     .map((clause) => ({
       ...clause,
       words: clause.tokens
@@ -833,22 +851,87 @@ function sidesSaid(tokens: readonly Token[]): Set<string> {
         .map((token) => token.text),
     })) // prettier-ignore
     .filter((clause) => clause.words.length > 0);
+}
+
+/**
+ * The clauses whose sides stand but for a denial in them: no question left
+ * unanswered by «sí», and no correction or denial of it in the next clause
+ * (`deniesTheOneBefore`).
+ */
+function standingClauses(full: readonly WordClause[]): WordClause[] {
   // The clause after one, past the fillers: «¿La izquierda? Ah, no, la derecha».
   const next = (at: number) => full.slice(at + 1).find((clause) => !clause.words.every((word) => FILLERS.test(word))); // prettier-ignore
-  const sides = new Set(
-    full
-      .filter((clause, at) => {
-        const after = next(at);
-        if (doubting(clause.tokens)) return false;
-        if (after && CORRECTIONS.test(after.words.join(' '))) return false;
-        // A side asked is said only when the answer opens with «sí».
-        if (clause.question) return after?.words[0] === 'si';
-        return !(after && deniesTheOneBefore(clause, after));
-      })
-      .flatMap((clause) => clause.tokens.flatMap((token, at) => (bothOf(clause.tokens, at) ? ['both'] : sideOf(token)))), // prettier-ignore
-  );
-  return sides;
+  return full.filter((clause, at) => {
+    const after = next(at);
+    if (after && CORRECTIONS.test(after.words.join(' '))) return false;
+    // A side asked is said only when the answer opens with «sí».
+    if (clause.question) return after?.words[0] === 'si';
+    return !(after && deniesTheOneBefore(clause, after));
+  });
 }
+
+/**
+ * AS-614. The tokens of the phrase in a denied clause that its line says
+ * word for word, when the copy reaches the end of the line: every clause
+ * after it in the line is in the phrase too, no clause before it names a
+ * side, the line asks nothing, and the clause stands (AS-561). A correction
+ * said after it and left out of the phrase —«…, la derecha positiva», «Ah
+ * no, positivo»— then always undoes the copy, however it is said; copied
+ * whole, it cannot change a side (D-325 §8, D-355 §2).
+ */
+function copiedWhole(
+  written: readonly Token[],
+  heard: readonly Token[],
+): Set<Token> {
+  if (heard.some((token) => token.text === '?' || token.text === '¿')) return new Set(); // prettier-ignore
+  const clauses = clausesOf(heard);
+  const standing = new Set(standingClauses(clauses));
+  const writtenClauses = clausesOf(written).filter((clause) => !clause.question); // prettier-ignore
+  const inPhrase = new Set(writtenClauses.map((clause) => clause.words.join(' '))); // prettier-ignore
+  const sided = (clause: WordClause) =>
+    clause.tokens.some(
+      (token, at) => bothOf(clause.tokens, at) || sideOf(token).length > 0,
+    );
+  const said = new Set(
+    clauses
+      .filter(
+        (clause, at) =>
+          standing.has(clause) &&
+          clauses
+            .slice(at + 1)
+            .every((other) => inPhrase.has(other.words.join(' '))) && // prettier-ignore
+          !clauses.slice(0, at).some(sided),
+      )
+      .map((clause) => clause.words.join(' ')),
+  );
+  return new Set(
+    writtenClauses
+      .filter((clause) => said.has(clause.words.join(' ')))
+      .flatMap((clause) => clause.tokens),
+  );
+}
+
+/**
+ * AS-614 (cuarta revisión). The line heard right after a copied denied
+ * clause takes it back unless it is a question that names no side and no
+ * pain («¿Es algo grave, doctor?», L01): whatever else follows the finding
+ * —«Sí duele», «Ah no, positiva», the next finding dictated— leaves it
+ * ámbar. On purpose, the narrowest rule: no list of words to slip past.
+ * Known limit: with no line after it yet (a draft made live), the copy
+ * stands until a later draft reads the next line.
+ */
+function takesBack(tokens: readonly Token[], heard: readonly Token[]): boolean {
+  if (!tokens.some((token) => token.kind === 'word')) return false;
+  const question = tokens.some((token) => token.text === '?' || token.text === '¿'); // prettier-ignore
+  const sided = tokens.some((token, at) => bothOf(tokens, at) || sideOf(token).length > 0); // prettier-ignore
+  const pain = tokens.some((token) => token.kind === 'word' && /^(?:duel\p{L}*|dolor\p{L}*|molest\p{L}*|ay|ahi|si)$/u.test(token.text)); // prettier-ignore
+  // «¿No era positiva?», «¿Seguro?», «¿Puño percusión positiva?»: a doubt of it.
+  const own = new Set(heard.filter((token) => token.kind === 'word' && token.text.length >= 4).map((token) => token.text)); // prettier-ignore
+  const doubt = tokens.some((token) => token.kind === 'word' && (own.has(token.text) || /^(?:no|ni|positiv\p{L}*|negativ\p{L}*|segur\p{L}*|reves|repet\p{L}*|otra|cierto|verdad|mejor|perdon|dudos\p{L}*|entonces|sea)$/u.test(token.text))); // prettier-ignore
+  return !question || sided || pain || doubt;
+}
+
+type WordClause = Clause & { words: string[] };
 
 interface Clause {
   tokens: Token[];

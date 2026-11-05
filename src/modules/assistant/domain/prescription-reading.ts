@@ -613,20 +613,58 @@ function against(
 function changeSaid(sentence: string): boolean {
   if (isHowItIsTaken(sentence, '')) return false;
   const folded = withoutKeepTaking(sentence);
-  // «No dar ibuprofeno por la gastritis»: a denial with its own object is
-  // of that object, not of the line before.
-  if (/^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?\p{L}{4,}/u.test(folded.replace(/^se /, ''))) return false; // prettier-ignore
   // A bare «no», said of what came before: «No, no, no.», «Ah no, espera».
   if (/^(?:ah |eh |pero |bueno )?(?:mejor no|ya no|eso no|no)\s*(?:[,.;!]|$)/u.test(folded)) return true; // prettier-ignore
-  if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b|\bpensandolo bien\b|\b(?:es|son|soy|esta) alergic\p{L}*|\bembarazada\b/u.test(folded)) return true; // prettier-ignore
+  if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b|\bmas bien\b|\bpensandolo bien\b|\b(?:es|son|soy|esta) alergic\p{L}*|\bembarazada\b|\bno (?:tomar|tome|dar|darle|usar) mas\b|\bque (?:ya )?no (?:lo |la |los |las )?tome\p{L}*/u.test(folded)) return true; // prettier-ignore
   if (WORTH_A_LOOK.test(folded) || WITHDRAWAL_PHRASES.test(folded)) return true;
+  // «No dar ibuprofeno por la gastritis»: a denial with its own object is
+  // of that object, not of the line before. AS-613 (revisión): this may only
+  // bring the ámbar forward, never green what `main` left ámbar —checked
+  // after everything above, and never for «suspender», which is a change
+  // whatever its object—; ámbar when anything from the object on may be the
+  // line itself («Evitar los AINES», «No tomar las pastillas»), there is no
+  // object («Evitar temporalmente») or a second change follows.
+  const avoided = folded.replace(/^se /, '');
+  if (/^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|evit\p{L}*)\b/u.test(avoided) && avoided.split(/[^\p{L}]+/u).slice(1).some((word) => MEDICATION_ITSELF.test(word))) return true; // prettier-ignore
+  const own = /^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|evit\p{L}*) (?:el |la |los |las )?(\p{L}{4,}.*)$/u.exec(folded.replace(/^se /, '')); // prettier-ignore
+  if (own) {
+    const words = own[1]!.split(/[^\p{L}]+/u);
+    if (/mente$|^(?:hasta|desde|durante|antes|luego|inmediat\p{L}*)$/u.test(words[0]!)) return true; // prettier-ignore
+    return words.some((word) => MEDICATION_ITSELF.test(word)) || saysChange(words.slice(1).join(' ')); // prettier-ignore
+  }
   // Segunda ronda (G-e): a negation with an object of its own —«No consumir
   // café», «Niega alergias», «No cargar peso»— is advice, not a change.
-  return folded.split(/[^\p{L}]+/u).some((token) => CHANGE_STEMS.some((stem) => token.startsWith(stem))); // prettier-ignore
+  return saysChange(folded);
 }
 
 /** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
 const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib', 'reemplaz', 'sustitu', 'omit', 'deten', 'elimin', 'ignor', 'paus']; // prettier-ignore
+
+/**
+ * AS-488, AS-613. Whether a folded text says a change of treatment. «Pausas
+ * activas» is advice; any other «pausa» or «pausar» is a change.
+ */
+function saysChange(folded: string): boolean {
+  const words = folded.split(/[^\p{L}]+/u);
+  const plain =
+    /\d/.test(folded) || words.some((word) => MEDICATION_ITSELF.test(word) || /^(?:retom\p{L}*|reanud\p{L}*|hasta|dias?|semanas?|meses|mes|anos?|control|no|ni|nunca|basta|mientras|tome\p{L}*|momento|partir|luego|tiempo|seguimos|manana)$/u.test(word)) // prettier-ignore
+      ? folded
+      : folded.replace(/\bpausas? activas?\b/gu, ' ');
+  return plain
+    .split(/[^\p{L}]+/u)
+    .some((token) => CHANGE_STEMS.some((stem) => token.startsWith(stem)));
+}
+
+/**
+ * AS-613 (revisión). A word that may make the object the line itself: a
+ * pronoun, «mismo» or a quantifier, the medicine in general, a dose or a
+ * take, a form or a class, or «uso». «Suspender el uso del mismo», «Suspender las pastillas»,
+ * «Evitar los AINES» are no advice of their own. A closed list towards
+ * ámbar: a brand («Advil») or a class not listed is a known limit
+ * (D-355 §3). Folded, the whole word.
+ */
+const MEDICATION_ITSELF =
+  /^(?:este|esta|estos|estas|esto|ese|esa|esos|esas|eso|aquel\p{L}*|mismo|misma|mismos|mismas|dicho|dicha|todo|toda|todos|todas|medic\p{L}*|farmac\p{L}*|droga\p{L}*|tratamiento\p{L}*|terapia\p{L}*|receta\p{L}*|pastilla\p{L}*|tableta\p{L}*|capsula\p{L}*|comprimido\p{L}*|grageas?|jarabes?|suspension\p{L}*|cremas?|pomadas?|unguentos?|geles|locion\p{L}*|gotas|colirio\p{L}*|inhalador\p{L}*|spray\p{L}*|sobres?|ampolla\p{L}*|inyecc\p{L}*|parches?|ovulos?|supositorio\p{L}*|antiinflam\p{L}*|aines?|analgesic\p{L}*|antibiotic\p{L}*|antialergic\p{L}*|antihistamin\p{L}*|corticoi\p{L}*|esteroid\p{L}*|antihipertens\p{L}*|antiacid\p{L}*|antimicotic\p{L}*|antiparasit\p{L}*|anticoagula\p{L}*|vitamina\p{L}*|suplemento\p{L}*|cualquier\p{L}*|otro|otra|otros|otras|ambos|ambas|ningun\p{L}*|nada|dosis|tomas?|tomar\p{L}+|darle|darl[oa]s?|usarl[oa]s?|aplicacion\p{L}*|esquema\p{L}*|ciclos?|puffs?|nebuliz\p{L}*|sales|suero\p{L}*|hierro|antigrip\p{L}*|antidiabet\p{L}*|insulina\p{L}*|anticoncep\p{L}*|antiespasm\p{L}*|antiemet\p{L}*|uso)$/u; // prettier-ignore
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head
@@ -712,16 +750,9 @@ function doubtOf(
     // that does («Suspender amoxicilina y acudir si presenta ronchas»), or
     // anything said against it, is ámbar (L02, L08).
     // Cuarta ronda (K2): only when its firm part says nothing against it.
-    if (names && WARNING_SAID.test(foldText(after)) && !CHANGE_STEMS.some((stem) => withoutKeepTaking(after).split(/[^\p{L}]+/u).some((token) => token.startsWith(stem))) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
+    if (names && WARNING_SAID.test(foldText(after)) && !saysChange(withoutKeepTaking(after)) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
     // A change named with it, even on a condition, is never left green.
-    if (
-      names &&
-      CHANGE_STEMS.some((stem) =>
-        withoutKeepTaking(after)
-          .split(/[^\p{L}]+/u)
-          .some((token) => token.startsWith(stem)),
-      )
-    ) {
+    if (names && saysChange(withoutKeepTaking(after))) {
       // prettier-ignore
       saidAfter = after;
       continue;

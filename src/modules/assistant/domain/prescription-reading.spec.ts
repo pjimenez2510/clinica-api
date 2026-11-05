@@ -2110,3 +2110,205 @@ describe('cuarta ronda de la revisión clínica (AS-488)', () => {
     }
   });
 });
+
+describe('lo que la batería del 05-11 mostró (AS-613)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const reasonAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    const result = backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+    return result.kept.length === 1 ? 'kept' : result.withdrawn.length === 1 ? 'withdrawn' : (result.doubtful[0]?.reason ?? 'dropped'); // prettier-ignore
+  };
+
+  it('AS-613 «pausas activas» said after a line is advice, not a change of its treatment (L09); «el uso de …» stays ámbar (L10, revisión)', () => {
+    expect(reasonAfter('Paracetamol 500 dos tabletas cada 8 horas por 3 días cuando duela.', 'Se indican pausas activas y dormir ocho horas.', 'Paracetamol')).toBe('kept'); // prettier-ignore
+    expect(reasonAfter('Loratadina 10 mg, una tableta al día por 7 días para la picazón.', 'Suspender el uso del detergente nuevo.', 'Loratadina')).toBe('said-after'); // prettier-ignore
+    // Control: an advice of its own object still is no change.
+    expect(reasonAfter('Loratadina 10 mg, una tableta al día por 7 días.', 'Evitar los jabones perfumados.', 'Loratadina')).toBe('kept'); // prettier-ignore
+  });
+
+  it('AS-613 a pause, a suspension or a lactation said after a line still makes it ámbar (control)', () => {
+    const first = 'Ibuprofeno 400 mg cada 8 horas por 3 días.';
+    for (const second of [
+      'Pausar el tratamiento si hay dolor de estómago.',
+      'Lo pausamos.',
+      'Suspender.',
+      'Suspender el uso.',
+      'Está embarazada.',
+    ])
+      // prettier-ignore
+      expect(reasonAfter(first, second, 'Ibuprofeno'), second).not.toBe('kept');
+    // L23: the lactation stays worth a look (D-355 §1).
+    expect(reasonAfter('Sulfato de zinc 20 miligramos en 5 mililitros, 5 mililitros una vez al día por 10 días.', 'Continuar con lactancia materna y su alimentación normal.', 'Sulfato de zinc')).toBe('said-after'); // prettier-ignore
+  });
+});
+
+describe('revisión de AS-613 (05-11)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const keptAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    return backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept.length === 1; // prettier-ignore
+  };
+
+  it('AS-613 a suspension whose object may be the line itself —a pronoun, the medicine, its form or its class— still makes it ámbar', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Suspender el uso de antiinflamatorios.',
+      'Se suspende el uso de AINES por la gastritis.',
+      'Suspender el uso del mismo.',
+      'Suspender el uso de este medicamento.',
+      'Suspender el uso del medicamento si hay dolor de estómago.',
+      'Suspender el uso de las pastillas.',
+      'Suspender el uso de la medicación.',
+      'Suspender el uso del fármaco.',
+      'Suspender el uso del tratamiento.',
+      'Suspender el uso de todo medicamento.',
+      'Suspender el uso de esas tabletas, mejor paracetamol.',
+      'Suspender el medicamento.',
+      'Suspender las pastillas.',
+      'Suspender el tratamiento.',
+      'Suspender los antiinflamatorios.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    expect(keptAfter('Salbutamol inhalador 2 puffs cada 6 horas.', 'Suspender el uso del inhalador si hay palpitaciones.', 'Salbutamol')).toBe(false); // prettier-ignore
+    expect(keptAfter('Clotrimazol crema cada 12 horas por 14 días.', 'Suspender el uso de la crema si hay irritación.', 'Clotrimazol')).toBe(false); // prettier-ignore
+    // Control: the advice of its own object stays green.
+    expect(keptAfter(first, 'Evitar el abrigo excesivo durante la fiebre.', 'Ibuprofeno')).toBe(true); // prettier-ignore
+    expect(keptAfter(first, 'No consumir café.', 'Ibuprofeno')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-613 only «pausas activas» is advice: any other pause of the treatment still makes it ámbar', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Hacemos una pausa.',
+      'Hacer una pausa de tres días.',
+      'Pausa de dos días y luego retomar.',
+      'Tomar una pausa en el tratamiento.',
+      'Pausa.',
+      'Hacer una pausa con las pastillas.',
+      'Pausas en el tratamiento si hay gastritis.',
+      'Hacer una pausa con el ibuprofeno si hay dolor de estómago.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    expect(keptAfter(first, 'Pausas activas cada hora en el trabajo.', 'Ibuprofeno')).toBe(true); // prettier-ignore
+  });
+});
+
+describe('segunda revisión de AS-613 (05-11)', () => {
+  const keptAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    return backedLines({ read: [read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept.length === 1; // prettier-ignore
+  };
+
+  it('AS-613 an avoidance, a denial or a suspension of what may be the line itself, of no object or with a second change, is never green', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Suspender el uso de cualquier antiinflamatorio.',
+      'Suspender el uso del detergente y de las pastillas.',
+      'Suspender temporalmente.',
+      'Suspender hasta nuevo aviso.',
+      'Suspender inmediatamente si hay ronchas.',
+      'Suspender ambos.',
+      'Suspender otros antiinflamatorios.',
+      'Suspender la dosis de la noche.',
+      'Suspender las tomas si hay acidez.',
+      'Suspender el esquema.',
+      'Evitar los AINES.',
+      'Evitar antiinflamatorios por la gastritis.',
+      'Evitar el uso del medicamento.',
+      'Evitar tomarlo si tiene gastritis.',
+      'No tomar las pastillas.',
+      'No dar el medicamento.',
+      'No usar el mismo.',
+      'No administrar antiinflamatorios.',
+      'No tomar nada para el dolor.',
+      'Evitar la exposición solar y suspender las pastillas.',
+      'Evitar el sol y suspender.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    for (const [line, drug, second] of [
+      [
+        'Salbutamol inhalador 2 puffs cada 6 horas.',
+        'Salbutamol',
+        'Suspender los puffs si hay palpitaciones.',
+      ],
+      [
+        'Salbutamol inhalador 2 puffs cada 6 horas.',
+        'Salbutamol',
+        'Suspender las nebulizaciones.',
+      ],
+      [
+        'Clotrimazol crema cada 12 horas por 14 días.',
+        'Clotrimazol',
+        'Suspender la aplicación si hay ardor.',
+      ],
+      [
+        'Metformina 850 mg cada 12 horas.',
+        'Metformina',
+        'Suspender los antidiabéticos orales.',
+      ],
+    ] as const)
+      expect(keptAfter(line, second, drug), second).toBe(false);
+  });
+});
+
+describe('tercera revisión de AS-613 (05-11)', () => {
+  const keptAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    return backedLines({ read: [read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept.length === 1; // prettier-ignore
+  };
+
+  it('AS-613 any «suspender», and an advice of its own object followed by a change, an allergy or a pregnancy, is never green', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Suspender por ahora.',
+      'Suspendemos por ahora.',
+      'Suspender por tres días.',
+      'Suspender por el momento.',
+      'Se suspende por la gastritis.',
+      'Suspender hoy.',
+      'Suspender una semana.',
+      'Suspender con el control.',
+      'Suspender mas tarde.',
+      'Suspender mañana.',
+      'Suspender cuando mejore.',
+      'Suspender el Advil.',
+      'Evitar el sol, mejor paracetamol.',
+      'Evitar el café, más bien paracetamol.',
+      'Evitar el sol, es alérgica a la aspirina.',
+      'Evitar el alcohol, embarazada de ocho semanas.',
+      'No tomar café, mejor no.',
+      'Evitar el frío y mejor paracetamol.',
+      'No tomar más.',
+      'Que no lo tome.',
+      'Pausas activas de tres días con las pastillas.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    expect(keptAfter('Amoxicilina 500 mg una cápsula cada 8 horas por 7 días.', 'Evitar el polvo, es alérgica a la penicilina.', 'Amoxicilina')).toBe(false); // prettier-ignore
+    // Control: an advice of its own object, alone, is still no change.
+    for (const second of [
+      'Evitar el abrigo excesivo durante la fiebre.',
+      'No consumir café.',
+      'Pausas activas cada hora en el trabajo.',
+    ])
+      // prettier-ignore
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(true);
+  });
+});
+
+describe('cuarta revisión de AS-613 (05-11)', () => {
+  it('AS-613 «pausas activas» with a resumption, a term or a check-up keeps the ámbar of «pausa»', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Pausas activas y retomar en una semana.',
+      'Pausas activas hasta el control.',
+      'Pausa activa de dos días.',
+    ]) {
+      // prettier-ignore
+      const text = `${first} ${second}`;
+      const result = backedLines({ read: [read({ drug: 'Ibuprofeno', strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }); // prettier-ignore
+      expect(result.kept, second).toHaveLength(0);
+    }
+  });
+});
