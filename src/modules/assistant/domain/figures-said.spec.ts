@@ -558,3 +558,12 @@ describe('cuarta revisión clínica de AS-614 (05-11)', () => {
     expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', '¿Es algo grave, doctor?')).toEqual([]); // prettier-ignore
   });
 });
+
+describe('quinta revisión de AS-614 (05-11)', () => {
+  it('AS-614 a question after the copy that doubts the finding leaves it ámbar', () => {
+    for (const next of ['¿No era positiva?', '¿No será al revés?', '¿O positiva?', '¿Puño percusión positiva?', '¿Le pongo positiva?', '¿Seguro que negativa?', '¿Está seguro?', '¿Repetimos?', '¿Positiva entonces?', '¿Mejor dicho positiva?', '¿O sea que no?']) // prettier-ignore
+      expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', next), next).not.toEqual([]); // prettier-ignore
+    for (const next of ['¿Es algo grave, doctor?', '¿Me tienen que tomar una placa?']) // prettier-ignore
+      expect(unsaidKinds('Puño percusión negativa bilateral.', 'Puño percusión negativa bilateral.', next), next).toEqual([]); // prettier-ignore
+  });
+});

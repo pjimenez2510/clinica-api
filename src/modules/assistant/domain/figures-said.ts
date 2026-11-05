@@ -345,7 +345,7 @@ function unsaidOf(
       (figure) => !saidFigures.some((other) => same(figure, other, weighed, inMicrograms(written, figure.from))),
     ); // prettier-ignore
   const sides = sidesSaid(heard);
-  const copied = takesBack(tokensOf(next)) ? new Set<Token>() : copiedWhole(written, heard); // prettier-ignore
+  const copied = takesBack(tokensOf(next), heard) ? new Set<Token>() : copiedWhole(written, heard); // prettier-ignore
   const unsaidSides = written
     .filter(
       (token, at) =>
@@ -917,13 +917,18 @@ function copiedWhole(
  * pain («¿Es algo grave, doctor?», L01): whatever else follows the finding
  * —«Sí duele», «Ah no, positiva», the next finding dictated— leaves it
  * ámbar. On purpose, the narrowest rule: no list of words to slip past.
+ * Known limit: with no line after it yet (a draft made live), the copy
+ * stands until a later draft reads the next line.
  */
-function takesBack(tokens: readonly Token[]): boolean {
+function takesBack(tokens: readonly Token[], heard: readonly Token[]): boolean {
   if (!tokens.some((token) => token.kind === 'word')) return false;
   const question = tokens.some((token) => token.text === '?' || token.text === '¿'); // prettier-ignore
   const sided = tokens.some((token, at) => bothOf(tokens, at) || sideOf(token).length > 0); // prettier-ignore
   const pain = tokens.some((token) => token.kind === 'word' && /^(?:duel\p{L}*|dolor\p{L}*|molest\p{L}*|ay|ahi|si)$/u.test(token.text)); // prettier-ignore
-  return !question || sided || pain;
+  // «¿No era positiva?», «¿Seguro?», «¿Puño percusión positiva?»: a doubt of it.
+  const own = new Set(heard.filter((token) => token.kind === 'word' && token.text.length >= 4).map((token) => token.text)); // prettier-ignore
+  const doubt = tokens.some((token) => token.kind === 'word' && (own.has(token.text) || /^(?:no|ni|positiv\p{L}*|negativ\p{L}*|segur\p{L}*|reves|repet\p{L}*|otra|cierto|verdad|mejor|perdon|dudos\p{L}*|entonces|sea)$/u.test(token.text))); // prettier-ignore
+  return !question || sided || pain || doubt;
 }
 
 type WordClause = Clause & { words: string[] };

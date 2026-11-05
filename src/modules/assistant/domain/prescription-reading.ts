@@ -647,7 +647,7 @@ const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraind
 function saysChange(folded: string): boolean {
   const words = folded.split(/[^\p{L}]+/u);
   const plain =
-    /\d/.test(folded) || words.some((word) => MEDICATION_ITSELF.test(word) || /^(?:retom\p{L}*|reanud\p{L}*|hasta|dias?|semanas?|meses|control|no|ni|nunca|basta|mientras|tome\p{L}*)$/u.test(word)) // prettier-ignore
+    /\d/.test(folded) || words.some((word) => MEDICATION_ITSELF.test(word) || /^(?:retom\p{L}*|reanud\p{L}*|hasta|dias?|semanas?|meses|mes|anos?|control|no|ni|nunca|basta|mientras|tome\p{L}*|momento|partir|luego|tiempo|seguimos|manana)$/u.test(word)) // prettier-ignore
       ? folded
       : folded.replace(/\bpausas? activas?\b/gu, ' ');
   return plain
