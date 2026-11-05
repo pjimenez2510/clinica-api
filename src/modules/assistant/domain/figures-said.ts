@@ -187,8 +187,13 @@ export function figuresNotSaid(phrase: string, said: string): string[] {
  * period; none if it is all said. The draft names the kind only when it is
  * one thing alone (revisión clínica I-1, D-328).
  */
-export function unsaidKinds(phrase: string, said: string): UnsaidKind[] {
-  const unsaid = unsaidOf(phrase, said);
+export function unsaidKinds(
+  phrase: string,
+  said: string,
+  /** AS-614. The line heard right after, which may take a copy back. */
+  next = '',
+): UnsaidKind[] {
+  const unsaid = unsaidOf(phrase, said, next);
   // Revisión de código: «una vez a la semana» over «una vez al día» is one
   // frequency changed, not a count and a period: a count per period goes
   // with the period it was read with.
@@ -328,6 +333,7 @@ function sideNear(
 function unsaidOf(
   phrase: string,
   said: string,
+  next = '',
 ): { figure: Figure[]; side: string[]; period: string[] } {
   const written = tokensOf(withoutAnyDates(phrase));
   const heard = tokensOf(said);
@@ -339,7 +345,7 @@ function unsaidOf(
       (figure) => !saidFigures.some((other) => same(figure, other, weighed, inMicrograms(written, figure.from))),
     ); // prettier-ignore
   const sides = sidesSaid(heard);
-  const copied = copiedWhole(written, heard);
+  const copied = takesBack(tokensOf(next)) ? new Set<Token>() : copiedWhole(written, heard); // prettier-ignore
   const unsaidSides = written
     .filter(
       (token, at) =>
@@ -903,6 +909,19 @@ function copiedWhole(
       .filter((clause) => said.has(clause.words.join(' ')))
       .flatMap((clause) => clause.tokens),
   );
+}
+
+/**
+ * AS-614 (revisión). The line heard right after a copied denied clause takes
+ * it back when it names a side or opens, past «ah», «uy», «bueno» and the
+ * like, with a denial, a correction or the other finding («Ah no, la
+ * derecha es positiva», «Perdón, positivo»). Towards ámbar.
+ */
+function takesBack(tokens: readonly Token[]): boolean {
+  if (tokens.some((token, at) => bothOf(tokens, at) || sideOf(token).length > 0)) return true; // prettier-ignore
+  const words = tokens.filter((token) => token.kind === 'word').map((token) => token.text); // prettier-ignore
+  const from = words.findIndex((word) => !FILLERS.test(word) && !/^(?:uy|ay|oh|mm+|eh+)$/.test(word)); // prettier-ignore
+  return from >= 0 && /^(?:no|ni|perdon|disculp\p{L}*|corrij\p{L}*|me corrijo|o sea|mejor|en realidad|realmente|espere|espera|positiv\p{L}*|negativ\p{L}*|retiro)\b/u.test(words.slice(from).join(' ')); // prettier-ignore
 }
 
 type WordClause = Clause & { words: string[] };

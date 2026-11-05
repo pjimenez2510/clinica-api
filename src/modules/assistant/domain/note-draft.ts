@@ -331,7 +331,11 @@ export function readDraft(input: {
         // AS-568, said as what it is when it is one thing alone: with a date
         // or another thing unsaid it is «Nadie lo dijo» (revisión clínica
         // I-1, I-2; D-328).
-        const unsaid = unsaidKinds(text, cut);
+        // AS-614 (revisión). And the line heard after it, which may take a
+        // copied denied clause back.
+        const heardLines = [...input.markers.values()];
+        const after = heardLines[heardLines.indexOf(line) + (cut === line.text ? 1 : 2)]?.text ?? ''; // prettier-ignore
+        const unsaid = unsaidKinds(text, cut, after);
         if (datesNotSaid(text, input.said, ownLines(line, input.markers)).length > 0) return amber(unsaid.length > 0 ? 'not-said' : 'date'); // prettier-ignore
         if (impressionNotSaid(text, cut)) return amber('impression');
         // AS-472. What only the chart says is «Nadie lo dijo», whole.

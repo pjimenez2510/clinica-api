@@ -6854,19 +6854,22 @@ regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
   oración que la nombra.
 
   Y la retirada con objeto propio de AS-488 (segunda ronda: «No consumir
-  café», «Evitar el abrigo excesivo») NO DEBERÁ valer como consejo SI,
-  desde su objeto, la oración dice algo que puede ser la propia línea —un
-  pronombre, «mismo», un cuantificador («cualquier», «otros», «ninguno»,
-  «nada»), el medicamento en general, la dosis o la toma, una forma
-  («pastillas», «crema», «puffs»), una clase («AINES», «antibióticos»),
-  «uso»—, no tiene objeto («Suspender temporalmente», «Suspender hasta el
-  control») o trae otro cambio («Evitar el sol y suspender»): entonces la
-  línea DEBERÁ quedar en ámbar, también con «evitar» y «no tomar/dar/usar»
-  («Evitar los AINES», «No tomar las pastillas»). Una marca comercial o una
-  clase que la lista no tiene son límite declarado (D-355 §3). «Suspender el
-  uso del detergente» (L10) queda por eso en ámbar. Lo demás de AS-488 sigue
-  igual: un embarazo, una alergia o la lactancia (D-355 §1) dichos después la
-  dejan en ámbar, y la que la nombra y la retira, no para recetar.
+  café», «Evitar el abrigo excesivo») solo DEBERÁ poder adelantar el ámbar,
+  nunca dar verde a lo que antes era ámbar: se juzga después del «no» suelto,
+  «mejor», «más bien», «en vez», la alergia, el embarazo y lo de
+  `WORTH_A_LOOK` («Evitar el sol, es alérgica a la aspirina» y «Evitar el
+  sol, mejor paracetamol» quedan en ámbar), y NO DEBERÁ valer nunca para
+  «suspender», que es un cambio sea cual sea su objeto («Suspender por
+  ahora», «Suspender el Advil»). Tampoco DEBERÁ valer SI la oración, tras
+  «evitar» o «no tomar/dar/usar», dice algo que puede ser la propia línea
+  —un pronombre, «mismo», un cuantificador, el medicamento en general, la
+  dosis o la toma, una forma («pastillas», «puffs»), una clase («AINES»),
+  «uso»—, no tiene objeto («Evitar temporalmente») o trae otro cambio
+  («Evitar el sol y suspender»): entonces la línea DEBERÁ quedar en ámbar
+  («Evitar los AINES», «No tomar las pastillas», «No tomar más», «Que no lo
+  tome»). Una clase que la lista no tiene o un cambio de duración sin raíz
+  de cambio son límite declarado (D-355 §3). «Suspender el uso del
+  detergente» (L10) queda por eso en ámbar. Lo demás de AS-488 sigue igual.
 
 - **AS-614** _(enmienda AS-561; D-325 §7 y §8, D-355 §2)_ — Un lado escrito
   en una cláusula de la frase DEBERÁ valer dicho cuando esa cláusula, palabra
@@ -6877,8 +6880,11 @@ regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
   no pregunta nada y la cláusula no la corrige ni la niega la siguiente
   (AS-561). Así una corrección dicha después y dejada fuera de la frase
   («…, la derecha positiva», «Ah no, positivo», «…, dudoso») la deshace
-  siempre, se diga como se diga. Cualquier otra frase con ese lado en una
-  cláusula negada sigue en ámbar como dice AS-561.
+  siempre, se diga como se diga; y también la línea que se oyó justo después
+  SI nombra un lado o empieza, pasadas las muletillas, por una negación, una
+  corrección o el hallazgo contrario («Ah no, la derecha es positiva»,
+  «Perdón, positivo»). Cualquier otra frase con ese lado en una cláusula
+  negada sigue en ámbar como dice AS-561.
 
 ## Códigos de error nuevos
 

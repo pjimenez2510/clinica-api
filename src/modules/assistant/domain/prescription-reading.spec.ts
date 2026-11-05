@@ -2252,3 +2252,47 @@ describe('segunda revisión de AS-613 (05-11)', () => {
       expect(keptAfter(line, second, drug), second).toBe(false);
   });
 });
+
+describe('tercera revisión de AS-613 (05-11)', () => {
+  const keptAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    return backedLines({ read: [read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote: first })], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept.length === 1; // prettier-ignore
+  };
+
+  it('AS-613 any «suspender», and an advice of its own object followed by a change, an allergy or a pregnancy, is never green', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Suspender por ahora.',
+      'Suspendemos por ahora.',
+      'Suspender por tres días.',
+      'Suspender por el momento.',
+      'Se suspende por la gastritis.',
+      'Suspender hoy.',
+      'Suspender una semana.',
+      'Suspender con el control.',
+      'Suspender mas tarde.',
+      'Suspender mañana.',
+      'Suspender cuando mejore.',
+      'Suspender el Advil.',
+      'Evitar el sol, mejor paracetamol.',
+      'Evitar el café, más bien paracetamol.',
+      'Evitar el sol, es alérgica a la aspirina.',
+      'Evitar el alcohol, embarazada de ocho semanas.',
+      'No tomar café, mejor no.',
+      'Evitar el frío y mejor paracetamol.',
+      'No tomar más.',
+      'Que no lo tome.',
+      'Pausas activas de tres días con las pastillas.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    expect(keptAfter('Amoxicilina 500 mg una cápsula cada 8 horas por 7 días.', 'Evitar el polvo, es alérgica a la penicilina.', 'Amoxicilina')).toBe(false); // prettier-ignore
+    // Control: an advice of its own object, alone, is still no change.
+    for (const second of [
+      'Evitar el abrigo excesivo durante la fiebre.',
+      'No consumir café.',
+      'Pausas activas cada hora en el trabajo.',
+    ])
+      // prettier-ignore
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(true);
+  });
+});
