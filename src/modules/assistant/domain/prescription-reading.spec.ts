@@ -2141,3 +2141,54 @@ describe('lo que la batería del 05-11 mostró (AS-613)', () => {
     expect(reasonAfter('Sulfato de zinc 20 miligramos en 5 mililitros, 5 mililitros una vez al día por 10 días.', 'Continuar con lactancia materna y su alimentación normal.', 'Sulfato de zinc')).toBe('said-after'); // prettier-ignore
   });
 });
+
+describe('revisión de AS-613 (05-11)', () => {
+  const line = (drug: string, quote: string) =>
+    read({ drug, strength: null, form: null, doseAmount: null, doseUnit: null, frequency: null, durationDays: null, instructions: null, quote }); // prettier-ignore
+  const keptAfter = (first: string, second: string, drug: string) => {
+    const text = `${first} ${second}`;
+    return backedLines({ read: [line(drug, first)], cleared: text, sections: [{ key: 'planTratamiento', text }], restore: (t) => t }).kept.length === 1; // prettier-ignore
+  };
+
+  it('AS-613 a suspension whose object may be the line itself —a pronoun, the medicine, its form or its class— still makes it ámbar', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Suspender el uso de antiinflamatorios.',
+      'Se suspende el uso de AINES por la gastritis.',
+      'Suspender el uso del mismo.',
+      'Suspender el uso de este medicamento.',
+      'Suspender el uso del medicamento si hay dolor de estómago.',
+      'Suspender el uso de las pastillas.',
+      'Suspender el uso de la medicación.',
+      'Suspender el uso del fármaco.',
+      'Suspender el uso del tratamiento.',
+      'Suspender el uso de todo medicamento.',
+      'Suspender el uso de esas tabletas, mejor paracetamol.',
+      'Suspender el medicamento.',
+      'Suspender las pastillas.',
+      'Suspender el tratamiento.',
+      'Suspender los antiinflamatorios.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    expect(keptAfter('Salbutamol inhalador 2 puffs cada 6 horas.', 'Suspender el uso del inhalador si hay palpitaciones.', 'Salbutamol')).toBe(false); // prettier-ignore
+    expect(keptAfter('Clotrimazol crema cada 12 horas por 14 días.', 'Suspender el uso de la crema si hay irritación.', 'Clotrimazol')).toBe(false); // prettier-ignore
+    // Control: the advice of its own object stays green.
+    expect(keptAfter(first, 'Suspender el uso del detergente nuevo.', 'Ibuprofeno')).toBe(true); // prettier-ignore
+  });
+
+  it('AS-613 only «pausas activas» is advice: any other pause of the treatment still makes it ámbar', () => {
+    const first = 'Ibuprofeno 400 mg una tableta cada 8 horas por 3 días.';
+    for (const second of [
+      'Hacemos una pausa.',
+      'Hacer una pausa de tres días.',
+      'Pausa de dos días y luego retomar.',
+      'Tomar una pausa en el tratamiento.',
+      'Pausa.',
+      'Hacer una pausa con las pastillas.',
+      'Pausas en el tratamiento si hay gastritis.',
+      'Hacer una pausa con el ibuprofeno si hay dolor de estómago.',
+    ])
+      expect(keptAfter(first, second, 'Ibuprofeno'), second).toBe(false);
+    expect(keptAfter(first, 'Pausas activas cada hora en el trabajo.', 'Ibuprofeno')).toBe(true); // prettier-ignore
+  });
+});

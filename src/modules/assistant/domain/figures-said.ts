@@ -813,16 +813,17 @@ function sideOf(token: Token): string[] {
  */
 function sidesSaid(tokens: readonly Token[]): Set<string> {
   return new Set(
-    standingClauses(tokens)
-      .filter(({ clause }) => !doubting(clause.tokens))
-      .flatMap(({ clause }) => clause.tokens.flatMap((token, at) => (bothOf(clause.tokens, at) ? ['both'] : sideOf(token)))), // prettier-ignore
+    standingClauses(clausesOf(tokens))
+      .filter((clause) => !doubting(clause.tokens))
+      .flatMap((clause) => clause.tokens.flatMap((token, at) => (bothOf(clause.tokens, at) ? ['both'] : sideOf(token)))), // prettier-ignore
   );
 }
 
 /** The clauses of a text, up to a mark or a clause word, with their words. */
-function clausesOf(tokens: readonly Token[]): (Clause & { words: string[] })[] {
-  const clauses: Clause[] = [{ tokens: [], question: false }];
+function clausesOf(tokens: readonly Token[]): WordClause[] {
+  const clauses: Clause[] = [{ tokens: [], question: false, sentence: 0 }];
   let asking = false;
+  let sentence = 0;
   tokens.forEach((token) => {
     if (token.text === '¿') asking = true;
     const ends = (token.kind === 'mark' && /^[,;.:!?¿¡]$/.test(token.text)) || (token.kind === 'word' && CLAUSE_WORDS.has(token.text)); // prettier-ignore
@@ -835,7 +836,8 @@ function clausesOf(tokens: readonly Token[]): (Clause & { words: string[] })[] {
       clauses.at(-1)!.question = true;
       asking = false;
     }
-    clauses.push({ tokens: [], question: asking });
+    if (/^[.?!]$/.test(token.text)) sentence += 1;
+    clauses.push({ tokens: [], question: asking, sentence });
   });
   return clauses
     .map((clause) => ({
@@ -849,41 +851,67 @@ function clausesOf(tokens: readonly Token[]): (Clause & { words: string[] })[] {
 
 /**
  * The clauses whose sides stand but for a denial in them: no question left
- * unanswered by «sí», no correction, short denial or other side after.
+ * unanswered by «sí», and no correction or denial of it in the next clause
+ * (`deniesTheOneBefore`).
  */
-function standingClauses(
-  tokens: readonly Token[],
-): { clause: Clause & { words: string[] } }[] {
-  const full = clausesOf(tokens);
+function standingClauses(full: readonly WordClause[]): WordClause[] {
   // The clause after one, past the fillers: «¿La izquierda? Ah, no, la derecha».
   const next = (at: number) => full.slice(at + 1).find((clause) => !clause.words.every((word) => FILLERS.test(word))); // prettier-ignore
-  return full
-    .filter((clause, at) => {
-      const after = next(at);
-      if (after && CORRECTIONS.test(after.words.join(' '))) return false;
-      // A side asked is said only when the answer opens with «sí».
-      if (clause.question) return after?.words[0] === 'si';
-      return !(after && deniesTheOneBefore(clause, after));
-    })
-    .map((clause) => ({ clause }));
+  return full.filter((clause, at) => {
+    const after = next(at);
+    if (after && CORRECTIONS.test(after.words.join(' '))) return false;
+    // A side asked is said only when the answer opens with «sí».
+    if (clause.question) return after?.words[0] === 'si';
+    return !(after && deniesTheOneBefore(clause, after));
+  });
 }
 
 /**
+ * AS-614. What, anywhere in a later clause of the same sentence, may take
+ * back a denied clause copied whole: a turn, a correction or an exception
+ * («ah no», «en realidad», «espere», «excepto»). Towards amber. Folded.
+ */
+const TAKES_BACK = /\b(?:no|ni|sino|pero|mejor|realidad|corrijo|espere|espera|excepto|salvo|menos)\b/; // prettier-ignore
+
+/**
  * AS-614. The tokens of the phrase in a clause that its line says word for
- * word, and that stands but for a denial: copied whole, it cannot change a
- * side (D-325 §8, D-355 §2).
+ * word —no question there, and nothing after it in its sentence that names
+ * a side or takes it back—: copied whole, it cannot change a side (D-325
+ * §8, D-355 §2). Known limit: the clause is matched anywhere in the line.
  */
 function copiedWhole(
   written: readonly Token[],
   heard: readonly Token[],
 ): Set<Token> {
-  const said = new Set(standingClauses(heard).map(({ clause }) => clause.words.join(' '))); // prettier-ignore
-  return new Set(clausesOf(written).filter((clause) => !clause.question && said.has(clause.words.join(' '))).flatMap((clause) => clause.tokens)); // prettier-ignore
+  const clauses = clausesOf(heard);
+  const standing = new Set(standingClauses(clauses));
+  const sided = (clause: WordClause) =>
+    clause.tokens.some(
+      (token, at) => bothOf(clause.tokens, at) || sideOf(token).length > 0,
+    );
+  const said = new Set(
+    clauses
+      .filter((clause, at) => {
+        if (clause.question || !standing.has(clause)) return false;
+        const later = clauses.slice(at + 1).filter((other) => other.sentence === clause.sentence); // prettier-ignore
+        return !later.some((other) => sided(other) || TAKES_BACK.test(other.words.join(' ')) || CORRECTIONS.test(other.words.join(' '))); // prettier-ignore
+      })
+      .map((clause) => clause.words.join(' ')),
+  );
+  return new Set(
+    clausesOf(written)
+      .filter((clause) => !clause.question && said.has(clause.words.join(' ')))
+      .flatMap((clause) => clause.tokens),
+  );
 }
+
+type WordClause = Clause & { words: string[] };
 
 interface Clause {
   tokens: Token[];
   question: boolean;
+  /** AS-614. Which sentence of the text, counted at «.», «?» and «!». */
+  sentence: number;
 }
 
 /** A side in doubt in its own clause: a denial, «está bien», «bien nomás». */

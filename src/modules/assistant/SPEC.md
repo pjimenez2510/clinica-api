@@ -6847,26 +6847,36 @@ más; ninguna regla de seguridad se quita.
 
 - **AS-613** _(enmienda AS-488; `d2-lines-8`)_ — La oración siguiente a la
   de una línea que no la nombra NO DEBERÁ dejarla en ámbar por:
-  - el sustantivo «pausa» o «pausas» («Pausas activas, dormir ocho horas»):
-    solo el verbo («pausar», «pausamos», «pause») es un cambio de
-    tratamiento;
+  - la locución «pausa(s) activa(s)» («Pausas activas, dormir ocho horas»):
+    cualquier otra «pausa» («Hacer una pausa de tres días», «Pausa del
+    tratamiento si…») o «pausar» sigue siendo un cambio de tratamiento,
+    también en la oración que la nombra;
   - una retirada con objeto propio cuyo objeto es «el uso de» algo
     («Suspender el uso del detergente», «Evitar el uso de jabones»), como
     cualquier otro consejo con objeto propio de AS-488 (segunda ronda).
 
-  Lo demás de AS-488 sigue igual: «suspender», «quítalo», «pausar el
-  ibuprofeno», un embarazo, una alergia o la lactancia (D-355 §1) dichos
-  después la dejan en ámbar, y la que la nombra y la retira, no para recetar.
+  SI el objeto puede ser la propia línea —un pronombre o «mismo», el
+  medicamento en general («medicamento», «tratamiento», «fármaco»), una
+  forma («pastillas», «crema», «inhalador») o una clase («antiinflamatorios»,
+  «AINES», «antibióticos»)—, ENTONCES NO DEBERÁ valer como objeto propio, con
+  «uso de» o sin él: «Suspender el uso del mismo», «Suspender las
+  pastillas», «Suspender el tratamiento» la dejan en ámbar (revisión del
+  05-11). Lo demás de AS-488 sigue igual: «suspender», «quítalo», un
+  embarazo, una alergia o la lactancia (D-355 §1) dichos después la dejan en
+  ámbar, y la que la nombra y la retira, no para recetar.
 
 - **AS-614** _(enmienda AS-561; D-325 §7 y §8, D-355 §2)_ — Un lado escrito
   en una cláusula de la frase DEBERÁ valer dicho cuando esa cláusula, palabra
   por palabra, es una cláusula de su línea, aunque tenga una negación o un
   «normal» («Puño percusión negativa bilateral», «Lasègue negativo
   bilateral» copiados tal cual): copiada entera, no puede cambiar el lado.
-  NO DEBERÁ valer si en la línea esa cláusula es una pregunta, o la sigue
-  una corrección, una negación corta u otro lado (las excepciones de
-  AS-561); y cualquier otra frase con ese lado en una cláusula negada sigue
-  en ámbar como dice AS-561.
+  NO DEBERÁ valer si en la línea esa cláusula es una pregunta —contestada o
+  no—, si la siguiente la corrige o la niega (AS-561), ni si en cualquier
+  cláusula posterior de su misma oración se nombra un lado o se dice un giro,
+  una corrección o una excepción («no», «ni», «sino», «pero», «mejor», «en
+  realidad», «me corrijo», «espere», «excepto», «salvo», «menos»). Cualquier
+  otra frase con ese lado en una cláusula negada sigue en ámbar como dice
+  AS-561.
 
 ## Códigos de error nuevos
 

@@ -614,29 +614,41 @@ function changeSaid(sentence: string): boolean {
   if (isHowItIsTaken(sentence, '')) return false;
   const folded = withoutKeepTaking(sentence);
   // «No dar ibuprofeno por la gastritis»: a denial with its own object is
-  // of that object, not of the line before.
-  // AS-613: «Suspender el uso del detergente» too.
-  if (/^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?(?:uso (?:de |del )(?:el |la |los |las )?)?\p{L}{4,}/u.test(folded.replace(/^se /, ''))) return false; // prettier-ignore
+  // of that object, not of the line before. AS-613: «Suspender el uso del
+  // detergente» too; never when the object may be the line itself.
+  const own = /^(?:no (?:dar|darle|tomar|usar|administrar|recetar)|suspend\p{L}*|evit\p{L}*) (?:el |la |los |las )?(?:uso (?:de |del )(?:el |la |los |las )?)?(\p{L}{4,})/u.exec(folded.replace(/^se /, '')); // prettier-ignore
+  if (own && !MEDICATION_ITSELF.test(own[1]!)) return false;
   // A bare «no», said of what came before: «No, no, no.», «Ah no, espera».
   if (/^(?:ah |eh |pero |bueno )?(?:mejor no|ya no|eso no|no)\s*(?:[,.;!]|$)/u.test(folded)) return true; // prettier-ignore
   if (/\b(?:mejor|ese|esa|eso|ya) no\b|\ben vez\b|\ben lugar\b|\bpensandolo bien\b|\b(?:es|son|soy|esta) alergic\p{L}*|\bembarazada\b/u.test(folded)) return true; // prettier-ignore
   if (WORTH_A_LOOK.test(folded) || WITHDRAWAL_PHRASES.test(folded)) return true;
   // Segunda ronda (G-e): a negation with an object of its own —«No consumir
   // café», «Niega alergias», «No cargar peso»— is advice, not a change.
-  return folded.split(/[^\p{L}]+/u).some(isChangeWord);
+  return saysChange(folded);
 }
 
 /** AS-488. A change of treatment said after a line, without naming it. Folded stems. */
 const CHANGE_STEMS = ['suspend', 'retir', 'cancel', 'dej', 'descart', 'contraindic', 'cambi', 'quit', 'borr', 'anul', 'olvid', 'corrij', 'correg', 'equivo', 'descontinu', 'discontinu', 'interrump', 'prohib', 'reemplaz', 'sustitu', 'omit', 'deten', 'elimin', 'ignor', 'paus']; // prettier-ignore
 
 /**
- * AS-488, AS-613. A folded word that says a change of treatment; the noun
- * «pausa» (pausas activas) is advice, only the verb «pausar» is a change.
+ * AS-488, AS-613. Whether a folded text says a change of treatment. «Pausas
+ * activas» is advice; any other «pausa» or «pausar» is a change.
  */
-function isChangeWord(token: string): boolean {
-  if (/^pausas?$/.test(token)) return false;
-  return CHANGE_STEMS.some((stem) => token.startsWith(stem));
+function saysChange(folded: string): boolean {
+  return folded
+    .replace(/\bpausas? activas?\b/gu, ' ')
+    .split(/[^\p{L}]+/u)
+    .some((token) => CHANGE_STEMS.some((stem) => token.startsWith(stem)));
 }
+
+/**
+ * AS-613 (revisión). An object that may be the line itself: a pronoun or
+ * «mismo», the medicine in general, a form or a class. «Suspender el uso
+ * del mismo», «Suspender las pastillas», «Evitar los AINES» are no advice
+ * of their own. Folded, the whole word.
+ */
+const MEDICATION_ITSELF =
+  /^(?:este|esta|estos|estas|esto|ese|esa|esos|esas|eso|aquel\p{L}*|mismo|misma|mismos|mismas|dicho|dicha|todo|toda|todos|todas|medic\p{L}*|farmac\p{L}*|droga\p{L}*|tratamiento\p{L}*|terapia\p{L}*|receta\p{L}*|pastilla\p{L}*|tableta\p{L}*|capsula\p{L}*|comprimido\p{L}*|grageas?|jarabes?|suspension\p{L}*|cremas?|pomadas?|unguentos?|geles|locion\p{L}*|gotas|colirio\p{L}*|inhalador\p{L}*|spray\p{L}*|sobres?|ampolla\p{L}*|inyecc\p{L}*|parches?|ovulos?|supositorio\p{L}*|antiinflam\p{L}*|aines?|analgesic\p{L}*|antibiotic\p{L}*|antialergic\p{L}*|antihistamin\p{L}*|corticoi\p{L}*|esteroid\p{L}*|antihipertens\p{L}*|antiacid\p{L}*|antimicotic\p{L}*|antiparasit\p{L}*|anticoagula\p{L}*|vitamina\p{L}*|suplemento\p{L}*)$/u; // prettier-ignore
 
 /**
  * AS-486. The word of `text` that names the medicine: the model's own head
@@ -722,14 +734,9 @@ function doubtOf(
     // that does («Suspender amoxicilina y acudir si presenta ronchas»), or
     // anything said against it, is ámbar (L02, L08).
     // Cuarta ronda (K2): only when its firm part says nothing against it.
-    if (names && WARNING_SAID.test(foldText(after)) && !withoutKeepTaking(after).split(/[^\p{L}]+/u).some(isChangeWord) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
+    if (names && WARNING_SAID.test(foldText(after)) && !saysChange(withoutKeepTaking(after)) && !saysAnythingNegative(withoutAdvice(firm, naming.word), ['contraindic'], NOT_PRESCRIBED)) continue; // prettier-ignore
     // A change named with it, even on a condition, is never left green.
-    if (
-      names &&
-      withoutKeepTaking(after)
-        .split(/[^\p{L}]+/u)
-        .some(isChangeWord)
-    ) {
+    if (names && saysChange(withoutKeepTaking(after))) {
       // prettier-ignore
       saidAfter = after;
       continue;

@@ -488,3 +488,31 @@ describe('lo que la batería del 05-11 mostró (AS-614)', () => {
     expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda, perdón, la derecha.')).not.toEqual([]); // prettier-ignore
   });
 });
+
+describe('revisión de AS-614 (05-11)', () => {
+  it('AS-614 a denied clause copied whole backs nothing when its sentence turns, corrects or names a side after it', () => {
+    const copy = 'Puño percusión negativa bilateral.';
+    for (const said of [
+      'Puño percusión negativa bilateral, la derecha positiva.',
+      'Puño percusión negativa bilateral pero la derecha duele.',
+      'Puño percusión negativa bilateral, bueno, la derecha positiva.',
+      'Puño percusión negativa bilateral, ah, espere, la derecha sí le duele.',
+      'Puño percusión negativa bilateral, uy no, la derecha positiva.',
+      'Puño percusión negativa bilateral, no espere, la derecha positiva.',
+      'Puño percusión negativa bilateral, me corrijo, positiva derecha.',
+      'Puño percusión negativa bilateral, en realidad positiva a la derecha.',
+      'Puño percusión negativa bilateral, excepto la derecha.',
+      'Puño percusión negativa bilateral, menos la derecha.',
+    ])
+      expect(unsaidKinds(copy, said), said).not.toEqual([]);
+    expect(unsaidKinds('Murphy negativo, Blumberg negativo, McBurney negativo derecho.', 'Murphy negativo, Blumberg negativo, McBurney negativo derecho, ah no, positivo.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Lasègue negativo bilateral.', 'Lasègue negativo bilateral, o mejor, positivo a la izquierda a los cuarenta grados.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('Lasègue negativo bilateral.', 'Lasègue negativo bilateral, bueno, en realidad positivo izquierdo.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No me duele la rodilla izquierda.', 'No me duele la rodilla izquierda, el tobillo tampoco, perdón, la derecha.')).not.toEqual([]); // prettier-ignore
+    expect(unsaidKinds('No hay edema en el miembro inferior izquierdo.', 'No hay edema en el miembro inferior izquierdo sino en el derecho.')).not.toEqual([]); // prettier-ignore
+  });
+
+  it('AS-614 a negative question answered «sí» backs no copy of the denial', () => {
+    expect(unsaidKinds('No le duele la rodilla izquierda.', '¿No le duele la rodilla izquierda? Sí me duele.')).not.toEqual([]); // prettier-ignore
+  });
+});
