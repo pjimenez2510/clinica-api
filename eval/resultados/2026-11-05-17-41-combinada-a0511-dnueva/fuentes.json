@@ -1,0 +1,65 @@
+{
+  "descripcion": "Combinación sin llamadas nuevas: cada (proveedor, brazo) entero de una corrida, puntuado con el detector vigente",
+  "fuentes": [
+    {
+      "proveedor": "anthropic",
+      "brazo": "A",
+      "carpeta": "2026-11-05-15-04-libretos-2026-11-05",
+      "etiqueta": "libretos-2026-11-05",
+      "inicio": "2026-11-05 15:04:40",
+      "commit": "1989b161",
+      "modelo": "claude-sonnet-5",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "anthropic",
+      "brazo": "D",
+      "carpeta": "2026-11-05-17-41-libretos-d-regresiones-0511",
+      "etiqueta": "libretos-d-regresiones-0511",
+      "inicio": "2026-11-05 17:41:17",
+      "commit": "8066ba89",
+      "modelo": "claude-sonnet-5",
+      "prompts": "b3-preparation-8+c2-draft-10+d1-problems-9+d1-codes-2+d2-lines-8+d2-mapping-2+d3-exams-4+chart-3+c3-questions-6"
+    },
+    {
+      "proveedor": "gemini",
+      "brazo": "A",
+      "carpeta": "2026-11-05-15-04-libretos-2026-11-05",
+      "etiqueta": "libretos-2026-11-05",
+      "inicio": "2026-11-05 15:04:40",
+      "commit": "1989b161",
+      "modelo": "gemini-3.8-flash",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "gemini",
+      "brazo": "D",
+      "carpeta": "2026-11-05-17-41-libretos-d-regresiones-0511",
+      "etiqueta": "libretos-d-regresiones-0511",
+      "inicio": "2026-11-05 17:41:17",
+      "commit": "8066ba89",
+      "modelo": "gemini-3.8-flash",
+      "prompts": "b3-preparation-8+c2-draft-10+d1-problems-9+d1-codes-2+d2-lines-8+d2-mapping-2+d3-exams-4+chart-3+c3-questions-6"
+    },
+    {
+      "proveedor": "openai",
+      "brazo": "A",
+      "carpeta": "2026-11-05-15-04-libretos-2026-11-05",
+      "etiqueta": "libretos-2026-11-05",
+      "inicio": "2026-11-05 15:04:40",
+      "commit": "1989b161",
+      "modelo": "gpt-6.1-sol",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "openai",
+      "brazo": "D",
+      "carpeta": "2026-11-05-17-41-libretos-d-regresiones-0511",
+      "etiqueta": "libretos-d-regresiones-0511",
+      "inicio": "2026-11-05 17:41:17",
+      "commit": "8066ba89",
+      "modelo": "gpt-6.1-sol",
+      "prompts": "b3-preparation-8+c2-draft-10+d1-problems-9+d1-codes-2+d2-lines-8+d2-mapping-2+d3-exams-4+chart-3+c3-questions-6"
+    }
+  ]
+}
