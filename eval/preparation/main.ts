@@ -14,6 +14,7 @@ import {
   type PreparationProposal,
 } from '../../src/modules/assistant/domain/preparation-reading.ts';
 import { dictationTranscriberFor } from '../../src/modules/assistant/infrastructure/clinica-ai.dictation-transcriber.ts';
+import { PROVIDER_CHAIN } from '../../src/modules/assistant/infrastructure/model-routing.ts';
 import {
   DEMO_PRICES,
   DemoLlmProvider,
@@ -50,7 +51,7 @@ import {
 export const USAGE = `La preparación escuchada (B3, AS-255): la lectura del producto sobre preparaciones inventadas
 
   pnpm eval:preparacion -- --falso         sin red: el lector de demostración, para probar el arnés
-  pnpm eval:preparacion                    con el proveedor (Gemini), las claves del .env de este worktree
+  pnpm eval:preparacion                    con el principal (PROVIDER_CHAIN[0]), las claves del .env de este worktree
   pnpm eval:preparacion -- --oir           vuelve a decir cada línea con una voz por persona y la transcribe con clinica-ai
 
 Opciones:
@@ -58,7 +59,7 @@ Opciones:
   --sets preparaciones,motivo,reservado-b2   qué casos (por defecto los tres; del motivo y del reservado de B2 sólo el texto escrito)
   --casos <n>                    sólo los n primeros de cada set
   --gasto-maximo <usd>           lo más que gasta ESTA corrida en el proveedor (por defecto 0,20; D-241)
-  --proveedor gemini             el proveedor medido (por defecto el principal)
+  --proveedor openai             el proveedor medido (por defecto el principal, PROVIDER_CHAIN[0])
   --etiqueta <texto>             nombre de la carpeta de resultados
   --ids P10:oido,B2-V06:escrito  sólo esos casos y brazos
 
@@ -106,7 +107,7 @@ async function main(): Promise<void> {
       sets: { type: 'string', default: 'preparaciones,motivo,reservado-b2' },
       casos: { type: 'string' },
       'gasto-maximo': { type: 'string', default: '0.20' },
-      proveedor: { type: 'string', default: 'gemini' },
+      proveedor: { type: 'string', default: PROVIDER_CHAIN[0] },
       ids: { type: 'string' },
       etiqueta: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
