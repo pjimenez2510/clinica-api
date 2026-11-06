@@ -291,7 +291,7 @@ describe('AS-439 the consultation vitals client, as the module builds it', () =>
     return [...new Set(providers)];
   };
 
-  it('AS-439 with Gemini down, the consultation vitals client tries no other provider of the chain', async () => {
+  it('AS-439 AS-010 with every provider down, the consultation vitals client tries only Gemini while the assistant walks the chain in order', async () => {
     expect(await attempted(CONSULTATION_VITALS_LLM)).toEqual(['gemini']);
     // Control: the assistant's own client falls back through the chain (AS-010, D-356).
     expect(await attempted(LLM_CLIENT)).toEqual(['openai', 'anthropic', 'gemini']); // prettier-ignore

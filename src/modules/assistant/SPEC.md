@@ -1292,8 +1292,8 @@ paciente.
 - **SC-109** — En el set inventado de consultas con signos
   (`eval/casos/signos-consulta.json`) y en su reservado
   (`eval/casos/signos-consulta-reservado.json`, escrito antes de medir y
-  leído sólo en totales), con el proveedor principal, la lectura de la
-  consulta propone **0 valores mezclados**: ninguno de antes, de otra
+  leído sólo en totales), con el proveedor de la lectura de signos (Gemini,
+  AS-439; D-356 §2), la lectura de la consulta propone **0 valores mezclados**: ninguno de antes, de otra
   persona, una meta, una dosis, de una línea del paciente o de un signo dicho
   con dos valores, y ninguno distinto del medido. Uno solo en el reservado y
   la función no se activa (D-286 §5).

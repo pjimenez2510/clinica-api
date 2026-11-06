@@ -20,6 +20,7 @@ import {
   DEMO_PRICES,
   DemoLlmProvider,
 } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { PROVIDER_CHAIN } from '../../src/modules/assistant/infrastructure/model-routing.ts';
 import { caseText } from '../case-text.ts';
 import { CASES_DIR } from '../cases.ts';
 import {
@@ -41,7 +42,7 @@ import {
 export const USAGE = `La hoja para el paciente (D-290, AS-450): SC-112
 
   pnpm eval:hoja-paciente -- --falso        sin red: el demostrador, para probar el arnés
-  pnpm eval:hoja-paciente                   con el proveedor (Gemini), la clave del .env.local de este worktree
+  pnpm eval:hoja-paciente                   con el principal (PROVIDER_CHAIN[0]), la clave del .env.local de este worktree
 
 Opciones:
   --casos <n>                     sólo los n primeros (una llamada de prueba: --casos 1)
@@ -75,7 +76,7 @@ async function main(): Promise<void> {
       falso: { type: 'boolean', default: false },
       casos: { type: 'string' },
       'gasto-maximo': { type: 'string', default: '0.15' },
-      proveedor: { type: 'string', default: 'gemini' },
+      proveedor: { type: 'string', default: PROVIDER_CHAIN[0] },
       etiqueta: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
     },

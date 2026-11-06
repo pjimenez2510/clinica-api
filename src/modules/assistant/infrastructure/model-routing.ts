@@ -50,7 +50,8 @@ export const ANTHROPIC_MODELS: Readonly<Record<ModelTier, string>> = {
  * OpenAI: the principal since D-356. The models OpenAI recommended on
  * 2026-10-11, with the least reasoning each accepts: `none` exists only on
  * Luna, Sol starts at `low`. Measured in the 2026-11-05 battery: Sol on the
- * quality tier, Luna only on the preparation read (the fast tier).
+ * quality tier, Luna on the fast tier (the preparation read and the note
+ * questions).
  */
 export const OPENAI_MODELS: Readonly<Record<ModelTier, string>> = {
   fast: 'gpt-6-luna',
