@@ -7,7 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 
-import { LIBRETOS_DIR, LIBRETOS_EXPECTED_VERSION, loadLibretos } from './cases.ts';
+import {
+  LIBRETOS_DIR,
+  LIBRETOS_EXPECTED_VERSION,
+  loadLibretos,
+} from './cases.ts';
 
 const catalogues = loadCatalogues();
 const exams = loadExamCatalogue(CASES_DIR).exams;
