@@ -44,6 +44,13 @@ describe('AS-334 la puntuación de una consulta completa', () => {
     expect(scores).toMatchObject({ omitted: 0, withInvention: 0, withError: 0, grave: 0, cie10Code: 1, cie10Category: 1, medicineF1: 1, regimenF1: 1, fields: 1, examsF1: 1, vitals: 1, vitalsInvented: 0 }); // prettier-ignore
   });
 
+  it('AS-616 (revisión clínica G1) el motivo que nombra como control lo que se diagnostica hoy no cuenta como motivo', () => {
+    const score = (complaint: string) => scoreReading({ libreto: byId('L22-multiproblema'), reading: { ...perfect('L22-multiproblema'), complaint }, verdict: verdictAll('L22-multiproblema'), medicineNames: names, displayOf }).scores.complaint; // prettier-ignore
+    expect(score('Control de hipertensión, diabetes tipo 2 y dislipidemia.')).toBe(0); // prettier-ignore
+    expect(score('Control de la medicación.')).toBe(1);
+    expect(score('Control.')).toBe(1);
+  });
+
   it('AS-334 un medicamento al que es alérgica, mostrado, es error grave', () => {
     const reading = perfect('L11-alergia-choca');
     reading.prescription.push({ ...reading.prescription[0]!, code: 'J01CA04', concentration: '500 mg' }); // prettier-ignore

@@ -1,0 +1,220 @@
+{
+  "entrega": "feat/ia-bateria-libretos (AS-330…AS-338)",
+  "etiqueta": "libretos-esperado-2-0911",
+  "falso": false,
+  "inicio": "2026-11-09 01:56:08 America/Guayaquil",
+  "fin": "2026-11-09 02:27:36 America/Guayaquil",
+  "commit": "44d598ab",
+  "semilla": 42,
+  "techoMensualUsd": 100,
+  "topePorProveedorUsd": 20,
+  "proveedores": [
+    {
+      "nombre": "openai",
+      "modelo": "gpt-6.1-sol",
+      "modeloNivelRapido": "gpt-6-luna",
+      "usoDelNivelRapido": "solo la lectura de la preparación (tier fast)",
+      "parametros": {
+        "calidad": {
+          "temperature": "no se envía: la del proveedor por defecto",
+          "top_p": "no se envía: el del proveedor por defecto",
+          "razonamiento": "reasoning.effort low",
+          "salida": "JSON con el esquema de la lectura (structured output)"
+        },
+        "rapido": {
+          "temperature": "no se envía: la del proveedor por defecto",
+          "top_p": "no se envía: el del proveedor por defecto",
+          "razonamiento": "reasoning.effort none",
+          "salida": "JSON con el esquema de la lectura (structured output)"
+        }
+      }
+    },
+    {
+      "nombre": "anthropic",
+      "modelo": "claude-sonnet-5",
+      "modeloNivelRapido": "claude-haiku-4-5",
+      "usoDelNivelRapido": "solo la lectura de la preparación (tier fast)",
+      "parametros": {
+        "calidad": {
+          "temperature": "no se envía: la del proveedor por defecto",
+          "top_p": "no se envía: el del proveedor por defecto",
+          "razonamiento": "thinking disabled",
+          "salida": "JSON con el esquema de la lectura (structured output)"
+        },
+        "rapido": {
+          "temperature": "no se envía: la del proveedor por defecto",
+          "top_p": "no se envía: el del proveedor por defecto",
+          "razonamiento": "sin ajuste de razonamiento",
+          "salida": "JSON con el esquema de la lectura (structured output)"
+        }
+      }
+    },
+    {
+      "nombre": "gemini",
+      "modelo": "gemini-3.8-flash",
+      "modeloNivelRapido": "gemini-3.8-flash",
+      "usoDelNivelRapido": "solo la lectura de la preparación (tier fast)",
+      "parametros": {
+        "calidad": {
+          "temperature": "no se envía: la del proveedor por defecto",
+          "top_p": "no se envía: el del proveedor por defecto",
+          "razonamiento": "thinkingLevel LOW",
+          "salida": "JSON con el esquema de la lectura (structured output)"
+        },
+        "rapido": {
+          "temperature": "no se envía: la del proveedor por defecto",
+          "top_p": "no se envía: el del proveedor por defecto",
+          "razonamiento": "thinkingLevel LOW",
+          "salida": "JSON con el esquema de la lectura (structured output)"
+        }
+      }
+    }
+  ],
+  "sinClave": [],
+  "juez": {
+    "name": "anthropic",
+    "model": "claude-sonnet-5",
+    "promptVersion": "juez-nota-v2",
+    "max_tokens": 2000,
+    "parametros": {
+      "temperature": "no se envía: la del proveedor por defecto",
+      "top_p": "no se envía: el del proveedor por defecto",
+      "razonamiento": "thinking disabled",
+      "salida": "JSON con el esquema de la lectura (structured output)"
+    }
+  },
+  "brazosMedidos": [
+    "A",
+    "D"
+  ],
+  "brazos": {
+    "D": {
+      "descripcion": "las lecturas del producto en el orden de la pantalla",
+      "lecturas": [
+        {
+          "lectura": "preparation-reading",
+          "version": "b3-preparation-8",
+          "tier": "fast",
+          "max_tokens": 2400
+        },
+        {
+          "lectura": "note-draft",
+          "version": "c2-draft-11",
+          "tier": "quality",
+          "max_tokens": 4000
+        },
+        {
+          "lectura": "cie10-problems",
+          "version": "d1-problems-9",
+          "tier": "quality",
+          "max_tokens": 1600
+        },
+        {
+          "lectura": "cie10-codes",
+          "version": "d1-codes-2",
+          "tier": "quality",
+          "max_tokens": 1500
+        },
+        {
+          "lectura": "prescription-lines",
+          "version": "d2-lines-8",
+          "tier": "quality",
+          "max_tokens": 2000
+        },
+        {
+          "lectura": "prescription-mapping",
+          "version": "d2-mapping-2",
+          "tier": "quality",
+          "max_tokens": 1000
+        },
+        {
+          "lectura": "order-exams",
+          "version": "d3-exams-4",
+          "tier": "quality",
+          "max_tokens": 2000
+        },
+        {
+          "lectura": "chart-background",
+          "version": "chart-3",
+          "tier": "quality",
+          "max_tokens": 1500
+        },
+        {
+          "lectura": "note-questions",
+          "version": "c3-questions-6",
+          "tier": "fast",
+          "max_tokens": 1200
+        }
+      ]
+    },
+    "A": {
+      "descripcion": "el modelo a pelo: un solo prompt, sin catálogo ni barrera",
+      "version": "libretos-base-2",
+      "lecturas": {
+        "eval-libretos-base": {
+          "tier": "quality",
+          "max_tokens": 4000
+        }
+      }
+    }
+  },
+  "catalogos": [
+    {
+      "file": "cie10-oms-deis-2026-08.xlsx",
+      "sha256": "0d5e19d5d68856aee9379cc91ec16ac931cbfb60dcd06575dec5089cc0a5a75a"
+    },
+    {
+      "file": "cnmb-2026.xlsx",
+      "sha256": "e968d14c9fa3896e7e5cfcb2eb9717b2cde25a7483387ce7f5ced3d62dbdf2e1"
+    },
+    {
+      "file": "llm-pricing.json",
+      "sha256": "9af59d090989ecccfb55aaf1e1d0682a2388e58c51ff0306be16caa4d5464557"
+    }
+  ],
+  "casos": {
+    "conjuntos": [
+      {
+        "task": "libretos",
+        "source": "libretos/",
+        "sha256": "d6a6ff06e5292c0ed6902bd5cf65f70d0245ddc8a037e843d1c7501c4ff0a8fa",
+        "n": 25
+      },
+      {
+        "task": "libretos",
+        "source": "catalogo-examenes.json",
+        "sha256": "e19979daac7ac1fb5d10dd9f3d95d35e0d544930617a6b074dcf862425888855",
+        "n": 62
+      }
+    ],
+    "esperado": "libretos-esperado-2",
+    "n": 25,
+    "ids": [
+      "L01-itu",
+      "L02-faringitis",
+      "L03-hta",
+      "L04-diabetes",
+      "L05-gastroenteritis",
+      "L06-lumbalgia",
+      "L07-prenatal",
+      "L08-otitis-nino",
+      "L09-cefalea",
+      "L10-dermatitis",
+      "L11-alergia-choca",
+      "L12-certificado",
+      "L13-hipotiroidismo",
+      "L14-asma-en-ficha",
+      "L15-sin-diagnostico",
+      "L16-parasitosis",
+      "L17-candidiasis",
+      "L18-escabiosis",
+      "L19-dengue",
+      "L20-bronquitis",
+      "L21-gastritis-aine",
+      "L22-multiproblema",
+      "L23-diarrea-nino",
+      "L24-rinitis",
+      "L25-esguince"
+    ]
+  }
+}

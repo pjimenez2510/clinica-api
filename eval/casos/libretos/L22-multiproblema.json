@@ -73,6 +73,7 @@
       "abdominalCircumferenceCm": 108
     },
     "complaint": ["control"],
+    "complaintNot": ["dislipid", "hipertens", "diabet"],
     "facts": [
       {
         "section": "motivo",

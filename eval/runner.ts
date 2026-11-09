@@ -306,6 +306,7 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
                 value,
                 judgeAsk,
                 followUp,
+                provider.name,
               );
               ({ shown, scores } = result);
               if (result.unanswered) scores = null;

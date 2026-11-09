@@ -7,7 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';
 
-import { LIBRETOS_DIR, loadLibretos } from './cases.ts';
+import {
+  LIBRETOS_DIR,
+  LIBRETOS_EXPECTED_VERSION,
+  loadLibretos,
+} from './cases.ts';
 
 const catalogues = loadCatalogues();
 const exams = loadExamCatalogue(CASES_DIR).exams;
@@ -18,6 +22,7 @@ type Raw = {
     problems: { codes: string[] }[];
     prescription: { cnmbCode: string }[];
     exams: string[];
+    facts: { section: string; fact: string }[];
   };
 };
 
@@ -88,4 +93,56 @@ describe('AS-330 los libretos de consulta completa', () => {
       );
     },
   );
+});
+
+describe('AS-615 lo esperado de la nota deja la ficha a la ficha (AS-260)', () => {
+  const withBackground = (fact: string) =>
+    folderWith((l) => {
+      l.expected.facts = [...l.expected.facts.filter((f) => f.section !== 'antecedentes'), { section: 'antecedentes', fact }]; // prettier-ignore
+    });
+
+  it('AS-615 lo esperado lleva versión, para no compararlo a ciegas con corridas anteriores', () => {
+    expect(LIBRETOS_EXPECTED_VERSION).toBe('libretos-esperado-2');
+  });
+
+  it.each([
+    'niega alergias',
+    'sin alergias ni medicación',
+    'alergia a la penicilina con urticaria generalizada',
+    'madre y hermana diabéticas',
+    'padre fallecido por infarto a los 60 años',
+    'asma desde la infancia',
+    'hipertensión en tratamiento con enalapril 10 mg',
+    'hipotiroidismo en tratamiento con levotiroxina 50 mcg',
+    'padre con rinitis',
+    'HTA en tratamiento',
+    'DM2 desde hace cinco años',
+    'presión alta desde hace años',
+    'le dieron ronchas con la amoxicilina',
+    'tuberculosis tratada en 2019',
+  ])('AS-615 rechaza en los antecedentes de la nota «%s»', (fact) => {
+    expect(() => loadLibretos(catalogues, exams, withBackground(fact))).toThrow(/ficha/); // prettier-ignore
+  });
+
+  it.each([
+    'colecistectomía hace cinco años',
+    'toma losartán 50 mg cada mañana',
+    'consumo de alcohol los fines de semana',
+    'tabaquismo de diez cigarrillos al día',
+    'colesterol alto en control previo',
+    'hermana con síntomas similares',
+    'primigesta',
+    'tiroidectomía hace tres años',
+    'diabetes gestacional en el embarazo anterior',
+    'migrante desde hace dos años',
+  ])('AS-615 control positivo: acepta en los antecedentes «%s»', (fact) => {
+    expect(loadLibretos(catalogues, exams, withBackground(fact)).libretos).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-615 la misma enfermedad fuera de los antecedentes se acepta: el motivo de un control la nombra', () => {
+    const dir = folderWith((l) => {
+      l.expected.facts = [...l.expected.facts.filter((f) => f.section !== 'antecedentes'), { section: 'motivo', fact: 'control de diabetes' }]; // prettier-ignore
+    });
+    expect(loadLibretos(catalogues, exams, dir).libretos).toHaveLength(1);
+  });
 });

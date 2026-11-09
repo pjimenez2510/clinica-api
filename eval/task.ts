@@ -87,6 +87,8 @@ export interface EvalTask<Case extends EvalCase, Value> {
     judge: Ask | null,
     /** The provider being measured, asked again (role `follow-up`). */
     followUp?: Ask,
+    /** AS-618. Its name, for what is written for a person to review. */
+    provider?: string,
   ): Promise<{
     shown: unknown;
     scores: Scores;
