@@ -96,6 +96,30 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     }
   });
 
+  it('AS-618 la revisión lleva el veredicto del juez hecho por hecho y frase por frase; el resultado, solo los conteos', async () => {
+    const review = scratch('revision-juez');
+    const out = scratch('out');
+    const folder = await runFromArgs(['--falso', '--tareas', 'libretos', '--casos', '2', '--proveedores', 'gemini', '--salida', out, '--revision', review], { env: {}, now: () => new Date(), print: () => {}, ledgerDir: scratch('ledger') }); // prettier-ignore
+    type Judged = { id: string; provider: string; arm: string; judge: { version: string; facts: { fact: string; scored: boolean; present: boolean }[]; phrases: { text: string; supported: boolean }[] } | null }; // prettier-ignore
+    const entries = readFileSync(join(review, 'revision.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Partial<Judged>).filter((entry): entry is Judged => 'judge' in entry); // prettier-ignore
+    const libretos = loadLibretos(catalogues, exams).libretos;
+    expect(new Set(entries.map((entry) => entry.arm))).toEqual(new Set(['A', 'D'])); // prettier-ignore
+    const judged = entries.filter((entry) => entry.judge !== null);
+    expect(judged.length).toBeGreaterThan(0);
+    for (const entry of judged) {
+      const libreto = libretos.find((each) => each.id === entry.id)!;
+      expect(entry.provider).toBe('gemini');
+      expect(entry.judge!.facts.map((each) => each.fact)).toEqual(libreto.expected.facts.map((each) => each.fact)); // prettier-ignore
+      expect(entry.judge!.facts.every((each) => typeof each.present === 'boolean')).toBe(true); // prettier-ignore
+      expect(entry.judge!.facts.filter((each) => !each.scored).every((each) => libreto.expected.facts.find((f) => f.fact === each.fact)!.section === 'diagnostico')).toBe(true); // prettier-ignore
+      expect(entry.judge!.phrases.every((each) => typeof each.supported === 'boolean')).toBe(true); // prettier-ignore
+    }
+    const kept = readFileSync(join(folder!, 'resultado.json'), 'utf8');
+    expect(kept).not.toContain('"present"');
+    expect(kept).not.toContain('"supported"');
+    for (const entry of judged) for (const each of entry.judge!.facts) expect(kept).not.toContain(each.fact); // prettier-ignore
+  });
+
   it('EV-7 el resultado versionado no lleva ninguna línea de los libretos', async () => {
     const { result } = await fakeRun();
     const kept = JSON.stringify(result);

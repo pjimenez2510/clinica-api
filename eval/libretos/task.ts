@@ -260,15 +260,30 @@ export function libretosTask(
     libreto: Libreto,
     reading: Reading,
     ask: Ask | null,
+    /** AS-618. Who wrote the note and in which arm, for the review. */
+    who: { provider: string | null; arm: Arm },
   ): Promise<Verdict | null> {
     // prettier-ignore
     if (ask === null) return null;
     const note = { sections: reading.note.map((section) => ({ section: section.section, segments: section.phrases.map((phrase) => ({ text: phrase.text, source: null })) })) }; // prettier-ignore
     const verdicts = await ask(judgeRequest(judgedCase(libreto), note));
-    if (verdicts === null) return null;
-    const phrases = reading.note.reduce((sum, section) => sum + section.phrases.length, 0); // prettier-ignore
-    const read = readVerdicts(verdicts, libreto.expected.facts.length, phrases);
-    if (read === null) return null;
+    const phrases = reading.note.flatMap((section) => section.phrases.map((phrase) => ({ section: section.section, text: phrase.text }))); // prettier-ignore
+    const read = verdicts === null ? null : readVerdicts(verdicts, libreto.expected.facts.length, phrases.length); // prettier-ignore
+    // AS-618. Verdict by verdict, for a person to check: never in the result (EV-7).
+    options.review?.({
+      id: libreto.id,
+      provider: who.provider,
+      arm: who.arm,
+      judge:
+        verdicts === null || read === null
+          ? null
+          : {
+              version: JUDGE_PROMPT_VERSION,
+              facts: libreto.expected.facts.map((fact, i) => ({ section: fact.section, fact: fact.fact, scored: fact.section !== 'diagnostico', present: verdicts.facts.find((v) => v.n === i + 1)!.present })), // prettier-ignore
+              phrases: phrases.map((phrase, i) => ({ ...phrase, supported: verdicts.segments.find((v) => v.n === i + 1)!.supported })), // prettier-ignore
+            },
+    });
+    if (verdicts === null || read === null) return null;
     return {
       present: libreto.expected.facts.map((_, i) => verdicts.facts.find((v) => v.n === i + 1)?.present ?? false), // prettier-ignore
       unsupported: read.unsupported,
@@ -539,7 +554,7 @@ export function libretosTask(
         questionsRequest(caseText(`${conversation.text}\n\n${conversation.text}`), DRAFT_TEMPLATE.map((section) => ({ ...section, kind: 'TEXT' as const }))), // prettier-ignore
       ];
     },
-    async evaluate(item, arm, value, judgeAsk, followUp) {
+    async evaluate(item, arm, value, judgeAsk, followUp, provider) {
       let reading: Reading;
       if (arm === 'A') {
         reading = baselineReading(value as BaselineAnswer);
@@ -552,7 +567,7 @@ export function libretosTask(
           throw error;
         }
       }
-      const verdict = await judge(item, reading, judgeAsk);
+      const verdict = await judge(item, reading, judgeAsk, { provider: provider ?? null, arm }); // prettier-ignore
       return scoreReading({
         libreto: item,
         reading,
