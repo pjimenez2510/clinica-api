@@ -115,6 +115,11 @@ describe('AS-615 lo esperado de la nota deja la ficha a la ficha (AS-260)', () =
     'hipertensión en tratamiento con enalapril 10 mg',
     'hipotiroidismo en tratamiento con levotiroxina 50 mcg',
     'padre con rinitis',
+    'HTA en tratamiento',
+    'DM2 desde hace cinco años',
+    'presión alta desde hace años',
+    'le dieron ronchas con la amoxicilina',
+    'tuberculosis tratada en 2019',
   ])('AS-615 rechaza en los antecedentes de la nota «%s»', (fact) => {
     expect(() => loadLibretos(catalogues, exams, withBackground(fact))).toThrow(/ficha/); // prettier-ignore
   });
@@ -127,6 +132,9 @@ describe('AS-615 lo esperado de la nota deja la ficha a la ficha (AS-260)', () =
     'colesterol alto en control previo',
     'hermana con síntomas similares',
     'primigesta',
+    'tiroidectomía hace tres años',
+    'diabetes gestacional en el embarazo anterior',
+    'migrante desde hace dos años',
   ])('AS-615 control positivo: acepta en los antecedentes «%s»', (fact) => {
     expect(loadLibretos(catalogues, exams, withBackground(fact)).libretos).toHaveLength(1); // prettier-ignore
   });

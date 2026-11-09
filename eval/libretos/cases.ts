@@ -64,6 +64,8 @@ export const libretoSchema = z.object({
     vitals: z.partialRecord(z.enum(PREPARATION_FIELDS), z.number()),
     /** Words of which one must be in the reason proposed (folded). */
     complaint: z.array(z.string().min(1)).min(1),
+    /** AS-616. Words the reason must not have: a diagnosis made today, written as a control (folded). */
+    complaintNot: z.array(z.string().min(1)).default([]),
     /** The key elements a note must keep, as in `nota.json`. */
     facts: z.array(z.object({ section: z.string().min(1), fact: z.string().min(1) })).min(3), // prettier-ignore
     /** One entry per problem: the WHO codes it may be coded with. */
@@ -99,11 +101,13 @@ export const LIBRETOS_EXPECTED_VERSION = 'libretos-esperado-2';
  * disease of the patient or of a relative. Folded. A surgery, a habit, a
  * medicine, an exam of before («colesterol alto», AS-617) stay in the note.
  */
-const CHART_ROOTS = /\b(alerg|diabet|hipertens|asma|asmat|tiroid|hipotiroid|hipertiroid|infart|rinitis|dislipid|epileps|cancer|migran|gastritis|cardiopat|nefropat|artritis)/; // prettier-ignore
+const CHART_ROOTS = /\b(alerg|reacci|ronch|diabet|azucar|hipertens|presion alta|asma|asmat|tiroid|hipotiroid|hipertiroid|infart|rinitis|dislipid|colesterolemia|epileps|cancer|migrana|gastritis|cardiopat|nefropat|artritis|tubercul|hepatit|anemia|depresi|obesi|insuficiencia renal)|\b(hta|dm\d?|epoc|vih)\b/; // prettier-ignore
+/** AS-615. A surgery or a gyneco-obstetric history naming a disease stays in the note («tiroidectomía», «diabetes gestacional»). */
+const NOTE_BACKGROUND = /ectomia|gestacional/;
 
 /** AS-615. The background facts of a libreto that belong to the chart, not to the note. */
 export function chartInNote(expected: Libreto['expected']): string[] {
-  return expected.facts.filter((fact) => fact.section === 'antecedentes' && CHART_ROOTS.test(fold(fact.fact))).map((fact) => fact.fact); // prettier-ignore
+  return expected.facts.filter((fact) => fact.section === 'antecedentes' && CHART_ROOTS.test(fold(fact.fact)) && !NOTE_BACKGROUND.test(fold(fact.fact))).map((fact) => fact.fact); // prettier-ignore
 }
 
 /** How a line is written for the judge and for the notes: «Médico: …». */

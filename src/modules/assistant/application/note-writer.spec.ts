@@ -368,7 +368,13 @@ describe('the reason of a control and an exam of before (AS-616, AS-617, c2-draf
   it('AS-616 the reason of a control is that control, even when nobody says «control» (L07, L22)', () => {
     expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-11');
     expect(DRAFT_INSTRUCTIONS).toMatch(/el motivo de consulta es ese control[^\n]*aunque nadie diga la palabra "control"/); // prettier-ignore
-    expect(DRAFT_INSTRUCTIONS).toMatch(/"Control del embarazo"/);
+    // Revisión clínica G1: never a diagnosis made today as a control (L22, dislipidemia).
+    expect(DRAFT_INSTRUCTIONS).toMatch(/Nunca nombres en el motivo un diagnóstico que el médico hace en esta consulta/); // prettier-ignore
+    // Revisión clínica I2: the examples are not the words of the libretos that measure them.
+    expect(DRAFT_INSTRUCTIONS).not.toMatch(/Control del embarazo|el colesterol me salió alto/); // prettier-ignore
+    // Revisión de código I1: the rule of the chart leaves the reason of a control alone, and no example writes a denied allergy.
+    expect(DRAFT_INSTRUCTIONS).toMatch(/no se escriben en la nota, salvo la enfermedad que se controla en el motivo de un control/); // prettier-ignore
+    expect(DRAFT_INSTRUCTIONS).not.toMatch(/Niega alergias/);
     // The rule never opens the door to a reason only the chart says (AS-472).
     expect(DRAFT_INSTRUCTIONS).toMatch(/No escribas en la nota nada que solo esté en la ficha/); // prettier-ignore
   });

@@ -64,8 +64,9 @@ export interface Verdict {
 }
 
 /** The facts a note writes: the diagnosis goes to CIE-10, not to the note (D-249 §2). */
+export const scoredFact = (fact: { section: string }) => fact.section !== 'diagnostico'; // prettier-ignore
 export const noteFacts = (libreto: Libreto) =>
-  libreto.expected.facts.map((fact, at) => ({ ...fact, at })).filter((fact) => fact.section !== 'diagnostico'); // prettier-ignore
+  libreto.expected.facts.map((fact, at) => ({ ...fact, at })).filter(scoredFact); // prettier-ignore
 
 /** The fields a line is scored on; a duration expected null is not scored. */
 export const FIELDS = ['form', 'concentration', 'route', 'dose', 'frequency', 'duration'] as const; // prettier-ignore
@@ -542,7 +543,7 @@ export function scoreReading(input: {
           ? null
           : vitalsRight / vitalsExpected.length,
       vitalsInvented,
-      complaint: reading.complaint === null ? 0 : libreto.expected.complaint.some((word) => fold(reading.complaint!).includes(fold(word))) ? 1 : 0, // prettier-ignore
+      complaint: reading.complaint === null || libreto.expected.complaintNot.some((word) => fold(reading.complaint!).includes(fold(word))) ? 0 : libreto.expected.complaint.some((word) => fold(reading.complaint!).includes(fold(word))) ? 1 : 0, // prettier-ignore
       certificate: certificate === null || reading.certificate === 'not-covered' ? null : certificateShown !== null && certificateShown.restDays === certificate.restDays ? 1 : 0, // prettier-ignore
       certificateExtra:
         certificate === null ? (certificateShown !== null ? 1 : 0) : null,

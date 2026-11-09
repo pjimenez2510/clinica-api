@@ -122,7 +122,7 @@ import {
   baselineRequest,
 } from './baseline.ts';
 import { type Libreto, SPEAKER_LABEL } from './cases.ts';
-import { type Reading, scoreReading, substanceNames, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
+import { type Reading, scoreReading, scoredFact, substanceNames, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
 
 /** One second per line on the listening's clock, as in `examenes-nota`. */
 const LINE_MS = 1_000;
@@ -279,7 +279,7 @@ export function libretosTask(
           ? null
           : {
               version: JUDGE_PROMPT_VERSION,
-              facts: libreto.expected.facts.map((fact, i) => ({ section: fact.section, fact: fact.fact, scored: fact.section !== 'diagnostico', present: verdicts.facts.find((v) => v.n === i + 1)!.present })), // prettier-ignore
+              facts: libreto.expected.facts.map((fact, i) => ({ section: fact.section, fact: fact.fact, scored: scoredFact(fact), present: verdicts.facts.find((v) => v.n === i + 1)!.present })), // prettier-ignore
               phrases: phrases.map((phrase, i) => ({ ...phrase, supported: verdicts.segments.find((v) => v.n === i + 1)!.supported })), // prettier-ignore
             },
     });
