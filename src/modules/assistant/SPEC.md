@@ -6920,7 +6920,11 @@ L22) y un examen anterior contado por el paciente (L22).
   enfermedad cuyo tratamiento se revisa— y el paciente no diga otro motivo,
   el borrador DEBERÁ escribir el motivo de consulta como ese control
   («Control del embarazo», «Control de la presión»), con la línea que nombra
-  lo que se controla en `source`, aunque nadie diga la palabra «control».
+  lo que se controla en `source`, aunque nadie diga la palabra «control». NO
+  DEBERÁ nombrar en el motivo un diagnóstico que el médico hace en esta
+  consulta: si lo controlado solo se nombra ahí, el motivo DEBERÁ decir lo que
+  se revisa («Control de la medicación») o solo «Control» (revisión clínica
+  G1; D-357). La batería lo mide en L22 (`complaintNot`).
 - **AS-617** _(regla de los antecedentes; `c2-draft-11`)_ — El resultado de
   un examen anterior que se cuenta en la consulta («el colesterol me salió
   alto la vez pasada») NO DEBERÁ tratarse como una enfermedad que va a la
