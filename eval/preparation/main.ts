@@ -59,7 +59,7 @@ Opciones:
   --sets preparaciones,motivo,reservado-b2   qué casos (por defecto los tres; del motivo y del reservado de B2 sólo el texto escrito)
   --casos <n>                    sólo los n primeros de cada set
   --gasto-maximo <usd>           lo más que gasta ESTA corrida en el proveedor (por defecto 0,20; D-241)
-  --proveedor openai             el proveedor medido (por defecto el principal, PROVIDER_CHAIN[0])
+  --proveedor anthropic          el proveedor medido (por defecto el principal, PROVIDER_CHAIN[0])
   --etiqueta <texto>             nombre de la carpeta de resultados
   --ids P10:oido,B2-V06:escrito  sólo esos casos y brazos
 

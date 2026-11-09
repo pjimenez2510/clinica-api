@@ -158,7 +158,7 @@ describe('spending of the harness', () => {
       { ...keys, ASSISTANT_OPENAI_API_KEY: '', ASSISTANT_ALLOW_REMOTE: 'true' },
       fetcher,
     );
-    expect(built.measured.map((p) => p.name)).toEqual(['anthropic', 'gemini']); // the order of PROVIDER_CHAIN (D-356)
+    expect(built.measured.map((p) => p.name)).toEqual(['gemini', 'anthropic']); // the order of PROVIDER_CHAIN (D-358)
     expect(built.withoutKey).toEqual(['openai']);
     expect(fetcher).not.toHaveBeenCalled();
   });
