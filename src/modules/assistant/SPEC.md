@@ -82,7 +82,7 @@ alguien lo enciende, y caduca.
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Petición**                | Lo que pide quien llama: nivel, propósito, versión de prompt, instrucciones, prompt seudonimizado y esquema de la respuesta                               |
 | **Intento**                 | Una petición enviada a **un** proveedor. Una petición tiene uno o más intentos; cada uno es una fila de `ai_run`                                          |
-| **Cadena**                  | El orden de proveedores de D-356: OpenAI, después Anthropic, después Gemini, menos los que no están configurados                                          |
+| **Cadena**                  | El orden de proveedores de D-358: Gemini, después OpenAI, después Anthropic, menos los que no están configurados                                          |
 | **Respaldo**                | Pasar la misma petición al siguiente proveedor de la cadena                                                                                               |
 | **Resultado**               | Cómo terminó un intento: `ok`, `invalid-answer`, `cut-off`, `refused`, `timeout`, `rate-limited`, `provider-error`, `cancelled`                           |
 | **Fallo de disponibilidad** | `timeout`, `rate-limited` o `provider-error`: el proveedor no pudo atender, no que la petición estuviera mal                                              |
@@ -98,9 +98,9 @@ alguien lo enciende, y caduca.
 
 ### E1 — Puerto, respaldo y registro de llamadas _(A4, 11-10-2026)_
 
-D-239 §5, enmendado por D-356: el principal es GPT (OpenAI); ante un fallo de
-disponibilidad la misma petición pasa a Claude Sonnet y después a Gemini, sin
-que el médico haga nada, y `ai_run` registra quién respondió.
+D-239 §5, enmendado por D-356 y D-358: el principal es Gemini; ante un fallo
+de disponibilidad la misma petición pasa a GPT (OpenAI) y después a Claude
+Sonnet, sin que el médico haga nada, y `ai_run` registra quién respondió.
 
 **Por qué va primero:** todo lo demás del asistente (borrador, CIE-10, receta)
 llama por este puerto; sin él cada función inventaría su propio cliente y su
@@ -1417,12 +1417,16 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > llama.
 - **AS-010** — El orden de la cadena y el modelo de cada proveedor por nivel
   DEBERÁN declararse en un único sitio (`model-routing.ts`), y la cadena
-  DEBERÁ ser OpenAI, después Anthropic, después Gemini.
+  DEBERÁ ser Gemini, después OpenAI, después Anthropic.
   > «Si Gemini no iguala la calidad, el principal se cambia en un solo sitio»
   > (D-239 §5). Enmendado el 05-11-2026 (D-356 §1): la batería de 25 libretos
   > del 05-11 puso a GPT primero en la matriz de decisión (mejor pauta
   > completa, menor invención). La lectura de signos de la consulta sigue solo
-  > por Gemini (AS-439, D-356 §2).
+  > por Gemini (AS-439, D-356 §2). Enmendado el 09-11-2026 (D-358 §1): la
+  > batería del 09-11, con lo esperado sin las partidas de la ficha (AS-615),
+  > rehízo la matriz: Gemini 5,00 · GPT 4,94 · Sonnet 4,54, con la misma tasa
+  > de notas con error en Gemini y GPT y Gemini más barato. La lectura de
+  > signos y el principal vuelven a ser el mismo proveedor.
 
 ### 4. El registro de llamadas (D-239 §3 y §5)
 
