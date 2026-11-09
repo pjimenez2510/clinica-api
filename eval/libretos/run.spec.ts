@@ -127,6 +127,12 @@ describe('AS-338 la consulta completa con el proveedor falso', () => {
     expect(manifest.inicio).toMatch(/America\/Guayaquil$/);
   });
 
+  it('AS-615 el manifiesto y el informe dicen la versión de lo esperado', async () => {
+    const { manifest, report } = await fakeRun();
+    expect(manifest.casos.esperado).toBe('libretos-esperado-2');
+    expect(report).toContain('Lo esperado: `libretos-esperado-2`');
+  });
+
   it('AS-386 el brazo D lee el certificado con la regla del producto: L02 pide reposo por 2 días', async () => {
     const { result, report } = await fakeRun(2);
     const l02 = result.calls.find((call) => call.arm === 'D' && call.caseId === 'L02-faringitis' && call.answered); // prettier-ignore

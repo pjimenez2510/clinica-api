@@ -10,6 +10,8 @@ import type { RunMetadata } from '../report.ts';
 import type { AnyTask } from '../runner.ts';
 import type { EvalCase } from '../task.ts';
 
+import { LIBRETOS_EXPECTED_VERSION } from './cases.ts';
+
 /** How each provider is called, as `*.provider.ts` sends it (no temperature, no top_p). */
 function callParameters(name: string, model: string) {
   const reasoning =
@@ -76,6 +78,8 @@ export function libretosManifest(input: {
     catalogos: meta.catalogues,
     casos: {
       conjuntos: meta.cases,
+      /** AS-615. What a note is expected to keep changed in 2: the chart left to the chart. */
+      esperado: LIBRETOS_EXPECTED_VERSION,
       n: cases.length,
       ids: cases.map((each) => each.id),
     },

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Attempt, CallResult, RunOutcome } from '../runner.ts';
 import { pairedDifference, quantile } from '../stats.ts';
 
+import { LIBRETOS_EXPECTED_VERSION } from './cases.ts';
 import { STAGES } from './task.ts';
 
 /**
@@ -302,6 +303,8 @@ export function renderLibretos(
   const lines: string[] = [
     '',
     '## La consulta completa contra la vara comercial (AS-331…AS-337)',
+    '',
+    `Lo esperado: \`${LIBRETOS_EXPECTED_VERSION}\` (AS-615: sin las alergias ni las enfermedades que el borrador manda a la ficha).`,
     '',
     '> Los libretos son inventados y «lo esperado» lo escribió el desarrollador: **un médico debe revisarlo antes de citar estas cifras en la tesis**. El juez de las omisiones y las frases sin respaldo es un modelo (ver `manifiesto.json`) y no está validado (κ pendiente). La meta es la tabla «Umbral propuesto» de `investigacion/ia-umbrales-comerciales.md`: una propuesta derivada de cifras publicadas, no un estándar. La tabla se calcula sobre los libretos que respondieron **los dos brazos** con el mismo proveedor; las F1 son micro (sumadas sobre esos libretos).',
     '',

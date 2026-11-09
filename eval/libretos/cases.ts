@@ -14,7 +14,7 @@ import {
   MEDICATION_ROUTE_CODES,
 } from '../../src/shared/clinical/prescription-vocabulary.ts';
 import { CASES_DIR } from '../cases.ts';
-import type { Catalogues } from '../catalogue.ts';
+import { fold, type Catalogues } from '../catalogue.ts';
 
 /** AS-330. One file per libreto, all of them invented. */
 export const LIBRETOS_DIR = join(CASES_DIR, 'libretos');
@@ -87,6 +87,25 @@ export type LibretoLine = z.infer<typeof line>;
 export type ChartEntry = z.infer<typeof chartEntry>;
 export type Prescribed = z.infer<typeof prescribed>;
 
+/**
+ * AS-615. The version of what is expected of the libretos: 2 left out of the
+ * note's background what the draft proposes for the chart (AS-260).
+ */
+export const LIBRETOS_EXPECTED_VERSION = 'libretos-esperado-2';
+
+/**
+ * AS-615. Roots of what the draft never writes in the note's background and
+ * proposes for the chart instead (AS-260): an allergy, or none, and a
+ * disease of the patient or of a relative. Folded. A surgery, a habit, a
+ * medicine, an exam of before («colesterol alto», AS-617) stay in the note.
+ */
+const CHART_ROOTS = /\b(alerg|diabet|hipertens|asma|asmat|tiroid|hipotiroid|hipertiroid|infart|rinitis|dislipid|epileps|cancer|migran|gastritis|cardiopat|nefropat|artritis)/; // prettier-ignore
+
+/** AS-615. The background facts of a libreto that belong to the chart, not to the note. */
+export function chartInNote(expected: Libreto['expected']): string[] {
+  return expected.facts.filter((fact) => fact.section === 'antecedentes' && CHART_ROOTS.test(fold(fact.fact))).map((fact) => fact.fact); // prettier-ignore
+}
+
 /** How a line is written for the judge and for the notes: «Médico: …». */
 export const SPEAKER_LABEL: Readonly<Record<LibretoLine['who'], string>> = {
   medico: 'Médico',
@@ -131,6 +150,8 @@ export function loadLibretos(
     };
     foreign('CIE-10 que la lista de la OMS no tiene:', expected.problems.flatMap((p) => p.codes), (code) => catalogues.cie10.has(code)); // prettier-ignore
     foreign('medicamento fuera del CNMB:', [...expected.prescription.map((p) => p.cnmbCode), ...expected.notPrescribed, ...expected.prescriptionOptional], (code) => cnmb.has(code)); // prettier-ignore
+    const chart = chartInNote(expected);
+    if (chart.length > 0) throw new Error(`Libreto rechazado en ${name}: antecedentes de la nota que van a la ficha (AS-260): ${chart.join('; ')}`); // prettier-ignore
     foreign('examen fuera del catálogo inventado:', expected.exams, (code) => orderable.has(code)); // prettier-ignore
     return parsed.data;
   });

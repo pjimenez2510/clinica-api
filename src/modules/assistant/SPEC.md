@@ -6898,6 +6898,40 @@ regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
   Cualquier otra frase con ese lado en una cláusula
   negada sigue en ámbar como dice AS-561.
 
+### 93. Lo esperado de la batería, el motivo de un control y el juez (09-11-2026)
+
+La revisión a mano de las 12 notas de GPT marcadas en la batería del 05-11
+(09-11-2026) mostró que la mayoría de las «omisiones» eran de la lista de lo
+esperado, no del borrador: los libretos (16-10) esperaban en la nota lo que la
+regla del borrador manda a la ficha desde el 13-10 (AS-260). Y dejó tres
+fallos del borrador: el motivo de un control que nadie llama «control» (L07,
+L22) y un examen anterior contado por el paciente (L22).
+
+- **AS-615** _(arnés, enmienda AS-330)_ — Un hecho de los antecedentes en lo
+  esperado de la nota de un libreto (`expected.facts`) NO DEBERÁ ser una
+  alergia, «sin alergias» ni una enfermedad del paciente o de su familia:
+  eso el borrador lo deja fuera de la nota (AS-260) y se espera en la ficha
+  (`chart` o `chartOptional`), que se puntúa aparte. Un libreto que lo traiga
+  DEBERÁ rechazarse al cargarlo, antes de llamar a nadie. Lo esperado DEBERÁ
+  llevar versión (`libretos-esperado-2`) en el manifiesto y en el informe,
+  para que no se compare a ciegas con corridas anteriores.
+- **AS-616** _(regla del motivo; `c2-draft-11`)_ — CUANDO la consulta sea el
+  control o seguimiento de algo que la conversación nombra —un embarazo, una
+  enfermedad cuyo tratamiento se revisa— y el paciente no diga otro motivo,
+  el borrador DEBERÁ escribir el motivo de consulta como ese control
+  («Control del embarazo», «Control de la presión»), con la línea que nombra
+  lo que se controla en `source`, aunque nadie diga la palabra «control».
+- **AS-617** _(regla de los antecedentes; `c2-draft-11`)_ — El resultado de
+  un examen anterior que se cuenta en la consulta («el colesterol me salió
+  alto la vez pasada») NO DEBERÁ tratarse como una enfermedad que va a la
+  ficha: el borrador DEBERÁ escribirlo en los antecedentes, con lo que se dijo
+  y su línea.
+- **AS-618** _(arnés, enmienda AS-482)_ — Con `--revision`, la corrida de
+  libretos DEBERÁ escribir, fuera del repositorio y por cada nota juzgada, el
+  veredicto del juez hecho por hecho (`present`) y frase por frase
+  (`supported`), con el proveedor y el brazo; el resultado DEBERÁ seguir
+  guardando solo los conteos (EV-7).
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7107,6 +7141,8 @@ regla no puede equivocarse hacia el verde, y lo demás se cierra hacia el
 | AS-589 a AS-598 | Unitarias del adaptador (voces, `voiceChanges`, `DELETE`, contrato de E3); del dominio de turnos (voz, silencio de 1 200 ms, «no-se» dentro con índices exactos, cortes de voces, lectura aparte de «no-se»); de la conversación (un turno de tres líneas se lee como un signo, el paciente no es dictado, línea que cruza el borde sin doble valor, huecos, apagado igual, `final`, corrección por turno); del servicio de la pasada (huella vigente, olvido, avisos contados, interruptor de la sede, espera con tope); de la firma (espera sólo con alta). Integración contra PostgreSQL: persona y fuente con sus CHECK y el disparador (modelo sólo hasta DONE, a mano nunca de vuelta), cambios de voz en la transacción, cortes; contra PostgreSQL, MinIO y el doble HTTP de `final-pass` con voces: persona guardada, `final` completo, `DELETE` al revocar; «Borrar ahora» cuenta palabras |
 | AS-599, AS-600 | Solo interfaz (`clinica-web`): la guarda del estándar —ningún «Proponer» fuera de `AssistantAction`— que falla antes; pruebas de componente de la fila de Signos y de la sección aceptada con ámbar fuera (aviso, frases, tocar añade en su orden, firmada o deshecha sin aviso); recorrido F-04 con capturas |
 | AS-601 a AS-605 | Unitarias del dominio (sugeridos con y sin frase en la nota, con un problema nombrado de código no R —ninguno sugerido— y con sólo síntomas —sugeridos—, tope de tres, fecha en el nombre; marca de resultado ajena o de otro examen ignorada; `confirms` sólo de esta atención y positivo, siempre presuntivo; `against` → ámbar sin descartar; impresión escrita o problema sin código → ninguno sugerido; el código no especificado primero; examen de la orden, de la nota no negada y ajeno); de la ficha (resultados tras su marca, sin resultados byte a byte igual; los de otras atenciones sólo con el resumen encendido, de la ficha superviviente); del servicio con proveedor de prueba (resultados de la atención, síntomas en su fila, el apoyado primero, la fila `EXPORT` de la historia con resultados de otra atención, la evidencia retirada de un resultado ya no vigente, AS-475 byte a byte con control, aceptar un sugerido sin `confirmed` rechazado y con él aceptado). Los resultados se leen con el lector de AS-200 y AS-201, cuya integración contra PostgreSQL ya cubre el alcance de la ficha absorbida, el informe sustituido o anulado y la orden no emitida; la sede y los 14 días, en unitarias con su control. Arnés `presuntivo` con casos inventados |
+| AS-615, AS-618 | Unitarias del arnés (`eval/`): el cargador rechaza un libreto con una alergia o una enfermedad en los antecedentes de la nota (falla antes con los 25 de entonces) y acepta cirugías, hábitos y medicación; el manifiesto lleva la versión de lo esperado; `--revision` recibe el veredicto por hecho y por frase y el resultado no |
+| AS-616, AS-617 | Unitarias de las instrucciones del borrador (`c2-draft-11`) y medida con la batería de libretos: L07 y L22 con motivo y L22 con el colesterol anterior en la nota |
 
 ## Preguntas abiertas
 
