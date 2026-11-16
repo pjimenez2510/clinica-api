@@ -98,7 +98,7 @@ en la tasa de error.
 **Estadística** (`stats.ts`, de SigmAI): Wilson 95 % para cada proporción;
 bootstrap de casos (10 000 remuestras, semilla fija) para las fracciones por
 caso y las diferencias pareadas (D − A con el mismo proveedor; cada proveedor
-contra Gemini en el brazo D). **Regla escrita antes de medir (§5):** una
+contra el principal, `PROVIDER_CHAIN[0]`, en el brazo D). **Regla escrita antes de medir (§5):** una
 diferencia cuenta sólo si su intervalo excluye el cero, sin empeorar la
 invención ni pasar el presupuesto de latencia (p90 ≤ 5 s para código y receta;
 ≤ 15 s para la nota). La calidad se mide sobre los casos respondidos; la

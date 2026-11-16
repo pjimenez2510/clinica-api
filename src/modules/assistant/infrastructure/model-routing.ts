@@ -26,8 +26,9 @@ export const CONSULTATION_VITALS_PROVIDERS: readonly Exclude<ProviderName, 'fake
 
 /**
  * Gemini: the first fallback since D-359 (the principal under D-358), and
- * still the only provider of the consultation vitals read (AS-439). `gemini-3.8-flash` on both tiers,
- * what SigmAI ran (E-050) and the author preferred; measured through the app
+ * still the only provider of the consultation vitals read (AS-439).
+ * `gemini-3.8-flash` on both tiers, what SigmAI ran (E-050) and the author
+ * preferred; measured through the app
  * in the 2026-11-05 and 2026-11-09 batteries. In SigmAI 18 of 23 calls were
  * 503 for high demand, which is exactly what the fallback is for.
  */
