@@ -16,6 +16,7 @@ import type { ModelPrice } from '../src/modules/assistant/domain/pricing.ts';
 import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.ts';
 import { PROVIDER_CHAIN } from '../src/modules/assistant/infrastructure/model-routing.ts';
 import { buildProviderChain } from '../src/modules/assistant/infrastructure/provider-chain.ts';
+import { AnthropicProvider } from '../src/modules/assistant/infrastructure/anthropic.provider.ts';
 
 /** EV-4. D-241 §1: the author's ceiling, 100 USD a month per clinic. */
 export const EVAL_CEILING_CAP_USD = 100;
@@ -156,4 +157,41 @@ export function replaying(
       return answer;
     },
   };
+}
+
+/**
+ * bateria-final T2. The price of a second judge's model, kept in the
+ * harness: the product never calls it, so `llm-pricing.json` does not list
+ * it. Anthropic's first-party price as cached on 2026-11-03 (cache read
+ * 0.1x and write 1.25x the input, five-minute TTL).
+ */
+export const SECOND_JUDGE_PRICES: readonly ModelPrice[] = [
+  {
+    model: 'claude-opus-5',
+    provider: 'anthropic',
+    validFrom: '2026-06-24',
+    inputPerMillion: 5,
+    outputPerMillion: 25,
+    cacheReadPerMillion: 0.5,
+    cacheWritePerMillion: 6.25,
+    currency: 'USD',
+    asOf: '2026-11-16',
+    source:
+      'Anthropic first-party API pricing as cached on 2026-11-03; cache read 0.1x and cache write 1.25x input (five-minute TTL)',
+  },
+];
+
+/**
+ * bateria-final T2. `--juez2 anthropic:claude-opus-5`: the provider's own
+ * adapter with another model, called as the first judge is (thinking off,
+ * the same schema). Only Anthropic, and only a model with a price.
+ */
+export function secondJudgeFrom(spec: string, env: Env): LlmProvider {
+  const [name, model] = spec.split(':');
+  if (name !== 'anthropic' || !model) throw new Error('--juez2: anthropic:<modelo>, por ejemplo anthropic:claude-opus-5'); // prettier-ignore
+  if (![...LLM_PRICES, ...SECOND_JUDGE_PRICES].some((price) => price.model === model)) throw new Error(`--juez2: «${model}» no tiene precio en el arnés`); // prettier-ignore
+  if (env.ASSISTANT_ALLOW_REMOTE !== 'true') throw new Error('--juez2: ASSISTANT_ALLOW_REMOTE no es «true»'); // prettier-ignore
+  const key = env.ASSISTANT_ANTHROPIC_API_KEY;
+  if (!key) throw new Error('--juez2: falta ASSISTANT_ANTHROPIC_API_KEY');
+  return new AnthropicProvider(AnthropicProvider.sdkFor(key).messages, { fast: model, quality: model }); // prettier-ignore
 }

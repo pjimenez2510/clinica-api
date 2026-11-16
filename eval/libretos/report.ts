@@ -5,7 +5,7 @@ import type { Attempt, CallResult, RunOutcome } from '../runner.ts';
 import { pairedDifference, quantile } from '../stats.ts';
 
 import { LIBRETOS_EXPECTED_VERSION } from './cases.ts';
-import { STAGES } from './task.ts';
+import { SECOND_JUDGE_PURPOSE, STAGES } from './task.ts';
 
 /**
  * AS-336. The table of `clinica-docs/investigacion/ia-umbrales-comerciales.md`
@@ -187,14 +187,19 @@ export function failuresOf(
 /** AS-335. Per stage: calls, errors, latency, cost and tokens, cached ones apart. */
 function stageTable(attempts: readonly Attempt[], provider: string): string[] {
   const rows = ['| Lectura | Intentos | Errores | p50 | p90 | máx | Presupuesto p90 | Costo | Entrada sin caché | Leídos de caché | Escritos en caché | Tasa de caché | Salida |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|']; // prettier-ignore
-  const purposes = [...STAGES, 'eval-libretos-base', 'eval-juez'];
+  const purposes = [
+    ...STAGES,
+    'eval-libretos-base',
+    'eval-juez',
+    SECOND_JUDGE_PURPOSE,
+  ];
   for (const purpose of purposes) {
     const own = attempts.filter((a) => a.purpose === purpose && a.measured === provider); // prettier-ignore
     if (own.length === 0) continue;
     const ok = own.filter((a) => a.outcome === 'ok');
     const latencies = ok.map((a) => a.latencyMs);
     const total = (pick: (a: Attempt) => number | null | undefined) => own.reduce((t, a) => t + (pick(a) ?? 0), 0); // prettier-ignore
-    const budget = purpose === 'eval-juez' ? null : (STAGE_BUDGET_MS[purpose] ?? (purpose === 'eval-libretos-base' ? 15_000 : DEFAULT_BUDGET_MS)); // prettier-ignore
+    const budget = purpose === 'eval-juez' || purpose === SECOND_JUDGE_PURPOSE ? null : (STAGE_BUDGET_MS[purpose] ?? (purpose === 'eval-libretos-base' ? 15_000 : DEFAULT_BUDGET_MS)); // prettier-ignore
     const p90 = latencies.length === 0 ? null : quantile(latencies, 0.9);
     const input = total((a) => a.inputTokens);
     const cached = total((a) => a.cacheReadTokens);
@@ -296,6 +301,7 @@ function perLibreto(calls: readonly CallResult[]): string[] {
 export function renderLibretos(
   outcome: RunOutcome,
   providers: readonly string[],
+  judges: { main: string; second: string | null } | null = null,
 ): string {
   // prettier-ignore
   const calls = outcome.calls.filter((call) => call.task === 'libretos');
@@ -368,7 +374,136 @@ export function renderLibretos(
       '',
     );
   }
+  lines.push(...proposalTimes(attempts, providers));
+  if (judges?.second != null) lines.push(...judgeAgreement(calls, providers, judges as { main: string; second: string })); // prettier-ignore
   return `${lines.join('\n')}\n`;
+}
+
+/** bateria-final T3. The proposals that take two calls, as E-092 counts them. */
+export const PROPOSALS = [
+  { label: 'Diagnósticos', purposes: ['cie10-problems', 'cie10-codes'] },
+  { label: 'Receta', purposes: ['prescription-lines', 'prescription-mapping'] },
+] as const;
+
+/**
+ * bateria-final T3. E-092's figure: per consultation of D, from the start
+ * of a proposal's first call to the end of its last (answered attempts
+ * only), and its p50, p90, maximum and cases over 5 s.
+ */
+export function proposalTimes(
+  attempts: readonly Attempt[],
+  providers: readonly string[],
+): string[] {
+  const ok = attempts.filter((a) => a.arm === 'D' && a.role !== 'judge' && a.outcome === 'ok' && a.startedAtMs !== undefined); // prettier-ignore
+  const rows = [
+    '',
+    '## Tiempo por propuesta (brazo D)',
+    '',
+    'Las propuestas que piden dos llamadas: diagnósticos (`cie10-problems` + `cie10-codes`) y receta (`prescription-lines` + `prescription-mapping`). Por consulta, del inicio de su primera llamada al final de la última (intentos respondidos); el cálculo de `E-092-tiempo-por-propuesta/calculo.py`.',
+    '',
+    '| Proveedor | Propuesta | Consultas | p50 | p90 | máx | Consultas con más de 5 s |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  for (const provider of providers) {
+    for (const proposal of PROPOSALS) {
+      const byCase = new Map<string, { from: number; to: number }>();
+      for (const a of ok.filter(
+        (each) =>
+          each.provider === provider &&
+          (proposal.purposes as readonly string[]).includes(each.purpose ?? ''),
+      )) {
+        // prettier-ignore
+        const each = byCase.get(a.caseId) ?? { from: Infinity, to: -Infinity };
+        each.from = Math.min(each.from, a.startedAtMs!);
+        each.to = Math.max(each.to, a.startedAtMs! + a.latencyMs);
+        byCase.set(a.caseId, each);
+      }
+      const times = [...byCase.values()].map((each) => each.to - each.from);
+      if (times.length === 0) continue;
+      rows.push(`| ${provider} | ${proposal.label} | ${times.length} | ${secs(quantile(times, 0.5))} | ${secs(quantile(times, 0.9))} | ${secs(Math.max(...times))} | ${times.filter((ms) => ms > 5_000).length} |`); // prettier-ignore
+    }
+  }
+  return rows;
+}
+
+interface Judged {
+  scoredFacts: boolean[];
+  main: { present: boolean[]; supported: boolean[] } | null;
+  second: { present: boolean[]; supported: boolean[] } | null;
+  secondScores: { omitted: number | null; withInvention: number | null; withError: number | null } | null; // prettier-ignore
+}
+
+/**
+ * bateria-final T2. How far the second judge agrees with the first, on the
+ * same notes: per scored fact, per phrase and per note with error, by
+ * provider and arm; then each disagreement by its number (the text is in
+ * `revision-autor.md`, outside the repository: EV-7).
+ */
+export function judgeAgreement(
+  calls: readonly CallResult[],
+  providers: readonly string[],
+  judges: { main: string; second: string },
+): string[] {
+  const rows = [
+    '',
+    '## Acuerdo entre jueces',
+    '',
+    `Juez 1 (principal: las cifras de arriba): ${judges.main}. Juez 2 (contraste, mismo prompt \`juez-nota-v2\`): ${judges.second}. El juez 2 no cambia ninguna cifra. Hechos: solo los que cuentan como omisión. «Nota con error» según cada juez: la misma regla de arriba con sus veredictos. κ de Cohen sobre los veredictos (hechos y frases juntos).`,
+    '',
+    '| Proveedor | Brazo | Notas con los dos | Hechos de acuerdo | Frases de acuerdo | κ | Nota con error: J1 | J2 | Notas de acuerdo |',
+    '|---|---|---|---|---|---|---|---|---|',
+  ];
+  const disagreements: string[] = [];
+  for (const provider of providers) {
+    for (const arm of ['D', 'A'] as const) {
+      const both = calls.filter((c) => c.provider === provider && c.arm === arm && c.answered).flatMap((c) => { const j = (c.shown as { judges?: Judged }).judges; return j?.main && j.second ? [{ call: c, j }] : []; }); // prettier-ignore
+      if (both.length === 0) continue;
+      let facts = 0, factsAgree = 0, phrases = 0, phrasesAgree = 0; // prettier-ignore
+      const pairs: [boolean, boolean][] = [];
+      let errorFirst = 0, errorSecond = 0, notesAgree = 0; // prettier-ignore
+      for (const { call, j } of both) {
+        j.main!.present.forEach((a, i) => {
+          if (!j.scoredFacts[i]) return;
+          const b = j.second!.present[i]!;
+          facts += 1;
+          pairs.push([a, b]);
+          if (a === b) factsAgree += 1;
+          else disagreements.push(`| ${call.caseId} | ${provider} | ${arm} | hecho ${i + 1} | ${a ? 'presente' : 'omitido'} | ${b ? 'presente' : 'omitido'} |`); // prettier-ignore
+        });
+        j.main!.supported.forEach((a, i) => {
+          const b = j.second!.supported[i]!;
+          phrases += 1;
+          pairs.push([a, b]);
+          if (a === b) phrasesAgree += 1;
+          else disagreements.push(`| ${call.caseId} | ${provider} | ${arm} | frase ${i + 1} | ${a ? 'con respaldo' : 'sin respaldo'} | ${b ? 'con respaldo' : 'sin respaldo'} |`); // prettier-ignore
+        });
+        const first = call.scores?.withError === 1;
+        const second = j.secondScores?.withError === 1;
+        if (first) errorFirst += 1;
+        if (second) errorSecond += 1;
+        if (first === second) notesAgree += 1;
+      }
+      const frac = (n: number, d: number) => (d === 0 ? '—' : `${n}/${d} (${pct(n / d)})`); // prettier-ignore
+      rows.push(`| ${provider} | ${arm} | ${both.length} | ${frac(factsAgree, facts)} | ${frac(phrasesAgree, phrases)} | ${dec(cohenKappa(pairs))} | ${frac(errorFirst, both.length)} | ${frac(errorSecond, both.length)} | ${frac(notesAgree, both.length)} |`); // prettier-ignore
+    }
+  }
+  rows.push('', `**Desacuerdos** (${disagreements.length}; el número es el del hecho en lo esperado o el de la frase en la nota):`, ''); // prettier-ignore
+  if (disagreements.length === 0) rows.push('Ninguno.');
+  else rows.push('| Libreto | Proveedor | Brazo | Qué | Juez 1 | Juez 2 |', '|---|---|---|---|---|---|', ...disagreements); // prettier-ignore
+  return rows;
+}
+
+/** Cohen's κ of two raters on yes/no; null when chance agreement is total. */
+export function cohenKappa(
+  pairs: readonly [boolean, boolean][],
+): number | null {
+  if (pairs.length === 0) return null;
+  const n = pairs.length;
+  const observed = pairs.filter(([a, b]) => a === b).length / n;
+  const yesA = pairs.filter(([a]) => a).length / n;
+  const yesB = pairs.filter(([, b]) => b).length / n;
+  const chance = yesA * yesB + (1 - yesA) * (1 - yesB);
+  return chance === 1 ? null : (observed - chance) / (1 - chance);
 }
 
 /** AS-336. Appends the section to `informe.md` and writes the run's manifest. */
@@ -377,10 +512,11 @@ export function appendLibretosReport(
   outcome: RunOutcome,
   providers: readonly string[],
   manifest: object,
+  judges: { main: string; second: string | null } | null = null,
 ): void {
   appendFileSync(
     join(folder, 'informe.md'),
-    renderLibretos(outcome, providers),
+    renderLibretos(outcome, providers, judges),
   );
   writeFileSync(join(folder, 'manifiesto.json'), `${JSON.stringify(manifest, null, 2)}\n`); // prettier-ignore
 }

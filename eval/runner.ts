@@ -90,6 +90,8 @@ export interface RunOptions extends RunHooks {
   tasks: readonly TaskRun[];
   providers: readonly MeasuredProvider[];
   judge: MeasuredProvider | null;
+  /** bateria-final T2. A second judge of the notes, only as a contrast (`--juez2`). */
+  secondJudge?: MeasuredProvider | null;
   /** The store every client of `providers` and `judge` was built on. */
   store: TaggingStore;
   /** Requests per call when the provider is not available (503, 429, plazo). */
@@ -291,6 +293,12 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
                           request,
                         )
                       ).value;
+              const second = options.secondJudge ?? null;
+              // The same role as the first: it is a judge, never the provider measured.
+              const secondJudgeAsk: Ask | undefined =
+                second === null
+                  ? undefined
+                  : async (request) => (await ask(second, { ...key, role: 'judge' }, item, request)).value; // prettier-ignore
               const followUp: Ask = async (request) =>
                 (
                   await ask(
@@ -307,6 +315,7 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
                 judgeAsk,
                 followUp,
                 provider.name,
+                secondJudgeAsk,
               );
               ({ shown, scores } = result);
               if (result.unanswered) scores = null;
