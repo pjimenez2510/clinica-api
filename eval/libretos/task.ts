@@ -216,6 +216,25 @@ const METRICS: readonly Metric[] = [
 type LibretoCase = Libreto & EvalCase;
 
 /**
+ * AS-333. The baseline's receta lines taken to the CNMB by name, only to
+ * score them; a line no medicine is found for is left out (and counted apart).
+ * base-2 has no nullable field: "" and 0 are «not said».
+ */
+export function baselineLines(
+  prescription: BaselineAnswer['prescription'],
+  cnmb: Catalogues['cnmb'],
+): ShownLine[] {
+  const text = (value: string) => (value.trim() === '' ? null : value);
+  const count = (value: number) => (value > 0 ? value : null);
+  const code = (value: string | null, list: readonly string[]) => { const upper = value?.trim().toUpperCase() ?? null; return upper !== null && list.includes(upper) ? upper : null; }; // prettier-ignore
+  return prescription.flatMap((line) => {
+    const [medicine] = searchLikeTheProduct(cnmbSearchName(line.medicine), cnmb); // prettier-ignore
+    if (!medicine) return [];
+    return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: text(line.concentration), route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: count(line.doseAmount), doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: count(line.durationDays) }]; // prettier-ignore
+  });
+}
+
+/**
  * AS-331 to AS-334. The whole consultation, measured.
  *
  * - **D**: the product's readings, with the functions of `src/` and in the
@@ -256,38 +275,63 @@ export function libretosTask(
     return { said, conversation: conversationOf(corrected), signos };
   };
 
+  /** One judge's reading of the note: per fact present, per phrase supported. */
+  type JudgeRead = {
+    verdict: Verdict;
+    present: boolean[];
+    supported: boolean[];
+  };
+
+  async function judgeOnce(
+    libreto: Libreto,
+    reading: Reading,
+    ask: Ask | null,
+    /** bateria-final T2. The second judge asks the same, under its own purpose. */
+    purpose?: string,
+  ): Promise<JudgeRead | null> {
+    if (ask === null) return null;
+    const note = { sections: reading.note.map((section) => ({ section: section.section, segments: section.phrases.map((phrase) => ({ text: phrase.text, source: null })) })) }; // prettier-ignore
+    const request = judgeRequest(judgedCase(libreto), note);
+    const verdicts = await ask(purpose === undefined ? request : { ...request, purpose }); // prettier-ignore
+    const count = reading.note.reduce((total, section) => total + section.phrases.length, 0); // prettier-ignore
+    const read = verdicts === null ? null : readVerdicts(verdicts, libreto.expected.facts.length, count); // prettier-ignore
+    if (verdicts === null || read === null) return null;
+    const present = libreto.expected.facts.map((_, i) => verdicts.facts.find((v) => v.n === i + 1)?.present ?? false); // prettier-ignore
+    const supported = Array.from({ length: count }, (_, i) => verdicts.segments.find((v) => v.n === i + 1)?.supported ?? false); // prettier-ignore
+    return { verdict: { present, unsupported: read.unsupported }, present, supported }; // prettier-ignore
+  }
+
   async function judge(
     libreto: Libreto,
     reading: Reading,
     ask: Ask | null,
     /** AS-618. Who wrote the note and in which arm, for the review. */
     who: { provider: string | null; arm: Arm },
-  ): Promise<Verdict | null> {
-    // prettier-ignore
-    if (ask === null) return null;
-    const note = { sections: reading.note.map((section) => ({ section: section.section, segments: section.phrases.map((phrase) => ({ text: phrase.text, source: null })) })) }; // prettier-ignore
-    const verdicts = await ask(judgeRequest(judgedCase(libreto), note));
+    /** bateria-final T2. A second judge, only as a contrast: it scores nothing. */
+    secondAsk: Ask | null = null,
+  ): Promise<{ main: JudgeRead | null; second: JudgeRead | null }> {
+    // Without a judge nothing is written, as before the second judge.
+    if (ask === null && secondAsk === null) return { main: null, second: null };
+    const main = await judgeOnce(libreto, reading, ask);
+    const second = await judgeOnce(libreto, reading, secondAsk, SECOND_JUDGE_PURPOSE); // prettier-ignore
     const phrases = reading.note.flatMap((section) => section.phrases.map((phrase) => ({ section: section.section, text: phrase.text }))); // prettier-ignore
-    const read = verdicts === null ? null : readVerdicts(verdicts, libreto.expected.facts.length, phrases.length); // prettier-ignore
+    const items = (read: JudgeRead | null) =>
+      read === null
+        ? null
+        : {
+            version: JUDGE_PROMPT_VERSION,
+            facts: libreto.expected.facts.map((fact, i) => ({ section: fact.section, fact: fact.fact, scored: scoredFact(fact), present: read.present[i]! })), // prettier-ignore
+            phrases: phrases.map((phrase, i) => ({ ...phrase, supported: read.supported[i]! })), // prettier-ignore
+          };
     // AS-618. Verdict by verdict, for a person to check: never in the result (EV-7).
     options.review?.({
       id: libreto.id,
       provider: who.provider,
       arm: who.arm,
-      judge:
-        verdicts === null || read === null
-          ? null
-          : {
-              version: JUDGE_PROMPT_VERSION,
-              facts: libreto.expected.facts.map((fact, i) => ({ section: fact.section, fact: fact.fact, scored: scoredFact(fact), present: verdicts.facts.find((v) => v.n === i + 1)!.present })), // prettier-ignore
-              phrases: phrases.map((phrase, i) => ({ ...phrase, supported: verdicts.segments.find((v) => v.n === i + 1)!.supported })), // prettier-ignore
-            },
+      judge: items(main),
+      ...(secondAsk === null ? {} : { secondJudge: items(second) }),
     });
-    if (verdicts === null || read === null) return null;
-    return {
-      present: libreto.expected.facts.map((_, i) => verdicts.facts.find((v) => v.n === i + 1)?.present ?? false), // prettier-ignore
-      unsupported: read.unsupported,
-    };
+    return { main, second };
   }
 
   /** AS-331. Every reading after the preparation, through the provider measured. */
@@ -295,6 +339,8 @@ export function libretosTask(
     libreto: Libreto,
     preparation: unknown,
     ask: Ask,
+    /** bateria-final T1. Who answered, for the review. */
+    provider: string | null = null,
   ): Promise<Reading> {
     // prettier-ignore
     const need = async <T,>(request: LlmRequest<z.ZodType<T>>): Promise<T> => {
@@ -354,12 +400,17 @@ export function libretosTask(
         const codes = codesShown(written, problem.quote, catalogues.cie10);
         return { problem: problem.problem, quote: problem.quote, section: problem.section, codes, candidates: codes.map((code) => ({ conceptId: code, code, display: catalogues.cie10.get(code) ?? code })), demo: false }; // prettier-ignore
       }); // prettier-ignore
+      // bateria-final T1. Per problem, what was written and what the catalogue kept.
+      codingRead = coded.map(({ problem, written }, at) => ({ problem: problem.problem, quote: problem.quote, section: problem.section, written, shown: proposals[at]!.codes, discarded: written.filter((code) => !proposals[at]!.codes.some((kept) => candidateCodes(code).includes(kept))) })); // prettier-ignore
       return {
         writtenCodes: coded.flatMap(({ written }) => written),
         problems: withoutSymptoms(proposals).map((each) => each.candidates.map(({ code }) => code)), // prettier-ignore
       };
     };
 
+    // bateria-final T1. What a person reads of the coding and the receta's choice.
+    let codingRead: { problem: string; quote: string; section: string | null; written: string[]; shown: string[]; discarded: string[] }[] = []; // prettier-ignore
+    let prescriptionRead: { drug: string; quote: string; doubt: string | null; candidates: { code: string; display: string }[]; choice: { medicine: number | null; presentation: number | null } | null }[] = []; // prettier-ignore
     // The receta: reading, search, mapping and fields (`PrescriptionProposalService.readNote`).
     let advice: ReturnType<typeof backedAdvice> = [];
     let examsHeard: {
@@ -390,6 +441,10 @@ export function libretosTask(
       if (candidates.some((each) => each.length > 0)) {
         choices = (await need({ tier: 'quality', purpose: MAPPING_PURPOSE, promptVersion: MAPPING_PROMPT_VERSION, system: MAPPING_INSTRUCTIONS, prompt: withContext(caseText(writtenLines(said.map(({ line }) => line))), candidatesContext(candidates)), answer: mappingAnswer, maxTokens: MAPPING_MAX_TOKENS })).choices; // prettier-ignore
       }
+      prescriptionRead = said.map(({ line, doubt }, at) => {
+        const choice = choices.find((each) => each.line === at + 1);
+        return { drug: line.drug, quote: line.quote, doubt: doubt?.reason ?? null, candidates: candidates[at]!.map((each) => ({ code: each.code, display: each.display })), choice: choice === undefined ? null : { medicine: choice.medicine ?? null, presentation: choice.presentation ?? null } }; // prettier-ignore
+      });
       return said.flatMap(({ line, doubt }, at) => {
         const choice = choices.find((each) => each.line === at + 1);
         const medicine = choice?.medicine == null ? undefined : candidates[at]?.[choice.medicine - 1]; // prettier-ignore
@@ -450,7 +505,7 @@ export function libretosTask(
 
     const [{ writtenCodes, problems }, prescription, examCodes, chart, questions] = await settled([coding(), prescribing(), ordering(), charting(), asking()] as const); // prettier-ignore
     // AS-482. What a person reads to compare with the guion's list.
-    options.review?.({ id: libreto.id, note: note.map((section) => ({ section: section.key, text: section.text })), unsaid: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.unsaid).map((phrase) => `${section.section}: ${phrase.text}`)), heardInSignos: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.heardIn).map((phrase) => phrase.text)), vitals, problems, prescription, advice: advice.map((each) => ({ field: each.field, text: each.text })), exams: examCodes, examsHeard, amber, chart, questions, certificate: certificateOf(said) }); // prettier-ignore
+    options.review?.({ id: libreto.id, provider, arm: 'D', coding: codingRead, prescriptionRead, note: note.map((section) => ({ section: section.key, text: section.text })), unsaid: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.unsaid).map((phrase) => `${section.section}: ${phrase.text}`)), heardInSignos: sections.flatMap((section) => section.phrases.filter((phrase) => phrase.heardIn).map((phrase) => phrase.text)), vitals, problems, prescription, advice: advice.map((each) => ({ field: each.field, text: each.text })), exams: examCodes, examsHeard, amber, chart, questions, certificate: certificateOf(said) }); // prettier-ignore
 
     return {
       note: sections.map((section) => ({ section: section.section, phrases: section.phrases.map((phrase) => ({ text: phrase.text, unsaid: phrase.unsaid })) })), // prettier-ignore
@@ -483,15 +538,7 @@ export function libretosTask(
     const writtenCodes = answer.diagnoses.map((each) =>
       each.cie10.trim().toUpperCase(),
     );
-    const code = (value: string | null, list: readonly string[]) => { const upper = value?.trim().toUpperCase() ?? null; return upper !== null && list.includes(upper) ? upper : null; }; // prettier-ignore
-    const prescription: ShownLine[] = answer.prescription.flatMap((line) => {
-      const [medicine] = searchLikeTheProduct(
-        cnmbSearchName(line.medicine),
-        catalogues.cnmb,
-      );
-      if (!medicine) return [];
-      return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: text(line.concentration), route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: count(line.doseAmount), doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: count(line.durationDays) }]; // prettier-ignore
-    });
+    const prescription = baselineLines(answer.prescription, catalogues.cnmb); // prettier-ignore
     const chart: ShownChart[] = [
       ...(answer.noKnownAllergies ? [{ kind: 'none' as const }] : []),
       ...answer.allergies.map((each) => ({ kind: 'allergy' as const, substance: each.substance })), // prettier-ignore
@@ -554,27 +601,35 @@ export function libretosTask(
         questionsRequest(caseText(`${conversation.text}\n\n${conversation.text}`), DRAFT_TEMPLATE.map((section) => ({ ...section, kind: 'TEXT' as const }))), // prettier-ignore
       ];
     },
-    async evaluate(item, arm, value, judgeAsk, followUp, provider) {
+    async evaluate(
+      item,
+      arm,
+      value,
+      judgeAsk,
+      followUp,
+      provider,
+      secondJudge,
+    ) {
       let reading: Reading;
       if (arm === 'A') {
         reading = baselineReading(value as BaselineAnswer);
       } else {
         if (!followUp) throw new Error('libretos pregunta varias veces al mismo proveedor'); // prettier-ignore
         try {
-          reading = await chain(item, value, followUp);
+          reading = await chain(item, value, followUp, provider ?? null);
         } catch (error) {
           if (error instanceof Unanswered) return { shown: null, scores: {}, unanswered: true }; // prettier-ignore
           throw error;
         }
       }
-      const verdict = await judge(item, reading, judgeAsk, { provider: provider ?? null, arm }); // prettier-ignore
-      return scoreReading({
-        libreto: item,
-        reading,
-        verdict,
-        medicineNames,
-        displayOf,
-      });
+      const judged = await judge(item, reading, judgeAsk, { provider: provider ?? null, arm }, secondJudge ?? null); // prettier-ignore
+      const scored = scoreReading({ libreto: item, reading, verdict: judged.main?.verdict ?? null, medicineNames, displayOf }); // prettier-ignore
+      if (secondJudge === undefined) return scored;
+      // bateria-final T2. The second judge only beside the first: booleans, never a phrase (EV-7).
+      const contrast = judged.second === null ? null : scoreReading({ libreto: item, reading, verdict: judged.second.verdict, medicineNames, displayOf }).scores; // prettier-ignore
+      const view = (read: JudgeRead | null) => (read === null ? null : { present: read.present, supported: read.supported }); // prettier-ignore
+      const scoredFacts = item.expected.facts.map((fact) => scoredFact(fact));
+      return { ...scored, shown: { ...scored.shown, judges: { scoredFacts, main: view(judged.main), second: view(judged.second), secondScores: contrast === null ? null : { omitted: contrast.omitted ?? null, withInvention: contrast.withInvention ?? null, withError: contrast.withError ?? null } } } }; // prettier-ignore
     },
   };
 }
@@ -603,6 +658,9 @@ function certificateOf(
   if (read === null) return null;
   return { restDays: read.type.value === 'MEDICAL_REST' ? (read.days?.value ?? null) : null }; // prettier-ignore
 }
+
+/** bateria-final T2. The second judge's purpose: its attempts apart from the first's. */
+export const SECOND_JUDGE_PURPOSE = 'eval-juez-2';
 
 /** The judge's prompt version, for the result. */
 export const LIBRETOS_JUDGE = JUDGE_PROMPT_VERSION;

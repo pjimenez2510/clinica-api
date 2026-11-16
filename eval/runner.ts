@@ -90,6 +90,8 @@ export interface RunOptions extends RunHooks {
   tasks: readonly TaskRun[];
   providers: readonly MeasuredProvider[];
   judge: MeasuredProvider | null;
+  /** bateria-final T2. A second judge of the notes, only as a contrast (`--juez2`). */
+  secondJudge?: MeasuredProvider | null;
   /** The store every client of `providers` and `judge` was built on. */
   store: TaggingStore;
   /** Requests per call when the provider is not available (503, 429, plazo). */
@@ -216,6 +218,8 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
     key: CallKey,
     item: EvalCase,
     request: LlmRequest<Shape>,
+    /** bateria-final T2. The contrast judge: an error of its own never ends the run. */
+    lenient = false,
   ): Promise<{
     value: z.infer<Shape> | null;
     failure: string | null;
@@ -235,6 +239,9 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
           throw new Stop(
             'El techo de gasto no admite el siguiente intento: la corrida se detuvo y el informe recoge lo medido hasta ahí',
           );
+        }
+        if (!(error instanceof LlmCallFailed) && lenient) {
+          return { value: null, failure: error instanceof Error ? error.name : 'desconocido', requests: attempt }; // prettier-ignore
         }
         if (!(error instanceof LlmCallFailed)) {
           throw new Stop(
@@ -291,6 +298,12 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
                           request,
                         )
                       ).value;
+              const second = options.secondJudge ?? null;
+              // The same role as the first: it is a judge, never the provider measured.
+              const secondJudgeAsk: Ask | undefined =
+                second === null
+                  ? undefined
+                  : async (request) => (await ask(second, { ...key, role: 'judge' }, item, request, true)).value; // prettier-ignore
               const followUp: Ask = async (request) =>
                 (
                   await ask(
@@ -307,6 +320,7 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
                 judgeAsk,
                 followUp,
                 provider.name,
+                secondJudgeAsk,
               );
               ({ shown, scores } = result);
               if (result.unanswered) scores = null;

@@ -137,6 +137,21 @@ describe('AS-334 la puntuación de una consulta completa', () => {
     expect(strengthKey('250 mg/5 mL')).not.toBe(strengthKey('125 mg/5 mL'));
   });
 
+  it('la concentración escrita con la unidad en palabras o con barra es la misma (batería final del 16-11)', () => {
+    expect(strengthKey('60 mg/400 mcg')).toBe(strengthKey('60 mg + 400 mcg'));
+    expect(strengthKey('60 mg/400 microgramos')).toBe(strengthKey('60 mg + 400 mcg')); // prettier-ignore
+    expect(strengthKey('50 microgramos')).toBe(strengthKey('50 mcg'));
+    expect(strengthKey('100 microgramos')).toBe(strengthKey('0,1 mg/dosis'));
+    expect(strengthKey('500 miligramos')).toBe(strengthKey('500 mg'));
+    expect(strengthKey('1 gramo')).toBe(strengthKey('1000 mg'));
+    expect(strengthKey('250 miligramos/5 mililitros')).toBe(strengthKey('250 mg/5 mL')); // prettier-ignore
+    expect(strengthKey('250 mg/5 mL')).not.toBe(strengthKey('250 mg + 5 mg'));
+    expect(strengthKey('50 microgramos')).not.toBe(strengthKey('25 mcg'));
+    expect(strengthKey('60 mg/400 mcg')).not.toBe(
+      strengthKey('60 mg + 400 mg'),
+    );
+  });
+
   it('AS-334 cifras derivadas no son invención: producto de dos dichas, semanas en días, IMC, un año', () => {
     const hta = byId('L03-hta');
     expect(inventedFigures(hta, ['IMC 29,1', 'año 2026'])).toEqual([]);

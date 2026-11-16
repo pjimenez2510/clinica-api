@@ -89,6 +89,8 @@ export interface EvalTask<Case extends EvalCase, Value> {
     followUp?: Ask,
     /** AS-618. Its name, for what is written for a person to review. */
     provider?: string,
+    /** bateria-final T2. A second judge, as a contrast: it changes no score. */
+    secondJudge?: Ask,
   ): Promise<{
     shown: unknown;
     scores: Scores;

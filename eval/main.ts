@@ -33,6 +33,8 @@ import {
   EVAL_CEILING_CAP_USD,
   FAKE_PRICES,
   realProviders,
+  SECOND_JUDGE_PRICES,
+  secondJudgeFrom,
 } from './providers.ts';
 import { type RunMetadata, writeResult } from './report.ts';
 import {
@@ -54,7 +56,14 @@ import { ordersFromNoteTask } from './tasks/orders-from-note.ts';
 import { loadLibretos } from './libretos/cases.ts';
 import { libretosManifest } from './libretos/manifest.ts';
 import { appendLibretosReport } from './libretos/report.ts';
-import { libretosTask } from './libretos/task.ts';
+import { libretosTask, SECOND_JUDGE_PURPOSE } from './libretos/task.ts';
+import {
+  CallRecorder,
+  fullReview,
+  writeFullReview,
+} from './libretos/full-review.ts';
+import type { Libreto } from './libretos/cases.ts';
+import type { LlmClient } from '../src/modules/assistant/application/llm-client.port.ts';
 import { prescriptionFromNoteTask } from './tasks/prescription-from-note.ts';
 import {
   chartTask,
@@ -93,7 +102,8 @@ Opciones:
   --set-libretos <libretos|guiones>  guiones: los nueve guiones de demostración del kit, limpios y con ruido, contra el catálogo de exámenes de la semilla (AS-482)
   --cache <carpeta>            fuera del repositorio: una respuesta ya pagada a la misma petición se lee de allí y no se vuelve a pagar (AS-482)
   --sin-juez                   no llama al juez: los hechos de la nota quedan sin puntuar (AS-482)
-  --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano
+  --revision <carpeta>         escribe, fuera del repositorio, cada frase del borrador y cada hecho con el veredicto del juez, para revisarlo a mano; en libretos, además, revision-completa.jsonl (cada llamada con lo enviado y lo respondido, cada intento, lo esperado y cada veredicto) y revision-autor.md
+  --juez2 <proveedor>:<modelo> en libretos, un segundo juez con el mismo prompt, sólo como contraste: no cambia ninguna cifra (por ejemplo anthropic:claude-opus-5)
 `;
 
 type Env = Record<string, string | undefined>;
@@ -128,12 +138,15 @@ function outsideRepository(option: string, dir: string): string {
   return folder;
 }
 
-function reviewWriter(dir: string | undefined) {
+function reviewWriter(dir: string | undefined, kept?: object[]) {
   if (dir === undefined) return undefined;
   const folder = outsideRepository('--revision', dir);
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'revision.jsonl');
-  return (entry: object) => appendFileSync(file, `${JSON.stringify(entry)}\n`);
+  return (entry: object) => {
+    kept?.push(entry);
+    appendFileSync(file, `${JSON.stringify(entry)}\n`);
+  };
 }
 type TaskKey =
   | 'cie10'
@@ -253,6 +266,7 @@ export async function runFromArgs(
       libretos: { type: 'string' },
       'set-libretos': { type: 'string', default: 'libretos' },
       'sin-juez': { type: 'boolean', default: false },
+      juez2: { type: 'string' },
       cache: { type: 'string' },
       ayuda: { type: 'boolean', default: false },
     },
@@ -491,6 +505,9 @@ export async function runFromArgs(
   }
 
   // AS-331 to AS-337. The whole consultation on the libretos, against the baseline.
+  // bateria-final T1. What the libretos wrote for a person, kept for the full review.
+  const reviewed: object[] = [];
+  let libretosSet: readonly Libreto[] = [];
   if (wanted.includes('libretos')) {
     // AS-482. The guiones of the kit, against the catalogue the clinic's seed gives.
     const guiones = values['set-libretos'] === 'guiones';
@@ -506,7 +523,10 @@ export async function runFromArgs(
       throw new Error('--libretos: diga al menos un libreto (L03-hta,…)');
     if (missing.length > 0) throw new Error(`--libretos: no existe ${missing.join(', ')}`); // prettier-ignore
     const own = set.libretos.filter((each) => only === undefined || only.includes(each.id)).slice(0, limit); // prettier-ignore
-    add(libretosTask(catalogues, exams.exams, { review: reviewWriter(values.revision) }), own); // prettier-ignore
+    // bateria-final M-5. A run's review never mixes with an earlier one's.
+    if (values.revision !== undefined && !values.estimar && existsSync(join(resolve(values.revision), 'revision.jsonl'))) throw new Error('--revision: la carpeta ya tiene una revisión; use otra vacía'); // prettier-ignore
+    add(libretosTask(catalogues, exams.exams, { review: reviewWriter(values.revision, reviewed) }), own); // prettier-ignore
+    libretosSet = own;
     casesMeta.push({ task: 'libretos', source: guiones ? 'guiones/' : 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
     casesMeta.push({ task: 'libretos', source: guiones ? 'prisma/seed-billing.mts' : 'catalogo-examenes.json', sha256: exams.sha256, n: exams.exams.length }); // prettier-ignore
   }
@@ -564,10 +584,13 @@ export async function runFromArgs(
     timeoutMs,
     clock,
   });
+  // bateria-final T1. Every call of the libretos, as sent and as answered, for the full review.
+  const recorder = values.revision !== undefined && wanted.includes('libretos') ? new CallRecorder(() => store.current, clock) : null; // prettier-ignore
+  const recorded = (client: LlmClient) => recorder?.wrap(client) ?? client;
   const providers: MeasuredProvider[] = measured.map((provider) => ({
     name: provider.name,
     model: provider.modelFor('quality'),
-    client: values.cache === undefined ? clientFor(provider, optionsFor(provider.name)) : replaying(clientFor(provider, optionsFor(provider.name)), provider.modelFor('quality'), outsideRepository('--cache', values.cache)), // prettier-ignore
+    client: recorded(values.cache === undefined ? clientFor(provider, optionsFor(provider.name)) : replaying(clientFor(provider, optionsFor(provider.name)), provider.modelFor('quality'), outsideRepository('--cache', values.cache))), // prettier-ignore
   }));
   // AS-482. `--sin-juez`: the facts are left unscored, and no judge is paid.
   const judgeProvider = values['sin-juez']
@@ -590,12 +613,24 @@ export async function runFromArgs(
     ? {
         name: judgeProvider.name,
         model: judgeProvider.modelFor('quality'),
-        client: clientFor(judgeProvider, optionsFor(judgeProvider.name)),
+        client: recorded(clientFor(judgeProvider, optionsFor(judgeProvider.name))), // prettier-ignore
+      }
+    : null;
+  // bateria-final T2. The second judge: only the libretos, only with the first.
+  if (values.juez2 !== undefined && (!wanted.includes('libretos') || judge === null)) throw new Error('--juez2: sólo en libretos y con el juez principal'); // prettier-ignore
+  // bateria-final I-1. In the fake, the second judge draws from its own world: the first's chance and clock stay as without it.
+  const secondWorld = world !== null && values.juez2 !== undefined ? new FakeWorld(catalogues, seed + 1, startedAt) : null; // prettier-ignore
+  const secondJudgeProvider = values.juez2 === undefined ? null : secondWorld !== null ? secondWorld.judge() : secondJudgeFrom(values.juez2, deps.env); // prettier-ignore
+  const secondJudge: MeasuredProvider | null = secondJudgeProvider
+    ? {
+        name: secondJudgeProvider.name,
+        model: secondJudgeProvider.modelFor('quality'),
+        client: recorded(clientFor(secondJudgeProvider, { ...optionsFor(secondJudgeProvider.name), prices: [...LLM_PRICES, ...FAKE_PRICES, ...SECOND_JUDGE_PRICES] })), // prettier-ignore
       }
     : null;
 
   // The worst the run can cost, before any call (AS-017 counts each attempt the same way).
-  const prices = [...LLM_PRICES, ...FAKE_PRICES];
+  const prices = [...LLM_PRICES, ...FAKE_PRICES, ...SECOND_JUDGE_PRICES];
   let calls = 0;
   let worst = 0;
   for (const { task, cases } of tasks) {
@@ -604,7 +639,7 @@ export async function runFromArgs(
         const request = task.request(item, arm);
         // The note is judged once per provider that wrote one.
         const judged = task.name === 'note' || task.name === 'draft' || task.name === 'libretos'; // prettier-ignore
-        const judging = judged && judge ? providers.map(() => judge) : [];
+        const judging = judged && judge ? providers.flatMap(() => (secondJudge ? [judge, secondJudge] : [judge])) : []; // prettier-ignore
         // AS-331. A task that runs a chain says each request; else each call is `request`.
         const own = task.estimateRequests?.(item, arm) ?? Array.from({ length: task.callsPerAnswer ?? 1 }, () => request); // prettier-ignore
         const asked = [
@@ -639,10 +674,17 @@ export async function runFromArgs(
     tasks,
     providers,
     judge,
+    secondJudge,
     store,
     tries,
     backoffMs: 2_000,
-    beforeCall: world?.beforeCall,
+    beforeCall:
+      world === null
+        ? undefined
+        : (key, item) => {
+            world.beforeCall(key, item);
+            secondWorld?.beforeCall(key, item);
+          },
     sleep: world?.sleep,
     log: deps.print,
   });
@@ -697,7 +739,12 @@ export async function runFromArgs(
   );
   if (wanted.includes('libretos')) {
     const run = tasks.find(({ task }) => task.name === 'libretos')!;
-    appendLibretosReport(folder, outcome, providers.map(({ name }) => name), libretosManifest({ meta, task: run.task, cases: run.cases, providerCap })); // prettier-ignore
+    const judges = { main: judge === null ? 'ninguno' : `${judge.name} ${judge.model}`, second: secondJudge === null ? null : `${secondJudge.name} ${secondJudge.model}` }; // prettier-ignore
+    appendLibretosReport(folder, outcome, providers.map(({ name }) => name), { ...libretosManifest({ meta, task: run.task, cases: run.cases, providerCap }), juez2: secondJudge === null ? null : { name: secondJudge.name, model: secondJudge.model, promptVersion: JUDGE_PROMPT_VERSION, proposito: SECOND_JUDGE_PURPOSE, max_tokens: 2_000, nota: 'el mismo prompt del juez principal; no cambia ninguna cifra, sólo se compara' } }, judges); // prettier-ignore
+    // bateria-final T1 and T4. Outside the repository, with the review.
+    if (recorder !== null && values.revision !== undefined) {
+      writeFullReview(resolve(values.revision), fullReview({ libretos: libretosSet, outcome, calls: recorder.calls, entries: reviewed }), recorder.instructions, judges); // prettier-ignore
+    }
   }
   deps.print(`Resultado en ${folder}`);
   return folder;

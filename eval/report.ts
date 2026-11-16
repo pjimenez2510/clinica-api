@@ -143,10 +143,13 @@ function availability(
       `${pct(calls.length === 0 ? Number.NaN : first / calls.length)} ${interval(wilson(first, calls.length))}`,
     );
   }
-  const judging = outcome.attempts.filter((a) => a.role === 'judge');
+  // bateria-final I-3. The contrast judge in its own row.
+  const judging = outcome.attempts.filter((a) => a.role === 'judge' && a.purpose !== 'eval-juez-2'); // prettier-ignore
   if (judge !== null && judging.length > 0) {
     row(`juez (${judge})`, judging, '—');
   }
+  const second = outcome.attempts.filter((a) => a.role === 'judge' && a.purpose === 'eval-juez-2'); // prettier-ignore
+  if (second.length > 0) row(`juez 2 (${second[0]!.model})`, second, '—');
   return lines;
 }
 
@@ -184,13 +187,16 @@ function latencyAndCost(
       );
     }
   }
-  const judging = outcome.attempts.filter((a) => a.role === 'judge');
+  const judging = outcome.attempts.filter((a) => a.role === 'judge' && a.purpose !== 'eval-juez-2'); // prettier-ignore
   if (judging.length > 0) {
     lines.push(
       '',
       `Juez: ${judging.length} intentos, ${usd(judging.reduce((t, a) => t + a.costUsd, 0))}.`,
     );
   }
+  // bateria-final I-3. Apart, so the judge's cost compares with runs without it.
+  const second = outcome.attempts.filter((a) => a.role === 'judge' && a.purpose === 'eval-juez-2'); // prettier-ignore
+  if (second.length > 0) lines.push('', `Juez 2 (contraste): ${second.length} intentos, ${usd(second.reduce((t, a) => t + a.costUsd, 0))}.`); // prettier-ignore
   return lines;
 }
 
@@ -366,7 +372,7 @@ export function renderReport(
     meta.codiesp
       ? `- CodiEsp (Miranda-Escalada et al., 2020, CC BY 4.0, Zenodo 3837305): ${meta.codiesp.rows} frases de diagnóstico, ${meta.codiesp.withoutEquivalent} sin equivalente en la CIE-10 OMS, muestra de ${meta.codiesp.sample} · \`${meta.codiesp.sha256.slice(0, 12)}\``
       : '- CodiEsp: no se usó en esta corrida',
-    `- Techo: ${meta.ceilingUsd === undefined ? 'ninguno' : `${meta.ceilingUsd} USD al mes`}, contra el registro ${meta.ledger} · gastado en esta corrida: ${usd(spent)}`,
+    `- Techo: ${meta.ceilingUsd === undefined ? 'ninguno' : `${meta.ceilingUsd} USD al mes`}, contra el registro ${meta.ledger} · gastado en esta corrida: ${usd(spent)}${outcome.attempts.some((a) => a.purpose === 'eval-juez-2') ? ` (juez 2: ${usd(outcome.attempts.filter((a) => a.purpose === 'eval-juez-2').reduce((t, a) => t + a.costUsd, 0))})` : ''}`, // prettier-ignore
     ...(outcome.stopped ? ['', `> **Detenida:** ${outcome.stopped}.`] : []),
     '',
     '**Regla, escrita antes de medir (PLAN-ASISTENTE-IA §5):** una diferencia cuenta sólo si su intervalo de confianza del 95 % excluye el cero, sin empeorar la invención ni pasar el presupuesto de latencia. La calidad se mide sobre los casos respondidos; la disponibilidad, aparte.',

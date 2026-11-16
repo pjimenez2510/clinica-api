@@ -1,0 +1,65 @@
+{
+  "descripcion": "Combinación sin llamadas nuevas: cada (proveedor, brazo) entero de una corrida, puntuado con el detector vigente",
+  "fuentes": [
+    {
+      "proveedor": "anthropic",
+      "brazo": "A",
+      "carpeta": "2026-11-16-01-11-bateria-final-1611",
+      "etiqueta": "bateria-final-1611",
+      "inicio": "2026-11-16 01:11:36",
+      "commit": "5055b4a1",
+      "modelo": "claude-sonnet-5",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "anthropic",
+      "brazo": "D",
+      "carpeta": "2026-11-16-01-11-bateria-final-1611",
+      "etiqueta": "bateria-final-1611",
+      "inicio": "2026-11-16 01:11:36",
+      "commit": "5055b4a1",
+      "modelo": "claude-sonnet-5",
+      "prompts": "b3-preparation-8+c2-draft-11+d1-problems-9+d1-codes-2+d2-lines-8+d2-mapping-2+d3-exams-4+chart-3+c3-questions-6"
+    },
+    {
+      "proveedor": "gemini",
+      "brazo": "A",
+      "carpeta": "2026-11-16-01-11-bateria-final-1611",
+      "etiqueta": "bateria-final-1611",
+      "inicio": "2026-11-16 01:11:36",
+      "commit": "5055b4a1",
+      "modelo": "gemini-3.8-flash",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "gemini",
+      "brazo": "D",
+      "carpeta": "2026-11-16-01-11-bateria-final-1611",
+      "etiqueta": "bateria-final-1611",
+      "inicio": "2026-11-16 01:11:36",
+      "commit": "5055b4a1",
+      "modelo": "gemini-3.8-flash",
+      "prompts": "b3-preparation-8+c2-draft-11+d1-problems-9+d1-codes-2+d2-lines-8+d2-mapping-2+d3-exams-4+chart-3+c3-questions-6"
+    },
+    {
+      "proveedor": "openai",
+      "brazo": "A",
+      "carpeta": "2026-11-16-01-55-bateria-final-1611-openai",
+      "etiqueta": "bateria-final-1611-openai",
+      "inicio": "2026-11-16 01:55:21",
+      "commit": "2593cfeb",
+      "modelo": "gpt-6.1-sol",
+      "prompts": "libretos-base-2"
+    },
+    {
+      "proveedor": "openai",
+      "brazo": "D",
+      "carpeta": "2026-11-16-01-55-bateria-final-1611-openai",
+      "etiqueta": "bateria-final-1611-openai",
+      "inicio": "2026-11-16 01:55:21",
+      "commit": "2593cfeb",
+      "modelo": "gpt-6.1-sol",
+      "prompts": "b3-preparation-8+c2-draft-11+d1-problems-9+d1-codes-2+d2-lines-8+d2-mapping-2+d3-exams-4+chart-3+c3-questions-6"
+    }
+  ]
+}
