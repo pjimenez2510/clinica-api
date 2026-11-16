@@ -155,11 +155,11 @@ describe('spending of the harness', () => {
     }
     // Positive control: allowed, each provider with its key, in chain order; one without key left out.
     const built = realProviders(
-      { ...keys, ASSISTANT_OPENAI_API_KEY: '', ASSISTANT_ALLOW_REMOTE: 'true' },
+      { ...keys, ASSISTANT_ANTHROPIC_API_KEY: '', ASSISTANT_ALLOW_REMOTE: 'true' },
       fetcher,
     );
-    expect(built.measured.map((p) => p.name)).toEqual(['gemini', 'anthropic']); // the order of PROVIDER_CHAIN (D-358)
-    expect(built.withoutKey).toEqual(['openai']);
+    expect(built.measured.map((p) => p.name)).toEqual(['openai', 'gemini']); // the order of PROVIDER_CHAIN (D-359)
+    expect(built.withoutKey).toEqual(['anthropic']);
     expect(fetcher).not.toHaveBeenCalled();
   });
 

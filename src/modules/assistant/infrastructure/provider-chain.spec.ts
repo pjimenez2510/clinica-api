@@ -21,7 +21,7 @@ describe('buildProviderChain', () => {
     // Without its key, nothing at all: no other provider stands in.
     expect(buildProviderChain({ allowRemote: true, keys: { anthropic: 'a', openai: 'o' } }, vi.fn() as unknown as typeof fetch, CONSULTATION_VITALS_PROVIDERS)).toEqual([]); // prettier-ignore
     // Control: the whole chain for everything else.
-    expect(buildProviderChain({ allowRemote: true, keys }).map((provider) => provider.name)).toEqual(['gemini', 'openai', 'anthropic']); // prettier-ignore
+    expect(buildProviderChain({ allowRemote: true, keys }).map((provider) => provider.name)).toEqual(['openai', 'gemini', 'anthropic']); // prettier-ignore
   });
 
   it('AS-006 SC-089 builds nothing without the remote switch, and no request leaves', async () => {
@@ -56,10 +56,10 @@ describe('buildProviderChain', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('AS-006 AS-010 keeps the order of D-358 (Gemini, then OpenAI, then Anthropic) and leaves out a provider without its key', () => {
-    expect(buildProviderChain({ allowRemote: true, keys }).map((p) => p.name)).toEqual(['gemini', 'openai', 'anthropic']); // prettier-ignore
-    expect(buildProviderChain({ allowRemote: true, keys: { gemini: 'g', anthropic: 'a' } }).map((p) => p.name)).toEqual(['gemini', 'anthropic']); // prettier-ignore
-    // Without the principal's key, the chain starts at the first fallback.
+  it('AS-006 AS-010 keeps the order of D-359 (OpenAI, then Gemini, then Anthropic) and leaves out a provider without its key', () => {
+    expect(buildProviderChain({ allowRemote: true, keys }).map((p) => p.name)).toEqual(['openai', 'gemini', 'anthropic']); // prettier-ignore
     expect(buildProviderChain({ allowRemote: true, keys: { openai: 'o', anthropic: 'a' } }).map((p) => p.name)).toEqual(['openai', 'anthropic']); // prettier-ignore
+    // Without the principal's key, the chain starts at the first fallback.
+    expect(buildProviderChain({ allowRemote: true, keys: { gemini: 'g', anthropic: 'a' } }).map((p) => p.name)).toEqual(['gemini', 'anthropic']); // prettier-ignore
   });
 });

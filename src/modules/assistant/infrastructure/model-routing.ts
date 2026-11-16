@@ -1,18 +1,19 @@
 import type { ModelTier, ProviderName } from '../domain/llm-outcome';
 
 /**
- * AS-010 (D-239 §5, amended by D-356 and D-358). THE ONE PLACE where the
- * chain and its models are declared: «si Gemini no iguala la calidad, el
- * principal se cambia en un solo sitio». The 2026-11-09 battery (25 scripts,
- * the three through the app's own path, the expected note without the chart
- * items) put Gemini first in the decision matrix, then OpenAI, then
- * Anthropic: Gemini and OpenAI tied on notes with an error, and Gemini costs
- * less. The order of this list is the order of the fallback; a provider
- * without its key is left out when the chain is built (AS-006).
+ * AS-010 (D-239 §5, amended by D-356, D-358 and D-359). THE ONE PLACE where
+ * the chain and its models are declared: «si Gemini no iguala la calidad, el
+ * principal se cambia en un solo sitio». The 2026-11-16 final battery (25
+ * scripts, the three through the app's own path), rescored with the dose
+ * compared by concentration and an unspoken section judged by the lines it
+ * cites, put OpenAI first in the weighted decision matrix (4.95), then Gemini
+ * (4.87), then Anthropic (4.13), with any weight on safety. The order of this
+ * list is the order of the fallback, on both tiers; a provider without its key
+ * is left out when the chain is built (AS-006).
  */
 export const PROVIDER_CHAIN: readonly Exclude<ProviderName, 'fake'>[] = [
-  'gemini',
   'openai',
+  'gemini',
   'anthropic',
 ];
 
@@ -24,7 +25,8 @@ export const PROVIDER_CHAIN: readonly Exclude<ProviderName, 'fake'>[] = [
 export const CONSULTATION_VITALS_PROVIDERS: readonly Exclude<ProviderName, 'fake'>[] = ['gemini']; // prettier-ignore
 
 /**
- * Gemini: the principal again since D-358. `gemini-3.8-flash` on both tiers,
+ * Gemini: the first fallback since D-359 (the principal under D-358), and
+ * still the only provider of the consultation vitals read (AS-439). `gemini-3.8-flash` on both tiers,
  * what SigmAI ran (E-050) and the author preferred; measured through the app
  * in the 2026-11-05 and 2026-11-09 batteries. In SigmAI 18 of 23 calls were
  * 503 for high demand, which is exactly what the fallback is for.
@@ -50,11 +52,11 @@ export const ANTHROPIC_MODELS: Readonly<Record<ModelTier, string>> = {
 };
 
 /**
- * OpenAI: the first fallback since D-358 (the principal under D-356). The
- * models OpenAI recommended on 2026-10-11, with the least reasoning each
- * accepts: `none` exists only on Luna, Sol starts at `low`. Measured in the
- * 2026-11-05 battery: Sol on the quality tier, Luna on the fast tier (the
- * preparation read and the note questions).
+ * OpenAI: the principal since D-359 (as under D-356; the first fallback
+ * under D-358). The models OpenAI recommended on 2026-10-11, with the least
+ * reasoning each accepts: `none` exists only on Luna, Sol starts at `low`.
+ * Measured in the 2026-11-05 and 2026-11-16 batteries: Sol on the quality
+ * tier, Luna on the fast tier (the preparation read and the note questions).
  */
 export const OPENAI_MODELS: Readonly<Record<ModelTier, string>> = {
   fast: 'gpt-6-luna',
