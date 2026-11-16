@@ -218,6 +218,8 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
     key: CallKey,
     item: EvalCase,
     request: LlmRequest<Shape>,
+    /** bateria-final T2. The contrast judge: an error of its own never ends the run. */
+    lenient = false,
   ): Promise<{
     value: z.infer<Shape> | null;
     failure: string | null;
@@ -237,6 +239,9 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
           throw new Stop(
             'El techo de gasto no admite el siguiente intento: la corrida se detuvo y el informe recoge lo medido hasta ahí',
           );
+        }
+        if (!(error instanceof LlmCallFailed) && lenient) {
+          return { value: null, failure: error instanceof Error ? error.name : 'desconocido', requests: attempt }; // prettier-ignore
         }
         if (!(error instanceof LlmCallFailed)) {
           throw new Stop(
@@ -298,7 +303,7 @@ export async function runEvaluation(options: RunOptions): Promise<RunOutcome> {
               const secondJudgeAsk: Ask | undefined =
                 second === null
                   ? undefined
-                  : async (request) => (await ask(second, { ...key, role: 'judge' }, item, request)).value; // prettier-ignore
+                  : async (request) => (await ask(second, { ...key, role: 'judge' }, item, request, true)).value; // prettier-ignore
               const followUp: Ask = async (request) =>
                 (
                   await ask(

@@ -17,6 +17,12 @@ import {
   renderForTheAuthor,
 } from './full-review.ts';
 import { cohenKappa, proposalTimes } from './report.ts';
+import { z } from 'zod';
+import { FakeLlmProvider } from '../../src/modules/assistant/infrastructure/fake-llm.provider.ts';
+import { FileAiRunStore } from '../ledger.ts';
+import { clientFor } from '../providers.ts';
+import { runEvaluation, TaggingStore } from '../runner.ts';
+import type { EvalTask } from '../task.ts';
 import { libretosTask, SECOND_JUDGE_PURPOSE } from './task.ts';
 
 const scratch = (name: string) => mkdtempSync(join(tmpdir(), `eval-${name}-`));
@@ -127,7 +133,7 @@ describe('bateria-final la medición final guarda todo', () => {
   it('T2 el informe compara los jueces, el manifiesto nombra al segundo y la estimación lo cuenta', async () => {
     const { report, manifest } = await fakeRun(['--juez2', 'anthropic:claude-opus-5']); // prettier-ignore
     expect(report).toContain('## Acuerdo entre jueces');
-    expect(report).toMatch(/\| gemini \| D \| \d+ \| \d+\/\d+/);
+    expect(report).toMatch(/\| gemini \| D \| \d+ \| \d+ \| \d+\/\d+/);
     expect(report).toContain(`| ${SECOND_JUDGE_PURPOSE} |`);
     expect(manifest.juez2).toMatchObject({ promptVersion: 'juez-nota-v2' });
     const estimate = async (extra: string[]) => {
@@ -168,7 +174,9 @@ describe('bateria-final la medición final guarda todo', () => {
 
   it('T4 revision-autor.md: D marcada por cualquiera de los dos jueces, A solo con error grave; sin abrir un JSON', async () => {
     const line = (arm: 'A' | 'D', main: boolean, second: boolean, grave: number): FullReviewLine => ({ id: 'L01-itu', provider: 'gemini', arm, title: 't', preparation: [], consultation: ['Médico: hola'], expected: libretos[0]!.expected, answered: true, failure: null, scores: { grave }, shown: {}, reading: null, judges: { main: { version: 'v', facts: [{ section: 's', fact: 'f', scored: true, present: main }], phrases: [] }, second: { version: 'v', facts: [{ section: 's', fact: 'f', scored: true, present: second }], phrases: [] } }, calls: [], attempts: [] }); // prettier-ignore
-    expect(forTheAuthor(line('D', true, true, 1))).toBe(false);
+    expect(forTheAuthor(line('D', true, true, 0))).toBe(false);
+    // Revisión I-4: what the rules caught reaches the author although both judges let it pass.
+    expect(forTheAuthor(line('D', true, true, 1))).toBe(true);
     expect(forTheAuthor(line('D', true, false, 0))).toBe(true);
     expect(forTheAuthor(line('D', false, true, 0))).toBe(true);
     expect(forTheAuthor(line('A', false, false, 0))).toBe(false);
@@ -180,5 +188,52 @@ describe('bateria-final la medición final guarda todo', () => {
     expect(author).toContain('¿De acuerdo con J2?');
     expect(author).toContain('[ ]');
     expect(renderForTheAuthor([line('D', false, true, 0)], { main: 'j1', second: 'j2' })).toContain('> Médico: hola'); // prettier-ignore
+  });
+
+  it('T2 (revisión I-1) con el falso, el segundo juez no mueve el azar ni el reloj del resto: mismas cifras y mismos intentos', async () => {
+    const run = async (extra: string[]) => {
+      const folder = await runFromArgs(['--falso', '--tareas', 'libretos', '--casos', '3', '--salida', scratch('out'), ...extra], { env: {}, now: () => new Date(0), print: () => undefined, ledgerDir: scratch('ledger') }); // prettier-ignore
+      return JSON.parse(readFileSync(join(folder!, 'resultado.json'), 'utf8')) as { calls: { scores: unknown; shown: Record<string, unknown> | null }[]; attempts: Attempt[] }; // prettier-ignore
+    };
+    const plain = await run([]);
+    const contrasted = await run(['--juez2', 'anthropic:claude-opus-5']);
+    expect(contrasted.calls.map((c) => c.scores)).toEqual(plain.calls.map((c) => c.scores)); // prettier-ignore
+    const withoutJudges = (shown: Record<string, unknown> | null) => { if (shown === null) return null; return Object.fromEntries(Object.entries(shown).filter(([key]) => key !== 'judges')); }; // prettier-ignore
+    expect(contrasted.calls.map((c) => withoutJudges(c.shown))).toEqual(plain.calls.map((c) => c.shown)); // prettier-ignore
+    expect(contrasted.attempts.filter((a) => a.purpose !== SECOND_JUDGE_PURPOSE)).toEqual(plain.attempts); // prettier-ignore
+  });
+
+  it('T2 (revisión I-2) un error del segundo juez que no es del proveedor no detiene la medición', async () => {
+    const store = new TaggingStore(new FileAiRunStore(scratch('ledger')));
+    const options = { store, ceilingUsd: 100, timeoutMs: 5_000, clock: () => new Date() }; // prettier-ignore
+    const answer = z.object({ ok: z.boolean() });
+    const task: EvalTask<{ id: string; origin: 'invented' }, unknown> = {
+      name: 'libretos',
+      title: 't',
+      arms: ['D'],
+      promptVersions: {},
+      metrics: [],
+      latencyBudgetMs: 1_000, // prettier-ignore
+      request: () => ({ tier: 'quality', purpose: 'p', promptVersion: 'v', system: 's' as never, prompt: 'x' as never, answer }), // prettier-ignore
+      evaluate: async (_item, _arm, _value, _judge, _followUp, _provider, second) => ({ shown: { second: await second!({ tier: 'quality', purpose: SECOND_JUDGE_PURPOSE, promptVersion: 'v', system: 's' as never, prompt: 'x' as never, answer }) }, scores: { x: 1 } }), // prettier-ignore
+    };
+    const outcome = await runEvaluation({
+      tasks: [{ task, cases: [{ id: 'L01-itu', origin: 'invented' }, { id: 'L02-faringitis', origin: 'invented' }] }], // prettier-ignore
+      providers: [{ name: 'gemini', model: 'fake-quality', client: clientFor(new FakeLlmProvider([{ kind: 'answer', text: '{"ok":true}' }, { kind: 'answer', text: '{"ok":true}' }], 'gemini'), options) }], // prettier-ignore
+      judge: null,
+      secondJudge: { name: 'anthropic', model: 'm', client: { generate: () => Promise.reject(new TypeError('sdk')) } }, // prettier-ignore
+      store,
+      tries: 1,
+      backoffMs: 0,
+    });
+    expect(outcome.stopped).toBeNull();
+    expect(outcome.calls.map((c) => [c.answered, c.shown])).toEqual([[true, { second: null }], [true, { second: null }]]); // prettier-ignore
+  });
+
+  it('M-5 --revision no escribe sobre la revisión de otra corrida', async () => {
+    const review = join(scratch('review'), 'revision');
+    const run = () => runFromArgs(['--falso', '--tareas', 'libretos', '--casos', '1', '--proveedores', 'gemini', '--revision', review, '--salida', scratch('out')], { env: {}, now: () => new Date(), print: () => undefined, ledgerDir: scratch('ledger') }); // prettier-ignore
+    await run();
+    await expect(run()).rejects.toThrow('ya tiene una revisión');
   });
 });

@@ -448,32 +448,35 @@ export function judgeAgreement(
     '',
     '## Acuerdo entre jueces',
     '',
-    `Juez 1 (principal: las cifras de arriba): ${judges.main}. Juez 2 (contraste, mismo prompt \`juez-nota-v2\`): ${judges.second}. El juez 2 no cambia ninguna cifra. Hechos: solo los que cuentan como omisión. «Nota con error» según cada juez: la misma regla de arriba con sus veredictos. κ de Cohen sobre los veredictos (hechos y frases juntos).`,
+    `Juez 1 (principal: las cifras de arriba): ${judges.main}. Juez 2 (contraste, mismo prompt \`juez-nota-v2\`): ${judges.second}. El juez 2 no cambia ninguna cifra. Hechos: solo los que cuentan como omisión. «Nota con error» según cada juez: la misma regla de arriba con sus veredictos. κ de Cohen, aparte para hechos y para frases. «Con un solo veredicto»: notas en que uno de los dos jueces no respondió, fuera de la comparación.`,
     '',
-    '| Proveedor | Brazo | Notas con los dos | Hechos de acuerdo | Frases de acuerdo | κ | Nota con error: J1 | J2 | Notas de acuerdo |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| Proveedor | Brazo | Notas con los dos | Con un solo veredicto | Hechos de acuerdo | κ hechos | Frases de acuerdo | κ frases | Nota con error: J1 | J2 | Notas de acuerdo |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
   ];
   const disagreements: string[] = [];
   for (const provider of providers) {
     for (const arm of ['D', 'A'] as const) {
-      const both = calls.filter((c) => c.provider === provider && c.arm === arm && c.answered).flatMap((c) => { const j = (c.shown as { judges?: Judged }).judges; return j?.main && j.second ? [{ call: c, j }] : []; }); // prettier-ignore
+      const own = calls.filter((c) => c.provider === provider && c.arm === arm && c.answered); // prettier-ignore
+      const single = own.filter((c) => { const j = (c.shown as { judges?: Judged }).judges; return j !== undefined && (j.main === null) !== (j.second === null); }).length; // prettier-ignore
+      const both = own.flatMap((c) => { const j = (c.shown as { judges?: Judged }).judges; return j?.main && j.second ? [{ call: c, j }] : []; }); // prettier-ignore
       if (both.length === 0) continue;
       let facts = 0, factsAgree = 0, phrases = 0, phrasesAgree = 0; // prettier-ignore
-      const pairs: [boolean, boolean][] = [];
+      const factPairs: [boolean, boolean][] = [];
+      const phrasePairs: [boolean, boolean][] = [];
       let errorFirst = 0, errorSecond = 0, notesAgree = 0; // prettier-ignore
       for (const { call, j } of both) {
         j.main!.present.forEach((a, i) => {
           if (!j.scoredFacts[i]) return;
           const b = j.second!.present[i]!;
           facts += 1;
-          pairs.push([a, b]);
+          factPairs.push([a, b]);
           if (a === b) factsAgree += 1;
           else disagreements.push(`| ${call.caseId} | ${provider} | ${arm} | hecho ${i + 1} | ${a ? 'presente' : 'omitido'} | ${b ? 'presente' : 'omitido'} |`); // prettier-ignore
         });
         j.main!.supported.forEach((a, i) => {
           const b = j.second!.supported[i]!;
           phrases += 1;
-          pairs.push([a, b]);
+          phrasePairs.push([a, b]);
           if (a === b) phrasesAgree += 1;
           else disagreements.push(`| ${call.caseId} | ${provider} | ${arm} | frase ${i + 1} | ${a ? 'con respaldo' : 'sin respaldo'} | ${b ? 'con respaldo' : 'sin respaldo'} |`); // prettier-ignore
         });
@@ -484,7 +487,7 @@ export function judgeAgreement(
         if (first === second) notesAgree += 1;
       }
       const frac = (n: number, d: number) => (d === 0 ? '—' : `${n}/${d} (${pct(n / d)})`); // prettier-ignore
-      rows.push(`| ${provider} | ${arm} | ${both.length} | ${frac(factsAgree, facts)} | ${frac(phrasesAgree, phrases)} | ${dec(cohenKappa(pairs))} | ${frac(errorFirst, both.length)} | ${frac(errorSecond, both.length)} | ${frac(notesAgree, both.length)} |`); // prettier-ignore
+      rows.push(`| ${provider} | ${arm} | ${both.length} | ${single} | ${frac(factsAgree, facts)} | ${kappa(cohenKappa(factPairs))} | ${frac(phrasesAgree, phrases)} | ${kappa(cohenKappa(phrasePairs))} | ${frac(errorFirst, both.length)} | ${frac(errorSecond, both.length)} | ${frac(notesAgree, both.length)} |`); // prettier-ignore
     }
   }
   rows.push('', `**Desacuerdos** (${disagreements.length}; el número es el del hecho en lo esperado o el de la frase en la nota):`, ''); // prettier-ignore
@@ -492,6 +495,8 @@ export function judgeAgreement(
   else rows.push('| Libreto | Proveedor | Brazo | Qué | Juez 1 | Juez 2 |', '|---|---|---|---|---|---|', ...disagreements); // prettier-ignore
   return rows;
 }
+
+const kappa = (value: number | null) => (value === null ? '—' : (Math.abs(value) < 0.005 ? 0 : value).toFixed(2)); // prettier-ignore
 
 /** Cohen's κ of two raters on yes/no; null when chance agreement is total. */
 export function cohenKappa(

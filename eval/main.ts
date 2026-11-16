@@ -523,6 +523,8 @@ export async function runFromArgs(
       throw new Error('--libretos: diga al menos un libreto (L03-hta,…)');
     if (missing.length > 0) throw new Error(`--libretos: no existe ${missing.join(', ')}`); // prettier-ignore
     const own = set.libretos.filter((each) => only === undefined || only.includes(each.id)).slice(0, limit); // prettier-ignore
+    // bateria-final M-5. A run's review never mixes with an earlier one's.
+    if (values.revision !== undefined && !values.estimar && existsSync(join(resolve(values.revision), 'revision.jsonl'))) throw new Error('--revision: la carpeta ya tiene una revisión; use otra vacía'); // prettier-ignore
     add(libretosTask(catalogues, exams.exams, { review: reviewWriter(values.revision, reviewed) }), own); // prettier-ignore
     libretosSet = own;
     casesMeta.push({ task: 'libretos', source: guiones ? 'guiones/' : 'libretos/', sha256: set.sha256, n: own.length }); // prettier-ignore
@@ -616,7 +618,9 @@ export async function runFromArgs(
     : null;
   // bateria-final T2. The second judge: only the libretos, only with the first.
   if (values.juez2 !== undefined && (!wanted.includes('libretos') || judge === null)) throw new Error('--juez2: sólo en libretos y con el juez principal'); // prettier-ignore
-  const secondJudgeProvider = values.juez2 === undefined ? null : world ? world.judge() : secondJudgeFrom(values.juez2, deps.env); // prettier-ignore
+  // bateria-final I-1. In the fake, the second judge draws from its own world: the first's chance and clock stay as without it.
+  const secondWorld = world !== null && values.juez2 !== undefined ? new FakeWorld(catalogues, seed + 1, startedAt) : null; // prettier-ignore
+  const secondJudgeProvider = values.juez2 === undefined ? null : secondWorld !== null ? secondWorld.judge() : secondJudgeFrom(values.juez2, deps.env); // prettier-ignore
   const secondJudge: MeasuredProvider | null = secondJudgeProvider
     ? {
         name: secondJudgeProvider.name,
@@ -674,7 +678,13 @@ export async function runFromArgs(
     store,
     tries,
     backoffMs: 2_000,
-    beforeCall: world?.beforeCall,
+    beforeCall:
+      world === null
+        ? undefined
+        : (key, item) => {
+            world.beforeCall(key, item);
+            secondWorld?.beforeCall(key, item);
+          },
     sleep: world?.sleep,
     log: deps.print,
   });

@@ -33,6 +33,9 @@ export interface RecordedCall {
   failure: string | null;
   provider: string | null;
   model: string | null;
+  /** The routing's ids, to pair a call with its attempt in `ai_run`. */
+  runId: string | null;
+  requestId: string | null;
   startedAt: string;
   ms: number;
 }
@@ -60,11 +63,11 @@ export class CallRecorder {
         const base = { key: key === null ? null : { ...key }, purpose: request.purpose, promptVersion: request.promptVersion, tier: request.tier, maxTokens: request.maxTokens ?? null, system, prompt: request.prompt, startedAt: started.toISOString() }; // prettier-ignore
         try {
           const answer = await client.generate(request);
-          this.calls.push({ ...base, answer: answer.value, failure: null, provider: answer.provider, model: answer.model, ms: this.clock().getTime() - started.getTime() }); // prettier-ignore
+          this.calls.push({ ...base, answer: answer.value, failure: null, provider: answer.provider, model: answer.model, runId: answer.runId ?? null, requestId: answer.requestId ?? null, ms: this.clock().getTime() - started.getTime() }); // prettier-ignore
           return answer;
         } catch (error) {
           const failure = error instanceof LlmCallFailed ? error.outcome : error instanceof Error ? error.name : 'desconocido'; // prettier-ignore
-          this.calls.push({ ...base, answer: null, failure, provider: null, model: null, ms: this.clock().getTime() - started.getTime() }); // prettier-ignore
+          this.calls.push({ ...base, answer: null, failure, provider: null, model: null, runId: null, requestId: null, ms: this.clock().getTime() - started.getTime() }); // prettier-ignore
           throw error;
         }
       },
@@ -163,11 +166,14 @@ function marked(items: JudgeItems | null) {
 
 /**
  * bateria-final T4. The notes a person should read: in D, any one a judge
- * marked (a fact left out or a phrase with no support); in A, the ones
- * with a grave error.
+ * marked (a fact left out or a phrase with no support) or with an error
+ * by the rules; in A, the ones with a grave error.
  */
 export function forTheAuthor(line: FullReviewLine): boolean {
   if (line.arm === 'A') return line.scores?.grave === 1;
+  // bateria-final I-4. Also what the rules caught and both judges let pass.
+  const contrast = (line.shown as { judges?: { secondScores?: { withError: number | null } | null } } | null)?.judges?.secondScores; // prettier-ignore
+  if (line.scores?.grave === 1 || line.scores?.withError === 1 || contrast?.withError === 1) return true; // prettier-ignore
   const flagged = (read: ReturnType<typeof marked>) => read !== null && read.omitted + read.unsupported > 0; // prettier-ignore
   return flagged(marked(line.judges.main)) || flagged(marked(line.judges.second)); // prettier-ignore
 }
@@ -186,7 +192,7 @@ export function renderForTheAuthor(
     '',
     `Juez 1 (principal, las cifras de la tesis): ${judges.main}. Juez 2 (contraste): ${judges.second ?? 'ninguno'}.`,
     '',
-    'Están las notas del brazo D que **cualquiera** de los dos jueces marcó (un hecho clave omitido o una frase sin respaldo) y las del brazo A con error grave. En cada veredicto negativo, marque con una x si está de acuerdo. ✓ = presente / con respaldo; ✗ = omitido / sin respaldo.',
+    'Están las notas del brazo D que **cualquiera** de los dos jueces marcó (un hecho clave omitido o una frase sin respaldo) o con un error que detectan las reglas (cifra o medicamento que nadie dijo, dosis distinta, alérgico mostrado), y las del brazo A con error grave. En cada veredicto negativo, marque con una x si está de acuerdo. ✓ = presente / con respaldo; ✗ = omitido / sin respaldo.',
     '',
     `Notas: ${chosen.length}.`,
     '',
@@ -217,6 +223,11 @@ export function renderForTheAuthor(
     out.push('### Lo esperado y lo propuesto', '');
     out.push(`- CIE-10 esperados: ${line.expected.problems.map((p) => p.codes.join(' o ')).join('; ') || '—'} · propuestos: ${(shown.shownCodes ?? []).map((codes) => codes.join(', ')).join('; ') || '—'}`); // prettier-ignore
     out.push(`- Receta esperada: ${line.expected.prescription.map((p) => `${p.cnmbCode} ${p.doseAmount} ${p.doseUnit} ${p.frequency ?? '—'} ${p.durationDays ?? '—'} d`).join('; ') || '—'}`); // prettier-ignore
+    const written: unknown = line.calls.find(
+      (call) => call.role === 'answer' && call.failure === null,
+    )?.answer;
+    const baseline = line.arm === 'A' && written != null ? (written as { prescription?: { medicine: string; concentration: string; doseAmount: number; doseUnit: string; frequency: string; durationDays: number }[] }) : null; // prettier-ignore
+    if (baseline !== null) out.push(`- Receta escrita (brazo A): ${(baseline.prescription ?? []).map((p) => `${p.medicine} ${p.concentration} ${p.doseAmount} ${p.doseUnit} ${p.frequency || '—'} ${p.durationDays || '—'} d`).join('; ') || '—'}`); // prettier-ignore
     if (line.arm === 'D') out.push(`- Receta propuesta: ${(reading.prescription ?? []).map((p) => `${p.code} ${p.doseAmount ?? '—'} ${p.doseUnit ?? '—'} ${p.frequency ?? '—'} ${p.durationDays ?? '—'} d`).join('; ') || '—'}`); // prettier-ignore
     out.push(`- Exámenes esperados: ${line.expected.exams.join(', ') || '—'} · propuestos: ${(shown.exams?.codes ?? []).join(', ') || '—'}`); // prettier-ignore
     out.push('', '### Hechos clave', '');
