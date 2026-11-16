@@ -195,6 +195,8 @@ pnpm eval:libretos-auditar eval/resultados/<carpeta>             # informe-audit
 pnpm eval:libretos-auditar eval/resultados/<nueva> --combinar <carpeta>…   # tabla de la tesis: cada (proveedor, brazo) entero de una corrida
 ```
 
+Con `--revision <carpeta de revisión>…` al final (una por corrida, en el mismo orden), las dos vuelven a puntuar también la receta campo por campo y la sección de la nota que nadie dijo (por las líneas que cita cada frase): `resultado.json` solo guarda sus conteos, y el texto está en el `revision-completa.jsonl` que la corrida escribió fuera del repositorio.
+
 La línea base va en `libretos-base-2`, sin campos nulables: uno de los proveedores rechaza (400) un esquema con más de 16 parámetros de unión. El documento maestro de la tesis, con el método, la tabla y el registro de corridas, es `clinica-docs/evaluacion/EVALUACION-ASISTENTE.md`.
 
 Criterios (EARS). Esta entrega no toca `src/modules/assistant/`; la sesión

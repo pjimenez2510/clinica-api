@@ -216,6 +216,25 @@ const METRICS: readonly Metric[] = [
 type LibretoCase = Libreto & EvalCase;
 
 /**
+ * AS-333. The baseline's receta lines taken to the CNMB by name, only to
+ * score them; a line no medicine is found for is left out (and counted apart).
+ * base-2 has no nullable field: "" and 0 are «not said».
+ */
+export function baselineLines(
+  prescription: BaselineAnswer['prescription'],
+  cnmb: Catalogues['cnmb'],
+): ShownLine[] {
+  const text = (value: string) => (value.trim() === '' ? null : value);
+  const count = (value: number) => (value > 0 ? value : null);
+  const code = (value: string | null, list: readonly string[]) => { const upper = value?.trim().toUpperCase() ?? null; return upper !== null && list.includes(upper) ? upper : null; }; // prettier-ignore
+  return prescription.flatMap((line) => {
+    const [medicine] = searchLikeTheProduct(cnmbSearchName(line.medicine), cnmb); // prettier-ignore
+    if (!medicine) return [];
+    return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: text(line.concentration), route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: count(line.doseAmount), doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: count(line.durationDays) }]; // prettier-ignore
+  });
+}
+
+/**
  * AS-331 to AS-334. The whole consultation, measured.
  *
  * - **D**: the product's readings, with the functions of `src/` and in the
@@ -519,15 +538,7 @@ export function libretosTask(
     const writtenCodes = answer.diagnoses.map((each) =>
       each.cie10.trim().toUpperCase(),
     );
-    const code = (value: string | null, list: readonly string[]) => { const upper = value?.trim().toUpperCase() ?? null; return upper !== null && list.includes(upper) ? upper : null; }; // prettier-ignore
-    const prescription: ShownLine[] = answer.prescription.flatMap((line) => {
-      const [medicine] = searchLikeTheProduct(
-        cnmbSearchName(line.medicine),
-        catalogues.cnmb,
-      );
-      if (!medicine) return [];
-      return [{ code: medicine.code, form: code(line.form, DOSAGE_FORM_CODES), concentration: text(line.concentration), route: code(line.route, MEDICATION_ROUTE_CODES), doseAmount: count(line.doseAmount), doseUnit: code(line.doseUnit, DOSE_UNIT_CODES), frequency: code(line.frequency, FREQUENCY_CODES), durationDays: count(line.durationDays) }]; // prettier-ignore
-    });
+    const prescription = baselineLines(answer.prescription, catalogues.cnmb); // prettier-ignore
     const chart: ShownChart[] = [
       ...(answer.noKnownAllergies ? [{ kind: 'none' as const }] : []),
       ...answer.allergies.map((each) => ({ kind: 'allergy' as const, substance: each.substance })), // prettier-ignore

@@ -75,10 +75,17 @@ export type Field = (typeof FIELDS)[number];
 /**
  * A strength as one notation: the decimal point, no spaces, no «/dosis»,
  * and every mass in milligrams («100 mcg» is «0,1 mg», «1 g» is «1000 mg»).
+ * A unit written out is its symbol («50 microgramos» is «50 mcg») and a
+ * combination joined by a slash is the one joined by a plus («60 mg/400 mcg»
+ * is «60 mg + 400 mcg»); a volume after the slash stays a slash («250 mg/5 mL»).
  */
 export function strengthKey(text: string): string {
   return fold(text)
     .replace(/,/g, '.')
+    .replace(/microgramos?(?![a-z])/g, 'mcg')
+    .replace(/miligramos?(?![a-z])/g, 'mg')
+    .replace(/mililitros?(?![a-z])/g, 'ml')
+    .replace(/(?<![a-z])gramos?(?![a-z])/g, 'g')
     .replace(/\s+/g, '')
     .replace(/\/(dosis|inhalacion|puff)/g, '')
     .replace(
@@ -88,7 +95,8 @@ export function strengthKey(text: string): string {
           Number(n) * (unit === 'g' ? 1000 : unit === 'mg' ? 1 : 0.001);
         return `${Math.round(mg * 1000) / 1000}mg`;
       },
-    );
+    )
+    .replace(/mg\/(?=\d+(?:\.\d+)?mg)/g, 'mg+');
 }
 
 /** Milligrams per unit of the form (a tablet, a millilitre), from a strength. */
