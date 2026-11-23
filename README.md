@@ -17,8 +17,8 @@ pnpm db:seed                # crea usuarios de prueba
 pnpm start:dev
 ```
 
-La API queda en `http://localhost:3000/api` y la documentación interactiva en
-**`http://localhost:3000/api/docs`** (Swagger UI, solo fuera de producción).
+La API queda en `http://localhost:3200/api` y la documentación interactiva en
+**`http://localhost:3200/api/docs`** (Swagger UI, solo fuera de producción).
 
 ## Usuarios de prueba
 
@@ -46,7 +46,7 @@ La forma más cómoda es **Swagger UI** en `/api/docs`. Desde la terminal:
 ### Iniciar sesión
 
 ```bash
-curl -i -c cookies.txt -X POST http://localhost:3000/api/v1/auth/login \
+curl -i -c cookies.txt -X POST http://localhost:3200/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"medico@clinica.ec","password":"el caballo come alfalfa"}'
 ```
@@ -58,14 +58,14 @@ sin guardar la cookie, el refresh no funciona.
 ### Usar el token
 
 ```bash
-curl http://localhost:3000/api/v1/auth/logout \
+curl http://localhost:3200/api/v1/auth/logout \
   -X POST -H "Authorization: Bearer <accessToken>"
 ```
 
 ### Rotar la sesión
 
 ```bash
-curl -b cookies.txt -c cookies.txt -X POST http://localhost:3000/api/v1/auth/refresh
+curl -b cookies.txt -c cookies.txt -X POST http://localhost:3200/api/v1/auth/refresh
 ```
 
 Cada refresh **invalida el token anterior**. Si reutilizas uno ya usado, el
@@ -77,11 +77,11 @@ copia del `cookies.txt` antes de refrescar y vuelve a enviarla después.
 
 ```bash
 # 1. Iniciar enrolamiento: devuelve el secreto y el URI para el QR
-curl -X POST http://localhost:3000/api/v1/auth/mfa/enroll \
+curl -X POST http://localhost:3200/api/v1/auth/mfa/enroll \
   -H "Authorization: Bearer <accessToken>"
 
 # 2. Confirmar con el código de la app autenticadora
-curl -X POST http://localhost:3000/api/v1/auth/mfa/confirm \
+curl -X POST http://localhost:3200/api/v1/auth/mfa/confirm \
   -H "Authorization: Bearer <accessToken>" \
   -H 'Content-Type: application/json' -d '{"code":"123456"}'
 ```
