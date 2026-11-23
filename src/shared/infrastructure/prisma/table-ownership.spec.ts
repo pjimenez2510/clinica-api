@@ -11,14 +11,19 @@
  *
  * What counts as a write:
  *  - an ORM call `<anything>.<delegate>.<create|update|upsert|delete…>(…)`;
- *  - raw SQL in a string or template literal: `INSERT INTO`, `UPDATE`,
- *    `DELETE FROM` followed by the model's table.
- * Nested writes (`items: { create: […] }`) are not seen: they hang off a write
- * to the parent, which is.
+ *  - a NESTED write inside it, through a relation the schema declares:
+ *    `data: { agendaEntry: { update: … } }` writes `AgendaEntry`, and on a
+ *    list relation `connect`/`disconnect`/`set` write the other table too;
+ *  - raw SQL in a string or template literal (and inside its `${…}`):
+ *    `INSERT INTO`, `UPDATE`, `DELETE FROM`, `TRUNCATE` in upper case,
+ *    followed by the model's table.
+ * Not seen: a delegate kept in a variable (`const d = tx.agendaEntry`) and SQL
+ * built by concatenation. Neither exists today; a review is the net for them.
  *
  * THE RATCHET. The foreign writes that exist today are listed in `EXCEPTIONS`,
- * file by file, with the date and the finding that will remove them. A new
- * foreign write fails; an exception that no longer happens fails too, so the
+ * file by file and model by model, with how many there are, the date and the
+ * finding that will remove them. One more foreign write fails, in a new file
+ * or in a listed one; one fewer fails too until its number comes down, so the
  * list only shrinks. A new model in `schema.prisma` fails until it has an
  * owner in `OWNERS`.
  *
@@ -215,6 +220,8 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
 interface ForeignWrite {
   readonly file: string;
   readonly model: string;
+  /** How many writes that file makes to that model today: exact, so it can neither grow nor go stale. */
+  readonly writes: number;
   readonly since: string;
   readonly finding: string;
 }
@@ -231,162 +238,189 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
   {
     file: 'src/modules/staff/infrastructure/prisma-staff.repository.ts',
     model: 'User',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/agenda/infrastructure/prisma-agenda.repository.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/agenda/infrastructure/prisma-arrival-referral.repository.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/agenda/infrastructure/prisma-board.repository.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/assistant/infrastructure/prisma-transcript-erasure.store.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/assistant/infrastructure/prisma-voiceprint.store.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/auth/infrastructure/prisma-account-admin.repository.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/billing/infrastructure/billing-trail.write.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/documents/infrastructure/prisma-document.repository.ts',
     model: 'AccessAudit',
+    writes: 4,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-hiv-test.repository.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-violence-screening.repository.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/orders/infrastructure/prisma-diagnostic-report.repository.ts',
     model: 'AccessAudit',
+    writes: 2,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/privacy/infrastructure/privacy-reads.ts',
     model: 'AccessAudit',
+    writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
     file: 'src/modules/documents/infrastructure/prisma-document.repository.ts',
     model: 'Establishment',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/documents/infrastructure/prisma-document.repository.ts',
     model: 'Practitioner',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-clinical-note.repository.ts',
     model: 'AgendaEntry',
+    writes: 3,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-encounter-exit.repository.ts',
     model: 'AgendaEntry',
+    writes: 3,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-encounter.repository.ts',
     model: 'AgendaEntry',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-clinical-note.repository.ts',
     model: 'AgendaStatusHistory',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-encounter-exit.repository.ts',
     model: 'AgendaStatusHistory',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/shared/infrastructure/prisma/waitlist-follows-merge.ts',
     model: 'WaitlistEntry',
+    writes: 3,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/agenda/infrastructure/prisma-agenda.repository.ts',
     model: 'Encounter',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-encounter-exit.repository.ts',
     model: 'Prescription',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-encounter-exit.repository.ts',
     model: 'ServiceOrder',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/sri/infrastructure/prisma-electronic-voucher.repository.ts',
     model: 'Invoice',
+    writes: 4,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/modules/sri/infrastructure/prisma-electronic-voucher.repository.ts',
     model: 'CreditNote',
+    writes: 4,
     since: FROZEN,
     finding: A1,
   },
   {
     file: 'src/shared/infrastructure/clinical/prisma-recording-authorization.ts',
     model: 'PatientAuthorization',
+    writes: 1,
     since: FROZEN,
     finding: A1,
   },
@@ -404,19 +438,43 @@ const WRITE_OPERATIONS = new Set([
   'deleteMany',
 ]);
 
+/** Nested writes inside `data`: on any relation, and these too on a list one. */
+const NESTED_WRITES = new Set([
+  'create',
+  'createMany',
+  'connectOrCreate',
+  'update',
+  'updateMany',
+  'upsert',
+  'delete',
+  'deleteMany',
+]);
+/** On a LIST relation the foreign key lives in the other table: these write it. */
+const NESTED_LINKS = new Set(['connect', 'disconnect', 'set']);
+
 interface Model {
   readonly name: string;
   readonly table: string;
+  /** Relation field → [related model, is it a list]. */
+  readonly relations: ReadonlyMap<string, readonly [string, boolean]>;
 }
 
 function readModels(): Model[] {
   const schema = readFileSync(SCHEMA, 'utf8');
-  return [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)].map(
-    ([, name, body]) => ({
-      name: name!,
-      table: /@@map\("([^"]+)"\)/.exec(body!)?.[1] ?? name!,
-    }),
-  );
+  const blocks = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)];
+  const names = new Set(blocks.map(([, name]) => name!));
+  return blocks.map(([, name, body]) => ({
+    name: name!,
+    table: /@@map\("([^"]+)"\)/.exec(body!)?.[1] ?? name!,
+    relations: new Map(
+      [...body!.matchAll(/^\s+(\w+)\s+(\w+)(\[\])?\??(?=\s|$)/gm)]
+        .filter(([, , type]) => names.has(type!))
+        .map(([, field, type, list]) => [
+          field!,
+          [type!, list === '[]'] as const,
+        ]),
+    ),
+  }));
 }
 
 function sourceFiles(dir: string): string[] {
@@ -439,20 +497,35 @@ interface Write {
   readonly line: number;
 }
 
+const propertyName = (p: ts.ObjectLiteralElementLike): string | undefined =>
+  ts.isPropertyAssignment(p) &&
+  (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))
+    ? p.name.text
+    : undefined;
+
+/** `tx.agendaEntry!` → `tx.agendaEntry`. */
+const unwrap = (node: ts.Expression): ts.Expression =>
+  ts.isNonNullExpression(node) || ts.isParenthesizedExpression(node)
+    ? unwrap(node.expression)
+    : node;
+
 /** Every write a source text makes, by model. */
 function writesIn(
   file: string,
   text: string,
   models: readonly Model[],
 ): Write[] {
+  const byName = new Map(models.map((m) => [m.name, m]));
   const byDelegate = new Map(
-    models.map((m) => [m.name[0]!.toLowerCase() + m.name.slice(1), m.name]),
+    models.map((m) => [m.name[0]!.toLowerCase() + m.name.slice(1), m]),
   );
+  // Upper-case keywords and a quoted or bare table name followed by a break:
+  // the SQL of this code base is written that way, and an error message
+  // («could not update patient») is not.
   const tables = models.map((m) => ({
     model: m.name,
     pattern: new RegExp(
-      `\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+(?:"?public"?\\.)?"?${m.table}"?(?![\\w])`,
-      'i',
+      `\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM|TRUNCATE(?:\\s+TABLE)?)\\s+(?:"?public"?\\.)?("${m.table}"|${m.table}(?=[\\s(;,]|$))`,
     ),
   }));
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -460,15 +533,51 @@ function writesIn(
   const at = (node: ts.Node) =>
     tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
 
+  /** Walks the arguments of a write to `model` for nested writes to its relations. */
+  const nested = (node: ts.Node, model: Model): void => {
+    if (ts.isArrayLiteralExpression(node)) {
+      node.elements.forEach((e) => nested(e, model));
+      return;
+    }
+    if (!ts.isObjectLiteralExpression(node)) return;
+    for (const property of node.properties) {
+      if (!ts.isPropertyAssignment(property)) continue;
+      const relation = model.relations.get(propertyName(property) ?? '');
+      const value = property.initializer;
+      const related = relation && byName.get(relation[0]);
+      if (related && ts.isObjectLiteralExpression(value)) {
+        const operations = value.properties.filter((op) => {
+          const name = propertyName(op) ?? '';
+          return (
+            NESTED_WRITES.has(name) || (relation[1] && NESTED_LINKS.has(name))
+          );
+        });
+        if (operations.length > 0) {
+          found.push({ file, model: related.name, line: at(property) });
+        }
+        operations.forEach((op) =>
+          nested((op as ts.PropertyAssignment).initializer, related),
+        );
+      } else {
+        nested(value, model);
+      }
+    }
+  };
+
   const visit = (node: ts.Node): void => {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
-      WRITE_OPERATIONS.has(node.expression.name.text) &&
-      ts.isPropertyAccessExpression(node.expression.expression)
+      WRITE_OPERATIONS.has(node.expression.name.text)
     ) {
-      const model = byDelegate.get(node.expression.expression.name.text);
-      if (model) found.push({ file, model, line: at(node) });
+      const target = unwrap(node.expression.expression);
+      const model = ts.isPropertyAccessExpression(target)
+        ? byDelegate.get(target.name.text)
+        : undefined;
+      if (model) {
+        found.push({ file, model: model.name, line: at(node) });
+        node.arguments.forEach((argument) => nested(argument, model));
+      }
     }
     const sql =
       ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
@@ -483,8 +592,8 @@ function writesIn(
       for (const { model, pattern } of tables) {
         if (pattern.test(sql)) found.push({ file, model, line: at(node) });
       }
-      return;
     }
+    // Into the `${…}` of a template too: a fragment can hold its own SQL.
     ts.forEachChild(node, visit);
   };
   visit(tree);
@@ -504,8 +613,17 @@ const WRITES = sourceFiles(SRC_DIR).flatMap((path) =>
     MODELS,
   ),
 );
-const excepted = (w: { file: string; model: string }) =>
-  EXCEPTIONS.some((e) => e.file === w.file && e.model === w.model);
+/** Foreign writes by `<file> <model>`, with their lines. */
+const FOREIGN = WRITES.filter(
+  (w) => OWNER.get(w.model) !== unitOf(w.file),
+).reduce(
+  (all, w) =>
+    all.set(`${w.file} ${w.model}`, [
+      ...(all.get(`${w.file} ${w.model}`) ?? []),
+      w.line,
+    ]),
+  new Map<string, number[]>(),
+);
 
 describe('ADR-011, enmienda de ADR-008 (23-11) §6 — cada tabla tiene un dueño y sólo él la escribe', () => {
   it('cada modelo de schema.prisma tiene un dueño, y cada dueño declarado es un modelo que existe', () => {
@@ -538,32 +656,53 @@ describe('ADR-011, enmienda de ADR-008 (23-11) §6 — cada tabla tiene un dueñ
     expect(
       writesIn(
         'x.ts',
-        '// tx.agendaEntry.update(\ntx.agendaEntry.findMany({})',
+        "// tx.agendaEntry.update(\ntx.agendaEntry.findMany({}); throw new Error('could not update patient');",
         MODELS,
       ),
     ).toEqual([]);
+    // Nested, through a relation of the schema, and with a non-null delegate.
+    expect(
+      writesIn(
+        'x.ts',
+        'tx.encounter!.update({ where: { id }, data: { agendaEntry: { update: { status: \'X\' } }, prescriptions: { connect: [{ id }] } } });\nTRUNCATE_ME;\nsql`TRUNCATE TABLE "site"`',
+        MODELS,
+      ),
+    ).toEqual([
+      { file: 'x.ts', model: 'Encounter', line: 1 },
+      { file: 'x.ts', model: 'AgendaEntry', line: 1 },
+      { file: 'x.ts', model: 'Prescription', line: 1 },
+      { file: 'x.ts', model: 'Site', line: 3 },
+    ]);
   });
 
-  it('ninguna escritura nueva fuera del módulo dueño', () => {
-    const foreign = WRITES.filter(
-      (w) => OWNER.get(w.model) !== unitOf(w.file) && !excepted(w),
-    ).map(
-      (w) =>
-        `${w.file}:${w.line} escribe ${w.model}, que es de «${OWNER.get(w.model)}»`,
-    );
-    expect(foreign).toEqual([]);
+  it('ninguna escritura nueva fuera del módulo dueño, ni una más en las excepciones', () => {
+    const offenders = [...FOREIGN].flatMap(([key, lines]) => {
+      const exception = EXCEPTIONS.find((e) => `${e.file} ${e.model}` === key);
+      if (exception && lines.length <= exception.writes) return [];
+      const [file, model] = key.split(' ');
+      return [
+        `${file} escribe ${model} (de «${OWNER.get(model!)}») ${lines.length} vez/veces` +
+          (exception ? ` y la excepción dice ${exception.writes}` : '') +
+          `: líneas ${lines.join(', ')}`,
+      ];
+    });
+    expect(offenders).toEqual([]);
   });
 
-  it('cada excepción sigue ocurriendo (la lista sólo encoge)', () => {
+  it('cada excepción sigue ocurriendo tantas veces como dice (la lista sólo encoge)', () => {
     const stale = EXCEPTIONS.filter(
-      (e) => !WRITES.some((w) => w.file === e.file && w.model === e.model),
-    ).map((e) => `${e.file} ya no escribe ${e.model}: borra la excepción`);
+      (e) => (FOREIGN.get(`${e.file} ${e.model}`)?.length ?? 0) < e.writes,
+    ).map(
+      (e) =>
+        `${e.file} escribe ${e.model} ${FOREIGN.get(`${e.file} ${e.model}`)?.length ?? 0} vez/veces y la excepción dice ${e.writes}: bájala o bórrala`,
+    );
     expect(stale).toEqual([]);
   });
 
   it('cada excepción es de verdad ajena y lleva fecha y hallazgo', () => {
     for (const e of EXCEPTIONS) {
       expect(OWNER.get(e.model), e.file).not.toBe(unitOf(e.file));
+      expect(e.writes, e.file).toBeGreaterThan(0);
       expect(e.since, e.file).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(e.finding.length, e.file).toBeGreaterThan(0);
     }
