@@ -707,6 +707,31 @@ igual.
 **Cubre:** BI-314 a BI-325. **Solo servidor:** BI-314 a BI-325 (la pantalla es
 `feat/caja-rutas`).
 
+### B26 — Quien supervisa la caja: visto bueno, resumen del día, pagador y antigüedad _(P1, 23-11-2026)_
+
+D-360 §5.1 a §5.3 (aprobada por el autor el 23-11-2026; resuelve §3 con
+`billing:cash-review`). La API va antes que las pantallas, en la misma rama
+(`feat/caja-rutas`).
+**Prueba independiente:** contra PostgreSQL, por HTTP: `admin@` ve los cierres
+de todos los cajeros de la sede, filtra por cajero y por revisión, da el visto
+bueno a un cierre con diferencia sólo con nota, y un segundo visto bueno, el de
+su propio cierre, el `UPDATE` y el `DELETE` por SQL directo se rechazan (control
+positivo: uno con nota entra); el resumen del día suma por medio y por cajero
+sin los revertidos, con los turnos abiertos; `caja@` recibe 403 en todas;
+Cuentas filtra por tipo de pagador y da la antigüedad en días de Ecuador.
+**Cubre:** BI-326 a BI-334. **Solo servidor:** BI-326 a BI-334 (la pantalla es
+B27).
+
+### B27 — Caja en tres rutas: Cuentas, Comprobantes y Cierre de caja _(P1, 23-11-2026)_
+
+D-360 §1 y §4. Las pantallas de B25 y B26.
+**Prueba independiente:** `caja@` cobra desde Cuentas una atención de hoy y una
+de otro día, ve la factura en Comprobantes, filtra las notas de crédito y las
+que necesitan atención, y cierra la caja a ciegas; `admin@` ve el resumen del
+día y da el visto bueno con nota a un cierre con diferencia; las direcciones
+viejas llevan a las nuevas. Recorridos `f06-*`.
+**Cubre:** BI-205, BI-335 a BI-338. **Solo interfaz:** BI-205, BI-335 a BI-338.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -2736,11 +2761,18 @@ dos registros distintos.**
   > (`PAYER_REQUIRED_TO_OPEN_ACCOUNT`) salía en rojo antes de que nadie
   > eligiera nada. Ahora es el mismo diálogo que abrir una cuenta a mano.
   > Que el pagador venga elegido de la cuenta anterior es D-144.1.
-- **BI-205** — La pantalla de caja DEBERÁ organizarse en pestañas —Por cobrar,
-  Cuentas abiertas, Facturas, Comprobantes SRI y Tarifario— con la sede y el
-  buscador de paciente encima de todas, y DEBERÁ llevar la pestaña elegida en
-  la dirección, de modo que volver atrás desde una cuenta devuelva a la misma
-  pestaña (PA-063).
+- **BI-205** — Caja DEBERÁ organizarse en **tres rutas** del grupo «Caja» del
+  menú —Cuentas (`/caja/cuentas`, con la cuenta en `/caja/cuentas/[id]`),
+  Comprobantes (`/caja/comprobantes`) y Cierre de caja (`/caja/cierre`)—, cada
+  una con la sede activa encima y sus filtros en la dirección, de modo que
+  volver atrás desde una cuenta devuelva a la misma lista con los mismos
+  filtros (PA-063); y las direcciones de antes —`/facturacion` con o sin
+  `?tab=`, `/facturacion/facturas`, `/sri`, `/notas-credito` y `/cuentas/[id]`—
+  DEBERÁN llevar a su sitio nuevo sin romper enlaces ni marcadores.
+  > Reescrita por D-360 §1 y §4 (22-11-2026). Antes eran pestañas en una sola
+  > página —Por cobrar, Cuentas abiertas, Facturas, Comprobantes SRI, Caja y
+  > Tarifario—. «Precios en la pared» sale de Caja (BI-338): sigue en
+  > `/tarifario` y en Servicios.
 - **BI-206** — Las listas de caja —los cargos de una cuenta y las facturas— NO
   DEBERÁN mostrar por defecto lo quitado, lo marcado «No se cobra» ni lo
   anulado; DEBERÁN decir cuántos hay en una línea discreta que los despliega
@@ -3544,8 +3576,9 @@ lo ve._
   más antiguo, paginados, cada uno con su foto (BI-252) —total cobrado por
   medio de pago, efectivo esperado, contado, diferencia, lo pendiente y la
   nota— y el instante del cierre anterior de su caja, o ninguno.
-  > Ver los cierres de otros cajeros es D-360 §3, **pendiente del autor**: no
-  > hay filtro de cajero hasta que decida quién supervisa y con qué permiso.
+  > Los cierres de otros cajeros los ve quien supervisa la caja, con
+  > `billing:cash-review` y por sus propias rutas (BI-328, D-360 §3 resuelta el
+  > 23-11-2026): esta ruta sigue sirviendo sólo los propios a todos.
 - **BI-324** — CUANDO alguien con `billing:read` en la sede pida un cierre suyo,
   el sistema DEBERÁ servir su foto (BI-323) y los cobros que abarca —instante,
   medio de pago, importe, referencia, la factura con su número y su comprador,
@@ -3553,7 +3586,7 @@ lo ve._
   sede o de otra persona, DEBERÁ responder `CASH_SESSION_NOT_FOUND`, uno solo
   para los tres.
   > Uno solo: distinguir «existe pero no es tuyo» enumeraría los cierres de
-  > los demás, que D-360 §3 todavía no deja ver.
+  > los demás, que sólo ve quien supervisa (BI-329).
 - **BI-325** — Las rutas de hoy —`GET …/accounts` con `patientId` y `status`,
   `…/encounters/awaiting-checkout`, `…/invoices`, `…/credit-notes`,
   `…/cash-sessions` del día y `GET /sri/vouchers`— DEBERÁN seguir
@@ -3561,6 +3594,113 @@ lo ve._
   > Las listas nuevas son rutas nuevas (`…/cash-desk/accounts`,
   > `…/issued-documents`, `…/cash-sessions/history`): cambiar la forma de una
   > respuesta que la pantalla de hoy lee la rompería entre las dos entregas.
+
+## 32. Quien supervisa la caja, y lo que se debe por pagador (B26, D-360 §5)
+
+> D-360 §5, aprobada por el autor el 23-11-2026 tras comparar con Medilink,
+> Jane, Cliniko, SimplePractice, Square y la guía de control de caja de
+> AgendaPro: **un cierre firmado por una sola persona no es un control**, y lo
+> que deben aseguradoras y empresas es cuenta por cobrar, no caja. §3 queda
+> resuelta con un permiso nuevo, `billing:cash-review` (de fábrica a `ADMIN`):
+> leer los cierres de todos los cajeros de la sede y darles el visto bueno.
+> Los reportes de §5.4 no son esta entrega (`feat/reportes-caja`).
+
+### Pagador y antigüedad en Cuentas
+
+- **BI-326** — Cada fila de BI-314 que sea una cuenta DEBERÁ llevar el tipo de
+  su pagador (`SELF_PAY` particular, `PRIVATE_INSURANCE` aseguradora,
+  `COMPANY_AGREEMENT` convenio, `PUBLIC_NETWORK` red pública); y CUANDO la
+  consulta traiga `payerKind`, el sistema DEBERÁ servir sólo las cuentas cuyo
+  pagador es de ese tipo, sin las filas `AWAITING`, y con ese filtro aplicado
+  también a los conteos de BI-318.
+  > Una atención por cobrar todavía no tiene pagador: se elige al pasarla a
+  > caja (BI-150, BI-204). Contarla como «particular» sería inventarlo, así que
+  > con el filtro no sale; sin él, sí.
+- **BI-327** — Cada fila `AWAITING` u `OPEN` de BI-314 DEBERÁ llevar su
+  **antigüedad**: los días de `America/Guayaquil` entre el día en que llegó a
+  caja (BI-316) y hoy, con 0 el mismo día; y las `SETTLED` y `CANCELLED`,
+  ninguna, porque no les queda nada pendiente.
+  > Por días de Ecuador y no por horas: una atención de las 21:00 de ayer tiene
+  > un día a las 08:00 de hoy, aunque no hayan pasado veinticuatro horas
+  > (BI-002).
+
+### Los cierres de todos y el visto bueno
+
+- **BI-328** — CUANDO alguien con `billing:cash-review` en la sede consulte sus
+  cierres, el sistema DEBERÁ servir **los de todos los cajeros** de esa sede
+  cuyo instante cae en los días pedidos, paginados y ordenados como BI-323,
+  cada uno con su foto, su cajero y su revisión (BI-332); CUANDO traiga
+  `cashierId`, sólo los de esa persona; CUANDO traiga `review` `PENDING` o
+  `REVIEWED`, sólo los que aún no tienen visto bueno o los que sí; y DEBERÁ
+  servir junto a la página las personas con cierres en esos días, con el
+  filtro de revisión y sin el de cajero, para el filtro «Cajero».
+- **BI-329** — CUANDO alguien con `billing:cash-review` en la sede pida un cierre
+  de esa sede, de quien sea, el sistema DEBERÁ servirlo como BI-324 con su
+  revisión; y SI no existe o es de otra sede, DEBERÁ responder
+  `CASH_SESSION_NOT_FOUND`.
+- **BI-330** — CUANDO alguien con `billing:cash-review` en la sede dé el visto
+  bueno a un cierre de esa sede, el sistema DEBERÁ guardar quién lo dio, cuándo
+  —con el reloj de la aplicación— y su nota; SI el cierre tiene una diferencia
+  distinta de cero y la nota llega vacía, DEBERÁ rechazarlo con
+  `CASH_REVIEW_NOTE_REQUIRED`; y SI el cierre es de quien lo revisa, con
+  `CASH_REVIEW_OWN_CLOSE`. Las dos reglas las DEBERÁ garantizar la base de
+  datos.
+  > Nadie revisa su propio cierre: es la razón de ser del visto bueno (D-360 §5
+  > y la guía de AgendaPro que cita). La nota con diferencia es lo que el
+  > autor aprobó: «uno con diferencia pide una nota al revisarlo».
+- **BI-331** — Un cierre DEBERÁ tener como mucho un visto bueno, y el visto
+  bueno NO DEBERÁ poder cambiarse ni borrarse; SI se intenta un segundo, el
+  sistema DEBERÁ responder `CASH_SESSION_ALREADY_REVIEWED`. La base de datos lo
+  DEBERÁ garantizar, también por SQL directo.
+  > El cierre mismo ya no cambia (BI-252, `trg_cash_session_is_final`). Por eso
+  > el visto bueno es una fila aparte, que se añade y no se edita, y no una
+  > columna que obligaría a abrir el cierre a un `UPDATE`.
+- **BI-332** — Cada cierre que sirvan BI-323, BI-324, BI-328 y BI-329 DEBERÁ
+  llevar su revisión —quién, cuándo y la nota— o ninguna, de modo que el
+  cajero vea el visto bueno de los suyos.
+
+### El resumen del día de la sede
+
+- **BI-333** — CUANDO alguien con `billing:cash-review` en la sede consulte el
+  resumen de un día —hoy en `America/Guayaquil` si no lo dice—, el sistema
+  DEBERÁ servir: lo cobrado ese día de caja (BI-250) por medio de pago y por
+  cajero, sin los cobros revertidos; los cierres cuyo instante cae ese día, con
+  su cajero, lo cobrado, la diferencia y la revisión, y la suma de sus
+  diferencias; y los **turnos abiertos** de la sede —cada cajero con cobros que
+  ningún cierre tomó, de cualquier día—, con desde cuándo y lo cobrado.
+  > Quien supervisa ve lo cobrado del turno abierto: el cierre a ciegas
+  > (BI-105) es del cajero que cuenta, no de quien revisa (D-360 §5; en Square
+  > ver el esperado es un permiso).
+- **BI-334** — Las rutas de BI-328 a BI-333 DEBERÁN exigir `billing:cash-review`
+  en la sede y responder 403 sin él, y las de BI-323 y BI-324 DEBERÁN seguir
+  sirviendo sólo los cierres propios a quien lo tenga o no.
+
+### Las tres pantallas (B27, sólo interfaz)
+
+- **BI-335** — **Cuentas** DEBERÁ mostrar la lista de BI-314 con pastillas
+  «Por cobrar · Abiertas · Liquidadas · Anuladas · Todas» con su conteo
+  (BI-318), «Por cobrar» elegida al entrar; el buscador de paciente; las
+  fechas, **vacías por defecto en «Por cobrar» y «Abiertas»** para que lo
+  pendiente de otros días no quede oculto; el filtro «Pagador» (BI-326) y la
+  antigüedad (BI-327); la paginación del servidor; «Cobrar →» en una fila por
+  cobrar y «Ver cuenta →» en una cuenta; y «Abrir cuenta», que pide el
+  paciente en el diálogo.
+- **BI-336** — **Comprobantes** DEBERÁ mostrar la lista de BI-320 con las
+  pastillas de tipo «Todos · Facturas · Notas de crédito» con su conteo, el
+  estado, las fechas, la búsqueda, «Con saldo» y **«Necesitan atención N»**
+  (BI-322, SRI-116), que reemplaza la pantalla del monitor del SRI; y en cada
+  fila un menú ⋯ con las acciones que el comprobante admite hoy —RIDE, XML,
+  reenviar el correo, ver la cuenta, editar y reenviar el devuelto, renumerar,
+  desistir de la nota y la nota de crédito, al final y en rojo—.
+- **BI-337** — **Cierre de caja** DEBERÁ mostrar a quien cobra su turno abierto
+  con «Cerrar caja» —el cierre a ciegas de BI-105 y BI-251, sin cambios— y sus
+  cobros, con los revertidos plegados («N revertidos · Ver»); sus cierres por
+  rango de días con «Ver cierre →» y su visto bueno (BI-332); y, sólo a quien
+  tiene `billing:cash-review`, el resumen del día (BI-333), los cierres de
+  todos con los filtros «Cajero» y «Revisión» (BI-328) y «Dar visto bueno…»,
+  que pide la nota cuando el cierre tiene diferencia (BI-330).
+- **BI-338** — Caja NO DEBERÁ mostrar «Precios en la pared»: el tarifario
+  publicado sigue en `/tarifario` y en Servicios (BI-114, BI-115).
 
 ---
 
@@ -3571,7 +3711,10 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | Código | Estado | Requisito |
 | --- | --- | --- |
 | `BILLABLE_SERVICE_NOT_FOUND` | 404 | BI-010 |
-| `CASH_SESSION_NOT_FOUND` | 404 | BI-324 |
+| `CASH_SESSION_NOT_FOUND` | 404 | BI-324, BI-329 |
+| `CASH_REVIEW_NOTE_REQUIRED` | 422 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
+| `CASH_REVIEW_OWN_CLOSE` | 403 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
+| `CASH_SESSION_ALREADY_REVIEWED` | 409 | BI-331 (lo produce la clave primaria `cash_session_review_pkey`) |
 | `BILLABLE_SERVICE_CODE_DUPLICATE` | 409 | BI-010 |
 | `BILLABLE_SERVICE_IN_USE` | 409 | BI-012 |
 | `BILLABLE_SERVICE_INACTIVE` | 422 | BI-015 |
@@ -3743,6 +3886,7 @@ duplicarse.
 | `billing:discount-override` | ya declarado | Autorizar un descuento por encima del límite de quien lo aplica | BI-063 |
 | `billing:credit-note` | ya declarado | Emitir notas de crédito | BI-091 |
 | `billing:voucher-mail` | **nuevo** (de fábrica a `CAJA` y `ADMIN`) | Reenviar o reintentar el correo de un comprobante autorizado | SRI-099 |
+| `billing:cash-review` | **nuevo** (de fábrica a `ADMIN`) | Ver los cierres de todos los cajeros de la sede, el resumen del día y dar el visto bueno a un cierre | BI-328 a BI-334 (D-360 §3 y §5.1) |
 | `invoice:void` | **nuevo** | Anular una factura dentro del plazo del SRI | BI-092 |
 | `tariff:publish` | declarado (de fábrica a `ADMIN`, con `billing:price-manage`: D-049) | Publicar el tarifario que se exhibe al público | BI-113 |
 | `settings:manage` | ya declarado | Asignar los límites de descuento por rol y administrar los medios de pago | BI-140, BI-141 |
@@ -3827,10 +3971,14 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 | `POST` | `/billing/sites/{siteId}/payments/{paymentId}/reversal` | `billing:write` | `param:siteId` | BI-102, BI-104, BI-251, BI-253 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions/open` | `billing:write` | `param:siteId` | BI-105, BI-251 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions?date=` | `billing:write` | `param:siteId` | BI-258 |
-| `GET` | `/billing/sites/{siteId}/cash-desk/accounts` | `billing:read` | `param:siteId` | BI-314 a BI-319 |
+| `GET` | `/billing/sites/{siteId}/cash-desk/accounts` | `billing:read` | `param:siteId` | BI-314 a BI-319, BI-326, BI-327 |
 | `GET` | `/billing/sites/{siteId}/issued-documents` | `billing:read` | `param:siteId` | BI-320 a BI-322, SRI-116 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions/history` | `billing:read` | `param:siteId` | BI-323 |
-| `GET` | `/billing/sites/{siteId}/cash-sessions/{sessionId}` | `billing:read` | `param:siteId` | BI-324 |
+| `GET` | `/billing/sites/{siteId}/cash-sessions/{sessionId}` | `billing:read` | `param:siteId` | BI-324, BI-332 |
+| `GET` | `/billing/sites/{siteId}/cash-review/sessions` | `billing:cash-review` | `param:siteId` | BI-328, BI-332, BI-334 |
+| `GET` | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}` | `billing:cash-review` | `param:siteId` | BI-329, BI-332, BI-334 |
+| `POST` | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}/review` | `billing:cash-review` | `param:siteId` | BI-330, BI-331, BI-334 |
+| `GET` | `/billing/sites/{siteId}/cash-review/day-summary?date=` | `billing:cash-review` | `param:siteId` | BI-333, BI-334 |
 | `POST` | `/billing/sites/{siteId}/cash-sessions/close` | `billing:write` | `param:siteId` | BI-104, BI-105, BI-252, BI-253, BI-255 |
 | `GET` | `/billing/discount-limits` | `settings:read` | `global` | BI-062, BI-141 |
 | `PUT` | `/billing/discount-limits/{roleId}` | `settings:manage` | `global` | BI-141, BI-142, BI-147 |
@@ -3897,6 +4045,8 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | BI-240 a BI-243 | **Integración contra PostgreSQL real** por HTTP, con la atención y la cuenta de verdad: corregir un procedimiento corrige su cargo propuesto y deja la versión; quitarlo lo quita; restaurarlo propone el nuevo; un cargo confirmado o facturado no cambia y el extracto lo señala. Unitario: el aviso nunca falla hacia la atención |
 | BI-314 a BI-324 | **Integración contra PostgreSQL real** por HTTP con `caja@`: cada filtro con control positivo (la fila que entra y la que no), el orden estable entre dos páginas, los conteos, otra sede fuera, el día de Ecuador a las 21:00, ninguna fila en la bitácora por listar; el cierre ajeno responde 404. Unitario del mapeo de la consulta |
 | BI-325 | Integración: las rutas de hoy siguen respondiendo con su contrato |
+| BI-326 a BI-334 | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: cada filtro con control positivo; el visto bueno sin nota con diferencia, el propio, el segundo, el `UPDATE` y el `DELETE` **por SQL directo** rechazados por la base, y uno con nota que entra; el resumen con un cobro revertido y un turno abierto de ayer; 403 sin el permiso. Unitario de la antigüedad con el reloj a las 21:00 de Guayaquil |
+| BI-205, BI-335 a BI-338 | Unitario de la pantalla + recorridos `f06-*` |
 | BI-001, BI-002 | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso |
 | BI-003, BI-004, BI-120 a BI-122 | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo |
 | BI-005, BI-013, BI-022, BI-023 | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente |
