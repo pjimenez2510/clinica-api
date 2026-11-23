@@ -43,6 +43,8 @@ export interface FinalTranscript {
   state: FinalState;
   reason: FinalReason | null;
   confirmedUntilMs: number;
+  /** AS-593. Stretches the pass jumped (audio missing, refused): heard only live. */
+  unheard: { startMs: number; endMs: number }[];
   voices: 'available' | 'unavailable';
   turns: {
     order: number;
@@ -145,6 +147,7 @@ export class ConversationService implements ListeningConversation {
         state: listening.open ? 'pending' : 'complete',
         reason: null,
         confirmedUntilMs: 0,
+        unheard: [],
         voices: 'unavailable',
         turns: [],
       };
@@ -152,7 +155,10 @@ export class ConversationService implements ListeningConversation {
     return {
       state: finalStateOf(progress),
       reason: progress.missing ? REASONS[progress.missing] : null,
-      confirmedUntilMs: screenEdgeOf(progress, words),
+      confirmedUntilMs: edgeOf(progress, words),
+      // AS-593. What the pass jumped: the screen keeps the live lines there,
+      // as the readers do (AS-596), or a refusal leaves «0 frases».
+      unheard: (progress.unheard ?? []).map((u) => ({ startMs: u.fromMs, endMs: u.toMs })), // prettier-ignore
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
@@ -219,23 +225,6 @@ export function edgeOf(
 ): number {
   if (!progress) return 0;
   if (finalStateOf(progress) !== 'incomplete') return progress.confirmedUntilMs; // prettier-ignore
-  return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
-}
-
-/**
- * AS-593. Where the screen stops showing the live lines. As `edgeOf`, and
- * also while still listening once there is a reason: a stretch clinica-ai
- * refused (its final pass off, 22-11-2026) jumped the end past every live
- * line, and with no turn to show the screen read «0 frases» while the
- * consultation was being heard. The readers keep those stretches by
- * `unheard` (AS-596) and stay on `edgeOf`, or the tail of a line would be
- * read twice.
- */
-function screenEdgeOf(
-  progress: FinalPassProgress,
-  words: readonly { endMs: number }[],
-): number {
-  if (progress.missing === null) return progress.confirmedUntilMs;
   return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
 }
 

@@ -70,6 +70,13 @@ const listeningSchema = z.object({
         .nullable(),
       /** On the clock of the listening: the live lines go on from here. */
       confirmedUntilMs: z.number().int(),
+      /**
+       * AS-593. Stretches the final pass jumped (audio missing, refused by
+       * clinica-ai): only heard live, so their live lines stay on screen.
+       */
+      unheard: z.array(
+        z.object({ startMs: z.number().int(), endMs: z.number().int() }),
+      ),
       voices: z.enum(['available', 'unavailable']),
       turns: z.array(
         z.object({

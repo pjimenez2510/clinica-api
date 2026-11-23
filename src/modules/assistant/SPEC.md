@@ -6535,10 +6535,14 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   la escucha de la consulta y de la preparación (AS-056, AS-243) DEBERÁ dar
   `final` con: `state` —`pending` mientras quede algo por confirmar,
   `complete` terminada sin motivo, `incomplete` terminada con motivo—;
-  `confirmedUntilMs` —en una `incomplete`, y en una `pending` que ya tiene
-  motivo (un tramo que `clinica-ai` rechazó, AS-586), el fin de su última
-  palabra, no hasta dónde saltó el avance, para que se sigan viendo las
-  líneas en vivo de lo que no se volvió a oír—; `reason` —`audio-missing` (también para
+  `confirmedUntilMs` —en una `incomplete`, el fin de su última palabra, no
+  hasta dónde saltó el avance, para que se sigan viendo las líneas en vivo
+  de lo que no se volvió a oír—; `unheard` —los tramos que el avance saltó
+  sin oír (`audio-missing`, `final-pass-refused`; AS-586, AS-587), en
+  `startMs`/`endMs`, también mientras se escucha, para que la pantalla
+  conserve ahí las líneas en vivo como ya hacen los lectores (AS-596): con la
+  pasada apagada en `clinica-ai` todo se rechazaba y la pantalla quedaba en
+  «0 frases» (22-11-2026)—; `reason` —`audio-missing` (también para
   `listening-discarded`),
   `service-unavailable` (para `final-pass-refused` y `assistant-off`),
   `attention-closed`, `revoked`, o nulo—; `voices`
