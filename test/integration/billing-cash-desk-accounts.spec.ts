@@ -494,7 +494,9 @@ describe('caja: la lista de cuentas (B25)', () => {
     const settled = await account({ patientId: maria.id, status: 'SETTLED', openedAt: fiveDaysAgo }); // prettier-ignore
     const awaiting = await visit({ patientId: maria.id, endedAt: startOfClinicalDay(today) }); // prettier-ignore
 
-    const byId = new Map((await page()).items.map((row) => [row.rowId, row.ageDays]));
+    const byId = new Map(
+      (await page()).items.map((row) => [row.rowId, row.ageDays]),
+    );
 
     expect(byId.get(open)).toBe(5);
     expect(byId.get(awaiting)).toBe(0);
