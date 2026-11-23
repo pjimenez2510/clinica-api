@@ -577,6 +577,19 @@ comprobar contra la base el origen, quién y cuándo, y la fila de bitácora al
 abrir la hoja.
 **Cubre:** AG-191, AG-201, AG-202.
 
+### E16 — El motivo del sobrecupo, el mismo límite en los dos lados _(P2, 23-11-2026)_
+
+Auditoría de arquitectura M21 (anexo FA-10): la pantalla cortaba el motivo del
+sobrecupo en 200 caracteres y la API y la columna admiten 512. D-361 §2
+recomienda 512; se construye así, provisional y reversible hasta que el autor
+conteste. `planes/fix-web-base-accesible.md`.
+
+**Prueba independiente:** como recepción, reservar un sobrecupo con un motivo
+de 512 caracteres y verlo guardado; con 513, ver el error bajo el campo.
+**Cubre:** AG-207.
+
+**Solo interfaz:** AG-207.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -3242,6 +3255,12 @@ Convertirlo en configuración sería regalar la garantía.
   profesional es. Desde 768 px la barra DEBERÁ seguir como estaba.
   > Pedido del autor el 18-10-2026, con capturas de su teléfono: la cabecera
   > y los filtros ocupaban media pantalla antes de la primera hora.
+- **AG-207** — El formulario de la cita DEBERÁ admitir en el motivo del
+  sobrecupo hasta 512 caracteres, el mismo límite que la API y la columna
+  `agenda_entry.overbooking_reason`, y CUANDO se pase de ese límite DEBERÁ
+  decirlo bajo el campo.
+  > D-361 §2 (recomendación, provisional): si el autor decide 200, se bajan la
+  > API y la base en otra entrega y este requisito cambia con ellas.
 
 ## 13. Los avisos en vivo (D-187, paso 2)
 
