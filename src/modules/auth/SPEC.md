@@ -182,6 +182,23 @@ no-store`; `GET /public/tariff` responde `Cache-Control: no-cache`.
 
 **Solo servidor:** AU-061.
 
+### A9 — La API no se atasca _(P1, 23-11-2026)_
+
+Auditoría de arquitectura del 22-11-2026 (A3, A4, A6, M10; anexos BT-01 a
+BT-04, BT-13, BB-02, BC-06, BC-12) y ADR-016: ninguna consulta tenía tope en
+la base, el pool era el de 10 por defecto, el corte de 15 s de la petición no
+cortaba el trabajo y el límite de intentos vivía en la memoria de cada proceso.
+
+**Prueba independiente:** contra PostgreSQL real, una sentencia que pasa su
+tope se corta en la base y la API responde `503 DATABASE_BUSY` con
+`Retry-After`; un bloqueo tomado por otra transacción da lo mismo; una
+emisión que espera al punto de emisión más de su tope no deja factura; dos
+procesos que comparten Redis suman sus intentos de entrar.
+**Cubre:** AU-062 a AU-067.
+
+**Solo servidor:** AU-062 a AU-067. Lo que cambia en pantalla es que la caja
+y el asistente reciben «inténtelo de nuevo» en vez de «el sistema falló».
+
 ---
 
 ## Requisitos
@@ -1165,6 +1182,56 @@ enlace que no sirve y con un correo que no sale.
   > Fuentes: OWASP REST Security Cheat Sheet («Security headers»),
   > RFC 9111 §5.2.2.5.
 
+### Topes de tiempo, consultas lentas y límite de intentos (REQ-198, ADR-016)
+
+- **AU-062** — Toda conexión que la API abra a PostgreSQL DEBERÁ empezar con
+  `statement_timeout`, `lock_timeout` e `idle_in_transaction_session_timeout`
+  fijados (por defecto **10 s**, **3 s** y **30 s**; `DB_STATEMENT_TIMEOUT_MS`,
+  `DB_LOCK_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`), de modo que una
+  sentencia que pase su tope se cancele **en la base**; su pool DEBERÁ tener
+  un máximo declarado (por defecto **15**, `DB_POOL_MAX`) y una petición NO
+  DEBERÁ esperar una conexión libre más de **5 s**
+  (`DB_POOL_CONNECTION_TIMEOUT_MS`); la cola de trabajos (pg-boss) DEBERÁ
+  usar un pool propio de como mucho **4** (`DB_QUEUE_POOL_MAX`). Lo que
+  necesite más tiempo en una sentencia DEBERÁ pedirlo dentro de su
+  transacción (`SET LOCAL statement_timeout`), nunca subir el tope de todas.
+  > El interceptor de 15 s corta la respuesta, no la consulta: sin tope en la
+  > base, cinco o seis consultas atascadas agotaban el pool y la API dejaba
+  > de responder, `/health` incluido (BT-01, BT-02).
+- **AU-063** — CUANDO la base cancele una sentencia por su tope (`57014`),
+  rechace esperar un bloqueo (`55P03`), cierre una transacción ociosa
+  (`25P03`) o una transacción interactiva pase su plazo (`P2028`), la API
+  DEBERÁ responder **503** RFC 9457 con código `DATABASE_BUSY` y
+  `Retry-After`, nunca 500, sin nada de la sentencia ni de sus valores.
+- **AU-064** — La emisión de una factura DEBERÁ correr en una transacción
+  que espere su conexión como mucho **2 s** y dure como mucho **10 s**;
+  CUANDO se pase, o un bloqueo del punto de emisión, de la cuenta o de sus
+  cargos no llegue a tiempo, NO DEBERÁ quedar factura ni cargo cambiado y la
+  caja DEBERÁ recibir `503 DATABASE_BUSY` (AU-063).
+  > Con dos cajeros en el mismo punto de emisión, la segunda espera el
+  > bloqueo; con el plazo de 5 s de Prisma, P2028 salía como «el sistema se
+  > rompió» cuando era una espera que se puede repetir (BC-12).
+- **AU-065** — Toda ruta de un controlador que alcance, por inyección, el
+  cliente de modelos de lenguaje (`LLM_CLIENT`), el que pinta documentos
+  (`DOCUMENT_RENDERER`) o el servicio web del SRI (`SRI_WEB_SERVICE`) DEBERÁ
+  declarar su plazo con `@Timeout`, o figurar en la lista de rutas rápidas
+  con su motivo; una lectura del asistente DEBERÁ declarar un plazo mayor
+  que su propio límite de lectura (diagnóstico, receta y órdenes 90 s →
+  95 s; preguntas de la nota 45 s → 50 s), para que el médico no reciba un
+  408 de un trabajo que sigue y se cobra.
+- **AU-066** — CUANDO una consulta de la API tarde más de **500 ms**
+  (`DB_SLOW_QUERY_MS`), el sistema DEBERÁ dejar en el log un aviso
+  `slow query` con su duración y el texto de la sentencia con sus literales
+  reemplazados por `?`, y NO DEBERÁ registrar sus parámetros (REQ-116).
+- **AU-067** — CUANDO `REDIS_URL` esté configurado, el límite de peticiones
+  —el de entrar (10 por minuto y dirección) incluido— DEBERÁ contarse en
+  Redis, con un espacio de nombres propio de la instalación, de modo que dos
+  procesos sumen sus intentos; SI Redis no responde, el límite DEBERÁ seguir
+  contando en la memoria del proceso y decirlo en el log, nunca dejar de
+  responder ni de limitar. `GET /health` NO DEBERÁ ser alcanzable desde
+  fuera del servidor (Caddy responde 404); la sonda pública es `GET /ping`,
+  sin E/S.
+
 ## Códigos de error
 
 | Código                     | HTTP | Cuándo                                                       |
@@ -1177,6 +1244,7 @@ enlace que no sirve y con un correo que no sale.
 | `ROLE_CODE_DUPLICATE`      | 409  | Código de rol repetido (AU-030)                               |
 | `ROLE_NOT_FOUND`           | 404  | El rol indicado no existe                                     |
 | `ROLE_IN_USE`              | 409  | Borrar un rol con concesiones vivas (AU-031)                  |
+| `DATABASE_BUSY`            | 503  | La base cortó una sentencia, un bloqueo o una transacción por su tope (AU-063) |
 | `SYSTEM_ROLE_PROTECTED`    | 422  | Borrar un rol del sistema (AU-031)                            |
 | `UNKNOWN_PERMISSION`       | 422  | Conceder un permiso que el código no declara (AU-033)         |
 | `PERMISSION_NOT_INSTALLED` | 409  | Conceder un permiso que el código SÍ declara y la tabla `permission` de esta instalación aún no tiene (AU-033) |
