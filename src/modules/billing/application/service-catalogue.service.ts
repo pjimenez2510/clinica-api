@@ -21,6 +21,7 @@ import {
   type ServiceAnalyteView,
   type ServiceKind,
   type ServicePage,
+  type ServiceStatusFilter,
   type ServicePriceView,
   type ServiceUpdate,
   type ServiceView,
@@ -162,7 +163,7 @@ export class ServiceCatalogueService {
     query: string | null;
     kind: ServiceKind | null;
     specialtyId: string | null;
-    includeInactive: boolean;
+    status: ServiceStatusFilter;
     forTaxReview: boolean;
     page: number;
     pageSize: number;
