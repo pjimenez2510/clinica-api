@@ -1,0 +1,60 @@
+import type { Cashier } from '../../domain/cash-review.repository';
+import {
+  AGE_BRACKETS,
+  type AgeBracket,
+  type CollectionFigures,
+  type Collections,
+  type Receivables,
+} from '../../domain/cash-reports';
+import type { Money } from '../../domain/money';
+import type {
+  CollectionsResponse,
+  ReceivablesResponse,
+} from '../../dto/cash-reports.dto';
+
+/** BI-001. Amounts travel as decimal text, never as a float. */
+const figures = (row: CollectionFigures) => ({
+  byMethod: row.byMethod.map(String),
+  reversed: row.reversed.toString(),
+  total: row.total.toString(),
+  closeDifference: row.closeDifference.toString(),
+});
+
+/** BI-339, BI-341. */
+export function toCollectionsResponse(
+  report: Collections,
+  cashiers: Cashier[],
+): CollectionsResponse {
+  return {
+    methods: report.methods.map(({ id, name }) => ({ id, name })),
+    days: report.days.map((row) => ({ day: row.day, ...figures(row) })),
+    totals: figures(report.totals),
+    cashiers: cashiers.map(({ id, name }) => ({ id, name })),
+  };
+}
+
+const brackets = (byBracket: Record<AgeBracket, Money>) =>
+  Object.fromEntries(
+    AGE_BRACKETS.map((bracket) => [bracket, byBracket[bracket].toString()]),
+  ) as Record<AgeBracket, string>;
+
+/** BI-344, BI-346. */
+export function toReceivablesResponse(
+  report: Receivables,
+): ReceivablesResponse {
+  return {
+    rows: report.rows.map((row) => ({
+      siteId: row.siteId,
+      siteName: row.siteName,
+      debtor: { ...row.debtor },
+      payerKind: row.payerKind,
+      byBracket: brackets(row.byBracket),
+      total: row.total.toString(),
+      accountCount: row.accountCount,
+    })),
+    totals: {
+      byBracket: brackets(report.totals.byBracket),
+      total: report.totals.total.toString(),
+    },
+  };
+}

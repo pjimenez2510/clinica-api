@@ -13,6 +13,7 @@ import { BillingController } from './billing.controller';
 import { CashController } from './cash.controller';
 import { CashDeskController } from './cash-desk.controller';
 import { CashReviewController } from './cash-review.controller';
+import { CashReportsController } from './cash-reports.controller';
 import { CreditNoteController } from './credit-note.controller';
 import {
   PublicTariffController,
@@ -21,6 +22,7 @@ import {
 import { BillingParametersService } from './application/billing-parameters.service';
 import { CashDeskService } from './application/cash-desk.service';
 import { CashReviewService } from './application/cash-review.service';
+import { CashReportsService } from './application/cash-reports.service';
 import { CashService } from './application/cash.service';
 import { ProcedureChargeFollowService } from './application/procedure-charge-follow.service';
 import { ChargeDiscountService } from './application/charge-discount.service';
@@ -39,6 +41,7 @@ import {
 import { BILLING_PARAMETERS_REPOSITORY } from './domain/billing-parameters.repository';
 import { CASH_DESK_REPOSITORY } from './domain/cash-desk.repository';
 import { CASH_REVIEW_REPOSITORY } from './domain/cash-review.repository';
+import { CASH_REPORTS_REPOSITORY } from './domain/cash-reports.repository';
 import { CASH_REPOSITORY } from './domain/cash.repository';
 import { CLINICAL_ACTS_REPOSITORY } from './domain/clinical-acts.port';
 import { CREDIT_NOTE_REPOSITORY } from './domain/credit-note.repository';
@@ -51,6 +54,7 @@ import { EMISSION_POINT_NUMBERING_REPOSITORY } from './domain/emission-point-num
 import { BillingNumberingController } from './billing-numbering.controller';
 import { PrismaCashDeskRepository } from './infrastructure/prisma-cash-desk.repository';
 import { PrismaCashReviewRepository } from './infrastructure/prisma-cash-review.repository';
+import { PrismaCashReportsQueries } from './infrastructure/prisma-cash-reports.queries';
 import { PrismaCashRepository } from './infrastructure/prisma-cash.repository';
 import { PrismaClinicalActsRepository } from './infrastructure/prisma-clinical-acts.repository';
 import { PrismaCreditNoteRepository } from './infrastructure/prisma-credit-note.repository';
@@ -107,6 +111,7 @@ import { PrismaTariffPublicationRepository } from './infrastructure/prisma-tarif
     // B25 (D-360 §1). Caja's lists: Cuentas and Comprobantes.
     CashDeskController,
     CashReviewController,
+    CashReportsController,
     // BI-110 to BI-115. The second is the module's only `@Public()` route.
     TariffPublicationController,
     PublicTariffController,
@@ -155,6 +160,8 @@ import { PrismaTariffPublicationRepository } from './infrastructure/prisma-tarif
     { provide: CASH_DESK_REPOSITORY, useClass: PrismaCashDeskRepository },
     CashReviewService,
     { provide: CASH_REVIEW_REPOSITORY, useClass: PrismaCashReviewRepository },
+    CashReportsService,
+    { provide: CASH_REPORTS_REPOSITORY, useClass: PrismaCashReportsQueries },
     {
       provide: BILLING_PARAMETERS_REPOSITORY,
       useClass: PrismaBillingParametersRepository,
