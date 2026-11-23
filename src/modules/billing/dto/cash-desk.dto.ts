@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import { explicitFlag } from '../../../shared/http/query-flag';
+import { PAYER_KINDS } from '../domain/billing.repository';
 import {
   CASH_DESK_ROW_STATES,
   ISSUED_DOCUMENT_STATUSES,
@@ -36,6 +37,8 @@ export const cashDeskAccountQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   from: clinicalDateField('Indique una fecha válida').optional(),
   to: clinicalDateField('Indique una fecha válida').optional(),
+  /** BI-326. Particular, aseguradora, convenio o red pública; sin «por cobrar». */
+  payerKind: z.enum(PAYER_KINDS).optional(),
   ...pageShape,
 });
 /** Query of GET /billing/sites/:siteId/cash-desk/accounts. */
@@ -49,6 +52,8 @@ const cashDeskAccountRowSchema = z.object({
   status: z.enum(CASH_DESK_ROW_STATES),
   /** BI-316. Cuándo llegó a caja: fin de la atención o apertura de la cuenta. */
   reachedAt: z.iso.datetime(),
+  /** BI-327. Días de Ecuador esperando en caja; `null` si no queda nada pendiente. */
+  ageDays: z.number().int().nonnegative().nullable(),
   patient: patientIdentitySchema,
   encounter: z
     .object({
@@ -65,7 +70,12 @@ const cashDeskAccountRowSchema = z.object({
     .object({
       id: z.uuid(),
       status: z.enum(['OPEN', 'SETTLED', 'CANCELLED']),
-      payer: z.object({ id: z.uuid(), name: z.string() }),
+      payer: z.object({
+        id: z.uuid(),
+        name: z.string(),
+        /** BI-326. */
+        kind: z.enum(PAYER_KINDS),
+      }),
       openedAt: z.iso.datetime(),
       closedAt: z.iso.datetime().nullable(),
       /** BI-315. Lo que se facturaría ahora: sus líneas `BILLABLE` sin factura. */

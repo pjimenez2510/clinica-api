@@ -5,6 +5,7 @@ import {
   type ElectronicVoucherStatusReader,
   type ElectronicVoucherSummary,
 } from '../../../shared/billing/electronic-voucher.port';
+import { pendingAgeDays } from '../domain/account-age';
 import { awaitingCheckoutSince } from '../domain/awaiting-checkout';
 import {
   CASH_DESK_REPOSITORY,
@@ -20,6 +21,8 @@ import { totalsOf } from '../domain/charge';
 /** BI-315. An account row with what it would invoice now, totalled. */
 export type CashDeskAccountRowView = CashDeskAccountPage['items'][number] & {
   invoiceableTotal: string | null;
+  /** BI-327. Days of the clinic waiting at caja; `null` when nothing is pending. */
+  ageDays: number | null;
 };
 
 export type IssuedDocumentView = IssuedDocumentRow & {
@@ -60,6 +63,7 @@ export class CashDeskService {
         invoiceableTotal: row.account
           ? totalsOf(row.account.invoiceableLines).total.toString()
           : null,
+        ageDays: pendingAgeDays(row.state, row.reachedAt, now),
       })),
     };
   }

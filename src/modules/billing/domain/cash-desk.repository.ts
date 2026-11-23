@@ -1,6 +1,6 @@
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
-import type { AccountStatus } from './billing.repository';
+import type { AccountStatus, PayerKind } from './billing.repository';
 import type { ChargeLine } from './charge';
 import type { Money } from './money';
 import type { PatientIdentity } from './patient-identity';
@@ -38,6 +38,8 @@ export interface CashDeskAccountQuery extends PageRequest {
   /** BI-317. Days of the clinic, both ends included, on `reachedAt`. */
   from?: ClinicalDate;
   to?: ClinicalDate;
+  /** BI-326. Only accounts whose payer is of this kind; no AWAITING row. */
+  payerKind?: PayerKind;
   /** BI-319. Older AWAITING visits that are never charged are left out. */
   awaitingWindowStartsAt: Date;
 }
@@ -62,7 +64,7 @@ export interface CashDeskAccountRow {
   account: {
     id: string;
     status: AccountStatus;
-    payer: { id: string; name: string };
+    payer: { id: string; name: string; kind: PayerKind };
     openedAt: Date;
     closedAt: Date | null;
     /** BI-315. The BILLABLE lines not invoiced yet, to total as BI-184 does. */

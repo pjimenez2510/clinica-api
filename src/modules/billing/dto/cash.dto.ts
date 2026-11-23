@@ -81,7 +81,7 @@ export class CloseCashSessionDto extends createZodDto(closeCashSessionSchema) {}
 // Responses
 // ───────────────────────────────────────────────────────────────────────────
 
-const paymentResponseSchema = z.object({
+export const paymentResponseSchema = z.object({
   id: z.uuid(),
   invoiceId: z.uuid(),
   invoiceDocumentNumber: z.string(),
@@ -103,7 +103,7 @@ const paymentResponseSchema = z.object({
 export class PaymentDto extends createZodDto(paymentResponseSchema) {}
 export type PaymentResponse = z.infer<typeof paymentResponseSchema>;
 
-const cashLineSchema = z.object({
+export const cashLineSchema = z.object({
   paymentMethodId: z.uuid(),
   methodName: z.string(),
   sriCode: z.enum(PAYMENT_METHODS),
@@ -111,7 +111,7 @@ const cashLineSchema = z.object({
   amount: z.string(),
 });
 
-const cashSessionResponseSchema = z.object({
+export const cashSessionResponseSchema = z.object({
   id: z.uuid(),
   /** BI-258. The close before it: where the turn began. `null` if first. */
   previousClosedAt: z.iso.datetime().nullable(),
@@ -126,6 +126,16 @@ const cashSessionResponseSchema = z.object({
   pendingTotal: z.string(),
   pendingCount: z.number().int(),
   note: z.string().nullable(),
+  /** BI-332. Who closed it (the cashier), for the supervisor's lists. */
+  closedById: z.uuid(),
+  /** BI-330, BI-332. The supervisor's sign-off, or `null` while it has none. */
+  review: z
+    .object({
+      reviewedByName: z.string(),
+      reviewedAt: z.iso.datetime(),
+      note: z.string().nullable(),
+    })
+    .nullable(),
 });
 export class CashSessionDto extends createZodDto(cashSessionResponseSchema) {}
 export type CashSessionResponse = z.infer<typeof cashSessionResponseSchema>;

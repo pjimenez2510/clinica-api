@@ -406,7 +406,7 @@ function openTurnWhere(key: CashDrawerKey): Prisma.PaymentWhereInput {
   };
 }
 
-const PAYMENT_INCLUDE = {
+export const PAYMENT_INCLUDE = {
   paymentMethod: { select: { name: true, sriCode: true, displayOrder: true } },
   invoice: {
     select: {
@@ -425,7 +425,7 @@ const PAYMENT_INCLUDE = {
 
 type PaymentRow = Prisma.PaymentGetPayload<{ include: typeof PAYMENT_INCLUDE }>;
 
-function toPaymentView(row: PaymentRow): PaymentView {
+export function toPaymentView(row: PaymentRow): PaymentView {
   return {
     id: row.id,
     invoiceId: row.invoiceId,
@@ -457,16 +457,20 @@ function toPaymentView(row: PaymentRow): PaymentView {
   };
 }
 
-const SESSION_INCLUDE = {
+export const SESSION_INCLUDE = {
   lines: true,
   user: { select: { firstName: true, lastName: true } },
+  // BI-332. The sign-off travels with the close, to its cashier too.
+  review: {
+    include: { reviewedBy: { select: { firstName: true, lastName: true } } },
+  },
 } satisfies Prisma.CashSessionInclude;
 
-type SessionRow = Prisma.CashSessionGetPayload<{
+export type SessionRow = Prisma.CashSessionGetPayload<{
   include: typeof SESSION_INCLUDE;
 }>;
 
-function toSessionView(
+export function toSessionView(
   row: SessionRow,
   previousClosedAt: Date | null,
 ): CashSessionView {
@@ -492,6 +496,14 @@ function toSessionView(
     pendingTotal: Money.parse(row.pendingTotal),
     pendingCount: row.pendingCount,
     note: row.note,
+    review: row.review
+      ? {
+          reviewedById: row.review.reviewedById,
+          reviewedByName: `${row.review.reviewedBy.firstName} ${row.review.reviewedBy.lastName}`,
+          reviewedAt: row.review.reviewedAt,
+          note: row.review.note,
+        }
+      : null,
   };
 }
 

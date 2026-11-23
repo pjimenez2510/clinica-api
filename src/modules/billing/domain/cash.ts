@@ -128,6 +128,16 @@ export interface CashSessionView {
   pendingTotal: Money;
   pendingCount: number;
   note: string | null;
+  /** BI-332. The supervisor's sign-off, or `null` while it has none. */
+  review: CashSessionReviewView | null;
+}
+
+/** BI-330, BI-332. Who signed a close off, when, and why. */
+export interface CashSessionReviewView {
+  reviewedById: string;
+  reviewedByName: string;
+  reviewedAt: Date;
+  note: string | null;
 }
 
 /** BI-251. What the cashier invoiced during the turn and is still owed. */

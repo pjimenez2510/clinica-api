@@ -1441,9 +1441,9 @@ export class PaymentNotFoundError extends NotFoundError {
 }
 
 /**
- * BI-324. A close that does not exist, of another site or of another person,
- * answers the same: telling them apart would enumerate the others' closes,
- * which D-360 §3 does not let caja see yet.
+ * BI-324, BI-329. A close that does not exist, of another site or — for whom
+ * does not supervise — of another person, answers the same: telling them apart
+ * would enumerate the others' closes.
  */
 export class CashSessionNotFoundError extends NotFoundError {
   readonly code = 'CASH_SESSION_NOT_FOUND';
@@ -1550,5 +1550,37 @@ export class NumberingEmissionPointNotFoundError extends NotFoundError {
 
   constructor() {
     super('No emission point with that identifier in this site');
+  }
+}
+
+/** BI-330. A close with a difference is signed off with a note. */
+export class CashReviewNoteRequiredError extends BusinessRuleViolation {
+  readonly code = 'CASH_REVIEW_NOTE_REQUIRED';
+  override readonly userTitle =
+    'Este cierre tiene diferencia: escriba una nota para darle el visto bueno';
+
+  constructor() {
+    super('A cash close with a difference needs a note to be reviewed');
+  }
+}
+
+/** BI-330. Nobody signs off their own close: it would be no control at all. */
+export class CashReviewOwnCloseError extends BusinessRuleViolation {
+  readonly code = 'CASH_REVIEW_OWN_CLOSE';
+  override readonly userTitle =
+    'No puede dar el visto bueno a su propio cierre: debe hacerlo otra persona';
+
+  constructor() {
+    super('The reviewer closed this cash session');
+  }
+}
+
+/** BI-331. One sign-off per close, and it does not change. */
+export class CashSessionAlreadyReviewedError extends ConflictError {
+  readonly code = 'CASH_SESSION_ALREADY_REVIEWED';
+  override readonly userTitle = 'Ese cierre ya tiene el visto bueno';
+
+  constructor() {
+    super('The cash session was already reviewed');
   }
 }
