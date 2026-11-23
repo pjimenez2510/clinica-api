@@ -370,6 +370,29 @@ describe('AS-593 AS-596 the edge of a definitive transcript that ended incomplet
     ]);
   });
 
+  it('AS-593 while listening, a stretch clinica-ai refused does not hide what was heard live: the edge is the end of the last word', async () => {
+    // 22-11-2026: clinica-ai with its final pass off answers 404; the end
+    // jumped past every live line and the screen read «0 frases».
+    const refused = progress({ missing: 'final-pass-refused', confirmedUntilMs: 30_000, heardUntilMs: 30_000 }); // prettier-ignore
+    const { service } = setup({ words: said, progress: refused });
+    expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({
+      state: 'pending',
+      reason: 'service-unavailable',
+      confirmedUntilMs: 900,
+    });
+  });
+
+  it('AS-593 while listening with nothing confirmed and the pass refused, the edge is 0: every live line is shown', async () => {
+    const refused = progress({ missing: 'final-pass-refused', confirmedUntilMs: 30_000, heardUntilMs: 30_000 }); // prettier-ignore
+    const { service } = setup({ words: [], progress: refused });
+    expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({ state: 'pending', confirmedUntilMs: 0 }); // prettier-ignore
+  });
+
+  it('AS-593 while listening without a reason, the edge is what is confirmed (control)', async () => {
+    const { service } = setup({ words: said, progress: progress({ confirmedUntilMs: 30_000, heardUntilMs: 30_000 }) }); // prettier-ignore
+    expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({ state: 'pending', confirmedUntilMs: 30_000 }); // prettier-ignore
+  });
+
   it('AS-593 complete, the edge is what is confirmed (control)', async () => {
     const { service } = setup({ words: said, progress: progress({ phase: 'DONE', confirmedUntilMs: 30_000 }) }); // prettier-ignore
     expect(await service.final(ENCOUNTER, { open: false })).toMatchObject({ state: 'complete', confirmedUntilMs: 30_000 }); // prettier-ignore

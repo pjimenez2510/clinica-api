@@ -152,7 +152,7 @@ export class ConversationService implements ListeningConversation {
     return {
       state: finalStateOf(progress),
       reason: progress.missing ? REASONS[progress.missing] : null,
-      confirmedUntilMs: edgeOf(progress, words),
+      confirmedUntilMs: screenEdgeOf(progress, words),
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
@@ -219,6 +219,23 @@ export function edgeOf(
 ): number {
   if (!progress) return 0;
   if (finalStateOf(progress) !== 'incomplete') return progress.confirmedUntilMs; // prettier-ignore
+  return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
+}
+
+/**
+ * AS-593. Where the screen stops showing the live lines. As `edgeOf`, and
+ * also while still listening once there is a reason: a stretch clinica-ai
+ * refused (its final pass off, 22-11-2026) jumped the end past every live
+ * line, and with no turn to show the screen read «0 frases» while the
+ * consultation was being heard. The readers keep those stretches by
+ * `unheard` (AS-596) and stay on `edgeOf`, or the tail of a line would be
+ * read twice.
+ */
+function screenEdgeOf(
+  progress: FinalPassProgress,
+  words: readonly { endMs: number }[],
+): number {
+  if (progress.missing === null) return progress.confirmedUntilMs;
   return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
 }
 
