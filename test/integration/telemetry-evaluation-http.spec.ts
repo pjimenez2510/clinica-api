@@ -640,6 +640,8 @@ describe('the task-time evaluation over HTTP', () => {
       await expect(prisma.$executeRaw`UPDATE task_timing_evaluation SET design = 'CROSSOVER' WHERE id = ${evaluationId}::uuid`).rejects.toThrow(/does not change/); // prettier-ignore
       // Positive control: the same row takes other updates.
       await prisma.$executeRaw`UPDATE task_timing_evaluation SET opened_at = opened_at WHERE id = ${evaluationId}::uuid`; // prettier-ignore
+      // The CHECK, not only the DTO: a third design is refused by the base too.
+      await expect(prisma.$executeRaw`INSERT INTO task_timing_evaluation (opened_at, opened_by, pseudonym_key, design) SELECT opened_at, opened_by, pseudonym_key, 'PARALLEL' FROM task_timing_evaluation WHERE id = ${evaluationId}::uuid`).rejects.toThrow(/task_timing_evaluation_design_known/); // prettier-ignore
       await call('post', '/evaluations', clinicAdmin).send({ design: 'PARALLEL' }).expect(422); // prettier-ignore
     });
   });
