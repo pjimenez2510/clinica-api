@@ -489,4 +489,27 @@ describe('caja: los comprobantes de la sede (B25)', () => {
     await list('', otherCashierToken).expect(403);
     await list('', otherCashierToken, otherSiteId).expect(200);
   });
+
+  it('BI-325 las rutas que la pantalla de hoy lee siguen respondiendo con su contrato', async () => {
+    await ready();
+    const invoice = await authorisedInvoice();
+    await creditNote(invoice.id);
+    const get = (path: string) =>
+      api().get(`/api/v1${path}`).set('Authorization', `Bearer ${cashierToken}`).expect(200); // prettier-ignore
+    const site = `/billing/sites/${siteId}`;
+
+    expect(Object.keys((await get(`${site}/accounts`)).body as object)).toEqual(['items']); // prettier-ignore
+    expect(Object.keys((await get(`${site}/encounters/awaiting-checkout`)).body as object).sort()).toEqual(['items', 'olderCount']); // prettier-ignore
+    const invoices = (await get(`${site}/invoices`)).body as {
+      items: unknown[];
+      total: number;
+    };
+    expect(Object.keys(invoices).sort()).toEqual(['items', 'page', 'pageSize', 'total']); // prettier-ignore
+    expect(invoices.total).toBe(1);
+    const notes = (await get(`${site}/credit-notes`)).body as { total: number };
+    expect(Object.keys(notes).sort()).toEqual(['items', 'page', 'pageSize', 'total']); // prettier-ignore
+    expect(notes.total).toBe(1);
+    expect(Object.keys((await get(`${site}/cash-sessions`)).body as object).sort()).toEqual(['date', 'sessions']); // prettier-ignore
+    expect((await get('/sri/vouchers')).body).toHaveProperty('rows');
+  });
 });

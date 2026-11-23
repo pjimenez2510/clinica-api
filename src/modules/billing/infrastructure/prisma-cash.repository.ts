@@ -186,6 +186,86 @@ export class PrismaCashRepository implements CashRepository {
     });
   }
 
+  async listCashSessions(
+    key: CashDrawerKey & {
+      from?: ClinicalDate;
+      to?: ClinicalDate;
+      page: number;
+      pageSize: number;
+    },
+  ): Promise<{ items: CashSessionView[]; total: number }> {
+    const where = {
+      siteId: key.siteId,
+      userId: key.userId,
+      closedAt: {
+        ...(key.from ? { gte: clinicalDayBounds(key.from).startsAt } : {}),
+        ...(key.to ? { lt: clinicalDayBounds(key.to).endsAtExclusive } : {}),
+      },
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.cashSession.findMany({
+        where,
+        // BI-323. Newest first; the id breaks a tie so pages never overlap.
+        orderBy: [{ closedAt: 'desc' }, { id: 'desc' }],
+        skip: (key.page - 1) * key.pageSize,
+        take: key.pageSize,
+        include: SESSION_INCLUDE,
+      }),
+      this.prisma.cashSession.count({ where }),
+    ]);
+    // BI-258. «Since when» is the close before it in the drawer, whatever the
+    // days asked: the one after it on this page, or the one before the page.
+    const last = rows.at(-1);
+    const beforePage = last
+      ? await this.previousCloseOf({ ...key, closedAt: last.closedAt })
+      : null;
+    return {
+      items: rows.map((row, index) =>
+        toSessionView(row, rows[index + 1]?.closedAt ?? beforePage),
+      ),
+      total,
+    };
+  }
+
+  async findCashSession(
+    key: CashDrawerKey & { sessionId: string },
+  ): Promise<{ session: CashSessionView; payments: PaymentView[] } | null> {
+    // BI-324. Of this drawer or nothing: another person's or another site's
+    // close is as absent as one that does not exist.
+    const row = await this.prisma.cashSession.findFirst({
+      where: { id: key.sessionId, siteId: key.siteId, userId: key.userId },
+      include: SESSION_INCLUDE,
+    });
+    if (!row) return null;
+    const [previous, payments] = await Promise.all([
+      this.previousCloseOf({ ...key, closedAt: row.closedAt }),
+      this.prisma.payment.findMany({
+        where: { cashSessionId: row.id },
+        include: PAYMENT_INCLUDE,
+        orderBy: [{ receivedAt: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+    return {
+      session: toSessionView(row, previous),
+      payments: payments.map(toPaymentView),
+    };
+  }
+
+  private async previousCloseOf(
+    key: CashDrawerKey & { closedAt: Date },
+  ): Promise<Date | null> {
+    const before = await this.prisma.cashSession.findFirst({
+      where: {
+        siteId: key.siteId,
+        userId: key.userId,
+        closedAt: { lt: key.closedAt },
+      },
+      orderBy: { closedAt: 'desc' },
+      select: { closedAt: true },
+    });
+    return before?.closedAt ?? null;
+  }
+
   async closeCashSession(
     close: CashDrawerKey & {
       clock: () => Date;
