@@ -26,17 +26,23 @@ overrides:
   'fast-uri@3': '^3.1.7'
   # prisma > @prisma/config > c12 > magicast > source-map-js (DoS con mapas indexados)
   'source-map-js@1': '^1.2.2'
-  # prisma > @prisma/config fija effect 3.20.0 (ReDoS en Schema.TemplateLiteral)
-  'effect@3': '^3.22.1'
 
 # Excepciones de `pnpm audit:prod` (puerta en verify y CI). Cada una con fecha,
 # motivo y cuándo se retira. Plan chore/dependencias-seguras.
 auditConfig:
   ignoreGhsas:
     # 23-11-2026 · nodemailer 9.x, DoS cuadrática en addressparser (texto libre y
-    # comentarios). Arreglo sólo en 10.x (mayor). Inalcanzable: los dos `to` que
-    # llegan del usuario pasan por z.email().max(320), que rechaza espacios,
-    # comentarios, comillas y listas (sri.dto.ts, billing.dto.ts). Se retira al
-    # subir a nodemailer 10 (plan de actualización, auditoría B4).
+    # comentarios). Arreglo sólo en 10.x (mayor). La segunda la trae 9.1.0, que
+    # cierra a cambio la alta GHSA-2x7j-588g-ccc2 de 9.0.5. Inalcanzable: toda
+    # dirección que llega al `to` entra por z.email() (auth-admin.dto.ts, cuenta
+    # nueva y corrección; billing.dto.ts, receptor; sri.dto.ts, reenvío), que
+    # rechaza espacios, comentarios, comillas y listas, y las columnas guardadas
+    # son varchar(255/320): el ataque necesita cientos de KB. Se retira al subir
+    # a nodemailer 10 (plan de actualización, auditoría B4).
     - GHSA-v53p-9fqp-m79j
     - GHSA-prgh-xp8r-p3m5
+    # 23-11-2026 · effect 3.20.0, ReDoS en Schema.TemplateLiteral. @prisma/config
+    # lo fija exacto, y subirlo por override sería una menor fuera de su rango.
+    # Sólo lo usa el CLI `prisma` al cargar prisma.config.ts (generate, migrate):
+    # ningún dato de usuario llega a ese esquema. Se retira cuando Prisma lo suba.
+    - GHSA-7589-6fvf-x4pw
