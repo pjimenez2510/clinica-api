@@ -128,7 +128,7 @@ sorteo.
 **Cubre:** TM-031, TM-032, TM-033, TM-034, TM-035, TM-036.
 **Fuera del sistema:** TM-033, TM-034, TM-035, TM-036. D-360 §1: retirados el 22-11-2026 con las pantallas y la API del kit, porque la tesis quedó congelada en `PROYECTO/` (etiqueta `tesis-final`); se conservan como registro y su número no se reutiliza. TM-031 y TM-032 —el diseño de la evaluación— se quedan con el ciclo de «Tiempo por tarea» (D-360 §2, pendiente).
 
-### T6 — Lo que el médico responde: la prueba de escritura y los cuestionarios _(retirada por D-360 §1, 22-11-2026)_
+### T6 — Lo que el médico responde: la prueba de escritura y los cuestionarios _(P1; retirada por D-360 §1, 22-11-2026)_
 
 **Prueba independiente:** contra PostgreSQL, un médico manda la prueba de
 escritura y queda solo su cifra de palabras por minuto, una vez; manda el SUS y
@@ -136,7 +136,7 @@ el NASA-TLX y queda su puntaje; la base rechaza un ítem fuera de rango.
 **Cubre:** TM-037, TM-038, TM-039, TM-040, TM-041.
 **Fuera del sistema:** TM-037, TM-038, TM-039, TM-040, TM-041. D-360 §1: retirados el 22-11-2026 con las pantallas y la API del kit, porque la tesis quedó congelada en `PROYECTO/` (etiqueta `tesis-final`); se conservan como registro y su número no se reutiliza.
 
-### T7 — La revisión ciega del segundo médico _(retirada por D-360 §1, 22-11-2026)_
+### T7 — La revisión ciega del segundo médico _(P1; retirada por D-360 §1, 22-11-2026)_
 
 **Prueba independiente:** contra PostgreSQL, el revisor ve el caso firmado por
 otro médico sin su nombre, con los datos clave del guion; guarda un veredicto
@@ -144,7 +144,7 @@ por dato y el PDQI-9 reducido; no puede revisar un caso suyo.
 **Cubre:** TM-042, TM-043, TM-044.
 **Fuera del sistema:** TM-042, TM-043, TM-044. D-360 §1: retirados el 22-11-2026 con las pantallas y la API del kit, porque la tesis quedó congelada en `PROYECTO/` (etiqueta `tesis-final`); se conservan como registro y su número no se reutiliza.
 
-### T8 — El informe de la evaluación en Reportes _(retirada por D-360 §1, 22-11-2026)_
+### T8 — El informe de la evaluación en Reportes _(P1; retirada por D-360 §1, 22-11-2026)_
 
 **Prueba independiente:** contra PostgreSQL, con un caso atendido y medido, la
 prueba de escritura, el cuestionario y la revisión: el informe da el tiempo
@@ -168,7 +168,7 @@ evaluación borra todo lo del kit.
 - **SC-107** — Tras cerrar una evaluación no queda en la base ningún dato por
   persona de ella: ni medidas, ni sorteos, ni la clave del seudónimo.
 
-- **SC-108** — El autor corre `pnpm evaluacion:citas` para `medico@` hoy; el
+- **SC-108** _(retirado por D-360 §1, 22-11-2026)_ — El autor corre `pnpm evaluacion:citas` para `medico@` hoy; el
   médico hace la prueba de escritura, atiende un guion con el asistente y
   responde el SUS y el NASA-TLX; otro médico lo revisa a ciegas, y `admin@` ve
   en Reportes › Evaluación con médicos el tiempo medido, el estimado, las
