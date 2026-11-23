@@ -10,107 +10,36 @@
  */
 
 /**
- * EL TRINQUETE (chore/guardas-arquitectura, 23-11-2026).
+ * THE RATCHET (chore/guardas-arquitectura, 23-11-2026).
  *
- * La enmienda de ADR-008 del 23-11 pide estas reglas «en modo warn» mientras
- * dura la migración, para que nada de lo que ya existe bloquee una rama. Aquí
- * van en `error`, y el fin se cumple de otra forma: toda violación de hoy está
- * listada abajo con su fecha y su hallazgo, así que `main` pasa y lo que ya
- * existe no bloquea a nadie; lo NUEVO falla. Una línea se borra cuando su
- * violación desaparece: la lista sólo encoge.
+ * The ADR-008 amendment of 23-11 asks for its rules «en modo warn» while the
+ * migration lasts, so that nothing that already exists blocks a branch. The
+ * rules on code that exists today (controller imports, the frozen shared
+ * folder) go in `error` instead, and reach the same end another way: every
+ * violation of today is listed, pair by pair, in
+ * `.dependency-cruiser-ratchet.cjs`, so `main` passes and nothing existing
+ * blocks anyone; what is NEW fails. `dependency-ratchet.spec.ts` makes the
+ * lists shrink. The rules on the TARGET layout of the migration (`http/`) stay
+ * in `warn`, as the amendment says: moving a controller there is not new debt.
  */
+const {
+  CONTROLLER_IMPORTS,
+  SHARED_CLINICAL_FILES,
+  SHARED_CLINICAL_IMPORTS,
+} = require('./.dependency-cruiser-ratchet.cjs');
+
 const escape = (path) => `^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
 
-/**
- * B10: un controlador que importa de otro (utilidades HTTP y mappers exportados
- * desde un `*.controller.ts`). Par por par: el importador sólo puede seguir
- * importando del controlador que ya importaba. 23-11-2026, auditoría B1/B10.
- */
-const CONTROLLER_IMPORTS_OF_TODAY = {
-  'src/modules/assistant/assistant-vitals-dictation.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-note-questions.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-status.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-voiceprint.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-chart.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-certificate.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-note-draft.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-prescription.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/patient-instructions-proposal.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/assistant/assistant-orders.controller.ts':
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  'src/modules/encounter/encounter-exit.controller.ts':
-    'src/modules/encounter/encounter.controller.ts',
-  'src/modules/encounter/clinical-coding.controller.ts':
-    'src/modules/encounter/procedure-consent.controller.ts',
-  'src/modules/documents/clinical-record-copy.controller.ts':
-    'src/modules/documents/documents.controller.ts',
-  'src/modules/documents/document-templates.controller.ts':
-    'src/modules/documents/documents.controller.ts',
-  'src/modules/documents/invoice-documents.controller.ts':
-    'src/modules/documents/documents.controller.ts',
-  'src/modules/orders/encounter-order.controller.ts':
-    'src/modules/orders/service-order.controller.ts',
-};
+/** [importer, target][] → { importer: [targets] }. */
+const byImporter = (pairs) =>
+  pairs.reduce((all, [from, to]) => {
+    (all[from] ??= []).push(to);
+    return all;
+  }, {});
 
-/**
- * A2: `shared/infrastructure/clinical` tiene adaptadores de contratos entre
- * módulos que deberían vivir en su módulo dueño (enmienda del 23-11, regla 6).
- * Se congela: ni un archivo más ahí, ni un importador más. 23-11-2026, A2.
- */
-/**
- * http/ antes de migrar el módulo entero: el mapper de caja (feat/caja-rutas)
- * ya vive en http/mappers/, pero su DTO sigue en dto/ y lee el tipo del
- * dominio. 23-11-2026, enmienda de ADR-008; se va cuando billing migre.
- */
-const HTTP_IMPORTS_OF_TODAY = {
-  'src/modules/billing/http/mappers/cash-session.mapper.ts': [
-    'src/modules/billing/dto/cash.dto.ts',
-    'src/modules/billing/domain/cash.ts',
-  ],
-};
-
+const CONTROLLER_IMPORTERS = byImporter(CONTROLLER_IMPORTS);
 const SHARED_CLINICAL = '^src/shared/infrastructure/clinical/';
-const SHARED_CLINICAL_FILES_OF_TODAY = [
-  'prisma-active-allergy.reader.ts',
-  'prisma-arrival-referral.reader.ts',
-  'prisma-assistant-site-switch.ts',
-  'prisma-chart-background.reader.ts',
-  'prisma-cie10.lookup.ts',
-  'prisma-clinical-change-sites.ts',
-  'prisma-coding-context.reader.ts',
-  'prisma-history-summary-switch.ts',
-  'prisma-note-draft-context.reader.ts',
-  'prisma-ordering-context.reader.ts',
-  'prisma-prescribing-context.reader.ts',
-  'prisma-recording-authorization.ts',
-  'standing-allergy-absence.ts',
-  'substance-keys.ts',
-].map((file) => escape(`src/shared/infrastructure/clinical/${file}`));
-const SHARED_CLINICAL_IMPORTERS_OF_TODAY = [
-  'src/modules/assistant/assistant.module.ts',
-  'src/modules/configuration/configuration.module.ts',
-  'src/modules/documents/infrastructure/prisma-document-source.reader.ts',
-  'src/modules/encounter/application/chart-summary.service.ts',
-  'src/modules/encounter/encounter.module.ts',
-  'src/modules/encounter/infrastructure/prisma-patient-allergy.repository.ts',
-  'src/modules/prescription/infrastructure/prisma-prescription.repository.ts',
-  'src/modules/prescription/prescription.module.ts',
-  'src/modules/telemetry/telemetry.module.ts',
-  'src/shared/clinical/allergy-absence.port.ts',
-  'src/shared/clinical/arrival-referral.port.ts',
-  'src/shared/clinical/coding-context.port.ts',
-  'src/shared/clinical/patient-allergy.port.ts',
-  'src/shared/infrastructure/shared-infrastructure.module.ts',
-].map(escape);
+const SHARED_CLINICAL_IMPORTERS = byImporter(SHARED_CLINICAL_IMPORTS);
 
 module.exports = {
   forbidden: [
@@ -121,8 +50,8 @@ module.exports = {
         'La capa de dominio no puede depender de infraestructura ni de presentación. ' +
         'Es la regla de dependencia de Clean Architecture: las flechas apuntan hacia adentro.',
       from: { path: '^src/(modules/[^/]+|shared)/domain' },
-      // `import/` (B2) es un adaptador de entrada: lee los ficheros que traen
-      // los importadores de `prisma/*.mts`. Para el dominio es infraestructura.
+      // `import/` (B2) is an inbound adapter: it reads the files the importers
+      // of `prisma/*.mts` bring in. For the domain it is infrastructure.
       to: { path: '^src/(modules/[^/]+|shared)/(infrastructure|http|import)/' },
     },
     {
@@ -188,9 +117,9 @@ module.exports = {
       from: { path: '^src/modules/[^/]+/application' },
       to: {
         dependencyTypes: ['npm'],
-        // Contra la ruta RESUELTA (`node_modules/.pnpm/…/node_modules/@prisma/client/…`):
-        // con `^(@prisma/client|…)` la regla no coincidía con nada y nunca falló
-        // (control positivo del 23-11-2026, chore/guardas-arquitectura).
+        // Against the RESOLVED path (`node_modules/.pnpm/…/node_modules/@prisma/client/…`):
+        // with `^(@prisma/client|…)` the rule matched nothing and never failed
+        // (positive control of 23-11-2026, chore/guardas-arquitectura).
         path: '/node_modules/(@prisma/client|prisma|pg-boss|soap|ioredis|@aws-sdk)/',
       },
     },
@@ -207,33 +136,37 @@ module.exports = {
       },
     },
     {
-      name: 'sin-controlador-a-controlador',
+      name: 'sin-importar-controladores',
       severity: 'error',
       comment:
-        'Enmienda de ADR-008 del 23-11, regla 1 (B10): un controlador no importa de otro. ' +
-        'Lo compartido va a http/mappers/ o a una utilidad de shared/http/. Excepciones: CONTROLLER_IMPORTS_OF_TODAY.',
+        'Enmienda de ADR-008 del 23-11, reglas 1 y 5 (B10): sólo el *.module.ts importa un controlador. ' +
+        'Un mapper va a http/mappers/ y una utilidad HTTP a shared/http/; nada se exporta desde un *.controller.ts. ' +
+        'Lo de hoy: CONTROLLER_IMPORTS en .dependency-cruiser-ratchet.cjs.',
       from: {
-        path: '\\.controller\\.ts$',
-        pathNot: Object.keys(CONTROLLER_IMPORTS_OF_TODAY).map(escape),
+        pathNot: [
+          '\\.module\\.ts$',
+          '\\.spec\\.ts$',
+          ...Object.keys(CONTROLLER_IMPORTERS).map(escape),
+        ],
       },
       to: { path: '\\.controller\\.ts$' },
     },
-    ...Object.entries(CONTROLLER_IMPORTS_OF_TODAY).map(([from, to]) => ({
-      name: 'sin-controlador-a-controlador',
+    ...Object.entries(CONTROLLER_IMPORTERS).map(([from, targets]) => ({
+      name: 'sin-importar-controladores',
       severity: 'error',
-      comment: `Excepción del 23-11-2026 (B10): ${from} sólo puede seguir importando de ${to}.`,
+      comment: `Excepción del 23-11-2026 (B10): ${from} sólo puede seguir importando de ${targets.join(', ')}.`,
       from: { path: escape(from) },
-      to: { path: '\\.controller\\.ts$', pathNot: escape(to) },
+      to: { path: '\\.controller\\.ts$', pathNot: targets.map(escape) },
     })),
     {
       name: 'shared-clinical-congelado',
       severity: 'error',
       comment:
         'A2: shared/infrastructure/clinical no crece. El adaptador de un contrato vive en el módulo dueño de los datos ' +
-        '(enmienda de ADR-008 del 23-11, regla 6). Ni archivo nuevo ahí ni importador nuevo.',
+        '(enmienda de ADR-008 del 23-11, regla 6). Un archivo nuevo sin imports lo caza dependency-ratchet.spec.ts.',
       from: {
         path: SHARED_CLINICAL,
-        pathNot: [...SHARED_CLINICAL_FILES_OF_TODAY, '\\.spec\\.ts$'],
+        pathNot: [...SHARED_CLINICAL_FILES.map(escape), '\\.spec\\.ts$'],
       },
       to: {},
     },
@@ -241,42 +174,39 @@ module.exports = {
       name: 'shared-clinical-congelado',
       severity: 'error',
       comment:
-        'A2: nadie nuevo importa de shared/infrastructure/clinical (lista: SHARED_CLINICAL_IMPORTERS_OF_TODAY).',
+        'A2: nadie nuevo importa de shared/infrastructure/clinical (lo de hoy: SHARED_CLINICAL_IMPORTS).',
       from: {
         pathNot: [
           SHARED_CLINICAL,
-          ...SHARED_CLINICAL_IMPORTERS_OF_TODAY,
           '\\.spec\\.ts$',
+          ...Object.keys(SHARED_CLINICAL_IMPORTERS).map(escape),
         ],
       },
       to: { path: SHARED_CLINICAL },
     },
+    ...Object.entries(SHARED_CLINICAL_IMPORTERS).map(([from, targets]) => ({
+      name: 'shared-clinical-congelado',
+      severity: 'error',
+      comment: `Excepción del 23-11-2026 (A2): ${from} sólo puede seguir importando ${targets.join(', ')}.`,
+      from: { path: escape(from) },
+      to: { path: SHARED_CLINICAL, pathNot: targets.map(escape) },
+    })),
     {
       name: 'http-solo-aplicacion',
-      severity: 'error',
+      // `warn` while the migration lasts (amendment, «Cómo se migra», 1 and 4):
+      // a controller moved into http/ still imports what it imported at the root.
+      severity: 'warn',
       comment:
         'Enmienda de ADR-008 del 23-11: http/ traduce. Sólo importa de application/ y http/ de su módulo y de ' +
-        'shared/{http,kernel,authorisation}. Aún no hay ningún http/: entra en vigor con el primer módulo migrado.',
+        'shared/{http,kernel,authorisation}. Pasa a error cuando el último módulo haya migrado.',
       from: { path: '^src/modules/([^/]+)/http/', pathNot: '\\.spec\\.ts$' },
       to: {
         path: '^src/',
         pathNot: [
           '^src/modules/$1/(application|http)/',
           '^src/shared/(http|kernel|authorisation)/',
-          ...Object.values(HTTP_IMPORTS_OF_TODAY).flat().map(escape),
         ],
       },
-    },
-    {
-      name: 'http-solo-aplicacion',
-      severity: 'error',
-      comment:
-        'Las excepciones de HTTP_IMPORTS_OF_TODAY valen sólo para su archivo.',
-      from: {
-        path: '^src/modules/[^/]+/http/',
-        pathNot: Object.keys(HTTP_IMPORTS_OF_TODAY).map(escape),
-      },
-      to: { path: Object.values(HTTP_IMPORTS_OF_TODAY).flat().map(escape) },
     },
     {
       name: 'contratos-sin-adaptadores',
