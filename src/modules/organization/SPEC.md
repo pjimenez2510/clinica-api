@@ -587,9 +587,11 @@ nombra su error por `aria-describedby`; recargar y ver la pantalla de carga.
   enfocarlo el lector diga el motivo y no sólo «inválido».
 - **OR-065** — CUANDO se abra una dirección que no existe, la aplicación DEBERÁ
   mostrar en español que esa pantalla no existe, con «Volver al inicio»; SI una
-  pantalla falla de forma inesperada, ENTONCES DEBERÁ mostrar en español que
-  algo falló, con la misma salida. Ninguna de las dos DEBERÁ mostrar datos de
-  un paciente ni el detalle técnico del fallo.
+  pantalla no puede pintarse, ENTONCES DEBERÁ mostrar en español que algo
+  falló, con la misma salida; SI falla una parte de una pantalla mientras se
+  usa, ENTONCES DEBERÁ avisarlo en español una sola vez, diciendo qué hacer.
+  Ninguno de los tres DEBERÁ mostrar datos de un paciente ni el detalle
+  técnico del fallo.
   > ADR-005: mensajes en español que dicen qué hacer.
 - **OR-066** — MIENTRAS la aplicación arranca y recupera la sesión, DEBERÁ
   mostrar una pantalla de carga con la marca, no una página en blanco.
