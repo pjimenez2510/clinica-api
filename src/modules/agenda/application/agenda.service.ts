@@ -90,8 +90,10 @@ import {
 } from '../domain/subject-status';
 import {
   type NoShowReport,
+  type NoShowSeries,
   noShowWindow,
   summariseNoShow,
+  summariseNoShowSeries,
 } from '../domain/no-show-metric';
 
 /** Who is asking. Only the internal user id: it is what AG-029 records. */
@@ -144,7 +146,7 @@ export interface NoShowRateRequest {
  * half of it — and a screen that labelled the figure with the dates the user
  * typed would be stating a period the number was never computed over.
  */
-export interface NoShowRateResult extends NoShowReport {
+export interface NoShowRateResult extends NoShowReport, NoShowSeries {
   countedUntil: Date;
 }
 
@@ -2057,13 +2059,22 @@ export class AgendaService {
   async noShowRate(request: NoShowRateRequest): Promise<NoShowRateResult> {
     const window = noShowWindow(request.from, request.to, new Date());
 
-    const rows = await this.agenda.noShowCounts({
+    const query = {
       sites: request.sites,
       from: window.from,
       untilExclusive: window.untilExclusive,
-    });
+    };
+    // AG-208. The same window for both cubes: one «now», read above.
+    const [rows, series] = await Promise.all([
+      this.agenda.noShowCounts(query),
+      this.agenda.noShowSeries(query),
+    ]);
 
-    return { ...summariseNoShow(rows), countedUntil: window.untilExclusive };
+    return {
+      ...summariseNoShow(rows),
+      ...summariseNoShowSeries(series),
+      countedUntil: window.untilExclusive,
+    };
   }
 
   /**

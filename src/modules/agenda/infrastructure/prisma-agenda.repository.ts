@@ -49,6 +49,7 @@ import type {
   NewBooking,
   NoShowCountRow,
   NoShowCountsQuery,
+  NoShowSeriesRow,
   OverbookingCountQuery,
   PresenceQuery,
   PatientBookingStatus,
@@ -440,6 +441,67 @@ export class PrismaAgendaRepository implements AgendaRepository {
   }
 
   /**
+   * AG-208. Week · specialty · status, counted.
+   *
+   * THE WEEK IS CUT IN GUAYAQUIL: `date_trunc('week', …)` on the wall-clock
+   * time of Ecuador gives its Monday (ISO weeks), so an appointment at 21:00
+   * on a Sunday is that Sunday's week and not the next one's.
+   *
+   * THE SPECIALTY is the service's (ADR-013); an appointment booked without
+   * one —those before the single catalogue— takes its practitioner's when
+   * they have exactly one. Otherwise it is «sin especialidad», never a guess.
+   */
+  async noShowSeries(
+    query: NoShowCountsQuery,
+  ): Promise<readonly NoShowSeriesRow[]> {
+    if (query.untilExclusive.getTime() <= query.from.getTime()) return [];
+    const sites =
+      query.sites === 'all'
+        ? Prisma.sql`TRUE`
+        : query.sites.length === 0
+          ? Prisma.sql`FALSE`
+          : Prisma.sql`e.site_id IN (${Prisma.join(query.sites.map((id) => Prisma.sql`${id}::uuid`))})`;
+    const rows = await this.prisma.$queryRaw<
+      {
+        week_start: string;
+        specialty_id: string | null;
+        specialty_name: string | null;
+        status: AgendaEntryStatus;
+        count: number;
+      }[]
+    >`
+      WITH entry AS (
+        SELECT date_trunc('week', e.starts_at AT TIME ZONE 'America/Guayaquil')::date AS week_start,
+               COALESCE(
+                 sv.specialty_id,
+                 (SELECT min(ps.specialty_id::text)::uuid
+                    FROM practitioner_specialty ps
+                   WHERE ps.practitioner_id = e.practitioner_id
+                  HAVING count(*) = 1)
+               ) AS specialty_id,
+               e.status
+          FROM agenda_entry e
+          LEFT JOIN service sv ON sv.id = e.service_id
+         WHERE e.kind = 'APPOINTMENT'
+           AND e.starts_at >= ${query.from} AND e.starts_at < ${query.untilExclusive}
+           AND ${sites}
+      )
+      SELECT entry.week_start::text AS week_start, entry.specialty_id,
+             sp.name AS specialty_name, entry.status::text AS status,
+             count(*)::int AS count
+        FROM entry
+        LEFT JOIN specialty sp ON sp.id = entry.specialty_id
+       GROUP BY entry.week_start, entry.specialty_id, sp.name, entry.status`;
+    return rows.map((row) => ({
+      weekStart: row.week_start as ClinicalDate,
+      specialtyId: row.specialty_id,
+      specialtyName: row.specialty_name,
+      status: row.status,
+      count: row.count,
+    }));
+  }
+
+  /**
    * AG-141. One row per arrival, read by the index on `starts_at`. The site's
    * threshold comes with it: the CURRENT one, which is the question asked
    * («¿cuántos llegarían tarde con la política de hoy?»).
@@ -462,6 +524,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
         practitionerId: true,
         startsAt: true,
         checkedInAt: true,
+        lateAdmissionAt: true,
         site: {
           select: {
             name: true,
@@ -482,6 +545,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
       startsAt: row.startsAt,
       // The `where` above is what makes this non-null.
       checkedInAt: row.checkedInAt!,
+      admittedLate: row.lateAdmissionAt !== null,
       graceMinutes:
         row.site.parameters?.lateArrivalGraceMinutes ??
         DEFAULT_LATE_ARRIVAL_GRACE_MINUTES,

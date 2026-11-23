@@ -4,8 +4,10 @@ import { parseClinicalDate } from '../../../shared/domain/clinic-time';
 
 import {
   type NoShowCountRow,
+  type NoShowSeriesRow,
   noShowWindow,
   summariseNoShow,
+  summariseNoShowSeries,
 } from './no-show-metric';
 
 /**
@@ -330,5 +332,82 @@ describe('la tasa de inasistencia', () => {
         ['PHONE', 'WALK_IN', 'WEB', 'REFERRAL'],
       );
     });
+  });
+});
+
+describe('AG-208 los cortes por semana y por especialidad', () => {
+  const W1 = parseClinicalDate('2026-11-02');
+  const W2 = parseClinicalDate('2026-11-09');
+  const CARDIO = { specialtyId: 'sp-cardio', specialtyName: 'Cardiología' };
+  const DERMA = { specialtyId: 'sp-derma', specialtyName: 'Dermatología' };
+  const NONE = { specialtyId: null, specialtyName: null };
+
+  function cell(overrides: Partial<NoShowSeriesRow>): NoShowSeriesRow {
+    return {
+      weekStart: W1,
+      ...CARDIO,
+      status: 'FULFILLED',
+      count: 1,
+      ...overrides,
+    };
+  }
+
+  const cells = [
+    cell({ count: 3 }),
+    cell({ status: 'NO_SHOW', count: 1 }),
+    cell({ weekStart: W2, ...DERMA, status: 'NO_SHOW', count: 2 }),
+    cell({ weekStart: W2, ...DERMA, count: 2 }),
+    cell({ weekStart: W2, ...NONE, count: 2 }),
+    // AG-081: out of both sides, in every cut.
+    cell({ weekStart: W2, ...DERMA, status: 'CANCELLED', count: 9 }),
+    cell({ weekStart: W2, ...NONE, status: 'ENTERED_IN_ERROR', count: 9 }),
+  ];
+
+  it('AG-208 una fila por semana, en orden, con la tasa y su denominador; las anuladas fuera', () => {
+    const { byWeek } = summariseNoShowSeries(cells);
+    expect(
+      byWeek.map((week) => [
+        week.weekStart,
+        week.noShow,
+        week.total,
+        week.rate,
+      ]),
+    ).toEqual([
+      [W1, 1, 4, 0.25],
+      [W2, 2, 6, 0.3333],
+    ]);
+  });
+
+  it('AG-208 por especialidad, de mayor tasa a menor; «sin especialidad» es una fila más', () => {
+    const { bySpecialty } = summariseNoShowSeries(cells);
+    expect(
+      bySpecialty.map((row) => [row.specialtyName, row.noShow, row.total]),
+    ).toEqual([
+      ['Dermatología', 2, 4],
+      ['Cardiología', 1, 4],
+      [null, 0, 2],
+    ]);
+  });
+
+  it('AG-208 a igual tasa, el nombre desempata', () => {
+    const { bySpecialty } = summariseNoShowSeries([
+      cell({ ...DERMA, status: 'NO_SHOW' }),
+      cell({ ...CARDIO, status: 'NO_SHOW' }),
+    ]);
+    expect(bySpecialty.map((row) => row.specialtyName)).toEqual([
+      'Cardiología',
+      'Dermatología',
+    ]);
+  });
+
+  it('AG-208 los dos cortes suman lo mismo que el general', () => {
+    const { byWeek, bySpecialty } = summariseNoShowSeries(cells);
+    const sum = (rows: readonly { total: number; noShow: number }[]) =>
+      rows.reduce(
+        (acc, row) => [acc[0]! + row.total, acc[1]! + row.noShow],
+        [0, 0],
+      );
+    expect(sum(byWeek)).toEqual([10, 3]);
+    expect(sum(bySpecialty)).toEqual([10, 3]);
   });
 });

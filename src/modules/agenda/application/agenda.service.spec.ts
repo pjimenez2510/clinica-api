@@ -399,6 +399,7 @@ function repositoryDouble(
       recorded.noShowQueries.push(query);
       return Promise.resolve(overrides.noShowCounts ?? []);
     },
+    noShowSeries: () => Promise.resolve([]),
     lateArrivalRows: (query) => {
       recorded.lateArrivalQueries.push(query);
       return Promise.resolve(overrides.lateArrivalRows ?? []);
@@ -3137,6 +3138,7 @@ describe('AG-141 the late arrival of a range', () => {
           startsAt: EIGHT,
           checkedInAt: new Date(EIGHT.getTime() + 40 * 60_000),
           graceMinutes: 15,
+          admittedLate: false,
         },
       ],
     });

@@ -77,6 +77,8 @@ export class AgendaMetricsController {
       bySite: report.bySite,
       byPractitioner: report.byPractitioner,
       byChannel: report.byChannel,
+      byWeek: report.byWeek,
+      bySpecialty: report.bySpecialty,
     };
   }
 

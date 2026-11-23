@@ -69,6 +69,11 @@ interface Metric {
   bySite: BySite[];
   byPractitioner: ByPractitioner[];
   byChannel: ByChannel[];
+  byWeek: (Rate & { weekStart: string })[];
+  bySpecialty: (Rate & {
+    specialtyId: string | null;
+    specialtyName: string | null;
+  })[];
 }
 
 describe('la tasa de inasistencia por HTTP', () => {
@@ -197,6 +202,7 @@ describe('la tasa de inasistencia por HTTP', () => {
     channel?: 'PHONE' | 'WALK_IN' | 'WEB' | 'REFERRAL';
     practitionerId?: string;
     siteId?: string;
+    serviceId?: string;
   }) {
     const startsAt = new Date(input.startsAt);
     return prisma.agendaEntry.create({
@@ -209,6 +215,7 @@ describe('la tasa de inasistencia por HTTP', () => {
         endsAt: new Date(startsAt.getTime() + 20 * 60_000),
         status: input.status,
         bookingChannel: input.channel ?? 'PHONE',
+        serviceId: input.serviceId ?? null,
         createdById: userId,
         // AG-042, AG-044, AG-116, AG-117: los cuatro estados que devuelven el
         // cupo lo marcan.
@@ -517,6 +524,82 @@ describe('la tasa de inasistencia por HTTP', () => {
         total: 2,
         rate: 0.5,
       });
+    });
+  });
+
+  describe('AG-208 por semana y por especialidad', () => {
+    async function specialtyWithService(code: string, name: string) {
+      const specialty = await prisma.specialty.create({ data: { code, name } });
+      const taxRate = await prisma.taxRate.create({ data: { sriCode: '0', name: 'IVA 0 %', percentage: '0', validFrom: new Date('2020-01-01') } }); // prettier-ignore
+      const service = await prisma.service.create({ data: { code: `CONS-${code}`, name: `Consulta de ${name}`, kind: 'CONSULTATION', taxRateId: taxRate.id, specialtyId: specialty.id, durationMinutes: 20 } }); // prettier-ignore
+      return { specialty, service };
+    }
+
+    it('AG-208 corta las semanas por su lunes en Guayaquil y la especialidad por el servicio, o por la única del profesional; los cortes suman lo mismo que el general', async () => {
+      const derma = await specialtyWithService('DERM', 'Dermatología');
+      const cardio = await prisma.specialty.create({ data: { code: 'CARD', name: 'Cardiología' } }); // prettier-ignore
+      // Luis has ONE specialty: his appointments without a service are his.
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
+      // Ana has none: hers without a service are «sin especialidad».
+
+      // Week of Monday 8 June. Sunday 14 at 19:30 in Guayaquil is 00:30Z of
+      // Monday 15 — still the week of the 8th.
+      await appointment({ startsAt: '2026-06-08T14:00:00Z', status: 'NO_SHOW', serviceId: derma.service.id }); // prettier-ignore
+      await appointment({ startsAt: '2026-06-09T14:00:00Z', status: 'FULFILLED', serviceId: derma.service.id }); // prettier-ignore
+      await appointment({ startsAt: '2026-06-15T00:30:00Z', status: 'NO_SHOW', practitionerId: luisId }); // prettier-ignore
+      // Week of Monday 15 June.
+      await appointment({ startsAt: '2026-06-15T14:00:00Z', status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
+      await appointment({ startsAt: '2026-06-16T14:00:00Z', status: 'FULFILLED' }); // prettier-ignore
+      await appointment({ startsAt: '2026-06-17T14:00:00Z', status: 'CANCELLED', serviceId: derma.service.id }); // prettier-ignore
+
+      const body = (await metricOf('2026-06-01', '2026-06-30').expect(200)).body as Metric; // prettier-ignore
+
+      expect(
+        body.byWeek.map((week) => [week.weekStart, week.noShow, week.total]),
+      ).toEqual([
+        // prettier-ignore
+        ['2026-06-08', 2, 3],
+        ['2026-06-15', 0, 2],
+      ]);
+      expect(
+        body.bySpecialty.map((row) => [
+          row.specialtyName,
+          row.noShow,
+          row.total,
+        ]),
+      ).toEqual([
+        // prettier-ignore
+        ['Cardiología', 1, 2],
+        ['Dermatología', 1, 2],
+        [null, 0, 1],
+      ]);
+      expect(body.bySpecialty[0]!.specialtyId).toBe(cardio.id);
+
+      const totalOf = (rows: Rate[]) => rows.reduce((sum, row) => sum + row.total, 0); // prettier-ignore
+      expect(totalOf(body.byWeek)).toBe(body.overall.total);
+      expect(totalOf(body.bySpecialty)).toBe(body.overall.total);
+    });
+
+    it('AG-208 un profesional con dos especialidades y sin servicio no se adivina: «sin especialidad» (control: con una, sí)', async () => {
+      const cardio = await prisma.specialty.create({ data: { code: 'CARD', name: 'Cardiología' } }); // prettier-ignore
+      const derma = await prisma.specialty.create({ data: { code: 'DERM', name: 'Dermatología' } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: derma.id } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id, isPrimary: true } }); // prettier-ignore
+      await appointment({
+        startsAt: '2026-06-08T14:00:00Z',
+        status: 'NO_SHOW',
+      });
+      await appointment({ startsAt: '2026-06-08T15:00:00Z', status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
+
+      const body = (await metricOf('2026-06-01', '2026-06-30').expect(200)).body as Metric; // prettier-ignore
+      expect(
+        body.bySpecialty.map((row) => [row.specialtyName, row.total]),
+      ).toEqual([
+        // prettier-ignore
+        [null, 1],
+        ['Dermatología', 1],
+      ]);
     });
   });
 
