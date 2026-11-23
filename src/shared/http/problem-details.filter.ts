@@ -143,7 +143,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return;
     }
 
-    // The charset is what Express's `send` appended before 11.2: same header.
+    // With the charset: the same header `res.json()` produced before 11.2.
     httpAdapter.setHeader?.(
       res,
       'Content-Type',
