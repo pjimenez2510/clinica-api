@@ -29,7 +29,8 @@ import { closeApp, listenForTests } from './setup/http-server';
 /**
  * The task-time evaluation against a real PostgreSQL 18 and real
  * sessions: opening it (TM-004, TM-005), the draw (TM-006 to TM-008), the
- * report and its CSV (TM-021 to TM-024) and closing it (TM-027, TM-028).
+ * report and its CSV (TM-021 to TM-024), closing it (TM-027, TM-028) and its
+ * design (TM-031, TM-032).
  *
  * THE ORACLE IS THE TABLE. Every figure the report answers is recomputed here
  * from `task_timing` read with Prisma —per-encounter sums, medians and the
@@ -608,6 +609,41 @@ describe('the task-time evaluation over HTTP', () => {
       expect((missing.body as Problem).code).toBe(
         'TELEMETRY_EVALUATION_NOT_FOUND',
       );
+    });
+  });
+
+  describe('the design (TM-031, TM-032)', () => {
+    const openWith = async (design: string): Promise<string> =>
+      ((await call('post', '/evaluations', clinicAdmin).send({ design }).expect(201)).body as { id: string }).id; // prettier-ignore
+
+    it('TM-032 ASSISTED_ONLY puts every encounter with the assistant; CROSSOVER still pairs them', async () => {
+      const evaluationId = await openWith('ASSISTED_ONLY');
+      const arms: (string | null)[] = [];
+      for (let i = 0; i < 2; i += 1) {
+        arms.push((await armOf(await encounterOf(doctor, siteId), doctor)).arm);
+      }
+      expect(arms).toEqual(['ASSISTED', 'ASSISTED']);
+      const listed = await call('get', '/evaluations', clinicAdmin).expect(200);
+      expect((listed.body as { evaluations: { id: string; design: string }[] }).evaluations[0]).toMatchObject({ id: evaluationId, design: 'ASSISTED_ONLY' }); // prettier-ignore
+
+      // Positive control: a crossover evaluation draws a pair, one of each.
+      await call('post', `/evaluations/${evaluationId}/close`, clinicAdmin).expect(204); // prettier-ignore
+      await openWith('CROSSOVER');
+      const crossover: (string | null)[] = [];
+      for (let i = 0; i < 2; i += 1) {
+        crossover.push((await armOf(await encounterOf(doctor, siteId), doctor)).arm); // prettier-ignore
+      }
+      expect(new Set(crossover)).toEqual(new Set(['ASSISTED', 'UNASSISTED']));
+    });
+
+    it('TM-031 the base admits only the two designs, and the design never changes', async () => {
+      const evaluationId = await openWith('ASSISTED_ONLY');
+      await expect(prisma.$executeRaw`UPDATE task_timing_evaluation SET design = 'CROSSOVER' WHERE id = ${evaluationId}::uuid`).rejects.toThrow(/does not change/); // prettier-ignore
+      // Positive control of the trigger: naming the design with its own value passes.
+      await prisma.$executeRaw`UPDATE task_timing_evaluation SET design = 'ASSISTED_ONLY' WHERE id = ${evaluationId}::uuid`; // prettier-ignore
+      // The CHECK, not only the DTO: a third design is refused by the base too.
+      await expect(prisma.$executeRaw`INSERT INTO task_timing_evaluation (opened_at, opened_by, pseudonym_key, design) SELECT opened_at, opened_by, pseudonym_key, 'PARALLEL' FROM task_timing_evaluation WHERE id = ${evaluationId}::uuid`).rejects.toThrow(/task_timing_evaluation_design_known/); // prettier-ignore
+      await call('post', '/evaluations', clinicAdmin).send({ design: 'PARALLEL' }).expect(422); // prettier-ignore
     });
   });
 });
