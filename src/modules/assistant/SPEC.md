@@ -6951,6 +6951,43 @@ L22) y un examen anterior contado por el paciente (L22).
   (`supported`), con el proveedor y el brazo; el resultado DEBERÁ seguir
   guardando solo los conteos (EV-7).
 
+### 94. Una sola instancia del asistente (D-361 §6, D-247 §5, D-249 §6, 23-11-2026)
+
+El asistente guarda en la memoria del proceso los tickets de la escucha, las
+escuchas vivas, el cerrojo «una lectura a la vez» y la reserva del techo de
+gasto, y al arrancar marca como interrumpidos **todos** los borradores en
+curso. D-247 §5 y D-249 §6 aceptan una sola instancia; nada lo hacía cumplir
+(auditoría A10, BB-01). Esto lo hace cumplir; el asistente de varias
+instancias (pg-boss y estado compartido) queda para cuando el despliegue lo
+pida.
+
+- **AS-619** — Al arrancar, la API DEBERÁ tomar el candado del asistente en
+  la base (`pg_try_advisory_lock` sobre una conexión propia que mantiene
+  mientras vive) antes de marcar borradores interrumpidos o de programar la
+  purga, el barrido del audio y el reintento de la pasada definitiva. SI otra
+  instancia conectada a la misma base ya lo tiene, la API DEBERÁ arrancar sin
+  el asistente: NO DEBERÁ tocar los borradores de la otra ni programar
+  ninguna de esas tareas, DEBERÁ decirlo en el log al arrancar
+  (`ASSISTANT_SINGLETON_HELD_ELSEWHERE`), y sus rutas del asistente DEBERÁN
+  responder `503 ASSISTANT_OTHER_INSTANCE` con `Retry-After`. La instancia
+  sin candado DEBERÁ volver a pedirlo cada 10 s y, al tomarlo —la otra se
+  detuvo—, hacer entonces lo del arranque. SI la conexión del candado se
+  pierde, la instancia que lo tenía DEBERÁ dejar de servir el asistente con
+  el mismo 503, no correr la purga, el barrido ni el reintento, y volver a
+  pedirlo enseguida y luego cada 10 s hasta recuperarlo; la que lo tiene
+  DEBERÁ comprobar cada 15 s, en su propia conexión, que la base se lo sigue
+  concediendo, y lo DEBERÁ soltar sólo al apagarse del todo (después de
+  cerrar el servidor HTTP).
+  > Queda una ventana: si la conexión del candado se corta sin aviso y otra
+  > instancia lo toma antes de que esta lo note (como mucho 15 s), la que
+  > lo toma marca como interrumpidos los borradores que esta aún redacta.
+  > Con una sola API en el despliegue (D-247 §5) sólo pasa con dos procesos
+  > a la vez sobre la misma base, que es justo lo que esto impide.
+  > La segunda copia no se cae: el resto de la API (agenda, caja, historia)
+  > sigue sirviendo, y los guiones que arrancan la aplicación contra la misma
+  > base no chocan con la del autor. Lo que no puede hacer es lo que rompería
+  > a la primera.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7059,6 +7096,7 @@ L22) y un examen anterior contado por el paciente (L22).
 
 | `ASSISTANT_DICTATION_NOT_HEARD` | `ValidationError` | 422 | La grabación del dictado llegó vacía, no se pudo leer o no se oyó ninguna voz (AS-186) |
 | `ASSISTANT_DICTATION_UNAVAILABLE` | `ExternalServiceError` | 503 | `clinica-ai` no puede transcribir: sin reconocedor, sin secreto, caído o sin responder (AS-186) |
+| `ASSISTANT_OTHER_INSTANCE` | `ExternalServiceError` | 503 | Otra instancia de la API tiene el candado del asistente, o ésta perdió su conexión (AS-619) |
 
 ## Niveles de prueba
 

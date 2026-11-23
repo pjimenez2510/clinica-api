@@ -99,6 +99,9 @@ export const ALLOWED_KEYS: ReadonlySet<string> = new Set([
 
   // Technical metrics
   'duration_ms',
+  // AU-066. The text of a slow query with every literal replaced by `?`
+  // (`shared/infrastructure/prisma/slow-query.ts`); its parameters never.
+  'slow_statement',
   'count',
   'total',
   'page',

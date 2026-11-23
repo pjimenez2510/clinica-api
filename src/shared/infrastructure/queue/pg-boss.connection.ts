@@ -113,6 +113,9 @@ export class PgBossConnection implements OnApplicationShutdown {
     return new PgBoss({
       connectionString: this.config.get('DATABASE_URL', { infer: true }),
       schema: 'pgboss',
+      // AU-062. Its own pool, small: it polls and fetches, the work itself
+      // runs on the API's pool.
+      max: this.config.get('DB_QUEUE_POOL_MAX', { infer: true }),
     });
   }
 

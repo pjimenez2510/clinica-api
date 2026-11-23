@@ -1,3 +1,7 @@
+import {
+  ASSISTANT_INSTANCE_LOCK,
+  type AssistantInstanceLock,
+} from './assistant-instance-lock.port';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import {
@@ -196,12 +200,24 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     // Who opened the listening (the conversation reads only its words).
     @Inject(LISTENING_STORE)
     private readonly sessions: Pick<ListeningStore, 'find'>,
+    // AS-619. Only the instance holding it fails the drafts in flight.
+    @Inject(ASSISTANT_INSTANCE_LOCK)
+    private readonly lock: AssistantInstanceLock,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
 
-  /** AS-093. What a previous process left in flight did not finish. */
+  /**
+   * AS-093. What a previous process left in flight did not finish. AS-619:
+   * only once this process holds the assistant's lock — another instance's
+   * drafts in flight are not «left» by anybody.
+   */
   async onModuleInit(): Promise<void> {
+    if (await this.lock.acquire()) await this.failInterrupted();
+    else this.lock.onceHeld(() => this.failInterrupted());
+  }
+
+  private async failInterrupted(): Promise<void> {
     try {
       const failed = await this.drafts.failInFlight(
         new AssistantDraftInterruptedError().code,

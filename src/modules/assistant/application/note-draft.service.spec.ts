@@ -367,8 +367,20 @@ class World {
       this.preparation,
       this.noteWriter,
       this.transcripts,
+      this.lock,
     );
   }
+
+  /** AS-619. Held unless a test says otherwise. */
+  held = true;
+  readonly heldLater: (() => void | Promise<void>)[] = [];
+  lock = {
+    acquire: () => Promise.resolve(this.held),
+    isHeld: () => this.held,
+    onceHeld: (work: () => void | Promise<void>) => {
+      this.heldLater.push(work);
+    },
+  };
 }
 
 const doctor: DraftRequester = { userId: DOCTOR, writeSites: [SITE] };
@@ -856,6 +868,33 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
 
     await world.service().onModuleInit();
 
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_INTERRUPTED' }); // prettier-ignore
+  });
+
+  it('AS-619 without the assistant lock the drafts in flight are not touched, and they are failed once it is taken', async () => {
+    const world = new World();
+    world.drafts.push({
+      id: 'old',
+      encounterId: ENCOUNTER,
+      upToMs: 5_000,
+      status: 'RUNNING',
+      failureCode: null,
+      attempts: 1,
+      requestedBy: DOCTOR,
+      aiRunId: null,
+      requestedAt: new Date(0),
+      startedAt: new Date(0),
+      finishedAt: null,
+    });
+
+    world.held = false;
+    await world.service().onModuleInit();
+    // Another instance is drafting it.
+    expect(world.drafts[0]).not.toMatchObject({ status: 'FAILED' });
+
+    // That instance stopped and this one took the lock over.
+    world.held = true;
+    for (const work of world.heldLater) await work();
     expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_INTERRUPTED' }); // prettier-ignore
   });
 

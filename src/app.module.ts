@@ -29,6 +29,7 @@ import { validateEnv } from './shared/config/env.schema';
 import { NoStoreInterceptor } from './shared/http/interceptors/no-store.interceptor';
 import { TimeoutInterceptor } from './shared/http/interceptors/timeout.interceptor';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter';
+import { RedisThrottlerStorage } from './shared/infrastructure/rate-limit/redis-throttler.storage';
 import { generalThrottlers } from './shared/http/rate-limit';
 import { SharedInfrastructureModule } from './shared/infrastructure/shared-infrastructure.module';
 import { LiveEventsModule } from './shared/events/live-events.module';
@@ -88,11 +89,23 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
      */
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
-        throttlers: generalThrottlers(
-          config.get('RATE_LIMIT_SCALE', { infer: true }),
-        ),
-      }),
+      useFactory: (config: ConfigService<Env, true>) => {
+        const redisUrl = config.get('REDIS_URL', { infer: true });
+        return {
+          throttlers: generalThrottlers(
+            config.get('RATE_LIMIT_SCALE', { infer: true }),
+          ),
+          // AU-067. In Redis when there is one, so every process of the API
+          // counts the same attempts; under the installation's own name —
+          // its live channel, already unique per API sharing this Redis.
+          storage: redisUrl
+            ? new RedisThrottlerStorage(
+                redisUrl,
+                `clinica:throttle:${config.get('LIVE_EVENTS_CHANNEL', { infer: true })}`,
+              )
+            : undefined,
+        };
+      },
     }),
 
     SharedInfrastructureModule,

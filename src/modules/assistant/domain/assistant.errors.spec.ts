@@ -40,6 +40,7 @@ import {
   AssistantDraftRetryLimitError,
   ClinicalHistoryChartNotOpenError,
   DictationNotHeardError,
+  AssistantOtherInstanceError,
   DictationUnavailableError,
   TranscriptLineNotFoundError,
   TranscriptSignedError,
@@ -275,6 +276,16 @@ describe('assistant errors', () => {
       expect(DOMAIN_ERROR_CODES).toContain(error.code);
     },
   );
+
+  it('AS-619 answers ASSISTANT_OTHER_INSTANCE as a retryable 503 when another instance holds the lock', () => {
+    const error = new AssistantOtherInstanceError();
+
+    expect(error.code).toBe('ASSISTANT_OTHER_INSTANCE');
+    expect(error).toBeInstanceOf(ExternalServiceError);
+    expect(error.isRetryable).toBe(true);
+    expect(error.userTitle).toMatch(/Vuelva a intentarlo/);
+    expect(DOMAIN_ERROR_CODES).toContain(error.code);
+  });
 
   it.each([
     ['no-recognizer', /no está instalado/],

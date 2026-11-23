@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  DEFAULT_DATABASE_BUDGETS,
+  databaseBudgetsOf,
+} from '../infrastructure/prisma/pg-adapter';
+
 import { validateEnv } from './env.schema';
 
 /** Minimal valid configuration. Every test starts here and changes one thing. */
@@ -753,5 +758,20 @@ describe('validateEnv', () => {
     const env = validateEnv(withoutOptionalServices);
     expect(env.S3_ENDPOINT).toBeUndefined();
     expect(env.SMTP_HOST).toBeUndefined();
+  });
+
+  it('AU-062: the database budgets default to the values of ADR-016', () => {
+    const env = validateEnv(base);
+    expect(databaseBudgetsOf(env)).toEqual(DEFAULT_DATABASE_BUDGETS);
+    expect(env.DB_QUEUE_POOL_MAX).toBe(4);
+    expect(env.DB_SLOW_QUERY_MS).toBe(500);
+  });
+
+  it('AU-062: a budget can be changed but not removed', () => {
+    expect(validateEnv({ ...base, DB_STATEMENT_TIMEOUT_MS: '20000' }).DB_STATEMENT_TIMEOUT_MS).toBe(20_000); // prettier-ignore
+    // 0 is «no budget» to PostgreSQL.
+    expect(() => validateEnv({ ...base, DB_STATEMENT_TIMEOUT_MS: '0' })).toThrow(); // prettier-ignore
+    expect(() => validateEnv({ ...base, DB_LOCK_TIMEOUT_MS: '0' })).toThrow();
+    expect(() => validateEnv({ ...base, DB_POOL_MAX: '0' })).toThrow();
   });
 });

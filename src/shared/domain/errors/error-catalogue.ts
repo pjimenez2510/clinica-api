@@ -127,6 +127,8 @@ export const DOMAIN_ERROR_CODES = [
   // voz, ilegible— (422) y clinica-ai que no puede transcribirlo (503).
   'ASSISTANT_DICTATION_NOT_HEARD',
   'ASSISTANT_DICTATION_UNAVAILABLE',
+  // AS-619: otra instancia de la API tiene el candado del asistente (503).
+  'ASSISTANT_OTHER_INSTANCE',
   // AS-310 a AS-317 (E17, D-265 §1): la huella de voz del profesional. Sin
   // consentimiento (422), sin voz suficiente (422), sin servicio o modelo de
   // voz (503), «Distinguir mi voz» sin huella (409) y la línea cuya etiqueta

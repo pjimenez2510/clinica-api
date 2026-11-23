@@ -16,6 +16,10 @@ import type {
   SpeakerSource,
 } from '../domain/listening';
 import { transcriptPurgeCutoffs } from '../domain/transcript-retention';
+import {
+  RETENTION_PURGE_STATEMENT_MS,
+  withStatementBudget,
+} from '../../../shared/infrastructure/prisma/statement-budget';
 
 /**
  * AS-049, AS-052, AS-056, AS-057. The listening and its transcript in
@@ -211,16 +215,17 @@ export class PrismaListeningStore implements ListeningStore {
    */
   async purge(now: Date): Promise<number> {
     const { retention, maximum } = transcriptPurgeCutoffs(now);
-    const segments = await this.prisma.$executeRaw`
+    // AU-062: a whole-table scan, with its own statement budget.
+    const segments = await withStatementBudget(this.prisma, RETENTION_PURGE_STATEMENT_MS, (tx) => tx.$executeRaw`
       DELETE FROM "transcript_segment" AS s
       WHERE s."created_at" <= ${maximum}
          OR (SELECT MIN(n."signed_at") FROM "clinical_note" AS n
-              WHERE n."encounter_id" = s."encounter_id") <= ${retention}`;
-    const words = await this.prisma.$executeRaw`
+              WHERE n."encounter_id" = s."encounter_id") <= ${retention}`); // prettier-ignore
+    const words = await withStatementBudget(this.prisma, RETENTION_PURGE_STATEMENT_MS, (tx) => tx.$executeRaw`
       DELETE FROM "transcript_word" AS w
       WHERE w."created_at" <= ${maximum}
          OR (SELECT MIN(n."signed_at") FROM "clinical_note" AS n
-              WHERE n."encounter_id" = w."encounter_id") <= ${retention}`;
+              WHERE n."encounter_id" = w."encounter_id") <= ${retention}`); // prettier-ignore
     return segments + words;
   }
 }

@@ -1,3 +1,8 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
+import {
+  TRANSCRIPT_ERASURE_LIMIT_MS,
+  TRANSCRIPT_ERASURE_MAX_WAIT_MS,
+} from './infrastructure/prisma-transcript-erasure.store';
 import {
   Body,
   Controller,
@@ -61,6 +66,8 @@ export class AssistantTranscriptsController {
 
   /** AS-520, AS-521, AS-523. */
   @Post('erase')
+  // AU-065. Its transaction may wait 10 s to start and take 60 s (every site at once).
+  @Timeout(TRANSCRIPT_ERASURE_MAX_WAIT_MS + TRANSCRIPT_ERASURE_LIMIT_MS + 5_000)
   @HttpCode(HttpStatus.OK)
   // Each one writes rows nobody can delete: a loop would only fill the trail.
   @Throttle({ long: { ttl: 60_000, limit: 5 } })

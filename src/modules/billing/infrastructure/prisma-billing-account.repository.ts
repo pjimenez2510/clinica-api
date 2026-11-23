@@ -47,6 +47,7 @@ import {
   PriceNotFoundError,
 } from '../domain/billing.errors';
 import { MAX_VOUCHER_SERVICE_CODE } from '../domain/invoice';
+import { ISSUANCE_TRANSACTION_BUDGET } from '../domain/issuance-budget';
 import {
   PATIENT_IDENTITY_SELECT,
   toPatientIdentity,
@@ -1220,7 +1221,7 @@ export class PrismaBillingAccountRepository implements BillingAccountRepository 
             include: INVOICE_NUMBER_INCLUDE,
           }),
         );
-      });
+      }, ISSUANCE_TRANSACTION_BUDGET);
     } catch (error) {
       throw translateInvoiceRejection(error);
     }

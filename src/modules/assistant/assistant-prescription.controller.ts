@@ -1,3 +1,4 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import {
   Body,
   Controller,
@@ -23,6 +24,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
+  PRESCRIPTION_READING_LIMIT_MS,
   PrescriptionProposalService,
   type PrescriptionOverview,
 } from './application/prescription-proposal.service';
@@ -83,6 +85,9 @@ export class AssistantPrescriptionController {
   @RequirePermission('assistant:use', 'query')
   // AS-077. Two calls a reading: six a minute is asking again, not a loop.
   @Throttle({ long: { ttl: 60_000, limit: 6 } })
+  // AU-065. Longer than the reading may take: cut at the global 15 s, the
+  // doctor got a 408 while the reading went on and was billed (BB-02).
+  @Timeout(PRESCRIPTION_READING_LIMIT_MS + 5_000)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Proponer la receta leyendo la nota' })
   @ApiOkResponse({ type: PrescriptionProposalReadingDto })

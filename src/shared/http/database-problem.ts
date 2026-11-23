@@ -223,6 +223,78 @@ const UNAVAILABLE = new Set([
 ]);
 
 /**
+ * AU-063, ADR-016. The database cut something at its budget: a statement
+ * (`57014` query_canceled, which is what `statement_timeout` raises), a wait
+ * for a lock (`55P03` lock_not_available, `lock_timeout`), a transaction left
+ * idle (`25P03`, when it arrives as such — usually the closed connection
+ * below), or an interactive transaction past its own deadline
+ * (Prisma's `P2028`, which carries no SQLSTATE). None of them is a bug and
+ * none is the user's fault: the work was rolled back whole and repeating it
+ * later is the right move, so 503 with `Retry-After`, never 500. Two cashiers
+ * issuing on the same emission point is the everyday case (BC-12).
+ */
+const BUSY_STATES = new Set(['57014', '55P03', '25P03']);
+
+/**
+ * P2028 is Prisma's whole «Transaction API error» family: its deadline
+ * (`meta.timeout`) and its wait to start (`maxWait`, «…in the given time»),
+ * but also a `tx` used after its commit — a bug, deterministic, which must
+ * stay a 500 that pages someone, not a 503 that invites a retry loop.
+ */
+function isTransactionDeadline(
+  exception: PrismaErrorLike & { code: string },
+): boolean {
+  if (exception.code !== 'P2028') return false;
+  const meta = exception.meta as { timeout?: unknown } | undefined;
+  const message = (exception as { message?: unknown }).message;
+  return (
+    meta?.timeout !== undefined ||
+    (typeof message === 'string' && /in the given time/i.test(message))
+  );
+}
+
+const DATABASE_BUSY: DatabaseProblem = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  slug: 'service-unavailable',
+  title: 'Servicio no disponible',
+  code: 'DATABASE_BUSY',
+};
+
+const DATABASE_UNAVAILABLE: DatabaseProblem = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  slug: 'service-unavailable',
+  title: 'Servicio no disponible',
+  code: 'DATABASE_UNAVAILABLE',
+};
+
+/**
+ * AU-063. Two failures of the connection pool that reach us as plain `Error`s
+ * of `pg` — the driver adapter does not wrap them, so they carry no Prisma
+ * code and no SQLSTATE: the wait for a free connection ran out
+ * (`connectionTimeoutMillis`, AU-062), and a connection the server closed
+ * under a transaction (`idle_in_transaction_session_timeout`). Both are
+ * 503s, not 500s. Matched on node-postgres' own fixed wording, and only on an
+ * error with no `code` of its own; `database-time-budgets.spec.ts` produces
+ * both against a real PostgreSQL, so an upgrade that rewords them fails there.
+ */
+const POOL_FAILURES = new Set([
+  'timeout exceeded when trying to connect',
+  // A NEW connection that took longer than `connectionTimeoutMillis` to open
+  // (pg-pool, with the pool not full): a saturated or slow server.
+  'Connection terminated due to connection timeout',
+  'Client has encountered a connection error and is not queryable',
+  'Connection terminated unexpectedly',
+]);
+
+function isPoolFailure(thrown: unknown): boolean {
+  return (
+    thrown instanceof Error &&
+    (thrown as { code?: unknown }).code === undefined &&
+    POOL_FAILURES.has(thrown.message)
+  );
+}
+
+/**
  * Trigger-raised 42501s, told apart from a real privilege failure.
  *
  * `insufficient_privilege` is also what PostgreSQL raises for a missing GRANT
@@ -340,6 +412,7 @@ function constraintName(
 export function extractDatabaseProblem(
   thrown: unknown,
 ): DatabaseProblem | undefined {
+  if (isPoolFailure(thrown)) return { ...DATABASE_UNAVAILABLE };
   const exception = asPrismaError(thrown);
   if (!exception) return undefined;
 
@@ -354,18 +427,18 @@ export function extractDatabaseProblem(
     };
   }
 
-  if (UNAVAILABLE.has(exception.code)) {
-    return {
-      status: HttpStatus.SERVICE_UNAVAILABLE,
-      slug: 'service-unavailable',
-      title: 'Servicio no disponible',
-      code: 'DATABASE_UNAVAILABLE',
-    };
-  }
+  if (UNAVAILABLE.has(exception.code)) return { ...DATABASE_UNAVAILABLE };
 
   const cause = exception.meta?.driverAdapterError?.cause;
   const rawState = cause?.code ?? cause?.originalCode;
   const sqlState = typeof rawState === 'string' ? rawState : undefined;
+
+  if (
+    isTransactionDeadline(exception) ||
+    (sqlState !== undefined && BUSY_STATES.has(sqlState))
+  ) {
+    return { ...DATABASE_BUSY };
+  }
 
   // A real privilege failure must not be dressed up as a business conflict.
   if (sqlState === '42501') {

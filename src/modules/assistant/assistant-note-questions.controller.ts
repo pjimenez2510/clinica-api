@@ -1,3 +1,4 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import {
   Controller,
   Get,
@@ -22,6 +23,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
+  QUESTIONS_LIMIT_MS,
   NoteQuestionService,
   type QuestionRequester,
   type QuestionsOverview,
@@ -68,6 +70,9 @@ export class AssistantNoteQuestionsController {
   // A review pays a call unless nothing changed (AS-123): twelve a minute is
   // a physician writing, not a loop draining the month's ceiling.
   @Throttle({ long: { ttl: 60_000, limit: 12 } })
+  // AU-065. Longer than the reading may take: cut at the global 15 s, the
+  // doctor got a 408 while the reading went on and was billed (BB-02).
+  @Timeout(QUESTIONS_LIMIT_MS + 5_000)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Revisar qué falta preguntar con lo transcrito y lo escrito' }) // prettier-ignore
   @ApiOkResponse({ type: NoteQuestionsOverviewDto })

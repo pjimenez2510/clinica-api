@@ -1,3 +1,4 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import {
   Body,
   Controller,
@@ -23,6 +24,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
+  READING_LIMIT_MS,
   DiagnosisProposalService,
   type DiagnosisOverview,
   type ProposalRequester,
@@ -85,6 +87,9 @@ export class AssistantDiagnosisController {
   // AS-040. Each reading pays one call per problem: six a minute is a
   // physician asking again, not a loop draining the month's ceiling.
   @Throttle({ long: { ttl: 60_000, limit: 6 } })
+  // AU-065. Longer than the reading may take: cut at the global 15 s, the
+  // doctor got a 408 while the reading went on and was billed (BB-02).
+  @Timeout(READING_LIMIT_MS + 5_000)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Proponer el CIE-10 por problema leyendo la nota' })
   @ApiOkResponse({ type: DiagnosisReadingDto })
