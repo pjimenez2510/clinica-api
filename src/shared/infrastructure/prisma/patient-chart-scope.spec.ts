@@ -251,6 +251,21 @@ const EXEMPT: Record<string, string> = {
     'el escáner la marca; resolver el alcance de la ficha traería cuentas de ' +
     'OTRAS visitas del mismo paciente y daría por cobrada una atención que no ' +
     'lo está. Es el mismo caso que `applyStatusChange` con `encounters`.',
+  'src/modules/billing/infrastructure/prisma-cash-desk.repository.ts#listAccountRows':
+    'BI-314, BI-317. Lista las cuentas y las atenciones de una SEDE, no la ' +
+    'historia de un paciente: `patient_id` sale en la fila para mostrar su ' +
+    'identidad (BI-183, de la ficha superviviente) y para buscar por nombre, ' +
+    'documento o HC, que `patientMatches` resuelve también en la ficha que la ' +
+    'absorbió (PA-055). Ninguna fila se filtra por la ficha de nadie; un ' +
+    '`chartScopeIds` aquí exigiría una ficha que la lista no tiene.',
+  'src/modules/billing/infrastructure/prisma-cash-desk.repository.ts#listIssuedDocuments':
+    'BI-320, BI-321. Lee el `patient_id` de la CUENTA de cada comprobante de ' +
+    'la sede para mostrar quién es (BI-183, ficha superviviente). El filtro por ' +
+    'ficha (`patientId`) sí pasa por `chartScopeIds` y alcanza las absorbidas.',
+  'src/modules/billing/infrastructure/prisma-cash-desk.repository.ts#documentMatches':
+    'BI-321. Toma el `patient_id` de la cuenta del comprobante para buscarlo ' +
+    'por nombre, documento o HC; `patientMatches` mira también la ficha que ' +
+    'lo absorbió (PA-055). No filtra por la ficha de nadie.',
   'src/modules/patients/infrastructure/prisma-patient.repository.ts#countLinkedRecords':
     'PA-049. Cuenta a propósito lo que SE QUEDÓ en la ficha ABSORBIDA, que es ' +
     'la única forma de enseñar desde fuera que «se lee por el enlace» (D-031) ' +

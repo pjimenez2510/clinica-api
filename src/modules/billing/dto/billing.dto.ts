@@ -824,7 +824,7 @@ export type PriceListResponse = z.infer<typeof priceListResponseSchema>;
  * BI-183, D-078. Who the account or the visit is for: names, document and HC.
  * Identity and nothing clinical, read without opening the chart (BI-133).
  */
-const patientIdentitySchema = z.object({
+export const patientIdentitySchema = z.object({
   id: z.uuid(),
   mrn: z.string(),
   familyName: z.string(),

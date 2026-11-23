@@ -335,7 +335,7 @@ export class PrismaClinicalActsRepository implements ClinicalActsRepository {
  * settled, or — settled — still something to charge: an account open again,
  * or an exam issued after the close that nothing charged (D-130.4).
  */
-function awaitingCheckout(siteId: string): Prisma.Sql {
+export function awaitingCheckout(siteId: string): Prisma.Sql {
   return Prisma.sql`
     e.site_id = ${siteId}::uuid
     AND e.status::text IN (${Prisma.join([...ENDED_ENCOUNTER_STATUSES])})
@@ -381,7 +381,7 @@ function proceduresRecordedAfterSettlement(
 }
 
 /** BI-194. How many exams issued after the last settlement nothing charged. */
-function unchargedExamCount(encounterId: Prisma.Sql): Prisma.Sql {
+export function unchargedExamCount(encounterId: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`(SELECT count(*)::int ${examsIssuedAfterSettlement(encounterId)})`;
 }
 
@@ -431,7 +431,7 @@ function examsIssuedAfterSettlement(encounterId: Prisma.Sql): Prisma.Sql {
  * cancelled account with no open one is the decision not to charge, taken.
  * Neither counts as «never» once caja has an open account for the visit.
  */
-const neverCharged = Prisma.sql`(
+export const neverCharged = Prisma.sql`(
   -- An open account means caja began charging it, whatever the act (M2).
   NOT EXISTS (SELECT 1 FROM patient_account a
                WHERE a.encounter_id = e.id AND a.status = 'OPEN')

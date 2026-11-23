@@ -265,6 +265,17 @@ factura sin su fila de renumeración (control positivo: con ella entra).
 SRI-114, SRI-115.
 **Solo interfaz:** SRI-113.
 
+### S13 — «Necesitan atención» en la lista de comprobantes _(P1, 22-11-2026)_
+
+D-360 §1: la lista única de comprobantes de caja (`billing/SPEC.md` B25)
+reemplaza en pantalla al monitor, y su filtro «Necesitan atención» tiene que
+contar lo mismo que el monitor señala. ADR-015.
+**Prueba independiente:** contra PostgreSQL, un comprobante de cada estado
+(sin comprobante, preparado, firmado, recibido hace una hora y hace dos días,
+autorizado, devuelto, no autorizado, del otro ambiente): la lista de `billing`
+con `attention` da exactamente los que el monitor marca `needsAPerson`.
+**Cubre:** SRI-116. **Solo servidor:** SRI-116.
+
 ---
 
 ## Criterios de éxito
@@ -650,6 +661,19 @@ SRI-114, SRI-115.
   > el SRI caído, quinientas filas con la traza de celcer (unos 6 KB cada una)
   > eran unos 3 MB en cada refresco de la pantalla de caja, justo cuando más se
   > mira.
+
+- **SRI-116** — El sistema DEBERÁ dar a `billing`, por el puerto compartido
+  `ELECTRONIC_VOUCHER_ATTENTION`, la regla de SRI-062 —qué factura o nota de
+  crédito emitida y no anulada necesita a una persona: sin comprobante,
+  preparado, devuelto, no autorizado, recibido hace más de 24 h sin respuesta
+  contadas desde la última recepción, o con clave de otro ambiente— como un
+  predicado que la base evalúa, con el reloj de la aplicación y el ambiente
+  configurado; y ese predicado DEBERÁ marcar exactamente los comprobantes que
+  el monitor marca `needsAPerson`.
+  > Un predicado en SQL y no una lista de identificadores: la lista de
+  > comprobantes pagina y cuenta en la base, y no puede pedir al monitor sus
+  > filas (con su tope de 500) para filtrar después. La regla sigue siendo de
+  > `sri`; `billing` la aplica sin conocerla (ADR-015).
 
 ## 5 bis. El monitor al instante (D-187, paso 2)
 
@@ -1060,6 +1084,7 @@ el autor quiera hacerlo:
 | SRI-095, SRI-099 a SRI-101                             | Integración por HTTP con PostgreSQL real: la entrega `SENT` sólo a la dirección del comprador, la fila de envío, el disparador de sólo inserción por SQL directo con control positivo, el tope diario |
 | SRI-102                                                | Unitarias del inspector con un `.p12` que lleva la extensión; integración por HTTP de la carga y del estado               |
 | SRI-103, SRI-104                                       | Integración contra PostgreSQL y el doble del SRI                                                                            |
+| SRI-116 | Integración contra PostgreSQL real: un comprobante por estado y la lista de `billing` con `attention` contra `needsAPerson` del monitor, con el reloj movido 24 h |
 | SRI-108 a SRI-115 | Unitarias de lo renumerable; integración contra PostgreSQL real y el doble del SRI respondiendo 45 (renumerar, autorizar, repetir el 45, dos pedidos a la vez); SRI-111 por SQL directo con control positivo; e2e del recorrido de caja |
 | SRI-085 a SRI-090                                      | Unitarias del XML contra el XSD oficial y de la firma; integración contra PostgreSQL (SRI-086 por SQL directo) y el doble del SRI; e2e del recorrido de caja                                                 |
 

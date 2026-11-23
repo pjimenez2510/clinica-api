@@ -11,6 +11,7 @@ import {
 } from '../domain/billing.repository';
 import {
   CashSessionClosedError,
+  CashSessionNotFoundError,
   InvoiceNotFoundError,
   PaymentAlreadyReversedError,
   PaymentExceedsBalanceError,
@@ -177,6 +178,36 @@ export class CashService {
       userId: requester.userId,
       day: query.day ?? clinicalDateOf(new Date()),
     });
+  }
+
+  /**
+   * BI-323. The caller's own closes over some days. Another cashier's are
+   * D-360 §3, pending the author: there is no way to ask for them here.
+   */
+  closeHistory(
+    query: {
+      siteId: string;
+      from?: ClinicalDate;
+      to?: ClinicalDate;
+      page: number;
+      pageSize: number;
+    },
+    requester: Requester,
+  ): Promise<{ items: CashSessionView[]; total: number }> {
+    return this.cash.listCashSessions({ ...query, userId: requester.userId });
+  }
+
+  /** BI-324. One close of the caller's, with the payments it took. */
+  async closeDetail(
+    query: { siteId: string; sessionId: string },
+    requester: Requester,
+  ): Promise<{ session: CashSessionView; payments: PaymentView[] }> {
+    const found = await this.cash.findCashSession({
+      ...query,
+      userId: requester.userId,
+    });
+    if (!found) throw new CashSessionNotFoundError();
+    return found;
   }
 
   /** BI-104, BI-105, BI-252, BI-253, BI-255. */

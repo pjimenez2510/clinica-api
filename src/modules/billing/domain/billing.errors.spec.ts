@@ -70,6 +70,7 @@ const EXPECTED: readonly [
   [errors.CashSessionChangedError, 'CASH_SESSION_CHANGED', ConflictError],
   [errors.CashSessionEmptyError, 'CASH_SESSION_EMPTY', BusinessRuleViolation],
   [errors.PaymentNotFoundError, 'PAYMENT_NOT_FOUND', NotFoundError],
+  [errors.CashSessionNotFoundError, 'CASH_SESSION_NOT_FOUND', NotFoundError],
   [errors.PaymentAlreadyReversedError, 'PAYMENT_ALREADY_REVERSED', ConflictError], // prettier-ignore
   [errors.PaymentMethodInactiveError, 'PAYMENT_METHOD_INACTIVE', BusinessRuleViolation], // prettier-ignore
   [errors.PaymentMethodMismatchError, 'PAYMENT_METHOD_MISMATCH', BusinessRuleViolation], // prettier-ignore

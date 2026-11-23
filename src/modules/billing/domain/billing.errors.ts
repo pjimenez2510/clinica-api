@@ -1440,6 +1440,20 @@ export class PaymentNotFoundError extends NotFoundError {
   }
 }
 
+/**
+ * BI-324. A close that does not exist, of another site or of another person,
+ * answers the same: telling them apart would enumerate the others' closes,
+ * which D-360 §3 does not let caja see yet.
+ */
+export class CashSessionNotFoundError extends NotFoundError {
+  readonly code = 'CASH_SESSION_NOT_FOUND';
+  override readonly userTitle = 'Ese cierre de caja no existe o no es suyo';
+
+  constructor() {
+    super('No close of this user in this site with that identifier');
+  }
+}
+
 /** BI-102. A reversal is written once. */
 export class PaymentAlreadyReversedError extends ConflictError {
   readonly code = 'PAYMENT_ALREADY_REVERSED';
