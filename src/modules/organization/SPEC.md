@@ -164,6 +164,24 @@ y ver el ícono del grupo marcado; hacer lo mismo sólo con el teclado.
 
 **Solo interfaz:** OR-059, OR-060.
 
+### O10 — La interfaz se anuncia bien _(P1, 23-11-2026)_
+
+Auditoría de arquitectura del 22-11-2026 (M22, M24, M26, B8; anexos FA-11,
+FB-02, FB-03, FB-04, FB-16, FB-17, FB-20): todas las pantallas se titulaban
+«SigmAI», la navegación no se anunciaba, el lector oía textos en inglés, el
+error de un campo no quedaba enlazado, la dirección inexistente mostraba la
+página de Nuxt en inglés y el arranque quedaba en blanco.
+`planes/fix-web-base-accesible.md`.
+
+**Prueba independiente:** como recepción, ir de la agenda a pacientes y ver
+cambiar el título de la pestaña («Agenda · SigmAI», «Pacientes · SigmAI») y
+oír el anuncio; abrir `/no-existe` y ver «Esta pantalla no existe» en español
+con «Volver al inicio»; enviar un formulario vacío y comprobar que el campo
+nombra su error por `aria-describedby`; recargar y ver la pantalla de carga.
+**Cubre:** OR-061 a OR-067.
+
+**Solo interfaz:** OR-061 a OR-067.
+
 ---
 
 ## Requisitos
@@ -549,6 +567,35 @@ y ver el ícono del grupo marcado; hacer lo mismo sólo con el teclado.
   DEBERÁ marcarse con `aria-current="page"`.
   > ESTÁNDAR-UI, accesibilidad: un ícono sin texto sólo es usable si su nombre
   > y su comportamiento se anuncian.
+
+### La interfaz se anuncia bien (O10)
+
+- **OR-061** — Cada pantalla DEBERÁ titular la pestaña del navegador con su
+  nombre seguido de «· SigmAI» («Agenda · SigmAI»), y NO DEBERÁ poner en el
+  título el nombre de un paciente ni otro dato suyo: la atención se titula
+  «Atención», la ficha «Ficha del paciente».
+  > WCAG 2.2, 2.4.2. El historial del navegador de una máquina compartida
+  > guarda los títulos: por eso nunca el paciente.
+- **OR-062** — CUANDO se pase de una pantalla a otra, la aplicación DEBERÁ
+  anunciar a un lector de pantalla el título de la nueva.
+- **OR-063** — Los textos que sólo oye un lector de pantalla en la carcasa —el
+  título y la descripción del menú del teléfono, el botón de cerrar de las
+  hojas laterales y la región de los avisos— DEBERÁN estar en español.
+  > ESTÁNDAR-UI §9 bis; WCAG 3.1.2. La interfaz se declara `es-EC`.
+- **OR-064** — MIENTRAS un campo de formulario muestre un error, su control
+  DEBERÁ nombrar ese mensaje por `aria-describedby`, de modo que al volver a
+  enfocarlo el lector diga el motivo y no sólo «inválido».
+- **OR-065** — CUANDO se abra una dirección que no existe, la aplicación DEBERÁ
+  mostrar en español que esa pantalla no existe, con «Volver al inicio»; SI una
+  pantalla falla de forma inesperada, ENTONCES DEBERÁ mostrar en español que
+  algo falló, con la misma salida. Ninguna de las dos DEBERÁ mostrar datos de
+  un paciente ni el detalle técnico del fallo.
+  > ADR-005: mensajes en español que dicen qué hacer.
+- **OR-066** — MIENTRAS la aplicación arranca y recupera la sesión, DEBERÁ
+  mostrar una pantalla de carga con la marca, no una página en blanco.
+- **OR-067** — Los controles nativos del navegador (barras de desplazamiento,
+  autorrelleno, selectores de fecha) DEBERÁN seguir el modo claro u oscuro que
+  esté en uso.
 
 ## Códigos de error
 
