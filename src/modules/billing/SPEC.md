@@ -750,6 +750,20 @@ datos de una semana. Recorrido `f06-reportes-caja`.
 **Cubre:** BI-339 a BI-352. **Solo servidor:** BI-339 a BI-348. **Solo
 interfaz:** BI-349 a BI-352.
 
+### B29 — Los reportes de caja de un vistazo _(P2, 23-11-2026)_
+
+D-363 (aprobada por el autor el 23-11-2026): cifras, una gráfica principal con
+su detalle y la tabla de B28 a un clic. `planes/feat-reportes-graficas.md`.
+**Prueba independiente:** contra PostgreSQL, por HTTP: con la semana de B28,
+lo recaudado por cajero suma el total, con el filtro de cajero queda una fila,
+el cobro revertido cuenta uno y el cierre con falta cuenta uno; los saldos de
+pacientes y de pagadores suman el total. `admin@` recorre las dos pantallas:
+cifras, gráfica con su detalle con ratón y teclado, «Ver la tabla», el
+periodo en la dirección y «Quién debe más» abriendo Cuentas; `caja@` no ve
+Recaudación. Recorrido `f06-reportes-caja`.
+**Cubre:** BI-349, BI-350, BI-352 a BI-354. **Solo servidor:** BI-353,
+BI-354. **Solo interfaz:** BI-349, BI-350, BI-352.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -3821,21 +3835,53 @@ lo ve._
 ### Las pantallas (sólo interfaz)
 
 - **BI-349** — **Recaudación**, en Reportes para quien tiene
-  `billing:cash-review`, DEBERÁ mostrar el rango —del primero del mes a hoy al
-  entrar—, la sede —«Todas las sedes» para quien la tiene en varias—, el
-  cajero, la tabla de BI-339 con una columna por medio, lo revertido, el total
-  y las diferencias de cierre (la falta en rojo y con signo), los totales al
-  pie y «Descargar CSV» (BI-343); y sin movimiento, decirlo.
+  `billing:cash-review`, DEBERÁ mostrar el periodo con botones —7 días, 30
+  días, Este mes (al entrar), Elegir fechas— guardado en la dirección, la
+  sede —«Todas las sedes» para quien la tiene en varias— y el cajero; cuatro
+  cifras —el total recaudado, el promedio por día con el día más alto, lo
+  revertido con cuántos cobros y las diferencias de cierre (la falta en rojo,
+  con signo, ícono y en cuántos cierres)—; las barras apiladas por día y medio
+  con el detalle del día al pasar el cursor y con el teclado; «Cómo pagaron»
+  y «Por cajero» (BI-353); la tabla de BI-339 —una columna por medio, lo
+  revertido, el total, las diferencias y los totales al pie— detrás de «Ver
+  la tabla»; y «Descargar CSV» (BI-343); y sin movimiento, decirlo.
+  > Enmendada el 23-11-2026 por D-363: la tabla era lo único en pantalla y el
+  > autor no la entendía. Sigue completa, a un clic.
 - **BI-350** — **Saldos pendientes**, en Reportes para quien tiene
-  `billing:read`, DEBERÁ mostrar la sede, el tipo de pagador, la tabla de
-  BI-344 con los cuatro tramos, el total y los totales al pie, y «Descargar
-  CSV» (BI-347); cada fila DEBERÁ abrir Cuentas en su sede con «Todas», «con
-  saldo» y su paciente o su pagador (BI-348); y sin saldos, decirlo.
+  `billing:read`, DEBERÁ mostrar la sede y el tipo de pagador; cuatro cifras
+  —el total por cobrar con cuántos deben, lo de más de 90 días con su parte
+  del total, lo que deben pacientes y lo que deben aseguradoras y convenios
+  (BI-354)—; las barras por antigüedad en una rampa de un solo tono, de claro
+  (reciente) a intenso (viejo), con el detalle de cada tramo al pasar el
+  cursor y con el teclado; «Quién debe más», los de mayor total con su barra,
+  cada uno abriendo Cuentas en su sede con «Todas», «con saldo» y su paciente
+  o su pagador (BI-348); la tabla de BI-344 con los cuatro tramos, el total y
+  los totales al pie detrás de «Ver la tabla»; y «Descargar CSV» (BI-347); y
+  sin saldos, decirlo.
+  > Enmendada el 23-11-2026 por D-363. Las barras por tramo no abren Cuentas:
+  > Cuentas no filtra por antigüedad, y un enlace que abriera todas las
+  > cuentas con saldo diría otra cosa que la barra.
 - **BI-351** — **Cuentas** DEBERÁ mostrar el paciente o el pagador y «con
   saldo» que traiga la dirección como un filtro a la vista que se quita, y
   conservarlos en la dirección como los demás filtros (PA-063).
 - **BI-352** — A 390 px de ancho ninguna de las dos pantallas DEBERÁ desbordar
-  a lo ancho: las tablas se desplazan dentro de su caja.
+  a lo ancho: las tablas se desplazan dentro de su caja y las gráficas se
+  ajustan al ancho; y ninguna gráfica DEBERÁ distinguir series sólo por el
+  color: cada serie lleva su nombre en la leyenda o junto a su barra.
+
+### Las series de las gráficas (D-363)
+
+- **BI-353** — La recaudación de BI-339 DEBERÁ servir también, con los mismos
+  filtros y la misma lectura, lo recaudado **por cajero** —quien recibió cada
+  cobro no revertido—, de mayor a menor con el nombre como desempate; cuántos
+  cobros se revirtieron; y en cuántos cierres faltó dinero.
+  > Con el filtro de cajero, «por cajero» es una sola fila: es el mismo
+  > conjunto, cortado de otra forma, y su suma es el total de BI-339.
+- **BI-354** — Los saldos de BI-344 DEBERÁN servir también, en sus totales, lo
+  que deben pacientes y lo que deben pagadores, cada uno con cuántos deben,
+  con la misma regla de BI-345.
+  > Es el reparto que cada parte gestiona distinto: al paciente se le llama; a
+  > la aseguradora y al convenio se les factura y se les reclama.
 
 ---
 
@@ -4188,6 +4234,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | BI-205, BI-335 a BI-338 | Unitario de la pantalla + recorridos `f06-*` |
 | BI-339 a BI-348 | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: una semana de cobros en dos sedes con un revertido, un cierre con diferencia y un cobro abierto de quien consulta (control positivo: el de otro cajero sí cuenta); cuentas liquidada con saldo, pagada, anulada y abierta sin facturar, con la frontera de 30 y 31 días; el filtro de Cuentas con la misma regla; 403 y 422. Unitario del reparto por tramos con el reloj a las 21:00 de Guayaquil y del CSV con una celda `=…` |
 | BI-349 a BI-352 | Unitario de la pantalla + recorrido `f06-reportes-caja` |
+| BI-353, BI-354 | Unitario de dominio + integración contra PostgreSQL por HTTP: los cortes nuevos suman el total |
 | BI-001, BI-002 | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso |
 | BI-003, BI-004, BI-120 a BI-122 | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo |
 | BI-005, BI-013, BI-022, BI-023 | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente |

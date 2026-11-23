@@ -590,6 +590,21 @@ de 512 caracteres y verlo guardado; con 513, ver el error bajo el campo.
 
 **Solo interfaz:** AG-207.
 
+### E17 — Inasistencia y llegadas tardías de un vistazo _(P2, 23-11-2026)_
+
+D-363 (aprobada por el autor el 23-11-2026): tres cifras, una gráfica y la
+tabla a un clic. `planes/feat-reportes-graficas.md`.
+
+**Prueba independiente:** contra PostgreSQL, por HTTP: con citas de tres
+semanas en dos especialidades —una sin servicio, de un profesional con una
+sola especialidad—, la inasistencia sale por semana y por especialidad con los
+mismos totales que el corte general; con llegadas a 3, 10, 20 y 40 minutos y
+una admitida tarde, la llegada tardía sale con un conteo en cada tramo y una
+admisión. `admin@` recorre las dos pantallas: cifras, gráfica con su detalle
+con ratón y teclado, «Ver la tabla» y el periodo en la dirección.
+**Cubre:** AG-208 a AG-212. **Solo servidor:** AG-208, AG-209. **Solo
+interfaz:** AG-210 a AG-212.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -2936,6 +2951,51 @@ decide un agente, en D-307.
   > día de la llegada: la pregunta es cuántos llegarían tarde con la política
   > de hoy. La mediana se sirve en minutos enteros y es `null` sin llegadas.
 
+- **AG-208** — La tasa de AG-080 DEBERÁ servirse también **por semana** —semanas
+  de lunes a domingo en `America/Guayaquil`, en orden, sólo las que tocan la
+  ventana contada de AG-081, cada una con su lunes— y **por especialidad** —la
+  del servicio de la cita; sin servicio, la del profesional si tiene una sola;
+  si no, «sin especialidad»—, de mayor tasa a menor con el nombre como
+  desempate, con los mismos campos, exclusiones (AG-081, AG-140) y ventana que
+  los otros tres cortes.
+  > **Son dos cortes más del mismo conjunto** y viajan en la misma respuesta por
+  > la razón de AG-080: pedidos aparte se calcularían sobre otro «ahora». La
+  > semana existe para la línea «Semana a semana» de D-363 y la especialidad
+  > para «Dónde más faltan». Una semana que el rango corta por la mitad se
+  > sirve con lo que tiene: su lunes dice desde cuándo y su denominador cuánto.
+  > La especialidad del profesional como respaldo es lo que deja contestar con
+  > las citas reservadas sin servicio, que son las de antes de ADR-013.
+- **AG-209** — La llegada tardía de AG-141 DEBERÁ servir también **cuánto
+  tarde**: de las llegadas con retraso positivo, cuántas cayeron en 1–5, 6–15,
+  16–30 y más de 30 minutos —siempre los cuatro tramos, en ese orden, con
+  cero si no hubo—, y **cuántas se admitieron pasado el umbral** con el
+  permiso de AG-142 (AG-120).
+  > Los tramos son de minutos de reloj y no del umbral: el umbral es de cada
+  > sede y ya lo cuenta `late`; los tramos dicen cómo se reparte el retraso, que
+  > es lo que deja decidir si se mueve. «Se reprogramaron por tarde», que pedía
+  > el boceto, no se puede contar: una reprogramación no guarda por qué se hizo;
+  > se sirve lo que sí queda escrito, la admisión tardía.
+- **AG-210** — La pantalla **Inasistencia**, en Reportes para quien tiene
+  `agenda:read`, DEBERÁ mostrar el periodo con botones —30 días, 90 días, Este
+  año, Elegir fechas— guardado en la dirección; tres cifras —el porcentaje que
+  no se presentó con «N de M citas», el cambio frente al periodo anterior de
+  igual largo en puntos con flecha y palabra («sube», «baja», «igual»), y la
+  especialidad donde más faltan con su porcentaje—; la línea semana a semana
+  (AG-208) con el detalle de cada semana al pasar el cursor y con el teclado;
+  las barras por especialidad; las citas sin desenlace y el «contado hasta» de
+  AG-081 cuando los hay; y las tablas por sede, profesional y canal detrás de
+  «Ver la tabla».
+- **AG-211** — La pantalla **Llegadas tardías**, en Reportes para quien tiene
+  `agenda:read`, DEBERÁ mostrar el mismo periodo con botones guardado en la
+  dirección; tres cifras —el porcentaje que llegó pasado el umbral con «N de M
+  llegadas», el retraso típico (la mediana de AG-141) y las admitidas pasado el
+  umbral (AG-209)—; las barras «¿Cuánto tarde?» con el detalle de cada tramo al
+  pasar el cursor y con el teclado; y las tablas por sede y profesional detrás
+  de «Ver la tabla».
+- **AG-212** — A 390 px de ancho ni Inasistencia ni Llegadas tardías DEBERÁN
+  desbordar a lo ancho, y ninguna de sus gráficas DEBERÁ distinguir series sólo
+  por el color: cada serie lleva su nombre en la leyenda o en la barra.
+
 ## 10. Parametrización
 
 La clínica cambia sus reglas de operación sin que nadie despliegue código. Esto
@@ -3485,7 +3545,7 @@ aún no está validado.
 | Método   | Ruta                                                              | Permiso                           | Alcance        | Requisitos                              |
 | -------- | ----------------------------------------------------------------- | --------------------------------- | -------------- | --------------------------------------- |
 | `GET`    | `/agenda/sites`                                                   | `agenda:read`                     | `query`        | AG-107                                  |
-| `GET`    | `/agenda/metrics/no-show`                                         | `agenda:read`                     | `query`        | AG-080, AG-081                          |
+| `GET`    | `/agenda/metrics/no-show`                                         | `agenda:read`                     | `query`        | AG-080, AG-081, AG-208                  |
 | `GET`    | `/agenda/sites/{siteId}/practitioners`                            | `agenda:read`                     | `param:siteId` | AG-108, AG-111                          |
 | `GET`    | `/agenda/sites/{siteId}/specialties/{specialtyId}/service-types`  | `agenda:read`                     | `param:siteId` | AG-112                                  |
 | `GET`    | `/agenda/sites/{siteId}/entries`                                  | `agenda:read`                     | `param:siteId` | AG-017, AG-018, AG-178                  |
@@ -3494,7 +3554,7 @@ aún no está validado.
 | `POST`   | `/agenda/sites/{siteId}/entries`                                  | `agenda:write`                    | `param:siteId` | AG-020 a AG-035, AG-110                 |
 | `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/status`                 | `agenda:write`                    | `param:siteId` | AG-040 a AG-046, AG-116, AG-117, AG-120 |
 | `POST`   | `/agenda/sites/{siteId}/entries/{entryId}/check-in`               | `agenda:write`                    | `param:siteId` | AG-041, AG-118, AG-119, AG-128 a AG-132 |
-| `GET`    | `/agenda/metrics/late-arrival`                                    | `agenda:read`                     | `query`        | AG-141                                  |
+| `GET`    | `/agenda/metrics/late-arrival`                                    | `agenda:read`                     | `query`        | AG-141, AG-209                          |
 | `GET`    | `/agenda/sites/{siteId}/board`                                    | `agenda:read`                     | `param:siteId` | AG-121, AG-123 a AG-135, AG-138, AG-139 |
 | `GET`    | `/agenda/sites/{siteId}/board/public`                             | `agenda:board:public`             | `param:siteId` | AG-136, AG-137, AG-139                  |
 | `GET`    | `/agenda/board/public/sites`                                      | `agenda:board:public`             | `query`        | AG-136                                  |
@@ -3609,6 +3669,8 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-139, AG-140                                  | Integración contra PostgreSQL real: una consulta del tablero deja **una** fila de bitácora y no una por cita (SC-004), y la tasa no se mueve cuando una cita pasa a `LEFT_WITHOUT_BEING_SEEN`                                                                                                                                                                                                                    |
 | AG-142                                          | Integración: cambiar el umbral de una sede cambia la advertencia siguiente y no toca las llegadas ya registradas (AG-098)                                                                                                                                                                                                                                                                                        |
 | AG-146 a AG-149                                 | Integración contra PostgreSQL real con control positivo: la cita y la atención se mueven en la misma transacción y la fila de historial existe; una prueba reproduce la captura del autor                                                                                                                                                                                                                        |
+| AG-208, AG-209 | Unitario de dominio (semana de lunes en Guayaquil, respaldo de especialidad, tramos con cero) + integración contra PostgreSQL por HTTP: los cortes nuevos suman lo mismo que el general |
+| AG-210 a AG-212 | Unitario de la pantalla + recorrido `f02-reportes-agenda` |
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |
