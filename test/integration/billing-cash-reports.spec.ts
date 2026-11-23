@@ -1,0 +1,425 @@
+import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { PrismaClient } from '@prisma/client';
+import argon2 from 'argon2';
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
+import { seedBilling } from '../../prisma/seed-billing.mts';
+import { seedSpecialties } from '../../prisma/seed-specialties.mts';
+import { AppModule } from '../../src/app.module';
+import { configureApp } from '../../src/bootstrap';
+import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
+import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
+import { Quantity } from '../../src/modules/billing/domain/money';
+import { PrismaBillingAccountRepository } from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
+import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
+import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
+import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
+
+import { useDatabase } from './setup/database';
+import { createPatient, createSite } from './setup/fixtures';
+import { closeApp, listenForTests } from './setup/http-server';
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * LOS DOS REPORTES DE CAJA, CONTRA POSTGRESQL Y POR HTTP (B28, D-360 §5.4).
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Cobros, reversiones y cierres de verdad, por HTTP, en dos sedes; los días
+ * pasados se escriben con el instante del cobro y la base pone su día de caja
+ * (BI-250). Lo pendiente con cuentas abiertas, liquidadas con la factura sin
+ * pagar, pagadas y vacías, para que cada regla tenga su control.
+ */
+
+const PASSWORD = 'el caballo come alfalfa';
+const DAY_MS = 24 * 3_600_000;
+
+interface Collections {
+  methods: { id: string; name: string }[];
+  days: {
+    day: string;
+    byMethod: string[];
+    reversed: string;
+    total: string;
+    closeDifference: string;
+  }[];
+  totals: { byMethod: string[]; reversed: string; total: string; closeDifference: string }; // prettier-ignore
+  cashiers: { id: string; name: string }[];
+}
+interface Receivables {
+  rows: {
+    siteId: string;
+    debtor: { kind: string; id: string; name: string; document: string | null }; // prettier-ignore
+    payerKind: string;
+    byBracket: Record<'D0_30' | 'D31_60' | 'D61_90' | 'OVER_90', string>;
+    total: string;
+    accountCount: number;
+  }[];
+  totals: { total: string };
+}
+
+describe('caja: los reportes de recaudación y de saldos (B28)', () => {
+  const db = useDatabase();
+  let app: NestExpressApplication;
+  let prisma: PrismaClient;
+  let registry: RolePermissionRegistry;
+
+  let siteId: string;
+  let otherSiteId: string;
+  let patientId: string;
+  let payerId: string;
+  let priceListId: string;
+  let serviceId: string;
+  let emissionPoints: Record<string, string>;
+  let cashId: string;
+  let caja: { token: string; userId: string };
+  let otraCaja: { token: string; userId: string };
+  let supervisor: { token: string; userId: string };
+
+  beforeEach(async () => {
+    enableBigIntSerialisation();
+    prisma = db();
+    if (!app) {
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(PrismaService)
+        .useValue(prisma)
+        .overrideProvider(ThrottlerStorage)
+        .useValue({
+          increment: () =>
+            Promise.resolve({
+              totalHits: 1,
+              timeToExpire: 1,
+              isBlocked: false,
+              timeToBlockExpire: 0,
+            }),
+        })
+        .compile();
+      app = moduleRef.createNestApplication<NestExpressApplication>({
+        bodyParser: false,
+      });
+      configureApp(app);
+      await listenForTests(app);
+      registry = app.get(RolePermissionRegistry);
+    }
+
+    await syncAuthorisation(prisma);
+    await seedSpecialties(prisma);
+    await seedBilling(prisma);
+    registry.invalidate();
+
+    caja = await signIn('caja@clinica.ec', 'Rosa', 'CAJA');
+    otraCaja = await signIn('caja2@clinica.ec', 'Ana', 'CAJA');
+    supervisor = await signIn('admin@clinica.ec', 'Pablo', 'CAJA', 'ADMIN');
+
+    siteId = (await createSite(prisma)).id;
+    otherSiteId = (await createSite(prisma, 'Sede Sur')).id;
+    patientId = (await createPatient(prisma)).id;
+    payerId = (await prisma.payer.findUniqueOrThrow({ where: { code: 'PARTICULAR' } })).id; // prettier-ignore
+    priceListId = (await prisma.priceList.findFirstOrThrow({ where: { payerId } })).id; // prettier-ignore
+    serviceId = (await prisma.service.findUniqueOrThrow({ where: { code: 'CONS-MG-PV' } })).id; // prettier-ignore
+    emissionPoints = {
+      [siteId]: (await prisma.emissionPoint.create({ data: { siteId, code: '001' } })).id, // prettier-ignore
+      [otherSiteId]: (await prisma.emissionPoint.create({ data: { siteId: otherSiteId, code: '001' } })).id, // prettier-ignore
+    };
+    cashId = (
+      await prisma.paymentMethod.create({
+        data: { name: 'Efectivo del cajón', sriCode: '01', displayOrder: 1 },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await closeApp(app);
+  });
+
+  async function signIn(
+    email: string,
+    firstName: string,
+    ...roleCodes: string[]
+  ): Promise<{ token: string; userId: string }> {
+    const user = await prisma.user.create({
+      data: {
+        email,
+        firstName,
+        lastName: 'Cedeño',
+        passwordHash: await argon2.hash(PASSWORD, {
+          type: argon2.argon2id,
+          memoryCost: PASSWORD_HASHING.memoryCost,
+          timeCost: PASSWORD_HASHING.timeCost,
+          parallelism: PASSWORD_HASHING.parallelism,
+        }),
+      },
+    });
+    for (const code of roleCodes) {
+      const role = await prisma.role.findUniqueOrThrow({ where: { code } });
+      await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id } }); // prettier-ignore
+    }
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    return {
+      token: (response.body as { accessToken: string }).accessToken,
+      userId: user.id,
+    };
+  }
+
+  const http = (token: string) => ({
+    post: (path: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body),
+    get: (path: string) =>
+      request(app.getHttpServer())
+        .get(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`),
+  });
+
+  /** An account with one consultation charged, BILLABLE and not invoiced. */
+  async function chargedAccount(options: {
+    site?: string;
+    payer?: string;
+    openedAt?: Date;
+    patient?: string;
+  }): Promise<string> {
+    const account = await prisma.patientAccount.create({
+      data: {
+        patientId: options.patient ?? patientId,
+        siteId: options.site ?? siteId,
+        payerId: options.payer ?? payerId,
+        priceListId,
+        ...(options.openedAt ? { openedAt: options.openedAt } : {}),
+      },
+    });
+    await new PrismaBillingAccountRepository(
+      prisma as unknown as PrismaService,
+    ).addCharge({
+      accountId: account.id,
+      serviceId,
+      encounterId: null,
+      serviceDate: clinicalDateOf(new Date()),
+      quantity: Quantity.ONE,
+      createdById: caja.userId,
+      origin: 'MANUAL',
+      encounterProcedureId: null,
+      serviceOrderItemId: null,
+      status: 'BILLABLE',
+    });
+    return account.id;
+  }
+
+  /** Issues the account's invoice; paid in cash at once unless `owed`. */
+  async function invoice(
+    accountId: string,
+    who = caja,
+    site = siteId,
+    owed = false,
+  ): Promise<{ id: string; total: string }> {
+    const issued = await http(who.token)
+      .post(`/billing/sites/${site}/invoices`, {
+        accountId,
+        emissionPointId: emissionPoints[site],
+        paymentMethod: '01',
+        receiver: {
+          identificationType: '05',
+          identification: '1710034065',
+          name: 'Guamán Andrade, María José',
+        },
+        ...(owed ? {} : { payment: { paymentMethodId: cashId } }),
+      })
+      .expect(201);
+    const body = issued.body as { id: string; totals: { total: string } };
+    return { id: body.id, total: body.totals.total };
+  }
+
+  const collectOne = async (who = caja, site = siteId) =>
+    invoice(await chargedAccount({ site }), who, site);
+
+  async function closeShort(who: typeof caja, short: number): Promise<void> {
+    const turn = (await http(who.token).get(`/billing/sites/${siteId}/cash-sessions/open`).expect(200)).body as { expectedCash: string }; // prettier-ignore
+    await http(who.token)
+      .post(`/billing/sites/${siteId}/cash-sessions/close`, {
+        declaredCash: (Number(turn.expectedCash) - short).toFixed(2),
+        previousSessionId: null,
+      })
+      .expect(201);
+  }
+
+  const collections = async (query: string, who = supervisor) =>
+    (await http(who.token).get(`/billing/reports/collections?${query}`).expect(200)).body as Collections; // prettier-ignore
+  const receivables = async (query = '', who = supervisor) =>
+    (await http(who.token).get(`/billing/reports/receivables${query}`).expect(200)).body as Receivables; // prettier-ignore
+
+  it('BI-339 BI-340 BI-341 la recaudación suma por día de caja y medio, lo revertido aparte, las diferencias del día, en todas las sedes o en una, sin el turno abierto de quien consulta', async () => {
+    const today = clinicalDateOf(new Date());
+    const yesterday = addDays(today, -1);
+
+    // Ana: a payment of yesterday at Sede Sur, in no close.
+    const old = await invoice(await chargedAccount({ site: otherSiteId }), otraCaja, otherSiteId, true); // prettier-ignore
+    const yesterdayNoon = new Date(Date.now() - DAY_MS);
+    await prisma.payment.create({ data: { invoiceId: old.id, siteId: otherSiteId, paymentMethodId: cashId, amount: '3.00', receivedAt: yesterdayNoon, receivedById: otraCaja.userId, cashDate: new Date() } }); // prettier-ignore
+    const yesterdayDay = clinicalDateOf(yesterdayNoon);
+
+    // Rosa: two payments today, one reversed, then a close a dollar short.
+    const kept = await collectOne();
+    const undone = await collectOne();
+    const turn = (await http(caja.token).get(`/billing/sites/${siteId}/cash-sessions/open`).expect(200)).body as { payments: { id: string; invoiceId: string }[] }; // prettier-ignore
+    const undonePayment = turn.payments.find((payment) => payment.invoiceId === undone.id)!; // prettier-ignore
+    await http(caja.token).post(`/billing/sites/${siteId}/payments/${undonePayment.id}/reversal`, { reason: 'Cobro duplicado' }).expect(200); // prettier-ignore
+    await closeShort(caja, 1);
+
+    // BI-340. Pablo supervises AND collects, and does not close: his own open
+    // turn is left out. Ana's open turn is not his: it counts (control).
+    await collectOne(supervisor);
+    const anaToday = await collectOne(otraCaja, otherSiteId);
+
+    const all = await collections(`from=${yesterday}&to=${today}`);
+    expect(all.methods.map((method) => method.name)).toEqual(['Efectivo del cajón']); // prettier-ignore
+    expect(all.days.map((row) => row.day)).toEqual(
+      yesterdayDay === today ? [today] : [today, yesterday],
+    );
+    const todayRow = all.days.find((row) => row.day === today)!;
+    expect(todayRow.byMethod).toEqual([(Number(kept.total) + Number(anaToday.total)).toFixed(2)]); // prettier-ignore
+    expect(todayRow.reversed).toBe(undone.total);
+    expect(todayRow.closeDifference).toBe('-1.00');
+    expect(all.totals.total).toBe((Number(kept.total) + Number(anaToday.total) + 3).toFixed(2)); // prettier-ignore
+    // BI-341. Who collected or closed; Pablo's own open turn is not there.
+    expect(all.cashiers.map((cashier) => cashier.id).sort()).toEqual([caja.userId, otraCaja.userId].sort()); // prettier-ignore
+
+    // One site: Sede Sur's payments are out, and so is yesterday's.
+    const central = await collections(`from=${yesterday}&to=${today}&siteId=${siteId}`); // prettier-ignore
+    expect(central.days.map((row) => row.day)).toEqual([today]);
+    expect(central.totals.total).toBe(kept.total);
+
+    // One cashier: Ana's alone; Rosa's close and its difference are out.
+    const ana = await collections(`from=${yesterday}&to=${today}&cashierId=${otraCaja.userId}`); // prettier-ignore
+    expect(ana.totals.total).toBe((Number(anaToday.total) + 3).toFixed(2));
+    expect(ana.totals.closeDifference).toBe('0.00');
+    expect(ana.totals.reversed).toBe('0.00');
+    // The cashier filter does not narrow the cashiers' facet.
+    expect(ana.cashiers).toHaveLength(2);
+  });
+
+  it('BI-339 BI-342 la recaudación es de quien supervisa: caja@ recibe 403 (control: el supervisor, 200); un rango invertido o de más de 366 días es 422 con el campo', async () => {
+    const today = clinicalDateOf(new Date());
+    await http(caja.token).get(`/billing/reports/collections?from=${today}&to=${today}`).expect(403); // prettier-ignore
+    await http(caja.token).get(`/billing/reports/collections.csv?from=${today}&to=${today}`).expect(403); // prettier-ignore
+    await collections(`from=${today}&to=${today}`);
+
+    const inverted = await http(supervisor.token).get(`/billing/reports/collections?from=${today}&to=${addDays(today, -1)}`).expect(422); // prettier-ignore
+    expect(JSON.stringify(inverted.body)).toContain('to');
+    await http(supervisor.token).get(`/billing/reports/collections?from=${addDays(today, -366)}&to=${today}`).expect(422); // prettier-ignore
+    await http(supervisor.token).get(`/billing/reports/collections?from=${addDays(today, -365)}&to=${today}`).expect(200); // prettier-ignore
+    await http(supervisor.token).get(`/billing/reports/collections?from=hoy&to=${today}`).expect(422); // prettier-ignore
+  });
+
+  it('BI-343 el CSV de la recaudación es text/csv con un medio por columna, y un nombre de medio que empieza por = va neutralizado', async () => {
+    const today = clinicalDateOf(new Date());
+    await prisma.paymentMethod.update({ where: { id: cashId }, data: { name: '=HYPERLINK("http://x")' } }); // prettier-ignore
+    const paid = await collectOne(otraCaja);
+
+    const response = await http(supervisor.token).get(`/billing/reports/collections.csv?from=${today}&to=${today}`).expect(200); // prettier-ignore
+    expect(response.headers['content-type']).toMatch(
+      /^text\/csv; charset=utf-8/,
+    );
+    expect(response.headers['content-disposition']).toContain(`recaudacion-${today}-${today}.csv`); // prettier-ignore
+    const lines = response.text.split('\r\n');
+    expect(lines[0]).toBe(`dia,"'=HYPERLINK(""http://x"")",revertido,total,diferencias_cierre`); // prettier-ignore
+    expect(lines[1]).toBe(`${today},${paid.total},0.00,${paid.total},0.00`);
+  });
+
+  it('BI-344 BI-345 BI-346 los saldos reparten por tramos lo que deben paciente y aseguradora; la liquidada con la factura sin pagar cuenta, la pagada y la vacía no', async () => {
+    const now = Date.now();
+    const insurer = await prisma.payer.create({ data: { code: 'ANDES', name: 'Seguros Andes', kind: 'PRIVATE_INSURANCE', ruc: '1790012345001' } }); // prettier-ignore
+
+    // Insurer: invoiced 45 days ago, unpaid, account settled → 31–60.
+    const settled = await chargedAccount({ payer: insurer.id, openedAt: new Date(now - 45 * DAY_MS) }); // prettier-ignore
+    const owedInvoice = await invoice(settled, caja, siteId, true);
+    await http(caja.token).post(`/billing/sites/${siteId}/accounts/${settled}/close`, {}).expect(200); // prettier-ignore
+    expect((await prisma.patientAccount.findUniqueOrThrow({ where: { id: settled } })).status).toBe('SETTLED'); // prettier-ignore
+
+    // Patient: open, nothing invoiced, 31 and 30 days old → the frontier.
+    await chargedAccount({ openedAt: new Date(now - 31 * DAY_MS) }); // prettier-ignore
+    await chargedAccount({ openedAt: new Date(now - 30 * DAY_MS) });
+
+    // Controls: paid in full; open and empty; another site.
+    await collectOne();
+    await prisma.patientAccount.create({ data: { patientId, siteId, payerId, priceListId } }); // prettier-ignore
+    await chargedAccount({ site: otherSiteId });
+
+    const central = await receivables(`?siteId=${siteId}`);
+    expect(central.rows).toHaveLength(2);
+    const andes = central.rows.find((row) => row.debtor.kind === 'PAYER');
+    const patient = central.rows.find((row) => row.debtor.kind === 'PATIENT');
+    // The largest total first (BI-344).
+    expect(Number(central.rows[0]!.total)).toBeGreaterThanOrEqual(Number(central.rows[1]!.total)); // prettier-ignore
+    expect(andes).toMatchObject({ siteId, payerKind: 'PRIVATE_INSURANCE', total: owedInvoice.total, accountCount: 1 }); // prettier-ignore
+    expect(andes!.debtor).toMatchObject({ id: insurer.id, document: '1790012345001' }); // prettier-ignore
+    expect(andes!.byBracket.D31_60).toBe(owedInvoice.total);
+    expect(patient).toMatchObject({ payerKind: 'SELF_PAY', accountCount: 2 });
+    expect(patient!.debtor.id).toBe(patientId);
+    // Same consultation, same price: half in each bracket.
+    expect(patient!.byBracket.D0_30).toBe(patient!.byBracket.D31_60);
+    expect(Number(patient!.byBracket.D0_30)).toBeGreaterThan(0);
+
+    // All sites: Sede Sur's patient row joins.
+    const all = await receivables();
+    expect(all.rows.filter((row) => row.siteId === otherSiteId)).toHaveLength(1); // prettier-ignore
+    // By payer kind.
+    expect((await receivables('?payerKind=PRIVATE_INSURANCE')).rows.map((row) => row.debtor.id)).toEqual([insurer.id]); // prettier-ignore
+
+    // Paying the insurer's invoice takes it out (control of the same row).
+    await http(caja.token).post(`/billing/sites/${siteId}/invoices/${owedInvoice.id}/payments`, { paymentMethodId: cashId, amount: owedInvoice.total }).expect(201); // prettier-ignore
+    expect((await receivables(`?siteId=${siteId}`)).rows.map((row) => row.debtor.kind)).toEqual(['PATIENT']); // prettier-ignore
+  });
+
+  it('BI-344 BI-347 caja@ ve los saldos con billing:read y descarga su CSV; una sede fuera de su alcance no da filas', async () => {
+    await chargedAccount({});
+    const own = await receivables(`?siteId=${siteId}`, caja);
+    expect(own.rows).toHaveLength(1);
+
+    const csv = await http(caja.token).get('/billing/reports/receivables.csv').expect(200); // prettier-ignore
+    expect(csv.headers['content-type']).toMatch(/^text\/csv/);
+    const lines = csv.text.split('\r\n');
+    expect(lines[0]).toBe('sede,quien_debe,documento,tipo_pagador,d0_30,d31_60,d61_90,mas_de_90,total,cuentas'); // prettier-ignore
+    expect(lines[1]).toMatch(/^Sede Central,".+",.*,Particular,\d+\.\d\d,0\.00,0\.00,0\.00,\d+\.\d\d,1$/); // prettier-ignore
+
+    // A user who holds billing:read at Sede Sur only sees nothing of Central.
+    const sur = await signIn('caja3@clinica.ec', 'Luz');
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: 'CAJA' } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: sur.userId, roleId: role.id, siteId: otherSiteId } }); // prettier-ignore
+    registry.invalidate();
+    const again = await request(app.getHttpServer()).post('/api/v1/auth/login').send({ email: 'caja3@clinica.ec', password: PASSWORD }).expect(200); // prettier-ignore
+    const token = (again.body as { accessToken: string }).accessToken;
+    expect((await receivables(`?siteId=${siteId}`, { token, userId: sur.userId })).rows).toEqual([]); // prettier-ignore
+    await chargedAccount({ site: otherSiteId });
+    expect((await receivables('', { token, userId: sur.userId })).rows.map((row) => row.siteId)).toEqual([otherSiteId]); // prettier-ignore
+  });
+
+  it('BI-348 Cuentas filtra por paciente, por pagador y «con saldo» con la regla de los saldos; los conteos también', async () => {
+    const insurer = await prisma.payer.create({ data: { code: 'ANDES', name: 'Seguros Andes', kind: 'PRIVATE_INSURANCE' } }); // prettier-ignore
+    const insured = await chargedAccount({ payer: insurer.id });
+    const open = await chargedAccount({});
+    await collectOne(); // paid in full: settled? no, still open, owes nothing
+    const other = (await createPatient(prisma)).id;
+    const someoneElse = await chargedAccount({ patient: other });
+
+    const list = async (query: string) =>
+      (await http(caja.token).get(`/billing/sites/${siteId}/cash-desk/accounts?${query}`).expect(200)).body as { items: { rowId: string }[]; total: number; counts: Record<string, number> }; // prettier-ignore
+
+    // Control: without the filters, the paid account is listed too.
+    expect((await list('')).total).toBe(4);
+    const owed = await list('owed=true');
+    expect(owed.items.map((row) => row.rowId).sort()).toEqual([insured, open, someoneElse].sort()); // prettier-ignore
+    expect(owed.counts.OPEN).toBe(3);
+
+    expect((await list(`payerId=${insurer.id}`)).items.map((row) => row.rowId)).toEqual([insured]); // prettier-ignore
+    const mine = await list(`patientId=${other}`);
+    expect(mine.items.map((row) => row.rowId)).toEqual([someoneElse]);
+    expect((await list(`patientId=${patientId}&owed=true`)).items.map((row) => row.rowId).sort()).toEqual([insured, open].sort()); // prettier-ignore
+  });
+});

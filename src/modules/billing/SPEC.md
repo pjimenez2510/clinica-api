@@ -3783,7 +3783,7 @@ lo ve._
   (PA-055), cuando el pagador de la cuenta es particular (`SELF_PAY`); el
   pagador en los demás casos—, con el tipo de pagador, lo pendiente repartido
   por la antigüedad de cada cuenta en los tramos **0–30, 31–60, 61–90 y más de
-  90 días**, el total y cuántas cuentas lo forman; de mayor total a menor, con
+  90 días**, el total y cuántas cuentas lo forman; por sede y, en cada una, de mayor total a menor, con
   el nombre como desempate; y los totales de cada tramo.
 - **BI-345** — Lo pendiente de una cuenta DEBERÁ ser la suma de los saldos
   positivos de sus facturas (BI-103) y, si está abierta, lo que facturaría

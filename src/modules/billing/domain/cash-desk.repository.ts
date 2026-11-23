@@ -40,6 +40,12 @@ export interface CashDeskAccountQuery extends PageRequest {
   to?: ClinicalDate;
   /** BI-326. Only accounts whose payer is of this kind; no AWAITING row. */
   payerKind?: PayerKind;
+  /** BI-348. The rows of this chart and of the charts it absorbed (PA-055). */
+  patientId?: string;
+  /** BI-348. Only accounts of this payer; no AWAITING row. */
+  payerId?: string;
+  /** BI-348. Only accounts that owe something (BI-345); no AWAITING row. */
+  owed?: boolean;
   /** BI-319. Older AWAITING visits that are never charged are left out. */
   awaitingWindowStartsAt: Date;
 }

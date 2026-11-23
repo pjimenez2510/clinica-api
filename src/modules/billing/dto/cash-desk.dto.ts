@@ -39,6 +39,12 @@ export const cashDeskAccountQuerySchema = z.object({
   to: clinicalDateField('Indique una fecha válida').optional(),
   /** BI-326. Particular, aseguradora, convenio o red pública; sin «por cobrar». */
   payerKind: z.enum(PAYER_KINDS).optional(),
+  /** BI-348. Las de esa ficha y de las que absorbió (PA-055). */
+  patientId: z.uuid('Indique un paciente válido').optional(),
+  /** BI-348. Las cuentas de ese pagador; sin «por cobrar». */
+  payerId: z.uuid('Indique un pagador válido').optional(),
+  /** BI-348. Sólo las cuentas que deben algo (BI-345); sin «por cobrar». */
+  owed: explicitFlag,
   ...pageShape,
 });
 /** Query of GET /billing/sites/:siteId/cash-desk/accounts. */

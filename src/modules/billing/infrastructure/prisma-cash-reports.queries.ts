@@ -1,0 +1,209 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import {
+  clinicalDayBounds,
+  type ClinicalDate,
+} from '../../../shared/domain/clinic-time';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type { PayerKind } from '../domain/billing.repository';
+import { totalsOf } from '../domain/charge';
+import type { Cashier } from '../domain/cash-review.repository';
+import type { CollectionFacts, PendingAccount } from '../domain/cash-reports';
+import type {
+  CashReportsRepository,
+  CollectionsQuery,
+  ReportSites,
+} from '../domain/cash-reports.repository';
+import { Money } from '../domain/money';
+
+import { invoiceableLinesOf } from './invoiceable-lines';
+import { ACCOUNT_INVOICED_OWED, accountOwes } from './invoice-balance.sql';
+import {
+  PATIENT_IDENTITY_SELECT,
+  toPatientIdentity,
+} from './patient-identity.select';
+
+/**
+ * B28 (D-360 §5.4). The two cash reports' facts, aggregated in PostgreSQL.
+ *
+ * NOT AUDITED PER ROW (BI-133, REQ-111): sums of payments and closes, and the
+ * debtor's identity read without opening the chart (BI-183), as Cuentas does.
+ */
+@Injectable()
+export class PrismaCashReportsQueries implements CashReportsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async collectionFacts(
+    query: CollectionsQuery,
+  ): Promise<CollectionFacts & { cashiers: Cashier[] }> {
+    const sites = siteFilter(Prisma.sql`p.site_id`, query.sites);
+    const days = Prisma.sql`p.cash_date BETWEEN ${query.from}::date AND ${query.to}::date`;
+    // BI-340 (BI-105, BI-333). The requester's own payments in no close.
+    const notOwnOpenTurn = Prisma.sql`NOT (p.received_by_id = ${query.requesterId}::uuid AND p.cash_session_id IS NULL)`;
+    const cashier = query.cashierId
+      ? Prisma.sql`AND p.received_by_id = ${query.cashierId}::uuid`
+      : Prisma.empty;
+    const payments = Prisma.sql`${sites} AND ${days} AND ${notOwnOpenTurn}`;
+
+    const startsAt = clinicalDayBounds(query.from).startsAt;
+    const endsAt = clinicalDayBounds(query.to).endsAtExclusive;
+    const closeSites = siteFilter(Prisma.sql`s.site_id`, query.sites);
+    const closes = Prisma.sql`${closeSites} AND s.closed_at >= ${startsAt} AND s.closed_at < ${endsAt}`;
+
+    const [methods, collected, reversed, differences, cashiers] =
+      await Promise.all([
+        this.prisma.$queryRaw<{ id: string; name: string }[]>`
+          SELECT m.id, m.name
+            FROM payment_method m
+           WHERE EXISTS (SELECT 1 FROM payment p
+                          WHERE p.payment_method_id = m.id AND ${payments} ${cashier})
+           ORDER BY m.display_order, m.name`,
+        this.prisma.$queryRaw<
+          { day: string; method_id: string; amount: string }[]
+        >`
+          SELECT p.cash_date::text AS day, p.payment_method_id AS method_id,
+                 sum(p.amount)::text AS amount
+            FROM payment p
+           WHERE ${payments} ${cashier} AND p.reversed_at IS NULL
+           GROUP BY p.cash_date, p.payment_method_id`,
+        this.prisma.$queryRaw<{ day: string; amount: string }[]>`
+          SELECT p.cash_date::text AS day, sum(p.amount)::text AS amount
+            FROM payment p
+           WHERE ${payments} ${cashier} AND p.reversed_at IS NOT NULL
+           GROUP BY p.cash_date`,
+        // The close's day is its instant's, in Guayaquil (BI-002).
+        this.prisma.$queryRaw<{ day: string; amount: string }[]>`
+          SELECT (s.closed_at AT TIME ZONE 'America/Guayaquil')::date::text AS day,
+                 sum(s.difference)::text AS amount
+            FROM cash_session s
+           WHERE ${closes}
+                 ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
+           GROUP BY 1`,
+        // BI-341. Without the cashier filter, for the «Cajero» select.
+        this.prisma.$queryRaw<
+          { id: string; first_name: string; last_name: string }[]
+        >`
+          SELECT u.id, u.first_name, u.last_name
+            FROM app_user u
+           WHERE EXISTS (SELECT 1 FROM payment p WHERE p.received_by_id = u.id AND ${payments})
+              OR EXISTS (SELECT 1 FROM cash_session s WHERE s.user_id = u.id AND ${closes})`,
+      ]);
+
+    return {
+      methods,
+      collected: collected.map((row) => ({
+        day: row.day as ClinicalDate,
+        methodId: row.method_id,
+        amount: Money.parse(row.amount),
+      })),
+      reversed: reversed.map((row) => ({
+        day: row.day as ClinicalDate,
+        amount: Money.parse(row.amount),
+      })),
+      differences: differences.map((row) => ({
+        day: row.day as ClinicalDate,
+        amount: Money.parse(row.amount),
+      })),
+      cashiers: cashiers
+        .map((row) => ({
+          id: row.id,
+          name: `${row.first_name} ${row.last_name}`,
+        })) // prettier-ignore
+        .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+    };
+  }
+
+  async pendingAccounts(query: {
+    sites: ReportSites;
+    payerKind?: PayerKind;
+  }): Promise<PendingAccount[]> {
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        site_id: string;
+        site_name: string;
+        patient_id: string;
+        status: string;
+        opened_at: Date;
+        payer_id: string;
+        payer_name: string;
+        payer_kind: PayerKind;
+        payer_ruc: string | null;
+        invoiced_owed: string;
+      }[]
+    >`
+      SELECT a.id, a.site_id, st.name AS site_name, a.patient_id, a.status,
+             a.opened_at, py.id AS payer_id, py.name AS payer_name,
+             py.kind AS payer_kind, py.ruc AS payer_ruc,
+             ${ACCOUNT_INVOICED_OWED}::text AS invoiced_owed
+        FROM patient_account a
+        JOIN site st ON st.id = a.site_id
+        JOIN payer py ON py.id = a.payer_id
+       WHERE ${siteFilter(Prisma.sql`a.site_id`, query.sites)}
+         AND ${accountOwes(Prisma.sql`a`)}
+         ${query.payerKind ? Prisma.sql`AND py.kind = ${query.payerKind}` : Prisma.empty}`;
+    if (rows.length === 0) return [];
+
+    const selfPay = rows.filter((row) => row.payer_kind === 'SELF_PAY');
+    const [lines, patients] = await Promise.all([
+      invoiceableLinesOf(
+        this.prisma,
+        rows.filter((row) => row.status === 'OPEN').map((row) => row.id),
+      ),
+      this.prisma.patient.findMany({
+        where: { id: { in: [...new Set(selfPay.map((row) => row.patient_id))] } }, // prettier-ignore
+        select: PATIENT_IDENTITY_SELECT,
+      }),
+    ]);
+    const identities = new Map(
+      patients.map((row) => [row.id, toPatientIdentity(row)]),
+    );
+
+    return rows.map((row): PendingAccount => {
+      const uninvoiced = totalsOf(lines.get(row.id) ?? []).total;
+      const identity =
+        row.payer_kind === 'SELF_PAY' ? identities.get(row.patient_id) : null;
+      return {
+        siteId: row.site_id,
+        siteName: row.site_name,
+        // BI-344. The patient by the surviving chart (PA-055); else the payer.
+        debtor: identity
+          ? {
+              kind: 'PATIENT',
+              id: identity.id,
+              name: patientName(identity),
+              document: identity.document?.value ?? null,
+            }
+          : {
+              kind: 'PAYER',
+              id: row.payer_id,
+              name: row.payer_name,
+              document: row.payer_ruc,
+            },
+        payerKind: row.payer_kind,
+        openedAt: row.opened_at,
+        pending: Money.parse(row.invoiced_owed).plus(uninvoiced),
+      };
+    });
+  }
+}
+
+/** The sites of a report: every site, or the ones in scope (none: nothing). */
+function siteFilter(column: Prisma.Sql, sites: ReportSites): Prisma.Sql {
+  if (sites === 'all') return Prisma.sql`TRUE`;
+  if (sites.length === 0) return Prisma.sql`FALSE`;
+  return Prisma.sql`${column} = ANY(${[...sites]}::uuid[])`;
+}
+
+/** «Apellidos, Nombres», as caja reads it (BI-183). */
+function patientName(identity: {
+  familyName: string;
+  secondFamilyName: string | null;
+  givenName: string;
+  secondGivenName: string | null;
+}): string {
+  const family = [identity.familyName, identity.secondFamilyName].filter(Boolean).join(' '); // prettier-ignore
+  const given = [identity.givenName, identity.secondGivenName].filter(Boolean).join(' '); // prettier-ignore
+  return `${family}, ${given}`;
+}

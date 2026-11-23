@@ -1,0 +1,86 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { Cashier } from '../domain/cash-review.repository';
+import {
+  buildCollections,
+  buildReceivables,
+  collectionsCsv,
+  receivablesCsv,
+  type Collections,
+  type Receivables,
+} from '../domain/cash-reports';
+import {
+  CASH_REPORTS_REPOSITORY,
+  type CashReportsRepository,
+  type ReportSites,
+} from '../domain/cash-reports.repository';
+import type {
+  CollectionsRequest,
+  ReceivablesRequest,
+} from './cash-reports.types';
+import type { Requester } from './service-catalogue.service';
+
+/**
+ * B28 (D-360 §5.4). «Recaudación por día y medio de pago» and «Saldos
+ * pendientes por antigüedad», for the Reportes group. Read-only: nothing here
+ * collects, closes or records an access per row (REQ-111).
+ */
+@Injectable()
+export class CashReportsService {
+  constructor(
+    @Inject(CASH_REPORTS_REPOSITORY)
+    private readonly reports: CashReportsRepository,
+  ) {}
+
+  /** BI-339 to BI-341. */
+  async collections(
+    request: CollectionsRequest,
+    requester: Requester,
+  ): Promise<{ report: Collections; cashiers: Cashier[] }> {
+    const { cashiers, ...facts } = await this.reports.collectionFacts({
+      sites: narrowed(request),
+      from: request.from,
+      to: request.to,
+      cashierId: request.cashierId,
+      requesterId: requester.userId,
+    });
+    return { report: buildCollections(facts), cashiers };
+  }
+
+  /** BI-343. */
+  async collectionsCsv(
+    request: CollectionsRequest,
+    requester: Requester,
+  ): Promise<string> {
+    return collectionsCsv((await this.collections(request, requester)).report);
+  }
+
+  /** BI-344, BI-345, with the application's clock. */
+  async receivables(request: ReceivablesRequest): Promise<Receivables> {
+    const accounts = await this.reports.pendingAccounts({
+      sites: narrowed(request),
+      payerKind: request.payerKind,
+    });
+    return buildReceivables(accounts, new Date());
+  }
+
+  /** BI-347. */
+  async receivablesCsv(request: ReceivablesRequest): Promise<string> {
+    return receivablesCsv(await this.receivables(request));
+  }
+}
+
+/**
+ * The sites a report covers: the one asked for if it is in scope —nothing if
+ * it is not, as if it had no movement (AS-351)—, or all of the scope.
+ */
+function narrowed(request: {
+  scope: ReportSites;
+  siteId?: string;
+}): ReportSites {
+  if (!request.siteId) return request.scope;
+  if (request.scope === 'all' || request.scope.includes(request.siteId)) {
+    return [request.siteId];
+  }
+  return [];
+}

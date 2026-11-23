@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  addDays,
+  atWallClock,
+  clinicalDateOf,
+  WallClockTime,
+} from '../../../shared/domain/clinic-time';
+
+import {
+  accountAgeDays,
+  ageBracketOf,
+  buildCollections,
+  buildReceivables,
+  collectionsCsv,
+  csvText,
+  receivablesCsv,
+  type PendingAccount,
+} from './cash-reports';
+import { Money } from './money';
+
+const today = clinicalDateOf(new Date());
+const yesterday = addDays(today, -1);
+const m = (value: string) => Money.parse(value);
+
+describe('recaudación por día y medio de pago', () => {
+  const methods = [
+    { id: 'cash', name: 'Efectivo' },
+    { id: 'card', name: 'Tarjeta' },
+  ];
+
+  it('BI-339 una fila por día con algo, de la más reciente a la más antigua: medios sin revertidos, revertido aparte, total y diferencias del día', () => {
+    const report = buildCollections({
+      methods,
+      collected: [
+        { day: yesterday, methodId: 'cash', amount: m('20.00') },
+        { day: today, methodId: 'cash', amount: m('35.00') },
+        { day: today, methodId: 'card', amount: m('15.50') },
+      ],
+      reversed: [{ day: today, amount: m('10.00') }],
+      differences: [{ day: today, amount: m('-1.00') }],
+    });
+
+    expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
+    const first = report.days[0]!;
+    expect(first.byMethod.map(String)).toEqual(['35.00', '15.50']);
+    expect(first.reversed.toString()).toBe('10.00');
+    expect(first.total.toString()).toBe('50.50');
+    expect(first.closeDifference.toString()).toBe('-1.00');
+    expect(report.days[1]!.byMethod.map(String)).toEqual(['20.00', '0.00']);
+    expect(report.totals.byMethod.map(String)).toEqual(['55.00', '15.50']);
+    expect(report.totals.total.toString()).toBe('70.50');
+    expect(report.totals.closeDifference.toString()).toBe('-1.00');
+  });
+
+  it('BI-339 un día con sólo un cierre (o sólo un revertido) también es una fila', () => {
+    const report = buildCollections({
+      methods,
+      collected: [],
+      reversed: [{ day: yesterday, amount: m('4.00') }],
+      differences: [{ day: today, amount: m('2.00') }],
+    });
+
+    expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
+    expect(report.days[0]!.total.toString()).toBe('0.00');
+    expect(report.days[1]!.reversed.toString()).toBe('4.00');
+  });
+
+  it('BI-343 el CSV: cabecera fija con un medio por columna, punto decimal, una fila por día y el nombre de un medio neutralizado', () => {
+    const csv = collectionsCsv(
+      buildCollections({
+        methods: [...methods, { id: 'evil', name: '=HYPERLINK("x")' }],
+        collected: [{ day: today, methodId: 'cash', amount: m('35.00') }],
+        reversed: [],
+        differences: [{ day: today, amount: m('-1.00') }],
+      }),
+    );
+
+    const lines = csv.split('\r\n');
+    expect(lines[0]).toBe(
+      `dia,Efectivo,Tarjeta,"'=HYPERLINK(""x"")",revertido,total,diferencias_cierre`,
+    );
+    // A negative amount is a number the system wrote: it is not neutralized.
+    expect(lines[1]).toBe(`${today},35.00,0.00,0.00,0.00,35.00,-1.00`);
+    expect(csv.endsWith('\r\n')).toBe(true);
+  });
+});
+
+describe('csvText', () => {
+  it('BI-343 una celda de texto que empieza por =, +, -, @, tabulador o retorno lleva un apóstrofo delante', () => {
+    for (const lead of ['=', '+', '-', '@', '\t', '\r']) {
+      expect(csvText(`${lead}1+1`).replace(/^"|"$/g, '')).toMatch(/^'/);
+    }
+    // Control: ordinary text passes untouched; a comma or a quote is quoted.
+    expect(csvText('Pérez Ñauta, Ana')).toBe('"Pérez Ñauta, Ana"');
+    expect(csvText('Seguros "Andes"')).toBe('"Seguros ""Andes"""');
+    expect(csvText('Efectivo')).toBe('Efectivo');
+  });
+});
+
+describe('saldos pendientes por antigüedad', () => {
+  const now = atWallClock(today, WallClockTime.of(21, 0));
+  const opened = (days: number, hour = 10) =>
+    atWallClock(addDays(today, -days), WallClockTime.of(hour, 0));
+
+  it('BI-344 BI-345 la antigüedad es en días de Ecuador desde la apertura: a las 21:00 de Guayaquil sigue siendo hoy', () => {
+    // 21:00 in Guayaquil is already tomorrow in UTC.
+    expect(accountAgeDays(atWallClock(today, WallClockTime.of(8, 0)), now)).toBe(0); // prettier-ignore
+    expect(accountAgeDays(opened(1, 21), atWallClock(today, WallClockTime.of(8, 0)))).toBe(1); // prettier-ignore
+    expect(accountAgeDays(opened(45), now)).toBe(45);
+  });
+
+  it('BI-344 los tramos son 0–30, 31–60, 61–90 y más de 90', () => {
+    expect([0, 30, 31, 60, 61, 90, 91, 400].map(ageBracketOf)).toEqual([
+      'D0_30',
+      'D0_30',
+      'D31_60',
+      'D31_60',
+      'D61_90',
+      'D61_90',
+      'OVER_90',
+      'OVER_90',
+    ]);
+  });
+
+  it('BI-344 una fila por sede y por quien debe, con lo pendiente por tramos; de mayor total a menor, con el nombre como desempate', () => {
+    const patient = (id: string, name: string): PendingAccount['debtor'] => ({
+      kind: 'PATIENT',
+      id,
+      name,
+      document: '1710034065',
+    });
+    const insurer: PendingAccount['debtor'] = {
+      kind: 'PAYER',
+      id: 'p-1',
+      name: 'Seguros Andes',
+      document: null,
+    };
+    const at = (siteId: string) => ({ siteId, siteName: siteId });
+    const accounts: PendingAccount[] = [
+      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(31), pending: m('80.00') }, // prettier-ignore
+      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(30), pending: m('20.00') }, // prettier-ignore
+      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(120), pending: m('5.00') }, // prettier-ignore
+      { ...at('sur'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(2), pending: m('7.00') }, // prettier-ignore
+      { ...at('norte'), debtor: patient('a', 'Bravo, Ana'), payerKind: 'SELF_PAY', openedAt: opened(65), pending: m('7.00') }, // prettier-ignore
+      { ...at('norte'), debtor: patient('b', 'Andrade, Luis'), payerKind: 'SELF_PAY', openedAt: opened(0), pending: m('7.00') }, // prettier-ignore
+    ];
+
+    const report = buildReceivables(accounts, now);
+
+    expect(
+      report.rows.map((row) => `${row.siteId}:${row.debtor.name}`),
+    ).toEqual([
+      'norte:Seguros Andes',
+      'norte:Andrade, Luis',
+      'norte:Bravo, Ana',
+      'sur:Seguros Andes',
+    ]);
+    const andes = report.rows[0]!;
+    expect(andes.accountCount).toBe(3);
+    expect(andes.byBracket.D0_30.toString()).toBe('20.00');
+    expect(andes.byBracket.D31_60.toString()).toBe('80.00');
+    expect(andes.byBracket.D61_90.toString()).toBe('0.00');
+    expect(andes.byBracket.OVER_90.toString()).toBe('5.00');
+    expect(andes.total.toString()).toBe('105.00');
+    expect(report.rows[2]!.byBracket.D61_90.toString()).toBe('7.00');
+    expect(report.totals.total.toString()).toBe('126.00');
+    expect(report.totals.byBracket.D0_30.toString()).toBe('34.00');
+  });
+
+  it('BI-345 una cuenta con lo pendiente en cero no cuenta', () => {
+    const report = buildReceivables(
+      [
+        {
+          siteId: 's',
+          siteName: 's',
+          debtor: {
+            kind: 'PATIENT',
+            id: 'a',
+            name: 'Bravo, Ana',
+            document: null,
+          },
+          payerKind: 'SELF_PAY',
+          openedAt: opened(3),
+          pending: Money.ZERO,
+        },
+      ],
+      now,
+    );
+    expect(report.rows).toEqual([]);
+  });
+
+  it('BI-347 el CSV de los saldos: cabecera fija, punto decimal y el nombre neutralizado', () => {
+    const csv = receivablesCsv(
+      buildReceivables(
+        [
+          {
+            siteId: 's',
+            siteName: 'Sede Norte',
+            debtor: { kind: 'PATIENT', id: 'a', name: '@Bravo, Ana', document: '1710034065' }, // prettier-ignore
+            payerKind: 'SELF_PAY',
+            openedAt: opened(40),
+            pending: m('12.50'),
+          },
+        ],
+        now,
+      ),
+    );
+    const lines = csv.split('\r\n');
+    expect(lines[0]).toBe(
+      'sede,quien_debe,documento,tipo_pagador,d0_30,d31_60,d61_90,mas_de_90,total,cuentas',
+    );
+    expect(lines[1]).toBe(
+      `Sede Norte,"'@Bravo, Ana",1710034065,Particular,0.00,12.50,0.00,0.00,12.50,1`,
+    );
+  });
+});
