@@ -21,7 +21,7 @@ export const DEFAULT_TIMEOUT_MS = 15_000;
 export const NO_TIMEOUT = 'none';
 
 /** Metadata key written by `@Timeout()` and read by the interceptor. */
-const TIMEOUT_KEY = 'timeout_ms';
+export const TIMEOUT_KEY = 'timeout_ms';
 
 /**
  * Overrides the timeout of a specific route.

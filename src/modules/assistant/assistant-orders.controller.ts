@@ -1,3 +1,4 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import {
   Body,
   Controller,
@@ -23,6 +24,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
+  ORDER_READING_LIMIT_MS,
   OrderProposalService,
   type OrdersOverview,
 } from './application/order-proposal.service';
@@ -79,6 +81,9 @@ export class AssistantOrdersController {
   @RequirePermission('assistant:use', 'query')
   // AS-112. Six a minute is asking again, not a loop.
   @Throttle({ long: { ttl: 60_000, limit: 6 } })
+  // AU-065. Longer than the reading may take: cut at the global 15 s, the
+  // doctor got a 408 while the reading went on and was billed (BB-02).
+  @Timeout(ORDER_READING_LIMIT_MS + 5_000)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Proponer exámenes leyendo la nota y la conversación' }) // prettier-ignore
   @ApiOkResponse({ type: OrderProposalReadingDto })
