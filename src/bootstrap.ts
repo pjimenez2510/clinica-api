@@ -1,7 +1,7 @@
 import { VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import type { Env } from './shared/config/env.schema';
 import { LIVE_ANNOUNCES_HEADER } from './shared/events/announces-clinical-change';
+import { createOpenApiDocument } from './shared/openapi/openapi-document';
 
 /**
  * Everything the application is, minus listening on a port.
@@ -129,19 +130,7 @@ export function configureApp(app: NestExpressApplication): void {
   // OpenAPI: the contract the frontend generates its types from.
   // Disabled in production so the API surface is not exposed.
   if (!isProduction) {
-    const document = SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder()
-        .setTitle('API Clinica')
-        .setDescription('Clinical management system — Ecuador')
-        .setVersion('0.1.0')
-        .addBearerAuth(
-          { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-          'bearer',
-        )
-        .build(),
-    );
-    document.security = [{ bearer: [] }];
+    const document = createOpenApiDocument(app);
     SwaggerModule.setup('api/docs', app, document, {
       jsonDocumentUrl: 'api/docs/openapi.json',
     });
