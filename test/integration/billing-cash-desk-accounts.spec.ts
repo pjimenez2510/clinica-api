@@ -55,6 +55,7 @@ interface Row {
   rowId: string;
   status: 'AWAITING' | 'OPEN' | 'SETTLED' | 'CANCELLED';
   reachedAt: string;
+  ageDays: number | null;
   patient: { id: string; mrn: string; familyName: string };
   encounter: {
     id: string;
@@ -64,7 +65,7 @@ interface Row {
   account: {
     id: string;
     status: string;
-    payer: { id: string; name: string };
+    payer: { id: string; name: string; kind: string };
     invoiceableTotal: string;
     invoicedBalance: string;
   } | null;
@@ -238,14 +239,15 @@ describe('caja: la lista de cuentas (B25)', () => {
     openedAt: Date;
     encounterId?: string;
     site?: string;
+    payer?: { id: string; priceListId: string };
   }): Promise<string> {
     const row = await prisma.patientAccount.create({
       data: {
         siteId: options.site ?? siteId,
         patientId: options.patientId,
         encounterId: options.encounterId ?? null,
-        payerId,
-        priceListId,
+        payerId: options.payer?.id ?? payerId,
+        priceListId: options.payer?.priceListId ?? priceListId,
         status: options.status,
         openedAt: options.openedAt,
         closedAt: options.status === 'OPEN' ? null : options.openedAt,
@@ -464,6 +466,39 @@ describe('caja: la lista de cuentas (B25)', () => {
 
     expect(rows).toEqual([recentLeft, stillOwed]);
     expect(rows).not.toContain(neverCharged);
+  });
+
+  it('BI-326 el tipo de pagador filtra las cuentas, deja fuera las por cobrar (aún sin pagador) y cuenta con el filtro', async () => {
+    const maria = await patient({ familyName: 'Guamán', givenName: 'María' }, null); // prettier-ignore
+    const insurer = await prisma.payer.create({ data: { code: `ASEG-${randomUUID().slice(0, 8)}`, name: 'Seguros Andinos', kind: 'PRIVATE_INSURANCE', ruc: '1790012345001' } }); // prettier-ignore
+    const insurerList = await prisma.priceList.create({ data: { payerId: insurer.id, name: 'Seguros Andinos' } }); // prettier-ignore
+    const ofInsurer = await account({ patientId: maria.id, status: 'OPEN', openedAt: now, payer: { id: insurer.id, priceListId: insurerList.id } }); // prettier-ignore
+    const selfPay = await account({ patientId: maria.id, status: 'OPEN', openedAt: new Date(now.getTime() - HOUR_MS) }); // prettier-ignore
+    await visit({ patientId: maria.id, endedAt: new Date(now.getTime() - 2 * HOUR_MS) }); // prettier-ignore
+
+    const insured = await page('?payerKind=PRIVATE_INSURANCE');
+    expect(insured.items.map((row) => row.rowId)).toEqual([ofInsurer]);
+    expect(insured.items[0]!.account!.payer).toMatchObject({ id: insurer.id, kind: 'PRIVATE_INSURANCE' }); // prettier-ignore
+    expect(insured.counts).toEqual({ AWAITING: 0, OPEN: 1, SETTLED: 0, CANCELLED: 0 }); // prettier-ignore
+    // Control: the self-pay account enters with its kind, the visit with no payer does not.
+    expect((await page('?payerKind=SELF_PAY')).items.map((row) => row.rowId)).toEqual([selfPay]); // prettier-ignore
+    // And without the filter, all three.
+    expect((await page()).counts).toEqual({ AWAITING: 1, OPEN: 2, SETTLED: 0, CANCELLED: 0 }); // prettier-ignore
+    await list('?payerKind=TIO_RICO').expect(422);
+  });
+
+  it('BI-327 la antigüedad son días de Ecuador desde que llegó a caja, sólo en lo pendiente', async () => {
+    const maria = await patient({ familyName: 'Guamán', givenName: 'María' }, null); // prettier-ignore
+    const fiveDaysAgo = new Date(startOfClinicalDay(addDays(today, -5)).getTime() + 10 * HOUR_MS); // prettier-ignore
+    const open = await account({ patientId: maria.id, status: 'OPEN', openedAt: fiveDaysAgo }); // prettier-ignore
+    const settled = await account({ patientId: maria.id, status: 'SETTLED', openedAt: fiveDaysAgo }); // prettier-ignore
+    const awaiting = await visit({ patientId: maria.id, endedAt: startOfClinicalDay(today) }); // prettier-ignore
+
+    const byId = new Map((await page()).items.map((row) => [row.rowId, row.ageDays]));
+
+    expect(byId.get(open)).toBe(5);
+    expect(byId.get(awaiting)).toBe(0);
+    expect(byId.get(settled)).toBeNull();
   });
 
   it('BI-133 BI-314 listar no deja ninguna fila en la bitácora; abrir una cuenta sí (control)', async () => {
