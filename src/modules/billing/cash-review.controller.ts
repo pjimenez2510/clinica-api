@@ -20,7 +20,7 @@ import {
   toLineResponse,
   toPaymentResponse,
   toSessionResponse,
-} from './cash.controller';
+} from './http/mappers/cash-session.mapper';
 import {
   CashReviewSessionDetailDto,
   CashReviewSessionsDto,
