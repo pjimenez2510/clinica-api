@@ -56,6 +56,11 @@ jobs:
         # una comprobación que arregla lo que debe rechazar no comprueba nada.
         run: pnpm format:check
 
+      - name: Dependencias de producción sin avisos altos
+        # Las excepciones, fechadas y con motivo, viven en pnpm-workspace.yaml
+        # (auditConfig.ignoreGhsas): un aviso nuevo para el pipeline.
+        run: pnpm audit:prod
+
       - name: Typecheck
         run: pnpm typecheck
 
