@@ -23,6 +23,9 @@ const sampleSchema = z.object({
   kind: z.enum(['A', 'B']).nullable(),
   address: addressSchema.nullable(),
   tags: z.array(z.string()).nullable(),
+  amount: z.union([z.string(), z.number()]).nullable(),
+  totals: z.record(z.string(), z.number()).nullable(),
+  bornOn: z.iso.date().nullable(),
 });
 class SampleDto extends createZodDto(sampleSchema) {}
 
@@ -64,8 +67,13 @@ function untypedSchemas(doc: unknown): string[] {
   for (const [path, node] of walk(doc)) {
     const keys = Object.keys(node);
     if (keys.some((key) => key.startsWith('x-nestjs_zod'))) found.push(path);
-    else if (node.type === '' || Array.isArray(node.type)) found.push(path);
     else if (
+      node.type === '' ||
+      node.type === 'null' ||
+      Array.isArray(node.type)
+    ) {
+      found.push(path);
+    } else if (
       node.nullable === true &&
       !['type', '$ref', 'allOf', 'anyOf', 'oneOf', 'enum'].some((key) =>
         keys.includes(key),
