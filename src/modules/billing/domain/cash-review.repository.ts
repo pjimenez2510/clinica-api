@@ -94,8 +94,15 @@ export interface CashReviewRepository {
     note: string | null;
   }): Promise<void>;
 
-  /** BI-333. */
-  daySummary(query: { siteId: string; day: ClinicalDate }): Promise<DaySummary>;
+  /**
+   * BI-333. Without the requester's own payments that no close took yet: if
+   * they collect too, their close stays blind (BI-105).
+   */
+  daySummary(query: {
+    siteId: string;
+    day: ClinicalDate;
+    requesterId: string;
+  }): Promise<DaySummary>;
 }
 
 export const CASH_REVIEW_REPOSITORY = Symbol('CashReviewRepository');

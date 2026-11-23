@@ -351,6 +351,7 @@ describe('caja: quien supervisa los cierres (B26)', () => {
     await expect(insert(otraCaja.userId, 'otra')).rejects.toThrow(/cash_session_review_pkey|duplicate key/); // prettier-ignore
     await expect(prisma.$executeRaw`UPDATE cash_session_review SET note = 'cambiada' WHERE cash_session_id = ${short.id}::uuid`).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
     await expect(prisma.$executeRaw`DELETE FROM cash_session_review WHERE cash_session_id = ${short.id}::uuid`).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
+    await expect(prisma.$executeRawUnsafe('TRUNCATE cash_session_review')).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
     // And the close it signs off does not change either (BI-252).
     await expect(prisma.$executeRaw`UPDATE cash_session SET note = 'otra' WHERE id = ${short.id}::uuid`).rejects.toThrow(/cash_session_is_final/); // prettier-ignore
 
@@ -410,6 +411,37 @@ describe('caja: quien supervisa los cierres (B26)', () => {
     ]);
     // Without a date, today.
     expect(((await api(supervisor.token).get('/cash-review/day-summary').expect(200)).body as Summary).date).toBe(today); // prettier-ignore
+  });
+
+  it('BI-333 BI-105 quien supervisa y también cobra no ve su propio turno abierto en el resumen; el de los demás, sí (control)', async () => {
+    const both = await signIn('jefa@clinica.ec', 'Inés', 'CAJA', 'ADMIN');
+    await collectOne(both);
+    await collectOne(otraCaja);
+
+    const summary = (await api(both.token).get('/cash-review/day-summary').expect(200)).body as Summary; // prettier-ignore
+
+    expect(summary.openTurns.map((turn) => turn.id)).toEqual([otraCaja.userId]); // prettier-ignore
+    expect(summary.byCashier.map((row) => row.id)).toEqual([otraCaja.userId]);
+    expect(summary.byMethod[0]).toMatchObject({ paymentCount: 1 });
+    // Closed, her turn is history and counts (BI-252).
+    await close(null, both);
+    const after = (await api(both.token).get('/cash-review/day-summary').expect(200)).body as Summary; // prettier-ignore
+    expect(after.byCashier.map((row) => row.id).sort()).toEqual([both.userId, otraCaja.userId].sort()); // prettier-ignore
+    expect(after.byMethod[0]).toMatchObject({ paymentCount: 2 });
+  });
+
+  it('BI-334 quien supervisa en una sede no supervisa otra: 403 en la de otra, y en la suya entra (control)', async () => {
+    const elsewhere = await signIn('admin.sur@clinica.ec', 'Lía', 'ADMIN');
+    // Only at the other site.
+    await prisma.userRoleGrant.updateMany({ where: { userId: elsewhere.userId }, data: { siteId: otherSiteId } }); // prettier-ignore
+    const fresh = (await request(app.getHttpServer()).post('/api/v1/auth/login').send({ email: 'admin.sur@clinica.ec', password: PASSWORD }).expect(200)).body as { accessToken: string }; // prettier-ignore
+    await collectOne();
+    const session = await close(null);
+
+    await api(fresh.accessToken).get('/cash-review/day-summary').expect(403);
+    await api(fresh.accessToken).get(`/cash-review/sessions/${session.id}`).expect(403); // prettier-ignore
+    await api(fresh.accessToken).post(`/cash-review/sessions/${session.id}/review`, { note: 'x' }).expect(403); // prettier-ignore
+    await api(fresh.accessToken, otherSiteId).get('/cash-review/day-summary').expect(200); // prettier-ignore
   });
 
   it('BI-334 sin billing:cash-review las rutas de supervisión responden 403, y el historial propio sigue siendo sólo propio', async () => {

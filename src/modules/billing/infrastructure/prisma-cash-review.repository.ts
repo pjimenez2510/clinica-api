@@ -119,8 +119,13 @@ export class PrismaCashReviewRepository implements CashReviewRepository {
   async daySummary(query: {
     siteId: string;
     day: ClinicalDate;
+    requesterId: string;
   }): Promise<DaySummary> {
     const { startsAt, endsAtExclusive } = clinicalDayBounds(query.day);
+    // BI-105, BI-333. Whoever supervises and also collects does not see their
+    // own open turn here: from it and the day's cash they would deduce the
+    // expected cash before counting it. Closed payments are history.
+    const notOwnOpenTurn = Prisma.sql`NOT (p.received_by_id = ${query.requesterId}::uuid AND p.cash_session_id IS NULL)`;
     const [byMethod, byCashier, closeRows, openTurns] = await Promise.all([
       // BI-333. The day of caja is the payment's (BI-250), written by the
       // database; a reversed payment counts nowhere.
@@ -140,6 +145,7 @@ export class PrismaCashReviewRepository implements CashReviewRepository {
          WHERE p.site_id = ${query.siteId}::uuid
            AND p.cash_date = ${query.day}::date
            AND p.reversed_at IS NULL
+           AND ${notOwnOpenTurn}
          GROUP BY m.id, m.name, m.sri_code, m.display_order
          ORDER BY m.display_order, m.name`,
       this.prisma.$queryRaw<
@@ -158,6 +164,7 @@ export class PrismaCashReviewRepository implements CashReviewRepository {
          WHERE p.site_id = ${query.siteId}::uuid
            AND p.cash_date = ${query.day}::date
            AND p.reversed_at IS NULL
+           AND ${notOwnOpenTurn}
          GROUP BY u.id, u.first_name, u.last_name
          ORDER BY u.last_name, u.first_name`,
       this.prisma.cashSession.findMany({
@@ -188,6 +195,7 @@ export class PrismaCashReviewRepository implements CashReviewRepository {
           JOIN app_user u ON u.id = p.received_by_id
          WHERE p.site_id = ${query.siteId}::uuid
            AND p.cash_session_id IS NULL
+           AND p.received_by_id <> ${query.requesterId}::uuid
          GROUP BY u.id, u.first_name, u.last_name
          ORDER BY since`,
     ]);

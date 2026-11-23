@@ -3667,10 +3667,14 @@ lo ve._
   cajero, sin los cobros revertidos; los cierres cuyo instante cae ese día, con
   su cajero, lo cobrado, la diferencia y la revisión, y la suma de sus
   diferencias; y los **turnos abiertos** de la sede —cada cajero con cobros que
-  ningún cierre tomó, de cualquier día—, con desde cuándo y lo cobrado.
-  > Quien supervisa ve lo cobrado del turno abierto: el cierre a ciegas
-  > (BI-105) es del cajero que cuenta, no de quien revisa (D-360 §5; en Square
-  > ver el esperado es un permiso).
+  ningún cierre tomó, de cualquier día—, con desde cuándo y lo cobrado; y NO
+  DEBERÁ incluir en nada de ello los cobros que ningún cierre tomó de quien
+  consulta.
+  > Quien supervisa ve lo cobrado del turno abierto de los demás: el cierre a
+  > ciegas (BI-105) es del cajero que cuenta, no de quien revisa (D-360 §5; en
+  > Square ver el esperado es un permiso). Si quien supervisa también cobra, su
+  > propio turno abierto no sale: sumado al efectivo del día, le daría el
+  > esperado antes de contar (revisión clínica de la rama).
 - **BI-334** — Las rutas de BI-328 a BI-333 DEBERÁN exigir `billing:cash-review`
   en la sede y responder 403 sin él, y las de BI-323 y BI-324 DEBERÁN seguir
   sirviendo sólo los cierres propios a quien lo tenga o no.

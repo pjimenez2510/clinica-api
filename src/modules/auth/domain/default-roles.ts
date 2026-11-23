@@ -380,4 +380,11 @@ export const RISKY_COMBINATIONS: readonly {
     warning:
       'Firmar la atención y facturarla sin un segundo par de ojos facilita el fraude a aseguradoras.',
   },
+  {
+    // D-360 §5.1. Who reviews the closes also collects: nobody may sign off
+    // their own close (BI-330), so the review needs a second person.
+    permissions: ['billing:write', 'billing:cash-review'],
+    warning:
+      'Quien cobra también supervisa la caja. No podrá dar el visto bueno a sus propios cierres: hace falta otra persona con este permiso.',
+  },
 ];

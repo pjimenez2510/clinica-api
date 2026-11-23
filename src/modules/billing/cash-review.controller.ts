@@ -87,7 +87,10 @@ export class CashReviewController {
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Query() query: DaySummaryQueryDto,
   ): Promise<DaySummaryResponse> {
-    const summary = await this.review.daySummary({ siteId, day: query.date });
+    const summary = await this.review.daySummary(
+      { siteId, day: query.date },
+      { userId: this.currentUser.requireUserId() },
+    );
     return {
       date: summary.day,
       byMethod: summary.byMethod.map(toLineResponse),

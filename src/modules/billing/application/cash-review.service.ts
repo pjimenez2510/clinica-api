@@ -90,13 +90,14 @@ export class CashReviewService {
   }
 
   /** BI-333. Today in Ecuador unless a day is asked for. */
-  daySummary(query: {
-    siteId: string;
-    day?: ClinicalDate;
-  }): Promise<DaySummary> {
+  daySummary(
+    query: { siteId: string; day?: ClinicalDate },
+    requester: Requester,
+  ): Promise<DaySummary> {
     return this.review.daySummary({
       siteId: query.siteId,
       day: query.day ?? clinicalDateOf(new Date()),
+      requesterId: requester.userId,
     });
   }
 }
