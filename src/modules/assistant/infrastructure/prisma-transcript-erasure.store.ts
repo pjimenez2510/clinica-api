@@ -12,6 +12,9 @@ import type {
 /** AU-062, AU-065. How long erasing the transcripts of every site may take. */
 export const TRANSCRIPT_ERASURE_LIMIT_MS = 60_000;
 
+/** How long the erasure may wait for a connection before it starts. */
+export const TRANSCRIPT_ERASURE_MAX_WAIT_MS = 10_000;
+
 /** AS-523. The resource of the `access_audit` row each erasure leaves. */
 export const TRANSCRIPT_ERASURE_RESOURCE_TYPE = 'transcript_erasure';
 
@@ -174,7 +177,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
       },
       {
         timeout: TRANSCRIPT_ERASURE_LIMIT_MS,
-        maxWait: 10_000,
+        maxWait: TRANSCRIPT_ERASURE_MAX_WAIT_MS,
         // One snapshot for both deletions: an attention discharged between
         // them would lose its exchanges and keep its phrases (second review).
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,

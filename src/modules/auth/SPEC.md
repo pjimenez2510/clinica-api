@@ -1184,7 +1184,7 @@ enlace que no sirve y con un correo que no sale.
 
 ### Topes de tiempo, consultas lentas y límite de intentos (REQ-198, ADR-016)
 
-- **AU-062** — Toda conexión que la API abra a PostgreSQL DEBERÁ empezar con
+- **AU-062** — Toda conexión del pool de la API a PostgreSQL DEBERÁ empezar con
   `statement_timeout`, `lock_timeout` e `idle_in_transaction_session_timeout`
   fijados (por defecto **10 s**, **3 s** y **30 s**; `DB_STATEMENT_TIMEOUT_MS`,
   `DB_LOCK_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`), de modo que una
@@ -1193,8 +1193,11 @@ enlace que no sirve y con un correo que no sale.
   DEBERÁ esperar una conexión libre más de **5 s**
   (`DB_POOL_CONNECTION_TIMEOUT_MS`); la cola de trabajos (pg-boss) DEBERÁ
   usar un pool propio de como mucho **4** (`DB_QUEUE_POOL_MAX`). Lo que
-  necesite más tiempo en una sentencia DEBERÁ pedirlo dentro de su
-  transacción (`SET LOCAL statement_timeout`), nunca subir el tope de todas.
+  necesite más tiempo en una sentencia —las purgas diarias de retención, el
+  borrado de transcripciones— DEBERÁ pedirlo dentro de su transacción
+  (`SET LOCAL statement_timeout`), nunca subir el tope de todas. El pool de
+  pg-boss queda fuera de los topes: sólo consulta y reserva trabajos, y el
+  trabajo corre en el pool de la API.
   > El interceptor de 15 s corta la respuesta, no la consulta: sin tope en la
   > base, cinco o seis consultas atascadas agotaban el pool y la API dejaba
   > de responder, `/health` incluido (BT-01, BT-02).
@@ -1227,11 +1230,16 @@ enlace que no sirve y con un correo que no sale.
 - **AU-066** — CUANDO una consulta de la API tarde más de **500 ms**
   (`DB_SLOW_QUERY_MS`), el sistema DEBERÁ dejar en el log un aviso
   `slow query` con su duración y el texto de la sentencia con sus literales
-  reemplazados por `?`, y NO DEBERÁ registrar sus parámetros (REQ-116).
+  reemplazados por `?`, y NO DEBERÁ registrar sus parámetros (REQ-116). El
+  log de consultas lentas del servidor PostgreSQL de producción
+  (`log_min_duration_statement`) NO DEBERÁ escribir los parámetros de la
+  sentencia (`log_parameter_max_length=0`, también en los errores).
 - **AU-067** — CUANDO `REDIS_URL` esté configurado, el límite de peticiones
   —el de entrar (10 por minuto y dirección) incluido— DEBERÁ contarse en
   Redis, con un espacio de nombres propio de la instalación, de modo que dos
-  procesos sumen sus intentos; SI Redis no responde, el límite DEBERÁ seguir
+  procesos sumen sus intentos (ventana fija por clave: en el borde de dos
+  ventanas caben hasta el doble, como un bloqueo que dura una ventana);
+  SI Redis no responde, el límite DEBERÁ seguir
   contando en la memoria del proceso y decirlo en el log, nunca dejar de
   responder ni de limitar. `GET /health` NO DEBERÁ ser alcanzable desde
   fuera del servidor (Caddy responde 404); la sonda pública es `GET /ping`,

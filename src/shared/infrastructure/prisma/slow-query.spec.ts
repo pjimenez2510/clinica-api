@@ -25,6 +25,13 @@ describe('slow query (AU-066)', () => {
     expect(out).not.toMatch(/\d{6,}|Brien|Guamán/);
   });
 
+  it('AU-066: N-, B-, X- and U&-strings and a backslash-escaped quote in an E-string leave nothing behind', () => {
+    const out = withoutLiterals(
+      String.raw`SELECT N'Guamán 1710034065', E'Guam\'an 1710034065', X'1F', U&'d\0061t'`,
+    );
+    expect(out).toBe('SELECT ?, ?, ?, ?');
+  });
+
   it('AU-066: identifiers with digits and placeholders are the schema, not data', () => {
     expect(withoutLiterals(`SELECT "t0"."col_2", $12 FROM "cie10" t0`)).toBe(
       `SELECT "t0"."col_2", $12 FROM "cie10" t0`,
@@ -46,7 +53,7 @@ describe('slow query (AU-066)', () => {
     const line = slowQueryOf(event, 500);
     expect(line).toEqual({
       duration_ms: 812,
-      statement: `SELECT * FROM "patient" WHERE "document_number" = $1`,
+      slow_statement: `SELECT * FROM "patient" WHERE "document_number" = $1`,
     });
     expect(JSON.stringify(line)).not.toContain('1710034065');
   });

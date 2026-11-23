@@ -210,6 +210,8 @@ describe('issuing an invoice within its budget (AU-064)', () => {
       adapter: createPgAdapter(inject('databaseUrl'), {
         ...DEFAULT_DATABASE_BUDGETS,
         lockTimeoutMs: 60_000,
+        // Above the issuance's 10 s too: only its own deadline may cut it.
+        statementTimeoutMs: 60_000,
       }),
     });
     opened.push(patient);

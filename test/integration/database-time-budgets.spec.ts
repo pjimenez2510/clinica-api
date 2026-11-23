@@ -1,3 +1,5 @@
+import { createServer, type Server } from 'node:net';
+
 import { HttpStatus, Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
@@ -10,6 +12,7 @@ import {
   DEFAULT_DATABASE_BUDGETS,
   type DatabaseBudgets,
 } from '../../src/shared/infrastructure/prisma/pg-adapter';
+import { withStatementBudget } from '../../src/shared/infrastructure/prisma/statement-budget';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import type { Env } from '../../src/shared/config/env.schema';
 import { validateEnv } from '../../src/shared/config/env.schema';
@@ -247,13 +250,73 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
         expect(JSON.stringify(fields)).not.toContain(cedula);
       }
       expect(lines[0]?.[0]).toMatchObject({
-        statement: 'SELECT ? AS inline FROM pg_sleep(?)',
+        slow_statement: 'SELECT ? AS inline FROM pg_sleep(?)',
       });
-      expect((lines[1]?.[0] as { statement: string }).statement).toMatch(
-        /SELECT \$1::text AS bound FROM pg_sleep\(\?\)/,
-      );
+      expect(
+        (lines[1]?.[0] as { slow_statement: string }).slow_statement,
+      ).toMatch(/SELECT \$1::text AS bound FROM pg_sleep\(\?\)/);
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('AU-062: work that asks for its own statement budget gets it inside its transaction, and the connection goes back with the common one', async () => {
+    const prisma = clientWith({ statementTimeoutMs: 200, poolMax: 1 });
+
+    // Control: under the common budget the same statement is cut.
+    expect(
+      await problemFrom(prisma.$queryRaw`SELECT 1 FROM pg_sleep(0.5)`),
+    ).toMatchObject({ code: 'DATABASE_BUSY' });
+
+    await expect(
+      withStatementBudget(
+        prisma as never,
+        2_000,
+        (tx) => tx.$queryRaw`SELECT 1 FROM pg_sleep(0.5)`,
+      ),
+    ).resolves.toBeDefined();
+
+    // One connection in the pool: the same one is back with 200 ms.
+    const [after] = await prisma.$queryRaw<{ statement: string }[]>`
+      SELECT current_setting('statement_timeout') AS statement`;
+    expect(after?.statement).toBe('200ms');
+  });
+
+  it('AU-063: a new connection that does not open within its budget answers 503 DATABASE_UNAVAILABLE', async () => {
+    // A server that accepts and never speaks: a database too busy to answer.
+    const sockets: import('node:net').Socket[] = [];
+    const silent: Server = createServer((socket) => sockets.push(socket));
+    await new Promise<void>((resolve) =>
+      silent.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = silent.address() as { port: number };
+    const prisma = new PrismaClient({
+      adapter: createPgAdapter(`postgresql://u:p@127.0.0.1:${port}/none`, {
+        ...DEFAULT_DATABASE_BUDGETS,
+        connectionTimeoutMs: 200,
+      }),
+    });
+    opened.push(prisma);
+    try {
+      const started = Date.now();
+      expect(await problemFrom(prisma.$queryRaw`SELECT 1`)).toMatchObject({
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        code: 'DATABASE_UNAVAILABLE',
+      });
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      sockets.forEach((socket) => socket.destroy());
+      await new Promise((resolve) => silent.close(resolve));
+    }
+  });
+
+  it('AU-063: a transaction used after its commit is a bug and stays a 500, not a 503 to retry', async () => {
+    const prisma = clientWith();
+    let leaked: { $queryRaw: typeof prisma.$queryRaw } | undefined;
+    await prisma.$transaction(async (tx) => {
+      leaked = tx;
+      await tx.$queryRaw`SELECT 1`;
+    });
+    expect(await problemFrom(leaked!.$queryRaw`SELECT 1`)).toBeUndefined();
   });
 });

@@ -107,7 +107,7 @@ export class RedisThrottlerStorage
     }
   }
 
-  async onModuleDestroy(): Promise<void> {
+  onModuleDestroy(): void {
     this.memory.onApplicationShutdown();
     // `destroy`, not `quit`: a counter has nothing to flush, and `quit` on a
     // client still trying to reach a Redis that is away waits forever — it

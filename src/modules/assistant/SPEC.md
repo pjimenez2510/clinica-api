@@ -6974,7 +6974,15 @@ pida.
   detuvo—, hacer entonces lo del arranque. SI la conexión del candado se
   pierde, la instancia que lo tenía DEBERÁ dejar de servir el asistente con
   el mismo 503, no correr la purga, el barrido ni el reintento, y volver a
-  pedirlo hasta recuperarlo.
+  pedirlo enseguida y luego cada 10 s hasta recuperarlo; la que lo tiene
+  DEBERÁ comprobar cada 15 s, en su propia conexión, que la base se lo sigue
+  concediendo, y lo DEBERÁ soltar sólo al apagarse del todo (después de
+  cerrar el servidor HTTP).
+  > Queda una ventana: si la conexión del candado se corta sin aviso y otra
+  > instancia lo toma antes de que esta lo note (como mucho 15 s), la que
+  > lo toma marca como interrumpidos los borradores que esta aún redacta.
+  > Con una sola API en el despliegue (D-247 §5) sólo pasa con dos procesos
+  > a la vez sobre la misma base, que es justo lo que esto impide.
   > La segunda copia no se cae: el resto de la API (agenda, caja, historia)
   > sigue sirviendo, y los guiones que arrancan la aplicación contra la misma
   > base no chocan con la del autor. Lo que no puede hacer es lo que rompería

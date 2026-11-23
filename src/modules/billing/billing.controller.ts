@@ -31,6 +31,8 @@ import {
 import { CashService } from './application/cash.service';
 import { ChargeDiscountService } from './application/charge-discount.service';
 import { invoiceBalance } from './domain/cash';
+import { ISSUANCE_ROUTE_TIMEOUT_MS } from './domain/issuance-budget';
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import { EncounterCheckoutService } from './application/encounter-checkout.service';
 import {
   InvoicingService,
@@ -659,6 +661,9 @@ export class BillingController {
    * happen.
    */
   @Post('invoices')
+  // AU-064. Longer than every wait of the issuance: a 408 for an invoice
+  // that then commits would leave the cashier not knowing it was issued.
+  @Timeout(ISSUANCE_ROUTE_TIMEOUT_MS)
   // BI-238, SRI-092. A new invoice is a new row of the SRI monitor.
   @AnnouncesChange('billing', 'sri')
   @RequirePermission('billing:write', 'param:siteId')

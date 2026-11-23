@@ -12,6 +12,8 @@ services:
     #     postgres -c shared_preload_libraries=pg_stat_statements
     #              -c pg_stat_statements.track=top -c track_io_timing=on
     #              -c log_min_duration_statement=500
+    #              -c log_parameter_max_length=0
+    #              -c log_parameter_max_length_on_error=0
     # (deploy/docker-compose.prod.yml). En desarrollo va COMENTADO a propósito:
     # este contenedor lo comparten la tesis y todas las sesiones, y cambiar su
     # `command` hace que el siguiente `docker compose up -d` lo recree y

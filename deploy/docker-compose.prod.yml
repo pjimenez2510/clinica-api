@@ -16,12 +16,16 @@ services:
     <<: *restart
     image: postgres:18-alpine
     # AU-066, ADR-016: las consultas lentas se ven. pg_stat_statements agrega
-    # cada sentencia (sin valores); el log guarda la que pase de 500 ms. La
-    # extensión se crea una vez por base (DESPLIEGUE.md §11).
+    # cada sentencia (sin valores); el log guarda la que pase de 500 ms, SIN
+    # sus parámetros (log_parameter_max_length=0: por defecto PostgreSQL los
+    # escribe enteros, y son cédulas y texto clínico, REQ-116). La extensión
+    # se crea una vez por base (DESPLIEGUE.md §11).
     command: >-
       postgres -c shared_preload_libraries=pg_stat_statements
                -c pg_stat_statements.track=top -c track_io_timing=on
                -c log_min_duration_statement=500
+               -c log_parameter_max_length=0
+               -c log_parameter_max_length_on_error=0
     environment:
       POSTGRES_USER: clinica
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}

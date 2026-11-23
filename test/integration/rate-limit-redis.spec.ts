@@ -35,10 +35,8 @@ describe('the rate limit is shared through Redis (AU-067)', () => {
   });
 
   afterAll(async () => {
-    await Promise.allSettled([
-      ...apps.map((app) => closeApp(app)),
-      ...storages.map((storage) => storage.onModuleDestroy()),
-    ]);
+    storages.forEach((storage) => storage.onModuleDestroy());
+    await Promise.allSettled(apps.map((app) => closeApp(app)));
     await redis?.stop();
     if (previousRedisUrl === undefined) delete process.env.REDIS_URL;
     else process.env.REDIS_URL = previousRedisUrl;

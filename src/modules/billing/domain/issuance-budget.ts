@@ -4,9 +4,22 @@
  * 5 s, and with two cashiers on one emission point the second waits for the
  * first: past the deadline the whole issuance rolls back — no invoice, no
  * charge moved — and the cashier is told to try again (503 DATABASE_BUSY).
- * Within the request's 15 s, so the work never outlives its answer.
  */
 export const ISSUANCE_TRANSACTION_BUDGET = Object.freeze({
   maxWait: 2_000,
   timeout: 10_000,
 });
+
+/**
+ * AU-064. How long the issuing ROUTE waits. Longer than everything the
+ * issuance may wait for, so the cashier never receives a 408 for an invoice
+ * that then commits (clinical review I3): the reads before the transaction
+ * (the account, the payment method, the emission point, the receiver — each
+ * may wait up to 5 s for a connection when the pool is full, AU-062), then
+ * the transaction's own wait and deadline, plus a margin.
+ */
+export const ISSUANCE_ROUTE_TIMEOUT_MS =
+  4 * 5_000 +
+  ISSUANCE_TRANSACTION_BUDGET.maxWait +
+  ISSUANCE_TRANSACTION_BUDGET.timeout +
+  5_000;

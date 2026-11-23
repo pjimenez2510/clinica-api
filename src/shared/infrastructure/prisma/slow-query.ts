@@ -18,7 +18,7 @@ export const MAX_STATEMENT_LENGTH = 1_000;
 export function withoutLiterals(statement: string): string {
   const stripped = statement
     .replace(/\$([A-Za-z_]\w*)?\$[\s\S]*?\$\1\$/g, '?')
-    .replace(/(?<![\w"])[Ee]?'(?:[^']|'')*'/g, '?')
+    .replace(/(?<![\w"])(?:[EeNnBbXx]|[Uu]&)?'(?:[^'\\]|''|\\.)*'/g, '?')
     .replace(/(?<![\w$."])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\w"])/g, '?');
   return stripped.length > MAX_STATEMENT_LENGTH
     ? `${stripped.slice(0, MAX_STATEMENT_LENGTH)}…`
@@ -35,10 +35,10 @@ export interface QueryTiming {
 export function slowQueryOf(
   event: QueryTiming,
   thresholdMs: number,
-): { duration_ms: number; statement: string } | null {
+): { duration_ms: number; slow_statement: string } | null {
   if (event.duration < thresholdMs) return null;
   return {
     duration_ms: Math.round(event.duration),
-    statement: withoutLiterals(event.query),
+    slow_statement: withoutLiterals(event.query),
   };
 }

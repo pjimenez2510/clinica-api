@@ -234,7 +234,24 @@ const UNAVAILABLE = new Set([
  * issuing on the same emission point is the everyday case (BC-12).
  */
 const BUSY_STATES = new Set(['57014', '55P03', '25P03']);
-const BUSY_PRISMA_CODES = new Set(['P2028']);
+
+/**
+ * P2028 is Prisma's whole «Transaction API error» family: its deadline
+ * (`meta.timeout`) and its wait to start (`maxWait`, «…in the given time»),
+ * but also a `tx` used after its commit — a bug, deterministic, which must
+ * stay a 500 that pages someone, not a 503 that invites a retry loop.
+ */
+function isTransactionDeadline(
+  exception: PrismaErrorLike & { code: string },
+): boolean {
+  if (exception.code !== 'P2028') return false;
+  const meta = exception.meta as { timeout?: unknown } | undefined;
+  const message = (exception as { message?: unknown }).message;
+  return (
+    meta?.timeout !== undefined ||
+    (typeof message === 'string' && /in the given time/i.test(message))
+  );
+}
 
 const DATABASE_BUSY: DatabaseProblem = {
   status: HttpStatus.SERVICE_UNAVAILABLE,
@@ -262,6 +279,9 @@ const DATABASE_UNAVAILABLE: DatabaseProblem = {
  */
 const POOL_FAILURES = new Set([
   'timeout exceeded when trying to connect',
+  // A NEW connection that took longer than `connectionTimeoutMillis` to open
+  // (pg-pool, with the pool not full): a saturated or slow server.
+  'Connection terminated due to connection timeout',
   'Client has encountered a connection error and is not queryable',
   'Connection terminated unexpectedly',
 ]);
@@ -414,7 +434,7 @@ export function extractDatabaseProblem(
   const sqlState = typeof rawState === 'string' ? rawState : undefined;
 
   if (
-    BUSY_PRISMA_CODES.has(exception.code) ||
+    isTransactionDeadline(exception) ||
     (sqlState !== undefined && BUSY_STATES.has(sqlState))
   ) {
     return { ...DATABASE_BUSY };

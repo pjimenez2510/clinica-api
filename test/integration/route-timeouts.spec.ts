@@ -15,7 +15,11 @@ import { PREPARATION_READING_LIMIT_MS } from '../../src/modules/assistant/applic
 import { PRESCRIPTION_READING_LIMIT_MS } from '../../src/modules/assistant/application/prescription-proposal.service';
 import { SIGN_WAITS_FOR_TRANSCRIPT_MS } from '../../src/modules/assistant/application/signing-review.service';
 import { DICTATION_ROUTE_BUDGET_MS } from '../../src/modules/assistant/application/vitals-dictation.service';
-import { TRANSCRIPT_ERASURE_LIMIT_MS } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+import { ISSUANCE_TRANSACTION_BUDGET } from '../../src/modules/billing/domain/issuance-budget';
+import {
+  TRANSCRIPT_ERASURE_LIMIT_MS,
+  TRANSCRIPT_ERASURE_MAX_WAIT_MS,
+} from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
 import {
   DEFAULT_TIMEOUT_MS,
   NO_TIMEOUT,
@@ -41,7 +45,16 @@ const LONG_WORK: { route: string; limitMs: number; limitName: string }[] = [
   { route: 'AssistantPreparationController.readPreparation', limitMs: PREPARATION_READING_LIMIT_MS, limitName: 'PREPARATION_READING_LIMIT_MS' }, // prettier-ignore
   { route: 'AssistantVitalsDictationController.dictate', limitMs: DICTATION_ROUTE_BUDGET_MS, limitName: 'DICTATION_ROUTE_BUDGET_MS' }, // prettier-ignore
   { route: 'ClinicalNoteController.sign', limitMs: SIGN_WAITS_FOR_TRANSCRIPT_MS, limitName: 'SIGN_WAITS_FOR_TRANSCRIPT_MS' }, // prettier-ignore
-  { route: 'AssistantTranscriptsController.erase', limitMs: TRANSCRIPT_ERASURE_LIMIT_MS, limitName: 'TRANSCRIPT_ERASURE_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantTranscriptsController.erase', limitMs: TRANSCRIPT_ERASURE_MAX_WAIT_MS + TRANSCRIPT_ERASURE_LIMIT_MS, limitName: 'TRANSCRIPT_ERASURE_LIMIT_MS' }, // prettier-ignore
+  // AU-064: the issuance's transaction, plus the reads before it waiting for a connection.
+  {
+    route: 'BillingController.issueInvoice',
+    limitMs:
+      ISSUANCE_TRANSACTION_BUDGET.maxWait +
+      ISSUANCE_TRANSACTION_BUDGET.timeout +
+      4 * 5_000,
+    limitName: '',
+  },
   // No constant of its own: the whole chart painted in the request (BB-05).
   { route: 'ClinicalRecordCopyController.clinicalRecordCopy', limitMs: DEFAULT_TIMEOUT_MS, limitName: '' }, // prettier-ignore
 ];

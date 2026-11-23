@@ -3,7 +3,8 @@ import { ThrottlerStorage } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { afterEach, describe, expect, inject, it } from 'vitest';
+import { Client } from 'pg';
+import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
@@ -12,6 +13,12 @@ import { PgAssistantInstanceLock } from '../../src/modules/assistant/infrastruct
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import {
+  createEncounter,
+  createPatient,
+  createPractitioner,
+  createSite,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -27,12 +34,15 @@ describe('one instance runs the assistant (AS-619)', () => {
   const toClose: { close(): Promise<void> }[] = [];
 
   afterEach(async () => {
-    for (const each of toClose.splice(0).reverse()) await each.close();
+    // A test may have closed one already: closing twice is not a failure.
+    for (const each of toClose.splice(0).reverse()) {
+      await each.close().catch(() => undefined);
+    }
   });
 
   function lock(): PgAssistantInstanceLock {
-    const created = new PgAssistantInstanceLock(url, 100);
-    toClose.push({ close: () => created.onModuleDestroy() });
+    const created = new PgAssistantInstanceLock(url, 100, 100);
+    toClose.push({ close: () => created.onApplicationShutdown() });
     return created;
   }
 
@@ -64,7 +74,7 @@ describe('one instance runs the assistant (AS-619)', () => {
     expect(second.isHeld()).toBe(false);
 
     const tookOver = new Promise<void>((resolve) => second.onceHeld(resolve));
-    await first.onModuleDestroy();
+    await first.onApplicationShutdown();
     await tookOver;
     expect(second.isHeld()).toBe(true);
     expect(first.isHeld()).toBe(false);
@@ -88,4 +98,79 @@ describe('one instance runs the assistant (AS-619)', () => {
     const ping = await request(second.getHttpServer()).get('/api/v1/ping');
     expect(ping.status).toBe(200);
   });
+
+  /** The backends the server lists as holding the assistant's lock. */
+  async function holders(observer: Client): Promise<number[]> {
+    const { rows } = await observer.query<{ pid: number }>(
+      `SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND granted`,
+    );
+    return rows.map((row) => row.pid);
+  }
+
+  it('AS-619: a holder whose connection is cut notices it and takes the lock again', async () => {
+    const holder = lock();
+    expect(await holder.acquire()).toBe(true);
+    const observer = new Client({ connectionString: url });
+    await observer.connect();
+    toClose.push({ close: () => observer.end() });
+    const [before] = await holders(observer);
+    expect(before).toBeDefined();
+
+    // The server drops the session, as a restart or a network cut would.
+    await observer.query('SELECT pg_terminate_backend($1)', [before]);
+
+    await vi.waitFor(
+      async () => {
+        const now = await holders(observer);
+        expect(now).toHaveLength(1);
+        expect(now[0]).not.toBe(before);
+        expect(holder.isHeld()).toBe(true);
+      },
+      { timeout: 5_000, interval: 50 },
+    );
+  });
+
+  it('AS-619: the second boot leaves the drafts of the first alone, and fails them only once it takes over', async () => {
+    const prisma = db();
+    const first = await boot();
+    const site = await createSite(prisma);
+    const practitioner = await createPractitioner(prisma);
+    const patient = await createPatient(prisma);
+    const encounter = await createEncounter(prisma, {
+      siteId: site.id,
+      practitionerId: practitioner.id,
+      patientId: patient.id,
+    });
+    // The first instance is drafting this one right now.
+    const draft = await prisma.noteDraft.create({
+      data: {
+        encounterId: encounter.id,
+        upToMs: 5_000,
+        status: 'RUNNING',
+        requestedBy: practitioner.userId,
+        requestedAt: new Date(),
+        startedAt: new Date(),
+      },
+    });
+
+    await boot();
+    expect(
+      (await prisma.noteDraft.findUniqueOrThrow({ where: { id: draft.id } }))
+        .status,
+    ).toBe('RUNNING');
+
+    // Control: the first one stops; the second takes the lock (it asks every
+    // 10 s) and only then fails what the first left in flight.
+    await closeApp(first);
+    await vi.waitFor(
+      async () =>
+        expect(
+          await prisma.noteDraft.findUniqueOrThrow({ where: { id: draft.id } }),
+        ).toMatchObject({
+          status: 'FAILED',
+          failureCode: 'ASSISTANT_DRAFT_INTERRUPTED',
+        }),
+      { timeout: 20_000, interval: 250 },
+    );
+  }, 40_000);
 });

@@ -7,6 +7,10 @@ import type {
   AiRunRecord,
   AiRunStore,
 } from '../application/ai-run.store';
+import {
+  RETENTION_PURGE_STATEMENT_MS,
+  withStatementBudget,
+} from '../../../shared/infrastructure/prisma/statement-budget';
 
 /** AS-011, AS-014, AS-015, AS-017 over PostgreSQL. */
 @Injectable()
@@ -59,7 +63,8 @@ export class PrismaAiRunStore implements AiRunStore {
    */
   purgeExchanges(now: Date): Promise<number> {
     const { retention, maximum } = exchangePurgeCutoffs(now);
-    return this.prisma.$executeRaw`
+    // AU-062: a whole-table scan, with its own statement budget.
+    return withStatementBudget(this.prisma, RETENTION_PURGE_STATEMENT_MS, (tx) => tx.$executeRaw`
       DELETE FROM "ai_exchange" AS e
       USING "ai_run" AS r
       WHERE e."ai_run_id" = r."id"
@@ -74,6 +79,6 @@ export class PrismaAiRunStore implements AiRunStore {
              AND EXISTS (SELECT 1 FROM "clinical_note" AS n
                           WHERE n."encounter_id" = r."encounter_id"
                             AND n."signed_at" IS NOT NULL))
-        )`;
+        )`); // prettier-ignore
   }
 }
