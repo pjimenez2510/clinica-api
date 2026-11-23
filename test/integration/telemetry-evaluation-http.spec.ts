@@ -610,4 +610,37 @@ describe('the task-time evaluation over HTTP', () => {
       );
     });
   });
+
+  describe('the design (TM-031, TM-032)', () => {
+    const openWith = async (design: string): Promise<string> =>
+      ((await call('post', '/evaluations', clinicAdmin).send({ design }).expect(201)).body as { id: string }).id; // prettier-ignore
+
+    it('TM-032 ASSISTED_ONLY puts every encounter with the assistant; CROSSOVER still pairs them', async () => {
+      const evaluationId = await openWith('ASSISTED_ONLY');
+      const arms: (string | null)[] = [];
+      for (let i = 0; i < 2; i += 1) {
+        arms.push((await armOf(await encounterOf(doctor, siteId), doctor)).arm);
+      }
+      expect(arms).toEqual(['ASSISTED', 'ASSISTED']);
+      const listed = await call('get', '/evaluations', clinicAdmin).expect(200);
+      expect((listed.body as { evaluations: { id: string; design: string }[] }).evaluations[0]).toMatchObject({ id: evaluationId, design: 'ASSISTED_ONLY' }); // prettier-ignore
+
+      // Positive control: a crossover evaluation draws a pair, one of each.
+      await call('post', `/evaluations/${evaluationId}/close`, clinicAdmin).expect(204); // prettier-ignore
+      await openWith('CROSSOVER');
+      const crossover: (string | null)[] = [];
+      for (let i = 0; i < 2; i += 1) {
+        crossover.push((await armOf(await encounterOf(doctor, siteId), doctor)).arm); // prettier-ignore
+      }
+      expect(new Set(crossover)).toEqual(new Set(['ASSISTED', 'UNASSISTED']));
+    });
+
+    it('TM-031 the base admits only the two designs, and the design never changes', async () => {
+      const evaluationId = await openWith('ASSISTED_ONLY');
+      await expect(prisma.$executeRaw`UPDATE task_timing_evaluation SET design = 'CROSSOVER' WHERE id = ${evaluationId}::uuid`).rejects.toThrow(/does not change/); // prettier-ignore
+      // Positive control: the same row takes other updates.
+      await prisma.$executeRaw`UPDATE task_timing_evaluation SET opened_at = opened_at WHERE id = ${evaluationId}::uuid`; // prettier-ignore
+      await call('post', '/evaluations', clinicAdmin).send({ design: 'PARALLEL' }).expect(422); // prettier-ignore
+    });
+  });
 });
