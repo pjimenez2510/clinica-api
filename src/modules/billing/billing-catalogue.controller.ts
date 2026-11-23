@@ -136,6 +136,7 @@ export class BillingCatalogueController {
     items: ServiceListItemResponse[];
     total: number;
     kindCounts: { kind: ServiceKind; total: number }[];
+    statusCounts: { active: number; inactive: number };
     page: number;
     pageSize: number;
   }> {
@@ -143,7 +144,7 @@ export class BillingCatalogueController {
       query: query.q ?? null,
       kind: query.kind ?? null,
       specialtyId: query.specialtyId ?? null,
-      includeInactive: query.includeInactive,
+      status: query.status,
       forTaxReview: query.forTaxReview,
       page: query.page,
       pageSize: query.pageSize,

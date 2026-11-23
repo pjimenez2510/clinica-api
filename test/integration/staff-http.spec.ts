@@ -987,6 +987,26 @@ describe('el personal por HTTP', () => {
       validFrom: '2026-01-01',
     };
 
+    it('ST-053 D-360 §1 la lista de la clínica trae las cuentas de vigentes y cerradas, y otro estado se rechaza', async () => {
+      const practitioner = await createPractitioner();
+      await post(`/practitioners/${practitioner.id}/schedule-rules`, {
+        siteId,
+        ...RULE,
+      }).expect(201);
+
+      const page = await get(
+        `/schedule-rules?practitionerId=${practitioner.id}&status=closed`,
+      ).expect(200);
+      expect(page.body).toMatchObject({
+        items: [],
+        total: 0,
+        statusCounts: { current: 1, closed: 0 },
+      });
+
+      const refused = await get('/schedule-rules?status=archived').expect(422);
+      expect((refused.body as Problem).code).toBe('VALIDATION_FAILED');
+    });
+
     it('ST-040 crea una regla de horario con vigencia desde la aplicación', async () => {
       const practitioner = await createPractitioner();
 

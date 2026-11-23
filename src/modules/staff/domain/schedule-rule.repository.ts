@@ -55,8 +55,20 @@ export interface ClinicScheduleFilter {
   siteIds?: readonly string[];
   weekday?: number;
   practitionerId?: string;
-  /** Deactivated rules and those that ended before today travel only when asked for. */
-  includeClosed: boolean;
+  /**
+   * D-360 §1. The status pill: in force (the default), closed —deactivated or
+   * ended before today— or both.
+   */
+  status: ClinicScheduleStatus;
+}
+
+/** ST-053. In force, closed, or both. */
+export type ClinicScheduleStatus = 'current' | 'closed' | 'all';
+
+/** ST-053 (D-360 §1). How many in force and closed match the other filters. */
+export interface ClinicScheduleStatusCounts {
+  current: number;
+  closed: number;
 }
 
 // The port described at the top of this file.
@@ -66,7 +78,11 @@ export interface ScheduleRuleRepository {
     filter: ClinicScheduleFilter,
     page: { page: number; pageSize: number },
     today: ClinicalDate,
-  ): Promise<{ items: readonly ClinicScheduleRuleView[]; total: number }>;
+  ): Promise<{
+    items: readonly ClinicScheduleRuleView[];
+    total: number;
+    statusCounts: ClinicScheduleStatusCounts;
+  }>;
 
   listByPractitioner(
     practitionerId: string,

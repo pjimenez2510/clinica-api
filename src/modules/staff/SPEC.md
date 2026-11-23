@@ -302,11 +302,16 @@ _Numeración conservada de `CF-040`..`CF-046` al mudarse desde `configuration`
   las reglas de horario de todos los profesionales, con el nombre del
   profesional y de la sede, ordenadas por día, hora de inicio y apellido, y el
   total; DEBERÁ admitir filtrarlas por sede, por día de la semana y por
-  profesional, y DEBERÁ dejar fuera las cerradas (desactivadas o con fin
-  anterior a hoy, fecha de la clínica) salvo que se pidan.
+  profesional, y por estado (`status`: `current` por defecto —las vigentes—,
+  `closed` —desactivadas o con fin anterior a hoy, fecha de la clínica— o
+  `all`), y DEBERÁ devolver cuántas vigentes y cerradas hay con los demás
+  filtros (`statusCounts`). SI `status` es otro, ENTONCES DEBERÁ rechazarlo con
+  `VALIDATION_FAILED`.
   > ESTANDAR-UI §12.7 (revisión del autor, 07-10-2026): «Horarios por sede, día
   > y profesional». Antes un horario sólo se veía abriendo la ficha de cada
   > profesional. Es la misma lectura de ST-040, sin otro dato ni otro permiso.
+  > `status` y `statusCounts` son las pastillas «Vigentes · Cerrados · Todos»
+  > (D-360 §1, ESTANDAR-UI §9 ter); sustituyen a `includeClosed` en esta ruta.
 
 ---
 
@@ -454,7 +459,7 @@ quiera puede concederlo: los roles son datos.
 | `PUT`    | `/practitioners/:id/duration-exceptions/:serviceTypeId`             | ST-009           |
 | `DELETE` | `/practitioners/:id/duration-exceptions/:serviceTypeId`             | ST-009           |
 | `GET`    | `/practitioners/:id/schedule-rules?includeClosed=`                  | ST-040, ST-041   |
-| `GET`    | `/schedule-rules?siteId=&weekday=&practitionerId=&includeClosed=&page=&pageSize=` | ST-053 |
+| `GET`    | `/schedule-rules?siteId=&weekday=&practitionerId=&status=&page=&pageSize=` | ST-053 |
 | `POST`   | `/practitioners/:id/schedule-rules`                                 | ST-040..046, 048 |
 | `PATCH`  | `/schedule-rules/:id`                                               | ST-040..046, 048 |
 | `DELETE` | `/schedule-rules/:id`                                               | ST-041, 043, 048 |

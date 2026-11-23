@@ -84,11 +84,11 @@ export class StaffScheduleController {
     @Query() query: ListClinicScheduleQueryDto,
   ): Promise<ClinicScheduleResponse> {
     const { page, pageSize, ...filter } = query;
-    const { items, total } = await this.schedule.listClinic(filter, {
-      page,
-      pageSize,
-    });
-    return { items: [...items], total, page, pageSize };
+    const { items, total, statusCounts } = await this.schedule.listClinic(
+      filter,
+      { page, pageSize },
+    );
+    return { items: [...items], total, statusCounts, page, pageSize };
   }
 
   /** ST-040, ST-041. */

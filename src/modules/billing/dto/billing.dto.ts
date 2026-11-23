@@ -85,6 +85,9 @@ export const catalogueQuerySchema = z.object({
 /** Query of GET /billing/payers. */
 export class CatalogueQueryDto extends createZodDto(catalogueQuerySchema) {}
 
+/** BI-282 (D-360 §1). The status a list of services is asked for. */
+export const SERVICE_STATUSES = ['active', 'inactive', 'all'] as const;
+
 /** BI-282 (D-220 §3). The page sizes the list offers, and nothing else. */
 export const SERVICE_PAGE_SIZES = [20, 50, 100] as const;
 
@@ -97,8 +100,15 @@ export const serviceQuerySchema = z.object({
     })
     .optional(),
   specialtyId: z.uuid('Seleccione una especialidad').optional(),
-  /** BI-014. Deactivated services stay readable, on request. */
-  includeInactive: explicitFlag,
+  /**
+   * BI-282 (D-360 §1). The list's status pills: the active ones (the
+   * default), the deactivated ones (BI-014) or all of them.
+   */
+  status: z
+    .enum(SERVICE_STATUSES, {
+      error: 'Estados admitidos: active, inactive, all',
+    })
+    .default('active'),
   /** BI-023. Pending tax reviews first, grouped by SRI code. */
   forTaxReview: explicitFlag,
   page: z.coerce
@@ -725,6 +735,14 @@ export class ServiceListDto extends createZodDto(
     kindCounts: z.array(
       z.object({ kind: z.enum(SERVICE_KINDS), total: z.number().int() }),
     ),
+    /**
+     * BI-282 (D-360 §1). Active and deactivated with the same text, kind and
+     * specialty, whatever the status asked: each pill's count.
+     */
+    statusCounts: z.object({
+      active: z.number().int(),
+      inactive: z.number().int(),
+    }),
     page: z.number().int(),
     pageSize: z.number().int(),
   }),

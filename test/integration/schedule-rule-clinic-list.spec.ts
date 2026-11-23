@@ -77,7 +77,7 @@ describe('ST-053 los horarios de toda la clínica', () => {
     const page = { page: 1, pageSize: 20 };
 
     const monday = await rules.listClinic(
-      { siteIds: [north.id, south.id], weekday: 1, includeClosed: false },
+      { siteIds: [north.id, south.id], weekday: 1, status: 'current' as const },
       page,
       today,
     );
@@ -95,7 +95,11 @@ describe('ST-053 los horarios de toda la clínica', () => {
     expect(monday.total).toBe(3);
 
     const anaInNorth = await rules.listClinic(
-      { siteIds: [north.id], practitionerId: ana.id, includeClosed: false },
+      {
+        siteIds: [north.id],
+        practitionerId: ana.id,
+        status: 'current' as const,
+      },
       page,
       today,
     );
@@ -106,7 +110,7 @@ describe('ST-053 los horarios de toda la clínica', () => {
       {
         siteIds: [north.id, south.id],
         practitionerId: luis.id,
-        includeClosed: false,
+        status: 'current' as const,
       },
       page,
       today,
@@ -120,12 +124,18 @@ describe('ST-053 los horarios de toda la clínica', () => {
     const filter = { siteIds: [north.id, south.id], practitionerId: luis.id };
 
     const open = await rules.listClinic(
-      { ...filter, includeClosed: false },
+      { ...filter, status: 'current' as const },
       { page: 1, pageSize: 20 },
       today,
     );
     const all = await rules.listClinic(
-      { ...filter, includeClosed: true },
+      { ...filter, status: 'all' as const },
+      { page: 1, pageSize: 20 },
+      today,
+    );
+
+    const closed = await rules.listClinic(
+      { ...filter, status: 'closed' },
       { page: 1, pageSize: 20 },
       today,
     );
@@ -133,12 +143,36 @@ describe('ST-053 los horarios de toda la clínica', () => {
     expect(open.items.map((each) => each.weekday)).toEqual([1, 5]);
     expect(all.items.map((each) => each.weekday)).toEqual([1, 3, 4, 5]);
     expect(all.total).toBe(4);
+    // D-360 §1: the «Cerrados» pill, only the two closed ones.
+    expect(closed.items.map((each) => each.weekday)).toEqual([3, 4]);
+    expect(closed.total).toBe(2);
+  });
+
+  it('ST-053 cuenta vigentes y cerradas con los demás filtros, pida el estado que pida', async () => {
+    const { prisma, north, south, luis, today } = await aClinic();
+    const rules = repositoryOf(prisma);
+    const filter = { siteIds: [north.id, south.id], practitionerId: luis.id };
+    for (const status of ['current', 'closed', 'all'] as const) {
+      const page = await rules.listClinic(
+        { ...filter, status },
+        { page: 1, pageSize: 20 },
+        today,
+      );
+      expect(page.statusCounts).toEqual({ current: 2, closed: 2 });
+    }
+    // Control: the weekday filter narrows the counts too.
+    const thursday = await rules.listClinic(
+      { ...filter, weekday: 4, status: 'current' },
+      { page: 1, pageSize: 20 },
+      today,
+    );
+    expect(thursday.statusCounts).toEqual({ current: 0, closed: 1 });
   });
 
   it('ST-053 pagina en la base y devuelve el total de todas las páginas', async () => {
     const { prisma, north, south, today } = await aClinic();
     const rules = repositoryOf(prisma);
-    const filter = { siteIds: [north.id, south.id], includeClosed: true };
+    const filter = { siteIds: [north.id, south.id], status: 'all' as const };
 
     const first = await rules.listClinic(
       filter,

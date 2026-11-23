@@ -167,13 +167,17 @@ export interface ServiceListItem extends ServiceView {
   prices: CurrentPriceView[];
 }
 
+/** BI-282 (D-360 §1). Active, deactivated (BI-014) or both. */
+export type ServiceStatusFilter = 'active' | 'inactive' | 'all';
+
 /** BI-282. The server-side filter: text on name or code, kind, specialty. */
 export interface ServiceListFilter {
   /** Name or code, ignoring case and accents. */
   query: string | null;
   kind: ServiceKind | null;
   specialtyId: string | null;
-  includeInactive: boolean;
+  /** BI-282 (D-360 §1). The status pill. */
+  status: ServiceStatusFilter;
   /**
    * BI-023. The order to review the tax rates in: pending first, grouped by
    * SRI code, then by name.
@@ -198,6 +202,11 @@ export interface ServicePage {
    * the kind filter: what each tab says beside its name.
    */
   kindCounts: { kind: ServiceKind; total: number }[];
+  /**
+   * BI-282 (D-360 §1). Active and deactivated matching the text, the kind and
+   * the specialty: what each status pill says beside its name.
+   */
+  statusCounts: { active: number; inactive: number };
   page: number;
   pageSize: number;
 }
