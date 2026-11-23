@@ -10,7 +10,7 @@ import {
 } from '../../../shared/infrastructure/prisma/electronic-voucher-attention';
 import { chartScopeIds } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
-import type { AccountStatus } from '../domain/billing.repository';
+import type { AccountStatus, PayerKind } from '../domain/billing.repository';
 import {
   CASH_DESK_ROW_STATES,
   type CashDeskAccountPage,
@@ -68,11 +68,13 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
   ): Promise<CashDeskAccountPage> {
     const rows = Prisma.sql`
       SELECT a.id AS row_id, a.status::text AS state, a.id AS account_id,
-             a.encounter_id, a.patient_id, a.opened_at AS reached_at
+             a.encounter_id, a.patient_id, a.opened_at AS reached_at,
+             (SELECT py.kind FROM payer py WHERE py.id = a.payer_id) AS payer_kind
         FROM patient_account a
        WHERE a.site_id = ${query.siteId}::uuid
       UNION ALL
-      SELECT e.id, 'AWAITING', NULL, e.id, e.patient_id, e.ended_at
+      -- BI-326. A visit owed has no payer yet: it is chosen at caja (BI-150).
+      SELECT e.id, 'AWAITING', NULL, e.id, e.patient_id, e.ended_at, NULL
         FROM encounter e
        WHERE ${awaitingCheckout(query.siteId)}
          -- BI-314. With an open account the visit is that account's row.
@@ -82,7 +84,8 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
          AND NOT (e.ended_at < ${query.awaitingWindowStartsAt} AND ${neverCharged})`;
     const filtered = Prisma.sql`
       ${query.search ? patientMatches(Prisma.sql`r.patient_id`, query.search) : Prisma.sql`TRUE`}
-      ${reachedBetween(Prisma.sql`r.reached_at`, query)}`;
+      ${reachedBetween(Prisma.sql`r.reached_at`, query)}
+      ${query.payerKind ? Prisma.sql`AND r.payer_kind = ${query.payerKind}` : Prisma.empty}`;
 
     // ONE statement for the counts and the page: one pass over the site's
     // history (BI-319 has no window) and one snapshot, so the counts are the
@@ -119,7 +122,7 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
                ) AS clinically_attended,
                CASE WHEN e.id IS NULL THEN 0 ELSE ${unchargedExamCount(Prisma.sql`e.id`)} END AS uncharged_exams,
                a.status AS account_status, a.opened_at, a.closed_at,
-               py.id AS payer_id, py.name AS payer_name,
+               py.id AS payer_id, py.name AS payer_name, py.kind AS payer_kind,
                CASE WHEN a.id IS NULL THEN NULL ELSE
                  (SELECT COALESCE(SUM(${INVOICE_BALANCE}), 0)::text
                     FROM invoice i
@@ -164,7 +167,11 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
           ? {
               id: row.account_id,
               status: row.account_status as AccountStatus,
-              payer: { id: row.payer_id!, name: row.payer_name! },
+              payer: {
+                id: row.payer_id!,
+                name: row.payer_name!,
+                kind: row.payer_kind as PayerKind,
+              },
               openedAt: row.opened_at!,
               closedAt: row.closed_at,
               invoiceableLines: lines.get(row.account_id) ?? [],
@@ -420,6 +427,7 @@ interface AccountPageRow {
   closed_at: Date | null;
   payer_id: string | null;
   payer_name: string | null;
+  payer_kind: string | null;
   invoiced_balance: string | null;
 }
 

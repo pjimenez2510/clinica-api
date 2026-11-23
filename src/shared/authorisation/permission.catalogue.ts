@@ -521,6 +521,16 @@ export const PERMISSION_CATALOGUE = [
       'Reenviar por correo el RIDE y el XML de un comprobante autorizado',
   },
   {
+    // D-360 §3 y §5.1 (23-11-2026). Supervising the cash desk: reading every
+    // cashier's closes of the site, the day's summary, and signing a close off
+    // (BI-328 to BI-334). Not `billing:write`: who reviews a close does not
+    // collect, and a cashier must not review her own (BI-330).
+    code: 'billing:cash-review',
+    resource: 'billing',
+    description:
+      'Ver los cierres de caja de todos los cajeros de la sede y el resumen del día, y dar el visto bueno a un cierre',
+  },
+  {
     code: 'catalog:read',
     resource: 'catalog',
     description: 'Consultar catálogos: CIE-10, medicamentos, tarifario',

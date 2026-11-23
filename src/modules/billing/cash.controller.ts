@@ -23,8 +23,12 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import { clinicalDateOf } from '../../shared/domain/clinic-time';
 
 import { CashService, type CashTurn } from './application/cash.service';
-import type { CashLine, CashSessionView, PaymentView } from './domain/cash';
 import { Money } from './domain/money';
+import {
+  toLineResponse,
+  toPaymentResponse,
+  toSessionResponse,
+} from './http/mappers/cash-session.mapper';
 import {
   CashSessionDetailDto,
   CashSessionDto,
@@ -218,50 +222,6 @@ export class CashController {
       ),
     );
   }
-}
-
-function toPaymentResponse(payment: PaymentView): PaymentResponse {
-  return {
-    id: payment.id,
-    invoiceId: payment.invoiceId,
-    invoiceDocumentNumber: payment.invoiceDocumentNumber,
-    buyerName: payment.buyerName,
-    paymentMethodId: payment.paymentMethodId,
-    paymentMethodName: payment.paymentMethodName,
-    sriCode: payment.sriCode,
-    amount: payment.amount.toString(),
-    reference: payment.reference,
-    receivedAt: payment.receivedAt.toISOString(),
-    cashDate: payment.cashDate,
-    closed: payment.cashSessionId !== null,
-    reversal: payment.reversal
-      ? {
-          at: payment.reversal.at.toISOString(),
-          reason: payment.reversal.reason,
-        }
-      : null,
-  };
-}
-
-function toLineResponse(line: CashLine) {
-  return { ...line, amount: line.amount.toString() };
-}
-
-function toSessionResponse(session: CashSessionView): CashSessionResponse {
-  return {
-    id: session.id,
-    previousClosedAt: session.previousClosedAt?.toISOString() ?? null,
-    closedAt: session.closedAt.toISOString(),
-    closedByName: session.userName,
-    lines: session.lines.map(toLineResponse),
-    collectedTotal: session.collectedTotal.toString(),
-    expectedCash: session.expectedCash.toString(),
-    declaredCash: session.declaredCash.toString(),
-    difference: session.difference.toString(),
-    pendingTotal: session.pendingTotal.toString(),
-    pendingCount: session.pendingCount,
-    note: session.note,
-  };
 }
 
 function toCashTurnResponse(turn: CashTurn): CashTurnResponse {
