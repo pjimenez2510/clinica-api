@@ -64,15 +64,18 @@ export class PrismaCashReviewRepository implements CashReviewRepository {
   async cashiersWithCloses(
     query: Omit<CashSessionsOfSiteQuery, 'cashierId' | 'page' | 'pageSize'>,
   ): Promise<Cashier[]> {
-    const rows = await this.prisma.cashSession.findMany({
+    // In the database, not in memory: without days asked the site's whole
+    // history would be read to find a handful of people.
+    const groups = await this.prisma.cashSession.groupBy({
+      by: ['userId'],
       where: sessionsWhere(query),
-      distinct: ['userId'],
-      select: {
-        user: { select: { id: true, firstName: true, lastName: true } },
-      },
     });
-    return rows
-      .map(({ user }) => ({ id: user.id, name: nameOf(user) }))
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: groups.map((group) => group.userId) } },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    return users
+      .map((user) => ({ id: user.id, name: nameOf(user) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
 
