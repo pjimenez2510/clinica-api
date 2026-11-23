@@ -33,7 +33,7 @@ import {
 export class CashDeskController {
   constructor(private readonly desk: CashDeskService) {}
 
-  /** BI-314 to BI-319. */
+  /** BI-314 to BI-319, BI-326, BI-348. */
   @Get('cash-desk/accounts')
   @RequirePermission('billing:read', 'param:siteId')
   @ApiOperation({ summary: 'Consultar las cuentas y lo pendiente de cobro de una sede' }) // prettier-ignore
@@ -50,6 +50,9 @@ export class CashDeskController {
         from: query.from,
         to: query.to,
         payerKind: query.payerKind,
+        patientId: query.patientId,
+        payerId: query.payerId,
+        owed: query.owed,
         page: query.page,
         pageSize: query.pageSize,
       },

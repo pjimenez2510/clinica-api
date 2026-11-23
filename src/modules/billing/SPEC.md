@@ -732,6 +732,24 @@ día y da el visto bueno con nota a un cierre con diferencia; las direcciones
 viejas llevan a las nuevas. Recorridos `f06-*`.
 **Cubre:** BI-205, BI-335 a BI-338. **Solo interfaz:** BI-205, BI-335 a BI-338.
 
+### B28 — Dos reportes de caja: recaudación por día y saldos por antigüedad _(P1, 23-11-2026)_
+
+D-360 §5.4 (aprobada por el autor el 23-11-2026). En el grupo Reportes, no en
+Caja: Caja es para trabajar el día; esto es para mirar el mes. La API va antes
+que las pantallas, en la misma rama (`feat/reportes-caja`).
+**Prueba independiente:** contra PostgreSQL, por HTTP: con una semana de cobros
+en dos sedes —uno revertido, un cierre con diferencia, un cobro abierto de
+quien consulta— la recaudación suma por día de caja y medio, aparte lo
+revertido, con las diferencias del día y sin el turno abierto propio; filtra
+por sede y cajero; `caja@` recibe 403. Los saldos reparten por tramos de
+antigüedad lo que deben pacientes y pagadores —una cuenta liquidada con la
+factura de la aseguradora sin pagar dentro, una pagada y una anulada fuera—;
+Cuentas filtra por paciente, por pagador y «con saldo» con la misma regla. Los
+dos CSV neutralizan una celda que empieza por `=`. `admin@` los recorre con
+datos de una semana. Recorrido `f06-reportes-caja`.
+**Cubre:** BI-339 a BI-352. **Solo servidor:** BI-339 a BI-348. **Solo
+interfaz:** BI-349 a BI-352.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -3706,6 +3724,119 @@ lo ve._
 - **BI-338** — Caja NO DEBERÁ mostrar «Precios en la pared»: el tarifario
   publicado sigue en `/tarifario` y en Servicios (BI-114, BI-115).
 
+## 33. Reportes de caja: recaudación y saldos por antigüedad (B28, D-360 §5.4)
+
+> D-360 §5.4, aprobada por el autor el 23-11-2026 tras comparar con Medilink
+> («Informe de recaudación diario», «Pacientes morosos»), Jane (cierre del día
+> por medio de pago; saldos por cobrar por antigüedad) y Cliniko (pagos del día
+> por medio; facturas pendientes). Los dos son **lectura agregada**: ninguno
+> deja un acceso por fila en la bitácora (BI-133, REQ-111), y el nombre del
+> paciente se lee sin abrir su historia (BI-183), como en Cuentas.
+>
+> **Sedes.** Las dos rutas declaran el alcance `query` y el servicio lo
+> estrecha: sin `siteId`, las sedes donde quien consulta tiene el permiso; con
+> un `siteId` fuera de ellas, nada de esa sede, igual que si no tuviera
+> movimiento (como AS-351).
+
+### Recaudación por día y medio de pago
+
+- **BI-339** — CUANDO alguien con `billing:cash-review` consulte la recaudación
+  de un rango de días de `America/Guayaquil` —`from` y `to`, ambos incluidos—,
+  de una sede o de todas las suyas, y opcionalmente de un cajero, el sistema
+  DEBERÁ servir **una fila por día de caja** (BI-250) con algún cobro, cobro
+  revertido o cierre, de la más reciente a la más antigua, cada una con lo
+  cobrado por cada medio de pago **sin los revertidos**, lo revertido, el
+  total —la suma de los medios— y la suma de las diferencias de los cierres
+  cuyo instante cae ese día (+ sobra, − falta); los medios con cobros en el
+  rango, en el orden configurado (BI-100); y los totales del rango.
+  > **El día de un cobro revertido es el del cobro.** La reversión sólo se
+  > admite en el turno abierto que lo tomó (BI-104, D-197.5), así que cobro y
+  > reversión caen en la misma caja. Un turno que abarca dos días no cuadra
+  > día por día contra su cierre: el cierre cae el día en que se cerró. Y lo
+  > cobrado en turnos aún abiertos de los demás sí cuenta (D-362 §3).
+- **BI-340** — Lo que sirva BI-339 NO DEBERÁ incluir los cobros que ningún
+  cierre tomó **de quien consulta**, ni en los medios ni en lo revertido.
+  > Lo mismo que BI-333: si quien supervisa también cobra, la recaudación de
+  > hoy le daría su efectivo esperado antes de contarlo (BI-105).
+- **BI-341** — El sistema DEBERÁ servir junto a la recaudación las personas
+  con cobros o cierres en esos días y sedes, sin el filtro de cajero, para el
+  filtro «Cajero».
+- **BI-342** — SI la fecha no es `AAAA-MM-DD`, el rango está invertido o pasa
+  de 366 días, ENTONCES el sistema DEBERÁ responder 422 nombrando el campo en
+  `errors[]`.
+- **BI-343** — CUANDO alguien con `billing:cash-review` pida el CSV de la
+  recaudación con los mismos filtros, el sistema DEBERÁ responder `text/csv`
+  en UTF-8 con una fila por día de BI-339, la cabecera `dia`, una columna por
+  medio con su nombre, `revertido`, `total` y `diferencias_cierre`, el punto
+  como separador decimal; y toda celda de texto que empiece por `=`, `+`,
+  `-`, `@`, tabulador o retorno DEBERÁ ir precedida de un apóstrofo, para que
+  una hoja de cálculo no la ejecute como fórmula.
+  > El nombre de un medio de pago lo escribe administración (BI-140): es texto
+  > de una persona que una hoja de cálculo abriría como fórmula (OWASP, «CSV
+  > Injection»). Los importes los escribe el sistema y no se tocan.
+
+### Saldos pendientes por antigüedad
+
+- **BI-344** — CUANDO alguien con `billing:read` consulte los saldos
+  pendientes de una sede o de todas las suyas, opcionalmente de un tipo de
+  pagador (BI-326), el sistema DEBERÁ servir **una fila por sede y por quien
+  debe** —el paciente, en la ficha superviviente si la suya se fusionó
+  (PA-055), cuando el pagador de la cuenta es particular (`SELF_PAY`); el
+  pagador en los demás casos—, con el tipo de pagador, lo pendiente repartido
+  por la antigüedad de cada cuenta en los tramos **0–30, 31–60, 61–90 y más de
+  90 días**, el total y cuántas cuentas lo forman; por sede y, en cada una, de mayor total a menor, con
+  el nombre como desempate; y los totales de cada tramo.
+- **BI-345** — Lo pendiente de una cuenta DEBERÁ ser la suma de los saldos
+  positivos de sus facturas (BI-103) y, si está abierta, lo que facturaría
+  ahora (BI-315); su antigüedad, los días de `America/Guayaquil` entre su
+  apertura y hoy (BI-327). Una cuenta anulada, o con lo pendiente en cero, NO
+  DEBERÁ contarse.
+  > **Liquidada no es pagada.** Cerrar una cuenta exige que no queden cargos
+  > sin facturar (BI-072), no que la factura esté cobrada (BI-073): la factura
+  > a la aseguradora se emite, la cuenta se cierra y el saldo queda. Es
+  > justamente lo que este reporte debe enseñar. Una factura con saldo a
+  > favor del paciente (negativo) no resta de otra que debe.
+- **BI-346** — Cada fila de BI-344 DEBERÁ llevar la sede y el identificador del
+  paciente o del pagador, para abrir sus cuentas en Cuentas filtradas (BI-348).
+- **BI-347** — CUANDO alguien con `billing:read` pida el CSV de los saldos con
+  los mismos filtros, el sistema DEBERÁ responder `text/csv` en UTF-8 con una
+  fila por fila de BI-344, la cabecera `sede`, `quien_debe`, `documento`,
+  `tipo_pagador`, `d0_30`, `d31_60`, `d61_90`, `mas_de_90`, `total` y
+  `cuentas`, el punto decimal, y las celdas de texto neutralizadas como en
+  BI-343.
+
+### Cuentas, filtradas desde un saldo
+
+- **BI-348** — CUANDO la consulta de BI-314 traiga `patientId`, el sistema
+  DEBERÁ servir sólo las filas de esa ficha y de las que absorbió (PA-055);
+  CUANDO traiga `payerId`, sólo las cuentas de ese pagador; y CUANDO traiga
+  `owed`, sólo las cuentas con algo pendiente según BI-345 —con la misma
+  regla, no una copia—; con `payerId` u `owed`, sin las filas `AWAITING`; y
+  con los tres aplicados también a los conteos de BI-318.
+  > Así la fila de un saldo lleva a las cuentas que lo suman, ni más ni menos.
+  > La búsqueda por nombre no sirve para esto: no viaja en la dirección
+  > (Cuentas la deja fuera a propósito, porque la dirección queda en el
+  > historial de un equipo compartido) y encontraría también a los homónimos.
+
+### Las pantallas (sólo interfaz)
+
+- **BI-349** — **Recaudación**, en Reportes para quien tiene
+  `billing:cash-review`, DEBERÁ mostrar el rango —del primero del mes a hoy al
+  entrar—, la sede —«Todas las sedes» para quien la tiene en varias—, el
+  cajero, la tabla de BI-339 con una columna por medio, lo revertido, el total
+  y las diferencias de cierre (la falta en rojo y con signo), los totales al
+  pie y «Descargar CSV» (BI-343); y sin movimiento, decirlo.
+- **BI-350** — **Saldos pendientes**, en Reportes para quien tiene
+  `billing:read`, DEBERÁ mostrar la sede, el tipo de pagador, la tabla de
+  BI-344 con los cuatro tramos, el total y los totales al pie, y «Descargar
+  CSV» (BI-347); cada fila DEBERÁ abrir Cuentas en su sede con «Todas», «con
+  saldo» y su paciente o su pagador (BI-348); y sin saldos, decirlo.
+- **BI-351** — **Cuentas** DEBERÁ mostrar el paciente o el pagador y «con
+  saldo» que traiga la dirección como un filtro a la vista que se quita, y
+  conservarlos en la dirección como los demás filtros (PA-063).
+- **BI-352** — A 390 px de ancho ninguna de las dos pantallas DEBERÁ desbordar
+  a lo ancho: las tablas se desplazan dentro de su caja.
+
 ---
 
 ## Códigos de error nuevos
@@ -3975,7 +4106,7 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 | `POST` | `/billing/sites/{siteId}/payments/{paymentId}/reversal` | `billing:write` | `param:siteId` | BI-102, BI-104, BI-251, BI-253 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions/open` | `billing:write` | `param:siteId` | BI-105, BI-251 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions?date=` | `billing:write` | `param:siteId` | BI-258 |
-| `GET` | `/billing/sites/{siteId}/cash-desk/accounts` | `billing:read` | `param:siteId` | BI-314 a BI-319, BI-326, BI-327 |
+| `GET` | `/billing/sites/{siteId}/cash-desk/accounts` | `billing:read` | `param:siteId` | BI-314 a BI-319, BI-326, BI-327, BI-348 |
 | `GET` | `/billing/sites/{siteId}/issued-documents` | `billing:read` | `param:siteId` | BI-320 a BI-322, SRI-116 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions/history` | `billing:read` | `param:siteId` | BI-323 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions/{sessionId}` | `billing:read` | `param:siteId` | BI-324, BI-332 |
@@ -3983,6 +4114,10 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 | `GET` | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}` | `billing:cash-review` | `param:siteId` | BI-329, BI-332, BI-334 |
 | `POST` | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}/review` | `billing:cash-review` | `param:siteId` | BI-330, BI-331, BI-334 |
 | `GET` | `/billing/sites/{siteId}/cash-review/day-summary?date=` | `billing:cash-review` | `param:siteId` | BI-333, BI-334 |
+| `GET` | `/billing/reports/collections` | `billing:cash-review` | `query` | BI-339 a BI-342 |
+| `GET` | `/billing/reports/collections.csv` | `billing:cash-review` | `query` | BI-342, BI-343 |
+| `GET` | `/billing/reports/receivables` | `billing:read` | `query` | BI-344 a BI-346 |
+| `GET` | `/billing/reports/receivables.csv` | `billing:read` | `query` | BI-347 |
 | `POST` | `/billing/sites/{siteId}/cash-sessions/close` | `billing:write` | `param:siteId` | BI-104, BI-105, BI-252, BI-253, BI-255 |
 | `GET` | `/billing/discount-limits` | `settings:read` | `global` | BI-062, BI-141 |
 | `PUT` | `/billing/discount-limits/{roleId}` | `settings:manage` | `global` | BI-141, BI-142, BI-147 |
@@ -4051,6 +4186,8 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | BI-325 | Integración: las rutas de hoy siguen respondiendo con su contrato |
 | BI-326 a BI-334 | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: cada filtro con control positivo; el visto bueno sin nota con diferencia, el propio, el segundo, el `UPDATE` y el `DELETE` **por SQL directo** rechazados por la base, y uno con nota que entra; el resumen con un cobro revertido y un turno abierto de ayer; 403 sin el permiso. Unitario de la antigüedad con el reloj a las 21:00 de Guayaquil |
 | BI-205, BI-335 a BI-338 | Unitario de la pantalla + recorridos `f06-*` |
+| BI-339 a BI-348 | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: una semana de cobros en dos sedes con un revertido, un cierre con diferencia y un cobro abierto de quien consulta (control positivo: el de otro cajero sí cuenta); cuentas liquidada con saldo, pagada, anulada y abierta sin facturar, con la frontera de 30 y 31 días; el filtro de Cuentas con la misma regla; 403 y 422. Unitario del reparto por tramos con el reloj a las 21:00 de Guayaquil y del CSV con una celda `=…` |
+| BI-349 a BI-352 | Unitario de la pantalla + recorrido `f06-reportes-caja` |
 | BI-001, BI-002 | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso |
 | BI-003, BI-004, BI-120 a BI-122 | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo |
 | BI-005, BI-013, BI-022, BI-023 | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente |

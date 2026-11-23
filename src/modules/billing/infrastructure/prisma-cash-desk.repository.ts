@@ -24,12 +24,12 @@ import {
   type IssuedDocumentStatus,
   type IssuedDocumentType,
 } from '../domain/cash-desk.repository';
-import type { ChargeLine } from '../domain/charge';
 import { parseDocumentSearch } from '../domain/document-search';
-import { Money, Percentage, Quantity } from '../domain/money';
+import { Money } from '../domain/money';
 import type { PatientIdentity } from '../domain/patient-identity';
 
 import {
+  accountOwes,
   INVOICE_BALANCE,
   INVOICE_COUNTS_TOWARD_BALANCE,
 } from './invoice-balance.sql';
@@ -37,6 +37,7 @@ import {
   PATIENT_IDENTITY_SELECT,
   toPatientIdentity,
 } from './patient-identity.select';
+import { invoiceableLinesOf } from './invoiceable-lines';
 import {
   awaitingCheckout,
   neverCharged,
@@ -69,12 +70,16 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
     const rows = Prisma.sql`
       SELECT a.id AS row_id, a.status::text AS state, a.id AS account_id,
              a.encounter_id, a.patient_id, a.opened_at AS reached_at,
-             (SELECT py.kind FROM payer py WHERE py.id = a.payer_id) AS payer_kind
+             (SELECT py.kind FROM payer py WHERE py.id = a.payer_id) AS payer_kind,
+             a.payer_id,
+             -- BI-348. Only when asked: the predicate reads every invoice.
+             ${query.owed ? accountOwes(Prisma.sql`a`) : Prisma.sql`FALSE`} AS owes
         FROM patient_account a
        WHERE a.site_id = ${query.siteId}::uuid
       UNION ALL
       -- BI-326. A visit owed has no payer yet: it is chosen at caja (BI-150).
-      SELECT e.id, 'AWAITING', NULL, e.id, e.patient_id, e.ended_at, NULL
+      SELECT e.id, 'AWAITING', NULL, e.id, e.patient_id, e.ended_at, NULL,
+             NULL, FALSE
         FROM encounter e
        WHERE ${awaitingCheckout(query.siteId)}
          -- BI-314. With an open account the visit is that account's row.
@@ -85,7 +90,10 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
     const filtered = Prisma.sql`
       ${query.search ? patientMatches(Prisma.sql`r.patient_id`, query.search) : Prisma.sql`TRUE`}
       ${reachedBetween(Prisma.sql`r.reached_at`, query)}
-      ${query.payerKind ? Prisma.sql`AND r.payer_kind = ${query.payerKind}` : Prisma.empty}`;
+      ${query.payerKind ? Prisma.sql`AND r.payer_kind = ${query.payerKind}` : Prisma.empty}
+      ${query.patientId ? Prisma.sql`AND r.patient_id IN ${chartScopeIds(query.patientId)}` : Prisma.empty}
+      ${query.payerId ? Prisma.sql`AND r.payer_id = ${query.payerId}::uuid` : Prisma.empty}
+      ${query.owed ? Prisma.sql`AND r.owes` : Prisma.empty}`;
 
     // ONE statement for the counts and the page: one pass over the site's
     // history (BI-319 has no window) and one snapshot, so the counts are the
@@ -143,7 +151,8 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
 
     const [identities, lines] = await Promise.all([
       this.identitiesOf(page.map((row) => row.patient_id)),
-      this.invoiceableLinesOf(
+      invoiceableLinesOf(
+        this.prisma,
         page.flatMap((row) => (row.account_id ? [row.account_id] : [])),
       ),
     ]);
@@ -372,42 +381,6 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
       select: PATIENT_IDENTITY_SELECT,
     });
     return new Map(rows.map((row) => [row.id, toPatientIdentity(row)]));
-  }
-
-  /** BI-315 (BI-184). The BILLABLE lines not invoiced yet, per account. */
-  private async invoiceableLinesOf(
-    accountIds: readonly string[],
-  ): Promise<Map<string, ChargeLine[]>> {
-    if (accountIds.length === 0) return new Map();
-    const rows = await this.prisma.chargeItem.findMany({
-      where: {
-        accountId: { in: [...accountIds] },
-        status: 'BILLABLE',
-        invoiceId: null,
-      },
-      select: {
-        accountId: true,
-        quantity: true,
-        unitAmount: true,
-        discountAmount: true,
-        taxPercentage: true,
-      },
-    });
-    const lines = new Map<string, ChargeLine[]>();
-    for (const row of rows) {
-      const list = lines.get(row.accountId) ?? [];
-      list.push({
-        quantity: Quantity.parse(row.quantity.toFixed(3)),
-        unitAmount: Money.parse(row.unitAmount),
-        discountAmount: Money.parse(row.discountAmount),
-        taxPercentage:
-          row.taxPercentage === null
-            ? null
-            : Percentage.parse(row.taxPercentage),
-      });
-      lines.set(row.accountId, list);
-    }
-    return lines;
   }
 }
 
