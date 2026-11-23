@@ -58,6 +58,7 @@ interface Page {
   items: ListItem[];
   total: number;
   kindCounts: { kind: string; total: number }[];
+  statusCounts: { active: number; inactive: number };
   page: number;
   pageSize: number;
 }
@@ -316,10 +317,68 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
 
       expect((await list('q=LAB-TSH')).items.map((item) => item.id)).not.toContain(service.id); // prettier-ignore
       expect(
-        (await list('q=LAB-TSH&includeInactive=true')).items.map(
-          (item) => item.id,
-        ),
+        (await list('q=LAB-TSH&status=all')).items.map((item) => item.id),
       ).toContain(service.id);
+    });
+  });
+
+  describe('BI-282 el estado: activos, desactivados o todos, con su cuenta', () => {
+    it('BI-282 un servicio desactivado sale sólo en «desactivados» y «todos», y las cuentas lo separan', async () => {
+      const service = await prisma.service.findUniqueOrThrow({
+        where: { code: 'LAB-TSH' },
+      });
+      const ids = (page: Page) => page.items.map((item) => item.id);
+      // Control: active, it is in «active» and counted there.
+      const before = await list('q=LAB-TSH');
+      expect(ids(before)).toContain(service.id);
+      expect(before.statusCounts.inactive).toBe(0);
+      expect(ids(await list('q=LAB-TSH&status=inactive'))).not.toContain(service.id); // prettier-ignore
+
+      await api()
+        .patch(`/api/v1/billing/services/${service.id}`)
+        .set('Authorization', manager)
+        .send({ active: false })
+        .expect(200);
+
+      const active = await list('q=LAB-TSH&status=active');
+      const inactive = await list('q=LAB-TSH&status=inactive');
+      const all = await list('q=LAB-TSH&status=all');
+      expect(ids(active)).not.toContain(service.id);
+      expect(ids(inactive)).toEqual([service.id]);
+      expect(ids(all)).toContain(service.id);
+      // The counts are the same whatever the status asked: they are the pills.
+      for (const page of [active, inactive, all]) {
+        expect(page.statusCounts).toEqual({
+          active: before.statusCounts.active - 1,
+          inactive: 1,
+        });
+      }
+      expect(inactive.total).toBe(1);
+      expect(all.total).toBe(before.statusCounts.active);
+    });
+
+    it('BI-282 las pestañas por tipo cuentan sólo el estado pedido', async () => {
+      const service = await prisma.service.findUniqueOrThrow({
+        where: { code: 'LAB-TSH' },
+      });
+      await prisma.service.update({
+        where: { id: service.id },
+        data: { active: false },
+      });
+      const labOf = (page: Page) =>
+        page.kindCounts.find((row) => row.kind === 'LAB_EXAM')?.total ?? 0;
+      expect(labOf(await list('status=inactive'))).toBe(1);
+      expect(labOf(await list('status=all'))).toBe(
+        labOf(await list('status=active')) + 1,
+      );
+    });
+
+    it('BI-282 otro estado se rechaza con VALIDATION_FAILED', async () => {
+      const response = await api()
+        .get('/api/v1/billing/services?status=archived')
+        .set('Authorization', manager)
+        .expect(422);
+      expect((response.body as Problem).code).toBe('VALIDATION_FAILED');
     });
   });
 
@@ -466,7 +525,7 @@ describe('el catálogo de servicios por HTTP (B21)', () => {
           query: null,
           kind: null,
           specialtyId: null,
-          includeInactive: false,
+          status: 'active',
           forTaxReview: true,
           taxReviewExpiredBefore,
           page: 1,

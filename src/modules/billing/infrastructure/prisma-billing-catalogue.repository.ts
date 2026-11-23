@@ -26,6 +26,7 @@ import type {
   ServiceKind,
   ServiceListFilter,
   ServicePage,
+  ServiceStatusFilter,
   ServicePriceView,
   ServiceUpdate,
   ServiceView,
@@ -54,6 +55,13 @@ import { selfPayPriceListId } from './self-pay-list';
  * rejection travels back as `PRICE_PERIOD_OVERLAP` through the constraint
  * registry.
  */
+/** BI-282 (D-360 §1). What each status pill keeps. */
+const STATUS_CONDITION: Record<ServiceStatusFilter, Prisma.Sql> = {
+  active: Prisma.sql`s.active`,
+  inactive: Prisma.sql`NOT s.active`,
+  all: Prisma.sql`TRUE`,
+};
+
 @Injectable()
 export class PrismaBillingCatalogueRepository implements BillingCatalogueRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -140,7 +148,6 @@ export class PrismaBillingCatalogueRepository implements BillingCatalogueReposit
    */
   async listServices(filter: ServiceListFilter): Promise<ServicePage> {
     const conditions: Prisma.Sql[] = [Prisma.sql`TRUE`];
-    if (!filter.includeInactive) conditions.push(Prisma.sql`s.active`);
     if (filter.specialtyId !== null) {
       conditions.push(Prisma.sql`s.specialty_id = ${filter.specialtyId}::uuid`);
     }
@@ -152,12 +159,13 @@ export class PrismaBillingCatalogueRepository implements BillingCatalogueReposit
         immutable_unaccent(lower(s.name)) LIKE immutable_unaccent(lower(${like}))
         OR lower(s.code) LIKE lower(${like}))`);
     }
-    // BI-292. The tabs count everything but the kind; the page filters it too.
-    const acrossKinds = Prisma.join(conditions, ' AND ');
-    const where =
-      filter.kind === null
-        ? acrossKinds
-        : Prisma.join([...conditions, Prisma.sql`s.kind = ${filter.kind}`], ' AND '); // prettier-ignore
+    // BI-282 (D-360 §1). The status pills count everything but the status;
+    // the tabs (BI-292) everything but the kind; the page filters both.
+    const byKind = filter.kind === null ? [] : [Prisma.sql`s.kind = ${filter.kind}`]; // prettier-ignore
+    const acrossStatuses = Prisma.join([...conditions, ...byKind], ' AND ');
+    const status = STATUS_CONDITION[filter.status];
+    const acrossKinds = Prisma.join([...conditions, status], ' AND ');
+    const where = Prisma.join([...conditions, ...byKind, status], ' AND ');
     // BI-301. A review older than the clinic's term is pending again.
     const pending =
       filter.taxReviewExpiredBefore === null
@@ -177,7 +185,7 @@ export class PrismaBillingCatalogueRepository implements BillingCatalogueReposit
                         LIKE immutable_unaccent(lower(${startsWith}))) DESC,
                      immutable_unaccent(lower(s.name)), s.code`;
 
-    const [counted, page, byKind] = await Promise.all([
+    const [counted, page, perKind, perStatus] = await Promise.all([
       this.prisma.$queryRaw<{ total: number }[]>`
         SELECT count(*)::int AS total FROM service s WHERE ${where}`,
       this.prisma.$queryRaw<{ id: string }[]>`
@@ -187,6 +195,10 @@ export class PrismaBillingCatalogueRepository implements BillingCatalogueReposit
       this.prisma.$queryRaw<{ kind: string; total: number }[]>`
         SELECT s.kind, count(*)::int AS total FROM service s
          WHERE ${acrossKinds} GROUP BY s.kind`,
+      this.prisma.$queryRaw<{ active: number; inactive: number }[]>`
+        SELECT count(*) FILTER (WHERE s.active)::int AS active,
+               count(*) FILTER (WHERE NOT s.active)::int AS inactive
+          FROM service s WHERE ${acrossStatuses}`,
     ]);
     const ids = page.map((row) => row.id);
     const [rows, prices] = await Promise.all([
@@ -207,10 +219,14 @@ export class PrismaBillingCatalogueRepository implements BillingCatalogueReposit
           prices: prices.get(row.id) ?? [],
         })),
       total: counted[0]?.total ?? 0,
-      kindCounts: byKind.map((row) => ({
+      kindCounts: perKind.map((row) => ({
         kind: row.kind as ServiceKind,
         total: row.total,
       })),
+      statusCounts: {
+        active: perStatus[0]?.active ?? 0,
+        inactive: perStatus[0]?.inactive ?? 0,
+      },
       page: filter.page,
       pageSize: filter.pageSize,
     };

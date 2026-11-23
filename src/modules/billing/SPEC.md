@@ -2733,10 +2733,15 @@ dos registros distintos.**
   > vista (FLUJO §8). El acto clínico sigue sin borrarse: lo quitado está a un
   > clic, con su estado, y no suma.
 - **BI-207** — Las acciones de cada fila de caja DEBERÁN ser botones de icono
-  fijo por tipo —editar con lápiz, descargar o imprimir, quitar en rojo— que
-  digan su nombre al pasar el ratón o al enfocarlos y lo anuncien al lector de
-  pantalla; dos acciones distintas NO DEBERÁN compartir icono —«No se cobra» no
-  lleva la ✕ de «Quitar»—; y caja NO DEBERÁ mostrar avisos de sólo información.
+  fijo por tipo —editar con lápiz, descargar o imprimir, quitar un cargo con la
+  papelera, revertir un cobro con la flecha atrás— que digan su nombre al pasar
+  el ratón o al enfocarlos y lo anuncien al lector de pantalla; dos acciones
+  distintas NO DEBERÁN compartir icono —«No se cobra» lleva el regalo, ni la
+  papelera de «Quitar» ni el círculo tachado de «Anular»—; ninguna fila DEBERÁ
+  llevar la ✕, que sólo cierra; y caja NO DEBERÁ mostrar avisos de sólo
+  información.
+  > Enmendado por D-360 §1 (22-11-2026, `feat/acciones-consistentes`): un verbo,
+  > un icono (ESTANDAR-UI §9 ter). La ✕ roja «Quitar» de antes se leía «cerrar».
   > «Hay muchos botones: editar, agregar, descargar… me confundo» y «estas
   > alertas de información no me agradan» (autor). Lo que importa se ve en la
   > fila, en un botón deshabilitado que dice por qué o bajo el campo.
@@ -3122,14 +3127,18 @@ lo ve._
 - **BI-282** — CUANDO se consulten los servicios (`GET /billing/services`), el
   sistema DEBERÁ filtrarlos en el servidor por texto —en el nombre **o** el
   código, sin distinguir mayúsculas ni tildes—, por tipo, por especialidad y
-  por activos o todos, y devolver la página pedida (`page`, `pageSize` de 20,
-  50 o 100) con el total; cada fila DEBERÁ llevar su precio vigente hoy en
-  Ecuador en la lista particular y en cada lista de pagador activa. SI
-  `pageSize` es otro, ENTONCES DEBERÁ rechazarlo con `VALIDATION_FAILED`.
+  por estado (`status`: `active` por defecto, `inactive` o `all`), y devolver
+  la página pedida (`page`, `pageSize` de 20, 50 o 100) con el total y con
+  cuántos activos y desactivados hay con los demás filtros (`statusCounts`);
+  cada fila DEBERÁ llevar su precio vigente hoy en Ecuador en la lista
+  particular y en cada lista de pagador activa. SI `pageSize` o `status` es
+  otro, ENTONCES DEBERÁ rechazarlo con `VALIDATION_FAILED`.
   > D-220 §3. La misma ruta sirve al selector («Agregar cargo»): primera
   > página de 20 y el total, sin pedir más páginas. La matriz de precios deja
   > de pedir una lista por pagador y cruzar en el cliente (D-224 §3, que queda
-  > sin objeto).
+  > sin objeto). `status` y `statusCounts` son las pastillas «Activos ·
+  > Desactivados · Todos» de la lista (D-360 §1, ESTANDAR-UI §9 ter): sustituyen
+  > a `includeInactive`, que sólo sabía «activos» o «todos».
 - **BI-283** — CUANDO se consulte un servicio (`GET /billing/services/:id`), el
   sistema DEBERÁ servir en una respuesta sus datos, su extensión de orden si la
   tiene, sus determinaciones en orden con sus rangos vigentes por sexo y edad,
