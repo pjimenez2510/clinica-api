@@ -291,7 +291,8 @@ const FORMULA_LEAD = /^[=+\-@\t\r]/;
  */
 export function csvText(value: string): string {
   const safe = FORMULA_LEAD.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  // `;` too: a spreadsheet set to Spanish splits on it.
+  return /[",;\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 /** CRLF, with a final line break (RFC 4180). */

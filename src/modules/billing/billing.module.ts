@@ -13,7 +13,7 @@ import { BillingController } from './billing.controller';
 import { CashController } from './cash.controller';
 import { CashDeskController } from './cash-desk.controller';
 import { CashReviewController } from './cash-review.controller';
-import { CashReportsController } from './http/cash-reports.controller';
+import { CashReportsController } from './cash-reports.controller';
 import { CreditNoteController } from './credit-note.controller';
 import {
   PublicTariffController,

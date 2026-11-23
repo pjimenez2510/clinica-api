@@ -10,7 +10,7 @@ import type { Money } from '../../domain/money';
 import type {
   CollectionsResponse,
   ReceivablesResponse,
-} from '../dto/cash-reports.dto';
+} from '../../dto/cash-reports.dto';
 
 /** BI-001. Amounts travel as decimal text, never as a float. */
 const figures = (row: CollectionFigures) => ({

@@ -3751,8 +3751,9 @@ lo ve._
   rango, en el orden configurado (BI-100); y los totales del rango.
   > **El día de un cobro revertido es el del cobro.** La reversión sólo se
   > admite en el turno abierto que lo tomó (BI-104, D-197.5), así que cobro y
-  > reversión caen en la misma caja; contarlo en su día deja el total del día
-  > igual al que cuadró el cierre.
+  > reversión caen en la misma caja. Un turno que abarca dos días no cuadra
+  > día por día contra su cierre: el cierre cae el día en que se cerró. Y lo
+  > cobrado en turnos aún abiertos de los demás sí cuenta (D-362 §3).
 - **BI-340** — Lo que sirva BI-339 NO DEBERÁ incluir los cobros que ningún
   cierre tomó **de quien consulta**, ni en los medios ni en lo revertido.
   > Lo mismo que BI-333: si quien supervisa también cobra, la recaudación de

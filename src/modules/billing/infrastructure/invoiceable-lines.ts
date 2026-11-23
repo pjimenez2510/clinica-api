@@ -8,7 +8,7 @@ import { Money, Percentage, Quantity } from '../domain/money';
  * report adds it to what the account's invoices owe (BI-345).
  */
 export async function invoiceableLinesOf(
-  prisma: PrismaService,
+  prisma: Pick<PrismaService, 'chargeItem'>,
   accountIds: readonly string[],
 ): Promise<Map<string, ChargeLine[]>> {
   if (accountIds.length === 0) return new Map();

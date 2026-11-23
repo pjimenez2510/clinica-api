@@ -4,10 +4,10 @@ import { z } from 'zod';
 import {
   clinicalDaySpan,
   MAX_RANGE_DAYS,
-} from '../../../../shared/domain/clinic-time';
-import { PAYER_KINDS } from '../../domain/billing.repository';
-import { AGE_BRACKETS } from '../../domain/cash-reports';
-import { clinicalDateField } from '../../dto/billing.dto';
+} from '../../../shared/domain/clinic-time';
+import { PAYER_KINDS } from '../domain/billing.repository';
+import { AGE_BRACKETS } from '../domain/cash-reports';
+import { clinicalDateField } from './billing.dto';
 
 /** B28 (D-360 §5.4). The contract of the two cash reports. */
 

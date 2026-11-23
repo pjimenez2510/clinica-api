@@ -327,7 +327,9 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
       /^text\/csv; charset=utf-8/,
     );
     expect(response.headers['content-disposition']).toContain(`recaudacion-${today}-${today}.csv`); // prettier-ignore
-    const lines = response.text.split('\r\n');
+    // BI-343. A byte order mark first, for a spreadsheet in Spanish.
+    expect(response.text.startsWith('\uFEFF')).toBe(true);
+    const lines = response.text.slice(1).split('\r\n');
     expect(lines[0]).toBe(`dia,"'=HYPERLINK(""http://x"")",revertido,total,diferencias_cierre`); // prettier-ignore
     expect(lines[1]).toBe(`${today},${paid.total},0.00,${paid.total},0.00`);
   });
@@ -384,7 +386,7 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
 
     const csv = await http(caja.token).get('/billing/reports/receivables.csv').expect(200); // prettier-ignore
     expect(csv.headers['content-type']).toMatch(/^text\/csv/);
-    const lines = csv.text.split('\r\n');
+    const lines = csv.text.replace(/^\uFEFF/, '').split('\r\n');
     expect(lines[0]).toBe('sede,quien_debe,documento,tipo_pagador,d0_30,d31_60,d61_90,mas_de_90,total,cuentas'); // prettier-ignore
     expect(lines[1]).toMatch(/^Sede Central,".+",.*,Particular,\d+\.\d\d,0\.00,0\.00,0\.00,\d+\.\d\d,1$/); // prettier-ignore
 
@@ -421,5 +423,42 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const mine = await list(`patientId=${other}`);
     expect(mine.items.map((row) => row.rowId)).toEqual([someoneElse]);
     expect((await list(`patientId=${patientId}&owed=true`)).items.map((row) => row.rowId).sort()).toEqual([insured, open].sort()); // prettier-ignore
+    // What a patient's balance links to: only the self-pay accounts it sums.
+    expect((await list(`patientId=${patientId}&owed=true&payerKind=SELF_PAY`)).items.map((row) => row.rowId)).toEqual([open]); // prettier-ignore
+  });
+
+  it('BI-344 BI-348 PA-055 la cuenta de una ficha absorbida suma en la fila de la superviviente, y Cuentas la trae por la superviviente', async () => {
+    const absorbed = (await createPatient(prisma)).id;
+    const kept = await chargedAccount({});
+    const merged = await chargedAccount({ patient: absorbed });
+    // Control: before the merge, two people, two rows.
+    expect((await receivables(`?siteId=${siteId}`)).rows).toHaveLength(2);
+
+    await prisma.patient.update({ where: { id: absorbed }, data: { mergedIntoId: patientId, mergedAt: new Date() } }); // prettier-ignore
+
+    const rows = (await receivables(`?siteId=${siteId}`)).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ accountCount: 2, debtor: { kind: 'PATIENT', id: patientId } }); // prettier-ignore
+    const list = (await http(caja.token).get(`/billing/sites/${siteId}/cash-desk/accounts?patientId=${patientId}&owed=true`).expect(200)).body as { items: { rowId: string }[] }; // prettier-ignore
+    expect(list.items.map((row) => row.rowId).sort()).toEqual([kept, merged].sort()); // prettier-ignore
+  });
+
+  it('BI-339 una sede fuera del alcance no da recaudación, igual que sin movimiento; la suya, sí (control)', async () => {
+    const today = clinicalDateOf(new Date());
+    await collectOne(otraCaja, otherSiteId);
+    const sur = await signIn('supervisora@clinica.ec', 'Luz');
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: 'ADMIN' } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: sur.userId, roleId: role.id, siteId } }); // prettier-ignore
+    registry.invalidate();
+    const again = await request(app.getHttpServer()).post('/api/v1/auth/login').send({ email: 'supervisora@clinica.ec', password: PASSWORD }).expect(200); // prettier-ignore
+    const who = { token: (again.body as { accessToken: string }).accessToken, userId: sur.userId }; // prettier-ignore
+
+    const elsewhere = await collections(`from=${today}&to=${today}&siteId=${otherSiteId}`, who); // prettier-ignore
+    expect(elsewhere.days).toEqual([]);
+    expect(elsewhere.cashiers).toEqual([]);
+    // Without a site, hers only: Sede Sur's payment is not there either.
+    expect((await collections(`from=${today}&to=${today}`, who)).days).toEqual([]); // prettier-ignore
+    // Control: the supervisor with every site sees it.
+    expect((await collections(`from=${today}&to=${today}&siteId=${otherSiteId}`)).days).toHaveLength(1); // prettier-ignore
   });
 });

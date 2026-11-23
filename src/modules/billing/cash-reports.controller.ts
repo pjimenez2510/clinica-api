@@ -7,13 +7,13 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 
-import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../../shared/authorisation/principal';
-import type { Permission } from '../../../shared/authorisation/permission.catalogue';
-import { RequirePermission } from '../../../shared/http/auth.decorators';
+import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { ALL_SITES } from '../../shared/authorisation/principal';
+import type { Permission } from '../../shared/authorisation/permission.catalogue';
+import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import { CashReportsService } from '../application/cash-reports.service';
-import type { ReportSites } from '../domain/cash-reports.repository';
+import { CashReportsService } from './application/cash-reports.service';
+import type { ReportSites } from './domain/cash-reports.repository';
 import {
   CollectionsDto,
   CollectionsQueryDto,
@@ -25,7 +25,7 @@ import {
 import {
   toCollectionsResponse,
   toReceivablesResponse,
-} from './mappers/cash-reports.mapper';
+} from './http/mappers/cash-reports.mapper';
 
 /**
  * B28 (D-360 §5.4). The two cash reports of the Reportes group.
@@ -75,7 +75,7 @@ export class CashReportsController {
       { userId: this.currentUser.requireUserId() },
     );
     sendCsv(res, `recaudacion-${query.from}-${query.to}.csv`);
-    return csv;
+    return BOM + csv;
   }
 
   /** BI-344 to BI-346. */
@@ -110,7 +110,7 @@ export class CashReportsController {
       scope: this.scope('billing:read'),
     });
     sendCsv(res, 'saldos-pendientes.csv');
-    return csv;
+    return BOM + csv;
   }
 
   /** Where the caller holds the report's permission. */
@@ -119,6 +119,12 @@ export class CashReportsController {
     return sites === ALL_SITES ? 'all' : sites;
   }
 }
+
+/**
+ * BI-343, BI-347. With a UTF-8 byte order mark: without it a spreadsheet on a
+ * Spanish-language computer reads «Pérez» as «PÃ©rez».
+ */
+const BOM = '\uFEFF';
 
 function sendCsv(res: Response, filename: string): void {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

@@ -51,44 +51,49 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
     const closeSites = siteFilter(Prisma.sql`s.site_id`, query.sites);
     const closes = Prisma.sql`${closeSites} AND s.closed_at >= ${startsAt} AND s.closed_at < ${endsAt}`;
 
+    // ONE snapshot for the five reads: a reversal or a first payment with a
+    // new method between two of them would count twice or vanish.
     const [methods, collected, reversed, differences, cashiers] =
-      await Promise.all([
-        this.prisma.$queryRaw<{ id: string; name: string }[]>`
+      await this.prisma.$transaction(
+        [
+          this.prisma.$queryRaw<{ id: string; name: string }[]>`
           SELECT m.id, m.name
             FROM payment_method m
            WHERE EXISTS (SELECT 1 FROM payment p
                           WHERE p.payment_method_id = m.id AND ${payments} ${cashier})
            ORDER BY m.display_order, m.name`,
-        this.prisma.$queryRaw<
-          { day: string; method_id: string; amount: string }[]
-        >`
+          this.prisma.$queryRaw<
+            { day: string; method_id: string; amount: string }[]
+          >`
           SELECT p.cash_date::text AS day, p.payment_method_id AS method_id,
                  sum(p.amount)::text AS amount
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NULL
            GROUP BY p.cash_date, p.payment_method_id`,
-        this.prisma.$queryRaw<{ day: string; amount: string }[]>`
+          this.prisma.$queryRaw<{ day: string; amount: string }[]>`
           SELECT p.cash_date::text AS day, sum(p.amount)::text AS amount
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NOT NULL
            GROUP BY p.cash_date`,
-        // The close's day is its instant's, in Guayaquil (BI-002).
-        this.prisma.$queryRaw<{ day: string; amount: string }[]>`
+          // The close's day is its instant's, in Guayaquil (BI-002).
+          this.prisma.$queryRaw<{ day: string; amount: string }[]>`
           SELECT (s.closed_at AT TIME ZONE 'America/Guayaquil')::date::text AS day,
                  sum(s.difference)::text AS amount
             FROM cash_session s
            WHERE ${closes}
                  ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
            GROUP BY 1`,
-        // BI-341. Without the cashier filter, for the «Cajero» select.
-        this.prisma.$queryRaw<
-          { id: string; first_name: string; last_name: string }[]
-        >`
+          // BI-341. Without the cashier filter, for the «Cajero» select.
+          this.prisma.$queryRaw<
+            { id: string; first_name: string; last_name: string }[]
+          >`
           SELECT u.id, u.first_name, u.last_name
             FROM app_user u
            WHERE EXISTS (SELECT 1 FROM payment p WHERE p.received_by_id = u.id AND ${payments})
               OR EXISTS (SELECT 1 FROM cash_session s WHERE s.user_id = u.id AND ${closes})`,
-      ]);
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
 
     return {
       methods,
@@ -118,21 +123,34 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
     sites: ReportSites;
     payerKind?: PayerKind;
   }): Promise<PendingAccount[]> {
-    const rows = await this.prisma.$queryRaw<
-      {
-        id: string;
-        site_id: string;
-        site_name: string;
-        patient_id: string;
-        status: string;
-        opened_at: Date;
-        payer_id: string;
-        payer_name: string;
-        payer_kind: PayerKind;
-        payer_ruc: string | null;
-        invoiced_owed: string;
-      }[]
-    >`
+    // One snapshot: a line invoiced between the two reads would count twice.
+    return this.prisma.$transaction((tx) => pendingAccountsIn(tx, query), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+  }
+}
+
+type Reader = Pick<PrismaService, '$queryRaw' | 'chargeItem' | 'patient'>;
+
+async function pendingAccountsIn(
+  prisma: Reader,
+  query: { sites: ReportSites; payerKind?: PayerKind },
+): Promise<PendingAccount[]> {
+  const rows = await prisma.$queryRaw<
+    {
+      id: string;
+      site_id: string;
+      site_name: string;
+      patient_id: string;
+      status: string;
+      opened_at: Date;
+      payer_id: string;
+      payer_name: string;
+      payer_kind: PayerKind;
+      payer_ruc: string | null;
+      invoiced_owed: string;
+    }[]
+  >`
       SELECT a.id, a.site_id, st.name AS site_name, a.patient_id, a.status,
              a.opened_at, py.id AS payer_id, py.name AS payer_name,
              py.kind AS payer_kind, py.ruc AS payer_ruc,
@@ -143,50 +161,49 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
        WHERE ${siteFilter(Prisma.sql`a.site_id`, query.sites)}
          AND ${accountOwes(Prisma.sql`a`)}
          ${query.payerKind ? Prisma.sql`AND py.kind = ${query.payerKind}` : Prisma.empty}`;
-    if (rows.length === 0) return [];
+  if (rows.length === 0) return [];
 
-    const selfPay = rows.filter((row) => row.payer_kind === 'SELF_PAY');
-    const [lines, patients] = await Promise.all([
-      invoiceableLinesOf(
-        this.prisma,
-        rows.filter((row) => row.status === 'OPEN').map((row) => row.id),
-      ),
-      this.prisma.patient.findMany({
-        where: { id: { in: [...new Set(selfPay.map((row) => row.patient_id))] } }, // prettier-ignore
-        select: PATIENT_IDENTITY_SELECT,
-      }),
-    ]);
-    const identities = new Map(
-      patients.map((row) => [row.id, toPatientIdentity(row)]),
-    );
+  const selfPay = rows.filter((row) => row.payer_kind === 'SELF_PAY');
+  const [lines, patients] = await Promise.all([
+    invoiceableLinesOf(
+      prisma,
+      rows.filter((row) => row.status === 'OPEN').map((row) => row.id),
+    ),
+    prisma.patient.findMany({
+      where: { id: { in: [...new Set(selfPay.map((row) => row.patient_id))] } }, // prettier-ignore
+      select: PATIENT_IDENTITY_SELECT,
+    }),
+  ]);
+  const identities = new Map(
+    patients.map((row) => [row.id, toPatientIdentity(row)]),
+  );
 
-    return rows.map((row): PendingAccount => {
-      const uninvoiced = totalsOf(lines.get(row.id) ?? []).total;
-      const identity =
-        row.payer_kind === 'SELF_PAY' ? identities.get(row.patient_id) : null;
-      return {
-        siteId: row.site_id,
-        siteName: row.site_name,
-        // BI-344. The patient by the surviving chart (PA-055); else the payer.
-        debtor: identity
-          ? {
-              kind: 'PATIENT',
-              id: identity.id,
-              name: patientName(identity),
-              document: identity.document?.value ?? null,
-            }
-          : {
-              kind: 'PAYER',
-              id: row.payer_id,
-              name: row.payer_name,
-              document: row.payer_ruc,
-            },
-        payerKind: row.payer_kind,
-        openedAt: row.opened_at,
-        pending: Money.parse(row.invoiced_owed).plus(uninvoiced),
-      };
-    });
-  }
+  return rows.map((row): PendingAccount => {
+    const uninvoiced = totalsOf(lines.get(row.id) ?? []).total;
+    const identity =
+      row.payer_kind === 'SELF_PAY' ? identities.get(row.patient_id) : null;
+    return {
+      siteId: row.site_id,
+      siteName: row.site_name,
+      // BI-344. The patient by the surviving chart (PA-055); else the payer.
+      debtor: identity
+        ? {
+            kind: 'PATIENT',
+            id: identity.id,
+            name: patientName(identity),
+            document: identity.document?.value ?? null,
+          }
+        : {
+            kind: 'PAYER',
+            id: row.payer_id,
+            name: row.payer_name,
+            document: row.payer_ruc,
+          },
+      payerKind: row.payer_kind,
+      openedAt: row.opened_at,
+      pending: Money.parse(row.invoiced_owed).plus(uninvoiced),
+    };
+  });
 }
 
 /** The sites of a report: every site, or the ones in scope (none: nothing). */
