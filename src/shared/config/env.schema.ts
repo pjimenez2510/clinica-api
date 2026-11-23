@@ -54,6 +54,23 @@ export const envSchema = z.object({
 
   DATABASE_URL: z.url().startsWith('postgres'),
 
+  /**
+   * AU-062, ADR-016. The database budgets of every connection of the API,
+   * and the size of its pools. Changeable, to measure and tune on a server;
+   * not removable: 0 would mean «no budget» to PostgreSQL, so it is refused.
+   * The defaults are `DEFAULT_DATABASE_BUDGETS` (`pg-adapter.ts`), and a test
+   * keeps the two equal.
+   */
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(10_000), // prettier-ignore
+  DB_LOCK_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(3_000), // prettier-ignore
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(30_000), // prettier-ignore
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(15),
+  DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(5_000), // prettier-ignore
+  /** pg-boss keeps its own pool; it only polls and fetches, so it stays small. */
+  DB_QUEUE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
+  /** AU-066. A query of the API slower than this leaves `slow query` in the log. */
+  DB_SLOW_QUERY_MS: z.coerce.number().int().min(1).max(600_000).default(500),
+
   // --- Authentication ---
   /**
    * Ed25519 keys in PEM. EdDSA rather than HS256: with an asymmetric key,

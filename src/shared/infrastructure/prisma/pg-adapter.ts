@@ -41,11 +41,69 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * layers disagree about what an unqualified timestamp means and would be a
  * second, invisible place where the zone is decided.
  */
-export function createPgAdapter(connectionString: string): PrismaPg {
+export function createPgAdapter(
+  connectionString: string,
+  budgets: DatabaseBudgets = DEFAULT_DATABASE_BUDGETS,
+): PrismaPg {
   return new PrismaPg({
     connectionString,
     // libpq start-up options. `-c` sets a GUC for the session, exactly as
-    // `PGOPTIONS` would from the environment.
-    options: '-c TimeZone=UTC',
+    // `PGOPTIONS` would from the environment — and, like the time zone, for
+    // every connection the pool opens later under load (AU-062).
+    options: [
+      '-c TimeZone=UTC',
+      `-c statement_timeout=${budgets.statementTimeoutMs}`,
+      `-c lock_timeout=${budgets.lockTimeoutMs}`,
+      `-c idle_in_transaction_session_timeout=${budgets.idleInTransactionTimeoutMs}`,
+    ].join(' '),
+    max: budgets.poolMax,
+    // Waiting for a free connection is a wait like any other: without it a
+    // request queued behind a full pool waits forever (BT-02).
+    connectionTimeoutMillis: budgets.connectionTimeoutMs,
   });
+}
+
+/**
+ * AU-062, ADR-016. How long the database may spend on this API's behalf, and
+ * how many connections the API may hold. Each budget is shorter than the one
+ * of whoever is waiting on it: a statement (10 s) ends before its request
+ * (15 s), so the 408 of the interceptor never leaves work behind.
+ */
+export interface DatabaseBudgets {
+  /** Longest a single statement may run before the server cancels it. */
+  statementTimeoutMs: number;
+  /** Longest a statement may wait for a lock held by someone else. */
+  lockTimeoutMs: number;
+  /** Longest a transaction may stay open doing nothing. */
+  idleInTransactionTimeoutMs: number;
+  /** Connections of the API's pool. */
+  poolMax: number;
+  /** Longest a query may wait for a free connection of the pool. */
+  connectionTimeoutMs: number;
+}
+
+/** The values of ADR-016; the environment can change them, not remove them. */
+export const DEFAULT_DATABASE_BUDGETS: DatabaseBudgets = Object.freeze({
+  statementTimeoutMs: 10_000,
+  lockTimeoutMs: 3_000,
+  idleInTransactionTimeoutMs: 30_000,
+  poolMax: 15,
+  connectionTimeoutMs: 5_000,
+});
+
+/** The budgets the environment declares (`DB_*`, validated in `env.schema.ts`). */
+export function databaseBudgetsOf(env: {
+  DB_STATEMENT_TIMEOUT_MS: number;
+  DB_LOCK_TIMEOUT_MS: number;
+  DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: number;
+  DB_POOL_MAX: number;
+  DB_POOL_CONNECTION_TIMEOUT_MS: number;
+}): DatabaseBudgets {
+  return {
+    statementTimeoutMs: env.DB_STATEMENT_TIMEOUT_MS,
+    lockTimeoutMs: env.DB_LOCK_TIMEOUT_MS,
+    idleInTransactionTimeoutMs: env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+    poolMax: env.DB_POOL_MAX,
+    connectionTimeoutMs: env.DB_POOL_CONNECTION_TIMEOUT_MS,
+  };
 }

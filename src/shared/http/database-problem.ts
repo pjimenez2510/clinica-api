@@ -223,6 +223,26 @@ const UNAVAILABLE = new Set([
 ]);
 
 /**
+ * AU-063, ADR-016. The database cut something at its budget: a statement
+ * (`57014` query_canceled, which is what `statement_timeout` raises), a wait
+ * for a lock (`55P03` lock_not_available, `lock_timeout`), a transaction left
+ * idle (`25P03`), or an interactive transaction past its own deadline
+ * (Prisma's `P2028`, which carries no SQLSTATE). None of them is a bug and
+ * none is the user's fault: the work was rolled back whole and repeating it
+ * later is the right move, so 503 with `Retry-After`, never 500. Two cashiers
+ * issuing on the same emission point is the everyday case (BC-12).
+ */
+const BUSY_STATES = new Set(['57014', '55P03', '25P03']);
+const BUSY_PRISMA_CODES = new Set(['P2028']);
+
+const DATABASE_BUSY: DatabaseProblem = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  slug: 'service-unavailable',
+  title: 'Servicio no disponible',
+  code: 'DATABASE_BUSY',
+};
+
+/**
  * Trigger-raised 42501s, told apart from a real privilege failure.
  *
  * `insufficient_privilege` is also what PostgreSQL raises for a missing GRANT
@@ -366,6 +386,13 @@ export function extractDatabaseProblem(
   const cause = exception.meta?.driverAdapterError?.cause;
   const rawState = cause?.code ?? cause?.originalCode;
   const sqlState = typeof rawState === 'string' ? rawState : undefined;
+
+  if (
+    BUSY_PRISMA_CODES.has(exception.code) ||
+    (sqlState !== undefined && BUSY_STATES.has(sqlState))
+  ) {
+    return { ...DATABASE_BUSY };
+  }
 
   // A real privilege failure must not be dressed up as a business conflict.
   if (sqlState === '42501') {

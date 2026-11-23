@@ -71,6 +71,10 @@ export function useDatabase(): () => PrismaClient {
       async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
         await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`);
+        // AU-062: the adapter gives every statement 10 s, and this one was
+        // measured at 9.7 s. Lifted for this statement only, inside its own
+        // transaction — the escape ADR-016 prescribes — never for the suite.
+        await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = 0`);
         await tx.$executeRawUnsafe(truncateStatement);
       },
       /**
