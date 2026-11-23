@@ -3713,7 +3713,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `BILLABLE_SERVICE_NOT_FOUND` | 404 | BI-010 |
 | `CASH_SESSION_NOT_FOUND` | 404 | BI-324, BI-329 |
 | `CASH_REVIEW_NOTE_REQUIRED` | 422 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
-| `CASH_REVIEW_OWN_CLOSE` | 403 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
+| `CASH_REVIEW_OWN_CLOSE` | 422 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
 | `CASH_SESSION_ALREADY_REVIEWED` | 409 | BI-331 (lo produce la clave primaria `cash_session_review_pkey`) |
 | `BILLABLE_SERVICE_CODE_DUPLICATE` | 409 | BI-010 |
 | `BILLABLE_SERVICE_IN_USE` | 409 | BI-012 |

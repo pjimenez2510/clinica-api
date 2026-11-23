@@ -220,7 +220,7 @@ export class CashController {
   }
 }
 
-function toPaymentResponse(payment: PaymentView): PaymentResponse {
+export function toPaymentResponse(payment: PaymentView): PaymentResponse {
   return {
     id: payment.id,
     invoiceId: payment.invoiceId,
@@ -243,11 +243,13 @@ function toPaymentResponse(payment: PaymentView): PaymentResponse {
   };
 }
 
-function toLineResponse(line: CashLine) {
+export function toLineResponse(line: CashLine) {
   return { ...line, amount: line.amount.toString() };
 }
 
-function toSessionResponse(session: CashSessionView): CashSessionResponse {
+export function toSessionResponse(
+  session: CashSessionView,
+): CashSessionResponse {
   return {
     id: session.id,
     previousClosedAt: session.previousClosedAt?.toISOString() ?? null,
@@ -261,6 +263,14 @@ function toSessionResponse(session: CashSessionView): CashSessionResponse {
     pendingTotal: session.pendingTotal.toString(),
     pendingCount: session.pendingCount,
     note: session.note,
+    closedById: session.userId,
+    review: session.review
+      ? {
+          reviewedByName: session.review.reviewedByName,
+          reviewedAt: session.review.reviewedAt.toISOString(),
+          note: session.review.note,
+        }
+      : null,
   };
 }
 

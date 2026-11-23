@@ -12,6 +12,23 @@ import { registerConstraintMeanings } from '../../../shared/http/constraint-mean
  * by PostgreSQL constraints, and this registration is their enumeration.
  */
 registerConstraintMeanings({
+  // ── The supervisor's sign-off (B26, BI-330, BI-331) ─────────────────────
+  // The service asks first; these answer a script or a race the same way.
+  cash_session_review_not_own: {
+    code: 'CASH_REVIEW_OWN_CLOSE',
+    field: 'note',
+    message: 'No puede dar el visto bueno a su propio cierre: debe hacerlo otra persona', // prettier-ignore
+  },
+  cash_session_review_note_required: {
+    code: 'CASH_REVIEW_NOTE_REQUIRED',
+    field: 'note',
+    message: 'Este cierre tiene diferencia: escriba una nota para darle el visto bueno', // prettier-ignore
+  },
+  cash_session_review_note_not_blank: {
+    code: 'CASH_REVIEW_NOTE_REQUIRED',
+    field: 'note',
+    message: 'La nota no puede quedar en blanco',
+  },
   // ── The 024 mark (BI-256) and the procedure's code (BI-286) ──────────────
   // The service refuses it first; this answers the mark and the change of
   // code landing at once, which only the database can arbitrate.
