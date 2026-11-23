@@ -42,7 +42,8 @@ async function renderSamples(outDir) {
   const context = {
     siteName: 'Sede Norte',
     siteLine: 'Sede Norte · Unicódigo 000000',
-    verificationBaseUrl: 'http://localhost:3001/verificar',
+    // A sample PDF's text, never a request: a domain of no one, no port.
+    verificationBaseUrl: 'https://verificar.example/verificar',
     establishment: {
       name: 'Clínica de Muestra',
       ruc: '1790000000001',

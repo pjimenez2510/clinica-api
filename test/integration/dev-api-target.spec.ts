@@ -3,8 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, inject, it } from 'vitest';
 
 import {
+  branchDatabaseRefusal,
   checkDevApiTarget,
   refreshTokenFrom,
+  THESIS_DATABASES,
   requireApiUrl,
   tokenIsIn,
 } from '../../scripts/dev-api-target.mts';
@@ -21,6 +23,10 @@ import { createUser } from './setup/fixtures';
  * guard proves which database the API writes to — the refresh token its login
  * just issued must be in the database of the script's own `DATABASE_URL` —
  * and refuses `clinica`. The lookup runs against a real PostgreSQL.
+ *
+ * Since 22-11-2026 the project lives in CLINICA/ and the thesis in PROYECTO/,
+ * on the same PostgreSQL: the thesis' databases are refused always, and
+ * CLINICA's development one, `clinica_dev`, unless the flag says so.
  */
 const db = useDatabase();
 
@@ -90,9 +96,9 @@ describe('la guarda de los guiones de desarrollo que llaman a la API', () => {
     expect(!refused.ok && refused.reason).toMatch(/otra base/);
   });
 
-  it('rechaza la base compartida «clinica» aunque la API sí escriba en ella, salvo que se diga expresamente', async () => {
+  it('rechaza la base de desarrollo «clinica_dev» aunque la API sí escriba en ella, salvo que se diga expresamente', async () => {
     const shared =
-      'postgresql://clinica:clinica_dev@localhost:5432/clinica?schema=public';
+      'postgresql://clinica:clinica_dev@localhost:5432/clinica_dev?schema=public';
     const writesThere = () => Promise.resolve(true);
 
     const refused = await checkDevApiTarget({
@@ -102,7 +108,7 @@ describe('la guarda de los guiones de desarrollo que llaman a la API', () => {
       lookup: writesThere,
     });
     expect(refused.ok).toBe(false);
-    expect(!refused.ok && refused.reason).toMatch(/clinica/);
+    expect(!refused.ok && refused.reason).toMatch(/clinica_dev/);
 
     expect(
       await checkDevApiTarget({
@@ -115,11 +121,39 @@ describe('la guarda de los guiones de desarrollo que llaman a la API', () => {
     // Control: another database name, same everything else, goes through.
     expect(
       await checkDevApiTarget({
-        databaseUrl: shared.replace('/clinica?', '/clinica_sri?'),
+        databaseUrl: shared.replace('/clinica_dev?', '/clinica_dev_tema?'),
         refreshToken: 't',
         allowShared: false,
         lookup: writesThere,
       }),
     ).toEqual({ ok: true });
+  });
+
+  it('rechaza las bases de la tesis aunque la API escriba en ellas y se pase la bandera', async () => {
+    const writesThere = () => Promise.resolve(true);
+    for (const name of THESIS_DATABASES) {
+      const result = await checkDevApiTarget({
+        databaseUrl: `postgresql://u:p@localhost:5432/${name}?schema=public`,
+        refreshToken: 't',
+        allowShared: true,
+        lookup: writesThere,
+      });
+      expect(result.ok, name).toBe(false);
+      expect(!result.ok && result.reason, name).toMatch(/tesis/);
+    }
+  });
+
+  it('los guiones de datos de demostración sólo admiten una base de rama', () => {
+    for (const name of [
+      ...THESIS_DATABASES,
+      'clinica_dev',
+      'postgres',
+      'otra',
+    ]) {
+      expect(branchDatabaseRefusal(name), name).not.toBeNull();
+    }
+    // Control: a branch's own database goes through.
+    expect(branchDatabaseRefusal('clinica_dev_tema')).toBeNull();
+    expect(branchDatabaseRefusal('clinica_tema')).toBeNull();
   });
 });

@@ -17,8 +17,38 @@ import pg from 'pg';
  * API writes; if not, the API is on another one. And even then, `clinica` —
  * the author's — is refused unless the flag says so on purpose.
  */
-const SHARED_DATABASE = 'clinica';
+const SHARED_DATABASE = 'clinica_dev';
 export const ALLOW_SHARED_FLAG = '--i-know-this-is-the-shared-db';
+
+/**
+ * The thesis' databases (PROYECTO/, frozen on 22-11-2026), on the same shared
+ * PostgreSQL. `clinica` holds the author's real signing certificate. Nothing
+ * of CLINICA writes to them, not even with the flag.
+ */
+export const THESIS_DATABASES: readonly string[] = [
+  'clinica',
+  'clinica_desarrollo',
+  'clinica_sri',
+  'clinica_recorridos',
+];
+
+/**
+ * Why a database is not a branch's own (`clinica_<tema>`, usually
+ * `clinica_dev_<tema>`), or null when it is. For the scripts that write demo
+ * data and must never reach a shared database.
+ */
+export function branchDatabaseRefusal(name: string): string | null {
+  if (THESIS_DATABASES.includes(name)) {
+    return `«${name}» es una base de la tesis (PROYECTO/): nada de CLINICA la toca.`;
+  }
+  if (name === SHARED_DATABASE) {
+    return `«${name}» es la base de desarrollo de main: use la base propia del worktree.`;
+  }
+  if (!/^clinica_[a-z0-9_]+$/.test(name)) {
+    return `«${name}» no es una base de rama (clinica_dev_<tema>).`;
+  }
+  return null;
+}
 
 /** No default: `PORT` is precisely what was copied from `main`. */
 export function requireApiUrl(env: Record<string, string | undefined>): string {
@@ -26,7 +56,7 @@ export function requireApiUrl(env: Record<string, string | undefined>): string {
   if (!url) {
     throw new Error(
       'Falta API_URL. Póngala en el .env del worktree con el puerto de SU API ' +
-        '(nunca la de main, :3000): este guion no supone ninguno.',
+        '(nunca la de main, :3200, ni nada de la tesis): este guion no supone ninguno.',
     );
   }
   // The base, without a trailing `/`: callers append `/api/v1/...`.
@@ -77,11 +107,17 @@ export async function checkDevApiTarget(options: {
         '(la de DATABASE_URL de este .env). Corrija API_URL o arranque la API de este worktree.',
     };
   }
+  if (THESIS_DATABASES.includes(name)) {
+    return {
+      ok: false,
+      reason: `La API escribe en «${name}», una base de la tesis (PROYECTO/): nada de CLINICA la toca.`,
+    };
+  }
   if (name === SHARED_DATABASE && !options.allowShared) {
     return {
       ok: false,
       reason:
-        `La API escribe en «${SHARED_DATABASE}», la base compartida del autor. ` +
+        `La API escribe en «${SHARED_DATABASE}», la base de desarrollo de main. ` +
         `Use la base propia del worktree; ${ALLOW_SHARED_FLAG} existe, pero nadie debería usarlo.`,
     };
   }

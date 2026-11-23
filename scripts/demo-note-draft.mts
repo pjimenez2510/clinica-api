@@ -9,7 +9,7 @@ import { DEV_PASSWORD } from '../prisma/seed.mts';
  *
  * Through the API, as reception and the médico would, with the seed's
  * accounts and a seed patient (invented). Only against a development API:
- * it refuses port 3000, the author's.
+ * it refuses the author's ports: 3200 (CLINICA's main) and 3000 (the thesis).
  *
  *   pnpm demo:note-draft [--api http://localhost:3280]
  */
@@ -19,7 +19,7 @@ const { values } = parseArgs({
 const api = values.api?.replace(/\/$/, '');
 /**
  * Only this branch's own development API: http, on this machine, on the port
- * of this worktree's `.env` — never the author's :3000 nor anything else
+ * of this worktree's `.env` — never the author's :3200 or :3000 nor anything else
  * (security review of 12-10-2026: a list of one forbidden port let an https
  * API through).
  */
@@ -30,12 +30,12 @@ function isThisBranchApi(url: string | undefined): boolean {
     target.protocol === 'http:' &&
     ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) &&
     target.port !== '' &&
-    target.port !== '3000' &&
+    !['3000', '3200'].includes(target.port) &&
     target.port === process.env.PORT
   );
 }
 if (!isThisBranchApi(api)) {
-  console.error('Uso: pnpm demo:note-draft [--api http://localhost:<PORT del .env de la rama>]; nunca :3000 ni otra máquina'); // prettier-ignore
+  console.error('Uso: pnpm demo:note-draft [--api http://localhost:<PORT del .env de la rama>]; nunca :3200, :3000 ni otra máquina'); // prettier-ignore
   process.exit(2);
 }
 

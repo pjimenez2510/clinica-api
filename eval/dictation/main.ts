@@ -77,7 +77,7 @@ async function main(): Promise<void> {
 
   if (values.oir) {
     const transcriber = dictationTranscriberFor({
-      url: process.env.ASSISTANT_AI_SERVICE_URL ?? 'http://127.0.0.1:8100',
+      url: process.env.ASSISTANT_AI_SERVICE_URL ?? 'http://127.0.0.1:8102',
       secret: process.env.ASSISTANT_AI_SERVICE_SECRET || undefined,
       timeoutMs: 60_000,
     });

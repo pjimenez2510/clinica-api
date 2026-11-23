@@ -174,7 +174,7 @@ async function main(): Promise<void> {
 
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   const prisma = new PrismaClient({ adapter });
-  const web = process.env.WEB_BASE_URL ?? 'http://localhost:3001';
+  const web = process.env.WEB_BASE_URL ?? 'http://localhost:3201';
 
   try {
     const seeded = await seedCredentialInvitations(prisma);

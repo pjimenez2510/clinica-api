@@ -32,7 +32,7 @@ la puerta de calidad del `ROADMAP.md` en `clinica-docs`.
 
 **Esto no depende de la buena voluntad.** Los hooks del espacio de trabajo
 (`clinica-docs/workspace/claude/hooks/`, activos al abrir Claude en
-`PROYECTO/`) bloquean de verdad: escribir código sin plan, cerrar el turno con
+`CLINICA/`) bloquean de verdad: escribir código sin plan, cerrar el turno con
 código sin verificar, fusionar a `main` sin revisión, `prisma migrate dev`,
 `prisma db push`, editar una migración ya versionada, `git push` y los commits
 con atribución de IA. Si un hook te bloquea, la respuesta nunca es rodearlo: es
