@@ -63,22 +63,33 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
                           WHERE p.payment_method_id = m.id AND ${payments} ${cashier})
            ORDER BY m.display_order, m.name`,
           this.prisma.$queryRaw<
-            { day: string; method_id: string; amount: string }[]
+            {
+              day: string;
+              method_id: string;
+              cashier_id: string;
+              amount: string;
+            }[]
           >`
           SELECT p.cash_date::text AS day, p.payment_method_id AS method_id,
-                 sum(p.amount)::text AS amount
+                 p.received_by_id AS cashier_id, sum(p.amount)::text AS amount
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NULL
-           GROUP BY p.cash_date, p.payment_method_id`,
-          this.prisma.$queryRaw<{ day: string; amount: string }[]>`
-          SELECT p.cash_date::text AS day, sum(p.amount)::text AS amount
+           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id`,
+          this.prisma.$queryRaw<
+            { day: string; amount: string; count: number }[]
+          >`
+          SELECT p.cash_date::text AS day, sum(p.amount)::text AS amount,
+                 count(*)::int AS count
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NOT NULL
            GROUP BY p.cash_date`,
           // The close's day is its instant's, in Guayaquil (BI-002).
-          this.prisma.$queryRaw<{ day: string; amount: string }[]>`
+          this.prisma.$queryRaw<
+            { day: string; amount: string; short_count: number }[]
+          >`
           SELECT (s.closed_at AT TIME ZONE 'America/Guayaquil')::date::text AS day,
-                 sum(s.difference)::text AS amount
+                 sum(s.difference)::text AS amount,
+                 (count(*) FILTER (WHERE s.difference < 0))::int AS short_count
             FROM cash_session s
            WHERE ${closes}
                  ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
@@ -100,15 +111,18 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
       collected: collected.map((row) => ({
         day: row.day as ClinicalDate,
         methodId: row.method_id,
+        cashierId: row.cashier_id,
         amount: Money.parse(row.amount),
       })),
       reversed: reversed.map((row) => ({
         day: row.day as ClinicalDate,
         amount: Money.parse(row.amount),
+        count: row.count,
       })),
       differences: differences.map((row) => ({
         day: row.day as ClinicalDate,
         amount: Money.parse(row.amount),
+        shortCount: row.short_count,
       })),
       cashiers: cashiers
         .map((row) => ({

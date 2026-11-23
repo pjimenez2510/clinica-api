@@ -27,12 +27,26 @@ export interface CollectionMethod {
 export interface CollectionFacts {
   /** The methods with payments in the range, in their configured order. */
   methods: readonly CollectionMethod[];
-  /** Payments NOT reversed, per day and method. */
-  collected: readonly { day: ClinicalDate; methodId: string; amount: Money }[];
-  /** Reversed payments, per day of the payment. */
-  reversed: readonly { day: ClinicalDate; amount: Money }[];
-  /** The closes' differences, per day of the close (+ over, − short). */
-  differences: readonly { day: ClinicalDate; amount: Money }[];
+  /** BI-341. Who took a payment or closed a turn in those days. */
+  cashiers: readonly { id: string; name: string }[];
+  /** Payments NOT reversed, per day, method and who received them (BI-353). */
+  collected: readonly {
+    day: ClinicalDate;
+    methodId: string;
+    cashierId: string;
+    amount: Money;
+  }[];
+  /** Reversed payments, per day of the payment, and how many (BI-353). */
+  reversed: readonly { day: ClinicalDate; amount: Money; count: number }[];
+  /**
+   * The closes' differences, per day of the close (+ over, − short), and how
+   * many of that day's closes came up short (BI-353).
+   */
+  differences: readonly {
+    day: ClinicalDate;
+    amount: Money;
+    shortCount: number;
+  }[];
 }
 
 export interface CollectionFigures {
@@ -53,6 +67,17 @@ export interface Collections {
   /** Newest first; only days with a payment, a reversal or a close. */
   days: CollectionDay[];
   totals: CollectionFigures;
+  /** BI-353. The same set cut by who received it: sums `totals.total`. */
+  byCashier: CollectionByCashier[];
+  /** BI-353. Payments reversed, and closes that came up short. */
+  counts: { reversed: number; shortCloses: number };
+}
+
+/** BI-353. What one person received, not reversed. */
+export interface CollectionByCashier {
+  id: string;
+  name: string;
+  total: Money;
 }
 
 /** BI-339. One row per day with something, newest first, and the totals. */
@@ -101,7 +126,41 @@ export function buildCollections(facts: CollectionFacts): Collections {
     totals.total = totals.total.plus(row.total);
     totals.closeDifference = totals.closeDifference.plus(row.closeDifference);
   }
-  return { methods: [...facts.methods], days: rows, totals };
+  return {
+    methods: [...facts.methods],
+    days: rows,
+    totals,
+    byCashier: byCashierOf(facts),
+    counts: {
+      reversed: facts.reversed.reduce((sum, row) => sum + row.count, 0),
+      shortCloses: facts.differences.reduce(
+        (sum, row) => sum + row.shortCount,
+        0,
+      ),
+    },
+  };
+}
+
+/**
+ * BI-353. Only the methods the report shows count, exactly like the days: a
+ * payment of a method outside `methods` is in neither, so the two cuts add up.
+ */
+function byCashierOf(facts: CollectionFacts): CollectionByCashier[] {
+  const known = new Set(facts.methods.map((method) => method.id));
+  const totals = new Map<string, Money>();
+  for (const row of facts.collected) {
+    if (!known.has(row.methodId)) continue;
+    totals.set(row.cashierId, (totals.get(row.cashierId) ?? Money.ZERO).plus(row.amount)); // prettier-ignore
+  }
+  const names = new Map(facts.cashiers.map((cashier) => [cashier.id, cashier.name])); // prettier-ignore
+  return [...totals.entries()]
+    .map(([id, total]) => ({ id, name: names.get(id) ?? '', total }))
+    .sort(
+      (a, b) =>
+        (b.total.isGreaterThan(a.total) ? 1 : 0) -
+          (a.total.isGreaterThan(b.total) ? 1 : 0) ||
+        a.name.localeCompare(b.name, 'es'),
+    );
 }
 
 /** BI-343. One line per day; the methods' names are columns. */
@@ -182,9 +241,20 @@ export interface ReceivableRow {
   accountCount: number;
 }
 
+/** BI-354. One side of who owes: how much, and how many distinct debtors. */
+export interface DebtorSide {
+  total: Money;
+  debtors: number;
+}
+
 export interface Receivables {
   rows: ReceivableRow[];
-  totals: { byBracket: Record<AgeBracket, Money>; total: Money };
+  totals: {
+    byBracket: Record<AgeBracket, Money>;
+    total: Money;
+    /** BI-354. Patients and payers: each side is handled differently. */
+    byDebtorKind: Record<Debtor['kind'], DebtorSide>;
+  };
 }
 
 const zeroBrackets = (): Record<AgeBracket, Money> => ({
@@ -229,8 +299,21 @@ export function buildReceivables(
         (a.total.isGreaterThan(b.total) ? 1 : 0) ||
       a.debtor.name.localeCompare(b.debtor.name, 'es'),
   );
-  const totals = { byBracket: zeroBrackets(), total: Money.ZERO };
+  const totals = {
+    byBracket: zeroBrackets(),
+    total: Money.ZERO,
+    byDebtorKind: {
+      PATIENT: { total: Money.ZERO, debtors: 0 },
+      PAYER: { total: Money.ZERO, debtors: 0 },
+    },
+  };
+  // A patient owing at two sites is two rows and ONE person who owes.
+  const debtors = { PATIENT: new Set<string>(), PAYER: new Set<string>() };
   for (const row of sorted) {
+    const side = totals.byDebtorKind[row.debtor.kind];
+    side.total = side.total.plus(row.total);
+    debtors[row.debtor.kind].add(row.debtor.id);
+    side.debtors = debtors[row.debtor.kind].size;
     for (const bracket of AGE_BRACKETS) {
       totals.byBracket[bracket] = totals.byBracket[bracket].plus(
         row.byBracket[bracket],

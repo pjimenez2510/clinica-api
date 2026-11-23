@@ -4,6 +4,7 @@ import {
   type AgeBracket,
   type CollectionFigures,
   type Collections,
+  type DebtorSide,
   type Receivables,
 } from '../../domain/cash-reports';
 import type { Money } from '../../domain/money';
@@ -30,6 +31,12 @@ export function toCollectionsResponse(
     days: report.days.map((row) => ({ day: row.day, ...figures(row) })),
     totals: figures(report.totals),
     cashiers: cashiers.map(({ id, name }) => ({ id, name })),
+    byCashier: report.byCashier.map(({ id, name, total }) => ({
+      id,
+      name,
+      total: total.toString(),
+    })),
+    counts: { ...report.counts },
   };
 }
 
@@ -39,6 +46,11 @@ const brackets = (byBracket: Record<AgeBracket, Money>) =>
   ) as Record<AgeBracket, string>;
 
 /** BI-344, BI-346. */
+const side = (value: DebtorSide) => ({
+  total: value.total.toString(),
+  debtors: value.debtors,
+});
+
 export function toReceivablesResponse(
   report: Receivables,
 ): ReceivablesResponse {
@@ -55,6 +67,10 @@ export function toReceivablesResponse(
     totals: {
       byBracket: brackets(report.totals.byBracket),
       total: report.totals.total.toString(),
+      byDebtorKind: {
+        PATIENT: side(report.totals.byDebtorKind.PATIENT),
+        PAYER: side(report.totals.byDebtorKind.PAYER),
+      },
     },
   };
 }
