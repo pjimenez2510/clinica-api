@@ -10,6 +10,7 @@ import {
 } from '../../shared/billing/electronic-voucher.port';
 import type { Env } from '../../shared/config/env.schema';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
+import { ELECTRONIC_VOUCHER_ATTENTION } from '../../shared/infrastructure/prisma/electronic-voucher-attention';
 import { NodemailerMailer } from '../../shared/infrastructure/mail/nodemailer.mailer';
 import { MAILER } from '../../shared/mail/mail.port';
 
@@ -36,6 +37,7 @@ import {
 } from './domain/sri-web-service';
 import { AesGcmCertificateCipher } from './infrastructure/aes-gcm-certificate.cipher';
 import { EcSriXadesSigner } from './infrastructure/ec-sri-xades.signer';
+import { SqlVoucherAttention } from './infrastructure/sql-voucher-attention';
 import { ForgePkcs12Inspector } from './infrastructure/forge-pkcs12.inspector';
 import {
   PgBossVoucherQueue,
@@ -53,7 +55,7 @@ import {
 /**
  * The electronic voucher (sri/SPEC.md, ADR-004).
  *
- * `@Global` FOR TWO TOKENS, AND ONLY THEM. `billing` has to announce an issued
+ * `@Global` FOR THESE TOKENS, AND ONLY THEM (SRI-116 adds the attention rule). `billing` has to announce an issued
  * invoice (`ELECTRONIC_VOUCHER_PREPARER`) and show its electronic state
  * (`ELECTRONIC_VOUCHER_STATUS`) without importing this module — no module
  * imports another. Both tokens are declared in `shared/billing`; this is the
@@ -77,6 +79,8 @@ import {
       useExisting: VoucherPreparationService,
     },
     { provide: ELECTRONIC_VOUCHER_STATUS, useExisting: VoucherMonitorService },
+    // SRI-116 (ADR-015). SRI-062 as SQL, for billing's list of issued documents.
+    { provide: ELECTRONIC_VOUCHER_ATTENTION, useClass: SqlVoucherAttention },
     // SRI-090. Re-sending a corrected invoice is «Reenviar»: the monitor's.
     {
       provide: ELECTRONIC_VOUCHER_RESENDER,
@@ -114,6 +118,7 @@ import {
     ELECTRONIC_VOUCHER_PREPARER,
     ELECTRONIC_VOUCHER_STATUS,
     ELECTRONIC_VOUCHER_RESENDER,
+    ELECTRONIC_VOUCHER_ATTENTION,
   ],
 })
 export class SriModule {}

@@ -3479,8 +3479,9 @@ lo ve._
   (BI-183) —la de la ficha superviviente si la suya se fusionó (PA-055)—; su
   atención cuando la tiene —estado, fin, si tuvo acto clínico (BI-182) y
   cuántos exámenes quedaron sin cargo (BI-194)—; y, si es una cuenta, su
-  pagador (identificador y nombre), su apertura y su cierre, y su **saldo**: lo
-  cargado vigente sin facturar más el saldo de sus facturas (BI-103).
+  pagador (identificador y nombre), su apertura y su cierre, y por separado
+  **lo que facturaría ahora** —el total de sus líneas `BILLABLE` sin factura,
+  como BI-184— y **el saldo de sus facturas** (BI-103).
 - **BI-316** — El sistema DEBERÁ ordenar la lista por el instante en que la fila
   llegó a caja —el fin de la atención para `AWAITING`, la apertura para una
   cuenta—, de la más reciente a la más antigua, con el identificador como
