@@ -26,7 +26,7 @@ export function requireApiUrl(env: Record<string, string | undefined>): string {
   if (!url) {
     throw new Error(
       'Falta API_URL. Póngala en el .env del worktree con el puerto de SU API ' +
-        '(nunca la de main, :3000): este guion no supone ninguno.',
+        '(nunca la de main, :3200, ni nada de la tesis): este guion no supone ninguno.',
     );
   }
   // The base, without a trailing `/`: callers append `/api/v1/...`.

@@ -7,8 +7,8 @@ import { startSriDouble } from '../test/sri-double/sri-double.ts';
  * The API reaches it through `SRI_RECEPTION_URL` / `SRI_AUTHORISATION_URL`
  * (`.env.example`). Its scenario is changed while it runs:
  *
- *   curl -X POST localhost:8099/__double/state -d '{"default":"RETURNED_35"}'
- *   curl -X POST localhost:8099/__double/state -d '{"down":true}'
+ *   curl -X POST localhost:8098/__double/state -d '{"default":"RETURNED_35"}'
+ *   curl -X POST localhost:8098/__double/state -d '{"down":true}'
  *
  * Scenarios: AUTHORISED · RETURNED_35 · ALREADY_REGISTERED_43 ·
  * IN_PROCESS_70 · NOT_AUTHORISED · PENDING · GARBAGE · FAULT_500 · HTML_500 ·
@@ -18,11 +18,11 @@ import { startSriDouble } from '../test/sri-double/sri-double.ts';
  * declared taken, or —with `remember`— one it already received with another
  * key:
  *
- *   curl -X POST localhost:8099/__double/state \
+ *   curl -X POST localhost:8098/__double/state \
  *     -d '{"taken":[{"documentType":"01","establishmentCode":"001","emissionPointCode":"001","sequential":"19"}]}'
- *   curl -X POST localhost:8099/__double/state -d '{"remember":true}'
+ *   curl -X POST localhost:8098/__double/state -d '{"remember":true}'
  */
-const port = Number(process.env.SRI_DOUBLE_PORT ?? 8099);
+const port = Number(process.env.SRI_DOUBLE_PORT ?? 8098);
 const double = await startSriDouble({ port });
 
 console.log(`Doble local del SRI en ${double.baseUrl}`);
