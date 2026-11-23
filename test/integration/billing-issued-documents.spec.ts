@@ -296,9 +296,29 @@ describe('caja: los comprobantes de la sede (B25)', () => {
       await uploadCertificate();
       const signed = await issue();
       const receivedRecently = await issue();
-      await receivedAt(receivedRecently, new Date(Date.now() - HOUR_MS));
+      await receivedAt(receivedRecently, new Date(Date.now() - 30 * HOUR_MS));
+      // Returned and sent again: the LAST reception counts, an hour ago.
+      await prisma.$executeRaw`
+        INSERT INTO electronic_voucher_attempt
+          (voucher_id, access_key, operation, started_at, duration_ms, outcome)
+        SELECT id, access_key, 'RECEPTION', ${new Date(Date.now() - HOUR_MS)}, 120, 'RECIBIDA'
+          FROM electronic_voucher WHERE id = ${receivedRecently.electronic!.voucherId}::uuid`;
       const receivedLongAgo = await issue();
       await receivedAt(receivedLongAgo, new Date(Date.now() - 30 * HOUR_MS));
+      // RECEIVED with no reception recorded: counted from the issuance.
+      const receivedUnrecorded = await issue();
+      await voucherTo(receivedUnrecorded, 'RECEIVED', 'ISSUED');
+      const receivedUnrecordedLongAgo = await issue();
+      await voucherTo(receivedUnrecordedLongAgo, 'RECEIVED', 'ISSUED');
+      await prisma.$executeRaw`UPDATE invoice SET issued_at = ${new Date(Date.now() - 30 * HOUR_MS)} WHERE id = ${receivedUnrecordedLongAgo.id}::uuid`; // prettier-ignore
+      // DEVUELTA after RECIBIDA: the last reception counts, a day old.
+      const answeredLate = await issue();
+      await receivedAt(answeredLate, new Date(Date.now() - 30 * HOUR_MS));
+      await prisma.$executeRaw`
+        INSERT INTO electronic_voucher_attempt
+          (voucher_id, access_key, operation, started_at, duration_ms, outcome)
+        SELECT id, access_key, 'RECEPTION', ${new Date(Date.now() - HOUR_MS)}, 120, 'DEVUELTA'
+          FROM electronic_voucher WHERE id = ${answeredLate.electronic!.voucherId}::uuid`;
       const returned = await issue();
       await voucherTo(returned, 'RETURNED', 'REJECTED');
       const notAuthorised = await issue();
@@ -317,11 +337,18 @@ describe('caja: los comprobantes de la sede (B25)', () => {
           noVoucher.id,
           prepared.id,
           receivedLongAgo.id,
+          receivedUnrecordedLongAgo.id,
           returned.id,
           notAuthorised.id,
           note.id,
         ],
-        notNeeding: [signed.id, receivedRecently.id, authorised.id],
+        notNeeding: [
+          signed.id,
+          receivedRecently.id,
+          receivedUnrecorded.id,
+          answeredLate.id,
+          authorised.id,
+        ],
         signed,
         receivedRecently,
       };
@@ -408,6 +435,11 @@ describe('caja: los comprobantes de la sede (B25)', () => {
     });
     expect(invoice!.balance).toBe(invoice!.total);
     expect(body.counts.byType).toEqual({ INVOICE: 2, CREDIT_NOTE: 1 });
+
+    // BI-103. A voided invoice owes nothing, whatever was not paid of it.
+    await prisma.$executeRaw`UPDATE invoice SET status = 'VOIDED' WHERE id = ${second.id}::uuid`; // prettier-ignore
+    const voided = (await page('?type=INVOICE')).items.find((doc) => doc.id === second.id); // prettier-ignore
+    expect(voided).toMatchObject({ status: 'VOIDED', balance: '0.00' });
   });
 
   it('BI-320 dos páginas seguidas no repiten ni saltan comprobantes', async () => {

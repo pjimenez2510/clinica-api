@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -321,6 +323,32 @@ describe('caja: la lista de cuentas (B25)', () => {
     // BI-315. The consultation it would invoice now, priced and not zero.
     expect(Number(second!.account!.invoiceableTotal)).toBeGreaterThan(0);
     expect(body.items[2]!.account!.invoiceableTotal).toBe('0.00');
+  });
+
+  it('BI-194 BI-314 BI-318 la atención liquidada que vuelve a deber sale dos veces: por cobrar, y su cuenta liquidada; y los conteos lo suman', async () => {
+    const maria = await patient({ familyName: 'Guamán', givenName: 'María' }, null); // prettier-ignore
+    const encounterId = await visit({ patientId: maria.id, endedAt: new Date(now.getTime() - 2 * HOUR_MS) }); // prettier-ignore
+    const settled = await account({ patientId: maria.id, status: 'SETTLED', openedAt: new Date(now.getTime() - HOUR_MS), encounterId }); // prettier-ignore
+    // Control: settled and nothing after it, the visit is not owed.
+    expect((await page()).items.map((row) => row.rowId)).toEqual([settled]);
+
+    // The doctor issues an exam after caja settled (D-130.4).
+    const system = await prisma.catalogSystem.upsert({ where: { code: 'EXAMENES' }, create: { code: 'EXAMENES', name: 'Exámenes' }, update: {} }); // prettier-ignore
+    const concept = await prisma.catalogConcept.create({ data: { systemId: system.id, code: `LAB-BH-${randomUUID().slice(0, 8)}`, display: 'LAB-BH', validFrom: startOfClinicalDay(addDays(today, -30)) } }); // prettier-ignore
+    const order = await prisma.serviceOrder.create({
+      data: { encounterId, siteId, orderedById: practitionerId, category: 'LABORATORY', requestedAt: new Date(), items: { create: { conceptId: concept.id, testCode: 'LAB-BH', testDisplay: 'LAB-BH' } } }, // prettier-ignore
+    });
+    await prisma.serviceOrder.update({ where: { id: order.id }, data: { status: 'ISSUED' } }); // prettier-ignore
+
+    const body = await page();
+    // The settled account opened later than the visit ended: it comes first.
+    expect(body.items.map((row) => [row.status, row.rowId])).toEqual([
+      ['SETTLED', settled],
+      ['AWAITING', encounterId],
+    ]);
+    expect(body.items[1]!.encounter?.unchargedExams).toBe(1);
+    expect(body.counts).toMatchObject({ AWAITING: 1, SETTLED: 1 });
+    expect(body.total).toBe(2);
   });
 
   it('BI-182 BI-314 la interrumpida sin acto sale por cobrar diciendo que no hubo acto; la atendida, que sí (control)', async () => {

@@ -2,7 +2,6 @@ import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
 import type { AccountStatus } from './billing.repository';
 import type { ChargeLine } from './charge';
-import type { EndedEncounterStatus } from './clinical-acts.port';
 import type { Money } from './money';
 import type { PatientIdentity } from './patient-identity';
 
@@ -52,7 +51,8 @@ export interface CashDeskAccountRow {
   patient: PatientIdentity;
   encounter: {
     id: string;
-    status: EndedEncounterStatus | 'OPEN' | 'ENTERED_IN_ERROR';
+    /** Ended for AWAITING; an OPEN account's visit may still be open. */
+    status: string;
     endedAt: Date | null;
     /** BI-182. */
     clinicallyAttended: boolean;

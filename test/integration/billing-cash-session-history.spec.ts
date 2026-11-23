@@ -295,6 +295,11 @@ describe('caja: los cierres propios (B25)', () => {
     const session = await close(null);
 
     await api().get(`/cash-sessions/${session.id}`).expect(200);
+    // Caja holds the other site too: there its history answers, so the 404
+    // below is the close's site, not a refused site.
+    await api(caja.token, otherSiteId)
+      .get('/cash-sessions/history')
+      .expect(200);
     for (const response of [
       await api(otraCaja.token).get(`/cash-sessions/${session.id}`),
       await api(caja.token, otherSiteId).get(`/cash-sessions/${session.id}`),

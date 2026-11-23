@@ -25,7 +25,6 @@ import {
   type IssuedDocumentType,
 } from '../domain/cash-desk.repository';
 import type { ChargeLine } from '../domain/charge';
-import type { EndedEncounterStatus } from '../domain/clinical-acts.port';
 import { parseDocumentSearch } from '../domain/document-search';
 import { Money, Percentage, Quantity } from '../domain/money';
 import type { PatientIdentity } from '../domain/patient-identity';
@@ -85,13 +84,34 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
       ${query.search ? patientMatches(Prisma.sql`r.patient_id`, query.search) : Prisma.sql`TRUE`}
       ${reachedBetween(Prisma.sql`r.reached_at`, query)}`;
 
-    const [counted, page] = await Promise.all([
-      this.prisma.$queryRaw<{ state: CashDeskRowState; count: number }[]>`
-        SELECT r.state, count(*)::int AS count
-          FROM (${rows}) r
-         WHERE ${filtered}
-         GROUP BY r.state`,
-      this.prisma.$queryRaw<AccountPageRow[]>`
+    // ONE statement for the counts and the page: one pass over the site's
+    // history (BI-319 has no window) and one snapshot, so the counts are the
+    // ones of the rows paged.
+    const [paged] = await this.prisma.$queryRaw<
+      {
+        counts: Partial<Record<CashDeskRowState, number>>;
+        page_ids: string[];
+      }[]
+    >`
+      WITH f AS MATERIALIZED (
+        SELECT r.* FROM (${rows}) r WHERE ${filtered}
+      )
+      SELECT
+        (SELECT COALESCE(json_object_agg(c.state, c.count), '{}'::json)
+           FROM (SELECT state, count(*)::int AS count FROM f GROUP BY state) c) AS counts,
+        ARRAY(
+          SELECT f.row_id FROM f
+           ${query.state ? Prisma.sql`WHERE f.state = ${query.state}` : Prisma.empty}
+           ORDER BY f.reached_at DESC, f.row_id DESC
+           LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
+        ) AS page_ids`;
+    const pageIds = paged?.page_ids ?? [];
+    // The page's rows again, BY ID: the planner pushes the ids into both
+    // branches, so the visits' rule runs on the page alone.
+    const page =
+      pageIds.length === 0
+        ? []
+        : await this.prisma.$queryRaw<AccountPageRow[]>`
         SELECT p.row_id, p.state, p.reached_at, p.patient_id, p.account_id,
                e.id AS encounter_id, e.status::text AS encounter_status, e.ended_at,
                (e.id IS NOT NULL
@@ -105,25 +125,14 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
                     FROM invoice i
                    WHERE i.account_id = a.id AND ${INVOICE_COUNTS_TOWARD_BALANCE})
                END AS invoiced_balance
-          FROM (
-            SELECT r.*
-              FROM (${rows}) r
-             WHERE ${filtered}
-               ${query.state ? Prisma.sql`AND r.state = ${query.state}` : Prisma.empty}
-             ORDER BY r.reached_at DESC, r.row_id DESC
-             LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
-          ) p
+          FROM (SELECT r.* FROM (${rows}) r WHERE r.row_id = ANY(${pageIds}::uuid[])) p
           LEFT JOIN encounter e ON e.id = p.encounter_id
           LEFT JOIN patient_account a ON a.id = p.account_id
           LEFT JOIN payer py ON py.id = a.payer_id
-         ORDER BY p.reached_at DESC, p.row_id DESC`,
-    ]);
+         ORDER BY p.reached_at DESC, p.row_id DESC`;
 
     const counts = Object.fromEntries(
-      CASH_DESK_ROW_STATES.map((state) => [
-        state,
-        counted.find((row) => row.state === state)?.count ?? 0,
-      ]),
+      CASH_DESK_ROW_STATES.map((state) => [state, paged?.counts[state] ?? 0]),
     ) as Record<CashDeskRowState, number>;
     const total = query.state
       ? counts[query.state]
@@ -145,7 +154,7 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
         encounter: row.encounter_id
           ? {
               id: row.encounter_id,
-              status: row.encounter_status as EndedEncounterStatus,
+              status: row.encounter_status!,
               endedAt: row.ended_at,
               clinicallyAttended: row.clinically_attended,
               unchargedExams: row.uncharged_exams,
@@ -203,7 +212,10 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
              })}
         FROM credit_note c
         JOIN invoice ci ON ci.id = c.invoice_id
-       WHERE c.site_id = ${query.siteId}::uuid`;
+       WHERE c.site_id = ${query.siteId}::uuid
+         -- Never written (credit-note.ts), but the table admits it: a note
+         -- without its instant cannot be listed by it.
+         AND c.status <> 'DRAFT'`;
 
     const common = [
       query.status ? Prisma.sql`d.status = ${query.status}` : null,
@@ -212,8 +224,10 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
         ? Prisma.sql`TRUE ${reachedBetween(Prisma.sql`d.issued_at`, query)}`
         : null,
       query.owed
-        ? Prisma.sql`d.type = 'INVOICE' AND d.status NOT IN ('DRAFT', 'VOIDED')
-            AND (SELECT ${INVOICE_BALANCE} FROM invoice i WHERE i.id = d.id) > 0`
+        ? Prisma.sql`d.type = 'INVOICE' AND EXISTS (
+            SELECT 1 FROM invoice i
+             WHERE i.id = d.id AND ${INVOICE_COUNTS_TOWARD_BALANCE}
+               AND ${INVOICE_BALANCE} > 0)`
         : null,
       query.patientId
         ? Prisma.sql`EXISTS (SELECT 1 FROM patient_account pa
@@ -235,49 +249,61 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
           );
     };
 
-    const [byType, attentionCount, page] = await Promise.all([
-      // BI-322. Per type with every other filter, attention included.
-      this.prisma.$queryRaw<{ type: IssuedDocumentType; count: number }[]>`
-        SELECT d.type, count(*)::int AS count
-          FROM (${documents}) d
-         WHERE ${where([...common, attentionFilter])}
-         GROUP BY d.type`,
-      // BI-322. Those needing a person, with every other filter, type included.
-      this.prisma.$queryRaw<{ count: number }[]>`
-        SELECT count(*)::int AS count
-          FROM (${documents}) d
-         WHERE ${where([...common, typeFilter, Prisma.sql`d.needs_attention`])}`,
-      this.prisma.$queryRaw<DocumentPageRow[]>`
+    // ONE statement for the counts and the page, as the accounts' list: one
+    // pass and one snapshot (BI-322).
+    const [paged] = await this.prisma.$queryRaw<
+      {
+        by_type: Partial<Record<IssuedDocumentType, number>>;
+        attention: number;
+        page_ids: string[];
+      }[]
+    >`
+      WITH f AS MATERIALIZED (
+        SELECT d.* FROM (${documents}) d WHERE ${where(common)}
+      )
+      SELECT
+        -- Per type with every other filter, attention included.
+        (SELECT COALESCE(json_object_agg(c.type, c.count), '{}'::json)
+           FROM (SELECT d.type, count(*)::int AS count FROM f d
+                  WHERE ${where([attentionFilter])} GROUP BY d.type) c) AS by_type,
+        -- Those needing a person, with every other filter, type included.
+        (SELECT count(*)::int FROM f d
+          WHERE ${where([typeFilter, Prisma.sql`d.needs_attention`])}) AS attention,
+        ARRAY(
+          SELECT d.id FROM f d
+           WHERE ${where([typeFilter, attentionFilter])}
+           ORDER BY d.issued_at DESC, d.id DESC
+           LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
+        ) AS page_ids`;
+    const pageIds = paged?.page_ids ?? [];
+    const page =
+      pageIds.length === 0
+        ? []
+        : await this.prisma.$queryRaw<DocumentPageRow[]>`
         SELECT d.*, ep.code AS emission_point_code,
                s.sri_establishment_code AS establishment_code,
                pa.patient_id,
-               CASE WHEN d.type = 'INVOICE'
-                    THEN (SELECT ${INVOICE_BALANCE}::text FROM invoice i WHERE i.id = d.id)
+               -- BI-103. A voided invoice owes nothing; a credit note has no balance.
+               CASE WHEN d.type <> 'INVOICE' THEN NULL
+                    WHEN d.status = 'VOIDED' THEN '0.00'
+                    ELSE (SELECT ${INVOICE_BALANCE}::text FROM invoice i WHERE i.id = d.id)
                END AS balance,
                ci.access_key AS credited_access_key, ci.sequential AS credited_sequential,
                cep.code AS credited_point_code
-          FROM (
-            SELECT d.*
-              FROM (${documents}) d
-             WHERE ${where([...common, typeFilter, attentionFilter])}
-             ORDER BY d.issued_at DESC, d.id DESC
-             LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
-          ) d
+          FROM (SELECT d.* FROM (${documents}) d WHERE d.id = ANY(${pageIds}::uuid[])) d
           JOIN emission_point ep ON ep.id = d.emission_point_id
           JOIN site s ON s.id = d.site_id
           JOIN patient_account pa ON pa.id = d.account_id
           LEFT JOIN invoice ci ON ci.id = d.credited_invoice_id
           LEFT JOIN emission_point cep ON cep.id = ci.emission_point_id
-         ORDER BY d.issued_at DESC, d.id DESC`,
-    ]);
+         ORDER BY d.issued_at DESC, d.id DESC`;
 
     const counts = {
       byType: {
-        INVOICE: byType.find((row) => row.type === 'INVOICE')?.count ?? 0,
-        CREDIT_NOTE:
-          byType.find((row) => row.type === 'CREDIT_NOTE')?.count ?? 0,
+        INVOICE: paged?.by_type.INVOICE ?? 0,
+        CREDIT_NOTE: paged?.by_type.CREDIT_NOTE ?? 0,
       },
-      needsAttention: attentionCount[0]?.count ?? 0,
+      needsAttention: paged?.attention ?? 0,
     };
     const total = query.type
       ? counts.byType[query.type]

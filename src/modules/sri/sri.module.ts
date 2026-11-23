@@ -55,11 +55,12 @@ import {
 /**
  * The electronic voucher (sri/SPEC.md, ADR-004).
  *
- * `@Global` FOR THESE TOKENS, AND ONLY THEM (SRI-116 adds the attention rule). `billing` has to announce an issued
+ * `@Global` FOR THESE TOKENS, AND ONLY THEM. `billing` has to announce an issued
  * invoice (`ELECTRONIC_VOUCHER_PREPARER`) and show its electronic state
  * (`ELECTRONIC_VOUCHER_STATUS`) without importing this module — no module
  * imports another. Both tokens are declared in `shared/billing`; this is the
- * module that satisfies them, and nothing else of it is exported.
+ * module that satisfies them, and nothing else of it is exported. SRI-116
+ * adds the fourth, the attention rule (ADR-015).
  */
 @Global()
 @Module({

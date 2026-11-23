@@ -3509,7 +3509,7 @@ lo ve._
   con su tipo (`INVOICE` o `CREDIT_NOTE`), su número impreso (BI-235), su
   emisión, su comprador, la identidad del paciente de su cuenta (BI-183), su
   total, su estado, su estado electrónico (SRI-060), y además: la factura su
-  saldo (BI-103) y su cuenta; la nota de crédito la factura que acredita y su
+  saldo (BI-103: cero si está anulada) y su cuenta; la nota de crédito la factura que acredita y su
   número.
 - **BI-321** — CUANDO la consulta traiga `type`, `status`, `search`, `from`/`to`,
   `owed` o `patientId`, el sistema DEBERÁ servir sólo los comprobantes de ese
