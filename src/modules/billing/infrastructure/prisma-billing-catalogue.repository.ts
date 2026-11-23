@@ -39,6 +39,13 @@ import { type PriceChange, type PriceRow, toClinicalDate } from '../domain/price
 
 import { selfPayPriceListId } from './self-pay-list';
 
+/** BI-282 (D-360 §1). What each status pill keeps. */
+const STATUS_CONDITION: Record<ServiceStatusFilter, Prisma.Sql> = {
+  active: Prisma.sql`s.active`,
+  inactive: Prisma.sql`NOT s.active`,
+  all: Prisma.sql`TRUE`,
+};
+
 /**
  * The catalogue, the payers and the tariff, in PostgreSQL.
  *
@@ -55,13 +62,6 @@ import { selfPayPriceListId } from './self-pay-list';
  * rejection travels back as `PRICE_PERIOD_OVERLAP` through the constraint
  * registry.
  */
-/** BI-282 (D-360 §1). What each status pill keeps. */
-const STATUS_CONDITION: Record<ServiceStatusFilter, Prisma.Sql> = {
-  active: Prisma.sql`s.active`,
-  inactive: Prisma.sql`NOT s.active`,
-  all: Prisma.sql`TRUE`,
-};
-
 @Injectable()
 export class PrismaBillingCatalogueRepository implements BillingCatalogueRepository {
   constructor(private readonly prisma: PrismaService) {}
