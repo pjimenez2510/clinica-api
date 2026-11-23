@@ -689,6 +689,24 @@ servicio que ya existía —por código o por nombre— no se toca.
 > BI-188, BI-257, BI-275 a BI-277, y SP-020, SP-026, SP-030, SP-031, ORD-103,
 > ORD-108, ORD-109, ORD-162, ORD-163 y ORD-169 en sus módulos.
 
+### B25 — Caja en tres listas: cuentas, comprobantes y cierres _(P1, 22-11-2026)_
+
+D-360 §1 (aprobada por el autor el 22-11-2026, canvas «Consistencia de acciones
+y Caja», tableros 4 a 6): Caja se parte en Cuentas, Comprobantes y Cierre de
+caja, y **la API se amplía antes que las pantallas** (plan
+`feat-caja-api-listas`; las pantallas son `feat/caja-rutas`). Cada lista se
+filtra, cuenta, ordena y pagina en el servidor: nada se une en el cliente.
+**Prueba independiente:** contra PostgreSQL, con `caja@` por HTTP: la lista de
+cuentas da en una página las por cobrar sin cuenta y las cuentas de la sede con
+un solo estado cada una, sus conteos por estado y su total, filtra por paciente
+y por días de Ecuador; la de comprobantes da facturas y notas de crédito juntas,
+filtra por tipo, estado, saldo, paciente y «necesitan atención» con el mismo
+número que el monitor; el historial de cierres da los propios por rango, y el
+detalle de uno ajeno responde 404. Los endpoints de hoy siguen respondiendo
+igual.
+**Cubre:** BI-314 a BI-325. **Solo servidor:** BI-314 a BI-325 (la pantalla es
+`feat/caja-rutas`).
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -2733,10 +2751,15 @@ dos registros distintos.**
   > vista (FLUJO §8). El acto clínico sigue sin borrarse: lo quitado está a un
   > clic, con su estado, y no suma.
 - **BI-207** — Las acciones de cada fila de caja DEBERÁN ser botones de icono
-  fijo por tipo —editar con lápiz, descargar o imprimir, quitar en rojo— que
-  digan su nombre al pasar el ratón o al enfocarlos y lo anuncien al lector de
-  pantalla; dos acciones distintas NO DEBERÁN compartir icono —«No se cobra» no
-  lleva la ✕ de «Quitar»—; y caja NO DEBERÁ mostrar avisos de sólo información.
+  fijo por tipo —editar con lápiz, descargar o imprimir, quitar un cargo con la
+  papelera, revertir un cobro con la flecha atrás— que digan su nombre al pasar
+  el ratón o al enfocarlos y lo anuncien al lector de pantalla; dos acciones
+  distintas NO DEBERÁN compartir icono —«No se cobra» lleva el regalo, ni la
+  papelera de «Quitar» ni el círculo tachado de «Anular»—; ninguna fila DEBERÁ
+  llevar la ✕, que sólo cierra; y caja NO DEBERÁ mostrar avisos de sólo
+  información.
+  > Enmendado por D-360 §1 (22-11-2026, `feat/acciones-consistentes`): un verbo,
+  > un icono (ESTANDAR-UI §9 ter). La ✕ roja «Quitar» de antes se leía «cerrar».
   > «Hay muchos botones: editar, agregar, descargar… me confundo» y «estas
   > alertas de información no me agradan» (autor). Lo que importa se ve en la
   > fila, en un botón deshabilitado que dice por qué o bajo el campo.
@@ -3122,14 +3145,18 @@ lo ve._
 - **BI-282** — CUANDO se consulten los servicios (`GET /billing/services`), el
   sistema DEBERÁ filtrarlos en el servidor por texto —en el nombre **o** el
   código, sin distinguir mayúsculas ni tildes—, por tipo, por especialidad y
-  por activos o todos, y devolver la página pedida (`page`, `pageSize` de 20,
-  50 o 100) con el total; cada fila DEBERÁ llevar su precio vigente hoy en
-  Ecuador en la lista particular y en cada lista de pagador activa. SI
-  `pageSize` es otro, ENTONCES DEBERÁ rechazarlo con `VALIDATION_FAILED`.
+  por estado (`status`: `active` por defecto, `inactive` o `all`), y devolver
+  la página pedida (`page`, `pageSize` de 20, 50 o 100) con el total y con
+  cuántos activos y desactivados hay con los demás filtros (`statusCounts`);
+  cada fila DEBERÁ llevar su precio vigente hoy en Ecuador en la lista
+  particular y en cada lista de pagador activa. SI `pageSize` o `status` es
+  otro, ENTONCES DEBERÁ rechazarlo con `VALIDATION_FAILED`.
   > D-220 §3. La misma ruta sirve al selector («Agregar cargo»): primera
   > página de 20 y el total, sin pedir más páginas. La matriz de precios deja
   > de pedir una lista por pagador y cruzar en el cliente (D-224 §3, que queda
-  > sin objeto).
+  > sin objeto). `status` y `statusCounts` son las pastillas «Activos ·
+  > Desactivados · Todos» de la lista (D-360 §1, ESTANDAR-UI §9 ter): sustituyen
+  > a `includeInactive`, que sólo sabía «activos» o «todos».
 - **BI-283** — CUANDO se consulte un servicio (`GET /billing/services/:id`), el
   sistema DEBERÁ servir en una respuesta sus datos, su extensión de orden si la
   tiene, sus determinaciones en orden con sus rangos vigentes por sexo y edad,
@@ -3435,6 +3462,106 @@ lo ve._
   > Se aplica a la base del autor con su autorización del 24-10-2026, con
   > conteos antes y después (plan `fix-ia-ambar-y-examenes`, Registro).
 
+## 31. Caja en tres listas (B25, D-360 §1)
+
+> Paginación de ESTANDAR-UI §12.7 en las tres: `page` desde 1, `pageSize` 20,
+> 50 o 100 (por defecto 20), y la respuesta con `total`, `page` y `pageSize`.
+> Las fechas `from` y `to` son días de `America/Guayaquil`, ambos incluidos
+> (BI-002). Ninguna de las tres deja un acceso por fila en la bitácora
+> (BI-133, REQ-111): listar no es abrir.
+
+### Cuentas
+
+- **BI-314** — CUANDO alguien con `billing:read` en la sede consulte las cuentas
+  de caja, el sistema DEBERÁ servir en **una sola lista paginada** las cuentas
+  de esa sede y las atenciones por cobrar de BI-181 y BI-194 **que no tienen
+  una cuenta abierta**, cada fila con un único estado —`AWAITING` (por cobrar:
+  la atención, sin cuenta abierta), `OPEN`, `SETTLED` o `CANCELLED` (la
+  cuenta)—; y NO DEBERÁ listar cuentas ni atenciones de otra sede (BI-135).
+  > **Un estado por fila, y por eso «por cobrar» es la atención sin cuenta
+  > abierta.** La atención con cuenta abierta ya está en el mostrador: sale una
+  > vez, como la cuenta `OPEN`, con su atención. Si «por cobrar» incluyera
+  > también esas, las pastillas se solaparían y «Todas» no sería su suma. Una
+  > atención con una cuenta liquidada o anulada que vuelve a deber (BI-194, o
+  > anulada) sale como `AWAITING` y su cuenta anterior, aparte, con su estado.
+- **BI-315** — Cada fila de BI-314 DEBERÁ llevar la identidad del paciente
+  (BI-183) —la de la ficha superviviente si la suya se fusionó (PA-055)—; su
+  atención cuando la tiene —estado, fin, si tuvo acto clínico (BI-182) y
+  cuántos exámenes quedaron sin cargo (BI-194)—; y, si es una cuenta, su
+  pagador (identificador y nombre), su apertura y su cierre, y por separado
+  **lo que facturaría ahora** —el total de sus líneas `BILLABLE` sin factura,
+  como BI-184— y **el saldo de sus facturas** (BI-103).
+- **BI-316** — El sistema DEBERÁ ordenar la lista por el instante en que la fila
+  llegó a caja —el fin de la atención para `AWAITING`, la apertura para una
+  cuenta—, de la más reciente a la más antigua, con el identificador como
+  desempate, de modo que dos páginas seguidas no repitan ni salten filas.
+- **BI-317** — CUANDO la consulta traiga `status`, el sistema DEBERÁ servir sólo
+  las filas de ese estado; CUANDO traiga `search`, sólo las del paciente cuyo
+  nombre contiene cada palabra escrita, en cualquier orden y sin tildes
+  (PA-070), o cuyo documento vigente o número de historia empieza por los
+  dígitos escritos —en la ficha de la fila o en su superviviente—; y CUANDO
+  traiga `from` o `to`, sólo las que llegaron a caja (BI-316) en esos días.
+- **BI-318** — El sistema DEBERÁ servir junto a la página cuántas filas hay de
+  cada estado con la búsqueda y las fechas aplicadas y sin el filtro de estado,
+  para las pastillas.
+- **BI-319** — La lista de BI-314 NO DEBERÁ incluir como `AWAITING` las atenciones
+  terminadas antes de los siete días de BI-181 que nunca se cobran (BI-190);
+  las demás anteriores sí están, sin el tope de 200 de D-119: las pagina el
+  servidor.
+
+### Comprobantes
+
+- **BI-320** — CUANDO alguien con `billing:read` en la sede consulte sus
+  comprobantes, el sistema DEBERÁ servir en **una sola lista paginada** las
+  facturas no borrador y las notas de crédito de la sede, del más reciente al
+  más antiguo por su emisión y con el identificador como desempate, cada una
+  con su tipo (`INVOICE` o `CREDIT_NOTE`), su número impreso (BI-235), su
+  emisión, su comprador, la identidad del paciente de su cuenta (BI-183), su
+  total, su estado, su estado electrónico (SRI-060), y además: la factura su
+  saldo (BI-103: cero si está anulada) y su cuenta; la nota de crédito la factura que acredita y su
+  número.
+- **BI-321** — CUANDO la consulta traiga `type`, `status`, `search`, `from`/`to`,
+  `owed` o `patientId`, el sistema DEBERÁ servir sólo los comprobantes de ese
+  tipo; de ese estado del documento (`ISSUED` en el SRI, `AUTHORISED`,
+  `REJECTED` devuelto o no autorizado, `VOIDED` la factura anulada,
+  `WITHDRAWN` la nota retirada); que BI-233 encuentra por número o comprador,
+  o cuyo paciente encuentra BI-317; emitidos esos días; las facturas con saldo
+  de BI-259 (nunca una nota); o los de las cuentas de esa ficha y de las fichas
+  que absorbió (PA-055).
+- **BI-322** — CUANDO la consulta traiga `attention`, el sistema DEBERÁ servir
+  sólo los comprobantes que **necesitan a una persona** según SRI-116, y DEBERÁ
+  servir siempre, con los demás filtros aplicados, cuántos hay de cada tipo y
+  cuántos necesitan a una persona.
+  > Es «Necesitan atención» de D-360, que reemplaza en pantalla al monitor del
+  > SRI: el número es el mismo que el monitor señala, porque la regla es una
+  > sola (SRI-116) y no una copia en `billing`. ADR-015.
+
+### Cierres de caja
+
+- **BI-323** — CUANDO alguien con `billing:read` en la sede consulte su
+  historial de cierres, el sistema DEBERÁ servir **sólo los suyos** en esa
+  sede cuyo instante de cierre cae en los días pedidos, del más reciente al
+  más antiguo, paginados, cada uno con su foto (BI-252) —total cobrado por
+  medio de pago, efectivo esperado, contado, diferencia, lo pendiente y la
+  nota— y el instante del cierre anterior de su caja, o ninguno.
+  > Ver los cierres de otros cajeros es D-360 §3, **pendiente del autor**: no
+  > hay filtro de cajero hasta que decida quién supervisa y con qué permiso.
+- **BI-324** — CUANDO alguien con `billing:read` en la sede pida un cierre suyo,
+  el sistema DEBERÁ servir su foto (BI-323) y los cobros que abarca —instante,
+  medio de pago, importe, referencia, la factura con su número y su comprador,
+  y si se revirtió, cuándo y por qué—; y SI el cierre no existe, es de otra
+  sede o de otra persona, DEBERÁ responder `CASH_SESSION_NOT_FOUND`, uno solo
+  para los tres.
+  > Uno solo: distinguir «existe pero no es tuyo» enumeraría los cierres de
+  > los demás, que D-360 §3 todavía no deja ver.
+- **BI-325** — Las rutas de hoy —`GET …/accounts` con `patientId` y `status`,
+  `…/encounters/awaiting-checkout`, `…/invoices`, `…/credit-notes`,
+  `…/cash-sessions` del día y `GET /sri/vouchers`— DEBERÁN seguir
+  respondiendo con el mismo contrato hasta que `feat/caja-rutas` las retire.
+  > Las listas nuevas son rutas nuevas (`…/cash-desk/accounts`,
+  > `…/issued-documents`, `…/cash-sessions/history`): cambiar la forma de una
+  > respuesta que la pantalla de hoy lee la rompería entre las dos entregas.
+
 ---
 
 ## Códigos de error nuevos
@@ -3444,6 +3571,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | Código | Estado | Requisito |
 | --- | --- | --- |
 | `BILLABLE_SERVICE_NOT_FOUND` | 404 | BI-010 |
+| `CASH_SESSION_NOT_FOUND` | 404 | BI-324 |
 | `BILLABLE_SERVICE_CODE_DUPLICATE` | 409 | BI-010 |
 | `BILLABLE_SERVICE_IN_USE` | 409 | BI-012 |
 | `BILLABLE_SERVICE_INACTIVE` | 422 | BI-015 |
@@ -3699,6 +3827,10 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 | `POST` | `/billing/sites/{siteId}/payments/{paymentId}/reversal` | `billing:write` | `param:siteId` | BI-102, BI-104, BI-251, BI-253 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions/open` | `billing:write` | `param:siteId` | BI-105, BI-251 |
 | `GET` | `/billing/sites/{siteId}/cash-sessions?date=` | `billing:write` | `param:siteId` | BI-258 |
+| `GET` | `/billing/sites/{siteId}/cash-desk/accounts` | `billing:read` | `param:siteId` | BI-314 a BI-319 |
+| `GET` | `/billing/sites/{siteId}/issued-documents` | `billing:read` | `param:siteId` | BI-320 a BI-322, SRI-116 |
+| `GET` | `/billing/sites/{siteId}/cash-sessions/history` | `billing:read` | `param:siteId` | BI-323 |
+| `GET` | `/billing/sites/{siteId}/cash-sessions/{sessionId}` | `billing:read` | `param:siteId` | BI-324 |
 | `POST` | `/billing/sites/{siteId}/cash-sessions/close` | `billing:write` | `param:siteId` | BI-104, BI-105, BI-252, BI-253, BI-255 |
 | `GET` | `/billing/discount-limits` | `settings:read` | `global` | BI-062, BI-141 |
 | `PUT` | `/billing/discount-limits/{roleId}` | `settings:manage` | `global` | BI-141, BI-142, BI-147 |
@@ -3763,6 +3895,8 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | --- | --- |
 | BI-074, BI-214, BI-260 | **Integración contra PostgreSQL real** por HTTP: el total de la cuenta tras una nota que vuelve a facturar ($24, no $48), tras «Servicio no prestado» ($0) y con la nota rechazada por el SRI (control positivo: vuelve a contar); la copia que nombra otro acto la rechaza la base por SQL directo, y con el mismo entra |
 | BI-240 a BI-243 | **Integración contra PostgreSQL real** por HTTP, con la atención y la cuenta de verdad: corregir un procedimiento corrige su cargo propuesto y deja la versión; quitarlo lo quita; restaurarlo propone el nuevo; un cargo confirmado o facturado no cambia y el extracto lo señala. Unitario: el aviso nunca falla hacia la atención |
+| BI-314 a BI-324 | **Integración contra PostgreSQL real** por HTTP con `caja@`: cada filtro con control positivo (la fila que entra y la que no), el orden estable entre dos páginas, los conteos, otra sede fuera, el día de Ecuador a las 21:00, ninguna fila en la bitácora por listar; el cierre ajeno responde 404. Unitario del mapeo de la consulta |
+| BI-325 | Integración: las rutas de hoy siguen respondiendo con su contrato |
 | BI-001, BI-002 | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso |
 | BI-003, BI-004, BI-120 a BI-122 | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo |
 | BI-005, BI-013, BI-022, BI-023 | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente |

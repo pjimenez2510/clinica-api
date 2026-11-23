@@ -106,7 +106,11 @@ function makeDouble(answers: Answers): {
   const repository: ScheduleRuleRepository = {
     listClinic: (filter, page, today) => {
       note('listClinic', filter, page, today);
-      return Promise.resolve({ items: [], total: 0 });
+      return Promise.resolve({
+        items: [],
+        total: 0,
+        statusCounts: { current: 0, closed: 0 },
+      });
     },
     listByPractitioner: (practitionerId, includeClosed) => {
       note('listByPractitioner', practitionerId, includeClosed);
@@ -325,7 +329,7 @@ describe('ScheduleRulesService', () => {
       const today = clinicalDateOf(new Date());
 
       await service.listClinic(
-        { siteId: 'site-1', weekday: 2, includeClosed: false },
+        { siteId: 'site-1', weekday: 2, status: 'current' },
         { page: 2, pageSize: 50 },
         today,
       );
@@ -333,7 +337,7 @@ describe('ScheduleRulesService', () => {
       expect(calls).toContainEqual({
         method: 'listClinic',
         args: [
-          { siteIds: ['site-1'], weekday: 2, includeClosed: false },
+          { siteIds: ['site-1'], weekday: 2, status: 'current' },
           { page: 2, pageSize: 50 },
           today,
         ],

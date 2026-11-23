@@ -377,6 +377,17 @@ export function isRenumberable(voucher: {
   return codes.size === 1 && codes.has(SEQUENTIAL_REGISTERED_CODE);
 }
 
+/**
+ * SRI-062. The voucher statuses that wait for a person whatever their age;
+ * a document with no voucher at all does too. SRI-116 evaluates the same list
+ * in SQL, so the two answers cannot drift.
+ */
+export const NEEDS_A_PERSON_STATUSES: readonly VoucherStatus[] = [
+  'PREPARED',
+  'RETURNED',
+  'NOT_AUTHORISED',
+];
+
 /** SRI-062, D-102. A day received and no answer is no longer the queue's. */
 export const UNANSWERED_AFTER_MS = 24 * 3600 * 1000;
 
@@ -394,12 +405,7 @@ export function needsAPerson(
   if (status === 'RECEIVED' && issuedAt !== null && now !== null) {
     return now.getTime() - issuedAt.getTime() > UNANSWERED_AFTER_MS;
   }
-  return (
-    status === 'NO_VOUCHER' ||
-    status === 'PREPARED' ||
-    status === 'RETURNED' ||
-    status === 'NOT_AUTHORISED'
-  );
+  return status === 'NO_VOUCHER' || NEEDS_A_PERSON_STATUSES.includes(status);
 }
 
 /** SRI-073. The authorisation document the customer receives. */

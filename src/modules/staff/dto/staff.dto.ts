@@ -60,8 +60,15 @@ export const listClinicScheduleQuerySchema = z.object({
   /** ISO-8601: 1 = Monday … 7 = Sunday. */
   weekday: z.coerce.number().int().min(1).max(7).optional(),
   practitionerId: z.uuid().optional(),
-  /** Deactivated rules and those that ended before today, too. */
-  includeClosed: explicitFlag,
+  /**
+   * D-360 §1. The status pill: in force (the default), closed —deactivated or
+   * ended before today— or all.
+   */
+  status: z
+    .enum(['current', 'closed', 'all'], {
+      error: 'Estados admitidos: current, closed, all',
+    })
+    .default('current'),
   page: z.coerce.number().int().min(1).default(1),
   /** ESTANDAR-UI §12.7: 20, 50 or 100. */
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -462,6 +469,11 @@ export const clinicScheduleRuleSchema = scheduleRuleSchema.extend({
 export const clinicScheduleSchema = z.object({
   items: z.array(clinicScheduleRuleSchema).readonly(),
   total: z.number().int(),
+  /** D-360 §1. In force and closed with the other filters: each pill's count. */
+  statusCounts: z.object({
+    current: z.number().int(),
+    closed: z.number().int(),
+  }),
   page: z.number().int(),
   pageSize: z.number().int(),
 });

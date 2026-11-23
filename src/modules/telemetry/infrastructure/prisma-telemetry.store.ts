@@ -321,10 +321,6 @@ export class PrismaTelemetryStore implements TelemetryStore {
          GROUP BY GROUPING SETS ((site_id, task, arm), (task, arm))`;
       await tx.$executeRaw`DELETE FROM task_timing WHERE evaluation_id = ${evaluationId}::uuid`;
       await tx.$executeRaw`DELETE FROM task_timing_arm WHERE evaluation_id = ${evaluationId}::uuid`;
-      // TM-048. The kit's rows are per person too; the reviews go with their case.
-      await tx.$executeRaw`DELETE FROM evaluation_case WHERE evaluation_id = ${evaluationId}::uuid`;
-      await tx.$executeRaw`DELETE FROM evaluation_typing_test WHERE evaluation_id = ${evaluationId}::uuid`;
-      await tx.$executeRaw`DELETE FROM evaluation_questionnaire WHERE evaluation_id = ${evaluationId}::uuid`;
       await tx.$executeRaw`
         UPDATE task_timing_evaluation
            SET closed_at = ${closedAt}, closed_by = ${closedBy}::uuid, pseudonym_key = NULL

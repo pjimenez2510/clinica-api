@@ -141,8 +141,8 @@ export interface TelemetryStore {
     sites: 'all' | string[],
   ): Promise<TaskTimeDetail[]>;
   /**
-   * TM-027, TM-048. In one transaction: the totals per site and for the
-   * clinic, the measures, draws and everything of the kit deleted, the key
+   * TM-027. In one transaction: the totals per site and for the
+   * clinic, the measures and draws deleted, the key
    * erased, who and when. Throws
    * `TelemetryNoOpenEvaluationError` if it is not open by the time it locks it.
    */

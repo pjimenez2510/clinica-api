@@ -42,6 +42,18 @@ export class CashSessionsQueryDto extends createZodDto(
   cashSessionsQuerySchema,
 ) {}
 
+/** BI-323. Query of GET …/cash-sessions/history: days of Ecuador, a page. */
+export const cashSessionHistoryQuerySchema = z.object({
+  from: clinicalDateField('Indique una fecha válida').optional(),
+  to: clinicalDateField('Indique una fecha válida').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  /** ESTANDAR-UI §12.7: 20, 50 or 100. */
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export class CashSessionHistoryQueryDto extends createZodDto(
+  cashSessionHistoryQuerySchema,
+) {}
+
 /** BI-105, BI-252. Body of POST …/cash-sessions/close. */
 export const closeCashSessionSchema = z.object({
   /** D-197.1. The cash counted in the drawer, without the change float. */
@@ -145,4 +157,30 @@ export class CashSessionListDto extends createZodDto(
 ) {}
 export type CashSessionListResponse = z.infer<
   typeof cashSessionListResponseSchema
+>;
+
+/** BI-323. Response of GET …/cash-sessions/history: only the caller's. */
+const cashSessionHistoryResponseSchema = z.object({
+  items: z.array(cashSessionResponseSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
+export class CashSessionHistoryDto extends createZodDto(
+  cashSessionHistoryResponseSchema,
+) {}
+export type CashSessionHistoryResponse = z.infer<
+  typeof cashSessionHistoryResponseSchema
+>;
+
+/** BI-324. Response of GET …/cash-sessions/:sessionId: its photo and payments. */
+const cashSessionDetailResponseSchema = cashSessionResponseSchema.extend({
+  /** In the order they came in; reversed ones with their reversal. */
+  payments: z.array(paymentResponseSchema),
+});
+export class CashSessionDetailDto extends createZodDto(
+  cashSessionDetailResponseSchema,
+) {}
+export type CashSessionDetailResponse = z.infer<
+  typeof cashSessionDetailResponseSchema
 >;

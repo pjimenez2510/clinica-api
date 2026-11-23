@@ -22,6 +22,8 @@ import {
 } from '../domain/schedule-rule';
 import {
   type ClinicScheduleRuleView,
+  type ClinicScheduleStatus,
+  type ClinicScheduleStatusCounts,
   SCHEDULE_RULE_REPOSITORY,
   type ScheduleRuleRepository,
   type ScheduleRuleView,
@@ -91,11 +93,15 @@ export class ScheduleRulesService {
       siteId?: string;
       weekday?: number;
       practitionerId?: string;
-      includeClosed: boolean;
+      status: ClinicScheduleStatus;
     },
     page: { page: number; pageSize: number },
     today: ClinicalDate = clinicalDateOf(new Date()),
-  ): Promise<{ items: readonly ClinicScheduleRuleView[]; total: number }> {
+  ): Promise<{
+    items: readonly ClinicScheduleRuleView[];
+    total: number;
+    statusCounts: ClinicScheduleStatusCounts;
+  }> {
     const { siteId, ...rest } = filter;
     return this.rules.listClinic(
       { ...(siteId ? { siteIds: [siteId] } : {}), ...rest },
