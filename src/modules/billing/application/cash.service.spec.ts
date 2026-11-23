@@ -62,6 +62,8 @@ function build(overrides: Record<string, unknown> = {}) {
       .fn()
       .mockResolvedValue({ total: Money.parse('40.00'), count: 1 }),
     listCashSessionsOfDay: vi.fn().mockResolvedValue([]),
+    listCashSessions: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    findCashSession: vi.fn().mockResolvedValue(null),
     closeCashSession: vi.fn().mockResolvedValue({}),
     patientBalance: vi.fn().mockResolvedValue(Money.ZERO),
     ...overrides,
@@ -307,5 +309,30 @@ describe('billing/B6 — reversing and closing', () => {
       }),
     );
     expect(call.clock().getTime()).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe('billing/B25 — the closes of one drawer', () => {
+  it('BI-323 asks only for the caller own closes, whatever is asked', async () => {
+    const { service, mocks } = build();
+    await service.closeHistory({ siteId: SITE, page: 2, pageSize: 50 }, ROSA);
+    expect(mocks.listCashSessions).toHaveBeenCalledWith({
+      siteId: SITE,
+      userId: 'rosa',
+      page: 2,
+      pageSize: 50,
+    });
+  });
+
+  it('BI-324 a close that is not the caller own answers CASH_SESSION_NOT_FOUND', async () => {
+    const { service, mocks } = build();
+    await expect(
+      service.closeDetail({ siteId: SITE, sessionId: 'session-1' }, ROSA),
+    ).rejects.toMatchObject({ code: 'CASH_SESSION_NOT_FOUND' });
+    expect(mocks.findCashSession).toHaveBeenCalledWith({
+      siteId: SITE,
+      sessionId: 'session-1',
+      userId: 'rosa',
+    });
   });
 });

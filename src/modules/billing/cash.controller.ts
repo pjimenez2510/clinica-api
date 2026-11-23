@@ -26,7 +26,10 @@ import { CashService, type CashTurn } from './application/cash.service';
 import type { CashLine, CashSessionView, PaymentView } from './domain/cash';
 import { Money } from './domain/money';
 import {
+  CashSessionDetailDto,
   CashSessionDto,
+  CashSessionHistoryDto,
+  CashSessionHistoryQueryDto,
   CashSessionListDto,
   CashSessionsQueryDto,
   CashTurnDto,
@@ -34,6 +37,8 @@ import {
   CollectPaymentDto,
   PaymentDto,
   ReversePaymentDto,
+  type CashSessionDetailResponse,
+  type CashSessionHistoryResponse,
   type CashSessionListResponse,
   type CashSessionResponse,
   type CashTurnResponse,
@@ -134,6 +139,56 @@ export class CashController {
       { userId: this.currentUser.requireUserId() },
     );
     return { date: day, sessions: sessions.map(toSessionResponse) };
+  }
+
+  /**
+   * BI-323. The caller's closes over some days, paged. `billing:read`: seeing
+   * one's own closes is reading, not charging. Before `:sessionId`, or the
+   * route would take «history» for an id.
+   */
+  @Get('cash-sessions/history')
+  @RequirePermission('billing:read', 'param:siteId')
+  @ApiOperation({ summary: 'Consultar el historial de los cierres propios' })
+  @ApiOkResponse({ type: CashSessionHistoryDto })
+  async closeHistory(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Query() query: CashSessionHistoryQueryDto,
+  ): Promise<CashSessionHistoryResponse> {
+    const { items, total } = await this.cash.closeHistory(
+      {
+        siteId,
+        from: query.from,
+        to: query.to,
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+      { userId: this.currentUser.requireUserId() },
+    );
+    return {
+      items: items.map(toSessionResponse),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  /** BI-324. One close of the caller's and the payments it took. */
+  @Get('cash-sessions/:sessionId')
+  @RequirePermission('billing:read', 'param:siteId')
+  @ApiOperation({ summary: 'Consultar un cierre propio con sus cobros' })
+  @ApiOkResponse({ type: CashSessionDetailDto })
+  async closeDetail(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<CashSessionDetailResponse> {
+    const { session, payments } = await this.cash.closeDetail(
+      { siteId, sessionId },
+      { userId: this.currentUser.requireUserId() },
+    );
+    return {
+      ...toSessionResponse(session),
+      payments: payments.map(toPaymentResponse),
+    };
   }
 
   /** BI-104, BI-105, BI-252. «Cerrar caja»: the open turn. */

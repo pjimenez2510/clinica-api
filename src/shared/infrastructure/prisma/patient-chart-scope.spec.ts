@@ -142,12 +142,6 @@ const NOT_HISTORY: Record<string, string> = {
     'atención recibida. Corregir la ficha absorbida no es historia clínica de ' +
     'la persona, y su régimen de rectificación es el de la ficha en la que se ' +
     'escribió.',
-  evaluation_case:
-    'REQ-190, TM-043. Contabilidad del kit de evaluación: qué guion se dio en ' +
-    'qué cita CONCRETA de un paciente que creó el comando, no algo que le ' +
-    'ocurrió a la persona. Nunca se pide por paciente —solo por evaluación, ' +
-    'caso y cita—, y si la ficha simulada se unificara, el caso sigue ' +
-    'nombrando la cita en la que se atendió, no las de otra ficha.',
 };
 
 /**
@@ -257,6 +251,21 @@ const EXEMPT: Record<string, string> = {
     'el escáner la marca; resolver el alcance de la ficha traería cuentas de ' +
     'OTRAS visitas del mismo paciente y daría por cobrada una atención que no ' +
     'lo está. Es el mismo caso que `applyStatusChange` con `encounters`.',
+  'src/modules/billing/infrastructure/prisma-cash-desk.repository.ts#listAccountRows':
+    'BI-314, BI-317. Lista las cuentas y las atenciones de una SEDE, no la ' +
+    'historia de un paciente: `patient_id` sale en la fila para mostrar su ' +
+    'identidad (BI-183, de la ficha superviviente) y para buscar por nombre, ' +
+    'documento o HC, que `patientMatches` resuelve también en la ficha que la ' +
+    'absorbió (PA-055). Ninguna fila se filtra por la ficha de nadie; un ' +
+    '`chartScopeIds` aquí exigiría una ficha que la lista no tiene.',
+  'src/modules/billing/infrastructure/prisma-cash-desk.repository.ts#listIssuedDocuments':
+    'BI-320, BI-321. Lee el `patient_id` de la CUENTA de cada comprobante de ' +
+    'la sede para mostrar quién es (BI-183, ficha superviviente). El filtro por ' +
+    'ficha (`patientId`) sí pasa por `chartScopeIds` y alcanza las absorbidas.',
+  'src/modules/billing/infrastructure/prisma-cash-desk.repository.ts#documentMatches':
+    'BI-321. Toma el `patient_id` de la cuenta del comprobante para buscarlo ' +
+    'por nombre, documento o HC; `patientMatches` mira también la ficha que ' +
+    'lo absorbió (PA-055). No filtra por la ficha de nadie.',
   'src/modules/patients/infrastructure/prisma-patient.repository.ts#countLinkedRecords':
     'PA-049. Cuenta a propósito lo que SE QUEDÓ en la ficha ABSORBIDA, que es ' +
     'la única forma de enseñar desde fuera que «se lee por el enlace» (D-031) ' +
@@ -283,13 +292,6 @@ const EXEMPT: Record<string, string> = {
     'AG-150. Mismo caso que `applyStatusChange`: el estado de la atención ' +
     'viva de ESTA cita, que es lo que el menú necesita. Las atenciones de ' +
     'las fichas absorbidas no cuelgan de esta cita y no deben aparecer.',
-  'src/modules/telemetry/infrastructure/prisma-evaluation-kit.store.ts#caseRows':
-    'TM-042, TM-043. `agenda_entry` y `encounter` se leen desde el CASO, no ' +
-    'desde la ficha: la cita es `c.agenda_entry_id` y la atención, la abierta ' +
-    'desde esa cita. `patient_id` solo nombra filas —el paciente simulado del ' +
-    'caso y que la cita sea suya—. Resolver el alcance traería atenciones de ' +
-    'OTRAS citas de la ficha a la revisión de un caso que no es el suyo. Es ' +
-    'el mismo caso que `applyStatusChange` con `encounters`.',
 };
 
 // ---------------------------------------------------------------------------

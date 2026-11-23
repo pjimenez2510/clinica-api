@@ -73,6 +73,24 @@ export interface CashRepository {
   ): Promise<CashSessionView[]>;
 
   /**
+   * BI-323. The drawer's closes whose instant falls on those Guayaquil days,
+   * newest first, a page of them and how many there are.
+   */
+  listCashSessions(
+    key: CashDrawerKey & {
+      from?: ClinicalDate;
+      to?: ClinicalDate;
+      page: number;
+      pageSize: number;
+    },
+  ): Promise<{ items: CashSessionView[]; total: number }>;
+
+  /** BI-324. One close of this drawer and the payments it took, or `null`. */
+  findCashSession(
+    key: CashDrawerKey & { sessionId: string },
+  ): Promise<{ session: CashSessionView; payments: PaymentView[] } | null>;
+
+  /**
    * BI-252, BI-253, BI-255. Under the drawer's lock: reads the open turn,
    * lets the caller summarise it, writes the photo and marks its payments —
    * so nothing comes in between.
