@@ -43,6 +43,8 @@ export interface FinalTranscript {
   state: FinalState;
   reason: FinalReason | null;
   confirmedUntilMs: number;
+  /** AS-593. Stretches the pass jumped (audio missing, refused): heard only live. */
+  unheard: { startMs: number; endMs: number }[];
   voices: 'available' | 'unavailable';
   turns: {
     order: number;
@@ -145,6 +147,7 @@ export class ConversationService implements ListeningConversation {
         state: listening.open ? 'pending' : 'complete',
         reason: null,
         confirmedUntilMs: 0,
+        unheard: [],
         voices: 'unavailable',
         turns: [],
       };
@@ -153,6 +156,9 @@ export class ConversationService implements ListeningConversation {
       state: finalStateOf(progress),
       reason: progress.missing ? REASONS[progress.missing] : null,
       confirmedUntilMs: edgeOf(progress, words),
+      // AS-593. What the pass jumped: the screen keeps the live lines there,
+      // as the readers do (AS-596), or a refusal leaves «0 frases».
+      unheard: (progress.unheard ?? []).map((u) => ({ startMs: u.fromMs, endMs: u.toMs })), // prettier-ignore
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
