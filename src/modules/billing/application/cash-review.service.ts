@@ -52,7 +52,12 @@ export class CashReviewService {
     } = query;
     const [page, cashiers] = await Promise.all([
       this.review.listSessions(query),
-      this.review.cashiersWithCloses(facet),
+      this.review.cashiersWithCloses({
+        siteId: query.siteId,
+        review: query.review,
+        from: query.from,
+        to: query.to,
+      }),
     ]);
     return { ...page, cashiers };
   }
