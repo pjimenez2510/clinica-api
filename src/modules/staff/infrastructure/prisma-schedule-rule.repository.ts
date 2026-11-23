@@ -11,6 +11,7 @@ import type { BookedInterval } from '../domain/schedule-conflicts';
 import type {
   ClinicScheduleFilter,
   ClinicScheduleRuleView,
+  ClinicScheduleStatusCounts,
   ScheduleRuleRepository,
   ScheduleRuleView,
   ScheduleRuleWrite,
@@ -112,24 +113,29 @@ export class PrismaScheduleRuleRepository implements ScheduleRuleRepository {
     filter: ClinicScheduleFilter,
     page: { page: number; pageSize: number },
     today: ClinicalDate,
-  ): Promise<{ items: readonly ClinicScheduleRuleView[]; total: number }> {
-    const where: Prisma.PractitionerScheduleRuleWhereInput = {
+  ): Promise<{
+    items: readonly ClinicScheduleRuleView[];
+    total: number;
+    statusCounts: ClinicScheduleStatusCounts;
+  }> {
+    const base: Prisma.PractitionerScheduleRuleWhereInput = {
       ...(filter.siteIds ? { siteId: { in: [...filter.siteIds] } } : {}),
       ...(filter.weekday === undefined ? {} : { weekday: filter.weekday }),
       ...(filter.practitionerId
         ? { practitionerId: filter.practitionerId }
         : {}),
-      ...(filter.includeClosed
-        ? {}
-        : {
-            active: true,
-            OR: [
-              { validTo: null },
-              { validTo: { gte: fromClinicalDate(today) } },
-            ],
-          }),
     };
-    const [rows, total] = await Promise.all([
+    const current: Prisma.PractitionerScheduleRuleWhereInput = {
+      active: true,
+      OR: [{ validTo: null }, { validTo: { gte: fromClinicalDate(today) } }],
+    };
+    const closed: Prisma.PractitionerScheduleRuleWhereInput = { NOT: current };
+    const where: Prisma.PractitionerScheduleRuleWhereInput =
+      filter.status === 'all'
+        ? base
+        : { AND: [base, filter.status === 'current' ? current : closed] };
+    // D-360 §1: the pills count with every filter but the status.
+    const [rows, total, currentCount, closedCount] = await Promise.all([
       this.prisma.practitionerScheduleRule.findMany({
         where,
         select: {
@@ -150,6 +156,12 @@ export class PrismaScheduleRuleRepository implements ScheduleRuleRepository {
         take: page.pageSize,
       }),
       this.prisma.practitionerScheduleRule.count({ where }),
+      this.prisma.practitionerScheduleRule.count({
+        where: { AND: [base, current] },
+      }),
+      this.prisma.practitionerScheduleRule.count({
+        where: { AND: [base, closed] },
+      }),
     ]);
     return {
       items: rows.map((row) => ({
@@ -158,6 +170,7 @@ export class PrismaScheduleRuleRepository implements ScheduleRuleRepository {
         siteName: row.site.name,
       })),
       total,
+      statusCounts: { current: currentCount, closed: closedCount },
     };
   }
 
