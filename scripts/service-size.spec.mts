@@ -50,6 +50,9 @@ describe('arch:size — métodos públicos por servicio (ADR-008 §2)', () => {
     expect(review(new Map([[file, 10]]), { [file]: 12 })[0]?.message).toMatch(
       /baja el número/,
     );
+    expect(review(new Map([[file, 8]]), { [file]: 12 })[0]?.message).toMatch(
+      /borra su línea/,
+    );
   });
 
   // Not a gate: whether main is over the baseline today is what `pnpm arch:size`
