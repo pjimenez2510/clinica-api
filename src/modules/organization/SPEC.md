@@ -150,6 +150,20 @@ ver el campo pedido; con 2 850, verla en la ficha; en la puesta en marcha, ver
 cuántas sedes activas no la tienen.
 **Cubre:** OR-058.
 
+### O9 — El menú plegado, un ícono por grupo _(P2, 23-11-2026)_
+
+D-360 §1, tablero 3 del canvas: plegado a íconos, los enlaces de Reportes y de
+las seis subsecciones de Administración salían en una sola columna sin agrupar.
+Cada grupo plegable pasa a ser un ícono que abre sus secciones en un menú
+desplegable. `planes/feat-menu-plegado.md`.
+
+**Prueba independiente:** como administración, plegar el menú, pulsar el ícono
+de Administración y ver sus seis subsecciones con sus entradas; ir a «Cuentas»
+y ver el ícono del grupo marcado; hacer lo mismo sólo con el teclado.
+**Cubre:** OR-059, OR-060.
+
+**Solo interfaz:** OR-059, OR-060.
+
 ---
 
 ## Requisitos
@@ -516,6 +530,25 @@ cuántas sedes activas no la tienen.
   > La saturación de oxígeno se clasifica con ella (EN-310); la hemoglobina
   > corregida por altitud la necesitará también (D-062 §3). No hay valor por
   > provincia: en Pichincha hay cantones a 600 m y a 2 850 m.
+
+- **OR-059** — MIENTRAS el menú lateral esté plegado a íconos en una ventana de
+  768 px o más, cada grupo plegable (OR-037) DEBERÁ mostrarse como un solo
+  botón con su ícono y una marca de que abre más, y CUANDO se pulse DEBERÁ abrir
+  a su derecha un menú con el nombre del grupo, sus entradas propias y sus
+  subsecciones como rótulos con sus entradas, en el orden y con los permisos de
+  OR-037 y OR-038. La entrada activa (OR-039) DEBERÁ verse resaltada en ese
+  menú, y el botón del grupo DEBERÁ verse activo MIENTRAS la ruta abierta sea de
+  una de sus entradas. Los grupos que no se pliegan («Operación») DEBERÁN seguir
+  como íconos directos; abierto y en el teléfono el menú NO DEBERÁ cambiar.
+  > D-360 §1. Sin esto, plegado, los 22 enlaces de Reportes y Administración
+  > salían uno debajo de otro y sin rótulos.
+- **OR-060** — El botón de cada grupo plegado DEBERÁ anunciar a un lector de
+  pantalla su nombre y que abre un menú (`aria-haspopup`, `aria-expanded`), y
+  DEBERÁ poder abrirse, recorrerse y elegirse con el teclado; CUANDO el menú se
+  cierre sin elegir (Escape), el foco DEBERÁ volver al botón. La entrada activa
+  DEBERÁ marcarse con `aria-current="page"`.
+  > ESTÁNDAR-UI, accesibilidad: un ícono sin texto sólo es usable si su nombre
+  > y su comportamiento se anuncian.
 
 ## Códigos de error
 
