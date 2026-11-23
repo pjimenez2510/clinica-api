@@ -130,7 +130,10 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
   }
 }
 
-type Reader = Pick<PrismaService, '$queryRaw' | 'chargeItem' | 'patient'>;
+type Reader = Pick<
+  PrismaService,
+  '$queryRaw' | 'chargeItem' | 'patientAccount'
+>;
 
 async function pendingAccountsIn(
   prisma: Reader,
@@ -141,7 +144,6 @@ async function pendingAccountsIn(
       id: string;
       site_id: string;
       site_name: string;
-      patient_id: string;
       status: string;
       opened_at: Date;
       payer_id: string;
@@ -151,7 +153,7 @@ async function pendingAccountsIn(
       invoiced_owed: string;
     }[]
   >`
-      SELECT a.id, a.site_id, st.name AS site_name, a.patient_id, a.status,
+      SELECT a.id, a.site_id, st.name AS site_name, a.status,
              a.opened_at, py.id AS payer_id, py.name AS payer_name,
              py.kind AS payer_kind, py.ruc AS payer_ruc,
              ${ACCOUNT_INVOICED_OWED}::text AS invoiced_owed
@@ -169,19 +171,21 @@ async function pendingAccountsIn(
       prisma,
       rows.filter((row) => row.status === 'OPEN').map((row) => row.id),
     ),
-    prisma.patient.findMany({
-      where: { id: { in: [...new Set(selfPay.map((row) => row.patient_id))] } }, // prettier-ignore
-      select: PATIENT_IDENTITY_SELECT,
+    // The self-pay accounts' patients by ACCOUNT id, through the ORM: the
+    // identity is the surviving chart's (PA-055, `toPatientIdentity`).
+    prisma.patientAccount.findMany({
+      where: { id: { in: selfPay.map((row) => row.id) } },
+      select: { id: true, patient: { select: PATIENT_IDENTITY_SELECT } },
     }),
   ]);
   const identities = new Map(
-    patients.map((row) => [row.id, toPatientIdentity(row)]),
+    patients.map((row) => [row.id, toPatientIdentity(row.patient)]),
   );
 
   return rows.map((row): PendingAccount => {
     const uninvoiced = totalsOf(lines.get(row.id) ?? []).total;
     const identity =
-      row.payer_kind === 'SELF_PAY' ? identities.get(row.patient_id) : null;
+      row.payer_kind === 'SELF_PAY' ? identities.get(row.id) : null;
     return {
       siteId: row.site_id,
       siteName: row.site_name,
