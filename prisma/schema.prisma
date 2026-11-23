@@ -259,9 +259,10 @@ model User {
   recordVersionTestMarkAnnulments RecordVersionTestMarkAnnulment[] @relation("RecordVersionTestMarkAnnuller")
 
   /// B6. The payments received, the ones reversed, and the cash closed.
-  paymentsReceived Payment[]     @relation("PaymentReceiver")
-  paymentsReversed Payment[]     @relation("PaymentReverser")
-  cashSessions     CashSession[] @relation("CashSessionOwner")
+  paymentsReceived   Payment[]           @relation("PaymentReceiver")
+  paymentsReversed   Payment[]           @relation("PaymentReverser")
+  cashSessions       CashSession[]       @relation("CashSessionOwner")
+  cashSessionReviews CashSessionReview[] @relation("CashSessionReviewer")
 
   aiSuggestionsDecided         AiSuggestion[]          @relation("AiSuggestionDecidedBy")
   listeningsStarted            ListeningSession[]
@@ -5521,9 +5522,32 @@ model CashSession {
 
   lines    CashSessionLine[]
   payments Payment[]
+  review   CashSessionReview?
 
   @@index([siteId, userId, closedAt], map: "cash_session_by_drawer")
   @@map("cash_session")
+}
+
+/// B26 (D-360 §5.1, BI-330, BI-331). The supervisor's sign-off on a close.
+///
+/// A row of its own, added and never edited, because the close itself is final
+/// (`trg_cash_session_is_final`). The primary key is the close: one sign-off at
+/// most. `trg_cash_session_review_guard` refuses a reviewer who closed it and a
+/// close with a difference without a note; `trg_cash_session_review_is_final`
+/// refuses UPDATE, DELETE and TRUNCATE.
+model CashSessionReview {
+  cashSessionId String      @id(map: "cash_session_review_pkey") @map("cash_session_id") @db.Uuid
+  cashSession   CashSession @relation(fields: [cashSessionId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cash_session_review_session_fk")
+
+  reviewedById String @map("reviewed_by_id") @db.Uuid
+  reviewedBy   User   @relation("CashSessionReviewer", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cash_session_review_reviewer_fk")
+
+  /// The application's clock, never PostgreSQL's now().
+  reviewedAt DateTime @map("reviewed_at") @db.Timestamptz(6)
+  note       String?  @db.VarChar(300)
+
+  @@index([reviewedById], map: "cash_session_review_by_reviewer")
+  @@map("cash_session_review")
 }
 
 /// What one payment method brought in, with its name and SRI code copied.

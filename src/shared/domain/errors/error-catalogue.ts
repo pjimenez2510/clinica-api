@@ -734,6 +734,12 @@ export const DOMAIN_ERROR_CODES = [
   'CASH_SESSION_EMPTY',
   'PAYMENT_NOT_FOUND',
   'CASH_SESSION_NOT_FOUND',
+  // B26 (D-360 §5.1, BI-330, BI-331). El visto bueno de quien supervisa:
+  // con diferencia pide nota (422), nadie el suyo (422), uno por cierre (409).
+  // La base lo garantiza igual (`trg_cash_session_review_guard`, la clave).
+  'CASH_REVIEW_NOTE_REQUIRED',
+  'CASH_REVIEW_OWN_CLOSE',
+  'CASH_SESSION_ALREADY_REVIEWED',
   'PAYMENT_ALREADY_REVERSED',
   'PAYMENT_METHOD_INACTIVE',
   'PAYMENT_METHOD_MISMATCH',

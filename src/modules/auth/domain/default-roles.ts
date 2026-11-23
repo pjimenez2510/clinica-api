@@ -75,6 +75,9 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       // SRI-099 (D-167 §2). Re-sending a voucher whose e-mail failed: the
       // e-mail only, never issuing or collecting.
       'billing:voucher-mail',
+      // D-360 §3 y §5.1. Quien supervisa la caja: ve los cierres de todos y les
+      // da el visto bueno; no cobra.
+      'billing:cash-review',
       // BI-113. Publicar el tarifario de la pared va con quien fija los
       // precios (D-049: «flexible, el admin asigna»).
       'tariff:publish',
@@ -376,5 +379,12 @@ export const RISKY_COMBINATIONS: readonly {
     permissions: ['billing:write', 'record:sign'],
     warning:
       'Firmar la atención y facturarla sin un segundo par de ojos facilita el fraude a aseguradoras.',
+  },
+  {
+    // D-360 §5.1. Who reviews the closes also collects: nobody may sign off
+    // their own close (BI-330), so the review needs a second person.
+    permissions: ['billing:write', 'billing:cash-review'],
+    warning:
+      'Quien cobra también supervisa la caja. No podrá dar el visto bueno a sus propios cierres: hace falta otra persona con este permiso.',
   },
 ];

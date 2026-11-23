@@ -49,6 +49,7 @@ export class CashDeskController {
         search: query.search || undefined,
         from: query.from,
         to: query.to,
+        payerKind: query.payerKind,
         page: query.page,
         pageSize: query.pageSize,
       },
@@ -116,6 +117,7 @@ function toAccountRowResponse(
     rowId: row.rowId,
     status: row.state,
     reachedAt: row.reachedAt.toISOString(),
+    ageDays: row.ageDays,
     patient: toIdentity(row.patient),
     encounter: row.encounter
       ? {
