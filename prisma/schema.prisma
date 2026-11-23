@@ -4946,6 +4946,8 @@ model PatientAccount {
   @@index([patientId, openedAt(sort: Desc)], map: "patient_account_by_patient")
   /// BI-181, BI-190. Settled, cancelled or open, per attention.
   @@index([encounterId, status])
+  /// BI-314, BI-316. The cash desk's list of accounts.
+  @@index([siteId, openedAt(sort: Desc), id(sort: Desc)], map: "patient_account_by_site")
   @@map("patient_account")
 }
 
@@ -5208,6 +5210,8 @@ model Invoice {
 
   @@unique([emissionPointId, sequential], map: "invoice_sequential_unique")
   @@index([accountId], map: "invoice_by_account")
+  /// BI-320. The cash desk's list of issued documents.
+  @@index([siteId, issuedAt(sort: Desc), id(sort: Desc)], map: "invoice_by_site")
   @@map("invoice")
 }
 
