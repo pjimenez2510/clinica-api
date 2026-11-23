@@ -532,7 +532,7 @@ y ver el ícono del grupo marcado; hacer lo mismo sólo con el teclado.
   > provincia: en Pichincha hay cantones a 600 m y a 2 850 m.
 
 - **OR-059** — MIENTRAS el menú lateral esté plegado a íconos en una ventana de
-  768 px o más, cada grupo plegable (OR-037) DEBERÁ mostrarse como un solo
+  más de 768 px, cada grupo plegable (OR-037) DEBERÁ mostrarse como un solo
   botón con su ícono y una marca de que abre más, y CUANDO se pulse DEBERÁ abrir
   a su derecha un menú con el nombre del grupo, sus entradas propias y sus
   subsecciones como rótulos con sus entradas, en el orden y con los permisos de
