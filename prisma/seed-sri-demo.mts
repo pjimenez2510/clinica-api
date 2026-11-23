@@ -2,6 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 import { createTestPkcs12 } from '../test/support/test-pkcs12.ts';
+import { branchDatabaseRefusal } from '../scripts/dev-api-target.mts';
 import { DEV_PASSWORD } from './seed.mts';
 
 /**
@@ -33,9 +34,8 @@ const apiUrl = process.env.API_URL ?? `http://localhost:${process.env.PORT}`;
 // a substring of the URL: the dev password itself contains «clinica_».
 const databaseName = new URL(process.env.DATABASE_URL!).pathname.slice(1);
 if (
-  !/^clinica_[a-z0-9_]+$/.test(databaseName) ||
-  databaseName === 'clinica_sri' ||
-  /:3000\b/.test(apiUrl) ||
+  branchDatabaseRefusal(databaseName) !== null ||
+  /:3(000|200)\b/.test(apiUrl) ||
   process.env.SRI_ALLOW_REMOTE !== 'false'
 ) {
   throw new Error(

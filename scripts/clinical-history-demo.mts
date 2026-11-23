@@ -8,7 +8,7 @@ import type { DiagnosticReportService as ReportsType } from '../src/modules/orde
 import type { PrismaServiceOrderRepository as OrdersType } from '../src/modules/orders/infrastructure/prisma-service-order.repository.ts';
 import type { PrismaService as PrismaType } from '../src/shared/infrastructure/prisma/prisma.service.ts';
 
-import { provenDevLogin } from './dev-api-target.mts';
+import { branchDatabaseRefusal, provenDevLogin } from './dev-api-target.mts';
 
 // The COMPILED application (`dist/`, written by `pnpm start:dev` or `pnpm
 // build`): Node strips types but does not run decorators, and the orders
@@ -41,11 +41,11 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
-// Only a branch database: `clinica_<tema>`, never `clinica` (the author's,
-// with the signing certificate) nor `clinica_sri`. `provenDevLogin` below
-// refuses `clinica`; this refuses the rest by name before anything runs.
+// Only a branch database: `clinica_dev_<tema>`, never main's `clinica_dev`
+// nor anything of the thesis (`branchDatabaseRefusal`), by name, before
+// anything runs.
 const database = /\/([^/?]+)(?:\?|$)/.exec(process.env.DATABASE_URL ?? '')?.[1];
-if (!database || !/^clinica_[a-z0-9_]+$/.test(database) || database === 'clinica_sri') {
+if (!database || branchDatabaseRefusal(database) !== null) {
   console.error('history:demo sólo corre contra una base de rama (clinica_<tema>).');
   process.exit(1);
 } // prettier-ignore
