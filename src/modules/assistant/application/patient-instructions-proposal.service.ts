@@ -42,7 +42,7 @@ import { readPatientSheet } from './read-patient-sheet';
 
 const READING_RESOURCE_TYPE = 'assistant_patient_instructions_reading';
 /** As the other readings: long enough for the quality tier, not for ever. */
-const READING_LIMIT_MS = 90_000;
+export const PATIENT_INSTRUCTIONS_READING_LIMIT_MS = 90_000;
 
 /**
  * AS-411 to AS-415 (E22). «Redactar con el asistente»: the four prose sections
@@ -91,7 +91,7 @@ export class PatientInstructionsProposalService {
     });
 
     // One limit for the whole reading, from before its first lookup.
-    const signal = AbortSignal.timeout(READING_LIMIT_MS);
+    const signal = AbortSignal.timeout(PATIENT_INSTRUCTIONS_READING_LIMIT_MS);
     const people = await this.context.people(encounter.id);
     const read = await readPatientSheet(
       { pseudonymizer: this.pseudonymizer, llm: this.llm },

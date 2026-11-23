@@ -1199,10 +1199,12 @@ enlace que no sirve y con un correo que no sale.
   > base, cinco o seis consultas atascadas agotaban el pool y la API dejaba
   > de responder, `/health` incluido (BT-01, BT-02).
 - **AU-063** — CUANDO la base cancele una sentencia por su tope (`57014`),
-  rechace esperar un bloqueo (`55P03`), cierre una transacción ociosa
-  (`25P03`) o una transacción interactiva pase su plazo (`P2028`), la API
-  DEBERÁ responder **503** RFC 9457 con código `DATABASE_BUSY` y
-  `Retry-After`, nunca 500, sin nada de la sentencia ni de sus valores.
+  rechace esperar un bloqueo (`55P03`) o una transacción interactiva pase su
+  plazo (`P2028`), la API DEBERÁ responder **503** RFC 9457 con código
+  `DATABASE_BUSY` y `Retry-After`; CUANDO la espera de una conexión libre se
+  acabe o la base cierre una transacción ociosa, DEBERÁ responder **503**
+  `DATABASE_UNAVAILABLE`. Nunca 500, y sin nada de la sentencia ni de sus
+  valores.
 - **AU-064** — La emisión de una factura DEBERÁ correr en una transacción
   que espere su conexión como mucho **2 s** y dure como mucho **10 s**;
   CUANDO se pase, o un bloqueo del punto de emisión, de la cuenta o de sus
@@ -1211,14 +1213,17 @@ enlace que no sirve y con un correo que no sale.
   > Con dos cajeros en el mismo punto de emisión, la segunda espera el
   > bloqueo; con el plazo de 5 s de Prisma, P2028 salía como «el sistema se
   > rompió» cuando era una espera que se puede repetir (BC-12).
-- **AU-065** — Toda ruta de un controlador que alcance, por inyección, el
-  cliente de modelos de lenguaje (`LLM_CLIENT`), el que pinta documentos
-  (`DOCUMENT_RENDERER`) o el servicio web del SRI (`SRI_WEB_SERVICE`) DEBERÁ
-  declarar su plazo con `@Timeout`, o figurar en la lista de rutas rápidas
-  con su motivo; una lectura del asistente DEBERÁ declarar un plazo mayor
-  que su propio límite de lectura (diagnóstico, receta y órdenes 90 s →
-  95 s; preguntas de la nota 45 s → 50 s), para que el médico no reciba un
-  408 de un trabajo que sigue y se cobra.
+- **AU-065** — Toda ruta que espere dentro de la petición un trabajo con
+  límite propio mayor que el plazo general (15 s) DEBERÁ declarar con
+  `@Timeout` un plazo mayor que ese límite: las lecturas del asistente
+  (diagnóstico, receta, órdenes e indicaciones al paciente, 90 s → 95 s;
+  preguntas de la nota, 45 s → 50 s; preparación, dictado de signos), la
+  firma que espera la transcripción, el borrado de transcripciones (60 s) y
+  la copia certificada de la historia (60 s). Un límite `*_LIMIT_MS` nuevo de
+  más de 15 s en un servicio de aplicación DEBERÁ tener su ruta en esa lista,
+  o constar como trabajo que no se espera en la petición (el borrador, que
+  responde 202), para que el médico no reciba un 408 de un trabajo que sigue
+  y se cobra.
 - **AU-066** — CUANDO una consulta de la API tarde más de **500 ms**
   (`DB_SLOW_QUERY_MS`), el sistema DEBERÁ dejar en el log un aviso
   `slow query` con su duración y el texto de la sentencia con sus literales

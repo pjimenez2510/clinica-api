@@ -1,3 +1,4 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import {
   Controller,
   Get,
@@ -32,6 +33,9 @@ function recordScopeOf(currentUser: CurrentUserService): 'all' | string[] {
   return scope === ALL_SITES ? 'all' : scope;
 }
 
+/** AU-065. How long the certified copy may take to compose and paint. */
+export const CLINICAL_RECORD_COPY_TIMEOUT_MS = 60_000;
+
 @ApiTags('documents')
 @Controller({ path: 'documents', version: '1' })
 export class ClinicalRecordCopyController {
@@ -41,6 +45,9 @@ export class ClinicalRecordCopyController {
   ) {}
 
   @Get('data-requests/:requestId/clinical-record')
+  // AU-065 (BB-05). The whole chart painted in the request, up to four
+  // passes for the page count: a long chart does not fit in the global 15 s.
+  @Timeout(CLINICAL_RECORD_COPY_TIMEOUT_MS)
   @RequirePermission('patient:data-requests', 'global')
   @ApiOperation({ summary: 'Descargar la copia certificada de la historia clínica de una solicitud atendida (se genera al momento y no se archiva)' }) // prettier-ignore
   @ApiProduces('application/pdf')

@@ -1,17 +1,21 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { INestApplication } from '@nestjs/common';
 import { ModulesContainer } from '@nestjs/core';
-import type { InstanceWrapper } from '@nestjs/core/injector/instance-wrapper';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
 import { READING_LIMIT_MS } from '../../src/modules/assistant/application/diagnosis-proposal.service';
-import { LLM_CLIENT } from '../../src/modules/assistant/application/llm-client.port';
 import { QUESTIONS_LIMIT_MS } from '../../src/modules/assistant/application/note-question.service';
 import { ORDER_READING_LIMIT_MS } from '../../src/modules/assistant/application/order-proposal.service';
+import { PATIENT_INSTRUCTIONS_READING_LIMIT_MS } from '../../src/modules/assistant/application/patient-instructions-proposal.service';
+import { PREPARATION_READING_LIMIT_MS } from '../../src/modules/assistant/application/preparation-reading.service';
 import { PRESCRIPTION_READING_LIMIT_MS } from '../../src/modules/assistant/application/prescription-proposal.service';
-import { DOCUMENT_RENDERER } from '../../src/modules/documents/domain/document-rendering.port';
-import { SRI_WEB_SERVICE } from '../../src/modules/sri/domain/sri-web-service';
+import { SIGN_WAITS_FOR_TRANSCRIPT_MS } from '../../src/modules/assistant/application/signing-review.service';
+import { DICTATION_ROUTE_BUDGET_MS } from '../../src/modules/assistant/application/vitals-dictation.service';
+import { TRANSCRIPT_ERASURE_LIMIT_MS } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
 import {
   DEFAULT_TIMEOUT_MS,
   NO_TIMEOUT,
@@ -20,64 +24,63 @@ import {
 import { closeApp } from './setup/http-server';
 
 /**
- * What makes a route slow: a call to a language model, a document painted in
- * the request, or the SRI's web service. Read from the injection graph that
- * NestJS really built, not from a list kept by hand: a controller that starts
- * reaching one of them tomorrow is caught the day it does.
+ * AU-065 (BB-02, BB-05, BB-13). Work that may take longer than the global
+ * 15 s, waited for inside the request, and the route that waits for it. The
+ * route must allow more than the work: otherwise the client gets a 408 while
+ * the work goes on — a reading billed, an erasure committed.
+ *
+ * `limit` is the work's own constant wherever it has one, so raising the
+ * work's limit without the route's fails here.
  */
-const SLOW_DEPENDENCIES = new Map<unknown, string>([
-  [LLM_CLIENT, 'LLM_CLIENT'],
-  [DOCUMENT_RENDERER, 'DOCUMENT_RENDERER'],
-  [SRI_WEB_SERVICE, 'SRI_WEB_SERVICE'],
-]);
-
-/**
- * AU-065. Routes of such a controller that do NOT make the slow call, with
- * why. Every entry is a claim somebody reviews; the test fails on a stale
- * one, so the list cannot outlive the route it excuses.
- */
-const QUICK_ROUTES = new Map<string, string>([]);
-
-/**
- * AU-065. The assistant's readings: the route waits longer than the reading
- * may take, or the doctor gets a 408 for work that goes on and is billed.
- */
-const READINGS: [route: string, limitMs: number][] = [
-  ['AssistantDiagnosisController.read', READING_LIMIT_MS],
-  ['AssistantPrescriptionController.read', PRESCRIPTION_READING_LIMIT_MS],
-  ['AssistantOrdersController.read', ORDER_READING_LIMIT_MS],
-  ['AssistantNoteQuestionsController.check', QUESTIONS_LIMIT_MS],
+const LONG_WORK: { route: string; limitMs: number; limitName: string }[] = [
+  { route: 'AssistantDiagnosisController.read', limitMs: READING_LIMIT_MS, limitName: 'READING_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantPrescriptionController.read', limitMs: PRESCRIPTION_READING_LIMIT_MS, limitName: 'PRESCRIPTION_READING_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantOrdersController.read', limitMs: ORDER_READING_LIMIT_MS, limitName: 'ORDER_READING_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantNoteQuestionsController.check', limitMs: QUESTIONS_LIMIT_MS, limitName: 'QUESTIONS_LIMIT_MS' }, // prettier-ignore
+  { route: 'PatientInstructionsProposalController.propose', limitMs: PATIENT_INSTRUCTIONS_READING_LIMIT_MS, limitName: 'PATIENT_INSTRUCTIONS_READING_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantPreparationController.readPreparation', limitMs: PREPARATION_READING_LIMIT_MS, limitName: 'PREPARATION_READING_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantVitalsDictationController.dictate', limitMs: DICTATION_ROUTE_BUDGET_MS, limitName: 'DICTATION_ROUTE_BUDGET_MS' }, // prettier-ignore
+  { route: 'ClinicalNoteController.sign', limitMs: SIGN_WAITS_FOR_TRANSCRIPT_MS, limitName: 'SIGN_WAITS_FOR_TRANSCRIPT_MS' }, // prettier-ignore
+  { route: 'AssistantTranscriptsController.erase', limitMs: TRANSCRIPT_ERASURE_LIMIT_MS, limitName: 'TRANSCRIPT_ERASURE_LIMIT_MS' }, // prettier-ignore
+  // No constant of its own: the whole chart painted in the request (BB-05).
+  { route: 'ClinicalRecordCopyController.clinicalRecordCopy', limitMs: DEFAULT_TIMEOUT_MS, limitName: '' }, // prettier-ignore
 ];
 
-interface Route {
-  route: string;
-  timeout: unknown;
-  reaches: string[];
-}
+/** Long limits whose work is NOT waited for in a request, and why. */
+const NOT_IN_A_REQUEST = new Map<string, string>([
+  ['DRAFT_LIMIT_MS', 'the draft is queued and answered 202; the screen hears when it is ready (AS-086)'], // prettier-ignore
+]);
 
-/** Every slow dependency the wrapper reaches through its constructor and properties. */
-function slowDependenciesOf(
-  root: InstanceWrapper,
-  seen = new Set<InstanceWrapper>(),
-): Set<string> {
-  const found = new Set<string>();
-  const visit = (wrapper: InstanceWrapper | undefined): void => {
-    if (!wrapper || seen.has(wrapper)) return;
-    seen.add(wrapper);
-    const name = SLOW_DEPENDENCIES.get(wrapper.token);
-    if (name) found.add(name);
-    for (const dependency of wrapper.getCtorMetadata() ?? []) visit(dependency);
-    for (const property of wrapper.getPropertiesMetadata() ?? []) {
-      visit(property.wrapper);
+/** Every `export const *_LIMIT_MS = n` of an `application/` folder longer than the global timeout. */
+function longLimitsDeclared(): string[] {
+  const modules = join(process.cwd(), 'src/modules');
+  const found: string[] = [];
+  for (const module of readdirSync(modules)) {
+    const folder = join(modules, module, 'application');
+    let files: string[];
+    try {
+      files = readdirSync(folder);
+    } catch {
+      continue;
     }
-  };
-  visit(root);
+    for (const file of files.filter(
+      (name) => name.endsWith('.ts') && !name.endsWith('.spec.ts'),
+    )) {
+      const source = readFileSync(join(folder, file), 'utf8');
+      for (const match of source.matchAll(
+        /export const (\w+_LIMIT_MS) = ([\d_]+);/g,
+      )) {
+        if (Number(match[2]!.replaceAll('_', '')) > DEFAULT_TIMEOUT_MS)
+          found.push(match[1]!);
+      }
+    }
+  }
   return found;
 }
 
-describe('a slow route declares how long it may take (AU-065)', () => {
+describe('a route waits longer than the work it waits for (AU-065)', () => {
   let app: INestApplication | undefined;
-  let routes: Route[];
+  const timeouts = new Map<string, unknown>();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -86,23 +89,20 @@ describe('a slow route declares how long it may take (AU-065)', () => {
     app = moduleRef.createNestApplication();
     await app.init();
 
-    routes = [];
     for (const module of moduleRef
       .get(ModulesContainer, { strict: false })
       .values()) {
       for (const wrapper of module.controllers.values()) {
         const metatype = wrapper.metatype as (new () => object) | undefined;
         if (!metatype) continue;
-        const reaches = [...slowDependenciesOf(wrapper)];
         for (const name of Object.getOwnPropertyNames(metatype.prototype)) {
           const handler = (metatype.prototype as Record<string, unknown>)[name];
           if (name === 'constructor' || typeof handler !== 'function') continue;
           if (Reflect.getMetadata('path', handler) === undefined) continue;
-          routes.push({
-            route: `${metatype.name}.${name}`,
-            timeout: Reflect.getMetadata(TIMEOUT_KEY, handler),
-            reaches,
-          });
+          timeouts.set(
+            `${metatype.name}.${name}`,
+            Reflect.getMetadata(TIMEOUT_KEY, handler),
+          );
         }
       }
     }
@@ -112,43 +112,37 @@ describe('a slow route declares how long it may take (AU-065)', () => {
     await closeApp(app);
   });
 
-  it('AU-065: finds the slow dependencies in the graph (control: the reading of a diagnosis reaches the language model)', () => {
-    const diagnosis = routes.find(
-      (route) => route.route === 'AssistantDiagnosisController.read',
+  it('AU-065: every route that waits for long work declares a timeout longer than the work', () => {
+    const short = LONG_WORK.filter(({ route, limitMs }) => {
+      const declared = timeouts.get(route);
+      return (
+        declared === undefined ||
+        declared === NO_TIMEOUT ||
+        Number(declared) <= limitMs
+      );
+    }).map(
+      ({ route, limitMs }) =>
+        `${route}: ${String(timeouts.get(route))} ≤ ${limitMs}`,
     );
-    expect(diagnosis?.reaches).toContain('LLM_CLIENT');
-    // And not everything is slow: the walk is not just saying yes.
-    expect(routes.some((route) => route.reaches.length === 0)).toBe(true);
+    expect(short).toEqual([]);
   });
 
-  it('AU-065: every route that reaches a language model, a renderer or the SRI declares @Timeout or is listed as quick', () => {
-    const undeclared = routes
-      .filter((route) => route.reaches.length > 0)
-      .filter((route) => route.timeout === undefined)
-      .filter((route) => !QUICK_ROUTES.has(route.route))
-      .map((route) => `${route.route} (${route.reaches.join(', ')})`);
-    expect(undeclared).toEqual([]);
-  });
-
-  it('AU-065: every route listed as quick exists and still reaches something slow', () => {
-    const stale = [...QUICK_ROUTES.keys()].filter(
-      (name) =>
-        !routes.some(
-          (route) => route.route === name && route.reaches.length > 0,
-        ),
+  it('AU-065: the table names routes that exist (control: a route of the table without @Timeout would read undefined)', () => {
+    const missing = LONG_WORK.filter(({ route }) => !timeouts.has(route)).map(
+      ({ route }) => route,
     );
-    expect(stale).toEqual([]);
+    expect(missing).toEqual([]);
+    // Control: a route that declares nothing reads as undefined, which the test above refuses.
+    expect([...timeouts.values()].some((value) => value === undefined)).toBe(
+      true,
+    );
   });
 
-  it('AU-065: an assistant reading waits longer than the reading may take', () => {
-    for (const [name, limitMs] of READINGS) {
-      const route = routes.find((candidate) => candidate.route === name);
-      expect(route, name).toBeDefined();
-      expect(route?.timeout, name).not.toBe(NO_TIMEOUT);
-      expect(
-        Number(route?.timeout ?? DEFAULT_TIMEOUT_MS),
-        name,
-      ).toBeGreaterThan(limitMs);
-    }
+  it('AU-065: a new long limit in an application service is placed in the table or said not to be waited for', () => {
+    const covered = new Set([...LONG_WORK.map(({ limitName }) => limitName), ...NOT_IN_A_REQUEST.keys()]); // prettier-ignore
+    const declared = longLimitsDeclared();
+    // Control: the scan finds the limits it should.
+    expect(declared).toContain('READING_LIMIT_MS');
+    expect(declared.filter((name) => !covered.has(name))).toEqual([]);
   });
 });

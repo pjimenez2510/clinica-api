@@ -1,3 +1,5 @@
+import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
+import { PATIENT_INSTRUCTIONS_READING_LIMIT_MS } from './application/patient-instructions-proposal.service';
 import {
   Controller,
   HttpCode,
@@ -42,6 +44,8 @@ export class PatientInstructionsProposalController {
   ) {}
 
   @Post()
+  // AU-065. Longer than the reading may take (BB-02).
+  @Timeout(PATIENT_INSTRUCTIONS_READING_LIMIT_MS + 5_000)
   @HttpCode(HttpStatus.OK)
   @RequirePermission('assistant:use', 'query')
   @Throttle({ long: { ttl: 60_000, limit: 6 } })

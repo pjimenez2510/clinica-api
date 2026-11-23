@@ -90,10 +90,12 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
     const marker = `budget-probe-${Date.now()}`;
 
     // Control: inside the budget it goes through.
-    await expect(prisma.$queryRawUnsafe(`SELECT pg_sleep(0.05), '${marker}-ok'`)).resolves.toBeDefined(); // prettier-ignore
+    await expect(prisma.$queryRawUnsafe(`SELECT 1 FROM pg_sleep(0.05) WHERE '${marker}-ok' <> ''`)).resolves.toBeDefined(); // prettier-ignore
 
     const problem = await problemFrom(
-      prisma.$queryRawUnsafe(`SELECT pg_sleep(5), '${marker}'`),
+      prisma.$queryRawUnsafe(
+        `SELECT 1 FROM pg_sleep(5) WHERE '${marker}' <> ''`,
+      ),
     );
     expect(problem).toMatchObject({
       status: HttpStatus.SERVICE_UNAVAILABLE,
@@ -154,7 +156,10 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
         { timeout: 5_000 },
       ),
     );
-    expect(problem?.status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(problem).toMatchObject({
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'DATABASE_UNAVAILABLE',
+    });
   });
 
   it('AU-062: with the pool full, waiting for a connection ends at its budget with 503', async () => {
@@ -175,7 +180,10 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
 
     const started = Date.now();
     const problem = await problemFrom(prisma.$queryRaw`SELECT 1`);
-    expect(problem?.status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(problem).toMatchObject({
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'DATABASE_UNAVAILABLE',
+    });
     expect(Date.now() - started).toBeLessThan(2_000);
 
     // Control: the only connection free again, the same read goes through.
@@ -196,7 +204,7 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
     const problem = await problemFrom(
       prisma.$transaction(
         async (tx) => {
-          await tx.$queryRaw`SELECT pg_sleep(0.6)`;
+          await tx.$queryRaw`SELECT 1 FROM pg_sleep(0.6)`;
           await tx.$queryRaw`SELECT 1`;
         },
         { timeout: 200 },
@@ -225,9 +233,9 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
       expect(warn).not.toHaveBeenCalled();
 
       await service.$queryRawUnsafe(
-        `SELECT pg_sleep(0.6), '${cedula}' AS inline`,
+        `SELECT '${cedula}' AS inline FROM pg_sleep(0.6)`,
       );
-      await service.$queryRaw`SELECT pg_sleep(0.6), ${cedula}::text AS bound`;
+      await service.$queryRaw`SELECT ${cedula}::text AS bound FROM pg_sleep(0.6)`;
 
       const lines = warn.mock.calls.filter((call) => call[1] === 'slow query');
       expect(lines).toHaveLength(2);
@@ -239,10 +247,10 @@ describe('time budgets of every connection (AU-062, AU-063)', () => {
         expect(JSON.stringify(fields)).not.toContain(cedula);
       }
       expect(lines[0]?.[0]).toMatchObject({
-        statement: 'SELECT pg_sleep(?), ? AS inline',
+        statement: 'SELECT ? AS inline FROM pg_sleep(?)',
       });
       expect((lines[1]?.[0] as { statement: string }).statement).toMatch(
-        /pg_sleep\(\?\), \$1::text AS bound/,
+        /SELECT \$1::text AS bound FROM pg_sleep\(\?\)/,
       );
     } finally {
       warn.mockRestore();

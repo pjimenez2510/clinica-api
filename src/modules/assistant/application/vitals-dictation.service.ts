@@ -43,7 +43,7 @@ export const MAX_DICTATIONS_IN_FLIGHT = 2;
  * AS-457 (M2). The route answers within 65 s (its `@Timeout`): the
  * transcription and the assistant share this, with a margin to answer.
  */
-const DICTATION_ROUTE_BUDGET_MS = 60_000;
+export const DICTATION_ROUTE_BUDGET_MS = 60_000;
 
 /** AS-185. Where the requester may take vitals AND dictate them. */
 export interface DictationRequester {

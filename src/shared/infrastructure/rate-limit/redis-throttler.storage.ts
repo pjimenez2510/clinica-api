@@ -109,7 +109,10 @@ export class RedisThrottlerStorage
 
   async onModuleDestroy(): Promise<void> {
     this.memory.onApplicationShutdown();
-    if (this.client.isOpen) await this.client.quit().catch(() => undefined);
+    // `destroy`, not `quit`: a counter has nothing to flush, and `quit` on a
+    // client still trying to reach a Redis that is away waits forever — it
+    // held the API's shutdown in the test that takes Redis away.
+    if (this.client.isOpen) this.client.destroy();
   }
 
   private degrade(): void {

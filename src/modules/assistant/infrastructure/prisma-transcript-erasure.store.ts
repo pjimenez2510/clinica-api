@@ -9,6 +9,9 @@ import type {
   TranscriptErasureStore,
 } from '../application/transcript-erasure.port';
 
+/** AU-062, AU-065. How long erasing the transcripts of every site may take. */
+export const TRANSCRIPT_ERASURE_LIMIT_MS = 60_000;
+
 /** AS-523. The resource of the `access_audit` row each erasure leaves. */
 export const TRANSCRIPT_ERASURE_RESOURCE_TYPE = 'transcript_erasure';
 
@@ -90,6 +93,11 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
   ): Promise<TranscriptErasure> {
     return this.prisma.$transaction(
       async (tx) => {
+        // AU-062, ADR-016. Every site at once may be one long statement: this
+        // transaction asks for its own budget instead of raising everyone's.
+        await tx.$executeRawUnsafe(
+          `SET LOCAL statement_timeout = ${TRANSCRIPT_ERASURE_LIMIT_MS}`,
+        );
         type Deleted = { encounterId: string | null };
         const segments = await tx.$queryRaw<Deleted[]>`
         DELETE FROM "transcript_segment" AS s
@@ -165,7 +173,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         // roll the whole erasure back (security review).
       },
       {
-        timeout: 60_000,
+        timeout: TRANSCRIPT_ERASURE_LIMIT_MS,
         maxWait: 10_000,
         // One snapshot for both deletions: an attention discharged between
         // them would lose its exchanges and keep its phrases (second review).
