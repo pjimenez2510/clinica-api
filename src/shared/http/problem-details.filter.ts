@@ -143,7 +143,12 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return;
     }
 
-    httpAdapter.setHeader?.(res, 'Content-Type', PROBLEM_CONTENT_TYPE);
+    // With the charset: the same header `res.json()` produced before 11.2.
+    httpAdapter.setHeader?.(
+      res,
+      'Content-Type',
+      `${PROBLEM_CONTENT_TYPE}; charset=utf-8`,
+    );
 
     /**
      * `Retry-After` on every 503, and only on a 503.
@@ -166,7 +171,15 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       httpAdapter.setHeader?.(res, 'Retry-After', String(seconds));
     }
 
-    httpAdapter.reply(res, problem, problem.status);
+    /**
+     * NOT `httpAdapter.reply`. Since @nestjs/platform-express 11.2 `reply`
+     * rewrites any error status whose Content-Type is not `application/json`
+     * back to `application/json`, which would serve every problem as plain
+     * JSON and break the RFC 9457 contract (ADR-001). Writing the serialised
+     * body ourselves keeps the header set above.
+     */
+    httpAdapter.status(res, problem.status);
+    httpAdapter.end(res, JSON.stringify(problem));
   }
 
   private toProblemDetails(

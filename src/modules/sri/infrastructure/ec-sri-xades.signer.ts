@@ -12,7 +12,7 @@ import { SigningCertificateInvalidError } from '../domain/sri.errors';
 import type { XadesSigner } from '../domain/signing';
 
 /**
- * SRI-020, SRI-021. XAdES-BES through `ec-sri-invoice-signer` 1.8.2 (ADR-004).
+ * SRI-020, SRI-021. XAdES-BES through `ec-sri-invoice-signer` 1.8.3 (ADR-004).
  *
  * THE LIBRARY, NOT A REIMPLEMENTATION. XAdES-BES is ~500 lines of
  * cryptography where a canonicalisation slip produces intermittent rejections
