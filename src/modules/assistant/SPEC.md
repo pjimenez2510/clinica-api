@@ -6969,9 +6969,12 @@ pida.
   el asistente: NO DEBERÁ tocar los borradores de la otra ni programar
   ninguna de esas tareas, DEBERÁ decirlo en el log al arrancar
   (`ASSISTANT_SINGLETON_HELD_ELSEWHERE`), y sus rutas del asistente DEBERÁN
-  responder `503 ASSISTANT_OTHER_INSTANCE` con `Retry-After`. SI la conexión
-  del candado se pierde, la instancia que lo tenía DEBERÁ dejar de servir el
-  asistente con el mismo 503 y volver a pedirlo hasta recuperarlo.
+  responder `503 ASSISTANT_OTHER_INSTANCE` con `Retry-After`. La instancia
+  sin candado DEBERÁ volver a pedirlo cada 10 s y, al tomarlo —la otra se
+  detuvo—, hacer entonces lo del arranque. SI la conexión del candado se
+  pierde, la instancia que lo tenía DEBERÁ dejar de servir el asistente con
+  el mismo 503, no correr la purga, el barrido ni el reintento, y volver a
+  pedirlo hasta recuperarlo.
   > La segunda copia no se cae: el resto de la API (agenda, caja, historia)
   > sigue sirviendo, y los guiones que arrancan la aplicación contra la misma
   > base no chocan con la del autor. Lo que no puede hacer es lo que rompería

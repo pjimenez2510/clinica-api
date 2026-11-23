@@ -3,6 +3,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { inject } from 'vitest';
+
 /**
  * Environment for tests that boot the real `AppModule`.
  *
@@ -110,3 +112,15 @@ process.env.IDENTITY_LOOKUP_DIGEST_KEY = IDENTITY_LOOKUP_TEST_DIGEST_KEY;
  * test file, so every file gets a channel nobody listens to but itself.
  */
 process.env.LIVE_EVENTS_CHANNEL = `clinica:live-events:integracion-${randomBytes(6).toString('hex')}`;
+
+/**
+ * AS-619. THE RUN'S OWN DATABASE, forced like the channel above.
+ *
+ * The assistant takes its instance lock on a connection of its own, opened
+ * with `DATABASE_URL` — not through `PrismaService`, which the specs replace
+ * with the container's client. With the placeholder host the lock was never
+ * held and every assistant route answered 503. The container is the one the
+ * specs already write to, never a developer's database; pg-boss stays off
+ * (`SRI_QUEUE_ENABLED=false` above).
+ */
+process.env.DATABASE_URL = inject('databaseUrl');

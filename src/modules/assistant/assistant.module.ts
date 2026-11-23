@@ -1,5 +1,10 @@
 import './infrastructure/assistant.constraints';
 import express from 'express';
+import {
+  ASSISTANT_INSTANCE_LOCK,
+  type AssistantInstanceLock,
+} from './application/assistant-instance-lock.port';
+import { PgAssistantInstanceLock } from './infrastructure/pg-assistant-instance.lock';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -628,6 +633,15 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     PatientInstructionsProposalService,
     VoiceprintService,
     { provide: LISTENING_VOICEPRINTS, useExisting: VoiceprintService },
+    // AS-619. Its own connection, held while the process lives.
+    {
+      provide: ASSISTANT_INSTANCE_LOCK,
+      inject: [ConfigService],
+      useFactory: (config: Config) =>
+        new PgAssistantInstanceLock(
+          config.get('DATABASE_URL', { infer: true }),
+        ),
+    },
   ],
   // Only the port `encounter` asks at a signature: `@Global` makes every
   // export injectable anywhere, and the model client is not for anyone else.
@@ -645,6 +659,9 @@ export class AssistantModule
     @Inject(AI_RUN_STORE) private readonly store: AiRunStore,
     @Inject(LISTENING_STORE) private readonly listening: ListeningStore,
     private readonly signing: SigningReviewService,
+    // AS-619. The purge, the sweep and the retry run where the assistant runs.
+    @Inject(ASSISTANT_INSTANCE_LOCK)
+    private readonly lock: AssistantInstanceLock,
     @Optional()
     @Inject(ListeningAudioService)
     private readonly audio?: ListeningAudioService | null,
@@ -701,18 +718,32 @@ export class AssistantModule
    * so, and the next run retries.
    */
   onModuleInit(): void {
+    // AS-619. Started by the instance holding the assistant's lock — at boot,
+    // or when it takes over from one that stopped — and every tick asks
+    // again, so a holder that lost its connection does not purge alongside
+    // the one that took the lock.
+    this.lock.onceHeld(() => this.start());
+  }
+
+  private start(): void {
+    const whileHeld = (work: () => Promise<void>) => () => {
+      if (this.lock.isHeld()) void work();
+    };
     void this.purge();
-    this.timer = setInterval(() => void this.purge(), PURGE_EVERY_MS);
+    this.timer = setInterval(
+      whileHeld(() => this.purge()),
+      PURGE_EVERY_MS,
+    );
     this.timer.unref();
     if (!this.audio) void this.warnAudioLeft();
     if (this.audio) {
       void this.prepareAudio();
-      this.audioTimer = setInterval(() => void this.sweepAudio(), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
+      this.audioTimer = setInterval(whileHeld(() => this.sweepAudio()), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
       this.audioTimer.unref();
     }
     if (this.finalPass) {
       void this.retryFinalPass();
-      this.finalPassTimer = setInterval(() => void this.retryFinalPass(), FINAL_PASS_RETRY_EVERY_MS); // prettier-ignore
+      this.finalPassTimer = setInterval(whileHeld(() => this.retryFinalPass()), FINAL_PASS_RETRY_EVERY_MS); // prettier-ignore
       this.finalPassTimer.unref();
     }
   }

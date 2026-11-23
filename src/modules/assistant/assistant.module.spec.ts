@@ -74,6 +74,20 @@ function signing(sweep: () => Promise<number> = () => Promise.resolve(0)) {
   };
 }
 
+/** AS-619. This process holds the assistant's lock. */
+function heldLock(held = true) {
+  const later: (() => void | Promise<void>)[] = [];
+  return {
+    acquire: () => Promise.resolve(held),
+    isHeld: () => held,
+    onceHeld: (work: () => void | Promise<void>) => {
+      if (held) void work();
+      else later.push(work);
+    },
+    later,
+  };
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -87,6 +101,7 @@ describe('AssistantModule', () => {
       store,
       transcripts().store,
       signing().service,
+      heldLock(),
     );
 
     module.onModuleInit();
@@ -95,6 +110,28 @@ describe('AssistantModule', () => {
     await vi.advanceTimersByTimeAsync(2 * DAY_MS);
 
     expect(purgeExchanges).toHaveBeenCalledTimes(3);
+  });
+
+  it('AS-619 without the assistant lock nothing is purged, and it starts when the lock is taken', async () => {
+    vi.useFakeTimers();
+    const { store, purgeExchanges } = storeWith(() => Promise.resolve(0));
+    const lock = heldLock(false);
+    const module = new AssistantModule(
+      store,
+      transcripts().store,
+      signing().service,
+      lock,
+    );
+
+    module.onModuleInit();
+    await vi.advanceTimersByTimeAsync(2 * DAY_MS);
+    expect(purgeExchanges).not.toHaveBeenCalled();
+
+    // The other instance stopped; this one took the lock over.
+    for (const work of lock.later) await work();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(purgeExchanges).toHaveBeenCalledTimes(1);
+    await module.onModuleDestroy();
   });
 
   it('AS-015 AS-018 a failed purge does not stop the API and logs no text', async () => {
@@ -106,6 +143,7 @@ describe('AssistantModule', () => {
       store,
       transcripts().store,
       signing().service,
+      heldLock(),
     );
 
     expect(() => module.onModuleInit()).not.toThrow();
@@ -122,7 +160,12 @@ describe('the purge of transcripts (AS-057)', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { store } = storeWith(() => Promise.reject(new Error('down')));
     const { store: listening, purgeTranscripts } = transcripts();
-    const module = new AssistantModule(store, listening, signing().service);
+    const module = new AssistantModule(
+      store,
+      listening,
+      signing().service,
+      heldLock(),
+    );
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(DAY_MS);
@@ -137,7 +180,12 @@ describe('the purge of transcripts (AS-057)', () => {
     const { store: listening } = transcripts(() =>
       Promise.reject(new Error('DELETE … me duele la garganta')),
     );
-    const module = new AssistantModule(store, listening, signing().service);
+    const module = new AssistantModule(
+      store,
+      listening,
+      signing().service,
+      heldLock(),
+    );
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
@@ -161,7 +209,12 @@ describe('the review of signed notes (AS-144)', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { store } = storeWith(() => Promise.reject(new Error('down')));
     const { service, sweepSigned } = signing();
-    const module = new AssistantModule(store, transcripts().store, service);
+    const module = new AssistantModule(
+      store,
+      transcripts().store,
+      service,
+      heldLock(),
+    );
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(DAY_MS);
@@ -176,7 +229,12 @@ describe('the review of signed notes (AS-144)', () => {
     const { service } = signing(() =>
       Promise.reject(new Error('INSERT … Odinofagia de tres días')),
     );
-    const module = new AssistantModule(store, transcripts().store, service);
+    const module = new AssistantModule(
+      store,
+      transcripts().store,
+      service,
+      heldLock(),
+    );
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
@@ -343,7 +401,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
     vi.useFakeTimers();
     const { store: runs } = storeWith(() => Promise.resolve(0));
     const { service, prepare, sweep } = audio();
-    const module = new AssistantModule(runs, transcripts().store, signing().service, service); // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), service); // prettier-ignore
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
@@ -360,7 +418,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
     const { store: runs } = storeWith(() => Promise.resolve(0));
     const { service, sweep } = audio();
     sweep.mockImplementation(() => Promise.reject(new Error('down')));
-    const module = new AssistantModule(runs, transcripts().store, signing().service, service); // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), service); // prettier-ignore
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.advanceTimersByTimeAsync(HOUR_MS);
@@ -373,7 +431,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
     const { store: runs } = storeWith(() => Promise.resolve(0));
     const left = { count: vi.fn(() => Promise.resolve(2)) } as unknown as ListeningAudioStore; // prettier-ignore
-    const module = new AssistantModule(runs, transcripts().store, signing().service, null, left); // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, left); // prettier-ignore
 
     module.onModuleInit();
     await vi.waitFor(() =>
@@ -387,7 +445,7 @@ describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => 
     const { store: runs } = storeWith(() => Promise.resolve(0));
     const count = vi.fn(() => Promise.resolve(0));
     const empty = { count } as unknown as ListeningAudioStore;
-    const module = new AssistantModule(runs, transcripts().store, signing().service, null, empty); // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, empty); // prettier-ignore
 
     module.onModuleInit();
     await vi.waitFor(() => expect(count).toHaveBeenCalled());
@@ -437,7 +495,7 @@ describe('the final pass driven by the API (AS-581, AS-585)', () => {
     vi.useFakeTimers();
     const { store: runs } = storeWith(() => Promise.resolve(0));
     const { service, retryOwed, shutdown } = finalPass();
-    const module = new AssistantModule(runs, transcripts().store, signing().service, null, undefined, service); // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, undefined, service); // prettier-ignore
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
@@ -454,7 +512,7 @@ describe('the final pass driven by the API (AS-581, AS-585)', () => {
     const { store: runs } = storeWith(() => Promise.resolve(0));
     const { service, retryOwed } = finalPass();
     retryOwed.mockImplementation(() => Promise.reject(new Error('down')));
-    const module = new AssistantModule(runs, transcripts().store, signing().service, null, undefined, service); // prettier-ignore
+    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, undefined, service); // prettier-ignore
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.advanceTimersByTimeAsync(5 * MINUTE_MS);

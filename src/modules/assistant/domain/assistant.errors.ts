@@ -646,6 +646,23 @@ export class DictationUnavailableError extends ExternalServiceError {
 }
 
 /**
+ * AS-619. Another API instance holds the assistant's lock on this database,
+ * or this one lost its connection to it: the assistant runs in one process
+ * only (D-247 §5). Retryable — a restart or a reconnection hands it over.
+ */
+export class AssistantOtherInstanceError extends ExternalServiceError {
+  readonly code = 'ASSISTANT_OTHER_INSTANCE';
+  readonly service = 'assistant';
+  readonly isRetryable = true;
+  override readonly userTitle =
+    'El asistente no está disponible en este momento. Vuelva a intentarlo en unos segundos';
+
+  constructor() {
+    super('another API instance runs the assistant on this database');
+  }
+}
+
+/**
  * AS-310. The recording of a voice arrived without its owner's consent: a
  * voiceprint is biometric data (LOPDP art. 26), and nothing is sent on.
  */
