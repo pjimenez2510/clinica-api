@@ -4,6 +4,11 @@
  * 5 s, and with two cashiers on one emission point the second waits for the
  * first: past the deadline the whole issuance rolls back — no invoice, no
  * charge moved — and the cashier is told to try again (503 DATABASE_BUSY).
+ *
+ * ⚠️ Prisma checks this deadline BETWEEN statements: it does not interrupt
+ * one already waiting for a lock (measured in billing-issuance-budget.spec).
+ * What bounds that wait is the database's `lock_timeout` (3 s) and
+ * `statement_timeout` (10 s) of AU-062; this deadline bounds the rest.
  */
 export const ISSUANCE_TRANSACTION_BUDGET = Object.freeze({
   maxWait: 2_000,

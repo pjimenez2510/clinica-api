@@ -1211,7 +1211,8 @@ enlace que no sirve y con un correo que no sale.
 - **AU-064** — La emisión de una factura DEBERÁ correr en una transacción
   que espere su conexión como mucho **2 s** y dure como mucho **10 s**;
   CUANDO se pase, o un bloqueo del punto de emisión, de la cuenta o de sus
-  cargos no llegue a tiempo, NO DEBERÁ quedar factura ni cargo cambiado y la
+  cargos no llegue a tiempo (lo acotan `lock_timeout` y `statement_timeout`
+  de AU-062: el plazo de la transacción no interrumpe una sentencia en curso), NO DEBERÁ quedar factura ni cargo cambiado y la
   caja DEBERÁ recibir `503 DATABASE_BUSY` (AU-063).
   > Con dos cajeros en el mismo punto de emisión, la segunda espera el
   > bloqueo; con el plazo de 5 s de Prisma, P2028 salía como «el sistema se

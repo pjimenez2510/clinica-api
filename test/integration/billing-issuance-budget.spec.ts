@@ -203,15 +203,15 @@ describe('issuing an invoice within its budget (AU-064)', () => {
     });
   });
 
-  it("AU-064: the issuance has its own 10 s deadline, not Prisma's 5 s, and past it leaves no invoice", async () => {
-    // A connection whose lock budget is longer than the transaction's, so
-    // what cuts the wait is the deadline of the issuance itself.
+  it('AU-064: with the lock budget raised, the statement budget still ends the wait well before the route does, and leaves no invoice', async () => {
+    // Prisma's transaction deadline is checked BETWEEN statements: it does not
+    // interrupt one that is waiting for a lock (measured: with every database
+    // budget at 60 s the issuance waited the 60 s). What bounds the wait is the
+    // database — here `statement_timeout`, with `lock_timeout` out of the way.
     const patient = new PrismaClient({
       adapter: createPgAdapter(inject('databaseUrl'), {
         ...DEFAULT_DATABASE_BUDGETS,
         lockTimeoutMs: 60_000,
-        // Above the issuance's 10 s too: only its own deadline may cut it.
-        statementTimeoutMs: 60_000,
       }),
     });
     opened.push(patient);
@@ -228,9 +228,13 @@ describe('issuing an invoice within its budget (AU-064)', () => {
       status: HttpStatus.SERVICE_UNAVAILABLE,
       code: 'DATABASE_BUSY',
     });
-    // Prisma's default would have cut it at 5 s.
-    expect(elapsed).toBeGreaterThanOrEqual(9_000);
-    expect(elapsed).toBeLessThan(13_000);
+    // The statement budget (10 s), not the lock's 60 s nor the route's 37 s.
+    expect(elapsed).toBeGreaterThanOrEqual(
+      DEFAULT_DATABASE_BUDGETS.statementTimeoutMs - 1_000,
+    );
+    expect(elapsed).toBeLessThan(
+      DEFAULT_DATABASE_BUDGETS.statementTimeoutMs + 3_000,
+    );
     await holder.query('COMMIT');
     await nothingOfItStayed(accountId);
 
