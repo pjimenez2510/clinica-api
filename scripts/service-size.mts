@@ -83,9 +83,11 @@ export function review(
     }
   }
   for (const [file, known] of Object.entries(baseline)) {
-    const count = counts.get(file);
-    if (count === undefined || count < known) {
-      findings.push({ file, message: `la línea base dice ${known} y hoy tiene ${count ?? 0}: baja el número en scripts/service-size.mts` }); // prettier-ignore
+    const count = counts.get(file) ?? 0;
+    if (count <= CEILING) {
+      findings.push({ file, message: `ya tiene ${count} métodos públicos (≤ ${CEILING}): borra su línea de scripts/service-size.mts` }); // prettier-ignore
+    } else if (count < known) {
+      findings.push({ file, message: `la línea base dice ${known} y hoy tiene ${count}: baja el número en scripts/service-size.mts` }); // prettier-ignore
     }
   }
   return findings;

@@ -2,10 +2,11 @@
  * THE SHAPE OF A MODULE, checked on the real source: the ADR-008 amendment of
  * 23-11-2026 («Qué se automatiza») and finding M7 of the architecture audit.
  *
- *  1. `@Global()` only on the modules that have it today (M7). A global module
+ *  1. `@Global()` — or `global: true` / `isGlobal: true` on a dynamic module —
+ *     only where it is today (M7). A global module
  *     is a dependency dependency-cruiser cannot see: anything can inject it.
  *  2. `export interface Requester` exists once, in `shared/kernel/requester.ts`
- *     (rule 3; M31/B6). Today it is declared in 15 modules.
+ *     (rule 3; M31/B6). Today it is declared in 16 modules.
  *  3. No `application/*.service.ts` exports an `interface` or a `type`: they go
  *     to `application/<aggregate>.types.ts` (rule 2; M31).
  *  4. A controller does not inject `LiveEventBus`, nor more than one service of
@@ -27,7 +28,12 @@ import { describe, expect, it } from 'vitest';
 const REPO_ROOT = process.cwd();
 const SRC_DIR = join(REPO_ROOT, 'src');
 
-/** M7, 23-11-2026. The four business modules are the finding; the two shared ones are infrastructure every module uses. */
+/**
+ * M7, 23-11-2026. The five business modules are the finding; the two shared
+ * ones are infrastructure every module uses. `app.module.ts` makes two
+ * third-party modules global (`ConfigModule` `isGlobal`, `ClsModule` `global`),
+ * which a `DynamicModule` does with a flag instead of the decorator.
+ */
 const GLOBAL_MODULES_OF_TODAY: readonly string[] = [
   'src/modules/assistant/assistant.module.ts',
   'src/modules/billing/billing.module.ts',
@@ -36,6 +42,7 @@ const GLOBAL_MODULES_OF_TODAY: readonly string[] = [
   'src/modules/sri/sri.module.ts',
   'src/shared/events/live-events.module.ts',
   'src/shared/infrastructure/shared-infrastructure.module.ts',
+  'src/app.module.ts',
 ];
 
 const THE_REQUESTER = 'src/shared/kernel/requester.ts';
@@ -206,26 +213,47 @@ const decoratorNames = (node: ts.Node): string[] =>
       )
     : [];
 
-/** Files with a class decorated `@Global()`. */
+/** Files with a class decorated `@Global()`, or a `global: true` / `isGlobal: true` flag. */
 function globalModules(sources: readonly Source[]): string[] {
+  const hasFlag = (node: ts.Node): boolean =>
+    (ts.isPropertyAssignment(node) &&
+      ts.isIdentifier(node.name) &&
+      ['global', 'isGlobal'].includes(node.name.text) &&
+      node.initializer.kind === ts.SyntaxKind.TrueKeyword) ||
+    ts.forEachChild(node, hasFlag) === true;
   return sources
-    .filter(({ tree }) =>
-      tree.statements.some(
-        (s) => ts.isClassDeclaration(s) && decoratorNames(s).includes('Global'),
-      ),
+    .filter(
+      ({ tree }) =>
+        tree.statements.some(
+          (s) =>
+            ts.isClassDeclaration(s) && decoratorNames(s).includes('Global'),
+        ) || hasFlag(tree),
     )
     .map(({ file }) => file)
     .sort();
 }
 
-/** Top-level exported `interface` and `type` declarations, by name. */
+/**
+ * Exported `interface` and `type` declarations, by name: `export interface X`
+ * and also `interface X` exported later with `export { X }` / `export type { X }`.
+ */
 function exportedTypes(tree: ts.SourceFile): string[] {
-  return tree.statements
-    .filter(
-      (s): s is ts.InterfaceDeclaration | ts.TypeAliasDeclaration =>
-        (ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) &&
-        isExported(s),
-    )
+  const declared = tree.statements.filter(
+    (s): s is ts.InterfaceDeclaration | ts.TypeAliasDeclaration =>
+      ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s),
+  );
+  const reExported = new Set(
+    tree.statements.flatMap((s) =>
+      ts.isExportDeclaration(s) &&
+      !s.moduleSpecifier &&
+      s.exportClause &&
+      ts.isNamedExports(s.exportClause)
+        ? s.exportClause.elements.map((e) => (e.propertyName ?? e.name).text)
+        : [],
+    ),
+  );
+  return declared
+    .filter((s) => isExported(s) || reExported.has(s.name.text))
     .map((s) => s.name.text);
 }
 
@@ -284,7 +312,8 @@ function controllerInjections(
           {
             file,
             services,
-            liveBus: types.includes('LiveEventBus'),
+            // The abstract bus or any of its implementations.
+            liveBus: types.some((t) => t.endsWith('LiveEventBus')),
             coordinates: /\/\/\s*coordina:/.test(ctor.getFullText(tree)),
           },
         ];
@@ -308,6 +337,14 @@ describe('M7 — @Global sólo en los módulos que ya lo tienen', () => {
         parse('x.module.ts', '@Global()\n@Module({})\nexport class X {}'),
       ]),
     ).toEqual(['x.module.ts']);
+    expect(
+      globalModules([
+        parse(
+          'y.module.ts',
+          'export class Y { static forRoot() { return { module: Y, global: true }; } }',
+        ),
+      ]),
+    ).toEqual(['y.module.ts']);
   });
 });
 
@@ -409,7 +446,12 @@ describe('enmienda de ADR-008 del 23-11, regla 4 — el controlador traduce, no 
           .map((i) => i.services.length),
       );
     const stale = [
-      ...Object.keys(CONTROLLER_SERVICES_OF_TODAY).filter((f) => most(f) <= 1),
+      ...Object.entries(CONTROLLER_SERVICES_OF_TODAY)
+        .filter(([f, ceiling]) => most(f) < ceiling)
+        .map(
+          ([f, ceiling]) =>
+            `${f}: inyecta ${most(f)} y el techo dice ${ceiling}: bájalo`,
+        ),
       ...Object.keys(LIVE_BUS_IN_CONTROLLERS).filter(
         (f) => !injections.some((i) => i.file === f && i.liveBus),
       ),
