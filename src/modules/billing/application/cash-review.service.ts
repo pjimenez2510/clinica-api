@@ -44,12 +44,6 @@ export class CashReviewService {
     total: number;
     cashiers: Cashier[];
   }> {
-    const {
-      cashierId: _cashier,
-      page: _page,
-      pageSize: _size,
-      ...facet
-    } = query;
     const [page, cashiers] = await Promise.all([
       this.review.listSessions(query),
       this.review.cashiersWithCloses({
