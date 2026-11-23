@@ -20,6 +20,11 @@
 		-Server
 	}
 
+	# AU-067. La sonda de preparación toca la base: sólo desde dentro (el
+	# healthcheck del contenedor la llama en 127.0.0.1). Fuera, /api/v1/ping.
+	handle /api/v1/health* {
+		respond 404
+	}
 	handle /api/* {
 		reverse_proxy api:3000
 	}
