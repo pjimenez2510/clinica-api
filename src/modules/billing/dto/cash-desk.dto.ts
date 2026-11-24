@@ -88,6 +88,19 @@ const cashDeskAccountRowSchema = z.object({
       invoiceableTotal: z.string(),
       /** BI-315, BI-103. El saldo de sus facturas; negativo, a favor. */
       invoicedBalance: z.string(),
+      /**
+       * BI-356. Sus facturas con saldo, de la más antigua a la más nueva, cada
+       * una con sus días de Ecuador desde la emisión, como en Saldos (BI-345).
+       */
+      owedInvoices: z.array(
+        z.object({
+          id: z.uuid(),
+          documentNumber: z.string(),
+          issuedAt: z.iso.datetime(),
+          balance: z.string(),
+          ageDays: z.number().int().nonnegative(),
+        }),
+      ),
     })
     .nullable(),
 });

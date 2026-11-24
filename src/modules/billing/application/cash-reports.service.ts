@@ -64,9 +64,22 @@ export class CashReportsService {
     return buildReceivables(accounts, new Date());
   }
 
-  /** BI-347. */
-  async receivablesCsv(request: ReceivablesRequest): Promise<string> {
-    return receivablesCsv(await this.receivables(request));
+  /**
+   * BI-347, BI-355. The row in the access trail goes BEFORE the CSV leaves,
+   * and if it cannot be written the CSV does not leave at all.
+   */
+  async receivablesCsv(
+    request: ReceivablesRequest,
+    requester: Requester,
+  ): Promise<string> {
+    const report = await this.receivables(request);
+    await this.reports.recordReceivablesExport({
+      userId: requester.userId,
+      siteId: request.siteId ?? 'all',
+      payerKind: request.payerKind ?? null,
+      rows: report.rows.length,
+    });
+    return receivablesCsv(report);
   }
 }
 

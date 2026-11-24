@@ -21,6 +21,15 @@ export interface CollectionsQuery {
   requesterId: string;
 }
 
+/** BI-355. One download of the balances' CSV: no patient, no payer. */
+export interface ReceivablesExport {
+  userId: string;
+  /** The site asked for, or `'all'`. */
+  siteId: string;
+  payerKind: PayerKind | null;
+  rows: number;
+}
+
 export interface CashReportsRepository {
   /** BI-339 to BI-341. */
   collectionFacts(query: CollectionsQuery): Promise<CollectionFacts>;
@@ -30,6 +39,13 @@ export interface CashReportsRepository {
     sites: ReportSites;
     payerKind?: PayerKind;
   }): Promise<PendingAccount[]>;
+
+  /**
+   * BI-355. Writes the download's row in `access_audit`, or throws
+   * `ExportNotRecordedError`: unlike a read, an export fails closed
+   * (`access-audit.port.ts`), so it does NOT go through that port.
+   */
+  recordReceivablesExport(entry: ReceivablesExport): Promise<void>;
 }
 
 export const CASH_REPORTS_REPOSITORY = Symbol('CashReportsRepository');

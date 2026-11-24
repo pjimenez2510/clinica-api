@@ -49,14 +49,3 @@ export const accountOwes = (account: Prisma.Sql) => Prisma.sql`(
              AND c."unit_amount" * c."quantity" - c."discount_amount" > 0))
   )
 )`;
-
-/**
- * BI-345. What an account's invoices still owe, each counted only when
- * positive: a balance in the patient's favour does not cancel another debt.
- * ⚠️ THE ACCOUNT MUST BE ALIASED `a`.
- */
-export const ACCOUNT_INVOICED_OWED = Prisma.sql`(
-  SELECT COALESCE(SUM(GREATEST(${INVOICE_BALANCE}, 0)), 0)
-    FROM "invoice" i
-   WHERE i."account_id" = a."id" AND ${INVOICE_COUNTS_TOWARD_BALANCE}
-)`;

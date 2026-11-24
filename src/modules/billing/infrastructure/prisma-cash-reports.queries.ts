@@ -9,15 +9,18 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import type { PayerKind } from '../domain/billing.repository';
 import { totalsOf } from '../domain/charge';
 import type { CollectionFacts, PendingAccount } from '../domain/cash-reports';
+import { ExportNotRecordedError } from '../domain/billing.errors';
 import type {
   CashReportsRepository,
   CollectionsQuery,
+  ReceivablesExport,
   ReportSites,
 } from '../domain/cash-reports.repository';
 import { Money } from '../domain/money';
 
 import { invoiceableLinesOf } from './invoiceable-lines';
-import { ACCOUNT_INVOICED_OWED, accountOwes } from './invoice-balance.sql';
+import { accountOwes } from './invoice-balance.sql';
+import { owedInvoicesOf } from './owed-invoices';
 import {
   PATIENT_IDENTITY_SELECT,
   toPatientIdentity,
@@ -139,6 +142,32 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
   }
+
+  /**
+   * BI-355 (D-362 §1). FAILS CLOSED: any error writing the row becomes
+   * `ExportNotRecordedError` and the CSV is never sent. The row carries the
+   * filters and how many rows left, never who owes (the base admits a payload
+   * on `receivables_report` and refuses one on a patient's resource).
+   */
+  async recordReceivablesExport(entry: ReceivablesExport): Promise<void> {
+    try {
+      await this.prisma.accessAudit.create({
+        data: {
+          userId: entry.userId,
+          resourceType: 'receivables_report',
+          resourceId: entry.siteId,
+          action: 'EXPORT',
+          after: {
+            siteId: entry.siteId,
+            payerKind: entry.payerKind,
+            rows: entry.rows,
+          },
+        },
+      });
+    } catch {
+      throw new ExportNotRecordedError();
+    }
+  }
 }
 
 type Reader = Pick<
@@ -161,13 +190,11 @@ async function pendingAccountsIn(
       payer_name: string;
       payer_kind: PayerKind;
       payer_ruc: string | null;
-      invoiced_owed: string;
     }[]
   >`
       SELECT a.id, a.site_id, st.name AS site_name, a.status,
              a.opened_at, py.id AS payer_id, py.name AS payer_name,
-             py.kind AS payer_kind, py.ruc AS payer_ruc,
-             ${ACCOUNT_INVOICED_OWED}::text AS invoiced_owed
+             py.kind AS payer_kind, py.ruc AS payer_ruc
         FROM patient_account a
         JOIN site st ON st.id = a.site_id
         JOIN payer py ON py.id = a.payer_id
@@ -177,7 +204,11 @@ async function pendingAccountsIn(
   if (rows.length === 0) return [];
 
   const selfPay = rows.filter((row) => row.payer_kind === 'SELF_PAY');
-  const [lines, patients] = await Promise.all([
+  const [owed, lines, patients] = await Promise.all([
+    owedInvoicesOf(
+      prisma,
+      rows.map((row) => row.id),
+    ),
     invoiceableLinesOf(
       prisma,
       rows.filter((row) => row.status === 'OPEN').map((row) => row.id),
@@ -195,6 +226,11 @@ async function pendingAccountsIn(
 
   return rows.map((row): PendingAccount => {
     const uninvoiced = totalsOf(lines.get(row.id) ?? []).total;
+    // BI-345. Each invoice ages from its own issue (D-362 §2).
+    const invoices = (owed.get(row.id) ?? []).map((invoice) => ({
+      issuedAt: invoice.issuedAt,
+      owed: invoice.balance,
+    }));
     const identity =
       row.payer_kind === 'SELF_PAY' ? identities.get(row.id) : null;
     return {
@@ -216,7 +252,8 @@ async function pendingAccountsIn(
           },
       payerKind: row.payer_kind,
       openedAt: row.opened_at,
-      pending: Money.parse(row.invoiced_owed).plus(uninvoiced),
+      invoices,
+      uninvoiced,
     };
   });
 }

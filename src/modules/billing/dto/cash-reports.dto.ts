@@ -70,6 +70,13 @@ const bracketsSchema = z.object(
   ) as Record<(typeof AGE_BRACKETS)[number], z.ZodString>,
 );
 
+/** BI-345. Lo aún sin facturar: fuera de los tramos, con su antigüedad. */
+const uninvoicedSchema = z.object({
+  total: z.string(),
+  /** Días desde la apertura más antigua; `null` sin nada sin facturar. */
+  ageDays: z.number().int().nonnegative().nullable(),
+});
+
 const debtorSideSchema = z.object({
   total: z.string(),
   debtors: z.number().int().nonnegative(),
@@ -89,12 +96,15 @@ const receivablesResponseSchema = z.object({
       }),
       payerKind: z.enum(PAYER_KINDS),
       byBracket: bracketsSchema,
+      uninvoiced: uninvoicedSchema,
+      /** Los tramos más lo sin facturar. */
       total: z.string(),
       accountCount: z.number().int(),
     }),
   ),
   totals: z.object({
     byBracket: bracketsSchema,
+    uninvoiced: uninvoicedSchema,
     total: z.string(),
     /** BI-354. What patients owe and what payers owe, and how many of each. */
     byDebtorKind: z.object({

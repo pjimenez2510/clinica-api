@@ -77,7 +77,17 @@ export interface CashDeskAccountRow {
     invoiceableLines: ChargeLine[];
     /** BI-315, BI-103. The balance of its invoices, together. */
     invoicedBalance: Money;
+    /** BI-356. Its invoices that still owe, oldest issue first. */
+    owedInvoices: OwedInvoice[];
   } | null;
+}
+
+/** BI-356 (BI-103). An invoice with a positive balance, and when it was issued. */
+export interface OwedInvoice {
+  id: string;
+  documentNumber: string;
+  issuedAt: Date;
+  balance: Money;
 }
 
 export interface CashDeskAccountPage {

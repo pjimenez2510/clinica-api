@@ -742,6 +742,9 @@ export const DOMAIN_ERROR_CODES = [
   'CASH_REVIEW_NOTE_REQUIRED',
   'CASH_REVIEW_OWN_CLOSE',
   'CASH_SESSION_ALREADY_REVIEWED',
+  // BI-355 (D-362 §1). La descarga del CSV de saldos no pudo anotarse en la
+  // bitácora: no sale (503, reintentable).
+  'EXPORT_NOT_RECORDED',
   'PAYMENT_ALREADY_REVERSED',
   'PAYMENT_METHOD_INACTIVE',
   'PAYMENT_METHOD_MISMATCH',

@@ -5,7 +5,7 @@ import {
   type ElectronicVoucherStatusReader,
   type ElectronicVoucherSummary,
 } from '../../../shared/billing/electronic-voucher.port';
-import { pendingAgeDays } from '../domain/account-age';
+import { ageDaysSince, pendingAgeDays } from '../domain/account-age';
 import { awaitingCheckoutSince } from '../domain/awaiting-checkout';
 import {
   CASH_DESK_REPOSITORY,
@@ -15,6 +15,7 @@ import {
   type IssuedDocumentPage,
   type IssuedDocumentQuery,
   type IssuedDocumentRow,
+  type OwedInvoice,
 } from '../domain/cash-desk.repository';
 import { totalsOf } from '../domain/charge';
 
@@ -23,6 +24,8 @@ export type CashDeskAccountRowView = CashDeskAccountPage['items'][number] & {
   invoiceableTotal: string | null;
   /** BI-327. Days of the clinic waiting at caja; `null` when nothing is pending. */
   ageDays: number | null;
+  /** BI-356. Each invoice that still owes, aged from its issue (BI-345). */
+  owedInvoices: (OwedInvoice & { ageDays: number })[];
 };
 
 export type IssuedDocumentView = IssuedDocumentRow & {
@@ -64,6 +67,10 @@ export class CashDeskService {
           ? totalsOf(row.account.invoiceableLines).total.toString()
           : null,
         ageDays: pendingAgeDays(row.state, row.reachedAt, now),
+        owedInvoices: (row.account?.owedInvoices ?? []).map((invoice) => ({
+          ...invoice,
+          ageDays: ageDaysSince(invoice.issuedAt, now),
+        })),
       })),
     };
   }

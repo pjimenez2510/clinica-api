@@ -38,6 +38,7 @@ import {
   toPatientIdentity,
 } from './patient-identity.select';
 import { invoiceableLinesOf } from './invoiceable-lines';
+import { owedInvoicesOf } from './owed-invoices';
 import {
   awaitingCheckout,
   neverCharged,
@@ -149,12 +150,14 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
       ? counts[query.state]
       : CASH_DESK_ROW_STATES.reduce((sum, state) => sum + counts[state], 0);
 
-    const [identities, lines] = await Promise.all([
+    const accountIds = page.flatMap((row) =>
+      row.account_id ? [row.account_id] : [],
+    );
+    const [identities, lines, owed] = await Promise.all([
       this.identitiesOf(page.map((row) => row.patient_id)),
-      invoiceableLinesOf(
-        this.prisma,
-        page.flatMap((row) => (row.account_id ? [row.account_id] : [])),
-      ),
+      invoiceableLinesOf(this.prisma, accountIds),
+      // BI-356. The same read the balances report ages (BI-345).
+      owedInvoicesOf(this.prisma, accountIds),
     ]);
 
     return {
@@ -185,6 +188,7 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
               closedAt: row.closed_at,
               invoiceableLines: lines.get(row.account_id) ?? [],
               invoicedBalance: Money.parse(row.invoiced_balance ?? '0'),
+              owedInvoices: owed.get(row.account_id) ?? [],
             }
           : null,
       })),

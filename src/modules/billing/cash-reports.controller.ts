@@ -105,10 +105,10 @@ export class CashReportsController {
     @Query() query: ReceivablesQueryDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    const csv = await this.reports.receivablesCsv({
-      ...query,
-      scope: this.scope('billing:read'),
-    });
+    const csv = await this.reports.receivablesCsv(
+      { ...query, scope: this.scope('billing:read') },
+      { userId: this.currentUser.requireUserId() },
+    );
     sendCsv(res, 'saldos-pendientes.csv');
     return BOM + csv;
   }

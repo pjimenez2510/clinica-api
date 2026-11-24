@@ -8,7 +8,6 @@ import {
 } from '../../../shared/domain/clinic-time';
 
 import {
-  accountAgeDays,
   ageBracketOf,
   buildCollections,
   buildReceivables,
@@ -17,6 +16,7 @@ import {
   receivablesCsv,
   type PendingAccount,
 } from './cash-reports';
+import { ageDaysSince } from './account-age';
 import { Money } from './money';
 
 const today = clinicalDateOf(new Date());
@@ -162,12 +162,18 @@ describe('saldos pendientes por antigüedad', () => {
   const now = atWallClock(today, WallClockTime.of(21, 0));
   const opened = (days: number, hour = 10) =>
     atWallClock(addDays(today, -days), WallClockTime.of(hour, 0));
+  /** An account opened and invoiced `days` ago, nothing left uninvoiced. */
+  const invoiced = (days: number, owed: string) => ({
+    openedAt: opened(days),
+    invoices: [{ issuedAt: opened(days), owed: m(owed) }],
+    uninvoiced: Money.ZERO,
+  });
 
   it('BI-344 BI-345 la antigüedad es en días de Ecuador desde la apertura: a las 21:00 de Guayaquil sigue siendo hoy', () => {
     // 21:00 in Guayaquil is already tomorrow in UTC.
-    expect(accountAgeDays(atWallClock(today, WallClockTime.of(8, 0)), now)).toBe(0); // prettier-ignore
-    expect(accountAgeDays(opened(1, 21), atWallClock(today, WallClockTime.of(8, 0)))).toBe(1); // prettier-ignore
-    expect(accountAgeDays(opened(45), now)).toBe(45);
+    expect(ageDaysSince(atWallClock(today, WallClockTime.of(8, 0)), now)).toBe(0); // prettier-ignore
+    expect(ageDaysSince(opened(1, 21), atWallClock(today, WallClockTime.of(8, 0)))).toBe(1); // prettier-ignore
+    expect(ageDaysSince(opened(45), now)).toBe(45);
   });
 
   it('BI-344 los tramos son 0–30, 31–60, 61–90 y más de 90', () => {
@@ -198,12 +204,12 @@ describe('saldos pendientes por antigüedad', () => {
     };
     const at = (siteId: string) => ({ siteId, siteName: siteId });
     const accounts: PendingAccount[] = [
-      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(31), pending: m('80.00') }, // prettier-ignore
-      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(30), pending: m('20.00') }, // prettier-ignore
-      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(120), pending: m('5.00') }, // prettier-ignore
-      { ...at('sur'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', openedAt: opened(2), pending: m('7.00') }, // prettier-ignore
-      { ...at('norte'), debtor: patient('a', 'Bravo, Ana'), payerKind: 'SELF_PAY', openedAt: opened(65), pending: m('7.00') }, // prettier-ignore
-      { ...at('norte'), debtor: patient('b', 'Andrade, Luis'), payerKind: 'SELF_PAY', openedAt: opened(0), pending: m('7.00') }, // prettier-ignore
+      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', ...invoiced(31, '80.00') }, // prettier-ignore
+      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', ...invoiced(30, '20.00') }, // prettier-ignore
+      { ...at('norte'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', ...invoiced(120, '5.00') }, // prettier-ignore
+      { ...at('sur'), debtor: insurer, payerKind: 'PRIVATE_INSURANCE', ...invoiced(2, '7.00') }, // prettier-ignore
+      { ...at('norte'), debtor: patient('a', 'Bravo, Ana'), payerKind: 'SELF_PAY', ...invoiced(65, '7.00') }, // prettier-ignore
+      { ...at('norte'), debtor: patient('b', 'Andrade, Luis'), payerKind: 'SELF_PAY', ...invoiced(0, '7.00') }, // prettier-ignore
     ];
 
     const report = buildReceivables(accounts, now);
@@ -239,8 +245,7 @@ describe('saldos pendientes por antigüedad', () => {
       siteName: siteId,
       debtor: { kind, id, name: id, document: null },
       payerKind: kind === 'PATIENT' ? 'SELF_PAY' : 'PRIVATE_INSURANCE',
-      openedAt: opened(5),
-      pending: Money.parse(pending),
+      ...invoiced(5, pending),
     });
     const report = buildReceivables(
       [
@@ -278,13 +283,72 @@ describe('saldos pendientes por antigüedad', () => {
             document: null,
           },
           payerKind: 'SELF_PAY',
-          openedAt: opened(3),
-          pending: Money.ZERO,
+          ...invoiced(3, '0.00'),
         },
       ],
       now,
     );
     expect(report.rows).toEqual([]);
+  });
+
+  it('BI-345 lo facturado envejece desde su factura: una factura de hoy en una cuenta de hace 70 días cae en 0–30', () => {
+    const report = buildReceivables(
+      [
+        {
+          siteId: 's',
+          siteName: 's',
+          debtor: { kind: 'PAYER', id: 'andes', name: 'Seguros Andes', document: null }, // prettier-ignore
+          payerKind: 'PRIVATE_INSURANCE',
+          openedAt: opened(70),
+          invoices: [
+            { issuedAt: opened(0), owed: m('40.00') },
+            { issuedAt: opened(95), owed: m('3.00') },
+            // A balance in the patient's favour does not cancel another debt.
+            { issuedAt: opened(10), owed: m('-5.00') },
+          ],
+          uninvoiced: Money.ZERO,
+        },
+      ],
+      now,
+    );
+    const row = report.rows[0]!;
+    expect(row.byBracket.D0_30.toString()).toBe('40.00');
+    expect(row.byBracket.D61_90.toString()).toBe('0.00');
+    expect(row.byBracket.OVER_90.toString()).toBe('3.00');
+    expect(row.uninvoiced).toEqual({ total: Money.ZERO, ageDays: null });
+    expect(row.total.toString()).toBe('43.00');
+  });
+
+  it('BI-345 lo aún sin facturar no entra en ningún tramo: sale aparte con la antigüedad de la apertura más antigua, y suma al total', () => {
+    const ana = { kind: 'PATIENT' as const, id: 'ana', name: 'Bravo, Ana', document: null }; // prettier-ignore
+    const account = (days: number, uninvoiced: string, owed?: string): PendingAccount => ({
+      siteId: 's',
+      siteName: 's',
+      debtor: ana,
+      payerKind: 'SELF_PAY',
+      openedAt: opened(days),
+      invoices: owed ? [{ issuedAt: opened(1), owed: m(owed) }] : [],
+      uninvoiced: m(uninvoiced),
+    }); // prettier-ignore
+    const report = buildReceivables(
+      [account(70, '25.00', '10.00'), account(12, '5.00')],
+      now,
+    );
+    const row = report.rows[0]!;
+    expect(row.byBracket.D0_30.toString()).toBe('10.00');
+    expect(row.byBracket.D61_90.toString()).toBe('0.00');
+    expect(row.uninvoiced.total.toString()).toBe('30.00');
+    expect(row.uninvoiced.ageDays).toBe(70);
+    expect(row.total.toString()).toBe('40.00');
+    expect(row.accountCount).toBe(2);
+    expect(report.totals.uninvoiced.total.toString()).toBe('30.00');
+    expect(report.totals.uninvoiced.ageDays).toBe(70);
+    expect(report.totals.total.toString()).toBe('40.00');
+
+    const lines = receivablesCsv(report).split('\r\n');
+    expect(lines[1]).toBe(
+      's,"Bravo, Ana",,Particular,10.00,0.00,0.00,0.00,30.00,70,40.00,2',
+    );
   });
 
   it('BI-347 el CSV de los saldos: cabecera fija, punto decimal y el nombre neutralizado', () => {
@@ -296,8 +360,7 @@ describe('saldos pendientes por antigüedad', () => {
             siteName: 'Sede Norte',
             debtor: { kind: 'PATIENT', id: 'a', name: '@Bravo, Ana', document: '1710034065' }, // prettier-ignore
             payerKind: 'SELF_PAY',
-            openedAt: opened(40),
-            pending: m('12.50'),
+            ...invoiced(40, '12.50'),
           },
         ],
         now,
@@ -305,10 +368,10 @@ describe('saldos pendientes por antigüedad', () => {
     );
     const lines = csv.split('\r\n');
     expect(lines[0]).toBe(
-      'sede,quien_debe,documento,tipo_pagador,d0_30,d31_60,d61_90,mas_de_90,total,cuentas',
+      'sede,quien_debe,documento,tipo_pagador,d0_30,d31_60,d61_90,mas_de_90,sin_facturar,sin_facturar_dias,total,cuentas',
     );
     expect(lines[1]).toBe(
-      `Sede Norte,"'@Bravo, Ana",1710034065,Particular,0.00,12.50,0.00,0.00,12.50,1`,
+      `Sede Norte,"'@Bravo, Ana",1710034065,Particular,0.00,12.50,0.00,0.00,0.00,,12.50,1`,
     );
   });
 });

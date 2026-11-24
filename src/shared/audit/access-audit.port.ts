@@ -101,8 +101,9 @@ export interface AccessAuditEntry {
    * Since `admin_edit_in_place` (D-150, AD-10) the list is `'configuration'`
    * plus the administrative resources: `'staff'`, `'organization'`, `'auth'`,
    * `'price'`, `'payer'`, `'analyte_definition'`, `'payment_method'`,
-   * `'role_discount_limit'` and, since ADR-013 (BI-290), `'service'` and
-   * `'service_exam'`. The old `'billable_service'`,
+   * `'role_discount_limit'`, since ADR-013 (BI-290), `'service'` and
+   * `'service_exam'` and, since D-362 §1 (BI-355), `'receivables_report'`,
+   * whose `after` is the export's filters and row count and nothing else. The old `'billable_service'`,
    * `'billable_service_category'` and `'exam_definition'` stay admitted only
    * because rows already written carry them. Clinical resource types
    * are deliberately absent: this table exists to watch who reads a chart, it

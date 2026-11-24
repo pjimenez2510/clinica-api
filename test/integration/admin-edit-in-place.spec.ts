@@ -139,6 +139,8 @@ describe('access_audit: antes y después en administración (AD-10)', () => {
     // the rows already written with them.
     ['service', 'BI-290'],
     ['service_exam', 'BI-290'],
+    // BI-355 (D-362 §1). The balances' CSV: filters and row count only.
+    ['receivables_report', 'BI-355'],
   ])('%s admite el antes y el después (%s)', async (resourceType) => {
     await expect(insert(db(), resourceType)).resolves.toBe(1);
   });

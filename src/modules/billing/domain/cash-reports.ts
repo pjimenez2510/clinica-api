@@ -1,9 +1,6 @@
-import {
-  clinicalDateOf,
-  clinicalDaySpan,
-  type ClinicalDate,
-} from '../../../shared/domain/clinic-time';
+import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
+import { ageDaysSince } from './account-age';
 import type { PayerKind } from './billing.repository';
 import { Money } from './money';
 
@@ -199,16 +196,6 @@ export function ageBracketOf(days: number): AgeBracket {
 }
 
 /**
- * BI-345 (BI-327). Days of `America/Guayaquil` from the account's opening to
- * today, 0 the same day: on the calendar, not in hours.
- */
-export function accountAgeDays(openedAt: Date, now: Date): number {
-  const span = clinicalDaySpan(clinicalDateOf(openedAt), clinicalDateOf(now));
-  // An opening stamped after `now` (a clock between servers) is today's.
-  return Math.max(span - 1, 0);
-}
-
-/**
  * BI-344. Who owes: the patient (surviving chart, PA-055) when the payer is
  * self-pay; the payer otherwise.
  */
@@ -227,8 +214,20 @@ export interface PendingAccount {
   debtor: Debtor;
   payerKind: PayerKind;
   openedAt: Date;
-  /** Its invoices' positive balances plus, if open, what it would invoice now. */
-  pending: Money;
+  /** Its invoices with a positive balance (BI-103), each with its issue. */
+  invoices: readonly { issuedAt: Date; owed: Money }[];
+  /** If open, what it would invoice now (BI-315); zero otherwise. */
+  uninvoiced: Money;
+}
+
+/**
+ * BI-345 (D-362 §2). What is not invoiced yet: not a receivable, so in no
+ * bracket. Its age is the oldest opening among the accounts it comes from;
+ * `null` with nothing uninvoiced.
+ */
+export interface Uninvoiced {
+  total: Money;
+  ageDays: number | null;
 }
 
 export interface ReceivableRow {
@@ -237,6 +236,8 @@ export interface ReceivableRow {
   debtor: Debtor;
   payerKind: PayerKind;
   byBracket: Record<AgeBracket, Money>;
+  uninvoiced: Uninvoiced;
+  /** The brackets plus what is uninvoiced. */
   total: Money;
   accountCount: number;
 }
@@ -251,6 +252,7 @@ export interface Receivables {
   rows: ReceivableRow[];
   totals: {
     byBracket: Record<AgeBracket, Money>;
+    uninvoiced: Uninvoiced;
     total: Money;
     /** BI-354. Patients and payers: each side is handled differently. */
     byDebtorKind: Record<Debtor['kind'], DebtorSide>;
@@ -264,9 +266,17 @@ const zeroBrackets = (): Record<AgeBracket, Money> => ({
   OVER_90: Money.ZERO,
 });
 
+/** The older of two uninvoiced ages; `null` is «nothing uninvoiced». */
+function olderAge(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
+}
+
 /**
- * BI-344, BI-345. One row per site and debtor, the pending split by each
- * account's age; the largest total first, the name breaking a tie.
+ * BI-344, BI-345. One row per site and debtor: each invoice's balance in the
+ * bracket of its own age, what is not invoiced yet apart; the largest total
+ * first, the name breaking a tie.
  */
 export function buildReceivables(
   accounts: readonly PendingAccount[],
@@ -274,7 +284,13 @@ export function buildReceivables(
 ): Receivables {
   const rows = new Map<string, ReceivableRow>();
   for (const account of accounts) {
-    if (!account.pending.isGreaterThan(Money.ZERO)) continue;
+    const invoices = account.invoices.filter((invoice) =>
+      invoice.owed.isGreaterThan(Money.ZERO),
+    );
+    const uninvoiced = account.uninvoiced.isGreaterThan(Money.ZERO)
+      ? account.uninvoiced
+      : Money.ZERO;
+    if (invoices.length === 0 && uninvoiced.equals(Money.ZERO)) continue;
     const key = `${account.siteId}|${account.debtor.kind}|${account.debtor.id}`;
     const row = rows.get(key) ?? {
       siteId: account.siteId,
@@ -282,12 +298,22 @@ export function buildReceivables(
       debtor: account.debtor,
       payerKind: account.payerKind,
       byBracket: zeroBrackets(),
+      uninvoiced: { total: Money.ZERO, ageDays: null },
       total: Money.ZERO,
       accountCount: 0,
     };
-    const bracket = ageBracketOf(accountAgeDays(account.openedAt, now));
-    row.byBracket[bracket] = row.byBracket[bracket].plus(account.pending);
-    row.total = row.total.plus(account.pending);
+    for (const invoice of invoices) {
+      const bracket = ageBracketOf(ageDaysSince(invoice.issuedAt, now));
+      row.byBracket[bracket] = row.byBracket[bracket].plus(invoice.owed);
+      row.total = row.total.plus(invoice.owed);
+    }
+    if (uninvoiced.isGreaterThan(Money.ZERO)) {
+      row.uninvoiced = {
+        total: row.uninvoiced.total.plus(uninvoiced),
+        ageDays: olderAge(row.uninvoiced.ageDays, ageDaysSince(account.openedAt, now)), // prettier-ignore
+      };
+      row.total = row.total.plus(uninvoiced);
+    }
     row.accountCount += 1;
     rows.set(key, row);
   }
@@ -301,6 +327,7 @@ export function buildReceivables(
   );
   const totals = {
     byBracket: zeroBrackets(),
+    uninvoiced: { total: Money.ZERO, ageDays: null } as Uninvoiced,
     total: Money.ZERO,
     byDebtorKind: {
       PATIENT: { total: Money.ZERO, debtors: 0 },
@@ -319,6 +346,10 @@ export function buildReceivables(
         row.byBracket[bracket],
       );
     }
+    totals.uninvoiced = {
+      total: totals.uninvoiced.total.plus(row.uninvoiced.total),
+      ageDays: olderAge(totals.uninvoiced.ageDays, row.uninvoiced.ageDays),
+    };
     totals.total = totals.total.plus(row.total);
   }
   return { rows: sorted, totals };
@@ -343,6 +374,8 @@ export function receivablesCsv(report: Receivables): string {
     'd31_60',
     'd61_90',
     'mas_de_90',
+    'sin_facturar',
+    'sin_facturar_dias',
     'total',
     'cuentas',
   ];
@@ -352,6 +385,8 @@ export function receivablesCsv(report: Receivables): string {
     csvText(row.debtor.document ?? ''),
     csvText(PAYER_KIND_LABELS[row.payerKind]),
     ...AGE_BRACKETS.map((bracket) => row.byBracket[bracket].toString()),
+    row.uninvoiced.total.toString(),
+    row.uninvoiced.ageDays === null ? '' : String(row.uninvoiced.ageDays),
     row.total.toString(),
     String(row.accountCount),
   ]);
