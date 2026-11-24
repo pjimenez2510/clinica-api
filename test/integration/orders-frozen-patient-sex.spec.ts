@@ -296,7 +296,6 @@ describe('ORD-161 la orden nombra la ficha vigente al emitirse, con su sexo, y n
   const mergesOf = (prisma: PrismaClient) =>
     new PatientMergeService(
       new PrismaPatientRepository(prisma as unknown as PrismaService),
-      silentAudit,
       noopLogger as never,
       { recordMany: () => Promise.resolve() },
     );
@@ -483,7 +482,6 @@ describe('ORD-161 la orden nombra la ficha vigente al emitirse, con su sexo, y n
     const trail: { action: string; resourceType: string; resourceId: string }[] = []; // prettier-ignore
     const reading = new PatientMergeService(
       new PrismaPatientRepository(prisma as unknown as PrismaService),
-      { record: (entry) => { trail.push(entry); return Promise.resolve(); } }, // prettier-ignore
       noopLogger as never,
       { recordMany: (entries) => { trail.push(...entries); return Promise.resolve(); } }, // prettier-ignore
     );

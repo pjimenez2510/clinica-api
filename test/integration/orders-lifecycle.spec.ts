@@ -17,7 +17,7 @@ import {
 } from './orders-fixtures';
 import { attemptWhileAnnulled } from './setup/encounter-race';
 import { useDatabase } from './setup/database';
-import { auditBy } from './setup/write-audit';
+import { auditBy, orderAudit } from './setup/write-audit';
 import {
   closeThroughCashier,
   createService,
@@ -25,7 +25,6 @@ import {
   createSite,
   createUser,
 } from './setup/fixtures';
-import { orderAudit } from './setup/write-audit';
 
 /**
  * The order against a real PostgreSQL.
@@ -747,6 +746,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       targetPatientId: survivor.id,
       reason: 'Ficha duplicada',
       performedById: author.id,
+      audit: auditBy(author.id, 'patient', 'UPDATE'),
     });
     expect(merged.status).toBe('MERGED');
 
@@ -773,6 +773,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       mergeId: merged.event.mergeId,
       reason: 'Eran dos personas',
       performedById: author.id,
+      audit: auditBy(author.id, 'patient', 'UPDATE'),
     });
     expect(undone.status).toBe('UNDONE');
     expect(await repository.chartByCedula(CEDULA)).toBe(scene.patient.id);
