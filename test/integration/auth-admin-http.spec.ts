@@ -21,7 +21,11 @@ import { MAILER } from '../../src/shared/mail/mail.port';
 
 import { useDatabase } from './setup/database';
 import { FakeMailer } from './setup/fake-mailer';
-import { establishmentId } from './setup/fixtures';
+import {
+  createPatient,
+  createSite,
+  establishmentId,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -1497,6 +1501,83 @@ describe('la administración de cuentas y roles por HTTP', () => {
         // prettier-ignore
         [null, sur.id].sort(),
       );
+    });
+  });
+
+  describe('AU-068 · lo que se le quita a quien atiende', () => {
+    it('AU-068 cuenta las citas futuras de la sede que el cambio le quita, sin escribir nada', async () => {
+      const account = await createAccount();
+      const norte = await createSite(prisma, 'Sede Norte');
+      const sur = await createSite(prisma, 'Sede Sur');
+      const practitioner = await prisma.practitioner.create({
+        data: { userId: account.id },
+      });
+      for (const site of [norte, sur]) {
+        await prisma.practitionerSite.create({
+          data: { practitionerId: practitioner.id, siteId: site.id },
+        });
+      }
+      const medico = await roleIdOf('MEDICO');
+      const recepcion = await roleIdOf('RECEPCION');
+      await prisma.userRoleGrant.createMany({
+        data: [
+          { userId: account.id, roleId: medico, siteId: norte.id },
+          { userId: account.id, roleId: medico, siteId: sur.id },
+        ],
+      });
+
+      // Dos citas por venir en Sur, una ya pasada que no cuenta y una en
+      // Norte, que no se pierde. Del reloj, no a mano.
+      const patient = await createPatient(prisma);
+      const hour = 60 * 60 * 1000;
+      const at = (offsetHours: number) => {
+        const startsAt = new Date(Date.now() + offsetHours * hour);
+        return { startsAt, endsAt: new Date(startsAt.getTime() + hour / 3) };
+      };
+      const entry = (siteId: string, offsetHours: number, status = 'BOOKED') =>
+        prisma.agendaEntry.create({
+          data: {
+            kind: 'APPOINTMENT',
+            status: status as 'BOOKED',
+            siteId,
+            practitionerId: practitioner.id,
+            patientId: patient.id,
+            bookingChannel: 'PHONE',
+            ...at(offsetHours),
+          },
+        });
+      await entry(sur.id, 48);
+      await entry(sur.id, 72, 'CONFIRMED');
+      await entry(sur.id, -48);
+      await entry(norte.id, 24);
+
+      const before = await prisma.userRoleGrant.count({
+        where: { userId: account.id, revokedAt: null },
+      });
+
+      // Médico sólo en Norte (más Recepción en Sur, que no atiende): pierde Sur.
+      const lost = await post(`/users/${account.id}/roles/attendance-impact`, {
+        grants: [
+          { roleId: medico, siteId: norte.id },
+          { roleId: recepcion, siteId: sur.id },
+        ],
+      }).expect(200);
+      expect(lost.body).toEqual({
+        items: [{ siteId: sur.id, siteName: 'Sede Sur', futureAppointments: 2 }],
+      });
+
+      // Control positivo por el mismo camino: con Médico global no pierde nada.
+      const kept = await post(`/users/${account.id}/roles/attendance-impact`, {
+        grants: [{ roleId: medico, siteId: null }],
+      }).expect(200);
+      expect(kept.body).toEqual({ items: [] });
+
+      // Una vista previa: nada se ha escrito.
+      await expect(
+        prisma.userRoleGrant.count({
+          where: { userId: account.id, revokedAt: null },
+        }),
+      ).resolves.toBe(before);
     });
   });
 

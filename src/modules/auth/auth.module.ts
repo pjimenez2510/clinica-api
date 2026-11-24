@@ -9,6 +9,10 @@ import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/pri
 import { NodemailerMailer } from '../../shared/infrastructure/mail/nodemailer.mailer';
 import { MAILER } from '../../shared/mail/mail.port';
 import { AccountsService } from './application/accounts.service';
+import { AttendanceImpactController } from './attendance-impact.controller';
+import { AttendanceImpactService } from './application/attendance-impact.service';
+import { ATTENDANCE_IMPACT_READER } from './application/attendance-impact.types';
+import { PrismaAttendanceImpactReader } from './infrastructure/prisma-attendance-impact.reader';
 import { LiveEventsController } from './live-events.controller';
 import {
   CREDENTIAL_INVITATION_REPOSITORY,
@@ -73,7 +77,12 @@ import { TotpService } from './infrastructure/totp.service';
    * stops a `@Public()` from ever being copied onto a route that administers
    * the whole clinic.
    */
-  controllers: [AuthController, AuthAdminController, LiveEventsController],
+  controllers: [
+    AuthController,
+    AuthAdminController,
+    AttendanceImpactController,
+    LiveEventsController,
+  ],
   providers: [
     AuthService,
     MfaEnrolmentService,
@@ -131,6 +140,10 @@ import { TotpService } from './infrastructure/totp.service';
     { provide: AUTH_USER_REPOSITORY, useExisting: PrismaAuthUserRepository },
     { provide: ACCOUNT_ADMIN_REPOSITORY, useExisting: PrismaAccountAdminRepository }, // prettier-ignore
     { provide: ROLE_ADMIN_REPOSITORY, useExisting: PrismaRoleAdminRepository },
+    // AU-068 (D-367 §2).
+    AttendanceImpactService,
+    PrismaAttendanceImpactReader,
+    { provide: ATTENDANCE_IMPACT_READER, useExisting: PrismaAttendanceImpactReader }, // prettier-ignore
     /**
      * AU-012, AU-032: dropping the role→permission cache the moment a role
      * changes, so a revocation takes effect on the NEXT request instead of

@@ -238,6 +238,30 @@ export const replaceGrantsSchema = z.object({
 /** Body of PUT /auth/users/:id/roles. */
 export class ReplaceGrantsDto extends createZodDto(replaceGrantsSchema) {}
 
+/** Body of POST /auth/users/:id/roles/attendance-impact: the set it WOULD be. */
+export class AttendanceImpactQueryDto extends createZodDto(
+  replaceGrantsSchema,
+) {}
+
+/**
+ * AU-068. The sites where the person attends that the proposed set takes
+ * away, with their appointments still to happen there. Empty: nothing lost.
+ */
+export const attendanceImpactSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        siteId: z.uuid(),
+        siteName: z.string(),
+        futureAppointments: z.number().int(),
+      }),
+    )
+    .readonly(),
+});
+/** Response of POST /auth/users/:id/roles/attendance-impact. */
+export class AttendanceImpactDto extends createZodDto(attendanceImpactSchema) {}
+export type AttendanceImpactResponse = z.infer<typeof attendanceImpactSchema>;
+
 // --- Roles (AU-030..AU-034) -------------------------------------------------
 
 /**
