@@ -92,6 +92,17 @@ export interface PractitionerSiteView {
 }
 
 /**
+ * ST-055 (D-367 §5). The appointments of a practitioner still to happen, per
+ * site, and the first one — where the screen sends whoever has to move them.
+ */
+export interface FutureAppointmentsView {
+  total: number;
+  bySite: readonly { siteId: string; siteName: string; count: number }[];
+  /** `null` with none. */
+  first: { siteId: string; startsAt: Date } | null;
+}
+
+/**
  * ST-054. A role the practitioner's account already holds somewhere that
  * carries `ATTEND_PERMISSION`: what «Conceder <rol> en <sede>» proposes.
  */
@@ -211,8 +222,23 @@ export interface StaffRepository {
     practitionerId: string,
   ): Promise<readonly PractitionerSiteView[]>;
 
+  /**
+   * ST-055. Appointments with a patient, from `from` on, not released, in
+   * `BOOKED` or `CONFIRMED`: the same ones AU-068 counts.
+   */
+  futureAppointments(
+    practitionerId: string,
+    from: Date,
+  ): Promise<FutureAppointmentsView>;
+
   /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */
   listAttendRoles(practitionerId: string): Promise<readonly AttendRoleView[]>;
+
+  /**
+   * ST-054. Whether the account behind the practitioner is active: when it is
+   * not, no site can be attended and granting a role would not change that.
+   */
+  accountActive(practitionerId: string): Promise<boolean>;
 
   /** ST-007, replace-set in one transaction. */
   replacePractitionerSites(

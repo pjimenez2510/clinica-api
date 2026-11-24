@@ -41,6 +41,8 @@ import {
   PractitionerDto,
   PractitionerDurationListDto,
   PractitionerListDto,
+  FutureAppointmentsDto,
+  type FutureAppointmentsResponse,
   PractitionerSiteListDto,
   PractitionerSpecialtyListDto,
   SetDurationExceptionDto,
@@ -121,6 +123,34 @@ export class StaffController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
   ): Promise<PractitionerResponse> {
     return this.practitioners.get(practitionerId);
+  }
+
+  /**
+   * ST-055 (D-367 §5). Asked by the profile screen when «Toma citas» is
+   * switched off: it warns, it does not stop it. `staff:read` like the profile
+   * itself: a count and a date, no patient.
+   */
+  @Get('practitioners/:practitionerId/future-appointments')
+  @RequirePermission('staff:read', 'global')
+  @ApiOperation({ summary: 'Citas por venir de un profesional, por sede' })
+  @ApiOkResponse({ type: FutureAppointmentsDto })
+  async futureAppointments(
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+  ): Promise<FutureAppointmentsResponse> {
+    const view = await this.practitioners.futureAppointments(
+      practitionerId,
+      new Date(),
+    );
+    return {
+      total: view.total,
+      bySite: view.bySite,
+      first: view.first
+        ? {
+            siteId: view.first.siteId,
+            startsAt: view.first.startsAt.toISOString(),
+          }
+        : null,
+    };
   }
 
   /** ST-001..ST-003, ST-006: the profile is attached to an existing account. */
@@ -225,11 +255,12 @@ export class StaffController {
   async listSites(
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
   ): Promise<PractitionerSiteListResponse> {
-    const [items, attendRoles] = await Promise.all([
+    const [items, attendRoles, accountActive] = await Promise.all([
       this.assignments.listSites(practitionerId),
       this.assignments.listAttendRoles(practitionerId),
+      this.assignments.accountActive(practitionerId),
     ]);
-    return { items, attendRoles };
+    return { items, attendRoles, accountActive };
   }
 
   /**
@@ -260,10 +291,11 @@ export class StaffController {
       // from the request — a body that could widen it would be no check.
       this.currentUser.requirePrincipal(),
     );
-    return {
-      items,
-      attendRoles: await this.assignments.listAttendRoles(practitionerId),
-    };
+    const [attendRoles, accountActive] = await Promise.all([
+      this.assignments.listAttendRoles(practitionerId),
+      this.assignments.accountActive(practitionerId),
+    ]);
+    return { items, attendRoles, accountActive };
   }
 
   // --- Specialties (ST-008) --------------------------------------------------

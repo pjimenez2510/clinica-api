@@ -284,6 +284,28 @@ export const practitionerSiteSchema = z.object({
   canAttend: z.boolean(),
 });
 
+/**
+ * ST-055 (D-367 §5). Response of GET /practitioners/:id/future-appointments:
+ * what is still booked with them, per site, and the first one.
+ */
+export const futureAppointmentsSchema = z.object({
+  total: z.number().int(),
+  bySite: z
+    .array(
+      z.object({
+        siteId: z.uuid(),
+        siteName: z.string(),
+        count: z.number().int(),
+      }),
+    )
+    .readonly(),
+  first: z.object({ siteId: z.uuid(), startsAt: z.iso.datetime() }).nullable(),
+});
+export class FutureAppointmentsDto extends createZodDto(
+  futureAppointmentsSchema,
+) {}
+export type FutureAppointmentsResponse = z.infer<typeof futureAppointmentsSchema>; // prettier-ignore
+
 export const practitionerSiteListSchema = z.object({
   items: z.array(practitionerSiteSchema).readonly(),
   /**
@@ -293,6 +315,11 @@ export const practitionerSiteListSchema = z.object({
   attendRoles: z
     .array(z.object({ roleId: z.uuid(), name: z.string() }))
     .readonly(),
+  /**
+   * ST-054. `false`: the account is deactivated, so it attends nowhere and
+   * granting a role would not change that — the screen says so instead.
+   */
+  accountActive: z.boolean(),
 });
 /** Response of reading and replacing a practitioner's sites. */
 export class PractitionerSiteListDto extends createZodDto(

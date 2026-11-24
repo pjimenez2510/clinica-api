@@ -109,6 +109,8 @@ function makeDouble(answers: Answers): {
     deleteDurationException: unused,
     listPractitionerSites: unused,
     listAttendRoles: unused,
+    accountActive: unused,
+    futureAppointments: unused,
     replacePractitionerSites: unused,
   } as unknown as StaffRepository;
 

@@ -86,6 +86,11 @@ export class PractitionerAssignmentsService {
     return this.repository.listAttendRoles(practitionerId);
   }
 
+  /** ST-054. See `StaffRepository.accountActive`. */
+  async accountActive(practitionerId: string): Promise<boolean> {
+    return this.repository.accountActive(practitionerId);
+  }
+
   /**
    * ST-007. Replace-set, which is why it is a PUT: the body is the whole list
    * of sites the practitioner attends at, and what is not named disappears.

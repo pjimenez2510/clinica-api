@@ -122,6 +122,9 @@ function makeDouble(answers: Answers): {
       note('listPractitionerSites', practitionerId);
       return Promise.resolve(answers.sites);
     },
+    accountActive: () => Promise.resolve(true),
+    futureAppointments: () =>
+      Promise.resolve({ total: 0, bySite: [], first: null }),
     listAttendRoles: (practitionerId: string) => {
       note('listAttendRoles', practitionerId);
       return Promise.resolve([{ roleId: 'role-medico', name: 'Médico' }]);

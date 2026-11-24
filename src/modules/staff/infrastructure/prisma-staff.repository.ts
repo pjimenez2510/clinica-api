@@ -12,6 +12,7 @@ import type {
   AcessExpiryRow,
   PractitionerDurationRow,
   AttendRoleView,
+  FutureAppointmentsView,
   PractitionerSiteView,
   PractitionerSpecialtyView,
   PractitionerView,
@@ -397,16 +398,77 @@ export class PrismaStaffRepository implements StaffRepository {
     }));
   }
 
+  async futureAppointments(
+    practitionerId: string,
+    from: Date,
+  ): Promise<FutureAppointmentsView> {
+    // AU-068's filter: an appointment always has a patient (a BLOCK never does).
+    const where = {
+      practitionerId,
+      kind: 'APPOINTMENT' as const,
+      releasedAt: null,
+      status: { in: ['BOOKED' as const, 'CONFIRMED' as const] },
+      startsAt: { gte: from },
+    };
+    const [groups, first] = await Promise.all([
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where,
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.findFirst({
+        where,
+        orderBy: { startsAt: 'asc' },
+        select: { siteId: true, startsAt: true },
+      }),
+    ]);
+    const names = new Map(
+      (
+        await this.prisma.site.findMany({
+          where: { id: { in: groups.map((group) => group.siteId) } },
+          select: { id: true, name: true },
+        })
+      ).map((site) => [site.id, site.name] as const),
+    );
+    const bySite = groups
+      .map((group) => ({
+        siteId: group.siteId,
+        siteName: names.get(group.siteId) ?? '',
+        count: group._count._all,
+      }))
+      .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
+    return {
+      total: bySite.reduce((sum, site) => sum + site.count, 0),
+      bySite,
+      first,
+    };
+  }
+
   async listAttendRoles(
     practitionerId: string,
   ): Promise<readonly AttendRoleView[]> {
     const grants = await this.attendGrants(practitionerId);
     const roles = new Map(
-      grants.map((grant) => [grant.role.id, grant.role.name] as const),
+      grants.map((grant) => [grant.role.id, grant.role] as const),
     );
-    return [...roles]
-      .map(([roleId, name]) => ({ roleId, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    // D-360 §4, least privilege: what «Conceder» proposes is the first one,
+    // so the role carrying the FEWEST permissions goes first — never a wide
+    // role that merely sorts earlier by name.
+    return [...roles.values()]
+      .sort(
+        (a, b) =>
+          a._count.permissions - b._count.permissions ||
+          a.name.localeCompare(b.name, 'es'),
+      )
+      .map((role) => ({ roleId: role.id, name: role.name }));
+  }
+
+  async accountActive(practitionerId: string): Promise<boolean> {
+    const row = await this.prisma.practitioner.findUnique({
+      where: { id: practitionerId },
+      select: { user: { select: { active: true } } },
+    });
+    return row?.user.active ?? false;
   }
 
   /**
@@ -424,7 +486,16 @@ export class PrismaStaffRepository implements StaffRepository {
           permissions: { some: { permissionCode: ATTEND_PERMISSION } },
         },
       },
-      select: { siteId: true, role: { select: { id: true, name: true } } },
+      select: {
+        siteId: true,
+        role: {
+          select: {
+            id: true,
+            name: true,
+            _count: { select: { permissions: true } },
+          },
+        },
+      },
     });
   }
 

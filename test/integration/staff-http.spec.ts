@@ -575,6 +575,71 @@ describe('el personal por HTTP', () => {
       ]);
     });
 
+    it('ST-055 cuenta las citas por venir por sede y da la primera; las pasadas y liberadas no cuentan', async () => {
+      const practitioner = await createPractitioner();
+      const sur = await createSite(prisma, 'Sede Sur');
+      const patient = await createPatient(prisma);
+      const hour = 60 * 60 * 1000;
+      // Del reloj, nunca a mano.
+      const entry = (
+        siteIdOf: string,
+        offsetHours: number,
+        extra: Record<string, unknown> = {},
+      ) => {
+        const startsAt = new Date(Date.now() + offsetHours * hour);
+        return prisma.agendaEntry.create({
+          data: {
+            kind: 'APPOINTMENT',
+            status: 'BOOKED',
+            siteId: siteIdOf,
+            practitionerId: practitioner.id,
+            patientId: patient.id,
+            bookingChannel: 'PHONE',
+            startsAt,
+            endsAt: new Date(startsAt.getTime() + hour / 3),
+            ...extra,
+          },
+        });
+      };
+      await entry(siteId, 24);
+      const first = await entry(sur.id, 12);
+      await entry(sur.id, 36);
+      await entry(sur.id, -24); // pasada
+      await entry(sur.id, 60, { releasedAt: new Date() }); // liberada
+
+      type Future = {
+        total: number;
+        bySite: { siteId: string; count: number }[];
+        first: { siteId: string; startsAt: string } | null;
+      };
+      const body = (
+        await get(
+          `/practitioners/${practitioner.id}/future-appointments`,
+        ).expect(200)
+      ).body as Future;
+
+      expect(body.total).toBe(3);
+      expect(
+        Object.fromEntries(body.bySite.map((s) => [s.siteId, s.count])),
+      ).toEqual({ [siteId]: 1, [sur.id]: 2 });
+      expect(body.first).toEqual({
+        siteId: sur.id,
+        startsAt: first.startsAt.toISOString(),
+      });
+
+      // Control: con todas liberadas, cero y sin primera.
+      await prisma.agendaEntry.updateMany({
+        where: { practitionerId: practitioner.id },
+        data: { releasedAt: new Date() },
+      });
+      const none = (
+        await get(
+          `/practitioners/${practitioner.id}/future-appointments`,
+        ).expect(200)
+      ).body as Future;
+      expect(none).toEqual({ total: 0, bySite: [], first: null });
+    });
+
     it('ST-054 dice por sede si la cuenta puede atender y propone el rol que ya tiene, sin concederlo', async () => {
       const practitioner = await createPractitioner();
       const sur = await createSite(prisma, 'Sede Sur');
