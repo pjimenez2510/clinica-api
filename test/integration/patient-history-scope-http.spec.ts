@@ -165,9 +165,14 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
   }
 
   /** An appointment at `siteId`, in the future, with no attention yet. */
-  async function bookedAt(siteId: string, patientId: string) {
+  async function bookedAt(
+    siteId: string,
+    patientId: string,
+    status: 'BOOKED' | 'CANCELLED' | 'ENTERED_IN_ERROR' | 'NO_SHOW' = 'BOOKED',
+  ) {
     const startsAt = new Date(Date.now() + 60 * MINUTE);
-    await prisma.agendaEntry.create({
+    const closed = status === 'BOOKED' ? {} : { releasedAt: new Date() };
+    return prisma.agendaEntry.create({
       data: {
         kind: 'APPOINTMENT',
         siteId,
@@ -176,6 +181,35 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
         startsAt,
         endsAt: new Date(startsAt.getTime() + 20 * MINUTE),
         bookingChannel: 'PHONE',
+        status,
+        ...(status === 'CANCELLED' ? { cancelledAt: new Date() } : {}),
+        ...(status === 'ENTERED_IN_ERROR'
+          ? {
+              enteredInErrorAt: new Date(),
+              enteredInErrorReason: 'Paciente equivocado',
+            }
+          : {}),
+        ...closed,
+      },
+    });
+  }
+
+  /** An attention at `siteId`, annulled as entered in error (EN-166). */
+  async function annulledAttentionAt(siteId: string, patientId: string) {
+    const encounter = await createEncounter(prisma, {
+      siteId,
+      practitionerId: (await createPractitioner(prisma)).id,
+      patientId,
+    });
+    const annuller = await createUser(prisma);
+    const endedAt = new Date(encounter.startedAt.getTime() + 20 * MINUTE);
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: {
+        status: 'ENTERED_IN_ERROR',
+        endedAt,
+        enteredInErrorById: annuller.id,
+        enteredInErrorAt: endedAt,
       },
     });
   }
@@ -279,6 +313,35 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
     });
 
     await send('get', versions, doctorToken).expect(200);
+  });
+
+  it('EN-318 la atención anulada por error en su sede no abre los antecedentes (D-369 §1)', async () => {
+    const { patient } = await attendedAtSouth();
+    await annulledAttentionAt(northId, patient.id);
+
+    const refused = await send(
+      'get',
+      `/patients/${patient.id}/history`,
+      doctorToken,
+    ).expect(403);
+
+    expect((refused.body as Problem).code).toBe('PATIENT_HISTORY_OUT_OF_SCOPE');
+  });
+
+  it('EN-318 la cita cancelada o marcada por error en su sede no abre los antecedentes; la perdida sí (D-369 §1)', async () => {
+    const { patient } = await attendedAtSouth();
+    await bookedAt(northId, patient.id, 'CANCELLED');
+    await bookedAt(northId, patient.id, 'ENTERED_IN_ERROR');
+
+    await send('get', `/patients/${patient.id}/history`, doctorToken).expect(
+      403,
+    );
+
+    // Control positivo: la cita perdida (NO_SHOW) sí cuenta.
+    await bookedAt(northId, patient.id, 'NO_SHOW');
+    await send('get', `/patients/${patient.id}/history`, doctorToken).expect(
+      200,
+    );
   });
 
   it('EN-318 quien tiene el permiso en toda la clínica no se filtra', async () => {
