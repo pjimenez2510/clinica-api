@@ -187,16 +187,16 @@ export interface AccessAuditRecorder {
  * as a transfer to a processor. The row is written FIRST and, if it cannot
  * be, this THROWS — the caller then does not send.
  *
- * A port of its own and not a flag on `record`: the policy is a property of
- * the port (see `record`), and a caller must not be able to pick the wrong one
- * by passing a boolean.
+ * A method of its own and not a flag on `record`: each name states its
+ * failure policy, so a caller cannot pick the wrong one by passing a boolean.
+ * The same adapter implements both, and the assistant's readers receive it
+ * typed `AccessAuditRecorder & AccessAuditStrictRecorder`: `record` for their
+ * reads, `recordOrRefuse` (through `recordExport`) for what leaves.
  */
 export interface AccessAuditStrictRecorder {
   /** Writes the entry, or throws the base's refusal. */
   recordOrRefuse(entry: AccessAuditEntry): Promise<void>;
 }
-
-export const ACCESS_AUDIT_STRICT_RECORDER = Symbol('AccessAuditStrictRecorder');
 
 /**
  * D-361 §5, audit BA-9. Several entries in ONE insert, for the loops that used

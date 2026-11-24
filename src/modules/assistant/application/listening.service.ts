@@ -400,7 +400,16 @@ export class ListeningService {
         ...(fromMs === undefined ? {} : { forgetFromMs: fromMs }),
       });
       if (fromMs === undefined) return { ...stopped, discarded: false };
-      await this.store.forget(encounterId, fromMs, audit);
+      try {
+        await this.store.forget(encounterId, fromMs, audit);
+      } catch (error) {
+        // AS-620. The lines stayed, because their trail row was refused:
+        // where the run began is kept, so «Cancelar» can be asked again and
+        // still knows what to delete — otherwise the cancelled values would
+        // stay in the preparation for every later reading.
+        if (!this.runs.has(encounterId)) this.runs.set(encounterId, fromMs);
+        throw error;
+      }
       return { ...stopped, discarded: true };
     });
   }

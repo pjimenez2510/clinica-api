@@ -2877,11 +2877,6 @@ function hitsActiveIdentifierIndex(error: unknown): boolean {
 }
 
 /**
- * PA-066. The priority record under its row lock, if it is inside the chart's
- * scope (PA-055): the same visibility as the read, so a motive seen from the
- * surviving chart can be closed and edited from it.
- */
-/**
  * PA-085 (EN-319). One trail row per chart a priority write touched —the one
  * it was reached by and the one the record lives in, which after a merge are
  * two—, never two for the same, in the write's transaction.
@@ -2892,7 +2887,9 @@ async function recordChartsInTransaction(
   reachedBy: string,
   recordId: string,
 ): Promise<void> {
-  // The record's own chart, by the locked row's id: not a read of a chart.
+  // The record's own chart, by the locked row's id. A query of its own and
+  // not a column of the raw lock: PA-055 forbids reading `patient_id` in raw
+  // SQL outside the shared scope.
   const { patientId } = await tx.patientPriorityGroup.findUniqueOrThrow({
     where: { id: recordId },
     select: { patientId: true },
@@ -2906,6 +2903,11 @@ async function recordChartsInTransaction(
   );
 }
 
+/**
+ * PA-066. The priority record under its row lock, if it is inside the chart's
+ * scope (PA-055): the same visibility as the read, so a motive seen from the
+ * surviving chart can be closed and edited from it.
+ */
 async function lockPriorityGroup(
   tx: Prisma.TransactionClient,
   patientId: string,

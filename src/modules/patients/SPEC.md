@@ -2344,7 +2344,9 @@ Ningún requisito de esta sección lo altera._
   rechaza esa fila, NO DEBERÁ quedar el acto.
   > D-369 §4 (autor, 24-11-2026): cambian de quién es la historia o son
   > datos de salud; el patrón de EN-319. Una fusión que la base rechaza por
-  > cadena (PA-045, PA-046) no escribe fila, como antes.
+  > cadena (PA-045, PA-046) no escribe fila, como antes. Una edición que no
+  > cambia ningún campo deja su fila igual, como siempre: la fila dice que se
+  > pidió el acto sobre esa valoración.
 
 ## Códigos de error
 

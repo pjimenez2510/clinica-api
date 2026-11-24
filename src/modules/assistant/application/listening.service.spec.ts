@@ -1087,6 +1087,25 @@ describe('AS-461 «Cancelar» discards what the run heard', () => {
     expect(store.forgotten).toEqual([audit]);
   });
 
+  it('AS-620 if the trail refuses the deletion, the lines stay and «Cancelar» asked again deletes them', async () => {
+    const { service, store, recognizer } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    recognizer.current.confirm('Presión 180 sobre 100.');
+    await flush();
+    const forget = store.forget.bind(store);
+    store.forget = () => Promise.reject(new Error('access_audit row refused'));
+
+    await expect(service.discard(ENCOUNTER, ch.events, USER)).rejects.toThrow(/refused/); // prettier-ignore
+    expect((await store.transcript()).map((line) => line.text)).toEqual(['Presión 180 sobre 100.']); // prettier-ignore
+
+    // Control positivo: con la bitácora de vuelta, el mismo «Cancelar» borra.
+    store.forget = forget;
+    await expect(service.discard(ENCOUNTER, channel().events, USER)).resolves.toMatchObject({ discarded: true }); // prettier-ignore
+    expect(await store.transcript()).toEqual([]);
+  });
+
   it('AS-461 what the recogniser still held when cancelled is dropped, never kept', async () => {
     const { service, store } = setup();
     const ch = channel();

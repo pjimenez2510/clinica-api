@@ -84,8 +84,8 @@ export class PrismaAccessAuditRecorder
        * WHERE THIS WOULD BE THE WRONG CHOICE: an EXPORT or a PRINT of clinical
        * data. There the trail is the whole control — an export nobody can
        * account for is exactly what the LOPDP asks us to prevent — and those
-       * must fail closed when they cannot be recorded. They do not exist yet;
-       * when they do, they must not reuse this path.
+       * must fail closed when they cannot be recorded: the assistant's EXPORT
+       * to a provider does, through `recordOrRefuse` below (AS-621).
        *
        * ONE ACT ALREADY HAS THAT PROPERTY AND ALREADY DOES NOT REUSE IT:
        * `MFA_RESET` (AU-035). Its entry is written inside the reset's own
