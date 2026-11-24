@@ -90,7 +90,8 @@ describe('pruneToAllowlist', () => {
   it('EN-320 keeps the type and internal id of an audit row that could not be written', () => {
     const pruned = pruneToAllowlist({
       resource_type: 'patient_history',
-      resource_id: '0193a7c2-0000-7000-8000-000000000001',
+      audit_resource_id: '0193a7c2-0000-7000-8000-000000000001',
+      resource_id: 'a-generic-key-stays-out',
       action: 'READ_DENIED',
       user_id: 'user-1',
       cedula: '1712345678',
@@ -98,7 +99,7 @@ describe('pruneToAllowlist', () => {
 
     expect(pruned).toEqual({
       resource_type: 'patient_history',
-      resource_id: '0193a7c2-0000-7000-8000-000000000001',
+      audit_resource_id: '0193a7c2-0000-7000-8000-000000000001',
       action: 'READ_DENIED',
       user_id: 'user-1',
     });

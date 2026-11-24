@@ -5747,9 +5747,9 @@ Lo que no decide la fuente queda en D-309.
   > cita o atención en cualquier estado: una atención anulada por error (el
   > homónimo equivocado) o una cita cancelada abrían los antecedentes para
   > siempre, y quien agenda en la sede podía abrirlos reservando y
-  > cancelando. No cuentan, como en EN-285; la cita `ENTERED_IN_ERROR`
-  > (AG-117, «el hecho nunca existió») tampoco, por la misma razón que la
-  > atención. `NO_SHOW` y los demás sí, y sin plazo: el A.M. 5216 liga el
+  > cancelando. No cuentan (la cita cancelada tampoco cuenta en EN-285); la
+  > cita `ENTERED_IN_ERROR` (AG-117, «el hecho nunca existió») tampoco, por
+  > la misma razón que la atención. `NO_SHOW` y los demás sí, y sin plazo: el A.M. 5216 liga el
   > acceso a la cadena de atención, no a una fecha, y un plazo dejaría sin
   > antecedentes al control anual. El intento rechazado es lo que más
   > conviene vigilar: deja su fila (`READ_DENIED`, sin carga), y si la fila no
@@ -5759,13 +5759,13 @@ Lo que no decide la fuente queda en D-309.
 - **EN-320** — CUANDO una fila de bitácora con falla abierta —una lectura, un
   `READ_DENIED`— no se pueda escribir, el sistema DEBERÁ dejar en el log una
   línea de error por CADA fila perdida, con su tipo de recurso, su
-  identificador interno, el acto y quién, y nada del paciente.
+  identificador si es interno (un UUID), el acto y quién, y nada del paciente.
   > D-369 §5 (autor, 24-11-2026). En un lote sólo se nombraba la primera fila,
   > y ni eso: `resource_type` y `resource_id` no estaban en la lista blanca
   > del log, que los quitaba en silencio. Una línea por fila deja contar
   > cada pérdida cuando haya métrica con alerta (D-369 §5, espera a la
-  > observabilidad). El identificador es el interno de la fila, como
-  > `encounter_id`; nunca una cédula.
+  > observabilidad). El identificador sólo si es un UUID interno: el de una
+  > consulta de identidad es el HMAC de la cédula (IL-006) y no sale.
 
 - **EN-319** — CUANDO se escriba contenido clínico —un antecedente, una alergia
   o su ausencia, un diagnóstico, un procedimiento, la nota y su borrador, los

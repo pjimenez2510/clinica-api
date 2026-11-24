@@ -84,12 +84,17 @@ export const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   'order_id',
   /**
    * EN-320 (D-369 §5). The row of `access_audit` that could not be written:
-   * its resource type (`patient_history`, `diagnostic_report`) and its
-   * INTERNAL id, as with `encounter_id`. The recorder logged both before,
-   * and this list dropped them in silence, so a lost row was never named.
+   * its resource type (`patient_history`, `diagnostic_report`) and its id.
+   * The recorder logged both before, and this list dropped them in silence,
+   * so a lost row was never named.
+   *
+   * ⚠️ `audit_resource_id`, NOT a generic `resource_id`, and only a UUID:
+   * not every row's id is internal — an identity lookup's is the HMAC of the
+   * cedula looked up (IL-006). The recorder writes this key only when the id
+   * is a UUID, and nobody else writes it.
    */
   'resource_type',
-  'resource_id',
+  'audit_resource_id',
   'invoice_id',
   /**
    * DOC-109. The receta, order or certificate whose annulled PDF could not be

@@ -9,6 +9,9 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { toRow } from './access-audit-in-transaction';
 
+/** EN-320. An internal row id; anything else stays out of the log. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Writes the access trail to PostgreSQL.
  *
@@ -67,20 +70,26 @@ export class PrismaAccessAuditRecorder
        *
        * EN-320 (D-369 §5). ONE LINE PER LOST ROW, not one per batch: each
        * row is named, and when there is a metric with an alert it counts
-       * lines. Identifiers only — the type, the internal id, the act, who.
+       * lines. Identifiers only — the type, the act, who, and the id ONLY
+       * WHEN IT IS A UUID: an identity lookup's row carries the HMAC of the
+       * cedula (IL-006), which must not reach the log. The error, with its
+       * stack, once per batch; `count` says how big the batch was.
        */
-      for (const entry of entries) {
+      entries.forEach((entry, index) => {
         this.logger.error(
           {
-            err: error,
+            ...(index === 0 ? { err: error } : {}),
             resource_type: entry.resourceType,
-            resource_id: entry.resourceId,
+            ...(UUID.test(entry.resourceId)
+              ? { audit_resource_id: entry.resourceId }
+              : {}),
             action: entry.action,
             user_id: entry.userId,
+            count: entries.length,
           },
           'access audit entry could not be recorded',
         );
-      }
+      });
     }
   }
 }

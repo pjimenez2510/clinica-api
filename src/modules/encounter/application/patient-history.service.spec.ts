@@ -334,6 +334,6 @@ describe('los antecedentes del paciente', () => {
     await service.listFor(PATIENT, requester);
 
     expect(history.careAsked).toEqual([]);
-    expect(entries.map((e) => e.action)).toEqual(['READ']);
+    expect(entries.map((e) => e.action)).toEqual(['READ']); // no READ_DENIED
   });
 });

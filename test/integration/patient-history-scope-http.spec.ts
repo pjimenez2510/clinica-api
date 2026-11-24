@@ -293,6 +293,7 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
       await prisma.$executeRawUnsafe(
         'DROP TRIGGER test_refuse_read_denied ON access_audit',
       );
+      await prisma.$executeRawUnsafe('DROP FUNCTION test_refuse_read_denied()');
     }
   });
 
@@ -371,6 +372,16 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
     ).expect(403);
 
     expect((refused.body as Problem).code).toBe('PATIENT_HISTORY_OUT_OF_SCOPE');
+
+    // Control positivo: una atención no anulada en Norte sí los abre.
+    await createEncounter(prisma, {
+      siteId: northId,
+      practitionerId: (await createPractitioner(prisma)).id,
+      patientId: patient.id,
+    });
+    await send('get', `/patients/${patient.id}/history`, doctorToken).expect(
+      200,
+    );
   });
 
   it('EN-318 la cita cancelada o marcada por error en su sede no abre los antecedentes; la perdida sí (D-369 §1)', async () => {

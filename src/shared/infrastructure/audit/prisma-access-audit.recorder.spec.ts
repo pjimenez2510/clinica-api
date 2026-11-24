@@ -35,20 +35,45 @@ describe('el grabador de la bitácora con falla abierta', () => {
   it('EN-320 si el lote no se escribe, el log nombra cada fila perdida y no lanza', async () => {
     const refused = new Error('insert refused');
     const { recorder, errors } = recorderWith(() => Promise.reject(refused));
+    const ids = [
+      '0193a7c2-0000-7000-8000-000000000001',
+      '0193a7c2-0000-7000-8000-000000000002',
+      '0193a7c2-0000-7000-8000-000000000003',
+    ];
 
-    await expect(
-      recorder.recordMany([read('order-1'), read('order-2'), read('order-3')]),
-    ).resolves.toBeUndefined();
+    await expect(recorder.recordMany(ids.map(read))).resolves.toBeUndefined();
 
     expect(errors.map((line) => line.fields)).toEqual(
-      ['order-1', 'order-2', 'order-3'].map((resourceId) => ({
-        err: refused,
+      ids.map((id, index) => ({
+        ...(index === 0 ? { err: refused } : {}),
         resource_type: 'diagnostic_report',
-        resource_id: resourceId,
+        audit_resource_id: id,
         action: 'READ',
         user_id: 'user-1',
+        count: 3,
       })),
     );
+  });
+
+  it('EN-320 un id que no es un UUID —el HMAC de una cédula (IL-006)— no llega al log', async () => {
+    const { recorder, errors } = recorderWith(() =>
+      Promise.reject(new Error('insert refused')),
+    );
+    const digest = 'a'.repeat(64);
+
+    await recorder.record({
+      userId: 'user-1',
+      resourceType: 'identity_lookup:provider',
+      resourceId: digest,
+      action: 'READ',
+    });
+
+    expect(errors).toHaveLength(1);
+    expect(JSON.stringify(errors[0]!.fields)).not.toContain(digest);
+    expect(errors[0]!.fields).toMatchObject({
+      resource_type: 'identity_lookup:provider',
+      action: 'READ',
+    });
   });
 
   it('EN-320 control positivo: si el lote se escribe, no hay línea de error', async () => {
@@ -56,7 +81,10 @@ describe('el grabador de la bitácora con falla abierta', () => {
       Promise.resolve({ count: 2 }),
     );
 
-    await recorder.recordMany([read('order-1'), read('order-2')]);
+    await recorder.recordMany([
+      read('0193a7c2-0000-7000-8000-000000000001'),
+      read('0193a7c2-0000-7000-8000-000000000002'),
+    ]);
 
     expect(errors).toEqual([]);
   });
