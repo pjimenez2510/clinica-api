@@ -27,6 +27,7 @@ import type {
 } from '../domain/suggestion';
 
 import { suggestionErrorFrom } from './suggestion-database-errors';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 const SUGGESTION_SELECT = {
   id: true,
@@ -158,7 +159,7 @@ export class PrismaSuggestionStore implements SuggestionStore {
       if (!locked) throw new SuggestionNotFoundError();
 
       const current = await tx.aiSuggestion.findFirst({
-        where: { id: suggestionId, encounter: siteFilter(query.sites) },
+        where: { id: suggestionId, encounter: siteWhere(query.sites) },
         select: SUGGESTION_SELECT,
       });
       // Out of scope reads as absent: no telling «exists elsewhere».
@@ -204,7 +205,7 @@ export class PrismaSuggestionStore implements SuggestionStore {
     const rows = await this.prisma.aiSuggestion.findMany({
       where: {
         encounterId,
-        encounter: siteFilter(sites),
+        encounter: siteWhere(sites),
         ...(kind ? { kind } : {}),
       },
       orderBy: [{ proposedAt: 'asc' }, { id: 'asc' }],
@@ -213,9 +214,6 @@ export class PrismaSuggestionStore implements SuggestionStore {
     return rows.map(toView);
   }
 }
-
-const siteFilter = (sites: SiteScopeFilter) =>
-  sites === 'all' ? {} : { siteId: { in: [...sites] } };
 
 /**
  * AS-022. What the linked record holds for the proposed field, read in the

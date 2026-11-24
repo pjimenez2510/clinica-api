@@ -27,13 +27,13 @@ import type {
   PatientChartStatus,
   SurvivingChart,
   PractitionerIdentity,
-  SiteScopeFilter,
   SubjectStatusStamp,
   VitalSignsView,
   VitalsCorrectionAuthority,
   VitalsVersionView,
 } from '../domain/encounter.repository';
 import type { AnthropometryField, VitalSigns } from '../domain/vital-signs';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * Rows in, domain shapes out.
@@ -333,7 +333,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
   /** EN-121, EN-122. One attention within the caller's scope, or `null`. */
   async findById(query: EncounterQuery): Promise<EncounterView | null> {
     const row = await this.prisma.encounter.findFirst({
-      where: { id: query.encounterId, ...siteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
       select: ENCOUNTER_SELECT,
     });
     return row === null ? null : toEncounterView(row);
@@ -348,7 +348,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
     query: EncounterQuery,
   ): Promise<EncounterStatusChange[] | null> {
     const row = await this.prisma.encounter.findFirst({
-      where: { id: query.encounterId, ...siteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
       select: {
         statusHistory: {
           orderBy: { id: 'asc' },
@@ -421,7 +421,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
       this.prisma.encounter.findMany({
         where: {
           ...chartScope(query.patientId),
-          ...siteFilter(query.sites),
+          ...siteWhere(query.sites),
           ...ofAppointment,
         },
         orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -432,7 +432,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
       this.prisma.encounter.count({
         where: {
           ...chartScope(query.patientId),
-          ...siteFilter(query.sites),
+          ...siteWhere(query.sites),
           ...ofAppointment,
         },
       }),
@@ -461,7 +461,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
         ...(query.practitionerId === undefined
           ? {}
           : { practitionerId: query.practitionerId }),
-        ...siteFilter(query.sites),
+        ...siteWhere(query.sites),
       },
       orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -682,7 +682,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
     const row = await this.prisma.encounterVitals.findFirst({
       where: {
         encounterId: query.encounterId,
-        encounter: { ...siteFilter(query.sites) },
+        encounter: { ...siteWhere(query.sites) },
       },
       select: VITALS_SELECT,
     });
@@ -699,7 +699,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
   ): Promise<VitalsVersionView[]> {
     // The site scope goes through the attention, as `findVitals` does.
     const visible = await this.prisma.encounter.count({
-      where: { id: query.encounterId, ...siteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
     });
     if (visible === 0) return [];
 
@@ -837,18 +837,6 @@ async function stampSubjectStatus(
      */
     data: { subjectStatus: next, subjectStatusAt: stamp.now },
   });
-}
-
-/**
- * EN-121. The caller's resolved scope as a `where` fragment.
- *
- * `'all'` YIELDS NO FILTER AND AN EMPTY LIST NEVER REACHES HERE: `siteScope`
- * in `shared/authorisation` throws `SITE_SCOPE_DENIED` when the caller holds
- * the permission at no site, precisely so that «no filter to apply» can never
- * be spelled as «every site».
- */
-export function siteFilter(sites: SiteScopeFilter): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
 }
 
 /** An `encounter` row as the domain reads it. */

@@ -36,6 +36,7 @@ import type { AnthropometryField } from '../domain/vital-signs';
 import type { DischargeCondition, EncounterStatus } from '../domain/encounter';
 import type { SiteScopeFilter } from '../domain/encounter.repository';
 import { OUTGOING_DIRECTIONS } from '../domain/referral';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * The note chain, against PostgreSQL.
@@ -242,7 +243,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
     const rows = await this.prisma.clinicalNote.findMany({
       where: {
         encounterId: query.encounterId,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       orderBy: [{ chainId: 'asc' }, { version: 'asc' }],
       select: NOTE_SELECT,
@@ -561,7 +562,7 @@ function whereNote(query: NoteQuery): Prisma.ClinicalNoteWhereInput {
   return {
     id: query.noteId,
     encounterId: query.encounterId,
-    encounter: siteFilter(query.sites),
+    encounter: siteWhere(query.sites),
   };
 }
 
@@ -588,7 +589,7 @@ async function requireEncounter(
   sites: SiteScopeFilter,
 ): Promise<Prisma.EncounterGetPayload<{ select: typeof ENCOUNTER_FOR_NOTE }>> {
   const row = await tx.encounter.findFirst({
-    where: { id: encounterId, ...siteFilter(sites) },
+    where: { id: encounterId, ...siteWhere(sites) },
     select: ENCOUNTER_FOR_NOTE,
   });
   if (!row) throw new EncounterNotFoundError();
@@ -701,9 +702,6 @@ async function stampSubjectStatus(
 }
 
 /** EN-121. The caller's resolved scope as a `where` fragment; `'all'` adds no filter. */
-function siteFilter(sites: SiteScopeFilter): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
 
 /** A `clinical_note` row as the domain reads it. */
 function toNoteView(row: NoteRow): ClinicalNoteView {

@@ -43,6 +43,7 @@ import type {
 import { chainKey } from '../domain/diagnostic-report.repository';
 import type { HeldRole } from '../domain/safety-deadline';
 import type { SiteScopeFilter } from '../domain/service-order.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * Report rows in, domain shapes out.
@@ -170,7 +171,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
        * and the row that lands is the one that matters.
        */
       const order = await tx.serviceOrder.findFirst({
-        where: { id: report.serviceOrderId, ...siteFilter(report.sites) },
+        where: { id: report.serviceOrderId, ...siteWhere(report.sites) },
         select: { id: true, status: true },
       });
       if (!order) throw new OrderNotFoundError();
@@ -290,7 +291,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
     const row = await this.prisma.diagnosticReport.findFirst({
       where: {
         id: query.reportId,
-        serviceOrder: siteFilter(query.sites),
+        serviceOrder: siteWhere(query.sites),
       },
       select: REPORT_SELECT,
     });
@@ -303,7 +304,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
     sites: SiteScopeFilter,
   ): Promise<DiagnosticReportView[]> {
     const rows = await this.prisma.diagnosticReport.findMany({
-      where: { serviceOrderId: orderId, serviceOrder: siteFilter(sites) },
+      where: { serviceOrderId: orderId, serviceOrder: siteWhere(sites) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: REPORT_SELECT,
     });
@@ -322,7 +323,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
     sites: SiteScopeFilter,
   ): Promise<OrderPatient | undefined> {
     const row = await this.prisma.serviceOrder.findFirst({
-      where: { id: orderId, ...siteFilter(sites) },
+      where: { id: orderId, ...siteWhere(sites) },
       select: {
         siteId: true,
         encounter: {
@@ -372,7 +373,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
          * and pairing it would close a line with a figure that no longer
          * stands.
          */
-        report: { serviceOrder: siteFilter(query.sites), supersededBy: null },
+        report: { serviceOrder: siteWhere(query.sites), supersededBy: null },
       },
       // Oldest first: what has waited longest is what is closest to lost.
       orderBy: [{ observedAt: 'asc' }, { id: 'asc' }],
@@ -388,7 +389,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
     if (id === undefined) return undefined;
 
     const row = await this.prisma.observationResult.findFirst({
-      where: { id, report: { serviceOrder: siteFilter(query.sites) } },
+      where: { id, report: { serviceOrder: siteWhere(query.sites) } },
       select: {
         id: true,
         reportId: true,
@@ -477,7 +478,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
           orderItemId: null,
           report: {
             serviceOrderId: command.orderId,
-            serviceOrder: siteFilter(command.sites),
+            serviceOrder: siteWhere(command.sites),
             // ORD-043. Never a retracted value, judged where the row lands.
             supersededBy: null,
           },
@@ -492,7 +493,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
          * lista» is useless advice to somebody whose row simply is not there.
          */
         const current = await tx.observationResult.findFirst({
-          where: { id, report: { serviceOrder: siteFilter(command.sites) } },
+          where: { id, report: { serviceOrder: siteWhere(command.sites) } },
           select: {
             orderItemId: true,
             report: { select: { supersededBy: { select: { id: true } } } },
@@ -540,7 +541,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
       where: {
         abnormalFlag: { in: ['CRITICAL_LOW', 'CRITICAL_HIGH'] },
         report: {
-          serviceOrder: siteFilter(query.sites),
+          serviceOrder: siteWhere(query.sites),
           /**
            * ⚠️ ONLY THE STANDING VERSION. Found by walking the flow: a glucose
            * of 450 was corrected to 95, and the 450 stayed on this queue as
@@ -743,7 +744,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
   ): Promise<CorrectionCandidateOrder[]> {
     const rows = await this.prisma.serviceOrder.findMany({
       where: {
-        ...siteFilter(sites),
+        ...siteWhere(sites),
         reports: {
           some: {
             supersededBy: { isNot: null },
@@ -783,7 +784,7 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
     const rows = await this.prisma.diagnosticReport.findMany({
       where: {
         serviceOrderId: { in: [...new Set(orderIds)] },
-        serviceOrder: siteFilter(sites),
+        serviceOrder: siteWhere(sites),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: REPORT_SELECT,
@@ -1049,7 +1050,7 @@ function noticeWhere(
   return {
     id: query.noticeId,
     observationResultId: resultId,
-    observationResult: { report: { serviceOrder: siteFilter(query.sites) } },
+    observationResult: { report: { serviceOrder: siteWhere(query.sites) } },
   };
 }
 
@@ -1229,7 +1230,7 @@ async function writeNotice(
   if (id === undefined) throw new ResultNotFoundError();
 
   const result = await tx.observationResult.findFirst({
-    where: { id, report: { serviceOrder: siteFilter(notice.sites) } },
+    where: { id, report: { serviceOrder: siteWhere(notice.sites) } },
     select: { id: true, reportId: true },
   });
   if (!result) throw new ResultNotFoundError();
@@ -1373,9 +1374,6 @@ async function closeFinishedLines(
 }
 
 /** ORD-090. The caller's resolved scope, as a filter on the order. */
-function siteFilter(sites: SiteScopeFilter): { siteId?: { in: string[] } } {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
 
 /**
  * Row to view, with the superseding correction folded into `supersededById` and

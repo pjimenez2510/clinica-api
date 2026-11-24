@@ -50,6 +50,7 @@ import type {
   SiteScopeFilter,
   StaleDraftEntry,
 } from '../domain/service-order.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * Order rows in, domain shapes out.
@@ -149,7 +150,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
        * choosing.
        */
       const encounter = await tx.encounter.findFirst({
-        where: { id: order.encounterId, ...siteFilter(order.sites) },
+        where: { id: order.encounterId, ...siteWhere(order.sites) },
         select: {
           id: true,
           siteId: true,
@@ -311,7 +312,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
   async restore(query: AuditedOrderQuery): Promise<ServiceOrderView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const found = await tx.serviceOrder.findFirst({
-        where: { id: query.orderId, ...siteFilter(query.sites) },
+        where: { id: query.orderId, ...siteWhere(query.sites) },
         select: { encounterId: true },
       });
       if (!found) throw new OrderNotFoundError();
@@ -364,7 +365,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
   async correct(query: OrderCorrection): Promise<CorrectedOrder> {
     return this.prisma.$transaction(async (tx) => {
       const found = await tx.serviceOrder.findFirst({
-        where: { id: query.orderId, ...siteFilter(query.sites) },
+        where: { id: query.orderId, ...siteWhere(query.sites) },
         select: { encounterId: true },
       });
       if (!found) throw new OrderNotFoundError();
@@ -466,7 +467,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
   /** ORD-009. One order, within the caller's scope. */
   async byId(query: OrderQuery): Promise<ServiceOrderView | undefined> {
     const row = await this.prisma.serviceOrder.findFirst({
-      where: { id: query.orderId, ...siteFilter(query.sites) },
+      where: { id: query.orderId, ...siteWhere(query.sites) },
       select: ORDER_SELECT,
     });
     return row ? toOrderView(row) : undefined;
@@ -478,7 +479,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
     sites: SiteScopeFilter,
   ): Promise<ServiceOrderView[]> {
     const rows = await this.prisma.serviceOrder.findMany({
-      where: { encounterId, ...siteFilter(sites) },
+      where: { encounterId, ...siteWhere(sites) },
       orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
       select: ORDER_SELECT,
     });
@@ -508,7 +509,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         // ORD-100. A draft has lines without a result too, and nobody is
         // waiting for them: only what was issued is pending.
         status: 'ISSUED',
-        ...siteFilter(query.sites),
+        ...siteWhere(query.sites),
         ...(query.category ? { category: query.category } : {}),
         ...(query.chartId ? { encounter: chartScope(query.chartId) } : {}),
         ...(query.personChartId
@@ -644,7 +645,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
             },
           },
         ],
-        ...siteFilter(query.sites),
+        ...siteWhere(query.sites),
       },
       orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
       // A ceiling, not a page: one practitioner's forgotten drafts, oldest
@@ -732,7 +733,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         where: {
           id: request.itemId,
           serviceOrderId: request.orderId,
-          serviceOrder: siteFilter(request.sites),
+          serviceOrder: siteWhere(request.sites),
         },
         select: {
           id: true,
@@ -847,7 +848,7 @@ async function lockDraft(
   } = {},
 ) {
   const found = await tx.serviceOrder.findFirst({
-    where: { id: query.orderId, ...siteFilter(query.sites) },
+    where: { id: query.orderId, ...siteWhere(query.sites) },
     select: { encounterId: true },
   });
   if (!found) throw new OrderNotFoundError();
@@ -986,20 +987,8 @@ async function tariffConceptsInForce(
   return conceptByService;
 }
 
-/**
- * ORD-090. The caller's resolved scope as a `where` fragment on the order.
- *
- * `'all'` yields no filter, and an empty list never reaches here: `siteScope`
- * in `shared/authorisation` throws `SITE_SCOPE_DENIED` when the caller holds
- * the permission at no site, precisely so «no filter to apply» can never be
- * spelled as «every site».
- */
 /** ORD-115. How many of one practitioner's left-behind drafts are listed. */
 const STALE_DRAFTS_LIMIT = 100;
-
-function siteFilter(sites: SiteScopeFilter): { siteId?: { in: string[] } } {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
 
 /** The number of an issued order, which the database guarantees is there. */
 function issuedNumber(number: number | null): number {

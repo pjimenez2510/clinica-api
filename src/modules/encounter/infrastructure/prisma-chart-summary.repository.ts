@@ -15,6 +15,7 @@ import type {
   SummaryVitals,
 } from '../domain/chart-summary.repository';
 import type { SiteScopeFilter } from '../domain/encounter.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * EN-159. The consultation's view of the history, in ONE statement.
@@ -141,7 +142,7 @@ export class PrismaChartSummaryRepository implements ChartSummaryRepository {
         cie10Code: { startsWith: query.category },
         encounter: {
           ...chartScope(query.patientId),
-          ...siteFilter(query.sites),
+          ...siteWhere(query.sites),
           id: { not: query.encounterId },
           status: { not: 'ENTERED_IN_ERROR' },
           startedAt: { lt: query.before },
@@ -197,7 +198,7 @@ export class PrismaChartSummaryRepository implements ChartSummaryRepository {
     const row = await this.prisma.encounter.findFirst({
       where: {
         ...possiblyInService(query),
-        ...siteFilter(query.sites),
+        ...siteWhere(query.sites),
       },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
       select: {
@@ -251,13 +252,19 @@ export class PrismaChartSummaryRepository implements ChartSummaryRepository {
  *
  * ⚠️ WRITTEN ONCE BECAUSE THE COUNT AND THE LIST MUST NOT DRIFT, and because
  * `chartScope` written twice is `chartScope` forgotten once.
+ *
+ * ⚠️ A PREVIOUS ATTENTION AT A SITE THE CALLER CANNOT SEE IS OMITTED, AND THAT
+ * IS THE DECISION EN-121 ALREADY TOOK for `historyOf`. It is a real cost — a
+ * doctor at the southern branch does not see what was diagnosed downtown — and
+ * it is the same cost the attention listing already pays. Widening it here
+ * would make the summary a way around the site scope.
  */
 function previousEncountersWhere(
   query: ChartSummaryQuery,
 ): Prisma.EncounterWhereInput {
   return {
     ...chartScope(query.patientId),
-    ...siteFilter(query.sites),
+    ...siteWhere(query.sites),
     ...(query.excludeEncounterId === undefined
       ? {}
       : { id: { not: query.excludeEncounterId } }),
@@ -293,24 +300,6 @@ function possiblyInService(
           },
     ],
   };
-}
-
-/**
- * EN-121. The caller's resolved scope as a `where` fragment.
- *
- * `'all'` yields no filter, and an empty list never reaches here: `siteScope`
- * throws `SITE_SCOPE_DENIED` when the caller holds the permission at no site,
- * precisely so «no filter to apply» can never be spelled as «every site».
- *
- * ⚠️ A PREVIOUS ATTENTION AT A SITE THE CALLER CANNOT SEE IS OMITTED, AND THAT
- * IS THE DECISION EN-121 ALREADY TOOK for `historyOf`. It is a real cost — a
- * doctor at the southern branch does not see what was diagnosed downtown — and
- * it is the same cost the attention listing already pays. Widening it here
- * would make the summary a way around the site scope, which is precisely the
- * kind of quiet hole a screen-level convenience opens.
- */
-function siteFilter(sites: SiteScopeFilter): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
 }
 
 /** One previous attention: its top diagnoses by rank and its vitals, nothing else. */

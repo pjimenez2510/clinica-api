@@ -84,6 +84,7 @@ import {
   requiresWrittenConsent,
   writtenConsentCovers,
 } from './procedure-consent.records';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * Block K's rows in, domain shapes out.
@@ -316,7 +317,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
     const rows = await this.prisma.encounterDiagnosis.findMany({
       where: {
         encounterId: query.encounterId,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       // EN-043, EN-047. `rank` IS the priority order and 1 is the principal,
       // so this is the order the export takes its three from.
@@ -334,7 +335,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
     const rows = await this.prisma.medicalCertificate.findMany({
       where: {
         encounterId: query.encounterId,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       select: { diagnoses: true },
     });
@@ -350,7 +351,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
       where: {
         encounterId: query.encounterId,
         issuedAt: { not: null },
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       select: { diagnoses: true },
     });
@@ -365,7 +366,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
       where: {
         encounterId: query.encounterId,
         status: 'ISSUED',
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       select: { diagnoses: true },
     });
@@ -650,7 +651,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
     const where = {
       id: query.diagnosisId,
       encounterId: query.encounterId,
-      encounter: siteFilter(query.sites),
+      encounter: siteWhere(query.sites),
     };
     const [live, archived] = await Promise.all([
       this.prisma.encounterDiagnosis.findFirst({
@@ -826,7 +827,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
       where: {
         encounterId: query.encounterId,
         restoredAt: null,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       orderBy: [{ retractedAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -1046,7 +1047,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
     const rows = await this.prisma.encounterProcedure.findMany({
       where: {
         encounterId: query.encounterId,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       orderBy: [{ performedAt: 'asc' }, { id: 'asc' }],
       select: PROCEDURE_SELECT,
@@ -1066,7 +1067,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
   /** EN-153. The refusals of one attention, inside the caller's scope. */
   async refusalsOf(query: CodingQuery): Promise<RefusalView[]> {
     const inScope = await this.prisma.encounter.count({
-      where: { id: query.encounterId, ...siteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
     });
     return inScope === 0 ? [] : refusalsOfEncounter(this.prisma, query.encounterId); // prettier-ignore
   }
@@ -1180,7 +1181,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
     const where = {
       id: query.procedureId,
       encounterId: query.encounterId,
-      encounter: siteFilter(query.sites),
+      encounter: siteWhere(query.sites),
     };
     const [live, archived] = await Promise.all([
       this.prisma.encounterProcedure.findFirst({ where, select: { id: true } }),
@@ -1356,7 +1357,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
       where: {
         encounterId: query.encounterId,
         restoredAt: null,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       orderBy: [{ retractedAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -1438,7 +1439,7 @@ export async function requireEncounterInScope(
   accepts: (status: EncounterStatus) => boolean = acceptsNewClinicalContent,
 ): Promise<EncounterStatus> {
   const encounter = await tx.encounter.findFirst({
-    where: { id: encounterId, ...siteFilter(sites) },
+    where: { id: encounterId, ...siteWhere(sites) },
     select: { id: true },
   });
   if (!encounter) throw new EncounterNotFoundError();
@@ -1604,18 +1605,6 @@ export async function conceptForEncounter(
      WHERE e."id" = ${encounterId}::uuid
   `;
   return rows[0];
-}
-
-/**
- * EN-121. The caller's resolved scope as a `where` fragment on the attention.
- *
- * `'all'` yields no filter, and an empty list never reaches here: `siteScope`
- * in `shared/authorisation` throws `SITE_SCOPE_DENIED` when the caller holds
- * the permission at no site, precisely so «no filter to apply» can never be
- * spelled as «every site».
- */
-function siteFilter(sites: SiteScopeFilter): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
 }
 
 /**

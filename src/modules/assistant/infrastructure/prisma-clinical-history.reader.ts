@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
@@ -39,18 +40,18 @@ function attentionWhere(
 ): Prisma.EncounterWhereInput {
   return {
     ...chartScope(query.patientId),
-    ...siteFilter(query.sites, where),
+    ...(where === 'inside' ? siteWhere(query.sites) : outsideOf(query.sites)),
     status: { not: 'ENTERED_IN_ERROR' },
   };
 }
 
-function siteFilter(
-  sites: HistorySites,
-  where: 'inside' | 'outside',
-): Prisma.EncounterWhereInput {
-  if (sites === 'all') return {};
-  return where === 'inside'
-    ? { siteId: { in: [...sites] } }
+/**
+ * AS-200. The attentions OUTSIDE a scope; outside «every site» is none.
+ * The inside half is `siteWhere`, the one filter of AU-069.
+ */
+function outsideOf(sites: HistorySites): Prisma.EncounterWhereInput {
+  return sites === 'all'
+    ? { siteId: { in: [] } }
     : { siteId: { notIn: [...sites] } };
 }
 

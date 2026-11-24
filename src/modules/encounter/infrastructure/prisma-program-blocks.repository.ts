@@ -32,6 +32,7 @@ import type {
   ProgramBlocksRepository,
   VaccineOption,
 } from '../domain/program-blocks.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 const STAMP = { recordedAt: true, editedAt: true } as const;
 
@@ -150,7 +151,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
 
   async findObstetric(query: EncounterQuery): Promise<ObstetricRecord | null> {
     const row = await this.prisma.encounterObstetric.findFirst({
-      where: { encounterId: query.encounterId, encounter: siteFilter(query.sites) }, // prettier-ignore
+      where: { encounterId: query.encounterId, encounter: siteWhere(query.sites) }, // prettier-ignore
       select: OBSTETRIC_SELECT,
     });
     return row && toObstetric(row);
@@ -158,7 +159,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
 
   async findNutrition(query: EncounterQuery): Promise<NutritionRecord | null> {
     return this.prisma.encounterNutrition.findFirst({
-      where: { encounterId: query.encounterId, encounter: siteFilter(query.sites) }, // prettier-ignore
+      where: { encounterId: query.encounterId, encounter: siteWhere(query.sites) }, // prettier-ignore
       select: NUTRITION_SELECT,
     });
   }
@@ -167,7 +168,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
     query: EncounterQuery,
   ): Promise<VaccinationRecord | null> {
     const row = await this.prisma.encounterVaccination.findFirst({
-      where: { encounterId: query.encounterId, encounter: siteFilter(query.sites) }, // prettier-ignore
+      where: { encounterId: query.encounterId, encounter: siteWhere(query.sites) }, // prettier-ignore
       select: VACCINATION_SELECT,
     });
     return row && toVaccination(row);
@@ -177,7 +178,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
     query: EncounterQuery,
   ): Promise<SupplementRecord | null> {
     return this.prisma.encounterSupplement.findFirst({
-      where: { encounterId: query.encounterId, encounter: siteFilter(query.sites) }, // prettier-ignore
+      where: { encounterId: query.encounterId, encounter: siteWhere(query.sites) }, // prettier-ignore
       select: SUPPLEMENT_SELECT,
     });
   }
@@ -386,7 +387,7 @@ async function lockLiveEncounter(
   query: EncounterQuery,
 ): Promise<void> {
   const inScope = await tx.encounter.findFirst({
-    where: { id: query.encounterId, ...siteFilter(query.sites) },
+    where: { id: query.encounterId, ...siteWhere(query.sites) },
     select: { id: true },
   });
   if (!inScope) throw new EncounterNotFoundError();
@@ -449,8 +450,3 @@ function toVaccination(row: VaccinationRow): VaccinationRecord {
 }
 
 /** EN-121. The caller's resolved scope as a `where` fragment on the attention. */
-function siteFilter(
-  sites: EncounterQuery['sites'],
-): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
