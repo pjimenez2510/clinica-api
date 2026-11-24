@@ -744,8 +744,10 @@ ficha de un paciente atendido sólo en Sur: los antecedentes dicen por qué no
 se ven y las alergias sí se ven; registrar un diagnóstico deja su fila en
 `access_audit`.
 
-**Cubre:** EN-318, EN-319. **Solo servidor:** EN-319 (una garantía de la
-transacción: se demuestra con un disparador que rechaza la fila).
+**Cubre:** EN-318, EN-319, EN-320. **Solo servidor:** EN-319 (una garantía de la
+transacción: se demuestra con un disparador que rechaza la fila), EN-320 (el
+log). D-369 §1, §2 y §5 afinaron EN-318 y añadieron EN-320
+(`planes/fix-antecedentes-alcance-fino.md`).
 
 ### Fuera de las nueve
 
@@ -5720,9 +5722,12 @@ Lo que no decide la fuente queda en D-309.
   sus versiones, registrar, descartar, corregir o reactivar uno— con el permiso
   de la ruta sólo en algunas sedes, el sistema DEBERÁ atenderlo SÓLO SI la
   persona —su ficha, las que absorbió, la que la absorbió y las hermanas
-  (PA-055)— tiene alguna cita o alguna atención, en cualquier estado, en una de
-  esas sedes; SI no, DEBERÁ responder 403 `PATIENT_HISTORY_OUT_OF_SCOPE` sin
-  leer, sin escribir y sin fila de bitácora. Quien tiene el permiso en todas las
+  (PA-055)— tiene alguna cita o alguna atención en una de esas sedes, sin
+  contar la atención `ENTERED_IN_ERROR` ni la cita `CANCELLED` o
+  `ENTERED_IN_ERROR`; SI no, DEBERÁ responder 403
+  `PATIENT_HISTORY_OUT_OF_SCOPE` sin leer ni escribir, y DEBERÁ dejar una fila
+  `READ_DENIED` de `patient_history` con la ficha pedida y quién, con falla
+  abierta como una lectura. Quien tiene el permiso en todas las
   sedes no se filtra. Las alergias (EN-082) NO DEBERÁN filtrarse así: se leen
   desde cualquier sede. La pantalla DEBERÁ decir en la sección de antecedentes
   «Los antecedentes se ven en las sedes donde el paciente tiene cita o
@@ -5737,6 +5742,30 @@ Lo que no decide la fuente queda en D-309.
   > secreto. El resumen de la atención (EN-159) ya llega por la atención, que
   > es de una sede del usuario, y no cambia. El acceso de emergencia con motivo
   > queda como opción para después. ADR-007, enmienda del 24-11-2026.
+  >
+  > **Enmendado por D-369 §1 y §2 (autor, 24-11-2026).** Contaba cualquier
+  > cita o atención en cualquier estado: una atención anulada por error (el
+  > homónimo equivocado) o una cita cancelada abrían los antecedentes para
+  > siempre, y quien agenda en la sede podía abrirlos reservando y
+  > cancelando. No cuentan, como en EN-285; la cita `ENTERED_IN_ERROR`
+  > (AG-117, «el hecho nunca existió») tampoco, por la misma razón que la
+  > atención. `NO_SHOW` y los demás sí, y sin plazo: el A.M. 5216 liga el
+  > acceso a la cadena de atención, no a una fecha, y un plazo dejaría sin
+  > antecedentes al control anual. El intento rechazado es lo que más
+  > conviene vigilar: deja su fila (`READ_DENIED`, sin carga), y si la fila no
+  > se escribe la respuesta sigue siendo el 403. `access_audit.action` es
+  > `varchar(32)` sin CHECK: sin migración.
+
+- **EN-320** — CUANDO una fila de bitácora con falla abierta —una lectura, un
+  `READ_DENIED`— no se pueda escribir, el sistema DEBERÁ dejar en el log una
+  línea de error por CADA fila perdida, con su tipo de recurso, su
+  identificador interno, el acto y quién, y nada del paciente.
+  > D-369 §5 (autor, 24-11-2026). En un lote sólo se nombraba la primera fila,
+  > y ni eso: `resource_type` y `resource_id` no estaban en la lista blanca
+  > del log, que los quitaba en silencio. Una línea por fila deja contar
+  > cada pérdida cuando haya métrica con alerta (D-369 §5, espera a la
+  > observabilidad). El identificador es el interno de la fila, como
+  > `encounter_id`; nunca una cédula.
 
 - **EN-319** — CUANDO se escriba contenido clínico —un antecedente, una alergia
   o su ausencia, un diagnóstico, un procedimiento, la nota y su borrador, los
