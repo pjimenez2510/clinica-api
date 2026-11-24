@@ -1,5 +1,5 @@
 import './infrastructure/agenda.constraints';
-import { Global, Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
 import express from 'express';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
@@ -56,12 +56,13 @@ import { WaitlistController } from './waitlist.controller';
  * when it cannot write it: a reason that is health data and a file that
  * leaves are not served unrecorded (fail closed).
  *
- * `@Global` FOR ONE TOKEN, `APPOINTMENT_FLOW` (AG-215, D-361 §1): `encounter`
+ * EXPORTS ONE TOKEN, `APPOINTMENT_FLOW` (AG-215, D-361 §1): `encounter`
  * tells the appointment what happened to its attention through the contract
- * in `shared/contracts`, and the agenda moves it by its own table. Nothing
- * else of this module is exported.
+ * in `shared/contracts`, and the agenda moves it by its own table. NOT
+ * `@Global` (M7): the composition root hands this module to `encounter`
+ * (`EncounterModule.withAppointments`), so the dependency is written where
+ * both are wired and nowhere else.
  */
-@Global()
 @Module({
   controllers: [
     AgendaController,

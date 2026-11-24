@@ -23,10 +23,15 @@
 --     takes an appointment transition (AG-046);
 --   * `NO_SHOW → BOOKED | CONFIRMED`, the no-show undone the same day (AG-163);
 --   * `IN_PROGRESS → CHECKED_IN`, the attention's step back (AG-147, AG-149),
---     ONLY WHEN THE APPOINTMENT HAS NO LIVE ATTENTION: the annulment and the
---     interruption both end the attention before they move the appointment,
---     in the same transaction, so a consultation still open cannot be sent
---     back to the waiting room by anybody.
+--     ONLY WHEN EVERY ATTENTION OF THE APPOINTMENT ENDED WITHOUT A
+--     CONSULTATION — annulled (`ENTERED_IN_ERROR`) or interrupted
+--     (`DISCONTINUED`): the annulment and the interruption both end the
+--     attention before they move the appointment, in the same transaction.
+--     The list names what ENDED and not what is live, the safe side EN-168
+--     takes too: an attention open, on hold, or signed and discharged
+--     (`DISCHARGED`, the appointment still `IN_PROGRESS` until reception marks
+--     it attended, AG-153) keeps the patient out of the waiting room, and so
+--     does any status `encounter_status` gains tomorrow.
 --
 -- `UPDATE OF status` and `IS DISTINCT FROM`: every other write to the row —
 -- the patient axis, the board note, an edit in place — fires nothing, and
@@ -67,7 +72,7 @@ BEGIN
           AND NOT EXISTS (
             SELECT 1 FROM encounter
             WHERE encounter.agenda_entry_id = NEW.id
-              AND encounter.status IN ('OPEN', 'ON_HOLD')
+              AND encounter.status NOT IN ('ENTERED_IN_ERROR', 'DISCONTINUED')
           )
         )
       WHEN 'NO_SHOW' THEN NEW.status IN ('BOOKED', 'CONFIRMED')
@@ -82,7 +87,7 @@ BEGIN
             CONSTRAINT = 'agenda_entry_status_transition',
             HINT = 'The appointment moves only by the agenda''s status machine '
                    '(AG-040, AG-215). Another module asks through AppointmentFlow; '
-                   'IN_PROGRESS -> CHECKED_IN needs the attention ended first.';
+                   'IN_PROGRESS -> CHECKED_IN needs the attention annulled or interrupted first.';
   END IF;
 
   RETURN NEW;

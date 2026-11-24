@@ -90,8 +90,40 @@ describe('AG-215 la base sólo admite las transiciones de la tabla de la agenda'
     await move(prisma, entry.id, 'LEFT_WITHOUT_BEING_SEEN');
   });
 
-  it('AG-147, AG-215 rechaza volver de IN_PROGRESS a CHECKED_IN mientras la atención sigue viva, y lo admite cuando ya terminó', async () => {
-    const prisma = db();
+  /**
+   * The attention, put in each status by hand. In replica mode so the
+   * attention's OWN triggers stand aside — what is on trial is the agenda's
+   * — while its CHECKs still demand the columns each status carries.
+   */
+  async function attentionIn(
+    prisma: PrismaClient,
+    encounterId: string,
+    status:
+      'OPEN' | 'ON_HOLD' | 'DISCHARGED' | 'DISCONTINUED' | 'ENTERED_IN_ERROR',
+  ): Promise<void> {
+    const user = await createUser(prisma);
+    const set: Record<typeof status, string> = {
+      OPEN: `status = 'OPEN'`,
+      ON_HOLD: `status = 'ON_HOLD', hold_reason = 'Va a hacerse una imagen', held_by_id = $2::uuid, held_at = started_at`,
+      DISCHARGED: `status = 'DISCHARGED', ended_at = started_at, "dischargeCondition" = 'ALIVE'`,
+      DISCONTINUED: `status = 'DISCONTINUED', ended_at = started_at, discontinued_reason = 'Se retiró', discontinued_origin = 'PATIENT', discontinued_by_id = $2::uuid, discontinued_at = started_at`,
+      ENTERED_IN_ERROR: `status = 'ENTERED_IN_ERROR', ended_at = started_at, entered_in_error_reason = 'Paciente equivocado', entered_in_error_by_id = $2::uuid, entered_in_error_at = started_at`,
+    };
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
+      await tx.$executeRawUnsafe(
+        `UPDATE encounter SET ${set[status]} WHERE id = $1::uuid`,
+        encounterId,
+        ...(set[status].includes('$2') ? [user.id] : []),
+      );
+    });
+  }
+
+  /** An appointment `IN_PROGRESS` whose attention is in the status given. */
+  async function inAttention(
+    prisma: PrismaClient,
+    status: Parameters<typeof attentionIn>[2],
+  ) {
     const { site, practitioner, patient, entry } = await anAppointment(prisma);
     await move(prisma, entry.id, 'CHECKED_IN');
     await move(prisma, entry.id, 'IN_PROGRESS');
@@ -101,23 +133,93 @@ describe('AG-215 la base sólo admite las transiciones de la tabla de la agenda'
       patientId: patient.id,
       agendaEntryId: entry.id,
     });
+    await attentionIn(prisma, encounter.id, status);
+    return entry;
+  }
 
-    await expect(move(prisma, entry.id, 'CHECKED_IN')).rejects.toThrow(
-      /IN_PROGRESS -> CHECKED_IN is not admitted/,
-    );
+  it('AG-147, AG-215 rechaza volver de IN_PROGRESS a CHECKED_IN con la atención abierta, en espera o firmada con alta', async () => {
+    const prisma = db();
+    for (const status of ['OPEN', 'ON_HOLD', 'DISCHARGED'] as const) {
+      const entry = await inAttention(prisma, status);
+      await expect(move(prisma, entry.id, 'CHECKED_IN')).rejects.toThrow(
+        /IN_PROGRESS -> CHECKED_IN is not admitted/,
+      );
+    }
+  });
 
-    // Control positivo: the attention annulled first, as EN-166 does in
-    // the same transaction, and the step back is admitted.
-    const annuller = await createUser(prisma);
-    await prisma.$executeRaw`
-      UPDATE encounter
-         SET status = 'ENTERED_IN_ERROR', ended_at = started_at,
-             entered_in_error_reason = 'Paciente equivocado',
-             entered_in_error_by_id = ${annuller.id}::uuid, entered_in_error_at = started_at
-       WHERE id = ${encounter.id}::uuid`;
-    await move(prisma, entry.id, 'CHECKED_IN');
+  it('AG-147, AG-149, AG-215 admite volver de IN_PROGRESS a CHECKED_IN cuando la atención se anuló o se interrumpió (control positivo)', async () => {
+    const prisma = db();
+    for (const status of ['ENTERED_IN_ERROR', 'DISCONTINUED'] as const) {
+      const entry = await inAttention(prisma, status);
+      await move(prisma, entry.id, 'CHECKED_IN');
+      const stored = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: entry.id } }); // prettier-ignore
+      expect(stored.status).toBe('CHECKED_IN');
+    }
+  });
+
+  /**
+   * The table of the base and the table of the code, pair by pair: the SPEC's
+   * §5 (the route's), the attention's step back (AG-215) and the no-show
+   * undone (AG-163) — stated here, not imported, so neither copy is the other's
+   * oracle. Each pair runs on a fresh appointment put in `from` with the
+   * triggers off and then moved to `to` with them on, in a transaction that is
+   * always rolled back. A pair the trigger admits may still meet a CHECK (the
+   * columns of `to` are not all written): that is a pass for the TRIGGER, which
+   * is what is measured.
+   */
+  it('AG-040, AG-215 la base admite exactamente los pares de la tabla de la agenda, y ninguno más', async () => {
+    const prisma = db();
+    const STATUSES = ['BOOKED', 'CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS', 'FULFILLED', 'CANCELLED', 'NO_SHOW', 'LEFT_WITHOUT_BEING_SEEN', 'ENTERED_IN_ERROR'] as const; // prettier-ignore
+    const ADMITTED = new Set([
+      'BOOKED>CONFIRMED', 'BOOKED>CHECKED_IN', 'BOOKED>CANCELLED', 'BOOKED>NO_SHOW', 'BOOKED>ENTERED_IN_ERROR',
+      'CONFIRMED>CHECKED_IN', 'CONFIRMED>CANCELLED', 'CONFIRMED>NO_SHOW', 'CONFIRMED>ENTERED_IN_ERROR',
+      'CHECKED_IN>IN_PROGRESS', 'CHECKED_IN>CANCELLED', 'CHECKED_IN>LEFT_WITHOUT_BEING_SEEN',
+      'IN_PROGRESS>FULFILLED',
+      // AG-215: no attention at all here, so the step back is admitted.
+      'IN_PROGRESS>CHECKED_IN',
+      // AG-163.
+      'NO_SHOW>BOOKED', 'NO_SHOW>CONFIRMED',
+    ]); // prettier-ignore
+    const columns: Record<(typeof STATUSES)[number], string> = {
+      BOOKED: '',
+      CONFIRMED: '',
+      CHECKED_IN: `, checked_in_at = starts_at, subject_status = 'ARRIVED', subject_status_at = starts_at`,
+      IN_PROGRESS: `, checked_in_at = starts_at, subject_status = 'RECEIVING_CARE', subject_status_at = starts_at`,
+      FULFILLED: `, checked_in_at = starts_at, subject_status = 'DEPARTED', subject_status_at = starts_at`,
+      CANCELLED: `, cancelled_at = starts_at, released_at = starts_at`,
+      NO_SHOW: `, no_show_at = starts_at, released_at = starts_at`,
+      LEFT_WITHOUT_BEING_SEEN: `, checked_in_at = starts_at, left_without_being_seen_at = starts_at, released_at = starts_at, subject_status = 'DEPARTED', subject_status_at = starts_at`,
+      ENTERED_IN_ERROR: `, entered_in_error_at = starts_at, entered_in_error_reason = 'prueba', released_at = starts_at`,
+    };
+    const { entry } = await anAppointment(prisma);
+    class RolledBack extends Error {}
+
+    const admittedByTheBase = new Set<string>();
+    for (const from of STATUSES) {
+      for (const to of STATUSES) {
+        if (from === to) continue;
+        let reachedFrom = false;
+        try {
+          await prisma.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
+            await tx.$executeRawUnsafe(`UPDATE agenda_entry SET status = $1::agenda_status${columns[from]} WHERE id = $2::uuid`, from, entry.id); // prettier-ignore
+            reachedFrom = true;
+            await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'origin'`); // prettier-ignore
+            await tx.$executeRawUnsafe(`UPDATE agenda_entry SET status = $1::agenda_status WHERE id = $2::uuid`, to, entry.id); // prettier-ignore
+            throw new RolledBack();
+          });
+        } catch (error) {
+          // Setting up `from` must never fail: that would measure nothing.
+          expect(reachedFrom, `${from} could not be set up: ${String(error)}`).toBe(true); // prettier-ignore
+          if (!/is not admitted/.test(String(error))) admittedByTheBase.add(`${from}>${to}`); // prettier-ignore
+        }
+      }
+    }
+
+    expect([...admittedByTheBase].sort()).toEqual([...ADMITTED].sort());
+    // Nothing above was committed.
     const stored = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: entry.id } }); // prettier-ignore
-    expect(stored.status).toBe('CHECKED_IN');
+    expect(stored.status).toBe('BOOKED');
   });
 
   it('AG-046, AG-114, AG-154 un bloqueo sólo va de BLOCKED a CANCELLED y de vuelta', async () => {
