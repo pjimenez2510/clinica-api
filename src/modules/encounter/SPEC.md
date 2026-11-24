@@ -744,10 +744,12 @@ ficha de un paciente atendido sólo en Sur: los antecedentes dicen por qué no
 se ven y las alergias sí se ven; registrar un diagnóstico deja su fila en
 `access_audit`.
 
-**Cubre:** EN-318, EN-319, EN-320. **Solo servidor:** EN-319 (una garantía de la
-transacción: se demuestra con un disparador que rechaza la fila), EN-320 (el
-log). D-369 §1, §2 y §5 afinaron EN-318 y añadieron EN-320
-(`planes/fix-antecedentes-alcance-fino.md`).
+**Cubre:** EN-318, EN-319, EN-320, EN-321, EN-322. **Solo servidor:** EN-319
+(una garantía de la transacción: se demuestra con un disparador que rechaza la
+fila), EN-320 (el log), EN-321 (un 404 sin fila). **Solo interfaz:** EN-322.
+D-369 §1, §2 y §5 afinaron EN-318 y añadieron EN-320
+(`planes/fix-antecedentes-alcance-fino.md`); D-370 §2 y §4 añadieron EN-321 y
+EN-322 (`planes/fix-antecedentes-sin-ruido.md`).
 
 ### Fuera de las nueve
 
@@ -5767,6 +5769,30 @@ Lo que no decide la fuente queda en D-309.
   > observabilidad). El identificador sólo si es un UUID interno: el de una
   > consulta de identidad es el HMAC de la cédula (IL-006) y no sale.
 
+- **EN-321** — CUANDO se pida descartar, corregir o reactivar un antecedente,
+  o ver sus versiones, con un identificador de paciente que no es ninguna
+  ficha, el sistema DEBERÁ responder 404 `PATIENT_HISTORY_NOT_FOUND` ANTES de
+  comprobar el alcance de EN-318, sin leer ni escribir y sin dejar ninguna
+  fila en `access_audit`. Una ficha que existe —también la absorbida por una
+  fusión, que se sigue corrigiendo desde la superviviente— DEBERÁ seguir
+  pasando por EN-318.
+  > D-370 §4 (autor, 24-11-2026). Registrar y listar ya comprobaban la ficha
+  > antes del alcance; estas cuatro no, y un UUID cualquiera daba 403 y una
+  > fila `READ_DENIED` con un id que no es ninguna ficha, en una bitácora que
+  > no se purga. La existencia de la ficha es de red (`GET /patients/:id`):
+  > contestarla igual a todos no dice nada nuevo.
+
+- **EN-322** — CUANDO la ficha del paciente reciba 403
+  `PATIENT_HISTORY_OUT_OF_SCOPE` al pedir los antecedentes, la pantalla NO
+  DEBERÁ volver a pedirlos para ese paciente —ni al recuperar el foco, ni al
+  releer tras otra escritura, ni por reintento— mientras siga en esa ficha;
+  al cambiar de paciente o recargar la página DEBERÁ pedirlos otra vez, una
+  sola.
+  > D-370 §2 (autor, 24-11-2026). La respuesta no cambia hasta que haya cita
+  > o atención, y cada petición rechazada deja su fila `READ_DENIED`: releer
+  > sola convertía la señal de EN-318 —intentos sobre una historia sin
+  > relación de atención— en ruido de cargas automáticas.
+
 - **EN-319** — CUANDO se escriba contenido clínico —un antecedente, una alergia
   o su ausencia, un diagnóstico, un procedimiento, la nota y su borrador, los
   signos, un consentimiento o su rechazo, el odontograma, una referencia, un
@@ -6200,6 +6226,8 @@ prueba o el CI falla**.
 | EN-287                                                         | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | EN-317                                                         | **Integración contra PostgreSQL real** (`encounter-http.spec.ts`), con control positivo: en espera la firma del 002 responde 409 `NOTE_SIGN_WHILE_ON_HOLD`, la nota sigue en `DRAFT` y la atención `ON_HOLD` sin `ended_at`; reanudada, la misma firma da el alta y caja oye un solo aviso. Unitario del servicio (la 005 sigue firmándose en espera) y del contrato del error. En `clinica-web`, unitario de la Nota, la barra de cierre y el diálogo de firma                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | EN-318                                                         | **Integración contra PostgreSQL real, por HTTP** (`patient-history-scope-http.spec.ts`), dos sedes y control positivo: sin cita ni atención en Norte, las seis rutas responden 403 sin fila `READ`; con una cita en Norte —o en la ficha que la superviviente absorbió— el mismo médico lee; con el permiso en toda la clínica, no se filtra; las alergias se sirven. Unitario del servicio. En `clinica-web`, unitario de la sección de antecedentes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| EN-321 | **Integración contra PostgreSQL por HTTP** (`patient-history-scope-http.spec.ts`): un paciente que no existe da 404 `PATIENT_HISTORY_NOT_FOUND` en descartar, corregir, reactivar y versiones, sin ninguna fila en `access_audit`; control positivo: la ficha real fuera de alcance sigue dando 403 con su fila `READ_DENIED`. Unitario del servicio |
+| EN-322 | En `clinica-web`, unitario del composable y de la sección de antecedentes: tras el 403 no se pide otra vez al volver la pestaña visible ni al invalidar la rama; otro paciente sí se pide; control positivo: un 500 sí se relee por foco |
 | EN-319                                                         | **Integración contra PostgreSQL real, con control positivo por camino**: un disparador de prueba rechaza la fila de bitácora del tipo del recurso y la escritura clínica no queda; sin él, quedan la escritura y su fila (`patient-history.spec.ts` y las de cada módulo). Unitario de los servicios: el sello viaja con la escritura y no por el registrador que falla abierto                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | EN-307                                                         | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | EN-308                                                         | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

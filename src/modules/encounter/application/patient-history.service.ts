@@ -124,6 +124,7 @@ export class PatientHistoryService {
     request: RefuteHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireChart(request.patientId);
     await this.requireCareWithin(request.patientId, requester);
     const refuted = await this.history.refute({
       patientId: request.patientId,
@@ -170,6 +171,7 @@ export class PatientHistoryService {
     request: EditHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireChart(request.patientId);
     await this.requireCareWithin(request.patientId, requester);
     const edited = await this.history.edit({
       patientId: request.patientId,
@@ -191,6 +193,7 @@ export class PatientHistoryService {
     historyId: string,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireChart(patientId);
     await this.requireCareWithin(patientId, requester);
     const reactivated = await this.history.reactivate({
       patientId,
@@ -211,6 +214,7 @@ export class PatientHistoryService {
     historyId: string,
     requester: ScopedRequester,
   ): Promise<HistoryVersionView[]> {
+    await this.requireChart(patientId);
     await this.requireCareWithin(patientId, requester);
     const versions = await this.history.versionsOf(patientId, historyId);
     if (versions === null) throw new PatientHistoryNotFoundError();
@@ -254,6 +258,18 @@ export class PatientHistoryService {
       userAgent: requester.userAgent,
     });
     throw new PatientHistoryOutOfScopeError();
+  }
+
+  /**
+   * EN-321 (D-370 §4). Before the scope: an id that is no chart is answered
+   * 404 with no row, so the trail never names a chart that does not exist.
+   * An absorbed chart passes: its entries are still corrected from the
+   * survivor. Whether a chart exists is the network's (`GET /patients/:id`).
+   */
+  private async requireChart(patientId: string): Promise<void> {
+    if (!(await this.encounters.findPatientChart(patientId))) {
+      throw new PatientHistoryNotFoundError();
+    }
   }
 
   /** The chart must exist and not be absorbed (PA-055): read the survivor. */

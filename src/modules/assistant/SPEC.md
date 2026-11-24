@@ -7000,8 +7000,10 @@ falle cerrado.
 entregar la hoja y cancelar la escucha de Signos no cambian nada; y ninguna de
 las lecturas del asistente llama al proveedor: el médico ve «no disponible»,
 como cuando el proveedor no responde.
-**Cubre:** AS-620, AS-621. **Solo servidor:** AS-620 (AS-621 toca la pantalla
-sólo para decir el código nuevo como `ASSISTANT_PROVIDER_FAILED`).
+**Cubre:** AS-620, AS-621, AS-622. **Solo servidor:** AS-620, AS-622 (AS-621
+toca la pantalla sólo para decir el código nuevo como
+`ASSISTANT_PROVIDER_FAILED`). D-371 §1 añadió AS-622
+(`planes/fix-antecedentes-sin-ruido.md`).
 
 - **AS-620** — CUANDO se guarde o entregue la hoja de indicaciones al
   paciente, o se borren las líneas de una escucha cancelada (AS-461), el
@@ -7022,6 +7024,19 @@ sólo para decir el código nuevo como `ASSISTANT_PROVIDER_FAILED`).
   > el catálogo no admite dos errores con un mismo código; la pantalla lo dice
   > con las mismas palabras que `ASSISTANT_PROVIDER_FAILED` («el mismo aviso de
   > no disponible que ya existe»).
+
+- **AS-622** — CUANDO la lectura de antecedentes de la conversación (AS-260)
+  vaya a enviarla a un proveedor de IA, el sistema DEBERÁ escribir antes su
+  PROPIA fila `EXPORT` (`assistant_chart_reading`, de la atención y en nombre
+  de quien pidió el borrador), aunque el borrador del mismo tramo ya haya
+  escrito la suya; y SI esa fila no queda, NO DEBERÁ llamar al seudonimizador
+  ni al proveedor ni proponer nada, y el borrador ya guardado NO DEBERÁ
+  cambiar.
+  > D-371 §1 (autor, 24-11-2026). Cada envío a un encargado, su fila (LOPDP
+  > art. 33, EN-122), aunque vaya detrás de otro: el `EXPORT` del borrador no
+  > dice que la conversación salió una segunda vez, hasta un minuto después.
+  > Falla cerrada como AS-621; el fallo se queda en el log, como todo lo de
+  > esta lectura (AS-260).
 
 ## Códigos de error nuevos
 
@@ -7237,6 +7252,7 @@ sólo para decir el código nuevo como `ASSISTANT_PROVIDER_FAILED`).
 | AS-615, AS-618 | Unitarias del arnés (`eval/`): el cargador rechaza un libreto con una alergia o una enfermedad en los antecedentes de la nota (falla antes con los 25 de entonces) y acepta cirugías, hábitos y medicación; el manifiesto lleva la versión de lo esperado; `--revision` recibe el veredicto por hecho y por frase y el resultado no |
 | AS-620 | Integración contra PostgreSQL: un disparador que rechaza la fila deja la hoja y las líneas como estaban; control positivo sin él |
 | AS-621 | Unitarias de cada lectura con la bitácora que rechaza: el proveedor de prueba no recibe ninguna llamada; integración del registrador estricto contra PostgreSQL con control positivo |
+| AS-622 | Unitarias de la lectura de antecedentes con la bitácora que rechaza: ni el seudonimizador ni el proveedor de prueba reciben llamada y no se propone nada; integración por HTTP: tras un borrador quedan dos filas `EXPORT`, la del borrador y `assistant_chart_reading` |
 | AS-616, AS-617 | Unitarias de las instrucciones del borrador (`c2-draft-11`) y medida con la batería de libretos: L07 y L22 con motivo y L22 con el colesterol anterior en la nota |
 
 ## Preguntas abiertas

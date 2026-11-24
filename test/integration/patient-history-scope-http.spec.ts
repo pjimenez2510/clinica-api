@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -260,6 +262,39 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
       }),
     );
     await expect(prisma.patientHistory.count()).resolves.toBe(1);
+  });
+
+  it('EN-321 un paciente que no es ninguna ficha da 404 en descartar, corregir, reactivar y versiones, sin fila; la ficha real fuera de alcance sigue dando 403 con la suya', async () => {
+    const { patient, entry } = await attendedAtSouth();
+    const routesOf = (patientId: string) => {
+      const base = `/patients/${patientId}/history/${entry.id}`;
+      return Promise.all([
+        send('get', `${base}/versions`, doctorToken),
+        send('post', `${base}/refute`, doctorToken, {}),
+        send('patch', base, doctorToken, { description: 'Hipertensión' }),
+        send('post', `${base}/reactivate`, doctorToken),
+      ]);
+    };
+
+    const nobody = randomUUID();
+    for (const missing of await routesOf(nobody)) {
+      expect(missing.status).toBe(404);
+      expect((missing.body as Problem).code).toBe('PATIENT_HISTORY_NOT_FOUND');
+    }
+    await expect(
+      prisma.accessAudit.count({
+        where: { OR: [{ resourceType: 'patient_history' }, { resourceId: nobody }] }, // prettier-ignore
+      }),
+    ).resolves.toBe(0);
+
+    // Control positivo: the same four routes, on a chart that exists and is
+    // out of scope, still refuse with 403 and leave their rows.
+    for (const refusal of await routesOf(patient.id)) {
+      expect(refusal.status).toBe(403);
+      expect((refusal.body as Problem).code).toBe('PATIENT_HISTORY_OUT_OF_SCOPE'); // prettier-ignore
+    }
+    const rows = await prisma.accessAudit.findMany({ where: { resourceType: 'patient_history' }, select: { action: true, resourceId: true } }); // prettier-ignore
+    expect(rows).toEqual(Array(4).fill({ action: 'READ_DENIED', resourceId: patient.id })); // prettier-ignore
   });
 
   it('EN-318 si la fila del intento rechazado no se escribe, la respuesta sigue siendo el 403 (falla abierta, D-369 §2)', async () => {
