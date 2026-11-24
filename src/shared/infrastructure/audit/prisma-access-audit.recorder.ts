@@ -54,7 +54,10 @@ export class PrismaAccessAuditRecorder
         {
           err: error,
           resource_type: entry.resourceType,
-          resource_id: entry.resourceId,
+          // EN-320. The id only when it is an internal UUID, under its key.
+          ...(UUID.test(entry.resourceId)
+            ? { audit_resource_id: entry.resourceId }
+            : {}),
           action: entry.action,
           user_id: entry.userId,
         },
