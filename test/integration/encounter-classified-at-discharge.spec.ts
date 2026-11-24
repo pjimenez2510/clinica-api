@@ -14,6 +14,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -83,6 +84,7 @@ async function aSignableDraft(prisma: PrismaClient) {
     content: COMPLETE_002,
     authorId: practitioner.id,
     authorUserId: practitioner.userId,
+    audit: auditBy(practitioner.userId, 'clinical_note'),
     sites: [site.id],
   });
   return { ...opened, note };
@@ -100,6 +102,7 @@ function signDischarging(
       encounterId: ids.encounter.id,
       noteId: ids.note.id,
       sites: [ids.site.id],
+      audit: auditBy(ids.practitioner.userId, 'clinical_note', 'UPDATE'),
     },
     (note) => ({
       signedById: ids.practitioner.id,
@@ -415,6 +418,7 @@ describe('EN-313 la atención se abre sin clasificar y el alta la exige', () => 
       editedById: practitioner.userId,
       mayCorrectAfterDischarge: true,
       sites: [site.id],
+      audit: auditBy(practitioner.userId, 'encounter', 'UPDATE'),
     };
 
     const fixed = await codingOf(prisma).correctEncounterCoding({

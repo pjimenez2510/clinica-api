@@ -7,6 +7,7 @@
  * NOT here: it has its own port and door (`hiv-test.repository.ts`, EN-095).
  */
 
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { EncounterQuery } from './encounter.repository';
 import type {
   NutritionAnswer,
@@ -29,6 +30,14 @@ export interface ProgramBlockSave<R> {
   record: R;
   outcome: 'CREATED' | 'UPDATED' | 'UNCHANGED';
 }
+
+/**
+ * EN-319. The trail stamp of a save WITHOUT its action: whether it is a
+ * CREATE or an UPDATE is decided under the attention's lock, so the adapter
+ * names it from the outcome — and an `UNCHANGED` save writes no row, as it
+ * wrote none before.
+ */
+export type ProgramBlockAudit = Omit<WriteAudit, 'action'>;
 
 /** One vaccine of the `VACCINE` catalogue in force on the clinical date. */
 export interface VaccineOption {
@@ -72,6 +81,8 @@ export interface ProgramBlocksRepository {
     query: EncounterQuery,
     answer: SupplementAnswer,
     authorId: string,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<SupplementRecord>>;
 
   /** EN-093. The vaccines in force on the attention's clinical date. */
@@ -90,6 +101,8 @@ export interface ProgramBlocksRepository {
     query: EncounterQuery,
     answer: ObstetricAnswer,
     authorId: string,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<ObstetricRecord>>;
 
   /** EN-092, EN-249. Block H, the same way (`encounter_nutrition_applies`). */
@@ -97,6 +110,8 @@ export interface ProgramBlocksRepository {
     query: EncounterQuery,
     answer: NutritionAnswer,
     authorId: string,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<NutritionRecord>>;
 
   /**
@@ -110,6 +125,8 @@ export interface ProgramBlocksRepository {
     answer: VaccinationAnswer,
     authorId: string,
     canWriteProtected: boolean,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<VaccinationRecord>>;
 }
 

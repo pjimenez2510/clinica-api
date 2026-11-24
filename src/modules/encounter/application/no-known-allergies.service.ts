@@ -1,10 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
-import {
-  ACCESS_AUDIT_RECORDER,
-  type AccessAuditRecorder,
-} from '../../../shared/audit/access-audit.port';
+import { writeAudit } from '../../../shared/audit/access-audit.port';
 import {
   ACTIVE_ALLERGY_READER,
   type ActiveAllergyReader,
@@ -56,8 +53,6 @@ export class NoKnownAllergiesService {
     private readonly activeAllergies: ActiveAllergyReader,
     @Inject(ENCOUNTER_REPOSITORY)
     private readonly encounters: EncounterRepository,
-    @Inject(ACCESS_AUDIT_RECORDER)
-    private readonly audit: AccessAuditRecorder,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(NoKnownAllergiesService.name);
@@ -97,10 +92,11 @@ export class NoKnownAllergiesService {
    * same instant, and only `trg_patient_allergy_absence_empty_chart` arbitrates
    * that.
    *
-   * AUDITED AS A CREATION. «Esta persona no tiene alergias conocidas» is a
-   * clinical assertion about an identifiable person that changes what gets
-   * prescribed, and the row itself already names its author — unlike
-   * `patient_allergy`, which still cannot (EN-086).
+   * AUDITED AS A CREATION, in the assertion's own transaction (EN-319).
+   * «Esta persona no tiene alergias conocidas» is a clinical assertion about
+   * an identifiable person that changes what gets prescribed, and the row
+   * itself already names its author — unlike `patient_allergy`, which still
+   * cannot (EN-086).
    */
   async assertNoKnownAllergies(
     patientId: string,
@@ -114,9 +110,8 @@ export class NoKnownAllergiesService {
     const assertion = await this.allergies.assertNoKnownAllergies({
       patientId,
       assertedById: requester.userId,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
-
-    await this.auditAssertion(assertion.id, 'CREATE', requester);
 
     // EN-124, SC-016. The fact and nothing else, and nothing interpolated:
     // «Fulano no tiene alergias» is still a health datum about a named person.
@@ -141,7 +136,9 @@ export class NoKnownAllergiesService {
    *
    * ONLY WHAT THIS STEP RULED OUT is audited and returned: an allergy a
    * colleague ruled out a moment ago is skipped, and it is neither this
-   * person's act nor something «Deshacer» may bring back.
+   * person's act nor something «Deshacer» may bring back. Which ones those
+   * are is known only inside the transaction, so the adapter writes their
+   * `UPDATE` rows there with the assertion's `CREATE`, in one insert (EN-319).
    *
    * ⚠️ THE BRAKE STAYS. Every active allergy has to be NAMED: one that was not
    * on the screen —recorded by a colleague a moment ago— is not ruled out by
@@ -172,20 +169,11 @@ export class NoKnownAllergiesService {
       notes: BULK_REFUTATION_NOTE,
       actorId: requester.userId,
       now: new Date(),
+      audit: {
+        refutation: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+        assertion: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
+      },
     });
-    const { assertion } = result;
-
-    for (const allergyId of result.refutedAllergyIds) {
-      await this.audit.record({
-        userId: requester.userId,
-        resourceType: RESOURCE_TYPE,
-        resourceId: allergyId,
-        action: 'UPDATE',
-        ip: requester.ip,
-        userAgent: requester.userAgent,
-      });
-    }
-    await this.auditAssertion(assertion.id, 'CREATE', requester);
     this.logger.info(
       { action: 'NO_KNOWN_ALLERGIES_ASSERTED_REFUTING' },
       'no known allergies asserted after refuting the active ones',
@@ -213,29 +201,14 @@ export class NoKnownAllergiesService {
       patientId,
       retractedById: requester.userId,
       now: new Date(),
+      // EN-319. Written in the withdrawal's transaction, and only if it moved.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (!retracted) throw new NoKnownAllergiesNotStandingError();
-
-    await this.auditAssertion(standing.id, 'UPDATE', requester);
     this.logger.info(
       { action: 'NO_KNOWN_ALLERGIES_RETRACTED' },
       'no known allergies retracted',
     );
-  }
-
-  private async auditAssertion(
-    assertionId: string,
-    action: 'CREATE' | 'UPDATE',
-    requester: ScopedRequester,
-  ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: assertionId,
-      action,
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
   }
 
   /** EN-001, PA-045. The chart exists and no merge absorbed it. */

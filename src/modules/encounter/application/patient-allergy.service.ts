@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   SURVIVING_CHART_ALLERGY_READER,
@@ -159,7 +160,8 @@ export class PatientAllergyService {
    *
    * AUDITED AS A CREATION. It is clinical content about an identifiable
    * person, and until the row carries an author (EN-086) this entry is the
-   * only record of who said it.
+   * only record of who said it — which is why, since EN-319, it is written in
+   * the allergy's own transaction: no allergy without its row.
    */
   async record(
     request: RecordAllergyRequest,
@@ -174,19 +176,11 @@ export class PatientAllergyService {
       reaction: request.reaction,
       criticality: request.criticality,
       recordedById: requester.userId,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: allergy.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-      // `before`/`after` deliberately absent, as everywhere in this module:
-      // `access_audit_payload_only_for_declared_resources` refuses a payload
-      // outside `'configuration'`, and recording does not throw — the entry
-      // would simply be lost.
+      // EN-319. `before`/`after` deliberately absent, as everywhere in this
+      // module: `access_audit_payload_only_for_declared_resources` refuses a
+      // payload outside `'configuration'` — and now that refusal would undo
+      // the allergy.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
 
     /**
@@ -228,20 +222,13 @@ export class PatientAllergyService {
       // could straddle a second for no reason.
       now: new Date(),
       refutedById: requester.userId,
+      // EN-319. The refutation's row, in the refutation's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     // `null` is «not on this chart nor on any it absorbed». One answer for
     // that and for «no existe», the line `ENCOUNTER_NOT_FOUND` already took.
     if (refuted === null) throw new PatientAllergyNotFoundError();
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: refuted.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     this.logger.info({ action: 'ALLERGY_REFUTED' }, 'allergy refuted');
 
@@ -321,10 +308,11 @@ export class PatientAllergyService {
       changes: request.changes,
       editedById: requester.userId,
       now: new Date(),
+      // EN-319. The edit's row, in the edit's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (edited === null) throw new PatientAllergyNotFoundError();
 
-    await this.auditUpdate(edited.id, requester);
     this.logger.info({ action: 'ALLERGY_EDITED' }, 'allergy edited');
     return edited;
   }
@@ -344,10 +332,11 @@ export class PatientAllergyService {
       allergyId,
       reactivatedById: requester.userId,
       now: new Date(),
+      // EN-319. The reactivation's row, in the reactivation's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (reactivated === null) throw new PatientAllergyNotFoundError();
 
-    await this.auditUpdate(reactivated.id, requester);
     this.logger.info({ action: 'ALLERGY_REACTIVATED' }, 'allergy reactivated');
     return reactivated;
   }
@@ -409,20 +398,6 @@ export class PatientAllergyService {
    * `PatientChartNotOpenError`: the surviving MRN of somebody else's chart is
    * not a datum this module hands out one guess at a time.
    */
-  private async auditUpdate(
-    allergyId: string,
-    requester: ScopedRequester,
-  ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: allergyId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-  }
-
   private async requireOpenChart(patientId: string): Promise<string> {
     const chart = await this.encounters.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {

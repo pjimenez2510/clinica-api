@@ -9,6 +9,7 @@ import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -65,6 +66,7 @@ function recordedBy(
           : { ...vitals, heightPosition: 'STANDING' },
         authorId,
         { mayCorrectAfterDischarge },
+        auditBy(authorId, 'encounter_vitals', 'CREATE'),
       ),
   };
 }
@@ -401,13 +403,18 @@ describe('los signos vitales de la atención', () => {
       { heightCm: 165, heightPosition: 'STANDING' },
       practitioner.userId,
       { mayCorrectAfterDischarge: false },
+      auditBy(practitioner.userId, 'encounter_vitals', 'CREATE'),
     );
     expect(standing.heightPosition).toBe('STANDING');
 
     const problem = await problemFrom(
-      repository.saveVitals(query, { heightCm: 165 }, practitioner.userId, {
-        mayCorrectAfterDischarge: false,
-      }),
+      repository.saveVitals(
+        query,
+        { heightCm: 165 },
+        practitioner.userId,
+        { mayCorrectAfterDischarge: false },
+        auditBy(practitioner.userId, 'encounter_vitals'),
+      ),
     );
     expect(problem?.status).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
     expect(problem?.errors?.[0]?.field).toBe('heightPosition');
@@ -424,6 +431,7 @@ describe('los signos vitales de la atención', () => {
         { weightKg: 12, heightPosition: 'LYING' },
         practitioner.userId,
         { mayCorrectAfterDischarge: false },
+        auditBy(practitioner.userId, 'encounter_vitals', 'CREATE'),
       ),
     );
     expect(problem?.code).toBe('VITALS_HEIGHT_POSITION_REQUIRED');
@@ -505,6 +513,7 @@ describe('los signos vitales de la atención', () => {
       { weightKg: 68, measuredAt: takenAt },
       nurse.id,
       { mayCorrectAfterDischarge: false },
+      auditBy(nurse.id, 'encounter_vitals', 'CREATE'),
     );
     expect(taken.recordedBy).toEqual({ id: nurse.id, name: 'Carmen Salazar' });
     expect(taken.correctedBy).toBeNull();
@@ -515,6 +524,7 @@ describe('los signos vitales de la atención', () => {
       { weightKg: 68, temperatureC: 37.2 },
       practitioner.userId,
       { mayCorrectAfterDischarge: false },
+      auditBy(practitioner.userId, 'encounter_vitals', 'UPDATE'),
     );
 
     expect(corrected.recordedBy?.id).toBe(nurse.id);
@@ -593,6 +603,7 @@ describe('los signos vitales de la atención', () => {
       { weightKg: 68.5 },
       practitioner.userId,
       { mayCorrectAfterDischarge: false },
+      auditBy(practitioner.userId, 'encounter_vitals', 'UPDATE'),
     );
 
     expect(corrected.recordedBy).toBeNull();
@@ -659,6 +670,7 @@ describe('los signos vitales de la atención', () => {
         { weightKg },
         practitioner.userId,
         { mayCorrectAfterDischarge: false },
+        auditBy(practitioner.userId, 'encounter_vitals', 'CREATE'),
       );
       return encounter;
     };
@@ -1135,9 +1147,13 @@ describe('los signos vitales de la atención', () => {
       };
 
       await expect(
-        repositoryOf(prisma).saveVitals(query, correction, nurse.id, {
-          mayCorrectAfterDischarge: false,
-        }),
+        repositoryOf(prisma).saveVitals(
+          query,
+          correction,
+          nurse.id,
+          { mayCorrectAfterDischarge: false },
+          auditBy(nurse.id, 'encounter_vitals', 'UPDATE'),
+        ),
       ).rejects.toMatchObject({ code: 'VITALS_CORRECTION_REQUIRES_SIGNATURE' });
       const untouched = await prisma.encounterVitals.findUniqueOrThrow({
         where: { encounterId: encounter.id },
@@ -1151,6 +1167,7 @@ describe('los signos vitales de la atención', () => {
         correction,
         practitioner.userId,
         { mayCorrectAfterDischarge: true },
+        auditBy(practitioner.userId, 'encounter_vitals', 'UPDATE'),
       );
       expect(corrected.temperatureC).toBe(36.6);
     });
@@ -1167,7 +1184,7 @@ describe('los signos vitales de la atención', () => {
         temperatureC: 36.6,
       };
       const save = (authority: Parameters<ReturnType<typeof repositoryOf>['saveVitals']>[3]) =>
-        repositoryOf(prisma).saveVitals(query, correction, practitioner.userId, authority); // prettier-ignore
+        repositoryOf(prisma).saveVitals(query, correction, practitioner.userId, authority, auditBy(practitioner.userId, 'encounter_vitals', 'UPDATE')); // prettier-ignore
 
       await expect(
         save({ mayCorrectAfterDischarge: false, afterDischargeRefusal: 'NOT_LICENSED' }), // prettier-ignore

@@ -5,6 +5,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import {
@@ -26,6 +27,7 @@ import type {
   NoteEncounterRead,
   SigningEncounterRead,
   NoteQuery,
+  NoteWrite,
   NotesOfEncounterQuery,
   SignaturePlan,
   ClassificationAtSigning,
@@ -192,6 +194,8 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
       // because a board written afterwards can disagree with the record.
       await stampSubjectStatus(tx, encounter.agendaEntryId, 'NOTE_OPENED');
       await startAttendance(tx, encounter.agendaEntryId, draft.authorUserId);
+      // EN-319. The creation's row, in the creation's transaction.
+      await recordInTransaction(tx, draft.audit, created.id);
 
       return toNoteView(created);
     });
@@ -245,7 +249,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
    * as it now is — answers `RECORD_CHANGED`.
    */
   async updateDraft(
-    query: NoteQuery,
+    query: NoteWrite,
     content: NoteContent,
     decide: (note: ClinicalNoteView) => void,
     within?: (scope: TransactionScope) => Promise<void>,
@@ -276,6 +280,8 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
       // AS-549. What must commit with this write — the sections accepted
       // into it — runs here, and its failure undoes the write.
       if (within) await within(tx as unknown as TransactionScope);
+      // EN-319. The write's row, after everything that commits with it.
+      await recordInTransaction(tx, query.audit, note.id);
 
       return toNoteView(
         await tx.clinicalNote.findUniqueOrThrow({
@@ -310,7 +316,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
    * THE UPDATE IS CONDITIONED ON `DRAFT` for the same reason as `updateDraft`.
    */
   async sign(
-    query: NoteQuery,
+    query: NoteWrite,
     decide: (
       note: ClinicalNoteView,
       encounter: SigningEncounterRead,
@@ -404,6 +410,14 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
         await stampSubjectStatus(tx, row.agendaEntryId, 'NOTE_SIGNED');
       }
 
+      // EN-319. Last, after the signature and the discharge: the note's row
+      // and, when the signature corrected the classification, the
+      // attention's (EN-313, EN-215).
+      await recordInTransaction(tx, query.audit, note.id);
+      if (plan.correctionAudit) {
+        await recordInTransaction(tx, plan.correctionAudit, row.id);
+      }
+
       return toNoteView(
         await tx.clinicalNote.findUniqueOrThrow({
           where: { id: note.id },
@@ -434,7 +448,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
    * `clinical_note_chain_version_unique` rejecting a duplicate version.
    */
   async amend(
-    query: NoteQuery,
+    query: NoteWrite,
     decide: (
       previous: ClinicalNoteView,
       encounter: NoteEncounterRead,
@@ -486,6 +500,8 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
         },
         select: NOTE_SELECT,
       });
+      // EN-319. The new version's row: an amendment is a creation.
+      await recordInTransaction(tx, query.audit, created.id);
 
       return toNoteView(created);
     });
@@ -501,7 +517,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
    * covers the shortcut a per-row DELETE does not.
    */
   async retract(
-    query: NoteQuery,
+    query: NoteWrite,
     decide: (note: ClinicalNoteView) => void,
   ): Promise<ClinicalNoteView> {
     return this.prisma.$transaction(async (tx) => {
@@ -513,6 +529,7 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
         data: { status: 'ENTERED_IN_ERROR' },
       });
       if (retracted.count === 0) decide(await requireNote(tx, query));
+      await recordInTransaction(tx, query.audit, note.id);
 
       return toNoteView(
         await tx.clinicalNote.findUniqueOrThrow({

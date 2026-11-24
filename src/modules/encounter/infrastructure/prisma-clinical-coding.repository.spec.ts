@@ -37,6 +37,13 @@ import type { PrismaService } from '../../../shared/infrastructure/prisma/prisma
  */
 
 const ENCOUNTER = '00000000-0000-4000-8000-00000000000a';
+const USER = '00000000-0000-4000-8000-00000000000c';
+/** EN-319. The stamp the service hands each write. */
+const STAMP = {
+  userId: USER,
+  resourceType: 'encounter_diagnosis',
+  action: 'CREATE' as const,
+};
 const CONCEPT = '00000000-0000-4000-8000-00000000000b';
 const SITE = '00000000-0000-4000-8000-000000000001';
 
@@ -75,6 +82,13 @@ function prismaDouble(options: {
   };
 
   const tx = {
+    // EN-319. The trail row lands with the write.
+    accessAudit: {
+      createMany: (args: Record<string, unknown>) => {
+        record('accessAudit.createMany', args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
     encounter: {
       findFirst: (args: Record<string, unknown>) => {
         record('encounter.findFirst', args);
@@ -164,6 +178,7 @@ const aDiagnosis = (overrides: Record<string, unknown> = {}) => ({
   occurrence: 'FIRST_TIME' as const,
   sites: [SITE],
   mayCorrectAfterDischarge: false,
+  audit: STAMP,
   ...overrides,
 });
 
@@ -364,6 +379,7 @@ describe('el adaptador del bloque K', () => {
       conceptId: CONCEPT,
       quantity: 2,
       sites: [SITE],
+      audit: { ...STAMP, resourceType: 'encounter_procedure' },
     });
 
     expect(argsOf(calls, 'encounterProcedure.create')).toMatchObject({
@@ -374,6 +390,39 @@ describe('el adaptador del bloque K', () => {
       },
     });
     expect(procedure.procedureCode).toBe('23.09');
+    // EN-319. Its trail row, with the id of the row just written.
+    expect(argsOf(calls, 'accessAudit.createMany')).toMatchObject({
+      data: [
+        {
+          userId: USER,
+          resourceType: 'encounter_procedure',
+          resourceId: 'procedure-1',
+          action: 'CREATE',
+        },
+      ],
+    });
+  });
+
+  it('EN-319 la fila de bitácora del diagnóstico se inserta en la transacción del alta, con el id de la fila escrita, y no si el alta se rechaza', async () => {
+    const { prisma, calls } = prismaDouble({});
+    await new PrismaClinicalCodingRepository(prisma).addDiagnosis(aDiagnosis());
+    const methods = calls.map((call) => call.method);
+    expect(methods.indexOf('accessAudit.createMany')).toBeGreaterThan(
+      methods.indexOf('encounterDiagnosis.create'),
+    );
+    expect(argsOf(calls, 'accessAudit.createMany')).toMatchObject({
+      data: [{ userId: USER, resourceId: 'diagnosis-1', action: 'CREATE' }],
+    });
+
+    const refused = prismaDouble({
+      concept: [conceptRow({ in_force: false })],
+    });
+    await expect(
+      new PrismaClinicalCodingRepository(refused.prisma).addDiagnosis(
+        aDiagnosis(),
+      ),
+    ).rejects.toBeInstanceOf(DiagnosisConceptNotInForceError);
+    expect(argsOf(refused.calls, 'accessAudit.createMany')).toBeUndefined();
   });
 
   it('EN-050 rechaza un concepto que no es del tarifario', async () => {
@@ -386,6 +435,7 @@ describe('el adaptador del bloque K', () => {
         conceptId: CONCEPT,
         quantity: 1,
         sites: [SITE],
+        audit: { ...STAMP, resourceType: 'encounter_procedure' },
       }),
     ).rejects.toBeInstanceOf(ConceptWrongCatalogueError);
     expect(argsOf(calls, 'encounterProcedure.create')).toBeUndefined();
@@ -417,6 +467,7 @@ describe('el adaptador del bloque K', () => {
       conceptId: CONCEPT,
       quantity: 1,
       sites: [SITE],
+      audit: { ...STAMP, resourceType: 'encounter_procedure' },
     });
 
     const data = (

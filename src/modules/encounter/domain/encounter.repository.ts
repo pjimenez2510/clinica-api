@@ -21,6 +21,7 @@
  * on later — which is precisely the race AG-045 was left open by.
  */
 
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { AfterDischargeRefusal } from './practitioner-licence';
 import type {
   CareModality,
@@ -472,6 +473,11 @@ export interface EncounterRepository {
      * lock: a discharged attention is corrected only when it may.
      */
     authority: VitalsCorrectionAuthority,
+    /**
+     * EN-319. The trail row, written in the same transaction with the
+     * attention's id — the taking's key.
+     */
+    audit: WriteAudit,
   ): Promise<VitalSignsView>;
 
   /** EN-068. The vital signs of one attention, or `null` when none were taken. */

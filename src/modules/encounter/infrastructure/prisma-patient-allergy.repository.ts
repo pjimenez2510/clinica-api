@@ -11,6 +11,10 @@ import {
   findStandingAllergyAbsence,
   type StandingAbsenceRow,
 } from '../../../shared/infrastructure/clinical/standing-allergy-absence';
+import {
+  recordInTransaction,
+  recordManyInTransaction,
+} from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   refutationNeedsReason,
@@ -128,7 +132,7 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
         await assertCnmbConcept(tx, allergy.substanceConceptId);
       }
 
-      return tx.patientAllergy.create({
+      const created = await tx.patientAllergy.create({
         data: {
           patientId: allergy.patientId,
           substanceConceptId: allergy.substanceConceptId,
@@ -145,6 +149,9 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
         },
         select: ALLERGY_SELECT,
       });
+      // EN-319. The creation's row, in the creation's transaction.
+      await recordInTransaction(tx, allergy.audit, created.id);
+      return created;
     });
 
     return toAllergyView(row);
@@ -195,6 +202,7 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
         },
         select: ALLERGY_SELECT,
       });
+      await recordInTransaction(tx, refutation.audit, row.id);
       return toAllergyView(row);
     });
   }
@@ -242,11 +250,13 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
       }
 
       // Nothing to change is not an edit: no version of an identical row.
+      // EN-319. Still the request's row, as the trail always kept it.
       if (Object.keys(data).length === 0) {
         const row = await tx.patientAllergy.findUniqueOrThrow({
           where: { id: current.id },
           select: ALLERGY_SELECT,
         });
+        await recordInTransaction(tx, edit.audit, row.id);
         return toAllergyView(row);
       }
 
@@ -259,6 +269,7 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
         },
         select: ALLERGY_SELECT,
       });
+      await recordInTransaction(tx, edit.audit, row.id);
       return toAllergyView(row);
     });
   }
@@ -290,6 +301,7 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
         },
         select: ALLERGY_SELECT,
       });
+      await recordInTransaction(tx, reactivation.audit, row.id);
       return toAllergyView(row);
     });
   }
@@ -390,6 +402,15 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
             },
             select: ABSENCE_SELECT,
           });
+          // EN-319. One insert for the step: an `UPDATE` per allergy it
+          // ruled out and the assertion's `CREATE`.
+          await recordManyInTransaction(tx, [
+            ...refuted.map((id) => ({
+              ...request.audit.refutation,
+              resourceId: id,
+            })),
+            { ...request.audit.assertion, resourceId: created.id },
+          ]);
           return { row: created, refutedAllergyIds: refuted };
         },
       );
@@ -409,15 +430,23 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
   async retractNoKnownAllergies(
     request: RetractNoKnownAllergies,
   ): Promise<boolean> {
-    const { count } = await this.prisma.patientAllergyAbsence.updateMany({
-      where: {
-        id: request.assertionId,
-        ...chartScope(request.patientId),
-        retractedAt: null,
-      },
-      data: { retractedById: request.retractedById, retractedAt: request.now },
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.patientAllergyAbsence.updateMany({
+        where: {
+          id: request.assertionId,
+          ...chartScope(request.patientId),
+          retractedAt: null,
+        },
+        data: {
+          retractedById: request.retractedById,
+          retractedAt: request.now,
+        },
+      });
+      if (count !== 1) return false;
+      // EN-319. Only when it moved: nothing withdrawn is not an act.
+      await recordInTransaction(tx, request.audit, request.assertionId);
+      return true;
     });
-    return count === 1;
   }
 
   /** EN-086. The names behind the author ids of the versions, in one read. */
@@ -474,16 +503,21 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
   async assertNoKnownAllergies(
     assertion: NewAllergyAbsence,
   ): Promise<AllergyAbsenceAssertion> {
-    const row = await this.prisma.patientAllergyAbsence.create({
-      data: {
-        patientId: assertion.patientId,
-        assertedById: assertion.assertedById,
-        // `asserted_at` is left to the column default, like `recorded_at`: the
-        // instant of the WRITE is the instant of the assertion. Nobody asks a
-        // patient about allergies at 08:10 and asserts it at 08:40 — it is
-        // said out loud and typed in the same breath.
-      },
-      select: ABSENCE_SELECT,
+    const row = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.patientAllergyAbsence.create({
+        data: {
+          patientId: assertion.patientId,
+          assertedById: assertion.assertedById,
+          // `asserted_at` is left to the column default, like `recorded_at`:
+          // the instant of the WRITE is the instant of the assertion. Nobody
+          // asks a patient about allergies at 08:10 and asserts it at 08:40 —
+          // it is said out loud and typed in the same breath.
+        },
+        select: ABSENCE_SELECT,
+      });
+      // EN-319. The assertion's row, in the assertion's transaction.
+      await recordInTransaction(tx, assertion.audit, created.id);
+      return created;
     });
 
     return toAbsenceAssertion(row);

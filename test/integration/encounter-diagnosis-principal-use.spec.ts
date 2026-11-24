@@ -11,6 +11,8 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { encounterAudit } from './setup/encounter-audit';
+import { auditBy } from './setup/write-audit';
 import {
   createEncounter,
   createPatient,
@@ -218,6 +220,7 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
     const { encounter, sites } = await anEncounter(prisma);
     const external = await aConcept(prisma, 'W19.0', 'EXTERNAL_CAUSE');
     const principal = await aConcept(prisma, 'S52.5', 'PRINCIPAL');
+    const audit = await encounterAudit(prisma, encounter.id, 'encounter_diagnosis', 'CREATE'); // prettier-ignore
     const record = (conceptId: string) =>
       codingOf(prisma).addDiagnosis({
         encounterId: encounter.id,
@@ -225,6 +228,7 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites,
+        audit,
       });
 
     expect(await problemFrom(record(external.id))).toMatchObject(REFUSED);
@@ -243,19 +247,19 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
     const principal = await aConcept(prisma, 'S52.5', 'PRINCIPAL');
     const asterisk = await aConcept(prisma, 'H36.0', 'ASTERISK');
     const coding = codingOf(prisma);
-    const base = { encounterId: encounter.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites } as const; // prettier-ignore
+    const base = { encounterId: encounter.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE') } as const; // prettier-ignore
     const lesion = await coding.addDiagnosis({ ...base, conceptId: principal.id }); // prettier-ignore
     const companion = await coding.addDiagnosis({ ...base, conceptId: asterisk.id }); // prettier-ignore
     const authority = { editedById: editor.id, mayCorrectAfterDischarge: true, sites }; // prettier-ignore
 
     expect(
-      await problemFrom(coding.makePrimary({ ...authority, encounterId: encounter.id, diagnosisId: companion.id })), // prettier-ignore
+      await problemFrom(coding.makePrimary({ ...authority, encounterId: encounter.id, diagnosisId: companion.id, audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE') })), // prettier-ignore
     ).toMatchObject(REFUSED);
     expect(
-      await problemFrom(coding.editDiagnosis({ ...authority, encounterId: encounter.id, diagnosisId: companion.id, primary: true, reason: null })), // prettier-ignore
+      await problemFrom(coding.editDiagnosis({ ...authority, encounterId: encounter.id, diagnosisId: companion.id, primary: true, reason: null, audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE') })), // prettier-ignore
     ).toMatchObject(REFUSED);
     expect(
-      await problemFrom(coding.editDiagnosis({ ...authority, encounterId: encounter.id, diagnosisId: lesion.id, conceptId: asterisk.id, reason: null })), // prettier-ignore
+      await problemFrom(coding.editDiagnosis({ ...authority, encounterId: encounter.id, diagnosisId: lesion.id, conceptId: asterisk.id, reason: null, audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE') })), // prettier-ignore
     ).toMatchObject(REFUSED);
 
     const sheet = await coding.diagnosesOf({
@@ -276,12 +280,12 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
     const concept = await aConcept(prisma, 'G63.2');
     const other = await aConcept(prisma, 'H36.0', 'ASTERISK');
     const coding = codingOf(prisma);
-    const legacy = await coding.addDiagnosis({ encounterId: encounter.id, conceptId: concept.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites }); // prettier-ignore
+    const legacy = await coding.addDiagnosis({ encounterId: encounter.id, conceptId: concept.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE') }); // prettier-ignore
     await prisma.catalogConcept.update({
       where: { id: concept.id },
       data: { attributes: { level: 3, use: 'ASTERISK' } },
     });
-    const authority = { encounterId: encounter.id, diagnosisId: legacy.id, editedById: editor.id, mayCorrectAfterDischarge: true, reason: null, sites }; // prettier-ignore
+    const authority = { encounterId: encounter.id, diagnosisId: legacy.id, editedById: editor.id, mayCorrectAfterDischarge: true, reason: null, sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE') }; // prettier-ignore
 
     const edited = await coding.editDiagnosis({ ...authority, certainty: 'PRESUMPTIVE' }); // prettier-ignore
     expect(edited).toMatchObject({ rank: 1, certainty: 'PRESUMPTIVE', mayBePrincipal: false }); // prettier-ignore
@@ -295,7 +299,7 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
     const concept = await aConcept(prisma, 'G63.2');
     const other = await aConcept(prisma, 'J02.9', 'PRINCIPAL');
     const coding = codingOf(prisma);
-    const base = { encounterId: encounter.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites } as const; // prettier-ignore
+    const base = { encounterId: encounter.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE') } as const; // prettier-ignore
     const legacy = await coding.addDiagnosis({
       ...base,
       conceptId: concept.id,
@@ -312,6 +316,7 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
       retractedById: editor.id,
       mayCorrectAfterDischarge: true,
       sites,
+      audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE'),
     });
 
     // Positive control: the place of the principal is free.
@@ -322,6 +327,7 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
       retractionId: legacy.id,
       restoredById: editor.id,
       sites,
+      audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE'),
     });
     expect(restored).toMatchObject({ cie10Code: 'G63.2', rank: 3, mayBePrincipal: false }); // prettier-ignore
   });
@@ -331,14 +337,14 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
     const { encounter, sites, editor } = await anEncounter(prisma);
     const concept = await aConcept(prisma, 'W19.0');
     const coding = codingOf(prisma);
-    const only = await coding.addDiagnosis({ encounterId: encounter.id, conceptId: concept.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites }); // prettier-ignore
+    const only = await coding.addDiagnosis({ encounterId: encounter.id, conceptId: concept.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE') }); // prettier-ignore
     await prisma.catalogConcept.update({
       where: { id: concept.id },
       data: { attributes: { level: 3, use: 'EXTERNAL_CAUSE' } },
     });
-    await coding.retractDiagnosis({ encounterId: encounter.id, diagnosisId: only.id, reason: null, retractedById: editor.id, mayCorrectAfterDischarge: true, sites }); // prettier-ignore
+    await coding.retractDiagnosis({ encounterId: encounter.id, diagnosisId: only.id, reason: null, retractedById: editor.id, mayCorrectAfterDischarge: true, sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE') }); // prettier-ignore
 
-    const restored = await coding.restoreDiagnosis({ encounterId: encounter.id, retractionId: only.id, restoredById: editor.id, sites }); // prettier-ignore
+    const restored = await coding.restoreDiagnosis({ encounterId: encounter.id, retractionId: only.id, restoredById: editor.id, sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE') }); // prettier-ignore
     expect(restored.rank).toBe(2);
   });
 
@@ -349,10 +355,10 @@ describe('EN-235 lo que no puede ser el diagnóstico principal', () => {
     const asterisk = await aConcept(prisma, 'G63.2', 'ASTERISK');
     const principal = await aConcept(prisma, 'S52.5', 'PRINCIPAL');
     const coding = codingOf(prisma);
-    const base = { encounterId: encounter.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites } as const; // prettier-ignore
+    const base = { encounterId: encounter.id, certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME', sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'CREATE') } as const; // prettier-ignore
     await coding.addDiagnosis({ ...base, conceptId: principal.id });
     const cause = await coding.addDiagnosis({ ...base, conceptId: external.id }); // prettier-ignore
-    await coding.editDiagnosis({ encounterId: encounter.id, diagnosisId: cause.id, conceptId: asterisk.id, reason: null, editedById: editor.id, mayCorrectAfterDischarge: true, sites }); // prettier-ignore
+    await coding.editDiagnosis({ encounterId: encounter.id, diagnosisId: cause.id, conceptId: asterisk.id, reason: null, editedById: editor.id, mayCorrectAfterDischarge: true, sites, audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE') }); // prettier-ignore
 
     const versions = await coding.diagnosisVersions({ encounterId: encounter.id, diagnosisId: cause.id, sites }); // prettier-ignore
     expect(versions.map((v) => [v.diagnosis.cie10Code, v.diagnosis.mayBePrincipal])).toEqual([['W19.0', false]]); // prettier-ignore

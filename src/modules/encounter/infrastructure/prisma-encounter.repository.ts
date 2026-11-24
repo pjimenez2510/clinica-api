@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   AppointmentNotAttendableError,
@@ -511,6 +513,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
     vitals: VitalSigns,
     authorId: string,
     authority: VitalsCorrectionAuthority,
+    audit: WriteAudit,
   ): Promise<VitalSignsView> {
     const measurements = {
       weightKg: vitals.weightKg,
@@ -630,6 +633,9 @@ export class PrismaEncounterRepository implements EncounterRepository {
           );
         }
       }
+
+      // EN-319. Last, so the row is only written for a taking that stays.
+      await recordInTransaction(tx, audit, query.encounterId);
 
       return toVitalsView(row);
     });

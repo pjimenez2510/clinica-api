@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import { contentHashOf, type NoteContent } from '../domain/clinical-note';
 import {
@@ -44,8 +45,9 @@ import type { ScopedRequester } from '../../../shared/kernel/requester';
  * ACESS registration TODAY like any signature (EN-029).
  *
  * THE TRAIL. Reading the sheet leaves one `READ` (a referral says why the
- * patient was sent where); issuing a `CREATE`; annulling an `UPDATE`. The log
- * carries the fact and nothing else (EN-124).
+ * patient was sent where); issuing a `CREATE`; annulling an `UPDATE`. The
+ * writes' rows go in the write's own transaction (EN-319): a refused row
+ * refuses the act. The log carries the fact and nothing else (EN-124).
  */
 @Injectable()
 export class ReferralService {
@@ -87,8 +89,8 @@ export class ReferralService {
       draft,
       author,
       (context) => signed(referralFormContent(draft, context), author),
+      writeAudit(requester, 'referral', 'CREATE'),
     );
-    await this.trail(requester, 'referral', issued.id, 'CREATE');
     this.logger.info({ action: 'REFERRAL_ISSUED' }, 'referral issued');
     return issued;
   }
@@ -111,8 +113,8 @@ export class ReferralService {
         ? (context) =>
             signed(interconsultationFormContent(draft, context), author)
         : null,
+      writeAudit(requester, 'interconsultation', 'CREATE'),
     );
-    await this.trail(requester, 'interconsultation', issued.id, 'CREATE');
     this.logger.info(
       { action: 'INTERCONSULTATION_RECORDED' },
       'interconsultation recorded',
@@ -135,8 +137,8 @@ export class ReferralService {
       { encounterId, referralId, sites: requester.sites },
       by,
       reason,
+      writeAudit(requester, 'referral', 'UPDATE'),
     );
-    await this.trail(requester, 'referral', referralId, 'UPDATE');
     this.logger.info({ action: 'REFERRAL_CANCELLED' }, 'referral cancelled');
     return cancelled;
   }
@@ -152,8 +154,8 @@ export class ReferralService {
       { encounterId, interconsultationId, sites: requester.sites },
       by,
       reason,
+      writeAudit(requester, 'interconsultation', 'UPDATE'),
     );
-    await this.trail(requester, 'interconsultation', interconsultationId, 'UPDATE'); // prettier-ignore
     this.logger.info(
       { action: 'INTERCONSULTATION_CANCELLED' },
       'interconsultation cancelled',
@@ -181,11 +183,12 @@ export class ReferralService {
     return { practitionerId: identity.practitionerId, at: new Date() };
   }
 
+  /** The reads only: the writes' rows go in their transaction (EN-319). */
   private async trail(
     requester: ScopedRequester,
     resourceType: 'referral' | 'interconsultation',
     resourceId: string,
-    action: 'READ' | 'CREATE' | 'UPDATE',
+    action: 'READ',
   ): Promise<void> {
     await this.audit.record({
       userId: requester.userId,

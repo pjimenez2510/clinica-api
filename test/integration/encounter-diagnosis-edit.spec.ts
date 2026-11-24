@@ -6,6 +6,7 @@ import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createDiagnosis,
   createEncounter,
@@ -449,6 +450,7 @@ describe('editar un diagnóstico en el sitio (EN-212)', () => {
       editedById: editor.id,
       mayCorrectAfterDischarge: false,
       afterDischargeRefusal: 'NOT_LICENSED' as const,
+      audit: auditBy(editor.id, 'encounter_diagnosis', 'UPDATE'),
     };
 
     // Positive control: before the discharge the same edit goes in.

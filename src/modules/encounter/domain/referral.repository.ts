@@ -1,3 +1,4 @@
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { NoteContent } from './clinical-note';
 import type { EncounterQuery } from './encounter.repository';
 import type {
@@ -109,6 +110,8 @@ export interface ReferralRepository {
     draft: ReferralDraft,
     author: IssueAuthor,
     sign: (context: IssueContext) => FormNoteSignature,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<ReferralView>;
 
   issueInterconsultation(
@@ -121,6 +124,8 @@ export interface ReferralRepository {
           context: Pick<IssueContext, 'specialtyName' | 'diagnoses'>,
         ) => FormNoteSignature)
       | null,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<InterconsultationView>;
 
   /** EN-107. Annuls it and retracts its note, in one transaction. */
@@ -128,12 +133,16 @@ export interface ReferralRepository {
     query: EncounterQuery & { referralId: string },
     by: IssueAuthor,
     reason: string,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<ReferralView>;
 
   cancelInterconsultation(
     query: EncounterQuery & { interconsultationId: string },
     by: IssueAuthor,
     reason: string,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<InterconsultationView>;
 }
 

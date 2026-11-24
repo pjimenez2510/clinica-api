@@ -1,3 +1,4 @@
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { SiteScopeFilter } from './encounter.repository';
 import type {
   ProcedureConsentView,
@@ -28,6 +29,8 @@ export interface ProcedureConsentRepository {
     refusal: RefusalInput;
     recordedById: string;
     sites: SiteScopeFilter;
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: WriteAudit;
   }): Promise<RefusalView>;
 
   /**
@@ -40,6 +43,8 @@ export interface ProcedureConsentRepository {
     revocation: RevocationInput;
     revokedById: string;
     sites: SiteScopeFilter;
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: WriteAudit;
   }): Promise<ProcedureConsentView>;
 }
 

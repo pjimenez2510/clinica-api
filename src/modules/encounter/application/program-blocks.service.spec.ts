@@ -25,6 +25,7 @@ import type {
   VaccinationRecord,
 } from '../domain/program-blocks';
 import type {
+  ProgramBlockAudit,
   ProgramBlockSave,
   ProgramBlocksRepository,
   VaccineOption,
@@ -105,10 +106,14 @@ class FakeBlocks implements ProgramBlocksRepository {
   findVaccination() {
     return Promise.resolve(this.vaccination);
   }
+  stamps: ProgramBlockAudit[] = [];
   saveObstetric(
     _q: unknown,
     answer: ObstetricAnswer,
+    _author: string,
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<ObstetricRecord>> {
+    this.stamps.push(audit);
     const outcome = this.obstetric ? 'UPDATED' : 'CREATED';
     this.obstetric = { ...answer, ...stamp() };
     return Promise.resolve({ record: this.obstetric, outcome });
@@ -125,8 +130,10 @@ class FakeBlocks implements ProgramBlocksRepository {
     answer: VaccinationAnswer,
     _author: string,
     canWriteProtected: boolean,
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<VaccinationRecord>> {
     this.protectedWrites.push(canWriteProtected);
+    this.stamps.push(audit);
     this.vaccination = { ...answer, ...stamp() };
     return Promise.resolve({ record: this.vaccination, outcome: 'UNCHANGED' });
   }
@@ -181,14 +188,18 @@ describe('ProgramBlocksService (EN-090 a EN-093)', () => {
     expect(trail.map((entry) => entry.action)).toEqual(['READ']);
   });
 
-  it('EN-090 rechaza el bloque obstétrico sin embarazo, y lo registra con él', async () => {
+  it('EN-090 EN-319 rechaza el bloque obstétrico sin embarazo, y lo registra con él y con su sello de bitácora, para su transacción', async () => {
     await expect(service.recordObstetric('encounter-1', OBSTETRIC, requester)).rejects.toBeInstanceOf(ProgramBlockNotApplicableError); // prettier-ignore
     expect(blocks.obstetric).toBeNull();
 
     blocks.pregnant = true;
     await service.recordObstetric('encounter-1', OBSTETRIC, requester);
     expect(blocks.obstetric).toMatchObject({ risk: 'LOW' });
-    expect(trail.map((entry) => entry.action)).toEqual(['CREATE']);
+    // EN-319. CREATE or UPDATE is the adapter's to name, under the lock.
+    expect(blocks.stamps).toEqual([
+      { userId: 'user-1', resourceType: 'encounter_program', resourceId: 'encounter-1' }, // prettier-ignore
+    ]);
+    expect(trail).toEqual([]);
   });
 
   it('EN-092 el SIVAN pasados los 8 meses, o con la pregunta del otro tramo, no corresponde', async () => {
@@ -275,7 +286,8 @@ describe('ProgramBlocksService (EN-090 a EN-093)', () => {
     const saved = await service.recordVaccination('encounter-1', blocks.vaccination, requester, () => false); // prettier-ignore
     expect(saved.doses[0]?.riskGroup).toBeNull();
     expect(blocks.protectedWrites).toEqual([false]);
-    // UNCHANGED leaves no trail row of a write.
+    // EN-319. The stamp travels to the save; the recorder sees only reads.
+    expect(blocks.stamps).toHaveLength(1);
     expect(trail.filter((entry) => entry.action !== 'READ')).toHaveLength(0);
   });
 });

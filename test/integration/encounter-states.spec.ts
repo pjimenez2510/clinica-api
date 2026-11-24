@@ -36,6 +36,8 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 import type { AssistantAtSigning } from '../../src/shared/clinical/assistant-at-signing.port';
 
 import { useDatabase } from './setup/database';
+import { encounterAudit } from './setup/encounter-audit';
+import { auditBy } from './setup/write-audit';
 
 /** EN-206. The real readers behind the snapshot every signature freezes. */
 const backgroundOf = (prisma: PrismaClient) => {
@@ -291,6 +293,7 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
       content: { motivoConsulta: 'Cefalea de tres días' },
       authorId: room.ids.practitionerId,
       authorUserId: room.doctor.userId,
+      audit: auditBy(room.doctor.userId, 'clinical_note'),
       sites: [room.ids.siteId],
     });
     return { ...room, note };
@@ -521,6 +524,7 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
       content: { evolucion: 'Escrito por la residente' },
       authorId: resident.id,
       authorUserId: resident.userId,
+      audit: auditBy(resident.userId, 'clinical_note'),
       sites: [ids.siteId],
     });
 
@@ -543,6 +547,7 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
       content: { motivoConsulta: '   ' },
       authorId: room.ids.practitionerId,
       authorUserId: room.doctor.userId,
+      audit: auditBy(room.doctor.userId, 'clinical_note'),
       sites: [room.ids.siteId],
     });
     const recorded: { resourceId: string; action: string }[] = [];
@@ -756,7 +761,12 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
     // Por el servicio…
     await expect(
       notesOf(prisma).updateDraft(
-        { encounterId: encounter.id, noteId: note.id, sites: [ids.siteId] },
+        {
+          encounterId: encounter.id,
+          noteId: note.id,
+          sites: [ids.siteId],
+          audit: auditBy(requester.userId, 'clinical_note', 'UPDATE'),
+        },
         {},
         () => undefined,
       ),
@@ -1153,6 +1163,7 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
       content: {},
       authorId: room.ids.practitionerId,
       authorUserId: room.doctor.userId,
+      audit: auditBy(room.doctor.userId, 'clinical_note'),
       sites: [room.ids.siteId],
     });
     expect((await appointment(prisma, room.entry.id)).status).toBe(
@@ -1380,6 +1391,7 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
     const prisma = db();
     const { ids, encounter } = await anAttendedAppointment(prisma);
     const conceptId = await aConcept(prisma, 'CIE10', encounter.startedAt);
+    const audit = await encounterAudit(prisma, encounter.id, 'encounter_diagnosis', 'CREATE'); // prettier-ignore
     const diagnosis = () =>
       coding(prisma).addDiagnosis({
         encounterId: encounter.id,
@@ -1387,6 +1399,7 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites: [ids.siteId],
+        audit,
       });
 
     const refused = await writeWhileHeld(prisma, encounter, true, diagnosis);
@@ -1406,6 +1419,7 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites: [open.siteId],
+        audit,
       }),
     );
     expect(written.status).toBe('fulfilled');
@@ -1424,6 +1438,7 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
         conceptId,
         quantity: 1,
         sites: [siteId],
+        audit: auditBy(recorder.id, 'encounter_procedure', 'CREATE'),
       });
 
     const refused = await writeWhileHeld(prisma, encounter, true, procedure(encounter.id, ids.siteId)); // prettier-ignore
@@ -1473,6 +1488,7 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites: [ids.siteId],
+        audit: auditBy(doctor.userId, 'encounter_diagnosis', 'CREATE'),
       }),
       exits.discontinue(
         { encounterId: encounter.id, reason: 'Se retiró', origin: 'PATIENT', canSignRecords: true }, // prettier-ignore
@@ -1559,6 +1575,7 @@ describe('una nota con solo blancos no es acto clínico, en la base igual que en
       content,
       authorId: ids.practitionerId,
       authorUserId: doctor.userId,
+      audit: auditBy(doctor.userId, 'clinical_note'),
       sites: [ids.siteId],
     });
     const note = await notes.createDraft(draft({ motivoConsulta: '\n', enfermedadActual: '\t ' })); // prettier-ignore
@@ -1617,6 +1634,7 @@ describe('una nota con solo blancos no es acto clínico, en la base igual que en
       content: { motivoConsulta: 'Cefalea' },
       authorId: ids.practitionerId,
       authorUserId: doctor.userId,
+      audit: auditBy(doctor.userId, 'clinical_note'),
       sites: [ids.siteId],
     });
     const exits = new EncounterExitService(

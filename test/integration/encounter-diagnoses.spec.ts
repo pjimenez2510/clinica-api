@@ -8,6 +8,7 @@ import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { encounterAudit } from './setup/encounter-audit';
 import {
   createPatient,
   createPractitioner,
@@ -119,6 +120,12 @@ describe('los diagnósticos de la atención', () => {
       certainty: 'DEFINITIVE',
       occurrence: 'FIRST_TIME',
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_diagnosis',
+        'CREATE',
+      ),
     });
 
     expect(diagnosis.conceptId).toBe(concept.id);
@@ -242,6 +249,12 @@ describe('los diagnósticos de la atención', () => {
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_diagnosis',
+          'CREATE',
+        ),
       }),
     ).rejects.toMatchObject({ code: 'DIAGNOSIS_CONCEPT_NOT_IN_FORCE' });
   });
@@ -273,6 +286,12 @@ describe('los diagnósticos de la atención', () => {
       certainty: 'DEFINITIVE',
       occurrence: 'FIRST_TIME',
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_diagnosis',
+        'CREATE',
+      ),
     });
 
     expect(diagnosis.cie10Code).toBe('J020');
@@ -337,6 +356,12 @@ describe('los diagnósticos de la atención', () => {
       occurrence: 'FIRST_TIME',
       rank: 1,
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_diagnosis',
+        'CREATE',
+      ),
     });
 
     await expect(
@@ -347,6 +372,12 @@ describe('los diagnósticos de la atención', () => {
         occurrence: 'FIRST_TIME',
         rank: 1,
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_diagnosis',
+          'CREATE',
+        ),
       }),
     ).rejects.toMatchObject({ code: 'DIAGNOSIS_PRIMARY_TAKEN' });
   });
@@ -372,6 +403,12 @@ describe('los diagnósticos de la atención', () => {
         certainty: 'DEFINITIVE',
         occurrence: 'SUBSEQUENT',
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_diagnosis',
+          'CREATE',
+        ),
       });
     }
 
@@ -407,6 +444,12 @@ describe('los diagnósticos de la atención', () => {
         certainty: 'DEFINITIVE',
         occurrence: 'SUBSEQUENT',
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_diagnosis',
+          'CREATE',
+        ),
       });
     }
 
@@ -442,6 +485,12 @@ describe('los diagnósticos de la atención', () => {
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_diagnosis',
+          'CREATE',
+        ),
       });
     }
 
@@ -485,6 +534,12 @@ describe('los diagnósticos de la atención', () => {
       certainty: 'DEFINITIVE',
       occurrence: 'SUBSEQUENT',
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_diagnosis',
+        'CREATE',
+      ),
     });
 
     expect(diagnosis.cie10Code).toBe('Z3041');
@@ -518,6 +573,12 @@ describe('los diagnósticos de la atención', () => {
         certainty: 'DEFINITIVE',
         occurrence: 'FIRST_TIME',
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_diagnosis',
+          'CREATE',
+        ),
       }),
     ).rejects.toMatchObject({ code: 'CONCEPT_WRONG_CATALOGUE' });
   });
@@ -539,6 +600,12 @@ describe('los diagnósticos de la atención', () => {
       certainty: 'DEFINITIVE',
       occurrence: 'FIRST_TIME',
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_diagnosis',
+        'CREATE',
+      ),
     });
 
     const fromElsewhere = await coding.diagnosesOf({
@@ -574,6 +641,12 @@ describe('los procedimientos de la atención', () => {
       conceptId: service.id,
       quantity: 2,
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_procedure',
+        'CREATE',
+      ),
     });
 
     expect(procedure.procedureCode).toBe('23.09');
@@ -597,6 +670,12 @@ describe('los procedimientos de la atención', () => {
         conceptId: diagnosisConcept.id,
         quantity: 1,
         sites: [...sites],
+        audit: await encounterAudit(
+          prisma,
+          encounter.id,
+          'encounter_procedure',
+          'CREATE',
+        ),
       }),
     ).rejects.toMatchObject({ code: 'CONCEPT_WRONG_CATALOGUE' });
   });
@@ -629,6 +708,12 @@ describe('los procedimientos de la atención', () => {
       conceptId: service.id,
       quantity: 1,
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_procedure',
+        'CREATE',
+      ),
     });
 
     // Control positivo: el procedimiento SÍ quedó escrito, por este camino.
@@ -667,6 +752,12 @@ describe('los procedimientos de la atención', () => {
       quantity: 1,
       performedAt,
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_procedure',
+        'CREATE',
+      ),
     });
 
     expect(procedure.performedAt.toISOString()).toBe(performedAt.toISOString());
@@ -699,6 +790,12 @@ describe('los procedimientos de la atención', () => {
       conceptId: service.id,
       quantity: 1,
       sites: [...sites],
+      audit: await encounterAudit(
+        prisma,
+        encounter.id,
+        'encounter_procedure',
+        'CREATE',
+      ),
     });
 
     expect(procedure.id).toBeTruthy();

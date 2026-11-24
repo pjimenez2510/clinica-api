@@ -14,9 +14,12 @@ import type {
   NewAllergy,
   RefuteAllergy,
 } from '../../src/modules/encounter/domain/patient-allergy.repository';
+import type { WriteAudit } from '../../src/shared/audit/access-audit.port';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { encounterAudit } from './setup/encounter-audit';
+import { auditBy } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -61,20 +64,34 @@ class AuthoredAllergies extends PrismaPatientAllergyRepository {
   }
 
   override async record(
-    allergy: Omit<NewAllergy, 'recordedById'> & { recordedById?: string },
+    allergy: Omit<NewAllergy, 'recordedById' | 'audit'> & {
+      recordedById?: string;
+      audit?: WriteAudit;
+    },
   ) {
+    const recordedById =
+      allergy.recordedById ?? (await createUser(this.client)).id;
     return super.record({
       ...allergy,
-      recordedById: allergy.recordedById ?? (await createUser(this.client)).id,
+      recordedById,
+      // EN-319. The trail row the service would hand over, by the author.
+      audit: allergy.audit ?? auditBy(recordedById, 'patient_allergy'),
     });
   }
 
   override async refute(
-    refutation: Omit<RefuteAllergy, 'refutedById'> & { refutedById?: string },
+    refutation: Omit<RefuteAllergy, 'refutedById' | 'audit'> & {
+      refutedById?: string;
+      audit?: WriteAudit;
+    },
   ) {
+    const refutedById =
+      refutation.refutedById ?? (await createUser(this.client)).id;
     return super.refute({
       ...refutation,
-      refutedById: refutation.refutedById ?? (await createUser(this.client)).id,
+      refutedById,
+      audit:
+        refutation.audit ?? auditBy(refutedById, 'patient_allergy', 'UPDATE'),
     });
   }
 }
@@ -462,6 +479,12 @@ describe('las alergias del paciente contra PostgreSQL', () => {
       occurrence: 'FIRST_TIME',
       rank: 1,
       sites: [site.id],
+      audit: await encounterAudit(
+        prisma,
+        previousEncounter.id,
+        'encounter_diagnosis',
+        'CREATE',
+      ),
     });
     await encounters.saveVitals(
       { encounterId: previousEncounter.id, sites: [site.id] },
@@ -476,6 +499,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
       },
       practitioner.userId,
       { mayCorrectAfterDischarge: false },
+      auditBy(practitioner.userId, 'encounter_vitals'),
     );
 
     const [previous] = await summariesOf(prisma).previousEncounters({
@@ -561,6 +585,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const assertion = await repository.assertNoKnownAllergies({
       patientId: patient.id,
       assertedById: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'patient_allergy'),
     });
 
     expect(assertion.assertedById).toBe(practitioner.userId);

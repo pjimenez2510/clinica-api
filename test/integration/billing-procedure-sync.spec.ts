@@ -16,6 +16,7 @@ import { PrismaClinicalCodingRepository } from '../../src/modules/encounter/infr
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -141,6 +142,7 @@ async function aProposedSuture() {
     quantity: 2,
     performedAt: new Date(VISIT_STARTED_AT.getTime() + 30 * 60_000),
     sites: 'all',
+    audit: auditBy(scene.doctorId, 'encounter_procedure', 'CREATE'),
   });
   const result = await scene.checkout.sendToCashier({
     siteId: scene.siteId,
@@ -178,6 +180,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       quantity: 1,
       editedById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(procedure.id, 'EDITED');
 
@@ -201,6 +204,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       reason: 'Registrado por error',
       retractedById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(procedure.id, 'RETRACTED');
 
@@ -226,6 +230,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       reason: 'Registrado por error',
       retractedById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(procedure.id, 'RETRACTED');
 
@@ -234,6 +239,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       retractionId: procedure.id,
       restoredById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'CREATE'),
     });
     await changed(restored.id, 'RESTORED');
     await changed(restored.id, 'RESTORED');
@@ -265,6 +271,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       performedAt: new Date(VISIT_STARTED_AT.getTime() + 35 * 60_000),
       sites: 'all',
       mayCorrectAfterDischarge: true,
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'CREATE'),
     });
     await changed(late.id, 'RECORDED');
     await changed(late.id, 'RECORDED');
@@ -283,6 +290,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       editedById: scene.doctorId,
       sites: 'all',
       mayCorrectAfterDischarge: true,
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(late.id, 'EDITED');
     expect((await lines()).map((line) => [line.status, line.quantity.toString()])).toEqual([['PLANNED', '3']]); // prettier-ignore
@@ -295,6 +303,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
         quantity: 2,
         editedById: scene.doctorId,
         sites: 'all',
+        audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
       }),
     ).rejects.toMatchObject({
       code: 'PROCEDURE_CORRECTION_REQUIRES_SIGNATURE',
@@ -314,6 +323,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       quantity: 1,
       editedById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(procedure.id, 'EDITED');
 
@@ -329,6 +339,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       reason: 'No se realizó',
       retractedById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(procedure.id, 'RETRACTED');
     expect((await scene.prisma.chargeItem.findUniqueOrThrow({ where: { id: charge.id } })).status).toBe('BILLABLE'); // prettier-ignore
@@ -342,6 +353,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       retractionId: procedure.id,
       restoredById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'CREATE'),
     });
     await changed(restored.id, 'RESTORED');
     expect(await scene.prisma.chargeItem.count({ where: { accountId, origin: 'PROCEDURE' } })).toBe(1); // prettier-ignore
@@ -386,6 +398,7 @@ describe('el cargo sigue al procedimiento corregido (BI-240 a BI-243)', () => {
       conceptId: unpriced.id,
       editedById: scene.doctorId,
       sites: 'all',
+      audit: auditBy(scene.doctorId, 'encounter_procedure', 'UPDATE'),
     });
     await changed(procedure.id, 'EDITED');
 

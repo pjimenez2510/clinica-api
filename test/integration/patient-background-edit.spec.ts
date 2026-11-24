@@ -77,6 +77,7 @@ async function anAllergy(prisma: PrismaClient, patientId: string) {
     reaction: 'Urticaria',
     criticality: 'UNABLE_TO_ASSESS',
     recordedById: author.id,
+    audit: auditBy(author.id, 'patient_allergy', 'CREATE'),
   });
   return { author, allergy };
 }
@@ -104,6 +105,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       substanceText: 'Látex',
       criticality: 'LOW',
       recordedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'CREATE'),
     });
 
     const silent = await allergiesOf(prisma).refute({
@@ -112,6 +114,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       notes: null,
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
     });
     // Control positivo: con motivo, el motivo queda.
     const reasoned = await allergiesOf(prisma).refute({
@@ -120,6 +123,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       notes: 'Prueba negativa',
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
     });
 
     expect(silent).toMatchObject({ refutedNotes: null, refutedBy: { id: doctor.id } }); // prettier-ignore
@@ -189,11 +193,13 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       notes: 'Registrada por error',
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
     });
     const reactivated = await repository.reactivate({
       patientId: patient.id,
       allergyId: allergy.id,
       reactivatedById: nurse.id,
+      audit: auditBy(nurse.id, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(1),
     });
 
@@ -235,6 +241,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
         patientId: patient.id,
         allergyId: allergy.id,
         reactivatedById: doctor.id,
+        audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
         now: minutesFromNow(0),
       }),
     ).rejects.toBeInstanceOf(AllergyNotRefutedError);
@@ -281,6 +288,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       notes: null,
       now: minutesFromNow(0),
       refutedById: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
     });
     await prisma.patientAllergyAbsence.create({
       data: {
@@ -296,6 +304,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       patientId: patient.id,
       allergyId: allergy.id,
       reactivatedById: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(2),
     });
 
@@ -320,6 +329,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
         criticality: 'HIGH',
       },
       editedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       now: at,
     });
 
@@ -361,6 +371,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
       substanceText: 'Amoxicilina',
       criticality: 'HIGH',
       recordedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'CREATE'),
     });
 
     await allergiesOf(prisma).edit({
@@ -371,6 +382,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
         substanceText: 'Cefalexina',
       },
       editedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(0),
     });
 
@@ -421,6 +433,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
       notes: null,
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
     });
 
     await expect(
@@ -429,6 +442,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
         allergyId: allergy.id,
         changes: { criticality: 'LOW' },
         editedById: doctor.id,
+        audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
         now: minutesFromNow(1),
       }),
     ).rejects.toBeInstanceOf(AllergyAlreadyRefutedError);
@@ -516,6 +530,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
         allergyId: allergy.id,
         changes: { criticality: 'HIGH' },
         editedById: first.id,
+        audit: auditBy(first.id, 'patient_allergy', 'UPDATE'),
         now: at,
       }),
       allergiesOf(prisma).edit({
@@ -523,6 +538,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
         allergyId: allergy.id,
         changes: { reaction: 'Anafilaxia' },
         editedById: second.id,
+        audit: auditBy(second.id, 'patient_allergy', 'UPDATE'),
         now: at,
       }),
     ]);
@@ -556,6 +572,10 @@ describe('EN-226 «sin alergias conocidas» en un paso, y retirarlo', () => {
       allergyIds: [allergy.id, other.id],
       notes: BULK_REFUTATION_NOTE,
       actorId: practitioner.userId,
+      audit: {
+        refutation: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
+        assertion: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
+      },
       now: minutesFromNow(0),
     });
 
@@ -590,6 +610,10 @@ describe('EN-226 «sin alergias conocidas» en un paso, y retirarlo', () => {
         allergyIds: [allergy.id],
         notes: BULK_REFUTATION_NOTE,
         actorId: practitioner.userId,
+        audit: {
+          refutation: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
+          assertion: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
+        },
         now: minutesFromNow(0),
       }),
     ).rejects.toThrow(ChartHasAllergiesError);
@@ -612,6 +636,10 @@ describe('EN-226 «sin alergias conocidas» en un paso, y retirarlo', () => {
         allergyIds: [allergy.id],
         notes: BULK_REFUTATION_NOTE,
         actorId: practitioner.userId,
+        audit: {
+          refutation: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
+          assertion: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
+        },
         now: minutesFromNow(0),
       }),
     ).rejects.toBeInstanceOf(PatientAllergyNotFoundError);
@@ -627,12 +655,14 @@ describe('EN-226 «sin alergias conocidas» en un paso, y retirarlo', () => {
     const assertion = await repository.assertNoKnownAllergies({
       patientId: patient.id,
       assertedById: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
     });
 
     const retracted = await repository.retractNoKnownAllergies({
       assertionId: assertion.id,
       patientId: patient.id,
       retractedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(0),
     });
 
@@ -656,6 +686,7 @@ describe('EN-226 «sin alergias conocidas» en un paso, y retirarlo', () => {
         assertionId: assertion.id,
         patientId: patient.id,
         retractedById: doctor.id,
+        audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
         now: minutesFromNow(1),
       }),
     ).resolves.toBe(false);
@@ -731,6 +762,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       reaction: 'Anafilaxia',
       criticality: 'HIGH',
       recordedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'CREATE'),
     });
     const { allergy: unassessed } = await anAllergy(prisma, patient.id);
 
@@ -741,6 +773,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
         notes: null,
         now: minutesFromNow(0),
         refutedById: doctor.id,
+        audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       }),
     ).rejects.toBeInstanceOf(RefutationReasonRequiredError);
     expect(await activeOf(prisma).activeFor(patient.id)).toHaveLength(2);
@@ -752,6 +785,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       notes: 'Prueba negativa',
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
     });
     expect(reasoned?.refutedNotes).toBe('Prueba negativa');
     // Y la que no es alta sigue sin exigirlo (EN-224).
@@ -761,6 +795,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       notes: null,
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
     });
     expect(silent?.refutedAt).not.toBeNull();
   });
@@ -776,6 +811,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       substanceText: 'Amoxicilna',
       criticality: 'LOW',
       recordedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'CREATE'),
     });
 
     const retyped = await allergiesOf(prisma).edit({
@@ -783,6 +819,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       allergyId: allergy.id,
       changes: { substanceText: 'Amoxicilina' },
       editedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(0),
     });
     expect(retyped).toMatchObject({
@@ -798,6 +835,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       allergyId: allergy.id,
       changes: { substanceConceptId: null },
       editedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(1),
     });
     expect(cleared).toMatchObject({
@@ -819,6 +857,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       allergyId: allergy.id,
       changes: { reaction: 'Rash' },
       editedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
       now: at,
     });
 
@@ -840,6 +879,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       substanceText: 'Penicilina',
       criticality: 'HIGH',
       recordedById: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
     });
 
     await expect(
@@ -848,6 +888,10 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
         allergyIds: [allergy.id, high.id],
         notes: BULK_REFUTATION_NOTE,
         actorId: practitioner.userId,
+        audit: {
+          refutation: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
+          assertion: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
+        },
         now: minutesFromNow(0),
       }),
     ).rejects.toBeInstanceOf(AllergyRefutedAloneError);
@@ -861,6 +905,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       notes: 'Prueba negativa',
       now: minutesFromNow(0),
       refutedById: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
     });
     const { refutedAllergyIds } = await allergiesOf(
       prisma,
@@ -869,6 +914,10 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
       allergyIds: [allergy.id, high.id],
       notes: BULK_REFUTATION_NOTE,
       actorId: practitioner.userId,
+      audit: {
+        refutation: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
+        assertion: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
+      },
       now: minutesFromNow(1),
     });
     // La ya descartada se salta: ni se reescribe ni se cuenta.
@@ -896,6 +945,10 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
         allergyIds: ids,
         notes: BULK_REFUTATION_NOTE,
         actorId: first.userId,
+        audit: {
+          refutation: auditBy(first.userId, 'patient_allergy', 'UPDATE'),
+          assertion: auditBy(first.userId, 'patient_allergy', 'CREATE'),
+        },
         now: at,
       }),
       allergiesOf(prisma).refuteAndAssertNoKnownAllergies({
@@ -903,6 +956,10 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
         allergyIds: [...ids].reverse(),
         notes: BULK_REFUTATION_NOTE,
         actorId: second.userId,
+        audit: {
+          refutation: auditBy(second.userId, 'patient_allergy', 'UPDATE'),
+          assertion: auditBy(second.userId, 'patient_allergy', 'CREATE'),
+        },
         now: at,
       }),
     ]);

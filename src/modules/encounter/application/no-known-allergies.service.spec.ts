@@ -2,10 +2,6 @@ import { PinoLogger } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
-  AccessAuditEntry,
-  AccessAuditRecorder,
-} from '../../../shared/audit/access-audit.port';
-import type {
   ActiveAllergy,
   ActiveAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
@@ -131,21 +127,12 @@ describe('«sin alergias conocidas»', () => {
   let encounters: FakeEncounters;
   let absences: FakeAbsences;
   let reader: FakeActiveReader;
-  let audit: AccessAuditRecorder & { entries: AccessAuditEntry[] };
   let service: NoKnownAllergiesService;
 
   beforeEach(() => {
     encounters = new FakeEncounters();
     absences = new FakeAbsences();
     reader = new FakeActiveReader();
-    const entries: AccessAuditEntry[] = [];
-    audit = {
-      entries,
-      record: (entry: AccessAuditEntry) => {
-        entries.push(entry);
-        return Promise.resolve();
-      },
-    };
     const logger = {
       setContext: vi.fn(),
       info: vi.fn(),
@@ -155,7 +142,6 @@ describe('«sin alergias conocidas»', () => {
       absences as unknown as PatientAllergyRepository,
       reader,
       encounters as unknown as EncounterRepository,
-      audit,
       logger,
     );
   });
@@ -168,23 +154,23 @@ describe('«sin alergias conocidas»', () => {
     const assertion = await service.assertNoKnownAllergies(PATIENT, requester);
 
     expect(absences.absences).toEqual([
-      { patientId: PATIENT, assertedById: USER },
+      expect.objectContaining({ patientId: PATIENT, assertedById: USER }),
     ]);
     expect(assertion.assertedByName).toBe('Ana Villacís');
   });
 
-  it('EN-087 audita la afirmación como una creación: es contenido clínico sobre una persona', async () => {
+  it('EN-087 EN-319 audita la afirmación como una creación, en su transacción: es contenido clínico sobre una persona', async () => {
     reader.rows = [];
 
     await service.assertNoKnownAllergies(PATIENT, requester);
 
-    expect(audit.entries).toEqual([
-      expect.objectContaining({
-        userId: USER,
-        resourceType: 'patient_allergy',
-        action: 'CREATE',
-      }),
-    ]);
+    expect(absences.absences[0]?.audit).toEqual({
+      userId: USER,
+      resourceType: 'patient_allergy',
+      action: 'CREATE',
+      ip: '10.0.0.9',
+      userAgent: 'vitest',
+    });
   });
 
   it('EN-087 rechaza «sin alergias conocidas» sobre una ficha que tiene alergias', async () => {
@@ -196,7 +182,6 @@ describe('«sin alergias conocidas»', () => {
 
     expect(reader.asked).toEqual([PATIENT]);
     expect(absences.absences).toHaveLength(0);
-    expect(audit.entries).toHaveLength(0);
   });
 
   it('EN-087 rechaza afirmarlo sobre una ficha absorbida, igual que registrar una alergia', async () => {
@@ -230,15 +215,15 @@ describe('«sin alergias conocidas»', () => {
         actorId: USER,
       }),
     ]);
-    // Una entrada por alergia descartada y una por la afirmación.
-    expect(audit.entries.map((e) => [e.resourceId, e.action])).toEqual([
-      ['allergy-2', 'UPDATE'],
-      ['allergy-1', 'UPDATE'],
-      ['absence-1', 'CREATE'],
-    ]);
+    // EN-319. Los sellos viajan con el paso: el adaptador escribe una fila
+    // por alergia que descartó de verdad y una por la afirmación.
+    expect(absences.composite[0]?.audit).toEqual({
+      refutation: expect.objectContaining({ userId: USER, resourceType: 'patient_allergy', action: 'UPDATE' }), // prettier-ignore
+      assertion: expect.objectContaining({ userId: USER, resourceType: 'patient_allergy', action: 'CREATE' }), // prettier-ignore
+    });
   });
 
-  it('EN-226 descarta con el motivo «Descartada al afirmar sin alergias conocidas» y audita sólo las que descartó de verdad', async () => {
+  it('EN-226 descarta con el motivo «Descartada al afirmar sin alergias conocidas» y devuelve sólo las que descartó de verdad', async () => {
     reader.rows = [anActiveAllergy('allergy-1'), anActiveAllergy('allergy-2')];
     // Un colega descartó allergy-1 a la vez: el paso se la salta.
     absences.refutedAnswer = ['allergy-2'];
@@ -254,10 +239,6 @@ describe('«sin alergias conocidas»', () => {
     );
     expect(absences.composite[0]?.notes).toBe(BULK_REFUTATION_NOTE);
     expect(result.refutedAllergyIds).toEqual(['allergy-2']);
-    expect(audit.entries.map((e) => [e.resourceId, e.action])).toEqual([
-      ['allergy-2', 'UPDATE'],
-      ['absence-1', 'CREATE'],
-    ]);
   });
 
   it('EN-226 una alergia de criticidad alta no entra en el descarte en bloque: se rechaza sin descartar ninguna (D-140.3)', async () => {
@@ -270,7 +251,6 @@ describe('«sin alergias conocidas»', () => {
       service.assertRefuting(PATIENT, ['allergy-1', 'anafilaxia'], requester),
     ).rejects.toBeInstanceOf(AllergyRefutedAloneError);
     expect(absences.composite).toHaveLength(0);
-    expect(audit.entries).toHaveLength(0);
 
     // Control positivo: sin la de criticidad alta en la ficha, el paso entra.
     reader.rows = [anActiveAllergy('allergy-1')];
@@ -287,7 +267,6 @@ describe('«sin alergias conocidas»', () => {
     ).rejects.toBeInstanceOf(ChartHasAllergiesError);
 
     expect(absences.composite).toHaveLength(0);
-    expect(audit.entries).toHaveLength(0);
   });
 
   it('EN-226 retira la afirmación vigente con quien está en la sesión', async () => {
@@ -298,10 +277,9 @@ describe('«sin alergias conocidas»', () => {
         assertionId: 'absence-1',
         patientId: PATIENT,
         retractedById: USER,
+        // EN-319. The adapter writes it only if the withdrawal moved.
+        audit: expect.objectContaining({ resourceType: 'patient_allergy', action: 'UPDATE' }), // prettier-ignore
       }),
-    ]);
-    expect(audit.entries).toEqual([
-      expect.objectContaining({ resourceId: 'absence-1', action: 'UPDATE' }),
     ]);
   });
 
@@ -316,6 +294,5 @@ describe('«sin alergias conocidas»', () => {
     await expect(service.retract(PATIENT, requester)).rejects.toBeInstanceOf(
       NoKnownAllergiesNotStandingError,
     );
-    expect(audit.entries).toHaveLength(0);
   });
 });

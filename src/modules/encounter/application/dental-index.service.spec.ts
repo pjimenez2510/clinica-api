@@ -9,6 +9,7 @@ import type {
   DentalIndexReading,
 } from '../domain/dental-index';
 import type {
+  DentalIndexAudit,
   DentalIndexRepository,
   DentalIndexSave,
 } from '../domain/dental-index.repository';
@@ -54,6 +55,7 @@ class FakeDental implements DentalIndexRepository {
   specialty: string | null = 'odontologia';
   stored: DentalIndexReading | null = null;
   saved: DentalIndexCounts[] = [];
+  stamps: DentalIndexAudit[] = [];
 
   specialtyCodeOf(): Promise<string | null> {
     return Promise.resolve(this.specialty);
@@ -66,8 +68,11 @@ class FakeDental implements DentalIndexRepository {
   save(
     _query: EncounterQuery,
     counts: DentalIndexCounts,
+    _authorId: string,
+    audit: DentalIndexAudit,
   ): Promise<DentalIndexSave> {
     this.saved.push(counts);
+    this.stamps.push(audit);
     const before = this.stored;
     const same =
       before !== null &&
@@ -158,7 +163,7 @@ describe('EN-052 el índice CEO-D / CPO-D de la atención', () => {
     expect(dental.saved).toEqual([]);
   });
 
-  it('EN-052 guarda el CPO-D sin extraídos y deja bitácora de la escritura y de la corrección', async () => {
+  it('EN-052 EN-319 guarda el CPO-D sin extraídos y el sello de bitácora viaja con cada guardado, sin acción: la decide el adaptador', async () => {
     encounter = anEncounter({ ageYears: 40 });
 
     const first = await service.recordDentalIndex('encounter-1', { index: 'CPO_D', decayed: 3, missing: 2, filled: 5 }, requester); // prettier-ignore
@@ -166,7 +171,18 @@ describe('EN-052 el índice CEO-D / CPO-D de la atención', () => {
     await service.recordDentalIndex('encounter-1', { index: 'CPO_D', decayed: 2, missing: 2, filled: 6 }, requester); // prettier-ignore
     // The same counts again: no write to account for.
     await service.recordDentalIndex('encounter-1', { index: 'CPO_D', decayed: 2, missing: 2, filled: 6 }, requester); // prettier-ignore
-    expect(audit.map((entry) => entry.action)).toEqual(['CREATE', 'UPDATE']);
+    // EN-319. CREATE, UPDATE or no row is decided under the lock (the
+    // adapter; `encounter-dental-index.spec.ts` against PostgreSQL).
+    expect(dental.stamps).toEqual(
+      Array.from({ length: 3 }, () => ({
+        userId: 'user-1',
+        resourceType: 'encounter_dental_index',
+        resourceId: 'encounter-1',
+        ip: '10.0.0.9',
+        userAgent: 'vitest',
+      })),
+    );
+    expect(audit).toEqual([]);
   });
 
   it('EN-052 sólo con la atención admitiendo contenido, y una atención fuera de alcance no existe', async () => {

@@ -43,6 +43,7 @@ import type {
 } from './encounter';
 import type { SiteScopeFilter } from './encounter.repository';
 import type { AfterDischargeRefusal } from './practitioner-licence';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * One diagnosis of block K, as this module serves it.
@@ -215,6 +216,8 @@ export interface ProcedureEdit {
   /** EN-247. Asked again under the attention's lock; absent is «no». */
   mayCorrectAfterDischarge?: boolean;
   afterDischargeRefusal?: AfterDischargeRefusal;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -230,6 +233,8 @@ export interface ProcedureRetraction {
   /** EN-247. Asked again under the attention's lock; absent is «no». */
   mayCorrectAfterDischarge?: boolean;
   afterDischargeRefusal?: AfterDischargeRefusal;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-246. Bringing a removed procedure back, as a new row. */
@@ -238,6 +243,8 @@ export interface ProcedureRestoration {
   retractionId: string;
   restoredById: string;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-244. One procedure of one attention, inside the caller's scope. */
@@ -280,6 +287,8 @@ export interface NewDiagnosis {
    */
   mayCorrectAfterDischarge?: boolean;
   afterDischargeRefusal?: AfterDischargeRefusal;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -295,6 +304,8 @@ export interface EncounterCodingCorrection extends CorrectionAuthority {
   /** EN-013. */
   medicoDelBarrio?: boolean;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-187, EN-215. The attention's coding as it stands after a correction. */
@@ -333,6 +344,8 @@ export interface NewProcedure {
    */
   mayCorrectAfterDischarge?: boolean;
   afterDischargeRefusal?: AfterDischargeRefusal;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -362,6 +375,8 @@ export interface DiagnosisRetraction {
   mayCorrectAfterDischarge: boolean;
   afterDischargeRefusal?: AfterDischargeRefusal;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-213. «Deshacer»: which removed diagnosis comes back, and who asks. */
@@ -371,6 +386,8 @@ export interface DiagnosisRestoration {
   retractionId: string;
   restoredById: string;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -400,6 +417,8 @@ export interface PrimaryChange extends CorrectionAuthority {
   encounterId: string;
   diagnosisId: string;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -417,6 +436,8 @@ export interface DiagnosisEdit extends CorrectionAuthority {
   /** EN-212. Owed when the code changes and a paper printed the old one. */
   reason: string | null;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-212. The versions of one diagnosis of one attention. */

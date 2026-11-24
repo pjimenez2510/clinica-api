@@ -8,6 +8,15 @@
 
 import type { DentalIndexCounts, DentalIndexReading } from './dental-index';
 import type { EncounterQuery } from './encounter.repository';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+
+/**
+ * EN-319. The trail stamp of a save WITHOUT its action: whether it is a
+ * CREATE or an UPDATE is decided under the attention's lock, so the adapter
+ * names it from the outcome — and an `UNCHANGED` save writes no row, as it
+ * wrote none before.
+ */
+export type DentalIndexAudit = Omit<WriteAudit, 'action'>;
 
 /**
  * EN-052. What the save did, decided under the attention's lock: two first
@@ -41,6 +50,8 @@ export interface DentalIndexRepository {
     query: EncounterQuery,
     counts: DentalIndexCounts,
     authorId: string,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: DentalIndexAudit,
   ): Promise<DentalIndexSave>;
 }
 

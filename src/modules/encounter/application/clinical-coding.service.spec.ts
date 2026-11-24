@@ -26,6 +26,7 @@ import type {
   EncounterCodingCorrection,
   EncounterCodingView,
   NewDiagnosis,
+  PrimaryChange,
   NewProcedure,
   RecordedProcedureView,
   RetractedDiagnosisView,
@@ -239,9 +240,11 @@ class FakeCoding implements ClinicalCodingRepository {
   }
 
   madePrimary: string[] = [];
+  primaryChanges: PrimaryChange[] = [];
 
-  makePrimary(change: { diagnosisId: string }): Promise<DiagnosisView[]> {
+  makePrimary(change: PrimaryChange): Promise<DiagnosisView[]> {
     this.madePrimary.push(change.diagnosisId);
+    this.primaryChanges.push(change);
     return Promise.resolve(this.diagnoses);
   }
 
@@ -284,9 +287,12 @@ class FakeCoding implements ClinicalCodingRepository {
     return Promise.resolve([]);
   }
 
+  corrections: EncounterCodingCorrection[] = [];
+
   correctEncounterCoding(
     correction: EncounterCodingCorrection,
   ): Promise<EncounterCodingView> {
+    this.corrections.push(correction);
     return Promise.resolve({
       careModality: correction.careModality ?? 'MORBIDITY',
       visitSequence: correction.visitSequence ?? 'FIRST_TIME',
@@ -436,9 +442,15 @@ describe('los casos de uso del bloque K', () => {
         diagnosisId: 'diagnosis-1',
         reason: null,
         retractedById: requester.userId,
+        // EN-319. The row travels with the write, for its transaction.
+        audit: expect.objectContaining({
+          userId: USER,
+          resourceType: 'encounter_diagnosis',
+          action: 'UPDATE',
+        }) as unknown,
       }),
     ]);
-    expect(audit.entries.map((entry) => entry.action)).toEqual(['UPDATE']);
+    expect(audit.entries).toEqual([]);
   });
 
   it.each(['DISCHARGED', 'COMPLETED'] as const)(
@@ -489,7 +501,7 @@ describe('los casos de uso del bloque K', () => {
     },
   );
 
-  it('EN-212 edita como acto de quien edita, deja una fila de bitácora, y un motivo en blanco no es motivo', async () => {
+  it('EN-212 EN-319 edita como acto de quien edita, su fila de bitácora viaja con la escritura, y un motivo en blanco no es motivo', async () => {
     await service.recordDiagnosis(aDiagnosis(), requester);
     audit.entries.length = 0;
 
@@ -510,9 +522,14 @@ describe('los casos de uso del bloque K', () => {
         reason: null,
         editedById: USER,
         mayCorrectAfterDischarge: true,
+        audit: expect.objectContaining({
+          userId: USER,
+          resourceType: 'encounter_diagnosis',
+          action: 'UPDATE',
+        }) as unknown,
       }),
     ]);
-    expect(audit.entries.map((entry) => entry.action)).toEqual(['UPDATE']);
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-212 D-117.13 tras el alta corrige sólo quien firma historia en la sede y con registro vigente; nada se escribe si no', async () => {
@@ -624,7 +641,7 @@ describe('los casos de uso del bloque K', () => {
     expect(items.map((item) => item.printedOnOrder)).toEqual([true]);
   });
 
-  it('EN-213 «Deshacer» es un acto de quien deshace, sólo en la atención viva, y deja una fila de bitácora', async () => {
+  it('EN-213 EN-319 «Deshacer» es un acto de quien deshace, sólo en la atención viva, y su fila de bitácora viaja con la escritura', async () => {
     await service.recordDiagnosis(aDiagnosis(), requester);
     audit.entries.length = 0;
 
@@ -638,11 +655,15 @@ describe('los casos de uso del bloque K', () => {
       expect.objectContaining({
         retractionId: 'diagnosis-1',
         restoredById: USER,
+        // The id is the new row's, which the adapter numbers.
+        audit: expect.objectContaining({
+          userId: USER,
+          resourceType: 'encounter_diagnosis',
+          action: 'CREATE',
+        }) as unknown,
       }),
     ]);
-    expect(
-      audit.entries.map((entry) => [entry.action, entry.resourceId]),
-    ).toEqual([['CREATE', 'diagnosis-restored']]);
+    expect(audit.entries).toEqual([]);
 
     encounters.stored = anEncounter({
       status: 'DISCHARGED',
@@ -705,16 +726,21 @@ describe('los casos de uso del bloque K', () => {
     ).rejects.toBeInstanceOf(EncounterNotFoundError);
   });
 
-  it('EN-122 deja constancia de quién registró y de quién leyó un diagnóstico', async () => {
+  it('EN-122 EN-319 deja constancia de quién registró, en la transacción del alta, y de quién leyó un diagnóstico', async () => {
     await service.recordDiagnosis(aDiagnosis(), requester);
     await service.diagnosesOf(ENCOUNTER, requester);
 
+    expect(coding.written[0]?.audit).toEqual({
+      userId: USER,
+      resourceType: 'encounter_diagnosis',
+      action: 'CREATE',
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
+    // The read stays on the recorder that fails open.
     expect(
       audit.entries.map((entry) => [entry.resourceType, entry.action]),
-    ).toEqual([
-      ['encounter_diagnosis', 'CREATE'],
-      ['encounter_diagnosis', 'READ'],
-    ]);
+    ).toEqual([['encounter_diagnosis', 'READ']]);
   });
 
   it('EN-122 no deja constancia de una atención que no existe: nada se divulgó', async () => {
@@ -866,19 +892,23 @@ describe('los casos de uso del bloque K', () => {
     expect(coding.performed).toHaveLength(1);
   });
 
-  it('EN-050 deja constancia de quién registró y de quién leyó un procedimiento', async () => {
+  it('EN-050 EN-319 deja constancia de quién registró, en la transacción del alta, y de quién leyó un procedimiento', async () => {
     await service.recordProcedure(
       { encounterId: ENCOUNTER, conceptId: CONCEPT, quantity: 1 },
       requester,
     );
     await service.proceduresOf(ENCOUNTER, requester);
 
+    expect(coding.performed[0]).toMatchObject({
+      audit: {
+        userId: USER,
+        resourceType: 'encounter_procedure',
+        action: 'CREATE',
+      },
+    });
     expect(
       audit.entries.map((entry) => [entry.resourceType, entry.action]),
-    ).toEqual([
-      ['encounter_procedure', 'CREATE'],
-      ['encounter_procedure', 'READ'],
-    ]);
+    ).toEqual([['encounter_procedure', 'READ']]);
   });
   it('EN-244 EN-248 corrige un procedimiento de la atención viva con quien corrige y avisa a caja después', async () => {
     await service.recordProcedure(
@@ -911,10 +941,57 @@ describe('los casos de uso del bloque K', () => {
       procedureId: 'procedure-1',
       change: 'EDITED',
     });
-    expect(audit.entries.at(-1)).toMatchObject({
+    expect(coding.procedureEdits[0]).toMatchObject({
+      audit: {
+        userId: USER,
+        resourceType: 'encounter_procedure',
+        action: 'UPDATE',
+      },
+    });
+    expect(audit.entries).toEqual([]);
+  });
+
+  it('EN-319 cada escritura del bloque K lleva su sello al repositorio y ninguna pasa por el registrador que falla abierto', async () => {
+    await service.recordDiagnosis(aDiagnosis(), requester);
+    await service.makePrimary(ENCOUNTER, 'diagnosis-1', requester);
+    await service.correctEncounterCoding(
+      { encounterId: ENCOUNTER, visitSequence: 'FIRST_TIME' },
+      requester,
+    );
+    await service.recordProcedure(
+      { encounterId: ENCOUNTER, conceptId: CONCEPT, quantity: 1 },
+      requester,
+    );
+    await service.retractProcedure(
+      { encounterId: ENCOUNTER, procedureId: 'procedure-1', reason: 'Error' },
+      requester,
+    );
+    await service.restoreProcedure(ENCOUNTER, 'procedure-1', requester);
+
+    expect(coding.primaryChanges[0]?.audit).toMatchObject({
+      userId: USER,
+      resourceType: 'encounter_diagnosis',
+      action: 'UPDATE',
+    });
+    // The attention's own coding is audited as the attention.
+    expect(coding.corrections[0]?.audit).toMatchObject({
+      userId: USER,
+      resourceType: 'encounter',
+      action: 'UPDATE',
+    });
+    expect(coding.procedureRetractions[0]?.audit).toMatchObject({
+      userId: USER,
       resourceType: 'encounter_procedure',
       action: 'UPDATE',
     });
+    expect(coding.procedureRestorations[0]?.audit).toMatchObject({
+      userId: USER,
+      resourceType: 'encounter_procedure',
+      action: 'CREATE',
+    });
+    // No stamp names its row: the adapter writes the id it wrote.
+    expect(coding.procedureRestorations[0]?.audit.resourceId).toBeUndefined();
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-244 EN-245 EN-247 tras el alta corrige y quita quien firma historia en la sede con registro vigente; restaurar, no (D-194.1)', async () => {

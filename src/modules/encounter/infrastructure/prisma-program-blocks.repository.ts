@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { EncounterStatus } from '../domain/encounter';
 import {
@@ -26,6 +27,7 @@ import {
   type VaccineDoseGiven,
 } from '../domain/program-blocks';
 import type {
+  ProgramBlockAudit,
   ProgramBlockSave,
   ProgramBlocksRepository,
   VaccineOption,
@@ -184,6 +186,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
     query: EncounterQuery,
     answer: SupplementAnswer,
     authorId: string,
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<SupplementRecord>> {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -197,6 +200,12 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
           data: { encounterId: query.encounterId, ...answer, recordedById: authorId, recordedAt: now }, // prettier-ignore
           select: SUPPLEMENT_SELECT,
         });
+        // EN-319. The outcome names the action; the row is the attention's.
+        await recordInTransaction(
+          tx,
+          { ...audit, action: 'CREATE' },
+          query.encounterId,
+        );
         return { record: created, outcome: 'CREATED' };
       }
       if (SUPPLEMENTS.every((box) => current[box] === answer[box])) {
@@ -207,6 +216,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
         data: { ...answer, editedById: authorId, editedAt: nextStamp(current, now) }, // prettier-ignore
         select: SUPPLEMENT_SELECT,
       });
+      await recordInTransaction(
+        tx,
+        { ...audit, action: 'UPDATE' },
+        query.encounterId,
+      );
       return { record: updated, outcome: 'UPDATED' };
     });
   }
@@ -215,6 +229,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
     query: EncounterQuery,
     answer: ObstetricAnswer,
     authorId: string,
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<ObstetricRecord>> {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -229,6 +244,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
           data: { encounterId: query.encounterId, ...columns, recordedById: authorId, recordedAt: now }, // prettier-ignore
           select: OBSTETRIC_SELECT,
         });
+        await recordInTransaction(
+          tx,
+          { ...audit, action: 'CREATE' },
+          query.encounterId,
+        );
         return { record: toObstetric(created), outcome: 'CREATED' };
       }
       const current = toObstetric(found);
@@ -240,6 +260,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
         data: { ...columns, editedById: authorId, editedAt: nextStamp(current, now) }, // prettier-ignore
         select: OBSTETRIC_SELECT,
       });
+      await recordInTransaction(
+        tx,
+        { ...audit, action: 'UPDATE' },
+        query.encounterId,
+      );
       return { record: toObstetric(updated), outcome: 'UPDATED' };
     });
   }
@@ -248,6 +273,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
     query: EncounterQuery,
     answer: NutritionAnswer,
     authorId: string,
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<NutritionRecord>> {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -261,6 +287,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
           data: { encounterId: query.encounterId, ...answer, recordedById: authorId, recordedAt: now }, // prettier-ignore
           select: NUTRITION_SELECT,
         });
+        await recordInTransaction(
+          tx,
+          { ...audit, action: 'CREATE' },
+          query.encounterId,
+        );
         return { record: created, outcome: 'CREATED' };
       }
       if (
@@ -275,6 +306,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
         data: { ...answer, editedById: authorId, editedAt: nextStamp(current, now) }, // prettier-ignore
         select: NUTRITION_SELECT,
       });
+      await recordInTransaction(
+        tx,
+        { ...audit, action: 'UPDATE' },
+        query.encounterId,
+      );
       return { record: updated, outcome: 'UPDATED' };
     });
   }
@@ -284,6 +320,7 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
     answer: VaccinationAnswer,
     authorId: string,
     canWriteProtected: boolean,
+    audit: ProgramBlockAudit,
   ): Promise<ProgramBlockSave<VaccinationRecord>> {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -313,6 +350,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
           data: { encounterId: query.encounterId, ...columns, recordedById: authorId, recordedAt: now }, // prettier-ignore
           select: VACCINATION_SELECT,
         });
+        await recordInTransaction(
+          tx,
+          { ...audit, action: 'CREATE' },
+          query.encounterId,
+        );
         return { record: toVaccination(created), outcome: 'CREATED' };
       }
       if (sameVaccination(current, effective)) {
@@ -323,6 +365,11 @@ export class PrismaProgramBlocksRepository implements ProgramBlocksRepository {
         data: { ...columns, editedById: authorId, editedAt: nextStamp(current, now) }, // prettier-ignore
         select: VACCINATION_SELECT,
       });
+      await recordInTransaction(
+        tx,
+        { ...audit, action: 'UPDATE' },
+        query.encounterId,
+      );
       return { record: toVaccination(updated), outcome: 'UPDATED' };
     });
   }

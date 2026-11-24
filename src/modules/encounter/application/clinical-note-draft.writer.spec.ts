@@ -8,7 +8,6 @@ import { ClinicalNoteDraftWriter } from './clinical-note-draft.writer';
 const NOTE = { id: 'note-1', status: 'DRAFT', revision: 3 };
 
 function writer(note: { status: string; revision: number } = NOTE) {
-  const audits: unknown[] = [];
   const within = vi.fn(() => Promise.resolve());
   const notes = {
     updateDraft: vi.fn(
@@ -24,13 +23,8 @@ function writer(note: { status: string; revision: number } = NOTE) {
       },
     ),
   };
-  const subject = new ClinicalNoteDraftWriter(notes as never, {
-    record: (entry) => {
-      audits.push(entry);
-      return Promise.resolve();
-    },
-  });
-  return { subject, notes, audits, within };
+  const subject = new ClinicalNoteDraftWriter(notes as never);
+  return { subject, notes, within };
 }
 
 const WRITE = {
@@ -43,26 +37,30 @@ const WRITE = {
 };
 
 describe('ClinicalNoteDraftWriter', () => {
-  it('AS-549 writes the draft with the revision read, runs `within` in its transaction and leaves one UPDATE', async () => {
-    const { subject, notes, audits, within } = writer();
+  it('AS-549 EN-319 writes the draft with the revision read, runs `within` in its transaction and hands it the UPDATE row', async () => {
+    const { subject, notes, within } = writer();
 
     await expect(subject.writeDraft(WRITE, within)).resolves.toEqual({ revision: 4 }); // prettier-ignore
 
     expect(notes.updateDraft).toHaveBeenCalledWith(
-      { encounterId: 'enc-1', noteId: 'note-1', sites: ['site-1'] },
+      {
+        encounterId: 'enc-1',
+        noteId: 'note-1',
+        sites: ['site-1'],
+        // EN-319. The row travels with the write, for its transaction.
+        audit: { userId: 'user-1', resourceType: 'clinical_note', action: 'UPDATE', ip: undefined, userAgent: undefined }, // prettier-ignore
+      },
       { motivoConsulta: 'Dolor de garganta.' },
       expect.any(Function),
       within,
     );
     expect(within).toHaveBeenCalledTimes(1);
-    expect(audits).toEqual([expect.objectContaining({ resourceType: 'clinical_note', resourceId: 'note-1', action: 'UPDATE', userId: 'user-1' })]); // prettier-ignore
   });
 
-  it('AS-549 EN-281 EN-023 another revision, or a signed note: refused, `within` never runs, nothing in the trail', async () => {
+  it('AS-549 EN-281 EN-023 another revision, or a signed note: refused and `within` never runs', async () => {
     const changed = writer({ status: 'DRAFT', revision: 5 });
     await expect(changed.subject.writeDraft(WRITE, changed.within)).rejects.toBeInstanceOf(RecordChangedError); // prettier-ignore
     expect(changed.within).not.toHaveBeenCalled();
-    expect(changed.audits).toHaveLength(0);
 
     const signed = writer({ status: 'SIGNED', revision: 3 });
     await expect(signed.subject.writeDraft(WRITE, signed.within)).rejects.toBeInstanceOf(NoteAlreadySignedError); // prettier-ignore
