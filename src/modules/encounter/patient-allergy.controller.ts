@@ -408,8 +408,8 @@ export class PatientAllergyController {
   /**
    * Who is asking, for the access trail.
    *
-   * The site scope is resolved anyway and travels unused: `Requester` is the
-   * module's one shape, and a second one that omitted the field would be a
+   * The site scope is resolved anyway and travels unused: `ScopedRequester`
+   * is the module's one shape, and a second one that omitted the field would be a
    * shape somebody eventually passes to a method that needs it. What makes
    * these routes `'global'` is the declaration on each of them, which is what
    * `route-authorisation.spec.ts` reads.

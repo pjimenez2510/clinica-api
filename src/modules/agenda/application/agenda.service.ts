@@ -1471,8 +1471,10 @@ export class AgendaService {
    * AG-040 and the rest of SPEC §5: the transition, and what it tells
    * others once it committed — the emergency notices an arrival raised or a
    * departure retired (AG-182, AG-175 enmendado) and the priority bell
-   * (AG-199). Here and not in the controller, so every door that moves an
-   * appointment says the same (audit M32).
+   * (AG-199). Here and not in the controller, so every door that goes
+   * through this use case says the same (audit M32). The encounter still
+   * moves the appointment through its own adapter and announces nothing:
+   * that half of M32 is A1's.
    */
   async transition(
     request: TransitionRequest,

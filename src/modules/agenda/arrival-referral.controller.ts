@@ -17,10 +17,9 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
-import { rawBodyOf } from '../../shared/http/raw-body';
-
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import { rawBodyOf } from '../../shared/http/raw-body';
 
 import {
   ArrivalReferralService,

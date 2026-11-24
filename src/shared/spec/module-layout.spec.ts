@@ -330,10 +330,36 @@ describe('M7 — @Global sólo en los módulos que ya lo tienen', () => {
   });
 });
 
+/**
+ * The kernel's two names. An extension under its own name (`VitalsRequester`,
+ * `PrivacyRequester`) is the module's and fine; a second `ScopedRequester`
+ * with `sites` optional is the drift rule 3 exists to stop.
+ */
+const KERNEL_NAMES: readonly string[] = ['Requester', 'ScopedRequester'];
+
+const declaresKernelName = ({ tree }: Source): boolean =>
+  exportedTypes(tree).some((name) => KERNEL_NAMES.includes(name));
+
 describe('enmienda de ADR-008 del 23-11, regla 3 — un solo Requester', () => {
-  const declaring = SOURCES.filter(({ tree }) =>
-    exportedTypes(tree).includes('Requester'),
-  ).map(({ file }) => file);
+  const declaring = SOURCES.filter(declaresKernelName).map(({ file }) => file);
+
+  it('control: ve un Requester y un ScopedRequester, no una extensión con nombre propio', () => {
+    expect(
+      [
+        parse('a.ts', 'export interface Requester { userId: string }'),
+        parse(
+          'b.ts',
+          'export interface ScopedRequester { userId: string; sites?: string[] }',
+        ),
+        parse(
+          'c.ts',
+          'export interface VitalsRequester { signSites: string[] }',
+        ),
+      ]
+        .filter(declaresKernelName)
+        .map(({ file }) => file),
+    ).toEqual(['a.ts', 'b.ts']);
+  });
 
   it('ningún Requester nuevo fuera de shared/kernel/requester.ts', () => {
     expect(
