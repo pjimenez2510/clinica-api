@@ -80,10 +80,6 @@ export function configureApp(app: NestExpressApplication): void {
       'Accept-Language',
       'traceparent',
       'X-Request-Id',
-      // TM-018: the active time of the task the request closes. Without it
-      // here the preflight refuses the closing action itself, not just the
-      // measure.
-      'X-Task-Timing',
     ],
     // EN-307: the screen that wrote reads it to skip its own echo.
     exposedHeaders: [

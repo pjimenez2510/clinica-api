@@ -1621,14 +1621,6 @@ export const DOMAIN_ERROR_CODES = [
   'PRIVACY_NOTICE_INVALID',
   'PRIVACY_NOTICE_VERSION_CONFLICT',
   'DATA_SUBJECT_NOT_FOUND',
-  // TM-004, TM-024, TM-027 (REQ-188). La evaluación del tiempo por tarea: una
-  // abierta a la vez, su CSV solo mientras guarda el detalle, y el brazo de
-  // una atención fuera del alcance con el mismo 404 que una inexistente.
-  'TELEMETRY_EVALUATION_ALREADY_OPEN',
-  'TELEMETRY_NO_OPEN_EVALUATION',
-  'TELEMETRY_EVALUATION_CLOSED',
-  'TELEMETRY_EVALUATION_NOT_FOUND',
-  'TELEMETRY_ENCOUNTER_NOT_FOUND',
 ] as const;
 
 /**

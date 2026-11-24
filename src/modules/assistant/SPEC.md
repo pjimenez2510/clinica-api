@@ -1067,8 +1067,9 @@ mismos de antes en B (control positivo); la nota firmada, las propuestas, los
 quién, cuándo y cuánto, que la base no deja cambiar ni borrar; la escucha de
 esas atenciones dice cuándo se borró; sin `assistant:erase-transcripts`, 403.
 **Cubre:** AS-520 a AS-528 y AS-530.
-**Solo interfaz:** AS-526 a AS-528. Su mitad del servidor es AS-520, AS-524 y
+**Solo interfaz:** AS-526 y AS-528. Su mitad del servidor es AS-520, AS-524 y
 AS-525.
+**Fuera del sistema:** AS-527. D-360 §2: retirado el 24-11-2026 con «Tiempo por tarea» y el módulo `telemetry`; ya no hay evaluación que cerrar, y borrar todas las sedes sigue en Parámetros (AS-526).
 
 ### E34 — Lo dicho «en la casa» o «anoche» no se propone _(D-298, 26-10-2026)_
 
@@ -5629,7 +5630,7 @@ la cantidad a dispensar la escribe siempre el médico._
   «Nada que borrar ahora» si quedan atenciones en curso—, con la fecha del
   último borrado si lo hubo.
 
-- **AS-527** _(solo interfaz)_ — CUANDO quien cierra la evaluación (TM-030)
+- **AS-527** _(solo interfaz; retirado por D-360 §2, 23-11-2026)_ — CUANDO quien cierra la evaluación (TM-030)
   tenga `assistant:erase-transcripts` en todas las sedes, la confirmación del
   cierre DEBERÁ ofrecer, sin marcar, «Borrar también ahora las
   transcripciones de todas las sedes», con cuántas frases de cuántas
@@ -7184,7 +7185,7 @@ pida.
 | AS-520, AS-521, AS-523, AS-525, AS-530 | Integración contra PostgreSQL con dos sedes y control positivo (lo de la otra sede, lo de una atención en curso y lo que no es texto queda; la fila del borrado no se cambia ni se borra; sin bitácora no se borra) |
 | AS-522, AS-524 | Integración HTTP: 403 sin permiso, `SITE_SCOPE_DENIED` fuera de la sede o sin sede sin tenerlas todas; unitario del servicio |
 | AS-532 | Componente en la web (`DiagnosisProposals`/`DiagnosesPanel`/`PrincipalChoiceDialog`): «Aceptar los N» lleva la certeza y el «Principal» marcado de cada fila; sin principal pregunta con el sugerido marcado (la fila marcada, o la primera; también al reabrir), registra el elegido primero como principal y los demás como secundarios con su certeza; «Cancelar» no registra; un principal que llega con la pregunta abierta la cierra sin registrar; con principal no pregunta. Recorrido F-04 que use «Aceptar los N» en Diagnósticos, ajustado |
-| AS-526, AS-527, AS-528 | Componente en la web (AS-527, el comportamiento de `useEraseOnClose`); recorrido F-08 (`f08-borrar-transcripciones`) para AS-526, AS-527 y AS-530 |
+| AS-526, AS-528 | Recorrido F-08 (`f08-borrar-transcripciones`) para AS-526 y AS-530 (AS-527, retirado por D-360 §2) |
 | AS-558, AS-559, AS-560 | Unitarias: cada función con un seudonimizador falso que corre las fechas (falla antes); la regla de marcadores en los nueve prompts y el de demostración; cada bloque con un dato que escribe las marcas. Sin proveedor real ni arnés |
 | AS-561, AS-562, AS-563, AS-564 | Unitarias: la barrera del borrador con la cifra cambiada y sus controles (la misma cifra en dígitos, en palabras y en otra unidad pasa); la lectura del dictado con su instrucción y una línea «patient»; cada JSON de ejemplo contra su esquema; las líneas que recibe la elección. Sin proveedor real ni arnés |
 | AS-565, AS-566 | Unitarias: la comprobación con cada forma de identificador y sus falsos positivos (fechas, presiones, recuentos), un texto largo sin «@» en tiempo lineal, cada función y el adaptador con un seudonimizador que deja pasar un teléfono por grupos (falla antes); el adaptador con lo que manda entre ángulos. Sin proveedor real ni arnés |

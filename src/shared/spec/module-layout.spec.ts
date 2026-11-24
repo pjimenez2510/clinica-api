@@ -126,7 +126,6 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/staff/application/practitioner-assignments.service.ts': 1,
   'src/modules/staff/application/practitioner.service.ts': 1,
   'src/modules/staff/application/schedule-rules.service.ts': 2,
-  'src/modules/telemetry/application/telemetry.service.ts': 3,
 };
 
 /**

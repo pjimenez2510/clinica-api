@@ -117,10 +117,6 @@ const SHARED_CLINICAL_IMPORTS = [
     'src/shared/infrastructure/clinical/standing-allergy-absence.ts',
   ],
   [
-    'src/modules/telemetry/telemetry.module.ts',
-    'src/shared/infrastructure/clinical/prisma-assistant-site-switch.ts',
-  ],
-  [
     'src/shared/infrastructure/shared-infrastructure.module.ts',
     'src/shared/infrastructure/clinical/prisma-clinical-change-sites.ts',
   ],

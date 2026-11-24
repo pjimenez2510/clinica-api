@@ -18,7 +18,6 @@ import type { Request } from 'express';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
-import { MeasuredTask } from '../../shared/telemetry/measured-task';
 import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
@@ -191,7 +190,6 @@ export class ServiceOrderController {
 
   /** ORD-098. Issues a draft: it takes its number and is frozen. */
   @Post(':orderId/issue')
-  @MeasuredTask('order', { order: 'orderId' })
   @RequirePermission('record:write', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Emitir una orden en borrador' })

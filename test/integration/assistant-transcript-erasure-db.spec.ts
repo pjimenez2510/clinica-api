@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ import {
  * exchanges of its closed attentions and nothing else, and leaves a trail the
  * base will not let anybody rewrite. Every deletion is checked against what
  * must stay: the other site, an attention still in progress, the note, the
- * proposals, the runs and the measures (the positive controls).
+ * proposals and the runs (the positive controls).
  */
 const db = useDatabase();
 
@@ -31,13 +31,11 @@ const store = (prisma: PrismaClient) =>
 
 /**
  * An attention at `siteId` with a signed note, a run, its exchange, a
- * proposal, a measure of the evaluation and two phrases; discharged unless
- * `open`.
+ * proposal and two phrases; discharged unless `open`.
  */
 async function aHeardAttention(
   prisma: PrismaClient,
   siteId: string,
-  evaluationId: string,
   open = false,
 ) {
   const practitioner = await createPractitioner(prisma);
@@ -80,21 +78,6 @@ async function aHeardAttention(
       proposal: { section: 'motivoConsulta', text: 'Dolor de garganta' },
       sources: [{ kind: 'transcript', fromMs: 0, toMs: 4_000 }],
       proposedAt: new Date(),
-    },
-  });
-  await prisma.taskTiming.create({
-    data: {
-      evaluationId,
-      encounterId: encounter.id,
-      siteId,
-      task: 'note',
-      actorUserId: practitioner.userId,
-      arm: 'ASSISTED',
-      assistantAvailable: true,
-      assistantUsed: true,
-      activeMs: 60_000,
-      elapsedMs: 90_000,
-      closedAt: new Date(),
     },
   });
   await prisma.transcriptSegment.createMany({
@@ -165,10 +148,6 @@ async function whatStays(prisma: PrismaClient, encounterId: string) {
       where: { encounterId },
       select: { id: true, proposal: true, sources: true, status: true },
     }),
-    measures: await prisma.taskTiming.findMany({
-      where: { encounterId },
-      select: { id: true, activeMs: true, elapsedMs: true, arm: true },
-    }),
     encounter: await prisma.encounter.findUniqueOrThrow({
       where: { id: encounterId },
       select: { status: true, endedAt: true },
@@ -189,29 +168,21 @@ async function twoSites(prisma: PrismaClient) {
   const north = await createSite(prisma, 'Sede Norte');
   const south = await createSite(prisma, 'Sede Sur');
   const admin = await createUser(prisma);
-  const evaluation = await prisma.taskTimingEvaluation.create({
-    data: {
-      openedAt: new Date(),
-      openedBy: admin.id,
-      pseudonymKey: randomBytes(32),
-    },
-  });
   return {
     north: {
       siteId: north.id,
-      ...(await aHeardAttention(prisma, north.id, evaluation.id)),
+      ...(await aHeardAttention(prisma, north.id)),
     },
     south: {
       siteId: south.id,
-      ...(await aHeardAttention(prisma, south.id, evaluation.id)),
+      ...(await aHeardAttention(prisma, south.id)),
     },
     adminId: admin.id,
-    evaluationId: evaluation.id,
   };
 }
 
 describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
-  it('AS-520 AS-523 erases the phrases of both listenings and the exchanges of one site only, and keeps the note, the runs, the proposals and the measures as they were', async () => {
+  it('AS-520 AS-523 erases the phrases of both listenings and the exchanges of one site only, and keeps the note, the runs and the proposals as they were', async () => {
     const prisma = db();
     const { north, south, adminId } = await twoSites(prisma);
     const stayed = await whatStays(prisma, north.encounterId);
@@ -242,15 +213,14 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
     expect(stayed.notes).toHaveLength(1);
     expect(stayed.runs).toHaveLength(1);
     expect(stayed.suggestions).toHaveLength(1);
-    expect(stayed.measures).toHaveLength(1);
   });
 
   it('AS-530 leaves the text of the attentions still in progress (open and on hold) at the same site, and counts them apart, for one site and for every site', async () => {
     const prisma = db();
-    const { north, adminId, evaluationId } = await twoSites(prisma);
-    const open = await aHeardAttention(prisma, north.siteId, evaluationId, true); // prettier-ignore
+    const { north, adminId } = await twoSites(prisma);
+    const open = await aHeardAttention(prisma, north.siteId, true); // prettier-ignore
     // Out to the laboratory: still the attention of G1 (second review, I-2).
-    const held = await aHeardAttention(prisma, north.siteId, evaluationId, true); // prettier-ignore
+    const held = await aHeardAttention(prisma, north.siteId, true); // prettier-ignore
     await prisma.encounter.update({
       where: { id: held.encounterId },
       data: {

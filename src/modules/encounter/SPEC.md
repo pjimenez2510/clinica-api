@@ -1920,8 +1920,7 @@ OF weight_kg, height_cm`. Es un disparador y no una columna generada de
   anteriores.
   > Sigue en el historial, porque el historial no se borra (D-306 §8). Pero no
   > se mezcla con las correcciones de verdad ni entra en ninguna cifra. Hoy
-  > ningún informe de la evaluación (`telemetry`) lee las correcciones de
-  > signos. El que llegue a contarlas DEBERÁ dejar fuera las marcadas, y lo
+  > ningún informe lee las correcciones de signos. El que llegue a contarlas DEBERÁ dejar fuera las marcadas, y lo
   > dice este requisito.
 - **EN-315** — El sistema DEBERÁ permitir anular una marca de corrección de
   prueba (EN-305) con quién la anuló, cuándo, un motivo con texto y el usuario
