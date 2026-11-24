@@ -775,8 +775,8 @@ descarga del CSV deja una fila `EXPORT` sin datos de paciente, y con la
 bitácora rechazando la fila responde 503 sin CSV; la recaudación separa lo
 sin cerrar y divide entre los días con citas, cobros o cierres. `admin@`
 recorre Recaudación, Saldos y Cuentas. Recorrido `f06-reportes-caja`.
-**Cubre:** BI-345, BI-347, BI-349, BI-350, BI-355 a BI-360. **Solo
-servidor:** BI-345, BI-347, BI-355 a BI-358. **Solo interfaz:** BI-349,
+**Cubre:** BI-343, BI-345, BI-347, BI-349, BI-350, BI-355 a BI-360. **Solo
+servidor:** BI-343, BI-345, BI-347, BI-355 a BI-358. **Solo interfaz:** BI-349,
 BI-350, BI-359, BI-360.
 
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
@@ -3804,7 +3804,8 @@ lo ve._
 - **BI-343** — CUANDO alguien con `billing:cash-review` pida el CSV de la
   recaudación con los mismos filtros, el sistema DEBERÁ responder `text/csv`
   en UTF-8 con una fila por día de BI-339, la cabecera `dia`, una columna por
-  medio con su nombre, `revertido`, `total` y `diferencias_cierre`, el punto
+  medio con su nombre, `revertido`, `total`, `sin_cerrar` (BI-358) y
+  `diferencias_cierre`, el punto
   como separador decimal; y toda celda de texto que empiece por `=`, `+`,
   `-`, `@`, tabulador o retorno DEBERÁ ir precedida de un apóstrofo, para que
   una hoja de cálculo no la ejecute como fórmula.

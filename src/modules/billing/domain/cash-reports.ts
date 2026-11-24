@@ -26,13 +26,19 @@ export interface CollectionFacts {
   methods: readonly CollectionMethod[];
   /** BI-341. Who took a payment or closed a turn in those days. */
   cashiers: readonly { id: string; name: string }[];
-  /** Payments NOT reversed, per day, method and who received them (BI-353). */
+  /**
+   * Payments NOT reversed, per day, method and who received them (BI-353),
+   * and whether no close has taken them yet (BI-358).
+   */
   collected: readonly {
     day: ClinicalDate;
     methodId: string;
     cashierId: string;
+    unclosed: boolean;
     amount: Money;
   }[];
+  /** BI-357. Days of the range, not after today, the site(s) attended. */
+  attendedDays: number;
   /** Reversed payments, per day of the payment, and how many (BI-353). */
   reversed: readonly { day: ClinicalDate; amount: Money; count: number }[];
   /**
@@ -52,6 +58,8 @@ export interface CollectionFigures {
   reversed: Money;
   /** The sum of `byMethod`: what stayed collected. */
   total: Money;
+  /** BI-358. Of `total`, what no close has taken yet. */
+  unclosed: Money;
   closeDifference: Money;
 }
 
@@ -68,6 +76,9 @@ export interface Collections {
   byCashier: CollectionByCashier[];
   /** BI-353. Payments reversed, and closes that came up short. */
   counts: { reversed: number; shortCloses: number };
+  /** BI-357. The days of attention, and the total over them; `null` with none. */
+  attendedDays: number;
+  averagePerAttendedDay: Money | null;
 }
 
 /** BI-353. What one person received, not reversed. */
@@ -84,6 +95,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
     byMethod: facts.methods.map(() => Money.ZERO),
     reversed: Money.ZERO,
     total: Money.ZERO,
+    unclosed: Money.ZERO,
     closeDifference: Money.ZERO,
   });
   const days = new Map<ClinicalDate, CollectionFigures>();
@@ -101,6 +113,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
     const figures = dayOf(row.day);
     figures.byMethod[index] = figures.byMethod[index]!.plus(row.amount);
     figures.total = figures.total.plus(row.amount);
+    if (row.unclosed) figures.unclosed = figures.unclosed.plus(row.amount);
   }
   for (const row of facts.reversed) {
     const figures = dayOf(row.day);
@@ -121,6 +134,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
     );
     totals.reversed = totals.reversed.plus(row.reversed);
     totals.total = totals.total.plus(row.total);
+    totals.unclosed = totals.unclosed.plus(row.unclosed);
     totals.closeDifference = totals.closeDifference.plus(row.closeDifference);
   }
   return {
@@ -135,6 +149,11 @@ export function buildCollections(facts: CollectionFacts): Collections {
         0,
       ),
     },
+    attendedDays: facts.attendedDays,
+    averagePerAttendedDay:
+      facts.attendedDays > 0
+        ? totals.total.dividedBy(facts.attendedDays)
+        : null,
   };
 }
 
@@ -167,6 +186,7 @@ export function collectionsCsv(report: Collections): string {
     ...report.methods.map((method) => csvText(method.name)),
     'revertido',
     'total',
+    'sin_cerrar',
     'diferencias_cierre',
   ];
   const lines = report.days.map((row) => [
@@ -174,6 +194,7 @@ export function collectionsCsv(report: Collections): string {
     ...row.byMethod.map(String),
     row.reversed.toString(),
     row.total.toString(),
+    row.unclosed.toString(),
     row.closeDifference.toString(),
   ]);
   return csvOf([header, ...lines]);

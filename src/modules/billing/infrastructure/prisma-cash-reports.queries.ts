@@ -51,9 +51,24 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
     const closeSites = siteFilter(Prisma.sql`s.site_id`, query.sites);
     const closes = Prisma.sql`${closeSites} AND s.closed_at >= ${startsAt} AND s.closed_at < ${endsAt}`;
 
-    // ONE snapshot for the five reads: a reversal or a first payment with a
+    // BI-357. The days of attention: an appointment that is not annulled nor
+    // an error (only without the cashier filter: the site opened), a payment
+    // or a close; with the filter, that cashier's payments or closes.
+    const appointmentSites = siteFilter(Prisma.sql`e.site_id`, query.sites);
+    const appointmentDays = query.cashierId
+      ? Prisma.empty
+      : Prisma.sql`
+          SELECT (e.starts_at AT TIME ZONE 'America/Guayaquil')::date AS day
+            FROM agenda_entry e
+           WHERE e.kind = 'APPOINTMENT'
+             AND e.status NOT IN ('CANCELLED', 'ENTERED_IN_ERROR')
+             AND ${appointmentSites}
+             AND e.starts_at >= ${startsAt} AND e.starts_at < ${endsAt}
+          UNION`;
+
+    // ONE snapshot for the six reads: a reversal or a first payment with a
     // new method between two of them would count twice or vanish.
-    const [methods, collected, reversed, differences, cashiers] =
+    const [methods, collected, reversed, differences, cashiers, attended] =
       await this.prisma.$transaction(
         [
           this.prisma.$queryRaw<{ id: string; name: string }[]>`
@@ -67,14 +82,18 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
               day: string;
               method_id: string;
               cashier_id: string;
+              unclosed: boolean;
               amount: string;
             }[]
           >`
           SELECT p.cash_date::text AS day, p.payment_method_id AS method_id,
-                 p.received_by_id AS cashier_id, sum(p.amount)::text AS amount
+                 p.received_by_id AS cashier_id,
+                 -- BI-358. In a turn no close has taken yet.
+                 (p.cash_session_id IS NULL) AS unclosed,
+                 sum(p.amount)::text AS amount
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NULL
-           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id`,
+           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id, 4`,
           this.prisma.$queryRaw<
             { day: string; amount: string; count: number }[]
           >`
@@ -102,6 +121,17 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
             FROM app_user u
            WHERE EXISTS (SELECT 1 FROM payment p WHERE p.received_by_id = u.id AND ${payments})
               OR EXISTS (SELECT 1 FROM cash_session s WHERE s.user_id = u.id AND ${closes})`,
+          this.prisma.$queryRaw<{ days: number }[]>`
+          SELECT count(DISTINCT d.day)::int AS days
+            FROM (${appointmentDays}
+                  SELECT p.cash_date AS day FROM payment p WHERE ${payments} ${cashier}
+                  UNION
+                  SELECT (s.closed_at AT TIME ZONE 'America/Guayaquil')::date
+                    FROM cash_session s
+                   WHERE ${closes}
+                         ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
+                 ) d
+           WHERE d.day <= ${query.today}::date`,
         ],
         { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
       );
@@ -112,8 +142,10 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
         day: row.day as ClinicalDate,
         methodId: row.method_id,
         cashierId: row.cashier_id,
+        unclosed: row.unclosed,
         amount: Money.parse(row.amount),
       })),
+      attendedDays: attended[0]?.days ?? 0,
       reversed: reversed.map((row) => ({
         day: row.day as ClinicalDate,
         amount: Money.parse(row.amount),

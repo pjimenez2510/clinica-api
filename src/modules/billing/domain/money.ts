@@ -134,6 +134,17 @@ export class Money {
     );
   }
 
+  /**
+   * BI-357. An even share of this amount over `parts`, to the cent HALF UP
+   * (an average per day, not an allocation: the shares need not add back).
+   */
+  dividedBy(parts: number): Money {
+    if (!Number.isInteger(parts) || parts <= 0) {
+      throw new RangeError('parts must be a positive integer');
+    }
+    return new Money(divideHalfUp(this.cents, BigInt(parts)));
+  }
+
   /** What `price-list` asks before admitting an amount (BI-043). */
   isNegative(): boolean {
     return this.cents < 0n;

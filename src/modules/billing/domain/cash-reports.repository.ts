@@ -19,6 +19,8 @@ export interface CollectionsQuery {
   cashierId?: string;
   /** BI-340. Whose payments in no close are left out. */
   requesterId: string;
+  /** BI-357. The application's today: later days are not days of attention. */
+  today: ClinicalDate;
 }
 
 /** BI-355. One download of the balances' CSV: no patient, no payer. */

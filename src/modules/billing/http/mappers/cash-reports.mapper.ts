@@ -19,6 +19,7 @@ const figures = (row: CollectionFigures) => ({
   byMethod: row.byMethod.map(String),
   reversed: row.reversed.toString(),
   total: row.total.toString(),
+  unclosed: row.unclosed.toString(),
   closeDifference: row.closeDifference.toString(),
 });
 
@@ -38,6 +39,8 @@ export function toCollectionsResponse(
       total: total.toString(),
     })),
     counts: { ...report.counts },
+    attendedDays: report.attendedDays,
+    averagePerAttendedDay: report.averagePerAttendedDay?.toString() ?? null,
   };
 }
 

@@ -38,13 +38,27 @@ describe('recaudación por día y medio de pago', () => {
           day: yesterday,
           methodId: 'cash',
           cashierId: 'ana',
+          unclosed: false,
           amount: m('20.00'),
         },
-        { day: today, methodId: 'cash', cashierId: 'ana', amount: m('35.00') },
-        { day: today, methodId: 'card', cashierId: 'ana', amount: m('15.50') },
+        {
+          day: today,
+          methodId: 'cash',
+          cashierId: 'ana',
+          unclosed: false,
+          amount: m('35.00'),
+        },
+        {
+          day: today,
+          methodId: 'card',
+          cashierId: 'ana',
+          unclosed: false,
+          amount: m('15.50'),
+        },
       ],
       reversed: [{ day: today, amount: m('10.00'), count: 1 }],
       differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
+      attendedDays: 2,
     });
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
@@ -73,11 +87,30 @@ describe('recaudación por día y medio de pago', () => {
           day: yesterday,
           methodId: 'cash',
           cashierId: 'carla',
+          unclosed: false,
           amount: m('20.00'),
         },
-        { day: today, methodId: 'cash', cashierId: 'beto', amount: m('35.00') },
-        { day: today, methodId: 'card', cashierId: 'ana', amount: m('15.00') },
-        { day: today, methodId: 'cash', cashierId: 'ana', amount: m('20.00') },
+        {
+          day: today,
+          methodId: 'cash',
+          cashierId: 'beto',
+          unclosed: false,
+          amount: m('35.00'),
+        },
+        {
+          day: today,
+          methodId: 'card',
+          cashierId: 'ana',
+          unclosed: false,
+          amount: m('15.00'),
+        },
+        {
+          day: today,
+          methodId: 'cash',
+          cashierId: 'ana',
+          unclosed: false,
+          amount: m('20.00'),
+        },
       ],
       reversed: [
         { day: today, amount: m('10.00'), count: 1 },
@@ -87,6 +120,7 @@ describe('recaudación por día y medio de pago', () => {
         { day: today, amount: m('-1.00'), shortCount: 1 },
         { day: yesterday, amount: m('3.00'), shortCount: 0 },
       ],
+      attendedDays: 2,
     });
 
     expect(
@@ -111,11 +145,53 @@ describe('recaudación por día y medio de pago', () => {
       collected: [],
       reversed: [{ day: yesterday, amount: m('4.00'), count: 1 }],
       differences: [{ day: today, amount: m('2.00'), shortCount: 0 }],
+      attendedDays: 2,
     });
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
     expect(report.days[0]!.total.toString()).toBe('0.00');
     expect(report.days[1]!.reversed.toString()).toBe('4.00');
+  });
+
+  it('BI-358 lo sin cerrar es la parte del total de cada día que ningún cierre tomó, de los medios del reporte, y suma en los totales', () => {
+    const report = buildCollections({
+      methods,
+      cashiers: [],
+      collected: [
+        { day: today, methodId: 'cash', cashierId: 'ana', unclosed: true, amount: m('12.00') }, // prettier-ignore
+        { day: today, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m('8.00') }, // prettier-ignore
+        { day: yesterday, methodId: 'card', cashierId: 'beto', unclosed: true, amount: m('5.00') }, // prettier-ignore
+        // A method the report does not show is in no figure (BI-353).
+        { day: today, methodId: 'gone', cashierId: 'ana', unclosed: true, amount: m('99.00') }, // prettier-ignore
+      ],
+      reversed: [],
+      differences: [],
+      attendedDays: 2,
+    });
+    expect(report.days.map((row) => [row.day, row.total.toString(), row.unclosed.toString()])).toEqual([
+      [today, '20.00', '12.00'],
+      [yesterday, '5.00', '5.00'],
+    ]); // prettier-ignore
+    expect(report.totals.unclosed.toString()).toBe('17.00');
+    expect(collectionsCsv(report).split('\r\n')[1]).toBe(`${today},20.00,0.00,0.00,20.00,12.00,0.00`); // prettier-ignore
+  });
+
+  it('BI-357 el promedio es el total entre los días de atención, al centavo; sin días, ninguno', () => {
+    const facts = (attendedDays: number) => ({
+      methods,
+      cashiers: [],
+      collected: [
+        { day: today, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m('100.00') }, // prettier-ignore
+      ],
+      reversed: [],
+      differences: [],
+      attendedDays,
+    });
+    // One day with payments, three days the site attended: 33.33, not 100.
+    const report = buildCollections(facts(3));
+    expect(report.attendedDays).toBe(3);
+    expect(report.averagePerAttendedDay?.toString()).toBe('33.33');
+    expect(buildCollections(facts(0)).averagePerAttendedDay).toBeNull();
   });
 
   it('BI-343 el CSV: cabecera fija con un medio por columna, punto decimal, una fila por día y el nombre de un medio neutralizado', () => {
@@ -128,20 +204,22 @@ describe('recaudación por día y medio de pago', () => {
             day: today,
             methodId: 'cash',
             cashierId: 'ana',
+            unclosed: false,
             amount: m('35.00'),
           },
         ],
         reversed: [],
         differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
+        attendedDays: 1,
       }),
     );
 
     const lines = csv.split('\r\n');
     expect(lines[0]).toBe(
-      `dia,Efectivo,Tarjeta,"'=HYPERLINK(""x"")",revertido,total,diferencias_cierre`,
+      `dia,Efectivo,Tarjeta,"'=HYPERLINK(""x"")",revertido,total,sin_cerrar,diferencias_cierre`,
     );
     // A negative amount is a number the system wrote: it is not neutralized.
-    expect(lines[1]).toBe(`${today},35.00,0.00,0.00,0.00,35.00,-1.00`);
+    expect(lines[1]).toBe(`${today},35.00,0.00,0.00,0.00,35.00,0.00,-1.00`);
     expect(csv.endsWith('\r\n')).toBe(true);
   });
 });

@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
+
 import type { Cashier } from '../domain/cash-review.repository';
 import {
   buildCollections,
@@ -43,6 +45,7 @@ export class CashReportsService {
       to: request.to,
       cashierId: request.cashierId,
       requesterId: requester.userId,
+      today: clinicalDateOf(new Date()),
     });
     return { report: buildCollections(facts), cashiers: [...facts.cashiers] };
   }

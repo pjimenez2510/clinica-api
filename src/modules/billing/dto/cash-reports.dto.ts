@@ -34,6 +34,8 @@ const figuresSchema = z.object({
   byMethod: z.array(z.string()),
   reversed: z.string(),
   total: z.string(),
+  /** BI-358. Del total, lo de turnos que ningún cierre tomó todavía. */
+  unclosed: z.string(),
   /** + over, − short. */
   closeDifference: z.string(),
 });
@@ -53,6 +55,10 @@ const collectionsResponseSchema = z.object({
     reversed: z.number().int().nonnegative(),
     shortCloses: z.number().int().nonnegative(),
   }),
+  /** BI-357. Días del rango, hasta hoy, en que la sede atendió. */
+  attendedDays: z.number().int().nonnegative(),
+  /** BI-357. El total entre esos días; `null` sin días. */
+  averagePerAttendedDay: z.string().nullable(),
 });
 export class CollectionsDto extends createZodDto(collectionsResponseSchema) {}
 export type CollectionsResponse = z.infer<typeof collectionsResponseSchema>;

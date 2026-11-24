@@ -16,11 +16,21 @@ import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/ro
 import { Quantity } from '../../src/modules/billing/domain/money';
 import { PrismaBillingAccountRepository } from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
-import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
+import {
+  addDays,
+  atWallClock,
+  clinicalDateOf,
+  WallClockTime,
+} from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { createPatient, createSite } from './setup/fixtures';
+import {
+  createPatient,
+  createPractitioner,
+  createSite,
+  linkPractitionerToSite,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -44,12 +54,15 @@ interface Collections {
     byMethod: string[];
     reversed: string;
     total: string;
+    unclosed: string;
     closeDifference: string;
   }[];
-  totals: { byMethod: string[]; reversed: string; total: string; closeDifference: string }; // prettier-ignore
+  totals: { byMethod: string[]; reversed: string; total: string; unclosed: string; closeDifference: string }; // prettier-ignore
   cashiers: { id: string; name: string }[];
   byCashier: { id: string; name: string; total: string }[];
   counts: { reversed: number; shortCloses: number };
+  attendedDays: number;
+  averagePerAttendedDay: string | null;
 }
 interface Receivables {
   rows: {
@@ -311,6 +324,58 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     expect(ana.cashiers).toHaveLength(2);
   });
 
+  it('BI-357 BI-358 lo de turnos sin cerrar sale aparte y ya en el total; el promedio divide entre los días con citas, cobros o cierres, no entre los días con cobro', async () => {
+    const today = clinicalDateOf(new Date());
+    const from = addDays(today, -6);
+    const to = addDays(today, 3);
+    const practitioner = await createPractitioner(prisma);
+    await linkPractitionerToSite(prisma, practitioner.id, siteId);
+    const appointment = (date: string, status: string) => {
+      const startsAt = atWallClock(
+        date as typeof today,
+        WallClockTime.of(9, 0),
+      );
+      return prisma.agendaEntry.create({ data: { kind: 'APPOINTMENT', siteId, practitionerId: practitioner.id, patientId, startsAt, endsAt: new Date(startsAt.getTime() + 20 * 60_000), status, bookingChannel: 'PHONE', createdById: caja.userId, releasedAt: status === 'CANCELLED' ? startsAt : null } }); // prettier-ignore
+    };
+    // Three days ago the site attended and nobody paid: a day of attention.
+    await appointment(addDays(today, -3), 'FULFILLED');
+    // Controls: an annulled one and one booked in the future are not.
+    await appointment(addDays(today, -2), 'CANCELLED');
+    await appointment(addDays(today, 2), 'BOOKED');
+
+    // Rosa collects and closes; Ana collects and does not close.
+    const closed = await collectOne();
+    await closeShort(caja, 0);
+    const open = await collectOne(otraCaja);
+
+    const report = await collections(`from=${from}&to=${to}&siteId=${siteId}`);
+    const todayRow = report.days.find((row) => row.day === today)!;
+    const total = (Number(closed.total) + Number(open.total)).toFixed(2);
+    expect(todayRow.total).toBe(total);
+    expect(todayRow.unclosed).toBe(open.total);
+    expect(report.totals.unclosed).toBe(open.total);
+    expect(report.attendedDays).toBe(2);
+    expect(report.averagePerAttendedDay).toBe((Number(total) / 2).toFixed(2));
+
+    // One cashier: the days with a turn of hers, here only today.
+    const ana = await collections(`from=${from}&to=${to}&siteId=${siteId}&cashierId=${otraCaja.userId}`); // prettier-ignore
+    expect(ana.attendedDays).toBe(1);
+    expect(ana.averagePerAttendedDay).toBe(open.total);
+
+    // Once Ana closes, nothing is unclosed and the total does not move.
+    await closeShort(otraCaja, 0);
+    const after = await collections(`from=${from}&to=${to}&siteId=${siteId}`);
+    expect(after.totals.unclosed).toBe('0.00');
+    expect(after.totals.total).toBe(total);
+
+    // A range with no activity has no day and no average.
+    const empty = await collections(`from=${addDays(today, 1)}&to=${to}&siteId=${siteId}`); // prettier-ignore
+    expect([empty.attendedDays, empty.averagePerAttendedDay]).toEqual([
+      0,
+      null,
+    ]);
+  });
+
   it('BI-353 lo recaudado por cajero suma el total, con el filtro de cajero es una fila; cuenta el cobro revertido y el cierre con falta', async () => {
     const today = clinicalDateOf(new Date());
 
@@ -373,8 +438,9 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     // BI-343. A byte order mark first, for a spreadsheet in Spanish.
     expect(response.text.startsWith('\uFEFF')).toBe(true);
     const lines = response.text.slice(1).split('\r\n');
-    expect(lines[0]).toBe(`dia,"'=HYPERLINK(""http://x"")",revertido,total,diferencias_cierre`); // prettier-ignore
-    expect(lines[1]).toBe(`${today},${paid.total},0.00,${paid.total},0.00`);
+    expect(lines[0]).toBe(`dia,"'=HYPERLINK(""http://x"")",revertido,total,sin_cerrar,diferencias_cierre`); // prettier-ignore
+    // BI-358. Ana has not closed: all of it is unclosed.
+    expect(lines[1]).toBe(`${today},${paid.total},0.00,${paid.total},${paid.total},0.00`); // prettier-ignore
   });
 
   it('BI-344 BI-345 BI-346 los saldos reparten por tramos lo facturado según su factura y dejan lo sin facturar aparte; la liquidada con la factura sin pagar cuenta, la pagada y la vacía no', async () => {
