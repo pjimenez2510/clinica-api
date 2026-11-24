@@ -17,7 +17,8 @@ import {
   PrimarySpecialtyRequiredError,
 } from '../domain/staff.errors';
 import {
-  type PractitionerSiteView,
+  type AttendRoleView,
+  PractitionerSiteView,
   type PractitionerSpecialtyView,
   STAFF_REPOSITORY,
   type SpecialtyAssignment,
@@ -71,6 +72,18 @@ export class PractitionerAssignmentsService {
   ): Promise<readonly PractitionerSiteView[]> {
     await this.requirePractitioner(practitionerId);
     return this.repository.listPractitionerSites(practitionerId);
+  }
+
+  /**
+   * ST-054 (D-367). The roles with `ATTEND_PERMISSION` the practitioner's
+   * account already holds somewhere: what the sites screen proposes to grant
+   * where `canAttend` is false. It proposes; it never grants.
+   */
+  async listAttendRoles(
+    practitionerId: string,
+  ): Promise<readonly AttendRoleView[]> {
+    await this.requirePractitioner(practitionerId);
+    return this.repository.listAttendRoles(practitionerId);
   }
 
   /**

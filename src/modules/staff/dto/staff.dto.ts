@@ -277,10 +277,22 @@ export const practitionerSiteSchema = z.object({
   siteId: z.uuid(),
   name: z.string(),
   active: z.boolean(),
+  /**
+   * ST-054 (D-367). The account holds a clinical role here (or in the whole
+   * clinic). `false`: the agenda will not book here (AG-218).
+   */
+  canAttend: z.boolean(),
 });
 
 export const practitionerSiteListSchema = z.object({
   items: z.array(practitionerSiteSchema).readonly(),
+  /**
+   * ST-054. Roles carrying `record:write` the account already holds, to
+   * propose «Conceder <rol> en <sede>». Empty: propose none in particular.
+   */
+  attendRoles: z
+    .array(z.object({ roleId: z.uuid(), name: z.string() }))
+    .readonly(),
 });
 /** Response of reading and replacing a practitioner's sites. */
 export class PractitionerSiteListDto extends createZodDto(

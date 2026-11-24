@@ -1,3 +1,7 @@
+import {
+  ATTEND_PERMISSION,
+  canAttendAt,
+} from '../../../shared/authorisation/attendance';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -7,6 +11,7 @@ import { PractitionerInUseError } from '../domain/staff.errors';
 import type {
   AcessExpiryRow,
   PractitionerDurationRow,
+  AttendRoleView,
   PractitionerSiteView,
   PractitionerSpecialtyView,
   PractitionerView,
@@ -371,17 +376,56 @@ export class PrismaStaffRepository implements StaffRepository {
   async listPractitionerSites(
     practitionerId: string,
   ): Promise<readonly PractitionerSiteView[]> {
-    const rows = await this.prisma.practitionerSite.findMany({
-      where: { practitionerId },
-      select: { siteId: true, site: { select: { name: true, active: true } } },
-      orderBy: { site: { name: 'asc' } },
-    });
+    const [rows, scopes] = await Promise.all([
+      this.prisma.practitionerSite.findMany({
+        where: { practitionerId },
+        select: {
+          siteId: true,
+          site: { select: { name: true, active: true } },
+        },
+        orderBy: { site: { name: 'asc' } },
+      }),
+      this.attendGrants(practitionerId),
+    ]);
+    const attendScopes = scopes.map((grant) => grant.siteId);
 
     return rows.map((row) => ({
       siteId: row.siteId,
       name: row.site.name,
       active: row.site.active,
+      canAttend: canAttendAt(attendScopes, row.siteId),
     }));
+  }
+
+  async listAttendRoles(
+    practitionerId: string,
+  ): Promise<readonly AttendRoleView[]> {
+    const grants = await this.attendGrants(practitionerId);
+    const roles = new Map(
+      grants.map((grant) => [grant.role.id, grant.role.name] as const),
+    );
+    return [...roles]
+      .map(([roleId, name]) => ({ roleId, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }
+
+  /**
+   * AG-218, ST-054. The live grants that let the account attend: not revoked,
+   * of an active role carrying `ATTEND_PERMISSION`, on an active account. The
+   * same filter the agenda applies when it refuses a booking.
+   */
+  private attendGrants(practitionerId: string) {
+    return this.prisma.userRoleGrant.findMany({
+      where: {
+        revokedAt: null,
+        user: { active: true, practitioner: { id: practitionerId } },
+        role: {
+          active: true,
+          permissions: { some: { permissionCode: ATTEND_PERMISSION } },
+        },
+      },
+      select: { siteId: true, role: { select: { id: true, name: true } } },
+    });
   }
 
   /**

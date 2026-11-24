@@ -83,6 +83,21 @@ export interface PractitionerSiteView {
   siteId: string;
   name: string;
   active: boolean;
+  /**
+   * ST-054 (D-367). The practitioner's ACCOUNT holds, at this site or in the
+   * whole clinic, a live grant of a role carrying `ATTEND_PERMISSION`. When
+   * `false` the agenda refuses to book here (AG-218) and the screen says so.
+   */
+  canAttend: boolean;
+}
+
+/**
+ * ST-054. A role the practitioner's account already holds somewhere that
+ * carries `ATTEND_PERMISSION`: what «Conceder <rol> en <sede>» proposes.
+ */
+export interface AttendRoleView {
+  roleId: string;
+  name: string;
 }
 
 /** ST-005: whose habilitación is about to run out. */
@@ -191,10 +206,13 @@ export interface StaffRepository {
     serviceId: string,
   ): Promise<boolean>;
 
-  /** ST-007. */
+  /** ST-007, ST-054. */
   listPractitionerSites(
     practitionerId: string,
   ): Promise<readonly PractitionerSiteView[]>;
+
+  /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */
+  listAttendRoles(practitionerId: string): Promise<readonly AttendRoleView[]>;
 
   /** ST-007, replace-set in one transaction. */
   replacePractitionerSites(

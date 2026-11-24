@@ -575,6 +575,64 @@ describe('el personal por HTTP', () => {
       ]);
     });
 
+    it('ST-054 dice por sede si la cuenta puede atender y propone el rol que ya tiene, sin concederlo', async () => {
+      const practitioner = await createPractitioner();
+      const sur = await createSite(prisma, 'Sede Sur');
+      const medico = await prisma.role.findUniqueOrThrow({
+        where: { code: 'MEDICO' },
+      });
+      // El caso de D-367: Médico sólo en Norte, atiende en Norte y Sur.
+      await prisma.userRoleGrant.create({
+        data: { userId: doctorUserId, roleId: medico.id, siteId },
+      });
+
+      type Sites = {
+        items: { siteId: string; canAttend: boolean }[];
+        attendRoles: { roleId: string; name: string }[];
+      };
+      const before = (
+        await put(`/practitioners/${practitioner.id}/sites`, {
+          siteIds: [siteId, sur.id],
+        }).expect(200)
+      ).body as Sites;
+      expect(
+        Object.fromEntries(before.items.map((i) => [i.siteId, i.canAttend])),
+      ).toEqual({ [siteId]: true, [sur.id]: false });
+      expect(before.attendRoles).toEqual([
+        { roleId: medico.id, name: medico.name },
+      ]);
+      // Proponer no es conceder.
+      await expect(
+        prisma.userRoleGrant.count({ where: { userId: doctorUserId } }),
+      ).resolves.toBe(1);
+
+      // Control positivo: con la concesión en Sur, la misma lectura dice que sí.
+      await prisma.userRoleGrant.create({
+        data: { userId: doctorUserId, roleId: medico.id, siteId: sur.id },
+      });
+      const after = (
+        await get(`/practitioners/${practitioner.id}/sites`).expect(200)
+      ).body as Sites;
+      expect(after.items.every((item) => item.canAttend)).toBe(true);
+
+      // Un rol que no lleva `record:write` no cuenta, aunque sea de toda la clínica.
+      await prisma.userRoleGrant.updateMany({
+        where: { userId: doctorUserId },
+        data: { revokedAt: new Date() },
+      });
+      const recepcion = await prisma.role.findUniqueOrThrow({
+        where: { code: 'RECEPCION' },
+      });
+      await prisma.userRoleGrant.create({
+        data: { userId: doctorUserId, roleId: recepcion.id, siteId: null },
+      });
+      const none = (
+        await get(`/practitioners/${practitioner.id}/sites`).expect(200)
+      ).body as Sites;
+      expect(none.items.some((item) => item.canAttend)).toBe(false);
+      expect(none.attendRoles).toEqual([]);
+    });
+
     /**
      * ═══════════════════════════════════════════════════════════════════════
      * ST-047 — LA SEDE VIAJA EN EL CUERPO, DONDE EL GUARD NO MIRA

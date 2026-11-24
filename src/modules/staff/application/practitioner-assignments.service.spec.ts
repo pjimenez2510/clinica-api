@@ -122,6 +122,10 @@ function makeDouble(answers: Answers): {
       note('listPractitionerSites', practitionerId);
       return Promise.resolve(answers.sites);
     },
+    listAttendRoles: (practitionerId: string) => {
+      note('listAttendRoles', practitionerId);
+      return Promise.resolve([{ roleId: 'role-medico', name: 'Médico' }]);
+    },
     replacePractitionerSites: (practitionerId: string, siteIds: unknown) => {
       note('replacePractitionerSites', practitionerId, siteIds);
       return Promise.resolve();
@@ -446,6 +450,7 @@ describe('PractitionerAssignmentsService', () => {
       siteId,
       name: siteId,
       active: true,
+      canAttend: true,
     });
     const held = (
       specialtyId: string,

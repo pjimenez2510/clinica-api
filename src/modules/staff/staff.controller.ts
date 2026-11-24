@@ -225,8 +225,11 @@ export class StaffController {
   async listSites(
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
   ): Promise<PractitionerSiteListResponse> {
-    const items = await this.assignments.listSites(practitionerId);
-    return { items };
+    const [items, attendRoles] = await Promise.all([
+      this.assignments.listSites(practitionerId),
+      this.assignments.listAttendRoles(practitionerId),
+    ]);
+    return { items, attendRoles };
   }
 
   /**
@@ -257,7 +260,10 @@ export class StaffController {
       // from the request — a body that could widen it would be no check.
       this.currentUser.requirePrincipal(),
     );
-    return { items };
+    return {
+      items,
+      attendRoles: await this.assignments.listAttendRoles(practitionerId),
+    };
   }
 
   // --- Specialties (ST-008) --------------------------------------------------
