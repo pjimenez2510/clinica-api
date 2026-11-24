@@ -16,7 +16,6 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { IdentityLookupModule } from './modules/identity-lookup/identity-lookup.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { NoticesModule } from './modules/notices/notices.module';
-import { TelemetryModule } from './modules/telemetry/telemetry.module';
 import { EncounterModule } from './modules/encounter/encounter.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -128,7 +127,6 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
     ConfigurationModule,
     DocumentsModule,
     PrivacyModule,
-    TelemetryModule,
     NoticesModule,
   ],
   providers: [

@@ -209,12 +209,6 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'PractitionerSite',
     'PractitionerScheduleRule',
   ],
-  telemetry: [
-    'TaskTimingEvaluation',
-    'TaskTimingArm',
-    'TaskTiming',
-    'TaskTimingTotal',
-  ],
 };
 
 interface ForeignWrite {

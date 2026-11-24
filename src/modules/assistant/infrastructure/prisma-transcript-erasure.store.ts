@@ -24,7 +24,7 @@ export const TRANSCRIPT_ERASURE_RESOURCE_TYPE = 'transcript_erasure';
  * (`siteId: null`, AS-521) takes it.
  *
  * Nothing else is touched: `ai_run` stays (the exchange is its child, not the
- * other way round), and so do `ai_suggestion`, the note and `telemetry`.
+ * other way round), and so do `ai_suggestion` and the note.
  */
 @Injectable()
 export class PrismaTranscriptErasureStore implements TranscriptErasureStore {

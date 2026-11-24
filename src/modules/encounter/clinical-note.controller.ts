@@ -23,7 +23,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import { RequirePermission } from '../../shared/http/auth.decorators';
-import { MeasuredTask } from '../../shared/telemetry/measured-task';
 import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
@@ -182,7 +181,6 @@ export class ClinicalNoteController {
   // AS-597 (D-338 a). The signature that discharges may wait up to 20 s for
   // the definitive transcript: above the global 15 s.
   @Timeout(30_000)
-  @MeasuredTask('note', { encounter: 'encounterId' })
   @RequirePermission('record:sign', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Firmar una nota clínica' })

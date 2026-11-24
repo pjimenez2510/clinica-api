@@ -142,9 +142,9 @@ export class AnnounceClinicalChangeInterceptor implements NestInterceptor {
         // Set while the value passes, before the body is written.
         response.setHeader(LIVE_ANNOUNCES_HEADER, KINDS[target.subject].join(', ')); // prettier-ignore
         // EN-308 (revisión C1). Published once the response is out, not when
-        // the value passes: a measured route holds the response up to a
-        // second (`TaskTimingInterceptor`), and an echo that overtook the
-        // response announcing it found the screen with nothing to pair it
+        // the value passes: another interceptor may hold the response back,
+        // and an echo that overtook the response announcing it found the
+        // screen with nothing to pair it
         // with —it read again, and the next event of another computer was
         // taken for the echo—. `close` also fires when the client went away:
         // the write committed all the same, and other screens must hear it.

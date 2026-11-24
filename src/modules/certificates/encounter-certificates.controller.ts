@@ -21,7 +21,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { RequirePermission } from '../../shared/http/auth.decorators';
-import { MeasuredTask } from '../../shared/telemetry/measured-task';
 
 import { CertificateService } from './application/certificate.service';
 import {
@@ -65,7 +64,6 @@ export class EncounterCertificatesController {
    * rest. 201: what it leaves behind is a row that did not exist.
    */
   @Post()
-  @MeasuredTask('certificate', { encounter: 'encounterId' })
   @RequirePermission('record:write', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Emitir un certificado médico desde la atención' })
