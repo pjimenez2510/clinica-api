@@ -830,6 +830,14 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     published.mockRestore();
   });
 
+  it('AS-622 the chart reading after the draft leaves its own EXPORT row, besides the draft’s', async () => {
+    await drafted();
+
+    const exports = await prisma.accessAudit.findMany({ where: { resourceId: encounterId, action: 'EXPORT' }, select: { resourceType: true, userId: true } }); // prettier-ignore
+    expect(exports.map((each) => each.resourceType).sort()).toEqual(['assistant_chart_reading', 'assistant_note_draft_reading']); // prettier-ignore
+    expect(new Set(exports.map((each) => each.userId))).toEqual(new Set([doctor.userId])); // prettier-ignore
+  });
+
   it('AS-095 sending the transcript leaves its EXPORT and reading the draft its READ, and note_draft holds no text', async () => {
     await drafted();
 
