@@ -25,6 +25,7 @@ import type {
   SpeakerChange,
   SpeechRecognizer,
 } from './speech-recognizer.port';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 const ENCOUNTER = '0199a000-0000-7000-8000-000000000001';
 const USER = '0199a000-0000-7000-8000-0000000000aa';
@@ -200,7 +201,15 @@ class MemoryStore implements ListeningStore {
     return Promise.resolve(0);
   }
 
-  forget(_e: string, fromMs: number): Promise<number> {
+  /** AS-620. The stamps the deletions were handed, for their transaction. */
+  forgotten: (WriteAudit | null | undefined)[] = [];
+
+  forget(
+    _e: string,
+    fromMs: number,
+    audit?: WriteAudit | null,
+  ): Promise<number> {
+    this.forgotten.push(audit);
     const before = this.segments.length;
     const kept = this.segments.filter((s) => s.startMs < fromMs);
     this.segments.splice(0, this.segments.length, ...kept);
@@ -1064,6 +1073,18 @@ describe('AS-461 «Cancelar» discards what the run heard', () => {
     recognizer.current.confirm('Pulso 70.');
     await service.stop(ENCOUNTER, again.events);
     expect(await texts(store)).toEqual(['Presión 120 sobre 80.', 'Pulso 70.']);
+  });
+
+  it('AS-620 the deletion of the cancelled run carries its trail row, for its own transaction', async () => {
+    const { service, store } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    const audit: WriteAudit = { userId: USER, resourceType: 'assistant_preparation_listening', resourceId: ENCOUNTER, action: 'DELETE' }; // prettier-ignore
+
+    await service.discard(ENCOUNTER, ch.events, USER, audit);
+
+    expect(store.forgotten).toEqual([audit]);
   });
 
   it('AS-461 what the recogniser still held when cancelled is dropped, never kept', async () => {

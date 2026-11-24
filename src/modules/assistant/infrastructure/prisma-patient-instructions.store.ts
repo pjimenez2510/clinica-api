@@ -14,6 +14,7 @@ import type {
   SheetWrite,
   StoredSheet,
 } from '../application/patient-instructions.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 
 /** AS-406. Issued: `ACTIVE`, or `COMPLETED` once dispensed. Never a draft. */
 const ISSUED = ['ACTIVE', 'COMPLETED'] as const;
@@ -231,15 +232,20 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
 
     if (write.revision === 0) {
       try {
-        const row = await this.prisma.patientInstructions.create({
-          data: {
-            encounterId: write.encounterId,
-            ...sections,
-            ...delivery,
-            editedById: write.by,
-            editedAt: write.at,
-          },
-          select: SHEET_COLUMNS,
+        const row = await this.prisma.$transaction(async (tx) => {
+          const created = await tx.patientInstructions.create({
+            data: {
+              encounterId: write.encounterId,
+              ...sections,
+              ...delivery,
+              editedById: write.by,
+              editedAt: write.at,
+            },
+            select: SHEET_COLUMNS,
+          });
+          // AS-620 (EN-319). The sheet's row, in its transaction.
+          await recordInTransaction(tx, write.audit, write.encounterId);
+          return created;
         });
         return storedOf(row);
       } catch (error) {
@@ -248,17 +254,23 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
       }
     }
 
-    const { count } = await this.prisma.patientInstructions.updateMany({
-      where: { encounterId: write.encounterId, revision: write.revision },
-      data: {
-        ...sections,
-        ...delivery,
-        revision: write.revision + 1,
-        editedById: write.by,
-        editedAt: write.at,
-      },
+    const written = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.patientInstructions.updateMany({
+        where: { encounterId: write.encounterId, revision: write.revision },
+        data: {
+          ...sections,
+          ...delivery,
+          revision: write.revision + 1,
+          editedById: write.by,
+          editedAt: write.at,
+        },
+      });
+      // A stale revision writes nothing, and leaves no row either.
+      if (count === 0) return false;
+      await recordInTransaction(tx, write.audit, write.encounterId);
+      return true;
     });
-    if (count === 0) return null;
+    if (!written) return null;
     return this.stored(write.encounterId);
   }
 }

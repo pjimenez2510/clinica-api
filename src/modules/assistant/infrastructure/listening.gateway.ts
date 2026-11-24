@@ -350,8 +350,9 @@ export class ListeningGateway
         // AS-461. Only the preparation's run is ever discarded: what the
         // consultation heard is the note's source.
         if (grant.scope !== 'PREPARATION') throw new ListeningNotOpenError();
-        const { offsetMs, discarded } = await listening.discard(encounterId, channel, grant.userId); // prettier-ignore
-        if (discarded) await this.access.recordDiscard(grant, connection.address); // prettier-ignore
+        // AS-620. The deletion and its trail row, in one transaction.
+        const audit = this.access.discardAudit(grant, connection.address);
+        const { offsetMs, discarded } = await listening.discard(encounterId, channel, grant.userId, audit); // prettier-ignore
         send(connection.socket, { type: 'stopped', offsetMs, discarded });
         return;
       }

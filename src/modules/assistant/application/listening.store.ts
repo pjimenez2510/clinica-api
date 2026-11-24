@@ -9,6 +9,7 @@ import type {
   RecognizedSegment,
   SpeakerChange,
 } from './speech-recognizer.port';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /** AS-049. The listening of an attention as it is written down. */
 export interface StoredListening {
@@ -103,9 +104,14 @@ export interface ListeningStore {
   /**
    * AS-461. «Cancelar»: deletes the lines heard from `fromMs` of the clock
    * on —the run that was cancelled—, and its words (AS-588); answers how
-   * many lines.
+   * many lines. AS-620: with `audit`, the deletion's trail row goes in the
+   * same transaction, and refused, nothing is deleted.
    */
-  forget(encounterId: string, fromMs: number): Promise<number>;
+  forget(
+    encounterId: string,
+    fromMs: number,
+    audit?: WriteAudit | null,
+  ): Promise<number>;
 }
 
 export const LISTENING_STORE = Symbol('LISTENING_STORE');

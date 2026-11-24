@@ -5,6 +5,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type WriteAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   ASSISTANT_SITE_SWITCH,
@@ -151,15 +152,19 @@ export class ListeningAccess {
     return { ticket, expiresAt };
   }
 
-  /** AS-461. The lines of a cancelled run were deleted: the trail says who did it. */
-  async recordDiscard(grant: ListeningGrant, ip: string): Promise<void> {
-    await this.audit.record({
+  /**
+   * AS-461. The lines of a cancelled run are deleted: the trail says who did
+   * it. AS-620 (EN-319): the stamp goes to the deletion, which writes it in
+   * its own transaction — refused, the lines stay.
+   */
+  discardAudit(grant: ListeningGrant, ip: string): WriteAudit {
+    return {
       userId: grant.userId,
       resourceType: AUDIT_RESOURCE[grant.scope],
       resourceId: grant.encounterId,
       action: 'DELETE',
       ip,
-    });
+    };
   }
 
   /** AS-046. The grant of a ticket, once; `null` when unknown, used or expired. */

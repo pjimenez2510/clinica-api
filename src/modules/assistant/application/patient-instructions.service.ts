@@ -6,6 +6,7 @@ import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
   type AuditAction,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   AssistantEncounterNotFoundError,
@@ -113,7 +114,6 @@ export class PatientInstructionsService {
   ): Promise<SheetView> {
     const found = await this.ownSigned(encounterId, requester);
     const stored = await this.write(found, revision, text, false, requester);
-    await this.trail(encounterId, requester, 'UPDATE');
     return this.viewOf(found, stored, requester);
   }
 
@@ -130,7 +130,6 @@ export class PatientInstructionsService {
     const stored = await this.store.stored(encounterId);
     const text = stored?.text ?? initialText(found.warningSigns, found.advice);
     const written = await this.write(found, revision, text, true, requester);
-    await this.trail(encounterId, requester, 'UPDATE');
     return this.viewOf(found, written, requester);
   }
 
@@ -151,6 +150,9 @@ export class PatientInstructionsService {
         : null,
       by: requester.userId,
       at: this.now(),
+      // AS-620 (EN-319). Saving and handing over leave their row in the
+      // sheet's own transaction: refused, the sheet stays as it was.
+      audit: writeAudit(requester, PATIENT_INSTRUCTIONS_RESOURCE_TYPE, 'UPDATE', found.encounterId), // prettier-ignore
     });
     if (written === null) throw new PatientInstructionsStaleError();
     return written;
