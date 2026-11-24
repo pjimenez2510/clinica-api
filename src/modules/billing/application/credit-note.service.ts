@@ -143,17 +143,35 @@ export class CreditNoteService {
     // prepares whatever this call could not.
     await this.vouchers.prepareCreditNote(issued.creditNote.id);
 
-    const stored = await this.creditNotes.findById({
-      id: issued.creditNote.id,
-      siteId: command.siteId,
-    });
-    const [withVoucher] = await this.withVouchers([
-      stored ?? issued.creditNote,
-    ]);
-    return {
-      creditNote: withVoucher!,
-      rebilledAccountId: issued.rebilledAccountId,
-    };
+    try {
+      const stored = await this.creditNotes.findById({
+        id: issued.creditNote.id,
+        siteId: command.siteId,
+      });
+      const [withVoucher] = await this.withVouchers([
+        stored ?? issued.creditNote,
+      ]);
+      return {
+        creditNote: withVoucher!,
+        rebilledAccountId: issued.rebilledAccountId,
+      };
+    } catch (error) {
+      // Committed and numbered, as for an invoice: an error now would make
+      // the cashier issue it again, and would release its Idempotency-Key
+      // (BI-365). It answers without the voucher, which the list shows next.
+      this.logger.error(
+        {
+          err: error,
+          credit_note_id: issued.creditNote.id,
+          error_code: 'CREDIT_NOTE_REREAD_FAILED',
+        },
+        'the issued credit note could not be re-read; answering without its voucher',
+      );
+      return {
+        creditNote: { ...issued.creditNote, electronic: null },
+        rebilledAccountId: issued.rebilledAccountId,
+      };
+    }
   }
 
   /**
@@ -274,6 +292,17 @@ export class CreditNoteService {
   }): Promise<{ items: CreditNoteWithVoucher[]; total: number }> {
     const { items, total } = await this.creditNotes.list(query);
     return { items: await this.withVouchers(items), total };
+  }
+
+  /** BI-361. One note of this site with its voucher: a repeated «Corregir». */
+  async find(query: {
+    id: string;
+    siteId: string;
+  }): Promise<CreditNoteWithVoucher> {
+    const note = await this.creditNotes.findById(query);
+    if (!note) throw new CreditNoteNotFoundError();
+    const [withVoucher] = await this.withVouchers([note]);
+    return withVoucher!;
   }
 
   /** SRI-088. One read for the whole list. */

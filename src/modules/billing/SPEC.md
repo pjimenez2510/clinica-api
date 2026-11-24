@@ -779,6 +779,20 @@ recorre Recaudación, Saldos y Cuentas. Recorrido `f06-reportes-caja`.
 servidor:** BI-343, BI-345, BI-347, BI-355 a BI-358. **Solo interfaz:** BI-349,
 BI-350, BI-359, BI-360.
 
+### B31 — Emitir y cobrar aguantan un reintento _(P1, 24-11-2026)_
+
+Auditoría de arquitectura A5 (BC-05); ADR-001 §5, revisado el 24-11-2026.
+`planes/feat-reintentos-seguros.md`.
+**Prueba independiente:** contra PostgreSQL y Redis reales, por HTTP: dos cobros
+con la misma `Idempotency-Key` dejan un pago y la segunda respuesta es la misma
+(control positivo: dos claves, dos pagos); dos a la vez, un pago y un 409; la
+clave con otro importe, 422 sin pago; la misma clave de otra cajera cobra lo
+suyo; emitir, corregir, enviar a caja y cerrar caja repetidos devuelven la
+misma factura, la misma nota, la misma propuesta y el mismo cierre. `caja@` cobra con la respuesta cortada, reintenta y ve un cobro.
+Recorrido `f06-reintento-cobro`.
+**Cubre:** BI-361 a BI-368. **Solo servidor:** BI-361 a BI-367. **Solo
+interfaz:** BI-368.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -3983,12 +3997,73 @@ lo ve._
 
 ---
 
+## 34. Reintentos seguros: `Idempotency-Key` (B31, ADR-001 §5)
+
+> Un corte de red, un plazo vencido o un doble clic hacían que la cajera
+> repitiera una acción que quizá ya había quedado: dos abonos donde había uno,
+> o `INVOICE_HAS_NO_ITEMS` sobre una factura que sí se emitió. Las cinco rutas
+> de abajo aceptan la cabecera `Idempotency-Key`
+> (`draft-ietf-httpapi-idempotency-key-header-09`) y la web la manda siempre.
+> **Las cinco rutas** son emitir factura (`POST invoices`), registrar cobro
+> (`POST invoices/:invoiceId/payments`), emitir nota de crédito
+> (`POST invoices/:invoiceId/credit-notes`), enviar a caja
+> (`POST encounters/:encounterId/checkout`) y cerrar caja
+> (`POST cash-sessions/close`).
+
+- **BI-361** — CUANDO llegue a una de las cinco rutas una petición con
+  `Idempotency-Key` cuya clave, **de esa misma cuenta**, acompañó en las últimas
+  24 h una petición a la misma ruta con el mismo cuerpo que terminó con éxito,
+  el sistema DEBERÁ responder con el mismo estado y lo que aquella creó, leído
+  como está ahora, sin volver a escribir nada, y con la cabecera
+  `Idempotent-Replayed: true`.
+  > Se relee y no se guarda la respuesta: lleva el nombre y la identificación
+  > del paciente (BI-366). El borrador IETF (§2.6) pide una respuesta
+  > coherente con la petición completada, no la misma en bytes.
+- **BI-362** — SI la clave de esa cuenta ya acompañó una petición **terminada**
+  a **otra ruta o con otro cuerpo**, ENTONCES el sistema DEBERÁ responder 422
+  `IDEMPOTENCY_KEY_REUSED` sin ejecutar nada.
+- **BI-363** — MIENTRAS una petición con una clave siga en curso —también
+  después de que su plazo venciera con 408, porque el trabajo sigue—, otra con
+  la misma clave y la misma cuenta, **con cualquier cuerpo**, DEBERÁ recibir
+  409 `IDEMPOTENCY_KEY_IN_PROGRESS` sin ejecutar nada.
+  > «Ya se registró con otros datos» sería falso mientras la primera sigue, y
+  > la pantalla estrenaría otra clave y cobraría las dos (revisión clínica M2).
+- **BI-364** — La misma clave enviada por **otra cuenta** NO DEBERÁ recibir la
+  respuesta ni el error de la primera: se ejecuta como suya.
+- **BI-365** — SI la petición termina en error, ENTONCES el sistema NO DEBERÁ
+  recordar la clave, y el reintento con ella DEBERÁ ejecutarse de nuevo.
+  > Cada una de las cinco escribe en una transacción: si falló, no escribió.
+- **BI-366** — Lo que el sistema guarde de una clave NO DEBERÁ llevar datos del
+  paciente: la clave como su SHA-256, la huella SHA-256 de la ruta y el cuerpo,
+  y los identificadores de lo creado. Sin la cabecera, las cinco rutas DEBERÁN
+  funcionar como antes; y SI la clave está vacía, pasa de 255 caracteres o
+  lleva algo fuera del ASCII visible, ENTONCES el sistema DEBERÁ responder 422
+  `IDEMPOTENCY_KEY_INVALID` sin ejecutar nada.
+- **BI-367** — SI el almacén compartido de claves (Redis) no responde,
+  ENTONCES el sistema DEBERÁ seguir atendiendo con las claves en la memoria del
+  proceso y decirlo en el log una vez por caída, no una por petición; y lo que
+  el proceso guardó así —también un éxito que Redis no llegó a apuntar— DEBERÁ
+  seguir respondiendo en ese proceso cuando Redis vuelva.
+  > Como el límite de intentos (AU-067): una garantía más débil entre
+  > instancias durante la caída, no ninguna, y la caja no se para.
+- **BI-368** — _(solo interfaz)_ La web DEBERÁ mandar `Idempotency-Key` en las
+  cinco acciones, **una clave por intento**: la misma al repetir el mismo
+  intento tras un fallo de red, un plazo vencido o un error **sin cerrar la
+  acción**, y una nueva al abrirla otra vez, tras el éxito, tras
+  `IDEMPOTENCY_KEY_REUSED` o al actuar sobre otro documento.
+  > Abrir otra vez «Cobrar» es otro cobro: con la clave del intento cortado, un
+  > abono nuevo del mismo importe se respondería con el viejo y no se
+  > registraría (revisión clínica G1).
+
 ## Códigos de error nuevos
 
 Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 
 | Código                               | Estado | Requisito                                                                                           |
 | ------------------------------------ | ------ | --------------------------------------------------------------------------------------------------- |
+| `IDEMPOTENCY_KEY_REUSED`             | 422    | BI-362 |
+| `IDEMPOTENCY_KEY_IN_PROGRESS`        | 409    | BI-363 |
+| `IDEMPOTENCY_KEY_INVALID`            | 422    | BI-366 |
 | `BILLABLE_SERVICE_NOT_FOUND`         | 404    | BI-010                                                                                              |
 | `CASH_SESSION_NOT_FOUND`             | 404    | BI-324, BI-329                                                                                      |
 | `CASH_REVIEW_NOTE_REQUIRED`          | 422    | BI-330 (también de la base: `trg_cash_session_review_guard`)                                        |
