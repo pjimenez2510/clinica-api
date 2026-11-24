@@ -764,6 +764,21 @@ Recaudación. Recorrido `f06-reportes-caja`.
 **Cubre:** BI-349, BI-350, BI-352 a BI-354. **Solo servidor:** BI-353,
 BI-354. **Solo interfaz:** BI-349, BI-350, BI-352.
 
+### B30 — Los reportes de caja cuentan como recomiendan las fuentes _(P2, 23-11-2026)_
+
+D-362 y D-364 §5 (aprobadas por el autor el 23-11-2026).
+`planes/fix-reportes-criterios.md`.
+**Prueba independiente:** contra PostgreSQL, por HTTP: una factura de hoy en
+una cuenta de hace 70 días cae en 0–30 y lo sin facturar de esa cuenta sale
+aparte con 70 días; la fila de Cuentas enseña la misma edad de la factura; la
+descarga del CSV deja una fila `EXPORT` sin datos de paciente, y con la
+bitácora rechazando la fila responde 503 sin CSV; la recaudación separa lo
+sin cerrar y divide entre los días con citas, cobros o cierres. `admin@`
+recorre Recaudación, Saldos y Cuentas. Recorrido `f06-reportes-caja`.
+**Cubre:** BI-345, BI-347, BI-349, BI-350, BI-355 a BI-360. **Solo
+servidor:** BI-345, BI-347, BI-355 a BI-358. **Solo interfaz:** BI-349,
+BI-350, BI-359, BI-360.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -3774,7 +3789,8 @@ lo ve._
   > admite en el turno abierto que lo tomó (BI-104, D-197.5), así que cobro y
   > reversión caen en la misma caja. Un turno que abarca dos días no cuadra
   > día por día contra su cierre: el cierre cae el día en que se cerró. Y lo
-  > cobrado en turnos aún abiertos de los demás sí cuenta (D-362 §3).
+  > cobrado en turnos aún abiertos de los demás sí cuenta (D-362 §3), y además
+  > sale aparte como «Sin cerrar» (BI-358).
 - **BI-340** — Lo que sirva BI-339 NO DEBERÁ incluir los cobros que ningún
   cierre tomó **de quien consulta**, ni en los medios ni en lo revertido.
   > Lo mismo que BI-333: si quien supervisa también cobra, la recaudación de
@@ -3809,22 +3825,33 @@ lo ve._
   el nombre como desempate; y los totales de cada tramo.
 - **BI-345** — Lo pendiente de una cuenta DEBERÁ ser la suma de los saldos
   positivos de sus facturas (BI-103) y, si está abierta, lo que facturaría
-  ahora (BI-315); su antigüedad, los días de `America/Guayaquil` entre su
-  apertura y hoy (BI-327). Una cuenta anulada, o con lo pendiente en cero, NO
-  DEBERÁ contarse.
+  ahora (BI-315). **El saldo de cada factura** DEBERÁ ir al tramo de su
+  antigüedad —los días de `America/Guayaquil` entre su emisión (`issued_at`) y
+  hoy, 0 el mismo día—; **lo que facturaría ahora NO DEBERÁ ir a ningún tramo**:
+  DEBERÁ servirse aparte como «sin facturar» en cada fila y en los totales, con
+  su antigüedad —los días entre la apertura de la cuenta y hoy (BI-327); en una
+  fila o en los totales, la de la cuenta más antigua—. El total de una fila y
+  de los totales es la suma de los tramos y lo sin facturar. Una cuenta
+  anulada, o con lo pendiente en cero, NO DEBERÁ contarse.
   > **Liquidada no es pagada.** Cerrar una cuenta exige que no queden cargos
   > sin facturar (BI-072), no que la factura esté cobrada (BI-073): la factura
   > a la aseguradora se emite, la cuenta se cierra y el saldo queda. Es
   > justamente lo que este reporte debe enseñar. Una factura con saldo a
   > favor del paciente (negativo) no resta de otra que debe.
+  >
+  > Enmendada el 23-11-2026 por D-362 §2: la antigüedad era la de la apertura
+  > para todo, y una factura emitida hoy en una cuenta de hace 70 días caía en
+  > 61–90. Lo facturado envejece desde la factura (athenahealth, A/R Aging);
+  > lo aún no facturado no es cuenta por cobrar y se sigue aparte (HFMA).
 - **BI-346** — Cada fila de BI-344 DEBERÁ llevar la sede y el identificador del
   paciente o del pagador, para abrir sus cuentas en Cuentas filtradas (BI-348).
 - **BI-347** — CUANDO alguien con `billing:read` pida el CSV de los saldos con
   los mismos filtros, el sistema DEBERÁ responder `text/csv` en UTF-8 con una
   fila por fila de BI-344, la cabecera `sede`, `quien_debe`, `documento`,
-  `tipo_pagador`, `d0_30`, `d31_60`, `d61_90`, `mas_de_90`, `total` y
-  `cuentas`, el punto decimal, y las celdas de texto neutralizadas como en
-  BI-343.
+  `tipo_pagador`, `d0_30`, `d31_60`, `d61_90`, `mas_de_90`, `sin_facturar`,
+  `sin_facturar_dias` (vacío sin nada sin facturar), `total` y `cuentas`, el
+  punto decimal, y las celdas de texto neutralizadas como en BI-343; y antes
+  DEBERÁ dejar la fila de bitácora de BI-355.
 
 ### Cuentas, filtradas desde un saldo
 
@@ -3845,8 +3872,8 @@ lo ve._
   `billing:cash-review`, DEBERÁ mostrar el periodo con botones —7 días, 30
   días, Este mes (al entrar), Elegir fechas— guardado en la dirección, la
   sede —«Todas las sedes» para quien la tiene en varias— y el cajero; cuatro
-  cifras —el total recaudado, el promedio por día con cobros (D-364 §5) con
-  el día más alto, lo
+  cifras —el total recaudado, el promedio por día de atención con cuántos
+  días (BI-357, BI-359) y el día más alto, lo
   revertido con cuántos cobros y las diferencias de cierre (la falta en rojo,
   con signo, ícono y en cuántos cierres)—; las barras apiladas por día y medio
   con el detalle del día al pasar el cursor y con el teclado; «Cómo pagaron»
@@ -3861,7 +3888,7 @@ lo ve._
   del total, lo que deben pacientes y lo que deben aseguradoras y convenios
   (BI-354)—; las barras por antigüedad en una rampa de un solo tono, de claro
   (reciente) a intenso (viejo), con el detalle de cada tramo al pasar el
-  cursor y con el teclado; «Quién debe más», los de mayor total con su barra,
+  cursor y con el teclado, y «Sin facturar» aparte (BI-360); «Quién debe más», los de mayor total con su barra,
   cada uno abriendo Cuentas en su sede con «Todas», «con saldo» y su paciente
   o su pagador (BI-348); la tabla de BI-344 con los cuatro tramos, el total y
   los totales al pie detrás de «Ver la tabla»; y «Descargar CSV» (BI-347); y
@@ -3891,6 +3918,58 @@ lo ve._
   > Es el reparto que cada parte gestiona distinto: al paciente se le llama; a
   > la aseguradora y al convenio se les factura y se les reclama.
 
+### Los criterios de D-362 y D-364 (23-11-2026)
+
+- **BI-355** — CUANDO alguien pida el CSV de BI-347, el sistema DEBERÁ dejar
+  **una fila** en la bitácora de accesos (`access_audit`) con quien lo pide, el
+  instante, la acción `EXPORT`, el recurso `receivables_report` con la sede
+  pedida o `all`, y en `after` los filtros —sede y tipo de pagador— y el número
+  de filas, **ningún dato de paciente ni de pagador**; y SI esa fila no se
+  puede escribir, ENTONCES el sistema DEBERÁ responder 503
+  `EXPORT_NOT_RECORDED` sin el CSV.
+  > D-362 §1 (aprobada el 23-11-2026). Una exportación masiva no es un
+  > listado: OWASP (Logging Cheat Sheet) la pone entre los eventos de alto
+  > riesgo y NIST SP 800-53 AU-5(4) admite que una operación se niegue cuando
+  > no puede auditarse. La lista en pantalla sigue sin anotarse (REQ-111): es
+  > lo mismo que Cuentas. Se mantienen la cédula y `billing:read`.
+- **BI-356** — Cada fila de cuenta de BI-314 DEBERÁ llevar sus **facturas con
+  saldo positivo** (BI-103) —su número, su emisión, su saldo y su antigüedad
+  como en BI-345—, en el orden de emisión, cualquiera que sea el estado de la
+  cuenta.
+  > D-362 §2: la fila de Cuentas a la que lleva un saldo debe decir lo mismo
+  > que el reporte. Una cuenta liquidada con la factura de la aseguradora sin
+  > pagar no tenía antigüedad (BI-327 es sólo de lo que espera en caja).
+- **BI-357** — La recaudación de BI-339 DEBERÁ servir los **días de
+  atención** del rango y el **promedio por día de atención** —el total entre
+  esos días, con dos decimales, `null` sin días—. Un día de atención es un día
+  de `America/Guayaquil` del rango, no posterior a hoy, en que la sede pedida
+  —o alguna de las del alcance— tuvo una cita (`APPOINTMENT`) que no está
+  `CANCELLED` ni `ENTERED_IN_ERROR`, un cobro (por su día de caja, BI-250) o un
+  cierre; con el filtro de un cajero, en que ese cajero tuvo un cobro o un
+  cierre.
+  > D-364 §5 (aprobada el 23-11-2026): ninguna fuente divide entre los días con
+  > cobro (HFMA, AAFP). La cita dice que la sede abrió aunque nadie pagara; el
+  > cobro y el cierre cubren la caja sin agenda. Un turno no es una fila: son
+  > los cobros de un cajero que ningún cierre tomó, así que con el filtro de
+  > cajero «tuvo turno» es «cobró o cerró».
+- **BI-358** — Cada día de BI-339 y sus totales DEBERÁN servir también lo
+  **sin cerrar**: lo cobrado y no revertido en turnos que ningún cierre ha
+  tomado todavía, de los medios que el reporte muestra, ya incluido en el
+  total; con las mismas exclusiones de BI-340.
+  > D-362 §3 (aprobada el 23-11-2026): Square y Toast separan los cajones
+  > abiertos de los cerrados porque un turno sin revisar falsea el esperado.
+  > Cuando todos cierran, lo sin cerrar es cero y el CSV del mes coincide
+  > para todos.
+- **BI-359** — **Recaudación** (BI-349) DEBERÁ rotular el promedio «por día
+  de atención» con cuántos días (BI-357); mostrar lo sin cerrar de cada día
+  como una serie más en las barras —con su nombre en la leyenda— y en su
+  detalle, y como columna «Sin cerrar» en la tabla (BI-358); y mantener la
+  línea que dice cuándo se dejó fuera el turno abierto propio (BI-340).
+- **BI-360** — **Saldos pendientes** (BI-350) DEBERÁ mostrar lo sin facturar
+  fuera de las barras de antigüedad, con su importe y su antigüedad (BI-345),
+  y como columna «Sin facturar» en la tabla; y **Cuentas** DEBERÁ mostrar en
+  cada cuenta la antigüedad de cada factura con saldo de BI-356.
+
 ---
 
 ## Códigos de error nuevos
@@ -3904,6 +3983,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `CASH_REVIEW_NOTE_REQUIRED`          | 422    | BI-330 (también de la base: `trg_cash_session_review_guard`)                                        |
 | `CASH_REVIEW_OWN_CLOSE`              | 422    | BI-330 (también de la base: `trg_cash_session_review_guard`)                                        |
 | `CASH_SESSION_ALREADY_REVIEWED`      | 409    | BI-331 (lo produce la clave primaria `cash_session_review_pkey`)                                    |
+| `EXPORT_NOT_RECORDED`                | 503    | BI-355                                                                                              |
 | `BILLABLE_SERVICE_CODE_DUPLICATE`    | 409    | BI-010                                                                                              |
 | `BILLABLE_SERVICE_IN_USE`            | 409    | BI-012                                                                                              |
 | `BILLABLE_SERVICE_INACTIVE`          | 422    | BI-015                                                                                              |
@@ -4243,6 +4323,9 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | BI-339 a BI-348                                  | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: una semana de cobros en dos sedes con un revertido, un cierre con diferencia y un cobro abierto de quien consulta (control positivo: el de otro cajero sí cuenta); cuentas liquidada con saldo, pagada, anulada y abierta sin facturar, con la frontera de 30 y 31 días; el filtro de Cuentas con la misma regla; 403 y 422. Unitario del reparto por tramos con el reloj a las 21:00 de Guayaquil y del CSV con una celda `=…`         |
 | BI-349 a BI-352                                  | Unitario de la pantalla + recorrido `f06-reportes-caja`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | BI-353, BI-354                                   | Unitario de dominio + integración contra PostgreSQL por HTTP: los cortes nuevos suman el total                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| BI-355                                           | Integración contra PostgreSQL por HTTP con control positivo: la fila `EXPORT` sin datos de paciente; un disparador de prueba que la rechaza → 503 sin CSV |
+| BI-356 a BI-358                                  | Unitario de dominio + integración contra PostgreSQL por HTTP |
+| BI-359, BI-360                                   | Unitario de la pantalla + recorrido `f06-reportes-caja` |
 | BI-001, BI-002                                   | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso                                                                                                                                                                                                                                                                                                                             |
 | BI-003, BI-004, BI-120 a BI-122                  | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo                                                                                                                                                                                                                                                                                                            |
 | BI-005, BI-013, BI-022, BI-023                   | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente                                                                                                                                                                                                                                                                                                                                                                                                     |
