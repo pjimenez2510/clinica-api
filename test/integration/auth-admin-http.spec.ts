@@ -21,11 +21,7 @@ import { MAILER } from '../../src/shared/mail/mail.port';
 
 import { useDatabase } from './setup/database';
 import { FakeMailer } from './setup/fake-mailer';
-import {
-  createPatient,
-  createSite,
-  establishmentId,
-} from './setup/fixtures';
+import { createPatient, createSite, establishmentId } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -1563,7 +1559,9 @@ describe('la administración de cuentas y roles por HTTP', () => {
         ],
       }).expect(200);
       expect(lost.body).toEqual({
-        items: [{ siteId: sur.id, siteName: 'Sede Sur', futureAppointments: 2 }],
+        items: [
+          { siteId: sur.id, siteName: 'Sede Sur', futureAppointments: 2 },
+        ],
       });
 
       // Control positivo por el mismo camino: con Médico global no pierde nada.
