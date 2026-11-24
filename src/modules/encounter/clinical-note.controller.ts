@@ -28,7 +28,6 @@ import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { ClinicalNoteService } from './application/clinical-note.service';
-import type { Requester } from './application/encounter.service';
 import type { NoteWithTemplate } from './application/clinical-note.service';
 import { toTemplateResponse } from './dto/note-template.mapper';
 import {
@@ -42,6 +41,7 @@ import {
   type ClinicalNoteResponse,
 } from './dto/clinical-note.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The clinical note and its chain of amendments.
@@ -285,7 +285,7 @@ export class ClinicalNoteController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

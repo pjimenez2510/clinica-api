@@ -42,7 +42,8 @@ import type {
 } from '../domain/certificate.repository';
 
 import { CertificateService } from './certificate.service';
-import type { IssueCertificateRequest, Requester } from './certificate.service';
+import type { IssueCertificateRequest } from './certificate.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The certificate's use cases, against an in-memory port.
@@ -64,7 +65,7 @@ const PRACTITIONER = 'practitioner-1';
 const NOW = new Date();
 const today: ClinicalDate = clinicalDateOf(NOW);
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: USER,
   sites: [SITE],
   ip: '10.0.0.9',

@@ -48,17 +48,11 @@ import {
   SigningCertificateService,
   type CertificateHealth,
 } from './signing-certificate.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 const VOUCHER_RESOURCE_TYPE = 'electronic_voucher';
 /** SRI-098. A failed e-mail this old says the clinic's relay is down. */
 const STALLED_DELIVERY_MS = 72 * 3600 * 1000;
-
-export interface Requester {
-  userId: string;
-  sites: readonly string[] | 'all';
-  ip?: string;
-  userAgent?: string;
-}
 
 /** SRI-061 to SRI-063. The monitor, with what it says about the installation. */
 export interface MonitorView {
@@ -100,7 +94,7 @@ export class VoucherMonitorService
   ) {}
 
   /** SRI-061, SRI-062. People first, the queue's own work after. */
-  async monitor(sites: Requester['sites']): Promise<MonitorView> {
+  async monitor(sites: ScopedRequester['sites']): Promise<MonitorView> {
     const now = this.clock();
     const listed = await this.vouchers.monitor(sites);
     const renumberings = await this.vouchers.renumberingsOf({
@@ -163,7 +157,7 @@ export class VoucherMonitorService
   }
 
   /** SRI-058, SRI-065, SRI-066. */
-  async retry(voucherId: string, requester: Requester): Promise<void> {
+  async retry(voucherId: string, requester: ScopedRequester): Promise<void> {
     const voucher = await this.vouchers.findByIdInSites(
       voucherId,
       requester.sites,
@@ -210,9 +204,9 @@ export class VoucherMonitorService
   async resendTo(
     voucherId: string,
     email: string,
-    requester: Requester,
+    requester: ScopedRequester,
     /** SRI-099. Sites where the requester issues (`billing:write`). */
-    issuingSites: Requester['sites'],
+    issuingSites: ScopedRequester['sites'],
   ): Promise<void> {
     const voucher = await this.vouchers.findByIdInSites(
       voucherId,
@@ -294,7 +288,7 @@ export class VoucherMonitorService
    */
   async lastTransportFailure(
     voucherId: string,
-    sites: Requester['sites'],
+    sites: ScopedRequester['sites'],
   ): Promise<TransportFailureDetail | null> {
     const voucher = await this.vouchers.findByIdInSites(voucherId, sites);
     if (!voucher) throw new ElectronicVoucherNotFoundError();
@@ -305,7 +299,7 @@ export class VoucherMonitorService
   async xml(
     voucherId: string,
     kind: 'signed' | 'authorised',
-    sites: Requester['sites'],
+    sites: ScopedRequester['sites'],
   ): Promise<{ content: string; fileName: string }> {
     const voucher = await this.vouchers.findByIdInSites(voucherId, sites);
     const content =

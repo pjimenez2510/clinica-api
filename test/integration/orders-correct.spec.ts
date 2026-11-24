@@ -1,10 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import {
-  ServiceOrderService,
-  type Requester,
-} from '../../src/modules/orders/application/service-order.service';
+import { ServiceOrderService } from '../../src/modules/orders/application/service-order.service';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.port';
@@ -14,6 +11,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import { aScene, placeIssued } from './orders-fixtures';
 import { closeThroughCashier } from './setup/fixtures';
 import { useDatabase } from './setup/database';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -57,7 +55,7 @@ async function anIssuedOrder(prisma: PrismaClient) {
   const { userId } = await prisma.practitioner.findUniqueOrThrow({
     where: { id: scene.practitioner.id },
   });
-  const signer: Requester = { userId, sites: 'all' };
+  const signer: ScopedRequester = { userId, sites: 'all' };
   const order = await placeIssued(
     new PrismaServiceOrderRepository(prisma as unknown as PrismaService),
     {
@@ -181,7 +179,10 @@ describe('ORD-118 corregir una orden emitida', () => {
   it('ORD-118 sólo quien firma la orden la corrige', async () => {
     const prisma = db();
     const { signer, order } = await anIssuedOrder(prisma);
-    const colleague: Requester = { userId: crypto.randomUUID(), sites: 'all' };
+    const colleague: ScopedRequester = {
+      userId: crypto.randomUUID(),
+      sites: 'all',
+    };
 
     await expect(
       serviceOf(prisma).correct(order.id, colleague),

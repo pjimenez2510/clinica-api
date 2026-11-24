@@ -14,7 +14,7 @@ import {
 } from '../domain/credential-invitation-email';
 import { assertValidPassword } from '../domain/password-policy';
 
-import { AuthAdminAuditTrail, type Requester } from './auth-admin-audit.trail';
+import { AuthAdminAuditTrail } from './auth-admin-audit.trail';
 import {
   CREDENTIAL_INVITATION_REPOSITORY,
   type CredentialInvitationRepositoryPort,
@@ -23,6 +23,7 @@ import {
   WEB_BASE_URL,
 } from './credential-ports';
 import { PASSWORD_HASHER, type PasswordHasherPort } from './ports';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** What issuing an invitation tells the caller. */
 export interface IssuedInvitation {

@@ -23,6 +23,8 @@ import {
   linkPractitionerToSite,
   setSlotAtom,
 } from './setup/fixtures';
+import type { EmergencyAlertService } from '../../src/modules/agenda/application/emergency-alert.service';
+import type { LiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
  * Holidays in the availability query, against a real PostgreSQL.
@@ -47,10 +49,20 @@ const logger = {
   error: () => undefined,
 } as unknown as PinoLogger;
 
+/** These suites read the agenda: nothing they do announces anything. */
+const NO_EFFECTS = {
+  alerts: {
+    announcePendingOf: () => Promise.resolve(),
+  } as unknown as EmergencyAlertService,
+  bus: { publish: () => undefined } as unknown as LiveEventBus,
+};
+
 function agendaOf(prisma: PrismaClient): AgendaService {
   return new AgendaService(
     new PrismaAgendaRepository(prisma as unknown as PrismaService, logger),
     logger,
+    NO_EFFECTS.alerts,
+    NO_EFFECTS.bus,
   );
 }
 

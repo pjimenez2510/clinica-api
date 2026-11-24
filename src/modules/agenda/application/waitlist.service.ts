@@ -39,8 +39,8 @@ import {
   type WaitlistRepository,
 } from '../domain/waitlist.repository';
 
-import type { Requester } from './agenda.service';
 import { ConsultationNotFoundError } from '../../../shared/domain/errors/master-data.errors';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * AG-060. A patient waiting for a slot somewhere in a range of Ecuadorian

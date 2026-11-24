@@ -10,7 +10,7 @@ import type {
   GrantAuthorizationResult,
   NewAuthorization,
   PatientAuthorizationView,
-  Requester,
+  PrivacyRequester,
   RevokeAuthorizationResult,
 } from '../domain/privacy.repository';
 
@@ -55,7 +55,7 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
 
   async grant(
     authorization: NewAuthorization,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<GrantAuthorizationResult> {
     try {
@@ -95,7 +95,7 @@ export class PrismaAuthorizationRepository implements AuthorizationRepository {
   async revoke(
     patientId: string,
     authorizationId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<RevokeAuthorizationResult> {
     try {

@@ -35,6 +35,7 @@ import {
 import type { AnthropometryField, VitalSigns } from '../domain/vital-signs';
 import { DEFAULT_CARE_PLACE, type CarePlace } from '../domain/encounter';
 import { announceEncounterChange } from './announce-encounter-change';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The resource type the access trail uses for an attention.
@@ -66,22 +67,12 @@ export type VitalsReading = VitalSignsView & {
   anthropometryPending: AnthropometryField[];
 };
 
-/** Who is asking, for the access trail (EN-017, EN-122). */
-export interface Requester {
-  /** The account id. Never a cedula (REQ-110). */
-  userId: string;
-  /** EN-121. The caller's own resolved scope, never a site they named. */
-  sites: SiteScopeFilter;
-  ip?: string;
-  userAgent?: string;
-}
-
 /**
  * EN-228, D-134.3. Who records block D, with where they may sign the history:
  * after the discharge that is what lets them correct the taking. Resolved by
  * the controller from the session.
  */
-export interface VitalsRequester extends Requester {
+export interface VitalsRequester extends ScopedRequester {
   signSites: SiteScopeFilter;
 }
 
@@ -169,7 +160,7 @@ export class EncounterService {
    */
   async open(
     request: OpenEncounterRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     /**
      * EN-001, PA-045. A chart that does not exist and one a merge absorbed
@@ -247,7 +238,7 @@ export class EncounterService {
    */
   async byId(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -273,7 +264,7 @@ export class EncounterService {
    */
   async statusHistory(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterStatusChange[]> {
     const trail = await this.encounters.statusHistoryOf({
       encounterId,
@@ -331,7 +322,7 @@ export class EncounterService {
    */
   async historyOf(
     request: ChartHistoryRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterPage> {
     return this.encounters.historyOf({
       patientId: request.patientId,
@@ -355,7 +346,7 @@ export class EncounterService {
    */
   async listStillOpen(
     practitionerId: string | undefined,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<StillOpenEncounter[]> {
     return this.encounters.listStillOpen({
       practitionerId,
@@ -381,7 +372,7 @@ export class EncounterService {
    */
   async startVitals(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.requireEncounter(encounterId, requester);
     this.assertAcceptsContent(encounter);
@@ -532,7 +523,7 @@ export class EncounterService {
    */
   async vitalsOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<VitalsReading | null> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -568,7 +559,7 @@ export class EncounterService {
    */
   async vitalsVersionsOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<VitalsVersionView[]> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -599,7 +590,7 @@ export class EncounterService {
    */
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,

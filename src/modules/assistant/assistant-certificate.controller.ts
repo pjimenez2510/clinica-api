@@ -18,7 +18,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { OrderProposalService } from './application/order-proposal.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { assistantRequester } from './assistant-requester';
 import { CertificateProposalDto } from './dto/certificate-proposal.dto';
 

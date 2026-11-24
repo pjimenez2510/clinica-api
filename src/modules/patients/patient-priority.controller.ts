@@ -26,7 +26,6 @@ import {
   type AssessedPriorityGroup,
   PatientPriorityService,
 } from './application/patient-priority.service';
-import type { Requester } from './application/patients.service';
 import {
   ClosePriorityGroupDto,
   EditPriorityGroupDto,
@@ -37,6 +36,7 @@ import {
   type PriorityGroupResponse,
 } from './dto/patient.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * Why a patient is prioritised (PA-033 to PA-042, REQ-024, D-026, D-027).

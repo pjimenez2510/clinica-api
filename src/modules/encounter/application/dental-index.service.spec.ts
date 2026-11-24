@@ -24,7 +24,7 @@ import type {
 } from '../domain/encounter.repository';
 
 import { DentalIndexService } from './dental-index.service';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * EN-052 against in-memory ports: which index the attention takes, and what
@@ -32,7 +32,7 @@ import type { Requester } from './encounter.service';
  * index are also the database's (`test/integration/encounter-dental-index.spec.ts`).
  */
 const SITE = 'site-1';
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: 'user-1',
   sites: [SITE],
   ip: '10.0.0.9',

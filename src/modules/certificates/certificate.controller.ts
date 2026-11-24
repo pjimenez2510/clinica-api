@@ -23,7 +23,6 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { CertificateService } from './application/certificate.service';
-import type { Requester } from './application/certificate.service';
 import {
   toCertificateResponse,
   toForm117Response,
@@ -41,6 +40,7 @@ import {
   type Form117Response,
 } from './dto/certificate.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * One certificate: reading it and annulling it.
@@ -149,7 +149,7 @@ export class CertificateController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

@@ -17,7 +17,6 @@ import {
   type PendingOrderEntry,
   type ServiceOrderRepository,
   type ServiceOrderView,
-  type SiteScopeFilter,
   type StaleDraftEntry,
 } from '../domain/service-order.repository';
 import {
@@ -37,21 +36,7 @@ import type {
   ServiceOrderCategory,
   ServiceOrderPriority,
 } from '../domain/service-order';
-
-/**
- * Who is asking, for the site scope and for the access trail.
- *
- * Declared in the application layer and not taken from HTTP: the controller
- * resolves the principal and hands over the two facts the use case needs — the
- * identity and the scope — so nothing below this line knows what a request is.
- */
-export interface Requester {
-  userId: string;
-  /** ORD-090. The caller's own resolved scope, NEVER a site they named. */
-  sites: SiteScopeFilter;
-  ip?: string;
-  userAgent?: string;
-}
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /** ORD-001, ORD-095. What composing an order needs to be told. */
 export interface PlaceOrderRequest {
@@ -145,7 +130,7 @@ export class ServiceOrderService {
    */
   async compose(
     request: PlaceOrderRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView> {
     await this.checkOrderable(request);
 
@@ -180,7 +165,7 @@ export class ServiceOrderService {
   /** ORD-096, ORD-097. Rewrites a draft whole, with the checks of `compose`. */
   async rewrite(
     request: RewriteOrderRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView> {
     await this.checkOrderable(request);
     await this.assertSigner(request.orderId, requester);
@@ -212,7 +197,7 @@ export class ServiceOrderService {
     orderId: string,
     /** ORD-181. The revision the issuer saw (`If-Match`). */
     revision: number,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView> {
     await this.assertSigner(orderId, requester);
     const order = await this.orders.issue({
@@ -236,7 +221,7 @@ export class ServiceOrderService {
   /** ORD-099. Discards a draft; the row stays, with who and when. */
   async discard(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView> {
     await this.assertSigner(orderId, requester);
     const order = await this.orders.discard({
@@ -259,7 +244,7 @@ export class ServiceOrderService {
    */
   async restore(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView> {
     await this.assertSigner(orderId, requester);
     const order = await this.orders.restore({
@@ -283,7 +268,7 @@ export class ServiceOrderService {
    */
   async correct(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<CorrectedOrder & { documentArchived: DocumentArchived }> {
     const order = await this.byId(orderId, requester);
     if (order.orderedByUserId !== requester.userId) {
@@ -342,7 +327,7 @@ export class ServiceOrderService {
    */
   private async assertSigner(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     const order = await this.byId(orderId, requester);
     if (order.orderedByUserId !== requester.userId) {
@@ -369,14 +354,20 @@ export class ServiceOrderService {
   }
 
   /** ORD-009. One order with its lines, within the caller's scope. */
-  async byId(orderId: string, requester: Requester): Promise<ServiceOrderView> {
+  async byId(
+    orderId: string,
+    requester: ScopedRequester,
+  ): Promise<ServiceOrderView> {
     const order = await this.orders.byId({ orderId, sites: requester.sites });
     if (!order) throw new OrderNotFoundError();
     return order;
   }
 
   /** ORD-115. The caller's drafts left behind, within their scope. */
-  staleDrafts(requester: Requester, now: Date): Promise<StaleDraftEntry[]> {
+  staleDrafts(
+    requester: ScopedRequester,
+    now: Date,
+  ): Promise<StaleDraftEntry[]> {
     return this.orders.staleDrafts({
       userId: requester.userId,
       sites: requester.sites,
@@ -387,7 +378,7 @@ export class ServiceOrderService {
   /** ORD-002, ORD-009. The orders of one attention, newest first. */
   ofEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView[]> {
     return this.orders.ofEncounter(encounterId, requester.sites);
   }
@@ -407,7 +398,7 @@ export class ServiceOrderService {
    */
   async pending(
     request: PendingOrdersRequest,
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date,
   ): Promise<PendingOrderEntry[]> {
     /**
@@ -482,7 +473,7 @@ export class ServiceOrderService {
   async cancelItem(
     orderId: string,
     itemId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ServiceOrderView & { documentArchived: DocumentArchived }> {
     const order = await this.orders.cancelItem({
       orderId,

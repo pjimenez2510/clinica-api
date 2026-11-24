@@ -33,13 +33,13 @@ import {
   SupersedeRequestDto,
   type DocumentRenderResponse,
 } from './dto/documents.dto';
-import type {
-  RenderedDocument,
-  Requester,
-} from './application/document.service';
-import { CLINICAL_DOCUMENT_KINDS } from './domain/document-kind';
+import { sendPdf, sendStored } from '../../shared/http/send-file';
+import {
+  CLINICAL_DOCUMENT_KINDS,
+  isRequestableClinicalKind,
+} from './domain/document-kind';
 import type { ClinicalDocumentKind } from './domain/document-kind';
-import type { StoredDocument } from './domain/document.repository';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The clinical documents: the draft, the emission, the metadata and the bytes.
@@ -295,7 +295,8 @@ export class DocumentsController {
     // makes it valid is not «is it a DocumentKind» but «is it one of the three
     // this permission covers» (DOC-090). `INVOICE_RIDE` is a real kind and is
     // refused all the same.
-    if (!isAllowedHere(kind)) throw new DocumentRenderNotFoundError();
+    if (!isRequestableClinicalKind(kind))
+      throw new DocumentRenderNotFoundError();
 
     const renders = await this.documents.history(
       { kind, subjectId },
@@ -305,7 +306,7 @@ export class DocumentsController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {
@@ -315,49 +316,4 @@ export class DocumentsController {
       userAgent: req.get('user-agent'),
     };
   }
-}
-
-/**
- * DOC-090. Whether a path's `kind` is one of the three `record:read` covers.
- * The RIDE is refused here as if it did not exist.
- */
-function isAllowedHere(kind: string): kind is ClinicalDocumentKind {
-  return (CLINICAL_DOCUMENT_KINDS as readonly string[]).includes(kind);
-}
-
-/**
- * `inline` and not `attachment`: the ordinary act is «ver e imprimir», and a
- * forced download puts a PDF of somebody's chart in the Downloads folder of
- * every machine in the clinic.
- */
-export function sendPdf(res: Response, rendered: RenderedDocument): void {
-  res
-    .status(HttpStatus.OK)
-    .setHeader('Content-Type', rendered.mimeType)
-    .setHeader('Content-Length', rendered.content.byteLength)
-    .setHeader('Content-Disposition', `inline; filename="${rendered.fileName}"`)
-    // The chart of a person: never in a shared cache, never on disk.
-    .setHeader('Cache-Control', 'no-store, private')
-    .end(rendered.content);
-}
-
-/**
- * DOC-006. Serves an archived artefact exactly as stored, inline and uncached
- * like `sendPdf`. `Content-Length` is the stored `byte_size`, which DOC-004
- * keeps equal to the bytes. Exported so the RIDE controller serves its bytes
- * the same way.
- */
-export function sendStored(res: Response, stored: StoredDocument): void {
-  res
-    .status(HttpStatus.OK)
-    .setHeader('Content-Type', stored.mimeType)
-    .setHeader('Content-Length', stored.byteSize)
-    .setHeader(
-      'Content-Disposition',
-      `inline; filename="${stored.kind.toLowerCase().replace(/_/g, '-')}-${stored.id}.pdf"`,
-    )
-    // An immutable artefact: the hash IS the validator, and it never changes.
-    .setHeader('ETag', `"${stored.sha256}"`)
-    .setHeader('Cache-Control', 'no-store, private')
-    .end(stored.content);
 }

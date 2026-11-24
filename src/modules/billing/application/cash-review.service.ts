@@ -19,7 +19,7 @@ import {
   type CashSessionsOfSiteQuery,
   type DaySummary,
 } from '../domain/cash-review.repository';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * B26 (D-360 §5.1, §5.2). WHOEVER SUPERVISES THE CASH DESK: every cashier's

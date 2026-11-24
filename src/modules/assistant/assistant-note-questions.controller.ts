@@ -28,7 +28,7 @@ import {
   type QuestionRequester,
   type QuestionsOverview,
 } from './application/note-question.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { withAssistant } from './assistant-sites';
 import { NoteQuestionsOverviewDto } from './dto/note-questions.dto';
 

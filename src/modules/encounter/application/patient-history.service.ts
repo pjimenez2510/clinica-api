@@ -22,7 +22,7 @@ import {
   type PatientHistoryRepository,
 } from '../domain/patient-history.repository';
 
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /** Its own resource type, so «¿quién leyó los antecedentes?» has an answer. */
 const RESOURCE_TYPE = 'patient_history';
@@ -77,7 +77,7 @@ export class PatientHistoryService {
    */
   async record(
     request: RecordHistoryRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HistoryView> {
     await this.requireOpenChart(request.patientId);
 
@@ -113,7 +113,7 @@ export class PatientHistoryService {
    */
   async refute(
     request: RefuteHistoryRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HistoryView> {
     const refuted = await this.history.refute({
       patientId: request.patientId,
@@ -140,7 +140,7 @@ export class PatientHistoryService {
   /** EN-085. The whole history of the chart, refuted entries included. */
   async listFor(
     patientId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HistoryView[]> {
     const chart = await this.requireOpenChart(patientId);
     const entries = await this.history.listFor(chart);
@@ -165,7 +165,7 @@ export class PatientHistoryService {
    */
   async edit(
     request: EditHistoryRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HistoryView> {
     const edited = await this.history.edit({
       patientId: request.patientId,
@@ -185,7 +185,7 @@ export class PatientHistoryService {
   async reactivate(
     patientId: string,
     historyId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HistoryView> {
     const reactivated = await this.history.reactivate({
       patientId,
@@ -204,7 +204,7 @@ export class PatientHistoryService {
   async versionsOf(
     patientId: string,
     historyId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HistoryVersionView[]> {
     const versions = await this.history.versionsOf(patientId, historyId);
     if (versions === null) throw new PatientHistoryNotFoundError();
@@ -222,7 +222,7 @@ export class PatientHistoryService {
 
   private async auditUpdate(
     historyId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     await this.audit.record({
       userId: requester.userId,

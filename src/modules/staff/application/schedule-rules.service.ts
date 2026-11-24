@@ -37,7 +37,8 @@ import {
   ScheduleRuleNotFoundError,
 } from '../domain/staff.errors';
 
-import { type Requester, StaffAuditTrail } from './staff-audit.trail';
+import { StaffAuditTrail } from './staff-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * Every schedule change answers with the appointments it left outside

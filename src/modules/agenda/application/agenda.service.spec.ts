@@ -86,8 +86,12 @@ import type {
   ScheduleRule,
 } from '../domain/slot-availability';
 import type { PresenceEntry } from '../domain/overbooking-policy';
-import { AgendaService, type Requester } from './agenda.service';
+import { AgendaService } from './agenda.service';
 import { planEntryEdit } from '../domain/entry-edit-policy';
+import type { Requester } from '../../../shared/kernel/requester';
+import type { LiveEventBus } from '../../../shared/events/live-event-bus';
+import type { LiveEvent } from '../../../shared/events/live-event';
+import type { EmergencyAlertService } from './emergency-alert.service';
 
 /**
  * The application layer of the agenda, against doubles of its port.
@@ -673,14 +677,44 @@ function loggerDouble(): {
   };
 }
 
+/**
+ * AG-182, AG-199. What the use case says once a write committed: the entries
+ * whose emergency notices it announced, and what it published on the bus.
+ */
+function effectsDouble() {
+  const announced: string[] = [];
+  const published: LiveEvent[] = [];
+  const alerts = {
+    announcePendingOf: (entryId: string) => {
+      announced.push(entryId);
+      return Promise.resolve();
+    },
+  } as unknown as EmergencyAlertService;
+  const bus = {
+    publish: (event: LiveEvent) => {
+      published.push(event);
+    },
+  } as unknown as LiveEventBus;
+  return { alerts, bus, announced, published };
+}
+
 function serviceWith(overrides: Parameters<typeof repositoryDouble>[0] = {}): {
   service: AgendaService;
   recorded: Recorded;
   lines: unknown[];
+  announced: string[];
+  published: LiveEvent[];
 } {
   const { repository, recorded } = repositoryDouble(overrides);
   const { logger, lines } = loggerDouble();
-  return { service: new AgendaService(repository, logger), recorded, lines };
+  const { alerts, bus, announced, published } = effectsDouble();
+  return {
+    service: new AgendaService(repository, logger, alerts, bus),
+    recorded,
+    lines,
+    announced,
+    published,
+  };
 }
 
 const aBooking = (overrides: Record<string, unknown> = {}) => ({
@@ -2673,6 +2707,8 @@ describe('las listas de referencia', () => {
         },
       },
       loggerDouble().logger,
+      effectsDouble().alerts,
+      effectsDouble().bus,
     );
 
     await expect(spied.sitesFor(['site-1'])).resolves.toEqual([
@@ -2701,6 +2737,8 @@ describe('las listas de referencia', () => {
         },
       },
       loggerDouble().logger,
+      effectsDouble().alerts,
+      effectsDouble().bus,
     );
 
     await expect(spied.schedulablePractitioners('site-9')).resolves.toEqual([
@@ -2731,6 +2769,8 @@ describe('las listas de referencia', () => {
         },
       },
       loggerDouble().logger,
+      effectsDouble().alerts,
+      effectsDouble().bus,
     );
 
     await expect(spied.consultationsOf('sp-1')).resolves.toEqual([
@@ -3778,5 +3818,145 @@ describe('the referral of an arrival (E15)', () => {
     const logged = JSON.stringify(lines);
     expect(logged).not.toContain('Centro de Salud');
     expect(logged).not.toContain('cardiología');
+  });
+});
+
+/**
+ * AUDIT M32. What a committed write tells others is the use case's, not the
+ * controller's: the emergency notices (AG-182, AG-175 enmendado) and the
+ * priority bell (AG-199). Before 23-11-2026 the controller did it, so these
+ * are the same conditions it had, now reachable without HTTP.
+ */
+describe('AG-182, AG-199 what a committed write announces', () => {
+  const EIGHT_FORTY = new Date(EIGHT.getTime() + 40 * 60_000);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: EIGHT_FORTY });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const aTransition = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    entryId: 'entry-1',
+    to: 'CONFIRMED' as const,
+    ...overrides,
+  });
+
+  it('AG-182 an arrival called an emergency announces its notice; an ordinary one does not', async () => {
+    const emergency = serviceWith();
+    await emergency.service.transition(
+      aTransition({
+        to: 'CHECKED_IN',
+        emergency: true,
+        emergencyNote: 'Dolor torácico',
+      }),
+      REQUESTER,
+    );
+    expect(emergency.announced).toEqual(['entry-1']);
+
+    const ordinary = serviceWith();
+    await ordinary.service.transition(
+      aTransition({ to: 'CHECKED_IN', emergency: false }),
+      REQUESTER,
+    );
+    expect(ordinary.announced).toEqual([]);
+  });
+
+  it('AG-175 cancelling takes the pending notices off the banners; confirming does not', async () => {
+    const cancelled = serviceWith();
+    await cancelled.service.transition(
+      aTransition({ to: 'CANCELLED' }),
+      REQUESTER,
+    );
+    expect(cancelled.announced).toEqual(['entry-1']);
+
+    const confirmed = serviceWith();
+    await confirmed.service.transition(aTransition(), REQUESTER);
+    expect(confirmed.announced).toEqual([]);
+  });
+
+  it('AG-182 a refused transition announces nothing', async () => {
+    const { service, announced, published } = serviceWith({
+      transitionRead: aTransitionRead({ status: 'CANCELLED' }),
+    });
+
+    await expect(
+      service.transition(aTransition({ to: 'CANCELLED' }), REQUESTER),
+    ).rejects.toBeInstanceOf(InvalidAgendaTransitionError);
+    expect(announced).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('AG-199 an arrival with a red colour rings the site; one without a colour does not', async () => {
+    const red = serviceWith();
+    await red.service.transition(
+      aTransition({ to: 'CHECKED_IN', emergency: false, triageLevel: 'RED' }),
+      REQUESTER,
+    );
+    expect(red.published).toEqual([{ kind: 'priority-arrival', siteId: SITE }]);
+
+    const plain = serviceWith();
+    await plain.service.transition(
+      aTransition({ to: 'CHECKED_IN', emergency: false }),
+      REQUESTER,
+    );
+    expect(plain.published).toEqual([]);
+  });
+
+  it('AG-182 an emergency walk-in announces the notice of the entry it created; an ordinary one does not', async () => {
+    const walkIn = {
+      siteId: SITE,
+      patientId: PATIENT,
+      practitionerId: PRACTITIONER,
+      reason: 'Dolor de garganta',
+    };
+    const emergency = serviceWith();
+    const outcome = await emergency.service.registerWalkIn(
+      { ...walkIn, emergency: true, emergencyNote: 'Dolor torácico' },
+      REQUESTER,
+    );
+    expect(emergency.announced).toEqual([outcome.entry.id]);
+
+    const ordinary = serviceWith();
+    await ordinary.service.registerWalkIn(
+      { ...walkIn, emergency: false },
+      REQUESTER,
+    );
+    expect(ordinary.announced).toEqual([]);
+    expect(ordinary.published).toEqual([]);
+  });
+
+  it('AG-199 raising a colour to red rings the site; a yellow one does not', async () => {
+    const red = serviceWith();
+    await red.service.assignTriage(
+      { siteId: SITE, entryId: 'entry-1', level: 'RED' },
+      REQUESTER,
+    );
+    expect(red.published).toEqual([{ kind: 'priority-arrival', siteId: SITE }]);
+
+    const yellow = serviceWith();
+    await yellow.service.assignTriage(
+      { siteId: SITE, entryId: 'entry-1', level: 'YELLOW' },
+      REQUESTER,
+    );
+    expect(yellow.published).toEqual([]);
+  });
+
+  it('AG-182 correcting the emergency call announces the notices of the entry', async () => {
+    const { service, announced } = serviceWith({
+      editRead: anEditRead({
+        status: 'CHECKED_IN',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+
+    await service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, emergencyNote: 'Dolor torácico', mayWriteRecord: false }, // prettier-ignore
+      REQUESTER,
+    );
+
+    expect(announced).toEqual(['entry-1']);
   });
 });

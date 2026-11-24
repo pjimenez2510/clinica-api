@@ -42,13 +42,7 @@ import {
   type SexualOrientationRead,
 } from '../domain/patient.repository';
 import { clinicalDateToday } from '../domain/priority-groups';
-
-/** Who is asking, so the trail can say so. */
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * AG-073. The appointment a chart is being opened from, and whether the caller

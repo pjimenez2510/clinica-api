@@ -31,7 +31,7 @@ import type {
   PatientChartStatus,
 } from '../domain/encounter.repository';
 import { PatientAllergyService } from './patient-allergy.service';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * REQ-008's use cases, against in-memory ports.
@@ -53,7 +53,7 @@ import type { Requester } from './encounter.service';
 const PATIENT = 'patient-1';
 const USER = 'user-1';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: USER,
   sites: ['site-1'],
   ip: '10.0.0.9',

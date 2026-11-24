@@ -24,11 +24,9 @@ import {
 import { PERMISSIONS } from '../../../shared/authorisation/permission.catalogue';
 import { PermissionNotInstalledError } from '../../../shared/domain/errors/permission.errors';
 
-import {
-  ConfigurationAuditTrail,
-  type Requester,
-} from './configuration-audit.trail';
+import { ConfigurationAuditTrail } from './configuration-audit.trail';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The operating numbers of a site: CF-062, CF-064, CF-065, CF-066.

@@ -34,8 +34,8 @@ import {
   type ComposedPrescriptionResponse,
   type PrescriptionListResponse,
 } from './dto/prescription.dto';
-import type { Requester } from './application/prescription.service';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The prescriptions of one attention: composing them and listing them.
@@ -136,7 +136,7 @@ export class EncounterPrescriptionsController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

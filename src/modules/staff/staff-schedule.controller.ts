@@ -23,7 +23,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import type { ScheduleRuleOutcome } from './application/schedule-rules.service';
 import { ScheduleRulesService } from './application/schedule-rules.service';
-import type { Requester } from './application/staff-audit.trail';
 import {
   // NO `import type` for parameter DTOs: see staff.controller.ts.
   ClinicScheduleDto,
@@ -37,6 +36,7 @@ import {
   type ScheduleRuleListResponse,
   type ScheduleRuleOutcomeResponse,
 } from './dto/staff.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * Editing a practitioner's schedule from the application (S2, REQ-151).

@@ -18,7 +18,8 @@ import {
   type SiteRoomView,
 } from '../domain/site-resources.repository';
 
-import type { OrganizationChange, Requester } from './organization.service';
+import type { OrganizationChange } from './organization.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * Consulting rooms and points of emission (O2: OR-020..OR-026).

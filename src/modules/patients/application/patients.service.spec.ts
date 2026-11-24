@@ -18,7 +18,8 @@ import type {
   PatientIdentifier,
   PatientRepository,
 } from '../domain/patient.repository';
-import { PatientsService, type Requester } from './patients.service';
+import { PatientsService } from './patients.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The application layer of the register, against doubles of its port.

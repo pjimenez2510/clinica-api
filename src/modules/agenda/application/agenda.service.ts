@@ -58,6 +58,7 @@ import {
   planBlockRelease,
   planBlockRestore,
   planNoShowUndo,
+  transitionTouchesNotices,
 } from '../domain/status-machine';
 import {
   type ClinicalDate,
@@ -95,11 +96,9 @@ import {
   summariseNoShow,
   summariseNoShowSeries,
 } from '../domain/no-show-metric';
-
-/** Who is asking. Only the internal user id: it is what AG-029 records. */
-export interface Requester {
-  userId: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
+import { LiveEventBus } from '../../../shared/events/live-event-bus';
+import { EmergencyAlertService } from './emergency-alert.service';
 
 /**
  * AG-017, AG-018. One site's day, optionally narrowed to a practitioner or a
@@ -470,8 +469,22 @@ export class AgendaService {
     @Inject(AGENDA_REPOSITORY)
     private readonly agenda: AgendaRepository,
     private readonly logger: PinoLogger,
+    /** AG-182. The emergency notice an arrival raised, said to its recipient. */
+    private readonly emergencyAlerts: EmergencyAlertService,
+    /** AG-199. «Somebody here became red or orange», said to the site. */
+    private readonly liveEvents: LiveEventBus,
   ) {
     this.logger.setContext(AgendaService.name);
+  }
+
+  /**
+   * AG-199. Said AFTER the write committed, to the site of the request, and
+   * with nothing about who: the bell reads the board again to know.
+   */
+  private announcePriority(siteId: string, priorityArrival: boolean): void {
+    if (priorityArrival) {
+      this.liveEvents.publish({ kind: 'priority-arrival', siteId });
+    }
   }
 
   /**
@@ -1395,10 +1408,25 @@ export class AgendaService {
   }
 
   /**
+   * AG-174. The correction, and the notices it raised or retired (AG-182,
+   * AG-175 enmendado), said once it committed.
+   */
+  async correctEmergency(
+    request: EmergencyCorrectionRequest,
+    requester: Requester,
+  ): Promise<AgendaEntryView> {
+    const outcome = await this.writeCorrectEmergency(request, requester);
+    // AG-182. Corrected to an emergency it may have raised a notice; to «no»,
+    // its pending notices leave the banners (AG-175 enmendado).
+    await this.emergencyAlerts.announcePendingOf(request.entryId);
+    return outcome;
+  }
+
+  /**
    * AG-132, D-128.4. Corrects the emergency call of the arrival. The
    * corrector makes the call again; the original stays in the version.
    */
-  async correctEmergency(
+  private async writeCorrectEmergency(
     request: EmergencyCorrectionRequest,
     requester: Requester,
   ): Promise<AgendaEntryView> {
@@ -1440,6 +1468,28 @@ export class AgendaService {
   }
 
   /**
+   * AG-040 and the rest of SPEC §5: the transition, and what it tells
+   * others once it committed — the emergency notices an arrival raised or a
+   * departure retired (AG-182, AG-175 enmendado) and the priority bell
+   * (AG-199). Here and not in the controller, so every door that goes
+   * through this use case says the same (audit M32). The encounter still
+   * moves the appointment through its own adapter and announces nothing:
+   * that half of M32 is A1's.
+   */
+  async transition(
+    request: TransitionRequest,
+    requester: Requester,
+  ): Promise<TransitionOutcome> {
+    const outcome = await this.writeTransition(request, requester);
+    // Said AFTER the write committed, so a refusal says nothing.
+    if (transitionTouchesNotices(request.to, request.emergency)) {
+      await this.emergencyAlerts.announcePendingOf(request.entryId);
+    }
+    this.announcePriority(request.siteId, outcome.priorityArrival);
+    return outcome;
+  }
+
+  /**
    * AG-040 to AG-045. One status transition of one appointment.
    *
    * THE POLICY IS A CLOSURE handed to the port, and the shape is deliberate:
@@ -1453,7 +1503,7 @@ export class AgendaService {
    * clock in the domain), and one instant stamping `checked_in_at` and
    * `released_at` alike is what makes the history reconstructible.
    */
-  async transition(
+  private async writeTransition(
     request: TransitionRequest,
     requester: Requester,
   ): Promise<TransitionOutcome> {
@@ -1705,6 +1755,23 @@ export class AgendaService {
   }
 
   /**
+   * AG-190. The walk-in, and the notice and bell it raised (AG-182,
+   * AG-199), said once it committed.
+   */
+  async registerWalkIn(
+    request: WalkInRequest,
+    requester: Requester,
+  ): Promise<TriagedOutcome> {
+    const outcome = await this.writeRegisterWalkIn(request, requester);
+    // AG-182: an emergency walk-in raised its notice, like any arrival.
+    if (request.emergency === true) {
+      await this.emergencyAlerts.announcePendingOf(outcome.entry.id);
+    }
+    this.announcePriority(request.siteId, outcome.priorityArrival);
+    return outcome;
+  }
+
+  /**
    * AG-190. «Llegó sin cita»: the appointment of the counter, written
    * already arrived, in one step (D-306 §2).
    *
@@ -1717,7 +1784,7 @@ export class AgendaService {
    * NOR A PAYER, nor first time or subsequent (D-306 §3): nothing of the
    * arrival depends on payment (Ley 77 art. 9).
    */
-  async registerWalkIn(
+  private async writeRegisterWalkIn(
     request: WalkInRequest,
     requester: Requester,
   ): Promise<TriagedOutcome> {
@@ -1860,12 +1927,25 @@ export class AgendaService {
   }
 
   /**
+   * AG-193, AG-194. The colour, and the bell when it became red or orange
+   * (AG-199), said once it committed.
+   */
+  async assignTriage(
+    request: TriageRequest,
+    requester: Requester,
+  ): Promise<TriagedOutcome> {
+    const outcome = await this.writeAssignTriage(request, requester);
+    this.announcePriority(request.siteId, outcome.priorityArrival);
+    return outcome;
+  }
+
+  /**
    * AG-193, AG-194. Gives a waiting patient a Manchester colour, or changes
    * it. Judged on the row locked in the transaction: only who waits or is
    * being prepared takes one, lowering it says why, and the same colour
    * again writes nothing.
    */
-  async assignTriage(
+  private async writeAssignTriage(
     request: TriageRequest,
     requester: Requester,
   ): Promise<TriagedOutcome> {

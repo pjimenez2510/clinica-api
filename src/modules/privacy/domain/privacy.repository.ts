@@ -11,10 +11,10 @@ import type {
   ChartContact,
 } from './patient-authorization';
 import type { DataSubjectRight } from './legal-due-date';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** Who acts, so the trail can say so. */
-export interface Requester {
-  userId: string;
+export interface PrivacyRequester extends Requester {
   /**
    * D-203 §1. The caller's `record:read` scope: the key to answer a copy of
    * the clinical record. Absent is none.
@@ -25,8 +25,6 @@ export interface Requester {
    * the review of a copy. Absent is none.
    */
   protectedScope?: RecordReadScope;
-  ip?: string;
-  userAgent?: string;
 }
 
 /** Somebody on the staff, as a screen names them. Never their cedula. */
@@ -70,7 +68,10 @@ export interface PrivacyNoticeRepository {
    * PD-002, PD-005, PD-006. The next version and its trail row, in one
    * transaction. Throws `PrivacyNoticeVersionConflictError` on the race.
    */
-  publish(body: string, requester: Requester): Promise<PrivacyNoticeView>;
+  publish(
+    body: string,
+    requester: PrivacyRequester,
+  ): Promise<PrivacyNoticeView>;
 }
 
 export const PRIVACY_NOTICE_REPOSITORY = Symbol('PrivacyNoticeRepository');
@@ -115,7 +116,7 @@ export interface AuthorizationRepository {
    */
   grant(
     authorization: NewAuthorization,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<GrantAuthorizationResult>;
   /**
@@ -125,7 +126,7 @@ export interface AuthorizationRepository {
   revoke(
     patientId: string,
     authorizationId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<RevokeAuthorizationResult>;
   /** PD-073. The chart and the charts merged into it, newest first. */
@@ -367,13 +368,13 @@ export interface DataSubjectRequestRepository {
   /** PD-030..PD-032, PD-037. Request and trail row in one transaction. */
   register(
     request: NewDataRequest,
-    requester: Requester,
+    requester: PrivacyRequester,
   ): Promise<DataRequestView>;
   /** PD-033, PD-037, PD-038. Answer, stamp and trail row in one transaction. */
   answer(
     requestId: string,
     answer: GivenAnswer,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<AnswerResult>;
   /**
@@ -387,7 +388,7 @@ export interface DataSubjectRequestRepository {
   edit(
     requestId: string,
     changes: DataRequestChanges,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<EditRequestResult>;
   /**
@@ -397,7 +398,7 @@ export interface DataSubjectRequestRepository {
   correctAnswer(
     requestId: string,
     answer: GivenAnswer,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<CorrectAnswerResult>;
   /**
@@ -407,7 +408,7 @@ export interface DataSubjectRequestRepository {
   reviewCopy(
     requestId: string,
     review: { includesScreening: boolean },
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<ReviewCopyResult>;
   /** PD-061. The copies of a chart (and its absorbed ones) not authorised. */
@@ -452,7 +453,7 @@ export interface DataSubjectRequestRepository {
     requestId: string,
     patientId: string,
     omitted: readonly ExportOmission[],
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<DataExportDocument>;
 }

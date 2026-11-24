@@ -8,7 +8,7 @@ import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { PgAssistantInstanceLock } from '../../src/modules/assistant/infrastructure/pg-assistant-instance.lock';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

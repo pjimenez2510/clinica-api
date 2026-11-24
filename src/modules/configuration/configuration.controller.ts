@@ -32,7 +32,6 @@ import {
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/configuration-audit.trail';
 import { HolidaysService } from './application/holidays.service';
 import { SiteParametersService } from './application/site-parameters.service';
 import {
@@ -55,6 +54,7 @@ import {
   type RecordRetentionResponse,
   type SiteParametersResponse,
 } from './dto/configuration.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * Holidays and the operating parameters of each site (C3: CF-060..CF-066),

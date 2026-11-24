@@ -22,7 +22,8 @@ import {
   type StaffRepository,
 } from '../domain/staff.repository';
 
-import { type Requester, StaffAuditTrail } from './staff-audit.trail';
+import { StaffAuditTrail } from './staff-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * ST-052. The fields of the file this service edits, and nothing else: the

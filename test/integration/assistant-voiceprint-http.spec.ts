@@ -10,7 +10,7 @@ import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import { VOICEPRINT_ENROLLER } from '../../src/modules/assistant/application/voiceprint.port';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { ClinicaAiVoiceprintEnroller } from '../../src/modules/assistant/infrastructure/clinica-ai.voiceprint-enroller';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';

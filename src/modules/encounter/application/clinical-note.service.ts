@@ -73,8 +73,8 @@ import type {
   DischargeCondition,
   VisitSequence,
 } from '../domain/encounter';
-import type { Requester } from './encounter.service';
 import { announceEncounterChange } from './announce-encounter-change';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail, and not `'encounter'`.
@@ -227,7 +227,7 @@ export class ClinicalNoteService {
    */
   async draft(
     request: DraftNoteRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const author = await this.requirePractitioner(requester.userId);
     // EN-021. Refuses an unregistered form before anything is written; and
@@ -276,7 +276,7 @@ export class ClinicalNoteService {
    */
   async listOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<readonly NoteWithTemplate[]> {
     const notes = await this.notes.listOfEncounter({
       encounterId,
@@ -313,7 +313,7 @@ export class ClinicalNoteService {
       /** EN-281. The revision the writer read (`If-Match`). */
       revision: number;
     },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const updated = await this.notes.updateDraft(
       {
@@ -364,7 +364,7 @@ export class ClinicalNoteService {
    */
   async sign(
     request: SignNoteRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const signer = await this.requirePractitioner(requester.userId);
     this.assertLicensed(signer.acessExpiresOn);
@@ -574,7 +574,7 @@ export class ClinicalNoteService {
   private async afterClassificationCorrected(
     encounterId: string,
     correction: ClassificationCorrection,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     await this.audit.record({
       userId: requester.userId,
@@ -606,7 +606,7 @@ export class ClinicalNoteService {
    */
   private async assertAssistantIdle(
     request: { encounterId: string; noteId: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     // Only over a draft the signer reaches: an attention of another site, an
     // unknown note or a signed one get their own answer from the transaction
@@ -650,7 +650,7 @@ export class ClinicalNoteService {
    */
   async amend(
     request: AmendNoteRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const signer = await this.requirePractitioner(requester.userId);
     this.assertLicensed(signer.acessExpiresOn);
@@ -752,7 +752,7 @@ export class ClinicalNoteService {
    */
   async retract(
     request: { encounterId: string; noteId: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const retracted = await this.notes.retract(
       {
@@ -829,7 +829,7 @@ export class ClinicalNoteService {
    */
   private async announce(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
     ended: boolean,
   ): Promise<void> {
     try {
@@ -849,7 +849,7 @@ export class ClinicalNoteService {
   /** EN-206. The background of the attention's chart at `now`. */
   private async backgroundOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date,
   ): Promise<BackgroundSnapshot> {
     const encounter = await this.encounters.findById({
@@ -883,7 +883,7 @@ export class ClinicalNoteService {
   /** EN-204. The template one existing note was opened with. */
   private async templateOfNote(
     query: { encounterId: string; noteId: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NoteTemplate> {
     const note = await this.notes.findById({
       encounterId: query.encounterId,

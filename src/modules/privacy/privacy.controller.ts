@@ -36,7 +36,7 @@ import type {
   DataRequestAnswer,
   PatientAuthorizationView,
   PrivacyNoticeView,
-  Requester,
+  PrivacyRequester,
 } from './domain/privacy.repository';
 import {
   // NO `import type` for parameter DTOs: Swagger would lose the parameters.
@@ -417,7 +417,7 @@ export class PrivacyController {
     return document;
   }
 
-  private requester(req: Request): Requester {
+  private requester(req: Request): PrivacyRequester {
     // D-203 §1. The key of the record travels with every request; only the
     // copy of the clinical record asks for it.
     const principal = this.currentUser.requirePrincipal();

@@ -5,7 +5,6 @@ import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infra
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.port';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -14,6 +13,7 @@ import { useDatabase } from './setup/database';
 import { createAccount, createSite, createUser } from './setup/fixtures';
 import { OrderItemNotPendingError } from '../../src/modules/orders/domain/orders.errors';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * The result against a real PostgreSQL.
@@ -55,7 +55,7 @@ beforeEach(async () => {
 /** ORD-092. The worklists write nothing here; the reads do. */
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
 
-const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
+const requester: ScopedRequester = { userId: TRANSCRIBER_ID, sites: 'all' };
 
 const noopLogger = {
   setContext: () => undefined,
@@ -424,7 +424,10 @@ describe('el resultado de laboratorio contra PostgreSQL', () => {
     );
     const orphan = (await store.unmatched({ sites: 'all', limit: 50 }))[0];
 
-    const outsider: Requester = { userId: OUTSIDER_ID, sites: [elsewhere.id] };
+    const outsider: ScopedRequester = {
+      userId: OUTSIDER_ID,
+      sites: [elsewhere.id],
+    };
 
     await expect(
       reports.match(

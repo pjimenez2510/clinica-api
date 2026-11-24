@@ -53,17 +53,11 @@ import type {
   SiteScopeFilter,
   TemplateKind,
 } from '../domain/document-kind';
-import type { DocumentTemplate, TemplateSlots } from '../domain/document-template'; // prettier-ignore
-
-/** DOC-090, DOC-091. Who is asking. */
-export interface Requester {
-  /** The account id. Never a cedula (REQ-110). */
-  userId: string;
-  /** The caller's own resolved scope, never a site they named. */
-  sites: SiteScopeFilter;
-  ip?: string;
-  userAgent?: string;
-}
+import type {
+  DocumentTemplate,
+  TemplateSlots,
+} from '../domain/document-template';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Which document of which subject: one kind and the id of its prescription,
@@ -156,7 +150,7 @@ export class DocumentService {
    */
   async draft(
     request: RenderRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RenderedDocument> {
     const { subject, images, template, layout } = await this.prepare(
       request,
@@ -196,7 +190,7 @@ export class DocumentService {
    */
   async encounterSummary(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RenderedDocument> {
     const { subject, images, layout } = await this.prepare(
       { kind: 'ENCOUNTER_SUMMARY', subjectId: encounterId },
@@ -245,7 +239,7 @@ export class DocumentService {
    */
   async clinicalRecordCopy(
     requestId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RenderedDocument> {
     const lookup = await this.sources.findClinicalRecordCopy(
       requestId,
@@ -328,7 +322,7 @@ export class DocumentService {
    */
   async clinicalForm(
     noteId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RenderedDocument> {
     const { subject, images, layout } = await this.prepare(
       { kind: 'CLINICAL_FORM', subjectId: noteId },
@@ -367,7 +361,7 @@ export class DocumentService {
    */
   async patientInstructions(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RenderedDocument> {
     const { subject, images, layout } = await this.prepare(
       { kind: 'PATIENT_INSTRUCTIONS', subjectId: encounterId },
@@ -410,7 +404,7 @@ export class DocumentService {
    */
   async orderResults(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RenderedDocument> {
     const { subject, images, layout } = await this.prepare(
       { kind: 'ORDER_RESULTS', subjectId: orderId },
@@ -455,7 +449,7 @@ export class DocumentService {
    */
   async emit(
     request: RenderRequest | SupersedeRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DocumentRenderSummary> {
     const { subject, images, template, layout, siteId } = await this.prepare(
       request,
@@ -514,7 +508,7 @@ export class DocumentService {
    */
   async archiveReplacement(
     request: ReplacementRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DocumentRenderSummary | null> {
     const renders = await this.documents.listRendersOfSubject(
       request.subjectId,
@@ -551,7 +545,7 @@ export class DocumentService {
   async metadata(
     renderId: string,
     allowed: readonly DocumentKind[],
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DocumentRenderSummary> {
     const summary = await this.documents.findRenderSummary({
       renderId,
@@ -577,7 +571,7 @@ export class DocumentService {
   async content(
     renderId: string,
     allowed: readonly DocumentKind[],
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<StoredDocument> {
     /**
      * DOC-091. THE TRAIL IS WRITTEN IN THE SAME TRANSACTION AS THE READ, so the
@@ -605,7 +599,7 @@ export class DocumentService {
   /** The artefacts of one subject, newest first. */
   async history(
     request: RenderRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<readonly DocumentRenderSummary[]> {
     return this.documents.listRendersOfSubject(
       request.subjectId,
@@ -626,7 +620,7 @@ export class DocumentService {
   async publishTemplate(
     kind: TemplateKind,
     slots: TemplateSlots,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DocumentTemplate> {
     assertSlotsAreValid(slots);
     return this.documents.publishTemplate({
@@ -644,7 +638,7 @@ export class DocumentService {
    */
   async publishTemplateForAllKinds(
     slots: TemplateSlots,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DocumentTemplate[]> {
     assertSlotsAreValid(slots);
     return this.documents.publishTemplates(
@@ -757,7 +751,7 @@ export class DocumentService {
 
 /** DOC-091. Who took what, from where. Never a cedula (REQ-110). */
 function disclosureOf(
-  requester: Requester,
+  requester: ScopedRequester,
   resourceId: string,
   action: DisclosureRecord['action'],
 ): DisclosureRecord {

@@ -2,7 +2,6 @@ import type { PrismaClient } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
@@ -17,6 +16,7 @@ import { useDatabase } from './setup/database';
 import { revisionNow } from './setup/read-revision';
 import { closeThroughCashier, createAccount } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -42,7 +42,7 @@ beforeEach(async () => {
   await createAccount(db(), TRANSCRIBER_ID);
 });
 
-const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
+const requester: ScopedRequester = { userId: TRANSCRIBER_ID, sites: 'all' };
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
 const noopLogger = {
   setContext: () => undefined,

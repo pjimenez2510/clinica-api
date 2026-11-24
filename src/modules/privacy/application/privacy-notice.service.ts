@@ -5,7 +5,7 @@ import {
   PRIVACY_NOTICE_REPOSITORY,
   type PrivacyNoticeRepository,
   type PrivacyNoticeView,
-  type Requester,
+  type PrivacyRequester,
 } from '../domain/privacy.repository';
 
 /** PD-004. */
@@ -30,7 +30,7 @@ export class PrivacyNoticeService {
   /** PD-002, PD-004, PD-005, PD-006. */
   async publish(
     body: string,
-    requester: Requester,
+    requester: PrivacyRequester,
   ): Promise<PrivacyNoticeView> {
     if (body.trim() === '' || body.length > PRIVACY_NOTICE_MAX_LENGTH) {
       throw new PrivacyNoticeInvalidError();

@@ -48,8 +48,8 @@ import {
   type PrescriptionResponse,
   type PrescriptionVocabularyResponse,
 } from './dto/prescription.dto';
-import type { Requester } from './application/prescription.service';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * One prescription: the document it is, issuing it, discarding the draft and
@@ -312,7 +312,7 @@ export class PrescriptionController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

@@ -16,7 +16,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/encounter.service';
 import { ViolenceScreeningService } from './application/violence-screening.service';
 import type { ScreeningRecord } from './domain/violence-screening';
 import {
@@ -26,6 +25,7 @@ import {
   type ScreeningResponse,
   type ScreeningSheetResponse,
 } from './dto/violence-screening.dto';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * Block F of form 002: the violence screening (EN-070 to EN-078).
@@ -113,7 +113,10 @@ export class ViolenceScreeningController {
     );
   }
 
-  private requester(req: Request, sites: Requester['sites']): Requester {
+  private requester(
+    req: Request,
+    sites: ScopedRequester['sites'],
+  ): ScopedRequester {
     return {
       userId: this.currentUser.requireUserId(),
       sites,
@@ -123,15 +126,15 @@ export class ViolenceScreeningController {
   }
 }
 
-function sitesOf(scope: typeof ALL_SITES | string[]): Requester['sites'] {
+function sitesOf(scope: typeof ALL_SITES | string[]): ScopedRequester['sites'] {
   return scope === ALL_SITES ? 'all' : scope;
 }
 
 /** Where the caller holds both. An empty list is a denial, never «no filter». */
 function intersect(
-  a: Requester['sites'],
-  b: Requester['sites'],
-): Requester['sites'] {
+  a: ScopedRequester['sites'],
+  b: ScopedRequester['sites'],
+): ScopedRequester['sites'] {
   if (a === 'all') return b;
   if (b === 'all') return a;
   return a.filter((site) => b.includes(site));

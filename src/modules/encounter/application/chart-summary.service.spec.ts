@@ -34,7 +34,7 @@ import type {
 } from '../domain/patient-history.repository';
 
 import { ChartSummaryService } from './chart-summary.service';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * EN-159 to EN-161. The history a doctor has in front of them, as a use case.
@@ -54,7 +54,7 @@ const SITE = 'site-1';
 const ENCOUNTER = 'encounter-today';
 const PATIENT = 'patient-1';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: 'user-1',
   sites: [SITE],
   ip: '10.0.0.9',

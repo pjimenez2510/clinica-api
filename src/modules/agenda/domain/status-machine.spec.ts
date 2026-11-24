@@ -25,6 +25,7 @@ import {
   planAttentionEffect,
   planBlockRelease,
   planBlockRestore,
+  transitionTouchesNotices,
 } from './status-machine';
 
 /**
@@ -553,5 +554,35 @@ describe('la atención manda sobre la cita (AG-045, AG-148)', () => {
         now,
       ),
     ).toThrow(AttentionStillInProgressError);
+  });
+});
+
+describe('AG-175 enmendado, AG-182 the transitions that change the emergency notices', () => {
+  it('AG-182 an arrival called an emergency touches them, an ordinary one does not', () => {
+    expect(transitionTouchesNotices('CHECKED_IN', true)).toBe(true);
+    expect(transitionTouchesNotices('CHECKED_IN', false)).toBe(false);
+    expect(transitionTouchesNotices('CHECKED_IN', undefined)).toBe(false);
+  });
+
+  it('AG-175 leaving the building touches them, whatever the emergency says', () => {
+    for (const to of [
+      'FULFILLED',
+      'CANCELLED',
+      'LEFT_WITHOUT_BEING_SEEN',
+    ] as const) {
+      expect(transitionTouchesNotices(to, undefined)).toBe(true);
+      expect(transitionTouchesNotices(to, false)).toBe(true);
+    }
+  });
+
+  it('AG-175 the patient still in the building leaves them as they are', () => {
+    for (const to of [
+      'CONFIRMED',
+      'IN_PROGRESS',
+      'NO_SHOW',
+      'ENTERED_IN_ERROR',
+    ] as const) {
+      expect(transitionTouchesNotices(to, true)).toBe(false);
+    }
   });
 });

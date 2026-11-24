@@ -27,7 +27,7 @@ import {
   isRestrictedPriorityGroup,
   type PriorityGroupOrigin,
 } from '../domain/priority-groups';
-import type { Requester } from './patients.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The REASON a patient is prioritised: reading it, recording it, closing it

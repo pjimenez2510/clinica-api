@@ -58,6 +58,31 @@ export function isClinicalDocumentKind(
   return (CLINICAL_DOCUMENT_KINDS as readonly DocumentKind[]).includes(kind);
 }
 
+/**
+ * DOC-090. Whether a kind a caller NAMED (a path segment, not yet checked) is
+ * one of the three `record:read` covers. The RIDE answers false, and the
+ * route refuses it as if it did not exist.
+ */
+export function isRequestableClinicalKind(
+  kind: string,
+): kind is ClinicalDocumentKind {
+  return (CLINICAL_DOCUMENT_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * DOC-090. The kinds served under `billing:read`: the RIDE of an invoice and,
+ * since SRI-089, of a credit note — both tax documents.
+ *
+ * An artefact is found by an identifier that says nothing about its class, so
+ * without this a caller holding `billing:read` could fetch a receta by passing
+ * its id to the RIDE's route: the permission is on the ROUTE and the kind is
+ * in the ROW.
+ */
+export const RIDE_KINDS = [
+  'INVOICE_RIDE',
+  'CREDIT_NOTE_RIDE',
+] as const satisfies readonly DocumentKind[];
+
 /** The Spanish title printed at the head of each document. */
 export const DOCUMENT_TITLE: Readonly<Record<DocumentKind, string>> = {
   PRESCRIPTION: 'RECETA MÉDICA',

@@ -18,7 +18,8 @@ import type {
 } from '../domain/staff.repository';
 
 import { PractitionerService } from './practitioner.service';
-import { type Requester, StaffAuditTrail } from './staff-audit.trail';
+import { StaffAuditTrail } from './staff-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The rules that are the SERVICE's to enforce, against a double of its port:

@@ -15,7 +15,7 @@ import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { DocumentService } from './application/document.service';
-import { sendPdf } from './documents.controller';
+import { sendPdf } from '../../shared/http/send-file';
 
 /**
  * DOC-118, DOC-119 (D-198 §1). The certified copy of the clinical record, from

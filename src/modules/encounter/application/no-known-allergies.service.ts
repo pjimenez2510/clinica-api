@@ -29,7 +29,7 @@ import {
   type PatientAllergyRepository,
   type RefutedAndAsserted,
 } from '../domain/patient-allergy.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The trail names the table the rows live in, as the allergy service does:
@@ -104,7 +104,7 @@ export class NoKnownAllergiesService {
    */
   async assertNoKnownAllergies(
     patientId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyAbsenceAssertion> {
     await this.requireOpenChart(patientId);
 
@@ -153,7 +153,7 @@ export class NoKnownAllergiesService {
   async assertRefuting(
     patientId: string,
     allergyIds: readonly string[],
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RefutedAndAsserted> {
     await this.requireOpenChart(patientId);
 
@@ -204,7 +204,7 @@ export class NoKnownAllergiesService {
    * NO CHART CHECK, like refuting an allergy: it corrects what is on the
    * chart, reachable from the survivor.
    */
-  async retract(patientId: string, requester: Requester): Promise<void> {
+  async retract(patientId: string, requester: ScopedRequester): Promise<void> {
     const standing = await this.allergies.standingAbsenceFor(patientId);
     if (standing === null) throw new NoKnownAllergiesNotStandingError();
 
@@ -226,7 +226,7 @@ export class NoKnownAllergiesService {
   private async auditAssertion(
     assertionId: string,
     action: 'CREATE' | 'UPDATE',
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     await this.audit.record({
       userId: requester.userId,

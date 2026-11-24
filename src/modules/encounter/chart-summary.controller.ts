@@ -17,7 +17,6 @@ import {
   ChartSummaryService,
   type ChartSummary,
 } from './application/chart-summary.service';
-import type { Requester } from './application/encounter.service';
 import {
   toActiveAllergyResponse,
   toNoKnownAllergiesResponse,
@@ -33,6 +32,7 @@ import {
   type VisitSequenceProposalResponse,
 } from './dto/chart-summary.dto';
 import { toHistoryResponse } from './dto/patient-history.mapper';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * EN-159 to EN-161. The patient's history, without leaving the consultation.
@@ -150,7 +150,7 @@ export class ChartSummaryController {
    * in this module: a caller can hold `record:read` at two sites and
    * `record:write` at one, and reading the wrong one would widen this.
    */
-  private requester(req: Request): Requester {
+  private requester(req: Request): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor('record:read');
 
     return {
