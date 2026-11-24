@@ -1,3 +1,4 @@
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -47,7 +48,7 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
     const encounter = await this.prisma.encounter.findFirst({
       where: {
         id: encounterId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,

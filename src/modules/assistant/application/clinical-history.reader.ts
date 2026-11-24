@@ -1,3 +1,4 @@
+import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 import type {
   HistoryResult,
   HistoryVisit,
@@ -6,7 +7,7 @@ import type {
 import type { SummaryAttention } from '../domain/history-summary';
 
 /** The caller's sites for `record:read`; `'all'` is the whole clinic. */
-export type HistorySites = 'all' | readonly string[];
+export type HistorySites = SiteScopeFilter;
 
 /**
  * AS-200. What every read asks: the chart (and, through `chartScope`, the

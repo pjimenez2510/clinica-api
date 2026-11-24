@@ -91,6 +91,8 @@ export interface WaitlistEntryQuery {
 /** AG-064. One call, as it is written down. */
 export interface NewContactAttempt {
   entryId: string;
+  /** AU-071. The site of the request: an entry of another site is not found. */
+  siteId: string;
   outcome: WaitlistContactOutcome;
   /** From the session, never from the body: a trail nobody answers for is useless. */
   recordedById: string;
@@ -108,6 +110,8 @@ export interface NewContactAttempt {
 /** AG-064, AG-165. The correction of the outcome of the LAST attempt. */
 export interface ContactAttemptEdit {
   entryId: string;
+  /** AU-071. The site of the request: an entry of another site is not found. */
+  siteId: string;
   outcome: WaitlistContactOutcome;
   editedById: string;
   /** The stamp; from the application's clock. */
@@ -125,6 +129,8 @@ export interface ContactAttemptEdit {
 /** AG-063. The link that closes an entry, and the appointment it closes on. */
 export interface WaitlistConversion {
   entryId: string;
+  /** AU-071. The site of the request: an entry of another site is not found. */
+  siteId: string;
   appointmentId: string;
 }
 

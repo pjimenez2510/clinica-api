@@ -24,6 +24,7 @@ import type {
   RenderQuery,
   StoredDocument,
 } from '../domain/document.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * The module's rows in, domain shapes out.
@@ -154,16 +155,6 @@ function subjectColumn(
   }
 }
 
-/**
- * DOC-012. The scope filter.
- *
- * `'all'` yields no filter; an empty list never reaches here, because a caller
- * whose grants resolve to no site is refused before the query.
- */
-function siteFilter(sites: SiteScopeFilter): Prisma.DocumentRenderWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
-
 /** Row to template version. */
 function toTemplate(row: {
   id: string;
@@ -276,7 +267,7 @@ export class PrismaDocumentRepository implements DocumentRepository {
     query: RenderQuery,
   ): Promise<DocumentRenderSummary | null> {
     const row = await this.prisma.documentRender.findFirst({
-      where: { id: query.renderId, ...siteFilter(query.sites) },
+      where: { id: query.renderId, ...siteWhere(query.sites) },
       select: SUMMARY_SELECT,
     });
     return row === null ? null : toSummary(row);
@@ -294,7 +285,7 @@ export class PrismaDocumentRepository implements DocumentRepository {
     // if the row saying who took them was written.
     const row = await this.prisma.$transaction(async (tx) => {
       const found = await tx.documentRender.findFirst({
-        where: { id: query.renderId, ...siteFilter(query.sites) },
+        where: { id: query.renderId, ...siteWhere(query.sites) },
         select: { ...SUMMARY_SELECT, content: true },
       });
       // Nothing to disclose, nothing to record: a 404 is not an access.
@@ -351,7 +342,7 @@ export class PrismaDocumentRepository implements DocumentRepository {
       where: {
         kind,
         ...subjectColumn(kind, subjectId),
-        ...siteFilter(sites),
+        ...siteWhere(sites),
       },
       orderBy: { issuedAt: 'desc' },
       select: SUMMARY_SELECT,

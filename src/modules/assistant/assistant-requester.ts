@@ -1,3 +1,4 @@
+import { intersectScopes } from '../../shared/authorisation/site-scope';
 import type { Request } from 'express';
 
 import type { CurrentUserService } from '../../shared/authorisation/current-user.service';
@@ -5,7 +6,7 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import type { AssistantSiteSwitch } from '../../shared/clinical/assistant-site-switch.port';
 
 import type { ProposalRequester } from './application/diagnosis-proposal.service';
-import { type SiteScope, withAssistant } from './assistant-sites';
+import { withAssistant } from './assistant-sites';
 
 /**
  * AS-026, AS-039, AS-076. Who asks, with the sites where they may use the
@@ -31,15 +32,11 @@ export async function assistantRequester(
     readSites: withAssistant(principal, 'record:read', enabled),
     writeSites: alsoToWrite
       .map((permission) => withAssistant(principal, permission, enabled))
-      .reduce(both, withAssistant(principal, 'record:write', enabled)),
+      .reduce(
+        intersectScopes,
+        withAssistant(principal, 'record:write', enabled),
+      ),
     ip: req.ip,
     userAgent: req.get('user-agent'),
   };
-}
-
-/** Two site scopes, as one: what both admit. */
-function both(a: SiteScope, b: SiteScope): SiteScope {
-  if (a === 'all') return b;
-  if (b === 'all') return a;
-  return a.filter((site) => b.includes(site));
 }

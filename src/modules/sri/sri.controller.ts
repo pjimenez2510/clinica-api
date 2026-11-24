@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -22,7 +23,6 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
@@ -198,7 +198,7 @@ export class SriVouchersController {
       voucherId,
       dto.email,
       this.requester(req, 'billing:voucher-mail'),
-      issuing === ALL_SITES ? 'all' : issuing,
+      toSiteScope(issuing),
     );
   }
 
@@ -257,7 +257,7 @@ export class SriVouchersController {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
     return {
       userId: this.currentUser.requireUserId(),
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };

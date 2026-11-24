@@ -1,3 +1,4 @@
+import { sitesWithin } from '../../../shared/authorisation/site-scope';
 import { randomBytes } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
@@ -190,7 +191,8 @@ export class ListeningAccess {
    */
   async confirm(grant: ListeningGrant): Promise<void> {
     const enabled = await this.siteSwitch.enabledSites();
-    const writeSites = narrow(grant.writeSites, enabled);
+    // AS-163. What the ticket admitted, less the sites switched off since.
+    const writeSites = sitesWithin(grant.writeSites, enabled);
     // AS-244. The preparation is anyone's who takes the vitals there.
     const encounter =
       grant.scope === 'PREPARATION'
@@ -332,14 +334,4 @@ export class ListeningAccess {
       if (pending.expiresAt <= now) this.pending.delete(ticket);
     }
   }
-}
-
-/** AS-163. What the ticket admitted, less the sites switched off since. */
-function narrow(
-  sites: 'all' | readonly string[],
-  enabled: readonly string[],
-): readonly string[] {
-  return sites === 'all'
-    ? enabled
-    : sites.filter((site) => enabled.includes(site));
 }

@@ -1,4 +1,8 @@
 import {
+  intersectScopes,
+  scopeFor,
+} from '../../shared/authorisation/site-scope';
+import {
   Body,
   Controller,
   Get,
@@ -13,7 +17,6 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { HivTestService } from './application/hiv-test.service';
@@ -56,7 +59,7 @@ export class HivTestController {
     const principal = this.currentUser.requirePrincipal();
     const sheet = await this.tests.testOf(
       encounterId,
-      this.requester(req, sitesOf(principal.sitesFor('record:read'))),
+      this.requester(req, scopeFor(principal, 'record:read')),
       (siteId) => principal.canAtSite('record:protected', siteId),
     );
     if (!sheet.visible) return {};
@@ -78,9 +81,9 @@ export class HivTestController {
     @Req() req: Request,
   ): Promise<HivTestResponse> {
     const principal = this.currentUser.requirePrincipal();
-    const sites = intersect(
-      sitesOf(principal.sitesFor('record:protected')),
-      sitesOf(principal.sitesFor('record:write')),
+    const sites = intersectScopes(
+      scopeFor(principal, 'record:protected'),
+      scopeFor(principal, 'record:write'),
     );
     return toResponse(
       await this.tests.record(
@@ -109,20 +112,6 @@ export class HivTestController {
       userAgent: req.get('user-agent'),
     };
   }
-}
-
-function sitesOf(scope: typeof ALL_SITES | string[]): ScopedRequester['sites'] {
-  return scope === ALL_SITES ? 'all' : scope;
-}
-
-/** Where the caller holds both. An empty list is a denial, never «no filter». */
-function intersect(
-  a: ScopedRequester['sites'],
-  b: ScopedRequester['sites'],
-): ScopedRequester['sites'] {
-  if (a === 'all') return b;
-  if (b === 'all') return a;
-  return a.filter((site) => b.includes(site));
 }
 
 function toResponse(record: HivTestRecord): HivTestResponse {

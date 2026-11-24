@@ -1,3 +1,4 @@
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -38,7 +39,7 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async collectionFacts(query: CollectionsQuery): Promise<CollectionFacts> {
-    const sites = siteFilter(Prisma.sql`p.site_id`, query.sites);
+    const sites = siteSql(Prisma.sql`p.site_id`, query.sites);
     const days = Prisma.sql`p.cash_date BETWEEN ${query.from}::date AND ${query.to}::date`;
     // BI-340 (BI-105, BI-333). The requester's own payments in no close.
     const notOwnOpenTurn = Prisma.sql`NOT (p.received_by_id = ${query.requesterId}::uuid AND p.cash_session_id IS NULL)`;
@@ -49,14 +50,14 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
 
     const startsAt = clinicalDayBounds(query.from).startsAt;
     const endsAt = clinicalDayBounds(query.to).endsAtExclusive;
-    const closeSites = siteFilter(Prisma.sql`s.site_id`, query.sites);
+    const closeSites = siteSql(Prisma.sql`s.site_id`, query.sites);
     const closes = Prisma.sql`${closeSites} AND s.closed_at >= ${startsAt} AND s.closed_at < ${endsAt}`;
 
     // BI-357. The days of attention, finished ones only (D-366 §3: today is
     // still collecting): an appointment that is not annulled nor
     // an error (only without the cashier filter: the site opened), a payment
     // or a close; with the filter, that cashier's payments or closes.
-    const appointmentSites = siteFilter(Prisma.sql`e.site_id`, query.sites);
+    const appointmentSites = siteSql(Prisma.sql`e.site_id`, query.sites);
     const appointmentDays = query.cashierId
       ? Prisma.empty
       : Prisma.sql`
@@ -230,7 +231,7 @@ async function pendingAccountsIn(
         FROM patient_account a
         JOIN site st ON st.id = a.site_id
         JOIN payer py ON py.id = a.payer_id
-       WHERE ${siteFilter(Prisma.sql`a.site_id`, query.sites)}
+       WHERE ${siteSql(Prisma.sql`a.site_id`, query.sites)}
          AND ${accountOwes(Prisma.sql`a`)}
          ${query.payerKind ? Prisma.sql`AND py.kind = ${query.payerKind}` : Prisma.empty}`;
   if (rows.length === 0) return [];
@@ -288,13 +289,6 @@ async function pendingAccountsIn(
       uninvoiced,
     };
   });
-}
-
-/** The sites of a report: every site, or the ones in scope (none: nothing). */
-function siteFilter(column: Prisma.Sql, sites: ReportSites): Prisma.Sql {
-  if (sites === 'all') return Prisma.sql`TRUE`;
-  if (sites.length === 0) return Prisma.sql`FALSE`;
-  return Prisma.sql`${column} = ANY(${[...sites]}::uuid[])`;
 }
 
 /** «Apellidos, Nombres», as caja reads it (BI-183). */

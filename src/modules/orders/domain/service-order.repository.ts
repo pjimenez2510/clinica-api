@@ -1,3 +1,4 @@
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type {
   EncounterStatus,
   ServiceOrderCategory,
@@ -29,7 +30,7 @@ import type { WriteAudit } from '../../../shared/audit/access-audit.port';
  * Declared here so the port does not import authorisation machinery: the
  * DOMAIN only needs to know which of the two shapes it got.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /**
  * One order as this module serves it.

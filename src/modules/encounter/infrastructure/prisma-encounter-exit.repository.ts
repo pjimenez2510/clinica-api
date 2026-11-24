@@ -37,6 +37,7 @@ import type {
   Substitution,
 } from '../domain/encounter-exit.repository';
 import { hasWrittenContent } from '../domain/encounter-exit';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import {
   STANDING_INTERCONSULTATION_STATUSES,
   STANDING_REFERRAL_STATUSES,
@@ -49,7 +50,6 @@ import type {
 } from '../domain/encounter.repository';
 import {
   ENCOUNTER_SELECT,
-  siteFilter,
   toEncounterView,
 } from './prisma-encounter.repository';
 
@@ -296,7 +296,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
       where: {
         agendaEntryId: query.agendaEntryId,
         status: { in: ['OPEN', 'ON_HOLD'] },
-        ...siteFilter(query.sites),
+        ...siteWhere(query.sites),
       },
       select: { id: true },
     });
@@ -363,7 +363,7 @@ async function lockAndRead(
   query: EncounterQuery,
 ): Promise<EncounterView> {
   const inScope = await tx.encounter.findFirst({
-    where: { id: query.encounterId, ...siteFilter(query.sites) },
+    where: { id: query.encounterId, ...siteWhere(query.sites) },
     select: { id: true },
   });
   if (!inScope) throw new EncounterNotFoundError();
@@ -519,7 +519,7 @@ async function moveConditionally(
   data: Prisma.EncounterUncheckedUpdateManyInput,
 ): Promise<void> {
   const updated = await tx.encounter.updateMany({
-    where: { id: query.encounterId, ...siteFilter(query.sites), status: from },
+    where: { id: query.encounterId, ...siteWhere(query.sites), status: from },
     data,
   });
   if (updated.count === 0) {

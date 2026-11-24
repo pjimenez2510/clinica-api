@@ -2,6 +2,9 @@ import { ForbiddenError } from '../domain/errors/domain-error';
 
 import type { Permission } from './permission.catalogue';
 import { ALL_SITES, type Principal } from './principal';
+import type { SiteScopeFilter } from '../kernel/requester';
+
+export type { SiteScopeFilter } from '../kernel/requester';
 
 /**
  * AU-011, 403. One class for the guard and for `siteScope()`, because clients
@@ -133,4 +136,120 @@ export function assertScopesInScope(
     if (scope === null) assertClinicWideScope(principal, permission);
     else assertSiteInScope(principal, permission, scope);
   }
+}
+
+/**
+ * AU-069. A caller's scope for one permission, in the shape the use cases
+ * take: `'all'` for clinic-wide, otherwise the listed sites.
+ *
+ * Unlike `siteScope()`, an empty scope is NOT refused here: it stays `[]`, and
+ * every filter built from it (`siteWhere`) matches no row. The routes that call
+ * this already passed the guard, so `[]` reaches them only through an
+ * intersection (`intersectScopes`) or a permission held nowhere that the
+ * handler reads as «nothing to show» rather than 403.
+ */
+export function toSiteScope(
+  scope: typeof ALL_SITES | string[],
+): SiteScopeFilter {
+  return scope === ALL_SITES ? 'all' : scope;
+}
+
+/** AU-069. `toSiteScope(principal.sitesFor(permission))`, said once. */
+export function scopeFor(
+  principal: Principal,
+  permission: Permission,
+): SiteScopeFilter {
+  return toSiteScope(principal.sitesFor(permission));
+}
+
+/**
+ * AU-069. Where the caller holds both scopes. `'all'` is the neutral element;
+ * two lists keep what they share, and two disjoint lists give `[]` — a denial,
+ * never «no filter».
+ */
+export function intersectScopes(
+  a: SiteScopeFilter,
+  b: SiteScopeFilter,
+): SiteScopeFilter {
+  if (a === 'all') return b;
+  if (b === 'all') return a;
+  return a.filter((site) => b.includes(site));
+}
+
+/** The `where` fragment `siteWhere` builds: nothing, or a list of sites. */
+export type SiteWhere = { siteId?: { in: string[] } };
+
+/**
+ * AU-069. THE filter that confines a query to a scope, for a row that has its
+ * own `siteId` column. Spread it into a Prisma `where`.
+ *
+ * `'all'` adds nothing. A list — EVEN AN EMPTY ONE — becomes `IN (…)`, and
+ * `IN ()` matches no row: the empty scope is a denial and must never be read
+ * as «no filter», which is the copy-and-drift mistake this function exists to
+ * make impossible to write (audit M1, BA-6, BB-07).
+ */
+export function siteWhere(sites: SiteScopeFilter): SiteWhere {
+  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
+}
+
+/**
+ * AU-069. The same filter for a row whose site lives on a related row — a
+ * prescription through its `encounter`. `'all'` adds nothing (no join).
+ */
+export function siteWhereThrough<R extends string>(
+  relation: R,
+  sites: SiteScopeFilter,
+): Partial<Record<R, { siteId: { in: string[] } }>> {
+  if (sites === 'all') return {};
+  return { [relation]: { siteId: { in: [...sites] } } } as Partial<
+    Record<R, { siteId: { in: string[] } }>
+  >;
+}
+
+/**
+ * AU-069. The same filter over the `site` table itself, whose key IS the site:
+ * `'all'` adds nothing, a list (even empty) keeps only its rows.
+ */
+export function siteRowsWhere(sites: SiteScopeFilter): {
+  id?: { in: string[] };
+} {
+  return sites === 'all' ? {} : { id: { in: [...sites] } };
+}
+
+/**
+ * AU-069. The rows OUTSIDE a scope, for «hay visitas en otras sedes» (AS-200,
+ * EN-276): a list becomes `NOT IN (…)`, and outside «every site» is no row.
+ */
+export function siteWhereOutside(sites: SiteScopeFilter): {
+  siteId: { in: string[] } | { notIn: string[] };
+} {
+  return sites === 'all'
+    ? { siteId: { in: [] } }
+    : { siteId: { notIn: [...sites] } };
+}
+
+/**
+ * AU-069. Which of `candidates` a scope admits — the sites with the assistant
+ * switched on that the caller may also see. `'all'` admits every one.
+ */
+export function sitesWithin(
+  sites: SiteScopeFilter,
+  candidates: readonly string[],
+): readonly string[] {
+  return sites === 'all'
+    ? candidates
+    : candidates.filter((site) => sites.includes(site));
+}
+
+/**
+ * AU-069. Where the caller holds ANY of these permissions: clinic-wide as soon
+ * as one of them is, otherwise every listed site once.
+ */
+export function unionScopes(
+  scopes: readonly SiteScopeFilter[],
+): SiteScopeFilter {
+  if (scopes.includes('all')) return 'all';
+  return [
+    ...new Set(scopes.flatMap((scope) => (scope === 'all' ? [] : scope))),
+  ];
 }

@@ -12,10 +12,7 @@ import {
   ReferralAlreadyCancelledError,
   ReferralNotFoundError,
 } from '../domain/encounter.errors';
-import type {
-  EncounterQuery,
-  SiteScopeFilter,
-} from '../domain/encounter.repository';
+import type { EncounterQuery } from '../domain/encounter.repository';
 import { acceptsNewClinicalContent } from '../domain/encounter-state';
 import {
   ACT_FORM_VERSION,
@@ -36,6 +33,7 @@ import type {
   ReferralSheet,
   ReferralView,
 } from '../domain/referral.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 const NAME = { select: { user: { select: { firstName: true, lastName: true } } } } as const; // prettier-ignore
 
@@ -102,7 +100,7 @@ export class PrismaReferralRepository implements ReferralRepository {
 
   async sheetOf(query: EncounterQuery): Promise<ReferralSheet | null> {
     const encounter = await this.prisma.encounter.findFirst({
-      where: { id: query.encounterId, ...siteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
       select: { id: true, patientId: true },
     });
     if (!encounter) return null;
@@ -126,7 +124,7 @@ export class PrismaReferralRepository implements ReferralRepository {
             direction: { in: [...ANSWERABLE_DIRECTIONS] },
             status: { not: 'CANCELLED' },
             responses: { none: { status: { not: 'CANCELLED' } } },
-            encounter: siteFilter(query.sites),
+            encounter: siteWhere(query.sites),
           },
           select: {
             id: true,
@@ -170,7 +168,7 @@ export class PrismaReferralRepository implements ReferralRepository {
       const encounter = await lockLive(tx, query);
       const answered = draft.respondsToId
         ? await tx.referral.findFirst({
-            where: { id: draft.respondsToId, encounter: siteFilter(query.sites) }, // prettier-ignore
+            where: { id: draft.respondsToId, encounter: siteWhere(query.sites) }, // prettier-ignore
             select: {
               direction: true,
               issuedAt: true,
@@ -378,7 +376,7 @@ async function lockInScope(
   query: EncounterQuery,
 ): Promise<{ id: string; patientId: string; status: EncounterStatus }> {
   const inScope = await tx.encounter.findFirst({
-    where: { id: query.encounterId, ...siteFilter(query.sites) },
+    where: { id: query.encounterId, ...siteWhere(query.sites) },
     select: { id: true },
   });
   if (!inScope) throw new EncounterNotFoundError();
@@ -499,9 +497,6 @@ function ecuadorianDate(instant: Date): string {
 }
 
 /** EN-121. The caller's resolved scope as a `where` fragment. */
-function siteFilter(sites: SiteScopeFilter): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
 
 function nameOf(
   practitioner: { user: { firstName: string; lastName: string } } | null,

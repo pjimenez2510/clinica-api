@@ -19,6 +19,7 @@ import type {
   HivTestSave,
   HivTestTrail,
 } from '../domain/hiv-test.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * The trail's name for block J. It names the SECTION, not its content, for
@@ -58,7 +59,7 @@ export class PrismaHivTestRepository implements HivTestRepository {
   ): Promise<HivTestRecord | null> {
     return this.prisma.$transaction(async (tx) => {
       const row = await tx.encounterHivTest.findFirst({
-        where: { encounterId: query.encounterId, encounter: siteFilter(query.sites) }, // prettier-ignore
+        where: { encounterId: query.encounterId, encounter: siteWhere(query.sites) }, // prettier-ignore
         select: HIV_TEST_SELECT,
       });
       if (row === null) return null;
@@ -76,7 +77,7 @@ export class PrismaHivTestRepository implements HivTestRepository {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
       const inScope = await tx.encounter.findFirst({
-        where: { id: query.encounterId, ...siteFilter(query.sites) },
+        where: { id: query.encounterId, ...siteWhere(query.sites) },
         select: { id: true },
       });
       if (!inScope) throw new EncounterNotFoundError();
@@ -176,10 +177,4 @@ function toRecord(row: HivTestRow): HivTestRecord {
     recordedAt: row.recordedAt,
     editedAt: row.editedAt,
   };
-}
-
-function siteFilter(
-  sites: EncounterQuery['sites'],
-): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
 }

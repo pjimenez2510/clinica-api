@@ -51,8 +51,11 @@ import type {
   PrescriptionRecordSource,
   PrescriptionRepository,
   PrescriptionView,
-  SiteScopeFilter,
 } from '../domain/prescription.repository';
+import {
+  siteWhere,
+  siteWhereThrough,
+} from '../../../shared/authorisation/site-scope';
 
 /**
  * The prescription's rows in, domain shapes out.
@@ -170,7 +173,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     query: EncounterPrescriptionsQuery,
   ): Promise<PrescribingEncounter | null> {
     const encounter = await this.prisma.encounter.findFirst({
-      where: { id: query.encounterId, ...encounterSiteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
       select: {
         id: true,
         siteId: true,
@@ -233,7 +236,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       const encounter = await tx.encounter.findFirst({
         where: {
           id: prescription.encounterId,
-          ...encounterSiteFilter(prescription.sites),
+          ...siteWhere(prescription.sites),
         },
         select: { id: true, siteId: true, status: true },
       });
@@ -285,7 +288,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   async rewriteDraft(rewrite: DraftRewrite): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const found = await tx.prescription.findFirst({
-        where: { id: rewrite.prescriptionId, ...siteFilter(rewrite.sites) },
+        where: {
+          id: rewrite.prescriptionId,
+          ...siteWhereThrough('encounter', rewrite.sites),
+        },
         select: { id: true, encounterId: true },
       });
       if (!found) throw new PrescriptionNotFoundError();
@@ -357,7 +363,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   /** PR-006. One prescription within the caller's scope, or `null`. */
   async findById(query: PrescriptionQuery): Promise<PrescriptionView | null> {
     const row = await this.prisma.prescription.findFirst({
-      where: { id: query.prescriptionId, ...siteFilter(query.sites) },
+      where: {
+        id: query.prescriptionId,
+        ...siteWhereThrough('encounter', query.sites),
+      },
       select: PRESCRIPTION_SELECT,
     });
     return row === null ? null : toPrescriptionView(row);
@@ -368,7 +377,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     query: EncounterPrescriptionsQuery,
   ): Promise<PrescriptionView[]> {
     const rows = await this.prisma.prescription.findMany({
-      where: { encounterId: query.encounterId, ...siteFilter(query.sites) },
+      where: {
+        encounterId: query.encounterId,
+        ...siteWhereThrough('encounter', query.sites),
+      },
       // Newest first: the one being worked on is the one just written.
       orderBy: { createdAt: 'desc' },
       select: PRESCRIPTION_SELECT,
@@ -399,7 +411,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       `;
 
       const current = await tx.prescription.findFirst({
-        where: { id: query.prescriptionId, ...siteFilter(query.sites) },
+        where: {
+          id: query.prescriptionId,
+          ...siteWhereThrough('encounter', query.sites),
+        },
         select: {
           ...PRESCRIPTION_SELECT,
           encounter: {
@@ -584,7 +599,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   ): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const current = await tx.prescription.findFirst({
-        where: { id: query.prescriptionId, ...siteFilter(query.sites) },
+        where: {
+          id: query.prescriptionId,
+          ...siteWhereThrough('encounter', query.sites),
+        },
         select: { id: true, status: true },
       });
       if (!current) throw new PrescriptionNotFoundError();
@@ -630,7 +648,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   ): Promise<CorrectedPrescription> {
     return this.prisma.$transaction(async (tx) => {
       const found = await tx.prescription.findFirst({
-        where: { id: request.prescriptionId, ...siteFilter(request.sites) },
+        where: {
+          id: request.prescriptionId,
+          ...siteWhereThrough('encounter', request.sites),
+        },
         select: { id: true, encounterId: true },
       });
       if (!found) throw new PrescriptionNotFoundError();
@@ -730,7 +751,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   ): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const current = await tx.prescription.findFirst({
-        where: { id: query.prescriptionId, ...siteFilter(query.sites) },
+        where: {
+          id: query.prescriptionId,
+          ...siteWhereThrough('encounter', query.sites),
+        },
         select: { id: true, status: true, prescriberId: true },
       });
       if (!current) throw new PrescriptionNotFoundError();
@@ -789,7 +813,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   async restore(request: DraftRestore): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const found = await tx.prescription.findFirst({
-        where: { id: request.prescriptionId, ...siteFilter(request.sites) },
+        where: {
+          id: request.prescriptionId,
+          ...siteWhereThrough('encounter', request.sites),
+        },
         select: { id: true, encounterId: true },
       });
       if (!found) throw new PrescriptionNotFoundError();
@@ -854,7 +881,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     query: PrescriptionQuery,
   ): Promise<PrescriptionRecordSource | null> {
     const row = await this.prisma.prescription.findFirst({
-      where: { id: query.prescriptionId, ...siteFilter(query.sites) },
+      where: {
+        id: query.prescriptionId,
+        ...siteWhereThrough('encounter', query.sites),
+      },
       select: {
         ...PRESCRIPTION_SELECT,
         // PR-026, EN-182. What the receta said when it was issued.
@@ -1176,29 +1206,7 @@ async function conceptsForEncounter(
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-/**
- * PR-006, PR-091. The caller's resolved scope as a `where` fragment on the
- * prescription, narrowed THROUGH the attention.
- *
- * `prescription` has no site of its own: reading through the relation is what
- * keeps the prescriptions of another site's attention from answering a caller
- * who cannot open the attention itself — which is art. 10 made into a filter.
- *
- * `'all'` yields no filter, and an empty list never reaches here: `siteScope`
- * in `shared/authorisation` throws `SITE_SCOPE_DENIED` when the caller holds
- * the permission at no site, precisely so «no filter to apply» can never be
- * spelled as «every site».
- */
-function siteFilter(sites: SiteScopeFilter): Prisma.PrescriptionWhereInput {
-  return sites === 'all' ? {} : { encounter: { siteId: { in: [...sites] } } };
-}
-
 /** The same scope when the row being read IS the attention. */
-function encounterSiteFilter(
-  sites: SiteScopeFilter,
-): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
 
 /** The fields a line carries whether or not it names a CNMB concept. */
 function commonItemFields(item: NewPrescriptionItem) {

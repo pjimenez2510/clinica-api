@@ -1,3 +1,4 @@
+import { scopeFor, sitesWithin } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -24,7 +25,6 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import {
   ASSISTANT_SITE_SWITCH,
   type AssistantSiteSwitch,
@@ -264,14 +264,9 @@ export class ConfigurationController {
   @ApiOkResponse({ type: AssistantSitesDto })
   async assistantSites(): Promise<AssistantSitesResponse> {
     if (!this.assistantInstalled) return { siteIds: [] };
-    const scope = this.currentUser.requirePrincipal().sitesFor('site:read');
+    const scope = scopeFor(this.currentUser.requirePrincipal(), 'site:read');
     const enabled = await this.assistantSwitch.enabledSites();
-    return {
-      siteIds:
-        scope === ALL_SITES
-          ? enabled
-          : enabled.filter((site) => scope.includes(site)),
-    };
+    return { siteIds: [...sitesWithin(scope, enabled)] };
   }
 
   /**

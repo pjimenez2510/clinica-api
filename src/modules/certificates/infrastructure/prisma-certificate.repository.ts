@@ -26,13 +26,13 @@ import type {
   IssueSnapshot,
   RevocationPlan,
   RevocationSnapshot,
-  SiteScopeFilter,
 } from '../domain/certificate.repository';
 import type { Form117Source } from '../../../shared/domain/form-117/form-117';
 import {
   FORM_117_SOURCE_SELECT,
   toForm117Source,
 } from '../../../shared/infrastructure/prisma/form-117-source';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /** CER-038. The chart's work data the IESS form prints. */
 const PATIENT_WORK_SELECT = {
@@ -113,7 +113,7 @@ export class PrismaCertificateRepository implements CertificateRepository {
   /** CER-002, CER-010. Whether the attention exists within the scope. */
   async encounterExists(query: EncounterCertificatesQuery): Promise<boolean> {
     const encounter = await this.prisma.encounter.findFirst({
-      where: { id: query.encounterId, ...encounterSiteFilter(query.sites) },
+      where: { id: query.encounterId, ...siteWhere(query.sites) },
       select: { id: true },
     });
     return encounter !== null;
@@ -152,7 +152,7 @@ export class PrismaCertificateRepository implements CertificateRepository {
   ): Promise<{ revoked: CertificateView; issued: CertificateView }> {
     const rows = await this.prisma.$transaction(async (tx) => {
       const current = await tx.medicalCertificate.findFirst({
-        where: { id: query.certificateId, ...siteFilter(query.sites) },
+        where: { id: query.certificateId, ...siteWhere(query.sites) },
         select: { id: true, encounterId: true },
       });
       if (!current) throw new CertificateNotFoundError();
@@ -193,7 +193,7 @@ export class PrismaCertificateRepository implements CertificateRepository {
     query: EncounterCertificatesQuery,
   ): Promise<CertificateView[]> {
     const rows = await this.prisma.medicalCertificate.findMany({
-      where: { encounterId: query.encounterId, ...siteFilter(query.sites) },
+      where: { encounterId: query.encounterId, ...siteWhere(query.sites) },
       orderBy: [{ issuedAt: 'desc' }, { number: 'desc' }],
       select: CERTIFICATE_SELECT,
     });
@@ -208,7 +208,7 @@ export class PrismaCertificateRepository implements CertificateRepository {
     query: CertificateQuery,
   ): Promise<Form117Source | null> {
     const row = await this.prisma.medicalCertificate.findFirst({
-      where: { id: query.certificateId, ...siteFilter(query.sites) },
+      where: { id: query.certificateId, ...siteWhere(query.sites) },
       select: FORM_117_SOURCE_SELECT,
     });
     return row === null ? null : toForm117Source(row);
@@ -261,7 +261,7 @@ async function issueWithin(
   await tx.$queryRaw`SELECT id FROM "encounter" WHERE id = ${query.encounterId}::uuid FOR UPDATE`;
 
   const encounter = await tx.encounter.findFirst({
-    where: { id: query.encounterId, ...encounterSiteFilter(query.sites) },
+    where: { id: query.encounterId, ...siteWhere(query.sites) },
     select: {
       id: true,
       siteId: true,
@@ -406,7 +406,7 @@ async function revokeWithin(
   authorise: (snapshot: RevocationSnapshot) => void,
 ): Promise<string> {
   const current = await tx.medicalCertificate.findFirst({
-    where: { id: query.certificateId, ...siteFilter(query.sites) },
+    where: { id: query.certificateId, ...siteWhere(query.sites) },
     select: { id: true, siteId: true, issuedBy: { select: { userId: true } } }, // prettier-ignore
   });
   if (!current) throw new CertificateNotFoundError();
@@ -423,24 +423,6 @@ async function revokeWithin(
   });
   if (updated.count === 0) throw new CertificateAlreadyRevokedError();
   return current.id;
-}
-
-/**
- * CER-010. The caller's resolved scope as a `where` fragment on the
- * certificate. `'all'` yields no filter; an empty list never reaches here
- * (`siteScope` throws `SITE_SCOPE_DENIED` first).
- */
-function siteFilter(
-  sites: SiteScopeFilter,
-): Prisma.MedicalCertificateWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}
-
-/** The same scope when the row being read IS the attention. */
-function encounterSiteFilter(
-  sites: SiteScopeFilter,
-): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
 }
 
 /**

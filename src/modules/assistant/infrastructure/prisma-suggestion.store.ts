@@ -1,3 +1,4 @@
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
 import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -27,6 +28,7 @@ import type {
 } from '../domain/suggestion';
 
 import { suggestionErrorFrom } from './suggestion-database-errors';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 const SUGGESTION_SELECT = {
   id: true,
@@ -84,7 +86,7 @@ export async function proposeLocked(
   const locked = await tx.$queryRaw<{ status: CodingEncounterStatus }[]>`
     SELECT status::text AS status FROM encounter
      WHERE id = ANY(${encounters}::uuid[])
-       ${sites === 'all' ? Prisma.empty : Prisma.sql`AND site_id = ANY(${[...sites]}::uuid[])`}
+       AND ${siteSql(Prisma.sql`site_id`, sites)}
      FOR UPDATE`;
   if (locked.length !== encounters.length) throw new SuggestionNotFoundError();
   if (!locked.every(({ status }) => acceptsNewContent(status))) {
@@ -158,7 +160,7 @@ export class PrismaSuggestionStore implements SuggestionStore {
       if (!locked) throw new SuggestionNotFoundError();
 
       const current = await tx.aiSuggestion.findFirst({
-        where: { id: suggestionId, encounter: siteFilter(query.sites) },
+        where: { id: suggestionId, encounter: siteWhere(query.sites) },
         select: SUGGESTION_SELECT,
       });
       // Out of scope reads as absent: no telling «exists elsewhere».
@@ -204,7 +206,7 @@ export class PrismaSuggestionStore implements SuggestionStore {
     const rows = await this.prisma.aiSuggestion.findMany({
       where: {
         encounterId,
-        encounter: siteFilter(sites),
+        encounter: siteWhere(sites),
         ...(kind ? { kind } : {}),
       },
       orderBy: [{ proposedAt: 'asc' }, { id: 'asc' }],
@@ -213,9 +215,6 @@ export class PrismaSuggestionStore implements SuggestionStore {
     return rows.map(toView);
   }
 }
-
-const siteFilter = (sites: SiteScopeFilter) =>
-  sites === 'all' ? {} : { siteId: { in: [...sites] } };
 
 /**
  * AS-022. What the linked record holds for the proposed field, read in the

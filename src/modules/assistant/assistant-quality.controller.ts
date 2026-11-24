@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Controller,
   Get,
@@ -98,7 +99,7 @@ export class AssistantQualityController {
   ): Promise<string> {
     const scope = this.currentUser.requirePrincipal().sitesFor('audit:read');
     const csv = await this.quality.csv(query.from, query.to, {
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       practitionerUserId: null,
     });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -116,13 +117,13 @@ export class AssistantQualityController {
     const audit = principal.sitesFor('audit:read');
     if (audit === ALL_SITES || audit.length > 0) {
       return {
-        sites: audit === ALL_SITES ? 'all' : audit,
+        sites: toSiteScope(audit),
         practitionerUserId: null,
       };
     }
     const own = principal.sitesFor('assistant:use');
     return {
-      sites: own === ALL_SITES ? 'all' : own,
+      sites: toSiteScope(own),
       practitionerUserId: principal.userId,
     };
   }

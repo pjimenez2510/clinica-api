@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -21,7 +22,6 @@ import {
 import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { parseClinicalDate } from '../../shared/domain/clinic-time';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -425,9 +425,9 @@ export class PrivacyController {
     const protectedScope = principal.sitesFor('record:protected');
     return {
       userId: this.currentUser.requireUserId(),
-      recordScope: scope === ALL_SITES ? 'all' : scope,
+      recordScope: toSiteScope(scope),
       // PD-061. The key of the professional's review.
-      protectedScope: protectedScope === ALL_SITES ? 'all' : protectedScope,
+      protectedScope: toSiteScope(protectedScope),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };

@@ -10,6 +10,7 @@
  * `patients`, `staff` or `organization`: no module imports another.
  */
 
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
@@ -29,7 +30,7 @@ import type { Form117Source } from '../../../shared/domain/form-117/form-117';
  * The caller's site scope, as `Principal.sitesFor` states it: every site, or
  * an explicit list. Declared here and not imported from another module.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /** CER-010. One certificate, by id, within the caller's scope. */
 export interface CertificateQuery {

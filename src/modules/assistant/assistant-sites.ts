@@ -1,10 +1,12 @@
-import type { Permission } from '../../shared/authorisation/permission.catalogue';
+import type { SiteScopeFilter } from '../../shared/kernel/requester';
 import {
-  ALL_SITES,
-  type Principal,
-} from '../../shared/authorisation/principal';
+  intersectScopes,
+  scopeFor,
+} from '../../shared/authorisation/site-scope';
+import type { Permission } from '../../shared/authorisation/permission.catalogue';
+import { type Principal } from '../../shared/authorisation/principal';
 
-export type SiteScope = 'all' | readonly string[];
+export type SiteScope = SiteScopeFilter;
 
 /**
  * AS-026, AS-161. Where the requester may do `permission` AND use the
@@ -18,25 +20,13 @@ export function withAssistant(
   permission: Permission,
   enabledSites: readonly string[],
 ): SiteScope {
-  return intersect(
-    intersect(
-      scopeOf(principal, permission),
-      scopeOf(principal, 'assistant:use'),
+  return intersectScopes(
+    intersectScopes(
+      scopeFor(principal, permission),
+      scopeFor(principal, 'assistant:use'),
     ),
     enabledSites,
   );
-}
-
-function scopeOf(principal: Principal, permission: Permission): SiteScope {
-  const scope = principal.sitesFor(permission);
-  return scope === ALL_SITES ? 'all' : scope;
-}
-
-/** Two site scopes, as one: what both admit. */
-function intersect(a: SiteScope, b: SiteScope): SiteScope {
-  if (a === 'all') return b;
-  if (b === 'all') return a;
-  return a.filter((site) => b.includes(site));
 }
 
 /**
@@ -50,10 +40,10 @@ export function withDictation(
   principal: Principal,
   enabledSites: readonly string[],
 ): SiteScope {
-  return intersect(
-    intersect(
-      scopeOf(principal, 'vitals:write'),
-      scopeOf(principal, 'assistant:dictate-vitals'),
+  return intersectScopes(
+    intersectScopes(
+      scopeFor(principal, 'vitals:write'),
+      scopeFor(principal, 'assistant:dictate-vitals'),
     ),
     enabledSites,
   );

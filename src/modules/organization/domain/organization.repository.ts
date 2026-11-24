@@ -1,3 +1,4 @@
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
 /**
@@ -117,7 +118,7 @@ export interface SiteInput {
  * and same reasoning as the agenda's `SiteScopeFilter`; each module states it
  * for itself rather than importing another module's type.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /** OR-044. One of the caller's own sites, as the active-site switcher shows it. */
 export interface HeldSiteView {

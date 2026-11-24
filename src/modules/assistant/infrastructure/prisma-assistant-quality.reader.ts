@@ -1,3 +1,5 @@
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
+import { siteRowsWhere } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -99,7 +101,7 @@ function scoped(
     FROM encounter e
     JOIN practitioner p ON p.id = e.practitioner_id
     WHERE e.status <> 'ENTERED_IN_ERROR'
-    ${scope.sites === 'all' ? EMPTY : Prisma.sql`AND e.site_id = ANY(${[...scope.sites]}::uuid[])`}
+    AND ${siteSql(Prisma.sql`e.site_id`, scope.sites)}
     ${scope.practitionerUserId === null ? EMPTY : Prisma.sql`AND p.user_id = ${scope.practitionerUserId}::uuid`}
     ${window ? Prisma.sql`AND e.started_at >= ${window.startsAt} AND e.started_at < ${window.endsAtExclusive}` : EMPTY}
     ${window?.siteId ? Prisma.sql`AND e.site_id = ${window.siteId}::uuid` : EMPTY}
@@ -482,7 +484,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
 
   async sites(scope: QualityScope): Promise<{ id: string; name: string }[]> {
     return this.prisma.site.findMany({
-      where: scope.sites === 'all' ? {} : { id: { in: [...scope.sites] } },
+      where: siteRowsWhere(scope.sites),
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });

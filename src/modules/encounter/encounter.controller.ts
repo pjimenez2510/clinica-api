@@ -20,8 +20,10 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
-import { assertSiteInScope } from '../../shared/authorisation/site-scope';
+import {
+  assertSiteInScope,
+  toSiteScope,
+} from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
@@ -511,7 +513,7 @@ export class EncounterController {
       .sitesFor('record:sign');
     return {
       ...this.requester(req, 'vitals:write'),
-      signSites: signScope === ALL_SITES ? 'all' : signScope,
+      signSites: toSiteScope(signScope),
     };
   }
 
@@ -520,7 +522,7 @@ export class EncounterController {
 
     return {
       userId: this.currentUser.requireUserId(),
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };

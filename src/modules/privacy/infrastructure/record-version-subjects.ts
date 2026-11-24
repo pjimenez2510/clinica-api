@@ -1,3 +1,4 @@
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
 import { Prisma } from '@prisma/client';
 
 import type { RecordReadScope } from '../../../shared/domain/clinical-record-key';
@@ -87,7 +88,7 @@ const standingEncountersOf = (chartId: string, sites: RecordReadScope) =>
   SELECT id FROM encounter
    WHERE patient_id IN ${chartScopeIds(chartId)}
      AND status <> 'ENTERED_IN_ERROR'
-     AND ${sites === 'all' ? Prisma.sql`true` : Prisma.sql`site_id = ANY(${[...sites]}::uuid[])`}`;
+     AND ${siteSql(Prisma.sql`site_id`, sites)}`;
 
 export const VERSIONED_TABLES: Readonly<Record<string, VersionedTablePath>> = {
   // The attention itself (modality and first/subsequent, EN-212).

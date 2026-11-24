@@ -21,6 +21,7 @@ import type { EncounterQuery } from '../domain/encounter.repository';
 import { acceptsNewClinicalContent } from '../domain/encounter-state';
 
 import { encounterSpecialty } from './encounter-specialty';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 const READING_SELECT = {
   decayed: true,
@@ -48,7 +49,7 @@ export class PrismaDentalIndexRepository implements DentalIndexRepository {
     return this.prisma.encounterDentalIndex.findFirst({
       where: {
         encounterId: query.encounterId,
-        encounter: siteFilter(query.sites),
+        encounter: siteWhere(query.sites),
       },
       select: READING_SELECT,
     });
@@ -63,7 +64,7 @@ export class PrismaDentalIndexRepository implements DentalIndexRepository {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
       const inScope = await tx.encounter.findFirst({
-        where: { id: query.encounterId, ...siteFilter(query.sites) },
+        where: { id: query.encounterId, ...siteWhere(query.sites) },
         select: { id: true },
       });
       if (!inScope) throw new EncounterNotFoundError();
@@ -137,8 +138,3 @@ export class PrismaDentalIndexRepository implements DentalIndexRepository {
 }
 
 /** EN-121. The caller's resolved scope as a `where` fragment on the attention. */
-function siteFilter(
-  sites: EncounterQuery['sites'],
-): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
-}

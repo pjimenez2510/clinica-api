@@ -24,6 +24,7 @@ import type {
   ScreeningTrail,
   ViolenceScreeningRepository,
 } from '../domain/violence-screening.repository';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 
 /**
  * The trail's name for block F. It names the SECTION of the attention, not its
@@ -68,7 +69,7 @@ export class PrismaViolenceScreeningRepository implements ViolenceScreeningRepos
       const row = await tx.violenceScreening.findFirst({
         where: {
           encounterId: query.encounterId,
-          encounter: siteFilter(query.sites),
+          encounter: siteWhere(query.sites),
         },
         select: SCREENING_SELECT,
       });
@@ -86,7 +87,7 @@ export class PrismaViolenceScreeningRepository implements ViolenceScreeningRepos
   ): Promise<ScreeningSave> {
     return this.prisma.$transaction(async (tx) => {
       const inScope = await tx.encounter.findFirst({
-        where: { id: query.encounterId, ...siteFilter(query.sites) },
+        where: { id: query.encounterId, ...siteWhere(query.sites) },
         select: { id: true },
       });
       if (!inScope) throw new EncounterNotFoundError();
@@ -303,10 +304,4 @@ function sameNotification(
     a.aggressorIdentified === b.aggressorIdentified &&
     a.aggressorRelationship === b.aggressorRelationship
   );
-}
-
-function siteFilter(
-  sites: EncounterQuery['sites'],
-): Prisma.EncounterWhereInput {
-  return sites === 'all' ? {} : { siteId: { in: [...sites] } };
 }

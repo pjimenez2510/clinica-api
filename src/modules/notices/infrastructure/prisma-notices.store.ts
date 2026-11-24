@@ -1,3 +1,7 @@
+import {
+  siteWhere,
+  type SiteScopeFilter,
+} from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -173,10 +177,10 @@ export class PrismaNoticesStore implements NoticesStore {
   /** AV-008, AV-009. */
   async draftsFor(
     userId: string,
-    siteIds: string[] | 'all',
+    siteIds: SiteScopeFilter,
   ): Promise<DraftRow[]> {
     if (siteIds !== 'all' && siteIds.length === 0) return [];
-    const atSites = siteIds === 'all' ? {} : { siteId: { in: siteIds } };
+    const atSites = siteWhere(siteIds);
     // AV-008. Only while the draft can still be acted on.
     const encounterOf = (draftClass: DraftRow['draftClass']) => ({
       status: { in: [...DRAFT_ACTIONABLE_IN[draftClass]] },

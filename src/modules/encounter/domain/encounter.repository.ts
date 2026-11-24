@@ -21,6 +21,7 @@
  * on later — which is precisely the race AG-045 was left open by.
  */
 
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { AfterDischargeRefusal } from './practitioner-licence';
 import type {
@@ -246,7 +247,7 @@ export interface EncounterPage {
  * an explicit list. Declared here so the port does not import authorisation
  * machinery — the DOMAIN only needs to know which of the two shapes it got.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /** EN-146. The attentions one practitioner has not closed. */
 /**
