@@ -362,8 +362,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
   }
 }
 
-const SLOT_CLAIM_INDEX =
-  /waitlist_entry_one_per_converted_entry|converted_entry_id|convertedEntryId/;
+const SLOT_CLAIM_INDEX = /waitlist_entry_one_per_converted_entry/;
 
 /**
  * Which refusal happened, or the original error when it is something else.
@@ -384,8 +383,8 @@ const SLOT_CLAIM_INDEX =
  *     first. It is the race this feature exists to arbitrate: two receptionists
  *     handing one freed slot to two people. Prisma resolves the unique
  *     violation itself; Prisma 7.9 reported the COLUMN, 7.10 reports the
- *     INDEX NAME. The name is the stable thing (it is in the migration), so it
- *     is matched, and the column spelling stays for the older shape.
+ *     INDEX NAME. The name is the stable thing (it is in the migration), so only
+ *     it is matched (a column name would also match the foreign key).
  */
 export function translateWaitlistRejection(error: unknown): unknown {
   const message = databaseMessageOf(error);

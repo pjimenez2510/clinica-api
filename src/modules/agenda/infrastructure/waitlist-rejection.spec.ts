@@ -22,4 +22,24 @@ describe('AG-063 translateWaitlistRejection', () => {
     const other = uniqueViolationOn('patient_document_unique');
     expect(translateWaitlistRejection(other)).toBe(other);
   });
+
+  it('AG-063 control: a foreign key that names converted_entry_id is not a claimed slot', () => {
+    const fk = uniqueViolationOn('waitlist_entry_converted_entry_id_fkey');
+    expect(translateWaitlistRejection(fk)).toBe(fk);
+  });
+
+  it('AG-063 reads the index from the driver adapter constraint too', () => {
+    const error = Object.assign(new Error('x'), {
+      meta: {
+        driverAdapterError: {
+          cause: {
+            constraint: { index: 'waitlist_entry_one_per_converted_entry' },
+          },
+        },
+      },
+    });
+    expect(translateWaitlistRejection(error)).toBeInstanceOf(
+      WaitlistSlotAlreadyClaimedError,
+    );
+  });
 });
