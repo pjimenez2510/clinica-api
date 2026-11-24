@@ -2064,11 +2064,9 @@ export class AgendaService {
       from: window.from,
       untilExclusive: window.untilExclusive,
     };
-    // AG-208. The same window for both cubes: one «now», read above.
-    const [rows, series] = await Promise.all([
-      this.agenda.noShowCounts(query),
-      this.agenda.noShowSeries(query),
-    ]);
+    // AG-208. The same window for both cubes —one «now», read above— and one
+    // snapshot of the table, so the cuts add up to the overall figure.
+    const { counts: rows, series } = await this.agenda.noShowCubes(query);
 
     return {
       ...summariseNoShow(rows),

@@ -8,7 +8,6 @@ import {
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { PayerKind } from '../domain/billing.repository';
 import { totalsOf } from '../domain/charge';
-import type { Cashier } from '../domain/cash-review.repository';
 import type { CollectionFacts, PendingAccount } from '../domain/cash-reports';
 import type {
   CashReportsRepository,
@@ -34,9 +33,7 @@ import {
 export class PrismaCashReportsQueries implements CashReportsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async collectionFacts(
-    query: CollectionsQuery,
-  ): Promise<CollectionFacts & { cashiers: Cashier[] }> {
+  async collectionFacts(query: CollectionsQuery): Promise<CollectionFacts> {
     const sites = siteFilter(Prisma.sql`p.site_id`, query.sites);
     const days = Prisma.sql`p.cash_date BETWEEN ${query.from}::date AND ${query.to}::date`;
     // BI-340 (BI-105, BI-333). The requester's own payments in no close.

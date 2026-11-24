@@ -44,7 +44,7 @@ export class CashReportsService {
       cashierId: request.cashierId,
       requesterId: requester.userId,
     });
-    return { report: buildCollections(facts), cashiers: facts.cashiers };
+    return { report: buildCollections(facts), cashiers: [...facts.cashiers] };
   }
 
   /** BI-343. */

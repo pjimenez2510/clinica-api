@@ -941,13 +941,15 @@ export interface AgendaRepository {
    * a fact about the ROW's shape, not a policy about what counts — which is
    * why it is the one filter this method is allowed to hold.
    */
-  noShowCounts(query: NoShowCountsQuery): Promise<readonly NoShowCountRow[]>;
-  /**
-   * AG-208. The same window's appointments counted by week (its Monday, in
-   * Guayaquil), specialty and status — the cube `summariseNoShowSeries`
-   * reduces. Same single filter as `noShowCounts`: appointments only.
-   */
-  noShowSeries(query: NoShowCountsQuery): Promise<readonly NoShowSeriesRow[]>;
+  noShowCubes(query: NoShowCountsQuery): Promise<{
+    counts: readonly NoShowCountRow[];
+    /**
+     * AG-208. The same window's appointments counted by week (its Monday, in
+     * Guayaquil), specialty and status — the cube `summariseNoShowSeries`
+     * reduces. Read with `counts` in one snapshot, so the cuts add up.
+     */
+    series: readonly NoShowSeriesRow[];
+  }>;
   /**
    * AG-141. The arrivals of appointments whose start falls in the window,
    * with their site's current threshold — WALK_IN excluded: who came without

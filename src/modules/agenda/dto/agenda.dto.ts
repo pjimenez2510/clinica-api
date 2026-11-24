@@ -1532,12 +1532,14 @@ export const lateArrivalMetricSchema = z.object({
   to: z.iso.date(),
   overall: z.object(lateArrivalFiguresFields),
   /** AG-209. Of the arrivals after their hour: 1–5, 6–15, 16–30, over 30 minutes. */
-  byDelay: z.array(
-    z.object({
-      bucket: z.enum(DELAY_BUCKETS),
-      arrivals: z.number().int().nonnegative(),
-    }),
-  ),
+  byDelay: z
+    .array(
+      z.object({
+        bucket: z.enum(DELAY_BUCKETS),
+        arrivals: z.number().int().nonnegative(),
+      }),
+    )
+    .readonly(),
   /** AG-209 (AG-120). Admitted past the site's threshold. */
   admittedLate: z.number().int().nonnegative(),
   bySite: z.array(

@@ -395,11 +395,10 @@ function repositoryDouble(
     listSites: () => Promise.resolve([]),
     listSchedulablePractitioners: () => Promise.resolve([]),
     listConsultations: () => Promise.resolve([]),
-    noShowCounts: (query) => {
+    noShowCubes: (query) => {
       recorded.noShowQueries.push(query);
-      return Promise.resolve(overrides.noShowCounts ?? []);
+      return Promise.resolve({ counts: overrides.noShowCounts ?? [], series: [] }); // prettier-ignore
     },
-    noShowSeries: () => Promise.resolve([]),
     lateArrivalRows: (query) => {
       recorded.lateArrivalQueries.push(query);
       return Promise.resolve(overrides.lateArrivalRows ?? []);

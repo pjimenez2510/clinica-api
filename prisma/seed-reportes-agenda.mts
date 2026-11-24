@@ -25,9 +25,8 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
 });
 const databaseName = new URL(process.env.DATABASE_URL!).pathname.slice(1);
-if (branchDatabaseRefusal(databaseName) !== null) {
-  throw new Error('seed-reportes-agenda: only a branch database');
-}
+const refusal = branchDatabaseRefusal(databaseName);
+if (refusal !== null) throw new Error(`seed-reportes-agenda: ${refusal}`);
 
 const MARK = 'seed-reportes-agenda';
 const DAY_MS = 24 * 3_600_000;

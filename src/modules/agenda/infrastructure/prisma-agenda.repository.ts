@@ -368,7 +368,30 @@ export class PrismaAgendaRepository implements AgendaRepository {
    * many appointments it has taken. A year of them and an afternoon of them
    * cross the wire identically.
    */
-  async noShowCounts(
+  /**
+   * AG-080, AG-208. The two cubes of one window, read in ONE snapshot: a
+   * status changing between two reads would make the weeks or the
+   * specialties stop adding up to the overall figure (AG-208 «the same
+   * totals»), exactly what Recaudación avoids the same way (BI-339).
+   */
+  async noShowCubes(query: NoShowCountsQuery): Promise<{
+    counts: readonly NoShowCountRow[];
+    series: readonly NoShowSeriesRow[];
+  }> {
+    if (query.untilExclusive.getTime() <= query.from.getTime()) {
+      return { counts: [], series: [] };
+    }
+    return this.prisma.$transaction(
+      async (tx) => ({
+        counts: await this.noShowCountsIn(tx, query),
+        series: await this.noShowSeriesIn(tx, query),
+      }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  private async noShowCountsIn(
+    db: Prisma.TransactionClient,
     query: NoShowCountsQuery,
   ): Promise<readonly NoShowCountRow[]> {
     // An empty window is what `noShowWindow` answers for a range entirely in
@@ -376,7 +399,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
     // half-open bounds already prove is empty.
     if (query.untilExclusive.getTime() <= query.from.getTime()) return [];
 
-    const cells = await this.prisma.agendaEntry.groupBy({
+    const cells = await db.agendaEntry.groupBy({
       by: ['siteId', 'practitionerId', 'bookingChannel', 'status'],
       where: {
         // A block is neither attended nor missed: it has no patient and no
@@ -393,11 +416,11 @@ export class PrismaAgendaRepository implements AgendaRepository {
     // relation — and resolving them on the client would be a second answer
     // that can disagree with the first.
     const [sites, practitioners] = await Promise.all([
-      this.prisma.site.findMany({
+      db.site.findMany({
         where: { id: { in: [...new Set(cells.map((cell) => cell.siteId))] } },
         select: { id: true, name: true },
       }),
-      this.prisma.practitioner.findMany({
+      db.practitioner.findMany({
         where: {
           id: { in: [...new Set(cells.map((cell) => cell.practitionerId))] },
         },
@@ -451,7 +474,8 @@ export class PrismaAgendaRepository implements AgendaRepository {
    * one —those before the single catalogue— takes its practitioner's when
    * they have exactly one. Otherwise it is «sin especialidad», never a guess.
    */
-  async noShowSeries(
+  private async noShowSeriesIn(
+    db: Prisma.TransactionClient,
     query: NoShowCountsQuery,
   ): Promise<readonly NoShowSeriesRow[]> {
     if (query.untilExclusive.getTime() <= query.from.getTime()) return [];
@@ -461,7 +485,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
         : query.sites.length === 0
           ? Prisma.sql`FALSE`
           : Prisma.sql`e.site_id IN (${Prisma.join(query.sites.map((id) => Prisma.sql`${id}::uuid`))})`;
-    const rows = await this.prisma.$queryRaw<
+    const rows = await db.$queryRaw<
       {
         week_start: string;
         specialty_id: string | null;
@@ -470,18 +494,20 @@ export class PrismaAgendaRepository implements AgendaRepository {
         count: number;
       }[]
     >`
-      WITH entry AS (
+      WITH sole AS (
+        -- The practitioners with exactly one specialty, once, not per row.
+        SELECT ps.practitioner_id, min(ps.specialty_id::text)::uuid AS specialty_id
+          FROM practitioner_specialty ps
+         GROUP BY ps.practitioner_id
+        HAVING count(*) = 1
+      ),
+      entry AS (
         SELECT date_trunc('week', e.starts_at AT TIME ZONE 'America/Guayaquil')::date AS week_start,
-               COALESCE(
-                 sv.specialty_id,
-                 (SELECT min(ps.specialty_id::text)::uuid
-                    FROM practitioner_specialty ps
-                   WHERE ps.practitioner_id = e.practitioner_id
-                  HAVING count(*) = 1)
-               ) AS specialty_id,
+               COALESCE(sv.specialty_id, sole.specialty_id) AS specialty_id,
                e.status
           FROM agenda_entry e
           LEFT JOIN service sv ON sv.id = e.service_id
+          LEFT JOIN sole ON sole.practitioner_id = e.practitioner_id
          WHERE e.kind = 'APPOINTMENT'
            AND e.starts_at >= ${query.from} AND e.starts_at < ${query.untilExclusive}
            AND ${sites}

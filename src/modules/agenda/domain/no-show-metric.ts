@@ -262,12 +262,6 @@ export function summariseNoShow(rows: readonly NoShowCountRow[]): NoShowReport {
 }
 
 /**
- * The cells of one group, added up.
- *
- * A group whose appointments were ALL annulled disappears instead of arriving
- * as «0 de 0»: `counted` is already empty for it, so it never gets a key.
- */
-/**
  * AG-208. One cell of the second cube: a week (its Monday, in Guayaquil), the
  * appointment's specialty —its service's, or its practitioner's when they
  * have only one, or none— and a status, with its count. The adapter counts;
@@ -337,6 +331,12 @@ export function summariseNoShowSeries(
   };
 }
 
+/**
+ * The cells of one group, added up.
+ *
+ * A group whose appointments were ALL annulled disappears instead of arriving
+ * as «0 de 0»: `counted` is already empty for it, so it never gets a key.
+ */
 function groupBy<T>(
   rows: readonly NoShowCountRow[],
   keyOf: (row: NoShowCountRow) => string,
@@ -357,9 +357,10 @@ function groupBy<T>(
   }));
 }
 
-/** AG-080. The division, and the two numbers that justify it. */
 /** Only the status and the count matter to a rate, whichever cube they come from. */
 type CountedCell = Pick<NoShowCountRow, 'status' | 'count'>;
+
+/** AG-080. The division, and the two numbers that justify it. */
 
 function rateOf(rows: readonly CountedCell[]): NoShowRate {
   // Adds up the `count` of the matching cells: each row is already a group
