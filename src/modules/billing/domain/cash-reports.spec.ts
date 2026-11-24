@@ -212,12 +212,9 @@ describe('recaudación por día y medio de pago', () => {
   });
 
   it('BI-357 D-366 §3: a las 09:00 de hoy, con cobros de hoy, el promedio es el de la medianoche; hoy sigue en el total y en su fila', () => {
-    // A fixed clock: 09:00 of the day the run starts, in Guayaquil.
-    const nine = atWallClock(
-      clinicalDateOf(new Date()),
-      WallClockTime.of(9, 0),
-    );
-    const now = clinicalDateOf(nine);
+    // The domain sees a day, not an instant: 09:00 or 23:00, today is today.
+    // The hour belongs to the integration test, against the database.
+    const now = today;
     const before = addDays(now, -1);
     const earlier = addDays(now, -2);
     const row = (day: typeof now, amount: string) => ({ day, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m(amount) }); // prettier-ignore
@@ -228,7 +225,8 @@ describe('recaudación por día y medio de pago', () => {
       collected,
       reversed: [],
       differences: [],
-      // What the database counts: only the days before today (BI-357).
+      // What the database counts: only the days before today (BI-357); the
+      // integration test proves the query does.
       attendedDays: 2,
       ownUnclosedExcluded: false,
     });

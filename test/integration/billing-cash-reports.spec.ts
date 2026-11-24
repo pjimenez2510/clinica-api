@@ -355,9 +355,9 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     await closeShort(caja, 0);
     const open = await collectOne(otraCaja);
     // Yesterday Rosa collected a dollar: a finished day with money.
-    const yesterdayNoon = new Date(Date.now() - DAY_MS);
+    const aDayAgo = new Date(Date.now() - DAY_MS);
     const earlier = await invoice(await chargedAccount({}), caja, siteId, true); // prettier-ignore
-    await prisma.payment.create({ data: { invoiceId: earlier.id, siteId, paymentMethodId: cashId, amount: '1.00', receivedAt: yesterdayNoon, receivedById: caja.userId, cashDate: yesterdayNoon } }); // prettier-ignore
+    await prisma.payment.create({ data: { invoiceId: earlier.id, siteId, paymentMethodId: cashId, amount: '1.00', receivedAt: aDayAgo, receivedById: caja.userId, cashDate: aDayAgo } }); // prettier-ignore
 
     const report = await collections(`from=${from}&to=${to}&siteId=${siteId}`);
     const todayRow = report.days.find((row) => row.day === today)!;

@@ -3021,7 +3021,7 @@ decide un agente, en D-307.
   desenlace** —`total − pending`: las que aún esperan desenlace no cuentan—, y
   falso en otro caso.
   > D-366 §2 (aprobada el 24-11-2026): 18 citas sin desenlace y 2 cerradas no
-  > son 20 casos; la tasa de esa especialidad es la de 2 citas.
+  > son 20 casos: sólo 2 citas informan esa tasa.
   > D-364 §2 (aprobada el 23-11-2026): una tasa sobre pocas citas es ruido —con
   > 2 de 4 una especialidad «falta» un 50 %—. La CDC/NCHS no publica tasas con
   > menos de 20 casos, y el embudo de Marshall y Spiegelhalter (BMJ 1998) es
