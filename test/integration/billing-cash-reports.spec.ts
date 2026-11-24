@@ -330,7 +330,10 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const to = addDays(today, 3);
     const practitioner = await createPractitioner(prisma);
     await linkPractitionerToSite(prisma, practitioner.id, siteId);
-    const appointment = (date: string, status: string) => {
+    const appointment = (
+      date: string,
+      status: 'FULFILLED' | 'CANCELLED' | 'BOOKED',
+    ) => {
       const startsAt = atWallClock(
         date as typeof today,
         WallClockTime.of(9, 0),
