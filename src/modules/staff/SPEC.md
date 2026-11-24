@@ -153,8 +153,10 @@ especialidad principal eligiendo en el mismo diálogo cuál queda como principal
   > rechazar la reserva (AG-218), en `shared/authorisation/attendance.ts`.
 - **ST-055** — CUANDO se consulten las citas por venir de un profesional
   (`GET /practitioners/:id/future-appointments`), el sistema DEBERÁ devolver
-  cuántas tiene —con paciente, desde el reloj de la aplicación, sin liberar,
-  en `BOOKED` o `CONFIRMED`—, por sede con su nombre, y la primera (sede e
+  las mismas que AU-068 —con paciente, sin liberar: en `BOOKED` o `CONFIRMED`
+  desde el inicio del día clínico (America/Guayaquil) del reloj de la
+  aplicación, y aparte las `CHECKED_IN` o `IN_PROGRESS` de cualquier hora
+  (D-368 §3)—, por sede con su nombre, y la primera por venir (sede e
   instante); y la ficha, al apagar «Toma citas» (AG-013) con alguna, DEBERÁ
   decirlo en el sitio con un enlace a la agenda, sin impedirlo.
   > Origen: D-367 §5 (24-11-2026). Apagar «Toma citas» no toca las citas ya

@@ -16,6 +16,10 @@ import { configureApp } from '../../src/bootstrap';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
+import {
+  clinicalDateOf,
+  clinicalDayBounds,
+} from '../../src/shared/domain/clinic-time';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import { withSerialisationRetry } from '../../src/shared/infrastructure/prisma/serialisation-retry';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -602,14 +606,23 @@ describe('el personal por HTTP', () => {
         });
       };
       await entry(siteId, 24);
-      const first = await entry(sur.id, 12);
+      await entry(sur.id, 12);
       await entry(sur.id, 36);
       await entry(sur.id, -24); // pasada
       await entry(sur.id, 60, { releasedAt: new Date() }); // liberada
+      // D-368 §3: la de hoy que ya pasó su hora sigue pendiente (llega tarde),
+      // y el paciente en sala cuenta aparte, sea la hora que sea.
+      const dayStart = clinicalDayBounds(clinicalDateOf(new Date())).startsAt;
+      const lateHours =
+        (Math.max(dayStart.getTime(), Date.now() - 60_000) - Date.now()) / hour;
+      // La primera por venir: es de hoy, aunque su hora ya pasó.
+      const first = await entry(siteId, lateHours);
+      await entry(sur.id, -30, { status: 'CHECKED_IN' });
 
       type Future = {
         total: number;
-        bySite: { siteId: string; count: number }[];
+        inClinicNow: number;
+        bySite: { siteId: string; count: number; inClinic: number }[];
         first: { siteId: string; startsAt: string } | null;
       };
       const body = (
@@ -618,12 +631,15 @@ describe('el personal por HTTP', () => {
         ).expect(200)
       ).body as Future;
 
-      expect(body.total).toBe(3);
+      expect(body.total).toBe(4);
+      expect(body.inClinicNow).toBe(1);
       expect(
-        Object.fromEntries(body.bySite.map((s) => [s.siteId, s.count])),
-      ).toEqual({ [siteId]: 1, [sur.id]: 2 });
+        Object.fromEntries(
+          body.bySite.map((s) => [s.siteId, [s.count, s.inClinic]]),
+        ),
+      ).toEqual({ [siteId]: [2, 0], [sur.id]: [2, 1] });
       expect(body.first).toEqual({
-        siteId: sur.id,
+        siteId,
         startsAt: first.startsAt.toISOString(),
       });
 
@@ -637,7 +653,12 @@ describe('el personal por HTTP', () => {
           `/practitioners/${practitioner.id}/future-appointments`,
         ).expect(200)
       ).body as Future;
-      expect(none).toEqual({ total: 0, bySite: [], first: null });
+      expect(none).toEqual({
+        total: 0,
+        inClinicNow: 0,
+        bySite: [],
+        first: null,
+      });
     });
 
     it('ST-054 dice por sede si la cuenta puede atender y propone el rol que ya tiene, sin concederlo', async () => {

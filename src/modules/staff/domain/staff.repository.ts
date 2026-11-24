@@ -96,8 +96,16 @@ export interface PractitionerSiteView {
  * site, and the first one — where the screen sends whoever has to move them.
  */
 export interface FutureAppointmentsView {
+  /** Booked or confirmed, unreleased, from the start of today's clinical day. */
   total: number;
-  bySite: readonly { siteId: string; siteName: string; count: number }[];
+  /** D-368 §3. Checked in or being attended now: the patients in the clinic. */
+  inClinicNow: number;
+  bySite: readonly {
+    siteId: string;
+    siteName: string;
+    count: number;
+    inClinic: number;
+  }[];
   /** `null` with none. */
   first: { siteId: string; startsAt: Date } | null;
 }
@@ -223,12 +231,13 @@ export interface StaffRepository {
   ): Promise<readonly PractitionerSiteView[]>;
 
   /**
-   * ST-055. Appointments with a patient, from `from` on, not released, in
-   * `BOOKED` or `CONFIRMED`: the same ones AU-068 counts.
+   * ST-055, D-368 §3. What AU-068 counts: booked or confirmed from the start
+   * of the clinical day of `now`, and apart the patients checked in or in
+   * progress at any hour.
    */
   futureAppointments(
     practitionerId: string,
-    from: Date,
+    now: Date,
   ): Promise<FutureAppointmentsView>;
 
   /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */

@@ -1,11 +1,15 @@
 import {
+  type ClinicalDate,
+  clinicalDateOf,
+  clinicalDayBounds,
+} from '../../../shared/domain/clinic-time';
+import {
   ATTEND_PERMISSION,
   canAttendAt,
 } from '../../../shared/authorisation/attendance';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { PractitionerInUseError } from '../domain/staff.errors';
 import type {
@@ -400,45 +404,66 @@ export class PrismaStaffRepository implements StaffRepository {
 
   async futureAppointments(
     practitionerId: string,
-    from: Date,
+    now: Date,
   ): Promise<FutureAppointmentsView> {
-    // AU-068's filter: an appointment always has a patient (a BLOCK never does).
-    const where = {
+    // D-368 §3: the same pending appointments as AU-068 — an appointment
+    // always has a patient (a BLOCK never does), unreleased.
+    const base = {
       practitionerId,
       kind: 'APPOINTMENT' as const,
       releasedAt: null,
-      status: { in: ['BOOKED' as const, 'CONFIRMED' as const] },
-      startsAt: { gte: from },
     };
-    const [groups, first] = await Promise.all([
+    const upcoming = {
+      ...base,
+      status: { in: ['BOOKED' as const, 'CONFIRMED' as const] },
+      // From the START of the clinical day: a 10:00 patient running late at
+      // 10:15 is still pending.
+      startsAt: { gte: clinicalDayBounds(clinicalDateOf(now)).startsAt },
+    };
+    const [groups, present, first] = await Promise.all([
       this.prisma.agendaEntry.groupBy({
         by: ['siteId'],
-        where,
+        where: upcoming,
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: {
+          ...base,
+          status: { in: ['CHECKED_IN' as const, 'IN_PROGRESS' as const] },
+        },
         _count: { _all: true },
       }),
       this.prisma.agendaEntry.findFirst({
-        where,
+        where: upcoming,
         orderBy: { startsAt: 'asc' },
         select: { siteId: true, startsAt: true },
       }),
     ]);
+    const siteIds = [
+      ...new Set([...groups, ...present].map((group) => group.siteId)),
+    ];
     const names = new Map(
       (
         await this.prisma.site.findMany({
-          where: { id: { in: groups.map((group) => group.siteId) } },
+          where: { id: { in: siteIds } },
           select: { id: true, name: true },
         })
       ).map((site) => [site.id, site.name] as const),
     );
-    const bySite = groups
-      .map((group) => ({
-        siteId: group.siteId,
-        siteName: names.get(group.siteId) ?? '',
-        count: group._count._all,
+    const countOf = (rows: typeof groups, siteId: string) =>
+      rows.find((row) => row.siteId === siteId)?._count._all ?? 0;
+    const bySite = siteIds
+      .map((siteId) => ({
+        siteId,
+        siteName: names.get(siteId) ?? '',
+        count: countOf(groups, siteId),
+        inClinic: countOf(present, siteId),
       }))
       .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
     return {
       total: bySite.reduce((sum, site) => sum + site.count, 0),
+      inClinicNow: bySite.reduce((sum, site) => sum + site.inClinic, 0),
       bySite,
       first,
     };

@@ -290,12 +290,15 @@ export const practitionerSiteSchema = z.object({
  */
 export const futureAppointmentsSchema = z.object({
   total: z.number().int(),
+  /** D-368 §3. Checked in or being attended now. */
+  inClinicNow: z.number().int(),
   bySite: z
     .array(
       z.object({
         siteId: z.uuid(),
         siteName: z.string(),
         count: z.number().int(),
+        inClinic: z.number().int(),
       }),
     )
     .readonly(),

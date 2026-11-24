@@ -143,6 +143,7 @@ export class StaffController {
     );
     return {
       total: view.total,
+      inClinicNow: view.inClinicNow,
       bySite: view.bySite,
       first: view.first
         ? {
