@@ -20,8 +20,10 @@ import {
   assertArrivalOnAppointmentDay,
   planArrivalDay,
   assertNoShowNotBeforeStart,
+  assertAttentionStep,
   assertTransition,
   effectsOf,
+  planAttentionSteps,
   planAttentionEffect,
   planBlockRelease,
   planBlockRestore,
@@ -584,5 +586,183 @@ describe('AG-175 enmendado, AG-182 the transitions that change the emergency not
     ] as const) {
       expect(transitionTouchesNotices(to, true)).toBe(false);
     }
+  });
+});
+
+describe('lo que la atención marca en la cita (AG-215)', () => {
+  // Any instant: the planner only stamps it, never compares it.
+  const now = new Date();
+
+  it('AG-215 the status route still refuses IN_PROGRESS → CHECKED_IN: only the attention takes the step back', () => {
+    expect(() =>
+      assertTransition('APPOINTMENT', 'IN_PROGRESS', 'CHECKED_IN'),
+    ).toThrow(InvalidAgendaTransitionError);
+  });
+
+  it('AG-147, AG-215 an annulled attention sends an appointment in attendance back to the room, ARRIVED', () => {
+    expect(planAttentionSteps('ANNULLED', 'IN_PROGRESS', null, now)).toEqual({
+      steps: [
+        {
+          from: 'IN_PROGRESS',
+          to: 'CHECKED_IN',
+          effects: { subjectStatus: 'ARRIVED', subjectStatusAt: now },
+          historyNote: 'Atención anulada',
+        },
+      ],
+      subjectOnly: undefined,
+    });
+  });
+
+  it('AG-147 an annulled attention of an appointment still CHECKED_IN only puts the patient back to ARRIVED, with no history row', () => {
+    expect(
+      planAttentionSteps('ANNULLED', 'CHECKED_IN', 'RECEIVING_CARE', now),
+    ).toEqual({
+      steps: [],
+      subjectOnly: { subjectStatus: 'ARRIVED', subjectStatusAt: now },
+    });
+  });
+
+  it('AG-147 an annulment leaves an appointment already closed alone', () => {
+    for (const status of ['FULFILLED', 'BOOKED', 'CONFIRMED'] as const) {
+      expect(planAttentionSteps('ANNULLED', status, null, now)).toEqual({
+        steps: [],
+        subjectOnly: undefined,
+      });
+    }
+  });
+
+  it('AG-146 the opened note moves only a CHECKED_IN appointment into attendance', () => {
+    expect(
+      planAttentionSteps('STARTED', 'CHECKED_IN', 'ARRIVED', now).steps,
+    ).toEqual([
+      {
+        from: 'CHECKED_IN',
+        to: 'IN_PROGRESS',
+        effects: {},
+        historyNote: undefined,
+      },
+    ]);
+    for (const status of [
+      'BOOKED',
+      'CONFIRMED',
+      'IN_PROGRESS',
+      'FULFILLED',
+    ] as const) {
+      expect(planAttentionSteps('STARTED', status, null, now).steps).toEqual(
+        [],
+      );
+    }
+  });
+
+  it('AG-149 an interruption with a clinical act ends attended, through IN_PROGRESS when it was CHECKED_IN', () => {
+    const attended = {
+      from: 'IN_PROGRESS',
+      to: 'FULFILLED',
+      effects: { subjectStatus: 'DEPARTED', subjectStatusAt: now },
+      historyNote: 'Atención interrumpida',
+    };
+    expect(
+      planAttentionSteps('ENDED_ATTENDED', 'IN_PROGRESS', null, now).steps,
+    ).toEqual([attended]);
+    expect(
+      planAttentionSteps('ENDED_ATTENDED', 'CHECKED_IN', null, now).steps,
+    ).toEqual([
+      {
+        from: 'CHECKED_IN',
+        to: 'IN_PROGRESS',
+        effects: { subjectStatus: 'RECEIVING_CARE', subjectStatusAt: now },
+        historyNote: 'Atención interrumpida',
+      },
+      attended,
+    ]);
+  });
+
+  it('AG-149, D-099 §2 an interruption with no clinical act goes back by CHECKED_IN to «se fue sin ser atendido», slot released', () => {
+    const left = {
+      from: 'CHECKED_IN',
+      to: 'LEFT_WITHOUT_BEING_SEEN',
+      effects: {
+        subjectStatus: 'DEPARTED',
+        subjectStatusAt: now,
+        releasedAt: now,
+        leftWithoutBeingSeenAt: now,
+      },
+      historyNote: 'Atención interrumpida',
+    };
+    expect(
+      planAttentionSteps('ENDED_UNATTENDED', 'IN_PROGRESS', null, now).steps,
+    ).toEqual([
+      {
+        from: 'IN_PROGRESS',
+        to: 'CHECKED_IN',
+        effects: { subjectStatus: 'ARRIVED', subjectStatusAt: now },
+        historyNote: 'Atención interrumpida',
+      },
+      left,
+    ]);
+    expect(
+      planAttentionSteps('ENDED_UNATTENDED', 'CHECKED_IN', null, now).steps,
+    ).toEqual([left]);
+  });
+
+  it("AG-149 an interruption leaves any other status alone: closed is not the agenda's to reopen", () => {
+    for (const fact of ['ENDED_ATTENDED', 'ENDED_UNATTENDED'] as const) {
+      for (const status of [
+        'BOOKED',
+        'FULFILLED',
+        'LEFT_WITHOUT_BEING_SEEN',
+        'CANCELLED',
+      ] as const) {
+        expect(planAttentionSteps(fact, status, null, now).steps).toEqual([]);
+      }
+    }
+  });
+
+  it('AG-124 suspending and resuming move only the patient axis, and only from the attention itself', () => {
+    expect(
+      planAttentionSteps('HELD', 'IN_PROGRESS', 'RECEIVING_CARE', now),
+    ).toEqual({
+      steps: [],
+      subjectOnly: { subjectStatus: 'ON_LEAVE', subjectStatusAt: now },
+    });
+    expect(
+      planAttentionSteps('HELD', 'CHECKED_IN', 'ARRIVED', now).subjectOnly,
+    ).toBeUndefined();
+    expect(
+      planAttentionSteps('RESUMED', 'IN_PROGRESS', 'ON_LEAVE', now).subjectOnly,
+    ).toEqual({
+      subjectStatus: 'RECEIVING_CARE',
+      subjectStatusAt: now,
+    });
+    expect(
+      planAttentionSteps('RESUMED', 'IN_PROGRESS', 'DEPARTED', now).subjectOnly,
+    ).toBeUndefined();
+  });
+
+  it('AG-215 every step the attention plans is a pair of the attention table', () => {
+    const facts = [
+      'STARTED',
+      'ENDED_ATTENDED',
+      'ENDED_UNATTENDED',
+      'ANNULLED',
+      'HELD',
+      'RESUMED',
+    ] as const;
+    for (const fact of facts) {
+      for (const status of STATES) {
+        for (const step of planAttentionSteps(fact, status, null, now).steps) {
+          expect(() => assertAttentionStep(step.from, step.to)).not.toThrow();
+        }
+      }
+    }
+    expect(() =>
+      assertAttentionStep('IN_PROGRESS', 'CHECKED_IN'),
+    ).not.toThrow();
+    expect(() => assertAttentionStep('FULFILLED', 'CHECKED_IN')).toThrow(
+      InvalidAgendaTransitionError,
+    );
+    expect(() => assertAttentionStep('CHECKED_IN', 'NO_SHOW')).toThrow(
+      InvalidAgendaTransitionError,
+    );
   });
 });
