@@ -199,6 +199,22 @@ procesos que comparten Redis suman sus intentos de entrar.
 **Solo servidor:** AU-062 a AU-067. Lo que cambia en pantalla es que la caja
 y el asistente reciben «inténtelo de nuevo» en vez de «el sistema falló».
 
+### A10 — El filtro por sede en un solo sitio _(P1, 24-11-2026)_
+
+Auditoría de arquitectura del 22-11-2026 (M1; anexos BT-09, BA-6, BA-12,
+BB-07) y D-361 §8: el filtro por sede estaba copiado en dieciséis
+repositorios, algunos adaptadores ignoraban el `siteId` que recibían y
+ninguna prueba comprobaba, ruta por ruta, que una sede no ve lo de otra.
+
+**Prueba independiente:** contra PostgreSQL real, con dos sedes con datos en
+cada una y una cuenta con permiso sólo en una, cada ruta `GET` registrada
+por NestJS que devuelve una lista se llama y en ninguna respuesta aparece un
+identificador de la otra sede; quitar el filtro de una de ellas pone la
+prueba en rojo.
+**Cubre:** AU-069 a AU-071.
+
+**Solo servidor:** AU-069 a AU-071. Nada cambia en pantalla.
+
 ---
 
 ## Requisitos
@@ -1261,6 +1277,26 @@ enlace que no sirve y con un correo que no sale.
   responder ni de limitar. `GET /health` NO DEBERÁ ser alcanzable desde
   fuera del servidor (Caddy responde 404); la sonda pública es `GET /ping`,
   sin E/S.
+
+### Una sede no ve lo de otra (ADR-007, D-361 §8)
+
+- **AU-069** — El filtro por sede de una consulta DEBERÁ construirse con una
+  única función compartida (`siteWhere`, en `shared/authorisation`), y la
+  conversión del alcance del rol a ese filtro con otra (`toSiteScope`); SI el
+  alcance es una lista vacía, ENTONCES el filtro NO DEBERÁ devolver ninguna
+  fila (nunca «todas las sedes»). Una prueba DEBERÁ fallar CUANDO un archivo
+  fuera de `shared/` vuelva a escribir su propio filtro o su propia
+  conversión.
+- **AU-070** — MIENTRAS una cuenta tenga un permiso de lectura sólo en unas
+  sedes, ninguna ruta `GET` que devuelva una lista NO DEBERÁ incluir en su
+  respuesta una fila de otra sede. Las rutas que son de toda la clínica a
+  propósito (catálogos, configuración, búsqueda de pacientes, lo que es de la
+  persona y no de la visita) DEBERÁN constar en una lista con su motivo, y
+  una ruta `GET` nueva que no esté en ella DEBERÁ entrar sola en la prueba.
+- **AU-071** — CUANDO un método de un adaptador reciba la sede de la
+  petición junto al identificador de la fila, el adaptador DEBERÁ aplicarla
+  en la misma consulta o escritura, aunque el servicio la haya comprobado
+  antes: una fila de otra sede DEBERÁ dar «no encontrada» o ningún cambio.
 
 ## Códigos de error
 

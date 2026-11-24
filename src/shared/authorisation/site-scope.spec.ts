@@ -8,9 +8,15 @@ import {
   assertScopesInScope,
   assertSiteInScope,
   assertSitesInScope,
+  intersectScopes,
+  scopeFor,
   siteScope,
   SiteScopeDeniedError,
+  siteWhere,
+  siteWhereThrough,
+  toSiteScope,
 } from './site-scope';
+import { ALL_SITES } from './principal';
 
 const NORTE = 'site-norte';
 const SUR = 'site-sur';
@@ -231,5 +237,59 @@ describe('assertScopesInScope', () => {
     expect(() =>
       assertScopesInScope(norte, 'settings:manage', []),
     ).not.toThrow();
+  });
+});
+
+describe('the one site filter (AU-069)', () => {
+  it('AU-069 adds no condition for a clinic-wide scope', () => {
+    expect(siteWhere('all')).toEqual({});
+    expect(siteWhereThrough('encounter', 'all')).toEqual({});
+  });
+
+  it('AU-069 confines to the listed sites, directly or through a relation', () => {
+    expect(siteWhere([NORTE, SUR])).toEqual({
+      siteId: { in: [NORTE, SUR] },
+    });
+    expect(siteWhereThrough('encounter', [NORTE])).toEqual({
+      encounter: { siteId: { in: [NORTE] } },
+    });
+  });
+
+  it('AU-069 turns an EMPTY scope into a filter that matches nothing, never into «no filter»', () => {
+    // Positive control first: the same call with a site does filter, so the
+    // assertion below is about the empty case and not about a function that
+    // always returns `{}`.
+    expect(siteWhere([NORTE])).not.toEqual({});
+    expect(siteWhere([])).toEqual({ siteId: { in: [] } });
+    expect(siteWhereThrough('encounter', [])).toEqual({
+      encounter: { siteId: { in: [] } },
+    });
+  });
+
+  it('AU-069 does not hand out the caller\'s own array to be mutated', () => {
+    const sites = [NORTE];
+    const where = siteWhere(sites);
+    where.siteId?.in.push(SUR);
+    expect(sites).toEqual([NORTE]);
+  });
+
+  it('AU-069 reads the role\'s scope as «all» or the listed sites, and an unheld permission as []', () => {
+    expect(toSiteScope(ALL_SITES)).toBe('all');
+    expect(toSiteScope([NORTE])).toEqual([NORTE]);
+
+    const director = new Principal('u1', [grant(null, ['agenda:read'])]);
+    const receptionist = new Principal('u2', [grant(NORTE, ['agenda:read'])]);
+    expect(scopeFor(director, 'agenda:read')).toBe('all');
+    expect(scopeFor(receptionist, 'agenda:read')).toEqual([NORTE]);
+    expect(scopeFor(receptionist, 'record:read')).toEqual([]);
+  });
+
+  it('AU-069 intersects two scopes, with «all» as the neutral element and disjoint lists as a denial', () => {
+    expect(intersectScopes('all', 'all')).toBe('all');
+    expect(intersectScopes('all', [NORTE])).toEqual([NORTE]);
+    expect(intersectScopes([SUR], 'all')).toEqual([SUR]);
+    expect(intersectScopes([NORTE, SUR], [SUR])).toEqual([SUR]);
+    expect(intersectScopes([NORTE], [SUR])).toEqual([]);
+    expect(intersectScopes([], 'all')).toEqual([]);
   });
 });
