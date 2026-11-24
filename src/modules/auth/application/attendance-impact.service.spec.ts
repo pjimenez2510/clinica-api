@@ -33,9 +33,9 @@ function reader(
       ]),
     attendingRoleIds: (roleIds) =>
       Promise.resolve(new Set(roleIds.filter((id) => id === MEDICO))),
-    futureAppointments: (_userId, siteIds) => {
+    pendingAppointments: (_userId, siteIds) => {
       askedFor.push([...siteIds]);
-      return Promise.resolve(new Map([[SUR, 3]]));
+      return Promise.resolve(new Map([[SUR, { upcoming: 3, inClinic: 1 }]]));
     },
     ...overrides,
   };
@@ -57,7 +57,13 @@ describe('AU-068 — what a change of grants takes from someone who attends', ()
     );
 
     expect(lost).toEqual([
-      { siteId: SUR, siteName: 'Sede Sur', futureAppointments: 3 },
+      {
+        siteId: SUR,
+        siteName: 'Sede Sur',
+        futureAppointments: 3,
+        // The patient in front of the doctor counts too (clinical review I1).
+        inClinicNow: 1,
+      },
     ]);
     expect(port.askedFor).toEqual([[SUR]]);
   });
@@ -93,6 +99,19 @@ describe('AU-068 — what a change of grants takes from someone who attends', ()
         NOW,
         scoped,
       ),
+    ).rejects.toMatchObject({ code: 'SITE_SCOPE_DENIED' });
+    expect(port.askedFor).toEqual([]);
+  });
+
+  it('AU-068 refuses when the CURRENT grants reach a site outside the caller scope, as the PUT', async () => {
+    const scoped = new Principal('admin', [
+      { roleCode: 'ADMIN', siteId: NORTE, permissions: ['user:manage'] },
+    ]);
+    const port = reader({
+      currentGrants: () => Promise.resolve([{ siteId: SUR, attends: true }]),
+    });
+    await expect(
+      new AttendanceImpactService(port).preview('user', [], NOW, scoped),
     ).rejects.toMatchObject({ code: 'SITE_SCOPE_DENIED' });
     expect(port.askedFor).toEqual([]);
   });

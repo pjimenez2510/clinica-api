@@ -1045,10 +1045,15 @@ enlace que no sirve y con un correo que no sale.
   para una cuenta (`POST /auth/users/{id}/roles/attendance-impact`, con el
   mismo cuerpo que el `PUT`), el sistema DEBERÁ devolver las sedes donde su
   profesional atiende en las que la cuenta puede atender hoy y dejaría de
-  poder con ese conjunto (la regla de AG-218), cada una con su número de citas
-  futuras allí —con paciente, desde el reloj de la aplicación, sin liberar, en
-  `BOOKED` o `CONFIRMED`—, y NO DEBERÁ escribir nada; y la pantalla, al
-  retirar un rol o cambiar su sede, DEBERÁ decirlo antes de guardar.
+  poder con ese conjunto (la regla de AG-218), cada una con sus citas
+  pendientes allí —con paciente, sin liberar: en `BOOKED` o `CONFIRMED` desde
+  el inicio del día clínico (America/Guayaquil) del reloj de la aplicación, y
+  aparte las `CHECKED_IN` o `IN_PROGRESS` de cualquier hora—, y NO DEBERÁ
+  escribir nada; SI el conjunto pedido o las concesiones actuales tocan una
+  sede fuera del alcance de quien llama, ENTONCES DEBERÁ rechazarlo con
+  `SITE_SCOPE_DENIED`, como el `PUT` (AU-038); y la pantalla, al retirar un
+  rol o cambiar su sede, DEBERÁ decirlo antes de guardar y NO DEBERÁ dejar
+  confirmar mientras no sepa la respuesta.
   > Origen: D-367 §2 (24-11-2026). Avisa y no impide: quitar una sede es una
   > decisión del administrador; las citas no se tocan, se cuentan para que
   > alguien llame a esos pacientes.

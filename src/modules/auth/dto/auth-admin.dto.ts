@@ -254,6 +254,8 @@ export const attendanceImpactSchema = z.object({
         siteId: z.uuid(),
         siteName: z.string(),
         futureAppointments: z.number().int(),
+        /** Checked in or being attended there now (D-367 review). */
+        inClinicNow: z.number().int(),
       }),
     )
     .readonly(),

@@ -42,20 +42,29 @@ export class AttendanceImpactService {
   ): Promise<readonly AttendanceLoss[] | null> {
     // AU-038, as the `PUT` it previews: the sites travel in the body, so the
     // guard cannot judge them. Before any read, and naming no site.
+    //
+    // BOTH ENDS, like the `PUT`: the current grants too. Judging only the set
+    // sent let a one-site administrator send `[]` and read which other sites
+    // the account attends and how many appointments it has there.
     assertScopesInScope(
       caller,
       'user:manage',
       desired.map((grant) => grant.siteId),
     );
     if (!(await this.reader.exists(userId))) return null;
+    const current = await this.reader.currentGrants(userId);
+    assertScopesInScope(
+      caller,
+      'user:manage',
+      current.map((grant) => grant.siteId),
+    );
 
     const sites = await this.reader.practitionerSites(userId);
     if (sites.length === 0) return [];
 
-    const [current, attending] = await Promise.all([
-      this.reader.currentGrants(userId),
-      this.reader.attendingRoleIds(desired.map((grant) => grant.roleId)),
-    ]);
+    const attending = await this.reader.attendingRoleIds(
+      desired.map((grant) => grant.roleId),
+    );
     const before: AttendScope[] = current
       .filter((grant) => grant.attends)
       .map((grant) => grant.siteId);
@@ -70,13 +79,14 @@ export class AttendanceImpactService {
     );
     if (lost.length === 0) return [];
 
-    const counts = await this.reader.futureAppointments(userId, lost, now);
+    const counts = await this.reader.pendingAppointments(userId, lost, now);
     return sites
       .filter((site) => lost.includes(site.siteId))
       .map((site) => ({
         siteId: site.siteId,
         siteName: site.name,
-        futureAppointments: counts.get(site.siteId) ?? 0,
+        futureAppointments: counts.get(site.siteId)?.upcoming ?? 0,
+        inClinicNow: counts.get(site.siteId)?.inClinic ?? 0,
       }));
   }
 }

@@ -15,14 +15,17 @@ export interface AttendanceImpactReaderPort {
   /** Of these roles, the active ones carrying `ATTEND_PERMISSION`. */
   attendingRoleIds(roleIds: readonly string[]): Promise<ReadonlySet<string>>;
   /**
-   * Appointments of the account's practitioner at each site that are still
-   * to happen: a patient, from `from` on, not released, booked or confirmed.
+   * What is pending with the account's practitioner at each site: `upcoming`
+   * — booked or confirmed, not released, from the START OF THE CLINICAL DAY
+   * of `now` (a 10:00 patient running late at 10:15 still counts) — and
+   * `inClinic` — checked in or in progress, whatever the hour: the patient in
+   * front of the doctor, whose note would become unwritable.
    */
-  futureAppointments(
+  pendingAppointments(
     userId: string,
     siteIds: readonly string[],
-    from: Date,
-  ): Promise<ReadonlyMap<string, number>>;
+    now: Date,
+  ): Promise<ReadonlyMap<string, { upcoming: number; inClinic: number }>>;
 }
 
 export const ATTENDANCE_IMPACT_READER = Symbol('ATTENDANCE_IMPACT_READER');
@@ -32,4 +35,6 @@ export interface AttendanceLoss {
   siteId: string;
   siteName: string;
   futureAppointments: number;
+  /** Patients checked in or being attended there right now. */
+  inClinicNow: number;
 }

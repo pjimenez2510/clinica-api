@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
 import { ATTEND_PERMISSION } from '../../../shared/authorisation/attendance';
+import {
+  clinicalDateOf,
+  clinicalDayBounds,
+} from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { AttendanceImpactReaderPort } from '../application/attendance-impact.types';
 
@@ -71,24 +75,42 @@ export class PrismaAttendanceImpactReader implements AttendanceImpactReaderPort 
     return new Set(rows.map((row) => row.id));
   }
 
-  async futureAppointments(
+  async pendingAppointments(
     userId: string,
     siteIds: readonly string[],
-    from: Date,
-  ): Promise<ReadonlyMap<string, number>> {
-    const rows = await this.prisma.agendaEntry.groupBy({
-      by: ['siteId'],
-      where: {
-        practitioner: { userId },
-        siteId: { in: [...siteIds] },
-        // An appointment always has a patient (a BLOCK never does).
-        kind: 'APPOINTMENT',
-        releasedAt: null,
-        status: { in: ['BOOKED', 'CONFIRMED'] },
-        startsAt: { gte: from },
-      },
-      _count: { _all: true },
-    });
-    return new Map(rows.map((row) => [row.siteId, row._count._all]));
+    now: Date,
+  ): Promise<ReadonlyMap<string, { upcoming: number; inClinic: number }>> {
+    const base = {
+      practitioner: { userId },
+      siteId: { in: [...siteIds] },
+      // An appointment always has a patient (a BLOCK never does).
+      kind: 'APPOINTMENT' as const,
+      releasedAt: null,
+    };
+    const [upcoming, inClinic] = await Promise.all([
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: {
+          ...base,
+          status: { in: ['BOOKED', 'CONFIRMED'] },
+          startsAt: {
+            gte: clinicalDayBounds(clinicalDateOf(now)).startsAt,
+          },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: { ...base, status: { in: ['CHECKED_IN', 'IN_PROGRESS'] } },
+        _count: { _all: true },
+      }),
+    ]);
+    const counts = new Map<string, { upcoming: number; inClinic: number }>();
+    const at = (siteId: string) =>
+      counts.get(siteId) ??
+      counts.set(siteId, { upcoming: 0, inClinic: 0 }).get(siteId)!;
+    for (const row of upcoming) at(row.siteId).upcoming = row._count._all;
+    for (const row of inClinic) at(row.siteId).inClinic = row._count._all;
+    return counts;
   }
 }

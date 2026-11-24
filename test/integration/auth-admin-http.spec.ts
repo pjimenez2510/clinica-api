@@ -1560,7 +1560,12 @@ describe('la administración de cuentas y roles por HTTP', () => {
       }).expect(200);
       expect(lost.body).toEqual({
         items: [
-          { siteId: sur.id, siteName: 'Sede Sur', futureAppointments: 2 },
+          {
+            siteId: sur.id,
+            siteName: 'Sede Sur',
+            futureAppointments: 2,
+            inClinicNow: 0,
+          },
         ],
       });
 
