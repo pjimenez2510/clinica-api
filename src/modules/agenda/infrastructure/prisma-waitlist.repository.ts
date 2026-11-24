@@ -15,6 +15,7 @@ import {
   WaitlistContactChangedError,
   WaitlistContactOfAnotherError,
   WaitlistEntryClosedError,
+  WaitlistEntryNotFoundError,
   WaitlistPatientMismatchError,
   WaitlistSlotAlreadyClaimedError,
 } from '../domain/agenda.errors';
@@ -268,6 +269,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
   ): Promise<WaitlistEntryView> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await lockOwnEntry(tx, attempt.entryId, attempt.siteId);
         await tx.waitlistContactAttempt.create({
           data: {
             waitlistEntryId: attempt.entryId,
@@ -301,7 +303,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
       return await this.prisma.$transaction(async (tx) => {
         // Locks the entry, so two corrections or a correction and a new call
         // are judged one after the other on the same trail.
-        await tx.$queryRaw`SELECT 1 FROM waitlist_entry WHERE id = ${edit.entryId}::uuid FOR UPDATE`;
+        await lockOwnEntry(tx, edit.entryId, edit.siteId);
         const attempts = await tx.waitlistContactAttempt.count({
           where: { waitlistEntryId: edit.entryId },
         });
@@ -347,19 +349,40 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
     conversion: WaitlistConversion,
   ): Promise<WaitlistEntryView> {
     try {
-      const row = await this.prisma.waitlistEntry.update({
-        where: { id: conversion.entryId },
-        data: {
-          status: 'SCHEDULED',
-          convertedEntryId: conversion.appointmentId,
-        },
-        select: ENTRY_SELECT,
+      const row = await this.prisma.$transaction(async (tx) => {
+        await lockOwnEntry(tx, conversion.entryId, conversion.siteId);
+        return tx.waitlistEntry.update({
+          where: { id: conversion.entryId },
+          data: {
+            status: 'SCHEDULED',
+            convertedEntryId: conversion.appointmentId,
+          },
+          select: ENTRY_SELECT,
+        });
       });
       return toEntryView(row);
     } catch (error) {
       throw translateWaitlistRejection(error);
     }
   }
+}
+
+/**
+ * AU-071 (BA-12). Locks the entry IF IT IS OF THIS SITE, and answers like an
+ * entry that does not exist otherwise. The service already found it through
+ * `requireEntry(siteId, …)`; this keeps the write honest for the next caller
+ * that does not, instead of updating a row by its bare id.
+ */
+async function lockOwnEntry(
+  tx: Prisma.TransactionClient,
+  entryId: string,
+  siteId: string,
+): Promise<void> {
+  const found = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM waitlist_entry
+     WHERE id = ${entryId}::uuid AND site_id = ${siteId}::uuid
+     FOR UPDATE`;
+  if (found.length === 0) throw new WaitlistEntryNotFoundError();
 }
 
 const SLOT_CLAIM_INDEX = /waitlist_entry_one_per_converted_entry/;

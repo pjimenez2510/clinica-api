@@ -1745,6 +1745,13 @@ export class PrismaAgendaRepository implements AgendaRepository {
    * the notes are in the archived row and are NOT served (AG-072, AG-074).
    */
   async entryVersions(query: EntryQuery): Promise<AgendaEntryVersion[]> {
+    // AU-071 (BA-12). The port promises the site; an entry of another site
+    // has no history to show, whoever calls this without `findEntry` first.
+    const own = await this.prisma.agendaEntry.findFirst({
+      where: { id: query.entryId, siteId: query.siteId },
+      select: { id: true },
+    });
+    if (own === null) return [];
     const versions = await this.prisma.recordVersion.findMany({
       where: { resourceType: 'agenda_entry', resourceId: query.entryId },
       orderBy: { version: 'desc' },

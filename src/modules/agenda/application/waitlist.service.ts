@@ -344,6 +344,7 @@ export class WaitlistService {
 
     const updated = await this.waitlist.recordWaitlistContact({
       entryId: entry.id,
+      siteId: request.siteId,
       outcome: request.outcome,
       // AG-064: who called comes from the session, never from the body. A
       // trail whose author a client picks proves nothing.
@@ -412,6 +413,7 @@ export class WaitlistService {
 
     const converted = await this.waitlist.convertWaitlistEntry({
       entryId: entry.id,
+      siteId: request.siteId,
       appointmentId: appointment.id,
     });
 
@@ -464,6 +466,7 @@ export class WaitlistService {
 
     const updated = await this.waitlist.editLastWaitlistContact({
       entryId: entry.id,
+      siteId: request.siteId,
       outcome: request.outcome,
       editedById: requester.userId,
       at: now,
