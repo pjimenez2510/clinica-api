@@ -21,12 +21,10 @@ import {
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { AnnouncesChange } from '../../shared/events/announces-change';
-import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { toEntryResponse } from './agenda-entry.response';
 import { AgendaService } from './application/agenda.service';
-import { EmergencyAlertService } from './application/emergency-alert.service';
 import type { AvailabilityView } from './domain/slot-availability';
 import {
   AgendaEntryDto,
@@ -63,16 +61,6 @@ import {
 import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 
 /**
- * AG-175 enmendado (D-170 §6). The targets after which the patient is no
- * longer in the waiting room or with a professional.
- */
-const LEAVES_THE_BUILDING: ReadonlySet<string> = new Set([
-  'FULFILLED',
-  'CANCELLED',
-  'LEFT_WITHOUT_BEING_SEEN',
-]);
-
-/**
  * The day's agenda of a site, and booking into it.
  *
  * EVERY ROUTE DECLARES ITS PERMISSION, and every route is SITE-SCOPED through
@@ -103,21 +91,7 @@ export class AgendaController {
   constructor(
     private readonly agenda: AgendaService,
     private readonly currentUser: CurrentUserService,
-    /** AG-182. The emergency notice an arrival raised, said to its recipient. */
-    private readonly emergencyAlerts: EmergencyAlertService,
-    /** AG-199. «Somebody here became red or orange», said to the site. */
-    private readonly liveEvents: LiveEventBus,
   ) {}
-
-  /**
-   * AG-199. Said AFTER the write committed, to the site in the path, and
-   * with nothing about who: the bell reads the board again to know.
-   */
-  private announcePriority(siteId: string, priorityArrival: boolean): void {
-    if (priorityArrival) {
-      this.liveEvents.publish({ kind: 'priority-arrival', siteId });
-    }
-  }
 
   /**
    * AG-192 (D-307 §1). Who can take a walk-in now, and the one to propose
@@ -152,11 +126,7 @@ export class AgendaController {
       { siteId, ...dto },
       { userId: this.currentUser.requireUserId() },
     );
-    // AG-182: an emergency walk-in raised its notice, like any arrival.
-    if (dto.emergency === true) {
-      await this.emergencyAlerts.announcePendingOf(outcome.entry.id);
-    }
-    this.announcePriority(siteId, outcome.priorityArrival);
+    // AG-182, AG-199: the notice and the bell are said by the use case.
     return toEntryResponse(outcome.entry);
   }
 
@@ -179,7 +149,6 @@ export class AgendaController {
       { siteId, entryId, level: dto.level, reason: dto.reason },
       { userId: this.currentUser.requireUserId() },
     );
-    this.announcePriority(siteId, outcome.priorityArrival);
     return toEntryResponse(outcome.entry);
   }
 
@@ -523,19 +492,8 @@ export class AgendaController {
       { userId: this.currentUser.requireUserId() },
     );
 
-    /**
-     * AG-182. An arrival called an emergency raised its notice (AG-129); and
-     * an appointment leaving the building takes its pending notices off
-     * every recipient's banner (AG-175 enmendado), so they read `mine` again
-     * instead of waiting for their fallback poll.
-     */
-    if (
-      (dto.to === 'CHECKED_IN' && dto.emergency === true) ||
-      LEAVES_THE_BUILDING.has(dto.to)
-    ) {
-      await this.emergencyAlerts.announcePendingOf(entryId);
-    }
-    this.announcePriority(siteId, outcome.priorityArrival);
+    // AG-182, AG-175 enmendado, AG-199: the notices and the bell are said by
+    // the use case once the transition committed (audit M32).
 
     // AG-118, AG-119: the delay is on the entry and the warning beside it.
     return { ...toEntryResponse(outcome.entry), warnings: outcome.warnings };
@@ -674,9 +632,7 @@ export class AgendaController {
       },
       { userId: this.currentUser.requireUserId() },
     );
-    // AG-182. Corrected to an emergency it may have raised a notice; to «no»,
-    // its pending notices leave the banners (AG-175 enmendado).
-    await this.emergencyAlerts.announcePendingOf(entryId);
+    // AG-182: the notices it raised or retired are said by the use case.
     return toEntryResponse(entry);
   }
 

@@ -137,7 +137,6 @@ const CONTROLLER_SERVICES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/assistant/assistant-listening.controller.ts': 4,
   'src/modules/assistant/assistant-preparation.controller.ts': 5,
   'src/modules/assistant/assistant-transcript-speaker.controller.ts': 3,
-  'src/modules/agenda/agenda.controller.ts': 2,
   'src/modules/auth/auth-admin.controller.ts': 4,
   'src/modules/auth/auth.controller.ts': 3,
   'src/modules/billing/billing-catalogue.controller.ts': 2,
@@ -151,8 +150,6 @@ const CONTROLLER_SERVICES_OF_TODAY: Readonly<Record<string, number>> = {
 };
 
 const LIVE_BUS_IN_CONTROLLERS: Readonly<Record<string, string>> = {
-  'src/modules/agenda/agenda.controller.ts':
-    'M32, 23-11-2026: publica en el canal tras la transición; va al caso de uso',
   'src/modules/auth/live-events.controller.ts':
     'permanente: es el flujo SSE del canal en vivo; se suscribe, no publica',
 };

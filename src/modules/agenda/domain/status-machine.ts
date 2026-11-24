@@ -47,6 +47,29 @@ export type AgendaTransitionTarget =
   | 'ENTERED_IN_ERROR';
 
 /**
+ * AG-175 enmendado (D-170 §6). The targets after which the patient is no
+ * longer in the waiting room or with a professional.
+ */
+export const LEAVES_THE_BUILDING: ReadonlySet<AgendaTransitionTarget> = new Set(
+  ['FULFILLED', 'CANCELLED', 'LEFT_WITHOUT_BEING_SEEN'],
+);
+
+/**
+ * AG-182, AG-175 enmendado. Whether a transition changes the emergency
+ * notices of the entry: an arrival called an emergency raises its notice
+ * (AG-129), and an appointment leaving the building takes its pending ones
+ * off every recipient's banner.
+ */
+export function transitionTouchesNotices(
+  to: AgendaTransitionTarget,
+  emergency: boolean | undefined,
+): boolean {
+  return (
+    (to === 'CHECKED_IN' && emergency === true) || LEAVES_THE_BUILDING.has(to)
+  );
+}
+
+/**
  * SPEC §5, row by row. An empty list is a terminal state.
  *
  * `CHECKED_IN → NO_SHOW` IS GONE, and that removal is the whole of AG-116's
