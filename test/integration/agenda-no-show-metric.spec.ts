@@ -80,6 +80,7 @@ interface Metric {
   bySpecialty: (Rate & {
     specialtyId: string | null;
     specialtyName: string | null;
+    lowVolume: boolean;
   })[];
 }
 
@@ -600,12 +601,15 @@ describe('la tasa de inasistencia por HTTP', () => {
       expect(totalOf(body.bySpecialty)).toBe(body.overall.total);
     });
 
-    it('AG-208 un profesional con dos especialidades y sin servicio no se adivina: «sin especialidad» (control: con una, sí)', async () => {
+    it('AG-208 un profesional con dos especialidades y sin servicio cuenta en la principal; sin principal marcada no se adivina', async () => {
       const cardio = await prisma.specialty.create({ data: { code: 'CARD', name: 'Cardiología' } }); // prettier-ignore
       const derma = await prisma.specialty.create({ data: { code: 'DERM', name: 'Dermatología' } }); // prettier-ignore
-      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
-      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: derma.id } }); // prettier-ignore
-      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id, isPrimary: true } }); // prettier-ignore
+      // Ana: two, Dermatología the primary one (D-364 §3).
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: cardio.id } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: derma.id, isPrimary: true } }); // prettier-ignore
+      // Luis: two, none primary.
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: cardio.id } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id } }); // prettier-ignore
       await appointment({ startsAt: at(firstMonday, 9), status: 'NO_SHOW' });
       await appointment({ startsAt: at(firstMonday, 10), status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
 
@@ -614,8 +618,35 @@ describe('la tasa de inasistencia por HTTP', () => {
         body.bySpecialty.map((row) => [row.specialtyName, row.total]),
       ).toEqual([
         // prettier-ignore
-        [null, 1],
         ['Dermatología', 1],
+        [null, 1],
+      ]);
+    });
+
+    it('AG-213 una especialidad con 19 citas contadas sale con pocos datos y una con 20 no', async () => {
+      const cardio = await prisma.specialty.create({ data: { code: 'CARD', name: 'Cardiología' } }); // prettier-ignore
+      const derma = await prisma.specialty.create({ data: { code: 'DERM', name: 'Dermatología' } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id, isPrimary: true } }); // prettier-ignore
+      for (let i = 0; i < 20; i += 1) {
+        const day = addDays(firstMonday, Math.floor(i / 8));
+        await appointment({ startsAt: at(day, 8 + (i % 8)), status: i === 0 ? 'NO_SHOW' : 'FULFILLED' }); // prettier-ignore
+        // Luis gets 19, plus one annulled that AG-081 does not count.
+        if (i < 19) await appointment({ startsAt: at(day, 8 + (i % 8), 30), status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
+      }
+      await appointment({ startsAt: at(addDays(firstMonday, 3), 9), status: 'CANCELLED', practitionerId: luisId }); // prettier-ignore
+
+      const body = (await range().expect(200)).body as Metric;
+      expect(
+        body.bySpecialty.map((row) => [
+          row.specialtyName,
+          row.total,
+          row.lowVolume,
+        ]),
+      ).toEqual([
+        // prettier-ignore
+        ['Cardiología', 20, false],
+        ['Dermatología', 19, true],
       ]);
     });
   });

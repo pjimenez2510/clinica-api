@@ -472,7 +472,8 @@ export class PrismaAgendaRepository implements AgendaRepository {
    *
    * THE SPECIALTY is the service's (ADR-013); an appointment booked without
    * one —those before the single catalogue— takes its practitioner's when
-   * they have exactly one. Otherwise it is «sin especialidad», never a guess.
+   * they have exactly one, or their primary one when they have several (D-364
+   * §3). Otherwise it is «sin especialidad», never a guess.
    */
   private async noShowSeriesIn(
     db: Prisma.TransactionClient,
@@ -495,11 +496,14 @@ export class PrismaAgendaRepository implements AgendaRepository {
       }[]
     >`
       WITH sole AS (
-        -- The practitioners with exactly one specialty, once, not per row.
-        SELECT ps.practitioner_id, min(ps.specialty_id::text)::uuid AS specialty_id
+        -- AG-208 (D-364 §3). Per practitioner, once and not per row: the only
+        -- specialty, or with several the primary one (SP-005: at most one).
+        SELECT ps.practitioner_id,
+               CASE WHEN count(*) = 1 THEN min(ps.specialty_id::text)::uuid
+                    ELSE min(ps.specialty_id::text) FILTER (WHERE ps.is_primary)::uuid
+               END AS specialty_id
           FROM practitioner_specialty ps
          GROUP BY ps.practitioner_id
-        HAVING count(*) = 1
       ),
       entry AS (
         SELECT date_trunc('week', e.starts_at AT TIME ZONE 'America/Guayaquil')::date AS week_start,

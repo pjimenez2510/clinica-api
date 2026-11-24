@@ -264,7 +264,7 @@ export function summariseNoShow(rows: readonly NoShowCountRow[]): NoShowReport {
 /**
  * AG-208. One cell of the second cube: a week (its Monday, in Guayaquil), the
  * appointment's specialty —its service's, or its practitioner's when they
- * have only one, or none— and a status, with its count. The adapter counts;
+ * have only one or, with several, their primary one, or none— and a status, with its count. The adapter counts;
  * which cells count is still decided here, by `rateOf` and AG-081.
  */
 export interface NoShowSeriesRow {
@@ -283,7 +283,15 @@ export interface NoShowBySpecialty extends NoShowRate {
   /** `null`: «sin especialidad». */
   specialtyId: string | null;
   specialtyName: string | null;
+  /** AG-213. Fewer than `MIN_APPOINTMENTS_FOR_A_RATE` in the denominator. */
+  lowVolume: boolean;
 }
+
+/**
+ * AG-213 (D-364 §2). Below this many counted appointments a rate is noise:
+ * 2 of 4 reads as 50 %. CDC/NCHS do not publish rates under 20 cases.
+ */
+export const MIN_APPOINTMENTS_FOR_A_RATE = 20;
 
 export interface NoShowSeries {
   byWeek: NoShowByWeek[];
@@ -315,11 +323,15 @@ export function summariseNoShowSeries(
         ...rateOf(group),
       })),
     bySpecialty: [...specialties.values()]
-      .map((group) => ({
-        specialtyId: group[0]!.specialtyId,
-        specialtyName: group[0]!.specialtyName,
-        ...rateOf(group),
-      }))
+      .map((group) => {
+        const rate = rateOf(group);
+        return {
+          specialtyId: group[0]!.specialtyId,
+          specialtyName: group[0]!.specialtyName,
+          ...rate,
+          lowVolume: rate.total < MIN_APPOINTMENTS_FOR_A_RATE,
+        };
+      })
       .sort(
         (a, b) =>
           (b.rate ?? -1) - (a.rate ?? -1) ||
