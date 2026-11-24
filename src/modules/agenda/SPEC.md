@@ -2980,8 +2980,10 @@ decide un agente, en D-307.
   `agenda:read`, DEBERÁ mostrar el periodo con botones —30 días, 90 días, Este
   año, Elegir fechas— guardado en la dirección; tres cifras —el porcentaje que
   no se presentó con «N de M citas», el cambio frente al periodo anterior de
-  igual largo en puntos con flecha y palabra («sube», «baja», «igual»), y la
-  especialidad donde más faltan con su porcentaje—; la línea semana a semana
+  igual largo en puntos con flecha y palabra («sube», «baja», «igual»), sin
+  afirmar una baja que las citas sin desenlace aún pueden deshacer (D-364
+  §1), y la especialidad con nombre con más inasistencias con su «N de M
+  citas» (D-364 §2)—; la línea semana a semana
   (AG-208) con el detalle de cada semana al pasar el cursor y con el teclado;
   las barras por especialidad; las citas sin desenlace y el «contado hasta» de
   AG-081 cuando los hay; y las tablas por sede, profesional y canal detrás de

@@ -3845,7 +3845,8 @@ lo ve._
   `billing:cash-review`, DEBERÁ mostrar el periodo con botones —7 días, 30
   días, Este mes (al entrar), Elegir fechas— guardado en la dirección, la
   sede —«Todas las sedes» para quien la tiene en varias— y el cajero; cuatro
-  cifras —el total recaudado, el promedio por día con el día más alto, lo
+  cifras —el total recaudado, el promedio por día con cobros (D-364 §5) con
+  el día más alto, lo
   revertido con cuántos cobros y las diferencias de cierre (la falta en rojo,
   con signo, ícono y en cuántos cierres)—; las barras apiladas por día y medio
   con el detalle del día al pasar el cursor y con el teclado; «Cómo pagaron»
