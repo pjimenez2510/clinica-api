@@ -23,6 +23,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import { attemptWhileAnnulled } from './setup/encounter-race';
 import { useDatabase } from './setup/database';
 import { revisionNow } from './setup/read-revision';
+import { auditBy } from './setup/write-audit';
 import {
   createIssuedPrescription,
   createPatient,
@@ -313,6 +314,7 @@ describe('la receta contra PostgreSQL', () => {
     const prescription = await repositoryOf(prisma).create({
       encounterId: encounter.id,
       prescriberId: practitioner.id,
+      audit: auditBy(practitioner.userId, 'prescription', 'CREATE'),
       ...INDICATIONS,
       items: [writeItem(aLine(concept.id))],
       sites: [...requester.sites],
@@ -390,6 +392,7 @@ describe('la receta contra PostgreSQL', () => {
     const prescription = await repositoryOf(prisma).create({
       encounterId: encounter.id,
       prescriberId: practitioner.id,
+      audit: auditBy(practitioner.userId, 'prescription', 'CREATE'),
       ...INDICATIONS,
       items: [writeItem(aLine(concept.id)), writeItem(aLine(null))],
       sites: [...requester.sites],
@@ -454,6 +457,7 @@ describe('la receta contra PostgreSQL', () => {
     const prescription = await repositoryOf(prisma).create({
       encounterId: encounter.id,
       prescriberId: practitioner.id,
+      audit: auditBy(practitioner.userId, 'prescription', 'CREATE'),
       ...INDICATIONS,
       items: [writeItem({ ...aLine(concept.id), genericName: 'Otra cosa' })],
       sites: [...requester.sites],
@@ -481,6 +485,7 @@ describe('la receta contra PostgreSQL', () => {
       repositoryOf(prisma).create({
         encounterId: encounter.id,
         prescriberId: practitioner.id,
+        audit: auditBy(practitioner.userId, 'prescription', 'CREATE'),
         ...INDICATIONS,
         items: [writeItem(aLine(notAMedicine.id))],
         sites: [...requester.sites],
@@ -502,6 +507,7 @@ describe('la receta contra PostgreSQL', () => {
       repositoryOf(prisma).create({
         encounterId: encounter.id,
         prescriberId: practitioner.id,
+        audit: auditBy(practitioner.userId, 'prescription', 'CREATE'),
         ...INDICATIONS,
         items: [writeItem(aLine(retired.id))],
         sites: [...requester.sites],
@@ -523,6 +529,7 @@ describe('la receta contra PostgreSQL', () => {
       repositoryOf(prisma).create({
         encounterId: encounter.id,
         prescriberId: practitioner.id,
+        audit: auditBy(practitioner.userId, 'prescription', 'CREATE'),
         ...INDICATIONS,
         items: [writeItem(aLine(concept.id))],
         sites: [otherSite.id],

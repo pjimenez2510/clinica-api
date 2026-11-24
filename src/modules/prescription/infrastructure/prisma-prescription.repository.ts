@@ -7,6 +7,10 @@ import {
   RecordChangedError,
 } from '../../../shared/domain/errors/record-changed.error';
 
+import {
+  recordInTransaction,
+  recordManyInTransaction,
+} from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
@@ -28,6 +32,7 @@ import { substanceKeysIn } from '../../../shared/infrastructure/clinical/substan
 import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
 import type {
+  AuditedPrescriptionQuery,
   CancelPlan,
   CorrectedPrescription,
   DiscardPlan,
@@ -245,7 +250,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         prescription.items,
       );
 
-      return tx.prescription.create({
+      const created = await tx.prescription.create({
         data: {
           encounterId: prescription.encounterId,
           prescriberId: prescription.prescriberId,
@@ -260,6 +265,9 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         },
         select: PRESCRIPTION_SELECT,
       });
+      // EN-319. The creation's row, in the creation's transaction.
+      await recordInTransaction(tx, prescription.audit, created.id);
+      return created;
     });
 
     return toPrescriptionView(row);
@@ -314,7 +322,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       await tx.prescriptionItem.deleteMany({
         where: { prescriptionId: found.id },
       });
-      return tx.prescription.update({
+      const rewritten = await tx.prescription.update({
         where: { id: found.id },
         data: {
           warningSigns: rewrite.warningSigns,
@@ -323,6 +331,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         },
         select: PRESCRIPTION_SELECT,
       });
+      await recordInTransaction(tx, rewrite.audit, rewritten.id);
+      return rewritten;
     });
 
     return toPrescriptionView(row);
@@ -368,7 +378,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
 
   /** PR-005, PR-021, PR-032, PR-034, PR-060. One issue, one transaction. */
   async issue(
-    query: PrescriptionQuery,
+    query: AuditedPrescriptionQuery,
     decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
@@ -546,6 +556,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         throw new PrescriptionNotEditableError(status);
       }
 
+      // EN-319. The issue's row, in the issue's transaction.
+      await recordInTransaction(tx, query.audit, query.prescriptionId);
       return tx.prescription.findUniqueOrThrow({
         where: { id: query.prescriptionId },
         select: PRESCRIPTION_SELECT,
@@ -566,7 +578,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
    * or altered — so the schema and the norm agree here. See the service.
    */
   async cancel(
-    query: PrescriptionQuery,
+    query: AuditedPrescriptionQuery,
     plan: CancelPlan,
     decide: (status: PrescriptionStatus) => void,
   ): Promise<PrescriptionView> {
@@ -580,6 +592,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       decide(current.status);
 
       await annul(tx, query.prescriptionId, plan);
+      await recordInTransaction(tx, query.audit, query.prescriptionId);
 
       return tx.prescription.findUniqueOrThrow({
         where: { id: query.prescriptionId },
@@ -676,6 +689,18 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         select: PRESCRIPTION_SELECT,
       });
 
+      // EN-319. Two facts, two rows, in the transaction that wrote both.
+      await recordManyInTransaction(tx, [
+        {
+          ...request.audit.annulment,
+          resourceId: request.audit.annulment.resourceId ?? cancelled.id,
+        },
+        {
+          ...request.audit.draft,
+          resourceId: request.audit.draft.resourceId ?? draft.id,
+        },
+      ]);
+
       return {
         cancelled: toPrescriptionView(cancelled),
         draft: toPrescriptionView(draft),
@@ -730,6 +755,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           await currentStatus(tx, query.prescriptionId),
         );
       }
+      await recordInTransaction(tx, query.audit, query.prescriptionId);
 
       return tx.prescription.findUniqueOrThrow({
         where: { id: query.prescriptionId },
@@ -793,7 +819,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         throw new PrescriptionEncounterNotOpenError(current.encounter.status);
       }
 
-      return tx.prescription.update({
+      const restored = await tx.prescription.update({
         where: { id: found.id },
         data: {
           status: 'DRAFT',
@@ -803,6 +829,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         },
         select: PRESCRIPTION_SELECT,
       });
+      await recordInTransaction(tx, request.audit, restored.id);
+      return restored;
     });
 
     return toPrescriptionView(row);

@@ -9,6 +9,7 @@ import { RecordChangedError } from '../../../shared/domain/errors/record-changed
 import type {
   AccessAuditEntry,
   AccessAuditRecorder,
+  WriteAudit,
 } from '../../../shared/audit/access-audit.port';
 import type {
   ActiveAllergy,
@@ -25,6 +26,7 @@ import { PrescriptionService } from './prescription.service';
 import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-absence.port';
 import type { StandingAllergyAbsence } from '../../../shared/clinical/allergy-history';
 import type {
+  AuditedPrescriptionQuery,
   CancelPlan,
   DiscardPlan,
   DraftDiscardQuery,
@@ -36,7 +38,6 @@ import type {
   PrescribingEncounter,
   PrescriberIdentity,
   PrescriptionCorrection,
-  PrescriptionQuery,
   PrescriptionRecordSource,
   PrescriptionRepository,
   PrescriptionView,
@@ -184,6 +185,16 @@ class FakeRepository implements PrescriptionRepository {
   cancelled: CancelPlan | undefined;
   corrected: PrescriptionCorrection | undefined;
   listed = 0;
+  /**
+   * EN-319. The trail stamps each write handed over, with the id the adapter
+   * would fill in: the row goes in the write's transaction, not to the
+   * recorder.
+   */
+  stamps: WriteAudit[] = [];
+
+  private stamp(audit: WriteAudit, writtenId: string): void {
+    this.stamps.push({ ...audit, resourceId: audit.resourceId ?? writtenId });
+  }
 
   findEncounterForPrescribing(): Promise<PrescribingEncounter | null> {
     return Promise.resolve(this.encounter);
@@ -195,6 +206,7 @@ class FakeRepository implements PrescriptionRepository {
 
   create(prescription: NewPrescription): Promise<PrescriptionView> {
     this.created = prescription;
+    this.stamp(prescription.audit, aPrescription().id);
     return Promise.resolve(aPrescription());
   }
 
@@ -213,6 +225,7 @@ class FakeRepository implements PrescriptionRepository {
 
   rewriteDraft(rewrite: DraftRewrite): Promise<PrescriptionView> {
     this.rewritten = rewrite;
+    this.stamp(rewrite.audit, rewrite.prescriptionId);
     return Promise.resolve(aPrescription());
   }
 
@@ -226,10 +239,11 @@ class FakeRepository implements PrescriptionRepository {
   }
 
   issue(
-    _query: PrescriptionQuery,
+    query: AuditedPrescriptionQuery,
     decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView> {
     const plan = decide(this.snapshot);
+    this.stamp(query.audit, query.prescriptionId);
     return Promise.resolve(
       aPrescription({
         status: 'ACTIVE',
@@ -240,12 +254,13 @@ class FakeRepository implements PrescriptionRepository {
   }
 
   cancel(
-    _query: PrescriptionQuery,
+    query: AuditedPrescriptionQuery,
     plan: CancelPlan,
     decide: (status: PrescriptionStatus) => void,
   ): Promise<PrescriptionView> {
     decide(this.snapshot.status);
     this.cancelled = plan;
+    this.stamp(query.audit, query.prescriptionId);
     return Promise.resolve(
       aPrescription({
         status: 'CANCELLED',
@@ -260,6 +275,8 @@ class FakeRepository implements PrescriptionRepository {
     request: PrescriptionCorrection,
   ): Promise<{ cancelled: PrescriptionView; draft: PrescriptionView }> {
     this.corrected = request;
+    this.stamp(request.audit.annulment, request.prescriptionId);
+    this.stamp(request.audit.draft, 'prescription-2');
     return Promise.resolve({
       cancelled: aPrescription({
         status: 'CANCELLED',
@@ -282,6 +299,7 @@ class FakeRepository implements PrescriptionRepository {
       return Promise.reject(new PrescriptionDraftOfAnotherPrescriberError());
     }
     this.discarded = plan;
+    this.stamp(query.audit, query.prescriptionId);
     return Promise.resolve(
       aPrescription({
         status: 'DISCARDED',
@@ -293,6 +311,7 @@ class FakeRepository implements PrescriptionRepository {
 
   restore(request: DraftRestore): Promise<PrescriptionView> {
     this.restored = request;
+    this.stamp(request.audit, request.prescriptionId);
     return Promise.resolve(aPrescription());
   }
 
@@ -428,7 +447,9 @@ describe('el servicio de recetas', () => {
     });
     expect(repository.rewritten?.items[0]?.doseText).toBe('1 cápsula');
     expect(rewritten.allergyAlerts).toEqual([]);
-    expect(entries.map((entry) => entry.action)).toEqual(['UPDATE']);
+    // EN-319. El sello va al repositorio, que lo escribe en su transacción.
+    expect(repository.rewritten?.audit).toMatchObject({ userId: USER, resourceType: 'prescription', action: 'UPDATE' }); // prettier-ignore
+    expect(entries).toEqual([]);
   });
 
   it('PR-100 sin ficha profesional no reescribe nada', async () => {
@@ -864,11 +885,21 @@ describe('el servicio de recetas', () => {
     expect(repository.corrected?.cancel.cancelledAt).toBeInstanceOf(Date);
     expect(corrected.cancelled.status).toBe('CANCELLED');
     expect(corrected.draft.status).toBe('DRAFT');
-    // La anulación y el borrador nuevo son dos hechos de la bitácora.
-    expect(entries.map((entry) => [entry.action, entry.resourceId])).toEqual([
+    // La anulación y el borrador nuevo son dos hechos de la bitácora, y los
+    // dos van en la transacción de la corrección (EN-319).
+    expect(repository.corrected?.audit).toMatchObject({
+      annulment: {
+        userId: USER,
+        resourceType: 'prescription',
+        action: 'UPDATE',
+      },
+      draft: { userId: USER, resourceType: 'prescription', action: 'CREATE' },
+    });
+    expect(repository.stamps.map((stamp) => [stamp.action, stamp.resourceId])).toEqual([
       ['UPDATE', PRESCRIPTION],
       ['CREATE', 'prescription-2'],
-    ]);
+    ]); // prettier-ignore
+    expect(entries).toEqual([]);
   });
 
   it('DOC-109 PR-108 PR-109 al anular o corregir pide archivar el PDF con la marca, a nombre de la sesión', async () => {
@@ -977,14 +1008,17 @@ describe('el servicio de recetas', () => {
       prescriptionId: PRESCRIPTION,
       prescriberId: PRACTITIONER,
       sites: [SITE],
-    });
-    expect(entries).toEqual([
-      expect.objectContaining({
+      audit: expect.objectContaining({
+        userId: USER,
         resourceType: 'prescription',
-        resourceId: PRESCRIPTION,
         action: 'UPDATE',
       }),
+    });
+    // EN-319. La fila va en la transacción del repositorio, no al registrador.
+    expect(repository.stamps).toEqual([
+      expect.objectContaining({ resourceId: PRESCRIPTION, action: 'UPDATE' }),
     ]);
+    expect(entries).toEqual([]);
   });
 
   it('PR-107 una cuenta sin ficha profesional no restaura nada', async () => {
@@ -1011,22 +1045,28 @@ describe('el servicio de recetas', () => {
     expect(repository.discarded).toBeUndefined();
   });
 
-  it('PR-093 deja una fila de bitácora al componer, al emitir, al descartar y al anular', async () => {
+  it('PR-093 EN-319 deja una fila de bitácora al componer, al emitir, al descartar y al anular, en la transacción de cada escritura', async () => {
     await service.compose(composeRequest, requester);
     await service.issue(PRESCRIPTION, 1, requester);
     await service.discard(PRESCRIPTION, null, requester);
     repository.snapshot = aSnapshot({ status: 'ACTIVE' });
     await service.cancel(PRESCRIPTION, 'Pérdida', requester);
 
-    expect(entries.map((entry) => entry.action)).toEqual([
+    expect(repository.stamps.map((stamp) => stamp.action)).toEqual([
       'CREATE',
       'UPDATE',
       'UPDATE',
       'UPDATE',
     ]);
     expect(
-      entries.every((entry) => entry.resourceType === 'prescription'),
+      repository.stamps.every(
+        (stamp) =>
+          stamp.resourceType === 'prescription' && stamp.userId === USER,
+      ),
     ).toBe(true);
+    // EN-319. Ninguna de esas escrituras pasa por el registrador, que traga
+    // los fallos.
+    expect(entries).toEqual([]);
   });
 
   it('PR-100 el listado dice qué prescriptor es quien pregunta, o ninguno', async () => {

@@ -13,6 +13,7 @@ import { assertRevision } from '../../../shared/domain/errors/record-changed.err
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   SURVIVING_CHART_ALLERGY_READER,
@@ -200,6 +201,8 @@ export class PrescriptionService {
       nonPharmacologicalAdvice: request.nonPharmacologicalAdvice ?? null,
       items: request.items.map(writeItem),
       sites: requester.sites,
+      // EN-319. The creation's row, in the creation's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
 
     /**
@@ -213,15 +216,6 @@ export class PrescriptionService {
       encounter.patientId,
     );
     const allergyAlerts = await this.allergyAlertsOf(prescription, allergies);
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: prescription.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     /**
      * PR-094. THE SITE AND THE FACT, AND NOT THE MEDICINE. A drug name in a log
@@ -290,6 +284,7 @@ export class PrescriptionService {
       nonPharmacologicalAdvice: request.nonPharmacologicalAdvice ?? null,
       items: request.items.map(writeItem),
       sites: requester.sites,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     // PR-067. Informative while composing, exactly as `compose` does it.
@@ -301,15 +296,6 @@ export class PrescriptionService {
       encounter.patientId,
     );
     const allergyAlerts = await this.allergyAlertsOf(prescription, allergies);
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: prescription.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     this.logger.info(
       { site_id: encounter.siteId, action: 'PRESCRIPTION_REWRITTEN' },
@@ -347,7 +333,11 @@ export class PrescriptionService {
     const verificationCode = newVerificationCode();
 
     const issued = await this.prescriptions.issue(
-      { prescriptionId, sites: requester.sites },
+      {
+        prescriptionId,
+        sites: requester.sites,
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+      },
       (snapshot) => {
         // PR-005. A prescription that is not a draft is not issuable, and the
         // answer names the state it is in.
@@ -417,15 +407,6 @@ export class PrescriptionService {
       },
     );
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: issued.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-
     // PR-094. The fact only: no patient, no medicine, nothing interpolated.
     this.logger.info({ action: 'PRESCRIPTION_ISSUED' }, 'prescription issued');
 
@@ -464,20 +445,15 @@ export class PrescriptionService {
     requester: ScopedRequester,
   ): Promise<PrescriptionView & { documentArchived: DocumentArchived }> {
     const cancelled = await this.prescriptions.cancel(
-      { prescriptionId, sites: requester.sites },
+      {
+        prescriptionId,
+        sites: requester.sites,
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+      },
       cancelPlan(reason, requester),
       // PR-010. Only an issued prescription is annullable — see above.
       (status) => assertIssued(status),
     );
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: cancelled.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     // DOC-109. After the commit, and it never fails the annulment; whether it
     // filed travels back, so the screen can warn when it did not.
@@ -504,7 +480,8 @@ export class PrescriptionService {
    * compares on the locked row.
    *
    * Two rows of the trail, because two facts happened: the prescription that
-   * was annulled (`UPDATE`) and the draft that was born (`CREATE`).
+   * was annulled (`UPDATE`) and the draft that was born (`CREATE`) — both
+   * written in the correction's transaction (EN-319).
    */
   async correct(
     prescriptionId: string,
@@ -518,23 +495,11 @@ export class PrescriptionService {
       prescriberId: prescriber.practitionerId,
       sites: requester.sites,
       cancel: cancelPlan(reason, requester),
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: corrected.cancelled.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: corrected.draft.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. Both rows in the correction's one transaction.
+      audit: {
+        annulment: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+        draft: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
+      },
     });
 
     // PR-094. The fact only: no patient, no medicine, no reason interpolated.
@@ -592,6 +557,7 @@ export class PrescriptionService {
         prescriptionId,
         prescriberId: prescriber.practitionerId,
         sites: requester.sites,
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
       },
       {
         discardedAt: new Date(),
@@ -603,15 +569,6 @@ export class PrescriptionService {
       // PR-011. Only a draft is discarded — an emitted prescription is annulled.
       (status) => assertDraft(status),
     );
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: discarded.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     // PR-094. The fact only: no patient, no medicine, no reason interpolated —
     // the reason is free text a doctor wrote and belongs in the row, not in a
@@ -647,15 +604,7 @@ export class PrescriptionService {
       prescriptionId,
       prescriberId: prescriber.practitionerId,
       sites: requester.sites,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: restored.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     // PR-094. The fact only: no patient, no medicine, nothing interpolated.
