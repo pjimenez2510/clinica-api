@@ -1,3 +1,4 @@
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
 import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -85,7 +86,7 @@ export async function proposeLocked(
   const locked = await tx.$queryRaw<{ status: CodingEncounterStatus }[]>`
     SELECT status::text AS status FROM encounter
      WHERE id = ANY(${encounters}::uuid[])
-       ${sites === 'all' ? Prisma.empty : Prisma.sql`AND site_id = ANY(${[...sites]}::uuid[])`}
+       AND ${siteSql(Prisma.sql`site_id`, sites)}
      FOR UPDATE`;
   if (locked.length !== encounters.length) throw new SuggestionNotFoundError();
   if (!locked.every(({ status }) => acceptsNewContent(status))) {
