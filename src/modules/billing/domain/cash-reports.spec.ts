@@ -32,13 +32,19 @@ describe('recaudación por día y medio de pago', () => {
   it('BI-339 una fila por día con algo, de la más reciente a la más antigua: medios sin revertidos, revertido aparte, total y diferencias del día', () => {
     const report = buildCollections({
       methods,
+      cashiers: [],
       collected: [
-        { day: yesterday, methodId: 'cash', amount: m('20.00') },
-        { day: today, methodId: 'cash', amount: m('35.00') },
-        { day: today, methodId: 'card', amount: m('15.50') },
+        {
+          day: yesterday,
+          methodId: 'cash',
+          cashierId: 'ana',
+          amount: m('20.00'),
+        },
+        { day: today, methodId: 'cash', cashierId: 'ana', amount: m('35.00') },
+        { day: today, methodId: 'card', cashierId: 'ana', amount: m('15.50') },
       ],
-      reversed: [{ day: today, amount: m('10.00') }],
-      differences: [{ day: today, amount: m('-1.00') }],
+      reversed: [{ day: today, amount: m('10.00'), count: 1 }],
+      differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
     });
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
@@ -53,12 +59,58 @@ describe('recaudación por día y medio de pago', () => {
     expect(report.totals.closeDifference.toString()).toBe('-1.00');
   });
 
+  it('BI-353 lo recaudado por cajero, de mayor a menor con el nombre como desempate, suma el total; cuenta los revertidos y los cierres con falta', () => {
+    const report = buildCollections({
+      methods,
+      cashiers: [
+        { id: 'ana', name: 'Ana Ruiz' },
+        { id: 'beto', name: 'Beto Paz' },
+        { id: 'carla', name: 'Carla Vega' },
+        { id: 'solo-cierre', name: 'Dora Sin Cobros' },
+      ],
+      collected: [
+        {
+          day: yesterday,
+          methodId: 'cash',
+          cashierId: 'carla',
+          amount: m('20.00'),
+        },
+        { day: today, methodId: 'cash', cashierId: 'beto', amount: m('35.00') },
+        { day: today, methodId: 'card', cashierId: 'ana', amount: m('15.00') },
+        { day: today, methodId: 'cash', cashierId: 'ana', amount: m('20.00') },
+      ],
+      reversed: [
+        { day: today, amount: m('10.00'), count: 1 },
+        { day: yesterday, amount: m('6.00'), count: 2 },
+      ],
+      differences: [
+        { day: today, amount: m('-1.00'), shortCount: 1 },
+        { day: yesterday, amount: m('3.00'), shortCount: 0 },
+      ],
+    });
+
+    expect(
+      report.byCashier.map((row) => [row.name, row.total.toString()]),
+    ).toEqual([
+      ['Ana Ruiz', '35.00'],
+      ['Beto Paz', '35.00'],
+      ['Carla Vega', '20.00'],
+    ]);
+    const sum = report.byCashier.reduce(
+      (acc, row) => acc.plus(row.total),
+      Money.ZERO,
+    );
+    expect(sum.toString()).toBe(report.totals.total.toString());
+    expect(report.counts).toEqual({ reversed: 3, shortCloses: 1 });
+  });
+
   it('BI-339 un día con sólo un cierre (o sólo un revertido) también es una fila', () => {
     const report = buildCollections({
       methods,
+      cashiers: [],
       collected: [],
-      reversed: [{ day: yesterday, amount: m('4.00') }],
-      differences: [{ day: today, amount: m('2.00') }],
+      reversed: [{ day: yesterday, amount: m('4.00'), count: 1 }],
+      differences: [{ day: today, amount: m('2.00'), shortCount: 0 }],
     });
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
@@ -70,9 +122,17 @@ describe('recaudación por día y medio de pago', () => {
     const csv = collectionsCsv(
       buildCollections({
         methods: [...methods, { id: 'evil', name: '=HYPERLINK("x")' }],
-        collected: [{ day: today, methodId: 'cash', amount: m('35.00') }],
+        cashiers: [],
+        collected: [
+          {
+            day: today,
+            methodId: 'cash',
+            cashierId: 'ana',
+            amount: m('35.00'),
+          },
+        ],
         reversed: [],
-        differences: [{ day: today, amount: m('-1.00') }],
+        differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
       }),
     );
 
@@ -166,6 +226,43 @@ describe('saldos pendientes por antigüedad', () => {
     expect(report.rows[2]!.byBracket.D61_90.toString()).toBe('7.00');
     expect(report.totals.total.toString()).toBe('126.00');
     expect(report.totals.byBracket.D0_30.toString()).toBe('34.00');
+  });
+
+  it('BI-354 los totales reparten lo pendiente entre pacientes y pagadores, con cuántos deben de cada lado, y suman el total', () => {
+    const account = (
+      kind: 'PATIENT' | 'PAYER',
+      id: string,
+      siteId: string,
+      pending: string,
+    ): PendingAccount => ({
+      siteId,
+      siteName: siteId,
+      debtor: { kind, id, name: id, document: null },
+      payerKind: kind === 'PATIENT' ? 'SELF_PAY' : 'PRIVATE_INSURANCE',
+      openedAt: opened(5),
+      pending: Money.parse(pending),
+    });
+    const report = buildReceivables(
+      [
+        account('PATIENT', 'ana', 'norte', '10.00'),
+        account('PATIENT', 'ana', 'norte', '5.00'),
+        // The same patient at another site is the same person who owes.
+        account('PATIENT', 'ana', 'sur', '1.00'),
+        account('PATIENT', 'beto', 'norte', '4.00'),
+        account('PAYER', 'andes', 'norte', '30.00'),
+        account('PATIENT', 'cero', 'norte', '0.00'),
+      ],
+      now,
+    );
+    expect(
+      Object.fromEntries(
+        Object.entries(report.totals.byDebtorKind).map(([kind, side]) => [
+          kind,
+          [side.total.toString(), side.debtors],
+        ]),
+      ),
+    ).toEqual({ PATIENT: ['20.00', 2], PAYER: ['30.00', 1] });
+    expect(report.totals.total.toString()).toBe('50.00');
   });
 
   it('BI-345 una cuenta con lo pendiente en cero no cuenta', () => {

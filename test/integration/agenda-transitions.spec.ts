@@ -1284,7 +1284,11 @@ describe('las transiciones de estado de la cita por HTTP', () => {
     async function arrivalAt(
       startOffsetMinutes: number,
       delayMinutes: number | null,
-      overrides: { bookingChannel?: 'PHONE' | 'WALK_IN'; site?: string } = {},
+      overrides: {
+        bookingChannel?: 'PHONE' | 'WALK_IN';
+        site?: string;
+        admittedLate?: boolean;
+      } = {},
     ): Promise<void> {
       const startsAt = new Date(
         Date.parse(PAST_SLOT.startsAt) + startOffsetMinutes * 60_000,
@@ -1310,10 +1314,43 @@ describe('las transiciones de estado de la cita por HTTP', () => {
                   startsAt.getTime() + delayMinutes * 60_000,
                 ),
                 emergencyAssessedById: userId,
+                ...(overrides.admittedLate
+                  ? {
+                      lateAdmissionAt: new Date(startsAt.getTime() + delayMinutes * 60_000), // prettier-ignore
+                      lateAdmissionById: userId,
+                    }
+                  : {}),
               }),
         },
       });
     }
+
+    it('AG-209 reparte las llegadas con retraso en sus cuatro tramos y cuenta las admitidas pasado el umbral', async () => {
+      await arrivalAt(0, -5);
+      await arrivalAt(20, 3);
+      await arrivalAt(40, 10);
+      await arrivalAt(60, 20);
+      await arrivalAt(80, 40, { admittedLate: true });
+      // Control: the walk-in is out of the buckets too.
+      await arrivalAt(100, 50, { bookingChannel: 'WALK_IN' });
+
+      const day = clinicalDateOf(new Date(PAST_SLOT.startsAt));
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/agenda/metrics/late-arrival?from=${day}&to=${day}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      const body = response.body as {
+        byDelay: { bucket: string; arrivals: number }[];
+        admittedLate: number;
+      };
+      expect(body.byDelay).toEqual([
+        { bucket: 'MIN_1_5', arrivals: 1 },
+        { bucket: 'MIN_6_15', arrivals: 1 },
+        { bucket: 'MIN_16_30', arrivals: 1 },
+        { bucket: 'OVER_30', arrivals: 1 },
+      ]);
+      expect(body.admittedLate).toBe(1);
+    });
 
     it('AG-141 sirve la mediana, las que pasan el umbral de la sede y su denominador, sin las sin cita', async () => {
       await arrivalAt(0, -10);

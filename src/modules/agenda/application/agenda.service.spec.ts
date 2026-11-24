@@ -395,9 +395,9 @@ function repositoryDouble(
     listSites: () => Promise.resolve([]),
     listSchedulablePractitioners: () => Promise.resolve([]),
     listConsultations: () => Promise.resolve([]),
-    noShowCounts: (query) => {
+    noShowCubes: (query) => {
       recorded.noShowQueries.push(query);
-      return Promise.resolve(overrides.noShowCounts ?? []);
+      return Promise.resolve({ counts: overrides.noShowCounts ?? [], series: [] }); // prettier-ignore
     },
     lateArrivalRows: (query) => {
       recorded.lateArrivalQueries.push(query);
@@ -3137,6 +3137,7 @@ describe('AG-141 the late arrival of a range', () => {
           startsAt: EIGHT,
           checkedInAt: new Date(EIGHT.getTime() + 40 * 60_000),
           graceMinutes: 15,
+          admittedLate: false,
         },
       ],
     });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 // AG-018: las liberadas se dejan fuera salvo que se pidan EXPLÍCITAMENTE.
 import { explicitFlag } from '../../../shared/http/query-flag';
+import { DELAY_BUCKETS } from '../domain/late-arrival-metric';
 import { TRIAGE_LEVELS } from '../domain/triage';
 
 import {
@@ -1254,6 +1255,23 @@ export const noShowMetricSchema = z.object({
   bySite: z.array(noShowBySiteSchema).readonly(),
   byPractitioner: z.array(noShowByPractitionerSchema).readonly(),
   byChannel: z.array(noShowByChannelSchema).readonly(),
+  /** AG-208. Weeks (their Monday, in Guayaquil) touching the counted window, in order. */
+  byWeek: z
+    .array(z.object({ weekStart: z.iso.date(), ...noShowRateFields }))
+    .readonly(),
+  /**
+   * AG-208. The service's specialty, else the practitioner's only one, else
+   * `null` («sin especialidad»); highest rate first, the name breaking ties.
+   */
+  bySpecialty: z
+    .array(
+      z.object({
+        specialtyId: z.uuid().nullable(),
+        specialtyName: z.string().nullable(),
+        ...noShowRateFields,
+      }),
+    )
+    .readonly(),
 });
 /** Response of GET /agenda/metrics/no-show. */
 export class NoShowMetricDto extends createZodDto(noShowMetricSchema) {}
@@ -1513,6 +1531,17 @@ export const lateArrivalMetricSchema = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
   overall: z.object(lateArrivalFiguresFields),
+  /** AG-209. Of the arrivals after their hour: 1–5, 6–15, 16–30, over 30 minutes. */
+  byDelay: z
+    .array(
+      z.object({
+        bucket: z.enum(DELAY_BUCKETS),
+        arrivals: z.number().int().nonnegative(),
+      }),
+    )
+    .readonly(),
+  /** AG-209 (AG-120). Admitted past the site's threshold. */
+  admittedLate: z.number().int().nonnegative(),
   bySite: z.array(
     z.object({
       siteId: z.uuid(),

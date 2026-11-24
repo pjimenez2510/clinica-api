@@ -25,6 +25,7 @@ function arrival(
     startsAt: BASE,
     checkedInAt: minutes(delay),
     graceMinutes: 15,
+    admittedLate: false,
     ...overrides,
   };
 }
@@ -78,5 +79,43 @@ describe('AG-141 la llegada tardía de un periodo', () => {
     });
     expect(medianMinutes([])).toBeNull();
     expect(medianMinutes([3, 4])).toBe(4);
+  });
+});
+
+describe('AG-209 cuánto tarde, y las admitidas pasado el umbral', () => {
+  it('AG-209 reparte las llegadas con retraso en 1–5, 6–15, 16–30 y más de 30 minutos; a la hora o antes no entra', () => {
+    const report = summariseLateArrival([
+      arrival(-20),
+      arrival(0),
+      arrival(1),
+      arrival(5),
+      arrival(6),
+      arrival(15),
+      arrival(16),
+      arrival(30),
+      arrival(31),
+      arrival(180),
+    ]);
+    expect(report.byDelay).toEqual([
+      { bucket: 'MIN_1_5', arrivals: 2 },
+      { bucket: 'MIN_6_15', arrivals: 2 },
+      { bucket: 'MIN_16_30', arrivals: 2 },
+      { bucket: 'OVER_30', arrivals: 2 },
+    ]);
+  });
+
+  it('AG-209 los cuatro tramos siempre, con cero, aunque nadie llegara', () => {
+    expect(summariseLateArrival([]).byDelay.map((row) => row.arrivals)).toEqual(
+      [0, 0, 0, 0],
+    );
+  });
+
+  it('AG-209 cuenta las admitidas pasado el umbral con permiso', () => {
+    const report = summariseLateArrival([
+      arrival(40, { admittedLate: true }),
+      arrival(40),
+      arrival(3),
+    ]);
+    expect(report.admittedLate).toBe(1);
   });
 });

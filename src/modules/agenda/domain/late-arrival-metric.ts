@@ -24,6 +24,8 @@ export interface LateArrivalRow {
   checkedInAt: Date;
   /** The site's CURRENT threshold: how many would be late under today's policy. */
   graceMinutes: number;
+  /** AG-209 (AG-120). Admitted past the threshold with the site's permission. */
+  admittedLate: boolean;
 }
 
 export interface LateArrivalFigures {
@@ -35,8 +37,30 @@ export interface LateArrivalFigures {
   medianDelayMinutes: number | null;
 }
 
+/** AG-209. Minutes past the hour, of the arrivals that came after it. */
+export const DELAY_BUCKETS = [
+  'MIN_1_5',
+  'MIN_6_15',
+  'MIN_16_30',
+  'OVER_30',
+] as const;
+export type DelayBucket = (typeof DELAY_BUCKETS)[number];
+
+/** AG-209. `null`: on time or early, in no bucket. */
+export function delayBucketOf(minutes: number): DelayBucket | null {
+  if (minutes <= 0) return null;
+  if (minutes <= 5) return 'MIN_1_5';
+  if (minutes <= 15) return 'MIN_6_15';
+  if (minutes <= 30) return 'MIN_16_30';
+  return 'OVER_30';
+}
+
 export interface LateArrivalReport {
   overall: LateArrivalFigures;
+  /** AG-209. Always the four buckets, in order, zeros included. */
+  byDelay: { bucket: DelayBucket; arrivals: number }[];
+  /** AG-209. Arrivals admitted past the threshold. */
+  admittedLate: number;
   bySite: (LateArrivalFigures & { siteId: string; siteName: string })[];
   byPractitioner: (LateArrivalFigures & {
     practitionerId: string;
@@ -53,14 +77,11 @@ export function medianMinutes(values: readonly number[]): number | null {
   return Math.round((sorted[middle - 1]! + sorted[middle]!) / 2);
 }
 
+const delayOf = (row: LateArrivalRow): number =>
+  arrivalDelayMinutes({ startsAt: row.startsAt, checkedInAt: row.checkedInAt }) ?? 0; // prettier-ignore
+
 function figuresOf(rows: readonly LateArrivalRow[]): LateArrivalFigures {
-  const delays = rows.map(
-    (row) =>
-      arrivalDelayMinutes({
-        startsAt: row.startsAt,
-        checkedInAt: row.checkedInAt,
-      }) ?? 0,
-  );
+  const delays = rows.map(delayOf);
   return {
     arrivals: rows.length,
     // The same comparison as the warning at the counter (AG-119): strictly
@@ -106,5 +127,19 @@ export function summariseLateArrival(
       ...figuresOf(group),
     }))
     .sort((a, b) => a.practitionerName.localeCompare(b.practitionerName, 'es'));
-  return { overall: figuresOf(rows), bySite, byPractitioner };
+  const counts = new Map<DelayBucket, number>();
+  for (const row of rows) {
+    const bucket = delayBucketOf(delayOf(row));
+    if (bucket) counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
+  }
+  return {
+    overall: figuresOf(rows),
+    bySite,
+    byPractitioner,
+    byDelay: DELAY_BUCKETS.map((bucket) => ({
+      bucket,
+      arrivals: counts.get(bucket) ?? 0,
+    })),
+    admittedLate: rows.filter((row) => row.admittedLate).length,
+  };
 }

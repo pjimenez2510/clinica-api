@@ -262,6 +262,76 @@ export function summariseNoShow(rows: readonly NoShowCountRow[]): NoShowReport {
 }
 
 /**
+ * AG-208. One cell of the second cube: a week (its Monday, in Guayaquil), the
+ * appointment's specialty —its service's, or its practitioner's when they
+ * have only one, or none— and a status, with its count. The adapter counts;
+ * which cells count is still decided here, by `rateOf` and AG-081.
+ */
+export interface NoShowSeriesRow {
+  weekStart: ClinicalDate;
+  specialtyId: string | null;
+  specialtyName: string | null;
+  status: AgendaEntryStatus;
+  count: number;
+}
+
+export interface NoShowByWeek extends NoShowRate {
+  weekStart: ClinicalDate;
+}
+
+export interface NoShowBySpecialty extends NoShowRate {
+  /** `null`: «sin especialidad». */
+  specialtyId: string | null;
+  specialtyName: string | null;
+}
+
+export interface NoShowSeries {
+  byWeek: NoShowByWeek[];
+  bySpecialty: NoShowBySpecialty[];
+}
+
+/**
+ * AG-208. The two cuts D-363 draws: the weekly line and «dónde más faltan».
+ * Same exclusions and same rate as the other three, by the same `rateOf`.
+ */
+export function summariseNoShowSeries(
+  rows: readonly NoShowSeriesRow[],
+): NoShowSeries {
+  const counted = rows.filter((row) => !EXCLUDED_STATUSES.includes(row.status));
+
+  const weeks = new Map<ClinicalDate, NoShowSeriesRow[]>();
+  const specialties = new Map<string, NoShowSeriesRow[]>();
+  for (const row of counted) {
+    weeks.set(row.weekStart, [...(weeks.get(row.weekStart) ?? []), row]);
+    const key = row.specialtyId ?? '';
+    specialties.set(key, [...(specialties.get(key) ?? []), row]);
+  }
+
+  return {
+    byWeek: [...weeks.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([weekStart, group]) => ({
+        weekStart,
+        ...rateOf(group),
+      })),
+    bySpecialty: [...specialties.values()]
+      .map((group) => ({
+        specialtyId: group[0]!.specialtyId,
+        specialtyName: group[0]!.specialtyName,
+        ...rateOf(group),
+      }))
+      .sort(
+        (a, b) =>
+          (b.rate ?? -1) - (a.rate ?? -1) ||
+          (a.specialtyName ?? '\uffff').localeCompare(
+            b.specialtyName ?? '\uffff',
+            'es',
+          ),
+      ),
+  };
+}
+
+/**
  * The cells of one group, added up.
  *
  * A group whose appointments were ALL annulled disappears instead of arriving
@@ -287,11 +357,15 @@ function groupBy<T>(
   }));
 }
 
+/** Only the status and the count matter to a rate, whichever cube they come from. */
+type CountedCell = Pick<NoShowCountRow, 'status' | 'count'>;
+
 /** AG-080. The division, and the two numbers that justify it. */
-function rateOf(rows: readonly NoShowCountRow[]): NoShowRate {
+
+function rateOf(rows: readonly CountedCell[]): NoShowRate {
   // Adds up the `count` of the matching cells: each row is already a group
   // of appointments, not one.
-  const sum = (predicate: (row: NoShowCountRow) => boolean): number =>
+  const sum = (predicate: (row: CountedCell) => boolean): number =>
     rows.filter(predicate).reduce((running, row) => running + row.count, 0);
 
   const total = sum(() => true);

@@ -22,7 +22,7 @@ import type { TriageLevel } from './triage';
 import type { LateArrivalRow } from './late-arrival-metric';
 import type { BookingChannel, StoredSiteParameters } from './booking-policy';
 import type { Holiday } from './holiday-calendar';
-import type { NoShowCountRow } from './no-show-metric';
+import type { NoShowCountRow, NoShowSeriesRow } from './no-show-metric';
 import type { PresenceEntry } from './overbooking-policy';
 import type { SubjectStatusFact } from './subject-status';
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
@@ -48,7 +48,7 @@ export type {
 // signature, so an adapter or a double should not have to know which domain
 // file the booking window happens to live in.
 export type { StoredSiteParameters } from './booking-policy';
-export type { NoShowCountRow } from './no-show-metric';
+export type { NoShowCountRow, NoShowSeriesRow } from './no-show-metric';
 export type { SubjectStatusFact } from './subject-status';
 
 /**
@@ -941,7 +941,15 @@ export interface AgendaRepository {
    * a fact about the ROW's shape, not a policy about what counts — which is
    * why it is the one filter this method is allowed to hold.
    */
-  noShowCounts(query: NoShowCountsQuery): Promise<readonly NoShowCountRow[]>;
+  noShowCubes(query: NoShowCountsQuery): Promise<{
+    counts: readonly NoShowCountRow[];
+    /**
+     * AG-208. The same window's appointments counted by week (its Monday, in
+     * Guayaquil), specialty and status — the cube `summariseNoShowSeries`
+     * reduces. Read with `counts` in one snapshot, so the cuts add up.
+     */
+    series: readonly NoShowSeriesRow[];
+  }>;
   /**
    * AG-141. The arrivals of appointments whose start falls in the window,
    * with their site's current threshold — WALK_IN excluded: who came without

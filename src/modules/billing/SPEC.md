@@ -77,8 +77,8 @@ cierre de caja, notas de crédito, anulación dentro del plazo del SRI, y la
 cargo), `organization` (`site`, `establishment`, `emission_point`), `catalogs`
 (la nomenclatura del tarifario) y `staff`/`auth` (quién autoriza qué).
 
-**Bloquea a:** el cierre de la Fase 1 del ROADMAP, cuyo criterio es *«un
-recepcionista agenda, un médico atiende y prescribe, y caja factura»*.
+**Bloquea a:** el cierre de la Fase 1 del ROADMAP, cuyo criterio es _«un
+recepcionista agenda, un médico atiende y prescribe, y caja factura»_.
 
 **Bloqueado por:** D-049, que este documento **cierra en su mayor parte** con las
 respuestas del usuario y con D-A-006 y D-A-007, y deja abierto solo lo que
@@ -86,21 +86,21 @@ enumera «Preguntas abiertas».
 
 ## Vocabulario
 
-| Término | Significado exacto en este módulo |
-| --- | --- |
+| Término                             | Significado exacto en este módulo                                                                                                                                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Prestación** (`billable_service`) | Algo que la clínica sabe hacer y puede cobrar. **No tiene precio.** No es un `service_type` de la agenda (eso es cuánto dura una cita) ni un `CatalogConcept` del tarifario nacional (eso es una nomenclatura oficial) |
-| **Pagador** (`payer`) | Quién paga: el propio paciente, el IESS, el ISSFA, el ISSPOL, un seguro privado, un convenio de empresa. **Es una fila, nunca un `enum`** |
-| **Lista de precios** (`price_list`) | El conjunto de precios de **un** pagador. Un pagador, una lista |
-| **Precio** (`price`) | Importe **sin impuesto** de una prestación en una lista, vigente en `[valid_from, valid_to)` |
-| **Fecha del servicio** | La fecha ecuatoriana en que se prestó, no aquella en que se tecleó. Es la que resuelve el precio |
-| **Cargo** (`charge_item`) | El hecho económico, con el precio, el impuesto y el descuento **congelados**. Es la pieza 3 y la que evita todos los problemas |
-| **Congelar** | Copiar el valor a la fila del cargo. Después de congelado, ningún cambio en el catálogo, la lista o la tarifa lo altera |
-| **Cuenta** (`account`) | Agrupa los cargos de un paciente frente a un pagador. **No es la factura**: se abre, se mueve y se cierra |
-| **Factura** (`invoice`) | El documento tributario. **Inmutable desde que se emite** |
-| **Anular** | Dejar sin efecto una factura dentro del plazo que el SRI permite. **No es** una nota de crédito |
-| **Nota de crédito** (`credit_note`) | El único modo de corregir una factura después. Documento propio, con permiso propio y motivo obligatorio |
-| **Consumidor Final** | Emitir sin identificar al receptor. **Excepción explícita que alguien elige**, jamás el valor por defecto |
-| **Tarifario publicado** | La versión del precio particular que se exhibe al público, con su fecha de vigencia. Obligación de la LOS art. 184 |
+| **Pagador** (`payer`)               | Quién paga: el propio paciente, el IESS, el ISSFA, el ISSPOL, un seguro privado, un convenio de empresa. **Es una fila, nunca un `enum`**                                                                              |
+| **Lista de precios** (`price_list`) | El conjunto de precios de **un** pagador. Un pagador, una lista                                                                                                                                                        |
+| **Precio** (`price`)                | Importe **sin impuesto** de una prestación en una lista, vigente en `[valid_from, valid_to)`                                                                                                                           |
+| **Fecha del servicio**              | La fecha ecuatoriana en que se prestó, no aquella en que se tecleó. Es la que resuelve el precio                                                                                                                       |
+| **Cargo** (`charge_item`)           | El hecho económico, con el precio, el impuesto y el descuento **congelados**. Es la pieza 3 y la que evita todos los problemas                                                                                         |
+| **Congelar**                        | Copiar el valor a la fila del cargo. Después de congelado, ningún cambio en el catálogo, la lista o la tarifa lo altera                                                                                                |
+| **Cuenta** (`account`)              | Agrupa los cargos de un paciente frente a un pagador. **No es la factura**: se abre, se mueve y se cierra                                                                                                              |
+| **Factura** (`invoice`)             | El documento tributario. **Inmutable desde que se emite**                                                                                                                                                              |
+| **Anular**                          | Dejar sin efecto una factura dentro del plazo que el SRI permite. **No es** una nota de crédito                                                                                                                        |
+| **Nota de crédito** (`credit_note`) | El único modo de corregir una factura después. Documento propio, con permiso propio y motivo obligatorio                                                                                                               |
+| **Consumidor Final**                | Emitir sin identificar al receptor. **Excepción explícita que alguien elige**, jamás el valor por defecto                                                                                                              |
+| **Tarifario publicado**             | La versión del precio particular que se exhibe al público, con su fecha de vigencia. Obligación de la LOS art. 184                                                                                                     |
 
 ---
 
@@ -221,9 +221,9 @@ que exigir en la ruta (lo explica el propio requisito).
 > anulada se admite y de anulada no se vuelve.
 >
 > Fuera: **BI-096**, que es la otra mitad de BI-088 y necesita saber qué factura
-> se llevó cada cargo — se termina en B3, con la anulación. *(Al día el
+> se llevó cada cargo — se termina en B3, con la anulación. _(Al día el
 > 07-10-2026: BI-096 está en B15; su mitad de la nota de crédito está hecha y
-> la de la anulación no tiene disparador, porque el sistema no anula, D-151.1.)*
+> la de la anulación no tiene disparador, porque el sistema no anula, D-151.1.)_
 
 > **Lo que esta entrega NO hace: hablar con el SRI.** La factura se genera, se
 > numera y se guarda; no se firma ni se autoriza (ROADMAP, Fase 1). Eso importa
@@ -281,8 +281,8 @@ Publicar la lista de precios particulares con su versión y su fecha de vigencia
 en una vista pública y en un formato imprimible.
 
 **Por qué es P2 pese a no mover dinero: es una obligación legal directa.** La
-**LOS art. 184** obliga a *«exhibir en sitios visibles para el público las
-tarifas que se cobran»*. No es un informe interno ni un extra de marketing: es
+**LOS art. 184** obliga a _«exhibir en sitios visibles para el público las
+tarifas que se cobran»_. No es un informe interno ni un extra de marketing: es
 un requisito de funcionamiento, y una pantalla de administración que solo ve el
 personal **no lo cumple**.
 
@@ -308,8 +308,8 @@ procedimientos y los exámenes. Caja revisa, quita lo que no se cobra con su
 motivo, añade lo que falte y emite.
 
 **Por qué es P1:** es la petición directa del usuario, y sin ella el criterio de
-cierre de la Fase 1 —*«un recepcionista agenda, un médico atiende y prescribe, y
-caja factura»*— se cumple sólo si alguien teclea a mano cada línea de cada
+cierre de la Fase 1 —_«un recepcionista agenda, un médico atiende y prescribe, y
+caja factura»_— se cumple sólo si alguien teclea a mano cada línea de cada
 visita. Un catálogo de treinta y cinco prestaciones tecleado doce veces al día
 es donde se pierde el dinero que nadie echa en falta: la consulta que no se
 cobró no da ningún error.
@@ -750,6 +750,20 @@ datos de una semana. Recorrido `f06-reportes-caja`.
 **Cubre:** BI-339 a BI-352. **Solo servidor:** BI-339 a BI-348. **Solo
 interfaz:** BI-349 a BI-352.
 
+### B29 — Los reportes de caja de un vistazo _(P2, 23-11-2026)_
+
+D-363 (aprobada por el autor el 23-11-2026): cifras, una gráfica principal con
+su detalle y la tabla de B28 a un clic. `planes/feat-reportes-graficas.md`.
+**Prueba independiente:** contra PostgreSQL, por HTTP: con la semana de B28,
+lo recaudado por cajero suma el total, con el filtro de cajero queda una fila,
+el cobro revertido cuenta uno y el cierre con falta cuenta uno; los saldos de
+pacientes y de pagadores suman el total. `admin@` recorre las dos pantallas:
+cifras, gráfica con su detalle con ratón y teclado, «Ver la tabla», el
+periodo en la dirección y «Quién debe más» abriendo Cuentas; `caja@` no ve
+Recaudación. Recorrido `f06-reportes-caja`.
+**Cubre:** BI-349, BI-350, BI-352 a BI-354. **Solo servidor:** BI-353,
+BI-354. **Solo interfaz:** BI-349, BI-350, BI-352.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -828,7 +842,7 @@ es falsa, hay requisitos que cambian.
   decimal exacto de dos posiciones, y NO DEBERÁ representarlo en coma flotante
   en ningún punto del almacenamiento, del dominio ni del transporte.
   > `numeric(12,2)`, como ya hace `encounter_procedure.tariff_amount`
-  > (*«Money is always Decimal(12,2), never Float»*). Y **también en el
+  > (_«Money is always Decimal(12,2), never Float»_). Y **también en el
   > transporte**: un importe serializado como número de JavaScript pierde
   > centavos en cuanto pasa por `JSON.parse`, así que viaja como cadena. Esto no
   > es purismo: es la diferencia entre que la suma de las líneas cuadre con el
@@ -981,7 +995,7 @@ es falsa, hay requisitos que cambian.
 > porcentaje, y no son sinónimos de 0 %—, `valid_from`, `valid_to`, la columna
 > generada `valid_period daterange` y
 > `tax_rate_code_temporal_unique UNIQUE (sri_code, valid_period WITHOUT
-> OVERLAPS)`, que impide que un código del SRI tenga dos porcentajes a la vez.
+OVERLAPS)`, que impide que un código del SRI tenga dos porcentajes a la vez.
 >
 > **No hay columna `active`**, y gana el esquema: la vigencia ya dice si una
 > tarifa rige hoy, y un booleano al lado sería una segunda respuesta a la misma
@@ -1016,8 +1030,8 @@ es falsa, hay requisitos que cambian.
   > vigente que tomar, o al corregir a «sin tarifa».
 - **BI-023** — El sistema DEBERÁ ofrecer el listado de prestaciones agrupado por
   tarifa de impuesto, con las pendientes de revisión primero.
-  > Ésta es la pantalla que D-A-006 exige que exista: *«el sistema no la
-  > esconda»*. Un catálogo donde la tarifa solo se ve abriendo cada prestación
+  > Ésta es la pantalla que D-A-006 exige que exista: _«el sistema no la
+  > esconda»_. Un catálogo donde la tarifa solo se ve abriendo cada prestación
   > de una en una es un catálogo que nadie revisa.
 - **BI-024** — CUANDO se marque una prestación como revisada, el sistema DEBERÁ
   registrar quién y cuándo, y NO DEBERÁ perder ese registro al cambiarle después
@@ -1058,9 +1072,9 @@ es falsa, hay requisitos que cambian.
 - **BI-030** — El sistema DEBERÁ mantener los pagadores como filas de una tabla
   administrable, y NO DEBERÁ representarlos como enumeración del código ni como
   tipo de la base de datos.
-  > **El principio rector del usuario, literal:** *«los pagadores se debe incluir
+  > **El principio rector del usuario, literal:** _«los pagadores se debe incluir
   > todos porque este sistema no solo se usa en una clínica, además siempre se
-  > debe hacer flexible»*. Particular, IESS, ISSFA, ISSPOL, seguros privados y
+  > debe hacer flexible»_. Particular, IESS, ISSFA, ISSPOL, seguros privados y
   > convenios de empresa **son filas**. Lo que sigue siendo `enum` en este
   > sistema es lo que la norma ecuatoriana fija y cuyo cambio obligaría a migrar
   > histórico; a quién le cobra una clínica no es eso.
@@ -1119,8 +1133,8 @@ es falsa, hay requisitos que cambian.
 > `publicly_listed` (LOS art. 184) y `active`. `price`: `price_list_id`,
 > `billable_service_id`, `amount numeric(12,2)` con
 > `price_is_not_negative CHECK (amount >= 0)`, `valid_from date`, `valid_to date
-> NULL`, `price_period_not_empty` y la columna generada `valid_period daterange
-> GENERATED ALWAYS AS (daterange(valid_from, valid_to, '[)')) STORED`,
+NULL`, `price_period_not_empty` y la columna generada `valid_period daterange
+GENERATED ALWAYS AS (daterange(valid_from, valid_to, '[)')) STORED`,
 > exactamente como `catalog_concept.valid_period`.
 >
 > Diferencia con lo que pedía este documento: **`payer_id` NO es único** en
@@ -1141,7 +1155,7 @@ es falsa, hay requisitos que cambian.
   > **Ya en el esquema, y se llama `price_temporal_unique`** —no
   > `price_no_overlap_per_service`, que es el nombre que este documento
   > imaginó—: `UNIQUE (price_list_id, billable_service_id, valid_period WITHOUT
-  > OVERLAPS)`, el `UNIQUE` temporal de PostgreSQL 18 respaldado por GiST, el
+OVERLAPS)`, el `UNIQUE` temporal de PostgreSQL 18 respaldado por GiST, el
   > mismo que ya usa `catalog_concept_code_temporal_unique`. Y con él
   > `price_period_not_empty`, porque `WITHOUT OVERLAPS` rechaza los rangos
   > vacíos con un mensaje mucho peor.
@@ -1335,12 +1349,12 @@ es falsa, hay requisitos que cambian.
 ## 7. Descuentos
 
 > **Ya en el esquema, casi entero.** `charge_item.discount_amount
-> numeric(12,2) DEFAULT 0`, `discount_reason varchar(300) NULL`,
+numeric(12,2) DEFAULT 0`, `discount_reason varchar(300) NULL`,
 > `discount_authorised_by_id uuid NULL` (`charge_item_discount_authorised_by_fk`
 > hacia `app_user`, distinta de `created_by_id` a propósito: son las dos
 > personas de BI-063), y **dos `CHECK` que ya obligan lo que importa**:
 > `charge_item_discount_states_a_reason` (`discount_amount = 0 OR
-> discount_reason IS NOT NULL`) y `charge_item_discount_within_line`
+discount_reason IS NOT NULL`) y `charge_item_discount_within_line`
 > (`discount_amount <= unit_amount * quantity`). Los dos tienen prueba contra
 > PostgreSQL.
 >
@@ -1479,7 +1493,7 @@ es falsa, hay requisitos que cambian.
 > (`buyer_identification_type`, `buyer_identification`, `buyer_name`,
 > `buyer_email`, `is_final_consumer`), los cinco importes, `status`, `issued_at`
 > y `authorised_at`. Con `invoice_sequential_unique (emission_point_id,
-> sequential)`, `invoice_total_is_consistent`,
+sequential)`, `invoice_total_is_consistent`,
 > `invoice_final_consumer_identification`, `invoice_authorised_carries_its_key`
 > y los dos disparadores de BI-084.
 >
@@ -1561,12 +1575,12 @@ es falsa, hay requisitos que cambian.
   la garantía DEBERÁ vivir en la base de datos.
   > REQ-085. **Ya en el esquema**, y se llama `invoice_sequential_unique`
   > —no `invoice_sequential_unique_per_emission_point`—: `UNIQUE
-  > (emission_point_id, sequential)`. La asignación del número ocurre dentro de
+(emission_point_id, sequential)`. La asignación del número ocurre dentro de
   > la misma transacción que inserta la factura y **bajo el bloqueo de fila del
   > punto de emisión**, que es lo que hace los secuenciales consecutivos y no
   > sólo únicos: `max(sequential) + 1` leído fuera del bloqueo es el mismo
   > número dos veces. `emission_point` guarda su `code` de tres dígitos donde
-  > *«el cero a la izquierda es significativo: «001» no es 1»*, y el secuencial
+  > _«el cero a la izquierda es significativo: «001» no es 1»_, y el secuencial
   > se imprime a nueve posiciones por la misma razón.
   >
   > **Y no se reutiliza ni siquiera el de una factura anulada.** Reutilizarlo es
@@ -1686,7 +1700,7 @@ es falsa, hay requisitos que cambian.
   sistema DEBERÁ rechazarla con `INVOICE_HAS_NO_ITEMS`.
 - **BI-090** — El sistema NO DEBERÁ exponer ninguna operación que modifique el
   contenido de una factura emitida.
-  > **D-A-007, literal: «no existe *editar factura* en ninguna pantalla».** Está
+  > **D-A-007, literal: «no existe _editar factura_ en ninguna pantalla».** Está
   > escrito como requisito de la API y no como nota de interfaz porque una ruta
   > que exista sin pantalla se usa igual, y porque `spec-traceability` puede
   > comprobar que ninguna la declara.
@@ -1695,7 +1709,7 @@ es falsa, hay requisitos que cambian.
 
 > **Ya en el esquema.** `credit_note`: `invoice_id`, `emission_point_id`,
 > `sequential` con `credit_note_sequential_unique`, `access_key`, **`reason
-> varchar(500) NOT NULL`** —nunca opcional—, `amount` con
+varchar(500) NOT NULL`** —nunca opcional—, `amount` con
 > `credit_note_amount_is_positive`, `status` (`DRAFT`, `ISSUED`, `AUTHORISED`,
 > `REJECTED`: no hay `VOIDED`, porque una nota de crédito equivocada se corrige
 > con los documentos que la siguen), `issued_by_id` e `issued_at`.
@@ -1812,6 +1826,7 @@ es falsa, hay requisitos que cambian.
 - **BI-105** — CUANDO se cierre la caja, el sistema DEBERÁ presentar el total
   cobrado **desglosado por medio de pago** y el importe declarado por quien
   cierra, y DEBERÁ registrar la diferencia sin impedir el cierre.
+
   > **Registrar el descuadre, no bloquearlo.** Una caja que no cierra hasta que
   > cuadre se cuadra tecleando el número que cuadra, y el descuadre —que es la
   > señal— desaparece. Es el mismo hallazgo que D-A-008 aplica a los tableros:
@@ -1835,6 +1850,7 @@ es falsa, hay requisitos que cambian.
   diálogo, sin otro paso, y mantenerlos a la vista hasta cerrarlo; y SI pide
   cerrar sin haberlos visto (Enter, o «Cerrar caja» directamente desde el
   campo), DEBERÁ mostrarlos en vez de cerrar, y cerrar a la siguiente.
+
   > «Require staff to count the cash total before comparing it with the
   > expected POS amount» (Shopify). Al salir del campo y no con la primera
   > tecla: si no, el esperado estaría a la vista antes de terminar de escribir.
@@ -1846,6 +1862,7 @@ es falsa, hay requisitos que cambian.
   > es que el número a teclear esté escrito en la pantalla junto al conteo. Un
   > conteo sellado pediría quitar esa lista y que la API no sirviera el
   > esperado antes del cierre, y BI-255 lo necesita: fuera de esta entrega.
+
 - **BI-247** — CUANDO caja emita una factura indicando que se cobró —la opción
   que el diálogo trae marcada—, el sistema DEBERÁ registrar **en la misma
   transacción** un cobro por el total con el medio elegido; SI indica que no se
@@ -1968,8 +1985,8 @@ es falsa, hay requisitos que cambian.
   con los impuestos incluidos, la versión de la publicación y su fecha de
   vigencia; y DONDE la prestación grave IVA, DEBERÁ indicar junto al precio el
   porcentaje que incluye.
-  > **LOS art. 184**, que obliga a *«exhibir en sitios visibles para el público
-  > las tarifas que se cobran»*. Es la obligación legal que se suele olvidar
+  > **LOS art. 184**, que obliga a _«exhibir en sitios visibles para el público
+  > las tarifas que se cobran»_. Es la obligación legal que se suele olvidar
   > porque no la pide ningún formulario: la pide un inspector, mirando la pared.
   > Un tarifario que solo existe dentro de la aplicación no la cumple.
   > **El precio que se exhibe es el final (D-192.1).** La Ley Orgánica de
@@ -2024,9 +2041,9 @@ es falsa, hay requisitos que cambian.
 - **BI-120** — MIENTRAS una atención esté marcada como situación de emergencia,
   el sistema NO DEBERÁ exigir pagador, cuenta, cargo, cobro ni verificación de
   cobertura para ninguna operación clínica ni para el registro de la atención.
-  > **Art. 9 de la Ley 77**, y D-A-002 ya lo dejó escrito para la llegada: *«una
+  > **Art. 9 de la Ley 77**, y D-A-002 ya lo dejó escrito para la llegada: _«una
   > pantalla que bloquee el paso hasta registrar la forma de pago sería ilegal
-  > justo en el caso que más importa»*. Aquí se dice desde el lado del dinero,
+  > justo en el caso que más importa»_. Aquí se dice desde el lado del dinero,
   > que es donde se implementaría el bloqueo.
 - **BI-121** _(enmendado por D-173 §2, D-223)_ — El sistema NO DEBERÁ exigir
   una cuenta, un pagador ni una cobertura verificada para atender,
@@ -2093,6 +2110,7 @@ es falsa, hay requisitos que cambian.
   tarifas ni límites de descuento, y ningún rol de fábrica DEBERÁ llevar los dos.
 - **BI-135** — El sistema NO DEBERÁ distinguir en la respuesta entre una
   factura, cuenta o cargo que no existe y uno que existe en otra sede.
+
   > El mismo razonamiento de AG-105 y de `AGENDA_ENTRY_NOT_FOUND`: distinguirlos
   > confirma la existencia de facturas ajenas a quien prueba identificadores, y
   > una factura confirma que un paciente estuvo.
@@ -2183,15 +2201,15 @@ es falsa, hay requisitos que cambian.
 > `RESTRICT` (BI-004).
 
 Hasta aquí los cargos se tecleaban en caja uno a uno. Esta sección es la
-petición directa del usuario —*«un botón que le permita ya terminar, o enviar a
-caja»* y *«luego determinar el costo según los servicios y exámenes
-atendidos»*— y su regla de gobierno es BI-004: **qué se hizo y qué se cobra son
+petición directa del usuario —_«un botón que le permita ya terminar, o enviar a
+caja»_ y _«luego determinar el costo según los servicios y exámenes
+atendidos»_— y su regla de gobierno es BI-004: **qué se hizo y qué se cobra son
 dos registros distintos.**
 
 - **BI-150** — CUANDO se envíe una atención a caja, el sistema DEBERÁ abrir su
   cuenta o recuperar la que ya tenga abierta, y NO DEBERÁ abrir una segunda.
   > `patient_account_one_open_per_encounter` —único parcial, `WHERE status =
-  > 'OPEN' AND encounter_id IS NOT NULL`— es lo que hace que «abrir o
+'OPEN' AND encounter_id IS NOT NULL`— es lo que hace que «abrir o
   > recuperar» tenga una sola respuesta también cuando dos personas pulsan en el
   > mismo segundo. El paciente sale de la ATENCIÓN y nunca del cuerpo de la
   > petición: aceptarlo dejaría abrir la cuenta de la visita de una persona
@@ -2203,8 +2221,8 @@ dos registros distintos.**
   > el **tipo de atención de la cita** para la consulta (BI-158, SP-031;
   > `billable_service.specialty_id` y `visit_sequence` se retiraron en D-179.3),
   > `billable_service.procedure_concept_id` para el procedimiento —la columna
-  > dice literalmente *«so a charge can be raised from the encounter instead of
-  > typed at the cashier»*— y `exam_definition.billable_service_id` para el
+  > dice literalmente _«so a charge can be raised from the encounter instead of
+  > typed at the cashier»_— y `exam_definition.billable_service_id` para el
   > examen, por el `test_code` que la línea de orden congeló.
   >
   > **Se deriva del examen PEDIDO, no del resultado.** Lo que la clínica vendió
@@ -2440,7 +2458,7 @@ dos registros distintos.**
   > por construcción: no hay forma de liquidar la cuenta sin que la atención
   > la siga, ni de olvidarlo en un segundo camino de cierre. La segunda es la
   > frontera: `billing` no escribe en `encounter` (BI-156, `pnpm
-  > arch:check`), y el disparador es de la tabla de caja. El instante es el
+arch:check`), y el disparador es de la tabla de caja. El instante es el
   > `closed_at` de la cuenta, del reloj de la aplicación.
   >
   > **El borrador de orden la deja de alta (D-189, registrada con
@@ -2552,7 +2570,8 @@ dos registros distintos.**
   > **Sustituido el 11-10-2026 por BI-283 (ADR-013).** El examen ya no se cobra «con» una prestación: el servicio lleva su extensión de orden.
 - **BI-189** — CUANDO se consulte una prestación, el sistema DEBERÁ servir sus
   precios en las listas de todos los pagadores, con su vigencia `[desde,
-  hasta)`, marcando el vigente en la fecha de hoy en Ecuador.
+hasta)`, marcando el vigente en la fecha de hoy en Ecuador.
+
   > Hasta aquí, para saber cuánto cuesta una prestación a cada pagador había que
   > abrir la lista de cada uno: la ficha de la prestación lo responde en un
   > sitio.
@@ -3266,6 +3285,7 @@ lo ve._
   con el precio vigente de la lista particular y guardar en el cargo la fila de
   la que salió (`resolved_price_id`); sólo SI tampoco hay precio particular
   DEBERÁ rechazarlo con `PRICE_NOT_FOUND` (BI-047).
+
   > ADR-013: «un convenio guarda excepciones» sobre el particular, y la
   > columna del convenio en la lista dice «—» = «usa el particular». Sin esta
   > caída, ese «—» sería falso. D-230, resuelta por el autor el 11-10-2026; por
@@ -3279,6 +3299,7 @@ lo ve._
   `CONSULTATION_DUPLICATE`, nombrando la que existe para que se edite; la base
   lo garantiza con `service_one_consultation_per_visit` (una consulta sin
   visita es su propio caso; una desactivada no cuenta).
+
   > ADR-013: «una consulta por especialidad y visita». Dos «Primera vez» de
   > la misma especialidad devuelven la duda de cuál propone la agenda y cuál
   > cobra caja (revisión de producto del 11-10-2026). D-232, resuelta por el
@@ -3298,6 +3319,7 @@ lo ve._
   servicio, o crear o retirar lo que no se pide en una orden, NO DEBERÁ
   exigirlo. La interfaz DEBERÁ ocultar a quien no lo
   tiene los tipos y los campos que lo exigen.
+
   > D-231, resuelta por el autor el 11-10-2026: la muestra, la preparación, el
   > ayuno y la entrega son una instrucción clínica al paciente, no un precio.
   > Con los roles de fábrica no cambia nada: `ADMIN` lleva los dos.
@@ -3413,7 +3435,6 @@ lo ve._
   tocarla.
   > D-216 §1. Caja ve el pagador ya elegido y lo cambia con «Cambiar
   > pagador» (BI-215) si hace falta, en vez de descubrirlo en el extracto.
-
 
 ## 29. El «Próximo número» de cada punto de emisión (B23, D-262)
 
@@ -3821,21 +3842,54 @@ lo ve._
 ### Las pantallas (sólo interfaz)
 
 - **BI-349** — **Recaudación**, en Reportes para quien tiene
-  `billing:cash-review`, DEBERÁ mostrar el rango —del primero del mes a hoy al
-  entrar—, la sede —«Todas las sedes» para quien la tiene en varias—, el
-  cajero, la tabla de BI-339 con una columna por medio, lo revertido, el total
-  y las diferencias de cierre (la falta en rojo y con signo), los totales al
-  pie y «Descargar CSV» (BI-343); y sin movimiento, decirlo.
+  `billing:cash-review`, DEBERÁ mostrar el periodo con botones —7 días, 30
+  días, Este mes (al entrar), Elegir fechas— guardado en la dirección, la
+  sede —«Todas las sedes» para quien la tiene en varias— y el cajero; cuatro
+  cifras —el total recaudado, el promedio por día con cobros (D-364 §5) con
+  el día más alto, lo
+  revertido con cuántos cobros y las diferencias de cierre (la falta en rojo,
+  con signo, ícono y en cuántos cierres)—; las barras apiladas por día y medio
+  con el detalle del día al pasar el cursor y con el teclado; «Cómo pagaron»
+  y «Por cajero» (BI-353); la tabla de BI-339 —una columna por medio, lo
+  revertido, el total, las diferencias y los totales al pie— detrás de «Ver
+  la tabla»; y «Descargar CSV» (BI-343); y sin movimiento, decirlo.
+  > Enmendada el 23-11-2026 por D-363: la tabla era lo único en pantalla y el
+  > autor no la entendía. Sigue completa, a un clic.
 - **BI-350** — **Saldos pendientes**, en Reportes para quien tiene
-  `billing:read`, DEBERÁ mostrar la sede, el tipo de pagador, la tabla de
-  BI-344 con los cuatro tramos, el total y los totales al pie, y «Descargar
-  CSV» (BI-347); cada fila DEBERÁ abrir Cuentas en su sede con «Todas», «con
-  saldo» y su paciente o su pagador (BI-348); y sin saldos, decirlo.
+  `billing:read`, DEBERÁ mostrar la sede y el tipo de pagador; cuatro cifras
+  —el total por cobrar con cuántos deben, lo de más de 90 días con su parte
+  del total, lo que deben pacientes y lo que deben aseguradoras y convenios
+  (BI-354)—; las barras por antigüedad en una rampa de un solo tono, de claro
+  (reciente) a intenso (viejo), con el detalle de cada tramo al pasar el
+  cursor y con el teclado; «Quién debe más», los de mayor total con su barra,
+  cada uno abriendo Cuentas en su sede con «Todas», «con saldo» y su paciente
+  o su pagador (BI-348); la tabla de BI-344 con los cuatro tramos, el total y
+  los totales al pie detrás de «Ver la tabla»; y «Descargar CSV» (BI-347); y
+  sin saldos, decirlo.
+  > Enmendada el 23-11-2026 por D-363. Las barras por tramo no abren Cuentas:
+  > Cuentas no filtra por antigüedad, y un enlace que abriera todas las
+  > cuentas con saldo diría otra cosa que la barra.
 - **BI-351** — **Cuentas** DEBERÁ mostrar el paciente o el pagador y «con
   saldo» que traiga la dirección como un filtro a la vista que se quita, y
   conservarlos en la dirección como los demás filtros (PA-063).
 - **BI-352** — A 390 px de ancho ninguna de las dos pantallas DEBERÁ desbordar
-  a lo ancho: las tablas se desplazan dentro de su caja.
+  a lo ancho: las tablas se desplazan dentro de su caja y las gráficas se
+  ajustan al ancho; y ninguna gráfica DEBERÁ distinguir series sólo por el
+  color: cada serie lleva su nombre en la leyenda o junto a su barra.
+
+### Las series de las gráficas (D-363)
+
+- **BI-353** — La recaudación de BI-339 DEBERÁ servir también, con los mismos
+  filtros y la misma lectura, lo recaudado **por cajero** —quien recibió cada
+  cobro no revertido—, de mayor a menor con el nombre como desempate; cuántos
+  cobros se revirtieron; y en cuántos cierres faltó dinero.
+  > Con el filtro de cajero, «por cajero» es una sola fila: es el mismo
+  > conjunto, cortado de otra forma, y su suma es el total de BI-339.
+- **BI-354** — Los saldos de BI-344 DEBERÁN servir también, en sus totales, lo
+  que deben pacientes y lo que deben pagadores, cada uno con cuántos deben,
+  con la misma regla de BI-345.
+  > Es el reparto que cada parte gestiona distinto: al paciente se le llama; a
+  > la aseguradora y al convenio se les factura y se les reclama.
 
 ---
 
@@ -3843,103 +3897,103 @@ lo ve._
 
 Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 
-| Código | Estado | Requisito |
-| --- | --- | --- |
-| `BILLABLE_SERVICE_NOT_FOUND` | 404 | BI-010 |
-| `CASH_SESSION_NOT_FOUND` | 404 | BI-324, BI-329 |
-| `CASH_REVIEW_NOTE_REQUIRED` | 422 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
-| `CASH_REVIEW_OWN_CLOSE` | 422 | BI-330 (también de la base: `trg_cash_session_review_guard`) |
-| `CASH_SESSION_ALREADY_REVIEWED` | 409 | BI-331 (lo produce la clave primaria `cash_session_review_pkey`) |
-| `BILLABLE_SERVICE_CODE_DUPLICATE` | 409 | BI-010 |
-| `BILLABLE_SERVICE_IN_USE` | 409 | BI-012 |
-| `BILLABLE_SERVICE_INACTIVE` | 422 | BI-015 |
-| `SERVICE_CODE_INVOICED` | 409 | BI-281 |
-| `SERVICE_NAME_DUPLICATE` | 409 | BI-278 (lo produce `service_active_name_unique`: va en `billing.constraints.ts`, no en el catálogo) |
-| `NUMBERING_REASON_REQUIRED` | 422 | BI-306 |
-| `NUMBERING_BELOW_USED` | 409 | BI-307 (también `emission_point_numbering_not_below_used`, de la base) |
-| `NUMBERING_EMISSION_POINT_NOT_FOUND` | 404 | BI-306 (un punto de otra sede, o un tipo que no es `01` ni `04`) |
-| `TAX_RATE_REQUIRED` | 422 | BI-013 |
-| `TAX_RATE_NOT_FOUND` | 404 | BI-020 |
-| `TAX_RATE_IN_USE` | 409 | BI-026 |
-| `PAYER_NOT_FOUND` | 404 | BI-030 |
-| `BILLING_ENCOUNTER_NOT_FOUND` | 404 | BI-150, BI-135 |
-| `PAYER_REQUIRED_TO_OPEN_ACCOUNT` | 422 | BI-150 |
-| `ACT_ALREADY_CHARGED` | 409 | BI-154 |
-| `CHARGE_NOT_FOUND` | 404 | BI-055, BI-135 |
-| `CHARGE_ITEM_ALREADY_INVOICED` | 409 | BI-056 |
-| `CHARGE_ALREADY_VOIDED` | 409 | BI-059 |
-| `PAYER_IN_USE` | 409 | BI-032 |
-| `PAYER_INACTIVE` | 422 | BI-030 |
-| `LAST_ACTIVE_PAYER` | 409 | BI-031 |
-| `PAYER_RUC_REQUIRED` | 422 | BI-034 |
-| `ACCOUNT_HAS_BILLED_CHARGES` | 409 | BI-198 (sustituye a `ACCOUNT_HAS_CHARGES`, BI-033) |
-| `CHARGE_NOT_REMOVED` | 409 | BI-195 |
-| `CHARGE_HAS_AMOUNT` | 409 | BI-196 |
-| `PRICE_LIST_NOT_FOUND` | 404 | BI-040 |
-| `PRICE_PERIOD_INVALID` | 422 | BI-041 |
-| `PRICE_NEGATIVE_AMOUNT` | 422 | BI-043 |
-| `PRICE_NOT_FOUND` | 422 | BI-047 |
-| `CHARGE_ITEM_NOT_FOUND` | 404 | BI-135 |
-| `CHARGE_ITEM_ALREADY_INVOICED` | 409 | BI-056 |
-| `CHARGE_VOID_REASON_REQUIRED` | 422 | BI-055 |
-| `CHARGE_ITEM_VOIDED` | 409 | BI-059 |
-| `INVALID_CHARGE_QUANTITY` | 422 | BI-057 |
-| `DISCOUNT_EXCEEDS_LIMIT` | 403 | BI-063 |
-| `DISCOUNT_NOT_AUTHORISED` | 403 | BI-063 (el autorizador no lleva `billing:discount-override` en la sede, o no existe) |
-| `DISCOUNT_EXCEEDS_LINE_AMOUNT` | 422 | BI-065 |
-| `CHARGE_HAS_DISCOUNT` | 409 | BI-244 |
-| `CHARGE_NOT_CONFIRMED` | 409 | BI-246 |
-| `ACCOUNT_NOT_FOUND` | 404 | BI-135 |
-| `ACCOUNT_CLOSED` | 409 | BI-071 |
-| `ACCOUNT_HAS_OPEN_CHARGES` | 409 | BI-072 |
-| `ACCOUNT_NO_CHARGE_REASON_REQUIRED` | 422 | BI-237 |
-| `INVOICE_NOT_FOUND` | 404 | BI-135 |
-| `INVOICE_RECEIVER_REQUIRED` | 422 | BI-080 |
-| `INVOICE_RECEIVER_IS_PAYER` | 422 | BI-087 |
-| `INVOICE_IMMUTABLE` | 409 | BI-084, BI-090 |
-| `FINAL_CONSUMER_NOT_CONFIRMED` | 422 | BI-081 |
-| `INVOICE_HAS_NO_ITEMS` | 422 | BI-089 |
-| `INVOICE_SERVICE_CODE_TOO_LONG` | 422 | BI-171 |
-| `EMISSION_POINT_INACTIVE` | 422 | BI-085 |
-| `CREDIT_NOTE_REASON_REQUIRED` | 422 | BI-091 |
-| `VOID_WINDOW_EXPIRED` | 409 | BI-092 |
-| `FINAL_CONSUMER_NOT_VOIDABLE` | 409 | BI-093 |
-| `CREDIT_NOTE_WINDOW_EXPIRED` | 409 | BI-094 |
-| `CREDIT_NOTE_EXCEEDS_INVOICE` | 422 | BI-095 |
-| `CREDIT_NOTE_INVOICE_VOIDED` | 409 | BI-097 |
-| `CREDIT_NOTE_INVOICE_NOT_AUTHORISED` | 409 | BI-208 |
-| `CREDIT_NOTE_LINE_NOT_IN_INVOICE` | 422 | BI-211 |
-| `CREDIT_NOTE_LINE_ALREADY_CREDITED` | 409 | BI-211 |
-| `CREDIT_NOTE_FINAL_CONSUMER` | 409 | BI-213 |
-| `INVOICE_NOT_EDITABLE` | 409 | BI-216 |
-| `CORRECTION_AWAITS_CREDIT_NOTE` | 409 | BI-214 |
-| `PAYMENT_METHOD_NOT_FOUND` | 404 | BI-100 |
-| `PAYMENT_METHOD_NAME_TAKEN` | 409 | BI-144 |
-| `LAST_ACTIVE_PAYMENT_METHOD` | 409 | BI-146 |
-| `DISCOUNT_LIMIT_ROLE_NOT_FOUND` | 404 | BI-141 |
-| `PAYMENT_EXCEEDS_BALANCE` | 422 | BI-101 |
-| `CASH_SESSION_CLOSED` | 409 | BI-104, BI-253 |
-| `CASH_SESSION_ALREADY_CLOSED` | 409 | BI-252 |
-| `CASH_SESSION_CHANGED` | 409 | BI-255 |
-| `CASH_SESSION_EMPTY` | 422 | BI-252 |
-| `PAYMENT_NOT_FOUND` | 404 | BI-251, BI-135 |
-| `PAYMENT_ALREADY_REVERSED` | 409 | BI-102 |
-| `PAYMENT_METHOD_INACTIVE` | 422 | BI-247, BI-248 |
-| `PAYMENT_METHOD_MISMATCH` | 422 | BI-247, BI-254 |
-| `INVOICE_NOT_PAYABLE` | 409 | BI-248 |
-| `TARIFF_PUBLICATION_NOT_FOUND` | 404 | BI-110 |
-| `TARIFF_PUBLICATION_EMPTY` | 409 | BI-111, BI-113 |
-| `SERVICE_CATEGORY_NOT_FOUND` | 404 | BI-185 |
-| `SERVICE_CATEGORY_INACTIVE` | 422 | BI-185 |
-| `SERVICE_KIND_MISMATCH` | 422 | BI-278, BI-279, BI-284 |
-| `SERVICE_NAMED_ELSEWHERE` | 409 | BI-187, ORD-163, SP-030 |
-| `SERVICE_NOT_A_PROCEDURE` | 422 | BI-256 |
-| `SERVICE_PROCEDURE_NOT_IN_TARIFF` | 422 | BI-286 |
-| `SERVICE_CONSENT_TIE_LOCKED` | 409 | BI-256 |
-| `SERVICE_PROCEDURE_TAKEN` | 409 | BI-286 |
-| `SERVICE_TARIFF_CODE_FROM_PROCEDURE` | 409 | BI-257, D-179 |
-| `SERVICE_TARIFF_CODE_INVOICED` | 409 | BI-285 |
-| `INVOICE_CHARGES_CHANGED` | 409 | BI-184 |
+| Código                               | Estado | Requisito                                                                                           |
+| ------------------------------------ | ------ | --------------------------------------------------------------------------------------------------- |
+| `BILLABLE_SERVICE_NOT_FOUND`         | 404    | BI-010                                                                                              |
+| `CASH_SESSION_NOT_FOUND`             | 404    | BI-324, BI-329                                                                                      |
+| `CASH_REVIEW_NOTE_REQUIRED`          | 422    | BI-330 (también de la base: `trg_cash_session_review_guard`)                                        |
+| `CASH_REVIEW_OWN_CLOSE`              | 422    | BI-330 (también de la base: `trg_cash_session_review_guard`)                                        |
+| `CASH_SESSION_ALREADY_REVIEWED`      | 409    | BI-331 (lo produce la clave primaria `cash_session_review_pkey`)                                    |
+| `BILLABLE_SERVICE_CODE_DUPLICATE`    | 409    | BI-010                                                                                              |
+| `BILLABLE_SERVICE_IN_USE`            | 409    | BI-012                                                                                              |
+| `BILLABLE_SERVICE_INACTIVE`          | 422    | BI-015                                                                                              |
+| `SERVICE_CODE_INVOICED`              | 409    | BI-281                                                                                              |
+| `SERVICE_NAME_DUPLICATE`             | 409    | BI-278 (lo produce `service_active_name_unique`: va en `billing.constraints.ts`, no en el catálogo) |
+| `NUMBERING_REASON_REQUIRED`          | 422    | BI-306                                                                                              |
+| `NUMBERING_BELOW_USED`               | 409    | BI-307 (también `emission_point_numbering_not_below_used`, de la base)                              |
+| `NUMBERING_EMISSION_POINT_NOT_FOUND` | 404    | BI-306 (un punto de otra sede, o un tipo que no es `01` ni `04`)                                    |
+| `TAX_RATE_REQUIRED`                  | 422    | BI-013                                                                                              |
+| `TAX_RATE_NOT_FOUND`                 | 404    | BI-020                                                                                              |
+| `TAX_RATE_IN_USE`                    | 409    | BI-026                                                                                              |
+| `PAYER_NOT_FOUND`                    | 404    | BI-030                                                                                              |
+| `BILLING_ENCOUNTER_NOT_FOUND`        | 404    | BI-150, BI-135                                                                                      |
+| `PAYER_REQUIRED_TO_OPEN_ACCOUNT`     | 422    | BI-150                                                                                              |
+| `ACT_ALREADY_CHARGED`                | 409    | BI-154                                                                                              |
+| `CHARGE_NOT_FOUND`                   | 404    | BI-055, BI-135                                                                                      |
+| `CHARGE_ITEM_ALREADY_INVOICED`       | 409    | BI-056                                                                                              |
+| `CHARGE_ALREADY_VOIDED`              | 409    | BI-059                                                                                              |
+| `PAYER_IN_USE`                       | 409    | BI-032                                                                                              |
+| `PAYER_INACTIVE`                     | 422    | BI-030                                                                                              |
+| `LAST_ACTIVE_PAYER`                  | 409    | BI-031                                                                                              |
+| `PAYER_RUC_REQUIRED`                 | 422    | BI-034                                                                                              |
+| `ACCOUNT_HAS_BILLED_CHARGES`         | 409    | BI-198 (sustituye a `ACCOUNT_HAS_CHARGES`, BI-033)                                                  |
+| `CHARGE_NOT_REMOVED`                 | 409    | BI-195                                                                                              |
+| `CHARGE_HAS_AMOUNT`                  | 409    | BI-196                                                                                              |
+| `PRICE_LIST_NOT_FOUND`               | 404    | BI-040                                                                                              |
+| `PRICE_PERIOD_INVALID`               | 422    | BI-041                                                                                              |
+| `PRICE_NEGATIVE_AMOUNT`              | 422    | BI-043                                                                                              |
+| `PRICE_NOT_FOUND`                    | 422    | BI-047                                                                                              |
+| `CHARGE_ITEM_NOT_FOUND`              | 404    | BI-135                                                                                              |
+| `CHARGE_ITEM_ALREADY_INVOICED`       | 409    | BI-056                                                                                              |
+| `CHARGE_VOID_REASON_REQUIRED`        | 422    | BI-055                                                                                              |
+| `CHARGE_ITEM_VOIDED`                 | 409    | BI-059                                                                                              |
+| `INVALID_CHARGE_QUANTITY`            | 422    | BI-057                                                                                              |
+| `DISCOUNT_EXCEEDS_LIMIT`             | 403    | BI-063                                                                                              |
+| `DISCOUNT_NOT_AUTHORISED`            | 403    | BI-063 (el autorizador no lleva `billing:discount-override` en la sede, o no existe)                |
+| `DISCOUNT_EXCEEDS_LINE_AMOUNT`       | 422    | BI-065                                                                                              |
+| `CHARGE_HAS_DISCOUNT`                | 409    | BI-244                                                                                              |
+| `CHARGE_NOT_CONFIRMED`               | 409    | BI-246                                                                                              |
+| `ACCOUNT_NOT_FOUND`                  | 404    | BI-135                                                                                              |
+| `ACCOUNT_CLOSED`                     | 409    | BI-071                                                                                              |
+| `ACCOUNT_HAS_OPEN_CHARGES`           | 409    | BI-072                                                                                              |
+| `ACCOUNT_NO_CHARGE_REASON_REQUIRED`  | 422    | BI-237                                                                                              |
+| `INVOICE_NOT_FOUND`                  | 404    | BI-135                                                                                              |
+| `INVOICE_RECEIVER_REQUIRED`          | 422    | BI-080                                                                                              |
+| `INVOICE_RECEIVER_IS_PAYER`          | 422    | BI-087                                                                                              |
+| `INVOICE_IMMUTABLE`                  | 409    | BI-084, BI-090                                                                                      |
+| `FINAL_CONSUMER_NOT_CONFIRMED`       | 422    | BI-081                                                                                              |
+| `INVOICE_HAS_NO_ITEMS`               | 422    | BI-089                                                                                              |
+| `INVOICE_SERVICE_CODE_TOO_LONG`      | 422    | BI-171                                                                                              |
+| `EMISSION_POINT_INACTIVE`            | 422    | BI-085                                                                                              |
+| `CREDIT_NOTE_REASON_REQUIRED`        | 422    | BI-091                                                                                              |
+| `VOID_WINDOW_EXPIRED`                | 409    | BI-092                                                                                              |
+| `FINAL_CONSUMER_NOT_VOIDABLE`        | 409    | BI-093                                                                                              |
+| `CREDIT_NOTE_WINDOW_EXPIRED`         | 409    | BI-094                                                                                              |
+| `CREDIT_NOTE_EXCEEDS_INVOICE`        | 422    | BI-095                                                                                              |
+| `CREDIT_NOTE_INVOICE_VOIDED`         | 409    | BI-097                                                                                              |
+| `CREDIT_NOTE_INVOICE_NOT_AUTHORISED` | 409    | BI-208                                                                                              |
+| `CREDIT_NOTE_LINE_NOT_IN_INVOICE`    | 422    | BI-211                                                                                              |
+| `CREDIT_NOTE_LINE_ALREADY_CREDITED`  | 409    | BI-211                                                                                              |
+| `CREDIT_NOTE_FINAL_CONSUMER`         | 409    | BI-213                                                                                              |
+| `INVOICE_NOT_EDITABLE`               | 409    | BI-216                                                                                              |
+| `CORRECTION_AWAITS_CREDIT_NOTE`      | 409    | BI-214                                                                                              |
+| `PAYMENT_METHOD_NOT_FOUND`           | 404    | BI-100                                                                                              |
+| `PAYMENT_METHOD_NAME_TAKEN`          | 409    | BI-144                                                                                              |
+| `LAST_ACTIVE_PAYMENT_METHOD`         | 409    | BI-146                                                                                              |
+| `DISCOUNT_LIMIT_ROLE_NOT_FOUND`      | 404    | BI-141                                                                                              |
+| `PAYMENT_EXCEEDS_BALANCE`            | 422    | BI-101                                                                                              |
+| `CASH_SESSION_CLOSED`                | 409    | BI-104, BI-253                                                                                      |
+| `CASH_SESSION_ALREADY_CLOSED`        | 409    | BI-252                                                                                              |
+| `CASH_SESSION_CHANGED`               | 409    | BI-255                                                                                              |
+| `CASH_SESSION_EMPTY`                 | 422    | BI-252                                                                                              |
+| `PAYMENT_NOT_FOUND`                  | 404    | BI-251, BI-135                                                                                      |
+| `PAYMENT_ALREADY_REVERSED`           | 409    | BI-102                                                                                              |
+| `PAYMENT_METHOD_INACTIVE`            | 422    | BI-247, BI-248                                                                                      |
+| `PAYMENT_METHOD_MISMATCH`            | 422    | BI-247, BI-254                                                                                      |
+| `INVOICE_NOT_PAYABLE`                | 409    | BI-248                                                                                              |
+| `TARIFF_PUBLICATION_NOT_FOUND`       | 404    | BI-110                                                                                              |
+| `TARIFF_PUBLICATION_EMPTY`           | 409    | BI-111, BI-113                                                                                      |
+| `SERVICE_CATEGORY_NOT_FOUND`         | 404    | BI-185                                                                                              |
+| `SERVICE_CATEGORY_INACTIVE`          | 422    | BI-185                                                                                              |
+| `SERVICE_KIND_MISMATCH`              | 422    | BI-278, BI-279, BI-284                                                                              |
+| `SERVICE_NAMED_ELSEWHERE`            | 409    | BI-187, ORD-163, SP-030                                                                             |
+| `SERVICE_NOT_A_PROCEDURE`            | 422    | BI-256                                                                                              |
+| `SERVICE_PROCEDURE_NOT_IN_TARIFF`    | 422    | BI-286                                                                                              |
+| `SERVICE_CONSENT_TIE_LOCKED`         | 409    | BI-256                                                                                              |
+| `SERVICE_PROCEDURE_TAKEN`            | 409    | BI-286                                                                                              |
+| `SERVICE_TARIFF_CODE_FROM_PROCEDURE` | 409    | BI-257, D-179                                                                                       |
+| `SERVICE_TARIFF_CODE_INVOICED`       | 409    | BI-285                                                                                              |
+| `INVOICE_CHARGES_CHANGED`            | 409    | BI-184                                                                                              |
 
 **Se reutilizan, y no se declaran de nuevo:** `SELF_AUTHORISATION_DENIED`
 (BI-064, ya en el catálogo por AG-103), `SITE_SCOPE_DENIED` (BI-131),
@@ -3958,36 +4012,36 @@ documento imaginó antes de que existiera. Se citan tal cual porque son los que
 salen en el mensaje de PostgreSQL y los que hay que poder buscar. Están
 registrados en `infrastructure/billing.constraints.ts`.
 
-| Código | Estado | Constraint | Requisito |
-| --- | --- | --- | --- |
-| `PRICE_PERIOD_OVERLAP` | 409 | `price_temporal_unique` | BI-042 |
-| `PRICE_PERIOD_EMPTY` | 422 | `price_period_not_empty` | BI-041 |
-| `PRICE_AMOUNT_NEGATIVE` | 422 | `price_is_not_negative` | BI-043 |
-| `TAX_RATE_PERIOD_OVERLAP` | 409 | `tax_rate_code_temporal_unique` | BI-020 |
-| `BILLABLE_SERVICE_CODE_DUPLICATE` | 409 | `billable_service_code_unique` | BI-010 |
-| `SERVICE_CATEGORY_NAME_DUPLICATE` | 409 | `billable_service_category_name_unique` | BI-185 |
-| `PAYER_CODE_DUPLICATE` | 409 | `payer_code_unique` | BI-030 |
-| `INVALID_PAYER_KIND` | 422 | `payer_kind_is_known` | BI-030 |
-| `INVALID_RUC` | 422 | `payer_ruc_format` | BI-036 |
-| `INVALID_RUC` | 422 | `invoice_buyer_ruc_valid` | BI-159 |
-| `INVALID_CEDULA` | 422 | `invoice_buyer_cedula_valid` | BI-159 |
-| `INVALID_CHARGE_QUANTITY` | 422 | `charge_item_quantity_is_positive` | BI-057 |
-| `DISCOUNT_EXCEEDS_LINE_AMOUNT` | 422 | `charge_item_discount_within_line` | BI-065 |
-| `SELF_AUTHORISATION_DENIED` | 403 | `charge_item_discount_not_self_authorised` | BI-064 |
-| `CHARGE_HAS_DISCOUNT` | 409 | `trg_charge_item_discount_is_permanent` | BI-066, BI-244 |
-| `INVALID_ACCOUNT_STATUS` | 422 | `patient_account_status_is_known` | BI-070 |
-| `ACCOUNT_CLOSURE_INCOHERENT` | 422 | `patient_account_closed_states_its_instant` | BI-071 |
-| `ACCOUNT_NO_CHARGE_REASON_REQUIRED` | 422 | `trg_patient_account_settled_states_why_unpaid`, `patient_account_no_charge_reason_not_blank` | BI-237 |
-| `ACCOUNT_ALREADY_OPEN_FOR_ENCOUNTER` | 409 | `patient_account_one_open_per_encounter` | BI-070, BI-305 |
-| `CREDIT_NOTE_NOT_EDITABLE` | 409 | — | BI-303, BI-304 |
-| `CREDIT_NOTE_NOT_FOUND` | 404 | — | BI-303, BI-304 |
-| `CREDIT_NOTE_REASON_KIND_FIXED` | 422 | `credit_note_immutable` | BI-303 |
-| `CREDIT_NOTE_WITHDRAWAL_REASON_REQUIRED` | 422 | `credit_note_withdrawal_says_why` | BI-304 |
-| `INVOICE_SEQUENTIAL_TAKEN` | 409 | `invoice_sequential_unique` | BI-085 |
-| `INVOICE_TOTAL_INCONSISTENT` | 422 | `invoice_total_is_consistent` | BI-058, BI-083 |
-| `FINAL_CONSUMER_IDENTIFICATION_REQUIRED` | 422 | `invoice_final_consumer_identification` | BI-081 |
-| `INVALID_INVOICE_STATUS` | 422 | `invoice_status_is_known` | BI-084 |
-| `INVOICE_AUTHORISATION_INCOMPLETE` | 422 | `invoice_authorised_carries_its_key` | BI-084 |
+| Código                                   | Estado | Constraint                                                                                    | Requisito      |
+| ---------------------------------------- | ------ | --------------------------------------------------------------------------------------------- | -------------- |
+| `PRICE_PERIOD_OVERLAP`                   | 409    | `price_temporal_unique`                                                                       | BI-042         |
+| `PRICE_PERIOD_EMPTY`                     | 422    | `price_period_not_empty`                                                                      | BI-041         |
+| `PRICE_AMOUNT_NEGATIVE`                  | 422    | `price_is_not_negative`                                                                       | BI-043         |
+| `TAX_RATE_PERIOD_OVERLAP`                | 409    | `tax_rate_code_temporal_unique`                                                               | BI-020         |
+| `BILLABLE_SERVICE_CODE_DUPLICATE`        | 409    | `billable_service_code_unique`                                                                | BI-010         |
+| `SERVICE_CATEGORY_NAME_DUPLICATE`        | 409    | `billable_service_category_name_unique`                                                       | BI-185         |
+| `PAYER_CODE_DUPLICATE`                   | 409    | `payer_code_unique`                                                                           | BI-030         |
+| `INVALID_PAYER_KIND`                     | 422    | `payer_kind_is_known`                                                                         | BI-030         |
+| `INVALID_RUC`                            | 422    | `payer_ruc_format`                                                                            | BI-036         |
+| `INVALID_RUC`                            | 422    | `invoice_buyer_ruc_valid`                                                                     | BI-159         |
+| `INVALID_CEDULA`                         | 422    | `invoice_buyer_cedula_valid`                                                                  | BI-159         |
+| `INVALID_CHARGE_QUANTITY`                | 422    | `charge_item_quantity_is_positive`                                                            | BI-057         |
+| `DISCOUNT_EXCEEDS_LINE_AMOUNT`           | 422    | `charge_item_discount_within_line`                                                            | BI-065         |
+| `SELF_AUTHORISATION_DENIED`              | 403    | `charge_item_discount_not_self_authorised`                                                    | BI-064         |
+| `CHARGE_HAS_DISCOUNT`                    | 409    | `trg_charge_item_discount_is_permanent`                                                       | BI-066, BI-244 |
+| `INVALID_ACCOUNT_STATUS`                 | 422    | `patient_account_status_is_known`                                                             | BI-070         |
+| `ACCOUNT_CLOSURE_INCOHERENT`             | 422    | `patient_account_closed_states_its_instant`                                                   | BI-071         |
+| `ACCOUNT_NO_CHARGE_REASON_REQUIRED`      | 422    | `trg_patient_account_settled_states_why_unpaid`, `patient_account_no_charge_reason_not_blank` | BI-237         |
+| `ACCOUNT_ALREADY_OPEN_FOR_ENCOUNTER`     | 409    | `patient_account_one_open_per_encounter`                                                      | BI-070, BI-305 |
+| `CREDIT_NOTE_NOT_EDITABLE`               | 409    | —                                                                                             | BI-303, BI-304 |
+| `CREDIT_NOTE_NOT_FOUND`                  | 404    | —                                                                                             | BI-303, BI-304 |
+| `CREDIT_NOTE_REASON_KIND_FIXED`          | 422    | `credit_note_immutable`                                                                       | BI-303         |
+| `CREDIT_NOTE_WITHDRAWAL_REASON_REQUIRED` | 422    | `credit_note_withdrawal_says_why`                                                             | BI-304         |
+| `INVOICE_SEQUENTIAL_TAKEN`               | 409    | `invoice_sequential_unique`                                                                   | BI-085         |
+| `INVOICE_TOTAL_INCONSISTENT`             | 422    | `invoice_total_is_consistent`                                                                 | BI-058, BI-083 |
+| `FINAL_CONSUMER_IDENTIFICATION_REQUIRED` | 422    | `invoice_final_consumer_identification`                                                       | BI-081         |
+| `INVALID_INVOICE_STATUS`                 | 422    | `invoice_status_is_known`                                                                     | BI-084         |
+| `INVOICE_AUTHORISATION_INCOMPLETE`       | 422    | `invoice_authorised_carries_its_key`                                                          | BI-084         |
 
 **No existen** `charge_item_one_live_invoice` ni `charge_item_void_coherence`,
 porque no existen las columnas de las que dependían (ver BI-088 y BI-055).
@@ -4015,16 +4069,16 @@ declarados con el recurso `billing` al preparar este módulo—, más
 `settings:read` y `settings:manage`, que AG-099 introdujo y que aquí sirven sin
 duplicarse.
 
-| Código | Estado | Qué habilita | Requisito |
-| --- | --- | --- | --- |
-| `billing:price-manage` | ya declarado | Administrar prestaciones, tarifas de impuesto, pagadores, listas de precios y sus vigencias | BI-046, BI-134 |
-| `billing:discount-override` | ya declarado | Autorizar un descuento por encima del límite de quien lo aplica | BI-063 |
-| `billing:credit-note` | ya declarado | Emitir notas de crédito | BI-091 |
-| `billing:voucher-mail` | **nuevo** (de fábrica a `CAJA` y `ADMIN`) | Reenviar o reintentar el correo de un comprobante autorizado | SRI-099 |
-| `billing:cash-review` | **nuevo** (de fábrica a `ADMIN`) | Ver los cierres de todos los cajeros de la sede, el resumen del día y dar el visto bueno a un cierre | BI-328 a BI-334 (D-360 §3 y §5.1) |
-| `invoice:void` | **nuevo** | Anular una factura dentro del plazo del SRI | BI-092 |
-| `tariff:publish` | declarado (de fábrica a `ADMIN`, con `billing:price-manage`: D-049) | Publicar el tarifario que se exhibe al público | BI-113 |
-| `settings:manage` | ya declarado | Asignar los límites de descuento por rol y administrar los medios de pago | BI-140, BI-141 |
+| Código                      | Estado                                                              | Qué habilita                                                                                         | Requisito                         |
+| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `billing:price-manage`      | ya declarado                                                        | Administrar prestaciones, tarifas de impuesto, pagadores, listas de precios y sus vigencias          | BI-046, BI-134                    |
+| `billing:discount-override` | ya declarado                                                        | Autorizar un descuento por encima del límite de quien lo aplica                                      | BI-063                            |
+| `billing:credit-note`       | ya declarado                                                        | Emitir notas de crédito                                                                              | BI-091                            |
+| `billing:voucher-mail`      | **nuevo** (de fábrica a `CAJA` y `ADMIN`)                           | Reenviar o reintentar el correo de un comprobante autorizado                                         | SRI-099                           |
+| `billing:cash-review`       | **nuevo** (de fábrica a `ADMIN`)                                    | Ver los cierres de todos los cajeros de la sede, el resumen del día y dar el visto bueno a un cierre | BI-328 a BI-334 (D-360 §3 y §5.1) |
+| `invoice:void`              | **nuevo**                                                           | Anular una factura dentro del plazo del SRI                                                          | BI-092                            |
+| `tariff:publish`            | declarado (de fábrica a `ADMIN`, con `billing:price-manage`: D-049) | Publicar el tarifario que se exhibe al público                                                       | BI-113                            |
+| `settings:manage`           | ya declarado                                                        | Asignar los límites de descuento por rol y administrar los medios de pago                            | BI-140, BI-141                    |
 
 > **`invoice:void` es nuevo y no es `billing:credit-note`.** D-A-007 los separa
 > porque son actos distintos con consecuencias distintas: anular devuelve los
@@ -4057,77 +4111,77 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 (BI-130, BI-131). Los alcances son los del sistema: `param:{nombre}`, `query` y
 `global`.
 
-| Método | Ruta | Permiso | Alcance | Requisitos |
-| --- | --- | --- | --- | --- |
-| `GET` | `/billing/services` | `billing:read` | `global` | BI-010, BI-011, BI-014, BI-023 |
-| `POST` | `/billing/services` | `billing:price-manage` (y `catalog:manage` si lleva extensión de orden, BI-299) | `global` | BI-010 a BI-016, BI-299 |
-| `PATCH` | `/billing/services/{id}` | `billing:price-manage` (y `catalog:manage` si trae `exam`, o si cambia nombre, código o estado de un servicio con extensión de orden, BI-299) | `global` | BI-011 a BI-016, BI-025, BI-278 a BI-286, BI-299 |
-| `DELETE` | `/billing/services/{id}` | `billing:price-manage` (y `catalog:manage` si tiene extensión de orden, BI-299) | `global` | BI-012, BI-299 |
-| `POST` | `/billing/services/{id}/tax-review` | `billing:price-manage` | `global` | BI-024 |
-| `GET` | `/billing/sites/{siteId}/numbering` | `site:read` | `param:siteId` | BI-309 |
-| `PUT` | `/billing/sites/{siteId}/numbering/{emissionPointId}/{documentType}` | `site:manage` | `param:siteId` | BI-306, BI-307 |
-| `POST` | `/billing/services/{id}/written-consent` | `record:consent-rule` | `global` | BI-256 |
-| `GET` | `/billing/services/{id}/prices` | `billing:read` | `global` | BI-189 |
-| `GET` | `/billing/services/{id}/exams` | `billing:read` | `global` | BI-188 |
-| `GET` | `/billing/service-categories` | `billing:read` | `global` | BI-185 |
-| `POST` | `/billing/service-categories` | `billing:price-manage` | `global` | BI-185, BI-186 |
-| `PATCH` | `/billing/service-categories/{id}` | `billing:price-manage` | `global` | BI-185, BI-187 |
-| `GET` | `/billing/tax-rates` | `billing:read` | `global` | BI-020, BI-021 |
-| `GET` | `/billing/payers` | `billing:read` | `global` | BI-030, BI-031 |
-| `POST` | `/billing/payers` | `billing:price-manage` | `global` | BI-030, BI-034 |
-| `PATCH` | `/billing/payers/{id}` | `billing:price-manage` | `global` | BI-031, BI-032, BI-034 |
-| `GET` | `/billing/payers/{payerId}/prices` | `billing:read` | `global` | BI-040, BI-041 |
-| `POST` | `/billing/payers/{payerId}/prices` | `billing:price-manage` | `global` | BI-041 a BI-048 |
-| `GET` | `/billing/sites/{siteId}/accounts` | `billing:read` | `param:siteId` | BI-070, BI-133, BI-183 |
-| `GET` | `/billing/sites/{siteId}/encounters/awaiting-checkout` | `billing:read` | `param:siteId` | BI-181 a BI-183, BI-190 |
-| `POST` | `/billing/sites/{siteId}/accounts` | `billing:write` | `param:siteId` | BI-070, BI-121 |
-| `GET` | `/billing/sites/{siteId}/accounts/{accountId}` | `billing:read` | `param:siteId` | BI-074, BI-135, BI-192 |
-| `GET` | `/billing/sites/{siteId}/accounts/{accountId}/invoice-receiver` | `billing:read` | `param:siteId` | BI-082, BI-270, BI-271 |
-| `PATCH` | `/billing/sites/{siteId}/accounts/{accountId}` | `billing:write` | `param:siteId` | BI-033, BI-198 |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/close` | `billing:write` | `param:siteId` | BI-071, BI-072, **BI-236**, **BI-237** |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/charges` | `billing:write` | `param:siteId` | BI-015, BI-016, BI-047, BI-050 a BI-058 |
-| `POST` | `/billing/sites/{siteId}/encounters/{encounterId}/checkout` | `billing:write` | `param:siteId` | BI-150 a BI-158 |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/confirm` | `billing:write` | `param:siteId` | BI-152 |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/void` | `billing:write` | `param:siteId` | BI-055, BI-056, BI-059, BI-195 |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/restore` | `billing:write` | `param:siteId` | BI-195, BI-196 |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/not-billable` | `billing:write` | `param:siteId` | BI-196 |
-| `PATCH` | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}` | `billing:write` | `param:siteId` | BI-197 |
-| `GET` | `/billing/sites/{siteId}/accounts/{accountId}/repricing` | `billing:read` | `param:siteId` | BI-198 |
-| `POST` | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/discount` | `billing:write` | `param:siteId` | BI-060 a BI-066, BI-244, BI-246 |
-| `GET` | `/billing/sites/{siteId}/accounts/{accountId}/discount-policy` | `billing:write` | `param:siteId` | BI-062, BI-245 |
-| `GET` | `/billing/sites/{siteId}/invoices` | `billing:read` | `param:siteId` | BI-133, BI-135, BI-233, BI-259 |
-| `GET` | `/billing/sites/{siteId}/invoices/{invoiceId}` | `billing:read` | `param:siteId` | BI-135 |
-| `POST` | `/billing/sites/{siteId}/invoices` | `billing:write` | `param:siteId` | BI-080 a BI-089, BI-247 |
-| `POST` | `/billing/sites/{siteId}/invoices/{invoiceId}/void` | `invoice:void` | `param:siteId` | BI-092, BI-093, BI-096 |
-| `POST` | `/billing/sites/{siteId}/invoices/{invoiceId}/credit-notes` | `billing:credit-note` | `param:siteId` | BI-091, BI-094 a BI-097, BI-208 a BI-214 |
-| `GET` | `/billing/sites/{siteId}/credit-notes` | `billing:read` | `param:siteId` | BI-218, BI-234 |
-| `POST` | `/billing/sites/{siteId}/invoices/{invoiceId}/resubmission` | `billing:write` | `param:siteId` | BI-216, BI-217 |
-| `POST` | `/billing/sites/{siteId}/invoices/{invoiceId}/payments` | `billing:write` | `param:siteId` | BI-101, BI-103, BI-104, BI-248, BI-250, BI-253, BI-254 |
-| `POST` | `/billing/sites/{siteId}/payments/{paymentId}/reversal` | `billing:write` | `param:siteId` | BI-102, BI-104, BI-251, BI-253 |
-| `GET` | `/billing/sites/{siteId}/cash-sessions/open` | `billing:write` | `param:siteId` | BI-105, BI-251 |
-| `GET` | `/billing/sites/{siteId}/cash-sessions?date=` | `billing:write` | `param:siteId` | BI-258 |
-| `GET` | `/billing/sites/{siteId}/cash-desk/accounts` | `billing:read` | `param:siteId` | BI-314 a BI-319, BI-326, BI-327, BI-348 |
-| `GET` | `/billing/sites/{siteId}/issued-documents` | `billing:read` | `param:siteId` | BI-320 a BI-322, SRI-116 |
-| `GET` | `/billing/sites/{siteId}/cash-sessions/history` | `billing:read` | `param:siteId` | BI-323 |
-| `GET` | `/billing/sites/{siteId}/cash-sessions/{sessionId}` | `billing:read` | `param:siteId` | BI-324, BI-332 |
-| `GET` | `/billing/sites/{siteId}/cash-review/sessions` | `billing:cash-review` | `param:siteId` | BI-328, BI-332, BI-334 |
-| `GET` | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}` | `billing:cash-review` | `param:siteId` | BI-329, BI-332, BI-334 |
-| `POST` | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}/review` | `billing:cash-review` | `param:siteId` | BI-330, BI-331, BI-334 |
-| `GET` | `/billing/sites/{siteId}/cash-review/day-summary?date=` | `billing:cash-review` | `param:siteId` | BI-333, BI-334 |
-| `GET` | `/billing/reports/collections` | `billing:cash-review` | `query` | BI-339 a BI-342 |
-| `GET` | `/billing/reports/collections.csv` | `billing:cash-review` | `query` | BI-342, BI-343 |
-| `GET` | `/billing/reports/receivables` | `billing:read` | `query` | BI-344 a BI-346 |
-| `GET` | `/billing/reports/receivables.csv` | `billing:read` | `query` | BI-347 |
-| `POST` | `/billing/sites/{siteId}/cash-sessions/close` | `billing:write` | `param:siteId` | BI-104, BI-105, BI-252, BI-253, BI-255 |
-| `GET` | `/billing/discount-limits` | `settings:read` | `global` | BI-062, BI-141 |
-| `PUT` | `/billing/discount-limits/{roleId}` | `settings:manage` | `global` | BI-141, BI-142, BI-147 |
-| `GET` | `/billing/payment-methods` | `billing:read` | `global` | BI-100, BI-145 |
-| `POST` | `/billing/payment-methods` | `settings:manage` | `global` | BI-100, BI-140, BI-144, BI-147 |
-| `PATCH` | `/billing/payment-methods/{paymentMethodId}` | `settings:manage` | `global` | BI-144, BI-146, BI-147 |
-| `GET` | `/billing/tariff-publications` | `billing:read` | `global` | BI-113 |
-| `POST` | `/billing/tariff-publications` | `tariff:publish` | `global` | BI-113, BI-115 |
-| `GET` | `/billing/tariff-publications/{publicationId}` | `billing:read` | `global` | BI-113 |
-| `GET` | `/public/tariff` | **`@Public()`**, 30/min por IP, sin parámetros | — | BI-110, BI-111, BI-112, BI-114 |
+| Método   | Ruta                                                                           | Permiso                                                                                                                                       | Alcance        | Requisitos                                             |
+| -------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------ |
+| `GET`    | `/billing/services`                                                            | `billing:read`                                                                                                                                | `global`       | BI-010, BI-011, BI-014, BI-023                         |
+| `POST`   | `/billing/services`                                                            | `billing:price-manage` (y `catalog:manage` si lleva extensión de orden, BI-299)                                                               | `global`       | BI-010 a BI-016, BI-299                                |
+| `PATCH`  | `/billing/services/{id}`                                                       | `billing:price-manage` (y `catalog:manage` si trae `exam`, o si cambia nombre, código o estado de un servicio con extensión de orden, BI-299) | `global`       | BI-011 a BI-016, BI-025, BI-278 a BI-286, BI-299       |
+| `DELETE` | `/billing/services/{id}`                                                       | `billing:price-manage` (y `catalog:manage` si tiene extensión de orden, BI-299)                                                               | `global`       | BI-012, BI-299                                         |
+| `POST`   | `/billing/services/{id}/tax-review`                                            | `billing:price-manage`                                                                                                                        | `global`       | BI-024                                                 |
+| `GET`    | `/billing/sites/{siteId}/numbering`                                            | `site:read`                                                                                                                                   | `param:siteId` | BI-309                                                 |
+| `PUT`    | `/billing/sites/{siteId}/numbering/{emissionPointId}/{documentType}`           | `site:manage`                                                                                                                                 | `param:siteId` | BI-306, BI-307                                         |
+| `POST`   | `/billing/services/{id}/written-consent`                                       | `record:consent-rule`                                                                                                                         | `global`       | BI-256                                                 |
+| `GET`    | `/billing/services/{id}/prices`                                                | `billing:read`                                                                                                                                | `global`       | BI-189                                                 |
+| `GET`    | `/billing/services/{id}/exams`                                                 | `billing:read`                                                                                                                                | `global`       | BI-188                                                 |
+| `GET`    | `/billing/service-categories`                                                  | `billing:read`                                                                                                                                | `global`       | BI-185                                                 |
+| `POST`   | `/billing/service-categories`                                                  | `billing:price-manage`                                                                                                                        | `global`       | BI-185, BI-186                                         |
+| `PATCH`  | `/billing/service-categories/{id}`                                             | `billing:price-manage`                                                                                                                        | `global`       | BI-185, BI-187                                         |
+| `GET`    | `/billing/tax-rates`                                                           | `billing:read`                                                                                                                                | `global`       | BI-020, BI-021                                         |
+| `GET`    | `/billing/payers`                                                              | `billing:read`                                                                                                                                | `global`       | BI-030, BI-031                                         |
+| `POST`   | `/billing/payers`                                                              | `billing:price-manage`                                                                                                                        | `global`       | BI-030, BI-034                                         |
+| `PATCH`  | `/billing/payers/{id}`                                                         | `billing:price-manage`                                                                                                                        | `global`       | BI-031, BI-032, BI-034                                 |
+| `GET`    | `/billing/payers/{payerId}/prices`                                             | `billing:read`                                                                                                                                | `global`       | BI-040, BI-041                                         |
+| `POST`   | `/billing/payers/{payerId}/prices`                                             | `billing:price-manage`                                                                                                                        | `global`       | BI-041 a BI-048                                        |
+| `GET`    | `/billing/sites/{siteId}/accounts`                                             | `billing:read`                                                                                                                                | `param:siteId` | BI-070, BI-133, BI-183                                 |
+| `GET`    | `/billing/sites/{siteId}/encounters/awaiting-checkout`                         | `billing:read`                                                                                                                                | `param:siteId` | BI-181 a BI-183, BI-190                                |
+| `POST`   | `/billing/sites/{siteId}/accounts`                                             | `billing:write`                                                                                                                               | `param:siteId` | BI-070, BI-121                                         |
+| `GET`    | `/billing/sites/{siteId}/accounts/{accountId}`                                 | `billing:read`                                                                                                                                | `param:siteId` | BI-074, BI-135, BI-192                                 |
+| `GET`    | `/billing/sites/{siteId}/accounts/{accountId}/invoice-receiver`                | `billing:read`                                                                                                                                | `param:siteId` | BI-082, BI-270, BI-271                                 |
+| `PATCH`  | `/billing/sites/{siteId}/accounts/{accountId}`                                 | `billing:write`                                                                                                                               | `param:siteId` | BI-033, BI-198                                         |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/close`                           | `billing:write`                                                                                                                               | `param:siteId` | BI-071, BI-072, **BI-236**, **BI-237**                 |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/charges`                         | `billing:write`                                                                                                                               | `param:siteId` | BI-015, BI-016, BI-047, BI-050 a BI-058                |
+| `POST`   | `/billing/sites/{siteId}/encounters/{encounterId}/checkout`                    | `billing:write`                                                                                                                               | `param:siteId` | BI-150 a BI-158                                        |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/confirm`      | `billing:write`                                                                                                                               | `param:siteId` | BI-152                                                 |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/void`         | `billing:write`                                                                                                                               | `param:siteId` | BI-055, BI-056, BI-059, BI-195                         |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/restore`      | `billing:write`                                                                                                                               | `param:siteId` | BI-195, BI-196                                         |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/not-billable` | `billing:write`                                                                                                                               | `param:siteId` | BI-196                                                 |
+| `PATCH`  | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}`              | `billing:write`                                                                                                                               | `param:siteId` | BI-197                                                 |
+| `GET`    | `/billing/sites/{siteId}/accounts/{accountId}/repricing`                       | `billing:read`                                                                                                                                | `param:siteId` | BI-198                                                 |
+| `POST`   | `/billing/sites/{siteId}/accounts/{accountId}/charges/{chargeId}/discount`     | `billing:write`                                                                                                                               | `param:siteId` | BI-060 a BI-066, BI-244, BI-246                        |
+| `GET`    | `/billing/sites/{siteId}/accounts/{accountId}/discount-policy`                 | `billing:write`                                                                                                                               | `param:siteId` | BI-062, BI-245                                         |
+| `GET`    | `/billing/sites/{siteId}/invoices`                                             | `billing:read`                                                                                                                                | `param:siteId` | BI-133, BI-135, BI-233, BI-259                         |
+| `GET`    | `/billing/sites/{siteId}/invoices/{invoiceId}`                                 | `billing:read`                                                                                                                                | `param:siteId` | BI-135                                                 |
+| `POST`   | `/billing/sites/{siteId}/invoices`                                             | `billing:write`                                                                                                                               | `param:siteId` | BI-080 a BI-089, BI-247                                |
+| `POST`   | `/billing/sites/{siteId}/invoices/{invoiceId}/void`                            | `invoice:void`                                                                                                                                | `param:siteId` | BI-092, BI-093, BI-096                                 |
+| `POST`   | `/billing/sites/{siteId}/invoices/{invoiceId}/credit-notes`                    | `billing:credit-note`                                                                                                                         | `param:siteId` | BI-091, BI-094 a BI-097, BI-208 a BI-214               |
+| `GET`    | `/billing/sites/{siteId}/credit-notes`                                         | `billing:read`                                                                                                                                | `param:siteId` | BI-218, BI-234                                         |
+| `POST`   | `/billing/sites/{siteId}/invoices/{invoiceId}/resubmission`                    | `billing:write`                                                                                                                               | `param:siteId` | BI-216, BI-217                                         |
+| `POST`   | `/billing/sites/{siteId}/invoices/{invoiceId}/payments`                        | `billing:write`                                                                                                                               | `param:siteId` | BI-101, BI-103, BI-104, BI-248, BI-250, BI-253, BI-254 |
+| `POST`   | `/billing/sites/{siteId}/payments/{paymentId}/reversal`                        | `billing:write`                                                                                                                               | `param:siteId` | BI-102, BI-104, BI-251, BI-253                         |
+| `GET`    | `/billing/sites/{siteId}/cash-sessions/open`                                   | `billing:write`                                                                                                                               | `param:siteId` | BI-105, BI-251                                         |
+| `GET`    | `/billing/sites/{siteId}/cash-sessions?date=`                                  | `billing:write`                                                                                                                               | `param:siteId` | BI-258                                                 |
+| `GET`    | `/billing/sites/{siteId}/cash-desk/accounts`                                   | `billing:read`                                                                                                                                | `param:siteId` | BI-314 a BI-319, BI-326, BI-327, BI-348                |
+| `GET`    | `/billing/sites/{siteId}/issued-documents`                                     | `billing:read`                                                                                                                                | `param:siteId` | BI-320 a BI-322, SRI-116                               |
+| `GET`    | `/billing/sites/{siteId}/cash-sessions/history`                                | `billing:read`                                                                                                                                | `param:siteId` | BI-323                                                 |
+| `GET`    | `/billing/sites/{siteId}/cash-sessions/{sessionId}`                            | `billing:read`                                                                                                                                | `param:siteId` | BI-324, BI-332                                         |
+| `GET`    | `/billing/sites/{siteId}/cash-review/sessions`                                 | `billing:cash-review`                                                                                                                         | `param:siteId` | BI-328, BI-332, BI-334                                 |
+| `GET`    | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}`                     | `billing:cash-review`                                                                                                                         | `param:siteId` | BI-329, BI-332, BI-334                                 |
+| `POST`   | `/billing/sites/{siteId}/cash-review/sessions/{sessionId}/review`              | `billing:cash-review`                                                                                                                         | `param:siteId` | BI-330, BI-331, BI-334                                 |
+| `GET`    | `/billing/sites/{siteId}/cash-review/day-summary?date=`                        | `billing:cash-review`                                                                                                                         | `param:siteId` | BI-333, BI-334                                         |
+| `GET`    | `/billing/reports/collections`                                                 | `billing:cash-review`                                                                                                                         | `query`        | BI-339 a BI-342                                        |
+| `GET`    | `/billing/reports/collections.csv`                                             | `billing:cash-review`                                                                                                                         | `query`        | BI-342, BI-343                                         |
+| `GET`    | `/billing/reports/receivables`                                                 | `billing:read`                                                                                                                                | `query`        | BI-344 a BI-346                                        |
+| `GET`    | `/billing/reports/receivables.csv`                                             | `billing:read`                                                                                                                                | `query`        | BI-347                                                 |
+| `POST`   | `/billing/sites/{siteId}/cash-sessions/close`                                  | `billing:write`                                                                                                                               | `param:siteId` | BI-104, BI-105, BI-252, BI-253, BI-255                 |
+| `GET`    | `/billing/discount-limits`                                                     | `settings:read`                                                                                                                               | `global`       | BI-062, BI-141                                         |
+| `PUT`    | `/billing/discount-limits/{roleId}`                                            | `settings:manage`                                                                                                                             | `global`       | BI-141, BI-142, BI-147                                 |
+| `GET`    | `/billing/payment-methods`                                                     | `billing:read`                                                                                                                                | `global`       | BI-100, BI-145                                         |
+| `POST`   | `/billing/payment-methods`                                                     | `settings:manage`                                                                                                                             | `global`       | BI-100, BI-140, BI-144, BI-147                         |
+| `PATCH`  | `/billing/payment-methods/{paymentMethodId}`                                   | `settings:manage`                                                                                                                             | `global`       | BI-144, BI-146, BI-147                                 |
+| `GET`    | `/billing/tariff-publications`                                                 | `billing:read`                                                                                                                                | `global`       | BI-113                                                 |
+| `POST`   | `/billing/tariff-publications`                                                 | `tariff:publish`                                                                                                                              | `global`       | BI-113, BI-115                                         |
+| `GET`    | `/billing/tariff-publications/{publicationId}`                                 | `billing:read`                                                                                                                                | `global`       | BI-113                                                 |
+| `GET`    | `/public/tariff`                                                               | **`@Public()`**, 30/min por IP, sin parámetros                                                                                                | —              | BI-110, BI-111, BI-112, BI-114                         |
 
 > **No hay ruta que actualice ni borre una factura, y esa ausencia es BI-090 en
 > la tabla de rutas.** No es un olvido que alguien pueda «completar»: es el
@@ -4178,64 +4232,65 @@ it('BI-051 does not re-read the price list when totalling an account', …)
 `spec-traceability.spec.ts` lee este archivo y los títulos de las pruebas, y
 falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 
-| Requisitos | Nivel de prueba obligatorio |
-| --- | --- |
-| BI-074, BI-214, BI-260 | **Integración contra PostgreSQL real** por HTTP: el total de la cuenta tras una nota que vuelve a facturar ($24, no $48), tras «Servicio no prestado» ($0) y con la nota rechazada por el SRI (control positivo: vuelve a contar); la copia que nombra otro acto la rechaza la base por SQL directo, y con el mismo entra |
-| BI-240 a BI-243 | **Integración contra PostgreSQL real** por HTTP, con la atención y la cuenta de verdad: corregir un procedimiento corrige su cargo propuesto y deja la versión; quitarlo lo quita; restaurarlo propone el nuevo; un cargo confirmado o facturado no cambia y el extracto lo señala. Unitario: el aviso nunca falla hacia la atención |
-| BI-314 a BI-324 | **Integración contra PostgreSQL real** por HTTP con `caja@`: cada filtro con control positivo (la fila que entra y la que no), el orden estable entre dos páginas, los conteos, otra sede fuera, el día de Ecuador a las 21:00, ninguna fila en la bitácora por listar; el cierre ajeno responde 404. Unitario del mapeo de la consulta |
-| BI-325 | Integración: las rutas de hoy siguen respondiendo con su contrato |
-| BI-326 a BI-334 | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: cada filtro con control positivo; el visto bueno sin nota con diferencia, el propio, el segundo, el `UPDATE` y el `DELETE` **por SQL directo** rechazados por la base, y uno con nota que entra; el resumen con un cobro revertido y un turno abierto de ayer; 403 sin el permiso. Unitario de la antigüedad con el reloj a las 21:00 de Guayaquil |
-| BI-205, BI-335 a BI-338 | Unitario de la pantalla + recorridos `f06-*` |
-| BI-339 a BI-348 | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: una semana de cobros en dos sedes con un revertido, un cierre con diferencia y un cobro abierto de quien consulta (control positivo: el de otro cajero sí cuenta); cuentas liquidada con saldo, pagada, anulada y abierta sin facturar, con la frontera de 30 y 31 días; el filtro de Cuentas con la misma regla; 403 y 422. Unitario del reparto por tramos con el reloj a las 21:00 de Guayaquil y del CSV con una celda `=…` |
-| BI-349 a BI-352 | Unitario de la pantalla + recorrido `f06-reportes-caja` |
-| BI-001, BI-002 | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso |
-| BI-003, BI-004, BI-120 a BI-122 | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo |
-| BI-005, BI-013, BI-022, BI-023 | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente |
-| BI-007 | Unitario del logger + seguridad dirigida: se registra un cargo cuya prestación tiene un nombre revelador y ningún log ni cuerpo de error lo contiene |
-| BI-010, BI-011, BI-014, BI-015, BI-016 | Contrato HTTP + integración contra PostgreSQL real: la unicidad del código es de la base, y una prestación desactivada sigue apareciendo en los cargos que ya la nombran |
-| BI-030, BI-031, BI-034, BI-035 | Contrato HTTP + integración: el último pagador activo no se puede desactivar, y el `RUC` lo valida el value object compartido |
-| BI-040, BI-045, BI-048 | Unitario de dominio: el precio se resuelve por pagador, se guarda sin impuesto y no hay conversión de moneda que probar |
-| BI-006, BI-051, BI-053, BI-086 | Integración contra PostgreSQL real: se cambia el precio **por debajo de la aplicación** y se vuelven a leer cuenta y factura. Un doble de repositorio no demuestra nada aquí, porque devolvería lo que se le pidiera |
-| BI-012, BI-026, BI-032 | Integración contra PostgreSQL real: el `RESTRICT` es la garantía, no el servicio |
-| BI-041, BI-042, BI-043 | Integración contra PostgreSQL real con dos clientes concurrentes: el `UNIQUE` temporal es el requisito, y la ventana entre `SELECT` e `INSERT` es lo que se está probando |
-| BI-044, BI-047 | Unitario de dominio + contrato HTTP por campo |
-| BI-050, BI-052 | Unitario de dominio + integración: el cargo con fecha de servicio antigua toma el precio antiguo, y las columnas congeladas contienen los valores y no nulos |
-| BI-055 a BI-059 | Unitario de dominio + integración contra PostgreSQL real: los `CHECK` de coherencia |
-| BI-060 a BI-066 | Unitario de dominio (el límite y el tope de línea) + contrato HTTP con **dos sesiones de verdad**: el defecto que se busca es de permiso, y un doble con los grants puestos a mano no lo vería — la lección de AG-111 |
-| BI-070 a BI-074 | Unitario de dominio + integración |
-| BI-080 a BI-083, BI-087, BI-089 | Contrato HTTP (código, estado y mensaje) + unitario de dominio |
-| BI-084, BI-090 | Integración contra PostgreSQL real: se intenta el `UPDATE` y el `DELETE` **por `psql`**, y una prueba de rutas comprueba que ninguna ruta declarada modifica una factura |
-| BI-085 | Integración contra PostgreSQL real con dos clientes concurrentes: es SC-023, y el hueco en la numeración solo aparece bajo concurrencia |
-| BI-306 a BI-309 | Integración contra PostgreSQL real por HTTP: fijar, leer y emitir con el número fijado; la base rechaza por SQL directo un próximo número por debajo del usado (control positivo: el mayor usado más uno entra); dos emisiones a la vez con el número fijado, en factura y en nota de crédito |
-| BI-088, BI-096 | Integración contra PostgreSQL real: se factura, se anula y se vuelve a facturar el mismo cargo; y con nota de crédito, no |
-| BI-091 a BI-095, BI-097 | Unitario de dominio con reloj fijado (los plazos) + contrato HTTP |
+| Requisitos                                       | Nivel de prueba obligatorio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BI-074, BI-214, BI-260                           | **Integración contra PostgreSQL real** por HTTP: el total de la cuenta tras una nota que vuelve a facturar ($24, no $48), tras «Servicio no prestado» ($0) y con la nota rechazada por el SRI (control positivo: vuelve a contar); la copia que nombra otro acto la rechaza la base por SQL directo, y con el mismo entra                                                                                                                                                                                       |
+| BI-240 a BI-243                                  | **Integración contra PostgreSQL real** por HTTP, con la atención y la cuenta de verdad: corregir un procedimiento corrige su cargo propuesto y deja la versión; quitarlo lo quita; restaurarlo propone el nuevo; un cargo confirmado o facturado no cambia y el extracto lo señala. Unitario: el aviso nunca falla hacia la atención                                                                                                                                                                            |
+| BI-314 a BI-324                                  | **Integración contra PostgreSQL real** por HTTP con `caja@`: cada filtro con control positivo (la fila que entra y la que no), el orden estable entre dos páginas, los conteos, otra sede fuera, el día de Ecuador a las 21:00, ninguna fila en la bitácora por listar; el cierre ajeno responde 404. Unitario del mapeo de la consulta                                                                                                                                                                         |
+| BI-325                                           | Integración: las rutas de hoy siguen respondiendo con su contrato                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| BI-326 a BI-334                                  | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: cada filtro con control positivo; el visto bueno sin nota con diferencia, el propio, el segundo, el `UPDATE` y el `DELETE` **por SQL directo** rechazados por la base, y uno con nota que entra; el resumen con un cobro revertido y un turno abierto de ayer; 403 sin el permiso. Unitario de la antigüedad con el reloj a las 21:00 de Guayaquil                                                                                      |
+| BI-205, BI-335 a BI-338                          | Unitario de la pantalla + recorridos `f06-*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| BI-339 a BI-348                                  | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: una semana de cobros en dos sedes con un revertido, un cierre con diferencia y un cobro abierto de quien consulta (control positivo: el de otro cajero sí cuenta); cuentas liquidada con saldo, pagada, anulada y abierta sin facturar, con la frontera de 30 y 31 días; el filtro de Cuentas con la misma regla; 403 y 422. Unitario del reparto por tramos con el reloj a las 21:00 de Guayaquil y del CSV con una celda `=…`         |
+| BI-349 a BI-352                                  | Unitario de la pantalla + recorrido `f06-reportes-caja`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| BI-353, BI-354                                   | Unitario de dominio + integración contra PostgreSQL por HTTP: los cortes nuevos suman el total                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| BI-001, BI-002                                   | Unitario con huso alterado + integración: un importe leído y reescrito no pierde centavos, y una vigencia que empieza a medianoche resuelve igual con el servidor en cualquier huso                                                                                                                                                                                                                                                                                                                             |
+| BI-003, BI-004, BI-120 a BI-122                  | Seguridad dirigida sobre las rutas clínicas: **ninguna** de ellas exige dato económico. Se prueba llamando a las de `encounter` con la cuenta ausente, y falla si alguna responde 4xx por ese motivo                                                                                                                                                                                                                                                                                                            |
+| BI-005, BI-013, BI-022, BI-023                   | Unitario de dominio + contrato HTTP: sembrar una prestación sin tarifa deja 0 % **y** la marca de pendiente                                                                                                                                                                                                                                                                                                                                                                                                     |
+| BI-007                                           | Unitario del logger + seguridad dirigida: se registra un cargo cuya prestación tiene un nombre revelador y ningún log ni cuerpo de error lo contiene                                                                                                                                                                                                                                                                                                                                                            |
+| BI-010, BI-011, BI-014, BI-015, BI-016           | Contrato HTTP + integración contra PostgreSQL real: la unicidad del código es de la base, y una prestación desactivada sigue apareciendo en los cargos que ya la nombran                                                                                                                                                                                                                                                                                                                                        |
+| BI-030, BI-031, BI-034, BI-035                   | Contrato HTTP + integración: el último pagador activo no se puede desactivar, y el `RUC` lo valida el value object compartido                                                                                                                                                                                                                                                                                                                                                                                   |
+| BI-040, BI-045, BI-048                           | Unitario de dominio: el precio se resuelve por pagador, se guarda sin impuesto y no hay conversión de moneda que probar                                                                                                                                                                                                                                                                                                                                                                                         |
+| BI-006, BI-051, BI-053, BI-086                   | Integración contra PostgreSQL real: se cambia el precio **por debajo de la aplicación** y se vuelven a leer cuenta y factura. Un doble de repositorio no demuestra nada aquí, porque devolvería lo que se le pidiera                                                                                                                                                                                                                                                                                            |
+| BI-012, BI-026, BI-032                           | Integración contra PostgreSQL real: el `RESTRICT` es la garantía, no el servicio                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| BI-041, BI-042, BI-043                           | Integración contra PostgreSQL real con dos clientes concurrentes: el `UNIQUE` temporal es el requisito, y la ventana entre `SELECT` e `INSERT` es lo que se está probando                                                                                                                                                                                                                                                                                                                                       |
+| BI-044, BI-047                                   | Unitario de dominio + contrato HTTP por campo                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| BI-050, BI-052                                   | Unitario de dominio + integración: el cargo con fecha de servicio antigua toma el precio antiguo, y las columnas congeladas contienen los valores y no nulos                                                                                                                                                                                                                                                                                                                                                    |
+| BI-055 a BI-059                                  | Unitario de dominio + integración contra PostgreSQL real: los `CHECK` de coherencia                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| BI-060 a BI-066                                  | Unitario de dominio (el límite y el tope de línea) + contrato HTTP con **dos sesiones de verdad**: el defecto que se busca es de permiso, y un doble con los grants puestos a mano no lo vería — la lección de AG-111                                                                                                                                                                                                                                                                                           |
+| BI-070 a BI-074                                  | Unitario de dominio + integración                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| BI-080 a BI-083, BI-087, BI-089                  | Contrato HTTP (código, estado y mensaje) + unitario de dominio                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| BI-084, BI-090                                   | Integración contra PostgreSQL real: se intenta el `UPDATE` y el `DELETE` **por `psql`**, y una prueba de rutas comprueba que ninguna ruta declarada modifica una factura                                                                                                                                                                                                                                                                                                                                        |
+| BI-085                                           | Integración contra PostgreSQL real con dos clientes concurrentes: es SC-023, y el hueco en la numeración solo aparece bajo concurrencia                                                                                                                                                                                                                                                                                                                                                                         |
+| BI-306 a BI-309                                  | Integración contra PostgreSQL real por HTTP: fijar, leer y emitir con el número fijado; la base rechaza por SQL directo un próximo número por debajo del usado (control positivo: el mayor usado más uno entra); dos emisiones a la vez con el número fijado, en factura y en nota de crédito                                                                                                                                                                                                                   |
+| BI-088, BI-096                                   | Integración contra PostgreSQL real: se factura, se anula y se vuelve a facturar el mismo cargo; y con nota de crédito, no                                                                                                                                                                                                                                                                                                                                                                                       |
+| BI-091 a BI-095, BI-097                          | Unitario de dominio con reloj fijado (los plazos) + contrato HTTP                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | BI-100 a BI-105, BI-247 a BI-255, BI-258, BI-259 | Unitario de dominio + integración contra PostgreSQL real: el tope del saldo, la reversión única, el `DELETE`, el cobro cerrado y la foto del cierre **por SQL directo** con control positivo; la fecha de caja con un instante de la noche de Guayaquil; dos clientes a la vez para BI-101 y BI-253; dos cierres el mismo día por HTTP; el filtro «con saldo» contra PostgreSQL con una cobrada, una acreditada del todo y una anulada como controles, y una con el cobro revertido y otra con un abono, dentro |
-| BI-110 a BI-115 | Seguridad dirigida **sin credenciales** + contrato HTTP: la ruta pública responde sin sesión, y ningún parámetro la desvía a otra lista de precios |
-| BI-130 a BI-135 | Seguridad dirigida + la prueba de rutas que recorre las que NestJS registró de verdad |
-| BI-140 a BI-147 | Integración + contrato HTTP por campo; BI-142 y BI-144 contra PostgreSQL real con control positivo |
-| BI-150 a BI-153, BI-155, BI-156, BI-158 | Unitario de dominio (la derivación es pura) + integración sobre la siembra REAL: se comprueba que los tres precios salen del catálogo que se instala, no de un fixture |
-| BI-154, BI-157 | Integración contra PostgreSQL real: se envía dos veces, se anula una línea y se vuelve a enviar, y se intenta el segundo cargo del mismo acto **por SQL directo**. Los tres índices únicos parciales son el requisito; una lectura previa no lo es |
-| BI-181 a BI-183 | Integración contra PostgreSQL real con el reloj inyectado: la ventana de siete días se cuenta en Ecuador, y la lista no escribe en `access_audit` |
-| BI-190 | Integración contra PostgreSQL real con el reloj inyectado: entre las antiguas, una interrumpida sin acto y una con la cuenta anulada no cuentan ni se listan; una interrumpida con un diagnóstico, una interrumpida sin acto con cuenta abierta y una con cuenta anulada y otra abierta sí (control positivo); en los siete días siguen listadas |
-| BI-184 | Unitario de la pantalla (qué se ofrece) + recorrido F-06: facturar, añadir, facturar lo pendiente y cerrar |
-| BI-185 a BI-187 | Unitario de dominio + integración contra PostgreSQL real: la referencia `NOT NULL`, la clase conocida y el `RESTRICT` los garantiza la base |
-| BI-188, BI-189 | Integración contra la siembra real + contrato HTTP |
-| BI-270, BI-271 | Integración contra PostgreSQL real por HTTP: la ficha con correo, una ficha unificada que trae su comprador, y como controles una factura anulada, una a Consumidor Final, una de otra sede y una del propio paciente que no salen |
-| BI-273 | Integración contra PostgreSQL real: una emisión que la base rechaza después de escribir la entrada no deja ni factura ni entrada; una entrada que la base rechaza no deja ni factura ni nota de crédito; las confirmadas dejan una entrada con su id (control positivo) |
-| BI-274 | Integración contra PostgreSQL real: dos envíos a la vez que leen los dos «no hay cuenta» antes de insertar dan una cuenta y tres cargos; control positivo: la base rechaza una segunda cuenta abierta insertada por SQL directo |
-| BI-232 | Integración contra la siembra real: las especialidades sembradas y la facturación sembrada, en los dos órdenes, contra las 22 especialidades reales del catálogo |
+| BI-110 a BI-115                                  | Seguridad dirigida **sin credenciales** + contrato HTTP: la ruta pública responde sin sesión, y ningún parámetro la desvía a otra lista de precios                                                                                                                                                                                                                                                                                                                                                              |
+| BI-130 a BI-135                                  | Seguridad dirigida + la prueba de rutas que recorre las que NestJS registró de verdad                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| BI-140 a BI-147                                  | Integración + contrato HTTP por campo; BI-142 y BI-144 contra PostgreSQL real con control positivo                                                                                                                                                                                                                                                                                                                                                                                                              |
+| BI-150 a BI-153, BI-155, BI-156, BI-158          | Unitario de dominio (la derivación es pura) + integración sobre la siembra REAL: se comprueba que los tres precios salen del catálogo que se instala, no de un fixture                                                                                                                                                                                                                                                                                                                                          |
+| BI-154, BI-157                                   | Integración contra PostgreSQL real: se envía dos veces, se anula una línea y se vuelve a enviar, y se intenta el segundo cargo del mismo acto **por SQL directo**. Los tres índices únicos parciales son el requisito; una lectura previa no lo es                                                                                                                                                                                                                                                              |
+| BI-181 a BI-183                                  | Integración contra PostgreSQL real con el reloj inyectado: la ventana de siete días se cuenta en Ecuador, y la lista no escribe en `access_audit`                                                                                                                                                                                                                                                                                                                                                               |
+| BI-190                                           | Integración contra PostgreSQL real con el reloj inyectado: entre las antiguas, una interrumpida sin acto y una con la cuenta anulada no cuentan ni se listan; una interrumpida con un diagnóstico, una interrumpida sin acto con cuenta abierta y una con cuenta anulada y otra abierta sí (control positivo); en los siete días siguen listadas                                                                                                                                                                |
+| BI-184                                           | Unitario de la pantalla (qué se ofrece) + recorrido F-06: facturar, añadir, facturar lo pendiente y cerrar                                                                                                                                                                                                                                                                                                                                                                                                      |
+| BI-185 a BI-187                                  | Unitario de dominio + integración contra PostgreSQL real: la referencia `NOT NULL`, la clase conocida y el `RESTRICT` los garantiza la base                                                                                                                                                                                                                                                                                                                                                                     |
+| BI-188, BI-189                                   | Integración contra la siembra real + contrato HTTP                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| BI-270, BI-271                                   | Integración contra PostgreSQL real por HTTP: la ficha con correo, una ficha unificada que trae su comprador, y como controles una factura anulada, una a Consumidor Final, una de otra sede y una del propio paciente que no salen                                                                                                                                                                                                                                                                              |
+| BI-273                                           | Integración contra PostgreSQL real: una emisión que la base rechaza después de escribir la entrada no deja ni factura ni entrada; una entrada que la base rechaza no deja ni factura ni nota de crédito; las confirmadas dejan una entrada con su id (control positivo)                                                                                                                                                                                                                                         |
+| BI-274                                           | Integración contra PostgreSQL real: dos envíos a la vez que leen los dos «no hay cuenta» antes de insertar dan una cuenta y tres cargos; control positivo: la base rechaza una segunda cuenta abierta insertada por SQL directo                                                                                                                                                                                                                                                                                 |
+| BI-232                                           | Integración contra la siembra real: las especialidades sembradas y la facturación sembrada, en los dos órdenes, contra las 22 especialidades reales del catálogo                                                                                                                                                                                                                                                                                                                                                |
 
 ## Preguntas abiertas
 
 Lo que este documento **cierra** de D-049, con la respuesta y su origen:
 
-| Pregunta de D-049 | Cerrada así | Origen |
-| --- | --- | --- |
-| ¿Qué pagadores hay? | `payer` es una tabla; todos son filas | Respuesta 7 del usuario; el principio rector de `DECISIONES-TOMADAS-POR-EL-AGENTE.md` |
-| ¿Quién autoriza un cambio de precio? | `billing:price-manage`, separado de `billing:write`, con bitácora | Recomendación 2 de D-049, aceptada (BI-046) |
-| ¿Hasta qué descuento puede dar cada rol? | Límite por rol asignado por el admin, motivo obligatorio, autorización de otro usuario por encima | Respuesta 8 del usuario (BI-062, BI-063) |
-| ¿Qué prestaciones gravan IVA? | `tax_rate` como catálogo, tarifa por prestación como dato editable, siembra 0 % con marca de revisión | D-A-006 (BI-005, BI-020 a BI-025) |
-| ¿Se puede editar una factura? | No existe la operación. Solo nota de crédito y anulación dentro del plazo | D-A-007 (BI-090 a BI-093) |
+| Pregunta de D-049                        | Cerrada así                                                                                           | Origen                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ¿Qué pagadores hay?                      | `payer` es una tabla; todos son filas                                                                 | Respuesta 7 del usuario; el principio rector de `DECISIONES-TOMADAS-POR-EL-AGENTE.md` |
+| ¿Quién autoriza un cambio de precio?     | `billing:price-manage`, separado de `billing:write`, con bitácora                                     | Recomendación 2 de D-049, aceptada (BI-046)                                           |
+| ¿Hasta qué descuento puede dar cada rol? | Límite por rol asignado por el admin, motivo obligatorio, autorización de otro usuario por encima     | Respuesta 8 del usuario (BI-062, BI-063)                                              |
+| ¿Qué prestaciones gravan IVA?            | `tax_rate` como catálogo, tarifa por prestación como dato editable, siembra 0 % con marca de revisión | D-A-006 (BI-005, BI-020 a BI-025)                                                     |
+| ¿Se puede editar una factura?            | No existe la operación. Solo nota de crédito y anulación dentro del plazo                             | D-A-007 (BI-090 a BI-093)                                                             |
 
 Lo que **sigue abierto**, y ninguna de las tres bloquea B1:
 

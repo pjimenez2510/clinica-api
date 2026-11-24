@@ -37,14 +37,14 @@ export class CashReportsService {
     request: CollectionsRequest,
     requester: Requester,
   ): Promise<{ report: Collections; cashiers: Cashier[] }> {
-    const { cashiers, ...facts } = await this.reports.collectionFacts({
+    const facts = await this.reports.collectionFacts({
       sites: narrowed(request),
       from: request.from,
       to: request.to,
       cashierId: request.cashierId,
       requesterId: requester.userId,
     });
-    return { report: buildCollections(facts), cashiers };
+    return { report: buildCollections(facts), cashiers: [...facts.cashiers] };
   }
 
   /** BI-343. */

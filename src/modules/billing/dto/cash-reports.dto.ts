@@ -44,6 +44,15 @@ const collectionsResponseSchema = z.object({
   totals: figuresSchema,
   /** BI-341. For the «Cajero» filter. */
   cashiers: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /** BI-353. Collected per person who received it, largest first. */
+  byCashier: z.array(
+    z.object({ id: z.uuid(), name: z.string(), total: z.string() }),
+  ),
+  /** BI-353. Payments reversed, and closes that came up short. */
+  counts: z.object({
+    reversed: z.number().int().nonnegative(),
+    shortCloses: z.number().int().nonnegative(),
+  }),
 });
 export class CollectionsDto extends createZodDto(collectionsResponseSchema) {}
 export type CollectionsResponse = z.infer<typeof collectionsResponseSchema>;
@@ -60,6 +69,11 @@ const bracketsSchema = z.object(
     AGE_BRACKETS.map((bracket) => [bracket, z.string()]),
   ) as Record<(typeof AGE_BRACKETS)[number], z.ZodString>,
 );
+
+const debtorSideSchema = z.object({
+  total: z.string(),
+  debtors: z.number().int().nonnegative(),
+});
 
 const receivablesResponseSchema = z.object({
   rows: z.array(
@@ -79,7 +93,15 @@ const receivablesResponseSchema = z.object({
       accountCount: z.number().int(),
     }),
   ),
-  totals: z.object({ byBracket: bracketsSchema, total: z.string() }),
+  totals: z.object({
+    byBracket: bracketsSchema,
+    total: z.string(),
+    /** BI-354. What patients owe and what payers owe, and how many of each. */
+    byDebtorKind: z.object({
+      PATIENT: debtorSideSchema,
+      PAYER: debtorSideSchema,
+    }),
+  }),
 });
 export class ReceivablesDto extends createZodDto(receivablesResponseSchema) {}
 export type ReceivablesResponse = z.infer<typeof receivablesResponseSchema>;

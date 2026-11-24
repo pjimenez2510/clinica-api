@@ -1,7 +1,6 @@
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
 import type { PayerKind } from './billing.repository';
-import type { Cashier } from './cash-review.repository';
 import type { CollectionFacts, PendingAccount } from './cash-reports';
 
 /**
@@ -24,9 +23,7 @@ export interface CollectionsQuery {
 
 export interface CashReportsRepository {
   /** BI-339 to BI-341. */
-  collectionFacts(
-    query: CollectionsQuery,
-  ): Promise<CollectionFacts & { cashiers: Cashier[] }>;
+  collectionFacts(query: CollectionsQuery): Promise<CollectionFacts>;
 
   /** BI-344, BI-345. The accounts that owe, each with its debtor. */
   pendingAccounts(query: {
