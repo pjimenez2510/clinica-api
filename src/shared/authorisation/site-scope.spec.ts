@@ -9,6 +9,8 @@ import {
   assertSiteInScope,
   assertSitesInScope,
   intersectScopes,
+  sitesWithin,
+  unionScopes,
   scopeFor,
   siteScope,
   SiteScopeDeniedError,
@@ -304,5 +306,17 @@ describe('the one site filter (AU-069)', () => {
     expect(intersectScopes([NORTE, SUR], [SUR])).toEqual([SUR]);
     expect(intersectScopes([NORTE], [SUR])).toEqual([]);
     expect(intersectScopes([], 'all')).toEqual([]);
+  });
+
+  it('AU-069 keeps of a list only what the scope admits', () => {
+    expect(sitesWithin('all', [NORTE, SUR])).toEqual([NORTE, SUR]);
+    expect(sitesWithin([SUR], [NORTE, SUR])).toEqual([SUR]);
+    expect(sitesWithin([], [NORTE])).toEqual([]);
+  });
+
+  it('AU-069 joins scopes: clinic-wide if any is, otherwise each site once', () => {
+    expect(unionScopes([[NORTE], 'all'])).toBe('all');
+    expect(unionScopes([[NORTE], [NORTE, SUR]])).toEqual([NORTE, SUR]);
+    expect(unionScopes([[], []])).toEqual([]);
   });
 });

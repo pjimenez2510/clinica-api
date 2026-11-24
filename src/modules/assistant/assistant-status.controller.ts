@@ -1,4 +1,9 @@
 import {
+  scopeFor,
+  type SiteScopeFilter,
+  unionScopes,
+} from '../../shared/authorisation/site-scope';
+import {
   Controller,
   Get,
   Inject,
@@ -9,7 +14,6 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { AssistantStatusService } from './application/assistant-status.service';
@@ -44,16 +48,12 @@ export class AssistantStatusController {
   }
 
   /** Where they may use either: the attention must be in one of those sites. */
-  private sites(): 'all' | string[] {
+  private sites(): SiteScopeFilter {
     const principal = this.currentUser.requirePrincipal();
-    const scopes = (['assistant:use', 'assistant:dictate-vitals'] as const).map(
-      (permission) => principal.sitesFor(permission),
+    return unionScopes(
+      (['assistant:use', 'assistant:dictate-vitals'] as const).map(
+        (permission) => scopeFor(principal, permission),
+      ),
     );
-    const sites: string[] = [];
-    for (const scope of scopes) {
-      if (scope === ALL_SITES) return 'all';
-      sites.push(...scope);
-    }
-    return [...new Set(sites)];
   }
 }

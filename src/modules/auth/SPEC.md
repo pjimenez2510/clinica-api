@@ -1295,7 +1295,9 @@ enlace que no sirve y con un correo que no sale.
   una ruta `GET` nueva que no esté en ella DEBERÁ entrar sola en la prueba.
 - **AU-071** — CUANDO un método de un adaptador reciba la sede de la
   petición junto al identificador de la fila, el adaptador DEBERÁ aplicarla
-  en la misma consulta o escritura, aunque el servicio la haya comprobado
+  él mismo antes de leer o escribir lo que cuelga de esa fila (en la misma
+  consulta o, si la fila no tiene la sede, comprobándola dentro de la misma
+  transacción o antes de la lectura), aunque el servicio la haya comprobado
   antes: una fila de otra sede DEBERÁ dar «no encontrada» o ningún cambio.
 
 ## Códigos de error

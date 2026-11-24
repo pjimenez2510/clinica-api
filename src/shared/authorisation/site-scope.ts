@@ -227,3 +227,29 @@ export function siteWhereOutside(sites: SiteScopeFilter): {
     ? { siteId: { in: [] } }
     : { siteId: { notIn: [...sites] } };
 }
+
+/**
+ * AU-069. Which of `candidates` a scope admits — the sites with the assistant
+ * switched on that the caller may also see. `'all'` admits every one.
+ */
+export function sitesWithin(
+  sites: SiteScopeFilter,
+  candidates: readonly string[],
+): readonly string[] {
+  return sites === 'all'
+    ? candidates
+    : candidates.filter((site) => sites.includes(site));
+}
+
+/**
+ * AU-069. Where the caller holds ANY of these permissions: clinic-wide as soon
+ * as one of them is, otherwise every listed site once.
+ */
+export function unionScopes(
+  scopes: readonly SiteScopeFilter[],
+): SiteScopeFilter {
+  if (scopes.includes('all')) return 'all';
+  return [
+    ...new Set(scopes.flatMap((scope) => (scope === 'all' ? [] : scope))),
+  ];
+}

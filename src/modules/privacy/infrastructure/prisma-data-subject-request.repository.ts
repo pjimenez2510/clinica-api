@@ -1,3 +1,4 @@
+import { siteWhereOutside } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
@@ -859,7 +860,7 @@ async function clinicalVersionsOmission(
     where: {
       ...chartScope(chartId),
       status: { not: 'ENTERED_IN_ERROR' },
-      siteId: { notIn: [...scope] },
+      ...siteWhereOutside(scope),
     },
     select: { id: true },
   });
