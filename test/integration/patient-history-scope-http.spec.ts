@@ -219,7 +219,7 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
       where: { resourceType: 'patient_history', resourceId, action: 'READ' },
     });
 
-  it('EN-318 sin cita ni atención en sus sedes, las seis rutas de antecedentes responden 403 y no dejan lectura', async () => {
+  it('EN-318 sin cita ni atención en sus sedes, las seis rutas de antecedentes responden 403 y cada intento deja una fila READ_DENIED, ninguna lectura ni escritura', async () => {
     const { patient, entry } = await attendedAtSouth();
     const base = `/patients/${patient.id}/history`;
 
@@ -243,12 +243,57 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
         'PATIENT_HISTORY_OUT_OF_SCOPE',
       );
     }
-    // No row of any kind for the history: neither the list's nor the
-    // versions' read, nor a write.
-    await expect(
-      prisma.accessAudit.count({ where: { resourceType: 'patient_history' } }),
-    ).resolves.toBe(0);
+    // D-369 §2. Only the refusals' rows: one per attempt, on the chart asked
+    // for and by whom; neither the list's nor the versions' read, nor a write.
+    const rows = await prisma.accessAudit.findMany({
+      where: { resourceType: 'patient_history' },
+      select: { action: true, resourceId: true, userId: true },
+    });
+    const doctor = await prisma.user.findFirstOrThrow({
+      where: { email: `medico${accounts}@clinica.ec` },
+    });
+    expect(rows).toEqual(
+      Array(6).fill({
+        action: 'READ_DENIED',
+        resourceId: patient.id,
+        userId: doctor.id,
+      }),
+    );
     await expect(prisma.patientHistory.count()).resolves.toBe(1);
+  });
+
+  it('EN-318 si la fila del intento rechazado no se escribe, la respuesta sigue siendo el 403 (falla abierta, D-369 §2)', async () => {
+    const { patient } = await attendedAtSouth();
+    await prisma.$executeRawUnsafe(`
+      CREATE OR REPLACE FUNCTION test_refuse_read_denied() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.action = 'READ_DENIED' THEN
+          RAISE EXCEPTION 'test: READ_DENIED refused';
+        END IF;
+        RETURN NEW;
+      END $$`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER test_refuse_read_denied BEFORE INSERT ON access_audit
+      FOR EACH ROW EXECUTE FUNCTION test_refuse_read_denied()`);
+    try {
+      const refused = await send(
+        'get',
+        `/patients/${patient.id}/history`,
+        doctorToken,
+      ).expect(403);
+
+      expect((refused.body as Problem).code).toBe(
+        'PATIENT_HISTORY_OUT_OF_SCOPE',
+      );
+      await expect(
+        prisma.accessAudit.count({ where: { action: 'READ_DENIED' } }),
+      ).resolves.toBe(0);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER test_refuse_read_denied ON access_audit',
+      );
+    }
   });
 
   it('EN-318 las alergias del mismo paciente se siguen sirviendo: son de red', async () => {
