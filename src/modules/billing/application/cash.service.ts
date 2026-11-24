@@ -119,6 +119,22 @@ export class CashService {
     });
   }
 
+  /**
+   * BI-361. One payment of this site, as it is now: what a repeated «Cobrar»
+   * answers. Only the caller's own, like a reversal (D-197.5): the key that
+   * leads here is the caller's too (BI-364).
+   */
+  async payment(
+    query: { siteId: string; paymentId: string },
+    requester: Requester,
+  ): Promise<PaymentView> {
+    const payment = await this.cash.findPayment(query);
+    if (!payment || payment.receivedById !== requester.userId) {
+      throw new PaymentNotFoundError();
+    }
+    return payment;
+  }
+
   /** BI-102, BI-251. Only one's own payment, once, with its reason. */
   async reverse(
     command: { siteId: string; paymentId: string; reason?: string | null },

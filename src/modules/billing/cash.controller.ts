@@ -19,6 +19,10 @@ import {
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import {
+  Idempotent,
+  pathParam,
+} from '../../shared/http/idempotency/idempotency.interceptor';
 
 import { clinicalDateOf } from '../../shared/domain/clinic-time';
 
@@ -67,6 +71,12 @@ export class CashController {
 
   /** BI-248. «Cobrar» on an invoice with a balance. */
   @Post('invoices/:invoiceId/payments')
+  // BI-361: a repeated «Cobrar» answers the payment it made, not a second one.
+  @Idempotent<CashController, PaymentResponse, { paymentId: string }>({
+    locate: (payment) => ({ paymentId: payment.id }),
+    replay: (controller, ref, req) =>
+      controller.paymentOf(pathParam(req, 'siteId'), ref.paymentId),
+  })
   @AnnouncesChange('billing')
   @RequirePermission('billing:write', 'param:siteId')
   @HttpCode(HttpStatus.CREATED)
@@ -197,6 +207,12 @@ export class CashController {
 
   /** BI-104, BI-105, BI-252. «Cerrar caja»: the open turn. */
   @Post('cash-sessions/close')
+  // BI-361: a repeated close answers the close it made.
+  @Idempotent<CashController, CashSessionResponse, { sessionId: string }>({
+    locate: (session) => ({ sessionId: session.id }),
+    replay: (controller, ref, req) =>
+      controller.sessionOf(pathParam(req, 'siteId'), ref.sessionId),
+  })
   @AnnouncesChange('billing')
   @RequirePermission('billing:write', 'param:siteId')
   @HttpCode(HttpStatus.CREATED)
@@ -218,6 +234,31 @@ export class CashController {
               : Money.parse(dto.expectedCash),
           note: dto.note,
         },
+        { userId: this.currentUser.requireUserId() },
+      ),
+    );
+  }
+
+  /**
+   * BI-361. Not a route: what a repeated «Cobrar» answers, read through the
+   * same mapping as the payment it made.
+   */
+  /** BI-361. Not a route: what a repeated «Cerrar caja» answers. */
+  async sessionOf(
+    siteId: string,
+    sessionId: string,
+  ): Promise<CashSessionResponse> {
+    const { session } = await this.cash.closeDetail(
+      { siteId, sessionId },
+      { userId: this.currentUser.requireUserId() },
+    );
+    return toSessionResponse(session);
+  }
+
+  async paymentOf(siteId: string, paymentId: string): Promise<PaymentResponse> {
+    return toPaymentResponse(
+      await this.cash.payment(
+        { siteId, paymentId },
         { userId: this.currentUser.requireUserId() },
       ),
     );

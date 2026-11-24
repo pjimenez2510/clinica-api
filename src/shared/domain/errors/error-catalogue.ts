@@ -670,6 +670,12 @@ export const DOMAIN_ERROR_CODES = [
   'BILLABLE_SERVICE_NOT_FOUND',
   // BI-184. La factura lleva lo que caja vio al emitir: si otra caja cambió
   // los cargos pendientes entretanto, 409 y se vuelve a mirar.
+  // BI-362, BI-363, BI-366 (ADR-001 §5): la cabecera `Idempotency-Key` de
+  // emitir, cobrar, nota de crédito, enviar a caja y cerrar caja. Declarados en
+  // `shared/`: el interceptor que los lanza es transversal.
+  'IDEMPOTENCY_KEY_IN_PROGRESS',
+  'IDEMPOTENCY_KEY_INVALID',
+  'IDEMPOTENCY_KEY_REUSED',
   'INVOICE_CHARGES_CHANGED',
   // BI-278, BI-279, BI-284 (ADR-013). El tipo del servicio dice qué lleva: la
   // especialidad y la duración son de una consulta, la extensión de orden de

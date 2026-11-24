@@ -23,6 +23,10 @@ import type { Request } from 'express';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import {
+  Idempotent,
+  pathParam,
+} from '../../shared/http/idempotency/idempotency.interceptor';
 
 import {
   ChargeCorrectionService,
@@ -147,6 +151,32 @@ export class BillingController {
    * la primera vez los tiene, y todos.
    */
   @Post('encounters/:encounterId/checkout')
+  // BI-361: a repeated press answers what the first proposed. The route was
+  // already safe to repeat (BI-150) — the second press raises nothing — but
+  // it answered `raisedChargeIds: []`, and the screen that lost the first
+  // answer would say «nada nuevo» about charges that were just raised.
+  @Idempotent<
+    BillingController,
+    CheckoutResponse,
+    Pick<CheckoutResponse, 'raisedChargeIds' | 'skipped'> & {
+      accountId: string;
+    }
+  >({
+    locate: (result) => ({
+      accountId: result.statement.account.id,
+      raisedChargeIds: result.raisedChargeIds,
+      skipped: result.skipped,
+    }),
+    replay: async (controller, ref, req) => ({
+      statement: await controller.statement(
+        pathParam(req, 'siteId'),
+        ref.accountId,
+        req,
+      ),
+      raisedChargeIds: ref.raisedChargeIds,
+      skipped: ref.skipped,
+    }),
+  })
   @RequirePermission('billing:write', 'param:siteId')
   @AnnouncesChange('billing', 'agenda', 'waiting-room')
   @HttpCode(HttpStatus.OK)
@@ -661,6 +691,12 @@ export class BillingController {
    * happen.
    */
   @Post('invoices')
+  // BI-361: a repeated «Emitir» answers the invoice it issued, as it is now.
+  @Idempotent<BillingController, InvoiceResponse, { invoiceId: string }>({
+    locate: (invoice) => ({ invoiceId: invoice.id }),
+    replay: (controller, ref, req) =>
+      controller.findInvoice(pathParam(req, 'siteId'), ref.invoiceId),
+  })
   // AU-064. Longer than every wait of the issuance: a 408 for an invoice
   // that then commits would leave the cashier not knowing it was issued.
   @Timeout(ISSUANCE_ROUTE_TIMEOUT_MS)

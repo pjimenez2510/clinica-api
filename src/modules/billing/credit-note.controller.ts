@@ -22,6 +22,10 @@ import {
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import {
+  Idempotent,
+  pathParam,
+} from '../../shared/http/idempotency/idempotency.interceptor';
 
 import {
   CreditNoteService,
@@ -56,6 +60,19 @@ export class CreditNoteController {
 
   /** BI-208. «Corregir». */
   @Post('invoices/:invoiceId/credit-notes')
+  // BI-361: a repeated «Corregir» answers the note it issued.
+  @Idempotent<
+    CreditNoteController,
+    IssuedCreditNoteResponse,
+    { creditNoteId: string; rebilledAccountId: string | null }
+  >({
+    locate: (issued) => ({
+      creditNoteId: issued.creditNote.id,
+      rebilledAccountId: issued.rebilledAccountId,
+    }),
+    replay: (controller, ref, req) =>
+      controller.issuedOf(pathParam(req, 'siteId'), ref),
+  })
   // BI-238, SRI-092. The invoice changes, and a voucher is born.
   @AnnouncesChange('billing', 'sri')
   @RequirePermission('billing:credit-note', 'param:siteId')
@@ -182,6 +199,23 @@ export class CreditNoteController {
       total,
       page: query.page,
       pageSize: query.pageSize,
+    };
+  }
+
+  /**
+   * BI-361. Not a route: what a repeated «Corregir» answers — the note as it
+   * is now, and the account its lines went back to, which only the issuance
+   * knew and the key kept (an id, BI-366).
+   */
+  async issuedOf(
+    siteId: string,
+    ref: { creditNoteId: string; rebilledAccountId: string | null },
+  ): Promise<IssuedCreditNoteResponse> {
+    return {
+      creditNote: toCreditNoteResponse(
+        await this.creditNotes.find({ id: ref.creditNoteId, siteId }),
+      ),
+      rebilledAccountId: ref.rebilledAccountId,
     };
   }
 }

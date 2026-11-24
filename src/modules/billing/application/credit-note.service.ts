@@ -276,6 +276,17 @@ export class CreditNoteService {
     return { items: await this.withVouchers(items), total };
   }
 
+  /** BI-361. One note of this site with its voucher: a repeated «Corregir». */
+  async find(query: {
+    id: string;
+    siteId: string;
+  }): Promise<CreditNoteWithVoucher> {
+    const note = await this.creditNotes.findById(query);
+    if (!note) throw new CreditNoteNotFoundError();
+    const [withVoucher] = await this.withVouchers([note]);
+    return withVoucher!;
+  }
+
   /** SRI-088. One read for the whole list. */
   private async withVouchers(
     notes: CreditNoteView[],
