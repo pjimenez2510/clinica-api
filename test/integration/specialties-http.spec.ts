@@ -17,6 +17,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { databaseRejectionOf } from './setup/database-rejection';
 import {
   createConsultation,
   createPatient,
@@ -418,9 +419,16 @@ describe('las especialidades por HTTP', () => {
       const first = await createConsultation(prisma, { specialtyId: cardiology.id, name: 'Control médico' }); // prettier-ignore
 
       // Ya no es «dentro de la especialidad»: es en toda la clínica.
+      // El índice por su nombre (es el de la migración) y lo que la API dice
+      // de él; no la redacción de Prisma, que cambió en 7.10.
       await expect(
-        createConsultation(prisma, { specialtyId: paediatrics.id, name: 'CONTROL MEDICO' }), // prettier-ignore
-      ).rejects.toThrow(/immutable_unaccent\(lower\(btrim\(name/);
+        databaseRejectionOf(
+          createConsultation(prisma, { specialtyId: paediatrics.id, name: 'CONTROL MEDICO' }), // prettier-ignore
+        ),
+      ).resolves.toEqual({
+        constraint: 'service_active_name_unique',
+        code: 'SERVICE_NAME_DUPLICATE',
+      });
 
       // Control positivo: retirado el primero, el nombre queda libre.
       await prisma.service.update({ where: { id: first.id }, data: { active: false } }); // prettier-ignore

@@ -612,10 +612,11 @@ registerConstraintMeanings({
  *     genérico le diría al médico que no tiene permisos cuando lo que pasa es
  *     que la nota está firmada.
  *
- * Tampoco está `clinical_note_one_current_per_chain`: es un índice único
- * PARCIAL, y Prisma resuelve la violación de unicidad ella misma (P2002)
- * devolviendo la COLUMNA y no el nombre del índice, así que este registro
- * nunca lo encontraría. Sigue en `pending-constraints.ts`.
+ * Tampoco está `clinical_note_one_current_per_chain`: sigue registrado en
+ * `pending-constraints.ts`. Con Prisma 7.9 la violación (P2002) sólo traía la
+ * COLUMNA y el registro no lo encontraba; desde 7.10 trae el nombre del
+ * índice en `constraint.index` y sale `NOTE_ALREADY_CURRENT`
+ * (`clinical-record-integrity.spec.ts`).
  */
 
 /**

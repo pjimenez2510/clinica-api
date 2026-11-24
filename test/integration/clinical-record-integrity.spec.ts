@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+// What the API makes of the patients' constraints: each module registers its
+// own when Nest loads it, and this file loads no module.
+import '../../src/modules/patients/infrastructure/patients.constraints';
+
 import { useDatabase } from './setup/database';
+import { databaseRejectionOf } from './setup/database-rejection';
 import {
   createEncounter,
   createPatient,
@@ -138,12 +143,15 @@ describe('clinical record integrity', () => {
       });
 
       await expect(
-        prisma.patientIdentifier.create({
-          data: { patientId: second.id, type: 'CEDULA', value: '1710034065' },
-        }),
-      ).rejects.toThrow(
-        /Unique constraint failed on the fields: \(`type`, `issuing_country`, `value`\)/,
-      );
+        databaseRejectionOf(
+          prisma.patientIdentifier.create({
+            data: { patientId: second.id, type: 'CEDULA', value: '1710034065' },
+          }),
+        ),
+      ).resolves.toEqual({
+        constraint: 'patient_identifier_active_unique',
+        code: 'DUPLICATE_IDENTIFIER',
+      });
     });
   });
 
@@ -353,23 +361,25 @@ describe('clinical record integrity', () => {
     it('REFUSES two current notes in the same chain', async () => {
       const { prisma, note } = await signedNote();
 
+      // By the index name, which is ours, and not by Prisma's wording of a
+      // unique violation, which changed in 7.10.
       await expect(
-        prisma.clinicalNote.create({
-          data: {
-            chainId: note.chainId,
-            version: 2,
-            formCode: '002',
-            encounterId: note.encounterId,
-            authorId: note.authorId,
-            content: { motivo: 'duplicada' },
-          },
-        }),
-        // Prisma normalises unique-index violations to the FIELD names and
-        // drops the index name. CHECK and EXCLUDE violations keep theirs,
-        // which is why the other assertions here can be more specific.
-      ).rejects.toThrow(
-        /Unique constraint failed on the fields: \(`chain_id`\)/,
-      );
+        databaseRejectionOf(
+          prisma.clinicalNote.create({
+            data: {
+              chainId: note.chainId,
+              version: 2,
+              formCode: '002',
+              encounterId: note.encounterId,
+              authorId: note.authorId,
+              content: { motivo: 'duplicada' },
+            },
+          }),
+        ),
+      ).resolves.toEqual({
+        constraint: 'clinical_note_one_current_per_chain',
+        code: 'NOTE_ALREADY_CURRENT',
+      });
     });
   });
 });

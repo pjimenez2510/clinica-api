@@ -820,15 +820,21 @@ describe('la sala de espera con prioridad (E14)', () => {
 
     it('AG-203 quien tiene cita hoy llega en su cita, no sin cita', async () => {
       const patient = await createPatient(prisma);
+      // «Hoy» es el día de Guayaquil: la cita, a mitad de lo que le queda.
+      // now + 60 min caía mañana cada noche de 23:00 a 24:00.
       const now = new Date();
+      const { endsAtExclusive } = clinicalDayBounds(clinicalDateOf(now));
+      const startsAt = new Date(
+        now.getTime() + (endsAtExclusive.getTime() - now.getTime()) / 2,
+      );
       await prisma.agendaEntry.create({
         data: {
           kind: 'APPOINTMENT',
           siteId,
           practitionerId,
           patientId: patient.id,
-          startsAt: new Date(now.getTime() + 60 * 60_000),
-          endsAt: new Date(now.getTime() + 80 * 60_000),
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 20 * 60_000),
           bookingChannel: 'PHONE',
         },
       });
