@@ -8,6 +8,39 @@
  * los cambios de linter (ESLint 9 → flat config → oxlint) y porque ve
  * dependencias que ESLint no ve: `require()` dinámicos y ciclos entre módulos.
  */
+
+/**
+ * THE RATCHET (chore/guardas-arquitectura, 23-11-2026).
+ *
+ * The ADR-008 amendment of 23-11 asks for its rules «en modo warn» while the
+ * migration lasts, so that nothing that already exists blocks a branch. The
+ * rules on code that exists today (controller imports, the frozen shared
+ * folder) go in `error` instead, and reach the same end another way: every
+ * violation of today is listed, pair by pair, in
+ * `.dependency-cruiser-ratchet.cjs`, so `main` passes and nothing existing
+ * blocks anyone; what is NEW fails. `dependency-ratchet.spec.ts` makes the
+ * lists shrink. The rules on the TARGET layout of the migration (`http/`) stay
+ * in `warn`, as the amendment says: moving a controller there is not new debt.
+ */
+const {
+  CONTROLLER_IMPORTS,
+  SHARED_CLINICAL_FILES,
+  SHARED_CLINICAL_IMPORTS,
+} = require('./.dependency-cruiser-ratchet.cjs');
+
+const escape = (path) => `^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+
+/** [importer, target][] → { importer: [targets] }. */
+const byImporter = (pairs) =>
+  pairs.reduce((all, [from, to]) => {
+    (all[from] ??= []).push(to);
+    return all;
+  }, {});
+
+const CONTROLLER_IMPORTERS = byImporter(CONTROLLER_IMPORTS);
+const SHARED_CLINICAL = '^src/shared/infrastructure/clinical/';
+const SHARED_CLINICAL_IMPORTERS = byImporter(SHARED_CLINICAL_IMPORTS);
+
 module.exports = {
   forbidden: [
     {
@@ -17,7 +50,9 @@ module.exports = {
         'La capa de dominio no puede depender de infraestructura ni de presentación. ' +
         'Es la regla de dependencia de Clean Architecture: las flechas apuntan hacia adentro.',
       from: { path: '^src/(modules/[^/]+|shared)/domain' },
-      to: { path: '^src/(modules/[^/]+|shared)/(infrastructure|http)' },
+      // `import/` (B2) is an inbound adapter: it reads the files the importers
+      // of `prisma/*.mts` bring in. For the domain it is infrastructure.
+      to: { path: '^src/(modules/[^/]+|shared)/(infrastructure|http|import)/' },
     },
     {
       name: 'dominio-sin-aplicacion',
@@ -51,7 +86,28 @@ module.exports = {
         'La capa de aplicación depende de PUERTOS (interfaces), nunca de adaptadores concretos. ' +
         'El único sitio donde se tocan es el *.module.ts, que hace el wiring de DI.',
       from: { path: '^src/modules/[^/]+/application' },
-      to: { path: '^src/modules/[^/]+/infrastructure' },
+      to: { path: '^src/modules/[^/]+/(infrastructure|import)/' },
+    },
+    {
+      name: 'import-solo-lee-ficheros',
+      severity: 'error',
+      comment:
+        'B2. `import/` convierte un fichero (XLSX, XML, el padrón del SRI) en filas del dominio. ' +
+        'No conoce casos de uso, adaptadores, Nest ni Prisma: eso es del guion que lo llama.',
+      from: { path: '^src/modules/[^/]+/import/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: '^src/(modules/[^/]+|shared)/(application|infrastructure|http)/',
+      },
+    },
+    {
+      name: 'import-solo-lee-ficheros',
+      severity: 'error',
+      comment: 'B2. Ni Nest, ni Prisma, ni la cola dentro de import/.',
+      from: { path: '^src/modules/[^/]+/import/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        dependencyTypes: ['npm', 'npm-dev'],
+        path: '/node_modules/(@nestjs|@prisma|prisma|pg-boss)/',
+      },
     },
     {
       name: 'aplicacion-sin-orm-ni-clientes',
@@ -61,7 +117,10 @@ module.exports = {
       from: { path: '^src/modules/[^/]+/application' },
       to: {
         dependencyTypes: ['npm'],
-        path: '^(@prisma/client|prisma|pg-boss|soap|ioredis|@aws-sdk)',
+        // Against the RESOLVED path (`node_modules/.pnpm/…/node_modules/@prisma/client/…`):
+        // with `^(@prisma/client|…)` the rule matched nothing and never failed
+        // (positive control of 23-11-2026, chore/guardas-arquitectura).
+        path: '/node_modules/(@prisma/client|prisma|pg-boss|soap|ioredis|@aws-sdk)/',
       },
     },
     {
@@ -77,6 +136,97 @@ module.exports = {
       },
     },
     {
+      name: 'sin-importar-controladores',
+      severity: 'error',
+      comment:
+        'Enmienda de ADR-008 del 23-11, reglas 1 y 5 (B10): sólo el *.module.ts importa un controlador. ' +
+        'Un mapper va a http/mappers/ y una utilidad HTTP a shared/http/; nada se exporta desde un *.controller.ts. ' +
+        'Lo de hoy: CONTROLLER_IMPORTS en .dependency-cruiser-ratchet.cjs.',
+      from: {
+        pathNot: [
+          '\\.module\\.ts$',
+          '\\.spec\\.ts$',
+          ...Object.keys(CONTROLLER_IMPORTERS).map(escape),
+        ],
+      },
+      to: { path: '\\.controller\\.ts$' },
+    },
+    ...Object.entries(CONTROLLER_IMPORTERS).map(([from, targets]) => ({
+      name: 'sin-importar-controladores',
+      severity: 'error',
+      comment: `Excepción del 23-11-2026 (B10): ${from} sólo puede seguir importando de ${targets.join(', ')}.`,
+      from: { path: escape(from) },
+      to: { path: '\\.controller\\.ts$', pathNot: targets.map(escape) },
+    })),
+    {
+      name: 'shared-clinical-congelado',
+      severity: 'error',
+      comment:
+        'A2: shared/infrastructure/clinical no crece. El adaptador de un contrato vive en el módulo dueño de los datos ' +
+        '(enmienda de ADR-008 del 23-11, regla 6). Un archivo nuevo sin imports lo caza dependency-ratchet.spec.ts.',
+      from: {
+        path: SHARED_CLINICAL,
+        pathNot: [...SHARED_CLINICAL_FILES.map(escape), '\\.spec\\.ts$'],
+      },
+      to: {},
+    },
+    {
+      name: 'shared-clinical-congelado',
+      severity: 'error',
+      comment:
+        'A2: nadie nuevo importa de shared/infrastructure/clinical (lo de hoy: SHARED_CLINICAL_IMPORTS).',
+      from: {
+        pathNot: [
+          SHARED_CLINICAL,
+          '\\.spec\\.ts$',
+          ...Object.keys(SHARED_CLINICAL_IMPORTERS).map(escape),
+        ],
+      },
+      to: { path: SHARED_CLINICAL },
+    },
+    ...Object.entries(SHARED_CLINICAL_IMPORTERS).map(([from, targets]) => ({
+      name: 'shared-clinical-congelado',
+      severity: 'error',
+      comment: `Excepción del 23-11-2026 (A2): ${from} sólo puede seguir importando ${targets.join(', ')}.`,
+      from: { path: escape(from) },
+      to: { path: SHARED_CLINICAL, pathNot: targets.map(escape) },
+    })),
+    {
+      name: 'http-solo-aplicacion',
+      // `warn` while the migration lasts (amendment, «Cómo se migra», 1 and 4):
+      // a controller moved into http/ still imports what it imported at the root.
+      severity: 'warn',
+      comment:
+        'Enmienda de ADR-008 del 23-11: http/ traduce. Sólo importa de application/ y http/ de su módulo y de ' +
+        'shared/{http,kernel,authorisation}. Pasa a error cuando el último módulo haya migrado.',
+      from: { path: '^src/modules/([^/]+)/http/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: '^src/',
+        pathNot: [
+          '^src/modules/$1/(application|http)/',
+          '^src/shared/(http|kernel|authorisation)/',
+        ],
+      },
+    },
+    {
+      name: 'contratos-sin-adaptadores',
+      severity: 'error',
+      comment:
+        'Enmienda de ADR-008 del 23-11: shared/contracts/ es sólo el contrato (interfaces + Symbol). ' +
+        'Ni paquetes npm ni infraestructura.',
+      from: { path: '^src/shared/contracts/', pathNot: '\\.spec\\.ts$' },
+      to: {
+        path: ['^src/(modules/[^/]+|shared)/infrastructure/'],
+      },
+    },
+    {
+      name: 'contratos-sin-adaptadores',
+      severity: 'error',
+      comment: 'shared/contracts/ no importa paquetes npm.',
+      from: { path: '^src/shared/contracts/', pathNot: '\\.spec\\.ts$' },
+      to: { dependencyTypes: ['npm', 'npm-dev', 'npm-peer', 'npm-optional'] },
+    },
+    {
       name: 'sin-ciclos',
       severity: 'error',
       comment: 'Una dependencia circular es un módulo mal cortado.',
@@ -89,7 +239,12 @@ module.exports = {
       comment: 'Archivo que nadie importa: probablemente código muerto.',
       from: {
         orphan: true,
-        pathNot: ['\\.d\\.ts$', '(^|/)index\\.ts$', '^src/main', '\\.spec\\.ts$'],
+        pathNot: [
+          '\\.d\\.ts$',
+          '(^|/)index\\.ts$',
+          '^src/main',
+          '\\.spec\\.ts$',
+        ],
       },
       to: {},
     },
