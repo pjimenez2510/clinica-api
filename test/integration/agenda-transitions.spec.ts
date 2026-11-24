@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { appointmentFlowOf } from '../support/appointment-flow';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
@@ -1904,6 +1905,7 @@ describe('las transiciones de estado de la cita por HTTP', () => {
       });
       return new PrismaClinicalNoteRepository(
         prisma as unknown as PrismaService,
+        appointmentFlowOf(prisma),
       ).createDraft({
         encounterId,
         formCode,

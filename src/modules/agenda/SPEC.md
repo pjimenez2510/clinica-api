@@ -1732,8 +1732,9 @@ convertiría la ruta en un oráculo de identificadores (AG-071).
   > (AG-149, D-099 §2). La ruta de estados lo sigue rechazando (AG-040):
   > recepción no deshace una consulta con un clic.
   >
-  > **La base es la garantía** (`trg_agenda_entry_status_transition`, `BEFORE
-  > UPDATE OF status`): la tabla de la ruta, la de la atención y las tres
+  > **La base es la garantía**: el disparador
+  > `trg_agenda_entry_status_transition`, antes de cada cambio de `status`,
+  > admite la tabla de la ruta, la de la atención y las tres
   > vueltas propias —quitar y volver a cerrar un bloqueo (AG-114, AG-154) y
   > deshacer la inasistencia (AG-163)—. Una sentencia escrita a mano desde
   > cualquier módulo choca con ella.
@@ -3739,6 +3740,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-210 a AG-212                                 | Unitario de la pantalla + recorrido `f02-reportes-agenda`                                                                                                                                                                                                                                                                                                                                                        |
 | AG-213                                          | Unitario de dominio (19 y 20 citas) + integración contra PostgreSQL por HTTP |
 | AG-214                                          | Unitario de la pantalla (por tasa, desempate, ninguna con 20) + recorrido `f02-reportes-agenda` |
+| AG-215                                          | Unitario de dominio (las dos tablas y el plan de cada hecho) + integración contra PostgreSQL real con control positivo: un salto prohibido escrito en SQL crudo falla y uno permitido pasa; la atención anulada vuelve a la sala con su fila de historial
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |

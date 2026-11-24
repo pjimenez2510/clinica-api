@@ -1,8 +1,9 @@
 import './infrastructure/agenda.constraints';
-import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
+import { Global, Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
 import express from 'express';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
+import { APPOINTMENT_FLOW } from '../../shared/contracts/appointment-flow.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -16,6 +17,9 @@ import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repositor
 import { MAX_REFERRAL_ATTACHMENT_BYTES } from './domain/referral-attachment';
 import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
 import { AgendaService } from './application/agenda.service';
+import { AppointmentFlowService } from './application/appointment-flow.service';
+import { ATTENTION_STEP_REPOSITORY } from './domain/attention-step.repository';
+import { PrismaAttentionStepRepository } from './infrastructure/prisma-attention-step.repository';
 import { BoardService } from './application/board.service';
 import { BoardController } from './board.controller';
 import { BOARD_REPOSITORY } from './domain/board.repository';
@@ -51,7 +55,13 @@ import { WaitlistController } from './waitlist.controller';
  * read of a referral or of its sheet through ITS REPOSITORY, which throws
  * when it cannot write it: a reason that is health data and a file that
  * leaves are not served unrecorded (fail closed).
+ *
+ * `@Global` FOR ONE TOKEN, `APPOINTMENT_FLOW` (AG-215, D-361 §1): `encounter`
+ * tells the appointment what happened to its attention through the contract
+ * in `shared/contracts`, and the agenda moves it by its own table. Nothing
+ * else of this module is exported.
  */
+@Global()
 @Module({
   controllers: [
     AgendaController,
@@ -91,7 +101,14 @@ import { WaitlistController } from './waitlist.controller';
       provide: EMERGENCY_ALERT_REPOSITORY,
       useClass: PrismaEmergencyAlertRepository,
     },
+    AppointmentFlowService,
+    {
+      provide: ATTENTION_STEP_REPOSITORY,
+      useClass: PrismaAttentionStepRepository,
+    },
+    { provide: APPOINTMENT_FLOW, useExisting: AppointmentFlowService },
   ],
+  exports: [APPOINTMENT_FLOW],
 })
 export class AgendaModule implements NestModule {
   /**

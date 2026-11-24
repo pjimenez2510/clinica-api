@@ -44,11 +44,12 @@ export interface AppointmentFlow {
   /** Applies the fact to the appointment inside the caller's transaction. */
   record(scope: TransactionScope, record: AttentionFactRecord): Promise<void>;
   /**
-   * After the commit: what the steps changed for others — the emergency
-   * notices of an appointment that left the building (AG-175 enmendado,
-   * AG-182). Never throws.
+   * After the commit of an attention that ENDED (`ENDED_ATTENDED`,
+   * `ENDED_UNATTENDED`): the appointment left the building, and its emergency
+   * notices leave every banner (AG-175 enmendado, AG-182), as
+   * `transitionTouchesNotices` says for the status route. Never throws.
    */
-  announce(agendaEntryId: string): Promise<void>;
+  announceDeparture(agendaEntryId: string): Promise<void>;
 }
 
 export const APPOINTMENT_FLOW = Symbol('AppointmentFlow');
