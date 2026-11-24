@@ -8,6 +8,7 @@ import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { openAudit } from './setup/write-audit';
 import { encounterAudit } from './setup/encounter-audit';
 import {
   createPatient,
@@ -83,6 +84,7 @@ async function anEncounter(
   const patient = await createPatient(prisma);
 
   const encounter = await encountersOf(prisma).open({
+    audit: openAudit(),
     siteId: site.id,
     practitionerId: practitioner.id,
     patientId: patient.id,

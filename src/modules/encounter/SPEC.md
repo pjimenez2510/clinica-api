@@ -5755,9 +5755,10 @@ Lo que no decide la fuente queda en D-309.
   > el repositorio lo inserta con el id de lo escrito, por el único escritor
   > compartido (`recordInTransaction`). Una IP que la columna `inet` no admite
   > se descarta y la fila conserva quién y qué, como BI-273. `recordMany`
-  > (falla abierta) para los bucles de lectura. Fuera, hasta que se fusione
-  > `fix/cita-flujo-atencion`: abrir la atención y sus salidas (anular,
-  > interrumpir, poner en espera, reanudar).
+  > (falla abierta) para los bucles de lectura. Abrir la atención y sus salidas
+  > (anular, interrumpir, poner en espera, reanudar) entraron tras fusionar
+  > `fix/cita-flujo-atencion`; al interrumpir, la fila de la atención y una
+  > por cada borrador firmado o dejado vacío van en una sola inserción.
 
 ## Códigos de error nuevos
 

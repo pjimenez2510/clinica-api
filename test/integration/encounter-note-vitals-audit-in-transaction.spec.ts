@@ -1,3 +1,4 @@
+import { appointmentFlowOf } from '../support/appointment-flow';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +12,12 @@ import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastru
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { auditBy, auditRows, refuseAuditRowsOf } from './setup/write-audit';
+import {
+  auditBy,
+  auditRows,
+  refuseAuditRowsOf,
+  openAudit,
+} from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -44,7 +50,10 @@ const COMPLETE_002: NoteContent = {
 };
 
 const notesOf = (prisma: PrismaClient) =>
-  new PrismaClinicalNoteRepository(prisma as unknown as PrismaService);
+  new PrismaClinicalNoteRepository(
+    prisma as unknown as PrismaService,
+    appointmentFlowOf(prisma),
+  );
 
 const encountersOf = (prisma: PrismaClient) =>
   new PrismaEncounterRepository(prisma as unknown as PrismaService);
@@ -55,6 +64,7 @@ async function anAttention(prisma: PrismaClient) {
   const practitioner = await createPractitioner(prisma);
   const patient = await createPatient(prisma);
   const encounter = await encountersOf(prisma).open({
+    audit: openAudit(),
     siteId: site.id,
     practitionerId: practitioner.id,
     patientId: patient.id,

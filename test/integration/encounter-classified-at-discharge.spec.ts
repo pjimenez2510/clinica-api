@@ -15,7 +15,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 
 import { useDatabase } from './setup/database';
-import { auditBy } from './setup/write-audit';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -66,6 +66,7 @@ async function anUnclassifiedAttention(prisma: PrismaClient) {
   const practitioner = await createPractitioner(prisma);
   const patient = await createPatient(prisma);
   const encounter = await encountersOf(prisma).open({
+    audit: openAudit(),
     siteId: site.id,
     practitionerId: practitioner.id,
     patientId: patient.id,

@@ -7,10 +7,7 @@ import {
 } from '../../../shared/contracts/appointment-flow.port';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 
-import {
-  ACCESS_AUDIT_RECORDER,
-  type AccessAuditRecorder,
-} from '../../../shared/audit/access-audit.port';
+import { writeAudit } from '../../../shared/audit/access-audit.port';
 import {
   ASSISTANT_AT_SIGNING,
   type AssistantAtSigning,
@@ -98,8 +95,6 @@ export class EncounterExitService {
     private readonly exits: EncounterExitRepository,
     @Inject(ENCOUNTER_REPOSITORY)
     private readonly encounters: EncounterRepository,
-    @Inject(ACCESS_AUDIT_RECORDER)
-    private readonly audit: AccessAuditRecorder,
     /** EN-206. The interruption signs too, and signing freezes the background. */
     private readonly background: BackgroundSnapshotReader,
     private readonly logger: PinoLogger,
@@ -159,16 +154,10 @@ export class EncounterExitService {
         };
       },
       { userId: requester.userId, practitionerId: identity.practitionerId },
+      // EN-319. The annulment's row, in the annulment's transaction.
+      writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     );
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: annulled.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     // The fact only: no reason, no patient — the reason is clinical text.
     this.logger.info(
       { site_id: annulled.siteId, action: 'ENCOUNTER_ENTERED_IN_ERROR' },
@@ -254,49 +243,32 @@ export class EncounterExitService {
         },
       },
       requester.userId,
+      // EN-319, EN-122, D-099 §4. The attention's row, and one per draft
+      // signed «con lo hecho» or left empty, in the interruption's
+      // transaction: a signature made here leaves the same trail as one made
+      // note by note, and a refused row signs nothing.
+      {
+        encounter: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+        note: {
+          userId: requester.userId,
+          resourceType: NOTE_RESOURCE_TYPE,
+          ip: requester.ip,
+          userAgent: requester.userAgent,
+        },
+      },
     );
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: discontinued.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     this.logger.info(
       { site_id: discontinued.siteId, action: 'ENCOUNTER_DISCONTINUED' },
       'encounter discontinued',
     );
-    /**
-     * EN-122, EN-027. Each note the interruption signed leaves the SAME trail
-     * as a note signed one by one: a row of the access log on the note and the
-     * `CLINICAL_NOTE_SIGNED` fact. Auditing only the attention would make
-     * these signatures the one kind nobody can find in the log.
-     */
-    for (const noteId of signedNoteIds) {
-      await this.audit.record({
-        userId: requester.userId,
-        resourceType: NOTE_RESOURCE_TYPE,
-        resourceId: noteId,
-        action: 'UPDATE',
-        ip: requester.ip,
-        userAgent: requester.userAgent,
-      });
-      this.logger.info({ action: 'CLINICAL_NOTE_SIGNED' }, 'clinical note signed'); // prettier-ignore
-    }
-    // D-099 §4. The constancia of D-085 §5: which drafts were left unsigned
-    // because nothing was written in them, by whom and when.
-    for (const noteId of unsignedEmptyNoteIds) {
-      await this.audit.record({
-        userId: requester.userId,
-        resourceType: NOTE_RESOURCE_TYPE,
-        resourceId: noteId,
-        action: 'DRAFT_LEFT_UNSIGNED',
-        ip: requester.ip,
-        userAgent: requester.userAgent,
-      });
-    }
+    // EN-027. The fact of each signature; the rows went with the write.
+    signedNoteIds.forEach(() =>
+      this.logger.info(
+        { action: 'CLINICAL_NOTE_SIGNED' },
+        'clinical note signed',
+      ),
+    );
 
     announceEncounterChange(this.liveEvents, discontinued.siteId, { ended: true }); // prettier-ignore
     // AG-182, AG-175 enmendado (audit M32): the appointment left the
@@ -333,15 +305,8 @@ export class EncounterExitService {
       (encounter) =>
         planHold({ from: encounter.status, reason: request.reason, now }),
       requester.userId,
+      writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     );
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: held.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     // The fact only: the reason is clinical text.
     this.logger.info(
       { site_id: held.siteId, action: 'ENCOUNTER_PUT_ON_HOLD' },
@@ -361,15 +326,8 @@ export class EncounterExitService {
       { encounterId: request.encounterId, sites: requester.sites },
       (encounter) => planResume({ from: encounter.status, now }),
       requester.userId,
+      writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     );
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: resumed.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     this.logger.info(
       { site_id: resumed.siteId, action: 'ENCOUNTER_RESUMED' },
       'encounter resumed',

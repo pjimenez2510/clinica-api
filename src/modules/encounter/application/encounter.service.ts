@@ -190,25 +190,13 @@ export class EncounterService {
       carePlace: request.carePlace ?? DEFAULT_CARE_PLACE,
       medicoDelBarrio: request.medicoDelBarrio ?? false,
       openedById: requester.userId,
-    });
-
-    /**
-     * EN-017, REQ-110. The accountable act, recorded with the attention that
-     * EXISTS — after the write and never before it, so a refused insert leaves
-     * no row claiming a chart was opened.
-     *
-     * `before`/`after` deliberately absent:
-     * `access_audit_payload_only_for_declared_resources` refuses a payload
-     * outside `'configuration'`, and recording does not throw — the entry
-     * would simply be lost.
-     */
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: encounter.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      /**
+       * EN-017, REQ-110, EN-319. The accountable act, written in the opening's
+       * own transaction: a refused row leaves no attention, and no attention
+       * is left without who opened it. No `before`/`after`: clinical resource
+       * types carry no payload.
+       */
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
 
     /**

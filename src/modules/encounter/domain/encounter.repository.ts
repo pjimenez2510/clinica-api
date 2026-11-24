@@ -177,6 +177,8 @@ export interface NewEncounter {
    * leaves it out, and its trail then says nobody.
    */
   openedById?: string;
+  /** EN-319. The opening's trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**

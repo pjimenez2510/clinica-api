@@ -38,7 +38,7 @@ import type { AssistantAtSigning } from '../../src/shared/clinical/assistant-at-
 
 import { useDatabase } from './setup/database';
 import { encounterAudit } from './setup/encounter-audit';
-import { auditBy } from './setup/write-audit';
+import { auditBy, openAudit } from './setup/write-audit';
 
 /** EN-206. The real readers behind the snapshot every signature freezes. */
 const backgroundOf = (prisma: PrismaClient) => {
@@ -246,7 +246,6 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
     setContext: () => undefined,
     info: () => undefined,
   } as unknown as PinoLogger;
-  const noAudit = { record: () => Promise.resolve() };
 
   const serviceOf = (prisma: PrismaClient) =>
     new EncounterExitService(
@@ -255,7 +254,6 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
         appointmentFlowOf(prisma),
       ),
       new PrismaEncounterRepository(prisma as unknown as PrismaService),
-      noAudit,
       backgroundOf(prisma),
       quietLogger,
       new InProcessLiveEventBus(),
@@ -362,6 +360,7 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
     const good = await new PrismaEncounterRepository(
       prisma as unknown as PrismaService,
     ).open({
+      audit: openAudit(),
       siteId: ids.siteId,
       practitionerId: ids.practitionerId,
       patientId: ids.patientId,
@@ -558,27 +557,7 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
       audit: auditBy(room.doctor.userId, 'clinical_note'),
       sites: [room.ids.siteId],
     });
-    const recorded: { resourceId: string; action: string }[] = [];
-    const recording = new EncounterExitService(
-      new PrismaEncounterExitRepository(
-        prisma as unknown as PrismaService,
-        appointmentFlowOf(prisma),
-      ),
-      new PrismaEncounterRepository(prisma as unknown as PrismaService),
-      {
-        record: (entry) => {
-          recorded.push(entry);
-          return Promise.resolve();
-        },
-      },
-      backgroundOf(prisma),
-      quietLogger,
-      new InProcessLiveEventBus(),
-      quietAssistant,
-      appointmentFlowOf(prisma),
-    );
-
-    const outcome = await recording.discontinue(
+    const outcome = await serviceOf(prisma).discontinue(
       { encounterId: room.encounter.id, reason: 'Urgencia en sala', origin: 'ESTABLISHMENT', ...asAuthor }, // prettier-ignore
       room.requester,
     );
@@ -588,6 +567,10 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
         .status,
     ).toBe('DRAFT');
     expect(outcome.unsignedEmptyNoteIds).toEqual([empty.id]);
+    // EN-319. The rows were written in the interruption's transaction.
+    const recorded = await prisma.accessAudit.findMany({
+      select: { resourceId: true, action: true },
+    });
     expect(
       recorded.filter((entry) => entry.action === 'DRAFT_LEFT_UNSIGNED'),
     ).toEqual([expect.objectContaining({ resourceId: empty.id })]);
@@ -1301,7 +1284,6 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
     setContext: () => undefined,
     info: () => undefined,
   } as unknown as PinoLogger;
-  const noAudit = { record: () => Promise.resolve() };
   const asPrisma = (prisma: PrismaClient) => prisma as unknown as PrismaService;
   const coding = (prisma: PrismaClient) =>
     new PrismaClinicalCodingRepository(asPrisma(prisma));
@@ -1489,7 +1471,6 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
         appointmentFlowOf(prisma),
       ),
       new PrismaEncounterRepository(asPrisma(prisma)),
-      noAudit,
       backgroundOf(prisma),
       quietLogger,
       new InProcessLiveEventBus(),
@@ -1604,7 +1585,6 @@ describe('una nota con solo blancos no es acto clínico, en la base igual que en
         appointmentFlowOf(prisma),
       ),
       new PrismaEncounterRepository(asPrisma(prisma)),
-      { record: () => Promise.resolve() },
       backgroundOf(prisma),
       quietLogger,
       new InProcessLiveEventBus(),
@@ -1667,7 +1647,6 @@ describe('una nota con solo blancos no es acto clínico, en la base igual que en
         appointmentFlowOf(prisma),
       ),
       new PrismaEncounterRepository(asPrisma(prisma)),
-      { record: () => Promise.resolve() },
       backgroundOf(prisma),
       quietLogger,
       new InProcessLiveEventBus(),

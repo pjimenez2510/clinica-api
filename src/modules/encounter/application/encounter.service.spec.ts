@@ -313,17 +313,16 @@ describe('los casos de uso de la atención', () => {
     expect(JSON.stringify(refusal)).not.toContain('surviving-chart');
   });
 
-  it('EN-017 deja exactamente una fila de bitácora al abrir la atención', async () => {
+  it('EN-017 EN-319 la fila de bitácora de la apertura viaja con la escritura, para su transacción', async () => {
     await service.open(openRequest, requester);
 
-    expect(audit.entries).toHaveLength(1);
-    expect(audit.entries[0]).toMatchObject({
+    expect(repository.opened[0]?.audit).toMatchObject({
       userId: USER,
       resourceType: 'encounter',
-      resourceId: 'encounter-1',
       action: 'CREATE',
       ip: '10.0.0.9',
     });
+    expect(audit.entries).toEqual([]);
   });
 
   it('AG-179, EN-285 abrir la atención avisa a la agenda, a la sala y a la consulta de su sede, no a caja; rechazada, a nadie', async () => {

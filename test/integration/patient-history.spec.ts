@@ -10,7 +10,12 @@ import {
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { auditBy, auditRows, refuseAuditRowsOf } from './setup/write-audit';
+import {
+  auditBy,
+  auditRows,
+  refuseAuditRowsOf,
+  openAudit,
+} from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -59,9 +64,14 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
       visitSequence: 'FIRST_TIME' as const,
     };
     const now = Date.now();
-    await encounters.open({ ...opened, startedAt: new Date(now - 86_400_000) });
+    await encounters.open({
+      audit: openAudit(),
+      ...opened,
+      startedAt: new Date(now - 86_400_000),
+    });
     const { author } = await aFamilyEntry(prisma, patient.id);
     await encounters.open({
+      audit: openAudit(),
       ...opened,
       startedAt: new Date(now),
       visitSequence: 'SUBSEQUENT',

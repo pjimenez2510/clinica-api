@@ -9,7 +9,7 @@ import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { auditBy } from './setup/write-audit';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -77,6 +77,7 @@ async function anEncounter(prisma: PrismaClient) {
   const patient = await createPatient(prisma);
 
   const encounter = await repositoryOf(prisma).open({
+    audit: openAudit(),
     siteId: site.id,
     practitionerId: practitioner.id,
     patientId: patient.id,
@@ -658,6 +659,7 @@ describe('los signos vitales de la atención', () => {
       weightKg: number,
     ) => {
       const encounter = await repository.open({
+        audit: openAudit(),
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId,
@@ -1076,6 +1078,7 @@ describe('los signos vitales de la atención', () => {
         ),
       });
       const encounter = await repositoryOf(prisma).open({
+        audit: openAudit(),
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId: patient.id,

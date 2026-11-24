@@ -60,3 +60,11 @@ export function auditRows(
     where: { resourceType, ...(action === undefined ? {} : { action }) },
   });
 }
+
+/**
+ * EN-319. The stamp of an attention opened straight through the repository by
+ * a fixture: nobody in particular, as `openedById` left out says.
+ */
+export function openAudit(): WriteAudit {
+  return { userId: null, resourceType: 'encounter', action: 'CREATE' };
+}

@@ -19,7 +19,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { useDatabase } from './setup/database';
 import { encounterAudit } from './setup/encounter-audit';
-import { auditBy } from './setup/write-audit';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -393,6 +393,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
       startedAt,
       careModality: 'MORBIDITY' as const,
       visitSequence: 'FIRST_TIME' as const,
+      audit: openAudit(),
     });
 
     await encounters.open(
@@ -452,6 +453,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     );
 
     const previousEncounter = await encounters.open({
+      audit: openAudit(),
       siteId: site.id,
       practitionerId: practitioner.id,
       patientId: patient.id,
@@ -460,6 +462,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
       visitSequence: 'FIRST_TIME',
     });
     const today = await encounters.open({
+      audit: openAudit(),
       siteId: site.id,
       practitionerId: practitioner.id,
       patientId: patient.id,
@@ -532,6 +535,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const encounters = encountersOf(prisma);
 
     await encounters.open({
+      audit: openAudit(),
       siteId: otherSite.id,
       practitionerId: practitioner.id,
       patientId: patient.id,
@@ -540,6 +544,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
       visitSequence: 'FIRST_TIME',
     });
     const today = await encounters.open({
+      audit: openAudit(),
       siteId: site.id,
       practitionerId: practitioner.id,
       patientId: patient.id,

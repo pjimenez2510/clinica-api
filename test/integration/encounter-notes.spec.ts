@@ -26,7 +26,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 
 import { useDatabase } from './setup/database';
-import { auditBy } from './setup/write-audit';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -81,6 +81,7 @@ async function aDraft(
   const encounter = await new PrismaEncounterRepository(
     prisma as unknown as PrismaService,
   ).open({
+    audit: openAudit(),
     siteId: site.id,
     practitionerId: practitioner.id,
     patientId: patient.id,
@@ -497,6 +498,7 @@ describe('la nota clínica firmada', () => {
       { encounterId: held.encounter.id, sites: [held.site.id] },
       (current) => planHold({ from: current.status, reason: 'Va a hacerse una imagen', now: SIGNED_AT }), // prettier-ignore
       held.practitioner.userId,
+      auditBy(held.practitioner.userId, 'encounter', 'UPDATE'),
     );
 
     // The service refuses it first (EN-317); this is the adapter on its own,

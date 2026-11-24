@@ -299,7 +299,7 @@ export class PrismaEncounterRepository implements EncounterRepository {
         }
       }
 
-      return tx.encounter.create({
+      const created = await tx.encounter.create({
         data: {
           siteId: encounter.siteId,
           practitionerId: encounter.practitionerId,
@@ -322,6 +322,9 @@ export class PrismaEncounterRepository implements EncounterRepository {
         },
         select: ENCOUNTER_SELECT,
       });
+      // EN-319. The opening's row, in the opening's transaction.
+      await recordInTransaction(tx, encounter.audit, created.id);
+      return created;
     });
 
     return toEncounterView(row);

@@ -6,7 +6,12 @@ import {
   type AppointmentFlow,
   type AttentionFact,
 } from '../../../shared/contracts/appointment-flow.port';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
+import {
+  recordInTransaction,
+  recordManyInTransaction,
+} from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   AppointmentArrivalNotRecordedError,
@@ -27,6 +32,7 @@ import type {
   AnnulmentActor,
   DraftSigning,
   EncounterExitRepository,
+  InterruptionAudit,
   InterruptionOutcome,
   Substitution,
 } from '../domain/encounter-exit.repository';
@@ -93,6 +99,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
     query: EncounterQuery,
     decide: (encounter: EncounterView) => AnnulmentPlan & Substitution,
     actor: AnnulmentActor,
+    audit: WriteAudit,
   ): Promise<EncounterView> {
     const changedById = actor.userId;
     return this.prisma.$transaction(async (tx) => {
@@ -146,6 +153,8 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
        * patient may still be there.
        */
       await this.tellAppointment(tx, current.agendaEntryId, 'ANNULLED', plan.at, changedById); // prettier-ignore
+      // EN-319. Last, after everything that commits with it.
+      await recordInTransaction(tx, audit, current.id);
 
       return readView(tx, query.encounterId);
     });
@@ -157,6 +166,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
     decide: (encounter: EncounterView) => InterruptionPlan & Substitution,
     drafts: DraftSigning,
     changedById: string,
+    audit: InterruptionAudit,
   ): Promise<InterruptionOutcome> {
     return this.prisma.$transaction(async (tx) => {
       const current = await lockAndRead(tx, query);
@@ -260,6 +270,15 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
         changedById,
       );
 
+      // EN-319, EN-122, D-099 §4. The attention's row and one per draft, in a
+      // single insert, last: each signature leaves the trail of a note signed
+      // one by one, and each empty draft its constancia.
+      await recordManyInTransaction(tx, [
+        { ...audit.encounter, resourceId: audit.encounter.resourceId ?? current.id },
+        ...signedNoteIds.map((noteId) => ({ ...audit.note, resourceId: noteId, action: 'UPDATE' as const })),
+        ...unsignedEmptyNoteIds.map((noteId) => ({ ...audit.note, resourceId: noteId, action: 'DRAFT_LEFT_UNSIGNED' as const })),
+      ]); // prettier-ignore
+
       return {
         encounter: await readView(tx, query.encounterId),
         signedNoteIds,
@@ -289,6 +308,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
     query: EncounterQuery,
     decide: (encounter: EncounterView) => HoldPlan,
     changedById: string,
+    audit: WriteAudit,
   ): Promise<EncounterView> {
     return this.prisma.$transaction(async (tx) => {
       const current = await lockAndRead(tx, query);
@@ -302,6 +322,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
       // AG-124. The other axis of the same fact: the board shows the patient
       // out of the building, not «en atención» in an empty consulting room.
       await this.tellAppointment(tx, current.agendaEntryId, 'HELD', plan.at, changedById); // prettier-ignore
+      await recordInTransaction(tx, audit, current.id); // EN-319
       return readView(tx, query.encounterId);
     });
   }
@@ -311,6 +332,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
     query: EncounterQuery,
     decide: (encounter: EncounterView) => ResumePlan,
     changedById: string,
+    audit: WriteAudit,
   ): Promise<EncounterView> {
     return this.prisma.$transaction(async (tx) => {
       const current = await lockAndRead(tx, query);
@@ -322,6 +344,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
       });
       // AG-124. Back in the building, and back in the attention they left.
       await this.tellAppointment(tx, current.agendaEntryId, 'RESUMED', plan.at, changedById); // prettier-ignore
+      await recordInTransaction(tx, audit, current.id); // EN-319
       return readView(tx, query.encounterId);
     });
   }
