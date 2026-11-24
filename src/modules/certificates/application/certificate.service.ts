@@ -12,6 +12,7 @@ import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
   type AuditAction,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   clinicalDateOf,
@@ -179,11 +180,14 @@ export class CertificateService {
     const issuing = await this.prepareIssue(request, requester);
 
     const certificate = await this.certificates.issue(
-      { encounterId: request.encounterId, sites: requester.sites },
+      {
+        encounterId: request.encounterId,
+        sites: requester.sites,
+        // EN-319. The issue's row, in the issue's transaction.
+        audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
+      },
       issuing.decide,
     );
-
-    await this.trail(certificate.id, 'CREATE', requester);
 
     // CER-014. The fact only: no patient, no diagnosis, nothing interpolated.
     this.logger.info({ action: 'CERTIFICATE_ISSUED' }, 'certificate issued');
@@ -215,7 +219,15 @@ export class CertificateService {
     const issuing = await this.prepareIssue(fields, requester);
 
     const { revoked, issued } = await this.certificates.correct(
-      { certificateId, sites: requester.sites },
+      {
+        certificateId,
+        sites: requester.sites,
+        // EN-319. Two facts, two rows, both in the correction's transaction.
+        audit: {
+          revoked: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+          issued: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
+        },
+      },
       {
         revokedAt: issuing.issuedAt,
         // The ACCOUNT, never a cedula and never the practitioner (REQ-110).
@@ -225,9 +237,6 @@ export class CertificateService {
       (snapshot) => authoriseRevocation(snapshot, requester, directionSites),
       issuing.decide,
     );
-
-    await this.trail(revoked.id, 'UPDATE', requester);
-    await this.trail(issued.id, 'CREATE', requester);
 
     // CER-014. The facts only; the reason is free text and stays in the row.
     this.logger.info(
@@ -436,7 +445,11 @@ export class CertificateService {
     directionSites: SiteScopeFilter,
   ): Promise<CertificateView & { documentArchived: DocumentArchived }> {
     const revoked = await this.certificates.revoke(
-      { certificateId, sites: requester.sites },
+      {
+        certificateId,
+        sites: requester.sites,
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+      },
       {
         revokedAt: this.clock(),
         // The ACCOUNT, never a cedula and never the practitioner (REQ-110).
@@ -445,8 +458,6 @@ export class CertificateService {
       },
       (snapshot) => authoriseRevocation(snapshot, requester, directionSites),
     );
-
-    await this.trail(revoked.id, 'UPDATE', requester);
 
     // CER-014. The reason is free text and belongs in the row, not in a log.
     this.logger.info({ action: 'CERTIFICATE_REVOKED' }, 'certificate revoked');
@@ -462,10 +473,14 @@ export class CertificateService {
     return { ...revoked, documentArchived };
   }
 
-  /** CER-016. One row of the access trail. */
+  /**
+   * CER-016. One row of the access trail, for the READS. The writes hand
+   * their row to the repository, which inserts it in their transaction
+   * (EN-319): a read fails open, a write does not.
+   */
   private trail(
     certificateId: string,
-    action: AuditAction,
+    action: Extract<AuditAction, 'READ'>,
     requester: ScopedRequester,
   ): Promise<void> {
     return this.audit.record({

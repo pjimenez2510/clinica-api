@@ -11,6 +11,7 @@
  */
 
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 import type {
   CertificateType,
@@ -40,6 +41,27 @@ export interface CertificateQuery {
 export interface EncounterCertificatesQuery {
   encounterId: string;
   sites: SiteScopeFilter;
+}
+
+/** CER-001. An issue on one attention, with its trail row. */
+export interface CertificateIssueQuery extends EncounterCertificatesQuery {
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
+}
+
+/** CER-011. An annulment of one certificate, with its trail row. */
+export interface CertificateRevocationQuery extends CertificateQuery {
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
+}
+
+/**
+ * CER-053. A correction, with its TWO trail rows: the certificate annulled
+ * (`UPDATE`) and the one issued in its place (`CREATE`), both written in the
+ * correction's transaction. The adapter fills in each row's id.
+ */
+export interface CertificateCorrectionQuery extends CertificateQuery {
+  audit: { revoked: WriteAudit; issued: WriteAudit };
 }
 
 /** CER-004. Who the caller is, clinically. */
@@ -165,7 +187,7 @@ export interface CertificateRepository {
    * THAT ATTENTION. The number and the site are the trigger's.
    */
   issue(
-    query: EncounterCertificatesQuery,
+    query: CertificateIssueQuery,
     decide: (snapshot: IssueSnapshot) => CertificatePlan,
   ): Promise<CertificateView>;
 
@@ -183,7 +205,7 @@ export interface CertificateRepository {
    * judges who may annul it (CER-040) before anything is written.
    */
   revoke(
-    query: CertificateQuery,
+    query: CertificateRevocationQuery,
     plan: RevocationPlan,
     authorise: (snapshot: RevocationSnapshot) => void,
   ): Promise<CertificateView>;
@@ -200,7 +222,7 @@ export interface CertificateRepository {
    * refuses rolls the annulment back.
    */
   correct(
-    query: CertificateQuery,
+    query: CertificateCorrectionQuery,
     revocation: RevocationPlan,
     authorise: (snapshot: RevocationSnapshot) => void,
     decide: (snapshot: IssueSnapshot) => CertificatePlan,
