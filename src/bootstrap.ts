@@ -86,6 +86,8 @@ export function configureApp(app: NestExpressApplication): void {
       'X-Request-Id',
       'Content-Language',
       'Retry-After',
+      // BI-361: the screen can tell a repeated answer from a new one.
+      'Idempotent-Replayed',
       LIVE_ANNOUNCES_HEADER,
     ],
     maxAge: 600,

@@ -25,9 +25,16 @@ import { SpecialtiesModule } from './modules/specialties/specialties.module';
 import { SriModule } from './modules/sri/sri.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { validateEnv } from './shared/config/env.schema';
+import { CurrentUserService } from './shared/authorisation/current-user.service';
+import { IdempotencyInterceptor } from './shared/http/idempotency/idempotency.interceptor';
+import {
+  IdempotencyStore,
+  MemoryIdempotencyStore,
+} from './shared/http/idempotency/idempotency.store';
 import { NoStoreInterceptor } from './shared/http/interceptors/no-store.interceptor';
 import { TimeoutInterceptor } from './shared/http/interceptors/timeout.interceptor';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter';
+import { RedisIdempotencyStore } from './shared/infrastructure/idempotency/redis-idempotency.store';
 import { RedisThrottlerStorage } from './shared/infrastructure/rate-limit/redis-throttler.storage';
 import { generalThrottlers } from './shared/http/rate-limit';
 import { SharedInfrastructureModule } from './shared/infrastructure/shared-infrastructure.module';
@@ -139,6 +146,25 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
     { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
     // AU-061: no cache on the way keeps a response, unless the route says so.
     { provide: APP_INTERCEPTOR, useClass: NoStoreInterceptor },
+    // BI-361 to BI-367: `Idempotency-Key` on the routes that declare it.
+    // AFTER the timeout, so it runs inside it: a 408 does not release a key
+    // whose work goes on. In Redis when there is one, under the installation's
+    // name like the rate limit; otherwise in this process.
+    {
+      provide: IdempotencyStore,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): IdempotencyStore => {
+        const redisUrl = config.get('REDIS_URL', { infer: true });
+        return redisUrl
+          ? new RedisIdempotencyStore(
+              redisUrl,
+              `clinica:idem:${config.get('LIVE_EVENTS_CHANNEL', { infer: true })}`,
+            )
+          : new MemoryIdempotencyStore();
+      },
+    },
+    CurrentUserService,
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })
 export class AppModule {}
