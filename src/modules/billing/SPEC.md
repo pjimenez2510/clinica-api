@@ -3945,9 +3945,10 @@ lo ve._
   > que el reporte. Una cuenta liquidada con la factura de la aseguradora sin
   > pagar no tenía antigüedad (BI-327 es sólo de lo que espera en caja).
 - **BI-357** — La recaudación de BI-339 DEBERÁ servir los **días de
-  atención** del rango y el **promedio por día de atención** —el total entre
-  esos días, con dos decimales, `null` sin días—. Un día de atención es un día
-  de `America/Guayaquil` del rango, no posterior a hoy, en que la sede pedida
+  atención** del rango y el **promedio por día de atención** —lo recaudado en
+  esos días entre esos días, con dos decimales, `null` sin días—. Un día de
+  atención es un día de `America/Guayaquil` del rango, **ya terminado**
+  (anterior a hoy), en que la sede pedida
   —o alguna de las del alcance— tuvo una cita (`APPOINTMENT`) que no está
   `CANCELLED` ni `ENTERED_IN_ERROR`, un cobro (por su día de caja, BI-250) o un
   cierre; con el filtro de un cajero, en que ese cajero tuvo un cobro o un
@@ -3957,6 +3958,9 @@ lo ve._
   > cobro y el cierre cubren la caja sin agenda. Un turno no es una fila: son
   > los cobros de un cajero que ningún cierre tomó, así que con el filtro de
   > cajero «tuvo turno» es «cobró o cerró».
+  > D-366 §3 (aprobada el 24-11-2026): hoy todavía cobra; contarlo hacía bajar
+  > el promedio cada mañana. Lo de hoy sigue en el total y en la gráfica, «en
+  > curso» (BI-349), pero ni divide ni suma en el promedio.
 - **BI-358** — Cada día de BI-339 y sus totales DEBERÁN servir también lo
   **sin cerrar**: lo cobrado y no revertido en turnos que ningún cierre ha
   tomado todavía, de los medios que el reporte muestra, ya incluido en el
@@ -3966,7 +3970,7 @@ lo ve._
   > Cuando todos cierran, lo sin cerrar es cero y el CSV del mes coincide
   > para todos.
 - **BI-359** — **Recaudación** (BI-349) DEBERÁ rotular el promedio «por día
-  de atención» con cuántos días (BI-357); mostrar lo sin cerrar (BI-358) en el
+  de atención» con cuántos días terminados (BI-357, D-366 §3); mostrar lo sin cerrar (BI-358) en el
   detalle de cada día de la gráfica, en una línea bajo las cifras con su
   importe, y como columna «Sin cerrar» en la tabla; y una línea cuando se dejó
   fuera el turno abierto de quien consulta (BI-340).

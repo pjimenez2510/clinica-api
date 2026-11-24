@@ -3017,8 +3017,11 @@ decide un agente, en D-307.
   desbordar a lo ancho, y ninguna de sus gráficas DEBERÁ distinguir series sólo
   por el color: cada serie lleva su nombre en la leyenda o en la barra.
 - **AG-213** — Cada especialidad de AG-208 DEBERÁ servirse con `lowVolume`
-  verdadero cuando su denominador (AG-081) tiene **menos de 20 citas**, y falso
-  en otro caso.
+  verdadero cuando su denominador (AG-081) tiene **menos de 20 citas con
+  desenlace** —`total − pending`: las que aún esperan desenlace no cuentan—, y
+  falso en otro caso.
+  > D-366 §2 (aprobada el 24-11-2026): 18 citas sin desenlace y 2 cerradas no
+  > son 20 casos; la tasa de esa especialidad es la de 2 citas.
   > D-364 §2 (aprobada el 23-11-2026): una tasa sobre pocas citas es ruido —con
   > 2 de 4 una especialidad «falta» un 50 %—. La CDC/NCHS no publica tasas con
   > menos de 20 casos, y el embudo de Marshall y Spiegelhalter (BMJ 1998) es
@@ -3027,7 +3030,8 @@ decide un agente, en D-307.
 - **AG-214** — La cifra **«Donde más faltan»** de AG-210 DEBERÁ ser la
   especialidad con nombre de **mayor tasa** entre las que no son `lowVolume`
   (AG-213), con el número de citas como desempate, y llevar su «N de M citas»;
-  y SI ninguna especialidad con nombre llega a 20 citas, ENTONCES DEBERÁ
+  y SI ninguna especialidad con nombre llega a 20 citas con desenlace
+  (AG-213, D-366 §2), ENTONCES DEBERÁ
   decir que no hay especialidad con datos suficientes en lugar de elegir una.
   > Enmienda la regla de D-364 §2 que se construyó en AG-210 («por número»).
   > «Sin especialidad» sigue fuera de la cifra: no es algo sobre lo que se
