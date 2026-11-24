@@ -5,6 +5,7 @@ import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { isSecondStandingAuthorization } from '../../src/modules/privacy/infrastructure/privacy-database-errors';
 
 import { useDatabase } from './setup/database';
+import { databaseRejectionOf } from './setup/database-rejection';
 import { createPatient, createUser } from './setup/fixtures';
 
 /**
@@ -607,12 +608,18 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
     // Control positivo: la primera rectificación sustituye a la original.
     const first = await correctAnswer(null);
     // Una segunda «primera» no: se rectifica la vigente, en cadena.
-    await expect(correctAnswer(null)).rejects.toThrow(
-      /Unique constraint failed|data_subject_answer_correction_first_once/,
-    );
+    // Por el nombre del índice, no por cómo lo redacta Prisma (cambió en
+    // 7.10). Sin traducción propia: el genérico de unicidad.
+    await expect(databaseRejectionOf(correctAnswer(null))).resolves.toEqual({
+      constraint: 'data_subject_answer_correction_first_once',
+      code: 'DUPLICATE_VALUE',
+    });
     const second = await correctAnswer(first.id);
-    await expect(correctAnswer(first.id)).rejects.toThrow(
-      /Unique constraint failed on the fields: \(`corrects_id`\)/,
+    await expect(databaseRejectionOf(correctAnswer(first.id))).resolves.toEqual(
+      {
+        constraint: 'data_subject_answer_correction_chain_once',
+        code: 'DUPLICATE_VALUE',
+      },
     );
 
     // Nada se reescribe: ni la respuesta original ni las rectificaciones.
@@ -906,16 +913,19 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
       });
       // Una por respuesta: la original, otra vez, no.
       await expect(
-        prisma.clinicalRecordCopySnapshot.create({
-          data: {
-            requestId: request.id,
-            data: { again: true },
-            frozenAt: new Date(),
-          },
-        }),
-      ).rejects.toThrow(
-        /Unique constraint failed on the fields: \(`request_id`, `correction_id`\)/,
-      );
+        databaseRejectionOf(
+          prisma.clinicalRecordCopySnapshot.create({
+            data: {
+              requestId: request.id,
+              data: { again: true },
+              frozenAt: new Date(),
+            },
+          }),
+        ),
+      ).resolves.toEqual({
+        constraint: 'clinical_record_copy_snapshot_one_per_answer',
+        code: 'DUPLICATE_VALUE',
+      });
       await expect(
         prisma.clinicalRecordCopySnapshot.update({
           where: { id: snapshot.id },

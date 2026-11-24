@@ -7,6 +7,7 @@ import '../../src/modules/billing/infrastructure/billing.constraints';
 
 import { aTariffConcept } from './orders-fixtures';
 import { useDatabase } from './setup/database';
+import { databaseRejectionOf } from './setup/database-rejection';
 import {
   createConsultation,
   createEncounter,
@@ -581,18 +582,16 @@ describe('el consentimiento 024 lo garantiza la base (EN-152 a EN-154, BI-256)',
     const concept = await aConcept(prisma, user, false);
     const second = await createService(prisma, { code: 'P-DOS', name: 'Biopsia (convenio)', kind: 'PROCEDURE' }); // prettier-ignore
 
-    const raised = await prisma.service
-      .update({ where: { id: second.id }, data: { mspCode: concept.code } })
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-    // Prisma names the index by its columns; the constraint is what
-    // `extractDatabaseProblem` translates.
-    expect(String(raised)).toMatch(/Unique constraint failed on the fields: \(`msp_code`\)/); // prettier-ignore
-    expect(extractDatabaseProblem(raised)?.code).toBe(
-      'SERVICE_PROCEDURE_TAKEN',
-    );
+    // The index by its name and what `extractDatabaseProblem` makes of it;
+    // never Prisma's wording, which changed in 7.10.
+    await expect(
+      databaseRejectionOf(
+        prisma.service.update({ where: { id: second.id }, data: { mspCode: concept.code } }), // prettier-ignore
+      ),
+    ).resolves.toEqual({
+      constraint: 'service_one_procedure_per_code',
+      code: 'SERVICE_PROCEDURE_TAKEN',
+    });
     // Control positivo: con otro código, sí; y retirado el primero, también
     // con el suyo (el índice es sólo de activos).
     const other = await aTariffConcept(prisma);
