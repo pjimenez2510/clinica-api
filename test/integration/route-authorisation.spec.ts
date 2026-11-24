@@ -508,13 +508,23 @@ describe('every route declares its protection', () => {
     const SITE_SCOPED_UNDER_PATIENTS = [
       'AssistantHistoryController.read',
       'PatientVitalsController.list',
+      // EN-318 (D-361 §4): the history is read where the patient is cared for.
+      'PatientHistoryController.list',
+      'PatientHistoryController.record',
+      'PatientHistoryController.refute',
+      'PatientHistoryController.edit',
+      'PatientHistoryController.reactivate',
+      'PatientHistoryController.versions',
     ];
     expect(
       rutas
         .filter((r) => r.siteScope !== 'global')
-        .map((r) => `${r.route} declara ${String(r.siteScope)}`),
+        .map((r) => `${r.route} declara ${String(r.siteScope)}`)
+        .sort(),
     ).toEqual(
-      SITE_SCOPED_UNDER_PATIENTS.map((route) => `${route} declara query`),
+      SITE_SCOPED_UNDER_PATIENTS.map(
+        (route) => `${route} declara query`,
+      ).sort(),
     );
 
     const noGlobales = rutas
