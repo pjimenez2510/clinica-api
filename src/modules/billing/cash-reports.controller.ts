@@ -1,11 +1,11 @@
-import { Controller, Get, Header, Query, Res } from '@nestjs/common';
+import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ALL_SITES } from '../../shared/authorisation/principal';
@@ -103,11 +103,17 @@ export class CashReportsController {
   @ApiOkResponse({ description: 'Una fila por sede y deudor', type: String })
   async receivablesCsv(
     @Query() query: ReceivablesQueryDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
+    // BI-355. Who and from where: the export's row in the trail.
     const csv = await this.reports.receivablesCsv(
       { ...query, scope: this.scope('billing:read') },
-      { userId: this.currentUser.requireUserId() },
+      {
+        userId: this.currentUser.requireUserId(),
+        ip: req.ip,
+        userAgent: req.get('user-agent'),
+      },
     );
     sendCsv(res, 'saldos-pendientes.csv');
     return BOM + csv;

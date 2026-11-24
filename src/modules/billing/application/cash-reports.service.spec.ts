@@ -38,12 +38,12 @@ describe('BI-355 la descarga del CSV de saldos deja su fila en la bitácora', ()
   it('BI-355 anota quién, la sede, el tipo de pagador y cuántas filas, sin nadie que deba', async () => {
     const { service, recorded } = world(() => Promise.resolve());
     const csv = await service.receivablesCsv(
-      { scope: 'all', siteId: 's', payerKind: 'SELF_PAY' },
-      { userId: 'u-1' },
+      { scope: ['s', 't'], siteId: 's', payerKind: 'SELF_PAY' },
+      { userId: 'u-1', ip: '10.0.0.7', userAgent: 'Firefox' },
     );
     expect(csv).toContain('Bravo, Ana');
     expect(recorded).toEqual([
-      { userId: 'u-1', siteId: 's', payerKind: 'SELF_PAY', rows: 1 },
+      { userId: 'u-1', siteId: 's', sites: ['s'], payerKind: 'SELF_PAY', rows: 1, ip: '10.0.0.7', userAgent: 'Firefox' }, // prettier-ignore
     ]);
     expect(JSON.stringify(recorded)).not.toMatch(/Bravo|1710034065/);
   });
@@ -51,7 +51,11 @@ describe('BI-355 la descarga del CSV de saldos deja su fila en la bitácora', ()
   it('BI-355 sin sede ni tipo, anota «all» y ningún tipo', async () => {
     const { service, recorded } = world(() => Promise.resolve());
     await service.receivablesCsv({ scope: 'all' }, { userId: 'u-1' });
-    expect(recorded[0]).toMatchObject({ siteId: 'all', payerKind: null });
+    expect(recorded[0]).toMatchObject({ siteId: 'all', sites: 'all', payerKind: null }); // prettier-ignore
+    // One site in scope: «all» was asked, that one site is what left.
+    const narrow = world(() => Promise.resolve());
+    await narrow.service.receivablesCsv({ scope: ['s'] }, { userId: 'u-1' });
+    expect(narrow.recorded[0]).toMatchObject({ siteId: 'all', sites: ['s'] });
   });
 
   it('BI-355 si la fila no se puede escribir, el CSV no sale', async () => {

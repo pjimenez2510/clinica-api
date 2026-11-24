@@ -28,8 +28,13 @@ export interface ReceivablesExport {
   userId: string;
   /** The site asked for, or `'all'`. */
   siteId: string;
+  /** The sites the export really covered, after narrowing to the scope. */
+  sites: ReportSites;
   payerKind: PayerKind | null;
   rows: number;
+  /** From where (the investigation of a leak asks it). */
+  ip?: string;
+  userAgent?: string;
 }
 
 export interface CashReportsRepository {

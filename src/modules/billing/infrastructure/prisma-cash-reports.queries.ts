@@ -93,7 +93,8 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
                  sum(p.amount)::text AS amount
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NULL
-           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id, 4`,
+           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id,
+                    (p.cash_session_id IS NULL)`,
           this.prisma.$queryRaw<
             { day: string; amount: string; count: number }[]
           >`
@@ -198,15 +199,18 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
           resourceType: 'receivables_report',
           resourceId: entry.siteId,
           action: 'EXPORT',
+          ip: entry.ip,
+          userAgent: entry.userAgent?.slice(0, 512),
           after: {
             siteId: entry.siteId,
+            sites: entry.sites === 'all' ? 'all' : [...entry.sites],
             payerKind: entry.payerKind,
             rows: entry.rows,
           },
         },
       });
-    } catch {
-      throw new ExportNotRecordedError();
+    } catch (error) {
+      throw new ExportNotRecordedError(error);
     }
   }
 }

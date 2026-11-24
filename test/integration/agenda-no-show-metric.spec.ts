@@ -623,6 +623,15 @@ describe('la tasa de inasistencia por HTTP', () => {
       ]);
     });
 
+    it('AG-208 un profesional con una sola especialidad, aunque no esté marcada principal, cuenta en ella', async () => {
+      const derma = await prisma.specialty.create({ data: { code: 'DERM', name: 'Dermatología' } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id } }); // prettier-ignore
+      await appointment({ startsAt: at(firstMonday, 10), status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
+
+      const body = (await range().expect(200)).body as Metric;
+      expect(body.bySpecialty.map((row) => [row.specialtyName, row.total])).toEqual([['Dermatología', 1]]); // prettier-ignore
+    });
+
     it('AG-213 una especialidad con 19 citas contadas sale con pocos datos y una con 20 no', async () => {
       const cardio = await prisma.specialty.create({ data: { code: 'CARD', name: 'Cardiología' } }); // prettier-ignore
       const derma = await prisma.specialty.create({ data: { code: 'DERM', name: 'Dermatología' } }); // prettier-ignore

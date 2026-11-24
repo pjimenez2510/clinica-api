@@ -335,19 +335,20 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     await linkPractitionerToSite(prisma, practitioner.id, siteId);
     const appointment = (
       date: string,
-      status: 'FULFILLED' | 'CANCELLED' | 'BOOKED',
+      status: 'FULFILLED' | 'CANCELLED' | 'BOOKED' | 'ENTERED_IN_ERROR',
     ) => {
       const startsAt = atWallClock(
         date as typeof today,
         WallClockTime.of(9, 0),
       );
-      return prisma.agendaEntry.create({ data: { kind: 'APPOINTMENT', siteId, practitionerId: practitioner.id, patientId, startsAt, endsAt: new Date(startsAt.getTime() + 20 * 60_000), status, bookingChannel: 'PHONE', createdById: caja.userId, releasedAt: status === 'CANCELLED' ? startsAt : null } }); // prettier-ignore
+      return prisma.agendaEntry.create({ data: { kind: 'APPOINTMENT', siteId, practitionerId: practitioner.id, patientId, startsAt, endsAt: new Date(startsAt.getTime() + 20 * 60_000), status, bookingChannel: 'PHONE', createdById: caja.userId, releasedAt: status === 'CANCELLED' || status === 'ENTERED_IN_ERROR' ? startsAt : null, ...(status === 'ENTERED_IN_ERROR' ? { enteredInErrorAt: startsAt, enteredInErrorReason: 'Paciente equivocado' } : {}) } }); // prettier-ignore
     };
     // Three days ago the site attended and nobody paid: a day of attention.
     await appointment(addDays(today, -3), 'FULFILLED');
     // Controls: an annulled one and one booked in the future are not.
     await appointment(addDays(today, -2), 'CANCELLED');
     await appointment(addDays(today, 2), 'BOOKED');
+    await appointment(addDays(today, -4), 'ENTERED_IN_ERROR');
 
     // Rosa collects and closes; Ana collects and does not close.
     const closed = await collectOne();
@@ -375,6 +376,15 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const after = await collections(`from=${from}&to=${to}&siteId=${siteId}`);
     expect(after.totals.unclosed).toBe('0.00');
     expect(after.totals.total).toBe(total);
+
+    // A day with only a reversed payment of hers is a day of her turn: five
+    // days ago, received and reversed, nothing else of hers that day.
+    const reversedDay = new Date(Date.now() - 5 * DAY_MS);
+    const old = await invoice(await chargedAccount({}), otraCaja, siteId, true); // prettier-ignore
+    const reversed = await prisma.payment.create({ data: { invoiceId: old.id, siteId, paymentMethodId: cashId, amount: '1.00', receivedAt: reversedDay, receivedById: otraCaja.userId, cashDate: reversedDay } }); // prettier-ignore
+    await prisma.payment.update({ where: { id: reversed.id }, data: { reversedAt: reversedDay, reversedById: otraCaja.userId, reversalReason: 'Cobro duplicado' } }); // prettier-ignore
+    const withReversal = await collections(`from=${from}&to=${to}&siteId=${siteId}&cashierId=${otraCaja.userId}`); // prettier-ignore
+    expect(withReversal.attendedDays).toBe(2);
 
     // A range with no activity has no day and no average.
     const empty = await collections(`from=${addDays(today, 1)}&to=${to}&siteId=${siteId}`); // prettier-ignore
@@ -490,10 +500,12 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     expect(patient!.debtor.id).toBe(patientId);
     // Not invoiced: in no bracket, apart, with the oldest opening's age.
     expect(patient!.byBracket).toEqual({ D0_30: '0.00', D31_60: '0.00', D61_90: '0.00', OVER_90: '0.00' }); // prettier-ignore
-    expect(patient!.uninvoiced).toEqual({ total: patient!.total, ageDays: 31 });
-    expect(Number(patient!.total)).toBeGreaterThan(0);
-    expect(central.totals.uninvoiced).toEqual({ total: patient!.total, ageDays: 31 }); // prettier-ignore
-    expect((Number(twice) + Number(patient!.total)).toFixed(2)).toBe(central.totals.total); // prettier-ignore
+    expect(patient!.uninvoiced).toEqual({ total: twice, ageDays: 31 });
+    // Not receivable yet: out of the row's total and of the report's.
+    expect(patient!.total).toBe('0.00');
+    expect(central.totals.uninvoiced).toEqual({ total: twice, ageDays: 31 });
+    expect(central.totals.total).toBe(twice);
+    expect(central.totals.byDebtorKind.PATIENT).toEqual({ total: '0.00', debtors: 0 }); // prettier-ignore
 
     // All sites: Sede Sur's patient row joins.
     const all = await receivables();
@@ -515,8 +527,9 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const owedInvoice = await invoice(settled, caja, siteId, true);
     await prisma.invoice.update({ where: { id: owedInvoice.id }, data: { issuedAt: new Date(now - 40 * DAY_MS) } }); // prettier-ignore
     await http(caja.token).post(`/billing/sites/${siteId}/accounts/${settled}/close`, {}).expect(200); // prettier-ignore
-    // Control: a paid invoice is not listed.
-    const paid = await collectOne();
+    // Control: a paid invoice's account is listed, with no invoice owed.
+    const paidAccount = await chargedAccount({});
+    const paid = await invoice(paidAccount);
 
     const list = (await http(supervisor.token).get(`/billing/sites/${siteId}/cash-desk/accounts`).expect(200)).body as { items: { account: { id: string; owedInvoices: { id: string; documentNumber: string; balance: string; ageDays: number }[] } | null }[] }; // prettier-ignore
     const row = list.items.find((item) => item.account?.id === settled)!;
@@ -525,6 +538,7 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     ]);
     const report = await receivables(`?siteId=${siteId}`);
     expect(report.rows[0]!.byBracket.D31_60).toBe(owedInvoice.total);
+    expect(list.items.find((item) => item.account?.id === paidAccount)!.account!.owedInvoices).toEqual([]); // prettier-ignore
     expect(list.items.flatMap((item) => item.account?.owedInvoices ?? []).map((each) => each.id)).not.toContain(paid.id); // prettier-ignore
   });
 
@@ -533,15 +547,17 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const insurer = await prisma.payer.create({ data: { code: 'ANDES', name: 'Seguros Andes', kind: 'PRIVATE_INSURANCE', ruc: '1790012345001' } }); // prettier-ignore
     const settled = await chargedAccount({ payer: insurer.id, openedAt: new Date(now - 45 * DAY_MS) }); // prettier-ignore
     const owedInvoice = await invoice(settled, caja, siteId, true);
-    await chargedAccount({ openedAt: new Date(now - 10 * DAY_MS) });
+    // The patient owes one invoice; a second account is only uninvoiced.
+    const patientInvoice = await invoice(await chargedAccount({ openedAt: new Date(now - 10 * DAY_MS) }), caja, siteId, true); // prettier-ignore
     await chargedAccount({ openedAt: new Date(now - 95 * DAY_MS) });
 
     const report = await receivables(`?siteId=${siteId}`);
     const patientRow = report.rows.find((row) => row.debtor.kind === 'PATIENT')!; // prettier-ignore
     expect(report.totals.byDebtorKind).toEqual({
-      PATIENT: { total: patientRow.total, debtors: 1 },
+      PATIENT: { total: patientInvoice.total, debtors: 1 },
       PAYER: { total: owedInvoice.total, debtors: 1 },
     });
+    expect(patientRow.total).toBe(patientInvoice.total);
     expect((Number(patientRow.total) + Number(owedInvoice.total)).toFixed(2)).toBe(report.totals.total); // prettier-ignore
 
     // Control: only insurers → patients are zero and nobody.
@@ -559,7 +575,7 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const lines = csv.text.replace(/^\uFEFF/, '').split('\r\n');
     expect(lines[0]).toBe('sede,quien_debe,documento,tipo_pagador,d0_30,d31_60,d61_90,mas_de_90,sin_facturar,sin_facturar_dias,total,cuentas'); // prettier-ignore
     // BI-345. Open and uninvoiced: no bracket, «sin facturar» of today.
-    expect(lines[1]).toMatch(/^Sede Central,".+",.*,Particular,0\.00,0\.00,0\.00,0\.00,\d+\.\d\d,0,\d+\.\d\d,1$/); // prettier-ignore
+    expect(lines[1]).toMatch(/^Sede Central,".+",.*,Particular,0\.00,0\.00,0\.00,0\.00,\d+\.\d\d,0,0\.00,1$/); // prettier-ignore
 
     // A user who holds billing:read at Sede Sur only sees nothing of Central.
     const sur = await signIn('caja3@clinica.ec', 'Luz');
@@ -585,7 +601,14 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     await http(caja.token).get(`/billing/reports/receivables.csv?siteId=${siteId}&payerKind=SELF_PAY`).expect(200); // prettier-ignore
     const [row] = await trail();
     expect(row).toMatchObject({ userId: caja.userId, action: 'EXPORT', resourceId: siteId }); // prettier-ignore
-    expect(row!.after).toEqual({ siteId, payerKind: 'SELF_PAY', rows: 1 });
+    expect(row!.after).toMatchObject({
+      siteId,
+      payerKind: 'SELF_PAY',
+      rows: 1,
+    });
+    // The sites it really covered, and from where (an investigation asks it).
+    expect((row!.after as { sites: unknown }).sites).toEqual([siteId]);
+    expect(row!.ip).not.toBeNull();
     expect(JSON.stringify(row)).not.toMatch(/1710034065|Guamán|Cedeño/);
     await http(caja.token).get('/billing/reports/receivables.csv').expect(200);
     expect((await trail()).map((each) => each.resourceId)).toEqual([siteId, 'all']); // prettier-ignore

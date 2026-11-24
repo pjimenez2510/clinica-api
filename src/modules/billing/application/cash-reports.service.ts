@@ -79,8 +79,11 @@ export class CashReportsService {
     await this.reports.recordReceivablesExport({
       userId: requester.userId,
       siteId: request.siteId ?? 'all',
+      sites: narrowed(request),
       payerKind: request.payerKind ?? null,
       rows: report.rows.length,
+      ip: requester.ip,
+      userAgent: requester.userAgent,
     });
     return receivablesCsv(report);
   }

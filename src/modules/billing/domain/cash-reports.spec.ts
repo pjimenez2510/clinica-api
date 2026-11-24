@@ -403,7 +403,7 @@ describe('saldos pendientes por antigüedad', () => {
     expect(row.total.toString()).toBe('43.00');
   });
 
-  it('BI-345 lo aún sin facturar no entra en ningún tramo: sale aparte con la antigüedad de la apertura más antigua, y suma al total', () => {
+  it('BI-345 BI-354 lo aún sin facturar no entra en ningún tramo ni en lo por cobrar: sale aparte con la antigüedad de la apertura más antigua', () => {
     const ana = { kind: 'PATIENT' as const, id: 'ana', name: 'Bravo, Ana', document: null }; // prettier-ignore
     const account = (days: number, uninvoiced: string, owed?: string): PendingAccount => ({
       siteId: 's',
@@ -423,15 +423,22 @@ describe('saldos pendientes por antigüedad', () => {
     expect(row.byBracket.D61_90.toString()).toBe('0.00');
     expect(row.uninvoiced.total.toString()).toBe('30.00');
     expect(row.uninvoiced.ageDays).toBe(70);
-    expect(row.total.toString()).toBe('40.00');
+    expect(row.total.toString()).toBe('10.00');
     expect(row.accountCount).toBe(2);
     expect(report.totals.uninvoiced.total.toString()).toBe('30.00');
     expect(report.totals.uninvoiced.ageDays).toBe(70);
-    expect(report.totals.total.toString()).toBe('40.00');
+    expect(report.totals.total.toString()).toBe('10.00');
+    // Who has only something uninvoiced owes no invoice: not a debtor.
+    const only = buildReceivables([account(12, '5.00')], now);
+    expect(only.rows[0]!.total.toString()).toBe('0.00');
+    expect(only.totals.byDebtorKind.PATIENT).toEqual({
+      total: Money.ZERO,
+      debtors: 0,
+    });
 
     const lines = receivablesCsv(report).split('\r\n');
     expect(lines[1]).toBe(
-      's,"Bravo, Ana",,Particular,10.00,0.00,0.00,0.00,30.00,70,40.00,2',
+      's,"Bravo, Ana",,Particular,10.00,0.00,0.00,0.00,30.00,70,10.00,2',
     );
   });
 

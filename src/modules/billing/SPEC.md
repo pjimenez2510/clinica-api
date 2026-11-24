@@ -3833,7 +3833,8 @@ lo ve._
   DEBERÁ servirse aparte como «sin facturar» en cada fila y en los totales, con
   su antigüedad —los días entre la apertura de la cuenta y hoy (BI-327); en una
   fila o en los totales, la de la cuenta más antigua—. El total de una fila y
-  de los totales es la suma de los tramos y lo sin facturar. Una cuenta
+  de los totales —lo por cobrar— DEBERÁ ser la suma de los tramos, sin lo sin
+  facturar; y los deudores de BI-354, sólo quienes deben alguna factura. Una cuenta
   anulada, o con lo pendiente en cero, NO DEBERÁ contarse.
   > **Liquidada no es pagada.** Cerrar una cuenta exige que no queden cargos
   > sin facturar (BI-072), no que la factura esté cobrada (BI-073): la factura
@@ -3928,7 +3929,9 @@ lo ve._
   pedida o `all`, y en `after` los filtros —sede y tipo de pagador— y el número
   de filas, **ningún dato de paciente ni de pagador**; y SI esa fila no se
   puede escribir, ENTONCES el sistema DEBERÁ responder 503
-  `EXPORT_NOT_RECORDED` sin el CSV.
+  `EXPORT_NOT_RECORDED` sin el CSV. La fila DEBERÁ llevar también
+  las sedes que la descarga cubrió de verdad y desde dónde se pidió (IP y
+  navegador), y la base NO DEBERÁ admitir en ella otra clave.
   > D-362 §1 (aprobada el 23-11-2026). Una exportación masiva no es un
   > listado: OWASP (Logging Cheat Sheet) la pone entre los eventos de alto
   > riesgo y NIST SP 800-53 AU-5(4) admite que una operación se niegue cuando

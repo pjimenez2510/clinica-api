@@ -263,7 +263,10 @@ export interface ReceivableRow {
   payerKind: PayerKind;
   byBracket: Record<AgeBracket, Money>;
   uninvoiced: Uninvoiced;
-  /** The brackets plus what is uninvoiced. */
+  /**
+   * The sum of the brackets: what is receivable. What is not invoiced yet is
+   * NOT in it (D-362 §2, HFMA: tracked apart), only in `uninvoiced`.
+   */
   total: Money;
   accountCount: number;
 }
@@ -338,7 +341,6 @@ export function buildReceivables(
         total: row.uninvoiced.total.plus(uninvoiced),
         ageDays: olderAge(row.uninvoiced.ageDays, ageDaysSince(account.openedAt, now)), // prettier-ignore
       };
-      row.total = row.total.plus(uninvoiced);
     }
     row.accountCount += 1;
     rows.set(key, row);
@@ -365,7 +367,10 @@ export function buildReceivables(
   for (const row of sorted) {
     const side = totals.byDebtorKind[row.debtor.kind];
     side.total = side.total.plus(row.total);
-    debtors[row.debtor.kind].add(row.debtor.id);
+    // Who has only something uninvoiced owes no invoice yet.
+    if (row.total.isGreaterThan(Money.ZERO)) {
+      debtors[row.debtor.kind].add(row.debtor.id);
+    }
     side.debtors = debtors[row.debtor.kind].size;
     for (const bracket of AGE_BRACKETS) {
       totals.byBracket[bracket] = totals.byBracket[bracket].plus(

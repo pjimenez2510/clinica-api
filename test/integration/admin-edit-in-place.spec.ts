@@ -139,10 +139,22 @@ describe('access_audit: antes y después en administración (AD-10)', () => {
     // the rows already written with them.
     ['service', 'BI-290'],
     ['service_exam', 'BI-290'],
-    // BI-355 (D-362 §1). The balances' CSV: filters and row count only.
-    ['receivables_report', 'BI-355'],
   ])('%s admite el antes y el después (%s)', async (resourceType) => {
     await expect(insert(db(), resourceType)).resolves.toBe(1);
+  });
+
+  it('BI-355 la fila de una descarga de saldos admite sus filtros y sus filas, y nada más: ni otra clave ni un antes', async () => {
+    const exportRow = (before: object | null, after: object) =>
+      db().$executeRawUnsafe(
+        `INSERT INTO access_audit (resource_type, resource_id, action, "before", "after")
+         VALUES ('receivables_report', 'all', 'EXPORT', $1::jsonb, $2::jsonb)`,
+        before === null ? null : JSON.stringify(before),
+        JSON.stringify(after),
+      );
+    // Control positivo: the four keys the export writes.
+    await expect(exportRow(null, { siteId: 'all', sites: 'all', payerKind: null, rows: 3 })).resolves.toBe(1); // prettier-ignore
+    await expect(exportRow(null, { siteId: 'all', rows: 3, debtors: ['Bravo, Ana'] })).rejects.toThrow(/access_audit_receivables_export_payload/); // prettier-ignore
+    await expect(exportRow({ rows: 1 }, { rows: 3 })).rejects.toThrow(/access_audit_receivables_export_payload/); // prettier-ignore
   });
 
   it('AU-052 sigue rechazando el antes y el después en un recurso de paciente', async () => {

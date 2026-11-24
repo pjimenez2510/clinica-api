@@ -1589,8 +1589,10 @@ export class ExportNotRecordedError extends ExternalServiceError {
   override readonly userTitle =
     'No se pudo registrar la descarga, así que no se descargó. Vuelva a intentarlo';
 
-  constructor() {
+  /** `cause`: why the insert failed, for the log; never in the response. */
+  constructor(cause?: unknown) {
     super('The export could not be recorded in the access trail');
+    if (cause !== undefined) this.cause = cause;
   }
 }
 
