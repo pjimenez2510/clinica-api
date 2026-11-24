@@ -18,6 +18,7 @@ import type {
 } from '../domain/cash-reports.repository';
 import { Money } from '../domain/money';
 
+import { writeReceivablesExportTrail } from './billing-trail.write';
 import { invoiceableLinesOf } from './invoiceable-lines';
 import { accountOwes } from './invoice-balance.sql';
 import { owedInvoicesOf } from './owed-invoices';
@@ -193,22 +194,7 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
    */
   async recordReceivablesExport(entry: ReceivablesExport): Promise<void> {
     try {
-      await this.prisma.accessAudit.create({
-        data: {
-          userId: entry.userId,
-          resourceType: 'receivables_report',
-          resourceId: entry.siteId,
-          action: 'EXPORT',
-          ip: entry.ip,
-          userAgent: entry.userAgent?.slice(0, 512),
-          after: {
-            siteId: entry.siteId,
-            sites: entry.sites === 'all' ? 'all' : [...entry.sites],
-            payerKind: entry.payerKind,
-            rows: entry.rows,
-          },
-        },
-      });
+      await writeReceivablesExportTrail(this.prisma, entry);
     } catch (error) {
       throw new ExportNotRecordedError(error);
     }
