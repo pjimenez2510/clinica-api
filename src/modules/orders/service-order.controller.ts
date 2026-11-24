@@ -23,7 +23,6 @@ import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { ServiceOrderService } from './application/service-order.service';
-import type { Requester } from './application/service-order.service';
 import type { PendingOrderEntry } from './domain/service-order.repository';
 import type { ServiceOrderView } from './domain/service-order.repository';
 import {
@@ -41,6 +40,7 @@ import {
   type ServiceOrderResponse,
 } from './dto/service-order.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The order, addressed by its own identifier — and the worklist that is the
@@ -304,7 +304,7 @@ export class ServiceOrderController {
   }
 
   /** Who is asking, for the site scope and for the access trail. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

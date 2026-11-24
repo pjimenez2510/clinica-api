@@ -21,13 +21,13 @@ import {
   DentalIndexService,
   type DentalIndexSheet,
 } from './application/dental-index.service';
-import type { Requester } from './application/encounter.service';
 import {
   DentalIndexDto,
   RecordDentalIndexDto,
   type DentalIndexResponse,
 } from './dto/dental-index.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * EN-052. The CEO-D / CPO-D of an odontology attention — columns 101 to 104
@@ -95,7 +95,7 @@ export class DentalIndexController {
     );
   }
 
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
     return {
       userId: this.currentUser.requireUserId(),

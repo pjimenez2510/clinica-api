@@ -1,10 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import {
-  ServiceOrderService,
-  type Requester,
-} from '../../src/modules/orders/application/service-order.service';
+import { ServiceOrderService } from '../../src/modules/orders/application/service-order.service';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import type {
@@ -17,6 +14,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -67,7 +65,7 @@ async function anIssuedOrder(prisma: PrismaClient) {
   const { userId } = await prisma.practitioner.findUniqueOrThrow({
     where: { id: scene.practitioner.id },
   });
-  const signer: Requester = { userId, sites: 'all', ip: '10.0.0.7' };
+  const signer: ScopedRequester = { userId, sites: 'all', ip: '10.0.0.7' };
   const order = await placeIssued(
     new PrismaServiceOrderRepository(prisma as unknown as PrismaService),
     {

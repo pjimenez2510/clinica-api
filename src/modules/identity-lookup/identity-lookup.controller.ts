@@ -18,7 +18,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import {
   IdentityLookupService,
   type IdentityLookupSettings,
-  type Requester,
 } from './application/identity-lookup.service';
 import {
   IdentityLookupSettingsDto,
@@ -30,6 +29,7 @@ import {
   type IdentityLookupSettingsResponse,
   type ProposalResponse,
 } from './dto/identity-lookup.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * D-206. Proposing names by cedula, and the switch that allows it.

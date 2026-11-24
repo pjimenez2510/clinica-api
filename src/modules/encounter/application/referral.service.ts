@@ -30,7 +30,7 @@ import {
   type ReferralSheet,
   type ReferralView,
 } from '../domain/referral.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Referrals and interconsultations (encounter H8, EN-100 to EN-107).
@@ -64,7 +64,7 @@ export class ReferralService {
   /** EN-100 to EN-103. What the attention issued, and what may be answered. */
   async sheetOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ReferralSheet> {
     const sheet = await this.referrals.sheetOf({
       encounterId,
@@ -79,7 +79,7 @@ export class ReferralService {
   async issueReferral(
     encounterId: string,
     draft: ReferralDraft,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ReferralView> {
     const author = await this.signer(requester);
     const issued = await this.referrals.issueReferral(
@@ -100,7 +100,7 @@ export class ReferralService {
   async issueInterconsultation(
     encounterId: string,
     draft: InterconsultationDraft,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<InterconsultationView> {
     const author = await this.signer(requester);
     const issued = await this.referrals.issueInterconsultation(
@@ -128,7 +128,7 @@ export class ReferralService {
     encounterId: string,
     referralId: string,
     reason: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ReferralView> {
     const by = await this.practitioner(requester);
     const cancelled = await this.referrals.cancelReferral(
@@ -145,7 +145,7 @@ export class ReferralService {
     encounterId: string,
     interconsultationId: string,
     reason: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<InterconsultationView> {
     const by = await this.practitioner(requester);
     const cancelled = await this.referrals.cancelInterconsultation(
@@ -162,7 +162,7 @@ export class ReferralService {
   }
 
   /** EN-029. Whoever issues signs the form, so is licensed today. */
-  private async signer(requester: Requester): Promise<IssueAuthor> {
+  private async signer(requester: ScopedRequester): Promise<IssueAuthor> {
     const identity = await this.encounters.findPractitionerByUser(
       requester.userId,
     );
@@ -173,7 +173,7 @@ export class ReferralService {
   }
 
   /** Annulling signs nothing: a practitioner, licence or not. */
-  private async practitioner(requester: Requester): Promise<IssueAuthor> {
+  private async practitioner(requester: ScopedRequester): Promise<IssueAuthor> {
     const identity = await this.encounters.findPractitionerByUser(
       requester.userId,
     );
@@ -182,7 +182,7 @@ export class ReferralService {
   }
 
   private async trail(
-    requester: Requester,
+    requester: ScopedRequester,
     resourceType: 'referral' | 'interconsultation',
     resourceId: string,
     action: 'READ' | 'CREATE' | 'UPDATE',

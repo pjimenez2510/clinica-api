@@ -5,7 +5,7 @@ import { PrivacyNoticeVersionConflictError } from '../domain/privacy.errors';
 import type {
   PrivacyNoticeRepository,
   PrivacyNoticeView,
-  Requester,
+  PrivacyRequester,
 } from '../domain/privacy.repository';
 
 import { isPrivacyNoticeRace } from './privacy-database-errors';
@@ -41,7 +41,7 @@ export class PrismaPrivacyNoticeRepository implements PrivacyNoticeRepository {
 
   async publish(
     body: string,
-    requester: Requester,
+    requester: PrivacyRequester,
   ): Promise<PrivacyNoticeView> {
     try {
       const row = await this.prisma.$transaction(async (tx) => {

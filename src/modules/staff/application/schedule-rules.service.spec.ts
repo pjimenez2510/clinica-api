@@ -24,7 +24,8 @@ import {
 } from '../domain/staff.errors';
 
 import { ScheduleRulesService } from './schedule-rules.service';
-import { type Requester, StaffAuditTrail } from './staff-audit.trail';
+import { StaffAuditTrail } from './staff-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * What the SERVICE owns of S2. The headline guarantee — ST-042, two rules in

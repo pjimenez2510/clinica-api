@@ -8,7 +8,7 @@ import {
   type AccountAdminRepositoryPort,
   type AccountView,
 } from './admin-ports';
-import type { Requester } from './auth-admin-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * Giving somebody their access back when their second factor is gone

@@ -6,7 +6,7 @@
  *     only where it is today (M7). A global module
  *     is a dependency dependency-cruiser cannot see: anything can inject it.
  *  2. `export interface Requester` exists once, in `shared/kernel/requester.ts`
- *     (rule 3; M31/B6). Today it is declared in 16 modules.
+ *     (rule 3; M31/B6). Unified on 23-11-2026.
  *  3. No `application/*.service.ts` exports an `interface` or a `type`: they go
  *     to `application/<aggregate>.types.ts` (rule 2; M31).
  *  4. A controller does not inject `LiveEventBus`, nor more than one service of
@@ -47,29 +47,15 @@ const GLOBAL_MODULES_OF_TODAY: readonly string[] = [
 
 const THE_REQUESTER = 'src/shared/kernel/requester.ts';
 
-/** Rule 3, M31/B6, 23-11-2026: one local `Requester` per module. */
-const REQUESTERS_OF_TODAY: readonly string[] = [
-  'src/modules/agenda/application/agenda.service.ts',
-  'src/modules/auth/application/auth-admin-audit.trail.ts',
-  'src/modules/billing/application/service-catalogue.service.ts',
-  'src/modules/certificates/application/certificate.service.ts',
-  'src/modules/configuration/application/configuration-audit.trail.ts',
-  'src/modules/documents/application/document.service.ts',
-  'src/modules/encounter/application/encounter.service.ts',
-  'src/modules/identity-lookup/application/identity-lookup.service.ts',
-  'src/modules/orders/application/service-order.service.ts',
-  'src/modules/organization/application/organization.service.ts',
-  'src/modules/patients/application/patients.service.ts',
-  'src/modules/prescription/application/prescription.service.ts',
-  'src/modules/privacy/domain/privacy.repository.ts',
-  'src/modules/specialties/application/specialties.service.ts',
-  'src/modules/sri/application/voucher-monitor.service.ts',
-  'src/modules/staff/application/staff-audit.trail.ts',
-];
+/**
+ * Rule 3, M31/B6: emptied by refactor/kernel-y-http (23-11-2026). Kept, empty,
+ * so a new local `Requester` fails here and not in a review.
+ */
+const REQUESTERS_OF_TODAY: readonly string[] = [];
 
 /** Rule 2, M31, 23-11-2026: exported types per service file, as a ceiling. */
 const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
-  'src/modules/agenda/application/agenda.service.ts': 23,
+  'src/modules/agenda/application/agenda.service.ts': 22,
   'src/modules/agenda/application/arrival-referral.service.ts': 2,
   'src/modules/agenda/application/board.service.ts': 5,
   'src/modules/agenda/application/waitlist.service.ts': 6,
@@ -105,17 +91,17 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/billing/application/encounter-checkout.service.ts': 1,
   'src/modules/billing/application/invoicing.service.ts': 2,
   'src/modules/billing/application/patient-account.service.ts': 1,
-  'src/modules/billing/application/service-catalogue.service.ts': 4,
+  'src/modules/billing/application/service-catalogue.service.ts': 3,
   'src/modules/billing/application/tariff-publication.service.ts': 1,
-  'src/modules/certificates/application/certificate.service.ts': 5,
+  'src/modules/certificates/application/certificate.service.ts': 4,
   'src/modules/configuration/application/holidays.service.ts': 2,
-  'src/modules/documents/application/document.service.ts': 5,
+  'src/modules/documents/application/document.service.ts': 4,
   'src/modules/encounter/application/chart-summary.service.ts': 3,
   'src/modules/encounter/application/clinical-coding.service.ts': 8,
   'src/modules/encounter/application/clinical-note.service.ts': 4,
   'src/modules/encounter/application/dental-index.service.ts': 2,
   'src/modules/encounter/application/encounter-exit.service.ts': 3,
-  'src/modules/encounter/application/encounter.service.ts': 5,
+  'src/modules/encounter/application/encounter.service.ts': 4,
   'src/modules/encounter/application/hiv-test.service.ts': 1,
   'src/modules/encounter/application/note-template.service.ts': 1,
   'src/modules/encounter/application/patient-allergy.service.ts': 4,
@@ -123,20 +109,19 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/encounter/application/program-blocks.service.ts': 2,
   'src/modules/encounter/application/violence-screening.service.ts': 1,
   'src/modules/encounter/application/vitals-history.service.ts': 1,
-  'src/modules/identity-lookup/application/identity-lookup.service.ts': 2,
+  'src/modules/identity-lookup/application/identity-lookup.service.ts': 1,
   'src/modules/notices/application/notices.service.ts': 2,
   'src/modules/orders/application/diagnostic-report.service.ts': 8,
   'src/modules/orders/application/exam-administration.service.ts': 1,
-  'src/modules/orders/application/service-order.service.ts': 4,
-  'src/modules/organization/application/organization.service.ts': 6,
+  'src/modules/orders/application/service-order.service.ts': 3,
+  'src/modules/organization/application/organization.service.ts': 5,
   'src/modules/patients/application/patient-merge.service.ts': 1,
   'src/modules/patients/application/patient-priority.service.ts': 1,
-  'src/modules/patients/application/patients.service.ts': 2,
-  'src/modules/prescription/application/prescription.service.ts': 4,
+  'src/modules/patients/application/patients.service.ts': 1,
+  'src/modules/prescription/application/prescription.service.ts': 3,
   'src/modules/privacy/application/data-subject-requests.service.ts': 2,
-  'src/modules/specialties/application/specialties.service.ts': 1,
   'src/modules/sri/application/signing-certificate.service.ts': 3,
-  'src/modules/sri/application/voucher-monitor.service.ts': 2,
+  'src/modules/sri/application/voucher-monitor.service.ts': 1,
   'src/modules/sri/application/voucher-preparation.service.ts': 1,
   'src/modules/staff/application/practitioner-assignments.service.ts': 1,
   'src/modules/staff/application/practitioner.service.ts': 1,

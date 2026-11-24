@@ -16,7 +16,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/encounter.service';
 import { HivTestService } from './application/hiv-test.service';
 import type { HivTestRecord } from './domain/hiv-test';
 import {
@@ -26,6 +25,7 @@ import {
   type HivTestResponse,
   type HivTestSheetResponse,
 } from './dto/hiv-test.dto';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * Block J of the RDACAA: the HIV test (EN-094, EN-095, EN-098).
@@ -98,7 +98,10 @@ export class HivTestController {
     );
   }
 
-  private requester(req: Request, sites: Requester['sites']): Requester {
+  private requester(
+    req: Request,
+    sites: ScopedRequester['sites'],
+  ): ScopedRequester {
     return {
       userId: this.currentUser.requireUserId(),
       sites,
@@ -108,15 +111,15 @@ export class HivTestController {
   }
 }
 
-function sitesOf(scope: typeof ALL_SITES | string[]): Requester['sites'] {
+function sitesOf(scope: typeof ALL_SITES | string[]): ScopedRequester['sites'] {
   return scope === ALL_SITES ? 'all' : scope;
 }
 
 /** Where the caller holds both. An empty list is a denial, never «no filter». */
 function intersect(
-  a: Requester['sites'],
-  b: Requester['sites'],
-): Requester['sites'] {
+  a: ScopedRequester['sites'],
+  b: ScopedRequester['sites'],
+): ScopedRequester['sites'] {
   if (a === 'all') return b;
   if (b === 'all') return a;
   return a.filter((site) => b.includes(site));

@@ -34,7 +34,7 @@ import type {
   GivenAnswer,
   NewDataRequest,
   ProposalFacts,
-  Requester,
+  PrivacyRequester,
   ReviewCopyResult,
   StaffName,
 } from '../domain/privacy.repository';
@@ -85,7 +85,7 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
 
   async register(
     request: NewDataRequest,
-    requester: Requester,
+    requester: PrivacyRequester,
   ): Promise<DataRequestView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.dataSubjectRequest.create({
@@ -127,7 +127,7 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
   async answer(
     requestId: string,
     answer: GivenAnswer,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<AnswerResult> {
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -188,7 +188,7 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
   async edit(
     requestId: string,
     changes: DataRequestChanges,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<EditRequestResult> {
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -268,7 +268,7 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
   async correctAnswer(
     requestId: string,
     answer: GivenAnswer,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<CorrectAnswerResult> {
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -378,7 +378,7 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
   async reviewCopy(
     requestId: string,
     review: { includesScreening: boolean },
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<ReviewCopyResult> {
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -496,7 +496,7 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
     requestId: string,
     patientId: string,
     omitted: readonly ExportOmission[],
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<DataExportDocument> {
     return this.prisma.$transaction(async (tx) => {

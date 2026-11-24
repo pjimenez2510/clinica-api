@@ -11,10 +11,8 @@ import {
   type HolidayView,
 } from '../domain/holiday.repository';
 
-import {
-  ConfigurationAuditTrail,
-  type Requester,
-} from './configuration-audit.trail';
+import { ConfigurationAuditTrail } from './configuration-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * CF-060. The date is a calendar day, `YYYY-MM-DD`. Writing a clinic-wide

@@ -44,7 +44,6 @@ import {
   proposeReceiver,
   resolveReceiver,
 } from '../domain/invoice';
-import type { Requester } from './service-catalogue.service';
 
 /**
  * BI-271. Invoices read to find five distinct buyers. A family that always
@@ -63,6 +62,7 @@ export interface ReceiverProposal {
 }
 
 import { Money } from '../domain/money';
+import type { Requester } from '../../../shared/kernel/requester';
 /**
  * SRI-060. The invoice with its electronic voucher's state beside it, read
  * through the shared port: `billing` does not know how the SRI is spoken to.

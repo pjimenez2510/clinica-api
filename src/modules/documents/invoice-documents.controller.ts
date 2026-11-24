@@ -28,8 +28,8 @@ import {
   DocumentRenderDto,
   type DocumentRenderResponse,
 } from './dto/documents.dto';
-import type { Requester } from './application/document.service';
 import type { DocumentKind } from './domain/document-kind';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * DOC-090. The kinds these routes may serve: the RIDE of an invoice and,
@@ -148,7 +148,7 @@ export class InvoiceDocumentsController {
    * Who is asking, scoped by `billing:read` — the permission the RIDE is served
    * under, never `record:read` (DOC-090).
    */
-  private requester(req: Request): Requester {
+  private requester(req: Request): ScopedRequester {
     const permission: Permission = 'billing:read';
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 

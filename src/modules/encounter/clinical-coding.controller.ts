@@ -29,7 +29,6 @@ import {
   ClinicalCodingService,
   type CodingRequester,
 } from './application/clinical-coding.service';
-import type { Requester } from './application/encounter.service';
 import type {
   DiagnosisVersionView,
   DiagnosisView,
@@ -68,6 +67,7 @@ import {
   toRefusalResponse,
 } from './procedure-consent.controller';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * Block K of the RDACAA: the diagnoses and the procedures of an attention.
@@ -510,7 +510,7 @@ export class ClinicalCodingController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

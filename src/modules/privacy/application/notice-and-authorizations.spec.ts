@@ -13,13 +13,13 @@ import type {
   AuthorizationRepository,
   PatientAuthorizationView,
   PrivacyNoticeRepository,
-  Requester,
+  PrivacyRequester,
 } from '../domain/privacy.repository';
 
 import { AuthorizationService } from './authorization.service';
 import { PrivacyNoticeService } from './privacy-notice.service';
 
-const WHO: Requester = { userId: 'u-1' };
+const WHO: PrivacyRequester = { userId: 'u-1' };
 const NOW = new Date();
 
 function noticeRepository(

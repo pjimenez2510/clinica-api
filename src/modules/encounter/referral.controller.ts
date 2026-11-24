@@ -22,7 +22,6 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/encounter.service';
 import { ReferralService } from './application/referral.service';
 import type {
   InterconsultationView,
@@ -40,6 +39,7 @@ import {
   type ReferralSheetResponse,
 } from './dto/referral.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * Referral, counter-referral, derivation, reverse referral and the
@@ -196,7 +196,7 @@ export class ReferralController {
     );
   }
 
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
     return {
       userId: this.currentUser.requireUserId(),

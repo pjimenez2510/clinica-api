@@ -2,7 +2,6 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
@@ -13,6 +12,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * ORD-177 (D-207 §2) against PostgreSQL: the read-back is a setting of the
@@ -53,7 +53,7 @@ async function aCriticalGlucose(prisma: PrismaClient) {
   const scene = await aScene(prisma);
   const { reports, orders } = serviceOf(prisma);
   const nurse = await createUser(prisma);
-  const asNurse: Requester = { userId: nurse.id, sites: 'all' };
+  const asNurse: ScopedRequester = { userId: nurse.id, sites: 'all' };
   const order = await placeIssued(orders, {
     encounterId: scene.encounter.id,
     category: 'LABORATORY',

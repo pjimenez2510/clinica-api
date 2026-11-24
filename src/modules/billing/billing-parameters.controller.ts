@@ -23,7 +23,6 @@ import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { BillingParametersService } from './application/billing-parameters.service';
-import type { Requester } from './application/service-catalogue.service';
 import type {
   DiscountLimitView,
   LastChange,
@@ -41,6 +40,7 @@ import {
   type DiscountLimitResponse,
   type PaymentMethodResponse,
 } from './dto/billing-parameters.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * B7 — what the clinic changes without a deploy (BI-140 to BI-147).

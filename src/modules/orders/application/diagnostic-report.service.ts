@@ -84,7 +84,7 @@ import {
   unmatchedWait,
 } from '../domain/safety-deadline';
 import type { DiagnosticReportStatus } from '../domain/service-order';
-import type { Requester } from './service-order.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * ORD-046, ORD-065. What a site with no parameter row would have: sixty
@@ -275,7 +275,7 @@ export class DiagnosticReportService {
   /** ORD-030 to ORD-042. Registers what came back against an order. */
   async register(
     request: RegisterReportRequest,
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date = new Date(),
   ): Promise<DiagnosticReportView> {
     // ORD-030. The laboratory's issue date is what a critical value's
@@ -312,7 +312,7 @@ export class DiagnosticReportService {
    */
   async correct(
     request: CorrectReportRequest,
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date = new Date(),
   ): Promise<DiagnosticReportView> {
     if (request.issuedAt > now) throw new ReportIssuedInFutureError();
@@ -398,7 +398,7 @@ export class DiagnosticReportService {
    */
   async correctionAnalytes(
     reportId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<CorrectionAnalyte[]> {
     const previous = await this.reports.byId({ reportId, sites: requester.sites }); // prettier-ignore
     if (!previous) throw new ReportNotFoundError();
@@ -468,7 +468,7 @@ export class DiagnosticReportService {
    */
   async ofOrder(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DiagnosticReportView[]> {
     // ORD-171 (D-168 §5). Who placed the order: their own notice can close it.
     const order = await this.orders.byId({ orderId, sites: requester.sites });
@@ -496,7 +496,7 @@ export class DiagnosticReportService {
    * thin — no diagnosis, no reason for the visit.
    */
   async unmatched(
-    requester: Requester,
+    requester: ScopedRequester,
     limit: number,
     now: Date,
   ): Promise<UnmatchedWorklistEntry[]> {
@@ -564,7 +564,7 @@ export class DiagnosticReportService {
    */
   async match(
     request: MatchResultRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DiagnosticReportView> {
     const result = await this.reports.resultById({
       resultId: request.resultId,
@@ -642,7 +642,7 @@ export class DiagnosticReportService {
    * mandatory deadline and whom it goes to (D-111, D-113 a).
    */
   async critical(
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date,
   ): Promise<CriticalWorklistEntry[]> {
     // ORD-060. Never cut: a value off the screen is a value nobody notifies.
@@ -719,7 +719,7 @@ export class DiagnosticReportService {
    * the same function the reading of the order and the notice ask.
    */
   async corrections(
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date,
   ): Promise<CorrectionWorklistEntry[]> {
     const orders = await this.reports.notifiedCorrectionOrders(requester.sites); // prettier-ignore
@@ -837,7 +837,7 @@ export class DiagnosticReportService {
    */
   async notify(
     request: RecordNoticeRequest,
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date,
   ): Promise<CriticalNoticeView> {
     const result = await this.reports.resultById({
@@ -934,7 +934,7 @@ export class DiagnosticReportService {
    */
   async editNotice(
     request: EditNoticeRequest,
-    requester: Requester,
+    requester: ScopedRequester,
     now: Date,
   ): Promise<CriticalNoticeView> {
     const result = await this.reports.resultById({
@@ -1025,7 +1025,7 @@ export class DiagnosticReportService {
    */
   async noticeCallers(
     resultId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<SiteAccount[]> {
     const result = await this.reports.resultById({
       resultId,
@@ -1042,7 +1042,7 @@ export class DiagnosticReportService {
    */
   async noticeVersions(
     request: NoticeRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<CriticalNoticeVersionView[]> {
     const query = { ...request, sites: requester.sites };
     const result = await this.reports.resultById(query);
@@ -1071,7 +1071,7 @@ export class DiagnosticReportService {
    */
   private async assertNotifiable(
     result: { resultId: string; orderId: string; abnormalFlag: string | null },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     if (
       result.abnormalFlag === 'CRITICAL_LOW' ||
@@ -1107,7 +1107,7 @@ export class DiagnosticReportService {
    */
   async readBackRequired(
     orderId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<boolean> {
     const order = await this.orders.byId({ orderId, sites: requester.sites });
     if (!order) throw new OrderNotFoundError();
@@ -1152,7 +1152,7 @@ export class DiagnosticReportService {
   private async assertNothingStanding(
     orderId: string,
     results: readonly { analyteDisplay: string }[],
-    requester: Requester,
+    requester: ScopedRequester,
     /** The report a correction replaces: its values are not «another». */
     replacing: string | null = null,
   ): Promise<void> {
@@ -1186,7 +1186,7 @@ export class DiagnosticReportService {
   private async prepare(
     orderId: string,
     submitted: readonly SubmittedResult[],
-    requester: Requester,
+    requester: ScopedRequester,
     /** ORD-114, ORD-122. A correction's inherited critical bounds, by name. */
     applied?: ReadonlyMap<string, CriticalLimits>,
     /** ORD-149. A correction's lines, by name, for what the exam no longer names. */
@@ -1279,7 +1279,7 @@ export class DiagnosticReportService {
   private async recordAndLog(
     report: DiagnosticReportView,
     siteId: string,
-    requester: Requester,
+    requester: ScopedRequester,
     action: 'REPORT_REGISTERED' | 'REPORT_CORRECTED',
   ): Promise<void> {
     await this.audit.record({

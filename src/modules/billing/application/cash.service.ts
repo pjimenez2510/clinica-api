@@ -33,7 +33,7 @@ import {
   type CashRepository,
 } from '../domain/cash.repository';
 import { Money } from '../domain/money';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** BI-251. One cashier's open turn, as «Caja» shows it. */
 export interface CashTurn {

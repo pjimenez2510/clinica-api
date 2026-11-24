@@ -49,7 +49,6 @@ import type {
   PractitionerIdentity,
 } from '../domain/encounter.repository';
 import type { NoteContent } from '../domain/clinical-note';
-import type { Requester } from './encounter.service';
 import { builtInTemplate, type NoteTemplate } from '../domain/note-template';
 import type { NoteTemplateRepository } from '../domain/note-template.repository';
 import { BackgroundSnapshotReader } from './background-snapshot.reader';
@@ -70,6 +69,7 @@ import type {
   HistoryView,
   PatientHistoryRepository,
 } from '../domain/patient-history.repository';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The note chain's use cases, against in-memory ports.
@@ -88,7 +88,7 @@ const USER = 'user-1';
 const ENCOUNTER = 'encounter-1';
 const PATIENT = 'patient-1';
 
-const requester: Requester = { userId: USER, sites: [SITE] };
+const requester: ScopedRequester = { userId: USER, sites: [SITE] };
 
 const COMPLETE_002: NoteContent = {
   motivoConsulta: 'Dolor abdominal de dos días',

@@ -23,7 +23,6 @@ import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/encounter.service';
 import { ProcedureConsentService } from './application/procedure-consent.service';
 import type {
   ProcedureConsentView,
@@ -41,6 +40,7 @@ import {
   type RefusalResponse,
 } from './dto/clinical-coding.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The form 024 beyond the procedure's own registration (EN-152 to EN-154,
@@ -128,7 +128,7 @@ export class ProcedureConsentController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
     return {
       userId: this.currentUser.requireUserId(),

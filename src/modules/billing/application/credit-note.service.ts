@@ -39,7 +39,7 @@ import {
   type CreditNoteRepository,
   type CreditNoteView,
 } from '../domain/credit-note.repository';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** SRI-088. The credit note with its electronic voucher's state beside it. */
 export type CreditNoteWithVoucher = CreditNoteView & {

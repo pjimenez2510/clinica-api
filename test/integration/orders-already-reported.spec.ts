@@ -2,7 +2,6 @@ import type { PrismaClient } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
@@ -13,6 +12,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createAccount } from './setup/fixtures';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * ORD-170 (D-168 §1) against PostgreSQL: a report that corrects nothing does
@@ -32,7 +32,7 @@ beforeEach(async () => {
 });
 
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
-const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
+const requester: ScopedRequester = { userId: TRANSCRIBER_ID, sites: 'all' };
 const noopLogger = {
   setContext: () => undefined,
   info: () => undefined,

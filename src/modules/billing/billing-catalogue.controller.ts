@@ -28,7 +28,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PricingService } from './application/pricing.service';
 import { ServiceCatalogueService } from './application/service-catalogue.service';
-import type { Requester } from './application/service-catalogue.service';
 import type {
   PayerView,
   ServiceKind,
@@ -69,6 +68,7 @@ import {
   type ServiceResponse,
   type TaxRateResponse,
 } from './dto/billing.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * What the clinic charges for, and how much.

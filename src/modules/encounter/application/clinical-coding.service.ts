@@ -58,7 +58,7 @@ import type {
   ProcedureConsentInput,
   RefusalView,
 } from '../domain/procedure-consent';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail, and not `'encounter'`.
@@ -103,7 +103,7 @@ export interface RetractDiagnosisRequest {
  * after the discharge the coding is corrected with `record:sign` at the
  * attention's site. Resolved by the controller from the session.
  */
-export interface CodingRequester extends Requester {
+export interface CodingRequester extends ScopedRequester {
   signSites: SiteScopeFilter;
 }
 
@@ -301,7 +301,7 @@ export class ClinicalCodingService {
    */
   async diagnosesOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DiagnosisSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -392,7 +392,7 @@ export class ClinicalCodingService {
   async restoreDiagnosis(
     encounterId: string,
     diagnosisId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DiagnosisView> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
 
@@ -571,7 +571,7 @@ export class ClinicalCodingService {
   async diagnosisVersions(
     encounterId: string,
     diagnosisId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DiagnosisVersionView[]> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -669,7 +669,7 @@ export class ClinicalCodingService {
    */
   async proceduresOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ProcedureSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -751,7 +751,7 @@ export class ClinicalCodingService {
   async procedureVersions(
     encounterId: string,
     procedureId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ProcedureVersionView[]> {
     const encounter = await this.requireEncounter(encounterId, requester);
 
@@ -837,7 +837,7 @@ export class ClinicalCodingService {
   async restoreProcedure(
     encounterId: string,
     procedureId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RecordedProcedureView> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
 
@@ -880,7 +880,7 @@ export class ClinicalCodingService {
    */
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,
@@ -902,7 +902,7 @@ export class ClinicalCodingService {
    */
   private async requireLiveEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!acceptsNewClinicalContent(encounter.status)) {
@@ -963,7 +963,7 @@ export class ClinicalCodingService {
    */
   private async requireCorrectableEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!acceptsDiagnosisCorrection(encounter.status)) {

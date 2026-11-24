@@ -23,7 +23,7 @@ import {
   VIOLENCE_SCREENING_REPOSITORY,
   type ViolenceScreeningRepository,
 } from '../domain/violence-screening.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * What a read gives back. `visible: false` is the OMISSION of EN-072: the
@@ -76,7 +76,7 @@ export class ViolenceScreeningService {
    */
   async screeningOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
     holdsKeyAt: (siteId: string) => boolean,
   ): Promise<ScreeningSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
@@ -99,7 +99,7 @@ export class ViolenceScreeningService {
   async record(
     encounterId: string,
     answer: ScreeningAnswer,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ScreeningRecord> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (
@@ -133,7 +133,7 @@ export class ViolenceScreeningService {
 
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,
@@ -144,7 +144,7 @@ export class ViolenceScreeningService {
   }
 }
 
-function trailOf(requester: Requester) {
+function trailOf(requester: ScopedRequester) {
   return {
     userId: requester.userId,
     ip: requester.ip,

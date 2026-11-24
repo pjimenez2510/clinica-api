@@ -26,7 +26,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import {
   PatientsService,
   type OpenedFromAgenda,
-  type Requester,
 } from './application/patients.service';
 import { fieldsBeyondMinimal } from './domain/minimal-registration';
 import { MinimalRegistrationOnlyError } from './domain/patient.errors';
@@ -49,6 +48,7 @@ import {
   type PatientDetailResponse,
 } from './dto/patient.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * The patient register.

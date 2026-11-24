@@ -19,7 +19,7 @@ import {
   PaymentMethodNameTakenError,
   PaymentMethodNotFoundError,
 } from '../domain/billing.errors';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 const PAYMENT_METHOD_RESOURCE_TYPE = 'payment_method';
 const DISCOUNT_LIMIT_RESOURCE_TYPE = 'role_discount_limit';

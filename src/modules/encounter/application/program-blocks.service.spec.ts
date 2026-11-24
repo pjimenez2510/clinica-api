@@ -30,8 +30,8 @@ import type {
   VaccineOption,
 } from '../domain/program-blocks.repository';
 
-import type { Requester } from './encounter.service';
 import { ProgramBlocksService } from './program-blocks.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * EN-090, EN-092, EN-093, EN-097, EN-249 against in-memory ports: which
@@ -40,7 +40,7 @@ import { ProgramBlocksService } from './program-blocks.service';
  * database's (`test/integration/encounter-programs.spec.ts`).
  */
 const SITE = 'site-1';
-const requester: Requester = { userId: 'user-1', sites: [SITE] };
+const requester: ScopedRequester = { userId: 'user-1', sites: [SITE] };
 
 const anEncounter = (overrides: Partial<EncounterView> = {}): EncounterView =>
   ({

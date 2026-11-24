@@ -21,7 +21,6 @@ import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { EncounterExitService } from './application/encounter-exit.service';
-import type { Requester } from './application/encounter.service';
 import {
   AnnulEncounterDto,
   DiscontinueEncounterDto,
@@ -32,6 +31,7 @@ import {
   type EncounterResponse,
 } from './dto/encounter.dto';
 import { toEncounterResponse } from './encounter.controller';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * EN-166, EN-167. The two exits of an attention that are not the discharge,
@@ -204,7 +204,7 @@ export class EncounterExitController {
   }
 
   /** The caller's identity and resolved scope for one permission. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

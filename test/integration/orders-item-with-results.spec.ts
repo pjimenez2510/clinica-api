@@ -5,7 +5,6 @@ import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infra
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import { OrderItemHasResultsError } from '../../src/modules/orders/domain/orders.errors';
 import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.port';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -17,6 +16,7 @@ import '../../src/modules/orders/infrastructure/orders.constraints';
 import { useDatabase } from './setup/database';
 import { createAccount, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -38,7 +38,7 @@ beforeEach(async () => {
 });
 
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
-const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
+const requester: ScopedRequester = { userId: TRANSCRIBER_ID, sites: 'all' };
 const noopLogger = {
   setContext: () => undefined,
   info: () => undefined,

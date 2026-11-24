@@ -36,8 +36,8 @@ import {
   planResume,
 } from '../domain/encounter-state';
 import { assertAnnullable, planExitActor } from '../domain/encounter-exit';
-import type { Requester } from './encounter.service';
 import { announceEncounterChange } from './announce-encounter-change';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /** Same resource as the attention's own use cases: it is the attention that changes. */
 const RESOURCE_TYPE = 'encounter';
@@ -120,7 +120,7 @@ export class EncounterExitService {
    */
   async annul(
     request: AnnulEncounterRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const identity = await this.encounters.findPractitionerByUser(
       requester.userId,
@@ -189,7 +189,7 @@ export class EncounterExitService {
    */
   async discontinue(
     request: DiscontinueEncounterRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DiscontinuedEncounter> {
     const signer = await this.encounters.findPractitionerByUser(
       requester.userId,
@@ -313,7 +313,7 @@ export class EncounterExitService {
    */
   async hold(
     request: { encounterId: string; reason?: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const now = new Date();
     const held = await this.exits.hold(
@@ -342,7 +342,7 @@ export class EncounterExitService {
   /** EN-128. The patient is back: the SAME attention returns to `OPEN`. */
   async resume(
     request: { encounterId: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const now = new Date();
     const resumed = await this.exits.resume(
@@ -373,7 +373,7 @@ export class EncounterExitService {
    */
   async holdByEntry(
     request: { agendaEntryId: string; reason?: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     const encounterId = await this.liveEncounterOf(request.agendaEntryId, requester); // prettier-ignore
     await this.hold({ encounterId, reason: request.reason }, requester);
@@ -382,7 +382,7 @@ export class EncounterExitService {
   /** EN-239. «Volvió», from the board: `resume`, found by the appointment. */
   async resumeByEntry(
     request: { agendaEntryId: string },
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     const encounterId = await this.liveEncounterOf(request.agendaEntryId, requester); // prettier-ignore
     await this.resume({ encounterId }, requester);
@@ -391,7 +391,7 @@ export class EncounterExitService {
   /** EN-239. The live attention of the appointment, or `ENCOUNTER_NOT_FOUND`. */
   private async liveEncounterOf(
     agendaEntryId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<string> {
     const id = await this.exits.liveEncounterOfEntry({
       agendaEntryId,

@@ -24,7 +24,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import { MeasuredTask } from '../../shared/telemetry/measured-task';
 
 import { CertificateService } from './application/certificate.service';
-import type { Requester } from './application/certificate.service';
 import {
   toCertificateResponse,
   toIssueFields,
@@ -38,6 +37,7 @@ import {
   type IssuedCertificateResponse,
 } from './dto/certificate.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The certificates of one attention: issuing them and listing them.
@@ -100,7 +100,7 @@ export class EncounterCertificatesController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

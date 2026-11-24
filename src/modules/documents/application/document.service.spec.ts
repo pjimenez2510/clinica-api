@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { DocumentIdentityService } from './document-identity.service';
-import { DocumentService, type Requester } from './document.service';
+import { DocumentService } from './document.service';
 import {
   ClinicalRecordCopyNotAvailableError,
   DocumentRenderNotFoundError,
@@ -42,6 +42,7 @@ import type {
   StoredDocument,
 } from '../domain/document.repository';
 import type { DocumentLayout } from '../domain/page-layout';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The use cases, exercised with in-memory doubles.
@@ -405,7 +406,7 @@ class FakeNormaliser implements ImageNormaliser {
   }
 }
 
-const requester: Requester = { userId: 'user-1', sites: 'all' };
+const requester: ScopedRequester = { userId: 'user-1', sites: 'all' };
 
 let repository: FakeRepository;
 let sources: FakeSources;

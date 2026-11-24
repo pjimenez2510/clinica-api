@@ -4,7 +4,7 @@ import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import type {
   ChartLookup,
   PrivacyNoticeView,
-  Requester,
+  PrivacyRequester,
   StaffName,
 } from '../domain/privacy.repository';
 
@@ -151,7 +151,7 @@ export async function writeTrail(
     resourceId: string;
     action: 'CREATE' | 'UPDATE' | 'EXPORT';
   },
-  requester: Requester,
+  requester: PrivacyRequester,
 ): Promise<void> {
   await tx.accessAudit.create({
     data: {

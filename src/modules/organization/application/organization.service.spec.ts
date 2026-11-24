@@ -18,7 +18,8 @@ import type {
   SiteScopeFilter,
   SiteView,
 } from '../domain/organization.repository';
-import { OrganizationService, type Requester } from './organization.service';
+import { OrganizationService } from './organization.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The rules that are the SERVICE's to enforce, against doubles of its port:

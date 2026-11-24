@@ -7,7 +7,6 @@ import type {
 } from '../../../shared/documents/annulled-document.port';
 import { GLUCOSE, HAEMOGLOBIN } from '../domain/analyte.fixtures';
 import { ServiceOrderService } from './service-order.service';
-import type { Requester } from './service-order.service';
 import type { AnalyteDefinition } from '../domain/analyte';
 import type {
   ExamCatalogueRepository,
@@ -24,6 +23,7 @@ import type {
   ServiceOrderRepository,
   ServiceOrderView,
 } from '../domain/service-order.repository';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The order's use cases, against in-memory ports.
@@ -47,7 +47,7 @@ const EXAM_GLU = 'exam-glu';
 const EXAM_RX = 'exam-rx';
 const CONCEPT = 'concept-1';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: 'user-1',
   sites: [SITE],
   ip: '10.0.0.9',

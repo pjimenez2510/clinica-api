@@ -33,13 +33,11 @@ import {
   SupersedeRequestDto,
   type DocumentRenderResponse,
 } from './dto/documents.dto';
-import type {
-  RenderedDocument,
-  Requester,
-} from './application/document.service';
+import type { RenderedDocument } from './application/document.service';
 import { CLINICAL_DOCUMENT_KINDS } from './domain/document-kind';
 import type { ClinicalDocumentKind } from './domain/document-kind';
 import type { StoredDocument } from './domain/document.repository';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The clinical documents: the draft, the emission, the metadata and the bytes.
@@ -305,7 +303,7 @@ export class DocumentsController {
   }
 
   /** Who is asking, for the access trail and for the site scope. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

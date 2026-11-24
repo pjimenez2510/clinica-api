@@ -29,10 +29,7 @@ import {
   RequirePermission,
 } from '../../shared/http/auth.decorators';
 
-import {
-  OrganizationService,
-  type Requester,
-} from './application/organization.service';
+import { OrganizationService } from './application/organization.service';
 import type {
   EstablishmentView,
   SiteView,
@@ -56,6 +53,7 @@ import {
   type SiteListResponse,
   type SiteResponse,
 } from './dto/organization.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * The establishment and its sites (O1).

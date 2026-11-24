@@ -21,13 +21,13 @@ import type {
   RefuteHistory,
 } from '../domain/patient-history.repository';
 
-import type { Requester } from './encounter.service';
 import { PatientHistoryService } from './patient-history.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 const PATIENT = 'patient-1';
 const USER = 'user-nurse';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: USER,
   sites: 'all',
   ip: '10.0.0.9',

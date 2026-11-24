@@ -40,7 +40,7 @@ import {
   type ProgramBlocksRepository,
   type VaccineOption,
 } from '../domain/program-blocks.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /** Its own type in the trail: the program blocks of a person's attention. */
 const PROGRAM_RESOURCE_TYPE = 'encounter_program';
@@ -109,7 +109,7 @@ export class ProgramBlocksService {
   /** EN-090, EN-092, EN-093, EN-097. Audited when something is disclosed. */
   async programsOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
     holdsKeyAt: HoldsKeyAt,
   ): Promise<ProgramsSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
@@ -182,7 +182,7 @@ export class ProgramBlocksService {
   async recordSupplements(
     encounterId: string,
     answer: SupplementAnswer,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<SupplementRecord> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
     const [pregnant, lactating] = await Promise.all([
@@ -206,7 +206,7 @@ export class ProgramBlocksService {
   async recordObstetric(
     encounterId: string,
     answer: ObstetricAnswer,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ObstetricRecord> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
     if (!(await this.blocks.isPregnant(encounter.id))) {
@@ -229,7 +229,7 @@ export class ProgramBlocksService {
   async recordNutrition(
     encounterId: string,
     answer: NutritionAnswer,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<NutritionRecord> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
     const [sex, postpartum] = await Promise.all([
@@ -262,7 +262,7 @@ export class ProgramBlocksService {
   async recordVaccination(
     encounterId: string,
     answer: VaccinationAnswer,
-    requester: Requester,
+    requester: ScopedRequester,
     holdsKeyAt: HoldsKeyAt,
   ): Promise<VaccinationRecord> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
@@ -278,7 +278,7 @@ export class ProgramBlocksService {
   }
 
   private async trailSave(
-    requester: Requester,
+    requester: ScopedRequester,
     encounterId: string,
     outcome: 'CREATED' | 'UPDATED' | 'UNCHANGED',
   ): Promise<void> {
@@ -291,7 +291,7 @@ export class ProgramBlocksService {
   }
 
   private async trail(
-    requester: Requester,
+    requester: ScopedRequester,
     encounterId: string,
     action: 'READ' | 'CREATE' | 'UPDATE',
   ): Promise<void> {
@@ -307,7 +307,7 @@ export class ProgramBlocksService {
 
   private async requireLiveEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!acceptsNewClinicalContent(encounter.status)) {
@@ -318,7 +318,7 @@ export class ProgramBlocksService {
 
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,

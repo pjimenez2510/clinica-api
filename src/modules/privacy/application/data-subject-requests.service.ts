@@ -57,7 +57,7 @@ import {
   type DataRequestView,
   type DataSubjectRequestRepository,
   type GivenAnswer,
-  type Requester,
+  type PrivacyRequester,
 } from '../domain/privacy.repository';
 
 /** PD-030, PD-033. */
@@ -112,7 +112,7 @@ export class DataSubjectRequestsService {
       description: string;
       receivedAt?: Date;
     },
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry> {
     if (input.receivedAt && input.receivedAt.getTime() > now.getTime()) {
@@ -151,7 +151,7 @@ export class DataSubjectRequestsService {
   async answer(
     requestId: string,
     answer: AnswerInput,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry> {
     const given = await this.authorised(requestId, answer, requester, now);
@@ -187,7 +187,7 @@ export class DataSubjectRequestsService {
       description?: string;
       receivedAt?: Date;
     },
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry> {
     const current = await this.requests.find(requestId);
@@ -231,7 +231,7 @@ export class DataSubjectRequestsService {
   async correctAnswer(
     requestId: string,
     answer: AnswerInput,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry> {
     const given = await this.authorised(requestId, answer, requester, now);
@@ -256,7 +256,7 @@ export class DataSubjectRequestsService {
   /** PD-036. */
   async requestsOf(
     patientId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry[]> {
     const chart = await this.requests.chartOf(patientId);
@@ -288,7 +288,7 @@ export class DataSubjectRequestsService {
   async reviewCopy(
     requestId: string,
     review: { reviewed: boolean; includesScreening: boolean },
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry> {
     const facts = await this.requests.copyFactsOf(requestId);
@@ -331,7 +331,7 @@ export class DataSubjectRequestsService {
    */
   async pendingCopiesOf(
     patientId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataRequestEntry[]> {
     const chart = await this.requests.chartOf(patientId);
@@ -354,7 +354,7 @@ export class DataSubjectRequestsService {
   async open(
     filter: { right?: DataSubjectRight; overdueOnly: boolean },
     page: { page: number; pageSize: number },
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<{ items: DataRequestEntry[]; total: number }> {
     const { items, total } = await this.requests.open(
@@ -374,7 +374,7 @@ export class DataSubjectRequestsService {
   /** PD-040 to PD-043. */
   async export(
     requestId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date = new Date(),
   ): Promise<DataExportDocument> {
     const request = await this.requests.find(requestId);
@@ -406,7 +406,7 @@ export class DataSubjectRequestsService {
    */
   async answerProposal(
     requestId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
   ): Promise<string> {
     await this.assertRecordKey(requestId, requester);
     const facts = await this.requests.proposalFactsOf(requestId);
@@ -447,7 +447,7 @@ export class DataSubjectRequestsService {
 
   private entry(
     row: DataRequestView,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): DataRequestEntry {
     const { copySites, ...view } = row;
@@ -489,7 +489,7 @@ export class DataSubjectRequestsService {
   private async authorised(
     requestId: string,
     answer: AnswerInput,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<GivenAnswer> {
     const facts = await this.requests.copyFactsOf(requestId);
@@ -541,7 +541,7 @@ export class DataSubjectRequestsService {
    */
   private async assertRecordKey(
     requestId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
   ): Promise<void> {
     const key = await this.requests.copyFactsOf(requestId);
     if (!key) throw new DataRequestNotFoundError();

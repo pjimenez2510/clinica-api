@@ -25,7 +25,7 @@ import {
   type EncounterView,
 } from '../domain/encounter.repository';
 import { acceptsNewClinicalContent } from '../domain/encounter-state';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /** Its own type in the trail: an odontological finding of a person. */
 const DENTAL_INDEX_RESOURCE_TYPE = 'encounter_dental_index';
@@ -72,7 +72,7 @@ export class DentalIndexService {
   /** EN-052. Which index applies, and the counts recorded, if any. Audited. */
   async dentalIndexOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DentalIndexSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
     const index = await this.indexOf(encounter);
@@ -106,7 +106,7 @@ export class DentalIndexService {
   async recordDentalIndex(
     encounterId: string,
     request: RecordDentalIndexRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<DentalIndexSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!acceptsNewClinicalContent(encounter.status)) {
@@ -164,7 +164,7 @@ export class DentalIndexService {
 
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,

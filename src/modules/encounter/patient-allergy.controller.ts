@@ -26,7 +26,6 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 
 import { NoKnownAllergiesService } from './application/no-known-allergies.service';
 import { PatientAllergyService } from './application/patient-allergy.service';
-import type { Requester } from './application/encounter.service';
 import type { AllergyView } from './domain/patient-allergy.repository';
 import { toNoKnownAllergiesResponse } from './dto/active-allergy.mapper';
 import {
@@ -46,6 +45,7 @@ import {
   type NoKnownAllergiesAssertedResponse,
 } from './dto/patient-allergy.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * REQ-008 — allergies: recorded, listed, and ruled out but never deleted.
@@ -414,7 +414,7 @@ export class PatientAllergyController {
    * these routes `'global'` is the declaration on each of them, which is what
    * `route-authorisation.spec.ts` reads.
    */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

@@ -2,7 +2,6 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
@@ -13,6 +12,7 @@ import { aScene, anOnCallRole, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createSite, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * Quien actuó sobre un crítico se entera de su corrección (ORD-143 a ORD-149,
@@ -66,8 +66,8 @@ async function aCriticalGlucose(
   const scene = existing ?? (await aScene(prisma));
   const { reports, orders } = serviceOf(prisma);
   const nurse = await createUser(prisma);
-  const asNurse: Requester = { userId: nurse.id, sites: 'all' };
-  const asDoctor: Requester = { userId: scene.practitioner.userId, sites: 'all' }; // prettier-ignore
+  const asNurse: ScopedRequester = { userId: nurse.id, sites: 'all' };
+  const asDoctor: ScopedRequester = { userId: scene.practitioner.userId, sites: 'all' }; // prettier-ignore
   const order = await placeIssued(orders, {
     encounterId: scene.encounter.id,
     category: 'LABORATORY',

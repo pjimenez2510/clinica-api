@@ -25,7 +25,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { assertSiteInScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/organization.service';
 import { SiteResourcesService } from './application/site-resources.service';
 import {
   CreateEmissionPointDto,
@@ -43,6 +42,7 @@ import {
   type RoomListResponse,
   type RoomResponse,
 } from './dto/organization.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * Consulting rooms and points of emission (O2).

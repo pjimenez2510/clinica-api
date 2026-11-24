@@ -24,7 +24,8 @@ import {
   type StaffRepository,
 } from '../domain/staff.repository';
 
-import { type Requester, StaffAuditTrail } from './staff-audit.trail';
+import { StaffAuditTrail } from './staff-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** One row of the duration listing, with the D-010 hierarchy resolved (ST-009). */
 export interface PractitionerDurationView {

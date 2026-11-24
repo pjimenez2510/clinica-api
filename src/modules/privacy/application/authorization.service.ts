@@ -14,7 +14,7 @@ import {
   type AuthorizationRepository,
   type NewAuthorization,
   type PatientAuthorizationView,
-  type Requester,
+  type PrivacyRequester,
 } from '../domain/privacy.repository';
 
 /**
@@ -33,7 +33,7 @@ export class AuthorizationService {
   /** PD-068 to PD-071, PD-074, PD-075. */
   async grant(
     authorization: NewAuthorization,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<PatientAuthorizationView> {
     await this.assertActiveChart(authorization.patientId);
@@ -61,7 +61,7 @@ export class AuthorizationService {
   async revoke(
     patientId: string,
     authorizationId: string,
-    requester: Requester,
+    requester: PrivacyRequester,
     now: Date,
   ): Promise<PatientAuthorizationView> {
     await this.assertActiveChart(patientId);

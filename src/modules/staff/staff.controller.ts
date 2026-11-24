@@ -27,7 +27,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
 import { PractitionerService } from './application/practitioner.service';
-import type { Requester } from './application/staff-audit.trail';
 import {
   // NO `import type` for parameter DTOs: with `type` the class is erased at
   // compile time, `design:paramtypes` emits `Object`, and Swagger documents
@@ -55,6 +54,7 @@ import {
   type PractitionerSpecialtyListResponse,
   type SigningEligibilityResponse,
 } from './dto/staff.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * The practitioner's file: who they are, what habilitates them, where they

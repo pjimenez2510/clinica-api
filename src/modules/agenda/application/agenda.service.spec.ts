@@ -86,8 +86,9 @@ import type {
   ScheduleRule,
 } from '../domain/slot-availability';
 import type { PresenceEntry } from '../domain/overbooking-policy';
-import { AgendaService, type Requester } from './agenda.service';
+import { AgendaService } from './agenda.service';
 import { planEntryEdit } from '../domain/entry-edit-policy';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The application layer of the agenda, against doubles of its port.

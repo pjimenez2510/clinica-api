@@ -95,11 +95,7 @@ import {
   summariseNoShow,
   summariseNoShowSeries,
 } from '../domain/no-show-metric';
-
-/** Who is asking. Only the internal user id: it is what AG-029 records. */
-export interface Requester {
-  userId: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * AG-017, AG-018. One site's day, optionally narrowed to a practitioner or a

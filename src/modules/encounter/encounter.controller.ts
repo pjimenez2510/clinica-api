@@ -29,7 +29,6 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import {
   EncounterService,
   type VitalsReading,
-  type Requester,
   type VitalsRequester,
 } from './application/encounter.service';
 import { PatientAllergyService } from './application/patient-allergy.service';
@@ -58,6 +57,7 @@ import {
   type VitalsReadingResponse,
   type VitalsVersionListResponse,
 } from './dto/encounter.dto';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The attention: opening it, reading it, closing it, and block D.
@@ -517,7 +517,7 @@ export class EncounterController {
     };
   }
 
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

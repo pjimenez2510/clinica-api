@@ -17,7 +17,6 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import type { Requester } from './application/encounter.service';
 import {
   ProgramBlocksService,
   type HoldsKeyAt,
@@ -47,6 +46,7 @@ import {
   type VaccinationRecordResponse,
 } from './dto/program-blocks.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * EN-090 to EN-093, EN-096, EN-097, EN-249. Blocks G (obstetric), H (SIVAN)
@@ -182,7 +182,7 @@ export class ProgramBlocksController {
     return (siteId) => principal.canAtSite('record:protected', siteId);
   }
 
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
     return {
       userId: this.currentUser.requireUserId(),
