@@ -343,17 +343,22 @@ describe('los antecedentes del paciente', () => {
     const northOnly: ScopedRequester = { ...requester, sites: ['norte'] };
 
     const calls = [
-      service.versionsOf(PATIENT, 'history-1', northOnly),
-      service.refute({ patientId: PATIENT, historyId: 'history-1' }, northOnly),
-      service.edit(
-        { patientId: PATIENT, historyId: 'history-1', changes: {} },
-        northOnly,
-      ),
-      service.reactivate(PATIENT, 'history-1', northOnly),
+      () => service.versionsOf(PATIENT, 'history-1', northOnly),
+      () =>
+        service.refute(
+          { patientId: PATIENT, historyId: 'history-1' },
+          northOnly,
+        ),
+      () =>
+        service.edit(
+          { patientId: PATIENT, historyId: 'history-1', changes: {} },
+          northOnly,
+        ),
+      () => service.reactivate(PATIENT, 'history-1', northOnly),
     ];
 
     for (const call of calls) {
-      await expect(call).rejects.toBeInstanceOf(PatientHistoryNotFoundError);
+      await expect(call()).rejects.toBeInstanceOf(PatientHistoryNotFoundError);
     }
     expect(history.careAsked).toEqual([]);
     expect(entries).toEqual([]);

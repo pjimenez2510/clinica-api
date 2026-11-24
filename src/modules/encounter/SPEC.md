@@ -744,12 +744,12 @@ ficha de un paciente atendido sólo en Sur: los antecedentes dicen por qué no
 se ven y las alergias sí se ven; registrar un diagnóstico deja su fila en
 `access_audit`.
 
-**Cubre:** EN-318, EN-319, EN-320. **Solo servidor:** EN-319 (una garantía de la
-transacción: se demuestra con un disparador que rechaza la fila), EN-320 (el
-log). D-369 §1, §2 y §5 afinaron EN-318 y añadieron EN-320
-(`planes/fix-antecedentes-alcance-fino.md`). D-370 §2 y §4 añadieron EN-321 y EN-322
-(`planes/fix-antecedentes-sin-ruido.md`); **Solo servidor:** EN-321; **Solo
-interfaz:** EN-322.
+**Cubre:** EN-318, EN-319, EN-320, EN-321, EN-322. **Solo servidor:** EN-319
+(una garantía de la transacción: se demuestra con un disparador que rechaza la
+fila), EN-320 (el log), EN-321 (un 404 sin fila). **Solo interfaz:** EN-322.
+D-369 §1, §2 y §5 afinaron EN-318 y añadieron EN-320
+(`planes/fix-antecedentes-alcance-fino.md`); D-370 §2 y §4 añadieron EN-321 y
+EN-322 (`planes/fix-antecedentes-sin-ruido.md`).
 
 ### Fuera de las nueve
 

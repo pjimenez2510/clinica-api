@@ -7000,9 +7000,10 @@ falle cerrado.
 entregar la hoja y cancelar la escucha de Signos no cambian nada; y ninguna de
 las lecturas del asistente llama al proveedor: el médico ve «no disponible»,
 como cuando el proveedor no responde.
-**Cubre:** AS-620, AS-621. **Solo servidor:** AS-620 (AS-621 toca la pantalla
-sólo para decir el código nuevo como `ASSISTANT_PROVIDER_FAILED`). D-371 §1 añadió AS-622
-(`planes/fix-antecedentes-sin-ruido.md`); **Solo servidor:** AS-622.
+**Cubre:** AS-620, AS-621, AS-622. **Solo servidor:** AS-620, AS-622 (AS-621
+toca la pantalla sólo para decir el código nuevo como
+`ASSISTANT_PROVIDER_FAILED`). D-371 §1 añadió AS-622
+(`planes/fix-antecedentes-sin-ruido.md`).
 
 - **AS-620** — CUANDO se guarde o entregue la hoja de indicaciones al
   paciente, o se borren las líneas de una escucha cancelada (AS-461), el
