@@ -34,7 +34,10 @@ import {
   type DocumentRenderResponse,
 } from './dto/documents.dto';
 import type { RenderedDocument } from './application/document.service';
-import { CLINICAL_DOCUMENT_KINDS } from './domain/document-kind';
+import {
+  CLINICAL_DOCUMENT_KINDS,
+  isRequestableClinicalKind,
+} from './domain/document-kind';
 import type { ClinicalDocumentKind } from './domain/document-kind';
 import type { StoredDocument } from './domain/document.repository';
 import type { ScopedRequester } from '../../shared/kernel/requester';
@@ -293,7 +296,8 @@ export class DocumentsController {
     // makes it valid is not «is it a DocumentKind» but «is it one of the three
     // this permission covers» (DOC-090). `INVOICE_RIDE` is a real kind and is
     // refused all the same.
-    if (!isAllowedHere(kind)) throw new DocumentRenderNotFoundError();
+    if (!isRequestableClinicalKind(kind))
+      throw new DocumentRenderNotFoundError();
 
     const renders = await this.documents.history(
       { kind, subjectId },
@@ -313,14 +317,6 @@ export class DocumentsController {
       userAgent: req.get('user-agent'),
     };
   }
-}
-
-/**
- * DOC-090. Whether a path's `kind` is one of the three `record:read` covers.
- * The RIDE is refused here as if it did not exist.
- */
-function isAllowedHere(kind: string): kind is ClinicalDocumentKind {
-  return (CLINICAL_DOCUMENT_KINDS as readonly string[]).includes(kind);
 }
 
 /**

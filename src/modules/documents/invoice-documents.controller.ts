@@ -28,21 +28,8 @@ import {
   DocumentRenderDto,
   type DocumentRenderResponse,
 } from './dto/documents.dto';
-import type { DocumentKind } from './domain/document-kind';
+import { RIDE_KINDS } from './domain/document-kind';
 import type { ScopedRequester } from '../../shared/kernel/requester';
-
-/**
- * DOC-090. The kinds these routes may serve: the RIDE of an invoice and,
- * since SRI-089, of a credit note — both tax documents under `billing:read`.
- *
- * An artefact is found by an identifier that says nothing about its class, so
- * without this a caller holding `billing:read` could fetch a receta by passing
- * its id here: the permission is on the ROUTE and the kind is in the ROW.
- */
-const RIDE_ONLY = [
-  'INVOICE_RIDE',
-  'CREDIT_NOTE_RIDE',
-] as const satisfies readonly DocumentKind[];
 
 /**
  * The RIDE: the printable representation of the electronic invoice.
@@ -120,7 +107,7 @@ export class InvoiceDocumentsController {
   ): Promise<DocumentRenderResponse> {
     const summary = await this.documents.metadata(
       renderId,
-      RIDE_ONLY,
+      RIDE_KINDS,
       this.requester(req),
     );
     return toRenderResponse(summary);
@@ -138,7 +125,7 @@ export class InvoiceDocumentsController {
   ): Promise<void> {
     const stored = await this.documents.content(
       renderId,
-      RIDE_ONLY,
+      RIDE_KINDS,
       this.requester(req),
     );
     sendStored(res, stored);
