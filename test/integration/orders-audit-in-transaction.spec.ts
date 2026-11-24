@@ -18,7 +18,11 @@ import type { ScopedRequester } from '../../src/shared/kernel/requester';
 import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
-import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
+import {
+  TEST_AUDITOR_ID,
+  auditBy,
+  refuseAuditRowsOf,
+} from './setup/write-audit';
 
 /**
  * EN-319 (D-361 §5). The trail rows of the order's writes —correcting an
@@ -109,7 +113,10 @@ describe('EN-319 la orden: anular una línea y corregir, con su fila en la trans
     // Control positivo: la misma llamada.
     const { draft } = await correct();
     await expect(prisma.serviceOrderItem.count({ where: { serviceOrderId: order.id, status: 'CANCELLED' } })).resolves.toBe(2); // prettier-ignore
+    // ORD-191. After the CREATE and UPDATE of the fixture's compose and issue.
     await expect(trailOf(prisma, TYPE, order.id)).resolves.toEqual([
+      { action: 'CREATE', userId: TEST_AUDITOR_ID },
+      { action: 'UPDATE', userId: TEST_AUDITOR_ID },
       { action: 'UPDATE', userId },
     ]);
     await expect(trailOf(prisma, TYPE, draft.id)).resolves.toEqual([

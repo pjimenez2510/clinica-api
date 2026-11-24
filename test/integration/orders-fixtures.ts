@@ -14,6 +14,7 @@ import {
   createSite,
   createUser,
 } from './setup/fixtures';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * The rows an order needs before it can exist, WITH THE VALUES OF THE REAL
@@ -200,13 +201,15 @@ export { createSite, createPatient };
  */
 export async function placeIssued(
   orders: Pick<ServiceOrderRepository, 'compose' | 'issue'>,
-  order: NewServiceOrder,
+  order: Omit<NewServiceOrder, 'audit'>,
 ): Promise<ServiceOrderView> {
-  const draft = await orders.compose(order);
+  // ORD-191. Each act with its row; whose it is does not matter here.
+  const draft = await orders.compose({ ...order, audit: orderAudit('CREATE') });
   return orders.issue({
     orderId: draft.id,
     revision: draft.revision,
     sites: order.sites,
+    audit: orderAudit('UPDATE'),
   });
 }
 

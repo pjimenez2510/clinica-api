@@ -25,6 +25,7 @@ import {
   createSite,
   createUser,
 } from './setup/fixtures';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * The order against a real PostgreSQL.
@@ -387,6 +388,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
     // the draft, the only moment it can be.
     const issuedAt = async (serviceId: string, at: Date) => {
       const draft = await repository.compose({
+        audit: orderAudit('CREATE'),
         encounterId: scene.encounter.id,
         category: 'LABORATORY',
         priority: 'ROUTINE',
@@ -527,13 +529,15 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       warn: () => undefined,
       error: () => undefined,
     };
+    const recorder = new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never); // prettier-ignore
     const service = new ServiceOrderService(
       ordersOf(prisma),
       catalogueOf(prisma),
       logger as never,
-      new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never), // prettier-ignore
+      recorder,
       // DOC-109 is proven in `documents-http.spec.ts`.
       { archiveAnnulled: () => Promise.resolve(null) },
+      recorder,
     );
     // Un usuario de verdad: la bitácora guarda su id, que es un uuid.
     const reader = await createUser(prisma);
@@ -602,12 +606,14 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       warn: () => undefined,
       error: () => undefined,
     };
+    const recorder = new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never); // prettier-ignore
     const service = new ServiceOrderService(
       ordersOf(prisma),
       catalogueOf(prisma),
       logger as never,
-      new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never), // prettier-ignore
+      recorder,
       { archiveAnnulled: () => Promise.resolve(null) },
+      recorder,
     );
     const reader = await createUser(prisma);
     const scoped = { userId: reader.id, sites: [site] };

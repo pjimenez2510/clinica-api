@@ -112,6 +112,8 @@ export interface NewServiceOrder {
   lines: readonly NewOrderLine[];
   /** ORD-090. The caller's own resolved scope, never a site they named. */
   sites: SiteScopeFilter;
+  /** ORD-191 (EN-319). The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -144,13 +146,21 @@ export interface DraftRewrite extends Omit<NewServiceOrder, 'encounterId'> {
 }
 
 /** ORD-098, ORD-181. Issuing the draft whose revision the issuer saw. */
-export interface DraftIssue extends OrderQuery {
+export interface DraftIssue extends AuditedOrderQuery {
   revision: number;
 }
 
 /** ORD-099. Discarding a draft, and who does it. */
-export interface DraftDiscard extends OrderQuery {
+export interface DraftDiscard extends AuditedOrderQuery {
   userId: string;
+}
+
+/**
+ * ORD-191 (EN-319). A write on one order by id: the query and the trail row
+ * that goes in the write's transaction.
+ */
+export interface AuditedOrderQuery extends OrderQuery {
+  audit: WriteAudit;
 }
 
 /**
@@ -293,7 +303,7 @@ export interface ServiceOrderRepository {
    * ORD-116. DISCARDED back to DRAFT, as it was: same id, same lines, who and
    * when cleared. `OrderNotDiscardedError` when it is not discarded.
    */
-  restore(query: OrderQuery): Promise<ServiceOrderView>;
+  restore(query: AuditedOrderQuery): Promise<ServiceOrderView>;
 
   /**
    * ORD-118. In ONE transaction: cancels every live line of an ISSUED order

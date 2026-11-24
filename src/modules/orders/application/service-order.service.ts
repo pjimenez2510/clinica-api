@@ -7,7 +7,9 @@ import {
   type DocumentArchived,
 } from '../../../shared/documents/annulled-document.port';
 import {
+  ACCESS_AUDIT_BATCH_RECORDER,
   ACCESS_AUDIT_RECORDER,
+  type AccessAuditBatchRecorder,
   type AccessAuditRecorder,
   writeAudit,
 } from '../../../shared/audit/access-audit.port';
@@ -38,6 +40,9 @@ import type {
   ServiceOrderPriority,
 } from '../domain/service-order';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
+
+/** ORD-191. The trail's name for an order. */
+const RESOURCE_TYPE = 'service_order';
 
 /** ORD-001, ORD-095. What composing an order needs to be told. */
 export interface PlaceOrderRequest {
@@ -115,6 +120,9 @@ export class ServiceOrderService {
     /** DOC-109. The PDF up to date, archived once the annulment is committed. */
     @Inject(ANNULLED_DOCUMENT_ARCHIVER)
     private readonly documents: AnnulledDocumentArchiver,
+    /** ORD-191. The reads' rows, one insert per answer; fail open. */
+    @Inject(ACCESS_AUDIT_BATCH_RECORDER)
+    private readonly auditBatch: AccessAuditBatchRecorder,
   ) {
     this.logger.setContext(ServiceOrderService.name);
   }
@@ -142,6 +150,8 @@ export class ServiceOrderService {
       clinicalNoteText: request.clinicalNoteText,
       lines: request.lines,
       sites: requester.sites,
+      // ORD-191 (EN-319). The composition's row, in its transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
 
     /**
@@ -179,6 +189,7 @@ export class ServiceOrderService {
       clinicalNoteText: request.clinicalNoteText,
       lines: request.lines,
       sites: requester.sites,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     this.logger.info(
@@ -205,6 +216,7 @@ export class ServiceOrderService {
       orderId,
       revision,
       sites: requester.sites,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     this.logger.info(
@@ -229,6 +241,7 @@ export class ServiceOrderService {
       orderId,
       sites: requester.sites,
       userId: requester.userId,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     this.logger.info(
@@ -251,6 +264,7 @@ export class ServiceOrderService {
     const order = await this.orders.restore({
       orderId,
       sites: requester.sites,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
 
     this.logger.info(
@@ -271,7 +285,7 @@ export class ServiceOrderService {
     orderId: string,
     requester: ScopedRequester,
   ): Promise<CorrectedOrder & { documentArchived: DocumentArchived }> {
-    const order = await this.byId(orderId, requester);
+    const order = await this.found(orderId, requester);
     if (order.orderedByUserId !== requester.userId) {
       throw new OrderOfAnotherPractitionerError();
     }
@@ -283,8 +297,8 @@ export class ServiceOrderService {
       // whose exams were cancelled, and the draft that was born — both in
       // the correction's transaction (EN-319).
       audit: {
-        cancelled: writeAudit(requester, 'service_order', 'UPDATE'),
-        draft: writeAudit(requester, 'service_order', 'CREATE'),
+        cancelled: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+        draft: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
       },
     });
 
@@ -318,7 +332,8 @@ export class ServiceOrderService {
     orderId: string,
     requester: ScopedRequester,
   ): Promise<void> {
-    const order = await this.byId(orderId, requester);
+    // ORD-191. No `READ` here: the act that follows writes its own row.
+    const order = await this.found(orderId, requester);
     if (order.orderedByUserId !== requester.userId) {
       throw new OrderDraftOfAnotherPractitionerError();
     }
@@ -342,14 +357,48 @@ export class ServiceOrderService {
     }
   }
 
-  /** ORD-009. One order with its lines, within the caller's scope. */
+  /**
+   * ORD-009. One order with its lines, within the caller's scope. ORD-191:
+   * opening it leaves its `READ`, fail open.
+   */
   async byId(
+    orderId: string,
+    requester: ScopedRequester,
+  ): Promise<ServiceOrderView> {
+    const order = await this.found(orderId, requester);
+    await this.recordReads([order], requester);
+    return order;
+  }
+
+  /** ORD-009. The order, without a trail row: for the acts that write one. */
+  private async found(
     orderId: string,
     requester: ScopedRequester,
   ): Promise<ServiceOrderView> {
     const order = await this.orders.byId({ orderId, sites: requester.sites });
     if (!order) throw new OrderNotFoundError();
     return order;
+  }
+
+  /**
+   * ORD-191 (EN-319). One `READ` per order shown, in a single insert, and
+   * never in the way of the read: the batch recorder logs a failure and
+   * swallows it.
+   */
+  private async recordReads(
+    orders: readonly ServiceOrderView[],
+    requester: ScopedRequester,
+  ): Promise<void> {
+    await this.auditBatch.recordMany(
+      orders.map((order) => ({
+        userId: requester.userId,
+        resourceType: RESOURCE_TYPE,
+        resourceId: order.id,
+        action: 'READ' as const,
+        ip: requester.ip,
+        userAgent: requester.userAgent,
+      })),
+    );
   }
 
   /** ORD-115. The caller's drafts left behind, within their scope. */
@@ -364,12 +413,14 @@ export class ServiceOrderService {
     });
   }
 
-  /** ORD-002, ORD-009. The orders of one attention, newest first. */
-  ofEncounter(
+  /** ORD-002, ORD-009, ORD-191. The orders of one attention, newest first. */
+  async ofEncounter(
     encounterId: string,
     requester: ScopedRequester,
   ): Promise<ServiceOrderView[]> {
-    return this.orders.ofEncounter(encounterId, requester.sites);
+    const orders = await this.orders.ofEncounter(encounterId, requester.sites);
+    await this.recordReads(orders, requester);
+    return orders;
   }
 
   /**

@@ -18,6 +18,7 @@ import { revisionNow } from './setup/read-revision';
 import { closeThroughCashier, createAccount } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -77,6 +78,7 @@ async function aDraft(prisma: PrismaClient) {
   const scene = await aScene(prisma);
   const { orders } = adapters(prisma);
   const draft = await orders.compose({
+    audit: orderAudit('CREATE'),
     encounterId: scene.encounter.id,
     category: 'LABORATORY',
     priority: 'ROUTINE',
@@ -88,6 +90,7 @@ async function aDraft(prisma: PrismaClient) {
 
 const issue = async (prisma: PrismaClient, orderId: string) =>
   adapters(prisma).orders.issue({
+    audit: orderAudit('UPDATE'),
     orderId,
     revision: await revisionNow(prisma, 'service_order', orderId),
     sites: 'all',
@@ -175,6 +178,7 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
     const { orders } = adapters(prisma);
     const rewrite = () =>
       orders.rewrite({
+        audit: orderAudit('UPDATE'),
         orderId: draft.id,
         revision: draft.revision,
         category: 'LABORATORY',
@@ -198,6 +202,7 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
 
     await expect(
       adapters(prisma).orders.compose({
+        audit: orderAudit('CREATE'),
         encounterId: scene.encounter.id,
         category: 'IMAGING',
         priority: 'ROUTINE',
@@ -250,6 +255,7 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
 
     await expect(issue(prisma, draft.id)).rejects.toMatchObject({ code: 'ORDER_ENCOUNTER_NOT_OPEN' }); // prettier-ignore
     const discarded = await adapters(prisma).orders.discard({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       sites: 'all',
       userId,
@@ -263,10 +269,19 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
     const { scene, draft } = await aDraft(prisma);
     const userId = (await prisma.practitioner.findUniqueOrThrow({ where: { id: scene.practitioner.id } })).userId; // prettier-ignore
     const { orders } = adapters(prisma);
-    await orders.discard({ orderId: draft.id, sites: 'all', userId });
+    await orders.discard({
+      audit: orderAudit('UPDATE'),
+      orderId: draft.id,
+      sites: 'all',
+      userId,
+    });
 
     // Positive control: with the attention live it comes back as it was.
-    const restored = await orders.restore({ orderId: draft.id, sites: 'all' });
+    const restored = await orders.restore({
+      audit: orderAudit('UPDATE'),
+      orderId: draft.id,
+      sites: 'all',
+    });
     expect(restored).toMatchObject({
       id: draft.id,
       status: 'DRAFT',
@@ -277,12 +292,21 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
       draft.items.map((item) => item.id),
     );
 
-    await orders.discard({ orderId: draft.id, sites: 'all', userId });
+    await orders.discard({
+      audit: orderAudit('UPDATE'),
+      orderId: draft.id,
+      sites: 'all',
+      userId,
+    });
     // Sin borrador vivo, caja la cierra al liquidar (BI-236).
     await closeThroughCashier(prisma, scene.encounter.id);
 
     await expect(
-      orders.restore({ orderId: draft.id, sites: 'all' }),
+      orders.restore({
+        audit: orderAudit('UPDATE'),
+        orderId: draft.id,
+        sites: 'all',
+      }),
     ).rejects.toMatchObject({ code: 'ORDER_ENCOUNTER_NOT_OPEN' });
     const stored = await prisma.serviceOrder.findUniqueOrThrow({ where: { id: draft.id } }); // prettier-ignore
     expect(stored.status).toBe('DISCARDED');
@@ -295,24 +319,42 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
     const { orders } = adapters(prisma);
 
     await expect(
-      orders.restore({ orderId: draft.id, sites: 'all' }),
+      orders.restore({
+        audit: orderAudit('UPDATE'),
+        orderId: draft.id,
+        sites: 'all',
+      }),
     ).rejects.toMatchObject({ code: 'ORDER_NOT_DISCARDED' });
     await issue(prisma, draft.id);
     await expect(
-      orders.restore({ orderId: draft.id, sites: 'all' }),
+      orders.restore({
+        audit: orderAudit('UPDATE'),
+        orderId: draft.id,
+        sites: 'all',
+      }),
     ).rejects.toMatchObject({ code: 'ORDER_NOT_DISCARDED' });
 
     // Control positivo: por el mismo camino, lo descartado vuelve.
     const other = await orders.compose({
+      audit: orderAudit('CREATE'),
       encounterId: scene.encounter.id,
       category: 'LABORATORY',
       priority: 'ROUTINE',
       lines: [{ serviceId: scene.bh.id }],
       sites: 'all',
     });
-    await orders.discard({ orderId: other.id, sites: 'all', userId });
+    await orders.discard({
+      audit: orderAudit('UPDATE'),
+      orderId: other.id,
+      sites: 'all',
+      userId,
+    });
     await expect(
-      orders.restore({ orderId: other.id, sites: 'all' }),
+      orders.restore({
+        audit: orderAudit('UPDATE'),
+        orderId: other.id,
+        sites: 'all',
+      }),
     ).resolves.toMatchObject({ status: 'DRAFT' });
   });
 
@@ -321,11 +363,24 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
     const { scene, draft } = await aDraft(prisma);
     const userId = (await prisma.practitioner.findUniqueOrThrow({ where: { id: scene.practitioner.id } })).userId; // prettier-ignore
     const { orders } = adapters(prisma);
-    await orders.discard({ orderId: draft.id, sites: 'all', userId });
+    await orders.discard({
+      audit: orderAudit('UPDATE'),
+      orderId: draft.id,
+      sites: 'all',
+      userId,
+    });
 
     const outcomes = await Promise.allSettled([
-      orders.restore({ orderId: draft.id, sites: 'all' }),
-      orders.restore({ orderId: draft.id, sites: 'all' }),
+      orders.restore({
+        audit: orderAudit('UPDATE'),
+        orderId: draft.id,
+        sites: 'all',
+      }),
+      orders.restore({
+        audit: orderAudit('UPDATE'),
+        orderId: draft.id,
+        sites: 'all',
+      }),
     ]);
 
     const won = outcomes.filter((outcome) => outcome.status === 'fulfilled');
@@ -356,7 +411,7 @@ describe('ORD-096 a ORD-099 las transiciones del borrador', () => {
       prisma.$executeRaw`UPDATE service_order_item SET status = 'COMPLETED', completed_at = now() WHERE service_order_id = ${draft.id}::uuid`,
     ).rejects.toThrow(/service_order_item_frozen_once_issued/);
 
-    await adapters(prisma).orders.discard({ orderId: draft.id, sites: 'all', userId }); // prettier-ignore
+    await adapters(prisma).orders.discard({ audit: orderAudit('UPDATE'), orderId: draft.id, sites: 'all', userId }); // prettier-ignore
     await expect(
       prisma.$executeRaw`UPDATE service_order SET priority = 'STAT' WHERE id = ${draft.id}::uuid`,
     ).rejects.toThrow(/service_order_frozen_once_issued/);
@@ -498,7 +553,7 @@ describe('D-123.6 el borrador que nadie emitió no se pierde de vista', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(appNow);
     try {
-      const draft = await adapters(prisma).orders.compose({ encounterId: scene.encounter.id, category: 'LABORATORY', priority: 'ROUTINE', lines: [{ serviceId: scene.bh.id }], sites: 'all' }); // prettier-ignore
+      const draft = await adapters(prisma).orders.compose({ audit: orderAudit('CREATE'), encounterId: scene.encounter.id, category: 'LABORATORY', priority: 'ROUTINE', lines: [{ serviceId: scene.bh.id }], sites: 'all' }); // prettier-ignore
       expect((await savedAt(prisma, draft.id)).getTime()).toBe(
         appNow.getTime(),
       );
@@ -520,13 +575,13 @@ describe('D-123.6 el borrador que nadie emitió no se pierde de vista', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(created);
-      const draft = await adapters(prisma).orders.compose({ encounterId: scene.encounter.id, category: 'LABORATORY', priority: 'ROUTINE', lines: [{ serviceId: scene.bh.id }], sites: 'all' }); // prettier-ignore
+      const draft = await adapters(prisma).orders.compose({ audit: orderAudit('CREATE'), encounterId: scene.encounter.id, category: 'LABORATORY', priority: 'ROUTINE', lines: [{ serviceId: scene.bh.id }], sites: 'all' }); // prettier-ignore
       // Control positivo: sin editarlo, pasadas 25 horas cuelga.
       expect(await stale(edited)).toHaveLength(1);
 
       // Editado a las 25 horas de crearlo.
       vi.setSystemTime(edited);
-      await adapters(prisma).orders.rewrite({ orderId: draft.id, revision: await revisionNow(prisma, 'service_order', draft.id), category: 'LABORATORY', priority: 'URGENT', lines: [{ serviceId: scene.bh.id }], sites: 'all' }); // prettier-ignore
+      await adapters(prisma).orders.rewrite({ audit: orderAudit('UPDATE'), orderId: draft.id, revision: await revisionNow(prisma, 'service_order', draft.id), category: 'LABORATORY', priority: 'URGENT', lines: [{ serviceId: scene.bh.id }], sites: 'all' }); // prettier-ignore
 
       // Cinco minutos después de editarlo, no cuelga.
       expect(await stale(new Date(edited.getTime() + 5 * MINUTE_MS))).toEqual([]); // prettier-ignore

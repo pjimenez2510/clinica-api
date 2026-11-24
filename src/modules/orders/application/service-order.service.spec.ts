@@ -18,6 +18,7 @@ import type {
   DraftDiscard,
   DraftRewrite,
   NewServiceOrder,
+  AuditedOrderQuery,
   OrderQuery,
   PendingOrderEntry,
   PendingOrdersQuery,
@@ -26,6 +27,7 @@ import type {
   ServiceOrderView,
 } from '../domain/service-order.repository';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
+import type { AccessAuditEntry } from '../../../shared/audit/access-audit.port';
 
 /**
  * The order's use cases, against in-memory ports.
@@ -121,9 +123,9 @@ class FakeCatalogue implements ExamCatalogueRepository {
 class FakeOrders implements ServiceOrderRepository {
   placed: NewServiceOrder[] = [];
   rewritten: DraftRewrite[] = [];
-  issued: OrderQuery[] = [];
+  issued: AuditedOrderQuery[] = [];
   discarded: DraftDiscard[] = [];
-  restored: OrderQuery[] = [];
+  restored: AuditedOrderQuery[] = [];
   corrected: OrderCorrection[] = [];
   cancelledItems: CancelOrderItem[] = [];
   pendingQueries: PendingOrdersQuery[] = [];
@@ -137,7 +139,7 @@ class FakeOrders implements ServiceOrderRepository {
     this.rewritten.push(request);
     return Promise.resolve(anOrder(request.lines.length));
   }
-  issue(query: OrderQuery): Promise<ServiceOrderView> {
+  issue(query: AuditedOrderQuery): Promise<ServiceOrderView> {
     this.issued.push(query);
     return Promise.resolve(anOrder(1));
   }
@@ -145,7 +147,7 @@ class FakeOrders implements ServiceOrderRepository {
     this.discarded.push(request);
     return Promise.resolve(anOrder(1));
   }
-  restore(query: OrderQuery): Promise<ServiceOrderView> {
+  restore(query: AuditedOrderQuery): Promise<ServiceOrderView> {
     this.restored.push(query);
     return Promise.resolve(anOrder(1));
   }
@@ -225,6 +227,8 @@ describe('la emisión y el seguimiento de una orden', () => {
   /** DOC-109. What the port answers about the PDF; `true` unless a test moves it. */
   let archiveAnswer: boolean | null;
   let audited: string[];
+  /** ORD-191. The reads' rows, as the batch recorder got them. */
+  let read: AccessAuditEntry[];
 
   beforeEach(() => {
     orders = new FakeOrders();
@@ -244,6 +248,7 @@ describe('la emisión y el seguimiento de una orden', () => {
       },
     };
     audited = [];
+    read = [];
     service = new ServiceOrderService(
       orders,
       catalogue,
@@ -255,6 +260,12 @@ describe('la emisión y el seguimiento de una orden', () => {
         },
       },
       documents,
+      {
+        recordMany: (entries) => {
+          read.push(...entries);
+          return Promise.resolve();
+        },
+      },
     );
   });
 
@@ -353,7 +364,12 @@ describe('la emisión y el seguimiento de una orden', () => {
     await service.issue('order-1', 1, requester);
 
     expect(orders.issued).toEqual([
-      { orderId: 'order-1', revision: 1, sites: [SITE] },
+      {
+        orderId: 'order-1',
+        revision: 1,
+        sites: [SITE],
+        audit: expect.anything(),
+      },
     ]);
     const calls = (logger.info as unknown as { mock: { calls: unknown[][] } })
       .mock.calls;
@@ -368,13 +384,18 @@ describe('la emisión y el seguimiento de una orden', () => {
     await service.discard('order-1', requester);
 
     expect(orders.discarded).toEqual([
-      { orderId: 'order-1', sites: [SITE], userId: 'user-1' },
+      {
+        orderId: 'order-1',
+        sites: [SITE],
+        userId: 'user-1',
+        audit: expect.anything(),
+      },
     ]);
   });
 
   it('ORD-116 deshace el descarte como acto de quien firma la orden; un colega no', async () => {
     await service.restore('order-1', requester);
-    expect(orders.restored).toEqual([{ orderId: 'order-1', sites: [SITE] }]);
+    expect(orders.restored).toEqual([{ orderId: 'order-1', sites: [SITE], audit: expect.anything() }]); // prettier-ignore
 
     await expect(
       service.restore('order-1', { ...requester, userId: 'user-2' }),
@@ -427,6 +448,39 @@ describe('la emisión y el seguimiento de una orden', () => {
     expect(orders.issued).toEqual([]);
     expect(orders.discarded).toEqual([]);
     expect(orders.rewritten).toEqual([]);
+  });
+
+  it('ORD-191 cada acto entrega a su transacción la fila de quien llama, y ninguno pasa por el registrador que traga los fallos', async () => {
+    const draft = { ...twoLines, category: 'LABORATORY' as const };
+    await service.compose(draft, requester);
+    await service.rewrite({ ...draft, orderId: 'order-1', revision: 1 }, requester); // prettier-ignore
+    await service.issue('order-1', 1, requester);
+    await service.discard('order-1', requester);
+    await service.restore('order-1', requester);
+
+    const stamps = [
+      orders.placed[0]?.audit,
+      orders.rewritten[0]?.audit,
+      orders.issued[0]?.audit,
+      orders.discarded[0]?.audit,
+      orders.restored[0]?.audit,
+    ];
+    expect(stamps.map((stamp) => stamp?.action)).toEqual(['CREATE', 'UPDATE', 'UPDATE', 'UPDATE', 'UPDATE']); // prettier-ignore
+    expect(stamps.every((stamp) => stamp?.userId === 'user-1' && stamp.resourceType === 'service_order' && stamp.ip === '10.0.0.9')).toBe(true); // prettier-ignore
+    // La lectura con que cada acto comprueba quién firma no deja READ.
+    expect(read).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it('ORD-191 abrir una orden y las de una atención deja un READ por orden, en una sola inserción', async () => {
+    await service.byId('order-1', requester);
+    expect(read).toEqual([
+      expect.objectContaining({ userId: 'user-1', resourceType: 'service_order', resourceId: 'order-1', action: 'READ', ip: '10.0.0.9' }), // prettier-ignore
+    ]);
+
+    read = [];
+    await service.ofEncounter(ENCOUNTER, requester);
+    expect(read.map((entry) => [entry.action, entry.resourceId])).toEqual([['READ', 'order-1']]); // prettier-ignore
   });
 
   it('ORD-009 responde que no existe cuando la orden está fuera del alcance', async () => {

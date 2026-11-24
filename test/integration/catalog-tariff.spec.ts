@@ -12,6 +12,7 @@ import {
   aTariffConcept,
 } from './orders-fixtures';
 import { useDatabase } from './setup/database';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * ORD-133. The Tarifario de Prestaciones del SNS 2014 replacing the tariff a
@@ -43,6 +44,7 @@ const orderOf = (
   serviceId: string,
 ) =>
   ordersOf(prisma).compose({
+    audit: orderAudit('CREATE'),
     encounterId,
     category: 'LABORATORY',
     priority: 'ROUTINE',

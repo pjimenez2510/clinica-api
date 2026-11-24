@@ -68,3 +68,15 @@ export function auditRows(
 export function openAudit(): WriteAudit {
   return { userId: null, resourceType: 'encounter', action: 'CREATE' };
 }
+
+/**
+ * ORD-191. An account id for the order tests that call the repository
+ * directly and do not care whose the row is: `access_audit.user_id` is a
+ * `uuid` with no foreign key, so any well-formed id is accepted.
+ */
+export const TEST_AUDITOR_ID = '01900000-0000-7000-8000-00000000a0d1';
+
+/** ORD-191. The stamp of an order act in the tests that do not look at it. */
+export function orderAudit(action: AuditAction): WriteAudit {
+  return auditBy(TEST_AUDITOR_ID, 'service_order', action);
+}
