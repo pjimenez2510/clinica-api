@@ -336,4 +336,37 @@ describe('los antecedentes del paciente', () => {
     expect(history.careAsked).toEqual([]);
     expect(entries.map((e) => e.action)).toEqual(['READ']); // no READ_DENIED
   });
+
+  it('EN-321 un paciente que no es ninguna ficha da 404 en descartar, corregir, reactivar y versiones, antes del alcance y sin fila', async () => {
+    chart = null;
+    history.care = false;
+    const northOnly: ScopedRequester = { ...requester, sites: ['norte'] };
+
+    const calls = [
+      service.versionsOf(PATIENT, 'history-1', northOnly),
+      service.refute({ patientId: PATIENT, historyId: 'history-1' }, northOnly),
+      service.edit(
+        { patientId: PATIENT, historyId: 'history-1', changes: {} },
+        northOnly,
+      ),
+      service.reactivate(PATIENT, 'history-1', northOnly),
+    ];
+
+    for (const call of calls) {
+      await expect(call).rejects.toBeInstanceOf(PatientHistoryNotFoundError);
+    }
+    expect(history.careAsked).toEqual([]);
+    expect(entries).toEqual([]);
+  });
+
+  it('EN-321 la ficha absorbida por una fusion sigue pasando por el alcance', async () => {
+    chart = { id: PATIENT, mergedIntoId: 'survivor-1' };
+    history.care = false;
+    const northOnly: ScopedRequester = { ...requester, sites: ['norte'] };
+
+    await expect(
+      service.reactivate(PATIENT, 'history-1', northOnly),
+    ).rejects.toBeInstanceOf(PatientHistoryOutOfScopeError);
+    expect(entries.map((e) => e.action)).toEqual(['READ_DENIED']);
+  });
 });
