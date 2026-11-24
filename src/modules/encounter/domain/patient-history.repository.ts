@@ -149,7 +149,9 @@ export interface PatientHistoryRepository {
   /**
    * EN-318 (D-361 §4). Whether the PERSON —this chart, the ones it absorbed,
    * the one that absorbed it and its siblings— has an appointment or an
-   * attention, in any state, at one of these sites.
+   * attention at one of these sites. Not an attention entered in error, nor
+   * an appointment cancelled or entered in error (D-369 §1); a missed one
+   * counts.
    */
   hasCareWithin(
     patientId: string,

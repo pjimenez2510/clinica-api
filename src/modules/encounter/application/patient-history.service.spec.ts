@@ -291,7 +291,7 @@ describe('los antecedentes del paciente', () => {
     expect(entries.map((e) => e.action)).toEqual(['READ']);
   });
 
-  it('EN-318 sin cita ni atencion en las sedes de quien pide, ninguna ruta lee ni escribe y no queda fila', async () => {
+  it('EN-318 sin cita ni atencion en las sedes de quien pide, ninguna ruta lee ni escribe y cada intento deja su fila READ_DENIED', async () => {
     history.care = false;
     const northOnly: ScopedRequester = { ...requester, sites: ['norte'] };
 
@@ -315,7 +315,17 @@ describe('los antecedentes del paciente', () => {
     }
     expect(history.careAsked).toEqual(Array(6).fill(['norte']));
     expect(history.written).toEqual([]);
-    expect(entries).toEqual([]);
+    // D-369 §2. One row per refusal, naming the chart asked for and who.
+    expect(entries).toEqual(
+      Array(6).fill({
+        userId: requester.userId,
+        resourceType: 'patient_history',
+        resourceId: PATIENT,
+        action: 'READ_DENIED',
+        ip: requester.ip,
+        userAgent: requester.userAgent,
+      }),
+    );
   });
 
   it('EN-318 quien tiene el permiso en todas las sedes no se filtra', async () => {
@@ -324,6 +334,6 @@ describe('los antecedentes del paciente', () => {
     await service.listFor(PATIENT, requester);
 
     expect(history.careAsked).toEqual([]);
-    expect(entries.map((e) => e.action)).toEqual(['READ']);
+    expect(entries.map((e) => e.action)).toEqual(['READ']); // no READ_DENIED
   });
 });

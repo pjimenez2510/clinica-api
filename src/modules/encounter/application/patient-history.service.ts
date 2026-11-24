@@ -233,6 +233,11 @@ export class PatientHistoryService {
    * permission. Whoever holds it at every site is not narrowed. Checked
    * before anything of the history is read or written; where the chart
    * itself is checked, that comes first, since the chart is the network's.
+   *
+   * D-369 §2. The refusal leaves its row: attempts on a history with no
+   * care relationship are what the trail most needs to show. Through the
+   * fail-open recorder, like a read: a trail that cannot be written does not
+   * turn the 403 into a 500.
    */
   private async requireCareWithin(
     patientId: string,
@@ -240,6 +245,14 @@ export class PatientHistoryService {
   ): Promise<void> {
     if (requester.sites === 'all') return;
     if (await this.history.hasCareWithin(patientId, requester.sites)) return;
+    await this.audit.record({
+      userId: requester.userId,
+      resourceType: RESOURCE_TYPE,
+      resourceId: patientId,
+      action: 'READ_DENIED',
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
     throw new PatientHistoryOutOfScopeError();
   }
 
