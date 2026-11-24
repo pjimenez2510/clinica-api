@@ -337,34 +337,15 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
   {
     file: 'src/modules/encounter/infrastructure/prisma-clinical-note.repository.ts',
     model: 'AgendaEntry',
-    writes: 3,
+    writes: 1,
     since: FROZEN,
-    finding: A1,
-  },
-  {
-    file: 'src/modules/encounter/infrastructure/prisma-encounter-exit.repository.ts',
-    model: 'AgendaEntry',
-    writes: 3,
-    since: FROZEN,
+    // EN-137: the patient axis stamp (`stampSubjectStatus`); the status
+    // moves by `AppointmentFlow` since AG-215.
     finding: A1,
   },
   {
     file: 'src/modules/encounter/infrastructure/prisma-encounter.repository.ts',
     model: 'AgendaEntry',
-    writes: 1,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
-    file: 'src/modules/encounter/infrastructure/prisma-clinical-note.repository.ts',
-    model: 'AgendaStatusHistory',
-    writes: 1,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
-    file: 'src/modules/encounter/infrastructure/prisma-encounter-exit.repository.ts',
-    model: 'AgendaStatusHistory',
     writes: 1,
     since: FROZEN,
     finding: A1,

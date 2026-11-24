@@ -1,10 +1,10 @@
-import {
-  DEFAULT_LATE_ARRIVAL_GRACE_MINUTES,
-  arrivedPastThreshold,
-} from '../../../shared/domain/late-arrival-rule';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import {
+  APPOINTMENT_FLOW,
+  type AppointmentFlow,
+} from '../../../shared/contracts/appointment-flow.port';
 import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
@@ -109,7 +109,11 @@ const ENCOUNTER_FOR_NOTE = {
  */
 @Injectable()
 export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /** AG-146, AG-215. Opening the note tells the appointment. */
+    @Inject(APPOINTMENT_FLOW) private readonly appointments: AppointmentFlow,
+  ) {}
 
   /**
    * EN-020, EN-024, EN-137. A first version, born as a draft, with the board
@@ -193,7 +197,18 @@ export class PrismaClinicalNoteRepository implements ClinicalNoteRepository {
       // patient is with the practitioner — and it rides in this transaction,
       // because a board written afterwards can disagree with the record.
       await stampSubjectStatus(tx, encounter.agendaEntryId, 'NOTE_OPENED');
-      await startAttendance(tx, encounter.agendaEntryId, draft.authorUserId);
+      // AG-146, AG-215. And the appointment goes into attendance, by the
+      // agenda's table and in this transaction (with AG-120's late
+      // admission): the agenda writes it, not this module.
+      if (encounter.agendaEntryId !== null) {
+        await this.appointments.record(tx as unknown as TransactionScope, {
+          agendaEntryId: encounter.agendaEntryId,
+          fact: 'STARTED',
+          // The application's clock, never `now()` in SQL: the walks move it.
+          at: new Date(),
+          changedById: draft.authorUserId,
+        });
+      }
       // EN-319. The creation's row, in the creation's transaction.
       await recordInTransaction(tx, draft.audit, created.id);
 
@@ -682,103 +697,6 @@ async function stampSubjectStatus(
     // EN-140. `agenda_entry_subject_status_carries_its_instant` refuses a
     // state with no instant, so the two are always written together.
     data: { subjectStatus: next, subjectStatusAt: new Date() },
-  });
-}
-
-/**
- * AG-146. Opening the note puts the APPOINTMENT in attendance, in the same
- * transaction, with its history row (AG-004).
- *
- * The patient axis already moved here (EN-137) and the appointment axis did
- * not: the board read «En atención» from one and the menu offered «Pasar a
- * atención», «Se fue sin ser atendido» and «Anular…» from the other. Nobody
- * presses «Pasar a atención»; the work marks the state (AG-122).
- *
- * ONLY FROM `CHECKED_IN`, conditioned in the `UPDATE` itself: an appointment
- * whose arrival was never recorded keeps its status, because the arrival
- * carries the emergency assessment of Ley 77 art. 10 (AG-128) and jumping it
- * would lose that record. A second note on the same attention finds the
- * appointment already `IN_PROGRESS` and writes nothing.
- *
- * WRITTEN HERE AND NOT THROUGH `agenda`: no module imports another, and the
- * agenda port answers HTTP transitions in a transaction of its own. These are
- * the same two statements its adapter writes — the conditional update and the
- * history row — so the trail reads the same whichever side moved it.
- */
-async function startAttendance(
-  tx: Prisma.TransactionClient,
-  agendaEntryId: string | null,
-  changedById: string,
-): Promise<void> {
-  if (agendaEntryId === null) return;
-
-  const moved = await tx.agendaEntry.updateMany({
-    where: { id: agendaEntryId, status: 'CHECKED_IN' },
-    data: { status: 'IN_PROGRESS' },
-  });
-  if (moved.count === 0) return;
-
-  await tx.agendaStatusHistory.create({
-    data: {
-      agendaEntryId,
-      fromStatus: 'CHECKED_IN',
-      toStatus: 'IN_PROGRESS',
-      changedById,
-    },
-  });
-
-  await recordLateAdmission(tx, agendaEntryId, changedById);
-}
-
-/**
- * AG-120 (D-170.2). An arrival past the site's threshold that goes into care
- * by the note keeps who let it in. The note is NEVER refused for it: it is the
- * doctor with the patient in the room, and the relocation is the counter's
- * call, which AG-119 warned about at the arrival.
- *
- * The rule is agenda's and is written here for the same reason as the two
- * statements above: no module imports another. Same rule as its
- * `lateAdmissionOf`: delay in whole minutes over the site's grace, and an
- * arrival flagged as an emergency is exempt (Ley 77 art. 12).
- */
-async function recordLateAdmission(
-  tx: Prisma.TransactionClient,
-  agendaEntryId: string,
-  admittedById: string,
-): Promise<void> {
-  const entry = await tx.agendaEntry.findUniqueOrThrow({
-    where: { id: agendaEntryId },
-    select: {
-      siteId: true,
-      startsAt: true,
-      checkedInAt: true,
-      emergencyFlaggedAt: true,
-      bookingChannel: true,
-    },
-  });
-  if (entry.checkedInAt === null || entry.emergencyFlaggedAt !== null) return;
-
-  const parameters = await tx.siteParameter.findUnique({
-    where: { siteId: entry.siteId },
-    select: { lateArrivalGraceMinutes: true },
-  });
-  const late = arrivedPastThreshold({
-    startsAt: entry.startsAt,
-    checkedInAt: entry.checkedInAt,
-    emergencyFlagged: false,
-    walkIn: entry.bookingChannel === 'WALK_IN',
-    // Every site has its row (CF-062); the column's default otherwise.
-    graceMinutes:
-      parameters?.lateArrivalGraceMinutes ?? DEFAULT_LATE_ARRIVAL_GRACE_MINUTES,
-  });
-  if (!late) return;
-
-  // Only the first admission: an attention annulled and opened again
-  // (AG-147) does not rewrite who let the patient in.
-  await tx.agendaEntry.updateMany({
-    where: { id: agendaEntryId, lateAdmissionById: null },
-    // The application's clock, never `now()` in SQL: the walks move it.
-    data: { lateAdmissionById: admittedById, lateAdmissionAt: new Date() },
   });
 }
 

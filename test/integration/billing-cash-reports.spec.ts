@@ -327,7 +327,7 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     expect(ana.cashiers).toHaveLength(2);
   });
 
-  it('BI-357 BI-358 lo de turnos sin cerrar sale aparte y ya en el total; el promedio divide entre los días con citas, cobros o cierres, no entre los días con cobro', async () => {
+  it('BI-357 BI-358 lo de turnos sin cerrar sale aparte y ya en el total; el promedio divide entre los días terminados con citas, cobros o cierres, no entre los días con cobro, y hoy no entra (D-366 §3)', async () => {
     const today = clinicalDateOf(new Date());
     const from = addDays(today, -6);
     const to = addDays(today, 3);
@@ -354,28 +354,35 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const closed = await collectOne();
     await closeShort(caja, 0);
     const open = await collectOne(otraCaja);
+    // Yesterday Rosa collected a dollar: a finished day with money.
+    const aDayAgo = new Date(Date.now() - DAY_MS);
+    const earlier = await invoice(await chargedAccount({}), caja, siteId, true); // prettier-ignore
+    await prisma.payment.create({ data: { invoiceId: earlier.id, siteId, paymentMethodId: cashId, amount: '1.00', receivedAt: aDayAgo, receivedById: caja.userId, cashDate: aDayAgo } }); // prettier-ignore
 
     const report = await collections(`from=${from}&to=${to}&siteId=${siteId}`);
     const todayRow = report.days.find((row) => row.day === today)!;
     const total = (Number(closed.total) + Number(open.total)).toFixed(2);
     expect(todayRow.total).toBe(total);
     expect(todayRow.unclosed).toBe(open.total);
-    expect(report.totals.unclosed).toBe(open.total);
+    expect(report.totals.unclosed).toBe((Number(open.total) + 1).toFixed(2));
+    // Today is in the total, but neither divides nor adds in the average:
+    // three days ago (appointment) and yesterday (payment), 1.00 between 2.
+    expect(report.totals.total).toBe((Number(total) + 1).toFixed(2));
     expect(report.attendedDays).toBe(2);
     // BI-340, control: the supervisor has no open turn of his own here.
     expect(report.ownUnclosedExcluded).toBe(false);
-    expect(report.averagePerAttendedDay).toBe((Number(total) / 2).toFixed(2));
+    expect(report.averagePerAttendedDay).toBe('0.50');
 
-    // One cashier: the days with a turn of hers, here only today.
+    // One cashier: her only turn is today, not finished: no day, no average.
     const ana = await collections(`from=${from}&to=${to}&siteId=${siteId}&cashierId=${otraCaja.userId}`); // prettier-ignore
-    expect(ana.attendedDays).toBe(1);
-    expect(ana.averagePerAttendedDay).toBe(open.total);
+    expect([ana.attendedDays, ana.averagePerAttendedDay]).toEqual([0, null]);
 
-    // Once Ana closes, nothing is unclosed and the total does not move.
+    // Once Ana closes, only yesterday's dollar (in no close) is unclosed, and
+    // the total does not move.
     await closeShort(otraCaja, 0);
     const after = await collections(`from=${from}&to=${to}&siteId=${siteId}`);
-    expect(after.totals.unclosed).toBe('0.00');
-    expect(after.totals.total).toBe(total);
+    expect(after.totals.unclosed).toBe('1.00');
+    expect(after.totals.total).toBe((Number(total) + 1).toFixed(2));
 
     // A day with only a reversed payment of hers is a day of her turn: five
     // days ago, received and reversed, nothing else of hers that day.
@@ -384,7 +391,7 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     const reversed = await prisma.payment.create({ data: { invoiceId: old.id, siteId, paymentMethodId: cashId, amount: '1.00', receivedAt: reversedDay, receivedById: otraCaja.userId, cashDate: reversedDay } }); // prettier-ignore
     await prisma.payment.update({ where: { id: reversed.id }, data: { reversedAt: reversedDay, reversedById: otraCaja.userId, reversalReason: 'Cobro duplicado' } }); // prettier-ignore
     const withReversal = await collections(`from=${from}&to=${to}&siteId=${siteId}&cashierId=${otraCaja.userId}`); // prettier-ignore
-    expect(withReversal.attendedDays).toBe(2);
+    expect(withReversal.attendedDays).toBe(1);
 
     // A range with no activity has no day and no average.
     const empty = await collections(`from=${addDays(today, 1)}&to=${to}&siteId=${siteId}`); // prettier-ignore

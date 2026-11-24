@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { appointmentFlowOf } from '../support/appointment-flow';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaClinicalNoteRepository } from '../../src/modules/encounter/infrastructure/prisma-clinical-note.repository';
@@ -63,7 +64,10 @@ const COMPLETE_002: NoteContent = {
 const SIGNED_AT = new Date('2026-08-14T15:00:00Z');
 
 const notesOf = (prisma: PrismaClient) =>
-  new PrismaClinicalNoteRepository(prisma as unknown as PrismaService);
+  new PrismaClinicalNoteRepository(
+    prisma as unknown as PrismaService,
+    appointmentFlowOf(prisma),
+  );
 
 async function aDraft(
   prisma: PrismaClient,
@@ -488,6 +492,7 @@ describe('la nota clínica firmada', () => {
     const held = await aDraft(prisma);
     await new PrismaEncounterExitRepository(
       prisma as unknown as PrismaService,
+      appointmentFlowOf(prisma),
     ).hold(
       { encounterId: held.encounter.id, sites: [held.site.id] },
       (current) => planHold({ from: current.status, reason: 'Va a hacerse una imagen', now: SIGNED_AT }), // prettier-ignore

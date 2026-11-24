@@ -30,37 +30,40 @@ describe('recaudación por día y medio de pago', () => {
   ];
 
   it('BI-339 una fila por día con algo, de la más reciente a la más antigua: medios sin revertidos, revertido aparte, total y diferencias del día', () => {
-    const report = buildCollections({
-      methods,
-      cashiers: [],
-      collected: [
-        {
-          day: yesterday,
-          methodId: 'cash',
-          cashierId: 'ana',
-          unclosed: false,
-          amount: m('20.00'),
-        },
-        {
-          day: today,
-          methodId: 'cash',
-          cashierId: 'ana',
-          unclosed: false,
-          amount: m('35.00'),
-        },
-        {
-          day: today,
-          methodId: 'card',
-          cashierId: 'ana',
-          unclosed: false,
-          amount: m('15.50'),
-        },
-      ],
-      reversed: [{ day: today, amount: m('10.00'), count: 1 }],
-      differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
-      attendedDays: 2,
-      ownUnclosedExcluded: false,
-    });
+    const report = buildCollections(
+      {
+        methods,
+        cashiers: [],
+        collected: [
+          {
+            day: yesterday,
+            methodId: 'cash',
+            cashierId: 'ana',
+            unclosed: false,
+            amount: m('20.00'),
+          },
+          {
+            day: today,
+            methodId: 'cash',
+            cashierId: 'ana',
+            unclosed: false,
+            amount: m('35.00'),
+          },
+          {
+            day: today,
+            methodId: 'card',
+            cashierId: 'ana',
+            unclosed: false,
+            amount: m('15.50'),
+          },
+        ],
+        reversed: [{ day: today, amount: m('10.00'), count: 1 }],
+        differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
+        attendedDays: 2,
+        ownUnclosedExcluded: false,
+      },
+      today,
+    );
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
     const first = report.days[0]!;
@@ -75,55 +78,58 @@ describe('recaudación por día y medio de pago', () => {
   });
 
   it('BI-353 lo recaudado por cajero, de mayor a menor con el nombre como desempate, suma el total; cuenta los revertidos y los cierres con falta', () => {
-    const report = buildCollections({
-      methods,
-      cashiers: [
-        { id: 'ana', name: 'Ana Ruiz' },
-        { id: 'beto', name: 'Beto Paz' },
-        { id: 'carla', name: 'Carla Vega' },
-        { id: 'solo-cierre', name: 'Dora Sin Cobros' },
-      ],
-      collected: [
-        {
-          day: yesterday,
-          methodId: 'cash',
-          cashierId: 'carla',
-          unclosed: false,
-          amount: m('20.00'),
-        },
-        {
-          day: today,
-          methodId: 'cash',
-          cashierId: 'beto',
-          unclosed: false,
-          amount: m('35.00'),
-        },
-        {
-          day: today,
-          methodId: 'card',
-          cashierId: 'ana',
-          unclosed: false,
-          amount: m('15.00'),
-        },
-        {
-          day: today,
-          methodId: 'cash',
-          cashierId: 'ana',
-          unclosed: false,
-          amount: m('20.00'),
-        },
-      ],
-      reversed: [
-        { day: today, amount: m('10.00'), count: 1 },
-        { day: yesterday, amount: m('6.00'), count: 2 },
-      ],
-      differences: [
-        { day: today, amount: m('-1.00'), shortCount: 1 },
-        { day: yesterday, amount: m('3.00'), shortCount: 0 },
-      ],
-      attendedDays: 2,
-      ownUnclosedExcluded: false,
-    });
+    const report = buildCollections(
+      {
+        methods,
+        cashiers: [
+          { id: 'ana', name: 'Ana Ruiz' },
+          { id: 'beto', name: 'Beto Paz' },
+          { id: 'carla', name: 'Carla Vega' },
+          { id: 'solo-cierre', name: 'Dora Sin Cobros' },
+        ],
+        collected: [
+          {
+            day: yesterday,
+            methodId: 'cash',
+            cashierId: 'carla',
+            unclosed: false,
+            amount: m('20.00'),
+          },
+          {
+            day: today,
+            methodId: 'cash',
+            cashierId: 'beto',
+            unclosed: false,
+            amount: m('35.00'),
+          },
+          {
+            day: today,
+            methodId: 'card',
+            cashierId: 'ana',
+            unclosed: false,
+            amount: m('15.00'),
+          },
+          {
+            day: today,
+            methodId: 'cash',
+            cashierId: 'ana',
+            unclosed: false,
+            amount: m('20.00'),
+          },
+        ],
+        reversed: [
+          { day: today, amount: m('10.00'), count: 1 },
+          { day: yesterday, amount: m('6.00'), count: 2 },
+        ],
+        differences: [
+          { day: today, amount: m('-1.00'), shortCount: 1 },
+          { day: yesterday, amount: m('3.00'), shortCount: 0 },
+        ],
+        attendedDays: 2,
+        ownUnclosedExcluded: false,
+      },
+      today,
+    );
 
     expect(
       report.byCashier.map((row) => [row.name, row.total.toString()]),
@@ -141,15 +147,18 @@ describe('recaudación por día y medio de pago', () => {
   });
 
   it('BI-339 un día con sólo un cierre (o sólo un revertido) también es una fila', () => {
-    const report = buildCollections({
-      methods,
-      cashiers: [],
-      collected: [],
-      reversed: [{ day: yesterday, amount: m('4.00'), count: 1 }],
-      differences: [{ day: today, amount: m('2.00'), shortCount: 0 }],
-      attendedDays: 2,
-      ownUnclosedExcluded: false,
-    });
+    const report = buildCollections(
+      {
+        methods,
+        cashiers: [],
+        collected: [],
+        reversed: [{ day: yesterday, amount: m('4.00'), count: 1 }],
+        differences: [{ day: today, amount: m('2.00'), shortCount: 0 }],
+        attendedDays: 2,
+        ownUnclosedExcluded: false,
+      },
+      today,
+    );
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
     expect(report.days[0]!.total.toString()).toBe('0.00');
@@ -157,21 +166,24 @@ describe('recaudación por día y medio de pago', () => {
   });
 
   it('BI-358 lo sin cerrar es la parte del total de cada día que ningún cierre tomó, de los medios del reporte, y suma en los totales', () => {
-    const report = buildCollections({
-      methods,
-      cashiers: [],
-      collected: [
-        { day: today, methodId: 'cash', cashierId: 'ana', unclosed: true, amount: m('12.00') }, // prettier-ignore
-        { day: today, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m('8.00') }, // prettier-ignore
-        { day: yesterday, methodId: 'card', cashierId: 'beto', unclosed: true, amount: m('5.00') }, // prettier-ignore
-        // A method the report does not show is in no figure (BI-353).
-        { day: today, methodId: 'gone', cashierId: 'ana', unclosed: true, amount: m('99.00') }, // prettier-ignore
-      ],
-      reversed: [],
-      differences: [],
-      attendedDays: 2,
-      ownUnclosedExcluded: false,
-    });
+    const report = buildCollections(
+      {
+        methods,
+        cashiers: [],
+        collected: [
+          { day: today, methodId: 'cash', cashierId: 'ana', unclosed: true, amount: m('12.00') }, // prettier-ignore
+          { day: today, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m('8.00') }, // prettier-ignore
+          { day: yesterday, methodId: 'card', cashierId: 'beto', unclosed: true, amount: m('5.00') }, // prettier-ignore
+          // A method the report does not show is in no figure (BI-353).
+          { day: today, methodId: 'gone', cashierId: 'ana', unclosed: true, amount: m('99.00') }, // prettier-ignore
+        ],
+        reversed: [],
+        differences: [],
+        attendedDays: 2,
+        ownUnclosedExcluded: false,
+      },
+      today,
+    );
     expect(report.days.map((row) => [row.day, row.total.toString(), row.unclosed.toString()])).toEqual([
       [today, '20.00', '12.00'],
       [yesterday, '5.00', '5.00'],
@@ -185,7 +197,7 @@ describe('recaudación por día y medio de pago', () => {
       methods,
       cashiers: [],
       collected: [
-        { day: today, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m('100.00') }, // prettier-ignore
+        { day: yesterday, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m('100.00') }, // prettier-ignore
       ],
       reversed: [],
       differences: [],
@@ -193,31 +205,63 @@ describe('recaudación por día y medio de pago', () => {
       ownUnclosedExcluded: false,
     });
     // One day with payments, three days the site attended: 33.33, not 100.
-    const report = buildCollections(facts(3));
+    const report = buildCollections(facts(3), today);
     expect(report.attendedDays).toBe(3);
     expect(report.averagePerAttendedDay?.toString()).toBe('33.33');
-    expect(buildCollections(facts(0)).averagePerAttendedDay).toBeNull();
+    expect(buildCollections(facts(0), today).averagePerAttendedDay).toBeNull();
+  });
+
+  it('BI-357 D-366 §3: a las 09:00 de hoy, con cobros de hoy, el promedio es el de la medianoche; hoy sigue en el total y en su fila', () => {
+    // The domain sees a day, not an instant: 09:00 or 23:00, today is today.
+    // The hour belongs to the integration test, against the database.
+    const now = today;
+    const before = addDays(now, -1);
+    const earlier = addDays(now, -2);
+    const row = (day: typeof now, amount: string) => ({ day, methodId: 'cash', cashierId: 'ana', unclosed: false, amount: m(amount) }); // prettier-ignore
+    const finished = [row(earlier, '30.00'), row(before, '90.00')];
+    const facts = (collected: ReturnType<typeof row>[]) => ({
+      methods,
+      cashiers: [],
+      collected,
+      reversed: [],
+      differences: [],
+      // What the database counts: only the days before today (BI-357); the
+      // integration test proves the query does.
+      attendedDays: 2,
+      ownUnclosedExcluded: false,
+    });
+
+    const midnight = buildCollections(facts(finished), now);
+    const morning = buildCollections(facts([...finished, row(now, '15.00')]), now); // prettier-ignore
+    expect(midnight.averagePerAttendedDay?.toString()).toBe('60.00');
+    expect(morning.averagePerAttendedDay?.toString()).toBe('60.00');
+    // Control: today is not hidden; it is in the total and has its row.
+    expect(morning.totals.total.toString()).toBe('135.00');
+    expect(morning.days[0]!.day).toBe(now);
   });
 
   it('BI-343 el CSV: cabecera fija con un medio por columna, punto decimal, una fila por día y el nombre de un medio neutralizado', () => {
     const csv = collectionsCsv(
-      buildCollections({
-        methods: [...methods, { id: 'evil', name: '=HYPERLINK("x")' }],
-        cashiers: [],
-        collected: [
-          {
-            day: today,
-            methodId: 'cash',
-            cashierId: 'ana',
-            unclosed: false,
-            amount: m('35.00'),
-          },
-        ],
-        reversed: [],
-        differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
-        attendedDays: 1,
-        ownUnclosedExcluded: false,
-      }),
+      buildCollections(
+        {
+          methods: [...methods, { id: 'evil', name: '=HYPERLINK("x")' }],
+          cashiers: [],
+          collected: [
+            {
+              day: today,
+              methodId: 'cash',
+              cashierId: 'ana',
+              unclosed: false,
+              amount: m('35.00'),
+            },
+          ],
+          reversed: [],
+          differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
+          attendedDays: 1,
+          ownUnclosedExcluded: false,
+        },
+        today,
+      ),
     );
 
     const lines = csv.split('\r\n');

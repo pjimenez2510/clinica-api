@@ -1,5 +1,5 @@
 import './infrastructure/encounter.constraints';
-import { Global, Module } from '@nestjs/common';
+import { type DynamicModule, Global, Module, type Type } from '@nestjs/common';
 import { NOTE_DRAFT_WRITER } from '../../shared/clinical/note-draft-writer.port';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
@@ -234,4 +234,14 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
   ],
   exports: [NOTE_DRAFT_WRITER],
 })
-export class EncounterModule {}
+export class EncounterModule {
+  /**
+   * AG-215 (D-361 §1). The appointment is the agenda's: whoever composes the
+   * application hands in the module that provides `APPOINTMENT_FLOW`, so this
+   * file never names `agenda` (no module imports another) and no new
+   * `@Global` appears (M7).
+   */
+  static withAppointments(appointments: Type): DynamicModule {
+    return { module: EncounterModule, imports: [appointments] };
+  }
+}

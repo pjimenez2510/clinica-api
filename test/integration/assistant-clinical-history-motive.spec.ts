@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { appointmentFlowOf } from '../support/appointment-flow';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +11,7 @@ import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastru
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { auditBy } from './setup/write-audit';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -90,10 +91,10 @@ describe('el motivo de la nota que vale: firmada, enmendada o anulada (AS-467, s
     const site = await createSite(prisma);
     const practitioner = await createPractitioner(prisma);
     const patient = await createPatient(prisma);
-    const encounter = await new PrismaEncounterRepository(prisma as unknown as PrismaService).open({ siteId: site.id, practitionerId: practitioner.id, patientId: patient.id, startedAt: new Date(Date.now() - DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }); // prettier-ignore
+    const encounter = await new PrismaEncounterRepository(prisma as unknown as PrismaService).open({ audit: openAudit(), siteId: site.id, practitionerId: practitioner.id, patientId: patient.id, startedAt: new Date(Date.now() - DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }); // prettier-ignore
     await createDiagnosis(prisma, encounter.id, 'J00');
     await answerScreening(prisma, encounter.id, practitioner.id);
-    const notes = new PrismaClinicalNoteRepository(prisma as unknown as PrismaService); // prettier-ignore
+    const notes = new PrismaClinicalNoteRepository(prisma as unknown as PrismaService, appointmentFlowOf(prisma)); // prettier-ignore
     const where = (noteId: string) => ({ encounterId: encounter.id, noteId, sites: [site.id], audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE') }); // prettier-ignore
     const signature = (content: typeof NOTE, discharges: boolean) => {
       const signedAt = new Date();

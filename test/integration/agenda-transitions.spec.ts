@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { appointmentFlowOf } from '../support/appointment-flow';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
@@ -1036,15 +1037,31 @@ describe('las transiciones de estado de la cita por HTTP', () => {
         LEFT_WITHOUT_BEING_SEEN: `"left_without_being_seen_at" = now()`,
         ENTERED_IN_ERROR: `"entered_in_error_at" = now(), "entered_in_error_reason" = 'prueba'`,
       };
+      const write = (
+        client: { $executeRawUnsafe: typeof prisma.$executeRawUnsafe },
+        status: string,
+      ) =>
+        // prettier-ignore
+        client.$executeRawUnsafe(
+          `UPDATE "agenda_entry"
+              SET "status" = $1::"agenda_status", ${columns[status]}
+            WHERE "id" = $2::uuid`,
+          status,
+          blockId,
+        );
       for (const status of ['LEFT_WITHOUT_BEING_SEEN', 'ENTERED_IN_ERROR']) {
+        // AG-215: since `trg_agenda_entry_status_transition` the transition
+        // itself is refused first — a block only goes BLOCKED ⇄ CANCELLED.
+        await expect(write(prisma, status)).rejects.toThrow(
+          /agenda_entry status transition BLOCKED -> \w+ is not admitted/,
+        );
+        // And with the triggers off (replica mode, the door the suite uses to
+        // truncate), the CHECK still stands on its own: two guards, not one.
         await expect(
-          prisma.$executeRawUnsafe(
-            `UPDATE "agenda_entry"
-                SET "status" = $1::"agenda_status", ${columns[status]}
-              WHERE "id" = $2::uuid`,
-            status,
-            blockId,
-          ),
+          prisma.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
+            await write(tx, status);
+          }),
         ).rejects.toThrow(/agenda_entry_kind_status_coherence/);
       }
     });
@@ -1905,6 +1922,7 @@ describe('las transiciones de estado de la cita por HTTP', () => {
       });
       return new PrismaClinicalNoteRepository(
         prisma as unknown as PrismaService,
+        appointmentFlowOf(prisma),
       ).createDraft({
         encounterId,
         formCode,
