@@ -1837,6 +1837,10 @@ export class AgendaService {
         request.practitionerId,
         request.siteId,
         now,
+        // AG-218, pending D-368 §1: an emergency is registered, never turned
+        // away at the door — the arrival record, the colour and the alert
+        // (AG-182) depend on it. Main's behaviour until the author decides.
+        { emergency: request.emergency === true },
       ),
       this.agenda.siteParametersFor(request.siteId),
     ]);
@@ -1882,6 +1886,7 @@ export class AgendaService {
     practitionerId: string,
     siteId: string,
     now: Date,
+    { emergency = false }: { emergency?: boolean } = {},
   ): Promise<void> {
     const { practitioner } = await this.agenda.scheduleContextFor({
       practitionerId,
@@ -1892,8 +1897,9 @@ export class AgendaService {
       throw new OutsideScheduleRuleError();
     }
     // AG-218 (D-367). The patient is here, but a doctor who cannot record the
-    // consultation at this site cannot see them either.
-    if (!canAttendAt(practitioner.attendScopes, siteId)) {
+    // consultation at this site cannot see them either — except an emergency,
+    // which is registered whatever (D-368 §1, pending).
+    if (!emergency && !canAttendAt(practitioner.attendScopes, siteId)) {
       throw new PractitionerCannotAttendAtSiteError();
     }
   }
@@ -2127,6 +2133,23 @@ export class AgendaService {
    */
   async schedulablePractitioners(siteId: string) {
     return this.agenda.listSchedulablePractitioners(siteId);
+  }
+
+  /**
+   * AG-219 (D-367 §6). Who still has appointments here in the range but takes
+   * no new ones: the grid gives them a column so no appointment is hidden.
+   * The range is cut in Ecuador (AG-001), like the day's listing.
+   */
+  async notBookingPractitioners(
+    siteId: string,
+    from: ClinicalDate,
+    to: ClinicalDate,
+  ) {
+    return this.agenda.listNotBookingPractitioners(
+      siteId,
+      clinicalDayBounds(from).startsAt,
+      clinicalDayBounds(to).endsAtExclusive,
+    );
   }
 
   /**

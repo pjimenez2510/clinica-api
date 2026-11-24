@@ -854,6 +854,17 @@ export interface SchedulablePractitioner {
   specialties: readonly AgendaSpecialty[];
 }
 
+/**
+ * AG-219 (D-367 §6). Someone with appointments at the site in a range who is
+ * NOT among the bookable ones (AG-108): switched off, inactive, or no longer
+ * linked to the site. Name and account only, like AG-108.
+ */
+export interface NotBookingPractitioner {
+  id: string;
+  userId: string;
+  fullName: string;
+}
+
 /** BI-279. Which visit a consultation names; `null` names neither. */
 export type ConsultationVisitKind = 'FIRST_VISIT' | 'FOLLOW_UP';
 
@@ -919,6 +930,15 @@ export interface AgendaRepository {
   listSchedulablePractitioners(
     siteId: string,
   ): Promise<SchedulablePractitioner[]>;
+  /**
+   * AG-219. Practitioners with an unreleased entry at `siteId` in
+   * `[from, untilExclusive)` that `listSchedulablePractitioners` leaves out.
+   */
+  listNotBookingPractitioners(
+    siteId: string,
+    from: Date,
+    untilExclusive: Date,
+  ): Promise<NotBookingPractitioner[]>;
   /**
    * AG-112. The active consultation services of one specialty: first visit,
    * then follow-up, then the rest, each group by name.

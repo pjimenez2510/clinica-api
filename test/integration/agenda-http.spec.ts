@@ -545,6 +545,175 @@ describe('la agenda por HTTP', () => {
       );
     });
 
+    describe('AG-218 lo que cuenta como poder atender, contra PostgreSQL', () => {
+      /** Sur: linked, with a schedule, and the walk's reception account there. */
+      async function surWith(
+        grant: (practitionerId: string) => Promise<unknown>,
+      ) {
+        const sur = (await createPractitioner(prisma)).id;
+        await linkPractitionerToSite(prisma, sur, otherSiteId, {
+          canAttend: false,
+        });
+        await createScheduleRule(
+          prisma,
+          { practitionerId: sur, siteId: otherSiteId },
+          { weekday: 1, startTime: '08:00', endTime: '12:00' },
+        );
+        await prisma.siteParameter.update({
+          where: { siteId: otherSiteId },
+          data: { allowPastBooking: true, slotAtomMinutes: 20 },
+        });
+        const recepcion = await prisma.role.findUniqueOrThrow({
+          where: { code: 'RECEPCION' },
+        });
+        await prisma.userRoleGrant.create({
+          data: { userId, roleId: recepcion.id, siteId: otherSiteId },
+        });
+        token = (
+          (
+            await request(app.getHttpServer())
+              .post('/api/v1/auth/login')
+              .send({ email: EMAIL, password: PASSWORD })
+              .expect(200)
+          ).body as { accessToken: string }
+        ).accessToken;
+        await grant(sur);
+        return sur;
+      }
+      const accountOf = async (practitionerId: string) =>
+        (
+          await prisma.practitioner.findUniqueOrThrow({
+            where: { id: practitionerId },
+          })
+        ).userId;
+
+      it.each([
+        [
+          'la concesión revocada',
+          async (id: string) => {
+            const grant = await grantAttendAt(prisma, id, otherSiteId);
+            await prisma.userRoleGrant.update({
+              where: { id: grant.id },
+              data: { revokedAt: new Date() },
+            });
+          },
+        ],
+        [
+          'el rol desactivado',
+          async (id: string) => {
+            const grant = await grantAttendAt(prisma, id, otherSiteId);
+            await prisma.role.update({
+              where: { id: grant.roleId },
+              data: { active: false },
+            });
+          },
+        ],
+        [
+          'la cuenta desactivada',
+          async (id: string) => {
+            await grantAttendAt(prisma, id, otherSiteId);
+            await prisma.user.update({
+              where: { id: await accountOf(id) },
+              data: { active: false },
+            });
+          },
+        ],
+      ])('AG-218 no cuenta %s', async (_case, grant) => {
+        const sur = await surWith(grant);
+
+        const view = (
+          await availabilityOf({ practitionerId: sur }, otherSiteId).expect(200)
+        ).body as AvailabilityBody & { cannotAttend: boolean };
+        expect(view.cannotAttend).toBe(true);
+        const booking = await book(
+          anAppointment({ practitionerId: sur }),
+          otherSiteId,
+        ).expect(422);
+        expect((booking.body as Problem).code).toBe(
+          'PRACTITIONER_CANNOT_ATTEND_AT_SITE',
+        );
+      });
+
+      it('AG-218 una concesión de toda la clínica basta (control positivo)', async () => {
+        const sur = await surWith((id) => grantAttendAt(prisma, id, null));
+
+        await book(anAppointment({ practitionerId: sur }), otherSiteId).expect(
+          201,
+        );
+      });
+
+      it('AG-218 mover una cita reservada cuando ya no puede atender se rechaza; la cita queda donde estaba', async () => {
+        const sur = await surWith((id) =>
+          grantAttendAt(prisma, id, otherSiteId),
+        );
+        const booked = (
+          await book(
+            anAppointment({ practitionerId: sur }),
+            otherSiteId,
+          ).expect(201)
+        ).body as { id: string; startsAt: string };
+
+        await prisma.userRoleGrant.updateMany({
+          where: { userId: await accountOf(sur) },
+          data: { revokedAt: new Date() },
+        });
+
+        const moved = await request(app.getHttpServer())
+          .patch(`/api/v1/agenda/sites/${otherSiteId}/entries/${booked.id}`)
+          .set('Authorization', `Bearer ${token}`)
+          // The next slot of the file's fixed Monday (`FIRST_SLOT`).
+          .send({
+            startsAt: new Date(Date.parse(FIRST_SLOT.endsAt)).toISOString(),
+            endsAt: new Date(
+              Date.parse(FIRST_SLOT.endsAt) + 20 * 60_000,
+            ).toISOString(),
+          })
+          .expect(422);
+        expect((moved.body as Problem).code).toBe(
+          'PRACTITIONER_CANNOT_ATTEND_AT_SITE',
+        );
+        // D-367: the appointment is not touched.
+        await expect(
+          prisma.agendaEntry.findUniqueOrThrow({ where: { id: booked.id } }),
+        ).resolves.toMatchObject({ releasedAt: null });
+      });
+    });
+
+    it('AG-219 da los profesionales con citas en el rango que ya no toman citas, y no a los que sí', async () => {
+      await book(anAppointment()).expect(201);
+      const notBooking = () =>
+        request(app.getHttpServer())
+          .get(
+            `/api/v1/agenda/sites/${siteId}/practitioners/not-booking?from=2026-09-14&to=2026-09-14`,
+          )
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+
+      // Control positivo: mientras toma citas, su columna sale de AG-108.
+      expect((await notBooking()).body).toEqual({ items: [] });
+
+      await prisma.practitioner.update({
+        where: { id: practitionerId },
+        data: { schedulable: false },
+      });
+      const { items } = (await notBooking()).body as {
+        items: { id: string; fullName: string }[];
+      };
+      expect(items.map((item) => item.id)).toEqual([practitionerId]);
+      // El otro, que toma citas y no tiene citas ese día, no sale.
+      expect(items.map((item) => item.id)).not.toContain(secondPractitionerId);
+
+      // Otro día sin citas: nadie.
+      await expect(
+        request(app.getHttpServer())
+          .get(
+            `/api/v1/agenda/sites/${siteId}/practitioners/not-booking?from=2026-09-15&to=2026-09-15`,
+          )
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200),
+      ).resolves.toMatchObject({ body: { items: [] } });
+    });
+
     it('AG-010 rechaza un rango imposible en lugar de responder 500', async () => {
       // `clinicalDatesBetween` corta en 366 días con un `RangeError`, que sin
       // esto llegaría al cliente como «el servidor se rompió» por un año mal

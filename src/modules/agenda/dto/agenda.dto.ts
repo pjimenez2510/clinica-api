@@ -878,6 +878,36 @@ export const availabilityQuerySchema = z
     error: `El rango no puede superar ${MAX_RANGE_DAYS} días`,
     path: ['to'],
   });
+/**
+ * AG-219. Query of GET /agenda/sites/:siteId/practitioners/not-booking: the
+ * range of the day or week on screen, with availability's same limits.
+ */
+export const notBookingQuerySchema = z
+  .object({
+    from: clinicalDateField('Indique la fecha inicial en formato AAAA-MM-DD'),
+    to: clinicalDateField('Indique la fecha final en formato AAAA-MM-DD'),
+  })
+  .refine((query) => clinicalDaySpan(query.from, query.to) > 0, {
+    error: 'La fecha final no puede ser anterior a la inicial',
+    path: ['to'],
+  })
+  .refine((query) => clinicalDaySpan(query.from, query.to) <= MAX_RANGE_DAYS, {
+    error: `El rango no puede superar ${MAX_RANGE_DAYS} días`,
+    path: ['to'],
+  });
+export class NotBookingQueryDto extends createZodDto(notBookingQuerySchema) {}
+
+/** AG-219. Response: name and account, nothing else (as AG-108). */
+export const notBookingPractitionersSchema = z.object({
+  items: z
+    .array(z.object({ id: z.uuid(), userId: z.uuid(), fullName: z.string() }))
+    .readonly(),
+});
+export class NotBookingPractitionersDto extends createZodDto(
+  notBookingPractitionersSchema,
+) {}
+export type NotBookingPractitionersResponse = z.infer<typeof notBookingPractitionersSchema>; // prettier-ignore
+
 /** Query of GET /agenda/sites/:siteId/availability. */
 export class AvailabilityQueryDto extends createZodDto(
   availabilityQuerySchema,

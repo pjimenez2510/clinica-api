@@ -399,6 +399,7 @@ function repositoryDouble(
     // their behaviour is proven against the real database in integration.
     listSites: () => Promise.resolve([]),
     listSchedulablePractitioners: () => Promise.resolve([]),
+    listNotBookingPractitioners: () => Promise.resolve([]),
     listConsultations: () => Promise.resolve([]),
     noShowCubes: (query) => {
       recorded.noShowQueries.push(query);

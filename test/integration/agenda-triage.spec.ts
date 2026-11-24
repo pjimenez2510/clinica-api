@@ -505,6 +505,50 @@ describe('la sala de espera con prioridad (E14)', () => {
     });
   });
 
+  describe('AG-218 la llegada sin cita con quien no puede atender aquí', () => {
+    /** The site's doctor, with the clinical role taken away (D-367). */
+    async function withoutClinicalRole() {
+      await prisma.userRoleGrant.updateMany({
+        where: { user: { practitioner: { id: practitionerId } } },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    it('AG-218 no la propone de turno ni registra con ella una llegada corriente', async () => {
+      // Control positivo por el mismo camino: con su rol, propuesta y admitida.
+      await expect(
+        get(`/agenda/sites/${siteId}/walk-ins/on-duty`, receptionToken),
+      ).resolves.toMatchObject({ body: { proposedId: practitionerId } });
+      await walkIn();
+
+      await withoutClinicalRole();
+
+      const onDuty = await get(
+        `/agenda/sites/${siteId}/walk-ins/on-duty`,
+        receptionToken,
+      ).expect(200);
+      expect(onDuty.body).toMatchObject({ proposedId: null });
+      const patient = await createPatient(prisma);
+      const refused = await post(
+        `/agenda/sites/${siteId}/walk-ins`,
+        receptionToken,
+        { patientId: patient.id, practitionerId, emergency: false },
+      ).expect(422);
+      expect((refused.body as { code: string }).code).toBe(
+        'PRACTITIONER_CANNOT_ATTEND_AT_SITE',
+      );
+    });
+
+    it('AG-218 una urgencia se registra igual: a la puerta no se la rechaza (D-368 §1, pendiente)', async () => {
+      await withoutClinicalRole();
+
+      const arrived = await walkIn({ emergency: true, triageLevel: 'RED' });
+
+      expect(arrived.status).toBe('CHECKED_IN');
+      expect(arrived.triageLevel).toBe('RED');
+    });
+  });
+
   describe('AG-192 el profesional', () => {
     it('AG-192 propone al único médico de turno', async () => {
       const response = await get(

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { RequirePermission } from '../../shared/http/auth.decorators';
@@ -10,6 +10,9 @@ import {
   type AgendaConsultationsResponse,
   AgendaSitesDto,
   type AgendaSitesResponse,
+  NotBookingPractitionersDto,
+  type NotBookingPractitionersResponse,
+  NotBookingQueryDto,
   SchedulablePractitionersDto,
   type SchedulablePractitionersResponse,
 } from './dto/agenda.dto';
@@ -62,6 +65,29 @@ export class AgendaReferenceController {
     @Param('siteId', ParseUUIDPipe) siteId: string,
   ): Promise<SchedulablePractitionersResponse> {
     const items = await this.agenda.schedulablePractitioners(siteId);
+    return { items };
+  }
+
+  /**
+   * AG-219 (D-367 §6). Who has appointments in the range but takes no new
+   * ones. DECLARED BEFORE ANY `practitioners/:id` route for the same reason
+   * as `staff/practitioners/acess-expiring`.
+   */
+  @Get('sites/:siteId/practitioners/not-booking')
+  @RequirePermission('agenda:read', 'param:siteId')
+  @ApiOperation({
+    summary: 'Profesionales con citas en el rango que ya no toman citas',
+  })
+  @ApiOkResponse({ type: NotBookingPractitionersDto })
+  async notBookingPractitioners(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Query() query: NotBookingQueryDto,
+  ): Promise<NotBookingPractitionersResponse> {
+    const items = await this.agenda.notBookingPractitioners(
+      siteId,
+      query.from,
+      query.to,
+    );
     return { items };
   }
 

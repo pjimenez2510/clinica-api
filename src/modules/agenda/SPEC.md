@@ -69,7 +69,7 @@ regla del módulo cuyo fallo produce dos pacientes en la misma silla.
 concurrentes y comprobar que gana exactamente uno.
 **Cubre:** AG-001 a AG-003, AG-010 a AG-014, AG-017, AG-018, AG-020 a AG-030,
 AG-034, AG-070 a AG-074, AG-104, AG-105, AG-106, AG-107, AG-108, AG-109,
-AG-111, AG-112, AG-113, AG-144, AG-145, AG-218.
+AG-111, AG-112, AG-113, AG-144, AG-145, AG-218, AG-219.
 
 > AG-111 y AG-112 se añadieron el 14-08-2026, y pertenecen aquí por lo mismo
 > que AG-107 y AG-108: son **las listas de referencia que la pantalla de
@@ -913,6 +913,17 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   > la historia es de admisiones (D-A-003) y lo llevan Recepción y Enfermería.
   > La regla vive en `shared/authorisation/attendance.ts`, la misma que usan
   > staff (ST-054) y auth (AU-068) para avisar.
+- **AG-219** — CUANDO se consulten los profesionales de una sede que tienen
+  entradas sin liberar en un rango de fechas clínicas
+  (`GET /agenda/sites/{siteId}/practitioners/not-booking?from=&to=`), el
+  sistema DEBERÁ devolver los que NO están entre los agendables de AG-108
+  (`schedulable = false`, inactivos o ya sin la sede), con identificador,
+  cuenta y nombre y nada más; y la agenda del día y de la semana DEBERÁ darles
+  columna marcada «No toma citas nuevas», sin cupos ni reserva, para que
+  ninguna cita quede escondida.
+  > Origen: D-367 §6 (24-11-2026). Hasta aquí las columnas salían sólo de
+  > AG-108, y apagar «Toma citas» a quien tenía citas las hacía desaparecer
+  > de la rejilla, no de la clínica.
 - **AG-015** — CUANDO la fecha consultada sea un feriado nacional o local
   vigente, el sistema DEBERÁ marcar los cupos de ese día como no disponibles y
   DEBERÁ indicar el motivo.
@@ -3722,6 +3733,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-213                                          | Unitario de dominio (19 y 20 citas) + integración contra PostgreSQL por HTTP |
 | AG-214                                          | Unitario de la pantalla (por tasa, desempate, ninguna con 20) + recorrido `f02-reportes-agenda` |
 | AG-218                                          | Unitario de dominio (rol en otra sede, en esta, en toda la clínica; con sobrecupo) + integración contra PostgreSQL por HTTP (rol sólo en Norte: Sur rechazada; control positivo: con la concesión en Sur, admitida) + recorrido |
+| AG-219                                          | Integración contra PostgreSQL por HTTP (con «Toma citas» encendido no sale; apagado, sale; otro día, nadie) + unitario de la pantalla + recorrido |
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |
