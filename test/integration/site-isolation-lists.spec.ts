@@ -112,6 +112,7 @@ const PROVEN_WITH_DATA = [
   'AgendaController.dailyAgenda',
   'AssistantHistoryController.read',
   'BillingController.listAccounts',
+  'BoardController.staffBoard',
   'CashDeskController.accounts',
   'EncounterController.history',
   'EncounterController.stillOpen',
@@ -427,16 +428,16 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
     if (type === 'integer' || type === 'number') return schema.minimum ?? 1;
     if (type === 'boolean') return false;
-    if (type === 'array') return [sample(name, schema.items ?? {})];
-    if (
-      schema.format === 'date' ||
-      /date|day|^from$|^to$|since|until/i.test(name)
-    ) {
-      if (/^to$|until|end/i.test(name)) return today;
-      return clinicalDateOf(new Date(Date.now() - 30 * 24 * 60 * MINUTE));
-    }
+    if (type === 'array') return [sample(name, schema.items ?? {}, site)];
     if (schema.format === 'date-time') return new Date().toISOString();
     if (schema.format === 'uuid') return site;
+    // A range ends today and starts a month back; a single day is today.
+    if (/^from$|since|start/i.test(name)) {
+      return clinicalDateOf(new Date(Date.now() - 30 * 24 * 60 * MINUTE));
+    }
+    if (schema.format === 'date' || /date|day|^to$|until|end/i.test(name)) {
+      return today;
+    }
     return 'Guamán';
   }
 
