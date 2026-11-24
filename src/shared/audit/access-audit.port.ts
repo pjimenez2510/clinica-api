@@ -166,7 +166,8 @@ export interface AccessAuditRecorder {
    * so `MFA_RESET` (AU-035) writes its entry inside its own transaction
    * instead, and so do the CLINICAL WRITES since D-361 §5 (EN-319): they hand
    * their repository a `WriteAudit` and the row lands in their transaction.
-   * An EXPORT or a PRINT of clinical data must do the same.
+   * An EXPORT or a PRINT of clinical data should do the same; the
+   * assistant's EXPORT to a provider still comes through here (D-369 §4).
    */
   record(entry: AccessAuditEntry): Promise<void>;
 }

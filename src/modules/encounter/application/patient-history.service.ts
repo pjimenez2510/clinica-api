@@ -81,8 +81,10 @@ export class PatientHistoryService {
     request: RecordHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
-    await this.requireCareWithin(request.patientId, requester);
+    // The chart first: whether it exists or was absorbed is the network's,
+    // and answering it the same way to every caller says nothing new.
     await this.requireOpenChart(request.patientId);
+    await this.requireCareWithin(request.patientId, requester);
 
     const { entry, created } = await this.history.record({
       patientId: request.patientId,
@@ -143,8 +145,8 @@ export class PatientHistoryService {
     patientId: string,
     requester: ScopedRequester,
   ): Promise<HistoryView[]> {
-    await this.requireCareWithin(patientId, requester);
     const chart = await this.requireOpenChart(patientId);
+    await this.requireCareWithin(patientId, requester);
     const entries = await this.history.listFor(chart);
 
     await this.audit.record({
@@ -229,7 +231,8 @@ export class PatientHistoryService {
    * and written, where the person is cared for: an appointment or an
    * attention at one of the sites where the caller holds the route's
    * permission. Whoever holds it at every site is not narrowed. Checked
-   * FIRST, before anything that could tell the caller more about the chart.
+   * before anything of the history is read or written; where the chart
+   * itself is checked, that comes first, since the chart is the network's.
    */
   private async requireCareWithin(
     patientId: string,

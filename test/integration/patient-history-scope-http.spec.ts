@@ -209,7 +209,11 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
         'PATIENT_HISTORY_OUT_OF_SCOPE',
       );
     }
-    await expect(historyReads(patient.id)).resolves.toBe(0);
+    // No row of any kind for the history: neither the list's nor the
+    // versions' read, nor a write.
+    await expect(
+      prisma.accessAudit.count({ where: { resourceType: 'patient_history' } }),
+    ).resolves.toBe(0);
     await expect(prisma.patientHistory.count()).resolves.toBe(1);
   });
 
@@ -259,6 +263,22 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
     await send('get', `/patients/${survivor.id}/history`, doctorToken).expect(
       200,
     );
+  });
+
+  it('EN-318 desde la ficha absorbida cuenta la cita de la que la absorbió (PA-055)', async () => {
+    const { patient: absorbed, entry } = await attendedAtSouth();
+    const survivor = await createPatient(prisma);
+    await bookedAt(northId, survivor.id);
+    const versions = `/patients/${absorbed.id}/history/${entry.id}/versions`;
+    // Control positivo: antes de fusionar, la del antecedente no tiene cita en Norte.
+    await send('get', versions, doctorToken).expect(403);
+
+    await prisma.patient.update({
+      where: { id: absorbed.id },
+      data: { mergedIntoId: survivor.id, mergedAt: new Date() },
+    });
+
+    await send('get', versions, doctorToken).expect(200);
   });
 
   it('EN-318 quien tiene el permiso en toda la clínica no se filtra', async () => {

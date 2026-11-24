@@ -5741,7 +5741,9 @@ Lo que no decide la fuente queda en D-309.
 - **EN-319** — CUANDO se escriba contenido clínico —un antecedente, una alergia
   o su ausencia, un diagnóstico, un procedimiento, la nota y su borrador, los
   signos, un consentimiento o su rechazo, el odontograma, una referencia, un
-  bloque de programa, una receta, una orden o su resultado, un certificado—, el
+  bloque de programa, una receta, la corrección de una orden o la anulación de
+  una de sus líneas, un resultado o su emparejamiento, un certificado, la
+  apertura de la atención o su salida—, el
   sistema DEBERÁ escribir su fila de `access_audit` en la MISMA transacción, y
   SI la base rechaza esa fila, NO DEBERÁ quedar la escritura. Las lecturas NO
   DEBERÁN bloquearse por la bitácora: si su fila falla, se avisa en el log y la
@@ -5752,13 +5754,20 @@ Lo que no decide la fuente queda en D-309.
   > escribía después del commit, en otra conexión, y su fallo se tragaba: un
   > diagnóstico podía quedar en la historia sin quién lo escribió (REQ-110). El
   > servicio entrega el sello (`WriteAudit`: quién, desde dónde, tipo y acto) y
-  > el repositorio lo inserta con el id de lo escrito, por el único escritor
-  > compartido (`recordInTransaction`). Una IP que la columna `inet` no admite
+  > el repositorio lo inserta con el id de lo escrito, por el escritor
+  > compartido (`recordInTransaction`); el VIH, el tamizaje de violencia y el
+  > aviso de resultado crítico ya escribían su fila en su transacción por su
+  > cuenta y no cambian. Una IP que la columna `inet` no admite
   > se descarta y la fila conserva quién y qué, como BI-273. `recordMany`
   > (falla abierta) para los bucles de lectura. Abrir la atención y sus salidas
   > (anular, interrumpir, poner en espera, reanudar) entraron tras fusionar
   > `fix/cita-flujo-atencion`; al interrumpir, la fila de la atención y una
   > por cada borrador firmado o dejado vacío van en una sola inserción.
+  >
+  > **No cubre, y no escribe fila hoy** (D-369 §3, §4): componer, reescribir,
+  > emitir, descartar y recuperar una orden de servicio; la hoja de
+  > indicaciones al paciente, la fusión de fichas, los grupos de prioridad y el
+  > `EXPORT` a un proveedor de IA siguen con falla abierta.
 
 ## Códigos de error nuevos
 
