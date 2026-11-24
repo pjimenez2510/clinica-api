@@ -10,6 +10,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { placeIssued, aScene } from './orders-fixtures';
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import { createAccount, createSite, createUser } from './setup/fixtures';
 import { OrderItemNotPendingError } from '../../src/modules/orders/domain/orders.errors';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
@@ -1048,6 +1049,7 @@ describe('el resultado de laboratorio contra PostgreSQL', () => {
       itemId: scene.order.items[0]!.id,
       sites: 'all',
       cancelledById: canceller.id,
+      audit: auditBy(canceller.id, 'service_order_item', 'UPDATE'),
     });
 
     const now = new Date();
@@ -1087,6 +1089,7 @@ describe('el resultado de laboratorio contra PostgreSQL', () => {
       itemId: glucoseLine.id,
       sites: 'all',
       cancelledById: canceller.id,
+      audit: auditBy(canceller.id, 'service_order_item', 'UPDATE'),
     });
 
     const now = new Date();
@@ -1186,7 +1189,8 @@ describe('ORD-124 la anulación y el informe, a la vez, contra PostgreSQL', () =
       now,
     );
     const resultId = report.results[0]!.id;
-    await orders.cancelItem({ orderId: order.id, itemId: glucose.id, sites: 'all', cancelledById: (await createUser(prisma)).id }); // prettier-ignore
+    const canceller = (await createUser(prisma)).id;
+    await orders.cancelItem({ orderId: order.id, itemId: glucose.id, sites: 'all', cancelledById: canceller, audit: auditBy(canceller, 'service_order_item', 'UPDATE') }); // prettier-ignore
 
     await expect(
       prisma.$executeRaw`INSERT INTO "observation_result" ("report_id", "order_item_id", "analyte_display", "value_numeric", "unit", "observed_at")
@@ -1297,6 +1301,7 @@ describe('ORD-124 la anulación y el informe, a la vez, contra PostgreSQL', () =
         itemId: bh.id,
         sites: 'all',
         cancelledById: userId,
+        audit: auditBy(userId, 'service_order_item', 'UPDATE'),
       }) // prettier-ignore
       .then(
         () => null,

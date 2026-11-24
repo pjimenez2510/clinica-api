@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import {
+  recordInTransaction,
+  recordManyInTransaction,
+} from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { assertRevision } from '../../../shared/domain/errors/record-changed.error';
 import { CLINIC_TIME_ZONE } from '../../../shared/domain/clinic-time';
@@ -432,6 +436,18 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         select: ORDER_SELECT,
       });
 
+      // EN-319. Two facts, two rows, in the transaction that wrote both.
+      await recordManyInTransaction(tx, [
+        {
+          ...query.audit.cancelled,
+          resourceId: query.audit.cancelled.resourceId ?? cancelled.id,
+        },
+        {
+          ...query.audit.draft,
+          resourceId: query.audit.draft.resourceId ?? draft.id,
+        },
+      ]);
+
       return { cancelled: toOrderView(cancelled), draft: toOrderView(draft) };
     });
   }
@@ -740,6 +756,8 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
           cancelledById: request.cancelledById,
         },
       });
+      // EN-319. The line's row, in the cancellation's transaction.
+      await recordInTransaction(tx, request.audit, item.id);
 
       return tx.serviceOrder.findFirstOrThrow({
         where: { id: request.orderId },

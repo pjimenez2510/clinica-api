@@ -9,6 +9,7 @@ import {
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 
 import {
@@ -278,25 +279,13 @@ export class ServiceOrderService {
       orderId,
       sites: requester.sites,
       cancelledById: requester.userId,
-    });
-
-    // Two facts, two rows, as the receta's «Corregir» (PR-109): the order
-    // whose exams were cancelled, and the draft that was born.
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: 'service_order',
-      resourceId: corrected.cancelled.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: 'service_order',
-      resourceId: corrected.draft.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // Two facts, two rows, as the receta's «Corregir» (PR-109): the order
+      // whose exams were cancelled, and the draft that was born — both in
+      // the correction's transaction (EN-319).
+      audit: {
+        cancelled: writeAudit(requester, 'service_order', 'UPDATE'),
+        draft: writeAudit(requester, 'service_order', 'CREATE'),
+      },
     });
 
     this.logger.info(
@@ -480,17 +469,10 @@ export class ServiceOrderService {
       itemId,
       sites: requester.sites,
       cancelledById: requester.userId,
-    });
-
-    // ORD-007. The exam left the laboratory's worklist with the paper already
-    // handed over: who did it is in the line and in the trail.
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: 'service_order_item',
-      resourceId: itemId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // ORD-007. The exam left the laboratory's worklist with the paper
+      // already handed over: who did it is in the line and in the trail, and
+      // the trail row goes in the cancellation's transaction (EN-319).
+      audit: writeAudit(requester, 'service_order_item', 'UPDATE', itemId),
     });
 
     this.logger.info(

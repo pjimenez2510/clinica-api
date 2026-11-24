@@ -7,6 +7,7 @@ import type {
 } from './service-order';
 import type { PatientSex } from './analyte';
 import type { Ageing } from './order-ageing';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * What the ORDER needs from storage, stated without naming a database.
@@ -230,11 +231,22 @@ export interface CancelOrderItem {
   sites: SiteScopeFilter;
   /** ORD-007. The session's account: who cancelled the line. */
   cancelledById: string;
+  /**
+   * EN-319. The trail row, written in the same transaction. It names the
+   * LINE (`service_order_item`), so the stamp carries the item's id.
+   */
+  audit: WriteAudit;
 }
 
 /** ORD-118. Correcting an order: whose session cancels its live lines. */
 export interface OrderCorrection extends OrderQuery {
   cancelledById: string;
+  /**
+   * EN-319. The two trail rows, written in the same transaction: the order
+   * whose exams were cancelled and the draft that was born. The adapter fills
+   * in each row's id.
+   */
+  audit: { cancelled: WriteAudit; draft: WriteAudit };
 }
 
 /**

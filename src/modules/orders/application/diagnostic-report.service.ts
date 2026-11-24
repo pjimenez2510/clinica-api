@@ -6,6 +6,7 @@ import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   DIAGNOSTIC_REPORT_REPOSITORY,
@@ -295,11 +296,13 @@ export class DiagnosticReportService {
         issuedAt: request.issuedAt,
         results: prepared.results,
         sites: requester.sites,
+        // EN-319. The registration's row, in the registration's transaction.
+        audit: writeAudit(requester, REPORT_RESOURCE_TYPE, 'CREATE'),
       },
       prepared.expected,
     );
 
-    await this.recordAndLog(report, prepared.patient.siteId, requester, 'REPORT_REGISTERED'); // prettier-ignore
+    this.logWritten(report, prepared.patient.siteId, 'REPORT_REGISTERED');
     return report;
   }
 
@@ -383,11 +386,13 @@ export class DiagnosticReportService {
         supersedesId: previous.id,
         results,
         sites: requester.sites,
+        // EN-319. A correction is a NEW report: `CREATE`, in its transaction.
+        audit: writeAudit(requester, REPORT_RESOURCE_TYPE, 'CREATE'),
       },
       prepared.expected,
     );
 
-    await this.recordAndLog(report, prepared.patient.siteId, requester, 'REPORT_CORRECTED'); // prettier-ignore
+    this.logWritten(report, prepared.patient.siteId, 'REPORT_CORRECTED');
     return report;
   }
 
@@ -608,23 +613,16 @@ export class DiagnosticReportService {
         orderId: result.orderId,
         orderItemId: line.id,
         sites: requester.sites,
+        /**
+         * ORD-091. `UPDATE` and not `CREATE`: no report was written, a row
+         * that already existed now answers a line. The resource is the
+         * REPORT, because that is what a reader of the trail can open — the
+         * adapter names it, in the pairing's transaction (EN-319).
+         */
+        audit: writeAudit(requester, REPORT_RESOURCE_TYPE, 'UPDATE'),
       },
       expected,
     );
-
-    /**
-     * ORD-091. `UPDATE` and not `CREATE`: no report was written, a row that
-     * already existed now answers a line. The resource is the REPORT, because
-     * that is what a reader of the trail can open.
-     */
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: REPORT_RESOURCE_TYPE,
-      resourceId: report.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     // ORD-024. The site and the fact, never the analyte and never the value.
     this.logger.info(
@@ -1266,31 +1264,23 @@ export class DiagnosticReportService {
   }
 
   /**
-   * ORD-091. The accountable act, recorded with the row that EXISTS — after
-   * the write, so a refused insert leaves no entry claiming somebody filed a
-   * result.
+   * ORD-091, EN-319. The accountable act is no longer recorded here: its row
+   * (`CREATE` of the report) is written by the repository INSIDE the
+   * registration's transaction, so a refused row refuses the report and no
+   * result stays in the chart with nobody accountable for filing it. What is
+   * left after the commit is the log line and the live notice.
    *
-   * `before`/`after` deliberately absent:
+   * `before`/`after` deliberately absent from that row:
    * `access_audit_payload_only_for_declared_resources` refuses a payload
    * outside `'configuration'`, and a laboratory value landing in an
    * append-only table that is never purged could not afterwards be corrected
    * or removed.
    */
-  private async recordAndLog(
+  private logWritten(
     report: DiagnosticReportView,
     siteId: string,
-    requester: ScopedRequester,
     action: 'REPORT_REGISTERED' | 'REPORT_CORRECTED',
-  ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: REPORT_RESOURCE_TYPE,
-      resourceId: report.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-
+  ): void {
     /**
      * ORD-024. THE SITE AND THE FACT, NEVER THE VALUE. A potassium in a log
      * line is a clinical fact about an identifiable person in a file nobody

@@ -194,7 +194,22 @@ describe('ORD-007 y ORD-118 quién anuló un examen', () => {
     // Control positivo: la otra línea sigue viva y sin quién.
     expect(byId.get(second!.id)).toMatchObject({ status: 'REQUESTED', cancelledById: null }); // prettier-ignore
 
-    expect(trail).toEqual([
+    // EN-319. The row is written in the cancellation's transaction, to the base.
+    expect(trail).toEqual([]);
+    expect(
+      await prisma.accessAudit.findMany({
+        orderBy: { id: 'asc' },
+        select: {
+          userId: true,
+          resourceType: true,
+          resourceId: true,
+          action: true,
+          ip: true,
+          userAgent: true,
+        },
+      }),
+    ).toEqual([
+      // prettier-ignore
       {
         userId: nurse.id,
         resourceType: 'service_order_item',
@@ -227,14 +242,29 @@ describe('ORD-007 y ORD-118 quién anuló un examen', () => {
     // Control positivo: la que ya tenía resultado no se anula ni dice quién.
     expect(byId.get(answered!.id)).toMatchObject({ status: 'COMPLETED', cancelledById: null }); // prettier-ignore
 
-    expect(trail).toEqual([
+    // EN-319. Both rows are written in the correction's transaction, to the base.
+    expect(trail).toEqual([]);
+    expect(
+      await prisma.accessAudit.findMany({
+        orderBy: { id: 'asc' },
+        select: {
+          userId: true,
+          resourceType: true,
+          resourceId: true,
+          action: true,
+          ip: true,
+          userAgent: true,
+        },
+      }),
+    ).toEqual([
+      // prettier-ignore
       {
         userId: signer.userId,
         resourceType: 'service_order',
         resourceId: order.id,
         action: 'UPDATE',
         ip: '10.0.0.7',
-        userAgent: undefined,
+        userAgent: null,
       },
       {
         userId: signer.userId,
@@ -242,7 +272,7 @@ describe('ORD-007 y ORD-118 quién anuló un examen', () => {
         resourceId: draft.id,
         action: 'CREATE',
         ip: '10.0.0.7',
-        userAgent: undefined,
+        userAgent: null,
       },
     ]);
   });

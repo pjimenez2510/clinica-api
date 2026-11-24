@@ -13,6 +13,7 @@ import type {
   OrderableExamView,
 } from '../domain/exam-catalogue.repository';
 import type {
+  CancelOrderItem,
   CorrectedOrder,
   DraftDiscard,
   DraftRewrite,
@@ -21,6 +22,7 @@ import type {
   PendingOrderEntry,
   PendingOrdersQuery,
   ServiceOrderRepository,
+  OrderCorrection,
   ServiceOrderView,
 } from '../domain/service-order.repository';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
@@ -122,7 +124,8 @@ class FakeOrders implements ServiceOrderRepository {
   issued: OrderQuery[] = [];
   discarded: DraftDiscard[] = [];
   restored: OrderQuery[] = [];
-  corrected: OrderQuery[] = [];
+  corrected: OrderCorrection[] = [];
+  cancelledItems: CancelOrderItem[] = [];
   pendingQueries: PendingOrdersQuery[] = [];
   charts = new Map<string, string>([['1710034065', 'chart-1']]);
 
@@ -146,7 +149,7 @@ class FakeOrders implements ServiceOrderRepository {
     this.restored.push(query);
     return Promise.resolve(anOrder(1));
   }
-  correct(query: OrderQuery): Promise<CorrectedOrder> {
+  correct(query: OrderCorrection): Promise<CorrectedOrder> {
     this.corrected.push(query);
     return Promise.resolve({ cancelled: anOrder(1), draft: anOrder(1) });
   }
@@ -162,7 +165,8 @@ class FakeOrders implements ServiceOrderRepository {
     this.pendingQueries.push(query);
     return Promise.resolve([]);
   }
-  cancelItem(): Promise<ServiceOrderView> {
+  cancelItem(request: CancelOrderItem): Promise<ServiceOrderView> {
+    this.cancelledItems.push(request);
     return Promise.resolve(anOrder(1));
   }
   chartByCedula(cedula: string): Promise<string | undefined> {
@@ -382,8 +386,18 @@ describe('la emisión y el seguimiento de una orden', () => {
     await service.correct('order-1', requester);
     // ORD-007. Quién anula sus exámenes es la sesión.
     expect(orders.corrected).toEqual([
-      { orderId: 'order-1', sites: [SITE], cancelledById: requester.userId },
+      {
+        orderId: 'order-1',
+        sites: [SITE],
+        cancelledById: requester.userId,
+        // EN-319. Las dos filas van en la transacción de la corrección.
+        audit: {
+          cancelled: expect.objectContaining({ userId: requester.userId, resourceType: 'service_order', action: 'UPDATE' }), // prettier-ignore
+          draft: expect.objectContaining({ userId: requester.userId, resourceType: 'service_order', action: 'CREATE' }), // prettier-ignore
+        },
+      },
     ]);
+    expect(audited).toEqual([]);
 
     await expect(
       service.correct('order-1', { ...requester, userId: 'user-2' }),
@@ -513,6 +527,15 @@ describe('la emisión y el seguimiento de una orden', () => {
   it('ORD-007 anula la línea sin borrarla de la orden', async () => {
     const order = await service.cancelItem('order-1', 'item-0', requester);
     expect(order.items).toHaveLength(1);
+    // EN-319. La fila nombra la LÍNEA y va en la transacción de la anulación,
+    // no al registrador.
+    expect(orders.cancelledItems[0]?.audit).toMatchObject({
+      userId: requester.userId,
+      resourceType: 'service_order_item',
+      resourceId: 'item-0',
+      action: 'UPDATE',
+    });
+    expect(audited).toEqual([]);
   });
 
   it('DOC-109 ORD-007 ORD-118 al anular una línea o corregir pide archivar el PDF al día, a nombre de la sesión', async () => {

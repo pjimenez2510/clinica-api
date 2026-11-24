@@ -9,6 +9,7 @@ import type {
   UnmatchedWait,
 } from './safety-deadline';
 import type { SiteScopeFilter } from './service-order.repository';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * What the RESULT needs from storage.
@@ -278,6 +279,8 @@ export interface NewReport {
   supersedesId?: string;
   results: readonly ReportedResult[];
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -530,6 +533,11 @@ export interface MatchResultCommand {
   orderId: string;
   orderItemId: string;
   sites: SiteScopeFilter;
+  /**
+   * EN-319. The trail row, written in the same transaction. It names the
+   * REPORT the paired result belongs to, which the adapter fills in.
+   */
+  audit: WriteAudit;
 }
 
 /**

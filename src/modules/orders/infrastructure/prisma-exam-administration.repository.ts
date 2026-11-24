@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { recordManyInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { ReferenceRange } from '../domain/analyte';
 import type {
   AdminAnalyteView,
   AdminExamView,
   AnalyteWrite,
+  CatalogueEditAudit,
   ExamAdministrationRepository,
   RangeVersion,
   StructureEntry,
@@ -79,8 +81,9 @@ export class PrismaExamAdministrationRepository implements ExamAdministrationRep
   async setStructure(
     serviceId: string,
     entries: readonly StructureEntry[],
+    audit: CatalogueEditAudit<AdminExamView>,
   ): Promise<AdminExamView> {
-    const row = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       // BI-284. Only a service with an order extension has a structure.
       const exam = await tx.serviceExam.findUnique({
         where: { serviceId },
@@ -113,12 +116,15 @@ export class PrismaExamAdministrationRepository implements ExamAdministrationRep
           isReflex: entry.isReflex,
         })),
       });
-      return tx.service.findUniqueOrThrow({
-        where: { id: serviceId },
-        select: EXAM_SELECT,
-      });
+      const written = toAdminExam(
+        await tx.service.findUniqueOrThrow({
+          where: { id: serviceId },
+          select: EXAM_SELECT,
+        }),
+      );
+      await recordEdit(tx, audit, serviceId, written);
+      return written;
     });
-    return toAdminExam(row);
   }
 
   async pendingLines(serviceCode: string): Promise<number> {
@@ -158,25 +164,39 @@ export class PrismaExamAdministrationRepository implements ExamAdministrationRep
   async createAnalyte(
     code: string,
     analyte: AnalyteWrite,
+    audit: CatalogueEditAudit<AdminAnalyteView>,
   ): Promise<AdminAnalyteView> {
-    const row = await this.prisma.analyteDefinition.create({
-      data: { code, ...analyteData(analyte) },
-      select: ADMIN_ANALYTE_SELECT,
+    // EN-319. The analyte and its trail row, in one transaction.
+    return this.prisma.$transaction(async (tx) => {
+      const written = toAdminAnalyte(
+        await tx.analyteDefinition.create({
+          data: { code, ...analyteData(analyte) },
+          select: ADMIN_ANALYTE_SELECT,
+        }),
+      );
+      await recordEdit(tx, audit, written.id, written);
+      return written;
     });
-    return toAdminAnalyte(row);
   }
 
   async updateAnalyte(
     id: string,
     analyte: AnalyteWrite,
+    audit: CatalogueEditAudit<AdminAnalyteView>,
   ): Promise<AdminAnalyteView> {
     try {
-      const row = await this.prisma.analyteDefinition.update({
-        where: { id },
-        data: analyteData(analyte),
-        select: ADMIN_ANALYTE_SELECT,
+      // EN-319. The edit and its trail row, in one transaction.
+      return await this.prisma.$transaction(async (tx) => {
+        const written = toAdminAnalyte(
+          await tx.analyteDefinition.update({
+            where: { id },
+            data: analyteData(analyte),
+            select: ADMIN_ANALYTE_SELECT,
+          }),
+        );
+        await recordEdit(tx, audit, id, written);
+        return written;
       });
-      return toAdminAnalyte(row);
     } catch (error) {
       throw notFoundAs(error, new AnalyteNotFoundError());
     }
@@ -198,9 +218,10 @@ export class PrismaExamAdministrationRepository implements ExamAdministrationRep
     analyteId: string,
     ranges: readonly ReferenceRange[],
     now: Date,
+    audit: CatalogueEditAudit<AdminAnalyteView>,
     analyte?: AnalyteWrite,
   ): Promise<AdminAnalyteView> {
-    const row = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "analyte_definition" WHERE "id" = ${analyteId}::uuid FOR UPDATE`;
       if (locked.length === 0) throw new AnalyteNotFoundError();
@@ -260,12 +281,15 @@ export class PrismaExamAdministrationRepository implements ExamAdministrationRep
           validFrom: at,
         })),
       });
-      return tx.analyteDefinition.findUniqueOrThrow({
-        where: { id: analyteId },
-        select: ADMIN_ANALYTE_SELECT,
-      });
+      const written = toAdminAnalyte(
+        await tx.analyteDefinition.findUniqueOrThrow({
+          where: { id: analyteId },
+          select: ADMIN_ANALYTE_SELECT,
+        }),
+      );
+      await recordEdit(tx, audit, analyteId, written);
+      return written;
     });
-    return toAdminAnalyte(row);
   }
 
   /** ORD-114. Newest first; the ones in force are the ones without `validTo`. */
@@ -312,6 +336,27 @@ function sameRange(a: ReferenceRange, b: ReferenceRange): boolean {
     stored(a.high) === stored(b.high) &&
     (a.text ?? null) === (b.text ?? null)
   );
+}
+
+/**
+ * EN-319, ORD-142. The edit's trail row, with what it replaced and what it
+ * left, inserted with the edit's transaction client: a refusal is thrown and
+ * the edit rolls back with it.
+ */
+async function recordEdit<V>(
+  tx: Prisma.TransactionClient,
+  audit: CatalogueEditAudit<V>,
+  writtenId: string,
+  written: V,
+): Promise<void> {
+  await recordManyInTransaction(tx, [
+    {
+      ...audit.stamp,
+      resourceId: audit.stamp.resourceId ?? writtenId,
+      before: audit.before,
+      after: audit.after(written),
+    },
+  ]);
 }
 
 /** `allowed_values` is `jsonb`: `null` when there is no list. */

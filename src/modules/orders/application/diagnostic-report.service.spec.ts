@@ -346,6 +346,27 @@ describe('el registro y la corrección de un resultado', () => {
     ]);
   });
 
+  it('EN-319 ORD-091 registrar y corregir pasan al repositorio el sello CREATE del informe, y no al registrador', async () => {
+    await service.register(
+      aRequest([{ analyteDefinitionId: HAEMOGLOBIN.id, valueNumeric: 13 }]),
+      requester,
+    );
+    reports.existing.set('report-0', aReport());
+    await service.correct(
+      { reportId: 'report-0', performedById: null, issuedAt: new Date(), results: [{ analyteDefinitionId: HAEMOGLOBIN.id, valueNumeric: 9.1 }] }, // prettier-ignore
+      { ...requester, userId: 'user-2' },
+    );
+
+    // Una corrección es un informe NUEVO: también CREATE, a nombre de la sesión.
+    expect(reports.written.map((entry) => entry.report.audit)).toEqual([
+      expect.objectContaining({ userId: 'user-1', resourceType: 'diagnostic_report', action: 'CREATE' }), // prettier-ignore
+      expect.objectContaining({ userId: 'user-2', resourceType: 'diagnostic_report', action: 'CREATE' }), // prettier-ignore
+    ]);
+    // La fila va en la transacción del informe: si la base la rechaza, el
+    // informe no queda (EN-319). El registrador no la recibe.
+    expect(audit.entries).toEqual([]);
+  });
+
   it('ORD-035 rechaza la bandera enviada por el laboratorio en vez de ignorarla', async () => {
     // Descartarla en silencio dejaría a quien la tecleó creyendo que su marca
     // es la del expediente, y aquí esa marca decide si alguien llama esta noche.
@@ -765,18 +786,19 @@ describe('el registro y la corrección de un resultado', () => {
     ).rejects.toMatchObject({ code: 'RESULT_NOT_FOUND' });
   });
 
-  it('ORD-091 deja fila de bitácora al emparejar, y es un UPDATE', async () => {
+  it('ORD-091 EN-319 deja fila de bitácora al emparejar, y es un UPDATE en la transacción del emparejamiento', async () => {
     // No se escribió ningún informe: una fila que ya existía responde ahora a
     // una línea. El recurso es el INFORME, que es lo que se puede abrir.
     await service.match({ resultId: ORPHAN, orderItemId: ITEM_BH }, requester);
 
-    expect(audit.entries).toEqual([
-      expect.objectContaining({
-        resourceType: 'diagnostic_report',
-        action: 'UPDATE',
-        userId: 'user-1',
-      }),
-    ]);
+    // EN-319. El sello viaja con el emparejamiento y la fila se escribe en su
+    // transacción; el adaptador le pone el id del informe.
+    expect(reports.matched[0]?.command.audit).toMatchObject({
+      resourceType: 'diagnostic_report',
+      action: 'UPDATE',
+      userId: 'user-1',
+    });
+    expect(audit.entries).toEqual([]);
   });
 
   it('ORD-092 no deja fila de bitácora por cada entrada de las dos colas', async () => {

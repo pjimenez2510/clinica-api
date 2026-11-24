@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   CriticalNoticeEditedConcurrentlyError,
@@ -271,6 +272,9 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
       });
 
       await closeFinishedLines(tx, expected);
+      // EN-319. The report's row, in the transaction that wrote it: a refused
+      // row leaves no result in the chart that nobody filed.
+      await recordInTransaction(tx, report.audit, created.id);
 
       return tx.diagnosticReport.findFirstOrThrow({
         where: { id: created.id },
@@ -510,10 +514,13 @@ export class PrismaDiagnosticReportRepository implements DiagnosticReportReposit
        */
       await closeFinishedLines(tx, [expected]);
 
-      return tx.diagnosticReport.findFirstOrThrow({
+      const report = await tx.diagnosticReport.findFirstOrThrow({
         where: { results: { some: { id } } },
         select: REPORT_SELECT,
       });
+      // EN-319. The pairing's row names the REPORT, in the same transaction.
+      await recordInTransaction(tx, command.audit, report.id);
+      return report;
     });
 
     return toReportView(row);
