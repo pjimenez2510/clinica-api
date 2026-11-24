@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
+
 import type { Cashier } from '../domain/cash-review.repository';
 import {
   buildCollections,
@@ -43,6 +45,7 @@ export class CashReportsService {
       to: request.to,
       cashierId: request.cashierId,
       requesterId: requester.userId,
+      today: clinicalDateOf(new Date()),
     });
     return { report: buildCollections(facts), cashiers: [...facts.cashiers] };
   }
@@ -64,9 +67,25 @@ export class CashReportsService {
     return buildReceivables(accounts, new Date());
   }
 
-  /** BI-347. */
-  async receivablesCsv(request: ReceivablesRequest): Promise<string> {
-    return receivablesCsv(await this.receivables(request));
+  /**
+   * BI-347, BI-355. The row in the access trail goes BEFORE the CSV leaves,
+   * and if it cannot be written the CSV does not leave at all.
+   */
+  async receivablesCsv(
+    request: ReceivablesRequest,
+    requester: Requester,
+  ): Promise<string> {
+    const report = await this.receivables(request);
+    await this.reports.recordReceivablesExport({
+      userId: requester.userId,
+      siteId: request.siteId ?? 'all',
+      sites: narrowed(request),
+      payerKind: request.payerKind ?? null,
+      rows: report.rows.length,
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
+    return receivablesCsv(report);
   }
 }
 

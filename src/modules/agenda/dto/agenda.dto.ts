@@ -1260,8 +1260,9 @@ export const noShowMetricSchema = z.object({
     .array(z.object({ weekStart: z.iso.date(), ...noShowRateFields }))
     .readonly(),
   /**
-   * AG-208. The service's specialty, else the practitioner's only one, else
-   * `null` («sin especialidad»); highest rate first, the name breaking ties.
+   * AG-208. The service's specialty, else the practitioner's only one or
+   * their primary one, else `null` («sin especialidad»); highest rate first,
+   * the name breaking ties.
    */
   bySpecialty: z
     .array(
@@ -1269,6 +1270,8 @@ export const noShowMetricSchema = z.object({
         specialtyId: z.uuid().nullable(),
         specialtyName: z.string().nullable(),
         ...noShowRateFields,
+        /** AG-213. Menos de 20 citas contadas: la tasa no es comparable. */
+        lowVolume: z.boolean(),
       }),
     )
     .readonly(),

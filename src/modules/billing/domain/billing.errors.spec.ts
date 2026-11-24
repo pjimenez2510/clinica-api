@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BusinessRuleViolation,
   ConflictError,
+  ExternalServiceError,
   type DomainError,
   NotFoundError,
   ValidationError,
@@ -222,6 +223,7 @@ describe('BI-091 a BI-097, BI-208 a BI-216 corregir una factura: los errores', (
     ['BI-211', () => new errors.CreditNoteLineAlreadyCreditedError(), 'CREDIT_NOTE_LINE_ALREADY_CREDITED', ConflictError], // prettier-ignore
     ['BI-213', () => new errors.CreditNoteFinalConsumerError(), 'CREDIT_NOTE_FINAL_CONSUMER', ConflictError], // prettier-ignore
     ['BI-216', () => new errors.InvoiceNotEditableError(), 'INVOICE_NOT_EDITABLE', ConflictError], // prettier-ignore
+    ['BI-355', () => new errors.ExportNotRecordedError(), 'EXPORT_NOT_RECORDED', ExternalServiceError], // prettier-ignore
   ];
 
   for (const [requirement, make, code, category] of CASES) {

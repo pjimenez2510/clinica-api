@@ -416,3 +416,27 @@ describe('AG-208 los cortes por semana y por especialidad', () => {
     expect(sum(bySpecialty)).toEqual([10, 3]);
   });
 });
+
+describe('AG-213 pocos datos', () => {
+  const W = clinicalDateOf(new Date());
+  const row = (specialtyId: string, status: NoShowSeriesRow['status'], count: number): NoShowSeriesRow => ({ weekStart: W, specialtyId, specialtyName: specialtyId, status, count }); // prettier-ignore
+
+  it('AG-213 una especialidad con 19 citas contadas es lowVolume y una con 20 no', () => {
+    const { bySpecialty } = summariseNoShowSeries([
+      row('a', 'FULFILLED', 18),
+      row('a', 'NO_SHOW', 1),
+      row('b', 'FULFILLED', 19),
+      row('b', 'NO_SHOW', 1),
+    ]);
+    const low = Object.fromEntries(bySpecialty.map((s) => [s.specialtyId, s.lowVolume])); // prettier-ignore
+    expect(low).toEqual({ a: true, b: false });
+  });
+
+  it('AG-213 las anuladas no cuentan para llegar a 20 (AG-081)', () => {
+    const { bySpecialty } = summariseNoShowSeries([
+      row('a', 'FULFILLED', 19),
+      row('a', 'CANCELLED', 5),
+    ]);
+    expect(bySpecialty[0]!.lowVolume).toBe(true);
+  });
+});

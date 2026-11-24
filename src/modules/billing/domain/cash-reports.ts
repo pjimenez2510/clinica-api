@@ -1,9 +1,6 @@
-import {
-  clinicalDateOf,
-  clinicalDaySpan,
-  type ClinicalDate,
-} from '../../../shared/domain/clinic-time';
+import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
+import { ageDaysSince } from './account-age';
 import type { PayerKind } from './billing.repository';
 import { Money } from './money';
 
@@ -29,13 +26,21 @@ export interface CollectionFacts {
   methods: readonly CollectionMethod[];
   /** BI-341. Who took a payment or closed a turn in those days. */
   cashiers: readonly { id: string; name: string }[];
-  /** Payments NOT reversed, per day, method and who received them (BI-353). */
+  /**
+   * Payments NOT reversed, per day, method and who received them (BI-353),
+   * and whether no close has taken them yet (BI-358).
+   */
   collected: readonly {
     day: ClinicalDate;
     methodId: string;
     cashierId: string;
+    unclosed: boolean;
     amount: Money;
   }[];
+  /** BI-357. Days of the range, not after today, the site(s) attended. */
+  attendedDays: number;
+  /** BI-340. Whether payments of the requester's own open turn were left out. */
+  ownUnclosedExcluded: boolean;
   /** Reversed payments, per day of the payment, and how many (BI-353). */
   reversed: readonly { day: ClinicalDate; amount: Money; count: number }[];
   /**
@@ -55,6 +60,8 @@ export interface CollectionFigures {
   reversed: Money;
   /** The sum of `byMethod`: what stayed collected. */
   total: Money;
+  /** BI-358. Of `total`, what no close has taken yet. */
+  unclosed: Money;
   closeDifference: Money;
 }
 
@@ -71,6 +78,11 @@ export interface Collections {
   byCashier: CollectionByCashier[];
   /** BI-353. Payments reversed, and closes that came up short. */
   counts: { reversed: number; shortCloses: number };
+  /** BI-357. The days of attention, and the total over them; `null` with none. */
+  attendedDays: number;
+  averagePerAttendedDay: Money | null;
+  /** BI-340. */
+  ownUnclosedExcluded: boolean;
 }
 
 /** BI-353. What one person received, not reversed. */
@@ -87,6 +99,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
     byMethod: facts.methods.map(() => Money.ZERO),
     reversed: Money.ZERO,
     total: Money.ZERO,
+    unclosed: Money.ZERO,
     closeDifference: Money.ZERO,
   });
   const days = new Map<ClinicalDate, CollectionFigures>();
@@ -104,6 +117,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
     const figures = dayOf(row.day);
     figures.byMethod[index] = figures.byMethod[index]!.plus(row.amount);
     figures.total = figures.total.plus(row.amount);
+    if (row.unclosed) figures.unclosed = figures.unclosed.plus(row.amount);
   }
   for (const row of facts.reversed) {
     const figures = dayOf(row.day);
@@ -124,6 +138,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
     );
     totals.reversed = totals.reversed.plus(row.reversed);
     totals.total = totals.total.plus(row.total);
+    totals.unclosed = totals.unclosed.plus(row.unclosed);
     totals.closeDifference = totals.closeDifference.plus(row.closeDifference);
   }
   return {
@@ -138,6 +153,12 @@ export function buildCollections(facts: CollectionFacts): Collections {
         0,
       ),
     },
+    attendedDays: facts.attendedDays,
+    ownUnclosedExcluded: facts.ownUnclosedExcluded,
+    averagePerAttendedDay:
+      facts.attendedDays > 0
+        ? totals.total.dividedBy(facts.attendedDays)
+        : null,
   };
 }
 
@@ -170,6 +191,7 @@ export function collectionsCsv(report: Collections): string {
     ...report.methods.map((method) => csvText(method.name)),
     'revertido',
     'total',
+    'sin_cerrar',
     'diferencias_cierre',
   ];
   const lines = report.days.map((row) => [
@@ -177,6 +199,7 @@ export function collectionsCsv(report: Collections): string {
     ...row.byMethod.map(String),
     row.reversed.toString(),
     row.total.toString(),
+    row.unclosed.toString(),
     row.closeDifference.toString(),
   ]);
   return csvOf([header, ...lines]);
@@ -199,16 +222,6 @@ export function ageBracketOf(days: number): AgeBracket {
 }
 
 /**
- * BI-345 (BI-327). Days of `America/Guayaquil` from the account's opening to
- * today, 0 the same day: on the calendar, not in hours.
- */
-export function accountAgeDays(openedAt: Date, now: Date): number {
-  const span = clinicalDaySpan(clinicalDateOf(openedAt), clinicalDateOf(now));
-  // An opening stamped after `now` (a clock between servers) is today's.
-  return Math.max(span - 1, 0);
-}
-
-/**
  * BI-344. Who owes: the patient (surviving chart, PA-055) when the payer is
  * self-pay; the payer otherwise.
  */
@@ -227,8 +240,20 @@ export interface PendingAccount {
   debtor: Debtor;
   payerKind: PayerKind;
   openedAt: Date;
-  /** Its invoices' positive balances plus, if open, what it would invoice now. */
-  pending: Money;
+  /** Its invoices with a positive balance (BI-103), each with its issue. */
+  invoices: readonly { issuedAt: Date; owed: Money }[];
+  /** If open, what it would invoice now (BI-315); zero otherwise. */
+  uninvoiced: Money;
+}
+
+/**
+ * BI-345 (D-362 §2). What is not invoiced yet: not a receivable, so in no
+ * bracket. Its age is the oldest opening among the accounts it comes from;
+ * `null` with nothing uninvoiced.
+ */
+export interface Uninvoiced {
+  total: Money;
+  ageDays: number | null;
 }
 
 export interface ReceivableRow {
@@ -237,6 +262,11 @@ export interface ReceivableRow {
   debtor: Debtor;
   payerKind: PayerKind;
   byBracket: Record<AgeBracket, Money>;
+  uninvoiced: Uninvoiced;
+  /**
+   * The sum of the brackets: what is receivable. What is not invoiced yet is
+   * NOT in it (D-362 §2, HFMA: tracked apart), only in `uninvoiced`.
+   */
   total: Money;
   accountCount: number;
 }
@@ -251,6 +281,7 @@ export interface Receivables {
   rows: ReceivableRow[];
   totals: {
     byBracket: Record<AgeBracket, Money>;
+    uninvoiced: Uninvoiced;
     total: Money;
     /** BI-354. Patients and payers: each side is handled differently. */
     byDebtorKind: Record<Debtor['kind'], DebtorSide>;
@@ -264,9 +295,17 @@ const zeroBrackets = (): Record<AgeBracket, Money> => ({
   OVER_90: Money.ZERO,
 });
 
+/** The older of two uninvoiced ages; `null` is «nothing uninvoiced». */
+function olderAge(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
+}
+
 /**
- * BI-344, BI-345. One row per site and debtor, the pending split by each
- * account's age; the largest total first, the name breaking a tie.
+ * BI-344, BI-345. One row per site and debtor: each invoice's balance in the
+ * bracket of its own age, what is not invoiced yet apart; the largest total
+ * first, the name breaking a tie.
  */
 export function buildReceivables(
   accounts: readonly PendingAccount[],
@@ -274,7 +313,13 @@ export function buildReceivables(
 ): Receivables {
   const rows = new Map<string, ReceivableRow>();
   for (const account of accounts) {
-    if (!account.pending.isGreaterThan(Money.ZERO)) continue;
+    const invoices = account.invoices.filter((invoice) =>
+      invoice.owed.isGreaterThan(Money.ZERO),
+    );
+    const uninvoiced = account.uninvoiced.isGreaterThan(Money.ZERO)
+      ? account.uninvoiced
+      : Money.ZERO;
+    if (invoices.length === 0 && uninvoiced.equals(Money.ZERO)) continue;
     const key = `${account.siteId}|${account.debtor.kind}|${account.debtor.id}`;
     const row = rows.get(key) ?? {
       siteId: account.siteId,
@@ -282,12 +327,21 @@ export function buildReceivables(
       debtor: account.debtor,
       payerKind: account.payerKind,
       byBracket: zeroBrackets(),
+      uninvoiced: { total: Money.ZERO, ageDays: null },
       total: Money.ZERO,
       accountCount: 0,
     };
-    const bracket = ageBracketOf(accountAgeDays(account.openedAt, now));
-    row.byBracket[bracket] = row.byBracket[bracket].plus(account.pending);
-    row.total = row.total.plus(account.pending);
+    for (const invoice of invoices) {
+      const bracket = ageBracketOf(ageDaysSince(invoice.issuedAt, now));
+      row.byBracket[bracket] = row.byBracket[bracket].plus(invoice.owed);
+      row.total = row.total.plus(invoice.owed);
+    }
+    if (uninvoiced.isGreaterThan(Money.ZERO)) {
+      row.uninvoiced = {
+        total: row.uninvoiced.total.plus(uninvoiced),
+        ageDays: olderAge(row.uninvoiced.ageDays, ageDaysSince(account.openedAt, now)), // prettier-ignore
+      };
+    }
     row.accountCount += 1;
     rows.set(key, row);
   }
@@ -301,6 +355,7 @@ export function buildReceivables(
   );
   const totals = {
     byBracket: zeroBrackets(),
+    uninvoiced: { total: Money.ZERO, ageDays: null } as Uninvoiced,
     total: Money.ZERO,
     byDebtorKind: {
       PATIENT: { total: Money.ZERO, debtors: 0 },
@@ -312,13 +367,20 @@ export function buildReceivables(
   for (const row of sorted) {
     const side = totals.byDebtorKind[row.debtor.kind];
     side.total = side.total.plus(row.total);
-    debtors[row.debtor.kind].add(row.debtor.id);
+    // Who has only something uninvoiced owes no invoice yet.
+    if (row.total.isGreaterThan(Money.ZERO)) {
+      debtors[row.debtor.kind].add(row.debtor.id);
+    }
     side.debtors = debtors[row.debtor.kind].size;
     for (const bracket of AGE_BRACKETS) {
       totals.byBracket[bracket] = totals.byBracket[bracket].plus(
         row.byBracket[bracket],
       );
     }
+    totals.uninvoiced = {
+      total: totals.uninvoiced.total.plus(row.uninvoiced.total),
+      ageDays: olderAge(totals.uninvoiced.ageDays, row.uninvoiced.ageDays),
+    };
     totals.total = totals.total.plus(row.total);
   }
   return { rows: sorted, totals };
@@ -343,6 +405,8 @@ export function receivablesCsv(report: Receivables): string {
     'd31_60',
     'd61_90',
     'mas_de_90',
+    'sin_facturar',
+    'sin_facturar_dias',
     'total',
     'cuentas',
   ];
@@ -352,6 +416,8 @@ export function receivablesCsv(report: Receivables): string {
     csvText(row.debtor.document ?? ''),
     csvText(PAYER_KIND_LABELS[row.payerKind]),
     ...AGE_BRACKETS.map((bracket) => row.byBracket[bracket].toString()),
+    row.uninvoiced.total.toString(),
+    row.uninvoiced.ageDays === null ? '' : String(row.uninvoiced.ageDays),
     row.total.toString(),
     String(row.accountCount),
   ]);

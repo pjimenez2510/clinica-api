@@ -6,6 +6,7 @@ import {
   type Collections,
   type DebtorSide,
   type Receivables,
+  type Uninvoiced,
 } from '../../domain/cash-reports';
 import type { Money } from '../../domain/money';
 import type {
@@ -18,6 +19,7 @@ const figures = (row: CollectionFigures) => ({
   byMethod: row.byMethod.map(String),
   reversed: row.reversed.toString(),
   total: row.total.toString(),
+  unclosed: row.unclosed.toString(),
   closeDifference: row.closeDifference.toString(),
 });
 
@@ -37,6 +39,9 @@ export function toCollectionsResponse(
       total: total.toString(),
     })),
     counts: { ...report.counts },
+    attendedDays: report.attendedDays,
+    ownUnclosedExcluded: report.ownUnclosedExcluded,
+    averagePerAttendedDay: report.averagePerAttendedDay?.toString() ?? null,
   };
 }
 
@@ -44,6 +49,12 @@ const brackets = (byBracket: Record<AgeBracket, Money>) =>
   Object.fromEntries(
     AGE_BRACKETS.map((bracket) => [bracket, byBracket[bracket].toString()]),
   ) as Record<AgeBracket, string>;
+
+/** BI-345. */
+const uninvoiced = (value: Uninvoiced) => ({
+  total: value.total.toString(),
+  ageDays: value.ageDays,
+});
 
 /** BI-344, BI-346. */
 const side = (value: DebtorSide) => ({
@@ -61,11 +72,13 @@ export function toReceivablesResponse(
       debtor: { ...row.debtor },
       payerKind: row.payerKind,
       byBracket: brackets(row.byBracket),
+      uninvoiced: uninvoiced(row.uninvoiced),
       total: row.total.toString(),
       accountCount: row.accountCount,
     })),
     totals: {
       byBracket: brackets(report.totals.byBracket),
+      uninvoiced: uninvoiced(report.totals.uninvoiced),
       total: report.totals.total.toString(),
       byDebtorKind: {
         PATIENT: side(report.totals.byDebtorKind.PATIENT),

@@ -137,6 +137,13 @@ function toAccountRowResponse(
           closedAt: row.account.closedAt?.toISOString() ?? null,
           invoiceableTotal: row.invoiceableTotal ?? '0.00',
           invoicedBalance: row.account.invoicedBalance.toString(),
+          owedInvoices: row.owedInvoices.map((invoice) => ({
+            id: invoice.id,
+            documentNumber: invoice.documentNumber,
+            issuedAt: invoice.issuedAt.toISOString(),
+            balance: invoice.balance.toString(),
+            ageDays: invoice.ageDays,
+          })),
         }
       : null,
   };

@@ -9,15 +9,19 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import type { PayerKind } from '../domain/billing.repository';
 import { totalsOf } from '../domain/charge';
 import type { CollectionFacts, PendingAccount } from '../domain/cash-reports';
+import { ExportNotRecordedError } from '../domain/billing.errors';
 import type {
   CashReportsRepository,
   CollectionsQuery,
+  ReceivablesExport,
   ReportSites,
 } from '../domain/cash-reports.repository';
 import { Money } from '../domain/money';
 
+import { writeReceivablesExportTrail } from './billing-trail.write';
 import { invoiceableLinesOf } from './invoiceable-lines';
-import { ACCOUNT_INVOICED_OWED, accountOwes } from './invoice-balance.sql';
+import { accountOwes } from './invoice-balance.sql';
+import { owedInvoicesOf } from './owed-invoices';
 import {
   PATIENT_IDENTITY_SELECT,
   toPatientIdentity,
@@ -48,9 +52,24 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
     const closeSites = siteFilter(Prisma.sql`s.site_id`, query.sites);
     const closes = Prisma.sql`${closeSites} AND s.closed_at >= ${startsAt} AND s.closed_at < ${endsAt}`;
 
-    // ONE snapshot for the five reads: a reversal or a first payment with a
+    // BI-357. The days of attention: an appointment that is not annulled nor
+    // an error (only without the cashier filter: the site opened), a payment
+    // or a close; with the filter, that cashier's payments or closes.
+    const appointmentSites = siteFilter(Prisma.sql`e.site_id`, query.sites);
+    const appointmentDays = query.cashierId
+      ? Prisma.empty
+      : Prisma.sql`
+          SELECT (e.starts_at AT TIME ZONE 'America/Guayaquil')::date AS day
+            FROM agenda_entry e
+           WHERE e.kind = 'APPOINTMENT'
+             AND e.status NOT IN ('CANCELLED', 'ENTERED_IN_ERROR')
+             AND ${appointmentSites}
+             AND e.starts_at >= ${startsAt} AND e.starts_at < ${endsAt}
+          UNION`;
+
+    // ONE snapshot for the six reads: a reversal or a first payment with a
     // new method between two of them would count twice or vanish.
-    const [methods, collected, reversed, differences, cashiers] =
+    const [methods, collected, reversed, differences, cashiers, attended, own] =
       await this.prisma.$transaction(
         [
           this.prisma.$queryRaw<{ id: string; name: string }[]>`
@@ -64,14 +83,19 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
               day: string;
               method_id: string;
               cashier_id: string;
+              unclosed: boolean;
               amount: string;
             }[]
           >`
           SELECT p.cash_date::text AS day, p.payment_method_id AS method_id,
-                 p.received_by_id AS cashier_id, sum(p.amount)::text AS amount
+                 p.received_by_id AS cashier_id,
+                 -- BI-358. In a turn no close has taken yet.
+                 (p.cash_session_id IS NULL) AS unclosed,
+                 sum(p.amount)::text AS amount
             FROM payment p
            WHERE ${payments} ${cashier} AND p.reversed_at IS NULL
-           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id`,
+           GROUP BY p.cash_date, p.payment_method_id, p.received_by_id,
+                    (p.cash_session_id IS NULL)`,
           this.prisma.$queryRaw<
             { day: string; amount: string; count: number }[]
           >`
@@ -99,6 +123,25 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
             FROM app_user u
            WHERE EXISTS (SELECT 1 FROM payment p WHERE p.received_by_id = u.id AND ${payments})
               OR EXISTS (SELECT 1 FROM cash_session s WHERE s.user_id = u.id AND ${closes})`,
+          this.prisma.$queryRaw<{ days: number }[]>`
+          SELECT count(DISTINCT d.day)::int AS days
+            FROM (${appointmentDays}
+                  SELECT p.cash_date AS day FROM payment p WHERE ${payments} ${cashier}
+                  UNION
+                  SELECT (s.closed_at AT TIME ZONE 'America/Guayaquil')::date
+                    FROM cash_session s
+                   WHERE ${closes}
+                         ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
+                 ) d
+           WHERE d.day <= ${query.today}::date`,
+          // BI-340. Whether the requester's own open turn was left out.
+          this.prisma.$queryRaw<{ excluded: boolean }[]>`
+          SELECT EXISTS (
+            SELECT 1 FROM payment p
+             WHERE ${sites} AND ${days} ${cashier}
+               AND p.received_by_id = ${query.requesterId}::uuid
+               AND p.cash_session_id IS NULL
+          ) AS excluded`,
         ],
         { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
       );
@@ -109,8 +152,11 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
         day: row.day as ClinicalDate,
         methodId: row.method_id,
         cashierId: row.cashier_id,
+        unclosed: row.unclosed,
         amount: Money.parse(row.amount),
       })),
+      attendedDays: attended[0]?.days ?? 0,
+      ownUnclosedExcluded: own[0]?.excluded ?? false,
       reversed: reversed.map((row) => ({
         day: row.day as ClinicalDate,
         amount: Money.parse(row.amount),
@@ -139,6 +185,20 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
   }
+
+  /**
+   * BI-355 (D-362 §1). FAILS CLOSED: any error writing the row becomes
+   * `ExportNotRecordedError` and the CSV is never sent. The row carries the
+   * filters and how many rows left, never who owes (the base admits a payload
+   * on `receivables_report` and refuses one on a patient's resource).
+   */
+  async recordReceivablesExport(entry: ReceivablesExport): Promise<void> {
+    try {
+      await writeReceivablesExportTrail(this.prisma, entry);
+    } catch (error) {
+      throw new ExportNotRecordedError(error);
+    }
+  }
 }
 
 type Reader = Pick<
@@ -161,13 +221,11 @@ async function pendingAccountsIn(
       payer_name: string;
       payer_kind: PayerKind;
       payer_ruc: string | null;
-      invoiced_owed: string;
     }[]
   >`
       SELECT a.id, a.site_id, st.name AS site_name, a.status,
              a.opened_at, py.id AS payer_id, py.name AS payer_name,
-             py.kind AS payer_kind, py.ruc AS payer_ruc,
-             ${ACCOUNT_INVOICED_OWED}::text AS invoiced_owed
+             py.kind AS payer_kind, py.ruc AS payer_ruc
         FROM patient_account a
         JOIN site st ON st.id = a.site_id
         JOIN payer py ON py.id = a.payer_id
@@ -177,7 +235,11 @@ async function pendingAccountsIn(
   if (rows.length === 0) return [];
 
   const selfPay = rows.filter((row) => row.payer_kind === 'SELF_PAY');
-  const [lines, patients] = await Promise.all([
+  const [owed, lines, patients] = await Promise.all([
+    owedInvoicesOf(
+      prisma,
+      rows.map((row) => row.id),
+    ),
     invoiceableLinesOf(
       prisma,
       rows.filter((row) => row.status === 'OPEN').map((row) => row.id),
@@ -195,6 +257,11 @@ async function pendingAccountsIn(
 
   return rows.map((row): PendingAccount => {
     const uninvoiced = totalsOf(lines.get(row.id) ?? []).total;
+    // BI-345. Each invoice ages from its own issue (D-362 §2).
+    const invoices = (owed.get(row.id) ?? []).map((invoice) => ({
+      issuedAt: invoice.issuedAt,
+      owed: invoice.balance,
+    }));
     const identity =
       row.payer_kind === 'SELF_PAY' ? identities.get(row.id) : null;
     return {
@@ -216,7 +283,8 @@ async function pendingAccountsIn(
           },
       payerKind: row.payer_kind,
       openedAt: row.opened_at,
-      pending: Money.parse(row.invoiced_owed).plus(uninvoiced),
+      invoices,
+      uninvoiced,
     };
   });
 }

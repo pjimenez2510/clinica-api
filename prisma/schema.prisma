@@ -557,8 +557,10 @@ model AccessAudit {
   ///
   /// ⚠️ WHICH RESOURCE TYPES MAY CARRY THESE IS DECIDED BY A `CHECK` THAT THIS
   /// FILE CANNOT DESCRIBE: `access_audit_payload_only_for_declared_resources`,
-  /// in `20260814161031_access_audit_previous_value`. Today the whitelist is
-  /// exactly `'configuration'`. Clinical resource types are NOT on it and must
+  /// in `20260814161031_access_audit_previous_value`, widened since (last in
+  /// `20261124044742_receivables_export_trail`): configuration, the
+  /// administrative resources and the balances' export, whose `after` may
+  /// only hold its filters and row count. Clinical resource types are NOT on it and must
   /// not be added — this table is append-only and never purged, so a chart's
   /// contents landing here could never be removed. Read the migration's header
   /// before touching either column.

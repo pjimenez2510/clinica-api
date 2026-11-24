@@ -34,6 +34,8 @@ const figuresSchema = z.object({
   byMethod: z.array(z.string()),
   reversed: z.string(),
   total: z.string(),
+  /** BI-358. Del total, lo de turnos que ningún cierre tomó todavía. */
+  unclosed: z.string(),
   /** + over, − short. */
   closeDifference: z.string(),
 });
@@ -53,6 +55,12 @@ const collectionsResponseSchema = z.object({
     reversed: z.number().int().nonnegative(),
     shortCloses: z.number().int().nonnegative(),
   }),
+  /** BI-357. Días del rango, hasta hoy, en que la sede atendió. */
+  attendedDays: z.number().int().nonnegative(),
+  /** BI-340. Si se dejaron fuera cobros del turno abierto de quien consulta. */
+  ownUnclosedExcluded: z.boolean(),
+  /** BI-357. El total entre esos días; `null` sin días. */
+  averagePerAttendedDay: z.string().nullable(),
 });
 export class CollectionsDto extends createZodDto(collectionsResponseSchema) {}
 export type CollectionsResponse = z.infer<typeof collectionsResponseSchema>;
@@ -69,6 +77,13 @@ const bracketsSchema = z.object(
     AGE_BRACKETS.map((bracket) => [bracket, z.string()]),
   ) as Record<(typeof AGE_BRACKETS)[number], z.ZodString>,
 );
+
+/** BI-345. Lo aún sin facturar: fuera de los tramos, con su antigüedad. */
+const uninvoicedSchema = z.object({
+  total: z.string(),
+  /** Días desde la apertura más antigua; `null` sin nada sin facturar. */
+  ageDays: z.number().int().nonnegative().nullable(),
+});
 
 const debtorSideSchema = z.object({
   total: z.string(),
@@ -89,12 +104,15 @@ const receivablesResponseSchema = z.object({
       }),
       payerKind: z.enum(PAYER_KINDS),
       byBracket: bracketsSchema,
+      uninvoiced: uninvoicedSchema,
+      /** Los tramos más lo sin facturar. */
       total: z.string(),
       accountCount: z.number().int(),
     }),
   ),
   totals: z.object({
     byBracket: bracketsSchema,
+    uninvoiced: uninvoicedSchema,
     total: z.string(),
     /** BI-354. What patients owe and what payers owe, and how many of each. */
     byDebtorKind: z.object({

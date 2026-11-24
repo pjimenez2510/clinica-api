@@ -605,6 +605,19 @@ con ratón y teclado, «Ver la tabla» y el periodo en la dirección.
 **Cubre:** AG-208 a AG-212. **Solo servidor:** AG-208, AG-209. **Solo
 interfaz:** AG-210 a AG-212.
 
+### E18 — Inasistencia: la tasa con sus datos suficientes _(P2, 23-11-2026)_
+
+D-364 §2 y §3 (aprobadas por el autor el 23-11-2026).
+`planes/fix-reportes-criterios.md`.
+
+**Prueba independiente:** contra PostgreSQL, por HTTP: un profesional con dos
+especialidades, una principal, y citas sin servicio: salen en la principal; una
+especialidad con 19 citas sale `lowVolume` y una con 20 no. `admin@` ve en
+Inasistencia la tarjeta con la de mayor tasa entre las de 20 o más y «pocos
+datos» en las demás.
+**Cubre:** AG-208, AG-210, AG-213, AG-214. **Solo servidor:** AG-208, AG-213.
+**Solo interfaz:** AG-210, AG-214.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -2955,8 +2968,9 @@ decide un agente, en D-307.
 - **AG-208** — La tasa de AG-080 DEBERÁ servirse también **por semana** —semanas
   de lunes a domingo en `America/Guayaquil`, en orden, sólo las que tocan la
   ventana contada de AG-081, cada una con su lunes— y **por especialidad** —la
-  del servicio de la cita; sin servicio, la del profesional si tiene una sola;
-  si no, «sin especialidad»—, de mayor tasa a menor con el nombre como
+  del servicio de la cita; sin servicio, la del profesional si tiene una sola
+  o, si tiene varias, la marcada principal (`is_primary`); si no, «sin
+  especialidad»—, de mayor tasa a menor con el nombre como
   desempate, con los mismos campos, exclusiones (AG-081, AG-140) y ventana que
   los otros tres cortes.
   > **Son dos cortes más del mismo conjunto** y viajan en la misma respuesta por
@@ -2966,6 +2980,10 @@ decide un agente, en D-307.
   > sirve con lo que tiene: su lunes dice desde cuándo y su denominador cuánto.
   > La especialidad del profesional como respaldo es lo que deja contestar con
   > las citas reservadas sin servicio, que son las de antes de ADR-013.
+  > Enmendada el 23-11-2026 por D-364 §3: con varias especialidades era
+  > «sin especialidad» aunque una fuera la principal; la principal es la que
+  > el profesional declara como suya (CMS, taxonomía primaria). Se usan sus
+  > especialidades de hoy: no hay historial de ellas.
 - **AG-209** — La llegada tardía de AG-141 DEBERÁ servir también **cuánto
   tarde**: de las llegadas con retraso positivo, cuántas cayeron en 1–5, 6–15,
   16–30 y más de 30 minutos —siempre los cuatro tramos, en ese orden, con
@@ -2982,10 +3000,10 @@ decide un agente, en D-307.
   no se presentó con «N de M citas», el cambio frente al periodo anterior de
   igual largo en puntos con flecha y palabra («sube», «baja», «igual»), sin
   afirmar una baja que las citas sin desenlace aún pueden deshacer (D-364
-  §1), y la especialidad con nombre con más inasistencias con su «N de M
-  citas» (D-364 §2)—; la línea semana a semana
+  §1), y «Donde más faltan» como dice AG-214—; la línea semana a semana
   (AG-208) con el detalle de cada semana al pasar el cursor y con el teclado;
-  las barras por especialidad; las citas sin desenlace y el «contado hasta» de
+  las barras por especialidad, con «pocos datos» y su número de citas en las
+  de AG-213; las citas sin desenlace y el «contado hasta» de
   AG-081 cuando los hay; y las tablas por sede, profesional y canal detrás de
   «Ver la tabla».
 - **AG-211** — La pantalla **Llegadas tardías**, en Reportes para quien tiene
@@ -2998,6 +3016,22 @@ decide un agente, en D-307.
 - **AG-212** — A 390 px de ancho ni Inasistencia ni Llegadas tardías DEBERÁN
   desbordar a lo ancho, y ninguna de sus gráficas DEBERÁ distinguir series sólo
   por el color: cada serie lleva su nombre en la leyenda o en la barra.
+- **AG-213** — Cada especialidad de AG-208 DEBERÁ servirse con `lowVolume`
+  verdadero cuando su denominador (AG-081) tiene **menos de 20 citas**, y falso
+  en otro caso.
+  > D-364 §2 (aprobada el 23-11-2026): una tasa sobre pocas citas es ruido —con
+  > 2 de 4 una especialidad «falta» un 50 %—. La CDC/NCHS no publica tasas con
+  > menos de 20 casos, y el embudo de Marshall y Spiegelhalter (BMJ 1998) es
+  > el mismo argumento con dibujo. El umbral lo decide el servidor para que
+  > dos pantallas no lo pongan distinto.
+- **AG-214** — La cifra **«Donde más faltan»** de AG-210 DEBERÁ ser la
+  especialidad con nombre de **mayor tasa** entre las que no son `lowVolume`
+  (AG-213), con el número de citas como desempate, y llevar su «N de M citas»;
+  y SI ninguna especialidad con nombre llega a 20 citas, ENTONCES DEBERÁ
+  decir que no hay especialidad con datos suficientes en lugar de elegir una.
+  > Enmienda la regla de D-364 §2 que se construyó en AG-210 («por número»).
+  > «Sin especialidad» sigue fuera de la cifra: no es algo sobre lo que se
+  > pueda actuar.
 
 ## 10. Parametrización
 
@@ -3674,6 +3708,8 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-146 a AG-149                                 | Integración contra PostgreSQL real con control positivo: la cita y la atención se mueven en la misma transacción y la fila de historial existe; una prueba reproduce la captura del autor                                                                                                                                                                                                                        |
 | AG-208, AG-209                                  | Unitario de dominio (semana de lunes en Guayaquil, respaldo de especialidad, tramos con cero) + integración contra PostgreSQL por HTTP: los cortes nuevos suman lo mismo que el general                                                                                                                                                                                                                          |
 | AG-210 a AG-212                                 | Unitario de la pantalla + recorrido `f02-reportes-agenda`                                                                                                                                                                                                                                                                                                                                                        |
+| AG-213                                          | Unitario de dominio (19 y 20 citas) + integración contra PostgreSQL por HTTP |
+| AG-214                                          | Unitario de la pantalla (por tasa, desempate, ninguna con 20) + recorrido `f02-reportes-agenda` |
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |

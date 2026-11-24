@@ -1,6 +1,7 @@
 import {
   BusinessRuleViolation,
   ConflictError,
+  ExternalServiceError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
@@ -1572,6 +1573,26 @@ export class CashReviewOwnCloseError extends BusinessRuleViolation {
 
   constructor() {
     super('The reviewer closed this cash session');
+  }
+}
+
+/**
+ * BI-355 (D-362 §1). The download of the balances' CSV could not be written to
+ * the access trail, so it does not happen: an export nobody can account for is
+ * what the trail exists to prevent (NIST SP 800-53 AU-5(4)). Retryable: the
+ * trail is a table of this same database.
+ */
+export class ExportNotRecordedError extends ExternalServiceError {
+  readonly code = 'EXPORT_NOT_RECORDED';
+  readonly service = 'access-audit';
+  readonly isRetryable = true;
+  override readonly userTitle =
+    'No se pudo registrar la descarga, así que no se descargó. Vuelva a intentarlo';
+
+  /** `cause`: why the insert failed, for the log; never in the response. */
+  constructor(cause?: unknown) {
+    super('The export could not be recorded in the access trail');
+    if (cause !== undefined) this.cause = cause;
   }
 }
 

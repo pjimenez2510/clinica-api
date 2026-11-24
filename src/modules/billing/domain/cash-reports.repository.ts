@@ -19,6 +19,22 @@ export interface CollectionsQuery {
   cashierId?: string;
   /** BI-340. Whose payments in no close are left out. */
   requesterId: string;
+  /** BI-357. The application's today: later days are not days of attention. */
+  today: ClinicalDate;
+}
+
+/** BI-355. One download of the balances' CSV: no patient, no payer. */
+export interface ReceivablesExport {
+  userId: string;
+  /** The site asked for, or `'all'`. */
+  siteId: string;
+  /** The sites the export really covered, after narrowing to the scope. */
+  sites: ReportSites;
+  payerKind: PayerKind | null;
+  rows: number;
+  /** From where (the investigation of a leak asks it). */
+  ip?: string;
+  userAgent?: string;
 }
 
 export interface CashReportsRepository {
@@ -30,6 +46,13 @@ export interface CashReportsRepository {
     sites: ReportSites;
     payerKind?: PayerKind;
   }): Promise<PendingAccount[]>;
+
+  /**
+   * BI-355. Writes the download's row in `access_audit`, or throws
+   * `ExportNotRecordedError`: unlike a read, an export fails closed
+   * (`access-audit.port.ts`), so it does NOT go through that port.
+   */
+  recordReceivablesExport(entry: ReceivablesExport): Promise<void>;
 }
 
 export const CASH_REPORTS_REPOSITORY = Symbol('CashReportsRepository');
