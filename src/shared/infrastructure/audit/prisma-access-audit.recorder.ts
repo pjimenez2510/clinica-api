@@ -64,18 +64,23 @@ export class PrismaAccessAuditRecorder
        *
        * `err` as a field, never interpolated: the logger prunes to an
        * allowlist and interpolation would smuggle data past it.
+       *
+       * EN-320 (D-369 §5). ONE LINE PER LOST ROW, not one per batch: each
+       * row is named, and when there is a metric with an alert it counts
+       * lines. Identifiers only — the type, the internal id, the act, who.
        */
-      this.logger.error(
-        {
-          err: error,
-          resource_type: entries[0]!.resourceType,
-          resource_id: entries[0]!.resourceId,
-          action: entries[0]!.action,
-          user_id: entries[0]!.userId,
-          entries: entries.length,
-        },
-        'access audit entry could not be recorded',
-      );
+      for (const entry of entries) {
+        this.logger.error(
+          {
+            err: error,
+            resource_type: entry.resourceType,
+            resource_id: entry.resourceId,
+            action: entry.action,
+            user_id: entry.userId,
+          },
+          'access audit entry could not be recorded',
+        );
+      }
     }
   }
 }

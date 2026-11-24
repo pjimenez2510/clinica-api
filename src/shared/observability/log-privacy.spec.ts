@@ -87,6 +87,23 @@ describe('pruneToAllowlist', () => {
     });
   });
 
+  it('EN-320 keeps the type and internal id of an audit row that could not be written', () => {
+    const pruned = pruneToAllowlist({
+      resource_type: 'patient_history',
+      resource_id: '0193a7c2-0000-7000-8000-000000000001',
+      action: 'READ_DENIED',
+      user_id: 'user-1',
+      cedula: '1712345678',
+    });
+
+    expect(pruned).toEqual({
+      resource_type: 'patient_history',
+      resource_id: '0193a7c2-0000-7000-8000-000000000001',
+      action: 'READ_DENIED',
+      user_id: 'user-1',
+    });
+  });
+
   it('drops NEW undeclared fields: fails closed', () => {
     // Simulates the sprint that adds a field to the Patient entity and nobody
     // remembers to touch the logging config. A denylist would leak this.

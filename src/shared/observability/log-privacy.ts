@@ -82,6 +82,14 @@ export const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   'target_mrn',
   'encounter_id',
   'order_id',
+  /**
+   * EN-320 (D-369 §5). The row of `access_audit` that could not be written:
+   * its resource type (`patient_history`, `diagnostic_report`) and its
+   * INTERNAL id, as with `encounter_id`. The recorder logged both before,
+   * and this list dropped them in silence, so a lost row was never named.
+   */
+  'resource_type',
+  'resource_id',
   'invoice_id',
   /**
    * DOC-109. The receta, order or certificate whose annulled PDF could not be
