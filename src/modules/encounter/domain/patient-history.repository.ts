@@ -136,6 +136,16 @@ export interface PatientHistoryRepository {
    */
   reactivate(reactivation: ReactivateHistory): Promise<HistoryView | null>;
 
+  /**
+   * EN-318 (D-361 §4). Whether the PERSON —this chart, the ones it absorbed,
+   * the one that absorbed it and its siblings— has an appointment or an
+   * attention, in any state, at one of these sites.
+   */
+  hasCareWithin(
+    patientId: string,
+    siteIds: readonly string[],
+  ): Promise<boolean>;
+
   /** EN-225. Newest first; `null` when the entry is not on this chart. */
   versionsOf(
     chartId: string,

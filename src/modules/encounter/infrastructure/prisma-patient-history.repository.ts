@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import {
   chartScope,
   chartScopeIds,
+  chartScopeOfSurvivor,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
@@ -250,6 +251,32 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
       replacedAt: version.changedAt,
       entry: toHistoryView(historyRowFromSnapshot(snapshots[index]!, authors)),
     }));
+  }
+
+  /**
+   * EN-318. Two `EXISTS`, one per table, through the person's charts in both
+   * directions (`chartScopeOfSurvivor`): a care relationship recorded on a
+   * duplicate before a merge still counts, and so does one on the survivor
+   * when the screen was opened on the absorbed chart.
+   */
+  async hasCareWithin(
+    patientId: string,
+    siteIds: readonly string[],
+  ): Promise<boolean> {
+    if (siteIds.length === 0) return false;
+    const person = chartScopeOfSurvivor(patientId);
+    const sites = { in: [...siteIds] };
+    const [appointment, attention] = await Promise.all([
+      this.prisma.agendaEntry.findFirst({
+        where: { siteId: sites, ...person },
+        select: { id: true },
+      }),
+      this.prisma.encounter.findFirst({
+        where: { siteId: sites, ...person },
+        select: { id: true },
+      }),
+    ]);
+    return appointment !== null || attention !== null;
   }
 
   async listFor(chartId: string): Promise<HistoryView[]> {

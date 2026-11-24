@@ -1247,6 +1247,26 @@ export class AllergyRefutedAloneError extends ConflictError {
 }
 
 /**
+ * EN-318 (D-361 §4). The history is read where the person is cared for: the
+ * caller holds the permission only at sites where this patient has neither an
+ * appointment nor an attention.
+ *
+ * 403 AND NOT 404: the chart itself is the network's (`GET /patients/:id` is
+ * global), so saying it exists reveals nothing; what is missing is a care
+ * relationship at the caller's sites. The allergies are not refused this way:
+ * they are read network-wide, for the patient's safety.
+ */
+export class PatientHistoryOutOfScopeError extends ForbiddenError {
+  readonly code = 'PATIENT_HISTORY_OUT_OF_SCOPE';
+  override readonly userTitle =
+    'Los antecedentes se ven en las sedes donde el paciente tiene cita o atención';
+
+  constructor() {
+    super('Patient has no appointment or attention at the caller sites');
+  }
+}
+
+/**
  * EN-085. The history entry is on neither this chart nor one it absorbed.
  * One answer for «no existe» and «es de otra ficha», the line
  * `PATIENT_ALLERGY_NOT_FOUND` already took.

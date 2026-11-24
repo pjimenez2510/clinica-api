@@ -732,6 +732,21 @@ hoja en la cabecera.
 
 **Cubre:** EN-313, EN-314. **Solo interfaz:** EN-314.
 
+### H26 — Los antecedentes donde se atiende y la bitácora de lo escrito en su transacción _(D-361 §4 y §5, 24-11-2026)_
+
+Auditoría de arquitectura M8 (BA-11) y M6 (BA-9), aprobadas por el autor el
+23-11-2026. Los antecedentes dejan de leerse desde cualquier sede: sólo donde
+el paciente tiene cita o atención; las alergias siguen siendo de red. Y la
+fila de bitácora de una escritura clínica se escribe en la transacción de la
+escritura: si no queda, la escritura tampoco. `planes/fix-historia-alcance-bitacora.md`.
+**Prueba independiente:** como médico con permiso sólo en Norte, abrir la
+ficha de un paciente atendido sólo en Sur: los antecedentes dicen por qué no
+se ven y las alergias sí se ven; registrar un diagnóstico deja su fila en
+`access_audit`.
+
+**Cubre:** EN-318, EN-319. **Solo servidor:** EN-319 (una garantía de la
+transacción: se demuestra con un disparador que rechaza la fila).
+
 ### Fuera de las nueve
 
 **EN-150** —la emergencia que la atención conserva— tampoco pertenece a ninguna
@@ -2254,6 +2269,10 @@ OF weight_kg, height_cm`. Es un disparador y no una columna generada de
   >
   > **La instantánea en la nota al firmarla** es EN-206
   > (`fix/nota-alergias-cita-cerrada`).
+  >
+  > **Enmendado por EN-318 (D-361 §4, 24-11-2026):** `GET /patients/:id/history`
+  > y las demás rutas de antecedentes sólo atienden donde el paciente tiene
+  > cita o atención; ya no tienen el alcance de red de las alergias.
   >
   > **Enmendado por EN-224 y EN-225 (D-126, D-127, 06-10-2026).** Refutar ya
   > no exige motivo: `patient_history_refutation_is_whole` pasa a «instante y
@@ -5675,6 +5694,7 @@ Lo que no decide la fuente queda en D-309.
 - **EN-314** — CUANDO la atención nazca de una llegada referida (AG-201), la
   pantalla DEBERÁ mostrar arriba de la atención el establecimiento de origen,
   el motivo si lo hay y la hoja adjunta si la hay.
+
   > Lo lee de `GET /agenda/sites/{siteId}/entries/{entryId}/referral`
   > (AG-201), con `record:read` y su fila de bitácora; la hoja se abre con
   > `…/referral/attachment` (AG-202).
@@ -5686,6 +5706,7 @@ Lo que no decide la fuente queda en D-309.
   mostrar «Firmar nota» y «Terminar y firmar» deshabilitados con ese motivo
   junto al botón, y DEBERÁ mostrar en el sitio ese motivo SI el servidor lo
   devuelve. Una nota que no da el alta (005) se sigue firmando en espera.
+
   > D-326, opción a (autor, 31-10-2026). La firma admitía `OPEN` y `ON_HOLD`
   > (EN-130), pero el alta solo se escribe desde `OPEN` y no hay
   > `ON_HOLD → DISCHARGED`: el 002 quedaba firmado, la atención en espera sin
@@ -5694,6 +5715,27 @@ Lo que no decide la fuente queda en D-309.
   > interrumpida—. Se comprueba dentro de la transacción de la firma, bajo el
   > `FOR UPDATE` de la atención: una salida que llegue a la vez espera a la
   > firma o la firma la ve. La máquina de estados no cambia.
+
+- **EN-318** — CUANDO alguien pida los antecedentes de un paciente —leerlos,
+  sus versiones, registrar, descartar, corregir o reactivar uno— con el permiso
+  de la ruta sólo en algunas sedes, el sistema DEBERÁ atenderlo SÓLO SI la
+  persona —su ficha, las que absorbió, la que la absorbió y las hermanas
+  (PA-055)— tiene alguna cita o alguna atención, en cualquier estado, en una de
+  esas sedes; SI no, DEBERÁ responder 403 `PATIENT_HISTORY_OUT_OF_SCOPE` sin
+  leer, sin escribir y sin fila de bitácora. Quien tiene el permiso en todas las
+  sedes no se filtra. Las alergias (EN-082) NO DEBERÁN filtrarse así: se leen
+  desde cualquier sede. La pantalla DEBERÁ decir en la sección de antecedentes
+  «Los antecedentes se ven en las sedes donde el paciente tiene cita o
+  atención», sin «Reintentar».
+  > D-361 §4 (autor, 23-11-2026), auditoría M8 / BA-11. Fuentes: A.M. 5216
+  > arts. 14, 16 y 27 (el acceso a la historia ligado a la cadena de atención);
+  > Caine y Tierney (PMC4265224). Enmienda la parte de EN-085 que leía los
+  > antecedentes con alcance de red «como las alergias»: la alergia protege la
+  > receta en una sede que nunca vio al paciente; el antecedente no. 403 y no
+  > 404: la ficha es de red (`GET /patients/:id`) y su existencia no es
+  > secreto. El resumen de la atención (EN-159) ya llega por la atención, que
+  > es de una sede del usuario, y no cambia. El acceso de emergencia con motivo
+  > queda como opción para después. ADR-007, enmienda del 24-11-2026.
 
 ## Códigos de error nuevos
 
@@ -5713,6 +5755,7 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `ENCOUNTER_ALREADY_CLOSED`                   | 409       | Se intentó registrar contenido clínico en una atención ya cerrada                                                                                                                                                                                                                                                                                                                                                               | EN-009                                 |
 | `DISCHARGE_CONDITION_REQUIRED`               | 422       | Cerrar sin condición de egreso                                                                                                                                                                                                                                                                                                                                                                                                  | EN-009                                 |
 | `NOTE_SIGN_WHILE_ON_HOLD`                    | 409       | Se firma la nota que da el alta con la atención en espera: hay que reanudarla antes                                                                                                                                                                                                                                                                                                                                             | EN-317                                 |
+| `PATIENT_HISTORY_OUT_OF_SCOPE`               | 403       | Se piden los antecedentes de un paciente sin cita ni atención en las sedes donde quien pide tiene el permiso. No 404: la ficha es de red                                                                                                                                                                                                                                                                                        | EN-318                                 |
 | `SCREENING_PENDING`                          | 422       | Se firma la nota que da el alta con el tamizaje de violencia sin responder. No dice nada del paciente: toda atención tiene uno                                                                                                                                                                                                                                                                                                  | EN-240                                 |
 | `SCREENING_LOCKED_AFTER_DISCHARGE`           | 409       | Con el alta dada se pide cambiar algo del tamizaje que no es la notificación a la autoridad, quitarla, o notificar sin tamizaje con signos. No repite ningún valor                                                                                                                                                                                                                                                              | EN-242                                 |
 | `REFERRAL_REQUIRED_ON_DISCHARGE`             | 422       | Egreso `REFERRED` sin referencia emitida; o anular la última referencia de una atención que salió «referida»                                                                                                                                                                                                                                                                                                                    | EN-105                                 |
@@ -6094,6 +6137,7 @@ prueba o el CI falla**.
 | EN-285, EN-286                                                 | Unitario del interceptor (publica tras responder bien, nada si falla, nada en lecturas ni en el borrador) y de las rutas (cada anuncio lleva su parámetro en la URL; tamizaje y VIH sin anuncio) + **integración contra PostgreSQL real, con control positivo**: la sede de una atención y de su receta; las sedes de una ficha con atención abierta o retenida y cita de hoy, y no la de una atención anulada, ni una cita de ayer, de mañana, anulada o perdida; por HTTP, la sede B no oye lo de A                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | EN-287                                                         | Unitario del composable (aviso de su sede relee, de otra no, tamizaje y VIH no, una ráfaga es una lectura, pestaña oculta no pide) y de la enmienda (una relectura igual no la borra) + **recorrido F-04 con dos contextos**: con el autoguardado retenido, una alergia de otra sesión llega a la cabecera y la nota sin guardar sigue; enfermería guarda signos y la consulta los muestra sin recargar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | EN-317                                                         | **Integración contra PostgreSQL real** (`encounter-http.spec.ts`), con control positivo: en espera la firma del 002 responde 409 `NOTE_SIGN_WHILE_ON_HOLD`, la nota sigue en `DRAFT` y la atención `ON_HOLD` sin `ended_at`; reanudada, la misma firma da el alta y caja oye un solo aviso. Unitario del servicio (la 005 sigue firmándose en espera) y del contrato del error. En `clinica-web`, unitario de la Nota, la barra de cierre y el diálogo de firma                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| EN-318                                                         | **Integración contra PostgreSQL real, por HTTP** (`patient-history-scope-http.spec.ts`), dos sedes y control positivo: sin cita ni atención en Norte, las seis rutas responden 403 sin fila `READ`; con una cita en Norte —o en la ficha que la superviviente absorbió— el mismo médico lee; con el permiso en toda la clínica, no se filtra; las alergias se sirven. Unitario del servicio. En `clinica-web`, unitario de la sección de antecedentes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | EN-307                                                         | Unitario del interceptor: una escritura que anuncia responde con `X-Live-Announces: encounter` (`encounter, agenda` la ficha); una lectura, el borrador (`null`) y una escritura con parámetro que no es uuid, sin ella; publica cuando la respuesta ya salió (`close`), no antes. Unitario de `configureApp`: `exposedHeaders` la incluye                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | EN-308                                                         | Unitario en `clinica-web` del cliente (la cabecera anota el guardado propio) y de `useEncounterLiveRefresh` (el primer aviso tras el guardado no relee, el segundo sí, a los 3 s ya no descuenta, `resync` relee siempre, un guardado sin cabecera no descuenta, el eco que llega antes que su respuesta se empareja y el aviso ajeno siguiente relee) + recorrido `f04-completar-nota` (una sola revisión al detener)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | EN-290 a EN-298                                                | Unitario de cada pieza en `clinica-web` (variantes de `Badge`, resumen de propuestas, barra de cierre, pestañas, «Más acciones», pie de la nota, propuesta de diagnóstico, tarjetas de signos y evolución) + guardián del estándar (un solo `default` visible) + **recorrido F-04** a 1440, 1024 y 390, claro y oscuro                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

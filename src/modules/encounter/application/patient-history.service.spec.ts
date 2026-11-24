@@ -8,6 +8,7 @@ import type {
 import type { EncounterRepository } from '../domain/encounter.repository';
 import {
   PatientChartNotOpenError,
+  PatientHistoryOutOfScopeError,
   PatientHistoryNotFoundError,
 } from '../domain/encounter.errors';
 import type {
@@ -95,6 +96,18 @@ class FakeHistory implements PatientHistoryRepository {
 
   versionsOf(): Promise<HistoryVersionView[] | null> {
     return Promise.resolve(this.versions);
+  }
+
+  /** EN-318. The sites asked about, and whether the person is cared for there. */
+  careAsked: (readonly string[])[] = [];
+  care = true;
+
+  hasCareWithin(
+    _patientId: string,
+    siteIds: readonly string[],
+  ): Promise<boolean> {
+    this.careAsked.push(siteIds);
+    return Promise.resolve(this.care);
   }
 }
 
@@ -263,5 +276,41 @@ describe('los antecedentes del paciente', () => {
 
     expect(history.reactivations[0]).toMatchObject({ reactivatedById: USER });
     expect(entries.map((e) => e.action)).toEqual(['UPDATE', 'READ']);
+  });
+
+  it('EN-318 sin cita ni atencion en las sedes de quien pide, ninguna ruta lee ni escribe y no queda fila', async () => {
+    history.care = false;
+    const northOnly: ScopedRequester = { ...requester, sites: ['norte'] };
+
+    const calls = [
+      service.listFor(PATIENT, northOnly),
+      service.versionsOf(PATIENT, 'history-1', northOnly),
+      service.record(
+        { patientId: PATIENT, kind: 'PERSONAL', description: 'Asma' },
+        northOnly,
+      ),
+      service.refute({ patientId: PATIENT, historyId: 'history-1' }, northOnly),
+      service.edit(
+        { patientId: PATIENT, historyId: 'history-1', changes: {} },
+        northOnly,
+      ),
+      service.reactivate(PATIENT, 'history-1', northOnly),
+    ];
+
+    for (const call of calls) {
+      await expect(call).rejects.toBeInstanceOf(PatientHistoryOutOfScopeError);
+    }
+    expect(history.careAsked).toEqual(Array(6).fill(['norte']));
+    expect(history.written).toEqual([]);
+    expect(entries).toEqual([]);
+  });
+
+  it('EN-318 quien tiene el permiso en todas las sedes no se filtra', async () => {
+    history.care = false;
+
+    await service.listFor(PATIENT, requester);
+
+    expect(history.careAsked).toEqual([]);
+    expect(entries.map((e) => e.action)).toEqual(['READ']);
   });
 });

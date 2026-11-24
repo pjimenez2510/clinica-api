@@ -12,6 +12,7 @@ import {
 import {
   PatientChartNotOpenError,
   PatientHistoryNotFoundError,
+  PatientHistoryOutOfScopeError,
 } from '../domain/encounter.errors';
 import {
   PATIENT_HISTORY_REPOSITORY,
@@ -79,6 +80,7 @@ export class PatientHistoryService {
     request: RecordHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(request.patientId, requester);
     await this.requireOpenChart(request.patientId);
 
     const { entry, created } = await this.history.record({
@@ -115,6 +117,7 @@ export class PatientHistoryService {
     request: RefuteHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(request.patientId, requester);
     const refuted = await this.history.refute({
       patientId: request.patientId,
       historyId: request.historyId,
@@ -142,6 +145,7 @@ export class PatientHistoryService {
     patientId: string,
     requester: ScopedRequester,
   ): Promise<HistoryView[]> {
+    await this.requireCareWithin(patientId, requester);
     const chart = await this.requireOpenChart(patientId);
     const entries = await this.history.listFor(chart);
 
@@ -157,7 +161,6 @@ export class PatientHistoryService {
     return entries;
   }
 
-  /** The chart must exist and not be absorbed (PA-055): read the survivor. */
   /**
    * EN-225. Edits what an entry says —description, kind, relative— in its
    * row; the entry as it was stays in `record_version`. No open-chart check,
@@ -167,6 +170,7 @@ export class PatientHistoryService {
     request: EditHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(request.patientId, requester);
     const edited = await this.history.edit({
       patientId: request.patientId,
       historyId: request.historyId,
@@ -187,6 +191,7 @@ export class PatientHistoryService {
     historyId: string,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(patientId, requester);
     const reactivated = await this.history.reactivate({
       patientId,
       historyId,
@@ -206,6 +211,7 @@ export class PatientHistoryService {
     historyId: string,
     requester: ScopedRequester,
   ): Promise<HistoryVersionView[]> {
+    await this.requireCareWithin(patientId, requester);
     const versions = await this.history.versionsOf(patientId, historyId);
     if (versions === null) throw new PatientHistoryNotFoundError();
 
@@ -234,6 +240,23 @@ export class PatientHistoryService {
     });
   }
 
+  /**
+   * EN-318 (D-361 §4, A.M. 5216 arts. 14, 16 and 27). The history is read,
+   * and written, where the person is cared for: an appointment or an
+   * attention at one of the sites where the caller holds the route's
+   * permission. Whoever holds it at every site is not narrowed. Checked
+   * FIRST, before anything that could tell the caller more about the chart.
+   */
+  private async requireCareWithin(
+    patientId: string,
+    requester: ScopedRequester,
+  ): Promise<void> {
+    if (requester.sites === 'all') return;
+    if (await this.history.hasCareWithin(patientId, requester.sites)) return;
+    throw new PatientHistoryOutOfScopeError();
+  }
+
+  /** The chart must exist and not be absorbed (PA-055): read the survivor. */
   private async requireOpenChart(patientId: string): Promise<string> {
     const chart = await this.encounters.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {
