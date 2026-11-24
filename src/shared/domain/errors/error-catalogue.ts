@@ -1154,6 +1154,9 @@ export const DOMAIN_ERROR_CODES = [
   'HISTORY_ALREADY_REFUTED',
   'HISTORY_NOT_REFUTED',
   'PATIENT_HISTORY_NOT_FOUND',
+  //   * `PATIENT_HISTORY_OUT_OF_SCOPE` (403) — EN-318 (D-361 §4): sin cita ni
+  //     atención en las sedes de quien pide. No 404: la ficha es de red.
+  'PATIENT_HISTORY_OUT_OF_SCOPE',
   // ── Receta médica (módulo `prescription`, PR-001 a PR-094) ──────────────
   //
   // La norma que los funda es la **Resolución ACESS-2023-0030** (A.M.

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  ACCESS_AUDIT_RECORDER,
-  type AccessAuditRecorder,
+  type AuditSnapshot,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 
 import { type ReferenceRange, boundsCarriedOver } from '../domain/analyte';
@@ -15,6 +15,7 @@ import {
   type AdminAnalyteView,
   type AdminExamView,
   type AnalyteWrite,
+  type CatalogueEditAudit,
   type ExamAdministrationRepository,
   type RangeVersion,
   type StructureEntry,
@@ -57,14 +58,16 @@ const ANALYTE_RESOURCE = 'analyte_definition';
  * replaced and what it left — the editable fields, never the `usedBy` lists
  * — because «who moved the band» is half an answer
  * without «from where to where» (D-150).
+ *
+ * EN-319. And the row is written INSIDE the edit's transaction, by the
+ * repository: if the base refuses it, the band does not move. That is why
+ * this service no longer holds the fail-open recorder.
  */
 @Injectable()
 export class ExamAdministrationService {
   constructor(
     @Inject(EXAM_ADMINISTRATION_REPOSITORY)
     private readonly catalogue: ExamAdministrationRepository,
-    @Inject(ACCESS_AUDIT_RECORDER)
-    private readonly audit: AccessAuditRecorder,
   ) {}
 
   /** ORD-105. The service with its order extension, or 404. */
@@ -105,12 +108,11 @@ export class ExamAdministrationService {
     ) {
       throw new ExamHasOpenOrdersError();
     }
-    const updated = await this.catalogue.setStructure(serviceId, entries);
-    await this.record(EXAM_RESOURCE, serviceId, 'UPDATE', editor, {
-      before: structureSnapshot(current),
-      after: structureSnapshot(updated),
-    });
-    return updated;
+    return this.catalogue.setStructure(
+      serviceId,
+      entries,
+      edit(EXAM_RESOURCE, 'UPDATE', editor, structureSnapshot, current),
+    );
   }
 
   analytes(): Promise<AdminAnalyteView[]> {
@@ -124,11 +126,11 @@ export class ExamAdministrationService {
     editor: CatalogueEditor,
   ): Promise<AdminAnalyteView> {
     assertAnalyteFitsItsType(analyte);
-    const created = await this.catalogue.createAnalyte(code, analyte);
-    await this.record(ANALYTE_RESOURCE, created.id, 'CREATE', editor, {
-      after: analyteSnapshot(created),
-    });
-    return created;
+    return this.catalogue.createAnalyte(
+      code,
+      analyte,
+      edit(ANALYTE_RESOURCE, 'CREATE', editor, analyteSnapshot),
+    );
   }
 
   /**
@@ -183,26 +185,21 @@ export class ExamAdministrationService {
         throw new AnalyteUnitWithRangesError();
       }
       assertRangesHold(next.valueType, ranges);
-      const updated = await this.catalogue.setRanges(
+      return this.catalogue.setRanges(
         id,
         ranges,
         new Date(),
+        edit(ANALYTE_RESOURCE, 'UPDATE', editor, analyteAndRangesSnapshot, current), // prettier-ignore
         next,
       );
-      await this.record(ANALYTE_RESOURCE, id, 'UPDATE', editor, {
-        before: { ...analyteSnapshot(current), ...rangesSnapshot(current) },
-        after: { ...analyteSnapshot(updated), ...rangesSnapshot(updated) },
-      });
-      return updated;
     }
     if (reunited && bounded) throw new AnalyteUnitWithRangesError();
     if (retyped) assertRangesHold(next.valueType, current.ranges);
-    const updated = await this.catalogue.updateAnalyte(id, next);
-    await this.record(ANALYTE_RESOURCE, id, 'UPDATE', editor, {
-      before: analyteSnapshot(current),
-      after: analyteSnapshot(updated),
-    });
-    return updated;
+    return this.catalogue.updateAnalyte(
+      id,
+      next,
+      edit(ANALYTE_RESOURCE, 'UPDATE', editor, analyteSnapshot, current),
+    );
   }
 
   /** ORD-106, ORD-107, ORD-110. The analyte's ranges, replaced whole. */
@@ -215,12 +212,12 @@ export class ExamAdministrationService {
     assertRangesHold(analyte.valueType, ranges);
     // ORD-113. ONE instant for what closes and what opens, from the
     // application's clock: the history then reads without a gap or an overlap.
-    const updated = await this.catalogue.setRanges(id, ranges, new Date());
-    await this.record(ANALYTE_RESOURCE, id, 'UPDATE', editor, {
-      before: rangesSnapshot(analyte),
-      after: rangesSnapshot(updated),
-    });
-    return updated;
+    return this.catalogue.setRanges(
+      id,
+      ranges,
+      new Date(),
+      edit(ANALYTE_RESOURCE, 'UPDATE', editor, rangesSnapshot, analyte),
+    );
   }
 
   /** ORD-114. What applied when: every version, open and closed. */
@@ -234,27 +231,36 @@ export class ExamAdministrationService {
     if (!analyte) throw new AnalyteNotFoundError();
     return analyte;
   }
+}
 
-  private async record(
-    resourceType: string,
-    resourceId: string,
-    action: 'CREATE' | 'UPDATE',
-    editor: CatalogueEditor,
-    change: { before?: Readonly<object>; after?: Readonly<object> } = {},
-  ): Promise<void> {
-    await this.audit.record({
-      userId: editor.userId,
-      resourceType,
-      resourceId,
-      action,
-      ip: editor.ip,
-      userAgent: editor.userAgent,
-      // ORD-142. Plain copies; `service_exam` and `analyte_definition` carry
-      // a payload (D-150, BI-290). A catalogue row, never a patient's result.
-      before: change.before && { ...change.before },
-      after: change.after && { ...change.after },
-    });
-  }
+/**
+ * EN-319, ORD-111, ORD-142. The trail row of one edit, handed to the
+ * repository to be written in the edit's transaction: who, what, and the
+ * snapshot of the view read before (`current`, absent on a creation) and of
+ * the row as written. Plain copies; `service_exam` and `analyte_definition`
+ * carry a payload (D-150, BI-290). A catalogue row, never a patient's result.
+ */
+function edit<V>(
+  resourceType: string,
+  action: 'CREATE' | 'UPDATE',
+  editor: CatalogueEditor,
+  snapshot: (view: V) => object,
+  current?: V,
+): CatalogueEditAudit<V> {
+  return {
+    stamp: writeAudit(editor, resourceType, action),
+    ...(current === undefined ? {} : { before: copy(snapshot(current)) }),
+    after: (written) => copy(snapshot(written)),
+  };
+}
+
+function copy(snapshot: object): AuditSnapshot {
+  return { ...snapshot };
+}
+
+/** ORD-141. The analyte's fields and its ranges, saved together. */
+function analyteAndRangesSnapshot(analyte: AdminAnalyteView): object {
+  return { ...analyteSnapshot(analyte), ...rangesSnapshot(analyte) };
 }
 
 /** ORD-142. The exam's analytes in printing order, as `setStructure` takes them. */

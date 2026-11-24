@@ -97,6 +97,12 @@ function prismaDouble(
         return Promise.resolve({ count: 1 });
       },
     },
+    accessAudit: {
+      createMany: (args: unknown) => {
+        record('tx.accessAudit.createMany', args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
   };
 
   const prisma = {
@@ -156,6 +162,7 @@ const aReport = (overrides: Partial<NewReport> = {}): NewReport => ({
   recordedById: 'user-1',
   issuedAt: new Date('2026-09-16T13:00:00Z'),
   sites: 'all',
+  audit: { userId: 'user-1', resourceType: 'diagnostic_report', action: 'CREATE' }, // prettier-ignore
   results: [
     {
       analyteId: 'analyte-1',
@@ -203,6 +210,21 @@ describe('el adaptador del informe', () => {
       repository.register(aReport(), promises),
     ).rejects.toMatchObject({ code: 'ORDER_NOT_ISSUED' });
     expect(callTo('diagnosticReport.create')).toBeUndefined();
+  });
+
+  it('EN-319 inserta la fila de bitácora del informe con el cliente de SU transacción, con el id escrito', async () => {
+    const { repository, callTo, calls } = prismaDouble();
+
+    await repository.register(aReport(), promises);
+
+    expect(callTo('tx.accessAudit.createMany')?.args).toMatchObject({
+      data: [{ userId: 'user-1', resourceType: 'diagnostic_report', resourceId: 'report-1', action: 'CREATE' }], // prettier-ignore
+    });
+    // Después del informe: el id es el de la fila escrita.
+    const order = calls.map((call) => call.method);
+    expect(order.indexOf('tx.accessAudit.createMany')).toBeGreaterThan(
+      order.indexOf('diagnosticReport.create'),
+    );
   });
 
   it('ORD-031 escribe la determinación con su texto congelado y sin concepto inventado', async () => {

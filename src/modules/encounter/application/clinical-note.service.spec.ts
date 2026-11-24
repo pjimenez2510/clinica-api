@@ -41,7 +41,7 @@ import type {
   NewClinicalNote,
   NoteEncounterRead,
   SigningEncounterRead,
-  NoteQuery,
+  NoteWrite,
   SignaturePlan,
 } from '../domain/clinical-note.repository';
 import type {
@@ -170,7 +170,11 @@ class FakeNotes implements ClinicalNoteRepository {
   stored: ClinicalNoteView = aNote();
   encounter: SigningEncounterRead = anEncounterRead();
   drafted: NewClinicalNote[] = [];
+  /** EN-319. Every write's query, with the trail row it carried. */
+  writes: { method: string; query: NoteWrite }[] = [];
   signature?: SignaturePlan;
+  /** EN-319. Every signature plan, one per `sign`. */
+  signatures: SignaturePlan[] = [];
   amendment?: AmendmentDraft;
 
   createDraft(draft: NewClinicalNote): Promise<ClinicalNoteView> {
@@ -187,23 +191,26 @@ class FakeNotes implements ClinicalNoteRepository {
   }
 
   updateDraft(
-    _query: NoteQuery,
+    query: NoteWrite,
     content: NoteContent,
     decide: (note: ClinicalNoteView) => void,
   ): Promise<ClinicalNoteView> {
+    this.writes.push({ method: 'updateDraft', query });
     decide(this.stored);
     this.stored = { ...this.stored, content };
     return Promise.resolve(this.stored);
   }
 
   sign(
-    _query: NoteQuery,
+    query: NoteWrite,
     decide: (
       note: ClinicalNoteView,
       encounter: SigningEncounterRead,
     ) => SignaturePlan,
   ): Promise<ClinicalNoteView> {
+    this.writes.push({ method: 'sign', query });
     this.signature = decide(this.stored, this.encounter);
+    this.signatures.push(this.signature);
     this.stored = {
       ...this.stored,
       status: 'SIGNED',
@@ -216,12 +223,13 @@ class FakeNotes implements ClinicalNoteRepository {
   }
 
   amend(
-    _query: NoteQuery,
+    query: NoteWrite,
     decide: (
       previous: ClinicalNoteView,
       encounter: NoteEncounterRead,
     ) => AmendmentDraft,
   ): Promise<ClinicalNoteView> {
+    this.writes.push({ method: 'amend', query });
     this.amendment = decide(this.stored, this.encounter);
     return Promise.resolve(
       aNote({
@@ -237,9 +245,10 @@ class FakeNotes implements ClinicalNoteRepository {
   }
 
   retract(
-    _query: NoteQuery,
+    query: NoteWrite,
     decide: (note: ClinicalNoteView) => void,
   ): Promise<ClinicalNoteView> {
+    this.writes.push({ method: 'retract', query });
     decide(this.stored);
     this.stored = { ...this.stored, status: 'ENTERED_IN_ERROR' };
     return Promise.resolve(this.stored);
@@ -1041,9 +1050,13 @@ describe('los casos de uso de la nota clínica', () => {
 
       expect(notes.stored.status).toBe('SIGNED');
       expect(notes.signature?.classification).toBeUndefined();
-      expect(audit.entries.map((entry) => entry.resourceType)).toEqual([
+      // EN-319. The note's row only, with the signature; none for the
+      // attention, and nothing through the fail-open recorder.
+      expect(notes.writes.map((w) => w.query.audit.resourceType)).toEqual([
         'clinical_note',
       ]);
+      expect(notes.signature?.correctionAudit).toBeUndefined();
+      expect(audit.entries).toEqual([]);
     });
 
     it('EN-313 EN-215 si la firma cambia un valor ya dicho, deja la fila UPDATE de la atención en la bitácora y recalcula la consulta', async () => {
@@ -1058,15 +1071,16 @@ describe('los casos de uso de la nota clínica', () => {
       );
 
       expect(notes.stored.status).toBe('SIGNED');
-      expect(
-        audit.entries.filter((entry) => entry.resourceType === 'encounter'),
-      ).toEqual([
+      // EN-319. In the signature's plan, for its transaction.
+      expect(notes.signature?.correctionAudit).toEqual(
         expect.objectContaining({
           userId: USER,
+          resourceType: 'encounter',
           resourceId: ENCOUNTER,
           action: 'UPDATE',
         }),
-      ]);
+      );
+      expect(audit.entries).toEqual([]);
       expect(repriced).toEqual([
         { encounterId: ENCOUNTER, siteId: SITE, changedById: USER },
       ]);
@@ -1082,9 +1096,10 @@ describe('los casos de uso de la nota clínica', () => {
         requester,
       );
 
-      expect(
-        audit.entries.filter((entry) => entry.resourceType === 'encounter'),
-      ).toHaveLength(1);
+      expect(notes.signature?.correctionAudit).toMatchObject({
+        resourceType: 'encounter',
+        action: 'UPDATE',
+      });
       expect(repriced).toEqual([]);
     });
 
@@ -1100,9 +1115,11 @@ describe('los casos de uso de la nota clínica', () => {
         requester,
       );
 
-      expect(
-        audit.entries.filter((entry) => entry.resourceType === 'encounter'),
-      ).toEqual([]);
+      expect(notes.signatures).toHaveLength(2);
+      expect(notes.signatures.map((plan) => plan.correctionAudit)).toEqual([
+        undefined,
+        undefined,
+      ]);
       expect(repriced).toEqual([]);
     });
   });
@@ -1160,7 +1177,7 @@ describe('los casos de uso de la nota clínica', () => {
 
     await expect(
       service.updateDraft(
-        { encounterId: ENCOUNTER, noteId: 'note-1', content: {}, revision: 1 },
+        { encounterId: ENCOUNTER, noteId: 'note-1', content: COMPLETE_002, revision: 1 }, // prettier-ignore
         requester,
       ),
     ).rejects.toBeInstanceOf(NoteAlreadySignedError);
@@ -1414,6 +1431,50 @@ describe('los casos de uso de la nota clínica', () => {
     await expect(
       service.retract({ encounterId: ENCOUNTER, noteId: 'note-1' }, requester),
     ).rejects.toBeInstanceOf(NoteNotAmendableError);
+  });
+
+  it('EN-319 cada escritura de la nota entrega su fila al repositorio, para su transacción, y nada al registrador', async () => {
+    await service.draft(
+      {
+        encounterId: ENCOUNTER,
+        formCode: '002',
+        formVersion: '1',
+        content: {},
+      },
+      requester,
+    );
+    await service.updateDraft(
+      { encounterId: ENCOUNTER, noteId: 'note-1', content: COMPLETE_002, revision: 1 }, // prettier-ignore
+      requester,
+    );
+    await service.sign(
+      { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
+      requester,
+    );
+    await service.amend(
+      { encounterId: ENCOUNTER, noteId: 'note-1', content: COMPLETE_002, amendmentReason: 'Dato mal escrito' }, // prettier-ignore
+      requester,
+    );
+    await service.retract(
+      { encounterId: ENCOUNTER, noteId: 'note-2' },
+      requester,
+    );
+
+    const stamp = (action: string) => ({
+      userId: USER,
+      resourceType: 'clinical_note',
+      action,
+    });
+    expect(notes.drafted[0]?.audit).toMatchObject(stamp('CREATE'));
+    expect(notes.writes.map((w) => [w.method, w.query.audit] as const)).toEqual(
+      [
+        ['updateDraft', expect.objectContaining(stamp('UPDATE'))],
+        ['sign', expect.objectContaining(stamp('UPDATE'))],
+        ['amend', expect.objectContaining(stamp('CREATE'))],
+        ['retract', expect.objectContaining(stamp('UPDATE'))],
+      ],
+    );
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-122 deja UNA fila de bitácora al leer las notas de una atención, no una por nota', async () => {

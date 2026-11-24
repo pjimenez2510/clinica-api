@@ -1,10 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
-import {
-  ACCESS_AUDIT_RECORDER,
-  type AccessAuditRecorder,
-} from '../../../shared/audit/access-audit.port';
+import { writeAudit } from '../../../shared/audit/access-audit.port';
 import {
   ENCOUNTER_REPOSITORY,
   type EncounterRepository,
@@ -55,8 +52,8 @@ export class ProcedureConsentService {
     private readonly consents: ProcedureConsentRepository,
     @Inject(ENCOUNTER_REPOSITORY)
     private readonly encounters: EncounterRepository,
-    @Inject(ACCESS_AUDIT_RECORDER)
-    private readonly audit: AccessAuditRecorder,
+    // EN-319. No recorder: both writes put their trail row in their own
+    // transaction, and nothing here is read that is audited.
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ProcedureConsentService.name);
@@ -89,14 +86,8 @@ export class ProcedureConsentService {
       refusal,
       recordedById: requester.userId,
       sites: requester.sites,
-    });
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: CONSENT_RESOURCE_TYPE,
-      resourceId: recorded.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. In the refusal's transaction.
+      audit: writeAudit(requester, CONSENT_RESOURCE_TYPE, 'CREATE'),
     });
     this.logger.info(
       { site_id: encounter.siteId, action: 'PROCEDURE_REFUSAL_RECORDED' },
@@ -119,15 +110,9 @@ export class ProcedureConsentService {
       revocation,
       revokedById: requester.userId,
       sites: requester.sites,
-    });
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: CONSENT_RESOURCE_TYPE,
-      resourceId: consentId,
-      // Nothing is deleted nor changed: the revocation is a row of its own.
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. Of the consent, in the revocation's transaction. UPDATE:
+      // nothing is deleted nor changed, the revocation is a row of its own.
+      audit: writeAudit(requester, CONSENT_RESOURCE_TYPE, 'UPDATE'),
     });
     this.logger.info(
       { site_id: encounter.siteId, action: 'PROCEDURE_CONSENT_REVOKED' },

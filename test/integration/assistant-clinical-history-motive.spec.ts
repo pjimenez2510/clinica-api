@@ -11,6 +11,7 @@ import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastru
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -90,16 +91,16 @@ describe('el motivo de la nota que vale: firmada, enmendada o anulada (AS-467, s
     const site = await createSite(prisma);
     const practitioner = await createPractitioner(prisma);
     const patient = await createPatient(prisma);
-    const encounter = await new PrismaEncounterRepository(prisma as unknown as PrismaService).open({ siteId: site.id, practitionerId: practitioner.id, patientId: patient.id, startedAt: new Date(Date.now() - DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }); // prettier-ignore
+    const encounter = await new PrismaEncounterRepository(prisma as unknown as PrismaService).open({ audit: openAudit(), siteId: site.id, practitionerId: practitioner.id, patientId: patient.id, startedAt: new Date(Date.now() - DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }); // prettier-ignore
     await createDiagnosis(prisma, encounter.id, 'J00');
     await answerScreening(prisma, encounter.id, practitioner.id);
     const notes = new PrismaClinicalNoteRepository(prisma as unknown as PrismaService, appointmentFlowOf(prisma)); // prettier-ignore
-    const where = (noteId: string) => ({ encounterId: encounter.id, noteId, sites: [site.id] }); // prettier-ignore
+    const where = (noteId: string) => ({ encounterId: encounter.id, noteId, sites: [site.id], audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE') }); // prettier-ignore
     const signature = (content: typeof NOTE, discharges: boolean) => {
       const signedAt = new Date();
       return { signedById: practitioner.id, signedAt, content, contentHash: contentHashOf({ content, signedById: practitioner.id, signedAt }), dischargesTheEncounter: discharges, dischargeCondition: discharges ? ('ALIVE' as const) : null }; // prettier-ignore
     };
-    const draft = await notes.createDraft({ encounterId: encounter.id, formCode: '002', formVersion: '1', templateId: null, content: NOTE, authorId: practitioner.id, authorUserId: practitioner.userId, sites: [site.id] }); // prettier-ignore
+    const draft = await notes.createDraft({ encounterId: encounter.id, formCode: '002', formVersion: '1', templateId: null, content: NOTE, authorId: practitioner.id, authorUserId: practitioner.userId, sites: [site.id], audit: auditBy(practitioner.userId, 'clinical_note') }); // prettier-ignore
     const reason = async () =>
       (await new PrismaClinicalHistoryReader(prisma as unknown as PrismaService).visits({ patientId: patient.id, sites: 'all' }, 5))[0]?.presentingComplaint; // prettier-ignore
     return { notes, where, signature, draft, reason, practitioner };

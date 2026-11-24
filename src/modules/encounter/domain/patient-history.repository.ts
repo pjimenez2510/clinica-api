@@ -1,3 +1,5 @@
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+
 /**
  * EN-085. The patient's personal and family history, as a STATE of the person
  * and not as prose frozen inside one note.
@@ -52,6 +54,8 @@ export interface NewHistory {
   description: string;
   relative?: string;
   recordedById: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -69,6 +73,8 @@ export interface RefuteHistory {
   notes: string | null;
   now: Date;
   refutedById: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -87,6 +93,8 @@ export interface EditHistory {
   changes: HistoryChanges;
   editedById: string;
   now: Date;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 export interface ReactivateHistory {
@@ -94,6 +102,8 @@ export interface ReactivateHistory {
   historyId: string;
   reactivatedById: string;
   now: Date;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-225. One earlier version, read with the same mapping as the current. */
@@ -135,6 +145,16 @@ export interface PatientHistoryRepository {
    * `HISTORY_NOT_REFUTED` when it is live.
    */
   reactivate(reactivation: ReactivateHistory): Promise<HistoryView | null>;
+
+  /**
+   * EN-318 (D-361 §4). Whether the PERSON —this chart, the ones it absorbed,
+   * the one that absorbed it and its siblings— has an appointment or an
+   * attention, in any state, at one of these sites.
+   */
+  hasCareWithin(
+    patientId: string,
+    siteIds: readonly string[],
+  ): Promise<boolean>;
 
   /** EN-225. Newest first; `null` when the entry is not on this chart. */
   versionsOf(

@@ -13,6 +13,7 @@ import { PrismaNoteTemplateRepository } from '../../src/modules/encounter/infras
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createConsultation,
   createEncounter,
@@ -77,6 +78,7 @@ async function aDraft(prisma: PrismaClient, templateId: string | null) {
     content: {},
     authorId: practitioner.id,
     authorUserId: practitioner.userId,
+    audit: auditBy(practitioner.userId, 'clinical_note'),
     sites: [site.id],
   });
 }

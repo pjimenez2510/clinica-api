@@ -138,19 +138,16 @@ export class DentalIndexService {
             filled: request.filled,
             missing: request.missing ?? null,
           };
-    // CREATE or UPDATE is the adapter's to say: it decides under the lock.
-    const saved = await this.dental.save(query, counts, requester.userId);
-
-    if (saved.outcome !== 'UNCHANGED') {
-      await this.audit.record({
-        userId: requester.userId,
-        resourceType: DENTAL_INDEX_RESOURCE_TYPE,
-        resourceId: encounter.id,
-        action: saved.outcome === 'CREATED' ? 'CREATE' : 'UPDATE',
-        ip: requester.ip,
-        userAgent: requester.userAgent,
-      });
-    }
+    // EN-319. The trail row goes in the save's transaction. CREATE or UPDATE
+    // is the adapter's to say: it decides under the lock, and the same counts
+    // again write no row at all.
+    const saved = await this.dental.save(query, counts, requester.userId, {
+      userId: requester.userId,
+      resourceType: DENTAL_INDEX_RESOURCE_TYPE,
+      resourceId: encounter.id,
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    });
 
     return { index, reading: saved.reading };
   }

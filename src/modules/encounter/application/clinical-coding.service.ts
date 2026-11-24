@@ -13,6 +13,7 @@ import {
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   CLINICAL_CODING_REPOSITORY,
@@ -257,25 +258,19 @@ export class ClinicalCodingService {
       notifiable: request.notifiable,
       note: request.note,
       sites: requester.sites,
-    });
-
-    /**
-     * REQ-110, EN-122. The accountable act, recorded with the row that EXISTS
-     * — after the write, so a refused insert leaves no entry claiming somebody
-     * diagnosed something.
-     *
-     * `before`/`after` deliberately absent:
-     * `access_audit_payload_only_for_declared_resources` refuses a payload
-     * outside `'configuration'`, and a CIE-10 code landing in an append-only
-     * table that is never purged could not afterwards be corrected or removed.
-     */
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: DIAGNOSIS_RESOURCE_TYPE,
-      resourceId: diagnosis.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      /**
+       * REQ-110, EN-122, EN-319. The accountable act, recorded with the row
+       * that EXISTS — in the write's own transaction, so a refused insert
+       * leaves no entry claiming somebody diagnosed something, and a refused
+       * entry leaves no diagnosis nobody is accountable for.
+       *
+       * `before`/`after` deliberately absent:
+       * `access_audit_payload_only_for_declared_resources` refuses a payload
+       * outside `'configuration'`, and a CIE-10 code landing in an append-only
+       * table that is never purged could not afterwards be corrected or
+       * removed.
+       */
+      audit: writeAudit(requester, DIAGNOSIS_RESOURCE_TYPE, 'CREATE'),
     });
 
     /**
@@ -364,18 +359,10 @@ export class ClinicalCodingService {
       mayCorrectAfterDischarge: authority.mayCorrectAfterDischarge,
       afterDischargeRefusal: authority.afterDischargeRefusal,
       sites: requester.sites,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: DIAGNOSIS_RESOURCE_TYPE,
-      resourceId: request.diagnosisId,
-      // An UPDATE of the attention's coding: the archive row is the record
-      // of what was removed, and there is no DELETE action because nothing
-      // clinical is ever deleted.
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. An UPDATE of the attention's coding, in its transaction: the
+      // archive row is the record of what was removed, and there is no DELETE
+      // action because nothing clinical is ever deleted.
+      audit: writeAudit(requester, DIAGNOSIS_RESOURCE_TYPE, 'UPDATE'),
     });
 
     this.logger.info(
@@ -401,15 +388,8 @@ export class ClinicalCodingService {
       retractionId: diagnosisId,
       restoredById: requester.userId,
       sites: requester.sites,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: DIAGNOSIS_RESOURCE_TYPE,
-      resourceId: diagnosis.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. Of the NEW row, in the restoration's transaction.
+      audit: writeAudit(requester, DIAGNOSIS_RESOURCE_TYPE, 'CREATE'),
     });
 
     this.logger.info(
@@ -457,15 +437,8 @@ export class ClinicalCodingService {
       medicoDelBarrio: request.medicoDelBarrio,
       sites: requester.sites,
       ...authority,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: 'encounter',
-      resourceId: encounter.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. The attention's own change, in the correction's transaction.
+      audit: writeAudit(requester, 'encounter', 'UPDATE'),
     });
 
     if (request.visitSequence !== undefined) {
@@ -499,15 +472,8 @@ export class ClinicalCodingService {
       diagnosisId,
       sites: requester.sites,
       ...authority,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: DIAGNOSIS_RESOURCE_TYPE,
-      resourceId: diagnosisId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. In the change's transaction.
+      audit: writeAudit(requester, DIAGNOSIS_RESOURCE_TYPE, 'UPDATE'),
     });
 
     return diagnoses;
@@ -545,15 +511,8 @@ export class ClinicalCodingService {
       reason: reason === undefined || reason === '' ? null : reason,
       sites: requester.sites,
       ...authority,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: DIAGNOSIS_RESOURCE_TYPE,
-      resourceId: diagnosis.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. In the edit's transaction.
+      audit: writeAudit(requester, DIAGNOSIS_RESOURCE_TYPE, 'UPDATE'),
     });
 
     this.logger.info(
@@ -636,15 +595,8 @@ export class ClinicalCodingService {
           ? undefined
           : { paper: request.consent, recordedById: requester.userId },
       sites: requester.sites,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: PROCEDURE_RESOURCE_TYPE,
-      resourceId: procedure.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. In the procedure's transaction, with its 024.
+      audit: writeAudit(requester, PROCEDURE_RESOURCE_TYPE, 'CREATE'),
     });
 
     this.logger.info(
@@ -722,15 +674,8 @@ export class ClinicalCodingService {
       note: note === undefined ? undefined : note === '' ? null : note,
       sites: requester.sites,
       ...authority,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: PROCEDURE_RESOURCE_TYPE,
-      resourceId: procedure.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. In the correction's transaction.
+      audit: writeAudit(requester, PROCEDURE_RESOURCE_TYPE, 'UPDATE'),
     });
     this.logger.info(
       { site_id: encounter.siteId, action: 'PROCEDURE_EDITED' },
@@ -804,16 +749,9 @@ export class ClinicalCodingService {
       sites: requester.sites,
       mayCorrectAfterDischarge: authority.mayCorrectAfterDischarge,
       afterDischargeRefusal: authority.afterDischargeRefusal,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: PROCEDURE_RESOURCE_TYPE,
-      resourceId: request.procedureId,
-      // Nothing clinical is ever deleted: the archive keeps it.
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. In the removal's transaction. UPDATE: nothing clinical is
+      // ever deleted, the archive keeps it.
+      audit: writeAudit(requester, PROCEDURE_RESOURCE_TYPE, 'UPDATE'),
     });
     this.logger.info(
       { site_id: encounter.siteId, action: 'PROCEDURE_RETRACTED' },
@@ -846,15 +784,8 @@ export class ClinicalCodingService {
       retractionId: procedureId,
       restoredById: requester.userId,
       sites: requester.sites,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: PROCEDURE_RESOURCE_TYPE,
-      resourceId: procedure.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
+      // EN-319. Of the NEW row, in the restoration's transaction.
+      audit: writeAudit(requester, PROCEDURE_RESOURCE_TYPE, 'CREATE'),
     });
     this.logger.info(
       { site_id: encounter.siteId, action: 'PROCEDURE_RESTORED' },

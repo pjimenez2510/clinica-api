@@ -17,6 +17,7 @@
  * which is a different question with a different answer (EN-082).
  */
 
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { ActiveAllergy } from '../../../shared/clinical/patient-allergy.port';
 import type { AllergyCriticality } from '../../../shared/clinical/patient-allergy.port';
 
@@ -81,6 +82,8 @@ export interface NewAllergy {
   criticality: AllergyCriticality;
   /** EN-086. The session's account; never a field of the request body. */
   recordedById: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -114,6 +117,8 @@ export interface NewAllergyAbsence {
   patientId: string;
   /** The clinician. Never the system, which is the whole of the requirement. */
   assertedById: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-082. Ruling one out: the instant and the reason, never a deletion. */
@@ -131,6 +136,8 @@ export interface RefuteAllergy {
   now: Date;
   /** EN-086. The session's account. */
   refutedById: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -160,6 +167,8 @@ export interface EditAllergy {
   editedById: string;
   /** Taken once by the caller: the domain owns no clock. */
   now: Date;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-224. Bringing back an allergy refuted by mistake. */
@@ -168,6 +177,8 @@ export interface ReactivateAllergy {
   allergyId: string;
   reactivatedById: string;
   now: Date;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -194,6 +205,12 @@ export interface RefuteAndAssertNoKnownAllergies {
   /** Who refutes and who asserts: the same person, in the same act. */
   actorId: string;
   now: Date;
+  /**
+   * EN-319. The trail rows, written in the same transaction: one `refutation`
+   * row per allergy THIS step ruled out, with its id, and one `assertion` row
+   * for the assertion written.
+   */
+  audit: { refutation: WriteAudit; assertion: WriteAudit };
 }
 
 /**
@@ -213,6 +230,8 @@ export interface RetractNoKnownAllergies {
   patientId: string;
   retractedById: string;
   now: Date;
+  /** EN-319. The trail row, written in the same transaction, when it moved. */
+  audit: WriteAudit;
 }
 
 /**

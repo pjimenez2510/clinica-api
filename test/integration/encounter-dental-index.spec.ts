@@ -5,6 +5,7 @@ import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import { PrismaDentalIndexRepository } from '../../src/modules/encounter/infrastructure/prisma-dental-index.repository';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
+import type { DentalIndexAudit } from '../../src/modules/encounter/domain/dental-index.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -15,6 +16,16 @@ import {
   createSite,
   createUser,
 } from './setup/fixtures';
+
+/** EN-319. The trail stamp of a save; the adapter names its action. */
+function stampBy(userId: string): DentalIndexAudit {
+  return {
+    userId,
+    resourceType: 'encounter_dental_index',
+    ip: '10.0.0.7',
+    userAgent: 'vitest',
+  };
+}
 
 /**
  * EN-052 (D-160) against a real PostgreSQL: `trg_encounter_dental_index_applies`
@@ -221,7 +232,12 @@ describe('EN-052 el índice CEO-D / CPO-D contra la base', () => {
     const adult = await anAttentionAged(prisma, { years: 30 });
     const dental = dentalOf(prisma);
 
-    const first = await dental.save(adult.query, CPO_D, adult.author.id);
+    const first = await dental.save(
+      adult.query,
+      CPO_D,
+      adult.author.id,
+      stampBy(adult.author.id),
+    );
     expect(first).toMatchObject({ outcome: 'CREATED', reading: { ...CPO_D, editedAt: null } }); // prettier-ignore
 
     // Without a stamp nobody edits.
@@ -229,12 +245,12 @@ describe('EN-052 el índice CEO-D / CPO-D contra la base', () => {
       prisma.$executeRaw`UPDATE encounter_dental_index SET decayed = 5 WHERE encounter_id = ${adult.encounter.id}::uuid`,
     ).rejects.toThrow(/record_version_change_is_stamped/);
 
-    const corrected = await dental.save(adult.query, { ...CPO_D, decayed: 5 }, adult.author.id); // prettier-ignore
+    const corrected = await dental.save(adult.query, { ...CPO_D, decayed: 5 }, adult.author.id, stampBy(adult.author.id)); // prettier-ignore
     expect(corrected.outcome).toBe('UPDATED');
     expect(corrected.reading.decayed).toBe(5);
     expect(corrected.reading.editedAt).not.toBeNull();
     // The same counts again are not an edit.
-    const again = await dental.save(adult.query, { ...CPO_D, decayed: 5 }, adult.author.id); // prettier-ignore
+    const again = await dental.save(adult.query, { ...CPO_D, decayed: 5 }, adult.author.id, stampBy(adult.author.id)); // prettier-ignore
     expect(again.outcome).toBe('UNCHANGED');
 
     const versions = await prisma.recordVersion.findMany({
@@ -256,8 +272,8 @@ describe('EN-052 el índice CEO-D / CPO-D contra la base', () => {
     const b = { ...CPO_D, decayed: 2 };
 
     const results = await Promise.all([
-      dental.save(adult.query, a, adult.author.id),
-      dental.save(adult.query, b, adult.author.id),
+      dental.save(adult.query, a, adult.author.id, stampBy(adult.author.id)),
+      dental.save(adult.query, b, adult.author.id, stampBy(adult.author.id)),
     ]);
 
     const created = results.find((r) => r.outcome === 'CREATED');
@@ -338,14 +354,24 @@ describe('EN-052 el índice CEO-D / CPO-D contra la base', () => {
     const adult = await anAttentionAged(prisma, { years: 30 });
     const dental = dentalOf(prisma);
     // Positive control: alive, it is recorded.
-    await dental.save(adult.query, CPO_D, adult.author.id);
+    await dental.save(
+      adult.query,
+      CPO_D,
+      adult.author.id,
+      stampBy(adult.author.id),
+    );
 
     await prisma.encounter.update({
       where: { id: adult.encounter.id },
       data: { status: 'DISCHARGED', endedAt: new Date(), dischargeCondition: 'ALIVE' }, // prettier-ignore
     });
     await expect(
-      dental.save(adult.query, { ...CPO_D, decayed: 9 }, adult.author.id),
+      dental.save(
+        adult.query,
+        { ...CPO_D, decayed: 9 },
+        adult.author.id,
+        stampBy(adult.author.id),
+      ),
     ).rejects.toMatchObject({ code: 'ENCOUNTER_ALREADY_CLOSED' });
     expect((await dental.find(adult.query))?.decayed).toBe(4);
   });

@@ -9,6 +9,7 @@ import {
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { openAudit } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -85,13 +86,14 @@ describe('abrir la atención', () => {
     const prisma = db();
     const { site, practitioner, patient } = await clinic(prisma);
 
-    const encounter = await repositoryOf(prisma).open(
-      opening({
+    const encounter = await repositoryOf(prisma).open({
+      ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId: patient.id,
       }),
-    );
+      audit: openAudit(),
+    });
 
     expect(encounter.agendaEntryId).toBeNull();
     expect(encounter.status).toBe('OPEN');
@@ -117,10 +119,12 @@ describe('abrir la atención', () => {
     };
 
     const morning = await repository.open({
+      audit: openAudit(),
       ...opening(ids),
       startedAt: new Date('2026-09-14T14:00:00Z'),
     });
     const afternoon = await repository.open({
+      audit: openAudit(),
       ...opening(ids),
       startedAt: new Date('2026-09-14T20:00:00Z'),
       visitSequence: 'SUBSEQUENT',
@@ -143,6 +147,7 @@ describe('abrir la atención', () => {
     });
 
     const encounter = await repositoryOf(prisma).open({
+      audit: openAudit(),
       ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
@@ -216,6 +221,7 @@ describe('abrir la atención', () => {
      */
     await expect(
       repositoryOf(prisma).open({
+        audit: openAudit(),
         ...opening({
           siteId: site.id,
           practitionerId: practitioner.id,
@@ -243,7 +249,7 @@ describe('abrir la atención', () => {
     });
 
     await expect(
-      repositoryOf(prisma).open({ ...opening(ids), agendaEntryId: appointment.id }), // prettier-ignore
+      repositoryOf(prisma).open({ audit: openAudit(), ...opening(ids), agendaEntryId: appointment.id }), // prettier-ignore
     ).rejects.toBeInstanceOf(AppointmentNotAttendableError);
   });
 
@@ -262,7 +268,7 @@ describe('abrir la atención', () => {
     });
 
     await expect(
-      repositoryOf(prisma).open({ ...opening(ids), agendaEntryId: appointment.id }), // prettier-ignore
+      repositoryOf(prisma).open({ audit: openAudit(), ...opening(ids), agendaEntryId: appointment.id }), // prettier-ignore
     ).rejects.toBeInstanceOf(AppointmentNotAttendableError);
   });
 
@@ -317,7 +323,11 @@ describe('abrir la atención', () => {
 
     // La atención arranca con el bloqueo ya tomado: se queda esperando.
     const attention = repositoryOf(prisma)
-      .open({ ...opening(ids), agendaEntryId: appointment.id })
+      .open({
+        audit: openAudit(),
+        ...opening(ids),
+        agendaEntryId: appointment.id,
+      })
       .then(() => 'attended' as const)
       .catch(() => 'refused' as const);
 
@@ -349,6 +359,7 @@ describe('abrir la atención', () => {
     const appointment = await anAppointment(prisma, ids);
 
     const encounter = await repositoryOf(prisma).open({
+      audit: openAudit(),
       ...opening(ids),
       agendaEntryId: appointment.id,
     });
@@ -375,6 +386,7 @@ describe('abrir la atención', () => {
     const repository = repositoryOf(prisma);
 
     await repository.open({
+      audit: openAudit(),
       ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
@@ -382,13 +394,14 @@ describe('abrir la atención', () => {
       }),
       startedAt: new Date('2026-03-02T14:00:00Z'),
     });
-    await repository.open(
-      opening({
+    await repository.open({
+      ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId: surviving.id,
       }),
-    );
+      audit: openAudit(),
+    });
 
     await prisma.patient.update({
       where: { id: absorbed.id },
@@ -434,6 +447,7 @@ describe('abrir la atención', () => {
 
     for (let index = 0; index < 7; index += 1) {
       await repository.open({
+        audit: openAudit(),
         ...opening({
           siteId: site.id,
           practitionerId: practitioner.id,
@@ -443,13 +457,14 @@ describe('abrir la atención', () => {
       });
     }
     // Fuera del alcance: no cuenta ni aparece.
-    await repository.open(
-      opening({
+    await repository.open({
+      ...opening({
         siteId: otherSite.id,
         practitionerId: practitioner.id,
         patientId: patient.id,
       }),
-    );
+      audit: openAudit(),
+    });
 
     const page = (n: number) =>
       repository.historyOf({
@@ -479,13 +494,14 @@ describe('abrir la atención', () => {
     const otherSite = await createSite(prisma, 'Sede Sur');
     const repository = repositoryOf(prisma);
 
-    const encounter = await repository.open(
-      opening({
+    const encounter = await repository.open({
+      ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId: patient.id,
       }),
-    );
+      audit: openAudit(),
+    });
 
     await expect(
       repository.findById({ encounterId: encounter.id, sites: [otherSite.id] }),
@@ -501,27 +517,30 @@ describe('abrir la atención', () => {
     const other = await createPractitioner(prisma);
     const repository = repositoryOf(prisma);
 
-    const mine = await repository.open(
-      opening({
+    const mine = await repository.open({
+      ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId: patient.id,
       }),
-    );
-    const closed = await repository.open(
-      opening({
+      audit: openAudit(),
+    });
+    const closed = await repository.open({
+      ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,
         patientId: patient.id,
       }),
-    );
-    await repository.open(
-      opening({
+      audit: openAudit(),
+    });
+    await repository.open({
+      ...opening({
         siteId: site.id,
         practitionerId: other.id,
         patientId: patient.id,
       }),
-    );
+      audit: openAudit(),
+    });
 
     // Una se cierra por completo: sale del índice parcial.
     await prisma.encounter.update({
@@ -558,6 +577,7 @@ describe('abrir la atención', () => {
     const repository = repositoryOf(prisma);
 
     const forgotten = await repository.open({
+      audit: openAudit(),
       ...opening({
         siteId: site.id,
         practitionerId: practitioner.id,

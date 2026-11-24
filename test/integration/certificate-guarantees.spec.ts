@@ -14,6 +14,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { attemptWhileAnnulled } from './setup/encounter-race';
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createEncounter,
   createPatient,
@@ -503,7 +504,11 @@ describe('CER-003 la emisión y la anulación de la atención se serializan', ()
     // The same judgement the service passes, on the snapshot read under lock.
     const issue = () =>
       repository.issue(
-        { encounterId: scene.encounterId, sites: 'all' },
+        {
+          encounterId: scene.encounterId,
+          sites: 'all',
+          audit: auditBy(scene.userId, 'certificate', 'CREATE'),
+        },
         (snapshot) => {
           if (!admitsNewCertificates(snapshot.encounterStatus)) {
             throw new CertificateEncounterNotOpenError(

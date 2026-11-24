@@ -13,6 +13,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { aScene } from './orders-fixtures';
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import { revisionNow } from './setup/read-revision';
 import { closeThroughCashier, createAccount } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
@@ -159,7 +160,7 @@ describe('ORD-100 un borrador no existe fuera de la pestaña', () => {
       code: 'ORDER_NOT_ISSUED',
     });
     await expect(
-      orders.cancelItem({ orderId: draft.id, itemId: draft.items[0]!.id, sites: 'all', cancelledById: requester.userId }), // prettier-ignore
+      orders.cancelItem({ orderId: draft.id, itemId: draft.items[0]!.id, sites: 'all', cancelledById: requester.userId, audit: auditBy(requester.userId, 'service_order_item', 'UPDATE') }), // prettier-ignore
     ).rejects.toMatchObject({ code: 'ORDER_NOT_ISSUED' });
 
     await issue(prisma, draft.id);

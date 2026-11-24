@@ -14,6 +14,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/orders/infrastructure/orders.constraints';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import { createAccount, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
@@ -137,14 +138,14 @@ describe('ORD-131 un examen con algún resultado no se anula', () => {
     const { orders, order, bh, glucose, userId } = await aPartialBloodCount(prisma); // prettier-ignore
 
     await expect(
-      orders.cancelItem({ orderId: order.id, itemId: bh.id, sites: 'all', cancelledById: userId }), // prettier-ignore
+      orders.cancelItem({ orderId: order.id, itemId: bh.id, sites: 'all', cancelledById: userId, audit: auditBy(userId, 'service_order_item', 'UPDATE') }), // prettier-ignore
     ).rejects.toBeInstanceOf(OrderItemHasResultsError);
     expect(await statusOf(prisma, bh.id)).toBe('REQUESTED');
     // La orden lo publica, para que la pantalla no ofrezca «Anular».
     const view = await orders.byId({ orderId: order.id, sites: 'all' });
     expect(view?.items.map((item) => [item.testCode, item.hasResults])).toEqual([['LAB-BH', true], ['LAB-GLUCOSA-AYUNAS', false]]); // prettier-ignore
     // Control positivo: la glucosa, sin resultados, sí se anula.
-    await orders.cancelItem({ orderId: order.id, itemId: glucose.id, sites: 'all', cancelledById: userId }); // prettier-ignore
+    await orders.cancelItem({ orderId: order.id, itemId: glucose.id, sites: 'all', cancelledById: userId, audit: auditBy(userId, 'service_order_item', 'UPDATE') }); // prettier-ignore
     expect(await statusOf(prisma, glucose.id)).toBe('CANCELLED');
   });
 
@@ -152,7 +153,7 @@ describe('ORD-131 un examen con algún resultado no se anula', () => {
     const prisma = db();
     const { orders, order, bh, glucose, userId } = await aPartialBloodCount(prisma); // prettier-ignore
 
-    const { draft } = await orders.correct({ orderId: order.id, sites: 'all', cancelledById: userId }); // prettier-ignore
+    const { draft } = await orders.correct({ orderId: order.id, sites: 'all', cancelledById: userId, audit: { cancelled: auditBy(userId, 'service_order', 'UPDATE'), draft: auditBy(userId, 'service_order', 'CREATE') } }); // prettier-ignore
 
     expect(await statusOf(prisma, bh.id)).toBe('REQUESTED');
     expect(await statusOf(prisma, glucose.id)).toBe('CANCELLED');
@@ -162,13 +163,17 @@ describe('ORD-131 un examen con algún resultado no se anula', () => {
   it('ORD-131 corregir una orden cuyas líneas pendientes tienen todas resultados se rechaza sin anular nada', async () => {
     const prisma = db();
     const { orders, order, glucose, bh, userId } = await aPartialBloodCount(prisma); // prettier-ignore
-    await orders.cancelItem({ orderId: order.id, itemId: glucose.id, sites: 'all', cancelledById: userId }); // prettier-ignore
+    await orders.cancelItem({ orderId: order.id, itemId: glucose.id, sites: 'all', cancelledById: userId, audit: auditBy(userId, 'service_order_item', 'UPDATE') }); // prettier-ignore
 
     await expect(
       orders.correct({
         orderId: order.id,
         sites: 'all',
         cancelledById: userId,
+        audit: {
+          cancelled: auditBy(userId, 'service_order', 'UPDATE'),
+          draft: auditBy(userId, 'service_order', 'CREATE'),
+        },
       }),
     ).rejects.toBeInstanceOf(OrderItemHasResultsError);
     expect(await statusOf(prisma, bh.id)).toBe('REQUESTED');
@@ -222,6 +227,10 @@ describe('ORD-131 corregir mientras llega un informe, contra PostgreSQL', () => 
         orderId: target.id,
         sites: 'all',
         cancelledById: source.userId,
+        audit: {
+          cancelled: auditBy(source.userId, 'service_order', 'UPDATE'),
+          draft: auditBy(source.userId, 'service_order', 'CREATE'),
+        },
       })
       .then(
         (value) => value,

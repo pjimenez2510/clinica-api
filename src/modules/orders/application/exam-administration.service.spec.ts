@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { Mock } from 'vitest';
+
 import type { AccessAuditEntry } from '../../../shared/audit/access-audit.port';
 import type { ReferenceRange } from '../domain/analyte';
 import {
@@ -10,6 +12,7 @@ import {
 import type {
   AdminAnalyteView,
   AdminExamView,
+  CatalogueEditAudit,
   ExamAdministrationRepository,
 } from '../domain/exam-administration.repository';
 
@@ -23,6 +26,11 @@ import { ExamAdministrationService } from './exam-administration.service';
  *
  * The exam's own fields are the service's since ADR-013, written by billing
  * (BI-280, BI-284): what is left here is its structure and its analytes.
+ *
+ * EN-319. The row is no longer handed to a recorder: it travels to the
+ * repository with the write, which inserts it in the same transaction. What
+ * the double can show is the row the adapter would write — the stamp, the
+ * `before` the service read and the `after` of the row as written.
  */
 const EDITOR = { userId: 'user-1', ip: '10.0.0.1' };
 
@@ -69,9 +77,43 @@ const EXAM: AdminExamView = {
   analytes: [{ analyte: ANALYTE, position: 1, isReflex: false }],
 };
 
+/**
+ * EN-319. The row each write handed the repository, as the adapter writes it:
+ * `after` taken from the view the write returned.
+ */
+async function rowsOf(
+  repository: Record<string, unknown>,
+): Promise<AccessAuditEntry[]> {
+  const rows: AccessAuditEntry[] = [];
+  for (const method of [
+    'setStructure',
+    'createAnalyte',
+    'updateAnalyte',
+    'setRanges',
+  ]) {
+    const mock = repository[method] as Mock | undefined;
+    if (!mock) continue;
+    for (const [index, call] of mock.mock.calls.entries()) {
+      const audit = call.find(isEditAudit);
+      if (!audit) continue;
+      const written: unknown = await mock.mock.results[index]?.value;
+      rows.push({
+        ...audit.stamp,
+        resourceId: audit.stamp.resourceId ?? (written as { id: string }).id,
+        before: audit.before,
+        after: audit.after(written),
+      });
+    }
+  }
+  return rows;
+}
+
+function isEditAudit(value: unknown): value is CatalogueEditAudit<unknown> {
+  return typeof value === 'object' && value !== null && 'stamp' in value;
+}
+
 function build(overrides: Partial<Record<string, unknown>> = {}) {
-  const recorded: AccessAuditEntry[] = [];
-  const repository = {
+  const repository: Record<string, unknown> = {
     exam: vi.fn().mockResolvedValue(EXAM),
     analyte: vi.fn().mockResolvedValue(ANALYTE),
     setStructure: vi.fn().mockResolvedValue(EXAM),
@@ -83,14 +125,8 @@ function build(overrides: Partial<Record<string, unknown>> = {}) {
   };
   const service = new ExamAdministrationService(
     repository as unknown as ExamAdministrationRepository,
-    {
-      record: (entry) => {
-        recorded.push(entry);
-        return Promise.resolve();
-      },
-    },
   );
-  return { service, recorded };
+  return { service, recorded: () => rowsOf(repository) };
 }
 
 const POTASSIUM = { ...ANALYTE, id: 'analyte-k', code: 'K' };
@@ -106,7 +142,13 @@ describe('ExamAdministrationService · la estructura vive en el servicio (ORD-10
 
     await service.setStructure(EXAM.id, WITH_POTASSIUM, EDITOR);
 
-    expect(setStructure).toHaveBeenCalledWith(EXAM.id, WITH_POTASSIUM);
+    expect(setStructure).toHaveBeenCalledWith(
+      EXAM.id,
+      WITH_POTASSIUM,
+      expect.objectContaining({
+        stamp: expect.objectContaining({ userId: EDITOR.userId, action: 'UPDATE' }), // prettier-ignore
+      }),
+    );
   });
 
   it('ORD-105 un servicio sin extensión de orden se rechaza con EXAM_DEFINITION_NOT_FOUND, sin escribir', async () => {
@@ -120,7 +162,7 @@ describe('ExamAdministrationService · la estructura vive en el servicio (ORD-10
       service.setStructure('service-consulta', WITH_POTASSIUM, EDITOR),
     ).rejects.toBeInstanceOf(ExamDefinitionNotFoundError);
     expect(setStructure).not.toHaveBeenCalled();
-    expect(recorded).toEqual([]);
+    await expect(recorded()).resolves.toEqual([]);
   });
 
   it('ORD-110 cambiar las determinaciones con líneas esperando resultado se rechaza', async () => {
@@ -137,7 +179,26 @@ describe('ExamAdministrationService · la estructura vive en el servicio (ORD-10
   });
 });
 
-describe('ExamAdministrationService · bitácora con antes y después (ORD-142)', () => {
+describe('ExamAdministrationService · bitácora con antes y después (ORD-142, EN-319)', () => {
+  it('EN-319 crear un analito pasa al repositorio la fila CREATE con el después y sin antes', async () => {
+    const createAnalyte = vi.fn().mockResolvedValue(ANALYTE);
+    const { service, recorded } = build({ createAnalyte });
+
+    await service.createAnalyte('GLU', { name: 'Glucosa', valueType: 'NUMERIC', unit: 'mg/dL', decimals: 0, allowedValues: null, loincCode: null, active: true }, EDITOR); // prettier-ignore
+
+    const rows = await recorded();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: EDITOR.userId,
+      ip: EDITOR.ip,
+      resourceType: 'analyte_definition',
+      resourceId: ANALYTE.id,
+      action: 'CREATE',
+      before: undefined,
+    });
+    expect(rows[0]?.after).toMatchObject({ code: 'GLU', name: 'Glucosa' });
+  });
+
   it('ORD-142 records the structure a service had and the one it was given, as service_exam', async () => {
     const { service, recorded } = build({
       setStructure: vi.fn().mockResolvedValue({
@@ -151,15 +212,16 @@ describe('ExamAdministrationService · bitácora con antes y después (ORD-142)'
 
     await service.setStructure(EXAM.id, WITH_POTASSIUM, EDITOR);
 
-    expect(recorded[0]).toMatchObject({
+    const rows = await recorded();
+    expect(rows[0]).toMatchObject({
       resourceType: 'service_exam',
       resourceId: EXAM.id,
       action: 'UPDATE',
     });
-    expect(recorded[0]?.before).toEqual({
+    expect(rows[0]?.before).toEqual({
       analytes: [{ analyteDefinitionId: ANALYTE.id, isReflex: false }],
     });
-    expect(recorded[0]?.after).toEqual({ analytes: WITH_POTASSIUM });
+    expect(rows[0]?.after).toEqual({ analytes: WITH_POTASSIUM });
   });
 
   it('ORD-142 records the analyte before and after an edit, without its usage', async () => {
@@ -171,12 +233,13 @@ describe('ExamAdministrationService · bitácora con antes y después (ORD-142)'
 
     await service.updateAnalyte(ANALYTE.id, { loincCode: '2345-7' }, EDITOR);
 
-    expect(recorded[0]).toMatchObject({
+    const rows = await recorded();
+    expect(rows[0]).toMatchObject({
       resourceType: 'analyte_definition',
       resourceId: ANALYTE.id,
       action: 'UPDATE',
     });
-    expect(recorded[0]?.before).toEqual({
+    expect(rows[0]?.before).toEqual({
       code: 'GLU',
       name: 'Glucosa',
       valueType: 'NUMERIC',
@@ -186,7 +249,8 @@ describe('ExamAdministrationService · bitácora con antes y después (ORD-142)'
       loincCode: null,
       active: true,
     });
-    expect(recorded[0]?.after).toMatchObject({ loincCode: '2345-7' });
+    expect(rows[0]?.after).toMatchObject({ loincCode: '2345-7' });
+    expect(rows[0]?.after).not.toHaveProperty('usedBy');
   });
 
   it('ORD-142 records the ranges an analyte had and the ones it was given', async () => {
@@ -197,8 +261,9 @@ describe('ExamAdministrationService · bitácora con antes y después (ORD-142)'
 
     await service.setRanges(ANALYTE.id, [moved], EDITOR);
 
-    expect(recorded[0]?.before).toEqual({ ranges: [RANGE] });
-    expect(recorded[0]?.after).toEqual({ ranges: [moved] });
+    const rows = await recorded();
+    expect(rows[0]?.before).toEqual({ ranges: [RANGE] });
+    expect(rows[0]?.after).toEqual({ ranges: [moved] });
   });
 });
 
@@ -224,6 +289,7 @@ describe('ExamAdministrationService · corregir en el sitio (ORD-141)', () => {
       'analyte-glu',
       [mmol],
       expect.any(Date),
+      expect.objectContaining({ stamp: expect.objectContaining({ action: 'UPDATE' }) }), // prettier-ignore
       expect.objectContaining({ unit: 'mmol/L', decimals: 1 }),
     );
   });

@@ -1,7 +1,6 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccessAuditEntry } from '../../../shared/audit/access-audit.port';
 import type {
   EncounterRepository,
   EncounterView,
@@ -74,7 +73,6 @@ describe('ProcedureConsentService (EN-152 a EN-154)', () => {
     addRefusal: ReturnType<typeof vi.fn>;
     revoke: ReturnType<typeof vi.fn>;
   };
-  let audit: AccessAuditEntry[];
   let service: ProcedureConsentService;
 
   beforeEach(() => {
@@ -84,7 +82,6 @@ describe('ProcedureConsentService (EN-152 a EN-154)', () => {
       addRefusal: vi.fn().mockResolvedValue(recordedRefusal),
       revoke: vi.fn().mockResolvedValue(revoked),
     };
-    audit = [];
     const encounters = {
       findById: ({
         encounterId,
@@ -109,12 +106,6 @@ describe('ProcedureConsentService (EN-152 a EN-154)', () => {
     service = new ProcedureConsentService(
       consents as unknown as ProcedureConsentRepository,
       encounters as unknown as EncounterRepository,
-      {
-        record: (entry: AccessAuditEntry) => {
-          audit.push(entry);
-          return Promise.resolve();
-        },
-      },
       logger,
     );
   });
@@ -128,18 +119,17 @@ describe('ProcedureConsentService (EN-152 a EN-154)', () => {
     ).rejects.toBeInstanceOf(EncounterNotFoundError);
   });
 
-  it('EN-153 registra la negativa con quien la registra y deja su fila en la bitácora; la atención no cambia', async () => {
+  it('EN-153 EN-319 registra la negativa con quien la registra y su fila de bitácora viaja con la escritura; la atención no cambia', async () => {
     await expect(service.recordRefusal(ENCOUNTER, refusal, requester)).resolves.toBe(recordedRefusal); // prettier-ignore
 
+    // EN-319. The row travels WITH the write, for its transaction.
     expect(consents.addRefusal).toHaveBeenCalledWith({
       encounterId: ENCOUNTER,
       refusal,
       recordedById: 'user-1',
       sites: [SITE],
+      audit: { userId: 'user-1', resourceType: 'procedure_consent', action: 'CREATE' }, // prettier-ignore
     });
-    expect(audit).toEqual([
-      expect.objectContaining({ resourceType: 'procedure_consent', resourceId: 'refusal-1', action: 'CREATE' }), // prettier-ignore
-    ]);
     expect(stored?.status).toBe('OPEN');
   });
 
@@ -157,7 +147,7 @@ describe('ProcedureConsentService (EN-152 a EN-154)', () => {
     await expect(service.recordRefusal(ENCOUNTER, refusal, requester)).resolves.toBe(recordedRefusal); // prettier-ignore
   });
 
-  it('EN-154 revoca con quien la recibe y la deja en la bitácora como cambio, no como borrado', async () => {
+  it('EN-154 EN-319 revoca con quien la recibe y la deja en la bitácora como cambio, no como borrado, en su transacción', async () => {
     await expect(
       service.revoke(ENCOUNTER, 'consent-1', { signer: 'PATIENT', representative: null }, requester), // prettier-ignore
     ).resolves.toBe(revoked);
@@ -167,10 +157,7 @@ describe('ProcedureConsentService (EN-152 a EN-154)', () => {
       revocation: { signer: 'PATIENT', representative: null },
       revokedById: 'user-1',
       sites: [SITE],
-    });
-    expect(audit[0]).toMatchObject({
-      resourceId: 'consent-1',
-      action: 'UPDATE',
+      audit: { userId: 'user-1', resourceType: 'procedure_consent', action: 'UPDATE' }, // prettier-ignore
     });
   });
 });

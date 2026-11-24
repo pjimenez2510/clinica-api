@@ -6,6 +6,7 @@ import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   ASSISTANT_AT_SIGNING,
@@ -248,16 +249,10 @@ export class ClinicalNoteService {
       authorId: author.practitionerId,
       authorUserId: requester.userId,
       sites: requester.sites,
+      // EN-319. The creation's row, in the creation's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: note.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     // AG-179. EN-137: opening the note puts the patient «en consulta».
     await this.announce(request.encounterId, requester, false);
 
@@ -320,6 +315,8 @@ export class ClinicalNoteService {
         encounterId: request.encounterId,
         noteId: request.noteId,
         sites: requester.sites,
+        // EN-319. The write's row, in the write's transaction.
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
       },
       draftContent(request.content),
       (note) => {
@@ -328,15 +325,6 @@ export class ClinicalNoteService {
         assertRevision(note.revision, request.revision);
       },
     );
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: updated.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     return this.withTemplate(updated);
   }
@@ -391,6 +379,8 @@ export class ClinicalNoteService {
         encounterId: request.encounterId,
         noteId: request.noteId,
         sites: requester.sites,
+        // EN-319. The signature's row, in the signature's transaction.
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
       },
       (note, encounter) => {
         // EN-023. A note that is not a draft is not signable, and the answer
@@ -453,6 +443,7 @@ export class ClinicalNoteService {
           }
           correction = classificationCorrection(encounter, request);
         }
+        const corrected = correction !== null;
 
         /**
          * EN-217 (D-132 B). The taking was saved without the anthropometry
@@ -516,18 +507,24 @@ export class ClinicalNoteService {
                   byUserId: requester.userId,
                 }
               : undefined,
+          /**
+           * EN-319, EN-313, EN-215. A correction of the classification leaves
+           * the attention's `UPDATE` row — the one `PATCH /encounters/:id`
+           * leaves — in this same transaction.
+           */
+          ...(corrected
+            ? {
+                correctionAudit: writeAudit(
+                  requester,
+                  ENCOUNTER_RESOURCE_TYPE,
+                  'UPDATE',
+                  request.encounterId,
+                ),
+              }
+            : {}),
         };
       },
     );
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: signed.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
 
     if (correction) {
       await this.afterClassificationCorrected(
@@ -566,24 +563,17 @@ export class ClinicalNoteService {
    * already stated: the same trail as `PATCH /encounters/:id`
    * (`ClinicalCodingService.correctEncounterCoding`) — the attention's
    * `UPDATE` row, and `billing` told when the sequence changed (BI-203).
-   * The stamp and the version were left by the transaction itself.
+   * The stamp, the version and, since EN-319, the trail row were left by the
+   * transaction itself.
    *
-   * After the commit, as there: the audit port never throws, and the
-   * repricer neither — the signature is already stored.
+   * After the commit: the repricer never throws — the signature is already
+   * stored.
    */
   private async afterClassificationCorrected(
     encounterId: string,
     correction: ClassificationCorrection,
     requester: ScopedRequester,
   ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: ENCOUNTER_RESOURCE_TYPE,
-      resourceId: encounterId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     if (!correction.visitSequence) return;
     const encounter = await this.encounters.findById({
       encounterId,
@@ -664,6 +654,8 @@ export class ClinicalNoteService {
         encounterId: request.encounterId,
         noteId: request.noteId,
         sites: requester.sites,
+        // EN-319. The new version's row, in the amendment's transaction.
+        audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
       },
       (previous) => {
         // EN-025. Refuses a draft, an already superseded version and a
@@ -724,15 +716,6 @@ export class ClinicalNoteService {
       },
     );
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: amended.id,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-
     return { ...amended, template };
   }
 
@@ -759,6 +742,8 @@ export class ClinicalNoteService {
         encounterId: request.encounterId,
         noteId: request.noteId,
         sites: requester.sites,
+        // EN-319. The retraction's row, in the retraction's transaction.
+        audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
       },
       /**
        * EN-026. Only a SIGNED version can be retracted, and it is the SAME
@@ -774,14 +759,6 @@ export class ClinicalNoteService {
       },
     );
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: retracted.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     // AG-179, BI-238. Retracting the discharging note moves the board back.
     await this.announce(request.encounterId, requester, true);
 

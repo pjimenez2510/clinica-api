@@ -28,6 +28,13 @@ import type { PrismaService } from '../../../shared/infrastructure/prisma/prisma
  *  - and that the cedula lookup filters out the charts a merge absorbed.
  */
 
+/** EN-319. The stamp of a line's cancellation. */
+const ITEM_AUDIT = {
+  userId: 'user-1',
+  resourceType: 'service_order_item',
+  action: 'UPDATE',
+} as const;
+
 const ENCOUNTER = '00000000-0000-4000-8000-00000000000a';
 const CONCEPT = '00000000-0000-4000-8000-00000000000b';
 const EXAM = '00000000-0000-4000-8000-00000000000c';
@@ -85,6 +92,13 @@ function prismaDouble(
     calls.push({ method, args });
 
   const tx = {
+    // EN-319. The trail row of a write, inserted with this transaction.
+    accessAudit: {
+      createMany: (args: unknown) => {
+        record('tx.accessAudit.createMany', args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
     // ORD-131. No line has results unless a test says so.
     observationResult: {
       findMany: (args: unknown) => {
@@ -480,7 +494,7 @@ describe('el adaptador de la orden', () => {
     });
 
     await expect(
-      repository.cancelItem({ orderId: 'order-1', itemId: 'item-1', sites: 'all', cancelledById: 'user-1' }), // prettier-ignore
+      repository.cancelItem({ orderId: 'order-1', itemId: 'item-1', sites: 'all', cancelledById: 'user-1', audit: ITEM_AUDIT }), // prettier-ignore
     ).rejects.toMatchObject({ code: 'ORDER_NOT_ISSUED' });
     expect(callTo('serviceOrderItem.update')).toBeUndefined();
   });
@@ -488,24 +502,28 @@ describe('el adaptador de la orden', () => {
   it('ORD-007 escribe el estado Y el instante que saca la línea de la cola', async () => {
     const { repository, callTo } = prismaDouble();
 
-    await repository.cancelItem({ orderId: 'order-1', itemId: 'item-1', sites: 'all', cancelledById: 'user-1' }); // prettier-ignore
+    await repository.cancelItem({ orderId: 'order-1', itemId: 'item-1', sites: 'all', cancelledById: 'user-1', audit: ITEM_AUDIT }); // prettier-ignore
 
     const data = (callTo('serviceOrderItem.update')?.args as { data: Record<string, unknown> }).data; // prettier-ignore
     expect(data.status).toBe('CANCELLED');
     expect(data.completedAt).toBeInstanceOf(Date);
     // ORD-007. Y quién: la sesión, que la base exige al anular.
     expect(data.cancelledById).toBe('user-1');
+    // EN-319. Y su fila de bitácora, en la misma transacción, nombrando la línea.
+    expect(callTo('tx.accessAudit.createMany')?.args).toMatchObject({
+      data: [{ userId: 'user-1', resourceType: 'service_order_item', resourceId: 'item-1', action: 'UPDATE' }], // prettier-ignore
+    });
   });
 
   it('ORD-008 y ORD-009 distinguen la línea inexistente de la que ya no está pendiente', async () => {
     const missing = prismaDouble({ item: null });
     await expect(
-      missing.repository.cancelItem({ orderId: 'order-1', itemId: 'x', sites: 'all', cancelledById: 'user-1' }), // prettier-ignore
+      missing.repository.cancelItem({ orderId: 'order-1', itemId: 'x', sites: 'all', cancelledById: 'user-1', audit: ITEM_AUDIT }), // prettier-ignore
     ).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' });
 
     const done = prismaDouble({ item: { id: 'item-1', status: 'COMPLETED', serviceOrder: { status: 'ISSUED' } } }); // prettier-ignore
     await expect(
-      done.repository.cancelItem({ orderId: 'order-1', itemId: 'item-1', sites: 'all', cancelledById: 'user-1' }), // prettier-ignore
+      done.repository.cancelItem({ orderId: 'order-1', itemId: 'item-1', sites: 'all', cancelledById: 'user-1', audit: ITEM_AUDIT }), // prettier-ignore
     ).rejects.toMatchObject({ code: 'ORDER_ITEM_NOT_PENDING' });
   });
 

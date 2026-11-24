@@ -42,8 +42,11 @@ import type { ScopedRequester } from '../../shared/kernel/requester';
 /**
  * EN-085, EN-164. The patient's personal and family history.
  *
- * GLOBAL SCOPE, like the allergies: the history is of the PERSON, not of a
- * site, and a chart is global (`patients`).
+ * `'query'` SCOPE, NOT `'global'` like the allergies (EN-318, D-361 §4): the
+ * history is read where the person is cared for —an appointment or an
+ * attention at one of the caller's sites—, and the service narrows. The
+ * allergies stay network-wide: they are what keeps a prescription safe at a
+ * site that has never seen the patient.
  */
 @ApiTags('encounter')
 // EN-286. A change of the chart reaches the attention and the boards of today.
@@ -57,7 +60,7 @@ export class PatientHistoryController {
 
   /** EN-085. `record:read`: the history is clinical content. */
   @Get('history')
-  @RequirePermission('record:read', 'global')
+  @RequirePermission('record:read', 'query')
   @ApiOperation({ summary: 'Consultar los antecedentes del paciente' })
   @ApiOkResponse({ type: HistoryListDto })
   async list(
@@ -76,7 +79,7 @@ export class PatientHistoryController {
    * anamnesis, and preparation takes it (F-03).
    */
   @Post('history')
-  @RequirePermission('background:write', 'global')
+  @RequirePermission('background:write', 'query')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Registrar un antecedente del paciente' })
   @ApiCreatedResponse({ type: HistoryDto })
@@ -102,7 +105,7 @@ export class PatientHistoryController {
    * `record:write`, as for the allergy (EN-082).
    */
   @Post('history/:historyId/refute')
-  @RequirePermission('record:write', 'global')
+  @RequirePermission('record:write', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Descartar un antecedente del paciente' })
   @ApiOkResponse({ type: HistoryDto })
@@ -125,7 +128,7 @@ export class PatientHistoryController {
    * clinical judgement as ruling it out (EN-164).
    */
   @Patch('history/:historyId')
-  @RequirePermission('record:write', 'global')
+  @RequirePermission('record:write', 'query')
   @ApiOperation({ summary: 'Corregir un antecedente del paciente' })
   @ApiOkResponse({ type: HistoryDto })
   async edit(
@@ -156,7 +159,7 @@ export class PatientHistoryController {
    * like recording one.
    */
   @Post('history/:historyId/reactivate')
-  @RequirePermission('background:write', 'global')
+  @RequirePermission('background:write', 'query')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reactivar un antecedente descartado por error' })
   @ApiOkResponse({ type: HistoryDto })
@@ -175,7 +178,7 @@ export class PatientHistoryController {
 
   /** EN-225. The versions the changes replaced; `record:read`, audited. */
   @Get('history/:historyId/versions')
-  @RequirePermission('record:read', 'global')
+  @RequirePermission('record:read', 'query')
   @ApiOperation({ summary: 'Versiones anteriores de un antecedente' })
   @ApiOkResponse({ type: HistoryVersionListDto })
   async versions(
@@ -198,7 +201,7 @@ export class PatientHistoryController {
     };
   }
 
-  /** Who is asking, for the access trail. Global routes: the scope is `all`. */
+  /** Who is asking, and at which sites they hold the route's permission. */
   private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 

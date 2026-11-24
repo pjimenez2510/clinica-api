@@ -4,6 +4,10 @@ import type {
   ReferenceRange,
 } from './analyte';
 import type { OrderableExamView } from './exam-catalogue.repository';
+import type {
+  AuditSnapshot,
+  WriteAudit,
+} from '../../../shared/audit/access-audit.port';
 
 /**
  * The exam catalogue, WRITTEN (ORD-104 to ORD-111).
@@ -49,6 +53,23 @@ export interface StructureEntry {
   isReflex: boolean;
 }
 
+/**
+ * EN-319, ORD-111, ORD-142. The trail row of a catalogue edit, written INSIDE
+ * the edit's transaction: if the base refuses the row, the band does not move.
+ *
+ * Unlike a clinical write it carries what it replaced and what it left
+ * (D-150; `service_exam` and `analyte_definition` are on the payload
+ * whitelist). `before` is the view the service read; `after` is taken from
+ * the row AS WRITTEN, inside the transaction, so the policy of what travels
+ * (never `usedBy`) stays in the service and travels as a function — the shape
+ * `decide` has in the prescription's issue.
+ */
+export interface CatalogueEditAudit<V> {
+  stamp: WriteAudit;
+  before?: AuditSnapshot;
+  after: (written: V) => AuditSnapshot;
+}
+
 export interface ExamAdministrationRepository {
   /**
    * ORD-105. The service by id WITH its order extension, active or not;
@@ -65,6 +86,8 @@ export interface ExamAdministrationRepository {
   setStructure(
     serviceId: string,
     entries: readonly StructureEntry[],
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: CatalogueEditAudit<AdminExamView>,
   ): Promise<AdminExamView>;
 
   /**
@@ -83,8 +106,18 @@ export interface ExamAdministrationRepository {
   analytes(): Promise<AdminAnalyteView[]>;
   analyte(id: string): Promise<AdminAnalyteView | undefined>;
   /** `ANALYTE_CODE_DUPLICATE` comes from `analyte_definition_code_unique`. */
-  createAnalyte(code: string, analyte: AnalyteWrite): Promise<AdminAnalyteView>;
-  updateAnalyte(id: string, analyte: AnalyteWrite): Promise<AdminAnalyteView>;
+  createAnalyte(
+    code: string,
+    analyte: AnalyteWrite,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: CatalogueEditAudit<AdminAnalyteView>,
+  ): Promise<AdminAnalyteView>;
+  updateAnalyte(
+    id: string,
+    analyte: AnalyteWrite,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: CatalogueEditAudit<AdminAnalyteView>,
+  ): Promise<AdminAnalyteView>;
   /**
    * ORD-106, ORD-113. Replaces the analyte's REFERENCE and CRITICAL ranges
    * whole —ABSOLUTE ones, which this screen does not edit, stay— WITHOUT
@@ -96,6 +129,8 @@ export interface ExamAdministrationRepository {
     analyteId: string,
     ranges: readonly ReferenceRange[],
     now: Date,
+    /** EN-319. The trail row, written in the same transaction. */
+    audit: CatalogueEditAudit<AdminAnalyteView>,
     /** ORD-141. The analyte's fields, written in the same transaction. */
     analyte?: AnalyteWrite,
   ): Promise<AdminAnalyteView>;

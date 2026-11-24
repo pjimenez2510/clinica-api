@@ -26,6 +26,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 
 import { useDatabase } from './setup/database';
+import { auditBy, openAudit } from './setup/write-audit';
 import {
   answerScreening,
   createDiagnosis,
@@ -80,6 +81,7 @@ async function aDraft(
   const encounter = await new PrismaEncounterRepository(
     prisma as unknown as PrismaService,
   ).open({
+    audit: openAudit(),
     siteId: site.id,
     practitionerId: practitioner.id,
     patientId: patient.id,
@@ -101,6 +103,7 @@ async function aDraft(
     content: COMPLETE_002,
     authorId: practitioner.id,
     authorUserId: practitioner.userId,
+    audit: auditBy(practitioner.userId, 'clinical_note'),
     sites: [site.id],
   });
 
@@ -110,12 +113,12 @@ async function aDraft(
 /** Signs the draft through the adapter, discharging the attention with it. */
 async function sign(
   prisma: PrismaClient,
-  ids: { site: { id: string }; practitioner: { id: string } },
+  ids: { site: { id: string }; practitioner: { id: string; userId: string } },
   encounterId: string,
   noteId: string,
 ) {
   return notesOf(prisma).sign(
-    { encounterId, noteId, sites: [ids.site.id] },
+    { encounterId, noteId, sites: [ids.site.id], audit: auditBy(ids.practitioner.userId, 'clinical_note', 'UPDATE') }, // prettier-ignore
     (note) => ({
       signedById: ids.practitioner.id,
       signedAt: SIGNED_AT,
@@ -235,7 +238,12 @@ describe('la nota clínica firmada', () => {
 
     await expect(
       notesOf(prisma).updateDraft(
-        { encounterId: encounter.id, noteId: note.id, sites: [site.id] },
+        {
+          encounterId: encounter.id,
+          noteId: note.id,
+          sites: [site.id],
+          audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+        },
         { ...COMPLETE_002, planTratamiento: 'Otro plan' },
         (stored) => {
           if (stored.status !== 'DRAFT') throw new NoteAlreadySignedError();
@@ -314,7 +322,12 @@ describe('la nota clínica firmada', () => {
 
     const corrected = { ...COMPLETE_002, planTratamiento: 'Dieta absoluta' };
     const amended = await notesOf(prisma).amend(
-      { encounterId: encounter.id, noteId: signed.id, sites: [site.id] },
+      {
+        encounterId: encounter.id,
+        noteId: signed.id,
+        sites: [site.id],
+        audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+      },
       (previous) => ({
         chainId: previous.chainId,
         version: previous.version + 1,
@@ -399,7 +412,12 @@ describe('la nota clínica firmada', () => {
     });
 
     await notesOf(prisma).amend(
-      { encounterId: encounter.id, noteId: signed.id, sites: [site.id] },
+      {
+        encounterId: encounter.id,
+        noteId: signed.id,
+        sites: [site.id],
+        audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+      },
       () => amendment(2),
     );
 
@@ -407,7 +425,12 @@ describe('la nota clínica firmada', () => {
     // `supersedes_id` es `@unique` y la habría rechazado la base.
     await expect(
       notesOf(prisma).amend(
-        { encounterId: encounter.id, noteId: signed.id, sites: [site.id] },
+        {
+          encounterId: encounter.id,
+          noteId: signed.id,
+          sites: [site.id],
+          audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+        },
         (previous) => {
           if (previous.status !== 'SIGNED') {
             throw new NoteNotAmendableError(previous.status);
@@ -429,7 +452,12 @@ describe('la nota clínica firmada', () => {
     );
 
     const retracted = await notesOf(prisma).retract(
-      { encounterId: encounter.id, noteId: signed.id, sites: [site.id] },
+      {
+        encounterId: encounter.id,
+        noteId: signed.id,
+        sites: [site.id],
+        audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+      },
       () => undefined,
     );
 
@@ -470,6 +498,7 @@ describe('la nota clínica firmada', () => {
       { encounterId: held.encounter.id, sites: [held.site.id] },
       (current) => planHold({ from: current.status, reason: 'Va a hacerse una imagen', now: SIGNED_AT }), // prettier-ignore
       held.practitioner.userId,
+      auditBy(held.practitioner.userId, 'encounter', 'UPDATE'),
     );
 
     // The service refuses it first (EN-317); this is the adapter on its own,
@@ -501,6 +530,7 @@ describe('la nota clínica firmada', () => {
         content: {},
         authorId: practitioner.id,
         authorUserId: practitioner.userId,
+        audit: auditBy(practitioner.userId, 'clinical_note'),
         sites: [site.id],
       });
 
@@ -558,12 +588,18 @@ describe('la nota clínica firmada', () => {
       content: { evolucion: 'Se retira el vendaje sin incidencias' },
       authorId: practitioner.id,
       authorUserId: practitioner.userId,
+      audit: auditBy(practitioner.userId, 'clinical_note'),
       sites: [site.id],
     });
 
     // Y una enmienda de la PRIMERA, escrita al final de todo.
     await notesOf(prisma).amend(
-      { encounterId: encounter.id, noteId: signed.id, sites: [site.id] },
+      {
+        encounterId: encounter.id,
+        noteId: signed.id,
+        sites: [site.id],
+        audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+      },
       (previous) => ({
         chainId: previous.chainId,
         version: 2,
@@ -661,7 +697,7 @@ describe('la nota clínica firmada', () => {
     const ids = await aDraft(prisma, 'J00', { screened: false });
 
     const signed = await notesOf(prisma).sign(
-      { encounterId: ids.encounter.id, noteId: ids.note.id, sites: [ids.site.id] },
+      { encounterId: ids.encounter.id, noteId: ids.note.id, sites: [ids.site.id], audit: auditBy(ids.practitioner.userId, 'clinical_note', 'UPDATE') }, // prettier-ignore
       (note) => ({
         signedById: ids.practitioner.id,
         signedAt: SIGNED_AT,
@@ -773,12 +809,13 @@ describe('la nota que dos pestañas no pisan (EN-281, EN-282)', () => {
 
   it('EN-281 la escritura que leyó la revisión 1 mientras otra pestaña guardaba no pisa lo de la otra', async () => {
     const prisma = db();
-    const { site, encounter, note } = await aDraft(prisma);
+    const { site, encounter, note, practitioner } = await aDraft(prisma);
     expect(note.revision).toBe(1);
     const query = {
       encounterId: encounter.id,
       noteId: note.id,
       sites: [site.id],
+      audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
     };
 
     const result = await attemptWhileRewritten(
@@ -823,7 +860,12 @@ describe('la nota que dos pestañas no pisan (EN-281, EN-282)', () => {
       { encounterId: encounter.id, noteId: note.id },
       () =>
         notesOf(prisma).sign(
-          { encounterId: encounter.id, noteId: note.id, sites: [site.id] },
+          {
+            encounterId: encounter.id,
+            noteId: note.id,
+            sites: [site.id],
+            audit: auditBy(practitioner.userId, 'clinical_note', 'UPDATE'),
+          },
           (current) => {
             assertRevision(current.revision, 1);
             return {

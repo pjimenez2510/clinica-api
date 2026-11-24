@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   DentalIndexCounts,
   DentalIndexReading,
 } from '../domain/dental-index';
 import type {
+  DentalIndexAudit,
   DentalIndexRepository,
   DentalIndexSave,
 } from '../domain/dental-index.repository';
@@ -56,6 +58,7 @@ export class PrismaDentalIndexRepository implements DentalIndexRepository {
     query: EncounterQuery,
     counts: DentalIndexCounts,
     authorId: string,
+    audit: DentalIndexAudit,
   ): Promise<DentalIndexSave> {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
@@ -92,6 +95,12 @@ export class PrismaDentalIndexRepository implements DentalIndexRepository {
           },
           select: READING_SELECT,
         });
+        // EN-319. The outcome names the action; the row is the attention's.
+        await recordInTransaction(
+          tx,
+          { ...audit, action: 'CREATE' },
+          query.encounterId,
+        );
         return { reading: created, outcome: 'CREATED' };
       }
 
@@ -117,6 +126,11 @@ export class PrismaDentalIndexRepository implements DentalIndexRepository {
         },
         select: READING_SELECT,
       });
+      await recordInTransaction(
+        tx,
+        { ...audit, action: 'UPDATE' },
+        query.encounterId,
+      );
       return { reading: updated, outcome: 'UPDATED' };
     });
   }

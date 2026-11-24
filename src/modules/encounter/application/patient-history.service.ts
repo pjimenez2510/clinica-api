@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   ENCOUNTER_REPOSITORY,
@@ -12,6 +13,7 @@ import {
 import {
   PatientChartNotOpenError,
   PatientHistoryNotFoundError,
+  PatientHistoryOutOfScopeError,
 } from '../domain/encounter.errors';
 import {
   PATIENT_HISTORY_REPOSITORY,
@@ -79,7 +81,10 @@ export class PatientHistoryService {
     request: RecordHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    // The chart first: whether it exists or was absorbed is the network's,
+    // and answering it the same way to every caller says nothing new.
     await this.requireOpenChart(request.patientId);
+    await this.requireCareWithin(request.patientId, requester);
 
     const { entry, created } = await this.history.record({
       patientId: request.patientId,
@@ -87,18 +92,22 @@ export class PatientHistoryService {
       description: request.description,
       relative: request.relative,
       recordedById: requester.userId,
+      // EN-319. The creation's row, in the creation's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
-    // EN-288. The chart already had it: nothing was created, but the entry
-    // was handed back, and that is a read of the history.
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: entry.id,
-      action: created ? 'CREATE' : 'READ',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-    if (!created) return entry;
+    if (!created) {
+      // EN-288. The chart already had it: nothing was created, but the entry
+      // was handed back, and that is a read of the history.
+      await this.audit.record({
+        userId: requester.userId,
+        resourceType: RESOURCE_TYPE,
+        resourceId: entry.id,
+        action: 'READ',
+        ip: requester.ip,
+        userAgent: requester.userAgent,
+      });
+      return entry;
+    }
     // EN-124. The fact and nothing else: no patient, no description.
     this.logger.info({ action: 'HISTORY_RECORDED' }, 'history recorded');
 
@@ -115,23 +124,17 @@ export class PatientHistoryService {
     request: RefuteHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(request.patientId, requester);
     const refuted = await this.history.refute({
       patientId: request.patientId,
       historyId: request.historyId,
       notes: request.notes?.trim() || null,
       now: new Date(),
       refutedById: requester.userId,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (refuted === null) throw new PatientHistoryNotFoundError();
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: refuted.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     this.logger.info({ action: 'HISTORY_REFUTED' }, 'history refuted');
 
     return refuted;
@@ -143,6 +146,7 @@ export class PatientHistoryService {
     requester: ScopedRequester,
   ): Promise<HistoryView[]> {
     const chart = await this.requireOpenChart(patientId);
+    await this.requireCareWithin(patientId, requester);
     const entries = await this.history.listFor(chart);
 
     await this.audit.record({
@@ -157,7 +161,6 @@ export class PatientHistoryService {
     return entries;
   }
 
-  /** The chart must exist and not be absorbed (PA-055): read the survivor. */
   /**
    * EN-225. Edits what an entry says —description, kind, relative— in its
    * row; the entry as it was stays in `record_version`. No open-chart check,
@@ -167,16 +170,17 @@ export class PatientHistoryService {
     request: EditHistoryRequest,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(request.patientId, requester);
     const edited = await this.history.edit({
       patientId: request.patientId,
       historyId: request.historyId,
       changes: request.changes,
       editedById: requester.userId,
       now: new Date(),
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (edited === null) throw new PatientHistoryNotFoundError();
 
-    await this.auditUpdate(edited.id, requester);
     this.logger.info({ action: 'HISTORY_EDITED' }, 'history edited');
     return edited;
   }
@@ -187,15 +191,16 @@ export class PatientHistoryService {
     historyId: string,
     requester: ScopedRequester,
   ): Promise<HistoryView> {
+    await this.requireCareWithin(patientId, requester);
     const reactivated = await this.history.reactivate({
       patientId,
       historyId,
       reactivatedById: requester.userId,
       now: new Date(),
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (reactivated === null) throw new PatientHistoryNotFoundError();
 
-    await this.auditUpdate(reactivated.id, requester);
     this.logger.info({ action: 'HISTORY_REACTIVATED' }, 'history reactivated');
     return reactivated;
   }
@@ -206,6 +211,7 @@ export class PatientHistoryService {
     historyId: string,
     requester: ScopedRequester,
   ): Promise<HistoryVersionView[]> {
+    await this.requireCareWithin(patientId, requester);
     const versions = await this.history.versionsOf(patientId, historyId);
     if (versions === null) throw new PatientHistoryNotFoundError();
 
@@ -220,20 +226,24 @@ export class PatientHistoryService {
     return versions;
   }
 
-  private async auditUpdate(
-    historyId: string,
+  /**
+   * EN-318 (D-361 §4, A.M. 5216 arts. 14, 16 and 27). The history is read,
+   * and written, where the person is cared for: an appointment or an
+   * attention at one of the sites where the caller holds the route's
+   * permission. Whoever holds it at every site is not narrowed. Checked
+   * before anything of the history is read or written; where the chart
+   * itself is checked, that comes first, since the chart is the network's.
+   */
+  private async requireCareWithin(
+    patientId: string,
     requester: ScopedRequester,
   ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: historyId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
+    if (requester.sites === 'all') return;
+    if (await this.history.hasCareWithin(patientId, requester.sites)) return;
+    throw new PatientHistoryOutOfScopeError();
   }
 
+  /** The chart must exist and not be absorbed (PA-055): read the survivor. */
   private async requireOpenChart(patientId: string): Promise<string> {
     const chart = await this.encounters.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {

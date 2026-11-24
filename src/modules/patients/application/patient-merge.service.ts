@@ -3,7 +3,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
 import {
+  ACCESS_AUDIT_BATCH_RECORDER,
   ACCESS_AUDIT_RECORDER,
+  type AccessAuditBatchRecorder,
   type AccessAuditRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
@@ -79,6 +81,8 @@ export class PatientMergeService {
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
     private readonly logger: PinoLogger,
+    @Inject(ACCESS_AUDIT_BATCH_RECORDER)
+    private readonly auditBatch: AccessAuditBatchRecorder,
   ) {
     this.logger.setContext(PatientMergeService.name);
   }
@@ -203,16 +207,17 @@ export class PatientMergeService {
     const visible = read.items.filter(
       (item) => sites === 'all' || sites.includes(item.siteId),
     );
-    for (const orderId of new Set(visible.map((item) => item.orderId))) {
-      await this.audit.record({
+    // BA-9 (D-361 §5). One read per order, in a single insert.
+    await this.auditBatch.recordMany(
+      [...new Set(visible.map((item) => item.orderId))].map((orderId) => ({
         userId: requester.userId,
         resourceType: 'diagnostic_report',
         resourceId: orderId,
-        action: 'READ',
+        action: 'READ' as const,
         ip: requester.ip,
         userAgent: requester.userAgent,
-      });
-    }
+      })),
+    );
     return {
       chartSex: read.chartSex,
       items: visible,

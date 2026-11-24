@@ -1,3 +1,4 @@
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 /**
  * EN-166, EN-167, AG-147, AG-149 (D-076, D-077, D-080, D-082). The port of the
  * two exits of an attention that are not the discharge: annulling it and
@@ -57,6 +58,18 @@ export interface AnnulmentActor {
 /** EN-147 applied to the exits: the substitute's reason, or `null` for the author. */
 export type Substitution = { substituteReason: string | null };
 
+/**
+ * EN-319, EN-122, D-099 §4. The rows of an interruption: the attention's, and
+ * one per draft of the caller — `UPDATE` for each one it signed «con lo
+ * hecho», `DRAFT_LEFT_UNSIGNED` for each left empty —, all in its transaction.
+ * Which drafts are which is only known under the attention's lock.
+ */
+export interface InterruptionAudit {
+  encounter: WriteAudit;
+  /** Who and from where, for the notes; the action is decided per draft. */
+  note: Omit<WriteAudit, 'action' | 'resourceId'>;
+}
+
 export interface EncounterExitRepository {
   /**
    * EN-166, AG-147 (D-077, D-080). Annuls the attention and, in the SAME
@@ -71,6 +84,8 @@ export interface EncounterExitRepository {
     query: EncounterQuery,
     decide: (encounter: EncounterView) => AnnulmentPlan & Substitution,
     actor: AnnulmentActor,
+    /** EN-319. The attention's trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<EncounterView>;
 
   /**
@@ -84,6 +99,8 @@ export interface EncounterExitRepository {
     decide: (encounter: EncounterView) => InterruptionPlan & Substitution,
     drafts: DraftSigning,
     changedById: string,
+    /** EN-319. The attention's row and its notes', in the same transaction. */
+    audit: InterruptionAudit,
   ): Promise<InterruptionOutcome>;
 
   /**
@@ -96,6 +113,8 @@ export interface EncounterExitRepository {
     query: EncounterQuery,
     decide: (encounter: EncounterView) => HoldPlan,
     changedById: string,
+    /** EN-319. The attention's trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<EncounterView>;
 
   /** EN-128. The patient is back: the SAME attention returns to `OPEN`. */
@@ -103,6 +122,8 @@ export interface EncounterExitRepository {
     query: EncounterQuery,
     decide: (encounter: EncounterView) => ResumePlan,
     changedById: string,
+    /** EN-319. The attention's trail row, written in the same transaction. */
+    audit: WriteAudit,
   ): Promise<EncounterView>;
 
   /**

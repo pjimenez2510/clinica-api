@@ -37,6 +37,7 @@ import {
 } from '../domain/program-blocks';
 import {
   PROGRAM_BLOCKS_REPOSITORY,
+  type ProgramBlockAudit,
   type ProgramBlocksRepository,
   type VaccineOption,
 } from '../domain/program-blocks.repository';
@@ -197,8 +198,8 @@ export class ProgramBlocksService {
       { encounterId: encounter.id, sites: requester.sites },
       answer,
       requester.userId,
+      this.saveStamp(requester, encounter.id),
     );
-    await this.trailSave(requester, encounter.id, saved.outcome);
     return saved.record;
   }
 
@@ -216,8 +217,8 @@ export class ProgramBlocksService {
       { encounterId: encounter.id, sites: requester.sites },
       answer,
       requester.userId,
+      this.saveStamp(requester, encounter.id),
     );
-    await this.trailSave(requester, encounter.id, saved.outcome);
     return saved.record;
   }
 
@@ -246,8 +247,8 @@ export class ProgramBlocksService {
       { encounterId: encounter.id, sites: requester.sites },
       answer,
       requester.userId,
+      this.saveStamp(requester, encounter.id),
     );
-    await this.trailSave(requester, encounter.id, saved.outcome);
     return saved.record;
   }
 
@@ -272,28 +273,34 @@ export class ProgramBlocksService {
       answer,
       requester.userId,
       holdsKey,
+      this.saveStamp(requester, encounter.id),
     );
-    await this.trailSave(requester, encounter.id, saved.outcome);
     return holdsKey ? saved.record : withholdProtectedRiskGroup(saved.record);
   }
 
-  private async trailSave(
+  /**
+   * EN-319. The stamp of a save, for its own transaction. CREATE or UPDATE is
+   * the adapter's to name: it decides under the lock, and the same answer
+   * again writes no row at all.
+   */
+  private saveStamp(
     requester: ScopedRequester,
     encounterId: string,
-    outcome: 'CREATED' | 'UPDATED' | 'UNCHANGED',
-  ): Promise<void> {
-    if (outcome === 'UNCHANGED') return;
-    await this.trail(
-      requester,
-      encounterId,
-      outcome === 'CREATED' ? 'CREATE' : 'UPDATE',
-    );
+  ): ProgramBlockAudit {
+    return {
+      userId: requester.userId,
+      resourceType: PROGRAM_RESOURCE_TYPE,
+      resourceId: encounterId,
+      ip: requester.ip,
+      userAgent: requester.userAgent,
+    };
   }
 
+  /** The reads only: the saves' rows go in their transaction (EN-319). */
   private async trail(
     requester: ScopedRequester,
     encounterId: string,
-    action: 'READ' | 'CREATE' | 'UPDATE',
+    action: 'READ',
   ): Promise<void> {
     await this.audit.record({
       userId: requester.userId,

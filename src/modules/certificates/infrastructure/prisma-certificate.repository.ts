@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
+import {
+  recordInTransaction,
+  recordManyInTransaction,
+} from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
@@ -10,8 +14,11 @@ import {
   CertificateNotFoundError,
 } from '../domain/certificate.errors';
 import type {
+  CertificateCorrectionQuery,
+  CertificateIssueQuery,
   CertificatePlan,
   CertificateQuery,
+  CertificateRevocationQuery,
   CertificateRepository,
   CertificateView,
   CertifierIdentity,
@@ -119,12 +126,15 @@ export class PrismaCertificateRepository implements CertificateRepository {
    * transaction, so a rolled-back issue gives it back.
    */
   async issue(
-    query: EncounterCertificatesQuery,
+    query: CertificateIssueQuery,
     decide: (snapshot: IssueSnapshot) => CertificatePlan,
   ): Promise<CertificateView> {
-    const row = await this.prisma.$transaction((tx) =>
-      issueWithin(tx, query, decide),
-    );
+    const row = await this.prisma.$transaction(async (tx) => {
+      const issued = await issueWithin(tx, query, decide);
+      // EN-319. The issue's row, in the issue's transaction.
+      await recordInTransaction(tx, query.audit, issued.id);
+      return issued;
+    });
     return toView(row);
   }
 
@@ -135,7 +145,7 @@ export class PrismaCertificateRepository implements CertificateRepository {
    * back.
    */
   async correct(
-    query: CertificateQuery,
+    query: CertificateCorrectionQuery,
     revocation: RevocationPlan,
     authorise: (snapshot: RevocationSnapshot) => void,
     decide: (snapshot: IssueSnapshot) => CertificatePlan,
@@ -161,6 +171,17 @@ export class PrismaCertificateRepository implements CertificateRepository {
         where: { id: current.id },
         select: CERTIFICATE_SELECT,
       });
+      // EN-319. Two facts, two rows, in the transaction that wrote both.
+      await recordManyInTransaction(tx, [
+        {
+          ...query.audit.revoked,
+          resourceId: query.audit.revoked.resourceId ?? revoked.id,
+        },
+        {
+          ...query.audit.issued,
+          resourceId: query.audit.issued.resourceId ?? issued.id,
+        },
+      ]);
       return { revoked, issued };
     });
 
@@ -199,12 +220,14 @@ export class PrismaCertificateRepository implements CertificateRepository {
    * annulled, never handed a second annulment that rewrites the first.
    */
   async revoke(
-    query: CertificateQuery,
+    query: CertificateRevocationQuery,
     plan: RevocationPlan,
     authorise: (snapshot: RevocationSnapshot) => void,
   ): Promise<CertificateView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const id = await revokeWithin(tx, query, plan, authorise);
+      // EN-319. The annulment's row, in the annulment's transaction.
+      await recordInTransaction(tx, query.audit, id);
       return tx.medicalCertificate.findUniqueOrThrow({
         where: { id },
         select: CERTIFICATE_SELECT,

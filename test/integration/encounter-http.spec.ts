@@ -1161,6 +1161,9 @@ describe('la atención por HTTP', () => {
     });
 
     it('EN-085 enfermeria registra un antecedente familiar y lo ve en el resumen de la consulta; descartarlo no', async () => {
+      // EN-318. The history is recorded where the patient is cared for: the
+      // attention is opened first, as preparation does.
+      const encounterId = await openEncounter(nurseToken);
       const recorded = await post(
         `/patients/${patientId}/history`,
         nurseToken,
@@ -1172,7 +1175,6 @@ describe('la atención por HTTP', () => {
       ).expect(201);
       const historyId = (recorded.body as { id: string }).id;
 
-      const encounterId = await openEncounter(nurseToken);
       const summary = await get(
         `/encounters/${encounterId}/chart-summary`,
         doctorToken,
@@ -1676,13 +1678,14 @@ describe('la atención por HTTP', () => {
           criticality: 'HIGH',
         },
       ).expect(201);
+      // EN-318. Opened first: the history is written where the patient is cared for.
+      const encounterId = await openEncounter();
       await post(`/patients/${patientId}/history`, doctorToken, {
         kind: 'FAMILY',
         description: 'Diabetes tipo 2',
         relative: 'Madre',
       }).expect(201);
 
-      const encounterId = await openEncounter();
       const draft = await post(
         `/encounters/${encounterId}/notes`,
         doctorToken,
@@ -1883,12 +1886,13 @@ describe('la atención por HTTP', () => {
     });
 
     it('EN-207 un antecedente familiar registrado cubre antecedentes sin texto ni constancia', async () => {
+      // EN-318. Opened first: the history is written where the patient is cared for.
+      const encounterId = await openEncounter();
       await post(`/patients/${patientId}/history`, doctorToken, {
         kind: 'FAMILY',
         description: 'Diabetes tipo 2',
         relative: 'Madre',
       }).expect(201);
-      const encounterId = await openEncounter();
       await createDiagnosis(prisma, encounterId, 'J00');
       const draft = await post(
         `/encounters/${encounterId}/notes`,

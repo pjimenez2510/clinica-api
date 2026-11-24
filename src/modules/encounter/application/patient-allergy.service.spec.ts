@@ -301,25 +301,25 @@ describe('las alergias del paciente', () => {
     expect(allergies.written).toHaveLength(0);
   });
 
-  it('EN-086 escribe en la fila a quien registra la alergia, desde la sesion, y deja la bitacora', async () => {
+  it('EN-086 EN-319 escribe en la fila a quien registra la alergia, desde la sesion, y entrega la fila de bitacora para su transaccion', async () => {
     /**
      * «¿Quién dijo que era alérgico?» se contesta desde la fila
      * (`recorded_by`), y el autor sale de la sesión —nunca del cuerpo—. La
      * bitácora sigue: es la que responde por las filas anteriores a la
      * columna.
      */
-    const recorded = await service.record(aRequest(), requester);
+    await service.record(aRequest(), requester);
 
     expect(allergies.written.map((row) => row.recordedById)).toEqual([USER]);
 
-    expect(audit.entries).toEqual([
-      expect.objectContaining({
-        userId: USER,
-        resourceType: 'patient_allergy',
-        resourceId: recorded.id,
-        action: 'CREATE',
-      }),
-    ]);
+    // EN-319. The adapter writes it with the new allergy's id; nothing goes
+    // through the fail-open recorder.
+    expect(allergies.written[0]?.audit).toMatchObject({
+      userId: USER,
+      resourceType: 'patient_allergy',
+      action: 'CREATE',
+    });
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-082 refuta con motivo y no borra: el servicio nunca pide una eliminación', async () => {
@@ -338,7 +338,10 @@ describe('las alergias del paciente', () => {
       notes: 'Prueba cutánea negativa',
       // EN-086. Quién la descartó, desde la sesión.
       refutedById: USER,
+      // EN-319. Y su fila de bitácora, para la misma transacción.
+      audit: { userId: USER, resourceType: 'patient_allergy', action: 'UPDATE' }, // prettier-ignore
     });
+    expect(audit.entries).toEqual([]);
     expect(refuted.refutedAt).not.toBeNull();
     // No hay método de borrado en el puerto, y esta es la comprobación de que
     // el servicio no puede haber llamado a uno.
@@ -479,7 +482,7 @@ describe('las alergias del paciente', () => {
     expect(audit.entries).toHaveLength(1);
   });
 
-  it('EN-225 edita la alergia con el autor de la SESIÓN y deja la bitácora como actualización', async () => {
+  it('EN-225 EN-319 edita la alergia con el autor de la SESIÓN y entrega la fila de bitácora como actualización', async () => {
     const edited = await service.edit(
       {
         patientId: PATIENT,
@@ -495,17 +498,16 @@ describe('las alergias del paciente', () => {
         allergyId: 'allergy-1',
         changes: { criticality: 'LOW' },
         editedById: USER,
+        audit: expect.objectContaining({
+          userId: USER,
+          resourceType: 'patient_allergy',
+          action: 'UPDATE',
+        }) as unknown,
       }),
     ]);
     expect(allergies.edits[0]?.now).toBeInstanceOf(Date);
     expect(edited.criticality).toBe('LOW');
-    expect(audit.entries).toEqual([
-      expect.objectContaining({
-        resourceType: 'patient_allergy',
-        resourceId: 'allergy-1',
-        action: 'UPDATE',
-      }),
-    ]);
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-225 responde una sola negativa al editar o reactivar una alergia que no está en esa ficha', async () => {
@@ -538,9 +540,10 @@ describe('las alergias del paciente', () => {
       patientId: PATIENT,
       allergyId: 'allergy-1',
       reactivatedById: USER,
+      audit: { resourceType: 'patient_allergy', action: 'UPDATE' },
     });
     expect(back.refutedAt).toBeNull();
-    expect(audit.entries[0]?.action).toBe('UPDATE');
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-225 sirve las versiones y deja la lectura en la bitácora', async () => {

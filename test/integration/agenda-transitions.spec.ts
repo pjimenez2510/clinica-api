@@ -31,6 +31,7 @@ import {
 } from '../../src/shared/domain/clinic-time';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createEncounter,
   createPatient,
@@ -1930,6 +1931,7 @@ describe('las transiciones de estado de la cita por HTTP', () => {
         content: { motivoConsulta: 'Dolor abdominal' },
         authorId: practitionerId,
         authorUserId: doctor.userId,
+        audit: auditBy(doctor.userId, 'clinical_note'),
         sites: [siteId],
       });
     }

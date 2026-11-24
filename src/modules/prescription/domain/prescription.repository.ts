@@ -31,6 +31,7 @@ import type { StandingAllergyAbsence } from '../../../shared/clinical/allergy-hi
 import type { DeclaredPresentation } from './prescription-vocabulary';
 
 import type { PrescriptionStatus } from './prescription';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * The caller's site scope, as `Principal.sitesFor` states it: every site, or an
@@ -131,6 +132,8 @@ export interface NewPrescription {
   items: readonly NewPrescriptionItem[];
   /** PR-001, PR-006. The caller's own resolved scope, never a site they named. */
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** PR-100. Rewriting a draft: its lines and indications, replaced whole. */
@@ -144,6 +147,8 @@ export interface DraftRewrite {
   nonPharmacologicalAdvice: string | null;
   items: readonly NewPrescriptionItem[];
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** One line, as this module serves it. */
@@ -331,6 +336,12 @@ export interface CancelPlan {
 export interface PrescriptionCorrection extends PrescriptionQuery {
   prescriberId: string;
   cancel: CancelPlan;
+  /**
+   * EN-319. The two trail rows, written in the same transaction: the
+   * annulment of the issued one and the birth of the draft. The adapter fills
+   * in each row's id.
+   */
+  audit: { annulment: WriteAudit; draft: WriteAudit };
 }
 
 /** PR-109. The prescription annulled and the draft that replaces it. */
@@ -348,6 +359,8 @@ export interface CorrectedPrescription {
  */
 export interface DraftRestore extends PrescriptionQuery {
   prescriberId: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -357,6 +370,17 @@ export interface DraftRestore extends PrescriptionQuery {
  */
 export interface DraftDiscardQuery extends PrescriptionQuery {
   prescriberId: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
+}
+
+/**
+ * EN-319. A write on one prescription by id (`issue`, `cancel`): the query and
+ * the trail row that goes in the write's transaction.
+ */
+export interface AuditedPrescriptionQuery extends PrescriptionQuery {
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /**
@@ -508,7 +532,7 @@ export interface PrescriptionRepository {
    * stale acceptance.
    */
   issue(
-    query: PrescriptionQuery,
+    query: AuditedPrescriptionQuery,
     decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView>;
 
@@ -520,7 +544,7 @@ export interface PrescriptionRepository {
    * them together (`prescription_cancel_states_who_when_and_why`).
    */
   cancel(
-    query: PrescriptionQuery,
+    query: AuditedPrescriptionQuery,
     plan: CancelPlan,
     decide: (status: PrescriptionStatus) => void,
   ): Promise<PrescriptionView>;

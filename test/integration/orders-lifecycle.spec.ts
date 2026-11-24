@@ -17,6 +17,7 @@ import {
 } from './orders-fixtures';
 import { attemptWhileAnnulled } from './setup/encounter-race';
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   closeThroughCashier,
   createService,
@@ -176,6 +177,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       itemId: first?.id ?? '',
       sites: 'all',
       cancelledById: scene.practitioner.userId,
+      audit: auditBy(scene.practitioner.userId, 'service_order_item', 'UPDATE'),
     });
 
     // La fila SIGUE: borrarla perdería que alguien pidió algo y se arrepintió.
@@ -202,10 +204,10 @@ describe('la orden de exámenes contra PostgreSQL', () => {
     const itemId = order.items[0]?.id ?? '';
 
     const cancelledById = scene.practitioner.userId;
-    await repository.cancelItem({ orderId: order.id, itemId, sites: 'all', cancelledById }); // prettier-ignore
+    await repository.cancelItem({ orderId: order.id, itemId, sites: 'all', cancelledById, audit: auditBy(cancelledById, 'service_order_item', 'UPDATE') }); // prettier-ignore
 
     await expect(
-      repository.cancelItem({ orderId: order.id, itemId, sites: 'all', cancelledById }), // prettier-ignore
+      repository.cancelItem({ orderId: order.id, itemId, sites: 'all', cancelledById, audit: auditBy(cancelledById, 'service_order_item', 'UPDATE') }), // prettier-ignore
     ).rejects.toMatchObject({ code: 'ORDER_ITEM_NOT_PENDING' });
   });
 
@@ -430,6 +432,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       itemId: order.items[0]?.id ?? '',
       sites: 'all',
       cancelledById: scene.practitioner.userId,
+      audit: auditBy(scene.practitioner.userId, 'service_order_item', 'UPDATE'),
     });
 
     // La fila SALE del índice parcial al ponerse `completed_at`: es lo que

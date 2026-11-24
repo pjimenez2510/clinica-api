@@ -16,6 +16,7 @@
  * with the content, the hash, the signer and the instant untouched.
  */
 
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
 import type { NoteContent, SignatureMethod } from './clinical-note';
 import type {
@@ -81,6 +82,15 @@ export interface NoteQuery {
   sites: SiteScopeFilter;
 }
 
+/**
+ * EN-319. A write of one note: the note, and the trail row of the write,
+ * inserted in the write's own transaction with the note's id.
+ */
+export interface NoteWrite extends NoteQuery {
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
+}
+
 /** EN-022. Every version of every chain of one attention. */
 export interface NotesOfEncounterQuery {
   encounterId: string;
@@ -102,6 +112,8 @@ export interface NewClinicalNote {
    */
   authorUserId: string;
   sites: SiteScopeFilter;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** EN-027. What the signature stamps, all of it computed by the domain. */
@@ -131,6 +143,14 @@ export interface SignaturePlan {
    * a note that does not discharge: it classifies nothing.
    */
   classification?: ClassificationAtSigning;
+  /**
+   * EN-319, EN-313, EN-215. The attention's `UPDATE` row when this signature
+   * CORRECTED a classification the attention had already stated — the row
+   * `PATCH /encounters/:id` leaves — written in the signature's transaction
+   * beside the note's own. Absent when the signature only confirmed or
+   * filled.
+   */
+  correctionAudit?: WriteAudit;
 }
 
 /**
@@ -253,7 +273,7 @@ export interface ClinicalNoteRepository {
    * out as «no tiene permisos».
    */
   updateDraft(
-    query: NoteQuery,
+    query: NoteWrite,
     content: NoteContent,
     decide: (note: ClinicalNoteView) => void,
     /** AS-549. Runs in the same transaction, after the write; a throw undoes both. */
@@ -269,7 +289,7 @@ export interface ClinicalNoteRepository {
    * the transaction aborts and the note is still a draft.
    */
   sign(
-    query: NoteQuery,
+    query: NoteWrite,
     decide: (
       note: ClinicalNoteView,
       encounter: SigningEncounterRead,
@@ -291,7 +311,7 @@ export interface ClinicalNoteRepository {
    * refused rather than amended twice.
    */
   amend(
-    query: NoteQuery,
+    query: NoteWrite,
     decide: (
       previous: ClinicalNoteView,
       encounter: NoteEncounterRead,
@@ -311,7 +331,7 @@ export interface ClinicalNoteRepository {
    * the retracted version keeps its content, its signer and its instant.
    */
   retract(
-    query: NoteQuery,
+    query: NoteWrite,
     decide: (note: ClinicalNoteView) => void,
   ): Promise<ClinicalNoteView>;
 }

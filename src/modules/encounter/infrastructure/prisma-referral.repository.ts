@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { EncounterStatus } from '../domain/encounter';
 import {
@@ -162,6 +164,7 @@ export class PrismaReferralRepository implements ReferralRepository {
     draft: ReferralDraft,
     author: IssueAuthor,
     sign: (context: IssueContext) => FormNoteSignature,
+    audit: WriteAudit,
   ): Promise<ReferralView> {
     return this.prisma.$transaction(async (tx) => {
       const encounter = await lockLive(tx, query);
@@ -215,6 +218,8 @@ export class PrismaReferralRepository implements ReferralRepository {
         },
         select: REFERRAL_SELECT,
       });
+      // EN-319. The referral's row, in the transaction that signs its 053.
+      await recordInTransaction(tx, audit, created.id);
       return toReferralView(created);
     });
   }
@@ -228,6 +233,7 @@ export class PrismaReferralRepository implements ReferralRepository {
           context: Pick<IssueContext, 'specialtyName' | 'diagnoses'>,
         ) => FormNoteSignature)
       | null,
+    audit: WriteAudit,
   ): Promise<InterconsultationView> {
     return this.prisma.$transaction(async (tx) => {
       const encounter = await lockLive(tx, query);
@@ -248,6 +254,7 @@ export class PrismaReferralRepository implements ReferralRepository {
           },
           select: INTERCONSULTATION_SELECT,
         });
+        await recordInTransaction(tx, audit, created.id);
         return toInterconsultationView(created);
       }
 
@@ -277,6 +284,8 @@ export class PrismaReferralRepository implements ReferralRepository {
         },
         select: INTERCONSULTATION_SELECT,
       });
+      // EN-319. In the transaction that signs its 007.
+      await recordInTransaction(tx, audit, created.id);
       return toInterconsultationView(created);
     });
   }
@@ -285,6 +294,7 @@ export class PrismaReferralRepository implements ReferralRepository {
     query: EncounterQuery & { referralId: string },
     by: IssueAuthor,
     reason: string,
+    audit: WriteAudit,
   ): Promise<ReferralView> {
     return this.prisma.$transaction(async (tx) => {
       await lockInScope(tx, query);
@@ -309,6 +319,7 @@ export class PrismaReferralRepository implements ReferralRepository {
         select: REFERRAL_SELECT,
       });
       await retractFormNote(tx, found.clinicalNoteId);
+      await recordInTransaction(tx, audit, query.referralId);
       return toReferralView(updated);
     });
   }
@@ -317,6 +328,7 @@ export class PrismaReferralRepository implements ReferralRepository {
     query: EncounterQuery & { interconsultationId: string },
     by: IssueAuthor,
     reason: string,
+    audit: WriteAudit,
   ): Promise<InterconsultationView> {
     return this.prisma.$transaction(async (tx) => {
       await lockInScope(tx, query);
@@ -339,6 +351,7 @@ export class PrismaReferralRepository implements ReferralRepository {
         select: INTERCONSULTATION_SELECT,
       });
       await retractFormNote(tx, found.clinicalNoteId);
+      await recordInTransaction(tx, audit, query.interconsultationId);
       return toInterconsultationView(updated);
     });
   }

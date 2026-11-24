@@ -11,6 +11,12 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { useDatabase } from './setup/database';
 import {
+  auditBy,
+  auditRows,
+  refuseAuditRowsOf,
+  openAudit,
+} from './setup/write-audit';
+import {
   createPatient,
   createPractitioner,
   createSite,
@@ -36,6 +42,7 @@ async function aFamilyEntry(prisma: PrismaClient, patientId: string) {
     description: 'Diabetes tipo 2',
     relative: 'Madre',
     recordedById: author.id,
+    audit: auditBy(author.id, 'patient_history', 'CREATE'),
   });
   return { author, entry };
 }
@@ -57,9 +64,14 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
       visitSequence: 'FIRST_TIME' as const,
     };
     const now = Date.now();
-    await encounters.open({ ...opened, startedAt: new Date(now - 86_400_000) });
+    await encounters.open({
+      audit: openAudit(),
+      ...opened,
+      startedAt: new Date(now - 86_400_000),
+    });
     const { author } = await aFamilyEntry(prisma, patient.id);
     await encounters.open({
+      audit: openAudit(),
       ...opened,
       startedAt: new Date(now),
       visitSequence: 'SUBSEQUENT',
@@ -105,6 +117,7 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
       notes: 'Era la tía, no la madre',
       now: new Date(),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_history', 'UPDATE'),
     };
 
     const refuted = await repository.refute(refutation);
@@ -234,6 +247,7 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
       kind: 'PERSONAL' as const,
       description: 'Hipertensión arterial',
       recordedById,
+      audit: auditBy(recordedById, 'patient_history'),
     });
 
     it('EN-288 ocho altas simultaneas de lo mismo dejan una fila, y todas devuelven esa', async () => {
@@ -319,7 +333,7 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
       const author = await createUser(prisma);
       const repository = historyOf(prisma);
       const { entry } = await repository.record(hypertension(patient.id, author.id)); // prettier-ignore
-      await repository.refute({ patientId: patient.id, historyId: entry.id, notes: null, now: new Date(), refutedById: author.id }); // prettier-ignore
+      await repository.refute({ patientId: patient.id, historyId: entry.id, notes: null, now: new Date(), refutedById: author.id, audit: auditBy(author.id, 'patient_history', 'UPDATE') }); // prettier-ignore
 
       const again = await repository.record(
         hypertension(patient.id, author.id),
@@ -364,3 +378,88 @@ async function waitingOnHistoryLock(
        AND objid = (key & 4294967295)::bigint::oid`;
   return Number(row!.waiting);
 }
+
+describe('EN-319 la fila de bitácora de un antecedente va en su transacción', () => {
+  const TYPE = 'patient_history';
+
+  it('EN-319 registrar: si la base rechaza la fila, el antecedente no queda; sin el rechazo, quedan los dos', async () => {
+    const prisma = db();
+    const patient = await createPatient(prisma);
+    const author = await createUser(prisma);
+    const asthma = {
+      patientId: patient.id,
+      kind: 'PERSONAL' as const,
+      description: 'Asma',
+      recordedById: author.id,
+      audit: auditBy(author.id, TYPE),
+    };
+    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    try {
+      await expect(historyOf(prisma).record(asthma)).rejects.toThrow(
+        /access_audit row refused/,
+      );
+      await expect(prisma.patientHistory.count()).resolves.toBe(0);
+    } finally {
+      await allow();
+    }
+
+    // Control positivo: el mismo registro, con la bitácora abierta.
+    const { entry } = await historyOf(prisma).record(asthma);
+    await expect(prisma.patientHistory.count()).resolves.toBe(1);
+    await expect(
+      prisma.accessAudit.count({
+        where: { resourceType: TYPE, resourceId: entry.id, action: 'CREATE', userId: author.id },
+      }),
+    ).resolves.toBe(1); // prettier-ignore
+  });
+
+  it('EN-319 descartar, corregir y reactivar: rechazada la fila, el antecedente sigue como estaba; sin el rechazo, cambia', async () => {
+    const prisma = db();
+    const patient = await createPatient(prisma);
+    const author = await createUser(prisma);
+    const repository = historyOf(prisma);
+    const { entry } = await repository.record({
+      patientId: patient.id,
+      kind: 'PERSONAL',
+      description: 'Hipertensión arterial',
+      recordedById: author.id,
+      audit: auditBy(author.id, TYPE),
+    });
+    const update = auditBy(author.id, TYPE, 'UPDATE');
+    const refute = () =>
+      repository.refute({ patientId: patient.id, historyId: entry.id, notes: null, now: new Date(), refutedById: author.id, audit: update }); // prettier-ignore
+    const edit = () =>
+      repository.edit({ patientId: patient.id, historyId: entry.id, changes: { description: 'HTA' }, editedById: author.id, now: new Date(), audit: update }); // prettier-ignore
+    const reactivate = () =>
+      repository.reactivate({ patientId: patient.id, historyId: entry.id, reactivatedById: author.id, now: new Date(), audit: update }); // prettier-ignore
+    const stored = () =>
+      prisma.patientHistory.findUniqueOrThrow({ where: { id: entry.id }, select: { description: true, refutedAt: true } }); // prettier-ignore
+
+    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    try {
+      await expect(edit()).rejects.toThrow(/access_audit row refused/);
+      await expect(refute()).rejects.toThrow(/access_audit row refused/);
+      await expect(stored()).resolves.toEqual({ description: 'Hipertensión arterial', refutedAt: null }); // prettier-ignore
+    } finally {
+      await allow();
+    }
+
+    // Control positivo: con la bitácora abierta, corregir y descartar quedan.
+    await edit();
+    await refute();
+    const changed = await stored();
+    expect(changed.description).toBe('HTA');
+    expect(changed.refutedAt).not.toBeNull();
+
+    allow = await refuseAuditRowsOf(prisma, TYPE);
+    try {
+      await expect(reactivate()).rejects.toThrow(/access_audit row refused/);
+      expect((await stored()).refutedAt).not.toBeNull();
+    } finally {
+      await allow();
+    }
+    await reactivate();
+    await expect(stored()).resolves.toMatchObject({ refutedAt: null });
+    await expect(auditRows(prisma, TYPE, 'UPDATE')).resolves.toBe(3);
+  });
+});

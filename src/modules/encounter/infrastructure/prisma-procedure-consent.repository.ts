@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   ConceptWrongCatalogueError,
@@ -50,6 +52,7 @@ export class PrismaProcedureConsentRepository implements ProcedureConsentReposit
     refusal: RefusalInput;
     recordedById: string;
     sites: SiteScopeFilter;
+    audit: WriteAudit;
   }): Promise<RefusalView> {
     const { refusal } = request;
     const problem = refusalProblem(refusal);
@@ -98,6 +101,8 @@ export class PrismaProcedureConsentRepository implements ProcedureConsentReposit
         },
         select: { id: true },
       });
+      // EN-319. The refusal's row, in its transaction.
+      await recordInTransaction(tx, request.audit, row.id);
       return row.id;
     });
     return refusalById(this.prisma, id);
@@ -114,6 +119,7 @@ export class PrismaProcedureConsentRepository implements ProcedureConsentReposit
     revocation: RevocationInput;
     revokedById: string;
     sites: SiteScopeFilter;
+    audit: WriteAudit;
   }): Promise<ProcedureConsentView> {
     const { revocation } = request;
     if (revocationProblem(revocation) !== null) {
@@ -143,6 +149,8 @@ export class PrismaProcedureConsentRepository implements ProcedureConsentReposit
           revokedById: request.revokedById,
         },
       });
+      // EN-319. Of the consent revoked, in the revocation's transaction.
+      await recordInTransaction(tx, request.audit, request.consentId);
     });
     return consentById(this.prisma, request.consentId);
   }

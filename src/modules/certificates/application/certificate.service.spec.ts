@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AccessAuditEntry,
   AccessAuditRecorder,
+  WriteAudit,
 } from '../../../shared/audit/access-audit.port';
 import type {
   AnnulledDocument,
@@ -30,12 +31,14 @@ import {
 } from '../domain/certificate.errors';
 import type { Form117Source } from '../../../shared/domain/form-117/form-117';
 import type {
+  CertificateCorrectionQuery,
+  CertificateIssueQuery,
   CertificatePlan,
   CertificateQuery,
   CertificateRepository,
+  CertificateRevocationQuery,
   CertificateView,
   CertifierIdentity,
-  EncounterCertificatesQuery,
   IssueSnapshot,
   RevocationPlan,
   RevocationSnapshot,
@@ -163,9 +166,18 @@ class FakeRepository implements CertificateRepository {
   encounterFound = true;
   stored: Form117Source | null = aSource(aView());
   alreadyRevoked = false;
-  issued: { query: EncounterCertificatesQuery; plan: CertificatePlan }[] = [];
-  revoked: { query: CertificateQuery; plan: RevocationPlan }[] = [];
+  issued: { query: CertificateIssueQuery; plan: CertificatePlan }[] = [];
+  revoked: { query: CertificateRevocationQuery; plan: RevocationPlan }[] = [];
   asked: CertificateQuery[] = [];
+  /**
+   * EN-319. The trail rows each write handed over, with the id the adapter
+   * fills in: they go in the write's transaction, not to the recorder.
+   */
+  stamps: WriteAudit[] = [];
+
+  private stamp(audit: WriteAudit, writtenId: string): void {
+    this.stamps.push({ ...audit, resourceId: audit.resourceId ?? writtenId });
+  }
 
   findCertifierByUser(): Promise<CertifierIdentity | null> {
     return Promise.resolve(this.certifier);
@@ -176,12 +188,13 @@ class FakeRepository implements CertificateRepository {
   }
 
   issue(
-    query: EncounterCertificatesQuery,
+    query: CertificateIssueQuery,
     decide: (snapshot: IssueSnapshot) => CertificatePlan,
   ): Promise<CertificateView> {
     if (!this.encounterFound) throw new CertificateEncounterNotFoundError();
     const plan = decide(this.snapshot);
     this.issued.push({ query, plan });
+    this.stamp(query.audit, aView().id);
     return Promise.resolve(
       aView({
         type: plan.type,
@@ -207,13 +220,14 @@ class FakeRepository implements CertificateRepository {
   revocationSnapshot: RevocationSnapshot = { issuerUserId: USER, siteId: SITE };
 
   revoke(
-    query: CertificateQuery,
+    query: CertificateRevocationQuery,
     plan: RevocationPlan,
     authorise: (snapshot: RevocationSnapshot) => void,
   ): Promise<CertificateView> {
     authorise(this.revocationSnapshot);
     if (this.alreadyRevoked) throw new CertificateAlreadyRevokedError();
     this.revoked.push({ query, plan });
+    this.stamp(query.audit, query.certificateId);
     return Promise.resolve(
       aView({
         revokedAt: plan.revokedAt,
@@ -229,10 +243,10 @@ class FakeRepository implements CertificateRepository {
   }
 
   /** CER-053. One call: authorise, annul, decide, issue — or nothing. */
-  corrected: { query: CertificateQuery; revocation: RevocationPlan; plan: CertificatePlan }[] = []; // prettier-ignore
+  corrected: { query: CertificateCorrectionQuery; revocation: RevocationPlan; plan: CertificatePlan }[] = []; // prettier-ignore
 
   correct(
-    query: CertificateQuery,
+    query: CertificateCorrectionQuery,
     revocation: RevocationPlan,
     authorise: (snapshot: RevocationSnapshot) => void,
     decide: (snapshot: IssueSnapshot) => CertificatePlan,
@@ -241,6 +255,8 @@ class FakeRepository implements CertificateRepository {
     if (this.alreadyRevoked) throw new CertificateAlreadyRevokedError();
     const plan = decide(this.snapshot);
     this.corrected.push({ query, revocation, plan });
+    this.stamp(query.audit.revoked, query.certificateId);
+    this.stamp(query.audit.issued, 'certificate-2');
     return Promise.resolve({
       revoked: aView({
         revokedAt: revocation.revokedAt,
@@ -347,7 +363,7 @@ describe('el servicio de certificados', () => {
     const [{ query, plan }] = repository.issued as [
       (typeof repository.issued)[number],
     ];
-    expect(query).toEqual({ encounterId: ENCOUNTER, sites: [SITE] });
+    expect(query).toEqual({ encounterId: ENCOUNTER, sites: [SITE], audit: expect.objectContaining({ userId: USER, resourceType: 'certificate', action: 'CREATE' }) }); // prettier-ignore
     expect(plan.type).toBe('ATTENDANCE');
     expect(plan.issuedById).toBe(PRACTITIONER);
     // CER-030, CER-041. The instant is the clock's, never read in the service.
@@ -476,7 +492,7 @@ describe('el servicio de certificados', () => {
     const [{ query, plan }] = repository.revoked as [
       (typeof repository.revoked)[number],
     ];
-    expect(query).toEqual({ certificateId: 'certificate-1', sites: [SITE] });
+    expect(query).toEqual({ certificateId: 'certificate-1', sites: [SITE], audit: expect.objectContaining({ userId: USER, resourceType: 'certificate', action: 'UPDATE' }) }); // prettier-ignore
     expect(plan.revokedById).toBe(USER);
     expect(plan.reason).toBe('Se emitió con el tipo equivocado');
     expect(plan.revokedAt).toBe(NOW);
@@ -495,7 +511,7 @@ describe('el servicio de certificados', () => {
     const [{ query, revocation, plan }] = repository.corrected as [
       (typeof repository.corrected)[number],
     ];
-    expect(query).toEqual({ certificateId: 'certificate-1', sites: [SITE] });
+    expect(query).toEqual({ certificateId: 'certificate-1', sites: [SITE], audit: { revoked: expect.objectContaining({ action: 'UPDATE', userId: USER }), issued: expect.objectContaining({ action: 'CREATE', userId: USER }) } }); // prettier-ignore
     expect(revocation).toEqual({
       revokedAt: NOW,
       revokedById: USER,
@@ -509,12 +525,15 @@ describe('el servicio de certificados', () => {
     });
     expect(corrected.revoked.revocationReason).toBe('Error en las fechas');
     expect(corrected.issued.iess?.lastValidationDay).toBe(addDays(today, 12));
+    // EN-319. Las dos filas van en la transacción de la corrección, no al
+    // registrador que falla abierto.
     expect(
-      entries.map(({ resourceId, action }) => [resourceId, action]),
+      repository.stamps.map(({ resourceId, action }) => [resourceId, action]),
     ).toEqual([
       ['certificate-1', 'UPDATE'],
       ['certificate-2', 'CREATE'],
     ]);
+    expect(entries).toEqual([]);
   });
 
   it('DOC-109 CER-011 CER-053 al anular o corregir pide archivar el PDF con la marca, a nombre de la sesión', async () => {
@@ -800,27 +819,35 @@ describe('el servicio de certificados', () => {
     }
   });
 
-  it('CER-016 deja una fila de bitacora al emitir, al leer, al listar y al anular', async () => {
+  it('CER-016 EN-319 deja una fila de bitacora al emitir, al leer, al listar y al anular; las escrituras, en su transacción', async () => {
     const issued = await service.issue(attendance(), requester);
     await service.form117(issued.certificate.id, requester);
     await service.listOfEncounter(ENCOUNTER, requester);
     await service.revoke(issued.certificate.id, 'Motivo', requester, []);
 
-    expect(
-      entries.map(({ resourceType, resourceId, action, userId }) => ({
+    const rowsOf = (rows: readonly (AccessAuditEntry | WriteAudit)[]) =>
+      rows.map(({ resourceType, resourceId, action, userId }) => ({
         resourceType,
         resourceId,
         action,
         userId,
-      })),
-    ).toEqual([
+      }));
+    // Las escrituras viajan con su escritura (EN-319).
+    expect(rowsOf(repository.stamps)).toEqual([
       { resourceType: 'certificate', resourceId: 'certificate-1', action: 'CREATE', userId: USER }, // prettier-ignore
+      { resourceType: 'certificate', resourceId: 'certificate-1', action: 'UPDATE', userId: USER }, // prettier-ignore
+    ]);
+    // Las lecturas siguen por el registrador.
+    expect(rowsOf(entries)).toEqual([
       { resourceType: 'certificate', resourceId: 'certificate-1', action: 'READ', userId: USER }, // prettier-ignore
       { resourceType: 'certificate', resourceId: 'certificate-1', action: 'READ', userId: USER }, // prettier-ignore
       { resourceType: 'certificate', resourceId: 'certificate-2', action: 'READ', userId: USER }, // prettier-ignore
-      { resourceType: 'certificate', resourceId: 'certificate-1', action: 'UPDATE', userId: USER }, // prettier-ignore
     ]);
-    expect(entries.every((entry) => entry.ip === '10.0.0.9')).toBe(true);
+    expect(
+      [...entries, ...repository.stamps].every(
+        (entry) => entry.ip === '10.0.0.9',
+      ),
+    ).toBe(true);
   });
 
   it('CER-016 una emision rechazada no deja fila de bitacora', async () => {

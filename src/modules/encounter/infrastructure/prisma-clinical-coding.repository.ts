@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   ConceptWrongCatalogueError,
@@ -274,7 +275,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
         throw new DiagnosisPrincipalUseInvalidError();
       }
 
-      return tx.encounterDiagnosis.create({
+      const created = await tx.encounterDiagnosis.create({
         data: {
           encounterId: diagnosis.encounterId,
           conceptId: diagnosis.conceptId,
@@ -295,6 +296,9 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
         },
         select: DIAGNOSIS_WITH_USE_SELECT,
       });
+      // EN-319. The row of the act, in the act's transaction.
+      await recordInTransaction(tx, diagnosis.audit, created.id);
+      return created;
     });
 
     return toLiveDiagnosisView(row);
@@ -443,6 +447,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
       await tx.encounterDiagnosis.delete({
         where: { id: retraction.diagnosisId },
       });
+      await recordInTransaction(tx, retraction.audit, retraction.diagnosisId);
     });
   }
 
@@ -468,12 +473,16 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
         change.encounterId,
         change.diagnosisId,
       );
-      if (isPrimary(target.rank)) return;
-      // EN-235. Asked before anything moves: the trigger says it too.
-      if (!mayBePrincipal(target.use)) {
-        throw new DiagnosisPrincipalUseInvalidError();
+      if (!isPrimary(target.rank)) {
+        // EN-235. Asked before anything moves: the trigger says it too.
+        if (!mayBePrincipal(target.use)) {
+          throw new DiagnosisPrincipalUseInvalidError();
+        }
+        await promote(tx, change.encounterId, target, change, now);
       }
-      await promote(tx, change.encounterId, target, change, now);
+      // EN-319. Also when it already was the principal: the trail recorded
+      // the request before, and it still does.
+      await recordInTransaction(tx, change.audit, change.diagnosisId);
     });
 
     return this.diagnosesOf({
@@ -592,6 +601,9 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
           : {}),
         ...(rank === undefined ? {} : { rank }),
       };
+      // EN-319. The row of the edit, in its transaction — also for an edit
+      // that changed nothing, which the trail recorded before as well.
+      await recordInTransaction(tx, edit.audit, current.id);
       // Nothing to change is not an edit: no version of an identical row.
       if (Object.keys(changes).length === 0) {
         return tx.encounterDiagnosis.findUniqueOrThrow({
@@ -795,6 +807,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
           restoredAsId: restored.id,
         },
       });
+      await recordInTransaction(tx, restoration.audit, restored.id);
       return restored;
     });
 
@@ -853,6 +866,9 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
         acceptsDiagnosisCorrection,
       );
       await refuseCorrection(tx, correction.encounterId, status, correction);
+      // EN-319. The attention's own change, in its transaction — also when
+      // nothing changed, which the trail recorded before as well.
+      await recordInTransaction(tx, correction.audit, correction.encounterId);
 
       const current = await tx.encounter.findUniqueOrThrow({
         where: { id: correction.encounterId },
@@ -1018,6 +1034,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
           now,
         );
       }
+      await recordInTransaction(tx, procedure.audit, created.id);
       return created;
     });
 
@@ -1128,6 +1145,9 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
           : {}),
         ...(note !== undefined && note !== current.note ? { note } : {}),
       };
+      // EN-319. The row of the correction, in its transaction — also for one
+      // that changed nothing, which the trail recorded before as well.
+      await recordInTransaction(tx, edit.audit, current.id);
       // Nothing to change is not an edit: no version of an identical row.
       if (Object.keys(changes).length === 0) return current;
 
@@ -1262,6 +1282,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
       await tx.encounterProcedure.delete({
         where: { id: retraction.procedureId },
       });
+      await recordInTransaction(tx, retraction.audit, retraction.procedureId);
     });
   }
 
@@ -1321,6 +1342,7 @@ export class PrismaClinicalCodingRepository implements ClinicalCodingRepository 
           restoredAsId: restored.id,
         },
       });
+      await recordInTransaction(tx, restoration.audit, restored.id);
       return restored;
     });
     return this.withConsent(row);

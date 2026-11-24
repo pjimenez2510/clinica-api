@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AccessAuditEntry,
   AccessAuditRecorder,
+  WriteAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   EncounterAlreadyClosedError,
@@ -104,6 +105,8 @@ class FakeEncounters implements EncounterRepository {
   vitalsAuthors: string[] = [];
   /** EN-228. What the service told the adapter to allow under the lock. */
   correctionAuthority: VitalsCorrectionAuthority[] = [];
+  /** EN-319. The trail row each taking carried, for its transaction. */
+  vitalsAudits: WriteAudit[] = [];
   /** EN-217. The taking already on the attention, if any. */
   taken: VitalSignsView | null = null;
   stamps: SubjectStatusStamp[] = [];
@@ -180,7 +183,9 @@ class FakeEncounters implements EncounterRepository {
     vitals: VitalSigns,
     recordedById: string,
     authority: VitalsCorrectionAuthority,
+    audit: WriteAudit,
   ): Promise<VitalSignsView> {
+    this.vitalsAudits.push(audit);
     this.savedVitals.push(vitals);
     this.vitalsAuthors.push(recordedById);
     this.correctionAuthority.push(authority);
@@ -308,17 +313,16 @@ describe('los casos de uso de la atención', () => {
     expect(JSON.stringify(refusal)).not.toContain('surviving-chart');
   });
 
-  it('EN-017 deja exactamente una fila de bitácora al abrir la atención', async () => {
+  it('EN-017 EN-319 la fila de bitácora de la apertura viaja con la escritura, para su transacción', async () => {
     await service.open(openRequest, requester);
 
-    expect(audit.entries).toHaveLength(1);
-    expect(audit.entries[0]).toMatchObject({
+    expect(repository.opened[0]?.audit).toMatchObject({
       userId: USER,
       resourceType: 'encounter',
-      resourceId: 'encounter-1',
       action: 'CREATE',
       ip: '10.0.0.9',
     });
+    expect(audit.entries).toEqual([]);
   });
 
   it('AG-179, EN-285 abrir la atención avisa a la agenda, a la sala y a la consulta de su sede, no a caja; rechazada, a nadie', async () => {
@@ -547,7 +551,7 @@ describe('los casos de uso de la atención', () => {
     expect(repository.savedVitals).toHaveLength(1);
   });
 
-  it('EN-143 escribe el autor en el propio dato con la cuenta de la sesion, y deja la bitacora', async () => {
+  it('EN-143 EN-319 escribe el autor en el propio dato con la cuenta de la sesion, y entrega la fila de bitacora para su transaccion', async () => {
     /**
      * D-048: la autoría vive EN EL DATO —quién tomó el peso—, y sale de la
      * sesión, nunca del cuerpo. La bitácora sigue, con su `resourceType`
@@ -558,14 +562,15 @@ describe('los casos de uso de la atención', () => {
 
     expect(repository.vitalsAuthors).toEqual([USER]);
 
-    expect(audit.entries).toContainEqual(
+    expect(repository.vitalsAudits).toEqual([
       expect.objectContaining({
         userId: USER,
         resourceType: 'encounter_vitals',
         resourceId: 'encounter-1',
         action: 'CREATE',
       }),
-    );
+    ]);
+    expect(audit.entries).toEqual([]);
   });
 
   it('EN-130 rechaza registrar signos vitales en una atención ya dada de alta', async () => {
@@ -643,6 +648,12 @@ describe('los casos de uso de la atención', () => {
         { mayCorrectAfterDischarge: true },
         { mayCorrectAfterDischarge: true },
       ]);
+      // EN-319. After the discharge the taking is CORRECTED: an UPDATE row.
+      expect(repository.vitalsAudits.map((a) => [a.resourceType, a.resourceId, a.action])).toEqual([
+        ['encounter_vitals', 'encounter-1', 'UPDATE'],
+        ['encounter_vitals', 'encounter-1', 'UPDATE'],
+      ]); // prettier-ignore
+      expect(audit.entries).toEqual([]);
     });
 
     it('EN-285 corregir los signos tras el alta avisa sólo a la consulta de su sede, no al tablero', async () => {
