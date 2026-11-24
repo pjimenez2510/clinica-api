@@ -5,7 +5,10 @@ import type { Request, Response } from 'express';
 import { firstValueFrom, from, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { CurrentUserService } from '../../authorisation/current-user.service';
+import {
+  type CurrentUserService,
+  MissingTokenError,
+} from '../../authorisation/current-user.service';
 import {
   IdempotencyKeyInProgressError,
   IdempotencyKeyInvalidError,
@@ -44,14 +47,22 @@ const ROUTE: IdempotentRoute<FakeController, Created, { id: string }> = {
   replay: (controller, ref) => controller.read(ref.id),
 };
 
-function setup(store: IdempotencyStore = new MemoryIdempotencyStore()) {
+function setup(
+  store: IdempotencyStore = new MemoryIdempotencyStore(),
+  route: IdempotentRoute<FakeController, Created, { id: string }> = ROUTE,
+) {
   const controller = new FakeController();
   let user: string | undefined = 'cajera-1';
   const interceptor = new IdempotencyInterceptor(
-    { get: () => ROUTE } as unknown as Reflector,
+    { get: () => route } as unknown as Reflector,
     { get: () => controller } as unknown as ModuleRef,
     store,
-    { get: () => (user ? { sub: user } : undefined) } as unknown as CurrentUserService, // prettier-ignore
+    {
+      requireUserId: () => {
+        if (!user) throw new MissingTokenError();
+        return user;
+      },
+    } as unknown as CurrentUserService,
   );
   let runs = 0;
 
@@ -166,6 +177,18 @@ describe('Idempotency-Key (B31)', () => {
     await first;
   });
 
+  it('BI-363 while the first is running, the same key with another body is still «in progress», not «already registered»', async () => {
+    const { call, runs } = setup();
+    const work = deferred<Created>();
+    const first = firstValueFrom(call({ key: 'k-1', body: { amount: '10.00' }, work: () => work.promise }).result); // prettier-ignore
+    await Promise.resolve();
+
+    await expect(firstValueFrom(call({ key: 'k-1', body: { amount: '15.00' } }).result)).rejects.toBeInstanceOf(IdempotencyKeyInProgressError); // prettier-ignore
+    expect(runs()).toBe(1);
+    work.resolve({ id: 'pago-lento', buyerName: 'x' });
+    await first;
+  });
+
   it('BI-363 a request whose deadline answered keeps its key until its work ends, and then it is remembered', async () => {
     const { call, runs } = setup();
     const work = deferred<Created>();
@@ -202,6 +225,20 @@ describe('Idempotency-Key (B31)', () => {
     const retried = await firstValueFrom(call({ key: 'k-1' }).result);
     expect(retried).toMatchObject({ id: 'pago-2' });
     expect(runs()).toBe(2);
+  });
+
+  it('BI-366 a key with nobody signed in is refused, never run unprotected', async () => {
+    const { call, runs, signInAs } = setup();
+    signInAs(undefined);
+    await expect(firstValueFrom(call({ key: 'k-1' }).result)).rejects.toBeInstanceOf(MissingTokenError); // prettier-ignore
+    expect(runs()).toBe(0);
+  });
+
+  it('BI-361 a charge that committed is answered even if remembering it fails', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const broken = { ...ROUTE, locate: () => { throw new Error('shape changed'); } }; // prettier-ignore
+    const { call } = setup(new MemoryIdempotencyStore(), broken);
+    expect(await firstValueFrom(call({ key: 'k-1' }).result)).toMatchObject({ id: 'pago-1' }); // prettier-ignore
   });
 
   it('BI-366 without the header the route runs as before, every time', async () => {
@@ -269,6 +306,76 @@ describe('Idempotency-Key (B31)', () => {
       expect(runs()).toBe(1);
       const outages = warn.mock.calls.filter(([fields]) => (fields as { error_code?: string }).error_code === 'IDEMPOTENCY_IN_MEMORY'); // prettier-ignore
       expect(outages).toHaveLength(1);
+    } finally {
+      store.onModuleDestroy();
+    }
+  });
+
+  /** A Redis that answers the three scripts, and fails when told to. */
+  function flakyRedis(store: RedisIdempotencyStore) {
+    const data = new Map<string, string>();
+    const failing = new Set<'claim' | 'complete'>();
+    const client = {
+      isOpen: false,
+      eval: (
+        script: string,
+        { keys, arguments: args }: { keys: string[]; arguments: string[] },
+      ) => {
+        // prettier-ignore
+        const kind = script.includes('return held') ? 'claim' : script.includes("'SET'") ? 'complete' : 'release'; // prettier-ignore
+        if (kind !== 'release' && failing.has(kind)) {
+          failing.delete(kind);
+          return Promise.reject(new Error('redis timed out'));
+        }
+        const held = data.get(keys[0]!);
+        if (kind === 'claim') {
+          if (held !== undefined) return Promise.resolve(held);
+          data.set(keys[0]!, args[0]!);
+          return Promise.resolve(null);
+        }
+        if (held === args[0]) {
+          if (kind === 'complete') data.set(keys[0]!, args[1]!);
+          else data.delete(keys[0]!);
+        }
+        return Promise.resolve(1);
+      },
+      destroy: () => undefined,
+    };
+    (store as unknown as { client: unknown }).client = client;
+    return { failOnce: (kind: 'claim' | 'complete') => failing.add(kind) };
+  }
+
+  it('BI-367 a key kept in this process while Redis was away still answers once Redis is back: no second charge', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const store = new RedisIdempotencyStore('redis://127.0.0.1:1', 'clinica:idem:prueba'); // prettier-ignore
+    try {
+      const redis = flakyRedis(store);
+      const { call, runs } = setup(store);
+      redis.failOnce('claim');
+      await firstValueFrom(call({ key: 'k-1' }).result);
+      // Redis is back: the retry finds what this process kept.
+      expect(await firstValueFrom(call({ key: 'k-1' }).result)).toMatchObject({ id: 'pago-1' }); // prettier-ignore
+      expect(runs()).toBe(1);
+    } finally {
+      store.onModuleDestroy();
+    }
+  });
+
+  it('BI-367 a success Redis could not record is kept in this process: the retry gets it, not «in progress» and then a second charge', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const store = new RedisIdempotencyStore('redis://127.0.0.1:1', 'clinica:idem:prueba'); // prettier-ignore
+    try {
+      const redis = flakyRedis(store);
+      const { call, runs } = setup(store);
+      redis.failOnce('complete');
+      await firstValueFrom(call({ key: 'k-1' }).result);
+      const retry = call({ key: 'k-1' });
+      expect(await firstValueFrom(retry.result)).toMatchObject({
+        id: 'pago-1',
+      });
+      expect(retry.headers['Idempotent-Replayed']).toBe('true');
+      expect(runs()).toBe(1);
     } finally {
       store.onModuleDestroy();
     }

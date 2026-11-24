@@ -239,10 +239,6 @@ export class CashController {
     );
   }
 
-  /**
-   * BI-361. Not a route: what a repeated «Cobrar» answers, read through the
-   * same mapping as the payment it made.
-   */
   /** BI-361. Not a route: what a repeated «Cerrar caja» answers. */
   async sessionOf(
     siteId: string,
@@ -255,6 +251,10 @@ export class CashController {
     return toSessionResponse(session);
   }
 
+  /**
+   * BI-361. Not a route: what a repeated «Cobrar» answers, read through the
+   * same mapping as the payment it made.
+   */
   async paymentOf(siteId: string, paymentId: string): Promise<PaymentResponse> {
     return toPaymentResponse(
       await this.cash.payment(

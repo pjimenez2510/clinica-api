@@ -60,8 +60,9 @@ export function pendingEntry(fingerprint: string): StoredEntry & {
   return { s: 'pending', f: fingerprint, t: randomUUID() };
 }
 
-/** Above this many keys, a claim first sweeps the expired ones. */
+/** Above this many keys, a claim sweeps the expired ones — once a minute. */
 const SWEEP_ABOVE = 1_000;
+const SWEEP_EVERY_MS = 60_000;
 
 /**
  * BI-367. The keys in this process: for an installation without Redis, and
@@ -74,6 +75,7 @@ export class MemoryIdempotencyStore extends IdempotencyStore {
     string,
     { entry: StoredEntry; expiresAt: number }
   >();
+  private sweptAt = 0;
 
   constructor(private readonly now: () => number = Date.now) {
     super();
@@ -84,7 +86,12 @@ export class MemoryIdempotencyStore extends IdempotencyStore {
     fingerprint: string,
     lockMs: number,
   ): Promise<IdempotencyClaim> {
-    if (this.entries.size > SWEEP_ABOVE) this.sweep();
+    if (
+      this.entries.size > SWEEP_ABOVE &&
+      this.now() - this.sweptAt > SWEEP_EVERY_MS
+    ) {
+      this.sweep();
+    }
     const held = this.live(key);
     if (held) return Promise.resolve(claimOf(held));
     const entry = pendingEntry(fingerprint);
@@ -114,6 +121,28 @@ export class MemoryIdempotencyStore extends IdempotencyStore {
     return Promise.resolve();
   }
 
+  /** What this process holds for the key, without claiming it. */
+  peek(key: string): IdempotencyClaim | undefined {
+    const held = this.live(key);
+    return held ? claimOf(held) : undefined;
+  }
+
+  /**
+   * A success whose claim was made elsewhere —in Redis, which then failed to
+   * record it—: kept here, so this process still answers it (BI-367).
+   */
+  remember(
+    key: string,
+    fingerprint: string,
+    ref: IdempotentRef,
+    ttlMs: number,
+  ): void {
+    this.entries.set(key, {
+      entry: { s: 'done', f: fingerprint, r: ref },
+      expiresAt: this.now() + ttlMs,
+    });
+  }
+
   private live(key: string): StoredEntry | undefined {
     const found = this.entries.get(key);
     if (!found) return undefined;
@@ -126,6 +155,7 @@ export class MemoryIdempotencyStore extends IdempotencyStore {
 
   private sweep(): void {
     const now = this.now();
+    this.sweptAt = now;
     for (const [key, { expiresAt }] of this.entries) {
       if (expiresAt <= now) this.entries.delete(key);
     }

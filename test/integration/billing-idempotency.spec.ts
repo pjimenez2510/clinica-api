@@ -20,8 +20,13 @@ import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { createPatient, createSite } from './setup/fixtures';
+import {
+  createPatient,
+  createPractitioner,
+  createSite,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { authoriseVoucher } from './setup/sri-fixtures';
 
 /**
  * B31 (BI-361 a BI-366): emitir, cobrar y cerrar caja aguantan un reintento,
@@ -334,5 +339,74 @@ describe('B31 reintentos seguros con Idempotency-Key', () => {
     const invalid = await post(`/invoices/${invoice.id}/payments`, body, 'x'.repeat(256)).expect(422); // prettier-ignore
     expect((invalid.body as Problem).code).toBe('IDEMPOTENCY_KEY_INVALID');
     expect(await prisma.payment.count({ where: { invoiceId: invoice.id } })).toBe(2); // prettier-ignore
+  });
+
+  it('BI-361 corregir dos veces con la misma clave emite una nota y responde la misma; control: sin clave, la segunda se rechaza', async () => {
+    const invoice = await owedInvoice();
+    await authoriseVoucher(prisma, invoice.id);
+    const key = newKey();
+    const body = { reasonCode: 'RECEIVER_DATA' };
+
+    const first = await post(`/invoices/${invoice.id}/credit-notes`, body, key).expect(201); // prettier-ignore
+    const again = await post(`/invoices/${invoice.id}/credit-notes`, body, key).expect(201); // prettier-ignore
+    type Issued = {
+      creditNote: { id: string };
+      rebilledAccountId: string | null;
+    };
+    expect((again.body as Issued).creditNote.id).toBe((first.body as Issued).creditNote.id); // prettier-ignore
+    expect((again.body as Issued).rebilledAccountId).toBe((first.body as Issued).rebilledAccountId); // prettier-ignore
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(await prisma.creditNote.count({ where: { invoiceId: invoice.id } })).toBe(1); // prettier-ignore
+
+    const without = await post(`/invoices/${invoice.id}/credit-notes`, body);
+    expect(without.status).toBeGreaterThanOrEqual(400);
+    expect(await prisma.creditNote.count({ where: { invoiceId: invoice.id } })).toBe(1); // prettier-ignore
+  });
+
+  it('BI-361 enviar a caja dos veces con la misma clave responde lo que propuso la primera; control: sin clave, nada nuevo', async () => {
+    const practitionerId = (await createPractitioner(prisma)).id;
+    const started = new Date(Date.now() - 60 * 60 * 1000);
+    const encounter = await prisma.encounter.create({
+      data: { siteId, practitionerId, patientId, startedAt: started, careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }, // prettier-ignore
+    });
+    // A procedure tied to a billable service: something to propose (BI-151).
+    const system = await prisma.catalogSystem.create({ data: { code: `PR${Date.now()}`, name: 'Procedimientos' } }); // prettier-ignore
+    const concept = await prisma.catalogConcept.create({
+      data: { systemId: system.id, code: 'SUTURA', display: 'Sutura simple', validFrom: new Date(0) }, // prettier-ignore
+    });
+    await prisma.service.update({ where: { code: 'PROC-SUTURA' }, data: { mspCode: concept.code } }); // prettier-ignore
+    await prisma.encounterProcedure.create({
+      data: {
+        encounterId: encounter.id,
+        conceptId: concept.id,
+        procedureCode: 'SUTURA',
+        procedureDisplay: 'Sutura simple',
+        quantity: 1,
+        performedAt: new Date(started.getTime() + 30 * 60 * 1000),
+        recordedAt: new Date(),
+        recordedById: caja.userId,
+      },
+    });
+    await prisma.encounter.update({
+      where: { id: encounter.id },
+      data: { status: 'DISCHARGED', endedAt: new Date(), dischargeCondition: 'ALIVE' }, // prettier-ignore
+    });
+    const key = newKey();
+    type Checkout = { statement: { account: { id: string } }; raisedChargeIds: string[]; skipped: unknown[] }; // prettier-ignore
+
+    const first = await post(`/encounters/${encounter.id}/checkout`, { payerId }, key).expect(200); // prettier-ignore
+    const again = await post(`/encounters/${encounter.id}/checkout`, { payerId }, key).expect(200); // prettier-ignore
+    const [a, b] = [first.body as Checkout, again.body as Checkout];
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(b.statement.account.id).toBe(a.statement.account.id);
+    expect(b.raisedChargeIds).toEqual(a.raisedChargeIds);
+    expect(b.skipped).toEqual(a.skipped);
+    expect(await prisma.patientAccount.count({ where: { encounterId: encounter.id } })).toBe(1); // prettier-ignore
+
+    // Control: what a repeated press answered before — nothing raised now.
+    const without = (await post(`/encounters/${encounter.id}/checkout`, { payerId }).expect(200)).body as Checkout; // prettier-ignore
+    expect(without.raisedChargeIds).toEqual([]);
+    // The first press did propose something: the control is not empty by luck.
+    expect(a.raisedChargeIds.length).toBeGreaterThan(0);
   });
 });

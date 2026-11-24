@@ -787,8 +787,8 @@ Auditoría de arquitectura A5 (BC-05); ADR-001 §5, revisado el 24-11-2026.
 con la misma `Idempotency-Key` dejan un pago y la segunda respuesta es la misma
 (control positivo: dos claves, dos pagos); dos a la vez, un pago y un 409; la
 clave con otro importe, 422 sin pago; la misma clave de otra cajera cobra lo
-suyo; emitir y cerrar caja repetidos devuelven la misma factura y el mismo
-cierre. `caja@` cobra con la respuesta cortada, reintenta y ve un cobro.
+suyo; emitir, corregir, enviar a caja y cerrar caja repetidos devuelven la
+misma factura, la misma nota, la misma propuesta y el mismo cierre. `caja@` cobra con la respuesta cortada, reintenta y ve un cobro.
 Recorrido `f06-reintento-cobro`.
 **Cubre:** BI-361 a BI-368. **Solo servidor:** BI-361 a BI-367. **Solo
 interfaz:** BI-368.
@@ -4019,13 +4019,15 @@ lo ve._
   > Se relee y no se guarda la respuesta: lleva el nombre y la identificación
   > del paciente (BI-366). El borrador IETF (§2.6) pide una respuesta
   > coherente con la petición completada, no la misma en bytes.
-- **BI-362** — SI la clave de esa cuenta ya acompañó una petición a **otra
-  ruta o con otro cuerpo**, ENTONCES el sistema DEBERÁ responder 422
+- **BI-362** — SI la clave de esa cuenta ya acompañó una petición **terminada**
+  a **otra ruta o con otro cuerpo**, ENTONCES el sistema DEBERÁ responder 422
   `IDEMPOTENCY_KEY_REUSED` sin ejecutar nada.
 - **BI-363** — MIENTRAS una petición con una clave siga en curso —también
   después de que su plazo venciera con 408, porque el trabajo sigue—, otra con
-  la misma clave y la misma cuenta DEBERÁ recibir 409
-  `IDEMPOTENCY_KEY_IN_PROGRESS` sin ejecutar nada.
+  la misma clave y la misma cuenta, **con cualquier cuerpo**, DEBERÁ recibir
+  409 `IDEMPOTENCY_KEY_IN_PROGRESS` sin ejecutar nada.
+  > «Ya se registró con otros datos» sería falso mientras la primera sigue, y
+  > la pantalla estrenaría otra clave y cobraría las dos (revisión clínica M2).
 - **BI-364** — La misma clave enviada por **otra cuenta** NO DEBERÁ recibir la
   respuesta ni el error de la primera: se ejecuta como suya.
 - **BI-365** — SI la petición termina en error, ENTONCES el sistema NO DEBERÁ
@@ -4039,13 +4041,19 @@ lo ve._
   `IDEMPOTENCY_KEY_INVALID` sin ejecutar nada.
 - **BI-367** — SI el almacén compartido de claves (Redis) no responde,
   ENTONCES el sistema DEBERÁ seguir atendiendo con las claves en la memoria del
-  proceso y decirlo en el log una vez por caída, no una por petición.
+  proceso y decirlo en el log una vez por caída, no una por petición; y lo que
+  el proceso guardó así —también un éxito que Redis no llegó a apuntar— DEBERÁ
+  seguir respondiendo en ese proceso cuando Redis vuelva.
   > Como el límite de intentos (AU-067): una garantía más débil entre
   > instancias durante la caída, no ninguna, y la caja no se para.
 - **BI-368** — _(solo interfaz)_ La web DEBERÁ mandar `Idempotency-Key` en las
   cinco acciones, **una clave por intento**: la misma al repetir el mismo
-  intento tras un fallo de red, un plazo vencido o un error, y una nueva tras
-  el éxito, tras `IDEMPOTENCY_KEY_REUSED` o al actuar sobre otro documento.
+  intento tras un fallo de red, un plazo vencido o un error **sin cerrar la
+  acción**, y una nueva al abrirla otra vez, tras el éxito, tras
+  `IDEMPOTENCY_KEY_REUSED` o al actuar sobre otro documento.
+  > Abrir otra vez «Cobrar» es otro cobro: con la clave del intento cortado, un
+  > abono nuevo del mismo importe se respondería con el viejo y no se
+  > registraría (revisión clínica G1).
 
 ## Códigos de error nuevos
 

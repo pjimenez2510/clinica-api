@@ -78,6 +78,11 @@ export class RedisIdempotencyStore
     fingerprint: string,
     lockMs: number,
   ): Promise<IdempotencyClaim> {
+    // What this process kept while Redis was away answers first: Redis back
+    // does not know it, and a retry must not find the key free (clinical
+    // review I1).
+    const kept = this.memory.peek(key);
+    if (kept) return kept;
     const entry = pendingEntry(fingerprint);
     const serialised = JSON.stringify(entry);
     try {
@@ -122,13 +127,16 @@ export class RedisIdempotencyStore
         REDIS_IDEMPOTENCY_TIMEOUT_MS,
       );
     } catch {
-      // The work is done and its answer goes out; only the memory of it is
-      // lost. The claim expires with its lock, and a retry after that runs
-      // again — said here, because it is the one gap BI-367 leaves.
+      // The work is done and its answer goes out. Redis keeps the claim «in
+      // progress» until its lock ends; this process remembers the success,
+      // and `claim` reads it first, so a retry here gets the answer instead
+      // of a second charge. Another instance after the lock is the gap
+      // BI-367 accepts — said in the log.
       this.degrade();
-      this.logger.error(
-        { dependency: 'redis', error_code: 'IDEMPOTENCY_NOT_RECORDED' },
-        'a request succeeded but its idempotency key could not be recorded',
+      this.memory.remember(key, f, ref, ttlMs);
+      this.logger.warn(
+        { dependency: 'redis', error_code: 'IDEMPOTENCY_KEPT_IN_MEMORY' },
+        'a request succeeded but its idempotency key could only be kept in this process',
       );
     }
   }

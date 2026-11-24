@@ -5,6 +5,7 @@ import {
   type CallHandler,
   type ExecutionContext,
   Injectable,
+  Logger,
   type NestInterceptor,
   SetMetadata,
 } from '@nestjs/common';
@@ -96,6 +97,8 @@ export function Idempotent<Controller, Body, Ref extends IdempotentRef>(
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(IdempotencyInterceptor.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly moduleRef: ModuleRef,
@@ -127,9 +130,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
   ): Promise<unknown> {
     const key = keyOf(header);
     // Every one of the five routes is behind a permission, so there is
-    // always someone; were there not, there is nobody to bind the key to.
-    const userId = this.currentUser.get()?.sub;
-    if (userId === undefined) return lastValueFrom(next.handle());
+    // always someone. Were there not, refused rather than run unprotected: a
+    // client that sends a key believes it is protected (closed by default).
+    const userId = this.currentUser.requireUserId();
 
     // BI-364, BI-366: the account's, and hashed — a key is the client's
     // secret against the other accounts (draft §5), so it is not stored.
@@ -142,10 +145,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
       IDEMPOTENCY_LOCK_MS,
     );
     if (claim.kind !== 'claimed') {
+      // In progress first, whatever the body: «ya se registró con otros
+      // datos» would be false while the first is still working, and the
+      // screen would start a new key and charge both (clinical review M2).
+      if (claim.kind === 'pending') throw new IdempotencyKeyInProgressError();
       if (claim.fingerprint !== fingerprint) {
         throw new IdempotencyKeyReusedError();
       }
-      if (claim.kind === 'pending') throw new IdempotencyKeyInProgressError();
       context
         .switchToHttp()
         .getResponse<Response>()
@@ -163,12 +169,23 @@ export class IdempotencyInterceptor implements NestInterceptor {
       await this.store.release(storeKey, claim.token);
       throw error;
     }
-    await this.store.complete(
-      storeKey,
-      claim.token,
-      route.locate(body),
-      IDEMPOTENCY_DONE_TTL_MS,
-    );
+    try {
+      await this.store.complete(
+        storeKey,
+        claim.token,
+        route.locate(body),
+        IDEMPOTENCY_DONE_TTL_MS,
+      );
+    } catch (error) {
+      // The work committed: its answer goes out whatever happens to the
+      // memory of it. Unremembered, the key stays «in progress» until its
+      // lock ends — said in the log, never turned into a 500 for a charge
+      // that was made.
+      this.logger.error(
+        { err: error, error_code: 'IDEMPOTENCY_NOT_RECORDED' },
+        'a request succeeded but its idempotency key could not be recorded',
+      );
+    }
     return body;
   }
 }
