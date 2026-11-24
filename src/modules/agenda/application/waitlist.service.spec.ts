@@ -585,6 +585,8 @@ describe('WaitlistService', () => {
       expect(recorded.attempts).toEqual([
         {
           entryId: 'entry-001',
+          // AU-071: the site travels to the adapter, which applies it.
+          siteId: SITE,
           outcome: 'NO_ANSWER',
           recordedById: RECEPTIONIST,
           status: 'CONTACTED',
@@ -747,7 +749,7 @@ describe('WaitlistService', () => {
       });
 
       expect(recorded.conversions).toEqual([
-        { entryId: 'entry-001', appointmentId: 'agenda-001' },
+        { entryId: 'entry-001', siteId: SITE, appointmentId: 'agenda-001' },
       ]);
       expect(converted.status).toBe('SCHEDULED');
       expect(converted.convertedEntryId).toBe('agenda-001');
