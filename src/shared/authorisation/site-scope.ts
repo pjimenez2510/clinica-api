@@ -148,7 +148,9 @@ export function assertScopesInScope(
  * intersection (`intersectScopes`) or a permission held nowhere that the
  * handler reads as «nothing to show» rather than 403.
  */
-export function toSiteScope(scope: typeof ALL_SITES | string[]): SiteScopeFilter {
+export function toSiteScope(
+  scope: typeof ALL_SITES | string[],
+): SiteScopeFilter {
   return scope === ALL_SITES ? 'all' : scope;
 }
 
@@ -202,4 +204,26 @@ export function siteWhereThrough<R extends string>(
   return { [relation]: { siteId: { in: [...sites] } } } as Partial<
     Record<R, { siteId: { in: string[] } }>
   >;
+}
+
+/**
+ * AU-069. The same filter over the `site` table itself, whose key IS the site:
+ * `'all'` adds nothing, a list (even empty) keeps only its rows.
+ */
+export function siteRowsWhere(sites: SiteScopeFilter): {
+  id?: { in: string[] };
+} {
+  return sites === 'all' ? {} : { id: { in: [...sites] } };
+}
+
+/**
+ * AU-069. The rows OUTSIDE a scope, for «hay visitas en otras sedes» (AS-200,
+ * EN-276): a list becomes `NOT IN (…)`, and outside «every site» is no row.
+ */
+export function siteWhereOutside(sites: SiteScopeFilter): {
+  siteId: { in: string[] } | { notIn: string[] };
+} {
+  return sites === 'all'
+    ? { siteId: { in: [] } }
+    : { siteId: { notIn: [...sites] } };
 }

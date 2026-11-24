@@ -1,3 +1,4 @@
+import { siteRowsWhere } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -482,7 +483,7 @@ export class PrismaAssistantQualityReader implements AssistantQualityReader {
 
   async sites(scope: QualityScope): Promise<{ id: string; name: string }[]> {
     return this.prisma.site.findMany({
-      where: scope.sites === 'all' ? {} : { id: { in: [...scope.sites] } },
+      where: siteRowsWhere(scope.sites),
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });

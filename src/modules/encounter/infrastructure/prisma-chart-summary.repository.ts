@@ -172,7 +172,7 @@ export class PrismaChartSummaryRepository implements ChartSummaryRepository {
     const entry = await this.prisma.agendaEntry.findFirst({
       where: {
         id: agendaEntryId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         patientId: true,

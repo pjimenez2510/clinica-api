@@ -7,6 +7,7 @@ export const NOTICES_STORE = Symbol('NOTICES_STORE');
 export const NOTICES_CLOCK = Symbol('NOTICES_CLOCK');
 export type NoticesClock = () => Date;
 
+import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 import type { TriageColour, TriageStep } from '../domain/notice';
 
 /** The site of a notice, by name: the bell says where when it is not here. */
@@ -73,7 +74,7 @@ export interface NoticesStore {
    * AV-008, AV-009. This user's drafts, at the sites given (`'all'` when the
    * permission holds everywhere).
    */
-  draftsFor(userId: string, siteIds: string[] | 'all'): Promise<DraftRow[]>;
+  draftsFor(userId: string, siteIds: SiteScopeFilter): Promise<DraftRow[]>;
   /** AV-001. Which of these keys this user has read. */
   readAmong(userId: string, keys: string[]): Promise<Set<string>>;
   /** AV-004. The keys of the orders queues this user has read. */

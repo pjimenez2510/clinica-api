@@ -1,3 +1,4 @@
+import { scopeFor } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -15,7 +16,6 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
@@ -100,8 +100,8 @@ export class PatientInstructionsController {
     const principal = this.currentUser.requirePrincipal();
     return {
       userId: this.currentUser.requireUserId(),
-      readSites: sitesOf(principal.sitesFor('record:read')),
-      writeSites: sitesOf(principal.sitesFor('record:write')),
+      readSites: scopeFor(principal, 'record:read'),
+      writeSites: scopeFor(principal, 'record:write'),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };
@@ -110,10 +110,4 @@ export class PatientInstructionsController {
 
 function toDto(view: SheetView): PatientInstructionsDto {
   return { ...view, deliveredAt: view.deliveredAt?.toISOString() ?? null };
-}
-
-function sitesOf(
-  scope: typeof ALL_SITES | string[],
-): SheetRequester['readSites'] {
-  return scope === ALL_SITES ? 'all' : scope;
 }

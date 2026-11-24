@@ -1,3 +1,8 @@
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
+import {
+  siteRowsWhere,
+  siteWhere,
+} from '../../../shared/authorisation/site-scope';
 import type { TriageLevel } from '../domain/triage';
 import type {
   AgendaEntryKind,
@@ -244,7 +249,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
     const rows = await this.prisma.site.findMany({
       where: {
         active: true,
-        ...(scope === 'all' ? {} : { id: { in: [...scope] } }),
+        ...siteRowsWhere(scope),
       },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
@@ -446,7 +451,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
         // channel, so it has no cell here (AG-021, AG-034).
         kind: 'APPOINTMENT',
         startsAt: { gte: query.from, lt: query.untilExclusive },
-        ...(query.sites === 'all' ? {} : { siteId: { in: [...query.sites] } }),
+        ...siteWhere(query.sites),
       },
       _count: { _all: true },
     });
@@ -520,12 +525,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
     query: NoShowCountsQuery,
   ): Promise<readonly NoShowSeriesRow[]> {
     if (query.untilExclusive.getTime() <= query.from.getTime()) return [];
-    const sites =
-      query.sites === 'all'
-        ? Prisma.sql`TRUE`
-        : query.sites.length === 0
-          ? Prisma.sql`FALSE`
-          : Prisma.sql`e.site_id IN (${Prisma.join(query.sites.map((id) => Prisma.sql`${id}::uuid`))})`;
+    const sites = siteSql(Prisma.sql`e.site_id`, query.sites);
     const rows = await db.$queryRaw<
       {
         week_start: string;
@@ -587,7 +587,7 @@ export class PrismaAgendaRepository implements AgendaRepository {
         // Who came without an appointment had no hour to be late for: their
         // «delay» is how long reception took to type it.
         bookingChannel: { not: 'WALK_IN' },
-        ...(query.sites === 'all' ? {} : { siteId: { in: [...query.sites] } }),
+        ...siteWhere(query.sites),
       },
       select: {
         siteId: true,

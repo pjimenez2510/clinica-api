@@ -13,6 +13,8 @@ import {
   siteScope,
   SiteScopeDeniedError,
   siteWhere,
+  siteRowsWhere,
+  siteWhereOutside,
   siteWhereThrough,
   toSiteScope,
 } from './site-scope';
@@ -266,14 +268,25 @@ describe('the one site filter (AU-069)', () => {
     });
   });
 
-  it('AU-069 does not hand out the caller\'s own array to be mutated', () => {
+  it('AU-069 reads «outside the scope» as the other sites, and outside «all» as none', () => {
+    expect(siteWhereOutside([NORTE])).toEqual({ siteId: { notIn: [NORTE] } });
+    expect(siteWhereOutside('all')).toEqual({ siteId: { in: [] } });
+  });
+
+  it('AU-069 filters the site table by its own key, with the empty scope matching nothing', () => {
+    expect(siteRowsWhere('all')).toEqual({});
+    expect(siteRowsWhere([NORTE])).toEqual({ id: { in: [NORTE] } });
+    expect(siteRowsWhere([])).toEqual({ id: { in: [] } });
+  });
+
+  it("AU-069 does not hand out the caller's own array to be mutated", () => {
     const sites = [NORTE];
     const where = siteWhere(sites);
     where.siteId?.in.push(SUR);
     expect(sites).toEqual([NORTE]);
   });
 
-  it('AU-069 reads the role\'s scope as «all» or the listed sites, and an unheld permission as []', () => {
+  it("AU-069 reads the role's scope as «all» or the listed sites, and an unheld permission as []", () => {
     expect(toSiteScope(ALL_SITES)).toBe('all');
     expect(toSiteScope([NORTE])).toEqual([NORTE]);
 

@@ -1,3 +1,4 @@
+import { siteWhere } from '../../authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 
 import type {
@@ -39,7 +40,7 @@ export class PrismaCodingContextReader implements CodingContextReader {
     const row = await this.prisma.encounter.findFirst({
       where: {
         id: encounterId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,
@@ -169,7 +170,7 @@ export class PrismaCodingContextReader implements CodingContextReader {
           ...chartScopeOfSurvivor(patientId),
           id: { not: exceptEncounterId },
           status: { not: 'ENTERED_IN_ERROR' },
-          ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+          ...siteWhere(sites),
         },
       },
       select: { cie10Code: true, encounter: { select: { startedAt: true } } },

@@ -25,6 +25,7 @@
  * recorded for one second earlier.
  */
 
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { ItemContent } from './prescription-content';
 import type { KnownAllergy, SubstanceKeys } from './allergy-check';
 import type { StandingAllergyAbsence } from '../../../shared/clinical/allergy-history';
@@ -40,7 +41,7 @@ import type { WriteAudit } from '../../../shared/audit/access-audit.port';
  * Declared here and not imported from `encounter`, for the reason above. The
  * DOMAIN only needs to know which of the two shapes it got.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /** PR-006. One prescription, by id, within the caller's scope. */
 export interface PrescriptionQuery {

@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -18,7 +19,6 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -104,7 +104,7 @@ export class CertificateController {
       body.reason,
       this.requester(req, 'record:write'),
       // CER-040. Where the caller is the medical direction; often nowhere.
-      direction === ALL_SITES ? 'all' : direction,
+      toSiteScope(direction),
     );
     return {
       ...toCertificateResponse(revoked),
@@ -139,7 +139,7 @@ export class CertificateController {
       certificateId,
       { ...toIssueFields(fields), reason },
       this.requester(req, 'record:write'),
-      direction === ALL_SITES ? 'all' : direction,
+      toSiteScope(direction),
     );
     return {
       revoked: toCertificateResponse(corrected.revoked),
@@ -154,7 +154,7 @@ export class CertificateController {
 
     return {
       userId: this.currentUser.requireUserId(),
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };

@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -13,7 +14,6 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PatientMergeService } from './application/patient-merge.service';
@@ -146,7 +146,7 @@ export class PatientMergeController {
     const read = await this.merges.classifiedWhileMerged(
       id,
       this.requester(req),
-      scope === ALL_SITES ? 'all' : scope,
+      toSiteScope(scope),
     );
     type Item = ClassifiedWhileMergedResponse['items'][number];
     return {

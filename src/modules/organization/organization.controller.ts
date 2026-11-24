@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -23,7 +24,6 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import {
   OwnAccount,
   RequirePermission,
@@ -178,7 +178,7 @@ export class OrganizationController {
     const scope = this.currentUser.requirePrincipal().sitesFor('site:read');
     const items = await this.organization.listSites(
       query.includeInactive,
-      scope === ALL_SITES ? 'all' : scope,
+      toSiteScope(scope),
     );
     return { items: items.map((site) => this.visibleSite(site)) };
   }
@@ -200,7 +200,7 @@ export class OrganizationController {
     const scope = principal.sitesHeld();
     const items = await this.organization.listHeldSites(
       principal.userId,
-      scope === ALL_SITES ? 'all' : scope,
+      toSiteScope(scope),
     );
     return { items };
   }

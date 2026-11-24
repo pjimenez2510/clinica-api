@@ -1,3 +1,7 @@
+import {
+  scopeFor,
+  type SiteScopeFilter,
+} from '../../shared/authorisation/site-scope';
 import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 import {
   Controller,
@@ -11,7 +15,6 @@ import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { DocumentService } from './application/document.service';
@@ -28,9 +31,8 @@ import { sendPdf } from '../../shared/http/send-file';
  * the request did not exist. No copy leaves without a copy request whose
  * answer granted it (EN-033), and every one leaves its `EXPORT` rows.
  */
-function recordScopeOf(currentUser: CurrentUserService): 'all' | string[] {
-  const scope = currentUser.requirePrincipal().sitesFor('record:read');
-  return scope === ALL_SITES ? 'all' : scope;
+function recordScopeOf(currentUser: CurrentUserService): SiteScopeFilter {
+  return scopeFor(currentUser.requirePrincipal(), 'record:read');
 }
 
 /** AU-065. How long the certified copy may take to compose and paint. */

@@ -1,3 +1,4 @@
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { composeForm117 } from '../../../shared/domain/form-117/form-117';
 import {
   FORM_117_SOURCE_SELECT,
@@ -1036,7 +1037,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     const row = await this.prisma.encounter.findFirst({
       where: {
         id: subjectId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: ENCOUNTER_SUMMARY_SELECT,
     });
@@ -1057,7 +1058,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     const row = await this.prisma.prescription.findFirst({
       where: {
         id: subjectId,
-        encounter: sites === 'all' ? {} : { siteId: { in: [...sites] } },
+        encounter: siteWhere(sites),
       },
       select: {
         id: true,
@@ -1247,7 +1248,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         id: subjectId,
         // ORD-100. Only an issued order is printed: a draft has no number.
         status: 'ISSUED',
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,
@@ -1379,7 +1380,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     const row = await this.prisma.medicalCertificate.findFirst({
       where: {
         id: subjectId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         ...FORM_117_SOURCE_SELECT,
@@ -1427,7 +1428,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     const row = await this.prisma.invoice.findFirst({
       where: {
         id: subjectId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,
@@ -1574,7 +1575,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         id: subjectId,
         formCode: { in: ['053', '007'] },
         status: { in: ['SIGNED', 'ENTERED_IN_ERROR'] },
-        encounter: sites === 'all' ? {} : { siteId: { in: [...sites] } },
+        encounter: siteWhere(sites),
       },
       select: {
         id: true,
@@ -1643,7 +1644,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     const row = await this.prisma.encounter.findFirst({
       where: {
         id: encounterId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,
@@ -1737,7 +1738,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         id: orderId,
         // ORD-100. A draft or a discarded order has no results.
         status: 'ISSUED',
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,
@@ -1999,7 +2000,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     const row = await this.prisma.creditNote.findFirst({
       where: {
         id: subjectId,
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: {
         id: true,

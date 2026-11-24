@@ -1,3 +1,5 @@
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
+
 /**
  * The four documents this module prints, and what each one represents.
  *
@@ -148,4 +150,4 @@ export function isFiscalDocumentKind(kind: DocumentKind): boolean {
  * Declared here and not imported from another module: no module imports
  * another. The DOMAIN only needs to know which of the two shapes it got.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;

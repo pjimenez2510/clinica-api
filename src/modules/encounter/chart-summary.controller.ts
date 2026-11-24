@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Controller,
   Get,
@@ -10,7 +11,6 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
@@ -155,7 +155,7 @@ export class ChartSummaryController {
 
     return {
       userId: this.currentUser.requireUserId(),
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };
@@ -247,7 +247,7 @@ export class VisitSequenceProposalController {
       query.agendaEntryId,
       {
         userId: this.currentUser.requireUserId(),
-        sites: scope === ALL_SITES ? 'all' : scope,
+        sites: toSiteScope(scope),
         ip: req.ip,
         userAgent: req.get('user-agent'),
       },

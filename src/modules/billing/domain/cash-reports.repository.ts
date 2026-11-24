@@ -1,3 +1,4 @@
+import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
 import type { PayerKind } from './billing.repository';
@@ -10,7 +11,7 @@ import type { CollectionFacts, PendingAccount } from './cash-reports';
  */
 
 /** The sites a report covers, already narrowed to the caller's scope. */
-export type ReportSites = 'all' | readonly string[];
+export type ReportSites = SiteScopeFilter;
 
 export interface CollectionsQuery {
   sites: ReportSites;

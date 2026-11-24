@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import { siteWhere } from '../../../shared/authorisation/site-scope';
+import {
+  siteWhere,
+  siteWhereOutside,
+} from '../../../shared/authorisation/site-scope';
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   ClinicalHistoryQuery,
   ClinicalHistoryReader,
-  HistorySites,
 } from '../application/clinical-history.reader';
 import type {
   HistoryResult,
@@ -40,19 +42,11 @@ function attentionWhere(
 ): Prisma.EncounterWhereInput {
   return {
     ...chartScope(query.patientId),
-    ...(where === 'inside' ? siteWhere(query.sites) : outsideOf(query.sites)),
+    ...(where === 'inside'
+      ? siteWhere(query.sites)
+      : siteWhereOutside(query.sites)),
     status: { not: 'ENTERED_IN_ERROR' },
   };
-}
-
-/**
- * AS-200. The attentions OUTSIDE a scope; outside «every site» is none.
- * The inside half is `siteWhere`, the one filter of AU-069.
- */
-function outsideOf(sites: HistorySites): Prisma.EncounterWhereInput {
-  return sites === 'all'
-    ? { siteId: { in: [] } }
-    : { siteId: { notIn: [...sites] } };
 }
 
 /**

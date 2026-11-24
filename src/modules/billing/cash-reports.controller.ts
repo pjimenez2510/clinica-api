@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
 import {
   ApiOkResponse,
@@ -8,7 +9,6 @@ import {
 import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -122,7 +122,7 @@ export class CashReportsController {
   /** Where the caller holds the report's permission. */
   private scope(permission: Permission): ReportSites {
     const sites = this.currentUser.requirePrincipal().sitesFor(permission);
-    return sites === ALL_SITES ? 'all' : sites;
+    return toSiteScope(sites);
   }
 }
 

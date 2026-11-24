@@ -1,3 +1,4 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -13,7 +14,6 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -152,9 +152,7 @@ export class BoardController {
     const scope = this.currentUser
       .requirePrincipal()
       .sitesFor('agenda:board:public');
-    const items = await this.board.publicSites(
-      scope === ALL_SITES ? 'all' : scope,
-    );
+    const items = await this.board.publicSites(toSiteScope(scope));
     return { items };
   }
 

@@ -1,4 +1,9 @@
 import {
+  scopeFor,
+  toSiteScope,
+  type SiteScopeFilter,
+} from '../../shared/authorisation/site-scope';
+import {
   Body,
   Controller,
   HttpCode,
@@ -17,7 +22,6 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { EncounterExitService } from './application/encounter-exit.service';
@@ -198,9 +202,8 @@ export class EncounterExitController {
   }
 
   /** Where the caller holds `record:sign`: every site, or these. */
-  private signSites(): 'all' | string[] {
-    const scope = this.currentUser.requirePrincipal().sitesFor('record:sign');
-    return scope === ALL_SITES ? 'all' : [...scope];
+  private signSites(): SiteScopeFilter {
+    return scopeFor(this.currentUser.requirePrincipal(), 'record:sign');
   }
 
   /** The caller's identity and resolved scope for one permission. */
@@ -209,7 +212,7 @@ export class EncounterExitController {
 
     return {
       userId: this.currentUser.requireUserId(),
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       ip: req.ip,
       userAgent: req.get('user-agent'),
     };

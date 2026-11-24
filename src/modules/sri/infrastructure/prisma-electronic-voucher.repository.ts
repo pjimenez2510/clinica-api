@@ -1,3 +1,4 @@
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -496,7 +497,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       where: {
         id,
         status: { not: 'SUPERSEDED' },
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       select: VOUCHER_SELECT,
     });
@@ -922,7 +923,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
   ): Promise<StalledDeliveries> {
     const { _count, _min } = await this.prisma.electronicVoucher.aggregate({
       where: {
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
         status: 'AUTHORISED',
         deliveryStatus: 'FAILED',
         authorisedAt: { lte: authorisedBefore },
@@ -1051,7 +1052,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
    * SRI-067. The select names no clinical column: an invoice, a buyer, a key.
    */
   async monitor(sites: readonly string[] | 'all'): Promise<MonitorRow[]> {
-    const inSites = sites === 'all' ? {} : { siteId: { in: [...sites] } };
+    const inSites = siteWhere(sites);
     const notAuthorised = {
       OR: [
         { electronicVoucher: null },

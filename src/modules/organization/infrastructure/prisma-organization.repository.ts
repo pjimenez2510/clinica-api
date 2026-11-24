@@ -1,3 +1,4 @@
+import { siteRowsWhere } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -165,7 +166,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
         // `id` and not `siteId`: here the site IS the row. An empty scope
         // produces `in: []`, which returns nothing — the fail-closed answer
         // for a caller who holds the permission at no site.
-        ...(scope === 'all' ? {} : { id: { in: [...scope] } }),
+        ...siteRowsWhere(scope),
       },
       select: SITE_SELECT,
       orderBy: { name: 'asc' },
@@ -187,7 +188,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       where: {
         active: true,
         // Same fail-closed reading as `listSites`: an empty scope is `in: []`.
-        ...(scope === 'all' ? {} : { id: { in: [...scope] } }),
+        ...siteRowsWhere(scope),
       },
       select: {
         id: true,

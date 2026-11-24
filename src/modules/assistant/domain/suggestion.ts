@@ -1,3 +1,4 @@
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import {
   SuggestionAlreadyDecidedError,
   SuggestionInvalidError,
@@ -37,7 +38,7 @@ export type SuggestionSource =
   | { kind: 'chart'; table: string; id: string };
 
 /** The caller's resolved site scope, never a site they named. */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /**
  * AS-020. The tables a chart source may name: what the chart shows. A closed

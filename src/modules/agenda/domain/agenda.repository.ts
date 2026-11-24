@@ -17,6 +17,7 @@
  * is precisely the race those constraints exist to close.
  */
 
+import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { ArrivalReferralRecord } from './arrival-referral';
 import type { TriageLevel } from './triage';
 import type { LateArrivalRow } from './late-arrival-metric';
@@ -892,7 +893,7 @@ export interface AgendaConsultation {
  * an explicit list. Declared here so the port does not import authorisation
  * machinery — the DOMAIN only needs to know which of the two shapes it got.
  */
-export type SiteScopeFilter = 'all' | readonly string[];
+export type SiteScopeFilter = SharedSiteScopeFilter;
 
 /**
  * AG-080, AG-081: which appointments the inasistencia cube is counted over.

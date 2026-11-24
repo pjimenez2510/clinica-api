@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { Permission } from '../../../shared/authorisation/permission.catalogue';
+import { type Principal } from '../../../shared/authorisation/principal';
 import {
-  ALL_SITES,
-  type Principal,
-} from '../../../shared/authorisation/principal';
-import { assertSiteInScope } from '../../../shared/authorisation/site-scope';
+  assertSiteInScope,
+  toSiteScope,
+} from '../../../shared/authorisation/site-scope';
 import {
   isPriority,
   noticeKey,
@@ -98,7 +98,7 @@ export class NoticesService {
     assertSiteInScope(principal, 'record:read', siteId);
     // AV-009. Drafts are one's own, at every site still in scope.
     const scope = principal.sitesFor('record:read');
-    const draftSites = scope === ALL_SITES ? 'all' : scope;
+    const draftSites = toSiteScope(scope);
 
     // AV-014, D-311 §2. Whoever cares for the patient at this site: the
     // doctors (`record:write`) and nursing (`nursing:write`, which is kept

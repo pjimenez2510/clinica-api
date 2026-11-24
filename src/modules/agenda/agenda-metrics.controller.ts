@@ -1,7 +1,7 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -62,7 +62,7 @@ export class AgendaMetricsController {
     const scope = this.currentUser.requirePrincipal().sitesFor('agenda:read');
 
     const report = await this.agenda.noShowRate({
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       from: query.from,
       to: query.to,
     });
@@ -96,7 +96,7 @@ export class AgendaMetricsController {
   ): Promise<LateArrivalMetricResponse> {
     const scope = this.currentUser.requirePrincipal().sitesFor('agenda:read');
     const report = await this.agenda.lateArrival({
-      sites: scope === ALL_SITES ? 'all' : scope,
+      sites: toSiteScope(scope),
       from: query.from,
       to: query.to,
     });

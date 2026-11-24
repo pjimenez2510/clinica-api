@@ -1,9 +1,9 @@
+import { toSiteScope } from '../../shared/authorisation/site-scope';
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALL_SITES } from '../../shared/authorisation/principal';
 import { AgendaService } from './application/agenda.service';
 import {
   AgendaConsultationsDto,
@@ -47,9 +47,7 @@ export class AgendaReferenceController {
   @ApiOkResponse({ type: AgendaSitesDto })
   async sites(): Promise<AgendaSitesResponse> {
     const scope = this.currentUser.requirePrincipal().sitesFor('agenda:read');
-    const items = await this.agenda.sitesFor(
-      scope === ALL_SITES ? 'all' : scope,
-    );
+    const items = await this.agenda.sitesFor(toSiteScope(scope));
     return { items };
   }
 

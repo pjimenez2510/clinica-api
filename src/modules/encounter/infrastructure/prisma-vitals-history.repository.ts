@@ -1,3 +1,7 @@
+import {
+  siteWhere,
+  siteWhereOutside,
+} from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -126,7 +130,7 @@ export class PrismaVitalsHistoryRepository implements VitalsHistoryRepository {
     const lowest = await this.prisma.siteParameter.findFirst({
       where: {
         site: { active: true },
-        ...(sites === 'all' ? {} : { siteId: { in: [...sites] } }),
+        ...siteWhere(sites),
       },
       orderBy: [
         { bpReferenceSystolic: 'asc' },
@@ -153,11 +157,7 @@ function takingsWhere(
   where: 'inside' | 'outside' = 'inside',
 ): Prisma.EncounterVitalsWhereInput {
   const sites =
-    query.sites === 'all'
-      ? {}
-      : where === 'inside'
-        ? { siteId: { in: [...query.sites] } }
-        : { siteId: { notIn: [...query.sites] } };
+    where === 'inside' ? siteWhere(query.sites) : siteWhereOutside(query.sites);
   return {
     // EN-269. A row with only the reason for the visit (EN-163) is no taking:
     // it would spend a place of the hundred and a unit of «de 130».
