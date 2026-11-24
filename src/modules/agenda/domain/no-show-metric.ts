@@ -283,7 +283,7 @@ export interface NoShowBySpecialty extends NoShowRate {
   /** `null`: «sin especialidad». */
   specialtyId: string | null;
   specialtyName: string | null;
-  /** AG-213. Fewer than `MIN_APPOINTMENTS_FOR_A_RATE` in the denominator. */
+  /** AG-213. Fewer than `MIN_APPOINTMENTS_FOR_A_RATE` with an outcome in the denominator. */
   lowVolume: boolean;
 }
 
@@ -329,7 +329,9 @@ export function summariseNoShowSeries(
           specialtyId: group[0]!.specialtyId,
           specialtyName: group[0]!.specialtyName,
           ...rate,
-          lowVolume: rate.total < MIN_APPOINTMENTS_FOR_A_RATE,
+          // D-366 §2: only appointments with an outcome are cases; the
+          // pending ones can still go either way.
+          lowVolume: rate.total - rate.pending < MIN_APPOINTMENTS_FOR_A_RATE,
         };
       })
       .sort(
