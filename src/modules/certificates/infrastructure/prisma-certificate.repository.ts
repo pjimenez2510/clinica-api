@@ -425,8 +425,6 @@ async function revokeWithin(
   return current.id;
 }
 
-/** The same scope when the row being read IS the attention. */
-
 /**
  * A calendar date as a `date` column takes it: midnight UTC of that day, which
  * the driver writes as exactly that date whatever the session's zone.

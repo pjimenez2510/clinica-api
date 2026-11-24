@@ -84,7 +84,11 @@ const ROLE = 'TODO_PRUEBA_SEDES';
  * diff: the row belongs to the person or to the clinic's configuration, not to
  * the visit at one site.
  */
-const NETWORK: Record<string, string> = {};
+const NETWORK: Record<string, string> = {
+  'StaffController.listPractitioners':
+    'ST-053: la plantilla de toda la clínica (staff:read, global) dice en qué sedes atiende cada profesional; ' +
+    'es configuración, no una visita de esa sede',
+};
 
 /** Routes that cannot be exercised by a plain GET with this data. */
 const NOT_CALLABLE: Record<string, string> = {
@@ -100,8 +104,8 @@ const NOT_CALLABLE: Record<string, string> = {
  * A query the DTO alone cannot tell: the ones whose fields are each optional
  * and a refinement asks for one of them.
  */
-const QUERIES: Record<string, (today: string) => Record<string, string>> = {
-  'AgendaController.dailyAgenda': (today) => ({ date: today }),
+const QUERIES: Record<string, (day: string) => Record<string, string>> = {
+  'AgendaController.dailyAgenda': (day) => ({ date: day }),
 };
 
 /**
@@ -109,17 +113,181 @@ const QUERIES: Record<string, (today: string) => Record<string, string>> = {
  * they answer rows of Sur. Grow it with the data, never shrink it to pass.
  */
 const PROVEN_WITH_DATA = [
+  'AgendaController.availability',
   'AgendaController.dailyAgenda',
+  'AgendaMetricsController.noShowRate',
+  'AgendaReferenceController.sites',
   'AssistantHistoryController.read',
+  'AssistantQualityController.week',
   'BillingController.listAccounts',
+  'BoardController.publicBoard',
+  'BoardController.publicSites',
   'BoardController.staffBoard',
   'CashDeskController.accounts',
+  'ConfigurationController.getParameters',
+  'DiagnosticReportController.critical',
+  'DiagnosticReportController.unmatched',
   'EncounterController.history',
   'EncounterController.stillOpen',
+  'OrganizationController.getSite',
+  'OrganizationController.listHeldSites',
+  'OrganizationController.listSites',
   'PatientVitalsController.list',
+  'ServiceOrderController.pending',
   'SiteResourcesController.listRooms',
   'WaitlistController.waiting',
 ];
+
+/**
+ * Called, answered, and NO row of Sur can be in the answer: what they list has
+ * no site. Proven by nothing here, and needs nothing.
+ */
+const SIN_SEDE: Record<string, string> = {
+  'AuthAdminController.listPermissions':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'AuthAdminController.listRoles':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'AuthAdminController.listUsers':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'BillingCatalogueController.listPayers':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'BillingCatalogueController.listServices':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'BillingCatalogueController.taxRates':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'BillingParametersController.listDiscountLimits':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'BillingParametersController.listPaymentMethods':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'BoardController.boardViews':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'ConfigurationController.recordRetention':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'DocumentTemplatesController.list':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'ExamAdministrationController.analytes':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'ExamCatalogueController.active':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'IdentityLookupController.settings':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'LivenessController.ping':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'NoteTemplateController.current':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'NoteTemplateController.list':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'OrganizationController.getEstablishment':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'PrescriptionController.vocabulary':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'PrivacyController.noticeVersions':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'SpecialtiesController.listSpecialties':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'SriCertificatesController.list':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'StaffController.listAcessExpiring':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'TariffPublicationController.overview':
+    'catálogo o configuración de toda la clínica, sin sede',
+  'PatientAllergyController.list':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'PatientPriorityController.list':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'PatientSexualOrientationController.read':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'PatientsController.byId':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'PatientsController.changeHistory':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'PatientsController.search':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'PrivacyController.authorizationsOf':
+    'de la persona y no de una visita: la ficha y lo que cuelga de ella no llevan sede',
+  'AssistantVoiceprintController.view': 'de la propia cuenta',
+};
+
+/**
+ * Called, answered, and NOT YET PROVEN: they can hold rows of Sur, but this
+ * data does not reach them, so «nothing from Sur» says nothing. Seeding what
+ * they list moves them to `PROVEN_WITH_DATA` — and the test makes that move
+ * compulsory, because the two lists must match what the walk finds.
+ */
+const SIN_DATOS: Record<string, string> = {
+  'BillingController.awaitingCheckout':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'BillingController.listInvoices':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'BillingNumberingController.list':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashController.closeHistory':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashController.closesOfDay':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashController.openTurn':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashDeskController.issuedDocuments':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashReportsController.collections':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashReportsController.collectionsCsv':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashReportsController.receivables':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashReportsController.receivablesCsv':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashReviewController.daySummary':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CashReviewController.sessions':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'CreditNoteController.list':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'SiteResourcesController.listEmissionPoints':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'SriVouchersController.monitor':
+    'facturación y caja: la prueba no emite facturas, notas de crédito ni comprobantes, ni abre turnos de caja',
+  'AgendaAlertsController.mine':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'AgendaController.duration':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'AgendaController.walkInPractitioners':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'AgendaMetricsController.lateArrival':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'AgendaReferenceController.notBookingPractitioners':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'AgendaReferenceController.practitioners':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'ConfigurationController.listHolidays':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'StaffScheduleController.listClinic':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'VisitSequenceProposalController.proposal':
+    'agenda: sin horarios, feriados, alertas ni llegadas tarde sembrados; los profesionales no llevan sede como fila',
+  'AssistantQualityController.csv':
+    'asistente, avisos, órdenes en borrador y correcciones: sin transcripciones, borradores ni informes corregidos sembrados',
+  'AssistantTranscriptsController.stored':
+    'asistente, avisos, órdenes en borrador y correcciones: sin transcripciones, borradores ni informes corregidos sembrados',
+  'ConfigurationController.assistantSites':
+    'asistente, avisos, órdenes en borrador y correcciones: sin transcripciones, borradores ni informes corregidos sembrados',
+  'DiagnosticReportController.corrections':
+    'asistente, avisos, órdenes en borrador y correcciones: sin transcripciones, borradores ni informes corregidos sembrados',
+  'NoticesController.list':
+    'asistente, avisos, órdenes en borrador y correcciones: sin transcripciones, borradores ni informes corregidos sembrados',
+  'ServiceOrderController.staleDrafts':
+    'asistente, avisos, órdenes en borrador y correcciones: sin transcripciones, borradores ni informes corregidos sembrados',
+  'PatientHistoryController.list':
+    'historia y privacidad: sin antecedentes, fusiones, copias ni solicitudes sembradas en Sur',
+  'PatientMergeController.classifiedWhileMerged':
+    'historia y privacidad: sin antecedentes, fusiones, copias ni solicitudes sembradas en Sur',
+  'PrivacyController.open':
+    'historia y privacidad: sin antecedentes, fusiones, copias ni solicitudes sembradas en Sur',
+  'PrivacyController.pendingCopies':
+    'historia y privacidad: sin antecedentes, fusiones, copias ni solicitudes sembradas en Sur',
+  'PrivacyController.requestsOf':
+    'historia y privacidad: sin antecedentes, fusiones, copias ni solicitudes sembradas en Sur',
+};
 
 interface GetRoute {
   route: string;
@@ -189,7 +357,12 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
   let surId: string;
   let patientId: string;
   let practitionerId: string;
-  let today: ClinicalDate;
+  /**
+   * THE DAY OF THE DATA: yesterday in Guayaquil, so every instant of it is in
+   * the past whatever the hour the suite runs at (no 09:00 appointment in the
+   * future at 03:00, no open attention that has not started yet).
+   */
+  let day: ClinicalDate;
   let norteToken: string;
   let clinicToken: string;
   let routes: GetRoute[];
@@ -248,7 +421,7 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
   /** The same rows at one site: what a day of that site leaves behind. */
   async function aDayAt(siteId: string, minutesOffset: number) {
     const room = await createRoom(prisma, siteId);
-    const dayStart = clinicalDayBounds(today).startsAt.getTime();
+    const dayStart = clinicalDayBounds(day).startsAt.getTime();
     const at = (minutes: number) =>
       new Date(dayStart + (minutesOffset + minutes) * MINUTE);
 
@@ -277,12 +450,15 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
       data: {
         siteId,
         patientId,
-        preferredFrom: new Date(`${today}T00:00:00Z`),
-        preferredTo: new Date(`${today}T00:00:00Z`),
+        // Still waiting: the range reaches two weeks past the day.
+        preferredFrom: new Date(`${day}T00:00:00Z`),
+        preferredTo: new Date(
+          new Date(`${day}T00:00:00Z`).getTime() + 14 * 24 * 60 * MINUTE,
+        ),
       },
     });
 
-    // An attention still open today, and one closed by caja.
+    // An attention still open, and one closed by caja.
     const open = await createEncounter(prisma, {
       siteId,
       practitionerId,
@@ -290,6 +466,21 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
       startedAt: at(7 * 60),
     });
     await createDiagnosis(prisma, open.id, 'J02.9');
+    // An issued laboratory order with a critical result (ORD-060): the
+    // pending worklist and the critical tray of the site.
+    const order = await prisma.serviceOrder.create({
+      data: {
+        encounterId: open.id,
+        siteId,
+        orderedById: practitionerId,
+        category: 'LABORATORY',
+        items: { create: { testCode: 'GLU', testDisplay: 'Glucosa' } },
+      },
+    });
+    await prisma.serviceOrder.update({
+      where: { id: order.id },
+      data: { status: 'ISSUED' },
+    });
     const author = await prisma.practitioner.findUniqueOrThrow({
       where: { id: practitionerId },
       select: { userId: true },
@@ -320,6 +511,28 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
         reason: 'Valoración por especialidad',
         destinationMspUnicode: '05176',
         destinationName: 'Hospital General de Chone',
+      },
+    });
+    await prisma.diagnosticReport.create({
+      data: {
+        serviceOrderId: order.id,
+        status: 'FINAL',
+        conclusion: 'Hiperglucemia',
+        issuedAt: at(8 * 60),
+        recordedById: author.userId,
+        results: {
+          create: [
+            {
+              analyteDisplay: 'Glucosa',
+              valueNumeric: '450',
+              unit: 'mg/dL',
+              referenceLow: '70',
+              referenceHigh: '100',
+              criticalHigh: '400',
+              abnormalFlag: 'CRITICAL_HIGH',
+            },
+          ],
+        },
       },
     });
     await createIssuedPrescription(prisma, {
@@ -379,6 +592,7 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
         JOIN pg_namespace n ON n.oid = cl.relnamespace AND n.nspname = 'public'
         JOIN pg_attribute a ON a.attrelid = co.conrelid AND a.attnum = co.conkey[1]
        WHERE co.contype = 'f' AND array_length(co.conkey, 1) = 1
+         AND a.atttypid = 'uuid'::regtype
          AND EXISTS (SELECT 1 FROM information_schema.columns k
                       WHERE k.table_schema = 'public' AND k.table_name = cl.relname
                         AND k.column_name = 'id')`;
@@ -405,8 +619,9 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
         }
       }
     }
-    // The site row itself is a name in a selector, not data of a visit.
-    found.delete(siteId);
+    // The site row itself stays watched: a selector of sites, a report by
+    // site or a site's parameters shown to Norte are Sur's too.
+    found.set(siteId, 'site');
     return found;
   }
 
@@ -423,21 +638,21 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     if (/site_?id$/i.test(name)) return site;
     if (/(patient|chart)_?id$/i.test(name)) return patientId;
     if (/practitioner_?id$/i.test(name)) return practitionerId;
-    if (/year/i.test(name)) return Number(today.slice(0, 4));
-    if (/month/i.test(name)) return today.slice(0, 7);
+    if (/year/i.test(name)) return Number(day.slice(0, 4));
+    if (/month/i.test(name)) return day.slice(0, 7);
     const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
     if (type === 'integer' || type === 'number') return schema.minimum ?? 1;
     if (type === 'boolean') return false;
     if (type === 'array') return [sample(name, schema.items ?? {}, site)];
     if (schema.format === 'date-time') return new Date().toISOString();
     if (schema.format === 'uuid') return site;
-    // A range ends today and starts a month back; a single day is today.
+    // A range starts a month before the day of the data.
     if (/^from$|since|start/i.test(name)) {
       return clinicalDateOf(new Date(Date.now() - 30 * 24 * 60 * MINUTE));
     }
-    if (schema.format === 'date' || /date|day|^to$|until|end/i.test(name)) {
-      return today;
-    }
+    // A range ends today (it includes the day of the data); a date is the day.
+    if (/^to$|until|end/i.test(name)) return clinicalDateOf(new Date());
+    if (schema.format === 'date' || /date|day/i.test(name)) return day;
     return 'Guamán';
   }
 
@@ -479,14 +694,13 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
       ) {
         filled.push(patientId);
       } else if (/date|day/i.test(name)) {
-        filled.push(today);
+        filled.push(day);
       } else {
         return { skip: `objeto (${name})` };
       }
     }
     const query = new URLSearchParams();
-    const fixed =
-      QUERIES[route.route]?.(today) ?? queryOf(route.queryDto, site);
+    const fixed = QUERIES[route.route]?.(day) ?? queryOf(route.queryDto, site);
     for (const [name, value] of Object.entries(fixed)) {
       const items: unknown[] = Array.isArray(value) ? value : [value];
       for (const item of items) {
@@ -595,7 +809,7 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
       },
     });
 
-    today = clinicalDateOf(new Date());
+    day = clinicalDateOf(new Date(Date.now() - 24 * 60 * MINUTE));
     const norte = await createSite(prisma, 'Sede Norte');
     const sur = await createSite(prisma, 'Sede Sur');
     norteId = norte.id;
@@ -623,6 +837,20 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
   });
 
   it('AU-070 ninguna lista que la cuenta de Norte puede pedir trae filas de Sur', async () => {
+    // Every exception names a route that exists: a renamed route must not
+    // leave its entry behind, silently excusing nothing.
+    const names = new Set(routes.map((route) => route.route));
+    for (const listed of [
+      ...Object.keys(NETWORK),
+      ...Object.keys(NOT_CALLABLE),
+      ...Object.keys(QUERIES),
+      ...Object.keys(SIN_SEDE),
+      ...Object.keys(SIN_DATOS),
+      ...PROVEN_WITH_DATA,
+    ]) {
+      expect(names.has(listed), listed).toBe(true);
+    }
+
     // The walk and the data are real, or everything below passes vacuously.
     expect(routes.length).toBeGreaterThan(100);
     expect(surRows.size).toBeGreaterThan(10);
@@ -631,6 +859,7 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     const leaks: string[] = [];
     const notAnswered: string[] = [];
     const proven: string[] = [];
+    const unproven: string[] = [];
     let objects = 0;
 
     for (const route of [...routes].sort((a, b) =>
@@ -661,10 +890,20 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
       if (norte.sur.length > 0) {
         leaks.push(`${route.route} ${target.url}: ${norte.sur.join(', ')}`);
       }
-      if (asked.sur.length > 0 && 'url' in control) {
-        leaks.push(`${route.route} ${control.url}: ${asked.sur.join(', ')}`);
+      // Norte naming Sur: a refusal echoes the URL it was given, and that URL
+      // holds Sur's id, so only an ANSWER counts, and the site Norte named is
+      // not a row it was shown.
+      const answeredSur = asked.sur.filter((row) => row !== `site:${surId}`);
+      if (
+        'url' in control &&
+        asked.status >= 200 &&
+        asked.status < 300 &&
+        answeredSur.length > 0
+      ) {
+        leaks.push(`${route.route} ${control.url}: ${answeredSur.join(', ')}`);
       }
       if (clinic.sur.length > 0) proven.push(route.route);
+      else unproven.push(route.route);
     }
 
     // The whole walk, for whoever reads why a route is or is not proven.
@@ -684,6 +923,10 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     // whoever may see it. If one drops out of this list, the walk stopped
     // reaching it (a 4xx, a renamed route, data that no longer lands) and its
     // «nothing from Sur» above stopped meaning anything.
-    expect(proven).toEqual(expect.arrayContaining(PROVEN_WITH_DATA));
+    expect(proven.sort()).toEqual([...PROVEN_WITH_DATA].sort());
+    // And what is not proven is exactly what is written down as such.
+    expect(unproven.sort()).toEqual(
+      [...Object.keys(SIN_SEDE), ...Object.keys(SIN_DATOS)].sort(),
+    );
   }, 600_000);
 });

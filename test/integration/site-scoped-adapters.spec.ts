@@ -2,7 +2,10 @@ import type { PrismaClient } from '@prisma/client';
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
 
-import { WaitlistEntryNotFoundError } from '../../src/modules/agenda/domain/agenda.errors';
+import {
+  AgendaEntryNotFoundError,
+  WaitlistEntryNotFoundError,
+} from '../../src/modules/agenda/domain/agenda.errors';
 import { PrismaAgendaRepository } from '../../src/modules/agenda/infrastructure/prisma-agenda.repository';
 import { PrismaWaitlistRepository } from '../../src/modules/agenda/infrastructure/prisma-waitlist.repository';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
@@ -65,9 +68,12 @@ async function inscribe(
 async function appointment(
   prisma: PrismaClient,
   ids: { patientId: string; siteId: string },
+  laterHours = 0,
 ) {
   const practitioner = await createPractitioner(prisma);
-  const startsAt = new Date(Math.ceil((Date.now() + 7 * DAY) / HOUR) * HOUR);
+  const startsAt = new Date(
+    Math.ceil((Date.now() + 7 * DAY) / HOUR) * HOUR + laterHours * HOUR,
+  );
   return prisma.agendaEntry.create({
     data: {
       kind: 'APPOINTMENT',
@@ -208,6 +214,21 @@ describe('the adapters apply the site they are given (AU-071)', () => {
         })
       ).status,
     ).toBe('CONTACTED');
+
+    // An appointment of the same chart at ANOTHER site is not linked either.
+    const elsewhere = await appointment(
+      prisma,
+      { patientId: patient.id, siteId: sur.id },
+      2,
+    );
+    const foreignSlot = await refusalOf(
+      repository.convertWaitlistEntry({
+        entryId: entry.id,
+        siteId: norte.id,
+        appointmentId: elsewhere.id,
+      }),
+    );
+    expect(foreignSlot).toBeInstanceOf(AgendaEntryNotFoundError);
 
     const converted = await repository.convertWaitlistEntry({
       entryId: entry.id,

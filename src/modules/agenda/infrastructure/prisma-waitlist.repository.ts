@@ -11,6 +11,7 @@ import {
   chartScopeSelect,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import {
+  AgendaEntryNotFoundError,
   WaitlistAcceptanceRequiredError,
   WaitlistContactChangedError,
   WaitlistContactOfAnotherError,
@@ -341,9 +342,11 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
   }
 
   /**
-   * AG-063. `SCHEDULED` and the link, in one statement because they are one
+   * AG-063. `SCHEDULED` and the link, in one UPDATE because they are one
    * fact — `waitlist_entry_conversion_complete` is a biconditional and refuses
-   * either half alone.
+   * either half alone. AU-071: inside a transaction that first confirms the
+   * entry AND the appointment are of the site asked; the trigger only checks
+   * that the appointment is of the same chart.
    */
   async convertWaitlistEntry(
     conversion: WaitlistConversion,
@@ -351,6 +354,11 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
     try {
       const row = await this.prisma.$transaction(async (tx) => {
         await lockOwnEntry(tx, conversion.entryId, conversion.siteId);
+        const appointment = await tx.agendaEntry.findFirst({
+          where: { id: conversion.appointmentId, siteId: conversion.siteId },
+          select: { id: true },
+        });
+        if (appointment === null) throw new AgendaEntryNotFoundError();
         return tx.waitlistEntry.update({
           where: { id: conversion.entryId },
           data: {
