@@ -4,6 +4,7 @@ import type {
   AgendaEntryStatus,
 } from '../domain/agenda-entry';
 import type { LateArrivalRow } from '../domain/late-arrival-metric';
+import { ATTEND_PERMISSION } from '../../../shared/authorisation/attendance';
 import { DEFAULT_LATE_ARRIVAL_GRACE_MINUTES } from '../domain/late-arrival';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -952,6 +953,27 @@ export class PrismaAgendaRepository implements AgendaRepository {
         schedulable: true,
         active: true,
         sites: { select: { siteId: true } },
+        // AG-218 (D-367). The live grants of the account that carry the
+        // permission to attend: not revoked, of an active role, on an active
+        // account. Read here, once, so the grid and the booking cannot
+        // disagree about where this practitioner can be booked.
+        user: {
+          select: {
+            active: true,
+            roleGrants: {
+              where: {
+                revokedAt: null,
+                role: {
+                  active: true,
+                  permissions: {
+                    some: { permissionCode: ATTEND_PERMISSION },
+                  },
+                },
+              },
+              select: { siteId: true },
+            },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -962,6 +984,9 @@ export class PrismaAgendaRepository implements AgendaRepository {
       // unschedulable one, and the domain only knows the one flag.
       schedulable: row.schedulable && row.active,
       siteIds: row.sites.map((site) => site.siteId),
+      attendScopes: row.user.active
+        ? row.user.roleGrants.map((grant) => grant.siteId)
+        : [],
     };
   }
 

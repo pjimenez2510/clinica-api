@@ -15,6 +15,7 @@
  * two minutes from now" impossible to test without waiting two minutes.
  */
 
+import { canAttendAt } from '../../../shared/authorisation/attendance';
 import {
   BookingInThePastError,
   BookingTooFarError,
@@ -22,6 +23,7 @@ import {
   InvalidBookingChannelError,
   InvalidSlotDurationError,
   OutsideScheduleRuleError,
+  PractitionerCannotAttendAtSiteError,
   RoomNotInSiteError,
   SlotNotAlignedError,
 } from './agenda.errors';
@@ -173,6 +175,12 @@ export function checkBookingFitsSchedule(
       // no schedule to book into, and saying which of the two it was would
       // leak how the clinic staffs its sites.
       throw new OutsideScheduleRuleError();
+    }
+    // AG-218 (D-367). After AG-013/AG-014, so a practitioner switched off or
+    // unlinked keeps answering as before; and before the grid, because no
+    // slot here can be attended, overbooking included.
+    if (!canAttendAt(practitioner.attendScopes, request.siteId)) {
+      throw new PractitionerCannotAttendAtSiteError();
     }
   }
 

@@ -994,6 +994,11 @@ export const availabilitySchema = z.object({
    * pending — never that the years have no holidays.
    */
   yearsWithoutCalendar: z.array(z.number().int()),
+  /**
+   * AG-218 (D-367). The practitioner works at this site but their account
+   * holds no clinical role here: no slot is offered and the grid says why.
+   */
+  cannotAttend: z.boolean(),
 });
 /** Response of GET /agenda/sites/:siteId/availability. */
 export class AvailabilityDto extends createZodDto(availabilitySchema) {}

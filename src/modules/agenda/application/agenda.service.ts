@@ -1,3 +1,4 @@
+import { canAttendAt } from '../../../shared/authorisation/attendance';
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -27,6 +28,7 @@ import {
   EmergencyAssessmentRequiredError,
   TriageNotWaitingError,
   OutsideScheduleRuleError,
+  PractitionerCannotAttendAtSiteError,
   PatientAlreadyWaitingError,
   PatientHasAppointmentTodayError,
   TriageReasonRequiredError,
@@ -575,6 +577,7 @@ export class AgendaService {
         practitionerId: request.practitionerId,
         schedulable: false,
         siteIds: [],
+        attendScopes: [],
       },
       siteId: request.siteId,
       rules,
@@ -917,6 +920,7 @@ export class AgendaService {
         practitionerId: input.practitionerId,
         schedulable: false,
         siteIds: [],
+        attendScopes: [],
       },
       overbookingDeclared: input.overbooking !== undefined,
     });
@@ -1886,6 +1890,11 @@ export class AgendaService {
     });
     if (!practitioner?.schedulable || !practitioner.siteIds.includes(siteId)) {
       throw new OutsideScheduleRuleError();
+    }
+    // AG-218 (D-367). The patient is here, but a doctor who cannot record the
+    // consultation at this site cannot see them either.
+    if (!canAttendAt(practitioner.attendScopes, siteId)) {
+      throw new PractitionerCannotAttendAtSiteError();
     }
   }
 

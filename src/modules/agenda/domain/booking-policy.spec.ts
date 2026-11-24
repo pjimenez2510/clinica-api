@@ -7,6 +7,7 @@ import {
   InvalidBookingChannelError,
   InvalidSlotDurationError,
   OutsideScheduleRuleError,
+  PractitionerCannotAttendAtSiteError,
   RoomNotInSiteError,
   SlotNotAlignedError,
 } from './agenda.errors';
@@ -429,6 +430,7 @@ describe('booking policy', () => {
             practitionerId: PRACTITIONER,
             schedulable: false,
             siteIds: [SITE],
+            attendScopes: [null],
           },
         }),
       ).toThrow(OutsideScheduleRuleError);
@@ -447,6 +449,7 @@ describe('booking policy', () => {
             practitionerId: PRACTITIONER,
             schedulable: false,
             siteIds: [SITE],
+            attendScopes: [null],
           },
         }),
       ).toThrow(OutsideScheduleRuleError);
@@ -461,9 +464,43 @@ describe('booking policy', () => {
             practitionerId: PRACTITIONER,
             schedulable: true,
             siteIds: ['018f1b3a-0000-7000-8000-000000000009'],
+            attendScopes: [null],
           },
         }),
       ).toThrow(OutsideScheduleRuleError);
+    });
+
+    it('AG-218 refuses a booking where the account holds no clinical role, overbooking included', () => {
+      for (const overbookingDeclared of [false, true]) {
+        expect(() =>
+          fitsSchedule({
+            request: request(),
+            rules: [rule()],
+            overbookingDeclared,
+            practitioner: {
+              practitionerId: PRACTITIONER,
+              schedulable: true,
+              siteIds: [SITE],
+              attendScopes: ['018f1b3a-0000-7000-8000-000000000009'],
+            },
+          }),
+        ).toThrow(PractitionerCannotAttendAtSiteError);
+      }
+    });
+
+    it('AG-218 admits the same booking once the role reaches this site', () => {
+      expect(
+        fitsSchedule({
+          request: request(),
+          rules: [rule()],
+          practitioner: {
+            practitionerId: PRACTITIONER,
+            schedulable: true,
+            siteIds: [SITE],
+            attendScopes: [SITE],
+          },
+        }),
+      ).not.toBeNull();
     });
   });
 

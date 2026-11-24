@@ -25,6 +25,7 @@ import {
   createScheduleRule,
   createSite,
   linkPractitionerToSite,
+  grantAttendAt,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -483,6 +484,65 @@ describe('la agenda por HTTP', () => {
         .body as AvailabilityBody;
 
       expect(body.slots).toEqual([]);
+    });
+
+    it('AG-218 no ofrece cupos ni reserva donde la cuenta no tiene rol clínico, y sí con la concesión', async () => {
+      // Atiende en Sur (vínculo y horario) pero su cuenta no tiene allí un
+      // rol con `record:write`: el caso de D-367.
+      const sur = (await createPractitioner(prisma)).id;
+      await linkPractitionerToSite(prisma, sur, otherSiteId, {
+        canAttend: false,
+      });
+      await createScheduleRule(
+        prisma,
+        { practitionerId: sur, siteId: otherSiteId },
+        { weekday: 1, startTime: '08:00', endTime: '12:00' },
+      );
+      await prisma.siteParameter.update({
+        where: { siteId: otherSiteId },
+        data: { allowPastBooking: true, slotAtomMinutes: 20 },
+      });
+      const recepcion = await prisma.role.findUniqueOrThrow({
+        where: { code: 'RECEPCION' },
+      });
+      await prisma.userRoleGrant.create({
+        data: { userId, roleId: recepcion.id, siteId: otherSiteId },
+      });
+      token = (
+        (
+          await request(app.getHttpServer())
+            .post('/api/v1/auth/login')
+            .send({ email: EMAIL, password: PASSWORD })
+            .expect(200)
+        ).body as { accessToken: string }
+      ).accessToken;
+
+      const refused = (
+        await availabilityOf({ practitionerId: sur }, otherSiteId).expect(200)
+      ).body as AvailabilityBody & { cannotAttend: boolean };
+      expect(refused.slots).toEqual([]);
+      expect(refused.cannotAttend).toBe(true);
+
+      const booking = await book(
+        anAppointment({ practitionerId: sur }),
+        otherSiteId,
+      ).expect(422);
+      expect((booking.body as Problem).code).toBe(
+        'PRACTITIONER_CANNOT_ATTEND_AT_SITE',
+      );
+      await expect(prisma.agendaEntry.count()).resolves.toBe(0);
+
+      // Control positivo: el mismo camino, con el rol concedido en Sur.
+      await grantAttendAt(prisma, sur, otherSiteId);
+
+      const offered = (
+        await availabilityOf({ practitionerId: sur }, otherSiteId).expect(200)
+      ).body as AvailabilityBody & { cannotAttend: boolean };
+      expect(offered.slots.length).toBeGreaterThan(0);
+      expect(offered.cannotAttend).toBe(false);
+      await book(anAppointment({ practitionerId: sur }), otherSiteId).expect(
+        201,
+      );
     });
 
     it('AG-010 rechaza un rango imposible en lugar de responder 500', async () => {

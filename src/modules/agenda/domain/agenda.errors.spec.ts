@@ -38,6 +38,7 @@ import {
   WaitlistNoContactAttemptError,
   NoShowBeforeStartError,
   OutsideScheduleRuleError,
+  PractitionerCannotAttendAtSiteError,
   OverbookingLimitReachedError,
   OverbookingNotAllowedError,
   OverbookingNotAuthorisedError,
@@ -78,6 +79,17 @@ describe('agenda errors', () => {
       'El horario solicitado no está dentro de la agenda del profesional. Elija un cupo disponible',
     );
     expect(error.message).not.toMatch(/undefined/);
+  });
+
+  it('AG-218 answers PRACTITIONER_CANNOT_ATTEND_AT_SITE as a 422 saying what to do', () => {
+    const error = new PractitionerCannotAttendAtSiteError();
+
+    expect(error.code).toBe('PRACTITIONER_CANNOT_ATTEND_AT_SITE');
+    expect(error).toBeInstanceOf(BusinessRuleViolation); // 422
+    expect(error.userTitle).toBe(
+      'El profesional no tiene un rol clínico en esta sede y no podrá atender la cita. Pida a un administrador que se lo conceda, o elija otra sede',
+    );
+    expect(DOMAIN_ERROR_CODES).toContain('PRACTITIONER_CANNOT_ATTEND_AT_SITE');
   });
 
   it('AG-034 answers INVALID_BOOKING_CHANNEL naming the field and the admitted values', () => {

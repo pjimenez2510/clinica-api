@@ -21,6 +21,10 @@ import {
   parseClinicalDate,
 } from '../../../shared/domain/clinic-time';
 import {
+  type AttendScope,
+  canAttendAt,
+} from '../../../shared/authorisation/attendance';
+import {
   type ClosedDate,
   type Holiday,
   closedDatesIn,
@@ -63,6 +67,12 @@ export interface PractitionerAvailability {
   practitionerId: string;
   schedulable: boolean;
   siteIds: readonly string[];
+  /**
+   * AG-218 (D-367). Where the practitioner's ACCOUNT holds a live grant that
+   * carries `ATTEND_PERMISSION`: a site, or `null` for the whole clinic.
+   * REQUIRED, WITH NO DEFAULT: «unknown» must not read as «can attend».
+   */
+  attendScopes: readonly AttendScope[];
 }
 
 /** A derived slot. It has no identity because it is not a row. */
@@ -170,6 +180,13 @@ export interface AvailabilityView {
    * holidays that year».
    */
   yearsWithoutCalendar: number[];
+  /**
+   * AG-218 (D-367). The practitioner works at this site but their account
+   * cannot attend here, so nothing is offered. Said, not just left empty:
+   * an empty grid reads as «sin horario» and recepción would go looking for a
+   * schedule that is there.
+   */
+  cannotAttend: boolean;
 }
 
 /** A stretch of time and nothing else (AG-145). */
@@ -370,6 +387,20 @@ export function deriveAvailability(query: AvailabilityQuery): AvailabilityView {
       unavailable: [],
       closedDates,
       yearsWithoutCalendar: uncoveredYears,
+      cannotAttend: false,
+    };
+  }
+
+  // AG-218 (D-367). Linked to the site and bookable, but the account holds no
+  // clinical role there: every slot offered would be one the booking refuses.
+  if (!canAttendAt(practitioner.attendScopes, siteId)) {
+    return {
+      slots: [],
+      occupied,
+      unavailable: [],
+      closedDates,
+      yearsWithoutCalendar: uncoveredYears,
+      cannotAttend: true,
     };
   }
 
@@ -452,5 +483,6 @@ export function deriveAvailability(query: AvailabilityQuery): AvailabilityView {
     unavailable,
     closedDates,
     yearsWithoutCalendar: uncoveredYears,
+    cannotAttend: false,
   };
 }
