@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
+import {
+  APPOINTMENT_FLOW,
+  type AppointmentFlow,
+} from '../../../shared/contracts/appointment-flow.port';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 
 import {
@@ -104,6 +108,9 @@ export class EncounterExitService {
     /** AS-142, AS-143. The interruption signs: the assistant is told after. */
     @Inject(ASSISTANT_AT_SIGNING)
     private readonly assistant: AssistantAtSigning,
+    /** AG-215. What the appointment's steps changed for others, after the commit. */
+    @Inject(APPOINTMENT_FLOW)
+    private readonly appointments: AppointmentFlow,
   ) {
     this.logger.setContext(EncounterExitService.name);
   }
@@ -292,6 +299,11 @@ export class EncounterExitService {
     }
 
     announceEncounterChange(this.liveEvents, discontinued.siteId, { ended: true }); // prettier-ignore
+    // AG-182, AG-175 enmendado (audit M32): the appointment left the
+    // building, and its emergency notices leave every banner. Never throws.
+    if (discontinued.agendaEntryId !== null) {
+      await this.appointments.announceDeparture(discontinued.agendaEntryId);
+    }
     // AS-142, AS-143. Not refused while the assistant listens or drafts —it
     // is the way out of a consultation that cannot go on (D-252 §1)—, but
     // what it had running stops and its proposals are reviewed, after the

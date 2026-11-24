@@ -11,10 +11,9 @@
  * for this one token, the shape `ASSISTANT_AT_SIGNING` has the other way.
  */
 
-/** An open transaction, opaque outside the adapters that share it. */
-export interface TransactionScope {
-  readonly __transactionScope: unique symbol;
-}
+import type { TransactionScope } from '../contracts/transaction-scope';
+
+export type { TransactionScope };
 
 export interface NoteDraftWrite {
   encounterId: string;

@@ -463,8 +463,11 @@ sobre una consulta que sí ocurrió. **Prueba independiente:** abrir la nota de
 una cita en sala, comprobar contra la base que la cita está `IN_PROGRESS` con
 su fila de historial, que el servidor rechaza `LEFT_WITHOUT_BEING_SEEN` y
 `CANCELLED` sobre ella, y que el menú ya no los ofrece.
-**Cubre:** AG-045, AG-146 a AG-150, AG-153, **AG-160 y AG-161** (ver la atención de una cita cerrada, 04-10-2026). Decisiones D-076, D-077, D-080,
-D-081, D-082, D-085, D-099.
+**Cubre:** AG-045, AG-146 a AG-150, AG-153, **AG-160 y AG-161** (ver la atención de una cita cerrada, 04-10-2026), **AG-215** (la atención pide, la agenda mueve, 24-11-2026). Decisiones D-076, D-077, D-080,
+D-081, D-082, D-085, D-099, D-361 §1.
+
+**Solo servidor:** AG-215. Lo visible no cambia: la cita sigue en el mismo sitio del tablero; lo que
+cambia es quién la escribe y que la base rechaza los saltos.
 
 **Solo interfaz:** AG-160, AG-161. Las dos dicen qué hace la PANTALLA con una
 cita cerrada —qué botón ofrece, qué abre y a dónde vuelve—; lo que el servidor
@@ -1708,6 +1711,33 @@ convertiría la ruta en un oráculo de identificadores (AG-071).
   > se cierra con verdad: la interrupción se rechaza
   > (`APPOINTMENT_ARRIVAL_NOT_RECORDED`) hasta registrar la llegada, que lleva
   > la calificación de emergencia (Ley 77 art. 10).
+- **AG-215** — CUANDO la atención de una cita se abra, se interrumpa, se
+  anule, se suspenda o se reanude (AG-146, AG-147, AG-149, AG-124), el sistema
+  DEBERÁ mover la cita por la máquina de estados de la agenda, en la misma
+  transacción que la atención y con una fila de `agenda_status_history` por
+  paso; DEBERÁ admitir `IN_PROGRESS → CHECKED_IN` solo por esos hechos de la
+  atención —nunca por la ruta de estados— y solo cuando la cita ya no tenga
+  una atención `OPEN` u `ON_HOLD`; y la base DEBERÁ rechazar cualquier cambio
+  de `agenda_entry.status` fuera de la tabla de transiciones.
+  > **D-361 §1 (23-11-2026), auditoría A1/BA-1.** `encounter` escribía la cita
+  > con sentencias copiadas del adaptador de la agenda, y el historial mostraba
+  > `IN_PROGRESS → CHECKED_IN`, un paso que la tabla declaraba imposible. Ahora
+  > `encounter` dice el hecho por el puerto `AppointmentFlow`
+  > (`shared/contracts`) y la agenda decide los pasos con su tabla.
+  >
+  > **El paso atrás lo dan dos hechos, y los dos significan que no hubo
+  > consulta detrás de la cita:** la anulación (AG-147; FHIR R5 Encounter
+  > `entered-in-error`: el servicio no existió) y la interrupción sin ningún
+  > acto clínico, que vuelve a la sala antes de «se fue sin ser atendido»
+  > (AG-149, D-099 §2). La ruta de estados lo sigue rechazando (AG-040):
+  > recepción no deshace una consulta con un clic.
+  >
+  > **La base es la garantía**: el disparador
+  > `trg_agenda_entry_status_transition`, antes de cada cambio de `status`,
+  > admite la tabla de la ruta, la de la atención y las tres
+  > vueltas propias —quitar y volver a cerrar un bloqueo (AG-114, AG-154) y
+  > deshacer la inasistencia (AG-163)—. Una sentencia escrita a mano desde
+  > cualquier módulo choca con ella.
 - **AG-153** — MIENTRAS la atención viva de una cita esté `OPEN` u `ON_HOLD`,
   el sistema NO DEBERÁ admitir que la cita pase a `FULFILLED`, y DEBERÁ
   rechazarlo con `ATTENTION_STILL_IN_PROGRESS`; la pantalla NO DEBERÁ
@@ -3714,6 +3744,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-210 a AG-212                                 | Unitario de la pantalla + recorrido `f02-reportes-agenda`                                                                                                                                                                                                                                                                                                                                                        |
 | AG-213                                          | Unitario de dominio (19 y 20 citas) + integración contra PostgreSQL por HTTP |
 | AG-214                                          | Unitario de la pantalla (por tasa, desempate, ninguna con 20) + recorrido `f02-reportes-agenda` |
+| AG-215                                          | Unitario de dominio (las dos tablas y el plan de cada hecho) + integración contra PostgreSQL real con control positivo: un salto prohibido escrito en SQL crudo falla y uno permitido pasa; la atención anulada vuelve a la sala con su fila de historial
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |

@@ -21,7 +21,13 @@ import {
 } from './agenda.errors';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 
-import type { AgendaEntryKind, AgendaEntryStatus } from './agenda-entry';
+import type { AttentionFact } from '../../../shared/contracts/appointment-flow.port';
+
+import type {
+  AgendaEntryKind,
+  AgendaEntryStatus,
+  PatientSubjectStatus,
+} from './agenda-entry';
 import type {
   AttentionInterruption,
   StatusChange,
@@ -133,6 +139,141 @@ export function assertTransition(
 ): void {
   if (kind === 'BLOCK' || !ADMITTED[from].includes(to)) {
     throw new InvalidAgendaTransitionError(from, to);
+  }
+}
+
+/**
+ * AG-215 (D-361 §1). The pairs the ATTENTION may take, which are the route's
+ * plus exactly one: `IN_PROGRESS → CHECKED_IN`, the step back to the waiting
+ * room.
+ *
+ * A TABLE OF ITS OWN AND NOT A ROW IN `ADMITTED`: that one answers the status
+ * route, and there the step back must stay refused (AG-040) — a receptionist
+ * cannot undo a consultation by clicking. Only two facts of the attention take
+ * it, and both mean the attention is over without a consultation behind the
+ * appointment: the annulment (AG-147, FHIR's `entered-in-error`: the service
+ * never existed) and the interruption with no clinical act, which goes back
+ * to the room before «se fue sin ser atendido» (AG-149, D-099 §2). The
+ * database refuses it while the appointment still has a live attention
+ * (`trg_agenda_entry_status_transition`).
+ */
+const ADMITTED_TO_THE_ATTENTION: Readonly<
+  Partial<Record<AgendaEntryStatus, readonly AgendaEntryStatus[]>>
+> = {
+  ...ADMITTED,
+  IN_PROGRESS: [...ADMITTED.IN_PROGRESS, 'CHECKED_IN'],
+};
+
+/** AG-215. Refuses a step of the attention outside its table. */
+export function assertAttentionStep(
+  from: AgendaEntryStatus,
+  to: AgendaEntryStatus,
+): void {
+  if (!(ADMITTED_TO_THE_ATTENTION[from] ?? []).includes(to)) {
+    throw new InvalidAgendaTransitionError(from, to);
+  }
+}
+
+/** One status step the attention asks of the appointment, with its history row. */
+export interface AttentionStep {
+  from: AgendaEntryStatus;
+  to: AgendaEntryStatus;
+  effects: TransitionEffects;
+  historyNote: string | undefined;
+}
+
+export interface AttentionPlan {
+  /** Applied in order, each conditioned on its `from`. */
+  steps: AttentionStep[];
+  /**
+   * Only the patient axis, when the appointment's status does not change:
+   * no history row, because the appointment did not move (AG-124).
+   */
+  subjectOnly: TransitionEffects | undefined;
+}
+
+/**
+ * AG-146, AG-147, AG-149, AG-124, AG-215. What a fact of the attention does to
+ * its appointment, from the status it has now. The rules are the ones
+ * `encounter` used to write by itself; here they meet the table.
+ *
+ * Anything not listed is left alone: a walk-in with no appointment never gets
+ * here, an appointment whose arrival was never recorded keeps its status
+ * (AG-128), and one already closed is not the agenda's to reopen.
+ */
+export function planAttentionSteps(
+  fact: AttentionFact,
+  status: AgendaEntryStatus,
+  subjectStatus: PatientSubjectStatus | null,
+  now: Date,
+): AttentionPlan {
+  const subject = (to: PatientSubjectStatus): TransitionEffects => ({
+    subjectStatus: to,
+    subjectStatusAt: now,
+  });
+  const none: AttentionPlan = { steps: [], subjectOnly: undefined };
+  const interrupted = 'Atención interrumpida';
+
+  switch (fact) {
+    case 'STARTED':
+      // AG-146. The patient axis is stamped by the note itself (EN-137).
+      return status === 'CHECKED_IN'
+        ? { steps: [{ from: 'CHECKED_IN', to: 'IN_PROGRESS', effects: {}, historyNote: undefined }], subjectOnly: undefined } // prettier-ignore
+        : none;
+    case 'ANNULLED':
+      // AG-147. `ARRIVED` because everything documented about them since the
+      // arrival lived in the attention now annulled — also when the
+      // appointment never left `CHECKED_IN` (a note opened before AG-146).
+      if (status === 'IN_PROGRESS') {
+        return { steps: [{ from: 'IN_PROGRESS', to: 'CHECKED_IN', effects: subject('ARRIVED'), historyNote: 'Atención anulada' }], subjectOnly: undefined }; // prettier-ignore
+      }
+      return status === 'CHECKED_IN'
+        ? { steps: [], subjectOnly: subject('ARRIVED') }
+        : none;
+    case 'ENDED_ATTENDED': {
+      // AG-149. Through `IN_PROGRESS` from the room: the step the note
+      // should have taken, two history rows.
+      const fulfilled: AttentionStep = { from: 'IN_PROGRESS', to: 'FULFILLED', effects: subject('DEPARTED'), historyNote: interrupted }; // prettier-ignore
+      if (status === 'IN_PROGRESS') return { steps: [fulfilled], subjectOnly: undefined }; // prettier-ignore
+      if (status !== 'CHECKED_IN') return none;
+      return {
+        steps: [
+          { from: 'CHECKED_IN', to: 'IN_PROGRESS', effects: subject('RECEIVING_CARE'), historyNote: interrupted }, // prettier-ignore
+          fulfilled,
+        ],
+        subjectOnly: undefined,
+      };
+    }
+    case 'ENDED_UNATTENDED': {
+      // AG-149, D-099 §2. The departure is told from where it happened: the
+      // room. Exactly what the counter would have written (AG-116).
+      const left: AttentionStep = {
+        from: 'CHECKED_IN',
+        to: 'LEFT_WITHOUT_BEING_SEEN',
+        effects: { ...subject('DEPARTED'), releasedAt: now, leftWithoutBeingSeenAt: now }, // prettier-ignore
+        historyNote: interrupted,
+      };
+      if (status === 'CHECKED_IN') return { steps: [left], subjectOnly: undefined }; // prettier-ignore
+      if (status !== 'IN_PROGRESS') return none;
+      return {
+        steps: [
+          { from: 'IN_PROGRESS', to: 'CHECKED_IN', effects: subject('ARRIVED'), historyNote: interrupted }, // prettier-ignore
+          left,
+        ],
+        subjectOnly: undefined,
+      };
+    }
+    case 'HELD':
+      // AG-124. Only from the attention itself: someone still in the room or
+      // in preparation keeps their state (AG-122).
+      return subjectStatus === 'RECEIVING_CARE'
+        ? { steps: [], subjectOnly: subject('ON_LEAVE') }
+        : none;
+    case 'RESUMED':
+      // Never from `DEPARTED` (AG-125): a passage that ended stays ended.
+      return subjectStatus === 'ON_LEAVE'
+        ? { steps: [], subjectOnly: subject('RECEIVING_CARE') }
+        : none;
   }
 }
 

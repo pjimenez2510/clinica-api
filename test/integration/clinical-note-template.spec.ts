@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { appointmentFlowOf } from '../support/appointment-flow';
 import { describe, expect, it } from 'vitest';
 
 import { NoteTemplateStaleError } from '../../src/modules/encounter/domain/encounter.errors';
@@ -65,7 +66,10 @@ async function aDraft(prisma: PrismaClient, templateId: string | null) {
     practitionerId: practitioner.id,
     patientId: patient.id,
   });
-  return new PrismaClinicalNoteRepository(asPrisma(prisma)).createDraft({
+  return new PrismaClinicalNoteRepository(
+    asPrisma(prisma),
+    appointmentFlowOf(prisma),
+  ).createDraft({
     encounterId: encounter.id,
     formCode: '002',
     formVersion: '1',
