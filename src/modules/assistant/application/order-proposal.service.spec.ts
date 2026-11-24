@@ -42,6 +42,7 @@ import {
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+import { withStrictTrail } from './export-trail.fixtures';
 
 /**
  * AS-103 to AS-113 with every dependency faked. All notes, conversations and
@@ -199,7 +200,7 @@ function suggestions(stored: SuggestionView[] = []) {
   return { service: service as unknown as SuggestionService, proposed, raw: service }; // prettier-ignore
 }
 
-const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
+const audit = withStrictTrail<AccessAuditRecorder>({ record: () => Promise.resolve() }); // prettier-ignore
 
 /** AS-165. Only asked whether it stands; asked of pat-1 alone. */
 function recording(authorized: boolean): RecordingAuthorization {
@@ -232,7 +233,7 @@ function build(input: {
       input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model().client,
       store.service,
-      input.recorder ?? audit,
+      input.recorder ? withStrictTrail(input.recorder) : audit,
       false,
     ),
   };
@@ -343,6 +344,20 @@ describe('OrderProposalService — reading', () => {
 
     await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantNoteEmptyError); // prettier-ignore
     expect(llm.sent).toHaveLength(0);
+  });
+
+  it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {
+    const llm = model();
+    const pseudonymizer = new NamesPseudonymizer();
+    const pseudonymize = vi.spyOn(pseudonymizer, 'pseudonymize');
+    const refusing = { record: () => Promise.resolve(), recordOrRefuse: () => Promise.reject(new Error('refused')) }; // prettier-ignore
+    const store = suggestions();
+    const service = new OrderProposalService(context(), ordering(), listening(), recording(true), pseudonymizer, llm.client, store.service, refusing, false); // prettier-ignore
+
+    await expect(service.read('enc-1', requester())).rejects.toMatchObject({ code: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(llm.sent).toHaveLength(0);
+    expect(store.raw.propose).not.toHaveBeenCalled();
   });
 
   it('AS-113 the note and the conversation go cleared and delimited as data, the catalogue as the system’s; the trail has its EXPORT', async () => {

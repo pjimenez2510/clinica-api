@@ -21,6 +21,7 @@ import {
 } from './preparation-reading.prompts';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import { VitalsDictationService } from './vitals-dictation.service';
+import { withStrictTrail } from './export-trail.fixtures';
 
 const ENCOUNTER: CodingEncounter = {
   id: '01900000-0000-7000-8000-000000000001',
@@ -48,8 +49,14 @@ function assistant(options: {
   /** AS-573. A list answers each check in turn, the last one after. */
   authorized?: boolean | boolean[];
   generate?: () => Promise<unknown>;
+  /** AS-621. What the trail answers to the EXPORT row. */
+  refuseExport?: boolean;
 }) {
-  const audit = { record: vi.fn(() => Promise.resolve()) };
+  const strict = withStrictTrail({ record: vi.fn(() => Promise.resolve()) });
+  const audit = options.refuseExport ? { ...strict, recordOrRefuse: () => Promise.reject(new Error('refused')) } : strict; // prettier-ignore
+  const pseudonymize = vi.fn(({ text }: { text: string }) =>
+    Promise.resolve({ cleared: text, replacements: [], dateShiftDays: 0 }),
+  );
   const generate = vi.fn(
     options.generate ??
       (() =>
@@ -72,13 +79,10 @@ function assistant(options: {
       },
     } as unknown as RecordingAuthorization,
     audit,
-    {
-      pseudonymize: ({ text }: { text: string }) =>
-        Promise.resolve({ cleared: text, replacements: [], dateShiftDays: 0 }),
-    } as unknown as Pseudonymizer,
+    { pseudonymize } as unknown as Pseudonymizer,
     { generate } as unknown as LlmClient,
   );
-  return { reader, audit, generate };
+  return { reader, audit, generate, pseudonymize };
 }
 
 function dictation(reader: Reader) {
@@ -181,6 +185,14 @@ describe('AS-457 AS-458 los signos dictados, leídos por el asistente', () => {
         author: AUTHOR,
       },
     );
+    expect(read.signs).toEqual(readDictatedVitals(HEARD).signs);
+  });
+
+  it('AS-621 SI la bitácora rechaza la fila EXPORT, ENTONCES leen las reglas y nada llega al seudonimizador ni al modelo', async () => {
+    const { reader, generate, pseudonymize } = assistant({ refuseExport: true }); // prettier-ignore
+    const read = await dictation(reader).dictate(ENCOUNTER.id, Buffer.from('a'), { sites: 'all', author: AUTHOR }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
     expect(read.signs).toEqual(readDictatedVitals(HEARD).signs);
   });
 

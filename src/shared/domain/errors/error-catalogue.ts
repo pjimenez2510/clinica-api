@@ -93,6 +93,9 @@ export const DOMAIN_ERROR_CODES = [
   // AS-033: el seudonimizador local (clinica-ai) no respondió (503
   // reintentable) o respondió fuera de contrato (502).
   'ASSISTANT_PSEUDONYMIZER_FAILED',
+  // AS-621 (D-369 §4): la fila EXPORT que precede al envío a un proveedor no
+  // se pudo escribir y no se envió nada (503 reintentable).
+  'ASSISTANT_EXPORT_NOT_RECORDED',
   // AS-070, AS-071, AS-073, AS-074 (D2): las alergias que no se pudieron
   // comprobar (503), la línea con alergia exacta (409), la línea que ya no se
   // puede añadir (422) y la receta de otra atención al enlazar (422).

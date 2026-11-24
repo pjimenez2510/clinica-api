@@ -166,11 +166,30 @@ export interface AccessAuditRecorder {
    * so `MFA_RESET` (AU-035) writes its entry inside its own transaction
    * instead, and so do the CLINICAL WRITES since D-361 §5 (EN-319): they hand
    * their repository a `WriteAudit` and the row lands in their transaction.
-   * An EXPORT or a PRINT of clinical data should do the same; the
-   * assistant's EXPORT to a provider still comes through here (D-369 §4).
+   * An EXPORT or a PRINT of clinical data should do the same: the
+   * assistant's EXPORT to a provider goes through `recordOrRefuse` (AS-621,
+   * D-369 §4).
    */
   record(entry: AccessAuditEntry): Promise<void>;
 }
+
+/**
+ * AS-621 (D-369 §4). The write side of the trail for an act that has NO
+ * transaction of its own to put the row in and still must not happen without
+ * it: sending a consultation's text to an AI provider, which the LOPDP treats
+ * as a transfer to a processor. The row is written FIRST and, if it cannot
+ * be, this THROWS — the caller then does not send.
+ *
+ * A port of its own and not a flag on `record`: the policy is a property of
+ * the port (see `record`), and a caller must not be able to pick the wrong one
+ * by passing a boolean.
+ */
+export interface AccessAuditStrictRecorder {
+  /** Writes the entry, or throws the base's refusal. */
+  recordOrRefuse(entry: AccessAuditEntry): Promise<void>;
+}
+
+export const ACCESS_AUDIT_STRICT_RECORDER = Symbol('AccessAuditStrictRecorder');
 
 /**
  * D-361 §5, audit BA-9. Several entries in ONE insert, for the loops that used

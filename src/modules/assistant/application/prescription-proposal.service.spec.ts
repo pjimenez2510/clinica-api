@@ -2,7 +2,10 @@ import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
+import type {
+  AccessAuditRecorder,
+  AccessAuditStrictRecorder,
+} from '../../../shared/audit/access-audit.port';
 import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-absence.port';
 import type {
   CodingContextReader,
@@ -50,6 +53,7 @@ import { PrescriptionProposalService } from './prescription-proposal.service';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+import { withStrictTrail } from './export-trail.fixtures';
 
 /** AS-558. Names out and every date moved `days` on, as `clinica-ai` does. */
 class ShiftingPseudonymizer implements Pseudonymizer {
@@ -278,7 +282,7 @@ function suggestions(stored: SuggestionView[] = []) {
   return { service: service as unknown as SuggestionService, proposed, raw: service }; // prettier-ignore
 }
 
-const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
+const audit = withStrictTrail<AccessAuditRecorder>({ record: () => Promise.resolve() }); // prettier-ignore
 
 function build(input: {
   reader?: CodingContextReader;
@@ -287,6 +291,7 @@ function build(input: {
   llm?: LlmClient;
   store?: ReturnType<typeof suggestions>;
   pseudonymizer?: Pseudonymizer;
+  audit?: AccessAuditRecorder & AccessAuditStrictRecorder;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -299,7 +304,7 @@ function build(input: {
       input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model({}).client,
       store.service,
-      audit,
+      input.audit ?? audit,
       false,
     ),
   };
@@ -460,6 +465,19 @@ describe('PrescriptionProposalService — reading', () => {
       AssistantNoteEmptyError,
     );
     expect(sent).toHaveLength(0);
+  });
+
+  it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {
+    const { client, sent } = model({});
+    const pseudonymizer = new NamesPseudonymizer();
+    const pseudonymize = vi.spyOn(pseudonymizer, 'pseudonymize');
+    const refusing = { record: () => Promise.resolve(), recordOrRefuse: () => Promise.reject(new Error('refused')) }; // prettier-ignore
+    const { service, store } = build({ llm: client, pseudonymizer, audit: refusing }); // prettier-ignore
+
+    await expect(service.read('enc-1', requester())).rejects.toMatchObject({ code: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
+    expect(store.raw.propose).not.toHaveBeenCalled();
   });
 
   it('AS-076 only the attention’s own professional asks, and nothing is called for another', async () => {

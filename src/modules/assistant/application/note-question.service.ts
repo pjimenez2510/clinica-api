@@ -9,6 +9,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   acceptsNewContent,
@@ -68,6 +69,7 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
+import { recordExport } from './export-trail';
 
 /** AS-124. A review's own deadline: the physician is waiting for it. */
 export const QUESTIONS_LIMIT_MS = 45_000;
@@ -119,7 +121,12 @@ export class NoteQuestionService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(NOTE_DRAFT_CLOCK) private readonly clock: () => Date,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
     @Inject(RECORDING_AUTHORIZATION)
@@ -219,7 +226,8 @@ export class NoteQuestionService {
       this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-question'), // prettier-ignore
     ]);
     // EN-122. The conversation and the note leave for a provider: who asked, first.
-    await this.trail(encounter, requester, 'EXPORT', exportResourceOf(EXPORT_RESOURCE, chart)); // prettier-ignore
+    // AS-621. Fail closed: refused, nothing leaves.
+    await recordExport(this.audit, { userId: requester.userId, resourceType: exportResourceOf(EXPORT_RESOURCE, chart), resourceId: encounter.id, ip: requester.ip, userAgent: requester.userAgent }); // prettier-ignore
 
     const asked = await askNoteQuestions(
       {
@@ -325,7 +333,7 @@ export class NoteQuestionService {
   private async trail(
     encounter: CodingEncounter,
     requester: QuestionRequester,
-    action: 'READ' | 'EXPORT',
+    action: 'READ',
     resourceType: string,
   ): Promise<void> {
     await this.audit.record({

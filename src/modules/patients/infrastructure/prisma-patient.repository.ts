@@ -1440,7 +1440,7 @@ export class PrismaPatientRepository implements PatientRepository {
           changedAt: stampAfter(current.changed_at, now),
         },
       });
-      await recordChartsInTransaction(tx, input.audit, [input.patientId, current.patient_id]); // prettier-ignore
+      await recordChartsInTransaction(tx, input.audit, input.patientId, current.id); // prettier-ignore
       return 'closed-now' as const;
     });
 
@@ -1563,7 +1563,7 @@ export class PrismaPatientRepository implements PatientRepository {
 
       // PA-085. The request is trailed whether or not a field changed, as
       // the service always did — on each chart touched.
-      await recordChartsInTransaction(tx, input.audit, [input.patientId, current.patient_id]); // prettier-ignore
+      await recordChartsInTransaction(tx, input.audit, input.patientId, current.id); // prettier-ignore
 
       // Nothing to change is not an edit: no version of an identical row.
       if (Object.keys(data).length === 0) return true;
@@ -2889,11 +2889,17 @@ function hitsActiveIdentifierIndex(error: unknown): boolean {
 async function recordChartsInTransaction(
   tx: Prisma.TransactionClient,
   audit: WriteAudit,
-  chartIds: readonly string[],
+  reachedBy: string,
+  recordId: string,
 ): Promise<void> {
+  // The record's own chart, by the locked row's id: not a read of a chart.
+  const { patientId } = await tx.patientPriorityGroup.findUniqueOrThrow({
+    where: { id: recordId },
+    select: { patientId: true },
+  });
   await recordManyInTransaction(
     tx,
-    [...new Set(chartIds)].map((chartId) => ({
+    [...new Set([reachedBy, patientId])].map((chartId) => ({
       ...audit,
       resourceId: chartId,
     })),
@@ -2913,7 +2919,6 @@ async function lockPriorityGroup(
   evidence_document: string | null;
   closed_at: Date | null;
   changed_at: Date | null;
-  patient_id: string;
 } | null> {
   const visible = await tx.patientPriorityGroup.count({
     where: { id: recordId, ...chartScope(patientId) },
@@ -2929,11 +2934,10 @@ async function lockPriorityGroup(
       evidence_document: string | null;
       closed_at: Date | null;
       changed_at: Date | null;
-      patient_id: string;
     }[]
   >`
     SELECT id, group_code, starts_on, ends_on, origin, evidence_document,
-           closed_at, changed_at, patient_id::text AS patient_id
+           closed_at, changed_at
       FROM patient_priority_group
      WHERE id = ${recordId}::uuid
        FOR UPDATE`;

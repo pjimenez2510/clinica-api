@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   CIE10_LOOKUP,
@@ -93,6 +94,7 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
+import { recordExport } from './export-trail';
 
 export const DIAGNOSIS_PROPOSAL_CLOCK = Symbol('DIAGNOSIS_PROPOSAL_CLOCK');
 /** AS-029. Whether the chain is the fake of the demonstration mode. */
@@ -189,7 +191,12 @@ export class DiagnosisProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(DIAGNOSIS_PROPOSAL_CLOCK) private readonly clock: () => Date,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
     private readonly charts: ChartContextService,
@@ -274,12 +281,11 @@ export class DiagnosisProposalService {
     const chart = chartFacts({ ...EMPTY_CHART, diagnoses: earlier, summary, orderResults }); // prettier-ignore
 
     // EN-122. The note leaves for a provider: who asked is in the trail first.
-    await this.audit.record({
+    await recordExport(this.audit, {
       userId: requester.userId,
       // Revisión clínica I5: results of other attentions are the history too.
       resourceType: orderResults.some((each) => !each.thisAttention) ? `${READING_RESOURCE_TYPE}_with_history` : exportResourceOf(READING_RESOURCE_TYPE, chart), // prettier-ignore
       resourceId: encounter.id,
-      action: 'EXPORT',
       ip: requester.ip,
       userAgent: requester.userAgent,
     });

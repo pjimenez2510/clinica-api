@@ -22,6 +22,7 @@ import type {
 } from './patient-instructions.port';
 import { PatientInstructionsService } from './patient-instructions.service';
 import type { Pseudonymizer } from './pseudonymizer.port';
+import { withStrictTrail } from './export-trail.fixtures';
 
 const DOCTOR = 'user-doctor';
 
@@ -110,7 +111,7 @@ const pseudonymizer: Pseudonymizer = {
     Promise.resolve({ cleared: input.text, replacements: [] } as never),
 };
 
-const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
+const audit = withStrictTrail<AccessAuditRecorder>({ record: () => Promise.resolve() }); // prettier-ignore
 
 function llmAnswering(value: unknown): LlmClient {
   return {
@@ -184,6 +185,17 @@ describe('AS-411 the proposal of the sheet', () => {
 
     await expect(service.propose('enc-1', requester)).rejects.toBeInstanceOf(AssistantNotConfiguredError); // prettier-ignore
     expect(store.row.text.condition).toBe('Lo escrito.');
+  });
+
+  it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {
+    const refusing = { record: () => Promise.resolve(), recordOrRefuse: () => Promise.reject(new Error('refused')) }; // prettier-ignore
+    const generate = vi.fn().mockResolvedValue({ value: ANSWER, provider: 'gemini', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+    const pseudonymize = vi.fn((input: Parameters<typeof pseudonymizer.pseudonymize>[0]) => pseudonymizer.pseudonymize(input)); // prettier-ignore
+    const service = new PatientInstructionsProposalService(context, new Store(), { pseudonymize }, { generate }, refusing, clock); // prettier-ignore
+
+    await expect(service.propose('enc-1', requester)).rejects.toMatchObject({ code: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
   });
 });
 

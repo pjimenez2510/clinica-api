@@ -7000,8 +7000,8 @@ falle cerrado.
 entregar la hoja y cancelar la escucha de Signos no cambian nada; y ninguna de
 las lecturas del asistente llama al proveedor: el médico ve «no disponible»,
 como cuando el proveedor no responde.
-**Cubre:** AS-620, AS-621. **Solo servidor:** AS-620, AS-621 (el aviso es el
-que la pantalla ya enseña para `ASSISTANT_PROVIDER_FAILED`).
+**Cubre:** AS-620, AS-621. **Solo servidor:** AS-620 (AS-621 toca la pantalla
+sólo para decir el código nuevo como `ASSISTANT_PROVIDER_FAILED`).
 
 - **AS-620** — CUANDO se guarde o entregue la hoja de indicaciones al
   paciente, o se borren las líneas de una escucha cancelada (AS-461), el
@@ -7014,12 +7014,14 @@ que la pantalla ya enseña para `ASSISTANT_PROVIDER_FAILED`).
   receta, las órdenes, la hoja, los signos de la preparación y de la
   consulta, el dictado), el sistema DEBERÁ escribir antes su fila `EXPORT`, y
   SI esa fila no queda, NO DEBERÁ llamar al seudonimizador ni al proveedor, y
-  DEBERÁ responder como cuando el proveedor no está disponible
-  (`ASSISTANT_PROVIDER_FAILED`, 503 reintentable) o, en las lecturas que ya
-  caen a las reglas sin el modelo, caer a ellas.
-  > D-369 §4: falla cerrada, como `MFA_RESET` (AU-035). El código es el del
-  > proveedor caído a propósito: «el mismo aviso de no disponible que ya
-  > existe»; el log dice `ASSISTANT_EXPORT_NOT_RECORDED`.
+  DEBERÁ responder `ASSISTANT_EXPORT_NOT_RECORDED` (503 reintentable, con el
+  texto del proveedor no disponible) o, en las lecturas que ya caen a las
+  reglas sin el modelo (signos de la preparación y de la consulta, dictado),
+  caer a ellas.
+  > D-369 §4: falla cerrada, como `MFA_RESET` (AU-035). Código propio porque
+  > el catálogo no admite dos errores con un mismo código; la pantalla lo dice
+  > con las mismas palabras que `ASSISTANT_PROVIDER_FAILED` («el mismo aviso de
+  > no disponible que ya existe»).
 
 ## Códigos de error nuevos
 
@@ -7130,6 +7132,7 @@ que la pantalla ya enseña para `ASSISTANT_PROVIDER_FAILED`).
 | `ASSISTANT_DICTATION_NOT_HEARD` | `ValidationError` | 422 | La grabación del dictado llegó vacía, no se pudo leer o no se oyó ninguna voz (AS-186) |
 | `ASSISTANT_DICTATION_UNAVAILABLE` | `ExternalServiceError` | 503 | `clinica-ai` no puede transcribir: sin reconocedor, sin secreto, caído o sin responder (AS-186) |
 | `ASSISTANT_OTHER_INSTANCE` | `ExternalServiceError` | 503 | Otra instancia de la API tiene el candado del asistente, o ésta perdió su conexión (AS-619) |
+| `ASSISTANT_EXPORT_NOT_RECORDED` | `ExternalServiceError` | 503 | La fila `EXPORT` que precede al envío a un proveedor no se pudo escribir: no se envió nada (AS-621) |
 
 ## Niveles de prueba
 

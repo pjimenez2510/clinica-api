@@ -1,7 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
 import type {
   CodingContextReader,
   CodingEncounter,
@@ -22,6 +21,7 @@ import { ConsultationVitalsReadingService } from './consultation-vitals-reading.
 import type { LlmClient, PseudonymizedText } from './llm-client.port';
 import type { ListeningStore } from './listening.store';
 import type { Pseudonymizer } from './pseudonymizer.port';
+import { withStrictTrail } from './export-trail.fixtures';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000002';
 const DOCTOR = 'a-doctor';
@@ -65,6 +65,8 @@ function scene(
     authorized?: boolean | boolean[];
     assistant?: boolean;
     llm?: () => Promise<unknown>;
+    /** AS-621. What the trail answers to the EXPORT row. */
+    refuseExport?: boolean;
   } = {},
 ) {
   const context = {
@@ -84,7 +86,8 @@ function scene(
   const llm = {
     generate: vi.fn(over.llm ?? (() => Promise.resolve({ value: ANSWER, provider: 'fake', model: 'm', requestId: 'r', runId: 'run-1' }))), // prettier-ignore
   } as unknown as LlmClient;
-  const audit = { record: vi.fn(() => Promise.resolve()) } as unknown as AccessAuditRecorder; // prettier-ignore
+  const strict = withStrictTrail({ record: vi.fn(() => Promise.resolve()) }); // prettier-ignore
+  const audit = over.refuseExport ? { ...strict, recordOrRefuse: () => Promise.reject(new Error('refused')) } : strict; // prettier-ignore
   const recording = {
     isAuthorized: vi.fn(() => {
       // AS-573. A list answers each check in turn, the last one after.
@@ -99,7 +102,8 @@ function scene(
     service,
     transcript: store.transcript as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     generate: llm.generate as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
-    record: audit.record as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
+    pseudonymize: pseudonymizer.pseudonymize as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
+    record: audit.record as ReturnType<typeof vi.fn>,
   };
 }
 
@@ -171,6 +175,16 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     // Control positivo: the same transcript read by the rules does give 130.
     const rules = await scene({ assistant: false }).service.read(ENCOUNTER_ID, REQUESTER); // prettier-ignore
     expect(rules.values.systolicBp?.value).toBe(130);
+  });
+
+  it('AS-621 AS-432 a trail that refuses the EXPORT row proposes nothing, and nothing reaches the pseudonymizer nor the model', async () => {
+    const { service, pseudonymize, generate } = scene({ refuseExport: true });
+
+    const reading = await service.read(ENCOUNTER_ID, REQUESTER);
+
+    expect(reading).toMatchObject({ reader: 'assistant', values: {}, unclear: [], doubtful: [], repeated: [] }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
   });
 
   it('AS-433 logs counts and codes, never the transcript, a phrase, a value or a name', async () => {

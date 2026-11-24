@@ -7,6 +7,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   acceptsNewContent,
@@ -83,6 +84,7 @@ import {
   SuggestionService,
 } from './suggestion.service';
 import type { TranscriptObserver } from './transcript-observer.port';
+import { recordExport } from './export-trail';
 
 export const NOTE_DRAFT_CLOCK = Symbol('NOTE_DRAFT_CLOCK');
 
@@ -184,7 +186,12 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     private readonly events: LiveEventBus,
     @Inject(NOTE_DRAFT_CLOCK) private readonly clock: () => Date,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
@@ -595,11 +602,10 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
         });
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
-      await this.audit.record({
+      await recordExport(this.audit, {
         userId: draft.requestedBy,
         resourceType: exportResourceOf(EXPORT_RESOURCE, chart),
         resourceId: encounter.id,
-        action: 'EXPORT',
       });
 
       const written = await writeNoteDraft(

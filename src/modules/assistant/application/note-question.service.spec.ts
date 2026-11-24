@@ -54,6 +54,7 @@ import { QUESTIONS_PROMPT_VERSION } from './note-questions.prompts';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { SuggestionService } from './suggestion.service';
 import type { NewSuggestion } from './suggestion.store';
+import { withStrictTrail } from './export-trail.fixtures';
 
 /**
  * AS-119, AS-121 to AS-125. The questions «Para completar la nota» with every
@@ -201,12 +202,12 @@ class World {
     return Promise.resolve(this.suggestions[index]);
   }
 
-  audit: AccessAuditRecorder = {
+  audit = withStrictTrail<AccessAuditRecorder>({
     record: (entry) => {
       this.audits.push(entry);
       return Promise.resolve();
     },
-  };
+  });
 
   /** AS-169 (A3). The authorization to record. */
   authorized = true;
@@ -303,6 +304,17 @@ describe('NoteQuestionService — asking (AS-119, AS-121)', () => {
     world.encounter = { ...world.encounter, status: 'DISCONTINUED' };
     await expect(world.service().check(ENCOUNTER, doctor)).rejects.toBeInstanceOf(AssistantEncounterClosedError); // prettier-ignore
     expect(world.prompts).toHaveLength(0);
+  });
+
+  it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {
+    const world = new World();
+    const pseudonymize = vi.spyOn(world.pseudonymizer, 'pseudonymize');
+    world.audit = { record: () => Promise.resolve(), recordOrRefuse: () => Promise.reject(new Error('refused')) }; // prettier-ignore
+
+    await expect(world.service().check(ENCOUNTER, doctor)).rejects.toMatchObject({ code: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(world.prompts).toHaveLength(0);
+    expect(world.suggestions).toHaveLength(0);
   });
 });
 

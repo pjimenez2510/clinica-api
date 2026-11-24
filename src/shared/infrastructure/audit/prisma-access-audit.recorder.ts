@@ -5,6 +5,7 @@ import type {
   AccessAuditBatchRecorder,
   AccessAuditEntry,
   AccessAuditRecorder,
+  AccessAuditStrictRecorder,
 } from '../../audit/access-audit.port';
 import { PrismaService } from '../prisma/prisma.service';
 import { toRow } from './access-audit-in-transaction';
@@ -18,7 +19,10 @@ import { toRow } from './access-audit-in-transaction';
  */
 @Injectable()
 export class PrismaAccessAuditRecorder
-  implements AccessAuditRecorder, AccessAuditBatchRecorder
+  implements
+    AccessAuditRecorder,
+    AccessAuditBatchRecorder,
+    AccessAuditStrictRecorder
 {
   constructor(
     private readonly prisma: PrismaService,
@@ -33,6 +37,28 @@ export class PrismaAccessAuditRecorder
    */
   async record(entry: AccessAuditEntry): Promise<void> {
     await this.recordMany([entry]);
+  }
+
+  /**
+   * AS-621. The same insert, and the OPPOSITE policy: the refusal is logged
+   * and thrown, so the act it precedes does not happen.
+   */
+  async recordOrRefuse(entry: AccessAuditEntry): Promise<void> {
+    try {
+      await this.prisma.accessAudit.createMany({ data: [toRow(entry)] });
+    } catch (error) {
+      this.logger.error(
+        {
+          err: error,
+          resource_type: entry.resourceType,
+          resource_id: entry.resourceId,
+          action: entry.action,
+          user_id: entry.userId,
+        },
+        'access audit entry refused: the act it precedes is not done',
+      );
+      throw error;
+    }
   }
 
   /** BA-9. One insert for several entries; the same failure policy. */

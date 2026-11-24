@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   CODING_CONTEXT_READER,
@@ -39,6 +40,7 @@ import {
 } from './conversation.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPreparation } from './read-preparation';
+import { recordExport } from './export-trail';
 
 /** AS-251. How long the person preparing waits for the assistant before the rules read. */
 export const PREPARATION_READING_LIMIT_MS = 20_000;
@@ -100,7 +102,12 @@ export class PreparationReadingService {
     private readonly transcripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
@@ -170,11 +177,10 @@ export class PreparationReadingService {
     try {
       const people = await this.context.people(encounter.id);
       // EN-122. The conversation leaves for a provider: who asked, first.
-      await this.audit.record({
+      await recordExport(this.audit, {
         userId: requester.userId,
         resourceType: EXPORT_RESOURCE,
         resourceId: encounter.id,
-        action: 'EXPORT',
         ip: requester.ip,
         userAgent: requester.userAgent,
       });
