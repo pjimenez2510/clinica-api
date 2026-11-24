@@ -362,6 +362,8 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
   }
 }
 
+const SLOT_CLAIM_INDEX = /waitlist_entry_one_per_converted_entry/;
+
 /**
  * Which refusal happened, or the original error when it is something else.
  *
@@ -380,10 +382,11 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
  *   * `WAITLIST_SLOT_ALREADY_CLAIMED` — another entry took that appointment
  *     first. It is the race this feature exists to arbitrate: two receptionists
  *     handing one freed slot to two people. Prisma resolves the unique
- *     violation itself and reports the COLUMN rather than the index name, so
- *     that is what is matched.
+ *     violation itself; Prisma 7.9 reported the COLUMN, 7.10 reports the
+ *     INDEX NAME. The name is the stable thing (it is in the migration), so only
+ *     it is matched (a column name would also match the foreign key).
  */
-function translateWaitlistRejection(error: unknown): unknown {
+export function translateWaitlistRejection(error: unknown): unknown {
   const message = databaseMessageOf(error);
 
   if (/appointment of another patient/.test(message)) {
@@ -395,7 +398,7 @@ function translateWaitlistRejection(error: unknown): unknown {
   if (/cannot be reopened/.test(message)) {
     return new WaitlistEntryClosedError();
   }
-  if (/converted_entry_id|convertedEntryId/.test(message)) {
+  if (SLOT_CLAIM_INDEX.test(message)) {
     return new WaitlistSlotAlreadyClaimedError();
   }
   return error;
@@ -415,7 +418,12 @@ function databaseMessageOf(error: unknown): string {
   const candidate = error as {
     message?: unknown;
     meta?: {
-      driverAdapterError?: { cause?: { originalMessage?: unknown } };
+      driverAdapterError?: {
+        cause?: {
+          originalMessage?: unknown;
+          constraint?: { index?: unknown };
+        };
+      };
       target?: unknown;
     };
   };
@@ -423,6 +431,8 @@ function databaseMessageOf(error: unknown): string {
   if (typeof candidate.message === 'string') parts.push(candidate.message);
   const original = candidate.meta?.driverAdapterError?.cause?.originalMessage;
   if (typeof original === 'string') parts.push(original);
+  const index = candidate.meta?.driverAdapterError?.cause?.constraint?.index;
+  if (typeof index === 'string') parts.push(index);
   const target = candidate.meta?.target;
   if (Array.isArray(target)) parts.push(target.join(','));
 

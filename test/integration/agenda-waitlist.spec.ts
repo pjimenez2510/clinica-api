@@ -669,7 +669,9 @@ describe('waitlist entry invariants (migration 20260819125906)', () => {
       // donde sí se puede: en el catálogo. Y con su predicado, que es la mitad
       // que Prisma no puede describir y por la que el índice está en la lista
       // protegida de `check-migrations.mts`.
-      expect(rejection.message).toMatch(/converted_entry_id/);
+      expect(rejection.message).toMatch(
+        /waitlist_entry_one_per_converted_entry/,
+      );
 
       const [index] = await prisma.$queryRaw<{ indexdef: string }[]>`
         SELECT indexdef FROM pg_indexes
