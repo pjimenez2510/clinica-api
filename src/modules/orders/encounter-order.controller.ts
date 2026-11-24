@@ -23,7 +23,7 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { ServiceOrderService } from './application/service-order.service';
-import { toOrderResponse } from './service-order.controller';
+import { toOrderResponse } from './http/mappers/service-order.mapper';
 import {
   PlaceOrderDto,
   ServiceOrderDto,

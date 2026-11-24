@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';

@@ -26,7 +26,7 @@ import {
   ChartProposalService,
   type ChartRequester,
 } from './application/chart-proposal.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { withAssistant } from './assistant-sites';
 import {
   AcceptChartProposalDto,

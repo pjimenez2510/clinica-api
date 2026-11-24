@@ -23,7 +23,7 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { assistantRequester } from './assistant-requester';
 import { PatientInstructionsProposalDto } from './dto/patient-instructions.dto';
 

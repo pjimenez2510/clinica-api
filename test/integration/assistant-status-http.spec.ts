@@ -20,7 +20,7 @@ import {
   LLM_HEADROOM,
   type LlmHeadroom,
 } from '../../src/modules/assistant/application/llm-client.port';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';

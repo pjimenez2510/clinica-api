@@ -160,10 +160,8 @@ import { ASSISTANT_QUALITY_READER } from './application/assistant-quality.reader
 import { AssistantQualityService } from './application/assistant-quality.service';
 import { AssistantQualityController } from './assistant-quality.controller';
 import { PrismaAssistantQualityReader } from './infrastructure/prisma-assistant-quality.reader';
-import {
-  AssistantVitalsDictationController,
-  MAX_DICTATION_BYTES,
-} from './assistant-vitals-dictation.controller';
+import { AssistantVitalsDictationController } from './assistant-vitals-dictation.controller';
+import { MAX_DICTATION_BYTES, MAX_VOICEPRINT_BYTES } from './http/limits';
 import {
   DICTATION_TRANSCRIBER,
   type DictationTranscriber,
@@ -185,10 +183,7 @@ import {
   VoiceprintService,
 } from './application/voiceprint.service';
 import { AssistantTranscriptSpeakerController } from './assistant-transcript-speaker.controller';
-import {
-  AssistantVoiceprintController,
-  MAX_VOICEPRINT_BYTES,
-} from './assistant-voiceprint.controller';
+import { AssistantVoiceprintController } from './assistant-voiceprint.controller';
 import {
   ClinicaAiVoiceprintEnroller,
   MissingVoiceprintEnroller,

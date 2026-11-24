@@ -37,7 +37,7 @@ import {
   SUGGESTION_REVIEW_STORE,
   type SuggestionReviewStore,
 } from '../../src/modules/assistant/application/suggestion-review.store';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
 import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';

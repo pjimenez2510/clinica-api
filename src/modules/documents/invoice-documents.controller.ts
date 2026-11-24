@@ -23,7 +23,7 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 
 import { DocumentService } from './application/document.service';
 import { toRenderResponse } from './documents.presenter';
-import { sendStored } from './documents.controller';
+import { sendStored } from '../../shared/http/send-file';
 import {
   DocumentRenderDto,
   type DocumentRenderResponse,

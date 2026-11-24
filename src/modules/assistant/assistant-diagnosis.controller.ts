@@ -39,9 +39,6 @@ import {
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
-/** AS-026. Re-exported: the tests override it from here. */
-export { ASSISTANT_ENABLED };
-
 /**
  * AS-026 to AS-044. The CIE-10 the assistant proposes in Diagnósticos.
  *

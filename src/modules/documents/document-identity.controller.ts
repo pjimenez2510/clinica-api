@@ -17,6 +17,8 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
+import { rawBodyOf } from '../../shared/http/raw-body';
+
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -79,7 +81,7 @@ export class DocumentIdentityController {
   ): Promise<DocumentImageResponse> {
     const stored = await this.identity.setEstablishmentLogo(
       establishmentId,
-      rawBodyOf(req, 'logo'),
+      rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('logo')),
       this.currentUser.requireUserId(),
     );
     return toImageResponse(stored);
@@ -105,7 +107,7 @@ export class DocumentIdentityController {
     const stored = await this.identity.setPractitionerImage(
       practitionerId,
       'seal',
-      rawBodyOf(req, 'seal'),
+      rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('seal')),
       this.currentUser.requireUserId(),
     );
     return toImageResponse(stored);
@@ -132,7 +134,7 @@ export class DocumentIdentityController {
     const stored = await this.identity.setPractitionerImage(
       practitionerId,
       'signature',
-      rawBodyOf(req, 'signature'),
+      rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('signature')),
       this.currentUser.requireUserId(),
     );
     return toImageResponse(stored);
@@ -179,22 +181,6 @@ export class DocumentIdentityController {
       await this.identity.practitionerImage(practitionerId, 'signature'),
     );
   }
-}
-
-/**
- * The raw body the middleware parsed, or a refusal.
- *
- * An absent buffer means the `Content-Type` did not match what `express.raw`
- * was mounted for — which is the same answer as an unsupported format, and
- * deliberately so: telling the two apart would only teach somebody to relabel
- * their SVG.
- */
-function rawBodyOf(req: Request, slot: 'logo' | 'seal' | 'signature'): Buffer {
-  const body: unknown = req.body;
-  if (!Buffer.isBuffer(body)) {
-    throw new DocumentImageFormatNotAllowedError(slot);
-  }
-  return body;
 }
 
 /**

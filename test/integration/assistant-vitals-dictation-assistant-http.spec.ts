@@ -13,7 +13,7 @@ import { DICTATION_ASSISTANT_ON } from '../../src/modules/assistant/application/
 import { DICTATION_TRANSCRIBER } from '../../src/modules/assistant/application/dictation-transcriber.port';
 import { LLM_CLIENT } from '../../src/modules/assistant/application/llm-client.port';
 import { PSEUDONYMIZER } from '../../src/modules/assistant/application/pseudonymizer.port';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';

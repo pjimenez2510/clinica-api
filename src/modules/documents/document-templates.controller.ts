@@ -21,7 +21,7 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { DocumentService } from './application/document.service';
-import { sendPdf } from './documents.controller';
+import { sendPdf } from '../../shared/http/send-file';
 import { toTemplateResponse } from './documents.presenter';
 import {
   DocumentTemplateDto,

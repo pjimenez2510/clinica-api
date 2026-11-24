@@ -65,7 +65,7 @@ import {
   representativeOf,
   toConsentResponse,
   toRefusalResponse,
-} from './procedure-consent.controller';
+} from './http/mappers/procedure-consent.mapper';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 import type { ScopedRequester } from '../../shared/kernel/requester';
 

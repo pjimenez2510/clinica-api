@@ -17,6 +17,8 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
+import { rawBodyOf } from '../../shared/http/raw-body';
+
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
@@ -112,7 +114,8 @@ export class ArrivalReferralController {
   ): Promise<ReferralAttachmentSummaryResponse> {
     const stored = await this.referrals.attach(
       { siteId, entryId },
-      rawBodyOf(req),
+      // An absent buffer is the same answer as a file that is not a sheet.
+      rawBodyOf(req, () => new ReferralAttachmentInvalidError()),
       { userId: this.currentUser.requireUserId() },
     );
     return {
@@ -167,16 +170,4 @@ export class ArrivalReferralController {
       userAgent: req.get('user-agent'),
     };
   }
-}
-
-/**
- * The raw body `express.raw` captured, or the refusal. An absent buffer
- * (a JSON body, which the JSON parser took first) is the same answer as a
- * file that is not a sheet: telling them apart would only teach somebody to
- * relabel a file.
- */
-function rawBodyOf(req: Request): Buffer {
-  const body: unknown = req.body;
-  if (!Buffer.isBuffer(body)) throw new ReferralAttachmentInvalidError();
-  return body;
 }

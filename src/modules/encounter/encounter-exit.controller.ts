@@ -30,7 +30,7 @@ import {
   type DiscontinuedEncounterResponse,
   type EncounterResponse,
 } from './dto/encounter.dto';
-import { toEncounterResponse } from './encounter.controller';
+import { toEncounterResponse } from './http/mappers/encounter.mapper';
 import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
