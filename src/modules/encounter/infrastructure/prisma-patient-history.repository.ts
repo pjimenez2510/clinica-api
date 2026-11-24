@@ -264,6 +264,10 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
    * directions (`chartScopeOfSurvivor`): a care relationship recorded on a
    * duplicate before a merge still counts, and so does one on the survivor
    * when the screen was opened on the absorbed chart.
+   *
+   * D-369 §1. What never was care does not count: an attention annulled as
+   * entered in error, an appointment cancelled or entered in error. A missed
+   * one (`NO_SHOW`) does, and with no time limit.
    */
   async hasCareWithin(
     patientId: string,
@@ -274,11 +278,19 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
     const sites = { in: [...siteIds] };
     const [appointment, attention] = await Promise.all([
       this.prisma.agendaEntry.findFirst({
-        where: { siteId: sites, ...person },
+        where: {
+          siteId: sites,
+          ...person,
+          status: { notIn: ['CANCELLED', 'ENTERED_IN_ERROR'] },
+        },
         select: { id: true },
       }),
       this.prisma.encounter.findFirst({
-        where: { siteId: sites, ...person },
+        where: {
+          siteId: sites,
+          ...person,
+          status: { not: 'ENTERED_IN_ERROR' },
+        },
         select: { id: true },
       }),
     ]);

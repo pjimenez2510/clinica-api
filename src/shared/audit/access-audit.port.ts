@@ -60,7 +60,14 @@ export type AuditAction =
    * user that ran it. Written by that script, never by the API.
    */
   | 'TEST_MARK'
-  | 'TEST_MARK_ANNULLED';
+  | 'TEST_MARK_ANNULLED'
+  /**
+   * EN-318 (D-369 §2). A history refused with `PATIENT_HISTORY_OUT_OF_SCOPE`:
+   * nothing was read, and that is the point — the attempts to open a chart
+   * with no care relationship are what the trail most needs to show. No
+   * payload; written fail-open, like a read.
+   */
+  | 'READ_DENIED';
 
 /**
  * A resource as it stood, in the shape the DOMAIN uses — never the ORM row.
