@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   ENCOUNTER_REPOSITORY,
@@ -89,18 +90,22 @@ export class PatientHistoryService {
       description: request.description,
       relative: request.relative,
       recordedById: requester.userId,
+      // EN-319. The creation's row, in the creation's transaction.
+      audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
-    // EN-288. The chart already had it: nothing was created, but the entry
-    // was handed back, and that is a read of the history.
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: entry.id,
-      action: created ? 'CREATE' : 'READ',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
-    if (!created) return entry;
+    if (!created) {
+      // EN-288. The chart already had it: nothing was created, but the entry
+      // was handed back, and that is a read of the history.
+      await this.audit.record({
+        userId: requester.userId,
+        resourceType: RESOURCE_TYPE,
+        resourceId: entry.id,
+        action: 'READ',
+        ip: requester.ip,
+        userAgent: requester.userAgent,
+      });
+      return entry;
+    }
     // EN-124. The fact and nothing else: no patient, no description.
     this.logger.info({ action: 'HISTORY_RECORDED' }, 'history recorded');
 
@@ -124,17 +129,10 @@ export class PatientHistoryService {
       notes: request.notes?.trim() || null,
       now: new Date(),
       refutedById: requester.userId,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (refuted === null) throw new PatientHistoryNotFoundError();
 
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: refuted.id,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
     this.logger.info({ action: 'HISTORY_REFUTED' }, 'history refuted');
 
     return refuted;
@@ -177,10 +175,10 @@ export class PatientHistoryService {
       changes: request.changes,
       editedById: requester.userId,
       now: new Date(),
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (edited === null) throw new PatientHistoryNotFoundError();
 
-    await this.auditUpdate(edited.id, requester);
     this.logger.info({ action: 'HISTORY_EDITED' }, 'history edited');
     return edited;
   }
@@ -197,10 +195,10 @@ export class PatientHistoryService {
       historyId,
       reactivatedById: requester.userId,
       now: new Date(),
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
     });
     if (reactivated === null) throw new PatientHistoryNotFoundError();
 
-    await this.auditUpdate(reactivated.id, requester);
     this.logger.info({ action: 'HISTORY_REACTIVATED' }, 'history reactivated');
     return reactivated;
   }
@@ -224,20 +222,6 @@ export class PatientHistoryService {
       userAgent: requester.userAgent,
     });
     return versions;
-  }
-
-  private async auditUpdate(
-    historyId: string,
-    requester: ScopedRequester,
-  ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: RESOURCE_TYPE,
-      resourceId: historyId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
   }
 
   /**

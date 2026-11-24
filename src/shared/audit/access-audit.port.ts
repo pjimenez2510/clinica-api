@@ -164,10 +164,67 @@ export interface AccessAuditRecorder {
    * WHICH IS WHY AN ACT THAT MUST FAIL CLOSED DOES NOT COME THROUGH HERE. The
    * policy is a property of this port, not something a caller can opt out of,
    * so `MFA_RESET` (AU-035) writes its entry inside its own transaction
-   * instead. An EXPORT or a PRINT of clinical data, when they exist, must do
-   * the same.
+   * instead, and so do the CLINICAL WRITES since D-361 §5 (EN-319): they hand
+   * their repository a `WriteAudit` and the row lands in their transaction.
+   * An EXPORT or a PRINT of clinical data must do the same.
    */
   record(entry: AccessAuditEntry): Promise<void>;
+}
+
+/**
+ * D-361 §5, audit BA-9. Several entries in ONE insert, for the loops that used
+ * to await one `record` per element. The same failure policy as `record` —
+ * logged, never thrown — so it is for reads and non-clinical acts; a clinical
+ * write inserts its rows in its own transaction (`WriteAudit`).
+ *
+ * A port of its own and not a second method on `AccessAuditRecorder`: two
+ * services need it, and the dozens of doubles of the recorder do not.
+ */
+export interface AccessAuditBatchRecorder {
+  recordMany(entries: readonly AccessAuditEntry[]): Promise<void>;
+}
+
+export const ACCESS_AUDIT_BATCH_RECORDER = Symbol('AccessAuditBatchRecorder');
+
+/**
+ * EN-319 (D-361 §5, NIST AU-5(4), transactional outbox). What a CLINICAL
+ * WRITE hands its repository so the trail row is inserted INSIDE the write's
+ * own transaction: if the row cannot be written, neither can the act, and a
+ * diagnosis, a note or a prescription is never left in the chart with nobody
+ * accountable for it.
+ *
+ * WHY THE WRITES LEAVE `record` AND THE READS DO NOT. `record` fails open on
+ * purpose: a doctor mid-consultation must not lose the chart because the trail
+ * had a bad minute. A write is different — REQ-110 asks to account for the
+ * ACT, and a committed act without its row is the gap the trail exists to
+ * prevent. Refusing the write costs a retry; the reverse costs the evidence.
+ *
+ * The resource id is usually the row being written, which on a creation the
+ * base has not numbered yet: absent here, the adapter uses the written row's.
+ * No `before`/`after`: clinical resource types carry no payload
+ * (`access_audit_payload_only_for_declared_resources`).
+ */
+export type WriteAudit = Readonly<
+  Omit<AccessAuditEntry, 'resourceId' | 'before' | 'after'> & {
+    resourceId?: string;
+  }
+>;
+
+/** EN-319. The stamp of a write by `requester`, in one line at each call. */
+export function writeAudit(
+  requester: { userId: string; ip?: string; userAgent?: string },
+  resourceType: string,
+  action: AuditAction,
+  resourceId?: string,
+): WriteAudit {
+  return {
+    userId: requester.userId,
+    resourceType,
+    action,
+    ip: requester.ip,
+    userAgent: requester.userAgent,
+    ...(resourceId === undefined ? {} : { resourceId }),
+  };
 }
 
 export const ACCESS_AUDIT_RECORDER = Symbol('AccessAuditRecorder');

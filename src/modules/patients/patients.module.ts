@@ -1,7 +1,10 @@
 import './infrastructure/patients.constraints';
 import { Module } from '@nestjs/common';
 
-import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
+import {
+  ACCESS_AUDIT_BATCH_RECORDER,
+  ACCESS_AUDIT_RECORDER,
+} from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { PatientMergeService } from './application/patient-merge.service';
@@ -43,6 +46,11 @@ import { PatientsController } from './patients.controller';
     CurrentUserService,
     { provide: PATIENT_REPOSITORY, useClass: PrismaPatientRepository },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    // BA-9. The same adapter, for the two loops that write several rows at once.
+    {
+      provide: ACCESS_AUDIT_BATCH_RECORDER,
+      useExisting: ACCESS_AUDIT_RECORDER,
+    },
   ],
 })
 export class PatientsModule {}

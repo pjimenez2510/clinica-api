@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  ACCESS_AUDIT_BATCH_RECORDER,
   ACCESS_AUDIT_RECORDER,
+  type AccessAuditBatchRecorder,
   type AccessAuditRecorder,
 } from '../../../shared/audit/access-audit.port';
 import type { Principal } from '../../../shared/authorisation/principal';
@@ -63,6 +65,8 @@ export class PatientPriorityService {
     private readonly patients: PatientRepository,
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
+    @Inject(ACCESS_AUDIT_BATCH_RECORDER)
+    private readonly auditBatch: AccessAuditBatchRecorder,
   ) {}
 
   /**
@@ -369,8 +373,9 @@ export class PatientPriorityService {
     action: 'READ' | 'UPDATE',
     requester: Requester,
   ): Promise<void> {
-    for (const chartId of new Set(chartIds)) {
-      await this.audit.record({
+    // BA-9 (D-361 §5). One row per chart, in a single insert.
+    await this.auditBatch.recordMany(
+      [...new Set(chartIds)].map((chartId) => ({
         userId: requester.userId,
         resourceType: PRIORITY_RESOURCE_TYPE,
         resourceId: chartId,
@@ -381,8 +386,8 @@ export class PatientPriorityService {
         // `access_audit_payload_only_for_declared_resources` refuses a payload
         // outside `'configuration'`, and recording does not throw — the entry
         // would simply be lost (REQ-113, D-032).
-      });
-    }
+      })),
+    );
   }
 
   /**

@@ -44,6 +44,7 @@ const mergesOf = (prisma: PrismaClient) =>
     new PrismaPatientRepository(client(prisma)),
     { record: () => Promise.resolve() },
     { setContext: vi.fn(), info: vi.fn() } as unknown as PinoLogger,
+    { recordMany: () => Promise.resolve() },
   );
 
 const readerOf = (prisma: PrismaClient) =>

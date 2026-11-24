@@ -149,15 +149,20 @@ describe('los antecedentes del paciente', () => {
       requester,
     );
 
+    // EN-319. The row travels WITH the write, for its transaction; nothing
+    // goes through the fail-open recorder.
     expect(history.written).toEqual([
-      expect.objectContaining({ recordedById: USER, relative: 'Madre' }),
-    ]);
-    expect(entries).toEqual([
       expect.objectContaining({
-        resourceType: 'patient_history',
-        action: 'CREATE',
+        recordedById: USER,
+        relative: 'Madre',
+        audit: expect.objectContaining({
+          userId: USER,
+          resourceType: 'patient_history',
+          action: 'CREATE',
+        }) as unknown,
       }),
     ]);
+    expect(entries).toEqual([]);
   });
 
   it('EN-288 lo que ya constaba se devuelve y la bitacora anota su lectura, no un alta que no hubo', async () => {
@@ -242,8 +247,13 @@ describe('los antecedentes del paciente', () => {
       historyId: 'history-1',
       changes: { description: 'Diabetes' },
       editedById: USER,
+      audit: {
+        userId: USER,
+        resourceType: 'patient_history',
+        action: 'UPDATE',
+      },
     });
-    expect(entries.map((e) => e.action)).toEqual(['UPDATE']);
+    expect(entries).toEqual([]);
   });
 
   it('EN-224 EN-225 reactivar, editar y leer versiones de uno que no esta en la ficha responde el mismo 404', async () => {
@@ -274,8 +284,11 @@ describe('los antecedentes del paciente', () => {
     await service.reactivate(PATIENT, 'history-1', requester);
     await service.versionsOf(PATIENT, 'history-1', requester);
 
-    expect(history.reactivations[0]).toMatchObject({ reactivatedById: USER });
-    expect(entries.map((e) => e.action)).toEqual(['UPDATE', 'READ']);
+    expect(history.reactivations[0]).toMatchObject({
+      reactivatedById: USER,
+      audit: { action: 'UPDATE' },
+    });
+    expect(entries.map((e) => e.action)).toEqual(['READ']);
   });
 
   it('EN-318 sin cita ni atencion en las sedes de quien pide, ninguna ruta lee ni escribe y no queda fila', async () => {

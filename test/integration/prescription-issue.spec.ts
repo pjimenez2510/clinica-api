@@ -99,6 +99,7 @@ const mergeServiceOf = (prisma: PrismaClient) =>
     new PrismaPatientRepository(prisma as unknown as PrismaService),
     { record: () => Promise.resolve() },
     { setContext: vi.fn(), info: vi.fn() } as unknown as PinoLogger,
+    { recordMany: () => Promise.resolve() },
   );
 
 /** A CNMB medicine as the catalogue holds it: a system and a versioned concept. */

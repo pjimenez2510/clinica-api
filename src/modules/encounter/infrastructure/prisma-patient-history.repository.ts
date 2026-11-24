@@ -6,6 +6,7 @@ import {
   chartScopeIds,
   chartScopeOfSurvivor,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   HistoryAlreadyRefutedError,
@@ -83,6 +84,7 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
         },
         select: HISTORY_SELECT,
       });
+      await recordInTransaction(tx, entry.audit, row.id);
       return { entry: toHistoryView(row), created: true };
     });
   }
@@ -115,6 +117,7 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
         },
         select: HISTORY_SELECT,
       });
+      await recordInTransaction(tx, refutation.audit, row.id);
       return toHistoryView(row);
     });
   }
@@ -157,6 +160,7 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
           where: { id: current.id },
           select: HISTORY_SELECT,
         });
+        await recordInTransaction(tx, edit.audit, row.id);
         return toHistoryView(row);
       }
 
@@ -169,6 +173,7 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
         },
         select: HISTORY_SELECT,
       });
+      await recordInTransaction(tx, edit.audit, row.id);
       return toHistoryView(row);
     });
   }
@@ -197,6 +202,7 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
         },
         select: HISTORY_SELECT,
       });
+      await recordInTransaction(tx, reactivation.audit, row.id);
       return toHistoryView(row);
     });
   }

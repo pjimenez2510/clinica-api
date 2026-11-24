@@ -17,6 +17,7 @@ import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clini
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
+import { auditBy } from './setup/write-audit';
 import {
   createPatient,
   createPractitioner,
@@ -87,6 +88,7 @@ async function aHistoryEntry(prisma: PrismaClient, patientId: string) {
     kind: 'PERSONAL',
     description: 'Hipertensoin',
     recordedById: author.id,
+    audit: auditBy(author.id, 'patient_history', 'CREATE'),
   });
   return { author, entry };
 }
@@ -241,6 +243,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
         patientId: patient.id,
         historyId: entry.id,
         reactivatedById: doctor.id,
+        audit: auditBy(doctor.id, 'patient_history', 'UPDATE'),
         now: minutesFromNow(0),
       }),
     ).rejects.toBeInstanceOf(HistoryNotRefutedError);
@@ -252,11 +255,13 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       notes: null,
       now: minutesFromNow(0),
       refutedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_history', 'UPDATE'),
     });
     const back = await historyOf(prisma).reactivate({
       patientId: patient.id,
       historyId: entry.id,
       reactivatedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_history', 'UPDATE'),
       now: minutesFromNow(1),
     });
     expect(back?.refutedAt).toBeNull();
@@ -387,6 +392,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
       historyId: entry.id,
       changes: { kind: 'FAMILY', description: 'Hipertensión', relative: 'Madre' }, // prettier-ignore
       editedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_history', 'UPDATE'),
       now: minutesFromNow(0),
     });
 

@@ -1,0 +1,62 @@
+import type { PrismaClient } from '@prisma/client';
+
+import type {
+  AuditAction,
+  WriteAudit,
+} from '../../../src/shared/audit/access-audit.port';
+
+/**
+ * EN-319. The stamp a clinical write hands its repository, for the tests that
+ * call a repository directly.
+ */
+export function auditBy(
+  userId: string,
+  resourceType: string,
+  action: AuditAction = 'CREATE',
+): WriteAudit {
+  return { userId, resourceType, action, ip: '10.0.0.7', userAgent: 'vitest' };
+}
+
+/**
+ * EN-319. A TEST trigger that refuses every `access_audit` row of one
+ * resource type, so a test can show that a clinical write whose trail row is
+ * refused does not stay either. Returns the function that removes it, which
+ * the same test calls before its positive control.
+ *
+ * A trigger and not a broken stamp: the stamp is sanitised on its way in (an
+ * address the column cannot take is dropped), and what must be shown is that
+ * ANY refusal of the row by the base rolls the write back.
+ */
+export async function refuseAuditRowsOf(
+  prisma: PrismaClient,
+  resourceType: string,
+): Promise<() => Promise<void>> {
+  const literal = resourceType.replace(/'/g, "''");
+  await prisma.$executeRawUnsafe(`
+    CREATE OR REPLACE FUNCTION test_refuse_audit_row() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'test: access_audit row refused' USING ERRCODE = 'P0001';
+    END $$`);
+  await prisma.$executeRawUnsafe(`
+    CREATE TRIGGER test_refuse_audit_row
+    BEFORE INSERT ON access_audit
+    FOR EACH ROW WHEN (NEW.resource_type = '${literal}')
+    EXECUTE FUNCTION test_refuse_audit_row()`);
+  return async () => {
+    await prisma.$executeRawUnsafe(
+      'DROP TRIGGER IF EXISTS test_refuse_audit_row ON access_audit',
+    );
+  };
+}
+
+/** The rows of one resource and action in the trail. */
+export function auditRows(
+  prisma: PrismaClient,
+  resourceType: string,
+  action?: AuditAction,
+): Promise<number> {
+  return prisma.accessAudit.count({
+    where: { resourceType, ...(action === undefined ? {} : { action }) },
+  });
+}

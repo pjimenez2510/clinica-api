@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PinoLogger } from 'nestjs-pino';
 
 import type {
+  AccessAuditBatchRecorder,
   AccessAuditEntry,
   AccessAuditRecorder,
 } from '../../audit/access-audit.port';
 import { PrismaService } from '../prisma/prisma.service';
+import { toRow } from './access-audit-in-transaction';
 
 /**
  * Writes the access trail to PostgreSQL.
@@ -16,7 +17,9 @@ import { PrismaService } from '../prisma/prisma.service';
  * trail. This adapter therefore only ever inserts.
  */
 @Injectable()
-export class PrismaAccessAuditRecorder implements AccessAuditRecorder {
+export class PrismaAccessAuditRecorder
+  implements AccessAuditRecorder, AccessAuditBatchRecorder
+{
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: PinoLogger,
@@ -29,36 +32,14 @@ export class PrismaAccessAuditRecorder implements AccessAuditRecorder {
    * demands.
    */
   async record(entry: AccessAuditEntry): Promise<void> {
+    await this.recordMany([entry]);
+  }
+
+  /** BA-9. One insert for several entries; the same failure policy. */
+  async recordMany(entries: readonly AccessAuditEntry[]): Promise<void> {
+    if (entries.length === 0) return;
     try {
-      await this.prisma.accessAudit.create({
-        data: {
-          userId: entry.userId,
-          resourceType: entry.resourceType,
-          resourceId: entry.resourceId,
-          action: entry.action,
-          ip: entry.ip,
-          userAgent: entry.userAgent,
-          /**
-           * D-017 (AG-097, CF-066). `undefined` and not `null`: Prisma reads
-           * `undefined` as «leave the column alone», which for a fresh row is
-           * the NULL these columns default to. `null` would have to be
-           * `Prisma.DbNull`, and the JSON null of `Prisma.JsonNull` is a
-           * DIFFERENT value — a stored `null` payload would read as «the
-           * resource was empty» instead of «there was nothing to record».
-           *
-           * WHAT IS NOT CHECKED HERE, on purpose: whether this resource type
-           * may carry a payload at all. That is
-           * `access_audit_payload_only_for_declared_resources`, and it has to
-           * be the base's answer — every module writes this table, including
-           * from an import or a `psql`, and a guard in this adapter would only
-           * cover the callers that came through it.
-           */
-          before: entry.before as Prisma.InputJsonObject | undefined,
-          after: entry.after as Prisma.InputJsonObject | undefined,
-          contextType: entry.context?.resourceType,
-          contextId: entry.context?.resourceId,
-        },
-      });
+      await this.prisma.accessAudit.createMany({ data: entries.map(toRow) });
     } catch (error) {
       /**
        * SWALLOWED ON PURPOSE, and it is a real trade-off worth stating.
@@ -87,10 +68,11 @@ export class PrismaAccessAuditRecorder implements AccessAuditRecorder {
       this.logger.error(
         {
           err: error,
-          resource_type: entry.resourceType,
-          resource_id: entry.resourceId,
-          action: entry.action,
-          user_id: entry.userId,
+          resource_type: entries[0]!.resourceType,
+          resource_id: entries[0]!.resourceId,
+          action: entries[0]!.action,
+          user_id: entries[0]!.userId,
+          entries: entries.length,
         },
         'access audit entry could not be recorded',
       );
