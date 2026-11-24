@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
-import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
+import type {
+  AccessAuditEntry,
+  AccessAuditRecorder,
+  AccessAuditStrictRecorder,
+} from '../../../shared/audit/access-audit.port';
 import type {
   ChartBackgroundReader,
   ChartRecord,
@@ -14,6 +18,7 @@ import type {
 } from '../../../shared/clinical/coding-context.port';
 import {
   AssistantEncounterClosedError,
+  AssistantExportNotRecordedError,
   AssistantNotEncounterOwnerError,
   AssistantRecordingNotAuthorizedError,
   PseudonymizerFailedError,
@@ -140,6 +145,8 @@ function build(
     /** AS-573. The patient's authorization to record, asked as the service asks it. */
     recording?: RecordingAuthorization;
     pseudonymizer?: Pseudonymizer;
+    /** AS-622. The trail refuses the reading's EXPORT row. */
+    refuseExport?: boolean;
   } = {},
 ) {
   const suggestions = store();
@@ -154,7 +161,15 @@ function build(
   };
   const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningStore; // prettier-ignore
   const audits: unknown[] = [];
-  const audit: AccessAuditRecorder = { record: (entry) => { audits.push(entry); return Promise.resolve(); } }; // prettier-ignore
+  const exports: AccessAuditEntry[] = [];
+  const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {
+    record: (entry) => { audits.push(entry); return Promise.resolve(); }, // prettier-ignore
+    recordOrRefuse: (entry) => {
+      if (input.refuseExport) return Promise.reject(new Error('refused'));
+      exports.push(entry);
+      return Promise.resolve();
+    },
+  };
   const prescribing = {
     searchCnmb: (name: string) =>
       Promise.resolve(
@@ -182,7 +197,7 @@ function build(
     false,
     input.recording ?? standing(true),
   );
-  return { service, suggestions, audits };
+  return { service, suggestions, audits, exports };
 }
 
 const doctor = { userId: DOCTOR, writeSites: 'all' as const };
@@ -296,6 +311,35 @@ describe('ChartProposalService — the authorization to record (AS-573)', () => 
 
     await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(2); // prettier-ignore
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('ChartProposalService — its own EXPORT (AS-622)', () => {
+  it('AS-622 the conversation leaves for the provider after its own EXPORT row, of the attention and in the name of who asked', async () => {
+    const { client, sent } = model();
+    const { service, exports } = build({ llm: client });
+
+    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+
+    expect(sent).toHaveLength(1);
+    expect(exports).toEqual([
+      { userId: DOCTOR, resourceType: 'assistant_chart_reading', resourceId: ENCOUNTER.id, action: 'EXPORT' }, // prettier-ignore
+    ]);
+  });
+
+  it('AS-622 a trail that refuses the EXPORT row: neither the pseudonymizer nor the model receives the conversation, and nothing is proposed', async () => {
+    const { client, sent } = model();
+    const cleared: string[] = [];
+    const { service, suggestions } = build({
+      llm: client,
+      refuseExport: true,
+      pseudonymizer: { pseudonymize: (input, signal) => { cleared.push(input.text); return pseudonymizer.pseudonymize(input, signal); } }, // prettier-ignore
+    });
+
+    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantExportNotRecordedError); // prettier-ignore
+    expect(cleared).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+    expect(suggestions.proposed).toHaveLength(0);
   });
 });
 

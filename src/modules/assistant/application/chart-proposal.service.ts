@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   ALLERGY_ABSENCE_READER,
@@ -56,6 +57,7 @@ import type { SuggestionKind, SuggestionView } from '../domain/suggestion';
 import { whileAuthorized } from './authorized-llm';
 import { readChart } from './chart-reader';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
+import { recordExport } from './export-trail';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
@@ -69,6 +71,8 @@ import {
 
 /** The trail's names (EN-122): the chart read with the proposals. */
 const RESOURCE_TYPE = 'assistant_chart';
+/** AS-622. The conversation sent to a provider to read the chart. */
+const EXPORT_RESOURCE_TYPE = 'assistant_chart_reading';
 
 /** AS-260. The kinds of a proposal of the chart, and the record each becomes. */
 const CHART_KINDS = {
@@ -118,7 +122,12 @@ export class ChartProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-622: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
@@ -143,6 +152,13 @@ export class ChartProposalService {
     if (!(await this.recording.isAuthorized(patientId))) {
       throw new AssistantRecordingNotAuthorizedError();
     }
+    // AS-622 (D-371 §1). Its own EXPORT, though the draft's went first: each
+    // sending to a provider, its row. Refused, nothing leaves.
+    await recordExport(this.audit, {
+      userId: input.requestedBy,
+      resourceType: EXPORT_RESOURCE_TYPE,
+      resourceId: input.encounter.id,
+    });
     const people = await this.context.people(input.encounter.id);
     const read = await readChart(
       { pseudonymizer: this.pseudonymizer, llm: whileAuthorized(this.llm, this.recording, patientId), lexicon: input.lexicon }, // prettier-ignore
