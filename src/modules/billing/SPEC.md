@@ -3792,7 +3792,8 @@ lo ve._
   > cobrado en turnos aún abiertos de los demás sí cuenta (D-362 §3), y además
   > sale aparte como «Sin cerrar» (BI-358).
 - **BI-340** — Lo que sirva BI-339 NO DEBERÁ incluir los cobros que ningún
-  cierre tomó **de quien consulta**, ni en los medios ni en lo revertido.
+  cierre tomó **de quien consulta**, ni en los medios ni en lo revertido; y
+  DEBERÁ decir si dejó fuera alguno (`ownUnclosedExcluded`).
   > Lo mismo que BI-333: si quien supervisa también cobra, la recaudación de
   > hoy le daría su efectivo esperado antes de contarlo (BI-105).
 - **BI-341** — El sistema DEBERÁ servir junto a la recaudación las personas
@@ -3962,10 +3963,12 @@ lo ve._
   > Cuando todos cierran, lo sin cerrar es cero y el CSV del mes coincide
   > para todos.
 - **BI-359** — **Recaudación** (BI-349) DEBERÁ rotular el promedio «por día
-  de atención» con cuántos días (BI-357); mostrar lo sin cerrar de cada día
-  como una serie más en las barras —con su nombre en la leyenda— y en su
-  detalle, y como columna «Sin cerrar» en la tabla (BI-358); y mantener la
-  línea que dice cuándo se dejó fuera el turno abierto propio (BI-340).
+  de atención» con cuántos días (BI-357); mostrar lo sin cerrar (BI-358) en el
+  detalle de cada día de la gráfica, en una línea bajo las cifras con su
+  importe, y como columna «Sin cerrar» en la tabla; y una línea cuando se dejó
+  fuera el turno abierto de quien consulta (BI-340).
+  > No como una serie apilada: lo sin cerrar ya está dentro de cada medio, y
+  > apilarlo encima contaría dos veces lo mismo.
 - **BI-360** — **Saldos pendientes** (BI-350) DEBERÁ mostrar lo sin facturar
   fuera de las barras de antigüedad, con su importe y su antigüedad (BI-345),
   y como columna «Sin facturar» en la tabla; y **Cuentas** DEBERÁ mostrar en

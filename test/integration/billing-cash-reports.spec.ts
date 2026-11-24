@@ -63,6 +63,7 @@ interface Collections {
   counts: { reversed: number; shortCloses: number };
   attendedDays: number;
   averagePerAttendedDay: string | null;
+  ownUnclosedExcluded: boolean;
 }
 interface Receivables {
   rows: {
@@ -304,6 +305,8 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     );
     const todayRow = all.days.find((row) => row.day === today)!;
     expect(todayRow.byMethod).toEqual([(Number(kept.total) + Number(anaToday.total)).toFixed(2)]); // prettier-ignore
+    // BI-340. The report says it left Pablo's own open turn out.
+    expect(all.ownUnclosedExcluded).toBe(true);
     expect(todayRow.reversed).toBe(undone.total);
     expect(todayRow.closeDifference).toBe('-1.00');
     expect(all.totals.total).toBe((Number(kept.total) + Number(anaToday.total) + 3).toFixed(2)); // prettier-ignore
@@ -358,6 +361,8 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     expect(todayRow.unclosed).toBe(open.total);
     expect(report.totals.unclosed).toBe(open.total);
     expect(report.attendedDays).toBe(2);
+    // BI-340, control: the supervisor has no open turn of his own here.
+    expect(report.ownUnclosedExcluded).toBe(false);
     expect(report.averagePerAttendedDay).toBe((Number(total) / 2).toFixed(2));
 
     // One cashier: the days with a turn of hers, here only today.

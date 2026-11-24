@@ -68,7 +68,7 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
 
     // ONE snapshot for the six reads: a reversal or a first payment with a
     // new method between two of them would count twice or vanish.
-    const [methods, collected, reversed, differences, cashiers, attended] =
+    const [methods, collected, reversed, differences, cashiers, attended, own] =
       await this.prisma.$transaction(
         [
           this.prisma.$queryRaw<{ id: string; name: string }[]>`
@@ -132,6 +132,14 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
                          ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
                  ) d
            WHERE d.day <= ${query.today}::date`,
+          // BI-340. Whether the requester's own open turn was left out.
+          this.prisma.$queryRaw<{ excluded: boolean }[]>`
+          SELECT EXISTS (
+            SELECT 1 FROM payment p
+             WHERE ${sites} AND ${days} ${cashier}
+               AND p.received_by_id = ${query.requesterId}::uuid
+               AND p.cash_session_id IS NULL
+          ) AS excluded`,
         ],
         { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
       );
@@ -146,6 +154,7 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
         amount: Money.parse(row.amount),
       })),
       attendedDays: attended[0]?.days ?? 0,
+      ownUnclosedExcluded: own[0]?.excluded ?? false,
       reversed: reversed.map((row) => ({
         day: row.day as ClinicalDate,
         amount: Money.parse(row.amount),

@@ -40,6 +40,7 @@ export function toCollectionsResponse(
     })),
     counts: { ...report.counts },
     attendedDays: report.attendedDays,
+    ownUnclosedExcluded: report.ownUnclosedExcluded,
     averagePerAttendedDay: report.averagePerAttendedDay?.toString() ?? null,
   };
 }

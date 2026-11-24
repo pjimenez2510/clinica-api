@@ -57,6 +57,8 @@ const collectionsResponseSchema = z.object({
   }),
   /** BI-357. Días del rango, hasta hoy, en que la sede atendió. */
   attendedDays: z.number().int().nonnegative(),
+  /** BI-340. Si se dejaron fuera cobros del turno abierto de quien consulta. */
+  ownUnclosedExcluded: z.boolean(),
   /** BI-357. El total entre esos días; `null` sin días. */
   averagePerAttendedDay: z.string().nullable(),
 });

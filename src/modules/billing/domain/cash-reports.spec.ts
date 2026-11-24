@@ -59,6 +59,7 @@ describe('recaudación por día y medio de pago', () => {
       reversed: [{ day: today, amount: m('10.00'), count: 1 }],
       differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
       attendedDays: 2,
+      ownUnclosedExcluded: false,
     });
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
@@ -121,6 +122,7 @@ describe('recaudación por día y medio de pago', () => {
         { day: yesterday, amount: m('3.00'), shortCount: 0 },
       ],
       attendedDays: 2,
+      ownUnclosedExcluded: false,
     });
 
     expect(
@@ -146,6 +148,7 @@ describe('recaudación por día y medio de pago', () => {
       reversed: [{ day: yesterday, amount: m('4.00'), count: 1 }],
       differences: [{ day: today, amount: m('2.00'), shortCount: 0 }],
       attendedDays: 2,
+      ownUnclosedExcluded: false,
     });
 
     expect(report.days.map((row) => row.day)).toEqual([today, yesterday]);
@@ -167,6 +170,7 @@ describe('recaudación por día y medio de pago', () => {
       reversed: [],
       differences: [],
       attendedDays: 2,
+      ownUnclosedExcluded: false,
     });
     expect(report.days.map((row) => [row.day, row.total.toString(), row.unclosed.toString()])).toEqual([
       [today, '20.00', '12.00'],
@@ -186,6 +190,7 @@ describe('recaudación por día y medio de pago', () => {
       reversed: [],
       differences: [],
       attendedDays,
+      ownUnclosedExcluded: false,
     });
     // One day with payments, three days the site attended: 33.33, not 100.
     const report = buildCollections(facts(3));
@@ -211,6 +216,7 @@ describe('recaudación por día y medio de pago', () => {
         reversed: [],
         differences: [{ day: today, amount: m('-1.00'), shortCount: 1 }],
         attendedDays: 1,
+        ownUnclosedExcluded: false,
       }),
     );
 

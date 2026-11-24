@@ -39,6 +39,8 @@ export interface CollectionFacts {
   }[];
   /** BI-357. Days of the range, not after today, the site(s) attended. */
   attendedDays: number;
+  /** BI-340. Whether payments of the requester's own open turn were left out. */
+  ownUnclosedExcluded: boolean;
   /** Reversed payments, per day of the payment, and how many (BI-353). */
   reversed: readonly { day: ClinicalDate; amount: Money; count: number }[];
   /**
@@ -79,6 +81,8 @@ export interface Collections {
   /** BI-357. The days of attention, and the total over them; `null` with none. */
   attendedDays: number;
   averagePerAttendedDay: Money | null;
+  /** BI-340. */
+  ownUnclosedExcluded: boolean;
 }
 
 /** BI-353. What one person received, not reversed. */
@@ -150,6 +154,7 @@ export function buildCollections(facts: CollectionFacts): Collections {
       ),
     },
     attendedDays: facts.attendedDays,
+    ownUnclosedExcluded: facts.ownUnclosedExcluded,
     averagePerAttendedDay:
       facts.attendedDays > 0
         ? totals.total.dividedBy(facts.attendedDays)
