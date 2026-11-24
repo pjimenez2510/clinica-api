@@ -15,7 +15,12 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
-import { createPatient, createSite } from './setup/fixtures';
+import {
+  createEncounter,
+  createPatient,
+  createPractitioner,
+  createSite,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -87,6 +92,13 @@ describe('alergias y antecedentes editables por HTTP', () => {
     registry.invalidate();
     siteId = (await createSite(prisma)).id;
     patientId = (await createPatient(prisma)).id;
+    // EN-318. The history is read and written where the patient is cared
+    // for: an attention at the site where these accounts hold their grants.
+    await createEncounter(prisma, {
+      siteId,
+      practitionerId: (await createPractitioner(prisma)).id,
+      patientId,
+    });
     doctorToken = await signIn('MEDICO', 'medico@clinica.ec', '1710034065');
     nurseToken = await signIn('ENFERMERIA', 'enfermeria@clinica.ec', '1104637283'); // prettier-ignore
   });

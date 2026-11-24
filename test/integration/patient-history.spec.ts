@@ -148,11 +148,7 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
     const prisma = db();
     const patient = await createPatient(prisma);
     const author = await createUser(prisma);
-    const base = {
-      patientId: patient.id,
-      recordedById: author.id,
-      audit: auditBy(author.id, 'patient_history'),
-    };
+    const base = { patientId: patient.id, recordedById: author.id };
 
     // Control positivo: los dos bien formados entran.
     await prisma.patientHistory.create({
